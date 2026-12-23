@@ -1,6 +1,22 @@
 "use client";
 
-import { Badge, Banner, Button, Calendar, DataList, EmptyState, Icon, icons, Segmented, Select, Sheet, Skeleton, TextField, toast } from "@linkyo/ui";
+import {
+  Badge,
+  Banner,
+  Button,
+  Calendar,
+  Card,
+  DataList,
+  EmptyState,
+  Icon,
+  icons,
+  Segmented,
+  Select,
+  Sheet,
+  Skeleton,
+  TextField,
+  toast,
+} from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useState } from "react";
 
@@ -154,12 +170,12 @@ export function OverviewPane() {
       {state && !state.open ? <GateNotice reasons={state.reasons} /> : null}
       {/* The place's empty state opens the setup sheet while no service can be booked (ADR 0110 §14). */}
       {state?.reasons.includes("services") ? (
-        <div className="grid justify-items-start gap-3 rounded-lg border border-line bg-surface p-4" data-setup-door>
+        <Card size="sm" className="grid justify-items-start gap-3" data-setup-door>
           <p className="text-small text-pretty text-fg-secondary">{t("setupLead")}</p>
           <Button variant="primary" icon={icons.booking} onClick={() => open({ kind: "setup" })}>
             {t("setup.title")}
           </Button>
-        </div>
+        </Card>
       ) : null}
       {failure === "offline" ? <Banner status="info" title={t("offline")} /> : null}
 

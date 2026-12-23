@@ -1,6 +1,5 @@
 import { tokens } from "@linkyo/tokens";
-import { Card, Icon, SelectionSummary, Stepper } from "@linkyo/ui";
-import { Check, ChevronDown } from "lucide-react";
+import { Card, Icon, icons, SelectionSummary, Stepper } from "@linkyo/ui";
 import { Fragment, type ReactNode } from "react";
 
 import { MediaImage, Monogram } from "@/features/directions/shared/creator-kit";
@@ -67,7 +66,7 @@ export function LanguageSwitch({ current, names, label, hrefs, form }: Switch) {
         {/* The name holds the code drawn ("DE"), so a voice command that says what it sees finds it (WCAG 2.5.3). */}
         <summary className={`${LINK} min-w-touch-target cursor-pointer list-none justify-center`} aria-label={`${label}: ${names[current]}${current === "ar" ? "، " : ", "}${current.toUpperCase()}`}>
           <span aria-hidden>{current.toUpperCase()}</span>
-          <Icon icon={ChevronDown} size="sm" />
+          <Icon icon={icons.expand} size="sm" />
         </summary>
         <ul className="absolute end-0 top-full layer-popover grid min-w-32 rounded-creator-card border border-creator-line bg-creator-bg p-1">
           {LANGS.map((lang) => (
@@ -138,7 +137,7 @@ export function ServiceCards({ cards, chosenLabel }: { cards: ServiceCard[]; cho
                 <bdi className="text-body font-semibold text-pretty">{card.title}</bdi>
                 {card.chosen ? (
                   <span className="flex shrink-0 items-center gap-1 text-small font-semibold">
-                    <Icon icon={Check} size="sm" strong />
+                    <Icon icon={icons.confirm} size="sm" strong />
                     {chosenLabel}
                   </span>
                 ) : null}
@@ -184,7 +183,7 @@ export function ChoiceRow({ label, items }: { label: string; items: { key: strin
                 item.chosen ? "border-creator-line-strong bg-creator-surface font-semibold text-creator-fg forced-colors:outline" : "border-transparent text-creator-fg-muted hover:text-creator-fg",
               ].join(" ")}
             >
-              {item.chosen ? <Icon icon={Check} size="xs" strong /> : null}
+              {item.chosen ? <Icon icon={icons.confirm} size="xs" strong /> : null}
               {item.label}
             </a>
           </li>
@@ -248,7 +247,7 @@ export function MonthTable({ caption, heads, names, weeks, previous, next, legen
         <thead>
           <tr>
             {heads.map((head, index) => (
-              <th key={names[index] ?? head} scope="col" className="pb-1 text-caption font-medium text-creator-fg-muted">
+              <th key={names[index] ?? head} scope="col" className="pb-1 text-caption text-creator-fg-muted">
                 <span aria-hidden>{head}</span>
                 <span className="sr-only">{names[index]}</span>
               </th>
@@ -262,7 +261,7 @@ export function MonthTable({ caption, heads, names, weeks, previous, next, legen
                 if (!cell) return <td key={`empty-${String(column)}`} />;
                 const shape = "relative flex min-h-touch-target w-full flex-col items-center justify-center gap-0.5 rounded-creator-card py-1 text-small tabular-nums";
                 const mark = cell.chosen ? (
-                  <Icon icon={Check} size="xs" strong />
+                  <Icon icon={icons.confirm} size="xs" strong />
                 ) : cell.struck ? (
                   <span aria-hidden className="text-caption leading-none">
                     –
@@ -390,7 +389,7 @@ export function PreviewEnd({ title, progress, chosen, rows, body, asks, outside,
       </h1>
       <Progress {...progress} />
       <section aria-labelledby="summary-title" className="grid gap-3 rounded-creator-card border border-creator-line bg-creator-surface p-4">
-        <h2 id="summary-title" className="text-title font-semibold">
+        <h2 id="summary-title" className="text-title">
           {chosen}
         </h2>
         <dl className="grid gap-2 text-small">

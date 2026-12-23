@@ -3,9 +3,8 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import { hasImage } from "@linkyo/blocks/rules";
-import { Banner, Icon } from "@linkyo/ui";
+import { Banner, Icon, icons } from "@linkyo/ui";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, CircleAlert, Info, Pencil } from "lucide-react";
 import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { Fragment, type ReactNode } from "react";
@@ -81,17 +80,17 @@ export function exampleHref(slug: string, lang: FlowLang, query: FlowQuery): str
 }
 
 const glyphs = {
-  previous: <Icon icon={ChevronLeft} size="md" />,
-  next: <Icon icon={ChevronRight} size="md" />,
-  check: <Icon icon={Check} size="xs" strong />,
-  done: <Icon icon={Check} size="lg" strong />,
-  calendar: <Icon icon={CalendarDays} size="sm" />,
-  forward: <Icon icon={ChevronRight} size="sm" />,
-  back: <Icon icon={ChevronLeft} size="sm" />,
-  alert: <Icon icon={CircleAlert} size="sm" className="mt-0.5" />,
-  info: <Icon icon={Info} size="sm" className="mt-0.5" />,
-  edit: <Icon icon={Pencil} size="sm" />,
-  outside: <Icon icon={ArrowUpRight} size="sm" />,
+  previous: <Icon icon={icons.previous} size="md" />,
+  next: <Icon icon={icons.next} size="md" />,
+  check: <Icon icon={icons.confirm} size="xs" strong />,
+  done: <Icon icon={icons.confirm} size="lg" strong />,
+  calendar: <Icon icon={icons.event} size="sm" />,
+  forward: <Icon icon={icons.next} size="sm" />,
+  back: <Icon icon={icons.previous} size="sm" />,
+  alert: <Icon icon={icons.error} size="sm" className="mt-0.5" />,
+  info: <Icon icon={icons.info} size="sm" className="mt-0.5" />,
+  edit: <Icon icon={icons.edit} size="sm" />,
+  outside: <Icon icon={icons.external} size="sm" />,
 };
 
 /** A form's POST, not a navigation: the answer of step 3's own forms without JavaScript (their server action). */
@@ -453,7 +452,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
       }
       const summary = (
         <section aria-labelledby="summary-title" className="grid gap-3 rounded-creator-card border border-creator-line bg-creator-surface p-4">
-          <h2 id="summary-title" className="text-title font-semibold">
+          <h2 id="summary-title" className="text-title">
             {t("details.summary")}
           </h2>
           <dl className="grid gap-2 text-small">

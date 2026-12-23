@@ -1,6 +1,6 @@
 "use client";
 
-import { Banner, Button, Icon, icons, Segmented, Skeleton, toast } from "@linkyo/ui";
+import { Banner, Button, Card, Icon, icons, Segmented, Skeleton, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -137,13 +137,13 @@ export function AcceptGroup({ state, calendars }: { state: BookingsState; calend
           {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it */}
           <ul role="list" className="grid min-w-0 gap-3">
             {missing.map((reason) => (
-              <li key={reason} className="grid min-w-0 gap-3 rounded-lg border border-line bg-surface p-4" data-gate-reason={reason}>
+              <Card as="li" size="sm" key={reason} className="grid min-w-0 gap-3" data-gate-reason={reason}>
                 <h3 className="flex items-start gap-2 text-body font-semibold">
                   <Icon icon={icons.warning} size="sm" className="mt-1 shrink-0" />
                   {tGate(`reasons.${reason}`)}
                 </h3>
                 <ReasonAction reason={reason} state={state} />
-              </li>
+              </Card>
             ))}
           </ul>
         </section>
@@ -663,9 +663,9 @@ function LegalGroup({ state }: { state: BookingsState }) {
           <h2 id="bookings-dpa" className="px-4 text-small font-semibold text-fg-secondary">
             {t("legalGroup.dpaTitle")}
           </h2>
-          <div className="rounded-lg border border-line bg-surface p-4">
+          <Card size="sm">
             <DpaFix version={dpa.newest} />
-          </div>
+          </Card>
         </section>
       ) : null}
     </div>

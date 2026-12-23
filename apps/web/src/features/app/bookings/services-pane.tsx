@@ -1,7 +1,6 @@
 "use client";
 
-import { Banner, Button, ConfirmDialog, IconButton, icons, Select, Sheet, Skeleton, toast } from "@linkyo/ui";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { Banner, Button, Card, ConfirmDialog, downIcon, IconButton, icons, Select, Sheet, Skeleton, toast, upIcon } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useState, type ReactNode } from "react";
 
@@ -139,10 +138,10 @@ export function ServicesPane() {
           {t("title")}
         </Heading>
         {offer.services.length === 0 ? (
-          <p className="rounded-lg border border-line bg-surface p-4 text-small text-fg-secondary">{t("none")}</p>
+          <Card as="p" size="sm" className="text-small text-fg-secondary">{t("none")}</Card>
         ) : (
-          // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it
-          <ul role="list" className="overflow-hidden rounded-lg border border-line bg-surface">
+          // role="list": Safari (VoiceOver) drops the list semantics without it
+          <Card as="ul" size="none" role="list" className="overflow-hidden">
             {offer.services.map((service, index) => (
               <li key={service.id} className="flex min-w-0 items-center gap-1 border-line pe-2 not-first:border-t" data-service={service.title}>
                 <button
@@ -159,11 +158,11 @@ export function ServicesPane() {
                     <span className="text-small text-pretty text-fg-secondary">{optionsLine(service) || t("noOptions")}</span>
                   </span>
                 </button>
-                <IconButton icon={ArrowUp} label={t("up", { title: service.title })} disabled={saving || index === 0} onClick={() => move(index, -1)} />
-                <IconButton icon={ArrowDown} label={t("down", { title: service.title })} disabled={saving || index === offer.services.length - 1} onClick={() => move(index, 1)} />
+                <IconButton icon={upIcon} label={t("up", { title: service.title })} disabled={saving || index === 0} onClick={() => move(index, -1)} />
+                <IconButton icon={downIcon} label={t("down", { title: service.title })} disabled={saving || index === offer.services.length - 1} onClick={() => move(index, 1)} />
               </li>
             ))}
-          </ul>
+          </Card>
         )}
         {offer.places.length === 0 ? <p className="px-1 text-small text-fg-secondary">{t("placeFirst")}</p> : null}
         <Button
@@ -182,8 +181,8 @@ export function ServicesPane() {
           {t("places.title")}
         </Heading>
         {offer.places.length > 0 ? (
-          // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it
-          <ul role="list" className="overflow-hidden rounded-lg border border-line bg-surface">
+          // role="list": Safari (VoiceOver) drops the list semantics without it
+          <Card as="ul" size="none" role="list" className="overflow-hidden">
             {offer.places.map((place) => (
               <li key={place.id} className="border-line not-first:border-t" data-place={place.label}>
                 <button
@@ -207,9 +206,9 @@ export function ServicesPane() {
                 </button>
               </li>
             ))}
-          </ul>
+          </Card>
         ) : (
-          <p className="rounded-lg border border-line bg-surface p-4 text-small text-fg-secondary">{t("places.none")}</p>
+          <Card as="p" size="sm" className="text-small text-fg-secondary">{t("places.none")}</Card>
         )}
         <Button variant="secondary" icon={icons.add} className="justify-self-start" disabled={offer.places.length >= MAX_PLACES} onClick={() => setEditing({ kind: "place", id: null })}>
           {t("places.add")}

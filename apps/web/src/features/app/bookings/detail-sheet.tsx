@@ -1,7 +1,6 @@
 "use client";
 
-import { Badge, Banner, Button, cn, ConfirmDialog, Icon, icons, Sheet, Skeleton, toast } from "@linkyo/ui";
-import { UserX } from "lucide-react";
+import { Badge, Banner, Button, cn, ConfirmDialog, Icon, icons, personOffIcon, Sheet, Skeleton, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
@@ -438,7 +437,7 @@ function DetailBody({
         {fresh ? <FreshChip /> : null}
         {detail.noShows > 0 ? (
           <Badge tone="danger" size="sm">
-            <Icon icon={UserX} size="xs" />
+            <Icon icon={personOffIcon} size="xs" />
             {t("detail.noShows", { count: detail.noShows })}
           </Badge>
         ) : null}
@@ -532,7 +531,7 @@ function DetailBody({
           </Button>
         ) : null}
         {canNoShow && detail.status !== "no_show" ? (
-          <Button size="md" variant="secondary" icon={UserX} loading={busy === "noShow"} onClick={() => onDialog("noShow")}>
+          <Button size="md" variant="secondary" icon={personOffIcon} loading={busy === "noShow"} onClick={() => onDialog("noShow")}>
             {t("actions.noShow")}
           </Button>
         ) : null}
