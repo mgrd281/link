@@ -7,7 +7,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 
-import { DateTimes, type DateTimesProps, type DateTimesWords, type StripDay } from "./date-times";
+import { DateTimes, onDay, type DateTimesProps, type DateTimesWords, type StripDay } from "./date-times";
 
 const plural = { one: "", other: "" };
 const words = new Proxy({} as DateTimesWords, { get: (_, key) => (key === "dayOpen" ? plural : String(key)) });
@@ -45,4 +45,10 @@ it("the times' form lets the browser put no tick back, and none is drawn", () =>
   expect(form).toMatch(/ autocomplete="off"/i);
   expect(html.match(/<input[^>]*name="start"[^>]*>/g)).toHaveLength(3);
   expect(html).not.toMatch(/<input[^>]*checked=/);
+});
+
+it("writes an address for another day and leaves the rest of the choice as it is", () => {
+  expect(onDay("/mila/termin?service=a&place=b&day=2027-01-05&tz=visitor", "2027-01-07")).toBe("/mila/termin?service=a&place=b&day=2027-01-07&tz=visitor");
+  expect(onDay("https://linkyo.test/mila/termin?service=a", "2027-01-07")).toBe("https://linkyo.test/mila/termin?service=a&day=2027-01-07");
+  expect(onDay("/mila/termin", "2027-01-07")).toBe("/mila/termin?day=2027-01-07");
 });
