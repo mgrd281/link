@@ -1,14 +1,15 @@
-import { DAY, daysAgo, PLAN_PRICE, riskFlags, SUBSCRIPTION_STATUSES, type Customer, type SubscriptionStatus } from "./model";
+import { DAY, daysAgo, PLAN_PRICE, riskFlags, SUBSCRIPTION_STATUSES, TRIAL_DAYS, type Customer, type SubscriptionStatus } from "./model";
 import type { BlockedIp } from "./overrides";
 import { customerOf, fieldsOf, listOf, numberOf, textOf } from "./pages";
 import { cohorts, funnel, kpis, lastDevice, mrrByMonth, shares, signupsPerDay, visitedCount, type DayCount, type Kpis, type Share } from "./stats";
-import { kpiTrends, revenueThisMonth, trend, type KpiTrends, type OrderMoney, type Trend } from "./trends";
+import { kpiTrends, revenueThisMonth, trend, type KpiTrends, type Trend } from "./trends";
 
 /**
  * The figures of Overview, Subscriptions and Analytics in one shape, two ways to it: counted here from every customer
  * (the demo, and a database without 20261230100000_console_reads.sql), or read from the database's own count
  * (`admin_overview`, `admin_analytics`), which follows the rules of stats.ts and trends.ts. The database says how many
- * pay; what that is in money is worked out here, from the one price list. Pure.
+ * pay; what that is in money is worked out here, from the one price list. Pure, and not part of a screen: queries.ts
+ * fetches it when it asks.
  */
 
 export interface Figures {
@@ -53,8 +54,6 @@ export interface AnalyticsFigures {
   visited: number;
 }
 
-/** How soon a trial ends to be listed under "Braucht Aufmerksamkeit" (the database: 72 hours). */
-export const TRIAL_DAYS = 3;
 const NEWEST = 5;
 const WEEKS = 12;
 const COHORTS = 8;
@@ -192,14 +191,4 @@ export function analyticsFrom(answer: unknown): AnalyticsFigures {
     clicks: numberOf(views.clicks),
     visited: numberOf(views.visited),
   };
-}
-
-/**
- * "Umsatz diesen Monat": the paid Pro invoices with the page-service orders, whose money is read apart
- * (orders/money.ts). The same sum as `revenueThisMonth` over every customer.
- */
-export function revenueFrom(figures: Pick<Figures, "invoiceMonths" | "invoicesBefore">, orders: readonly OrderMoney[], now: number): Trend {
-  const { invoiceMonths, invoicesBefore } = figures;
-  const sold = revenueThisMonth([], orders, now, invoiceMonths.length);
-  return trend((invoiceMonths.at(-1) ?? 0) + sold.value, invoicesBefore + sold.previous, invoiceMonths.map((cents, index) => cents + (sold.series[index] ?? 0)));
 }

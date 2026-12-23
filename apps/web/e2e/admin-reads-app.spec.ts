@@ -356,6 +356,30 @@ test.describe("the console asks for what it shows", () => {
     expect(made).toBe(0);
   });
 
+  test("the part of the console that reads the answers could not be fetched: the list says so, and is there after \"Neu laden\"", async ({ page, context, baseURL }) => {
+    const team = await open(page, context, baseURL);
+    let away = true;
+    let stopped = 0;
+    await page.route("**/_next/static/chunks/*.js", async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      if (away && body.includes("console: an answer that cannot be read")) {
+        stopped += 1;
+        return route.abort();
+      }
+      return route.fulfill({ response, body });
+    });
+    await page.goto("/de/admin/customers");
+    await expect(failure(page)).toContainText(de.app.crash.title);
+    expect(stopped).toBeGreaterThan(0);
+    await expect(people(page)).toHaveCount(0);
+    away = false;
+    await again(page).click();
+    await expect(people(page).getByRole("listitem")).toHaveCount(25);
+    await expect(failure(page)).toHaveCount(0);
+    expect(team.of("admin_customers")).toEqual([]);
+  });
+
   test("a range that cannot be read is said, and the one before is one press away", async ({ page, context, baseURL }, info) => {
     const team = await open(page, context, baseURL);
     await page.goto("/de/admin");

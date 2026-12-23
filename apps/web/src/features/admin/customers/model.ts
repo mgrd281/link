@@ -19,6 +19,15 @@ export const PLAN_PRICE: Record<Plan, number> = { free: 0, pro: PRICES["pro-mont
 
 export const SUBSCRIPTION_STATUSES = ["active", "trialing", "past_due", "canceled"] as const;
 export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
+/** How soon a trial ends to be listed under "Braucht Aufmerksamkeit" (the database: 72 hours). */
+export const TRIAL_DAYS = 3;
+
+/** What the list can be filtered by; "device" is a customer of the demo: an account made in this browser. */
+export const STATUSES = [...SUBSCRIPTION_STATUSES, "suspended", "device"] as const;
+export type Status = (typeof STATUSES)[number];
+/** The orders of the list. */
+export const SORTS = ["newest", "lastSeen", "revenue", "views"] as const;
+export type Sort = (typeof SORTS)[number];
 
 export type AccountStatus = "active" | "suspended";
 

@@ -6,34 +6,20 @@ import { useReferralQueue } from "@/features/referrals/team";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
-import { useSettled } from "../activity/use-activity";
 import { PAGE_SIZE } from "../format";
-import { FORBIDDEN, useLiveTeam } from "../live";
+import { FORBIDDEN, liveStore, useLiveTeam, withTeam } from "../live";
 import { mfaRefusal } from "../mfa/answers";
+import { useSettled } from "../settled";
 import type { Role } from "../types";
 
 import { closedDevices, useCustomers } from "./data";
-import { analyticsFrom, analyticsOf, figuresFrom, figuresOf, type AnalyticsFigures, type Figures } from "./figures";
+import type * as FigureRules from "./figures";
+import type { AnalyticsFigures, Figures } from "./figures";
 import { withRewards, type Customer } from "./model";
 import type { BlockedIp } from "./overrides";
-import {
-  customerOf,
-  customersFound,
-  customersPage,
-  customersPageFrom,
-  customersSorted,
-  fieldsOf,
-  listOf,
-  momentOf,
-  signInsPage,
-  signInsPageFrom,
-  textOf,
-  type CustomerQuery,
-  type CustomersPage,
-  type LogPane,
-  type SignInsPage,
-} from "./pages";
-import { askConsole, drawn, listMode, liveQuestions, refused, type Before } from "./questions";
+import type * as PageRules from "./pages";
+import type { CustomerQuery, CustomersPage, KnownCustomer, LogPane, SignInsPage } from "./pages";
+import { askConsole, drawn, listMode, liveQuestions, refused, type Answer, type Before } from "./questions";
 
 /**
  * What the console's screens show of the customers, each screen what it needs. Real accounts ask the database for it
@@ -64,9 +50,6 @@ export interface Shown<T> {
 
 /** Whether the rewards of the invite program are known: they are read apart from the customers and may fail alone. */
 export type Rewards = "loading" | "ready" | "error";
-
-/** A customer as Bookings needs them: who, and the address of their page. */
-export type KnownCustomer = Pick<Customer, "id" | "name" | "username" | "status">;
 
 // ── The two ways ────────────────────────────────────────────────────────────────────────────────
 
@@ -114,11 +97,39 @@ function useAsked<Q extends Asking, T>(questions: Questions<Q, T>, wish: Omit<Q,
   return { ready, failed, busy, now: value?.now ?? 0, value: value?.value ?? null, viewsMeasured: value?.viewsMeasured ?? false, viewsFailed: false, withheld: never };
 }
 
+// ── The rules behind an answer ──────────────────────────────────────────────────────────────────
+
+/*
+ * pages.ts and figures.ts read an answer, or count the same from every customer. They are fetched beside the first
+ * question, not with the screen: what the console loads first is no more than the way to ask.
+ */
+const pageRules = () => import("./pages");
+const figureRules = () => import("./figures");
+
+type Counting = typeof PageRules & typeof FigureRules;
+const counting = liveStore<Answer<Counting>>({ value: null, failed: false }, async (shown) => {
+  if (shown.value) return shown;
+  try {
+    const [pages, figures] = await Promise.all([pageRules(), figureRules()]);
+    return { value: { ...pages, ...figures }, failed: false };
+  } catch {
+    return { value: null, failed: true };
+  }
+});
+// "Neu laden" fetches them again where that failed; there is nothing to forget about anybody.
+withTeam({ refresh: () => (counting.get().failed ? counting.refresh() : Promise.resolve()), forget: () => undefined });
+
+const nothing = () => () => undefined;
+/** What counts from every customer; fetched only where the screens do (`listed`). */
+const useCounting = (listed: boolean): Answer<Counting> => useSyncExternalStore(listed ? counting.subscribe : nothing, counting.get, counting.initial);
+
 type Everybody = ReturnType<typeof useCustomers>;
 
-/** The same from every customer; nothing is counted before they are there. */
-function useCounted<T>({ ready, failed, now, viewsMeasured, viewsFailed, withheld }: Everybody, value: T | null): Shown<T> {
-  return { ready, failed, busy: false, now, value: ready ? value : null, viewsMeasured, viewsFailed, withheld };
+/** The same from every customer; nothing is there before they are, and what counts them (null: nothing to count). */
+function useCounted<T>(all: Everybody, rules: Answer<Counting> | null, value: T | null): Shown<T> {
+  const { now, viewsMeasured, viewsFailed, withheld } = all;
+  const ready = all.ready && rules?.value !== null;
+  return { ready, failed: all.failed || rules?.failed === true, busy: false, now, value: ready ? value : null, viewsMeasured, viewsFailed, withheld };
 }
 
 // ── The list, a page at a time ──────────────────────────────────────────────────────────────────
@@ -131,7 +142,7 @@ const SEARCH_LENGTH = 80;
 const wanted = ({ search, plans, statuses, country, sort }: Listed) => ({ search_text: search, plans: [...plans], statuses: [...statuses], place: country, sort, size: PAGE_SIZE });
 
 const lists = liveQuestions(async ({ account: _account, page, ...query }: ListQuestion): Promise<Read<CustomersPage>> => {
-  const answer = await askConsole("admin_customers_page", { ...wanted(query), page });
+  const [answer, { customersPageFrom, fieldsOf, momentOf }] = await Promise.all([askConsole("admin_customers_page", { ...wanted(query), page }), pageRules()]);
   return { now: momentOf(answer), viewsMeasured: fieldsOf(answer).viewsMeasured === true, value: customersPageFrom(answer) };
 });
 
@@ -149,7 +160,8 @@ export function useCustomersPage(query: CustomerQuery): Shown<CustomersPage> & {
   if (!typing && rested !== wish) setRested(wish);
   const asked = useAsked(lists, listed ? null : (JSON.parse(typing ? rested : wish) as CustomerQuery));
   const same = useSame(query);
-  const counted = useCounted(all, useMemo(() => customersPage(all.customers, same, all.now), [all.customers, all.now, same]));
+  const rules = useCounting(listed);
+  const counted = useCounted(all, rules, useMemo(() => rules.value?.customersPage(all.customers, same, all.now) ?? null, [rules, all.customers, all.now, same]));
   const { queue, status: rewards } = useReferralQueue();
   const { value, busy, ...shown } = listed ? counted : asked;
   return {
@@ -180,8 +192,9 @@ export function useCustomersExport(): (query: Listed) => Promise<CustomersExport
   const listed = useListed();
   const all = useCustomers(listed);
   return async (query) => {
-    if (listed) return all.ready && !all.failed ? { rows: customersSorted(customersFound(all.customers, query), query.sort, all.now), now: all.now, viewsMeasured: all.viewsMeasured } : null;
     try {
+      const { customerOf, customersFound, customersSorted, fieldsOf, listOf, momentOf } = await pageRules();
+      if (listed) return all.ready && !all.failed ? { rows: customersSorted(customersFound(all.customers, query), query.sort, all.now), now: all.now, viewsMeasured: all.viewsMeasured } : null;
       const rows: Customer[] = [];
       for (let after = BEFORE_ALL; ; ) {
         const answer = await askConsole("admin_customers_page", { ...wanted({ ...query, search: query.search.trim().slice(0, SEARCH_LENGTH) }), size: EXPORT_ROWS, after });
@@ -210,7 +223,7 @@ type PersonQuestion = Asking & { id: string };
 const ID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
 const people = liveQuestions(async ({ id }: PersonQuestion): Promise<Read<Customer | "none">> => {
-  const answer = await askConsole("admin_customer", { target: id });
+  const [answer, { customerOf, fieldsOf, momentOf }] = await Promise.all([askConsole("admin_customer", { target: id }), pageRules()]);
   const { customer, viewsMeasured } = fieldsOf(answer);
   return { now: momentOf(answer), viewsMeasured: viewsMeasured === true, value: customer === null ? "none" : customerOf(customer) };
 });
@@ -221,7 +234,7 @@ export function useCustomer(id: string): Shown<Customer | "none"> & { signedOut:
   const all = useCustomers(listed);
   const possible = ID.test(id);
   const asked = useAsked(people, listed || !possible ? null : { id }, false);
-  const counted = useCounted<Customer | "none">(all, all.customers.find((customer) => customer.id === id) ?? "none");
+  const counted = useCounted<Customer | "none">(all, null, all.customers.find((customer) => customer.id === id) ?? "none");
   const { queue, status: rewards } = useReferralQueue();
   const { value, ...shown } = listed ? counted : possible ? asked : { ...asked, ready: true, value: "none" as const };
   const customer = value === null || value === "none" ? null : value;
@@ -233,15 +246,13 @@ export function useCustomer(id: string): Shown<Customer | "none"> & { signedOut:
   };
 }
 
-const knownOf = (answer: unknown): KnownCustomer => {
-  const { id, name, username, status } = fieldsOf(answer);
-  return { id: textOf(id), name: textOf(name), username: textOf(username), status: textOf(status) as KnownCustomer["status"] };
-};
+/** Who has this id, or this page; "none" when nobody has. */
+async function lookUp(who: { target: string } | { page_name: string }): Promise<KnownCustomer | "none"> {
+  const [answer, { knownFrom }] = await Promise.all([askConsole("admin_customer_lookup", who), pageRules()]);
+  return answer === null ? "none" : knownFrom(answer);
+}
 
-const known = liveQuestions(async ({ id }: PersonQuestion): Promise<Read<KnownCustomer | "none">> => {
-  const answer = await askConsole("admin_customer_lookup", { target: id });
-  return { now: Date.now(), viewsMeasured: false, value: answer === null ? "none" : knownOf(answer) };
-});
+const known = liveQuestions(async ({ id }: PersonQuestion): Promise<Read<KnownCustomer | "none">> => ({ value: await lookUp({ target: id }), now: Date.now(), viewsMeasured: false }));
 
 /** Who a booking belongs to; null while it is not known, and when nobody has this id. `id` null asks nothing. */
 export function useKnownCustomer(id: string | null): { ready: boolean; failed: boolean; now: number; customer: KnownCustomer | null } {
@@ -273,8 +284,7 @@ export function useCustomerLookup(): (page: string) => Promise<KnownCustomer | "
   return async (page) => {
     if (!listed) {
       try {
-        const answer = await inTime(askConsole("admin_customer_lookup", { page_name: page }));
-        return answer === null ? "none" : knownOf(answer);
+        return await inTime(lookUp({ page_name: page }));
       } catch {
         // The function itself is missing: the list knows them too.
         if (!listMode.get()) return null;
@@ -290,7 +300,7 @@ export function useCustomerLookup(): (page: string) => Promise<KnownCustomer | "
 type FiguresQuestion = Asking & { range: number; months: number };
 
 const figures = liveQuestions(async ({ range, months }: FiguresQuestion): Promise<Read<Figures>> => {
-  const answer = await askConsole("admin_overview", { range_days: range, months });
+  const [answer, { fieldsOf, momentOf }, { figuresFrom }] = await Promise.all([askConsole("admin_overview", { range_days: range, months }), pageRules(), figureRules()]);
   return { now: momentOf(answer), viewsMeasured: fieldsOf(fieldsOf(answer).views).measured === true, value: figuresFrom(answer) };
 });
 
@@ -300,12 +310,17 @@ export function useFigures({ range, months }: { range: number; months: number })
   const all = useCustomers(listed);
   const asked = useAsked(figures, listed ? null : { range, months });
   const { ready, customers, blockedIps, now } = all;
-  const counted = useCounted(all, useMemo(() => (ready ? figuresOf(customers, blockedIps, now, range, months) : null), [ready, customers, blockedIps, now, range, months]));
+  const rules = useCounting(listed);
+  const counted = useCounted(
+    all,
+    rules,
+    useMemo(() => (ready && rules.value ? rules.value.figuresOf(customers, blockedIps, now, range, months) : null), [ready, rules, customers, blockedIps, now, range, months]),
+  );
   return listed ? counted : asked;
 }
 
 const analytics = liveQuestions(async (_question: Asking): Promise<Read<AnalyticsFigures>> => {
-  const answer = await askConsole("admin_analytics", {});
+  const [answer, { fieldsOf, momentOf }, { analyticsFrom }] = await Promise.all([askConsole("admin_analytics", {}), pageRules(), figureRules()]);
   return { now: momentOf(answer), viewsMeasured: fieldsOf(fieldsOf(answer).views).measured === true, value: analyticsFrom(answer) };
 });
 
@@ -315,7 +330,8 @@ export function useAnalytics(): Shown<AnalyticsFigures> {
   const all = useCustomers(listed);
   const asked = useAsked(analytics, listed ? null : {});
   const { ready, customers, now } = all;
-  const counted = useCounted(all, useMemo(() => (ready ? analyticsOf(customers, now) : null), [ready, customers, now]));
+  const rules = useCounting(listed);
+  const counted = useCounted(all, rules, useMemo(() => (ready && rules.value ? rules.value.analyticsOf(customers, now) : null), [ready, rules, customers, now]));
   return listed ? counted : asked;
 }
 
@@ -324,7 +340,7 @@ export function useAnalytics(): Shown<AnalyticsFigures> {
 type LogQuestion = Asking & { pane: LogPane; page: number };
 
 const log = liveQuestions(async ({ pane, page }: LogQuestion): Promise<Read<SignInsPage>> => {
-  const answer = await askConsole("admin_sign_ins_page", { pane, page, size: PAGE_SIZE });
+  const [answer, { momentOf, signInsPageFrom }] = await Promise.all([askConsole("admin_sign_ins_page", { pane, page, size: PAGE_SIZE }), pageRules()]);
   return { now: momentOf(answer), viewsMeasured: false, value: signInsPageFrom(answer) };
 });
 
@@ -334,12 +350,17 @@ export function useSignInsPage({ pane, page }: { pane: LogPane; page: number }):
   const all = useCustomers(listed);
   const asked = useAsked(log, listed ? null : { pane, page });
   const { ready, customers, blockedIps, now } = all;
-  const counted = useCounted(all, useMemo(() => (ready ? signInsPage(customers, blockedIps, { pane, page }, now) : null), [ready, customers, blockedIps, pane, page, now]));
+  const rules = useCounting(listed);
+  const counted = useCounted(
+    all,
+    rules,
+    useMemo(() => (ready && rules.value ? rules.value.signInsPage(customers, blockedIps, { pane, page }, now) : null), [ready, rules, customers, blockedIps, pane, page, now]),
+  );
   return listed ? counted : asked;
 }
 
 const blocked = liveQuestions(async (_question: Asking): Promise<Read<BlockedIp[]>> => {
-  const { data, error } = await browserSupabase().rpc("admin_blocked_ips");
+  const [{ data, error }, { fieldsOf, listOf, textOf }] = await Promise.all([browserSupabase().rpc("admin_blocked_ips"), pageRules()]);
   const read = (value: unknown): Read<BlockedIp[]> => ({ now: Date.now(), viewsMeasured: false, value: listOf(value, (row) => (textOf(fieldsOf(row).ip), row as BlockedIp)) });
   // Not for this role: an answer, and nothing is shown of it.
   if (error?.code === FORBIDDEN && mfaRefusal(error) === null) return read([]);

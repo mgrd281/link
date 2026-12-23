@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CustomerQuery } from "./pages";
 
@@ -70,6 +70,10 @@ async function given<T>(use: (queries: Queries) => T): Promise<T> {
 
 const QUERY: Omit<CustomerQuery, "page"> = { search: "  Kundin ", plans: ["free"], statuses: [], country: "DE", sort: "newest" };
 
+// The first import compiles the console's modules, which takes longer than a case may on a busy machine.
+beforeAll(async () => {
+  await loaded();
+}, 60_000);
 beforeEach(() => {
   db.calls = [];
   db.reply = () => fine(null);

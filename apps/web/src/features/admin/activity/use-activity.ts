@@ -6,6 +6,7 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { useRevision } from "../revision";
 import { useAdmin } from "../session";
+import { useSettled } from "../settled";
 import { useAdminDb } from "../store";
 import { readableActivity, type ActivityEvent, type Member, type Permission } from "../types";
 import { ACTIVITY_GROUPS, matches, picks, searchText, type ActivityQuery } from "./groups";
@@ -127,23 +128,6 @@ export interface Activity extends ActivityState {
 export interface ActivityWish extends Omit<ActivityQuery, "actors"> {
   /** Entries on a page. With `partial`, or with entries of this browser between them, more may be shown. */
   rows?: number;
-}
-
-/** How long after the last key the database is asked. */
-const SEARCH_WAIT = 300;
-
-export function useSettled(value: string): string {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    if (value === settled) return;
-    const timer = setTimeout(() => {
-      setSettled(value);
-    }, SEARCH_WAIT);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [value, settled]);
-  return settled;
 }
 
 function useLiveActivity({ kinds, search, about, rows = PAGE_ROWS }: ActivityWish): Activity {

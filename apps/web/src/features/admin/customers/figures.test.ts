@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { analyticsFrom, analyticsOf, figuresFrom, figuresOf, revenueFrom } from "./figures";
+import { analyticsFrom, analyticsOf, figuresFrom, figuresOf } from "./figures";
 import { PLAN_PRICE } from "./model";
 import { sampleCustomers } from "./sample";
 import { foldShares } from "./stats";
-import { revenueThisMonth } from "./trends";
+import { revenueFrom, revenueThisMonth } from "./trends";
 
 /*
  * The figures counted here, and the same read from the database. What is expected of the sample customers was written

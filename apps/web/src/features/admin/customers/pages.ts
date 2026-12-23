@@ -2,21 +2,14 @@ import type { LoginEvent } from "@/features/account/types";
 
 import { PAGE_SIZE } from "../format";
 
-import { daysAgo, monthlyRevenue, riskFlags, SUBSCRIPTION_STATUSES, type Customer, type Plan, type RiskFlag } from "./model";
+import { daysAgo, monthlyRevenue, riskFlags, type Customer, type Plan, type RiskFlag, type Sort, type Status } from "./model";
 import type { BlockedIp } from "./overrides";
 
 /**
  * One page of the customers and of the sign-in log, two ways to it: counted here from every customer (the demo, and a
  * database without 20261230100000_console_reads.sql), or read from the database's answer, which follows the same rules
- * (`admin_customers_page`, `admin_sign_ins_page`). Pure.
+ * (`admin_customers_page`, `admin_sign_ins_page`). Pure, and not part of a screen: queries.ts fetches it when it asks.
  */
-
-/** "device" is a customer of the demo: an account made in this browser. */
-export const STATUSES = [...SUBSCRIPTION_STATUSES, "suspended", "device"] as const;
-export type Status = (typeof STATUSES)[number];
-/** The orders of the list; "started" (the newest plan first) is the subscriptions' own. */
-export const SORTS = ["newest", "lastSeen", "revenue", "views"] as const;
-export type Sort = (typeof SORTS)[number];
 
 export interface CustomerQuery {
   search: string;
@@ -25,6 +18,7 @@ export interface CustomerQuery {
   statuses: readonly Status[];
   /** "" for every country. */
   country: string;
+  /** "started" (the newest plan first) is the subscriptions' own. */
   sort: Sort | "started";
   page: number;
 }
@@ -38,6 +32,9 @@ export interface CustomersPage {
   /** The countries of all customers, whatever the filters. */
   countries: string[];
 }
+
+/** A customer as Bookings needs them: who, and the address of their page. */
+export type KnownCustomer = Pick<Customer, "id" | "name" | "username" | "status">;
 
 export type LogPane = "all" | "failed" | "risky";
 
@@ -168,6 +165,12 @@ export function customerOf(row: unknown): Customer {
   numberOf(fieldsOf(usage).views30);
   if (!Array.isArray(logins) || !Array.isArray(notes)) throw unreadable();
   return { ...(row as Omit<Customer, "source">), source: "live" };
+}
+
+/** `admin_customer_lookup`: who has this page or this id. */
+export function knownFrom(answer: unknown): KnownCustomer {
+  const { id, name, username, status } = fieldsOf(answer);
+  return { id: textOf(id), name: textOf(name), username: textOf(username), status: textOf(status) as KnownCustomer["status"] };
 }
 
 /** `admin_customers_page` without `after`. */
