@@ -164,7 +164,8 @@ export function parsePage(raw: unknown): Page | null {
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
-const MODES = new Set(["light", "dark", "vivid"]);
+// "auto": light, and dark for a visitor in dark mode (./auto-mode.ts).
+const MODES = new Set(["light", "dark", "vivid", "auto"]);
 const BACKGROUNDS = new Set(["solid", "gradient", "image", "video"]);
 const known = <T extends string>(list: readonly T[], value: unknown): T | undefined =>
   typeof value === "string" && (list as readonly string[]).includes(value) ? (value as T) : undefined;

@@ -1,11 +1,12 @@
 import { hasAiContent } from "@linkyo/blocks";
 import { hasImage } from "@linkyo/blocks/rules";
-import { colorSchemeOf, resolveCreatorTheme } from "@linkyo/tokens/creator";
+import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
 import { preloadCreatorFaces } from "@/creator-font-preload";
+import { autoDark, schemeOf } from "@/features/creator/auto-mode";
 import { CreatorLegal, hasCreatorLegal } from "@/features/creator/creator-legal";
 import { desktopQrFit, desktopQrShown } from "@/features/creator/desktop-qr";
 import { DesktopQrBox } from "@/features/creator/desktop-qr-box";
@@ -72,9 +73,11 @@ export async function generateViewport({ params }: Props): Promise<Viewport> {
   const found = await loadPublicPage(username);
   const base: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
   if (!found) return base;
-  const theme = resolveCreatorTheme(found.theme, { rtlScript: found.page.profile.locale === "ar" });
+  const options = { rtlScript: found.page.profile.locale === "ar" };
+  const theme = resolveCreatorTheme(found.theme, options);
+  const dark = autoDark(found.theme, options);
   // The page's color, or on phones and tablets the bleed hero's own (features/directions/poster/browser-top.ts).
-  return { ...base, themeColor: browserThemeColor(found.page.profile, theme), colorScheme: colorSchemeOf(theme.palette.mode) };
+  return { ...base, themeColor: browserThemeColor(found.page.profile, theme, dark), colorScheme: schemeOf(theme, dark) };
 }
 
 /**
@@ -91,12 +94,14 @@ export default async function CreatorRoute({ params }: Props) {
   const theme = resolveCreatorTheme(found.theme, { rtlScript: locale === "ar" });
   // The name is set in the display face: it comes next to the CSS. No other face is hinted (creator-font-preload.ts).
   preloadCreatorFaces(theme, { only: "display" });
+  // Its dark twin, when the owner switched "dark in dark mode" on: one CSS rule beside the light page (auto-mode.ts).
+  const dark = autoDark(found.theme, { rtlScript: locale === "ar" });
   const site = siteUrl().origin;
   // Paused by its owner: the name, the photo and one calm sentence (no block, no counter, noindex above).
   if (found.paused) {
     return (
       <>
-        <style>{rootBackground(page.profile, theme)}</style>
+        <style>{rootBackground(page.profile, theme, dark)}</style>
         <PausedPage page={page} theme={theme} privacyHref={`${site}/${locale}/datenschutz#creator-pages`} />
       </>
     );
@@ -119,7 +124,7 @@ export default async function CreatorRoute({ params }: Props) {
   const kit = await kitFooterLink({ page, base: `/${name}`, locale });
   return (
     <>
-      <style>{rootBackground(page.profile, theme)}</style>
+      <style>{rootBackground(page.profile, theme, dark)}</style>
       <PosterRenderer
         page={page}
         theme={theme}
