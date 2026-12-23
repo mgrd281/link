@@ -231,6 +231,12 @@ test.describe("team money through Stripe @real", () => {
   test("an admin's CSV export is logged, and a formula stays text @real", async ({ page }) => {
     const owner = await customer("money-csv", "=SUM(1,2)");
     const admin = await createTeamMember("money-csv-admin", "admin");
+    const client = await teamClientAs(admin);
+    const viewsMeasured = async () => {
+      const stats = await client.rpc("admin_page_stats", { days: 30 });
+      return measured(stats.error ? null : parseConsoleStats(stats.data));
+    };
+    const before = await viewsMeasured();
     await signInTeam(page, admin, "/de/admin/customers");
     await page.waitForURL(/\/de\/admin\/customers$/);
     await page.getByLabel("Suchen").fill(owner.username);
@@ -242,10 +248,9 @@ test.describe("team money through Stripe @real", () => {
     expect(csv.split("\n")).toHaveLength(2);
     expect(csv).toContain(`"'=SUM(1,2)","${owner.email}","${owner.username}"`);
     // Views and clicks are columns only while the console measures them (anything counted by the
-    // cookie-free statistics, ADR 0081); before that they are left out, never written as 0.
-    const stats = await (await teamClientAs(admin)).rpc("admin_page_stats", { days: 30 });
-    const viewsMeasured = measured(stats.error ? null : parseConsoleStats(stats.data));
-    expect(csv.split("\n")[0]?.includes("views_30d")).toBe(viewsMeasured);
+    // cookie-free statistics, ADR 0081); before that they are left out, never written as 0. On a fresh database the first
+    // view may be counted while this runs, by a spec beside it: then either is right.
+    expect([before, await viewsMeasured()]).toContain(csv.split("\n")[0]?.includes("views_30d"));
     const { data: log } = await service().from("audit_log").select("actor, target, details").eq("action", "customer.export").eq("actor", admin.email);
     expect(log).toEqual([{ actor: admin.email, target: "1", details: { rows: 1 } }]);
   });
