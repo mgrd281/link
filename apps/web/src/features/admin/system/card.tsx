@@ -1,7 +1,6 @@
 "use client";
 
 import { Badge, Button, ChartTable, cn, Icon, IconButton, icons, Skeleton } from "@linkyo/ui";
-import type { LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState, type ReactNode } from "react";
 
@@ -11,17 +10,10 @@ import { LoadFailed } from "@/features/admin/orders/load";
 import { Panel } from "@/features/app/screen";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
+import { LevelWord, LOOK, Rows } from "./look";
 import { useSystem, type SystemReading } from "./read";
 import { SETUP_IDS, type Heartbeat, type Judged, type Level, type MailCounts, type Problem, type SystemDatabase } from "./state";
 
-/** Each level's glyph and tint. The word always stands beside it: colour is never the only sign. */
-const LOOK: Record<Level, { icon: LucideIcon; tint: string; tile: string }> = {
-  ok: { icon: icons.success, tint: "text-success-strong", tile: "bg-canvas-muted" },
-  look: { icon: icons.warning, tint: "text-warning-strong", tile: "bg-warning-subtle" },
-  act: { icon: icons.error, tint: "text-danger-strong", tile: "bg-danger-subtle" },
-  idle: { icon: icons.unchanged, tint: "text-fg-secondary", tile: "bg-canvas-muted" },
-  unknown: { icon: icons.help, tint: "text-fg-secondary", tile: "bg-canvas-muted" },
-};
 const TONE = { ok: "success", look: "warning", act: "danger" } as const;
 /** A small button whose words wrap instead of leaving a narrow screen or large text (as the media kit's `FIX_BUTTON`). */
 const WRAPPING_BUTTON = "h-auto min-h-control-sm max-w-full justify-self-start py-1 text-start whitespace-normal";
@@ -37,16 +29,6 @@ const jobName = (t: Words, job: string) => (t.has(`jobs.${job}`) ? t(`jobs.${job
 const summaryOf = (t: Words, { level, problems }: Judged) => t(`summary.${level}`, { count: problems.filter((problem) => problem.level === level).length });
 /** "14:32", in the reader's own time zone. */
 const clock = (iso: string, locale: string) => new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(new Date(iso));
-
-function LevelWord({ level, children }: { level: Level; children: ReactNode }) {
-  return (
-    // The word gives the line its baseline, not the glyph: it then sits level with the label beside it.
-    <span className="inline-flex max-w-full items-baseline gap-1">
-      <Icon icon={LOOK[level].icon} size="sm" className={cn("shrink-0 self-center", LOOK[level].tint)} />
-      <span className="min-w-0 break-words">{children}</span>
-    </span>
-  );
-}
 
 function Tile({ check, level, label, value }: { check: string; level: Level; label: ReactNode; value: string }) {
   const t = useWords();
@@ -155,20 +137,6 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 /** The kit's table in a column no wider than the card: on a phone it scrolls inside its frame, never the page. */
 const WITHIN = "min-w-0 grid-cols-1";
-
-/** Label and value on one line each; where both do not fit (large text), the value goes below, still at the end. */
-function Rows({ rows }: { rows: readonly { key: string; label: ReactNode; value: ReactNode }[] }) {
-  return (
-    <dl className="grid grid-cols-1 gap-x-8 lg:grid-cols-2">
-      {rows.map(({ key, label, value }) => (
-        <div key={key} className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line py-2 text-small">
-          <dt className="min-w-0 break-words text-fg-secondary">{label}</dt>
-          <dd className="ms-auto max-w-full text-end tabular-nums">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 const JOBS = [
   ["bookings", "bookingsJob"],

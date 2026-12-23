@@ -50,8 +50,9 @@ function StepUpDialog({ factor }: { factor: string }) {
           return;
         }
         if (entry.busy) return;
+        const quiet = stepUpAsk.quiet();
         stepUpAsk.answer(false);
-        toast({ title: t("cancelled") });
+        if (!quiet) toast({ title: t("cancelled") });
       }}
       title={t("title")}
       description={t("lead")}

@@ -131,6 +131,51 @@ describe("askStepUp", () => {
   });
 });
 
+describe("a quiet question", () => {
+  /** What the dialog would be told while its question stands open. */
+  function listening() {
+    const heard: boolean[] = [];
+    stop = stepUpAsk.subscribe(() => {
+      if (stepUpAsk.get()) heard.push(stepUpAsk.quiet());
+    });
+    return heard;
+  }
+
+  it("tells the dialog to leave its own word out", async () => {
+    const heard = listening();
+    const run = answering(refused("stepUpRequired"), fine);
+    const asked = withStepUp(run, read, { quiet: true });
+    await vi.waitFor(() => expect(stepUpAsk.get()).toBe(true));
+    expect(heard).toEqual([true]);
+    expect(stepUpAsk.quiet()).toBe(true);
+    stepUpAsk.answer(false);
+    expect(await asked).toBe(STEP_UP_CANCELLED);
+    expect(stepUpAsk.quiet()).toBe(false);
+  });
+
+  it("is not what an action asks for by itself", async () => {
+    const heard = listening();
+    const asked = askStepUp();
+    expect(heard).toEqual([false]);
+    stepUpAsk.answer(true);
+    expect(await asked).toBe(true);
+  });
+
+  it("is quiet only while everybody who shares it wants that", async () => {
+    listening();
+    for (const [first, second, quiet] of [
+      [true, true, true],
+      [true, false, false],
+      [false, true, false],
+    ] as const) {
+      const asked = [askStepUp({ quiet: first }), askStepUp({ quiet: second })];
+      expect(stepUpAsk.quiet(), `${String(first)} and ${String(second)}`).toBe(quiet);
+      stepUpAsk.answer(false);
+      expect(await Promise.all(asked)).toEqual([false, false]);
+    }
+  });
+});
+
 describe("backToGate", () => {
   it("reads the member once for several refused reads", async () => {
     await Promise.all([backToGate(), backToGate(), backToGate()]);

@@ -1,5 +1,7 @@
 import type { PaymentsMode } from "@/lib/flags";
 
+import { fields, isCount, isFlag, isOneOf, isTime, isTimeOrNull, readAll, readCalendars, readFields, readHeartbeat } from "./fields";
+
 /**
  * The owner's System card (programme H3.3), the part without React and without a clock: what the route answers
  * (`readSystem`) and what it means (`judge`: red, amber, green or grey). Every age is `at` minus the time, the
@@ -160,39 +162,6 @@ export const LIMITS = {
 
 // ── Reading ─────────────────────────────────────────────────────────────────────────────────
 
-type Fields = Record<string, unknown>;
-const fields = (value: unknown): Fields | null => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Fields) : null);
-const isCount = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
-const isFlag = (value: unknown): value is boolean => typeof value === "boolean";
-const isTime = (value: unknown): value is string => typeof value === "string" && Number.isFinite(Date.parse(value));
-const isTimeOrNull = (value: unknown): value is string | null => value === null || isTime(value);
-const isOneOf = <T extends string>(known: readonly T[], value: unknown): value is T => known.some((entry) => entry === value);
-
-/** Every entry of a list, or null when one of them does not read: half a list would hide what is missing. */
-function readAll<T>(value: unknown, read: (entry: unknown) => T | null): T[] | null {
-  if (!Array.isArray(value)) return null;
-  const all = value.map(read);
-  return all.every((entry): entry is T & {} => entry !== null) ? all : null;
-}
-
-/** The named fields of `value` when `is` holds for each of them, else null; what else it carries is dropped. */
-function readFields<K extends string, V>(value: unknown, keys: readonly K[], is: (field: unknown) => field is V): Record<K, V> | null {
-  const from = fields(value);
-  if (from === null) return null;
-  const read = {} as Record<K, V>;
-  for (const key of keys) {
-    const field = from[key];
-    if (!is(field)) return null;
-    read[key] = field;
-  }
-  return read;
-}
-
-function readHeartbeat(value: unknown): Heartbeat | null {
-  const { job, lastRunAt, lastOkAt } = fields(value) ?? {};
-  return typeof job === "string" && isTimeOrNull(lastRunAt) && isTimeOrNull(lastOkAt) ? { job, lastRunAt, lastOkAt } : null;
-}
-
 const STATUSES = ["succeeded", "failed"] as const;
 function readCronJob(value: unknown): CronJob | null {
   const { job, schedule, active, lastRunAt, lastOkAt, lastStatus } = fields(value) ?? {};
@@ -220,7 +189,7 @@ function readDatabase(value: unknown): SystemDatabase | null {
     has,
     heartbeats: readAll(from.heartbeats, readHeartbeat),
     outbox: readOutbox(from.outbox),
-    calendars: readFields(from.calendars, ["connected", "stale", "broken", "brokenLately"], isCount),
+    calendars: readCalendars(from.calendars),
     clientErrors: readFields(from.clientErrors, ["sinceYesterday", "week"], isCount),
     cron: readAll(from.cron, readCronJob),
   };
@@ -272,8 +241,11 @@ const says = (level: "look" | "act", id: ProblemId, more: Omit<Problem, "id" | "
 /** `{ when }`, or nothing where there is no time to name. */
 const at = (when: string | null) => (when === null ? {} : { when });
 
+/** What the booking jobs' rules look at: the System card's answer and the bookings' own place both carry it. */
+type JobsSeen = Pick<SystemDatabase, "heartbeats" | "calendars">;
+
 /** The booking e-mails' job: 15 minutes, as the reminders' promise on the site. Never amber or red while bookings are off. */
-function checkJob(db: SystemDatabase, on: boolean, age: Age): Check {
+function checkJob(db: JobsSeen, on: boolean, age: Age): Check {
   if (on && db.heartbeats === null) return quiet("unknown");
   const beat = db.heartbeats?.find((entry) => entry.job === "bookings");
   if (age(beat?.lastOkAt) < LIMITS.bookingsJobMinutes) return quiet("ok");
@@ -284,7 +256,7 @@ function checkJob(db: SystemDatabase, on: boolean, age: Age): Check {
 }
 
 /** The daily comparison of the time zones' rules, server against database. */
-function checkParity(db: SystemDatabase, on: boolean, jobFresh: boolean, age: Age): Check {
+function checkParity(db: JobsSeen, on: boolean, jobFresh: boolean, age: Age): Check {
   const beat = db.heartbeats?.find((entry) => entry.job === "bookings-parity");
   if (beat === undefined || beat.lastRunAt === null) return on && jobFresh ? says("look", "parityNever") : quiet("idle");
   // Only the real job compares, not its rehearsal: with bookings off an old answer would never change again.
@@ -294,7 +266,7 @@ function checkParity(db: SystemDatabase, on: boolean, jobFresh: boolean, age: Ag
 }
 
 /** The job that reads the creators' calendars, then the calendars themselves when many went stale or broke at once. */
-function checkCalendars(db: SystemDatabase, on: boolean, age: Age): Check {
+function checkCalendars(db: JobsSeen, on: boolean, age: Age): Check {
   if (!on || db.heartbeats === null || db.calendars === null || db.calendars.connected === 0) return quiet("idle");
   const { connected, brokenLately } = db.calendars;
   const stale = db.calendars.stale + brokenLately;
@@ -417,10 +389,25 @@ function checkBookings(db: SystemDatabase, on: boolean, site: SystemSite, age: A
   };
 }
 
+/** Every age is measured against `at`, the answer's own clock. */
+const ageAt =
+  (now: number): Age =>
+  (time) =>
+    time === null || time === undefined ? Number.POSITIVE_INFINITY : (now - Date.parse(time)) / 60_000;
+
+/**
+ * The three booking jobs as Buchungen in the console shows them (features/admin/bookings): the card's own rules, so the
+ * two places never judge the same heartbeat or calendar differently. That place exists only while bookings are on.
+ */
+export function judgeBookingJobs(seen: { at: string } & JobsSeen): Record<"job" | "calendars" | "parity", Level> {
+  const age = ageAt(Date.parse(seen.at));
+  const job = checkJob(seen, true, age).level;
+  return { job, calendars: checkCalendars(seen, true, age).level, parity: checkParity(seen, true, job === "ok", age).level };
+}
+
 export function judge({ database, site }: SystemAnswer): Judged {
   const db = database === "missing" ? null : database;
-  const now = db === null ? 0 : Date.parse(db.at);
-  const age: Age = (time) => (time === null || time === undefined ? Number.POSITIVE_INFINITY : (now - Date.parse(time)) / 60_000);
+  const age = ageAt(db === null ? 0 : Date.parse(db.at));
   const on = site.bookings && db?.has.bookings === true;
 
   const bookings = db === null ? null : checkBookings(db, on, site, age);

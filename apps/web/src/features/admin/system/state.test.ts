@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { REMINDERS_HEARTBEAT_MINUTES } from "@/features/bookings/server/reminders";
 
-import { everyMinutes, judge, LIMITS, readSystem, type CronJob, type SystemAnswer, type SystemDatabase, type SystemSite } from "./state";
+import { everyMinutes, judge, judgeBookingJobs, LIMITS, readSystem, type CronJob, type SystemAnswer, type SystemDatabase, type SystemSite } from "./state";
 
 /**
  * The owner's System card (H3.3, contract 4.3 and 4.4): what is red, amber, green and grey, one change per case from a
@@ -535,5 +535,37 @@ describe("17. readSystem", () => {
 
   it("is no answer at all for anything else", () => {
     for (const json of [null, undefined, "missing", [], {}, { database: null, site: SITE }, { database: "old", site: SITE }]) expect(readSystem(json)).toBeNull();
+  });
+});
+
+describe("the booking jobs alone (judgeBookingJobs), as Buchungen in the console shows them", () => {
+  const cases: [name: string, change: Partial<SystemDatabase>, wanted: ReturnType<typeof judgeBookingJobs>][] = [
+    ["all three fresh", {}, { job: "ok", calendars: "ok", parity: "ok" }],
+    ["the e-mails' job stands still", { heartbeats: beats("bookings", ago(40), ago(40)) }, { job: "act", calendars: "ok", parity: "ok" }],
+    ["the e-mails' job runs and fails", { heartbeats: beats("bookings", ago(1), ago(40)) }, { job: "act", calendars: "ok", parity: "ok" }],
+    ["the e-mails' job never ran", { heartbeats: without("bookings") }, { job: "act", calendars: "ok", parity: "ok" }],
+    ["the calendars were read half an hour ago", { heartbeats: beats("booking-calendars", ago(31), ago(31)) }, { job: "ok", calendars: "look", parity: "ok" }],
+    ["the calendars were read an hour ago", { heartbeats: beats("booking-calendars", ago(60), ago(60)) }, { job: "ok", calendars: "act", parity: "ok" }],
+    ["the calendars were never read", { heartbeats: without("booking-calendars") }, { job: "ok", calendars: "act", parity: "ok" }],
+    ["nobody connected a calendar", { calendars: { connected: 0, stale: 0, broken: 0, brokenLately: 0 } }, { job: "ok", calendars: "idle", parity: "ok" }],
+    ["half of the calendars broke lately", { calendars: { connected: 6, stale: 1, broken: 2, brokenLately: 2 } }, { job: "ok", calendars: "look", parity: "ok" }],
+    ["the time zones differ", { heartbeats: beats("bookings-parity", ago(10), ago(1500)) }, { job: "ok", calendars: "ok", parity: "act" }],
+    ["the time zones were compared three days ago", { heartbeats: beats("bookings-parity", ago(72 * 60), ago(72 * 60)) }, { job: "ok", calendars: "ok", parity: "look" }],
+    ["the time zones were never compared", { heartbeats: without("bookings-parity") }, { job: "ok", calendars: "ok", parity: "look" }],
+    ["the heartbeats cannot be read", { heartbeats: null }, { job: "unknown", calendars: "idle", parity: "idle" }],
+  ];
+
+  it.each(cases)("%s: as wanted, and as the owner's card judges it", (_name, change, wanted) => {
+    const database = { ...DATABASE, ...change };
+    const own = judgeBookingJobs({ at: database.at, heartbeats: database.heartbeats, calendars: database.calendars });
+    expect(own).toEqual(wanted);
+
+    const card = judge(well(change));
+    expect(own.job).toBe(card.tiles.job);
+    const loud = (level: string) => (level === "look" || level === "act" ? level : "quiet");
+    const line = (ids: string) => card.problems.find((problem) => problem.id.startsWith(ids))?.level ?? "quiet";
+    expect(loud(own.calendars)).toBe(line("calendars"));
+    // The card leaves the comparison out while the job that makes it stands still: one cause, one line.
+    if (own.job !== "act") expect(loud(own.parity)).toBe(line("parity"));
   });
 });
