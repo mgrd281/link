@@ -74,6 +74,8 @@ the `linkyo-supabase` skill. Dashboard screens: `linkyo-creator-dashboard`. Cons
    capped at 30 views and 60 taps per visitor and day, upserts into `page_stats`.
 4. The owner: `GET /api/collect?days=7|30|90` (bearer) → `my_page_stats(from, to)` as them → `{ counting, from,
    to, since, days, previous, blocks, referrers, countries, devices }`.
+   A tap on the booking button a page gets by itself is counted under `booking-action`, which is no block of the page: Stats
+   and Home's week name it through `clickedLabel()` (`features/app/clicked-label.ts`), else it reads "Entfernter Block".
 5. The team: `admin_page_stats(30)` (`analytics.view`) → totals per day and per page → `views30`/`clicks30`.
 
 ## Add a metric or a dimension

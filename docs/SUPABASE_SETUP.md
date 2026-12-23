@@ -257,7 +257,7 @@ check fails stops the order.
 | 2 | `20261201100000_media_kit.sql` | `select prosrc like '%{profile,mediaKit}%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` |
 | 3 | `20261203100000_past_events.sql` ([ADR 0097](DECISIONS/0097-past-events.md)) | `select to_regprocedure('public.pages_due_refresh(timestamptz,timestamptz,text)') is not null;` |
 | 4 | `20261204100000_manual_publishing.sql` ([ADR 0098](DECISIONS/0098-manual-publishing.md)); it refuses to run before steps 1, 2 and 3 | `select to_regclass('public.site_releases') is not null;`, `select prosrc like '%shown_page(%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` and the same for `'public.pages_due_refresh(timestamptz,timestamptz,text)'::regprocedure` |
-| 5 | Vercel (Production): `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, then redeploy | the switch shows in Settings › Sichtbarkeit; `POST /api/account/publish` no longer answers 409 `unavailable` |
+| 5 | Vercel (Production): `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, then redeploy | the switch shows in Settings › Veröffentlichen; `POST /api/account/publish` no longer answers 409 `unavailable` |
 | 6 | `20261205100000_release_countdown.sql` ([ADR 0099](DECISIONS/0099-release-countdown.md)); it refuses to run before step 3 or on a server older than Postgres 16 (its guard uses `pg_input_is_valid`), and it follows step 4 in name order | Before it: `select current_setting('server_version_num')::int >= 160000;` (true). After it: `select to_regprocedure('public.release_turns_between(jsonb,timestamptz,timestamptz)') is not null;` and `select prosrc like '%release_turns_between(%' from pg_proc where oid = 'public.block_turns_between(jsonb,timestamptz,timestamptz)'::regprocedure;` |
 | 7 | `20261207100000_event_feeds.sql` ([ADR 0104](DECISIONS/0104-event-feeds.md)); it refuses to run before step 4 | `select to_regclass('public.event_feeds') is not null;`, `select to_regprocedure('public.public_event_feeds(text,integer)') is not null;` and `select to_regprocedure('public.event_feeds_claim(integer,integer)') is not null;`; `select count(*) = 1 from cron.job where jobname = 'linkyo-event-feeds-sweep';` |
 | 8 | Only once E7 is answered (the provider's terms, `SETUP_ACCOUNTS.md`) and step 7's checks are true: Vercel (Production, server only) `TICKETMASTER_API_KEY`, then redeploy. Never `TICKETMASTER_API_BASE` (tests only) and no `NEXT_PUBLIC_` variable | `GET /api/event-feeds` (signed in) answers `available: true`; the events sheet searches instead of saying "Bald"; `/datenschutz#ticketmaster` is there |
@@ -382,7 +382,7 @@ step with the founder's go-ahead:
 
 | Step | What | Read-only check |
 |---|---|---|
-| R1 | Vercel (Production): remove `NEXT_PUBLIC_MANUAL_PUBLISHING`, then redeploy. No account can switch on from then on | the switch is gone from Settings › Sichtbarkeit; `POST /api/account/publish` answers 409 `unavailable` |
+| R1 | Vercel (Production): remove `NEXT_PUBLIC_MANUAL_PUBLISHING`, then redeploy. No account can switch on from then on | the switch is gone from Settings › Veröffentlichen; `POST /api/account/publish` answers 409 `unavailable` |
 | R2 | At once after R1, through the Management API: `delete from public.site_releases;` Visitors see each working copy, changes that were still private included, within the one-minute cache window | `select count(*) = 0 from public.site_releases;` |
 
 The migration itself stays (its functions serve the working copy without a release). Turning the feature on again later

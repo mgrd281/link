@@ -1316,9 +1316,9 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
 - **Home:** NextStep (`features/app/home-screen.tsx`) gets one task "Buchungen einrichten" that opens the setup sheet
   and stays until bookings are on: no second checklist. The card "Nächste Buchungen" (today's and the next booking with
   Verschieben and Absagen, the number of open requests, a link to the place) shows only when a booking starts within 7
-  days or a request waits. **Until plan phase D5 lands, the order is:** ProposalCard > the prepared banner >
-  PublishPanel > "Nächste Buchungen" > NextStep. D5.1 replaces it with its one notice slot, in which a request that
-  lapses within 2 hours ranks after ProposalCard and before PublishPanel. Slice 6 asserts at 390×844 that NextStep's
+  days or a request waits. **The order since plan phase D5** ([0135](0135-one-notice-at-a-time.md)): one notice slot, in
+  which a request that lapses within 2 hours ranks after a proposal and before the prepared page and unpublished changes,
+  then NextStep, then "Nächste Buchungen" (directly under the slot on a page that is ready). Slice 6 asserts at 390×844 that NextStep's
   button stays above y = 400 with the card shown, so the card is compact (two rows and the link).
 - **Editor:** the booking block in the Add sheet (`add-search.ts`, `add-sheet.tsx`, keywords of §1), its sheet
   (heading, services, hours on or off), and the preview drawing it, and the derived action, as the page will (§7).
@@ -1327,7 +1327,8 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
 - **Motion:** none beyond what the dashboard already does; panes change as `features/app/tabs.tsx:20-26` fades them,
   and nothing is added under ADR 0061's rule that motion explains a change only (`0061-dashboard-restructure.md:126-132`).
 - **Performance:** every Buchungen screen is a lazy route chunk importing no first-load module; Home reads only
-  `my_bookings_state()`. `/app` first load grows by at most 0.6 KB; `/app/bookings` has its own budget (§24).
+  `my_bookings_state()`, and since [0135](0135-one-notice-at-a-time.md) (2026-12-23) also `my_bookings('requests')`, once per
+  state and only while that counts an open request (the notice about one that lapses within two hours). `/app` first load grows by at most 0.6 KB; `/app/bookings` has its own budget (§24).
 
 ### 15. Team console and moderation
 

@@ -513,6 +513,12 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
   notice and pause. `startEmptyDemo` starts an empty one (the welcome flow's bookings choice).
 - **Real** (`real-client.ts`): the account's own functions as the user; add, move, cancel, decide, resend and the
   notification address through `POST /api/bookings/owner`. `read.ts` reads every database answer field by field.
+- **Home and Stats (ADR 0135).** `home/booking-home.tsx` (lazy) gives Home its step, "Nächste Buchungen" (under an open step)
+  and, for the notice slot, the request that lapses within two hours: `lapsing.ts`, from `my_bookings('requests')`, read once per
+  state and only while the state counts a request. It reads the shared store (`live.ts`), so an answer given in Buchungen is on
+  Home at once. `stats-panel.tsx` (lazy, in Stats) sets `client.stats(from, to)` (`my_booking_stats`) beside the page's clicks on
+  "Termin buchen": counts, no percentage. "Nicht erschienen" is missing there, because that function counts it over all
+  bookings and the rest over visitors' bookings only.
 - **Cancel** goes through `cancel.ts` `cancelBooking` in both modes: one request per client and booking at a time, and
   a lost or refused answer settled by reading the booking. The owner route takes no key for a cancel (a body with one
   is 400): `booking_owner_cancel` answers `state` (409) for a booking no longer live and writes no second e-mail.

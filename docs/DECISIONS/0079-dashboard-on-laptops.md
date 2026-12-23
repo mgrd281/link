@@ -3,6 +3,10 @@
 **Status.** Accepted (Stage 2, WP2.4, 2026-11-24). It
 **supersedes the width rule of [ADR 0063](0063-two-level-sidebar.md)** ("with the panel open every
 screen keeps exactly its old width"); the rail, the fold and the panel's look stay as ADR 0063 says.
+Amended by [0135](0135-one-notice-at-a-time.md) (2026-12-23): decision 2 (Home stands in two columns from a container of 640 px,
+also on tablets), decision 3 (Design starts with two rows of looks, four or six across, and a button for the rest; from `md` the
+page stands beside the screen, without the small copy and the preview button) and decision 4 (Arbeiten's covers stand two across
+below 1200 px, because the page stands beside them).
 
 **Context.** On a laptop the creator dashboard looked like a stretched phone (audit D-10): at 1920 px
 the column was about 640 px wide beside 400 px of grey, the 184 px section panel held two anchors on
