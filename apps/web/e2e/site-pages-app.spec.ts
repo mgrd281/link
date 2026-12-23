@@ -197,6 +197,25 @@ test.describe("help", () => {
     await expect(page.locator('[data-help-article="app"]')).toBeHidden();
   });
 
+  // From the first paint on: until the page's script runs, the markup alone hides what only the website shows.
+  test("inside the iPhone app the prices never show, not even before the script runs", async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL: baseURL ?? "", javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto("/de/hilfe");
+    await expect(page.locator('[data-help-article="kosten"]')).toBeVisible();
+    await page.route("**/de/hilfe", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace("<html ", '<html data-app="ios" ') });
+    });
+    await page.goto("/de/hilfe");
+    await expect(page.locator("html")).toHaveAttribute("data-app", "ios");
+    for (const slug of ["kosten", "app"]) await expect(page.locator(`[data-help-article="${slug}"]`)).toBeHidden();
+    await expect(page.locator('[data-help-article="statistik"]')).toBeVisible();
+    // Links from other articles to them are gone as well, and so are the website's bars.
+    await expect(page.locator('a[href="#kosten"]:visible, header:visible, footer:visible')).toHaveCount(0);
+    await context.close();
+  });
+
   test("an address with an article's slug opens that article", async ({ page }) => {
     await page.goto("/de/hilfe#konto-loeschen");
     const article = page.locator('[data-help-article="konto-loeschen"]');
