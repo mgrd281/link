@@ -8431,7 +8431,8 @@
           "Tap “Sign up for free” and enter your email address. We send you a 6-digit code. Enter it or tap the link in the email, and your account is there.",
           "If nothing arrives, check your spam folder. After a short wait you can ask for a new code; only the newest one works.",
           "Signing in works the same way: enter your email address, enter the code."
-        ]
+        ],
+        "words": "log in login account create register password forgot"
       },
       "willkommen": {
         "title": "Your first steps",
@@ -8439,9 +8440,9 @@
         "body": [
           "First you choose what describes you best, for example TikToker, Music, Local shop or Photographer. We pick a fitting template and ask only what you really need.",
           "Then come your name, a photo and your address, the look and your links. The preview shows your page at every step. You can skip any step and change everything later.",
-          "For photography, design, development and similar work there are {portfolioSteps} steps: instead of links we ask for up to three pieces of work and one way to reach you.",
-          "Already have a link page on Beacons, bio.link, lnk.bio or Carrd? Paste its address and we take over your profiles and links, if that page allows it to be read."
-        ]
+          "For photography, design, development and similar work there are {portfolioSteps} steps: instead of links we ask for up to three pieces of work and one way to reach you."
+        ],
+        "words": "move switch migrate import transfer Linktree"
       },
       "seitenadresse": {
         "title": "Your page address",
@@ -8451,7 +8452,8 @@
           "You change the address under “Settings” › “Page address”. After that the old address stops working, so update the link in your profiles.",
           "Projects with a page of their own sit under your address, for example {domain}/yourname/project.",
           "Your own domain is planned."
-        ]
+        ],
+        "words": "domain URL username handle rename"
       },
       "bloecke": {
         "title": "Adding content",
@@ -8465,7 +8467,8 @@
           "When a release has a date in the future, your page shows the date and the days left until then, and “Out now” after it. If its links lead to pre-save pages until then, turn on “Links lead to pre-save pages”, and your page offers them for pre-saving.",
           "Under “Page” you reorder, edit and delete your blocks. “Undo” takes a change back."
         ],
-        "tourDates": "If you're listed on <bdi>Ticketmaster</bdi>, connect your artist name in the Events block. Your dates then arrive by themselves and stay current; you can still add your own dates alongside and hide single <bdi>Ticketmaster</bdi> dates."
+        "tourDates": "If you're listed on <bdi>Ticketmaster</bdi>, connect your artist name in the Events block. Your dates then arrive by themselves and stay current; you can still add your own dates alongside and hide single <bdi>Ticketmaster</bdi> dates.",
+        "words": "WhatsApp Facebook shop pictures images"
       },
       "projekte": {
         "title": "Portfolio: projects with a page of their own",
@@ -8485,16 +8488,18 @@
           "Under “Design” you choose the template first. Your blocks, your photo and your texts stay; only the look changes. “Undo” takes you back to the template before.",
           "The gallery shows the designs on example pages. “Use this template” takes the look with you into sign-up.",
           "Portfolios have templates of their own; under “Design” the “Portfolio” filter shows only those."
-        ]
+        ],
+        "words": "theme layout skin"
       },
       "design": {
         "title": "Colors, fonts and buttons",
         "summary": "Pick a color, a light, dark or colored background, fonts and buttons.",
         "body": [
-          "Under “Design” › “Color” you pick a color from the selection or your own. Linkyo adjusts the shades so that text and buttons stay readable, to the WCAG AA contrast standard.",
+          "Under “Design” › “Color” you pick a color from the selection or your own. The contrast of text and buttons follows the WCAG AA standard.",
           "The background is light, dark or all in your color. Under “Font” and “Buttons” you set the fonts, the button style and their corners.",
           "“Reset to template” brings back the template’s look."
-        ]
+        ],
+        "words": "theme font typeface colour"
       },
       "veroeffentlichen": {
         "title": "Publishing manually",
@@ -8512,7 +8517,8 @@
           "“Page language” in Settings decides the language of the buttons, dates and notes on your page. You write your own texts in any language you like.",
           "In Arabic the page reads right to left, with an Arabic typeface that fits its template.",
           "“App language” applies only to you, in this browser."
-        ]
+        ],
+        "words": "translate translation"
       },
       "buchungen-einrichten": {
         "title": "Setting up bookings",
@@ -8603,7 +8609,8 @@
           "On computers your page shows a QR code, at the top beside it where there is room, else at its end, so visitors can carry on on their phone. You can switch it off under “Settings” › “Visibility”.",
           "The picture for stories and posts shows your photo, name and address in your look, as 9:16 or 4:5."
         ],
-        "counting": "Stats count scans as a source of their own, “QR code”, including the code your page shows on computers. Someone who reads first on a computer and then on a phone counts twice that day."
+        "counting": "Stats count scans as a source of their own, “QR code”, including the code your page shows on computers. Someone who reads first on a computer and then on a phone counts twice that day.",
+        "words": "bio profile send forward"
       },
       "statistik": {
         "title": "Stats: how Linkyo counts",
@@ -8615,16 +8622,18 @@
           "In the editor every block that can be tapped shows how often it was tapped in the last 30 days. You see all your page’s numbers; our team sees, per page, only the total views and taps of the last 30 days, never sources, countries or devices."
         ],
         "summaryOff": "How Linkyo counts views, visitors and taps without cookies. Right now the counting is switched off.",
-        "off": "On this website the counting is switched off right now: creator pages then carry no counting script, and nothing is counted. This is how Linkyo counts once it is switched on:"
+        "off": "On this website the counting is switched off right now: creator pages then carry no counting script, and nothing is counted. This is how Linkyo counts once it is switched on:",
+        "words": "analytics insights reach numbers"
       },
       "datenschutz-seite": {
         "title": "Privacy on your page",
         "summary": "Your page sets no cookies and loads nothing from other providers on its own.",
         "body": [
-          "Creator pages set no cookies and load no trackers. The only thing stored on a visitor’s device is whether they allowed external content. Pictures, including Spotify and YouTube covers, are served by us.",
-          "A YouTube video plays on your page only once a visitor taps it, and then in its privacy-enhanced mode. Your page does not load videos from TikTok, Instagram or Vimeo, and music blocks are links to the services.",
+          "The only thing stored on a visitor’s device is whether they allowed external content. Pictures, including Spotify and YouTube covers, are served by us.",
+          "YouTube videos play in the privacy-enhanced mode. Your page does not load videos from TikTok, Instagram or Vimeo, and music blocks are links to the services.",
           "At the bottom your page links Linkyo’s privacy notice and, once you have filled it in, your imprint."
-        ]
+        ],
+        "words": "GDPR privacy policy consent"
       },
       "impressum": {
         "title": "An imprint for your page",
@@ -8632,7 +8641,8 @@
         "body": [
           "It is complete with a name, an address and a valid email address; the phone number is optional.",
           "Once you have filled it in, your page links it at the bottom."
-        ]
+        ],
+        "words": "legal notice"
       },
       "konto-loeschen": {
         "title": "Exporting your data and deleting your account",
@@ -8641,12 +8651,14 @@
           "“Export my data” downloads a JSON file with your account, your page and your latest sign-ins, plus, if there are any, your subscription, invoices and invites.",
           "You find “Delete account” under “Settings” › “Account”. To confirm, you type the name in your page address. Your account, your page, your uploaded pictures and your stats are deleted; this cannot be undone.",
           "After that your address no longer works."
-        ]
+        ],
+        "words": "cancel close remove account GDPR"
       },
       "kosten": {
         "title": "What Linkyo costs",
         "summary": "Your page is free, with every template, link and section.",
-        "body": []
+        "body": [],
+        "words": "price prices pricing plan fee pay payment subscription cancel cancellation invoice"
       },
       "app": {
         "title": "Linkyo on your phone",
@@ -8655,7 +8667,8 @@
           "Open “Linkyo as an app” in Settings. It shows how it works on your device; some browsers install Linkyo right away, on an iPhone you use “Share” and “Add to Home Screen”.",
           "It is the same dashboard as in the browser: what you change shows in both. Your visitors need no app.",
           "A separate iPhone app is planned."
-        ]
+        ],
+        "words": "iPhone Android install download App Store"
       }
     }
   },

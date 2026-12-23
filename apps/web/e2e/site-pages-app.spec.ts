@@ -143,6 +143,8 @@ test("the site pages are accessible in light and dark (axe), with nothing moving
 });
 
 test.describe("help", () => {
+  /** What people type about the prices, and the article says in other words. */
+  const ASKED = { de: "Tarif", en: "pricing", ar: "فاتورة" } as const;
   /** A word that only one article's body holds, in each language. */
   const BODY_WORDS = { de: "Prüfwert", en: "prefetches", ar: "قيمة تحقق" } as const;
 
@@ -160,6 +162,10 @@ test.describe("help", () => {
       await expect(articles.first()).toHaveAttribute("open", "");
       await expect(articles.first().getByText(BODY_WORDS[locale]).first()).toBeVisible();
       await expect(page.getByRole("status")).not.toBeEmpty();
+      // What people type is found too, though the article says it in other words; those words are never on the page.
+      await search.fill(ASKED[locale]);
+      await expect(page.locator('[data-help-article="kosten"]')).toBeVisible();
+      await expect(page.locator('[data-help-article="kosten"]')).not.toContainText(ASKED[locale]);
       // Nothing matches: the empty state names the search and offers a way on.
       await search.fill(locale === "ar" ? "زرافة" : "xylophon");
       await expect(articles).toHaveCount(0);

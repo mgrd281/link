@@ -6,7 +6,8 @@ import { helpAddress } from "./href";
  * The help articles of /hilfe, as data. Each has a stable slug: it is the article's anchor on the
  * help page (`/de/hilfe#statistik`, `/en/help#statistik`) and the name other places link to (the dashboard's help entry,
  * WP4.5), so a slug is never renamed. The words live in the messages under `help.articles.<slug>`
- * (`title`, `summary`, `body`: a list of paragraphs) in German, English and Arabic.
+ * (`title`, `summary`, `body`: a list of paragraphs) in German, English and Arabic; `words`, where an article has them,
+ * are what people search for and the article does not say ("Preis", "kündigen"): the search reads them, nobody sees them.
  *
  * Every article describes what the product does today. Something that is planned says so in its own
  * words ("geplant", "planned", "مخطط له"). An article about a part that only some builds have names the

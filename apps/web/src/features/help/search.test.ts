@@ -40,7 +40,8 @@ function articlesIn(locale: Locale, statistics = true, publishing = true, tourDa
   return HELP_ARTICLES.filter((article) => articleListed(article, { statistics, publishing, bookings, bookingReminders })).map((article) => {
     const base = `help.articles.${article.slug}`;
     const { summary, body } = articleKeys(article, (t.raw(`${base}.body` as never) as string[]).length, { statistics, tourDates });
-    return { slug: article.slug, title: plain(`${base}.title`), summary: plain(summary), body: body.map(plain) };
+    const words = `${base}.words`;
+    return { slug: article.slug, title: plain(`${base}.title`), summary: plain(summary), body: body.map(plain), words: t.has(words as never) ? plain(words) : undefined };
   });
 }
 
@@ -357,6 +358,22 @@ describe("help search", () => {
     expect(helpFold("löschen")).toBe(helpFold("loeschen"));
     expect(slugs(matchArticles(articlesIn("de"), "loeschen"))).toContain("konto-loeschen");
     expect(slugs(matchArticles(articlesIn("de"), "LÖSCHEN"))).toContain("konto-loeschen");
+  });
+
+  // What people type first (review of D3, S5): the article answers it in other words.
+  it("finds an article by what people call it, though the article never says the word", () => {
+    const asked: Record<Locale, Partial<Record<string, readonly string[]>>> = {
+      de: { kosten: ["Preis", "Preise", "kündigen", "Kündigung", "kuendigen", "Abo"], willkommen: ["umziehen", "Linktree"], registrieren: ["einloggen", "Passwort vergessen"], app: ["installieren"], "konto-loeschen": ["Account löschen"] },
+      en: { kosten: ["price", "pricing", "cancel", "subscription"], willkommen: ["Linktree", "switch"], registrieren: ["log in", "forgot password"], "konto-loeschen": ["cancel account"] },
+      ar: { kosten: ["السعر", "الأسعار", "التكلفة", "إلغاء", "إلغاء الاشتراك"], willkommen: ["لينكتري"], registrieren: ["كلمة المرور", "كلمة السر"], bloecke: ["واتساب"], "konto-loeschen": ["إلغاء الحساب"] },
+    };
+    for (const locale of ["de", "en", "ar"] as const)
+      for (const [slug, queries] of Object.entries(asked[locale]))
+        for (const query of queries ?? []) expect(slugs(matchArticles(articlesIn(locale), query)), `${locale}: ${query}`).toContain(slug);
+  });
+
+  it("finds a word that is held together by a word joiner", () => {
+    expect(helpFold("E-\u2060Mail")).toBe(helpFold("E-Mail"));
   });
 
   it("needs every word, and finds nothing for words no article holds (the empty state)", () => {
