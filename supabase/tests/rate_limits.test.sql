@@ -51,7 +51,7 @@ select is(pg_temp.error_of(format('select public.rate_limit_take(%L, %L, 3, 900)
 update public.rate_limits set ends_at = now() where key = pg_temp.k('b');
 select is(public.rate_limits_purge(), 1, '7 the ended windows go');
 select is((select count(*)::integer from public.rate_limits), 2, '7 the running ones stay');
-select is((select j.schedule from cron.job j where j.jobname = 'linkyo-purge-rate-limits'), '23 * * * *', '7 once an hour');
+select is((select j.schedule from cron.job j where j.jobname = 'linkyo-purge-rate-limits'), '*/5 * * * *', '7 every five minutes: a flood of keys does not stay for an hour');
 
 select * from finish();
 rollback;

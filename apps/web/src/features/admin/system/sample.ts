@@ -16,7 +16,7 @@ const TASKS: readonly [job: string, schedule: string][] = [
   ["linkyo-purge-client-errors", "7 4 * * *"],
   ["linkyo-purge-form-limits", "37 3 * * *"],
   ["linkyo-purge-page-stats", "5 * * * *"],
-  ["linkyo-purge-rate-limits", "23 * * * *"],
+  ["linkyo-purge-rate-limits", "*/5 * * * *"],
   ["linkyo-purge-reports", "53 3 * * *"],
   ["linkyo-purge-sign-ins", "17 3 * * *"],
   ["linkyo-purge-unconfirmed", "27 3 * * *"],

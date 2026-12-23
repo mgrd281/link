@@ -2,13 +2,15 @@
 -- memory, so somebody spread over several servers gets several times the limit; the routes that send e-mails or let
 -- somebody guess a code count here as well.
 --
--- What is kept: the limit's name, a key and a number until the window ends, a day at most, then until the next hourly
--- purge. The key is an HMAC the app server makes of an address, an e-mail address or an account (lib/server/shared-limit.ts):
--- pseudonymous. Without the server's key nobody can read anything back from it, and it is another one every day.
+-- What is kept: the limit's name, a key and a number until the window ends, a day at most, then until the next purge,
+-- five minutes at most. The key is an HMAC the app server makes of an address, an e-mail address or an account
+-- (lib/server/shared-limit.ts): pseudonymous. Without the server's key nobody can read anything back from it, and it is
+-- another one every day. A flood of requests, each from an address of its own, leaves a row each (about 250 bytes with the
+-- indexes) that only the purge takes away: hence every five minutes and not once an hour.
 --
 -- New: the table rate_limits (row level security, no policy, functions only); rate_limit_take(limit_name, limit_key,
--- max_count, window_seconds) and rate_limits_purge() for the server; the cron job 'linkyo-purge-rate-limits' (every hour
--- at minute 23 UTC). Changes nothing that exists, so it may run while the site is in use: a website that does not know the
+-- max_count, window_seconds) and rate_limits_purge() for the server; the cron job 'linkyo-purge-rate-limits' (every five
+-- minutes). Changes nothing that exists, so it may run while the site is in use: a website that does not know the
 -- function never asks for it.
 --
 -- Tests: supabase/tests/rate_limits.test.sql; ai.test.sql knows the job. Hosted: docs/SUPABASE_SETUP.md. Never apply it
@@ -94,4 +96,4 @@ $$;
 revoke execute on function public.rate_limits_purge() from public, anon, authenticated;
 grant execute on function public.rate_limits_purge() to service_role;
 
-select cron.schedule('linkyo-purge-rate-limits', '23 * * * *', 'select public.rate_limits_purge()');
+select cron.schedule('linkyo-purge-rate-limits', '*/5 * * * *', 'select public.rate_limits_purge()');
