@@ -59,6 +59,21 @@ async function otherDevice(browser: Browser, person: RealAccount, next: string):
   return page;
 }
 
+/** What an hour does: this browser's session has to be renewed when it is needed next. Answers how the renewal went. */
+async function renewal(page: Page): Promise<number> {
+  const context = page.context();
+  const parts = (await context.cookies()).filter((cookie) => /^sb-.*-auth-token(\.\d+)?$/.test(cookie.name)).sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+  const before = parts.map((cookie) => cookie.value).join("");
+  const kept = JSON.parse(Buffer.from(before.replace(/^base64-/, ""), "base64url").toString("utf8")) as { expires_at: number };
+  const after = `base64-${Buffer.from(JSON.stringify({ ...kept, expires_at: Math.floor(Date.now() / 1000) - 60 })).toString("base64url")}`;
+  // Only digits changed, so the value fills the same cookies.
+  expect(after).toHaveLength(before.length);
+  let from = 0;
+  const changed = parts.map((cookie) => ({ ...cookie, value: after.slice(from, (from += cookie.value.length)) }));
+  const [answer] = await Promise.all([page.waitForResponse(/\/auth\/v1\/token\?grant_type=refresh_token/), context.addCookies(changed).then(() => page.reload())]);
+  return answer.status();
+}
+
 base.describe("the demo", () => {
   base.skip(realEnabled || STUB, "The demo build; the tests below cover real accounts.");
 
@@ -95,16 +110,12 @@ test.describe("real accounts", () => {
     await expect(done(page, "de").first()).toBeVisible();
     await expect(over(page, "de")).toHaveCount(0);
 
-    // This device: a new page and a renewal of its own work.
-    await page.clock.setSystemTime(new Date(Date.now() + 2 * 3_600_000));
-    const [mine] = await Promise.all([page.waitForResponse(/grant_type=refresh_token/), page.reload()]);
-    expect(mine.status()).toBe(200);
+    // This device's session can be renewed.
+    expect(await renewal(page)).toBe(200);
     await expect(button(page, "de")).toBeVisible();
 
-    // The other one: its token is good for an hour at most, and its renewal is refused.
-    await other.clock.setSystemTime(new Date(Date.now() + 2 * 3_600_000));
-    const [refused] = await Promise.all([other.waitForResponse(/grant_type=refresh_token/), other.reload()]);
-    expect(refused.status()).toBe(400);
+    // The other one's cannot: its token is good for an hour at most.
+    expect(await renewal(other)).toBe(400);
     await other.waitForURL(/\/de\/login\?next=/);
     await expect(other.locator("#login-email")).toBeVisible();
     await other.context().close();

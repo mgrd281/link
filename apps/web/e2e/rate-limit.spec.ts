@@ -20,8 +20,15 @@ import { enterDemoCode } from "./auth";
 
 const STUB = process.env.E2E_STUB === "1";
 
-/** A client address no other test uses in this run. */
-const address = () => `203.0.113.${String(randomInt(1, 255))}, 10.0.0.${String(randomInt(1, 255))}`;
+/**
+ * A client address this worker has not used yet: from a random start, then one after the other. Drawn at random each time, one
+ * of eleven was now and then the address a test had just used up, and such a request never gets as far as the e-mail's count.
+ */
+let next = randomInt(0, 254);
+const address = () => {
+  next = (next + 1) % 254;
+  return `203.0.113.${String(next + 1)}, 10.0.0.${String(randomInt(1, 255))}`;
+};
 
 function expectRefused(response: APIResponse, window: number): void {
   expect(response.status()).toBe(429);
