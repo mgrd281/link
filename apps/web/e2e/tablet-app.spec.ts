@@ -151,7 +151,7 @@ test.describe("tablets", () => {
     await open(page, "/en/app/design");
     for (const tab of [m.app.design.tabs.fonts, m.app.design.tabs.buttons]) {
       await page.getByRole("tab", { name: tab, exact: true }).click();
-      const cards = page.locator('[role="tabpanel"] fieldset label:has(input[type=radio])');
+      const cards = page.getByRole("tabpanel", { name: tab, exact: true }).locator("fieldset label:has(input[type=radio])");
       await expect(cards.first()).toBeVisible();
       const look = await cards.evaluateAll((labels) => ({
         tops: labels.map((label) => Math.round(label.getBoundingClientRect().top)),
