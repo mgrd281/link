@@ -7,7 +7,9 @@
 - `dist/css/tokens.css` (framework-agnostic custom properties) and `dist/tailwind/theme.css` (Tailwind v4 `@theme static`
   with `--*: initial` — Tailwind's default palette/spacing are removed, so `bg-red-500` or `p-7` simply don't exist);
   dark/high-contrast overrides apply to `:root` *or any subtree* with `data-theme`;
-- `src/generated/tokens.ts` (typed values for OG images, charts, the theme engine);
+- `src/generated/tokens.ts` (typed values for OG images, charts, the class name helper) and, since
+  [ADR 0137](0137-what-a-page-loads-first.md), `src/generated/creator-tokens.ts` beside it (`creatorTokens` and its types, for
+  the theme engine: a page that shows no creator design does not carry them);
 - iOS: `DesignTokens.swift`, `Colors.xcassets` (light/dark/high-contrast appearances), the app's `AccentColor`, and
   `LoopSymbol.swift` (from the logo generator). iOS outputs are **committed** so Xcode never needs Node;
   `pnpm check:tokens-drift` fails CI if they are stale.

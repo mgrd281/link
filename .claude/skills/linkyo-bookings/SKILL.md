@@ -602,7 +602,8 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
   339,143 B real against 339,198 B, before Chili's stills): a change that grows it needs a measured raise there first,
   and the production shape (`NEXT_DIST_DIR=.next-production node scripts/check-route-budgets.mjs`) is the tightest
   build. After B8 (23 Dec) it is 338.5 KB on the demo builds with bookings on and off. **Since D2 (ADR 0127, 23 Dec)
-  the ratchet is 335,500 B:** the adoption of the kit took 3.7 KB out of Home, and its limit went down with it.
+  the ratchet is 335,500 B:** the adoption of the kit took 3.7 KB out of Home, and its limit went down with it; since ADR 0137
+  (the browser's own message formatter) it is 332,600 B.
 - The real-send check through TEM (`text/calendar; method=REQUEST`, From name, Reply-To) waits for O.3.
 
 ## Acceptance for a change here

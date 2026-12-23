@@ -15,7 +15,7 @@ templates: Leuchttisch, Grundriss, Logbuch).
 
 | What | Where |
 |---|---|
-| Project block schema, page rules (24 projects, unique slugs, one contact) | `packages/blocks/src/schema.ts`, `rules.ts` (`MAX_PROJECTS`, `RESERVED_PROJECT_SLUGS`, `isProjectSlug`) |
+| Project block schema, page rules (24 projects, unique slugs, one contact) | `packages/blocks/src/schema.ts`; `rules.ts` (`MAX_PROJECTS`, `RESERVED_PROJECT_SLUGS`, `isProjectSlug`, and the lists the schema is built from: `CODE_LANGS`, `CONTACT_KINDS`, `LINK_ICONS` …) |
 | Project logic: cover, detail, target, layouts, figures, code tint, years | `packages/blocks/src/project.ts` (`coverImage`, `coverMode`, `shownPictures`, `hasDetail`, `projectTarget`, `chooseProjectsLayout`, `bentoRows`, `plateRows`, `nearestRatio`, `formatYears`, `tintCode`, `sectionOrder`) |
 | Layout values and their fallbacks | `packages/tokens/src/creator/theme.ts` (`HeroStyle`, `TemplateProjectsStyle`, `GalleryStyle`, `BackdropStyle`, `CanvasStyle`, `LAYOUT_FALLBACK`, `DrawnLayout`, `suggestedTemplates()`, `templatesFor()`) |
 | Templates | `packages/tokens/tokens.json` → `creator.template.<id>` (`use`, `suggestFor`, `leadFor`, layout keys); labels and descriptions also in `templates.<id>.*` messages |
@@ -56,7 +56,9 @@ templates: Leuchttisch, Grundriss, Logbuch).
 
 ## Add a project field
 
-1. Schema in `packages/blocks/src/schema.ts` (limits!) and, if it is "more to read", `hasDetail`.
+1. Schema in `packages/blocks/src/schema.ts` (limits!) and, if it is "more to read", `hasDetail`. A list or a limit the
+   browser needs too goes into `rules.ts` and the schema imports it: whatever stands in `schema.ts` brings Zod into the
+   page that takes it (ADR 0137, `packages/blocks/test/without-zod.test.ts`).
 2. The editor's project sheet and Arbeiten (`features/app/`), the card and `project-page.tsx`.
 3. The silent places: `mapSources` (`features/account/media-migrate.ts`) for any picture field, the AI plan
    (`ai-plan.ts` field + the next `PAGE_PLAN_VERSION`, `prompts.ts` + the next `PROMPT_VERSION`, the snapshot

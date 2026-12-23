@@ -130,7 +130,8 @@ entry that would not parse for an empty text it needs, and none of the defaults 
 - `CURRENCIES` (EUR, USD, GBP, CHF) is now the one list: the product block's `currency` reads it, unchanged.
 - `pageSchema` (examples, imports, prepared files, tests) refuses a block id that starts with `profile.`, so no
   block can share the kit's moderation id `profile.mediaKit` (P2).
-- `project.ts` exports `blockActive(block, now)`, the Zod-free twin of `isBlockActive`.
+- `project.ts` exports `blockActive(block, now)`, the Zod-free twin of `isBlockActive` (one function under both names since
+  [ADR 0137](0137-what-a-page-loads-first.md)).
 
 **The rules as pure functions** (`@linkyo/blocks/media-kit`, no Zod at runtime): `isKitOn` (on and not paused),
 `kitEmail` (the first well-formed address of: the kit's own, the active contact block's mailto action, its

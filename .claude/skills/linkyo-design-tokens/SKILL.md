@@ -254,6 +254,12 @@ to the console palette. Its greys come from the cool `graphite` scale, never the
   1. add `"name": { "$value": "#RRGGBB" }` under `creator.swatch`;
   2. run `pnpm --filter @linkyo/tokens build`;
   3. use `SW.name` (with `const SW = creatorTokens.swatches`). Hex values belong only in `tokens.json`.
+- **What a page carries (ADR 0137).** The generated values stand in two files: `src/generated/tokens.ts` (`tokens`) and
+  `src/generated/creator-tokens.ts` (`creatorTokens` and its types). `@linkyo/tokens` exports both, and a build keeps only
+  what is used, so website and dashboard code never takes a creator design for a value that `tokens` has too. Code that only
+  needs to know which templates there are (`TEMPLATE_IDS`, `isTemplate`) imports `@linkyo/tokens/creator/templates`: the
+  colour engine does not come with it. A new generated value for creator pages goes into the format
+  `linkyo/typescript-creator` in `scripts/build.mjs`.
 - To try a theme quickly, run a tsx script in `packages/tokens` that calls `resolveCreatorTheme` and
   prints `palette.bg`, `accent` and `accentFg`.
 
