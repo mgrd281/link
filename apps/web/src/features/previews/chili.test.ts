@@ -552,6 +552,8 @@ describe("Chili Massage's preview", () => {
       expect(page?.profile.bio, locale).toBe(wanted[locale].bio);
       expect(link("booking").subtitle, locale).toBe(wanted[locale].booking);
       expect(link("booking").barLabel, locale).toBe(wanted[locale].bar);
+      const treatments = blocks.find((block) => block.id === "treatments");
+      expect(treatments?.type === "header" && treatments.action?.label, locale).toBe(wanted[locale].bar);
       // The bar's words are held by the title, so the bar is named by the title alone: never "Termin buchen · Termin
       // online buchen" (compact-bar-target-height).
       expect(link("booking").title.toLocaleLowerCase(), locale).toContain(wanted[locale].bar.toLocaleLowerCase());
@@ -572,15 +574,13 @@ describe("Chili Massage's preview", () => {
     expect(words("apple-maps")).toMatch(/^افتح في خرائط Apple \| /u);
     expect(words("route")).toContain("قرب\u00A0ساحة\u00A0\u2066Großneumarkt\u2069");
     expect(words("map")).toContain("ساحة\u00A0\u2066Großneumarkt\u2069");
-    const header = ar.find((block) => block.id === "treatments");
-    expect(header?.type === "header" && header.action?.label).toBe("اعرض المواعيد المتاحة");
   });
 
   it("closes with a band that books him: his hours, the booking, then his number and both Instagram accounts", () => {
     const wanted = {
       de: { title: "Termin bei Vitalii", text: "Öffnungszeiten: Mo–Sa 9–13 und 14–20 Uhr, So 9–19 Uhr.", primary: "Online buchen", call: "Anrufen" },
       en: { title: "Book with Vitalii", text: "Opening hours: Mon–Sat 9am–1pm and 2–8pm, Sun 9am–7pm.", primary: "Book online", call: "Call" },
-      ar: { title: "احجز موعدك مع فيتالي", text: `ساعات العمل: ${chiliHours("ar")}.`, primary: "احجز موعدًا عبر الإنترنت", call: "اتصل" },
+      ar: { title: "احجز موعدك مع فيتالي", text: `ساعات العمل: ${chiliHours("ar")}.`, primary: "احجز موعدًا", call: "اتصل" },
     };
     for (const locale of LOCALES) {
       const contact = pages[locale]?.blocks.at(-1);
