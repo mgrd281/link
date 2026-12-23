@@ -8,7 +8,9 @@ import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
+import { analyticsOf, figuresOf } from "./customers/figures";
 import type { Customer } from "./customers/model";
+import { customersPage, signInsPage, type CustomerQuery, type LogPane } from "./customers/pages";
 import { ROLE_PERMISSIONS, type Permission, type Role } from "./types";
 
 /*
@@ -24,7 +26,10 @@ interface World {
   search: string;
   path: string;
   data: { ready: boolean; failed: boolean; customers: Customer[]; viewsMeasured: boolean; viewsFailed: boolean };
+  blocked: { ip: string; at: string; reason: string }[];
   referrals: { status: "loading" | "ready" | "error"; queue: ReferralQueue };
+  /** What the screens asked for, one entry per drawing. */
+  asked: { list: CustomerQuery[]; log: { pane: LogPane; page: number }[] };
 }
 const world = vi.hoisted(() => ({}) as World);
 
@@ -41,9 +46,27 @@ vi.mock("./session", () => ({
   useAdmin: () => ({ role: world.role, me: { email: "mara@example.com" }, can: (permission: Permission) => ROLE_PERMISSIONS[world.role].includes(permission) }),
 }));
 vi.mock("./actions", () => ({ useConsoleActions: () => ({}) }));
-vi.mock("./customers/data", () => ({
-  useCustomers: () => ({ ...world.data, now: world.data.ready ? NOW : 0, blockedIps: [], signedOut: () => [], withheld: () => false, pageViews: null, rewards: world.referrals.status }),
-}));
+// The answers of the console's own questions, counted here from the customers of the case.
+vi.mock("./customers/queries", () => {
+  const shown = <T,>(value: T) => {
+    const { customers: _customers, ...state } = world.data;
+    return { ...state, busy: false, now: state.ready ? NOW : 0, value: state.ready ? value : null, withheld: () => false };
+  };
+  return {
+    useCustomersPage: (query: CustomerQuery) => {
+      world.asked.list.push(query);
+      return { ...shown(customersPage(world.data.customers, query, NOW)), rewards: world.referrals.status, proForLife: world.referrals.queue.rewards.length };
+    },
+    useCustomersExport: () => () => Promise.resolve(null),
+    useFigures: ({ range, months }: { range: number; months: number }) => shown(figuresOf(world.data.customers, world.blocked, NOW, range, months)),
+    useAnalytics: () => shown(analyticsOf(world.data.customers, NOW)),
+    useSignInsPage: (question: { pane: LogPane; page: number }) => {
+      world.asked.log.push(question);
+      return shown(signInsPage(world.data.customers, world.blocked, question, NOW));
+    },
+    useBlockedIps: () => ({ ready: world.data.ready, failed: world.data.failed, list: world.data.ready ? world.blocked : [] }),
+  };
+});
 vi.mock("@/features/account/store", () => ({ useAccount: () => ({ status: "signedOut" }) }));
 vi.mock("@/features/referrals/team", () => ({ referralTeam: {}, useReferralQueue: () => ({ ...world.referrals, reload: () => undefined }) }));
 
@@ -117,7 +140,9 @@ beforeEach(() => {
     search: "",
     path: "/admin",
     data: { ready: true, failed: false, customers: [customer(1), customer(2), pro(3)], viewsMeasured: false, viewsFailed: false },
+    blocked: [],
     referrals: { status: "ready", queue: { verifications: [], held: [], rewards: [] } },
+    asked: { list: [], log: [] },
   } satisfies World);
 });
 
@@ -226,6 +251,20 @@ describe("customers", () => {
     expect(measured).not.toContain(de.admin.customers.viewsFailed);
     expect(measured).toContain(`· ${de.admin.customers.sorts.views}`);
   });
+
+  it("asks for the order the address says, before and after the first answer says whether views are counted", () => {
+    world.search = "sort=views&page=2&q=1&plan=pro&country=AT";
+    const { customers } = world.data;
+    world.data = { ...world.data, ready: false, customers: [] };
+    draw("customers");
+    // Counted or not, and also where they are not: the question stays the same one, and is asked once.
+    world.data = { ...world.data, ready: true, customers, viewsMeasured: true };
+    draw("customers");
+    world.data = { ...world.data, viewsMeasured: false };
+    expect(words(draw("customers"))).not.toContain(`· ${de.admin.customers.sorts.views}`);
+    expect(world.asked.list).toHaveLength(3);
+    for (const question of world.asked.list) expect(question).toEqual({ search: "", plans: ["pro"], statuses: [], country: "AT", sort: "views", page: 1 });
+  });
 });
 
 describe("subscriptions", () => {
@@ -277,6 +316,20 @@ it("security opens the pane and the page the address names", () => {
   expect(words(failed)).toMatch(/26–30 von 30/);
   world.search = "filter=blocked";
   expect(words(draw("security"))).toContain(de.admin.security.noBlocked);
+});
+
+it("security that opens on the blocked addresses has the numbers of all sign-ins above them, and no row of the log", () => {
+  const login = (index: number) => ({ id: `l${String(index)}`, at: new Date(NOW - index * 60_000).toISOString(), result: "failed" as const, ip: "203.0.113.7", deviceId: "d", device: { type: "desktop" as const, os: "macOS", browser: "Safari" } });
+  world.data.customers = [customer(1, { logins: Array.from({ length: 30 }, (_, index) => login(index)) })];
+  world.blocked = [{ ip: "198.51.100.7", at: new Date(NOW - 3_600_000).toISOString(), reason: "Zu viele Versuche" }];
+  world.search = "filter=blocked&page=2";
+  const drawn = draw("security");
+  expect(world.asked.log).toEqual([{ pane: "all", page: 0 }]);
+  const tiles = words(/<dl data-kpis.*?<\/dl>/.exec(drawn)?.[0] ?? "");
+  expect(tiles).toContain(`${de.admin.security.kpi.failed} 30 `);
+  expect(tiles).toContain(`${de.admin.security.kpi.blocked} 1 `);
+  expect(drawn).toContain("198.51.100.7");
+  expect(drawn).not.toContain("data-login=");
 });
 
 it("analytics tells views that could not be read from views nobody counts", () => {

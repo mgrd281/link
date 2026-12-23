@@ -9,8 +9,8 @@ import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
 import type { Activity, ActivityWish } from "./activity/use-activity";
-import type * as Data from "./customers/data";
 import type { Customer } from "./customers/model";
+import type { Rewards } from "./customers/queries";
 import type * as Live from "./live";
 import { ROLE_PERMISSIONS, type ActivityEvent, type Permission, type Role } from "./types";
 
@@ -27,7 +27,7 @@ interface World {
   accounts: boolean;
   /** The address behind the "?". */
   search: string;
-  data: { ready: boolean; failed: boolean; customers: Customer[]; viewsMeasured: boolean; viewsFailed: boolean; rewards: Data.Rewards };
+  data: { ready: boolean; failed: boolean; customers: Customer[]; viewsMeasured: boolean; viewsFailed: boolean; rewards: Rewards };
   log: Pick<Activity, "status" | "events" | "more" | "partial">;
   asked: ActivityWish[];
 }
@@ -69,9 +69,16 @@ vi.mock("./actions", () => ({ useConsoleActions: () => ({}) }));
 vi.mock("./bookings/cancel-future", () => ({ useCancelFuture: () => ({ field: null, counting: false }) }));
 vi.mock("./bookings/here", () => ({ useBookingsHere: () => false }));
 vi.mock("./live", async (importOriginal) => ({ ...(await importOriginal<typeof Live>()), refreshLive: () => Promise.resolve(true) }));
-vi.mock("./customers/data", async (importOriginal) => ({
-  sessionsOf: (await importOriginal<typeof Data>()).sessionsOf,
-  useCustomers: () => ({ ...world.data, now: world.data.ready ? NOW : 0, blockedIps: [], signedOut: () => [], withheld: () => false, pageViews: null }),
+// The answer about one customer: nothing while it is on its way, "none" when nobody has this id.
+vi.mock("./customers/queries", () => ({
+  useCustomer: (id: string) => {
+    const { customers, ...state } = world.data;
+    const customer = customers.find((candidate) => candidate.id === id);
+    // Nothing from before about somebody else: a failed read is one without a value.
+    const ready = state.ready && (customer !== undefined || !state.failed);
+    return { ...state, ready, busy: false, now: ready ? NOW : 0, value: ready ? (customer ?? "none") : null, signedOut: [], withheld: () => false };
+  },
+  useBlockedIps: () => ({ ready: world.data.ready, failed: world.data.failed, list: [] }),
 }));
 vi.mock("./activity/use-activity", () => ({
   useActivity: (wish: ActivityWish) => {

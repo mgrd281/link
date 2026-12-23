@@ -11,10 +11,15 @@ import { missingFunction } from "./billing";
 import { customerAccess, type CustomerAccess } from "./customers/access";
 import type { Customer } from "./customers/model";
 import type { BlockedIp } from "./customers/overrides";
+import { listMode } from "./customers/questions";
 import { FORBIDDEN, liveStore, withTeam } from "./live";
 import { mfaPassed } from "./mfa/answers";
 
-/** The console's customers on real data. Kept apart from the team (live.ts), which every dashboard screen loads. */
+/**
+ * Every customer at once: the console's way on a database without 20261230100000_console_reads.sql. With it the screens
+ * ask for what they show (customers/questions.ts), and nothing here is read. Kept apart from the team (live.ts), which
+ * every dashboard screen loads.
+ */
 
 export interface LiveCustomers {
   /** There are figures to show: this read's, or those of the last one that worked. */
@@ -58,7 +63,7 @@ const NO_CUSTOMERS: LiveCustomers = {
   pageViews: null,
 };
 
-const customers = withTeam(liveStore<LiveCustomers>(NO_CUSTOMERS, async (shown) => {
+const customers = liveStore<LiveCustomers>(NO_CUSTOMERS, async (shown) => {
   let account: string | null | undefined;
   // What the same account saw stays, marked as old. While the session cannot be read (`account` undefined) nobody signed out.
   const failure = (): LiveCustomers => {
@@ -107,10 +112,15 @@ const customers = withTeam(liveStore<LiveCustomers>(NO_CUSTOMERS, async (shown) 
   } catch {
     return failure();
   }
-}));
+});
+// A refresh after an action, or by hand, reads everybody only where the screens draw from it.
+withTeam({ refresh: () => (listMode.get() ? customers.refresh() : Promise.resolve()), forget: customers.forget });
 
-export function useLiveCustomers(): LiveCustomers {
-  return useSyncExternalStore(customers.subscribe, customers.get, customers.initial);
+const nothing = () => () => undefined;
+
+/** `wanted` false: nothing is read, and it stays the empty state. */
+export function useLiveCustomers(wanted: boolean): LiveCustomers {
+  return useSyncExternalStore(wanted ? customers.subscribe : nothing, wanted ? customers.get : customers.initial, customers.initial);
 }
 
 /** The store outside React. */

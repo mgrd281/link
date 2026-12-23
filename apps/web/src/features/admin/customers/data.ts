@@ -6,14 +6,13 @@ import { deviceAccounts, STORAGE_KEY } from "@/features/account/local-store";
 import { accountStore } from "@/features/account/store";
 import type { LoginEvent } from "@/features/account/types";
 import { useNow } from "@/features/directions/poster/live";
-import { useReferralQueue } from "@/features/referrals/team";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { askCustomers, useLiveCustomers } from "../live-customers";
 import type { Role } from "../types";
 
 import { figuresWithheld } from "./access";
-import { withRewards, type Customer } from "./model";
+import type { Customer } from "./model";
 import { useOverrides, type CustomerPatch } from "./overrides";
 import { sampleCustomers } from "./sample";
 
@@ -124,25 +123,21 @@ export function sessionsOf(customer: Customer, signedOut: readonly string[] = []
  * Every customer the team can see: the accounts on this device first, then the sample customers,
  * with the team's changes applied and deleted ones left out.
  */
-function useDemoCustomers() {
+function useDemoCustomers(_wanted = true) {
   const minute = useNow();
   // Seeded, so the same customers come back every minute; only their times move along with now.
   const sample = useMemo(() => (minute === null ? [] : sampleCustomers(minute)), [minute]);
   const device = useDeviceCustomers();
   const db = useOverrides();
-  const { queue } = useReferralQueue();
   const customers = useMemo(
     () =>
-      withRewards(
-        [...device, ...sample]
-          .filter((customer) => !db.patches[customer.id]?.deleted)
-          .map((customer) => ({
-            ...applyPatch(customer, db.patches[customer.id]),
-            notes: db.notes[customer.id] ?? [],
-          })),
-        queue.rewards,
-      ),
-    [device, sample, db, queue.rewards],
+      [...device, ...sample]
+        .filter((customer) => !db.patches[customer.id]?.deleted)
+        .map((customer) => ({
+          ...applyPatch(customer, db.patches[customer.id]),
+          notes: db.notes[customer.id] ?? [],
+        })),
+    [device, sample, db],
   );
   return {
     ready: minute !== null,
@@ -159,42 +154,36 @@ function useDemoCustomers() {
     // The sample customers carry made-up views and clicks (labelled as sample data on every screen).
     viewsMeasured: true,
     viewsFailed: false,
-    pageViews: null,
-    rewards: "ready" as Rewards,
   };
 }
 
-/** Whether the rewards of the invite program are known: they are read apart from the customers and may fail alone. */
-export type Rewards = "loading" | "ready" | "error";
+/** Real accounts: the devices of a customer that count as signed out, because none of their sessions is open. */
+export function closedDevices({ logins }: Pick<Customer, "logins">): string[] {
+  const devices = new Set(logins.filter((login) => login.result === "success").map((login) => login.deviceId));
+  return [...devices].filter((device) => !logins.some((login) => login.deviceId === device && login.active));
+}
 
-/** Real accounts: the team-only database view; a device counts as signed out once none of its sessions is open. */
-function useLiveCustomerData() {
-  const live = useLiveCustomers();
-  const { queue, status: rewards } = useReferralQueue();
-  const customers = useMemo(() => withRewards(live.customers, queue.rewards), [live.customers, queue.rewards]);
+/** Real accounts, a database without the console's own reads: everybody, from the team-only `admin_customers()`. */
+function useLiveCustomerData(wanted = true) {
+  const live = useLiveCustomers(wanted);
   return {
     ...live,
-    customers,
-    /** Until "ready" nobody is said to have, or not to have, Pro for life. */
-    rewards,
     /** For a member who looks one up by hand: the list once it is read, null when it could not be (live-customers.ts). */
     ask: askCustomers,
     /** Customer figures are not available for this role on this database (customers/access.ts). */
     withheld: (role: Role) => figuresWithheld(live.access, role),
-    signedOut: (id: string) => {
-      const customer = customers.find((candidate) => candidate.id === id);
-      if (!customer) return [];
-      const devices = new Set(customer.logins.filter((login) => login.result === "success").map((login) => login.deviceId));
-      return [...devices].filter((device) => !customer.logins.some((login) => login.deviceId === device && login.active));
+    signedOut: (id: string): readonly string[] => {
+      const customer = live.customers.find((candidate) => candidate.id === id);
+      return customer ? closedDevices(customer) : [];
     },
   };
 }
 
 /**
- * Every customer the team can see (demo: this device's accounts and sample customers; real: the
- * database). `ready`, `failed` and `now` go through `CustomersGate` (gate.tsx): while `ready` is false the list is empty
- * and `now` is 0, so nothing outside the gate counts from them. `viewsMeasured` says whether views and clicks are numbers: always in the demo; on real
- * accounts only once the page statistics count (ADR 0081, live.ts), else the screens say "not
- * measured" instead of showing 0.
+ * Every customer the team can see (demo: this device's accounts and sample customers; real: the database). Only
+ * queries.ts reads it, for the demo and for a database that cannot be asked for less; the screens take their hooks from
+ * there. `wanted` false reads nothing. While `ready` is false the list is empty and `now` is 0. `viewsMeasured` says
+ * whether views and clicks are numbers: always in the demo; on real accounts only once the page statistics count (ADR
+ * 0081), else the screens say "not measured" instead of showing 0.
  */
 export const useCustomers = supabaseEnabled ? useLiveCustomerData : useDemoCustomers;

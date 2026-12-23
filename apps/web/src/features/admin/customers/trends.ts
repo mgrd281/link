@@ -18,7 +18,7 @@ export interface Trend {
   series: number[];
 }
 
-const trend = (value: number, previous: number, series: number[]): Trend => ({ value, previous, change: value - previous, series });
+export const trend = (value: number, previous: number, series: number[]): Trend => ({ value, previous, change: value - previous, series });
 
 /** `points` instants spread evenly over the `days` before `now`, oldest first, `now` last. */
 export function samples(now: number, days: number, points = 12): number[] {
@@ -183,4 +183,13 @@ export function revenueThisMonth(customers: readonly Customer[], orders: readonl
     return revenueBetween(customers, orders, start, end);
   });
   return trend(revenueBetween(customers, orders, window.from, window.to), revenueBetween(customers, orders, window.previousFrom, window.previousTo), series);
+}
+
+/**
+ * The same with the paid Pro invoices summed up already (customers/figures.ts): `invoiceMonths` is each month's, the last
+ * one this month so far, `invoicesBefore` the same stretch of last month. The orders' money is read apart (orders/money.ts).
+ */
+export function revenueFrom({ invoiceMonths, invoicesBefore }: { invoiceMonths: readonly number[]; invoicesBefore: number }, orders: readonly OrderMoney[], now: number): Trend {
+  const sold = revenueThisMonth([], orders, now, invoiceMonths.length);
+  return trend((invoiceMonths.at(-1) ?? 0) + sold.value, invoicesBefore + sold.previous, invoiceMonths.map((cents, index) => cents + (sold.series[index] ?? 0)));
 }

@@ -45,10 +45,11 @@ import { useCancelFuture } from "./bookings/cancel-future";
 import { useBookingsHere } from "./bookings/here";
 import type { Statement } from "./customer-status";
 import { CustomersHidden } from "./customers-list-screen";
-import { sessionsOf, useCustomers } from "./customers/data";
+import { sessionsOf } from "./customers/data";
 import { CustomersGate } from "./customers/gate";
 import { DAY, hasProForLife, isPaying, monthlyRevenue, riskFlags, subscriptionSource, type Customer } from "./customers/model";
 import type { CustomerPatch } from "./customers/overrides";
+import { useBlockedIps, useCustomer } from "./customers/queries";
 import { BlockButton, DemoNote, DeviceLabel, PlanBadge, RiskBadges, StatusBadges } from "./customers/ui";
 import { WRAPS } from "./fits";
 import { count, date, dateTime, money, timeAgo } from "./format";
@@ -169,8 +170,16 @@ function longerTrial({ trialEndsAt, startedAt }: Customer["subscription"]): Cust
   };
 }
 
-/** One customer, everything the team may see and do: page, subscription, devices and sign-ins, notes. */
+/**
+ * One customer, everything the team may see and do: page, subscription, devices and sign-ins, notes. Editors see no
+ * customers (and no e-mail addresses), also when the address is typed in; nothing is asked for them.
+ */
 export function CustomerDetailScreen({ id }: { id: string }) {
+  const { can } = useAdmin();
+  return can("customers.view") ? <CustomerDetail id={id} /> : <CustomersHidden />;
+}
+
+function CustomerDetail({ id }: { id: string }) {
   const t = useTranslations("admin.customer");
   const tc = useTranslations("admin.customers");
   const ts = useTranslations("admin.security");
@@ -180,8 +189,11 @@ export function CustomerDetailScreen({ id }: { id: string }) {
   const { can } = useAdmin();
   const bookingsHere = useBookingsHere();
   const actions = useConsoleActions();
-  const { customers, now, ready, failed, blockedIps, signedOut, viewsMeasured, viewsFailed, rewards } = useCustomers();
-  const customer = customers.find((candidate) => candidate.id === id);
+  const { value, now, signedOut, viewsMeasured, viewsFailed, rewards, ...read } = useCustomer(id);
+  const { list: blockedIps, ...ips } = useBlockedIps();
+  const ready = read.ready && ips.ready;
+  const failed = read.failed || ips.failed;
+  const customer = value === "none" ? null : value;
   const [address, set] = useUrlState(FIELDS);
   const [pending, setPending] = useState<Pending>(null);
   const [confirmText, setConfirmText] = useState("");
@@ -198,8 +210,6 @@ export function CustomerDetailScreen({ id }: { id: string }) {
     };
   }, []);
 
-  // Editors see no customers (and no e-mail addresses), also when the address is typed in.
-  if (!can("customers.view")) return <CustomersHidden />;
   // The rows, the filters and the search somebody came from.
   const back = { href: lastAddress(LIST), label: t("back") };
   // Not read, or read before and this one was not there then: that says nothing about whether they exist.
@@ -244,7 +254,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
 
   const unknown = tc("unknownCountry");
   const sub = customer.subscription;
-  const devices = sessionsOf(customer, signedOut(customer.id));
+  const devices = sessionsOf(customer, signedOut);
   // What may happen to this customer's money, and how: Stripe through our server, the team's own Pro
   // by hand, the demo in this browser.
   const money_ = billingActions(customer, { live: supabaseEnabled, payments: paymentsEnabled, manage: can("billing.manage") });
@@ -285,7 +295,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
   const resume = () => void run(actions.subscription(customer, "resume", { subscriptionStatus: "active", canceledAt: null }), t("toast.resumed"));
   const toggleVerified = () =>
     void run(actions.verified(customer, !customer.verified), customer.verified ? t("toast.unverified") : t("toast.verified"));
-  const signOut = (deviceId: string) => void run(actions.signOut(customer, [deviceId], signedOut(customer.id)), t("toast.signedOut")).then(() => focusIfLost("devices-title"));
+  const signOut = (deviceId: string) => void run(actions.signOut(customer, [deviceId], signedOut), t("toast.signedOut")).then(() => focusIfLost("devices-title"));
 
   /** Suspends or lets back in. `after`: what becomes of the future bookings, once the suspension is in force. */
   const setStatus = async (statement: Statement | null, after?: () => Promise<void>) => {
@@ -321,7 +331,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
       void runBilling(actions.stripeSubscription(customer, "resume"), () => t("toast.resumed"), false);
     } else if (pending.kind === "signoutAll") {
       void run(
-        actions.signOut(customer, devices.map((device) => device.deviceId), signedOut(customer.id)),
+        actions.signOut(customer, devices.map((device) => device.deviceId), signedOut),
         t("toast.signedOutAll"),
       );
     } else if (pending.kind === "refund") {

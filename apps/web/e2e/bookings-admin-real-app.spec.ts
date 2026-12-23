@@ -491,7 +491,7 @@ commit;`);
     expect(await statusOf(visit.reference)).toBe("cancelled_owner");
   });
 
-  test("R17: a page is looked up once the list of customers is read, and a list that failed never reads as a page that is not there @real", async ({ page }) => {
+  test("R17: a page is looked up on its own, and a look-up that failed never reads as a page that is not there @real", async ({ page }) => {
     const host = await creator();
     const admin = await createTeamMember("bk-admin", "admin");
     let answer: () => void = () => undefined;
@@ -499,7 +499,7 @@ commit;`);
     let held = new Promise<void>((resolve) => {
       answer = resolve;
     });
-    await page.route("**/rest/v1/rpc/admin_customers", async (route) => {
+    await page.route("**/rest/v1/rpc/admin_customer_lookup", async (route) => {
       await held;
       if (fails) await route.abort();
       else await route.continue();
@@ -514,7 +514,7 @@ commit;`);
     await expect(page.locator("[data-account-bookings]")).toBeVisible();
     await expect(heading(page, 2, say("lookup.page.title", { page: host.username }))).toBeFocused();
 
-    // Not readable: the field says that, and the next search reads it again.
+    // Not readable: the field says that, and the next search asks again.
     held = Promise.resolve();
     fails = true;
     await page.reload();
@@ -526,7 +526,7 @@ commit;`);
     await expect(page.locator("[data-account-bookings]")).toBeVisible();
     await expect(lookup(page)).not.toContainText(W.lookup.page.failed);
 
-    // The list is here now, so a page that is not on it does not exist.
+    // The database answered, so a page it does not know does not exist.
     await lookUp(page, "page", "gibt-es-hier-nicht");
     await expect(lookup(page)).toContainText(say("lookup.page.unknown", { page: "gibt-es-hier-nicht" }));
   });

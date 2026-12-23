@@ -4,8 +4,8 @@ import type { RewardRow } from "@/features/referrals/types";
 
 /**
  * Customers as the team sees them: account, page, subscription and security. One shape for the
- * demo (sample customers + the accounts on this device) and for real accounts (`admin_customers()`,
- * a team-only database function), so the screens never change.
+ * demo (sample customers + the accounts on this device) and for real accounts (team-only database functions,
+ * customers/queries.ts), so the screens never change.
  */
 
 export const PLANS = ["free", "pro"] as const;
@@ -19,6 +19,15 @@ export const PLAN_PRICE: Record<Plan, number> = { free: 0, pro: PRICES["pro-mont
 
 export const SUBSCRIPTION_STATUSES = ["active", "trialing", "past_due", "canceled"] as const;
 export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
+/** How soon a trial ends to be listed under "Braucht Aufmerksamkeit" (the database: 72 hours). */
+export const TRIAL_DAYS = 3;
+
+/** What the list can be filtered by; "device" is a customer of the demo: an account made in this browser. */
+export const STATUSES = [...SUBSCRIPTION_STATUSES, "suspended", "device"] as const;
+export type Status = (typeof STATUSES)[number];
+/** The orders of the list. */
+export const SORTS = ["newest", "lastSeen", "revenue", "views"] as const;
+export type Sort = (typeof SORTS)[number];
 
 export type AccountStatus = "active" | "suspended";
 
@@ -56,6 +65,8 @@ export interface Subscription {
   renewsAt?: string | undefined;
   trialEndsAt?: string | undefined;
   canceledAt?: string | undefined;
+  /** How many there are, where a list says so and leaves them out (`customer_rows()`). */
+  invoiceCount?: number | undefined;
   invoices: Invoice[];
 }
 
@@ -96,7 +107,7 @@ export interface Customer {
     template: string;
     blocks: number;
     onboarded: boolean;
-    /** 0 where views are not measured (`viewsMeasured` of `useCustomers()`). */
+    /** 0 where views are not measured (`viewsMeasured` of customers/queries.ts). */
     views30: number;
     clicks30: number;
   };
