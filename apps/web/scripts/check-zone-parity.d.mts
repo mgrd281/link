@@ -1,4 +1,4 @@
-/** Types of the parts of check-zone-parity.mjs that TypeScript code reads (zone-parity.test.ts). */
+/** Types of the parts of check-zone-parity.mjs that other code reads (zone-parity.test.ts, server/zone-parity.ts, check-bookings-live.mjs). */
 
 export interface OffsetRow {
   /** Milliseconds since the epoch: the first instant of the offset. */
@@ -21,3 +21,9 @@ export declare function nodeTransitions(zone: string, fromMs: number, days: numb
 
 /** The first difference of two offset lists, or null. */
 export declare function firstDifference(node: readonly OffsetRow[], sql: readonly OffsetRow[]): string | null;
+
+/** A string as an SQL literal. */
+export declare function literal(value: string): string;
+
+/** The lines a statement answers, read through `psql` in a read-only session; throws with psql's message. */
+export declare function psql(url: string, sql: string): string[];

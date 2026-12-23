@@ -63,6 +63,7 @@ const MUST_404: readonly { path: string; why: string }[] = [
     { path: `/${locale}/directions/poster?page=booking`, why: "the booking block's sample needs bookings (ADR 0110 §7)" },
     { path: `/${locale}/termin`, why: "the visitor's manage page and its code form need bookings (plan B4 item 2)" },
     { path: `/${locale}/p/moritz-albrecht/termin`, why: "the examples' flows need bookings (plan B4 item 3)" },
+    ...["", "/LY-4K7QX2"].map((booking) => ({ path: `/${locale}/admin/bookings${booking}`, why: "the team's bookings need bookings (plan B8 item 2)" })),
     ...["", "/services", "/hours", "/options"].map((pane) => ({ path: `/${locale}/app/bookings${pane}`, why: "Buchungen in the dashboard needs bookings (plan B6 item 1)" })),
   ]),
   ...["coach-yara", "mira-sol", "sarah-neumann"].map((slug) => ({ path: `/de/p/${slug}/termin`, why: "the examples' flows need bookings (plan B4 item 3)" })),
@@ -97,6 +98,8 @@ const BOOKINGS_ABSENT: readonly { method: "GET" | "POST"; path: string; body?: u
   { method: "POST", path: "/api/bookings/ics", body: {} },
   // The owner's actions that send mail (plan B6 item 2a): with the flag, a call without a sign-in is refused (401).
   { method: "POST", path: "/api/bookings/owner", body: { action: "cancel", booking: "00000000-0000-4000-8000-000000000000" } },
+  // The team's actions that send mail (plan B8 item 1a): with the flag, a call without a sign-in is refused (401).
+  { method: "POST", path: "/api/admin/bookings", body: { action: "resend", reference: "LY-4K7QX2", notification: "00000000-0000-4000-8000-000000000000" } },
   // The bookings as a calendar to subscribe to (plan B7 item 1): with the flag, the token is looked up in the absent
   // database (503).
   { method: "GET", path: `/api/booking-feed/${"a".repeat(64)}` },
@@ -128,14 +131,31 @@ const PAYMENTS_WORDS = [
   "marketing.pricing.billing.items.ends.q",
 ];
 
+/**
+ * The website's booking lines (plan B8 item 4). They need the bookings migration on the database as well as the flag, so
+ * the forced run, whose database is out of reach, does not show them: they can never fail a row of their own and stand
+ * with the payments' words, which do. That a build with bookings live shows each one, and a build without the flag
+ * none, is e2e/bookings-site-real-app.spec.ts.
+ */
+const BOOKING_WORDS = [
+  "marketing.pricing.free.lines.bookings",
+  "sitePages.features.groups.bookings.lead",
+  "help.articles.buchungen-einrichten.summary",
+  "help.articles.termin-buchen.summary",
+];
+
+const LINKS = [/\/checkout\//, /\/termin$/, /\/service$/, /\/kuendigen$/, /\/widerruf$/, /\/widerrufsbelehrung$/];
+
 /** Pages that must show none of these words and link to none of these addresses. */
-const MUST_NOT_SHOW: readonly { path: string; words: readonly string[]; links: readonly RegExp[] }[] = (["de", "en", "ar"] as const).flatMap((locale) =>
-  ["", "/funktionen", "/hilfe", "/sicherheit", "/agb", "/datenschutz", "/impressum"].map((page) => ({
+const MUST_NOT_SHOW: readonly { path: string; words: readonly string[]; links: readonly RegExp[] }[] = (["de", "en", "ar"] as const).flatMap((locale) => [
+  ...["", "/funktionen", "/hilfe", "/sicherheit", "/agb", "/datenschutz", "/impressum"].map((page) => ({
     path: `/${locale}${page}`,
-    words: PAYMENTS_WORDS.map((key) => shown(locale, key)),
-    links: [/\/checkout\//, /\/service$/, /\/kuendigen$/, /\/widerruf$/, /\/widerrufsbelehrung$/],
+    words: [...PAYMENTS_WORDS, ...BOOKING_WORDS].map((key) => shown(locale, key)),
+    links: LINKS,
   })),
-);
+  // The gallery's category (plan B8 item 4), a word other pages may use: in the forced run the footer's links fail the row.
+  { path: `/${locale}/templates`, words: [shown(locale, "booking.block.name")], links: LINKS },
+]);
 
 test.describe.configure({ mode: "parallel" });
 

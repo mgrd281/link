@@ -1,0 +1,454 @@
+#!/usr/bin/env node
+/* eslint-disable no-console -- a command-line tool prints what it does. */
+/**
+ * The launch check of the bookings (ADR 0110 §26 step 11, owner step O.7f). It only reads, and ends with one word the
+ * owner can act on: "ready", "waiting" (only what the owner and a lawyer supply is missing) or "not ready".
+ *
+ *   node apps/web/scripts/check-bookings-live.mjs --site=https://<the live site>   # the hosted project
+ *   node apps/web/scripts/check-bookings-live.mjs --local [--site=http://localhost:3100]
+ *
+ * The site half is three to seven public pages, read as any visitor reads them. The database half is SELECTs:
+ * - hosted: Supabase's Management API, `POST /v1/projects/<ref>/database/query/read-only`, which runs each statement as
+ *   `supabase_read_only_user` and refuses every write. The key is a scoped access token with "Database: Read" for this
+ *   one project (docs/SUPABASE_SETUP.md, "The launch check"), read from SUPABASE_ACCESS_TOKEN and from nowhere else: an
+ *   argument that looks like a key is refused, because arguments stay in the shell's history. The project is the one the
+ *   live site itself names, so nobody can check one project and launch another;
+ * - local: `psql` against LINKYO_LOCAL_DB_URL, read-only (check-zone-parity.mjs `psql`).
+ * It prints no key, no answer of the server as it came, no Vault value and nothing about a person: of Vault it reads the
+ * names of three entries, never `vault.decrypted_secrets`, and of the team only how many members lack the second step.
+ *
+ * What a migration leaves behind is read from supabase/migrations themselves (`expectedSchema`), so a new migration needs
+ * no change here: the newest body of each function by its MD5, the tables, the pg_cron jobs and the reserved usernames.
+ * An older body on the project means a file was skipped or applied out of order.
+ *
+ * Exit: 0 ready · 1 not ready · 2 it could not check (usage, no key, no answer) · 3 waiting for the owner and a lawyer.
+ */
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { aliasTargets, firstDifference, literal, nodeTransitions, offeredZones, psql } from "./check-zone-parity.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const WEB = path.resolve(here, "..");
+export const MIGRATIONS_DIR = path.resolve(here, "../../../supabase/migrations");
+
+const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+const API = "https://api.supabase.com/v1/projects";
+const TIMEOUT_MS = 30_000;
+const HOUR_MS = 3_600_000;
+const PARITY_DAYS = 400;
+/** The hosted answer to a parity question stays small and quick: this many zones at a time. */
+const PARITY_ZONES = 40;
+
+/** The System card's limits (features/admin/system/state.ts `LIMITS`; the test holds them equal). */
+export const BOOKINGS_JOB_MINUTES = 15;
+export const CALENDARS_JOB_MINUTES = 45;
+
+/** The site lines that must be there once bookings are on (features/help/articles.ts, features/marketing/pages/features-page.tsx). */
+export const SITE_LINES = [
+  { page: "/de/hilfe", mark: 'data-help-article="buchungszeiten"', what: "the help group Buchungen" },
+  { page: "/de/funktionen", mark: 'id="terminbuchung"', what: "the group Terminbuchung on /funktionen" },
+];
+
+/** What the team calls for a creator's bookings (20261225100000_booking_team.sql): signed-in members only. */
+export const TEAM_FUNCTIONS = [
+  "admin_booking",
+  "admin_booking_cancel",
+  "admin_booking_contact",
+  "admin_booking_find",
+  "admin_booking_resend",
+  "admin_bookings_account",
+  "admin_bookings_cancel_future",
+  "admin_bookings_summary",
+];
+/** The rows of role_permissions on bookings: `bookings.view` for three roles, `bookings.manage` for two. */
+export const TEAM_ROWS = 5;
+
+export const EXIT = { ready: 0, notReady: 1, unchecked: 2, waiting: 3 };
+
+/** Something that keeps the check itself from running (exit 2): a wrong call, no key, no answer. */
+export class Unchecked extends Error {}
+
+// ── What the repository expects ─────────────────────────────────────────────────────────────
+
+const md5 = (text) => createHash("md5").update(text).digest("hex");
+
+/** Each migration's file name and text, in the order Supabase applies them. */
+export function migrationFiles(dir = MIGRATIONS_DIR) {
+  return readdirSync(dir)
+    .filter((file) => file.endsWith(".sql"))
+    .sort()
+    .map((file) => [file, readFileSync(path.join(dir, file), "utf8")]);
+}
+
+/**
+ * What the migrations leave behind, each thing under the last file that made it: `functions` (name → MD5 of the body as
+ * `pg_proc.prosrc` holds it), `tables`, `jobs` (pg_cron) and `usernames` (reserved). A name has one function at the end:
+ * where a file changes a signature it drops the old one, and the judge below refuses a leftover.
+ */
+export function expectedSchema(files) {
+  const functions = new Map();
+  const tables = new Map();
+  const jobs = new Map();
+  const usernames = new Map();
+  for (const [file, source] of files) {
+    const plain = source.replace(/^\s*--.*$/gm, "");
+    for (const [, name] of plain.matchAll(/^create table (?:if not exists )?public\.([a-z0-9_]+)/gim)) tables.set(name, file);
+    for (const [, name] of plain.matchAll(/cron\.schedule\(\s*'([^']+)'/g)) jobs.set(name, file);
+    for (const [statement] of plain.matchAll(/^insert into public\.reserved_usernames\b[^;]*;/gim)) {
+      for (const [, name] of statement.slice(statement.search(/\bvalues\b/i)).matchAll(/\('([^']+)'\)/g)) usernames.set(name, file);
+    }
+    // A drop takes away what earlier files made; what this file makes itself stands (it drops old signatures only).
+    for (const [, list] of plain.matchAll(/^drop function (?:if exists )?([^;]+);/gim)) {
+      for (const [, name] of list.matchAll(/public\.([a-z0-9_]+)\s*\(/g)) functions.delete(name);
+    }
+    for (const [, name] of plain.matchAll(/^drop table (?:if exists )?public\.([a-z0-9_]+)/gim)) tables.delete(name);
+    for (const match of source.matchAll(/^create\s+(?:or\s+replace\s+)?function\s+public\.([a-z0-9_]+)\s*\(/gim)) {
+      const rest = source.slice(match.index);
+      const quote = /\bas\s+(\$[a-z_]*\$)/i.exec(rest);
+      if (quote === null) throw new Unchecked(`${file}: the body of public.${match[1]} is not dollar-quoted`);
+      const start = quote.index + quote[0].length;
+      functions.set(match[1], { file, md5: md5(rest.slice(start, rest.indexOf(quote[1], start))) });
+    }
+  }
+  return { files: files.map(([file]) => file), functions, tables, jobs, usernames };
+}
+
+/**
+ * The migrations against what the project has (`catalog`: `functions` name → MD5s, `tables`, `jobs`, `usernames`).
+ * `missing` names, per file, what is not there or is an older version; `outOfOrder` the files that are there although an
+ * earlier one is not. A file whose every part was replaced by later ones cannot be told apart from them (`replaced`).
+ */
+export function judgeMigrations(expected, catalog) {
+  const missing = new Map(expected.files.map((file) => [file, []]));
+  const made = new Map(expected.files.map((file) => [file, 0]));
+  const note = (file, there, text) => {
+    made.set(file, made.get(file) + 1);
+    if (!there) missing.get(file).push(text);
+  };
+  for (const [name, { file, md5: body }] of expected.functions) {
+    const found = catalog.functions[name] ?? [];
+    note(file, found.length === 1 && found[0] === body, found.length === 0 ? `function ${name} is missing` : found.includes(body) ? `function ${name} has an old version beside it` : `function ${name} is an older version`);
+  }
+  for (const [name, file] of expected.tables) note(file, catalog.tables.includes(name), `table ${name} is missing`);
+  for (const [name, file] of expected.jobs) note(file, catalog.jobs.includes(name), `the job ${name} is not scheduled`);
+  for (const [name, file] of expected.usernames) note(file, catalog.usernames.includes(name), `the name ${name} is not reserved`);
+  const gaps = expected.files.filter((file) => missing.get(file).length > 0);
+  const first = expected.files.indexOf(gaps[0]);
+  return {
+    gaps: gaps.map((file) => ({ file, missing: missing.get(file) })),
+    replaced: expected.files.filter((file) => made.get(file) === 0),
+    outOfOrder: gaps.length === 0 ? [] : expected.files.slice(first + 1).filter((file) => made.get(file) > 0 && missing.get(file).length === 0),
+  };
+}
+
+/** What only the owner and a lawyer supply, as far as the repository shows it. `read` returns a file's text, or null. */
+export function legalSupply(read = (file) => (existsSync(path.join(WEB, file)) ? readFileSync(path.join(WEB, file), "utf8") : null)) {
+  const texts = read("src/features/legal/texts.ts") ?? "";
+  const agb = texts.indexOf("export function agb(");
+  const after = texts.indexOf("export function widerrufsbelehrung(");
+  const words = (read("src/features/bookings/visitor/legal-words.ts") ?? "").match(/^\s+"[^"]+": LAWYER_REVIEW,$/gm) ?? [];
+  const missing = [];
+  if (read("src/app/[locale]/(legal)/avv/page.tsx") === null) missing.push("the AVV has no page (/avv)");
+  if (!texts.slice(0, agb).includes("Terminbuchung")) missing.push('the Datenschutz has no section "Terminbuchung auf Creator-Seiten"');
+  if (!texts.slice(agb, after).includes("Terminbuchung")) missing.push("the AGB have no paragraph on Terminbuchung");
+  if (words.length > 0) missing.push(`${String(words.length)} booking texts are still marked for the lawyer (features/bookings/visitor/legal-words.ts)`);
+  return missing;
+}
+
+// ── SELECTs ─────────────────────────────────────────────────────────────────────────────────
+
+/** Statement 1: the catalog only, so it answers on a project without a single booking table. One row, one column `facts`. */
+export const CATALOG_SQL = `select pg_catalog.jsonb_build_object(
+  'functions', (select coalesce(pg_catalog.jsonb_object_agg(f.name, f.bodies), '{}'::jsonb) from (
+    select p.proname::text as name, pg_catalog.jsonb_agg(pg_catalog.md5(p.prosrc)) as bodies
+    from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' group by 1) f),
+  'tables', (select coalesce(pg_catalog.jsonb_agg(c.relname::text), '[]'::jsonb)
+    from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'p')),
+  'team', (select coalesce(pg_catalog.jsonb_object_agg(p.proname::text, pg_catalog.jsonb_build_object(
+      'anon', pg_catalog.has_function_privilege('anon', p.oid, 'execute'),
+      'service_role', pg_catalog.has_function_privilege('service_role', p.oid, 'execute'),
+      'authenticated', pg_catalog.has_function_privilege('authenticated', p.oid, 'execute'))), '{}'::jsonb)
+    from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname in (${TEAM_FUNCTIONS.map(literal).join(", ")})),
+  'cron', pg_catalog.to_regclass('cron.job') is not null,
+  'vault', pg_catalog.to_regclass('vault.secrets') is not null) as facts;`;
+
+/** Statement 2: the rows, asked only of the tables statement 1 found. Counts, names and ages; never a value or a person. */
+export function stateSql(catalog) {
+  const has = (table) => catalog.tables.includes(table);
+  return `select pg_catalog.jsonb_build_object(
+  'jobs', ${catalog.cron ? "(select coalesce(pg_catalog.jsonb_agg(j.jobname::text), '[]'::jsonb) from cron.job j where j.active and j.jobname like 'linkyo-%')" : "'[]'::jsonb"},
+  'usernames', ${has("reserved_usernames") ? "(select coalesce(pg_catalog.jsonb_agg(r.username::text), '[]'::jsonb) from public.reserved_usernames r)" : "'[]'::jsonb"},
+  'vault', ${catalog.vault ? "(select coalesce(pg_catalog.jsonb_agg(s.name), '[]'::jsonb) from vault.secrets s where s.name in ('worker_origin', 'worker_secret', 'worker_env'))" : "'[]'::jsonb"},
+  'mfa', ${has("team_settings") ? "(select t.mfa_required from public.team_settings t)" : "null"},
+  'teamRows', ${has("role_permissions") ? "(select pg_catalog.count(*) from public.role_permissions r where r.permission in ('bookings.view', 'bookings.manage'))" : "0"},
+  'withoutStep', ${has("team_members") && has("role_permissions") && has("team_settings") ? "(select pg_catalog.count(*) from public.team_members m join public.role_permissions r on r.role = m.role where r.permission = 'bookings.manage' and m.mfa_factor_id is null)" : "null"},
+  'heartbeats', ${has("booking_heartbeat") ? "(select coalesce(pg_catalog.jsonb_object_agg(h.job, pg_catalog.jsonb_build_object('run', extract(epoch from pg_catalog.now() - h.last_run_at) / 60, 'ok', extract(epoch from pg_catalog.now() - h.last_ok_at) / 60)), '{}'::jsonb) from public.booking_heartbeat h)" : "'{}'::jsonb"},
+  'zones', ${has("booking_settings") ? "(select coalesce(pg_catalog.jsonb_agg(distinct s.time_zone), '[]'::jsonb) from public.booking_settings s)" : "'[]'::jsonb"},
+  'postgres', pg_catalog.current_setting('server_version')) as facts;`;
+}
+
+/**
+ * Postgres's offsets of each zone, hour by hour from `fromMs`, as the hours where they change: what
+ * public.booking_zone_offsets answers, written out, because the read-only user may not run our functions.
+ */
+export function zonesSql(zones, fromMs, days = PARITY_DAYS) {
+  const from = `${literal(new Date(fromMs).toISOString())}::timestamptz`;
+  return `with known as (select z.name from pg_catalog.unnest(array[${zones.map(literal).join(", ")}]::text[]) z(name)
+    where exists (select 1 from pg_catalog.pg_timezone_names n where n.name = z.name)),
+  hours as (select k.name, h.at, (extract(epoch from (h.at at time zone k.name) - (h.at at time zone 'UTC')) / 60)::integer as minutes
+    from known k cross join pg_catalog.generate_series(${from}, ${from} + interval '${String(days)} days', interval '1 hour') h(at)),
+  steps as (select o.name, o.at, o.minutes, pg_catalog.lag(o.minutes) over (partition by o.name order by o.at) as before from hours o)
+  select coalesce(pg_catalog.jsonb_object_agg(z.name, z.rows), '{}'::jsonb) as facts from (
+    select s.name, pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('at', (extract(epoch from s.at) * 1000)::bigint, 'offset', s.minutes) order by s.at) as rows
+    from steps s where s.before is distinct from s.minutes group by s.name) z;`;
+}
+
+/** Zones whose offsets differ between this Node and Postgres (`sql`: name → rows), each as one line. */
+export function parityFailures(zones, sql, fromMs, days = PARITY_DAYS) {
+  // Node lists the minute of a change, the statement the first full hour with it.
+  const toHour = (row) => ({ ...row, at: fromMs + Math.ceil((row.at - fromMs) / HOUR_MS) * HOUR_MS });
+  return zones.flatMap((zone) => {
+    if (sql[zone] === undefined) return [`${zone}: Postgres does not know this zone`];
+    let node;
+    try {
+      node = nodeTransitions(zone, fromMs, days).map(toHour);
+    } catch {
+      return [`${zone}: Node does not know this zone`];
+    }
+    const difference = firstDifference(node, sql[zone]);
+    return difference === null ? [] : [`${zone}: ${difference}`];
+  });
+}
+
+// ── The site ────────────────────────────────────────────────────────────────────────────────
+
+/** The Supabase project a page's policy lets the browser talk to (lib/csp.ts `connect-src`), or null: a demo build. */
+export function projectOrigin(headers) {
+  const policy = headers.get("content-security-policy-report-only") ?? headers.get("content-security-policy") ?? "";
+  const sources = /(?:^|;)\s*connect-src ([^;]*)/.exec(policy)?.[1]?.split(/\s+/) ?? [];
+  return sources.find((source) => /^https?:\/\//.test(source)) ?? null;
+}
+
+/** The project's ref from its address (`https://<ref>.supabase.co`), or null for the local stack's. */
+export const projectRef = (origin) => /^https:\/\/([a-z0-9]{20})\.supabase\.co$/.exec(origin ?? "")?.[1] ?? null;
+
+/** What a page shows: its HTML without scripts (their data also carries words the page does not show). */
+const shown = (html) => html.replace(/<script\b[\s\S]*?<\/script>/g, "");
+
+/**
+ * What the public pages say. `get(path)` answers `{ status, headers, html }`. Stops after the first page of a demo build:
+ * nothing below means anything there.
+ */
+export async function readSite(get) {
+  const home = await get("/de");
+  if (home.status !== 200) throw new Unchecked(`the site answered ${String(home.status)} for /de`);
+  const origin = projectOrigin(home.headers);
+  if (origin === null) return { origin, bookings: false, lines: [], draft: false };
+  // The visitor's manage page exists only in a build with the bookings flag (a 404 without it).
+  const bookings = (await get("/de/termin")).status === 200;
+  const lines = [];
+  if (bookings) for (const { page, mark, what } of SITE_LINES) if (!shown((await get(page)).html).includes(mark)) lines.push(what);
+  let draft = false;
+  for (const page of ["/de/datenschutz", "/de/agb"]) draft ||= /Entwurf: Dieser Text wird|\[vom Anwalt/.test(shown((await get(page)).html));
+  return { origin, bookings, lines, draft };
+}
+
+// ── The verdict ─────────────────────────────────────────────────────────────────────────────
+
+const plural = (count, one, many) => `${String(count)} ${count === 1 ? one : many}`;
+const minutes = (value) => `${String(Math.round(value))} min`;
+
+/**
+ * Every line of the check. `level`: "ok", "fix" (exit 1), "owner" (exit 3: only the owner and a lawyer can) or "note".
+ * Without `database` (a demo build) only the first line is judged.
+ */
+export function judge({ site, local, expected, database, legal }) {
+  const lines = [];
+  const say = (level, text) => lines.push({ level, text });
+  if (site.origin === null) {
+    say("fix", "Real accounts are off: this build is the demo (O.6b). Nothing else was checked.");
+    return lines;
+  }
+  const { catalog, state, parity } = database;
+  say("ok", "Real accounts are on, and the project checked is the one the site uses");
+  say("note", site.bookings ? "Bookings are on" : "Bookings are off (NEXT_PUBLIC_BOOKINGS comes after this check, O.7h)");
+
+  const { gaps, replaced, outOfOrder } = judgeMigrations(expected, { ...catalog, jobs: state.jobs, usernames: state.usernames });
+  const newest = expected.files.at(-1) ?? "";
+  if (gaps.length === 0) say("ok", `Migrations: all ${String(expected.files.length)}, the newest ${newest}${replaced.length > 0 ? ` (${String(replaced.length)} replaced whole by later ones)` : ""}`);
+  for (const [index, { file, missing }] of gaps.entries()) {
+    const parts = `${missing.slice(0, 3).join("; ")}${missing.length > 3 ? `; and ${String(missing.length - 3)} more` : ""}`;
+    // Run again over later files, an old one would put its old functions back.
+    const late = index === 0 && outOfOrder.length > 0 ? `. Out of order: ${plural(outOfOrder.length, "later file is", "later files are")} there already, so do not run this one now; ask the build team` : "";
+    say("fix", `Migration ${file}: ${parts}${late}`);
+  }
+
+  const vault = (name) => state.vault.includes(name);
+  const unset = ["worker_origin", "worker_secret"].filter((name) => !vault(name));
+  if (unset.length > 0) say("fix", `Vault has no ${unset.join(" and no ")} (O.7d)`);
+  else if (vault("worker_env") && !local) say("fix", "Vault has worker_env, which only the local stack may have: ask Supabase to delete the entry (O.7d)");
+  else say("ok", `Vault: ${vault("worker_env") ? "worker_origin, worker_secret and the local worker_env" : "worker_origin and worker_secret, no worker_env"} (names only)`);
+
+  for (const [job, limit, name] of [["bookings", BOOKINGS_JOB_MINUTES, "The bookings job"], ["booking-calendars", CALENDARS_JOB_MINUTES, "The calendars job"]]) {
+    const beat = state.heartbeats[job];
+    if (beat === undefined || beat.run === null) say("fix", `${name} never ran (O.7d: Vault's secret, the redeploy after O.7c)`);
+    else if (beat.ok === null) say("fix", `${name} runs but never went well (O.7c: the e-mail settings)`);
+    else if (beat.ok > limit) say("fix", `${name} last went well ${minutes(beat.ok)} ago (at most ${String(limit)})`);
+    else say("ok", `${name} went well ${minutes(beat.ok)} ago`);
+  }
+  const daily = state.heartbeats["bookings-parity"];
+  if (site.bookings && daily !== undefined && daily.run !== null && (daily.ok === null || daily.ok - daily.run > 1)) say("fix", "The daily time zone check found a difference");
+
+  if (state.mfa === true) say("ok", "The team's second step is a must");
+  else say("fix", "The team's second step is not a must yet: select public.team_mfa_require(true); (O.7e, docs/TEAM_MFA.md)");
+
+  // A missing or older function is a migration's line above; here only who may call it, and who can use it.
+  const open = TEAM_FUNCTIONS.filter((name) => catalog.team[name] !== undefined && (catalog.team[name].anon || catalog.team[name].service_role || !catalog.team[name].authenticated));
+  if (open.length > 0) say("fix", `Only signed-in members may call the team's booking functions, but ${open.join(", ")} ${open.length === 1 ? "has" : "have"} other rights: run 20261225100000_booking_team.sql's grants again`);
+  else if (state.teamRows !== TEAM_ROWS) say("fix", `The roles have ${String(state.teamRows)} of the ${String(TEAM_ROWS)} rows on bookings (role_permissions)`);
+  else if (state.withoutStep === null || state.withoutStep > 0) say("fix", `${state.withoutStep === null ? "The team's second step is missing" : `${plural(state.withoutStep, "member", "members")} who may handle bookings ${state.withoutStep === 1 ? "has" : "have"} no second step`}: they can neither cancel nor see a contact (O.7e, docs/TEAM_MFA.md)`);
+  else say("ok", "The team can handle bookings: the functions are for signed-in members only, and everyone who may use them has the second step");
+
+  if (parity.failures.length === 0) say("ok", `Time zones: ${String(parity.zones)} agree for ${String(PARITY_DAYS)} days (Node's tzdata ${process.versions.tz ?? "?"}, Postgres ${state.postgres})`);
+  else say("fix", `Time zones: ${plural(parity.failures.length, "zone differs", "zones differ")}: ${parity.failures.slice(0, 5).join("; ")}`);
+
+  if (site.bookings && site.lines.length > 0) say("fix", `Bookings are on, but the site does not say so (${site.lines.join(", ")}): redeploy without the build cache`);
+  else if (site.bookings) say("ok", "The site's booking lines are there");
+
+  for (const text of legal) say("owner", text.charAt(0).toUpperCase() + text.slice(1));
+  if (site.draft) say("owner", "The live legal pages still show the draft banner or a mark for the lawyer (O.2, LEGAL_REVIEWED)");
+  if (legal.length === 0 && !site.draft) say("ok", "The legal texts are there and reviewed");
+  return lines;
+}
+
+/** The exit code and the last line for these lines. */
+export function verdict(lines) {
+  const count = (level) => lines.filter((line) => line.level === level).length;
+  if (count("fix") > 0) return { code: EXIT.notReady, text: `not ready: ${plural(count("fix"), "thing", "things")} to fix${count("owner") > 0 ? `, ${String(count("owner"))} for the owner and a lawyer` : ""}` };
+  if (count("owner") > 0) return { code: EXIT.waiting, text: `waiting: everything technical is ready, ${plural(count("owner"), "thing", "things")} only the owner and a lawyer supply` };
+  return { code: EXIT.ready, text: "ready" };
+}
+
+// ── Running it ──────────────────────────────────────────────────────────────────────────────
+
+/** Text without anything that could be a key: access tokens, API keys, JWTs, bearer headers, passwords in addresses. */
+export const redact = (text) =>
+  String(text)
+    .replace(/\b(sbp|sb_secret|sb_publishable)_[\w-]+/g, "$1_…")
+    .replace(/\beyJ[\w.-]+/g, "eyJ…")
+    .replace(/\bBearer\s+\S+/gi, "Bearer …")
+    .replace(/\b([a-z]+:\/\/)[^\s/@]+@/gi, "$1…@");
+
+const looksSecret = (arg) => /sbp_|sb_secret_|eyJ|postgres(ql)?:|:\/\/[^/]*@|^-*(token|key|secret|password)/i.test(arg);
+
+/** The call: `{ local, site }`. Refuses anything else, and names a refused argument only by its flag. */
+export function readArguments(argv) {
+  let local = false;
+  let site = null;
+  for (const arg of argv) {
+    if (looksSecret(arg)) throw new Unchecked("a key never goes on the command line: type it into SUPABASE_ACCESS_TOKEN as docs/SUPABASE_SETUP.md shows");
+    if (arg === "--local") local = true;
+    else if (arg.startsWith("--site=")) site = arg.slice("--site=".length);
+    else throw new Unchecked(`unknown argument ${arg.split("=")[0]}; use --site=https://<the live site>, or --local`);
+  }
+  site ??= local ? "http://localhost:3100" : null;
+  if (site === null) throw new Unchecked("say which site: --site=https://<the live site>");
+  let url;
+  try {
+    url = new URL(site);
+  } catch {
+    throw new Unchecked("--site must be an address, such as https://example.com");
+  }
+  if (local !== LOCAL_HOSTS.has(url.hostname)) throw new Unchecked(local ? "--local checks a site on this machine only" : "a site on this machine needs --local");
+  if (!local && url.protocol !== "https:") throw new Unchecked("--site must start with https://");
+  return { local, site: url.origin };
+}
+
+/** Runs one SELECT and answers its `facts`. */
+function hosted(ref, token, request = fetch) {
+  return async (sql) => {
+    const response = await request(`${API}/${ref}/database/query/read-only`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ query: sql }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }).catch((error) => {
+      throw new Unchecked(`Supabase did not answer (${redact(error instanceof Error ? error.name : "error")})`);
+    });
+    if (response.status === 401 || response.status === 403) throw new Unchecked(`Supabase refused the key (${String(response.status)}): it needs "Database: Read" for this project and must not have expired`);
+    if (response.status === 429) throw new Unchecked("Supabase asks for a pause (429): try again in a minute");
+    // The body of an error may repeat what was sent: only its status is said.
+    if (!response.ok) throw new Unchecked(`Supabase answered ${String(response.status)} to a read`);
+    const rows = await response.json();
+    if (!Array.isArray(rows) || rows.length !== 1) throw new Unchecked("Supabase's answer had another shape than one row");
+    return rows[0].facts;
+  };
+}
+
+const localDatabase = (url) => (sql) => {
+  const parsed = new URL(url);
+  // libpq lets ?host= and ?hostaddr= override the address before the path.
+  if (!LOCAL_HOSTS.has(parsed.hostname) || parsed.searchParams.has("host") || parsed.searchParams.has("hostaddr") || process.env.PGHOST || process.env.PGHOSTADDR) throw new Unchecked("--local reads a database on this machine only");
+  try {
+    return Promise.resolve(JSON.parse(psql(url, sql).join("\n")));
+  } catch (error) {
+    throw new Unchecked(redact(error instanceof Error ? error.message : "psql failed").split("\n")[0]);
+  }
+};
+
+/** Everything the database says, statement by statement (`query`: SELECT → its `facts`; `offered`: the zones we offer). */
+async function readDatabase(query, fromMs, offered) {
+  const catalog = await query(CATALOG_SQL);
+  const state = await query(stateSql(catalog));
+  const zones = [...new Set([...offered, ...state.zones])].sort();
+  const failures = [];
+  for (let index = 0; index < zones.length; index += PARITY_ZONES) {
+    const part = zones.slice(index, index + PARITY_ZONES);
+    failures.push(...parityFailures(part, await query(zonesSql(part, fromMs)), fromMs));
+  }
+  return { catalog, state, parity: { zones: zones.length, failures } };
+}
+
+const siteReader = (site) => async (page) => {
+  const response = await fetch(`${site}${page}`, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => {
+    throw new Unchecked(`${site} did not answer`);
+  });
+  return { status: response.status, headers: response.headers, html: await response.text() };
+};
+
+/** The whole check: prints its lines and answers the exit code. `ports` stand in for the network and the database in tests. */
+export async function run(argv, env, ports = {}) {
+  const print = ports.print ?? ((line) => console.log(line));
+  try {
+    const { local, site: address } = readArguments(argv);
+    const now = ports.now ?? Date.now();
+    print(`Linkyo's bookings before launch: ${address}, ${new Date(now).toISOString().slice(0, 16).replace("T", " ")} UTC. It only reads.`);
+    const site = await readSite(ports.get ?? siteReader(address));
+    let database;
+    if (site.origin !== null) {
+      const ref = projectRef(site.origin);
+      if (local !== LOCAL_HOSTS.has(new URL(site.origin).hostname) || (!local && ref === null)) throw new Unchecked(local ? "the local site uses a hosted project: this check reads only the local stack" : "the site's project is not a hosted Supabase project");
+      const token = env.SUPABASE_ACCESS_TOKEN?.trim() ?? "";
+      if (!local && token === "") throw new Unchecked("no key: type it into SUPABASE_ACCESS_TOKEN as docs/SUPABASE_SETUP.md shows");
+      const query = ports.query ?? (local ? localDatabase(env.LINKYO_LOCAL_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres") : hosted(ref, token, ports.request));
+      const midnight = Math.floor(now / (24 * HOUR_MS)) * 24 * HOUR_MS;
+      database = await readDatabase(query, midnight, ports.zones ?? [...offeredZones(), ...aliasTargets(), "Europe/Berlin"]);
+    }
+    const lines = judge({ site, local, expected: expectedSchema(ports.migrations ?? migrationFiles()), database, legal: (ports.legal ?? legalSupply)() });
+    const label = { ok: "ok     ", fix: "FIX    ", owner: "OWNER  ", note: "       " };
+    for (const line of lines) print(redact(`${label[line.level]} ${line.text}`));
+    const { code, text } = verdict(lines);
+    print(text);
+    return code;
+  } catch (error) {
+    if (!(error instanceof Unchecked)) throw error;
+    print(`not checked: ${redact(error.message)}`);
+    return EXIT.unchecked;
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) process.exitCode = await run(process.argv.slice(2), process.env);

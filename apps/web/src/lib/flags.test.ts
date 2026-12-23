@@ -52,7 +52,7 @@ describe("the bookings flag (ADR 0110 §16)", () => {
     expect(bookings).toMatch(/playwright test [^\n]*e2e\/kit-v3-pickers-app\.spec\.ts[^\n]*--project desktop --project mobile/);
     // Buchungen with the demo's client: their tests skip without the flag, so no other job runs them (review of B4 and
     // B6, finding 20).
-    for (const spec of ["bookings-setup-app", "bookings-dashboard-app", "bookings-calendars-app", "console-theme-app", "palette-app"]) {
+    for (const spec of ["bookings-setup-app", "bookings-dashboard-app", "bookings-calendars-app", "console-theme-app", "palette-app", "admin-bookings-app"]) {
       expect(bookings, spec).toMatch(new RegExp(`playwright test [^\\n]*e2e/${spec}\\.spec\\.ts[^\\n]*--project desktop --project mobile`));
     }
     expect(bookings).toContain('playwright test e2e/dashboard-polish.spec.ts --grep "Buchungen \\(|G\\.3: every /app address" --project desktop');
@@ -74,8 +74,12 @@ describe("the bookings flag (ADR 0110 §16)", () => {
     expect(job).toContain('grep -rlF -- "$BOOKING_TOKEN_SECRET" apps/web/.next/static');
     expect(job).toMatch(/playwright test e2e\/bookings- e2e\/booking-flow-app e2e\/booking-manage-app e2e\/booking-action-real --grep @real --project desktop/);
     // The visitor's flow, the manage page and the setup from the welcome flow once more on a phone (plan B4 items 1 and
-    // 2, plan B6 items 3 and 7; review of B4 and B6, finding 19), and Optionen › Kalender (plan B7).
-    expect(job).toMatch(/playwright test e2e\/booking-flow-app e2e\/booking-manage-app e2e\/bookings-setup-real-app e2e\/bookings-calendars-real-app --grep @real --project mobile/);
+    // 2, plan B6 items 3 and 7; review of B4 and B6, finding 19), Optionen › Kalender (plan B7) and the website's booking
+    // lines (plan B8).
+    expect(job).toMatch(/playwright test e2e\/booking-flow-app e2e\/booking-manage-app e2e\/bookings-setup-real-app e2e\/bookings-calendars-real-app e2e\/bookings-site-real-app --grep @real --project mobile/);
+    // The launch check on a stack with bookings on (plan B8, O.7f) and the team's bookings behind the second step, alone:
+    // they read and write the heartbeats and the team's switch.
+    expect(job).toMatch(/playwright test e2e\/admin-system-real e2e\/launch-bookings-real e2e\/admin-bookings-global-real --grep @global --project desktop --workers=1/);
     // The calendar specs skip without the stand-in, and the server reads calendars from it on the port it listens on.
     expect(job).toMatch(/^ {6}E2E_MOCKS: 1$/m);
     const port = /^ {6}MOCK_CALENDAR_PORT: (\d+)$/m.exec(job)?.[1];
@@ -90,10 +94,13 @@ describe("the bookings flag (ADR 0110 §16)", () => {
     expect(step).toMatch(/^ {10}LINKYO_BOOKING_REMINDERS: "on"$/m);
   });
 
-  it("is listed in .env.example and declared for the build task in turbo.json", () => {
+  it("is listed in .env.example and declared for the build task in turbo.json, as is the reminders' switch", () => {
     expect(readFileSync(path.join(ROOT, ".env.example"), "utf8")).toMatch(/^NEXT_PUBLIC_BOOKINGS=\s/m);
     const turbo = JSON.parse(readFileSync(path.join(ROOT, "turbo.json"), "utf8")) as { tasks: { build: { env: string[] } } };
     expect(turbo.tasks.build.env).toContain("NEXT_PUBLIC_BOOKINGS");
+    // /hilfe is built once: its article on reminders is there or not by the switch the build sees, so a change of the switch
+    // must not meet a cached build.
+    expect(turbo.tasks.build.env).toContain("LINKYO_BOOKING_REMINDERS");
   });
 });
 

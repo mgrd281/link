@@ -1,0 +1,295 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import { FEATURE_GROUP_IDS } from "@/features/marketing/pages/feature-points";
+import { LIMITS } from "@/features/admin/system/state";
+import { HELP_ARTICLES } from "@/features/help/articles";
+import { contentSecurityPolicy, CSP_HEADER } from "@/lib/csp";
+import de from "@/messages/de.json";
+
+import {
+  BOOKINGS_JOB_MINUTES,
+  CALENDARS_JOB_MINUTES,
+  CATALOG_SQL,
+  EXIT,
+  SITE_LINES,
+  TEAM_FUNCTIONS,
+  TEAM_ROWS,
+  expectedSchema,
+  judgeMigrations,
+  legalSupply,
+  migrationFiles,
+  parityFailures,
+  projectOrigin,
+  projectRef,
+  readArguments,
+  redact,
+  run,
+  stateSql,
+  zonesSql,
+  type Catalog,
+  type Page,
+  type Ports,
+  type State,
+} from "../../../scripts/check-bookings-live.mjs";
+import { nodeTransitions } from "../../../scripts/check-zone-parity.mjs";
+import { REVIEWED_WORDS } from "./visitor/legal-words";
+
+/**
+ * scripts/check-bookings-live.mjs without a network and without a database: what it reads from the migrations, what it
+ * says, its exit codes and that no key is ever printed. That its statements run is e2e/launch-bookings-real.spec.ts.
+ */
+
+const REF = "abcdefghijklmnopqrst";
+const HOSTED = `https://${REF}.supabase.co`;
+const TOKEN = `sbp_fc${"0123456789abcdef".repeat(3)}`;
+const NOW = Date.parse("2027-01-04T10:30:00Z");
+const MIDNIGHT = Date.parse("2027-01-04T00:00:00Z");
+const files = migrationFiles();
+const expected = expectedSchema(files);
+
+/** A project that has every migration, as statement 1 and 2 answer. */
+const catalog = {
+  functions: Object.fromEntries([...expected.functions].map(([name, { md5 }]) => [name, [md5]])),
+  tables: [...expected.tables.keys()],
+  team: Object.fromEntries(TEAM_FUNCTIONS.map((name) => [name, { anon: false, service_role: false, authenticated: true }])),
+  cron: true,
+  vault: true,
+};
+const state = (change: Partial<State> = {}): State => ({
+  jobs: [...expected.jobs.keys()],
+  usernames: [...expected.usernames.keys()],
+  vault: ["worker_origin", "worker_secret"],
+  mfa: true,
+  teamRows: TEAM_ROWS,
+  withoutStep: 0,
+  heartbeats: { bookings: { run: 3, ok: 3 }, "booking-calendars": { run: 9, ok: 9 } },
+  zones: ["Europe/Berlin", "Asia/Dubai"],
+  postgres: "17.6",
+  ...change,
+});
+
+/** Postgres's answer to `zonesSql`, computed by Node: full hours, as the statement lists them; it knows no zone on Mars. */
+function zoneRows(sql: string) {
+  const names = [...(/array\[([^\]]*)\]/.exec(sql)?.[1] ?? "").matchAll(/'([^']+)'/g)].map((match) => match[1] ?? "").filter((zone) => !zone.startsWith("Mars/"));
+  const hour = (at: number) => MIDNIGHT + Math.ceil((at - MIDNIGHT) / 3_600_000) * 3_600_000;
+  return Object.fromEntries(names.map((zone) => [zone, nodeTransitions(zone, MIDNIGHT, 400).map((row) => ({ ...row, at: hour(row.at) }))]));
+}
+
+const query =
+  (change: Partial<State> = {}, functions: Record<string, string[]> = {}, team: Catalog["team"] = {}) =>
+  (sql: string) =>
+    Promise.resolve(sql === CATALOG_SQL ? { ...catalog, functions: { ...catalog.functions, ...functions }, team: { ...catalog.team, ...team } } : sql.includes("generate_series") ? zoneRows(sql) : state(change));
+
+const page = (html: string, status = 200, supabaseUrl?: string): Page => ({ status, headers: new Headers({ [CSP_HEADER]: contentSecurityPolicy({ supabaseUrl }) }), html });
+const site =
+  ({ project = HOSTED, bookings = false, lines = true, draft = false }: { project?: string | null; bookings?: boolean; lines?: boolean; draft?: boolean } = {}) =>
+  (address: string) => {
+    const origin = project ?? undefined;
+    if (address === "/de/termin") return Promise.resolve(page("", bookings ? 200 : 404, origin));
+    const line = SITE_LINES.find((entry) => entry.page === address);
+    return Promise.resolve(page(`<main>${draft ? de.legal.draft : ""}${lines && line ? `<p ${line.mark}>` : ""}</main><script>${de.legal.draft}</script>`, 200, origin));
+  };
+
+async function check(ports: Ports = {}, argv = ["--site=https://linkyo.example"], env: Record<string, string> = { SUPABASE_ACCESS_TOKEN: TOKEN }) {
+  const out: string[] = [];
+  const code = await run(argv, env, { print: (line) => out.push(line), now: NOW, get: site(), query: query(), legal: () => [], zones: ["Europe/Berlin"], ...ports });
+  return { code, out: out.join("\n"), last: out.at(-1) };
+}
+
+describe("what the migrations leave behind", () => {
+  it("finds every function, table, job and reserved name, and the newest body of each function", () => {
+    expect(expected.files).toEqual(files.map(([file]) => file));
+    // Every definition of the files is read: none is written in a way the parser misses.
+    for (const [file, source] of files) {
+      const plain = source.replace(/^\s*--.*$/gm, "");
+      expect(plain.match(/^create\s+(or\s+replace\s+)?function\b/gim)?.length ?? 0, file).toBe(plain.match(/^create\s+(or\s+replace\s+)?function\s+public\.[a-z0-9_]+\s*\(/gim)?.length ?? 0);
+      expect(plain, file).not.toMatch(/^create\s+procedure|cron\.unschedule\(|^alter function .* rename/im);
+    }
+    expect(expected.functions.get("booking_owner_add")?.file).toBe(files.filter(([, sql]) => /^create (or replace )?function public\.booking_owner_add\(/im.test(sql)).at(-1)?.[0]);
+    expect(expected.jobs.get("linkyo-booking-notify")).toBe("20261221110000_booking_scheduler.sql");
+    expect(expected.usernames.get("termin")).toBe("20261220100000_bookings.sql");
+    expect(expected.tables.has("team_settings")).toBe(true);
+  });
+
+  it("says nothing is missing on a project that has them, and which files later ones replaced whole", () => {
+    const judged = judgeMigrations(expected, { ...catalog, ...state() });
+    expect(judged.gaps).toEqual([]);
+    expect(judged.outOfOrder).toEqual([]);
+    // A new migration may join this list only when it truly leaves nothing of its own: then say so here.
+    expect(judged.replaced).toEqual(["20261123100100_media.sql", "20261201100000_media_kit.sql", "20261220110000_booking_engine.sql"].filter((file) => judged.replaced.includes(file)));
+  });
+
+  it("names a file that was skipped, an older body, a leftover version, and files applied before their turn", () => {
+    const skipped = Object.fromEntries(Object.entries(catalog.functions).filter(([name]) => expected.functions.get(name)?.file !== "20261224110000_client_errors.sql"));
+    const judged = judgeMigrations(expected, { ...catalog, ...state({ jobs: state().jobs.filter((job) => job !== "linkyo-purge-client-errors") }), functions: skipped, tables: catalog.tables.filter((table) => table !== "client_errors") });
+    expect(judged.gaps.map((gap) => gap.file)).toEqual(["20261224110000_client_errors.sql"]);
+    expect(judged.gaps[0]?.missing).toContain("table client_errors is missing");
+    expect(judged.outOfOrder).toContain("20261224120000_system_state.sql");
+
+    const older = judgeMigrations(expected, { ...catalog, ...state(), functions: { ...catalog.functions, has_permission: ["0".repeat(32)] } });
+    expect(older.gaps).toEqual([{ file: "20261224100000_team_mfa.sql", missing: ["function has_permission is an older version"] }]);
+    const both = [...(catalog.functions.booking_owner_add ?? []), "0".repeat(32)];
+    expect(judgeMigrations(expected, { ...catalog, ...state(), functions: { ...catalog.functions, booking_owner_add: both } }).gaps[0]?.missing).toEqual(["function booking_owner_add has an old version beside it"]);
+  });
+});
+
+describe("the verdict", () => {
+  it("is ready (exit 0) when everything is there", async () => {
+    const { code, last, out } = await check();
+    expect({ code, last }).toEqual({ code: EXIT.ready, last: "ready" });
+    expect(out).not.toContain("FIX");
+  });
+
+  it("waits (exit 3) while only the owner's and the lawyer's part is missing, and names it", async () => {
+    const { code, last, out } = await check({ legal: () => ["the AVV has no page (/avv)"], get: site({ draft: true }) });
+    expect(code).toBe(EXIT.waiting);
+    expect(last).toBe("waiting: everything technical is ready, 2 things only the owner and a lawyer supply");
+    expect(out).toContain("OWNER   The AVV has no page (/avv)");
+  });
+
+  it("fails on a demo build (exit 1), without a key and without one question to a database", async () => {
+    let asked = 0;
+    const { code, out } = await check({ get: site({ project: null }), query: () => Promise.reject(new Error(String(++asked))) }, undefined, {});
+    expect({ code, asked }).toEqual({ code: EXIT.notReady, asked: 0 });
+    expect(out).toContain("this build is the demo");
+  });
+
+  it.each<[string, Ports, RegExp]>([
+    ["no second step", { query: query({ mfa: false }) }, /second step is not a must yet/],
+    ["the second step's table missing", { query: query({ mfa: null }) }, /second step is not a must yet/],
+    ["a team function open to visitors", { query: query({}, {}, { admin_booking_contact: { anon: true, service_role: false, authenticated: true } }) }, /admin_booking_contact has other rights/],
+    ["a team function the server may call", { query: query({}, {}, { admin_booking_find: { anon: false, service_role: true, authenticated: true } }) }, /admin_booking_find has other rights/],
+    ["a team function members may not call", { query: query({}, {}, { admin_booking: { anon: false, service_role: false, authenticated: false } }) }, /admin_booking has other rights/],
+    ["a role without its booking permission", { query: query({ teamRows: 4 }) }, /4 of the 5 rows on bookings/],
+    ["a member without the second step", { query: query({ withoutStep: 1 }) }, /1 member who may handle bookings has no second step: .*O\.7e, docs\/TEAM_MFA\.md/],
+    ["no Vault entry", { query: query({ vault: [] }) }, /Vault has no worker_origin and no worker_secret/],
+    ["worker_env on the hosted project", { query: query({ vault: ["worker_origin", "worker_secret", "worker_env"] }) }, /Vault has worker_env/],
+    ["a job that never ran", { query: query({ heartbeats: { "booking-calendars": { run: 2, ok: 2 } } }) }, /The bookings job never ran/],
+    ["a job that never went well", { query: query({ heartbeats: { bookings: { run: 2, ok: null }, "booking-calendars": { run: 2, ok: 2 } } }) }, /runs but never went well/],
+    ["an old heartbeat", { query: query({ heartbeats: { bookings: { run: 2, ok: 16 }, "booking-calendars": { run: 2, ok: 2 } } }) }, /last went well 16 min ago/],
+    ["an unknown time zone", { query: query({ zones: ["Mars/Base"] }) }, /1 zone differs: Mars\/Base/],
+    ["an older function", { query: query({}, { booking_create: ["0".repeat(32)] }) }, /Migration .*: function booking_create is an older version\. Out of order: \d+ later files are there already/],
+    ["bookings on, the site silent", { get: site({ bookings: true, lines: false }) }, /redeploy without the build cache/],
+    ["the daily zone check red", { get: site({ bookings: true }), query: query({ heartbeats: { ...state().heartbeats, "bookings-parity": { run: 60, ok: 1500 } } }) }, /daily time zone check/],
+  ])("is not ready (exit 1): %s", async (_name, ports, line) => {
+    const { code, out, last } = await check(ports);
+    expect(code).toBe(EXIT.notReady);
+    expect(out).toMatch(line);
+    expect(last).toMatch(/^not ready: 1 thing to fix$/);
+  });
+
+  it("allows worker_env on the local stack only, and reads it there without a key", async () => {
+    const local: Ports = { get: site({ project: "http://127.0.0.1:54321" }), query: query({ vault: ["worker_origin", "worker_secret", "worker_env"] }) };
+    expect((await check(local, ["--local"], {})).code).toBe(EXIT.ready);
+    // A local page that uses a hosted project is never read with --local.
+    expect((await check({ ...local, get: site() }, ["--local"], {})).code).toBe(EXIT.unchecked);
+  });
+});
+
+describe("the key", () => {
+  it("is asked for when missing, refused on the command line, and never printed", async () => {
+    expect(await check({}, undefined, {})).toMatchObject({ code: EXIT.unchecked, last: expect.stringContaining("SUPABASE_ACCESS_TOKEN") as string });
+    for (const arg of [TOKEN, `--token=${TOKEN}`, "--password=hunter2-hunter2", "postgresql://postgres:hunter2-hunter2@db.example/postgres"]) {
+      const { code, out } = await check({}, ["--site=https://linkyo.example", arg]);
+      expect(code, arg).toBe(EXIT.unchecked);
+      expect(out).not.toMatch(/sbp_fc|hunter2/);
+    }
+    expect(redact(`Bearer ${TOKEN} postgresql://postgres:hunter2@db.example/postgres eyJhbGciOi.J9.x`)).toBe("Bearer … postgresql://…@db.example/postgres eyJ…");
+  });
+
+  it("goes to Supabase's read-only address in a header, once per statement, and an error's text is not repeated", async () => {
+    const calls: { url: string; init: RequestInit | undefined }[] = [];
+    const answer = (status: number, body: unknown) => ((url: string, init?: RequestInit) => (calls.push({ url, init }), Promise.resolve(Response.json(body, { status })))) as typeof fetch;
+    for (const status of [401, 403, 429, 500]) {
+      const ports = { query: undefined, request: answer(status, { message: `no ${TOKEN}` }) } as unknown as Ports;
+      const { code, out } = await check(ports);
+      expect(code, String(status)).toBe(EXIT.unchecked);
+      expect(out).toContain(String(status));
+      expect(out).not.toContain("sbp_");
+    }
+    expect(calls).toHaveLength(4);
+    for (const { url, init } of calls) {
+      expect(url).toBe(`https://api.supabase.com/v1/projects/${REF}/database/query/read-only`);
+      expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${TOKEN}`);
+      expect(init?.body).not.toContain("sbp_");
+    }
+  });
+});
+
+describe("what it reads", () => {
+  it("asks only SELECTs that name every schema, and of Vault only three names", () => {
+    const statements = [CATALOG_SQL, stateSql(catalog), zonesSql(["Europe/Berlin"], MIDNIGHT)];
+    for (const sql of statements) {
+      expect(sql).toMatch(/^(select|with)\b/);
+      expect(sql.replace(/;\s*$/, "")).not.toContain(";");
+      expect(sql).not.toMatch(/\b(insert|update|delete|create|alter|drop|grant|truncate|call|do)\b/i);
+      expect(sql).not.toMatch(/decrypted|\.secret\b|visitor_|auth\.|public\.profiles|public\.bookings\b/);
+      // Every table is named with its schema; the three without one are the statement's own.
+      const tables = [...sql.replaceAll("extract(epoch from", "").matchAll(/\b(?:from|join) ([a-z_.]+)/g)].map((match) => match[1] ?? "");
+      expect(tables.filter((table) => !table.includes(".") && !["known", "hours", "steps"].includes(table))).toEqual([]);
+    }
+    // Who may call the team's functions is asked of each of the eight the migration grants, and the rows it writes are five.
+    const granted = files.find(([file]) => file.endsWith("_booking_team.sql"))?.[1] ?? "";
+    for (const name of TEAM_FUNCTIONS) expect(CATALOG_SQL).toContain(`'${name}'`);
+    expect([...new Set([...granted.matchAll(/^create function public\.(admin_\w+)\(/gm)].map((match) => match[1]))].sort()).toEqual([...TEAM_FUNCTIONS].sort());
+    expect(granted.match(/\('(?:owner|admin|editor|viewer)', 'bookings\.(?:view|manage)'\)/g)).toHaveLength(TEAM_ROWS);
+    // Tables that are not there are not asked.
+    const empty = stateSql({ functions: {}, tables: [], team: {}, cron: false, vault: false });
+    for (const name of ["cron.job", "vault.secrets", "public."]) expect(empty).not.toContain(name);
+  });
+
+  it("takes the project from the live site's own policy", () => {
+    expect(projectOrigin(page("", 200, HOSTED).headers)).toBe(HOSTED);
+    expect(projectOrigin(page("").headers)).toBeNull();
+    expect(projectRef(HOSTED)).toBe(REF);
+    expect(projectRef("http://127.0.0.1:54321")).toBeNull();
+    expect(readArguments(["--site=https://linkyo.example/de"])).toEqual({ local: false, site: "https://linkyo.example" });
+    expect(readArguments(["--local"])).toEqual({ local: true, site: "http://localhost:3100" });
+    for (const argv of [[], ["--site=http://linkyo.example"], ["--site=x"], ["--local", "--site=https://linkyo.example"], ["--site=http://localhost:3100"], ["--fix"]]) expect(() => readArguments(argv), argv.join(" ")).toThrow();
+  });
+
+  it("judges the jobs by the System card's limits and looks for lines the site really has", () => {
+    expect([BOOKINGS_JOB_MINUTES, CALENDARS_JOB_MINUTES]).toEqual([LIMITS.bookingsJobMinutes, LIMITS.calendarsActMinutes]);
+    expect(HELP_ARTICLES.find((article) => article.slug === "buchungszeiten")).toMatchObject({ requires: "bookings" });
+    expect(FEATURE_GROUP_IDS.bookings).toBe("terminbuchung");
+    expect(SITE_LINES.map((line) => line.mark)).toEqual(['data-help-article="buchungszeiten"', 'id="terminbuchung"']);
+  });
+
+  it("finds a zone that differs", () => {
+    const rows = zoneRows(zonesSql(["Europe/Berlin", "Asia/Dubai"], MIDNIGHT));
+    expect(parityFailures(["Asia/Dubai", "Europe/Berlin"], rows, MIDNIGHT)).toEqual([]);
+    expect(parityFailures(["Asia/Dubai"], { "Asia/Dubai": [{ at: MIDNIGHT, offset: 180 }] }, MIDNIGHT)[0]).toMatch(/^Asia\/Dubai: Node .* 240, Postgres .* 180$/);
+  });
+});
+
+describe("what only the owner and a lawyer supply", () => {
+  const texts = (privacy: string, terms: string) => `${privacy}\nexport function agb(options) {\n${terms}\n}\nexport function widerrufsbelehrung(site) {}`;
+  const supplied: Record<string, string> = {
+    "src/features/legal/texts.ts": texts('h2("Terminbuchung auf Creator-Seiten", "terminbuchung")', 'h2("§ 6 Terminbuchung")'),
+    "src/app/[locale]/(legal)/avv/page.tsx": "export default function Page() {}",
+    "src/features/bookings/visitor/legal-words.ts": "export const REVIEWED_WORDS = {};",
+  };
+
+  it("is nothing once all of it is there, and each missing part is named", () => {
+    expect(legalSupply((file) => supplied[file] ?? null)).toEqual([]);
+    const without = (file: string, text: string | null) => legalSupply((name) => (name === file ? text : (supplied[name] ?? null)));
+    expect(without("src/app/[locale]/(legal)/avv/page.tsx", null)).toEqual(["the AVV has no page (/avv)"]);
+    expect(without("src/features/legal/texts.ts", texts("", "Terminbuchung"))).toEqual(['the Datenschutz has no section "Terminbuchung auf Creator-Seiten"']);
+    expect(without("src/features/legal/texts.ts", texts("Terminbuchung", ""))).toEqual(["the AGB have no paragraph on Terminbuchung"]);
+  });
+
+  it("counts every word still marked for the lawyer", () => {
+    const source = readFileSync(path.join(import.meta.dirname, "visitor/legal-words.ts"), "utf8");
+    const count = Object.keys(REVIEWED_WORDS).length;
+    const missing = legalSupply((file) => (file.endsWith("legal-words.ts") ? source : (supplied[file] ?? null)));
+    expect(missing).toEqual(count === 0 ? [] : [`${String(count)} booking texts are still marked for the lawyer (features/bookings/visitor/legal-words.ts)`]);
+  });
+
+  it("reads the draft banner's real words", async () => {
+    expect(de.legal.draft).toMatch(/^Entwurf: Dieser Text wird/);
+    expect((await check({ get: site({ draft: true }) })).code).toBe(EXIT.waiting);
+  });
+});

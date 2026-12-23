@@ -99,8 +99,8 @@ jobs:
       - name: Build with bookings on
         run: pnpm --filter @linkyo/web... build
       - run: pnpm --filter @linkyo/web exec playwright install --with-deps chromium
-      - name: The booking pickers, the design system page, Buchungen in the dashboard and the System card, desktop and mobile
-        run: pnpm --filter @linkyo/web exec playwright test e2e/kit-v3-pickers-app.spec.ts e2e/design-system-v2-app.spec.ts e2e/bookings-setup-app.spec.ts e2e/bookings-dashboard-app.spec.ts e2e/bookings-calendars-app.spec.ts e2e/console-theme-app.spec.ts e2e/palette-app.spec.ts e2e/admin-system-app.spec.ts --project desktop --project mobile
+      - name: The booking pickers, the design system page, Buchungen in the dashboard and in the team console, and the System card, desktop and mobile
+        run: pnpm --filter @linkyo/web exec playwright test e2e/kit-v3-pickers-app.spec.ts e2e/design-system-v2-app.spec.ts e2e/bookings-setup-app.spec.ts e2e/bookings-dashboard-app.spec.ts e2e/bookings-calendars-app.spec.ts e2e/console-theme-app.spec.ts e2e/palette-app.spec.ts e2e/admin-system-app.spec.ts e2e/admin-bookings-app.spec.ts --project desktop --project mobile
       # The dashboard's polish guards that cover Buchungen: its controls at 44 px and every /app address at 320 px.
       - name: Buchungen's 44 px controls and the dashboard at 320 px with bookings on
         run: |
@@ -365,9 +365,9 @@ jobs:
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
       # The visitor's booking flow and the manage page on a phone as well (plan B4 items 1 and 2): taps, widths, the
       # step-2 bar and the keyboard; the setup from the welcome flow (plan B6 items 3 and 7), phone first; and Optionen ›
-      # Kalender (plan B7).
-      - name: The booking flow, the manage page, the setup and the calendars on a phone against the local stack
-        run: pnpm --filter @linkyo/web exec playwright test e2e/booking-flow-app e2e/booking-manage-app e2e/bookings-setup-real-app e2e/bookings-calendars-real-app --grep @real --project mobile
+      # Kalender (plan B7); and the website's booking lines (plan B8).
+      - name: The booking flow, the manage page, the setup, the calendars and the site's lines on a phone against the local stack
+        run: pnpm --filter @linkyo/web exec playwright test e2e/booking-flow-app e2e/booking-manage-app e2e/bookings-setup-real-app e2e/bookings-calendars-real-app e2e/bookings-site-real-app --grep @real --project mobile
         env:
           E2E_SUPABASE: 1
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
@@ -380,9 +380,11 @@ jobs:
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
           LINKYO_BOOKING_REMINDERS: "on"
       # The owner's System card with bookings on (programme phase H3.3): a stale heartbeat turns the job's tile red, a
-      # fresh one green. Alone, with one worker: the tests write the heartbeats every other booking spec reads.
-      - name: The System card's heartbeats with bookings on, one worker
-        run: pnpm --filter @linkyo/web exec playwright test e2e/admin-system-real --grep @global --project desktop --workers=1
+      # fresh one green. The launch check (plan B8, O.7f) says "ready" or "waiting" on a stack that has everything, and
+      # names what is missing; and the team's bookings with the second step a must (plan B8 item 2). Alone, with one worker:
+      # the tests write the heartbeats and the team's switch, which every other booking spec reads.
+      - name: The System card's heartbeats, the launch check and the team's bookings behind the second step, one worker
+        run: pnpm --filter @linkyo/web exec playwright test e2e/admin-system-real e2e/launch-bookings-real e2e/admin-bookings-global-real --grep @global --project desktop --workers=1
         env:
           E2E_SUPABASE: 1
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail

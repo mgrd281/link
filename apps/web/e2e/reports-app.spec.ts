@@ -9,6 +9,7 @@ import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
+import { bookingsOn } from "./bookings";
 import { createRealAccount, createTeamMember, expect, PUBLISHABLE_KEY, readCapturedMail, realEnabled, seedPage, service, signInTeam, SUPABASE_URL, teamTokenOf, test, uniqueName, type RealAccount } from "./real";
 
 /**
@@ -100,11 +101,13 @@ base.describe("reports in a demo build", () => {
     await owner(page);
     const t = en.admin.reports;
     // The badge: four made-up reports, one past the team's target (set apart, and said in words).
-    const badge = page.locator('[data-waiting="4"]').locator("visible=true").first();
+    // The fifth sample, a report against somebody's bookings, exists only with bookings on (features/moderation/sample.ts).
+    const open = bookingsOn ? 5 : 4;
+    const badge = page.locator(`[data-waiting="${String(open)}"]`).locator("visible=true").first();
     await baseExpect(badge).toBeVisible();
     await page.goto("/en/admin/reports");
     await baseExpect(page.getByRole("heading", { level: 1 })).toHaveText(t.title);
-    await baseExpect(page.locator("[data-report]")).toHaveCount(4);
+    await baseExpect(page.locator("[data-report]")).toHaveCount(open);
     await baseExpect(page.getByText(t.overdueBadge, { exact: true })).toHaveCount(1);
     await baseExpect(page.getByText(t.demo)).toBeVisible();
     baseExpect(await axe(page)).toEqual([]);
@@ -120,7 +123,7 @@ base.describe("reports in a demo build", () => {
     baseExpect(await axe(page)).toEqual([]);
     await sheet.getByRole("button", { name: t.dialog.confirm }).click();
     await baseExpect(page.getByText(t.toast.done, { exact: true }).first()).toBeVisible();
-    await baseExpect(page.locator("[data-report]")).toHaveCount(3);
+    await baseExpect(page.locator("[data-report]")).toHaveCount(open - 1);
 
     // Decided: the outcome, the ground and the reasons; lifting needs a reason too.
     await page.getByRole("radio", { name: t.tabs.decided }).click();

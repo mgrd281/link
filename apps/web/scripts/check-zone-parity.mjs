@@ -91,9 +91,9 @@ export function firstDifference(node, sql) {
 }
 
 /** A string as an SQL literal. */
-const literal = (value) => `'${String(value).replaceAll("'", "''")}'`;
+export const literal = (value) => `'${String(value).replaceAll("'", "''")}'`;
 
-function psql(url, sql) {
+export function psql(url, sql) {
   const run = spawnSync("psql", [url, "--no-psqlrc", "--quiet", "--tuples-only", "--no-align", "--set=ON_ERROR_STOP=1", "--command", sql], {
     encoding: "utf8",
     env: { ...process.env, PGOPTIONS: "-c default_transaction_read_only=on" },
