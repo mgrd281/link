@@ -32,6 +32,12 @@ const now = vi.hoisted<Now>(() => ({
   cancelFuture: vi.fn(),
   toast: vi.fn(),
 }));
+const config = vi.hoisted(() => ({ real: false }));
+vi.mock("@/lib/supabase/config", () => ({
+  get supabaseEnabled() {
+    return config.real;
+  },
+}));
 vi.mock("./here", () => ({ useBookingsHere: () => now.here }));
 vi.mock("./ui", () => ({ useSecondStep: () => now.step }));
 vi.mock("./read", () => ({
@@ -171,7 +177,7 @@ describe("after the stop (finishStop)", () => {
   it("has every word it says in German, English and Arabic", () => {
     for (const { admin } of [de, en, ar]) {
       const { future, errors } = admin.bookings;
-      for (const key of ["label", "hint", "counting", "unknown", "retry", "needsStep", "done", "notDone", "unclear"] as const) expect(future[key], key).toBeTruthy();
+      for (const key of ["label", "hint", "counting", "unknown", "retry", "needsStep", "running", "done", "notDone", "unclear"] as const) expect(future[key], key).toBeTruthy();
       for (const word of ["forbidden", "notStopped", "notYourself", "limit", "busy", "unavailable", "failed"] as const) expect(errors[word], word).toBeTruthy();
     }
   });
@@ -219,6 +225,27 @@ describe("in the dialog (useCancelFuture)", () => {
     await open("suspend").hook.after();
     expect(now.cancelFuture.mock.calls).toEqual([[MILA, 3]]);
     expect(now.toast.mock.calls).toEqual([[{ title: "3 künftige Buchungen abgesagt", tone: "success" }]]);
+  });
+
+  it("says that it is on its way from the stop until the answer, and takes that back for the result", async () => {
+    config.real = true;
+    try {
+      const events: string[] = [];
+      now.toast.mockImplementation(({ title, lasting }: { title: string; lasting?: boolean }) => {
+        events.push(lasting ? `${title} (stays)` : title);
+        return () => events.push(`gone: ${title}`);
+      });
+      let answer: (value: unknown) => void = () => undefined;
+      now.cancelFuture.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      const after = open("suspend").hook.after();
+      expect(events).toEqual(["Künftige Buchungen werden abgesagt … (stays)"]);
+      answer({ ok: false, error: "busy" });
+      await after;
+      expect(events.slice(1)).toEqual(["gone: Künftige Buchungen werden abgesagt …", future.notDone]);
+    } finally {
+      config.real = false;
+      now.toast.mockReset();
+    }
   });
 
   it("does nothing after hiding or unpublishing with the switch untouched", async () => {

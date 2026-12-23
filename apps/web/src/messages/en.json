@@ -7146,6 +7146,7 @@
         "unknown": "The future bookings could not be counted. If you decide now, they stay.",
         "retry": "Count again",
         "needsStep": "Future bookings stay: cancelling them requires two-factor sign-in.",
+        "running": "Cancelling future bookings …",
         "done": "{count, plural, =0 {No future booking cancelled} one {# future booking cancelled} other {# future bookings cancelled}}",
         "notDone": "The future bookings still stand. Cancel them in the customer's account under “Bookings”.",
         "unclear": "It is unclear whether the future bookings were cancelled. Check the customer's account under “Bookings”.",
