@@ -247,3 +247,67 @@ describe("the demo's calendars (plan B7, D.1)", () => {
     expect((await client.addCalendar("https://example.org/x.ics", null)).host).toBe("example.org");
   });
 });
+
+describe("the demo's bookings of a period (Stats), counted as my_booking_stats counts them", () => {
+  const day = (offset: number) => new Date(PINNED + offset * 24 * 60 * MINUTE).toISOString().slice(0, 10);
+  const total = (days: readonly { booked: number; confirmed: number; cancelled: number; declined: number }[]) =>
+    days.reduce((sum, entry) => ({ booked: sum.booked + entry.booked, confirmed: sum.confirmed + entry.confirmed, cancelled: sum.cancelled + entry.cancelled, declined: sum.declined + entry.declined }), { booked: 0, confirmed: 0, cancelled: 0, declined: 0 });
+
+  it("counts the visitors' seven bookings by the day they were made, and never the creator's own entry", async () => {
+    const { client } = pinned();
+    const days = await client.stats(day(-29), day(0));
+    // Four confirmed ones and one that was confirmed before its visitor cancelled it; two requests still wait.
+    expect(total(days)).toEqual({ booked: 7, confirmed: 5, cancelled: 1, declined: 0 });
+    expect(days.map((entry) => entry.day)).toEqual([...new Set(days.map((entry) => entry.day))].sort());
+    expect(days.every((entry) => entry.day >= day(-29) && entry.day <= day(0))).toBe(true);
+    const made = (await client.span("2027-01-01", "2028-01-01")).find((row) => row.status === "cancelled_visitor")?.createdAt.slice(0, 10);
+    expect(days.find((entry) => entry.day === made)).toMatchObject({ booked: 1, confirmed: 1, cancelled: 1 });
+  });
+
+  it("leaves out a request that lapsed, keeps one that was declined, and counts an accepted one as confirmed for good", async () => {
+    const { client, time } = pinned();
+    const range = [day(-29), day(0)] as const;
+    const before = total(await client.stats(...range));
+    const [first, second] = (await client.list({ filter: "requests" })).items;
+    // The one that lapses in ten minutes is gone after them; nobody ever confirmed it.
+    time.now = PINNED + 11 * MINUTE;
+    expect(total(await client.stats(...range))).toEqual({ ...before, booked: before.booked - 1 });
+    const open = [first, second].find((row) => row?.expiresAt && Date.parse(row.expiresAt) > time.now);
+    await client.decide(open?.id ?? "", true, null);
+    expect(total(await client.stats(...range))).toMatchObject({ confirmed: before.confirmed + 1, cancelled: before.cancelled });
+    await client.cancel(open?.id ?? "", null);
+    expect(total(await client.stats(...range))).toMatchObject({ confirmed: before.confirmed + 1, cancelled: before.cancelled + 1 });
+  });
+
+  it("counts a declined request as declined, and an owner's cancelled request as never confirmed", async () => {
+    const { client } = pinned();
+    const range = [day(-29), day(0)] as const;
+    const before = total(await client.stats(...range));
+    const requests = (await client.list({ filter: "requests" })).items;
+    await client.decide(requests[0]?.id ?? "", false, null);
+    await client.cancel(requests[1]?.id ?? "", null);
+    expect(total(await client.stats(...range))).toEqual({ booked: before.booked, confirmed: before.confirmed, cancelled: before.cancelled + 1, declined: 1 });
+  });
+
+  it("counts by the day in the settings' zone, and has a row for a day with only the creator's own entry", async () => {
+    const { client, time } = pinned();
+    const { settings } = await client.state();
+    // Two days after the sample was made, half past midnight in Berlin: still the day before in New York.
+    time.now = Date.parse("2027-05-11T22:30:00.000Z");
+    const option = (await client.offer()).services[1]?.options[0]?.id ?? "";
+    await client.add({ optionId: option, startsAt: "2027-05-20T08:00:00.000Z", name: "Eigener", override: true, key: "k" });
+    const none = { booked: 0, confirmed: 0, cancelled: 0, declined: 0 };
+    expect(await client.stats("2027-05-11", "2027-05-13")).toEqual([{ day: "2027-05-12", ...none }]);
+    await client.saveSettings({ timeZone: "America/New_York" }, settings.revision);
+    expect(await client.stats("2027-05-11", "2027-05-13")).toEqual([{ day: "2027-05-11", ...none }]);
+  });
+
+  it("takes both ends in, and refuses what the database refuses", async () => {
+    const { client } = pinned();
+    const made = (await client.stats("2027-01-01", "2027-05-12"))[0]?.day ?? "";
+    expect((await client.stats(made, made)).map((entry) => entry.day)).toEqual([made]);
+    expect(await refusal(client.stats("2027-05-12", "2027-05-11"))).toBe("invalid:");
+    expect(await refusal(client.stats("2026-05-11", "2027-05-12"))).toBe("invalid:");
+    expect(await client.stats("2026-05-12", "2027-05-12")).not.toEqual([]);
+  });
+});

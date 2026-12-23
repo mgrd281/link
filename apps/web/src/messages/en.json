@@ -3639,7 +3639,15 @@
         "text": "The booking block appears once you publish.",
         "action": "Publish now"
       },
-      "setupLead": "Add a service, its place and your times. Then people can book on your page."
+      "setupLead": "Add a service, its place and your times. Then people can book on your page.",
+      "stats": {
+        "title": "Bookings",
+        "lead": "Counted on the day the booking was made.",
+        "clicks": "Clicks on “Book an appointment”",
+        "booked": "Booked or requested",
+        "confirmed": "Confirmed",
+        "cancelled": "Cancelled or declined"
+      }
     },
     "invite": {
       "title": "Invite friends",

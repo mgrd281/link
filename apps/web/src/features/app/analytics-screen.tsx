@@ -1,19 +1,25 @@
 "use client";
 
+import { BOOKING_ACTION_ID } from "@linkyo/blocks/rules";
 import { Badge, Button, ChartTable, cn, Icon, icons, KpiTile, Segmented, type KpiDelta } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
-import { useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import type { KeyCount } from "@/features/analytics/answer";
 import { bridgeAvailable } from "@/features/app-mode/bridge";
 import { appDownload } from "@/features/app-mode/bridge-files";
+import { bookingsEnabled } from "@/lib/flags";
 
+import { clickedLabel } from "./clicked-label";
 import { sampleStats, totals as sampleTotals } from "./sample-stats";
 import { HelpLink } from "./help-link";
 import { Panel, Screen } from "./screen";
 import { useSite } from "./site-context";
 import { reloadLiveStats, STATS_RANGES, statsSource, useLiveStats, type LiveStats, type StatsDay, type StatsRange } from "./stats";
 import { statsCsv } from "./stats-csv";
+
+// "Buchungen" (ADR 0110 §21), in its own chunk and only with bookings on.
+const BookingStats = bookingsEnabled ? lazy(() => import("./bookings/stats-panel").then((module) => ({ default: module.BookingStatsPanel }))) : null;
 
 const niceMax = (value: number) => {
   if (value <= 0) return 10;
@@ -35,6 +41,8 @@ interface ScreenStats {
   /** The period just before; null when it was not counted from its first day. */
   previous: { views: number; visitors: number | null; clicks: number } | null;
   links: { key: string; label: string; clicks: number }[];
+  /** On the booking button and the page's booking blocks; null in the demo when its page has none. */
+  bookingClicks: number | null;
   sources: { key: string; label: string; share: number }[];
   countries: { key: string; label: string; share: number }[];
   devices: { key: string; label: string; share: number }[];
@@ -259,6 +267,7 @@ const asShares = (counts: readonly KeyCount[], name: (key: string) => string) =>
 
 function LiveAnalytics() {
   const t = useTranslations("app.analytics");
+  const tBooking = useTranslations("booking.action");
   const locale = useLocale();
   const { account, doc, label } = useSite();
   const [range, setRange] = useState<StatsRange>(30);
@@ -280,15 +289,17 @@ function LiveAnalytics() {
       days: shown.days,
       totals: shown.totals,
       previous: shown.previous,
-      links: shown.blocks.map((item) => {
-        const block = blocks.get(item.key);
-        return { key: item.key, label: block ? label(block) : t("removedBlock"), clicks: item.count };
-      }),
+      links: shown.blocks.map((item) => ({
+        key: item.key,
+        label: clickedLabel(item.key, blocks.get(item.key), { block: label, booking: () => tBooking("title"), removed: () => t("removedBlock") }),
+        clicks: item.count,
+      })),
+      bookingClicks: shown.blocks.reduce((sum, item) => (item.key === BOOKING_ACTION_ID || blocks.get(item.key)?.type === "booking" ? sum + item.count : sum), 0),
       sources: asShares(shown.referrers, (key) => (t.has(`sourceNames.${key}`) ? t(`sourceNames.${key}` as "sourceNames.other") : t("sourceNames.other"))),
       countries: asShares(shown.countries, (key) => regions.of(key) ?? key),
       devices: asShares(shown.devices, (key) => (t.has(`deviceNames.${key}`) ? t(`deviceNames.${key}` as "deviceNames.mobile") : key)),
     };
-  }, [shown, doc.blocks, label, t, regions]);
+  }, [shown, doc.blocks, label, t, tBooking, regions]);
 
   if (state.status === "off") return <AnalyticsEmpty />;
   if (state.status === "error" && !data)
@@ -322,6 +333,7 @@ function SampleAnalytics() {
   const data = useMemo((): ScreenStats => {
     const stats = sampleStats(account.username, doc.blocks, range);
     const sum = sampleTotals(stats.days);
+    const booking = stats.links.filter(({ block }) => block.type === "booking");
     return {
       sample: true,
       range,
@@ -331,6 +343,7 @@ function SampleAnalytics() {
       totals: { views: sum.views, visitors: null, clicks: sum.clicks },
       previous: { views: stats.previous.views, visitors: null, clicks: stats.previous.clicks },
       links: stats.links.map(({ block, clicks }) => ({ key: block.id, label: label(block), clicks })),
+      bookingClicks: booking.length > 0 ? booking.reduce((total, { clicks }) => total + clicks, 0) : null,
       sources: stats.sources.map((source) => ({ key: source.key, label: t(`sourceNames.${source.key}` as "sourceNames.other"), share: source.share })),
       countries: stats.countries.map((country) => ({ key: country.code, label: regions.of(country.code) ?? country.code, share: country.share })),
       devices: stats.devices.map((device) => ({ key: device.key, label: t(`deviceNames.${device.key}`), share: device.share })),
@@ -463,7 +476,8 @@ function StatsView({ data, range, onRange, busy }: { data: ScreenStats | null; r
             <ViewsChart days={data.days} label={t("viewsPerDay")} visitors={visitors} />
           </Panel>
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {/* Each list ends where it ends: a short one is not stretched to the height of the one beside it. */}
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
             <Panel title={t("topLinks")} id="top-links-title">
               <BarList
                 empty={t("noLinks")}
@@ -479,6 +493,12 @@ function StatsView({ data, range, onRange, busy }: { data: ScreenStats | null; r
             <Panel title={t("devices")} id="devices-title">
               <BarList empty={t("noData")} items={data.devices.map((item) => ({ ...item, value: percent(item.share) }))} />
             </Panel>
+            {/* Last, so that its late arrival moves nothing. */}
+            {BookingStats ? (
+              <Suspense fallback={null}>
+                <BookingStats Panel={Panel} from={data.from} to={data.to} clicks={data.bookingClicks} />
+              </Suspense>
+            ) : null}
           </div>
         </>
       ) : null}

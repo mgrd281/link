@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readBusySpan, readCalendarRow, readSettings } from "./read";
+import { readBusySpan, readCalendarRow, readDayStats, readSettings } from "./read";
 import { realClient, settingsPatch } from "./real-client";
 import { BookingsError } from "./types";
 
@@ -188,5 +188,37 @@ describe("the rows", () => {
     expect(
       readSettings({ busy_all_day: false, feed: true, feed_rotated_at: "2026-12-22T09:00:00+00:00" }),
     ).toMatchObject({ busyAllDay: false, feed: true, feedSince: "2026-12-22T09:00:00.000Z" });
+  });
+});
+
+describe("the bookings of a period (Stats)", () => {
+  const DAY = { day: "2026-12-22", booked: 3, requested: 1, confirmed: 2, cancelled: 1, declined: 0, no_show: 1, completed: 1, added: 4 };
+
+  it("reads my_booking_stats for the days on screen, only the four counts the panel shows", async () => {
+    answer([DAY, { ...DAY, day: "2026-12-23", booked: 0, declined: 2 }]);
+    expect(await realClient.stats("2026-12-01", "2026-12-23")).toEqual([
+      { day: "2026-12-22", booked: 3, confirmed: 2, cancelled: 1, declined: 0 },
+      { day: "2026-12-23", booked: 0, confirmed: 2, cancelled: 1, declined: 2 },
+    ]);
+    expect(rpc).toHaveBeenLastCalledWith("my_booking_stats", { from_day: "2026-12-01", to_day: "2026-12-23" });
+  });
+
+  it("has no day where the database has none, and drops a row without one", async () => {
+    answer([]);
+    expect(await realClient.stats("2026-12-01", "2026-12-23")).toEqual([]);
+    answer(null);
+    expect(await realClient.stats("2026-12-01", "2026-12-23")).toEqual([]);
+    for (const row of [null, "2026-12-22", { ...DAY, day: null }, { ...DAY, day: "22.12.2026" }]) expect(readDayStats(row)).toBeNull();
+  });
+
+  it("reads a missing count as 0", () => {
+    expect(readDayStats({ day: "2026-12-22", booked: "3" })).toEqual({ day: "2026-12-22", booked: 0, confirmed: 0, cancelled: 0, declined: 0 });
+  });
+
+  it("words the refusal of more than a year as invalid, and a database without it as unavailable", async () => {
+    refuse({ code: "P0001", message: "linkyo:range" });
+    expect(await refusal(realClient.stats("2025-01-01", "2026-12-23"))).toEqual(["invalid", null]);
+    refuse({ code: "PGRST202" });
+    expect(await refusal(realClient.stats("2026-12-01", "2026-12-23"))).toEqual(["unavailable", null]);
   });
 });

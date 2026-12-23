@@ -3639,7 +3639,15 @@
         "text": "Der Buchungsblock erscheint nach dem Veröffentlichen.",
         "action": "Jetzt veröffentlichen"
       },
-      "setupLead": "Lege eine Leistung, ihren Ort und deine Zeiten an. Dann kann man auf deiner Seite buchen."
+      "setupLead": "Lege eine Leistung, ihren Ort und deine Zeiten an. Dann kann man auf deiner Seite buchen.",
+      "stats": {
+        "title": "Buchungen",
+        "lead": "Gezählt an dem Tag, an dem gebucht wurde.",
+        "clicks": "Klicks auf „Termin buchen“",
+        "booked": "Gebucht oder angefragt",
+        "confirmed": "Bestätigt",
+        "cancelled": "Abgesagt oder abgelehnt"
+      }
     },
     "invite": {
       "title": "Freund:innen einladen",
