@@ -39,10 +39,14 @@ function EventRow({ event, surface }: { event: EventItem; surface: string }) {
       </time>
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span dir="auto" className={cn(pageSide, "line-clamp-2 text-body-lg leading-snug font-semibold", soldOut && "text-creator-fg-muted line-through")}>{event.name ?? event.city}</span>
-        <span dir="auto" className={cn(pageSide, "truncate text-small text-creator-fg-muted")}>
-          {place}
-          {event.time ? ` · ${event.time}` : null}
-        </span>
+        <span dir="auto" className={cn(pageSide, "truncate text-small text-creator-fg-muted")}>{place}</span>
+        {/* The hour on a line of its own, which wraps rather than being cut (programme D4 item 2). A span, not a second
+            <time>: the date above is the one machines read, and one <time> stands for one show. */}
+        {event.time ? (
+          <span data-event-time="" className="text-small text-creator-fg-muted tabular-nums">
+            {f.date(event.date, { weekday: "short" })} · {event.time}
+          </span>
+        ) : null}
         {event.status === "few" || soldOut ? (
           <span className={cn("text-caption font-semibold tracking-wide uppercase", soldOut ? "text-creator-fg-muted" : "text-creator-accent-text")}>
             {soldOut ? t("soldOut") : t("fewLeft")}
