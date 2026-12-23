@@ -206,7 +206,10 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   before) and `/de/p/moritz-albrecht/termin` (the example flow, plan B4 item 6: errors at 0.9 performance, 1.0
   accessibility, LCP 1.8 s and CLS 0, on mobile and desktop; it needs a build with `NEXT_PUBLIC_BOOKINGS=1`, else it
   is a 404. On 2026-12-21 CLS was 0.0025 mobile and 0.0009 desktop, so that assertion fails until the fonts stop
-  swapping there); `lighthouserc.desktop.json` measures `/de` with the desktop preset (a warning until H1; 0.94–1.0): `CHROME_PATH=/opt/pw-browsers/chromium pnpm exec lhci autorun
+  swapping there); `/de` and `/de/preise` (phase D3): accessibility and best practices are errors at 1.0, speed at 0.9 is
+  an error on the prices and a warning on `/de` until H1. On a busy cloud machine `/de` scores 0.70 to 0.81 before and
+  after D3, on the live site 0.99 with 50 ms of blocking time (PageSpeed Insights, phone, 2026-12-23), so judge it there;
+  `lighthouserc.desktop.json` measures `/de` with the desktop preset (a warning until H1; 0.94–1.0): `CHROME_PATH=/opt/pw-browsers/chromium pnpm exec lhci autorun
   --config=lighthouserc.desktop.json --collect.settings.chromeFlags="--headless=new --no-sandbox"`.
 - **Lanes.** The rules for parallel lanes (integration branch, `flock` for the local stack, ports) are in
   `docs/LANES.md`.
