@@ -7819,6 +7819,18 @@
         "button": "Kalender ansehen",
         "once": "Wir schreiben dir dazu höchstens einmal am Tag."
       }
+    },
+    "contact": {
+      "subject": "Nachricht über das Kontaktformular ({reference})",
+      "name": "Name: {name}",
+      "noName": "nicht angegeben",
+      "email": "E-Mail: {email}",
+      "languages": {
+        "de": "Sprache der Seite: Deutsch",
+        "en": "Sprache der Seite: Englisch",
+        "ar": "Sprache der Seite: Arabisch"
+      },
+      "reply": "Eine Antwort auf diese E-Mail geht an die Absenderadresse oben."
     }
   },
   "portfolioLanding": {
@@ -8015,7 +8027,8 @@
       "email": {
         "title": "E-Mail",
         "lead": "Für alles rund um Linkyo.",
-        "missing": "Die Kontaktadresse wird gerade eingerichtet."
+        "missing": "Die Kontaktadresse wird gerade eingerichtet.",
+        "titleBeside": "Lieber per E-Mail?"
       },
       "help": {
         "title": "Erst nachlesen?",
@@ -8030,6 +8043,10 @@
       "imprint": {
         "title": "Anbieter",
         "body": "Wer Linkyo betreibt, mit Name, Anschrift und allen Angaben zum Anbieter, steht im Impressum."
+      },
+      "leadForm": "Eine Frage zu deinem Konto, ein Fehler oder eine Idee: Schreib uns hier oder per E-Mail.",
+      "form": {
+        "title": "Nachricht schreiben"
       }
     },
     "features": {
@@ -9068,6 +9085,28 @@
       "forgetYes": "Ja, löschen",
       "forgotten": "Deine Angaben sind gelöscht.",
       "home": "Linkyo, zur Startseite"
+    }
+  },
+  "contact": {
+    "form": {
+      "name": "Dein Name (freiwillig)",
+      "email": "Deine E-Mail-Adresse",
+      "message": "Deine Nachricht",
+      "limit": "Limit erreicht",
+      "privacy": "Deine Nachricht geht als E-Mail an uns; auf der Website speichern wir sie nicht. Wie wir mit deinen Daten umgehen, steht in der <policy>Datenschutzerklärung</policy>.",
+      "submit": "Nachricht senden"
+    },
+    "errors": {
+      "email": "Bitte gib eine gültige E-Mail-Adresse an.",
+      "message": "Bitte schreib mindestens {min} Zeichen.",
+      "server": "Das hat nicht geklappt. Versuch es gleich noch einmal, oder schreib uns an <email></email>.",
+      "tooMany": "Von hier kamen gerade viele Nachrichten. Versuch es später noch einmal, oder schreib uns an <email></email>.",
+      "unavailable": "Das Formular nimmt gerade nichts an. Schreib uns bitte an <email></email>."
+    },
+    "done": {
+      "title": "Deine Nachricht ist gesendet",
+      "body": "Unsere Antwort geht an <email></email>.",
+      "another": "Noch eine Nachricht"
     }
   }
 }

@@ -221,7 +221,13 @@ for (const [job, path] of [
   });
 }
 
-test("the home page has one plan, and what is planned stands on /funktionen alone (SA-7, D3.4)", async ({ page }) => {
+test("the website has one plan, no contact form, and what is planned stands on /funktionen alone (SA-7, D3.4, D3.9)", async ({ page, request }) => {
+  // No e-mail goes out there. This stands before the plans, which make the row fail in the forced run (that one has a
+  // transport and still no form, because the privacy policy has no section on messages).
+  await page.goto("/de/kontakt");
+  await expect(page.locator("[data-contact-email]")).toBeVisible();
+  await expect(page.locator("main form")).toHaveCount(0);
+  expect((await request.post("/api/contact", { data: {} })).status()).toBe(409);
   await page.goto("/de");
   await expect(page.locator("#pricing [data-plan]")).toHaveCount(1);
   // Pages are counted there, manual publishing and Ticketmaster are not there yet: five lines, none of them planned.

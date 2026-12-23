@@ -1,0 +1,52 @@
+import AxeBuilder from "@axe-core/playwright";
+
+import { sitePath } from "../src/i18n/pathnames";
+import ar from "../src/messages/ar.json" with { type: "json" };
+import de from "../src/messages/de.json" with { type: "json" };
+import en from "../src/messages/en.json" with { type: "json" };
+
+import { expect, readCapturedMail, realEnabled, test, uniqueName } from "./real";
+
+/**
+ * The contact form where e-mails go out (D3.9, ADR 0131). The form is part of the page when the site was built with a
+ * transport: the bookings job (EMAIL_TRANSPORT=capture for the build and the run); elsewhere these tests skip and
+ * site-pages-app.spec.ts and production-shape.spec.ts hold that there is no form.
+ */
+const MESSAGES = { de, en, ar } as const;
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+/** The field no person sees (contact-form.tsx). */
+const HIDDEN = 'input[name="more"]';
+
+test.skip(!realEnabled, "Needs the local stack (E2E_SUPABASE=1).");
+
+for (const locale of ["de", "en", "ar"] as const) {
+  test(`${locale}: what is missing is said at the field, then the message goes out once, with the sender to reply to @real`, async ({ page }) => {
+    const words = MESSAGES[locale].contact;
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto(`/${locale}${sitePath(locale, "/kontakt")}`);
+    const form = page.locator("[data-contact-form]");
+    test.skip((await form.count()) === 0, "This build sends no e-mails, so the page has no form.");
+    await page.waitForLoadState("networkidle");
+    await expect(form.locator(HIDDEN)).toBeHidden();
+    await form.getByRole("button", { name: words.form.submit }).click();
+    const email = form.getByLabel(words.form.email);
+    await expect(email).toBeFocused();
+    await expect(form.getByText(words.errors.email)).toBeVisible();
+    const found = await new AxeBuilder({ page }).include("main").withTags(WCAG).analyze();
+    expect(found.violations.map((violation) => violation.id)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    const sender = uniqueName(`contact-${locale}`).email;
+    await email.fill(sender);
+    await form.getByLabel(words.form.message).fill("Zeile eins mit <b>Zeichen</b>\nZeile zwei");
+    await form.getByRole("button", { name: words.form.submit }).click();
+    await expect(page.locator("[data-contact-done]")).toContainText(sender);
+    await expect(page.getByRole("heading", { name: words.done.title })).toBeFocused();
+    const mine = (await readCapturedMail({ tag: "contact-message" })).filter((mail) => mail.text.includes(sender));
+    expect(mine).toHaveLength(1);
+    expect(mine[0]?.text).toContain("Zeile eins mit <b>Zeichen</b>\nZeile zwei");
+    expect(mine[0]?.html).not.toContain("<b>Zeichen");
+    // Nobody can make Linkyo write to an address by typing it here.
+    expect(await readCapturedMail({ to: sender })).toEqual([]);
+    expect(await page.context().cookies()).toEqual([]);
+  });
+}

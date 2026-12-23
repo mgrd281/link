@@ -127,10 +127,10 @@ const SITE = [
 ] as const;
 
 /**
- * The information pages' words and the help articles: the website renders them on the server, and no screen of the
- * dashboard, the team console or the prototypes reads them in the browser. Together about 11 KB gzip in every page's HTML.
+ * The information pages' words, the help articles and the contact form's words (/kontakt has a group of its own): no
+ * screen of the dashboard, the team console or the prototypes reads them in the browser. Together about 11 KB gzip in every page's HTML.
  */
-const SITE_ONLY = ["!sitePages", "!help.articles"] as const;
+const SITE_ONLY = ["!sitePages", "!help.articles", "!contact"] as const;
 
 /**
  * Which messages reach the browser, per route group (E-03, ADR 0008). A page's server components read
@@ -160,6 +160,8 @@ export const CLIENT_NAMESPACES = {
   help: [...SITE, "help.search"],
   // The report form (/melden): its island reads the `report` words; the frame is the site's.
   report: [...SITE, "report"],
+  // The contact form (/kontakt): its island reads the `contact` words; the page is rendered on the server.
+  contact: [...SITE, "contact"],
   auth: [...SITE, "auth"],
   legal: [...SITE, "legal", "orders.package"],
   checkout: [...SITE, "checkout", "orders.package", "service"],

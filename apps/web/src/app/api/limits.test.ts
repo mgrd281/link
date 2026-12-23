@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Auth from "@/features/account/server/auth";
+import type * as Mail from "@/features/admin/mail";
 import type * as Flags from "@/lib/flags";
 
 /**
@@ -20,11 +21,15 @@ vi.mock("@/lib/link-metadata", () => ({
   lookupLinkMetadata: () => Promise.resolve({ title: "A song" }),
 }));
 vi.mock("@/lib/supabase/config", () => ({ supabaseEnabled: true }));
+// The contact form is open and its e-mails go out (ADR 0131).
+vi.mock("@/features/contact/open", () => ({ contactFormOpen: () => true }));
+vi.mock("@/features/admin/mail", async (importOriginal) => ({ ...(await importOriginal<typeof Mail>()), deliver: () => Promise.resolve(true) }));
 // The booking routes (ADR 0110 §10) exist only with the flag; their database is the stub below (it has no tables, so
 // their work fails after the brake has counted: a 502, never a 429 of their own).
 vi.mock("@/lib/flags", async (importOriginal) => ({ ...(await importOriginal<typeof Flags>()), bookingsEnabled: true }));
 vi.mock("@/lib/supabase/server", () => ({
   anonServerSupabase: () => ({
+    rpc: () => Promise.resolve({ data: "ok", error: null }),
     auth: {
       signInWithOtp: () => Promise.resolve({ error: null }),
       signInWithPassword: () => Promise.resolve({ data: { user: null, session: null }, error: { status: 400, message: "Invalid login credentials" } }),
@@ -49,6 +54,8 @@ const importLinks = await import("./import-links/route");
 const linkMetadata = await import("./link-metadata/route");
 const adminVerify = await import("./admin/verify/route");
 const authCode = await import("./auth/code/route");
+const username = await import("./username/route");
+const contact = await import("./contact/route");
 const authVerify = await import("./auth/verify/route");
 const authPassword = await import("./auth/password/route");
 const feedLookup = await import("./event-feeds/lookup/route");
@@ -128,6 +135,29 @@ const CASES: Case[] = [
     // A body the route refuses at once (400): every try counts, so the 400 ms friction is not waited for here.
     send: (from) => adminVerify.POST(post("/api/admin/verify", {}, from)),
     refusal: { ok: false, error: "tooManyAttempts" },
+  },
+  {
+    name: "/api/username",
+    max: 60,
+    window: 600,
+    send: (from) => username.GET(new Request("http://localhost/api/username?name=mila", { headers: from === null ? {} : { "x-forwarded-for": from } })),
+    refusal: { error: "tooManyRequests" },
+  },
+  {
+    name: "/api/contact (per address)",
+    max: 5,
+    window: 3600,
+    // Incomplete on purpose (400): every try counts, and none uses the day's share.
+    send: (from) => contact.POST(ownPage("/api/contact", { name: "", email: "mira@example.com", message: "", more: "", locale: "de" }, from)),
+    refusal: { ok: false, error: "tooManyRequests" },
+  },
+  {
+    name: "/api/contact (per e-mail address)",
+    max: 3,
+    window: 3600,
+    send: (from, n) =>
+      contact.POST(ownPage("/api/contact", { name: "", email: "Mira@Example.com", message: "Eine Frage zu meinem Konto.", more: "", locale: "de" }, from === null ? null : `${from}-${String(n)}`)),
+    refusal: { ok: false, error: "tooManyRequests" },
   },
   {
     name: "/api/auth/code (per address)",

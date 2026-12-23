@@ -7819,6 +7819,18 @@
         "button": "View calendars",
         "once": "We write to you about this at most once a day."
       }
+    },
+    "contact": {
+      "subject": "Message from the contact form ({reference})",
+      "name": "Name: {name}",
+      "noName": "not given",
+      "email": "Email: {email}",
+      "languages": {
+        "de": "Page language: German",
+        "en": "Page language: English",
+        "ar": "Page language: Arabic"
+      },
+      "reply": "A reply to this email goes to the sender’s address above."
     }
   },
   "portfolioLanding": {
@@ -8015,7 +8027,8 @@
       "email": {
         "title": "Email",
         "lead": "For anything about Linkyo.",
-        "missing": "The contact address is being set up."
+        "missing": "The contact address is being set up.",
+        "titleBeside": "Prefer email?"
       },
       "help": {
         "title": "Look it up first?",
@@ -8030,6 +8043,10 @@
       "imprint": {
         "title": "Provider",
         "body": "Who runs Linkyo, with name, address and every detail about the provider, is in the imprint."
+      },
+      "leadForm": "A question about your account, a bug or an idea: write to us here or by email.",
+      "form": {
+        "title": "Write a message"
       }
     },
     "features": {
@@ -9068,6 +9085,28 @@
       "forgetYes": "Yes, delete",
       "forgotten": "Your details have been deleted.",
       "home": "Linkyo, to the home page"
+    }
+  },
+  "contact": {
+    "form": {
+      "name": "Your name (optional)",
+      "email": "Your email address",
+      "message": "Your message",
+      "limit": "Limit reached",
+      "privacy": "Your message reaches us as an email; the website does not store it. The <policy>privacy policy</policy> explains how we handle your data.",
+      "submit": "Send message"
+    },
+    "errors": {
+      "email": "Please enter a valid email address.",
+      "message": "Please write at least {min} characters.",
+      "server": "That didn’t work. Try again in a moment, or write to us at <email></email>.",
+      "tooMany": "Many messages just came from here. Try again later, or write to us at <email></email>.",
+      "unavailable": "The form isn’t taking messages right now. Please write to us at <email></email>."
+    },
+    "done": {
+      "title": "Your message is sent",
+      "body": "Our answer will go to <email></email>.",
+      "another": "Another message"
     }
   }
 }
