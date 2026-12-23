@@ -1,3 +1,46 @@
+/* The adjacent tagline and bio are plain text. Keep a full touch target in a compact line. */
+.heroRating {
+  --color-focus: var(--pine);
+
+  position: relative;
+  display: inline-flex;
+  min-height: var(--spacing-touch-target);
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-1);
+  margin-block: calc(-1 * var(--spacing-1));
+  margin-inline: calc(-1 * var(--spacing-3));
+  padding-inline: var(--spacing-3);
+  outline-offset: calc(-1 * var(--spacing-2));
+  color: var(--pine);
+  font-size: var(--text-small);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-snug);
+  cursor: pointer;
+}
+
+.heroRating bdi {
+  font-weight: var(--font-weight-bold);
+}
+
+.heroRating .star {
+  flex: none;
+  width: var(--spacing-icon-sm);
+  height: var(--spacing-icon-sm);
+  color: var(--burnished);
+}
+
+.heroRating:is(:hover, :focus-visible) {
+  color: var(--creator-fg);
+}
+
+@container (width < 22.5rem) {
+  .heroRating {
+    font-size: var(--text-caption);
+  }
+}
+
 .panel {
   --color-focus: var(--pine);
 
