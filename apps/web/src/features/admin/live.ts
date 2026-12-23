@@ -108,7 +108,9 @@ function forgetOnSignOut() {
 const team = withTeam(liveStore<LiveTeam>({ status: "loading" }, async (shown) => {
   forgetOnSignOut();
   const supabase = browserSupabase();
-  const { data: session } = await supabase.auth.getSession();
+  const { data: session, error: unread } = await supabase.auth.getSession();
+  // The session is over and could not be renewed (offline): it is still there, so nobody signed out.
+  if (unread && shown.status === "ready") return shown;
   const account = session.session?.user.id ?? null;
   const { data: meData, error } = await supabase.rpc("admin_me");
   // The network was away for a moment (or the server failed): that says nothing about who is on the team, so a member

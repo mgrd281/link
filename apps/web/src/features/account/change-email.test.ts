@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { isSkipped, skipForNow } from "@/features/admin/mfa/skip";
+
 import { SupabaseAccountStore } from "./supabase-store";
 
 /* A new e-mail address with real accounts: what Supabase refuses, in the words the settings have. */
@@ -32,5 +34,15 @@ describe("changing the e-mail address", () => {
   ])("reads %o", async (error, word) => {
     updateUser.mockResolvedValue({ error });
     expect(await change()).toEqual({ ok: false, error: word });
+  });
+
+  it("makes the team area ask for the code again, though the member said later there", async () => {
+    skipForNow("u1");
+    updateUser.mockResolvedValue({ error: { code: "email_exists", status: 422 } });
+    await change();
+    expect(isSkipped("u1")).toBe(true);
+    updateUser.mockResolvedValue({ error: { code: "insufficient_aal", status: 401 } });
+    await change();
+    expect(isSkipped("u1")).toBe(false);
   });
 });

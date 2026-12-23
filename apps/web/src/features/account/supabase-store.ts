@@ -5,6 +5,7 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 
 import { uploadDataUrl } from "@/features/app/media-upload";
+import { askAgain } from "@/features/admin/mfa/skip";
 import { type PublishAction, postPublishing } from "@/features/publishing/client";
 import { releaseCopy } from "@/features/publishing/release";
 import type { ReferralOverview, VerificationResult } from "@/features/referrals/types";
@@ -556,7 +557,11 @@ export class SupabaseAccountStore implements AccountStore {
     if (error.code === "email_exists") return { ok: false, error: "emailTaken" };
     if (error.code === "validation_failed" || error.code === "email_address_invalid") return { ok: false, error: "invalidEmail" };
     // A team member with a second step (H2.1): Supabase changes the address only in a session raised by its code.
-    if (error.code === "insufficient_aal") return { ok: false, error: "secondStepFirst" };
+    if (error.code === "insufficient_aal") {
+      // The answer sends them to the team area: a "later" said there before would leave it without a place for the code.
+      askAgain();
+      return { ok: false, error: "secondStepFirst" };
+    }
     return { ok: false, error: error.status === 429 ? "tooManyAttempts" : "serverError" };
   }
 

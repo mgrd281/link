@@ -16,11 +16,11 @@ vi.mock("@/features/account/store", () => ({
     },
   },
 }));
-const db = vi.hoisted(() => ({ user: "u1", calls: [] as string[], answer: (_name: string): unknown => null }));
+const db = vi.hoisted(() => ({ user: "u1", unread: null as object | null, calls: [] as string[], answer: (_name: string): unknown => null }));
 vi.mock("@/lib/supabase/browser", () => ({
   loadBrowserSupabase: () => Promise.resolve({}),
   browserSupabase: () => ({
-    auth: { getSession: () => Promise.resolve({ data: { session: db.user ? { user: { id: db.user } } : null }, error: null }) },
+    auth: { getSession: () => Promise.resolve({ data: { session: db.user && !db.unread ? { user: { id: db.user } } : null }, error: db.unread }) },
     rpc: (name: string) => {
       db.calls.push(name);
       return Promise.resolve(db.answer(name) as Answer);
@@ -47,6 +47,7 @@ async function fresh() {
 
 beforeEach(() => {
   db.user = "u1";
+  db.unread = null;
   db.calls = [];
   session.status = "signedIn";
   session.listeners.clear();
@@ -117,6 +118,20 @@ describe("a read that fails", () => {
     expect(await live.refreshLive()).toBe(false);
     // Never "no access to the team area" because the network was away for a moment.
     expect(live.liveTeam()).toBe(before);
+  });
+
+  it("keeps it too when the session is over and cannot be renewed", async () => {
+    db.answer = answers({ admin_me: fine(me({ mfa: mfa({ here: true, state: "registered", factor: "f1" }) })), admin_team: fine(TEAM) });
+    const live = await fresh();
+    await live.refreshLive();
+    const before = live.liveTeam();
+    db.calls = [];
+    db.unread = { name: "AuthRetryableFetchError", status: 0 };
+    // Without a session the database would answer nobody, which reads as "not on the team".
+    db.answer = answers({ admin_me: fine(null) });
+    expect(await live.refreshLive()).toBe(false);
+    expect(live.liveTeam()).toBe(before);
+    expect(db.calls).not.toContain("admin_team");
   });
 
   it("keeps nothing for another account", async () => {
