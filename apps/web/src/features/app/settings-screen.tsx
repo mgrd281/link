@@ -378,11 +378,12 @@ export function SettingsScreen() {
         {app ? null : (
           <ListGroup title={t("groups.app")} titleId="app" footer={t("footers.app")}>
             <SegmentedRow icon={themeAutoIcon} label={t("theme")}>
+              {/* On the smallest phones the words alone: beside their glyphs "Automatisch" was cut. */}
               <ThemeSwitch
                 words
                 size="md"
                 label={t("theme")}
-                className="pointer-coarse:h-control-lg w-full *:flex-1 sm:w-auto sm:*:flex-none"
+                className="pointer-coarse:h-control-lg w-full *:flex-1 max-xs:[&_svg]:hidden sm:w-auto sm:*:flex-none"
               />
             </SegmentedRow>
             <PickerRow
