@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 
-import { z } from "zod";
+import * as z from "zod";
 
 import { deliver } from "@/features/admin/mail";
 import { fromOwnPage } from "@/features/analytics/filter";

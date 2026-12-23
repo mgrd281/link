@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { postOnly, visitorPost } from "@/features/bookings/server/guard";
 import { isManageRefusal, runManage } from "@/features/bookings/server/manage-run";

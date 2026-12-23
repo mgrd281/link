@@ -1,5 +1,5 @@
 import { EVENT_FEED_ID, EVENT_FEED_PROVIDERS } from "@linkyo/blocks/rules";
-import { z } from "zod";
+import * as z from "zod";
 
 import { usernameOf, revalidateCreatorPages } from "@/features/creator/revalidate";
 import { ACCOUNT_DAILY_CALLS, FEED_INTERVAL_HOURS, FEED_RECENT_MINUTES, FEEDS_PER_ACCOUNT, INTERACTIVE_DAILY_CALLS } from "@/features/event-feeds/limits";

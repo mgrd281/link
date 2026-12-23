@@ -12,10 +12,10 @@ export declare function frameworkFiles(appDir: string): Set<string>;
 /** Buchungen's four panes in the dashboard (plan B6), each budgeted at `BUDGETS.bookingsFirstLoad`. */
 export declare const BOOKINGS_ROUTES: readonly string[];
 
-/** First-load ratchets in bytes (gzip), by route (programme phase G.1; Home's from ADR 0110). */
+/** First-load ratchets in bytes (gzip), by route (programme phase G.1; Home's from ADR 0110, lower since ADR 0137). */
 export declare const FIRST_LOAD_RATCHETS: Readonly<Record<string, number>>;
 
-/** Page-code ratchets in bytes (gzip), by route: the creator pages' +0 B of ADR 0110. */
+/** Page-code ratchets in bytes (gzip), by route: the public page's +0 B of ADR 0110. */
 export declare const PAGE_CODE_RATCHETS: Readonly<Record<string, number>>;
 
 /** The ratchets' rows for the routes as read: first load against `FIRST_LOAD_RATCHETS`, page code against `PAGE_CODE_RATCHETS`. */

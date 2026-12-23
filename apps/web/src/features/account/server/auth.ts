@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { ipForLog, type RequestPlace } from "@/lib/request-context";
 import { missingInDatabase } from "@/lib/supabase/missing";

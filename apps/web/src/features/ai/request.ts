@@ -1,5 +1,5 @@
 import { KINDS } from "@linkyo/blocks";
-import { z } from "zod";
+import * as z from "zod";
 
 /**
  * What the browser may ask for when it starts an AI run (`POST /api/ai/runs`). The only browser

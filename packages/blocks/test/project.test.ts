@@ -11,6 +11,7 @@ import {
   figureSize,
   formatYears,
   hasDetail,
+  isBlockActive,
   justifiedBoxes,
   justifyRows,
   linkLabelKey,
@@ -35,8 +36,8 @@ import {
   type ProjectStep,
   type SectionKind,
 } from "../src/project";
-import { FEATURED_PROJECTS, isProjectSlug, PROJECT_SLUG_MAX } from "../src/rules";
-import { blockSchema, CODE_LANGS, isBlockActive, pageSchema, type Block, type BlockOf } from "../src/schema";
+import { CODE_LANGS, FEATURED_PROJECTS, isProjectSlug, PROJECT_SLUG_MAX } from "../src/rules";
+import { blockSchema, pageSchema, type Block, type BlockOf } from "../src/schema";
 
 const base = { visible: true, highlight: false } as const;
 const img = (name: string, alt = "", w?: number, h?: number) => ({ src: `https://cdn.example.com/${name}.jpg`, alt, ...(w && h ? { w, h } : {}) });

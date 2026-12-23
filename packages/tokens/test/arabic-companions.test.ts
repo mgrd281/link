@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { arabicFacesOf, arabicStacks, PAIRING_IDS, resolveCreatorTheme, TEMPLATE_IDS } from "../src/creator/theme";
-import { creatorTokens } from "../src/generated/tokens";
+import { TEMPLATE_IDS } from "../src/creator/templates";
+import { arabicFacesOf, arabicStacks, PAIRING_IDS, resolveCreatorTheme } from "../src/creator/theme";
+import { creatorTokens } from "../src/generated/creator-tokens";
 
 const vars = (template: (typeof TEMPLATE_IDS)[number], rtlScript = true) => resolveCreatorTheme({ template }, { rtlScript }).cssVars;
 /** The Arabic pairing's own display stack, written out: a page that chooses it keeps it by the character. */

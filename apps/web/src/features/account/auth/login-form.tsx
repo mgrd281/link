@@ -3,7 +3,7 @@
 import { Button, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type SubmitEvent } from "react";
-import { z } from "zod";
+import * as z from "zod";
 
 import { Link } from "@/i18n/navigation";
 import { useEarlyInput } from "@/lib/early-input";

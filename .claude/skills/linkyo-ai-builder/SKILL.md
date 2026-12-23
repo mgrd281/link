@@ -15,7 +15,7 @@ present.
 | What | Where |
 |---|---|
 | Plan schema (Zod → JSON schema, `PAGE_PLAN_VERSION`) | `packages/blocks/src/ai-plan.ts`, snapshot test `packages/blocks/test/ai-plan.test.ts` |
-| Provenance (`origin`, `aiFields`, `hasAiContent`) | `packages/blocks/src/schema.ts` |
+| Provenance (`origin`, `aiFields`; `hasAiContent`) | `packages/blocks/src/schema.ts` (its lists in `rules.ts`); `project.ts` |
 | Events and the browser request | `features/ai/events.ts`, `features/ai/request.ts` |
 | Limits (mirrors `ai_settings`, token caps, `reserveMicros`) | `features/ai/limits.ts` (+ `limits.test.ts` reads the migration) |
 | Routes | `app/api/ai/runs/route.ts` (POST, SSE), `runs/[id]` (poll), `runs/[id]/stop`, `app/api/ai/quota` |

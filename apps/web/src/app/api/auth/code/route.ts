@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { deviceBody, fail, isBlocked, json } from "@/features/account/server/auth";
 import { cleanRef } from "@/features/account/server/referrals";

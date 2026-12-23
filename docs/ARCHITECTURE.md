@@ -65,7 +65,7 @@ link/                                   pnpm workspaces + Turborepo, TypeScript 
 │  │  │  ├─ account/                    AccountStore contract + demo (browser) implementation, auth pages (ADR 0014)
 │  │  │  ├─ app/                        the creator dashboard: shell, welcome, home, editor + sheets, design, analytics, settings
 │  │  │  └─ directions/                 Phase 0: Poster (from the founder's references, ADR 0011) + 3 earlier directions + shared editor core
-│  │  ├─ src/messages/{de,en,ar}.json   next-intl messages (de default, ar RTL)
+│  │  ├─ src/messages/{de,en,ar}.json   next-intl messages (de default, ar RTL); the browser reads the forms ADR 0137 names
 │  │  ├─ src/assets/samples/            sample media (credits in CREDITS.md)
 │  │  └─ e2e/                           Playwright: axe (WCAG 2.2 AA), editor flows, privacy, review captures
 │  └─ ios/                              SwiftUI app — XcodeGen spec, app + Share Extension + Widgets
@@ -162,7 +162,8 @@ Storage buckets: `media` (public), `briefing` and `deliverables` (private), with
 ## 6. Design system pipeline
 
 `packages/tokens/tokens.json` (DTCG) → Style Dictionary 5 → `dist/css/tokens.css`, `dist/tailwind/theme.css` (Tailwind's
-default theme is reset: only tokens produce utilities), `src/generated/tokens.ts`, and for iOS `DesignTokens.swift` +
+default theme is reset: only tokens produce utilities), `src/generated/tokens.ts` and `creator-tokens.ts` (the creator
+designs, apart since [ADR 0137](DECISIONS/0137-what-a-page-loads-first.md)), and for iOS `DesignTokens.swift` +
 `Colors.xcassets` (light/dark/Increase Contrast) + `LinkyoSymbol.swift` (committed; CI fails on drift).
 The **token guard** fails the build on raw hex/px/fonts/motion values outside the tokens package: ESLint rule
 `linkyo/no-raw-design-values`, Stylelint config, SwiftLint custom rules (mirrored on Linux CI), and a lint-coverage check

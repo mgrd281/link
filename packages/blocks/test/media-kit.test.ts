@@ -19,7 +19,7 @@ import {
 } from "../src/media-kit";
 import { blockActive } from "../src/project";
 import { defaultMetric, MEDIA_KIT_PLATFORMS } from "../src/rules";
-import { isBlockActive, type Block, type BlockOf, type MediaKit, type MediaKitReach, type Page } from "../src/schema";
+import type { Block, BlockOf, MediaKit, MediaKitReach, Page } from "../src/schema";
 
 const now = new Date("2026-12-01T12:00:00Z");
 const picture = (src: string) => ({ src, alt: "" });
@@ -319,13 +319,13 @@ describe("what is stored", () => {
 });
 
 describe("blockActive", () => {
-  it("is the schema's isBlockActive without Zod", () => {
+  it("says whether a block shows now: switched on and inside its schedule", () => {
     const blocks: Block[] = [
       link("on", "https://example.com"),
       link("off", "https://example.com", { visible: false }),
       link("soon", "https://example.com", { schedule: { from: "2027-01-01T00:00:00Z" } }),
       link("over", "https://example.com", { schedule: { until: "2026-11-30T00:00:00Z" } }),
     ];
-    for (const block of blocks) expect(blockActive(block, now), block.id).toBe(isBlockActive(block, now));
+    expect(blocks.filter((block) => blockActive(block, now)).map((block) => block.id)).toEqual(["on"]);
   });
 });

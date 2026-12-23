@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { isBlocked } from "@/features/account/server/auth";
 import { projectSlugs, revalidateCreatorPages } from "@/features/creator/revalidate";

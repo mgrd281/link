@@ -73,6 +73,13 @@ and boundaries) minus the framework (`rootMainFiles` in Next's build manifest an
 | HTML `/de` | 119.2 KB | 53.5 KB (after [0085](0085-home-page-speed.md); 72.2 KB with the site pages before it) | 60 KB |
 | largest link preview card | 994.8 KB | 233.1 KB | 300 KB |
 
+**Update (2026-12-23, [0137](0137-what-a-page-loads-first.md)).** The browser's own message formatter, the rules of `@linkyo/blocks`
+without its schemas and the tokens in two files, measured on the demo build before (`03772c17`) and after: page code
+`/u/<name>` 32,070 → 23,261 B, `/u/<name>/<project>` 24,342 → 15,533 B, `/u/<name>/media-kit` 29,097 → 20,274 B,
+`/<locale>/p/<slug>` 34,946 → 26,121 B, `/<locale>/p/<slug>/<project>` 27,429 → 18,588 B, `/<locale>/p/<slug>/media-kit`
+30,539 → 21,701 B; first load `/<locale>/app` 335,143 → 325,989 B. The budgets of the decision above stay; the ratchets of
+`/u/<name>` and `/<locale>/app` went down to the new sizes. `/<locale>/p/<slug>` has 8,879 B left under its 35 KB.
+
 **Allowances of the 2026-12 build program.** Six features share the 889 B left on `/<locale>/p/<slug>` and the
 19.2 KB left on the `/app` first load (wave-0 scaffold `9e9472a`: 34,111 B and 330,752 B). Each feature adds its row
 here when it lands, measured on the tree it lands on with `node scripts/check-route-budgets.mjs --json` (gzip,

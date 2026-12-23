@@ -3,7 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 
 import { USERNAME_MAX, USERNAME_MIN, USERNAME_PATTERN } from "@linkyo/blocks/rules";
-import { z } from "zod";
+import * as z from "zod";
 
 import { canonicalZone } from "@/features/bookings/zones";
 import type { Db } from "@/lib/supabase/server";

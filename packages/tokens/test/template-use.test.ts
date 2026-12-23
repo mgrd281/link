@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { orderTemplates, suggestedTemplates, TEMPLATE_IDS, templatesFor, templateUses } from "../src/creator";
-import { creatorTokens } from "../src/generated/tokens";
+import { creatorTokens } from "../src/generated/creator-tokens";
 
 // The page kinds of @linkyo/blocks (KINDS), copied: this package does not depend on blocks.
 const KINDS = [
@@ -56,5 +59,20 @@ describe("template use and suggestions", () => {
     const order = orderTemplates(["werkbogen", "nope", "werkbogen", "atelier"]);
     expect(order.slice(0, 2)).toEqual(["werkbogen", "atelier"]);
     expect([...order].sort()).toEqual([...TEMPLATE_IDS].sort());
+  });
+});
+
+describe("what a page carries for a template's name (ADR 0137)", () => {
+  const read = (file: string) => readFileSync(path.resolve(import.meta.dirname, "../src", file), "utf8");
+
+  it("the names come without the theme engine and without the product's tokens", () => {
+    expect([...read("creator/templates.ts").matchAll(/from "([^"]+)"/g)].map((match) => match[1])).toEqual(["../generated/creator-tokens"]);
+  });
+
+  it("the product's tokens come without the creator designs", () => {
+    const own = read("generated/tokens.ts");
+    expect(own).toContain("export const tokens =");
+    expect(own).not.toContain("creatorTokens");
+    for (const word of ["suggestFor", "leadFor", "Rakkas"]) expect(own, word).not.toContain(word);
   });
 });

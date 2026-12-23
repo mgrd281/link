@@ -1739,6 +1739,18 @@ pictures; SA-3 unchanged.
 
 **Owner.** Nothing.
 
+**Status (2026-12-23).** The first package, `base`, is built on `work/h1-base` (from `03772c17`) and goes out alone, because the
+example page stood 54 B under its 35 KB. [ADR 0137](DECISIONS/0137-what-a-page-loads-first.md) has the numbers: page code
+`/u/[username]` 32.1 → 23.3 KB, `/[locale]/p/[slug]` 34.9 → 26.1 KB; first load `/app` 335.1 → 326.0 KB, `/app/editor`,
+`/design`, `/settings` and `/media-kit` 517 / 468 / 480 / 492 → 457 / 407 / 420 / 431 KB, `/signup` 340.2 → 281.2 KB, `/login`
+309.0 → 245.9 KB, `/de` 262.0 → 249.1 KB and its first 5 s 573.9 → 531.1 KB on a laptop, 556.0 → 505.1 KB on a phone. The packages
+for the dashboard, the public pages and the creator pages follow, then the closing one.
+
+**Differs from the text above** (contract of 2026-12-23; the rest of the list comes with the later packages). Added: the browser
+formats messages with a small formatter of our own, and the creator designs left the shared token file. Item 1: no `zod/mini`; the
+rules a page needs stand apart from the schemas, Zod is taken as a namespace, and `lib/client-closure.ts` is ready for the tests that
+keep it out of a first load. Item 8: the example page has no page-code ratchet any more, only the 35 KB of every creator page.
+
 ---
 
 ## Phase H2 rest — Security

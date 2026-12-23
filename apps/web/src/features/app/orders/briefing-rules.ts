@@ -5,7 +5,7 @@
  * is counted and named on screen. The route (`/api/orders/<id>/briefing`) has the same limits.
  */
 
-import { z } from "zod";
+import * as z from "zod";
 
 /** File types the `briefing` bucket accepts, with their extension. */
 export const PHOTO_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic" };

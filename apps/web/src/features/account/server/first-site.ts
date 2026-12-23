@@ -1,6 +1,6 @@
 import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
 import type { User } from "@supabase/supabase-js";
-import { z } from "zod";
+import * as z from "zod";
 
 import { findPrepared } from "@/features/previews/claim";
 import { fromJson, toJson } from "@/lib/supabase/json";

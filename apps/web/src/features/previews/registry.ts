@@ -3,7 +3,7 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
 
 import { pageSchema } from "@linkyo/blocks";
 import { creatorTokens } from "@linkyo/tokens";
-import { z } from "zod";
+import * as z from "zod";
 
 import { EXAMPLES } from "@/features/examples/catalog";
 import { isLook, LOOKS, type Look } from "@/features/examples/looks";

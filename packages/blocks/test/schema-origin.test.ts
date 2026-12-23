@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { blockSchema, hasAiContent, pageSchema, profileSchema, type Page } from "../src/schema";
+import { hasAiContent } from "../src/project";
+import { blockSchema, pageSchema, profileSchema, type Page } from "../src/schema";
 
 const avatar = { src: "/a.jpg", alt: "" };
 const profile = { username: "mila", displayName: "Mila", bio: "Hi", avatar, locale: "de" as const };

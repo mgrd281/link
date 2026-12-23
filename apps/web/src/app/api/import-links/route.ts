@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { safeFetch } from "@/features/ai/server/safe-fetch";
 import { extractLinks, importTarget, isImportHost, pasteOnlyHost } from "@/features/app/import-links";

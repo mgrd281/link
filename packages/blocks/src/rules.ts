@@ -1,7 +1,7 @@
 /**
- * Rules the browser needs without the schemas (and without Zod): page addresses and "no picture yet".
- * The schemas in schema.ts use the same rules, so there is one source of truth; import from
- * "@linkyo/blocks/rules" in code that ships on public pages, to keep Zod out of their JavaScript.
+ * Rules the browser needs without the schemas (and without Zod): page addresses, "no picture yet", and the lists and
+ * limits the schemas are built from. The schemas in schema.ts use the same rules, so there is one source of truth;
+ * import from "@linkyo/blocks/rules" in code that ships on public pages, to keep Zod out of their JavaScript.
  */
 
 /** A page address: 3–30 lowercase letters, numbers and dashes, not starting or ending with a dash. */
@@ -298,3 +298,112 @@ export function kitStale(kit: { reachAsOf?: string | undefined } | undefined, no
 export const KIT_EMAIL = /^(?:[A-Za-z0-9_'+-]+\.)*[A-Za-z0-9_'+-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
 export const KIT_EMAIL_MAX = 254;
 export const isKitEmail = (value: string): boolean => value.length <= KIT_EMAIL_MAX && KIT_EMAIL.test(value);
+
+// ─── The lists and limits the schemas are built from ──────────────────────────────────────────
+// Here, and not beside the schemas, so a page takes a list without Zod (ADR 0137).
+
+/**
+ * Icons a creator can put in front of a link (a curated set, so every page stays consistent). Without
+ * one, the page picks an icon from the address (a phone number, WhatsApp, a PDF, a map, a platform).
+ */
+export const LINK_ICONS = [
+  "link",
+  "globe",
+  "shop",
+  "cart",
+  "tag",
+  "percent",
+  "gift",
+  "truck",
+  "calendar",
+  "clock",
+  "phone",
+  "mail",
+  "chat",
+  "map",
+  "file",
+  "download",
+  "play",
+  "mic",
+  "music",
+  "book",
+  "newspaper",
+  "briefcase",
+  "code",
+  "palette",
+  "chart",
+  "users",
+  "star",
+  "heart",
+  "sparkles",
+  "graduation",
+  "ticket",
+  "rocket",
+] as const;
+export type LinkIcon = (typeof LINK_ICONS)[number];
+
+/** Where an app can be got: Apple's App Store, Google Play, or the web. */
+export const APP_STORES = ["appstore", "googleplay", "web"] as const;
+export type AppStore = (typeof APP_STORES)[number];
+
+/** How an app is paid for, as the stores say it (no prices: they differ by country). */
+export const APP_PRICING = ["free", "freemium", "paid"] as const;
+export type AppPricing = (typeof APP_PRICING)[number];
+
+/** How a video plays after the tap (see the video block). */
+export const VIDEO_PLAYBACK = ["inline", "preview", "external"] as const;
+export type VideoPlayback = (typeof VIDEO_PLAYBACK)[number];
+
+/** Languages a project's code sample can name (they decide how comments and strings are toned). */
+export const CODE_LANGS = [
+  "ts",
+  "js",
+  "go",
+  "rust",
+  "swift",
+  "kotlin",
+  "java",
+  "csharp",
+  "cpp",
+  "php",
+  "dart",
+  "python",
+  "ruby",
+  "shell",
+  "yaml",
+  "toml",
+  "sql",
+  "lua",
+  "html",
+  "css",
+  "json",
+  "text",
+] as const;
+export type CodeLang = (typeof CODE_LANGS)[number];
+
+/** Ways to reach someone besides the page's one primary action (the contact block's links). */
+export const CONTACT_KINDS = ["email", "phone", "whatsapp", "calendar", "cv", "link"] as const;
+export type ContactKind = (typeof CONTACT_KINDS)[number];
+
+/**
+ * Where a block came from: written by the AI ("ai"), written by the AI and then changed by the owner
+ * ("ai-edited"), or made by a person ("human"). Absent means human, so every older page stays valid.
+ * Feeds the machine-readable marking of AI content on public pages (AI Act Art. 50(2)).
+ */
+export const BLOCK_ORIGINS = ["ai", "ai-edited", "human"] as const;
+export type BlockOrigin = (typeof BLOCK_ORIGINS)[number];
+
+/** The name on the page: 1 to 60 characters. */
+export const DISPLAY_NAME_MAX = 60;
+
+/**
+ * Profile texts an applied AI draft or proposal wrote. A field stays listed after the owner edits it
+ * (the text started as AI output, like "ai-edited" blocks); only the next applied AI draft or
+ * proposal replaces the list. Absent means a person wrote them.
+ */
+export const AI_PROFILE_FIELDS = ["displayName", "tagline", "bio"] as const;
+export type AiProfileField = (typeof AI_PROFILE_FIELDS)[number];
+
+/** What a search engine shows in full of a page's title and description (Settings › Sichtbarkeit). */
+export const SEARCH_TITLE_MAX = 60;
+export const SEARCH_DESCRIPTION_MAX = 160;

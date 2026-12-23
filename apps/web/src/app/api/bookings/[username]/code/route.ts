@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { routeUsername } from "@/features/bookings/server/create";
 import { postOnly, visitorPost } from "@/features/bookings/server/guard";

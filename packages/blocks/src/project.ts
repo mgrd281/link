@@ -1,6 +1,6 @@
 import type { CreatorKind } from "./kinds";
-import { FEATURED_PROJECTS, hasImage, isProjectSlug, PROJECT_SLUG_MAX } from "./rules";
-import type { Block, BlockOf, CodeLang, Page } from "./schema";
+import { FEATURED_PROJECTS, hasImage, isProjectSlug, PROJECT_SLUG_MAX, type CodeLang } from "./rules";
+import type { Block, BlockOf, Page } from "./schema";
 
 /**
  * Portfolio rules as pure functions: addresses, covers, "is there more to read", layouts, section
@@ -379,16 +379,15 @@ export function nearestRatio(w: number | undefined, h: number | undefined): Cove
 
 // ─── The primary action ───────────────────────────────────────────────────────────────────────
 
-/**
- * Whether a block shows now (switched on, inside its schedule): the same test as `isBlockActive` in the schema
- * file, which this file and ./media-kit must not import (Zod).
- */
+/** Whether a block shows now: switched on and inside its schedule. */
 export function blockActive(block: Block, now: Date = new Date()): boolean {
   if (!block.visible) return false;
   const from = block.schedule?.from ? new Date(block.schedule.from) : null;
   const until = block.schedule?.until ? new Date(block.schedule.until) : null;
   return (!from || from <= now) && (!until || until > now);
 }
+/** The same under the name the renderers know it by. */
+export const isBlockActive = blockActive;
 
 /**
  * The page's one primary action: the `primary` of its first active contact block, or null. A page
@@ -416,6 +415,16 @@ export function contactStatus(contact: Pick<Contact, "status" | "statusUntil">, 
   if (!status) return null;
   if (contact.statusUntil && contact.statusUntil < now.toISOString().slice(0, 10)) return null;
   return status;
+}
+
+// ─── Where the words come from ────────────────────────────────────────────────────────────────
+
+/**
+ * True when the page carries AI-written content: a block from an AI draft (edited or not) or profile
+ * text an AI draft wrote. Used for the public page's marking and for how a proposal names its maker.
+ */
+export function hasAiContent(page: Page): boolean {
+  return (page.profile.aiFields?.length ?? 0) > 0 || page.blocks.some((block) => block.origin === "ai" || block.origin === "ai-edited");
 }
 
 // ─── Section order ────────────────────────────────────────────────────────────────────────────

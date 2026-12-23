@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { getEmailSender } from "@/features/email/send";
 import type { EmailLocale } from "@/features/email/templates/render";

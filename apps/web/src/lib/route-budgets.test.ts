@@ -17,6 +17,8 @@ import {
   failureReportResults,
   FIRST_LOAD_RATCHETS,
   gzipSize,
+  ISLAND_FORBIDDEN,
+  LAUFBAHN_FORBIDDEN,
   LAUFBAHN_PAGE,
   PAGE_CODE_RATCHETS,
   ratchetResults,
@@ -61,12 +63,12 @@ describe("check-route-budgets: dynamic chunks", () => {
     expect(BOOKINGS_ROUTES).toEqual(["/[locale]/app/bookings", "/[locale]/app/bookings/services", "/[locale]/app/bookings/hours", "/[locale]/app/bookings/options"]);
   });
 
-  it("ratchets Home, the heavy dashboard screens and sign-up, and the creator pages' page code", () => {
+  it("ratchets Home, the heavy dashboard screens and sign-up, and the public page's page code", () => {
     expect(Object.keys(FIRST_LOAD_RATCHETS).sort()).toEqual(["/[locale]/app", "/[locale]/app/design", "/[locale]/app/editor", "/[locale]/app/media-kit", "/[locale]/app/settings", "/[locale]/signup"]);
-    expect(Object.keys(PAGE_CODE_RATCHETS).sort()).toEqual(["/[locale]/p/[slug]", "/u/[username]"]);
+    expect(Object.keys(PAGE_CODE_RATCHETS).sort()).toEqual(["/u/[username]"]);
     // ADR 0110: Home at most 0.6 KB over its first load before bookings (338,308 B, and 290 B of Chili Massage's page
-    // work and 30 B of his clip stills named by their content, neither bookings, §24); the creator pages +0 B, under
-    // their 35 KB.
+    // work and 30 B of his clip stills named by their content, neither bookings, §24); the public page +0 B, under
+    // its 35 KB. The example page (`/[locale]/p/[slug]`) is held to those 35 KB alone (ADR 0137).
     expect(FIRST_LOAD_RATCHETS["/[locale]/app"]).toBeLessThanOrEqual(338_308 + 290 + 30 + 600);
     for (const budget of Object.values(PAGE_CODE_RATCHETS)) expect(budget).toBeLessThan(BUDGETS.creatorPageCode);
   });
@@ -76,8 +78,7 @@ describe("check-route-budgets: dynamic chunks", () => {
     const at = (route: string, total: number, page: number) => [route, { total: { gzip: total }, page: { gzip: page } }] as const;
     const home = FIRST_LOAD_RATCHETS["/[locale]/app"] ?? 0;
     const profile = PAGE_CODE_RATCHETS["/u/[username]"] ?? 0;
-    const example = PAGE_CODE_RATCHETS["/[locale]/p/[slug]"] ?? 0;
-    const routes = Object.fromEntries([...Object.entries(FIRST_LOAD_RATCHETS).map(([route, budget]) => at(route, budget, 0)), at("/u/[username]", 0, profile), at("/[locale]/p/[slug]", 0, example)]);
+    const routes = Object.fromEntries([...Object.entries(FIRST_LOAD_RATCHETS).map(([route, budget]) => at(route, budget, 0)), at("/u/[username]", 0, profile)]);
     expect(ratchetResults(routes).filter((row) => !row.ok)).toEqual([]);
     expect(home + 1_000).toBeLessThan(BUDGETS.appFirstLoad);
     expect(profile + 1_000).toBeLessThan(BUDGETS.creatorPageCode);
@@ -86,8 +87,8 @@ describe("check-route-budgets: dynamic chunks", () => {
       ["first load /[locale]/app (ratchet)", home + 1_000, home],
       ["page code /u/[username] (ratchet)", profile + 1_000, profile],
     ]);
-    const { "/[locale]/p/[slug]": _gone, ...without } = routes;
-    expect(ratchetResults(without).filter((row) => !row.ok)).toEqual([{ name: "page code /[locale]/p/[slug] (ratchet)", value: Number.NaN, budget: example, ok: false, detail: "route missing from the build" }]);
+    const { "/u/[username]": _gone, ...without } = routes;
+    expect(ratchetResults(without).filter((row) => !row.ok)).toEqual([{ name: "page code /u/[username] (ratchet)", value: Number.NaN, budget: profile, ok: false, detail: "route missing from the build" }]);
   });
 });
 
@@ -135,6 +136,12 @@ describe("check-route-budgets: the Laufbahn page's scripts", () => {
       ["static/chunks/schemas.js", ["zod", "the @linkyo/blocks barrel"]],
       ["static/chunks/tokens.js", ["the design tokens"]],
     ]);
+  });
+
+  // The generated values are two files (ADR 0137); the creator designs, 4 KB gzip, passed unseen under the 200 and 12 KB.
+  it.each(["tokens.ts", "creator-tokens.ts"])("knows each generated file of @linkyo/tokens: %s", (name) => {
+    const text = readFileSync(path.join(import.meta.dirname, "../../../../packages/tokens/src/generated", name), "utf8");
+    for (const list of [LAUFBAHN_FORBIDDEN, ISLAND_FORBIDDEN]) expect(list.filter((entry) => entry.test(text)).map((entry) => entry.name)).toEqual(["the design tokens"]);
   });
 
   it("is null for a page that was not prerendered", () => {
