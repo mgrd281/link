@@ -464,6 +464,29 @@ describe("presets", () => {
     expect(PROJECTS_STYLES).not.toContain("log");
   });
 
+  it("auto: the light palette, and a dark twin that passes the audit too, on every design it is offered for, in both scripts (D4)", () => {
+    // Not Pulse (duotone) and Laufbahn (bleed): their heads are drawn for one mode (apps/web features/creator/auto-mode.ts).
+    const fitting = TEMPLATE_IDS.filter((id) => !["duotone", "bleed"].includes(resolveCreatorTheme({ template: id }).layout.hero));
+    expect(TEMPLATE_IDS.filter((id) => !fitting.includes(id))).toEqual(["pulse", "laufbahn"]);
+    for (const template of fitting) {
+      for (const rtlScript of [false, true]) {
+        const auto = resolveCreatorTheme({ template, mode: "auto" }, { rtlScript });
+        // One theme comes out: the light one, exactly. The dark one is a rule beside it (auto-mode.ts).
+        expect(auto, template).toEqual(resolveCreatorTheme({ template, mode: "light" }, { rtlScript }));
+        expect(auto.palette.mode, template).toBe("light");
+        const dark = resolveCreatorTheme({ template, mode: "dark" }, { rtlScript });
+        expect(dark.palette.mode, template).toBe("dark");
+        for (const palette of [auto.palette, dark.palette]) {
+          expect(auditPalette(palette).filter((check) => !check.pass), `${template} ${palette.mode} ${rtlScript ? "ar" : "de"}`).toEqual([]);
+        }
+        // The rule changes colours only: the dark twin's faces, weights, radii and sizes are the light one's.
+        const differ = Object.keys(auto.cssVars).filter((name) => auto.cssVars[name as keyof typeof auto.cssVars] !== dark.cssVars[name as keyof typeof dark.cssVars]);
+        expect(differ.filter((name) => /font|weight|tracking|transform|radius|^--(?:text|wrap)-/.test(name)), template).toEqual([]);
+        expect(Object.keys(dark.cssVars), template).toEqual(Object.keys(auto.cssVars));
+      }
+    }
+  });
+
   it("Laufbahn: signposts and the bleed hero, a light palette that passes the audit, and Sevag's navy", () => {
     // Laufbahn follows the two portfolio templates (Stage 3's templates come after it).
     expect(TEMPLATE_IDS.indexOf("laufbahn")).toBe(TEMPLATE_IDS.indexOf("tiefdruck") + 1);

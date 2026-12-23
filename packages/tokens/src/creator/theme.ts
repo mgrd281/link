@@ -7,7 +7,7 @@ import {
   type CreatorPresetId,
   type CreatorTemplateId,
 } from "../generated/tokens";
-import { generatePalette, type CreatorPalette, type ThemeMode } from "./palette";
+import { generatePalette, type CreatorPalette, type ThemeMode, type ThemeModeChoice } from "./palette";
 
 export type BackgroundKind = "solid" | "gradient" | "image" | "video";
 
@@ -19,7 +19,8 @@ export interface CreatorThemeConfig {
   accent?: string | undefined;
   neutral?: string | undefined;
   tint?: number | undefined;
-  mode?: ThemeMode | undefined;
+  /** `auto`: light, and dark for a visitor whose device is set to dark (`ThemeModeChoice`). */
+  mode?: ThemeModeChoice | undefined;
   pairing?: CreatorPairingId | undefined;
   buttonStyle?: CreatorButtonStyle | undefined;
   buttonShape?: CreatorButtonShape | undefined;
