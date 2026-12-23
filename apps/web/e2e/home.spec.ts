@@ -643,6 +643,16 @@ test("try it: what a visitor does before the page's scripts arrive counts: a typ
   await expect(name).toHaveValue("Lea Hartmann");
   await expect(playground.getByRole("link", { name: "Keep this page" })).toHaveAttribute("href", /name=lea-hartmann&display=Lea\+Hartmann/);
 
+  // Somebody else called Lou, already at the next field: the start of the persona's name is theirs all the same.
+  await open();
+  await page.keyboard.type("Lou");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Potter");
+  arrive();
+  await expect(preview.getByRole("heading", { level: 1, includeHidden: true })).toHaveText("Lou", { timeout: 15_000 });
+  await expect(name).toHaveValue("Lou");
+  await expect(playground.getByLabel("One line about you", { exact: true })).toHaveValue("Potter");
+
   // Only tapped, nothing typed yet: the demo does not type into it.
   await open();
   arrive();

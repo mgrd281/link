@@ -392,7 +392,8 @@ export function DateTimes(props: DateTimesProps) {
         <p aria-live="polite" className="sr-only">
           {said}
         </p>
-        <form method="get" action={props.formAction} className="grid gap-4" data-booking-times="">
+        {/* No tick put back by the browser on the way back here: it goes by the place in the list, and the list may have changed. */}
+        <form method="get" action={props.formAction} autoComplete="off" className="grid gap-4" data-booking-times="">
           {props.hidden.map(([name, value]) => (
             <input key={name} type="hidden" name={name} value={value} />
           ))}

@@ -2,7 +2,7 @@
 
 import { Button, Icon, icons, printIcon, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type SyntheticEvent } from "react";
 import { z } from "zod";
 
 import { useAccount } from "@/features/account/store";
@@ -61,14 +61,20 @@ export function WithdrawForm() {
   const accountEmail = signedIn ? snapshot.account.email : "";
   const email = emailInput ?? accountEmail;
 
+  // The account's contracts, once read, take the text field's place. Never from someone who already wrote theirs there: the
+  // list would show its first contract while the form holds, and sends, what was written.
+  const offer = useEffectEvent((found: ContractOption[]) => {
+    if (contract !== "") return;
+    setOptions(found);
+    setContract(found[0]?.value ?? "");
+  });
+
   useEffect(() => {
     if (!signedIn || !supabaseEnabled) return;
     let cancelled = false;
     void loadContracts({ order: (pkg, number) => t("withdraw.contractOrder", { package: pkg === "premium" ? tPackage("premium") : tPackage("start"), number }), pro: t("withdraw.contractPro") })
       .then((found) => {
-        if (cancelled || found.length === 0) return;
-        setOptions(found);
-        setContract((current) => current || (found[0]?.value ?? ""));
+        if (!cancelled && found.length > 0) offer(found);
       })
       .catch(() => undefined);
     return () => {

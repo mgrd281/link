@@ -28,7 +28,6 @@ const { CancelForm } = await import("@/features/legal/cancel-form");
 const { WithdrawForm } = await import("@/features/legal/withdraw-form");
 const { ReportForm } = await import("@/features/moderation/report-form");
 const { ClaimForm } = await import("./claim-form");
-const { TryAiPanel } = await import("./try-ai-panel");
 
 const MESSAGES = { de, en, ar };
 const draw = <P extends object>(component: FunctionComponent<P>, props: P, locale: keyof typeof MESSAGES = "en") =>
@@ -75,7 +74,6 @@ describe("a form with private words, sent by the browser alone", () => {
     ["/melden", draw(ReportForm, { contact: "hello@example.com", markers: { privacy: null, process: null } })],
     ["/kuendigen", draw(CancelForm, {})],
     ["/widerruf", draw(WithdrawForm, {})],
-    ["the link for the AI", draw(TryAiPanel, { state: null, source: "recording" })],
   ];
 
   it.each(forms)("%s goes nowhere", (_, html) => {

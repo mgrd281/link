@@ -10,8 +10,10 @@ vi.mock("react", () => ({ useRef: <T,>(current: T) => ({ current }), useEffect: 
 const { useEarlyInput } = await import("./early-input");
 
 /** A field as the document holds it: what the server drew, and what stands in it now. */
-const text = (value: string, defaultValue = "") => ({ value, defaultValue, checked: false, defaultChecked: false });
-const tick = (checked: boolean, defaultChecked: boolean, value = "on") => ({ value, defaultValue: value, checked, defaultChecked });
+const text = (value: string, defaultValue = "") => ({ type: "text", value, defaultValue, checked: false, defaultChecked: false });
+/** A box without a `value` in the HTML: the browser itself calls it "on", so its value never equals what the server drew. */
+const box = (checked: boolean, defaultChecked = false) => ({ type: "checkbox", value: "on", defaultValue: "", checked, defaultChecked });
+const radio = (value: string, checked: boolean, defaultChecked = false) => ({ type: "radio", value, defaultValue: value, checked, defaultChecked });
 
 describe("what was put into a field before React was awake", () => {
   const taken: string[] = [];
@@ -26,14 +28,14 @@ describe("what was put into a field before React was awake", () => {
     early(take)(text("nora@example.com"));
     early(take)(text("Nora", "Mila"));
     early(take)(text("", "Mila"));
-    early(take)(tick(true, false));
-    early(take)(tick(true, false, "spam"));
+    early(take)(box(true));
+    early(take)(radio("spam", true));
     expect(taken).toEqual(["nora@example.com", "Nora", "", "on", "spam"]);
   });
 
   it("a text area has no tick to compare", () => {
-    useEarlyInput()(take)({ value: "Hello", defaultValue: "" });
-    useEarlyInput()(take)({ value: "", defaultValue: "" });
+    useEarlyInput()(take)({ type: "textarea", value: "Hello", defaultValue: "" });
+    useEarlyInput()(take)({ type: "textarea", value: "", defaultValue: "" });
     expect(taken).toEqual(["Hello"]);
   });
 
@@ -41,9 +43,11 @@ describe("what was put into a field before React was awake", () => {
     const early = useEarlyInput();
     early(take)(text(""));
     early(take)(text("Mila", "Mila"));
-    early(take)(tick(false, false));
-    early(take)(tick(true, true));
-    early(take)(tick(false, true, "ordinary"));
+    early(take)(box(false));
+    early(take)(box(true, true));
+    early(take)(radio("spam", false));
+    early(take)(radio("ordinary", true, true));
+    early(take)(radio("ordinary", false, true));
     expect(taken).toEqual([]);
   });
 
@@ -52,7 +56,7 @@ describe("what was put into a field before React was awake", () => {
     early(take)(null);
     for (const effect of effects) effect();
     early(take)(text("typed later"));
-    early(take)(tick(true, false));
+    early(take)(box(true));
     expect(taken).toEqual([]);
   });
 });

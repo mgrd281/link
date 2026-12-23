@@ -13,7 +13,6 @@ import { AiRunView, type RunOwner } from "@/features/ai/run-view";
 import { sourceChip } from "@/features/ai/source-lines";
 import { Timeline, useNow, useStepText } from "@/features/ai/timeline";
 import { useRouter } from "@/i18n/navigation";
-import { useEarlyInput } from "@/lib/early-input";
 
 /**
  * "Try it" with AI: a recorded AI run plays on the real run view (the dashboard's own, in teal), and
@@ -212,7 +211,7 @@ export function TryAiPanel({
   const { name } = useStepText();
   const router = useRouter();
   const id = useId();
-  const early = useEarlyInput();
+  const field = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
   const [empty, setEmpty] = useState(false);
   const [all, setAll] = useState(false);
@@ -229,7 +228,7 @@ export function TryAiPanel({
     event.preventDefault();
     if (!chip) {
       setEmpty(true);
-      document.getElementById(`${id}-link`)?.focus();
+      field.current?.focus();
       return;
     }
     if (onKeep) onKeep(chip.input);
@@ -240,7 +239,7 @@ export function TryAiPanel({
   const hintId = `${id}-hint`;
   const stepsId = `${id}-steps`;
   return (
-    <form method="dialog" noValidate onSubmit={submit} className={cn("grid grid-cols-1 gap-3", className)}>
+    <form noValidate onSubmit={submit} className={cn("grid grid-cols-1 gap-3", className)}>
       <div className="grid gap-2">
         <label htmlFor={`${id}-link`} className="px-1 text-caption font-semibold text-fg-secondary">
           {t("field")}
@@ -253,9 +252,7 @@ export function TryAiPanel({
         >
           <Icon icon={chip?.kind === "website" ? icons.website : icons.link} size="md" className="shrink-0 text-fg-tertiary" />
           <input
-            ref={early((typed) => {
-              setValue(typed.slice(0, 300));
-            })}
+            ref={field}
             id={`${id}-link`}
             value={value}
             onChange={(event) => {

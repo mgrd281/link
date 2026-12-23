@@ -364,6 +364,23 @@ test.describe("example flows with bookings on", () => {
     });
   }
 
+  test("back on step 2, no time is chosen: a browser ticks by the place in the list, and the list may have changed", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await toStep2(page, "moritz-albrecht", "de");
+    await chooseWholeDay(page);
+    await hydrated(page);
+    await times(page).nth(1).click();
+    await bar(page).getByRole("button").click();
+    await expect(details(page)).toBeVisible();
+    await page.goBack();
+    await expect(times(page).nth(1)).toBeVisible();
+    await hydrated(page);
+    await expect(page.locator("[data-booking-times] input[name=start]:checked")).toHaveCount(0);
+    await expect(bar(page)).toHaveCount(0);
+    await times(page).first().click();
+    await expect(bar(page)).toBeVisible();
+  });
+
   // Widths 320, 360×640, 390, 768, 1024 and 1440 in de and ar, a test each: twelve sizes with two pages and two axe
   // runs each did not fit one test's 60 s while another worker was busy.
   for (const lang of ["de", "ar"] as const) {
