@@ -177,8 +177,8 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   after plan B4 items 2, 3 and 6: 78 of 79; after plan B5's job route row: 79 of 80; after plan B7: 94 of 95; the flow's pages add no row, they read the creator's page first, but the
   manage page, the example flows, their slots route and the example pages' links into them do). The words
   column takes its words from the messages, per locale (what the pages render only with payments on). Every phase that
-  ships something behind a flag adds its rows to the spec's tables and to the forced run's flags. ADR 0128 added two
-  rows (no failure reports: the route, the Datenschutz section) and `NEXT_PUBLIC_ERROR_REPORTS=1` to the forced flags;
+  ships something behind a flag adds its rows to the spec's tables and to the forced run's flags. ADR 0128 added a
+  row (no failure reports: the route) and `NEXT_PUBLIC_ERROR_REPORTS=1` to the forced flags;
   that forced run has not been counted yet, so write its number here after the next one. The forced run
   overwrites `.next-production`; clean up with `rm -rf apps/web/.next-production`.
 - **Lighthouse.** `lighthouserc.json` (mobile) also measures `/de/p/taylor-swift` (a concept page: errors on

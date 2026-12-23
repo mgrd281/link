@@ -224,10 +224,11 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       has it (a setting, not a migration, so it never holds up a later migration; ADR 0110 §26 step 10).
       *Check:* signing in to the console asks for the 6-digit code, with no way past it; revealing a visitor address
       without it is refused.
-- [ ] **O.7e2 Failure reports.** Read the draft of the Datenschutz section "Fehlerberichte aus dem Dashboard"
-      (`fehlerberichte()` in `features/legal/texts.ts`) and have the lawyer look at it with O.2 (legal basis Art. 6
-      Abs. 1 lit. f DSGVO; § 25 TDDDG for reading the error in the browser). Then set `NEXT_PUBLIC_ERROR_REPORTS=1` in
-      Vercel and redeploy. Before that nothing is sent and the live page says nothing about it.
+- [ ] **O.7e2 Failure reports.** The Datenschutz needs a section on them first. A draft is in
+      `docs/drafts/datenschutz-fehlerberichte.md`; it is not in the code. Have the lawyer look at it with O.2 (legal basis
+      Art. 6 Abs. 1 lit. f DSGVO; § 25 TDDDG for reading the error in the browser), then ask the build team to put the
+      approved text in. Only then set `NEXT_PUBLIC_ERROR_REPORTS=1` in Vercel, for Production only (a preview would report
+      into the live list), and redeploy. Before that nothing is sent and the live page says nothing about it.
       *Check:* `/de/datenschutz` shows "Fehlerberichte aus dem Dashboard", and the owner's Übersicht says "In den
       letzten 7 Tagen hat kein Browser einen Fehler gemeldet." (or lists what was reported).
 - [ ] **O.7f** Run `node scripts/check-bookings-live.mjs` with the read-only key the docs name (or ask the build team to
@@ -1299,7 +1300,7 @@ the measured bytes and the risks are in [ADR 0128](DECISIONS/0128-before-the-boo
   in the layouts of `/app` and `/admin` (`features/errors/client-error/**`), `POST /api/client-error`, the owner's
   list "Fehler im Dashboard" on Übersicht. Different from the text: a listener in two layouts instead of
   `instrumentation-client.ts` (which every page would load), `fetch` without cookies instead of `sendBeacon`, and a
-  switch of its own, `NEXT_PUBLIC_ERROR_REPORTS`, off until the owner has approved the Datenschutz section (O.7e2).
+  switch of its own, `NEXT_PUBLIC_ERROR_REPORTS`, off until the owner's approved Datenschutz section is on the site (O.7e2).
   With the switch off the route answers 404; on, it answers 204 and drops the report while the migration is missing.
 - **H3.3, built:** `20261224120000_system_state.sql` (entry 29, row 18) with `system_state.test.sql`; the System card
   (`features/admin/system/**`, `GET /api/admin/system`), for owners only. While bookings are off their parts are grey,

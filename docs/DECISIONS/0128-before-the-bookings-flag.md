@@ -56,7 +56,8 @@ because the check stands before anything is read or changed.
 `features/errors/client-error/**`, `POST /api/client-error`, `20261224110000_client_errors.sql`.
 
 11. **D11. Off behind a switch of its own,** `NEXT_PUBLIC_ERROR_REPORTS=1`. Otherwise this release would have changed
-    the live Datenschutz and started to send before the owner had read it. The section appears with the switch.
+    the live Datenschutz and started to send before the owner had read it. The section on the reports is a draft outside
+    the code (O1); the switch waits until the approved text is on the site.
 12. **D12. A listener in the two layouts, not `instrumentation-client.ts`,** which Next puts into every page, creator
     pages included. The report goes out with `fetch`, `credentials: "omit"` and the origin alone as referrer:
     `sendBeacon` would send the session cookie, and the site's default policy the whole address. Global Privacy
@@ -93,8 +94,9 @@ together from values, by file and number.
     card. No new permission.
 
 It counts only what the jobs work on: calendars of active accounts with bookings on, and after a pause from the moment
-reading began again (`reading_since`), so a creator who switches bookings on again does not turn the card amber. The
-thresholds are one constant, `LIMITS` in `state.ts`. A fault has one line with its way out; a job that stands still is
+reading began again (`reading_since`), so a creator who switches bookings on again does not turn the card amber. The line
+"nicht aktuell" counts the stale calendars and those that broke within two days (`brokenLately`): one address taken back
+is no fault of ours, all of them refused at once may be. The thresholds are one constant, `LIMITS` in `state.ts`. A fault has one line with its way out; a job that stands still is
 not reported three more times through its queue.
 
 **D21.** One decision record for the phase, and dated notes in ADR 0110 where the phase changes it.
@@ -105,7 +107,7 @@ The default is what is built.
 
 | # | Question | Until then |
 |---|---|---|
-| O1 | Is the Datenschutz section on failure reports right? For the lawyer: Art. 6 Abs. 1 lit. f DSGVO, and § 25 TDDDG for reading the error in the browser | `NEXT_PUBLIC_ERROR_REPORTS` stays off; nothing is sent, the live page is unchanged (O.7e2) |
+| O1 | Is the draft of the Datenschutz section on failure reports right ([draft](../drafts/datenschutz-fehlerberichte.md); it is not in the code, legal texts are the owner's)? For the lawyer: Art. 6 Abs. 1 lit. f DSGVO, and § 25 TDDDG for reading the error in the browser | `NEXT_PUBLIC_ERROR_REPORTS` stays off; nothing is sent, the live page is unchanged (O.7e2) |
 | O2 | When do the three migrations go to the hosted project? | Not applied; console and site behave as today (O.7b) |
 | O3 | When does the second step become a must? | Off; members can set it up once the migration is there, and skip it (O.7e) |
 | O4 | Who is the second owner? | One owner; their reset goes through the SQL editor (O.6) |
@@ -195,8 +197,8 @@ project):
 - **System card and failure list:** 18 files and 271 unit tests; looked at in the browser. The rehearsal on a running
   server: the worker secret gets 202 on both routes, with exactly two requests to the database, both
   `booking_heartbeat_beat`; the other secrets and every visitor route get the 404 without one.
-- **Failure reports:** the unit tests of the scrubbing, the shape, the listener, the route, the budgets and the legal
-  text; the bytes above.
+- **Failure reports:** the unit tests of the scrubbing, the shape, the listener, the route and the budgets; the
+  bytes above.
 
 **Not run** when this was written: the end-to-end specs of the phase, the full gates of the `linkyo-qa-release` skill,
 the eight older `@real` specs with the switch on, the route against the real SQL function in one go, two parallel

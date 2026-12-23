@@ -96,6 +96,10 @@ From then on a new member meets the set-up card first and gets in only once it i
 2. An owner opens **Team & Rechte** and presses the key button beside the member, then "Zurücksetzen".
 3. The member is signed out everywhere at once. They sign in with the typed code and set the step up again.
 
+While the second step is no must, a browser that is already open can go on in the team area for up to an hour. If a device
+was stolen, reset the member and then remove them: the removal ends the access to the team area at once, the reset ends
+the sign-ins. Add them again after an hour.
+
 An owner with a new phone who still has the old one can reset themselves in the same place.
 
 ## The only owner lost the phone
@@ -106,7 +110,7 @@ In the Supabase dashboard → SQL editor, with your own address:
 select public.team_mfa_reset('you@example.com');
 ```
 
-It removes your second step and signs you out everywhere. Then sign in with the **typed** code from the e-mail and set
+It removes your second step and signs you out everywhere (while it is no must, an open browser within an hour). Then sign in with the **typed** code from the e-mail and set
 it up again. The switch stays on for everyone else. Verlauf shows the reset with "system" as the person.
 
 ## Nothing works
@@ -130,4 +134,5 @@ again as soon as the reason is found.
 - **A second step someone else adds later is worth nothing.** Only the one registered here opens the team area.
 - Everything about it is in Verlauf: set up, reset, switched on, switched off.
 - **Changing the sign-in address** of an account that has a second step needs a session with the code. Open the team
-  area and type it first, then change the address under Einstellungen.
+  area and type it first, then change the address under Einstellungen. Do both in the same browser, not in the iPhone
+  app: the app never has a session with the code.
