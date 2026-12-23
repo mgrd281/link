@@ -3046,8 +3046,8 @@ and the feed answer 404, and Buchungen with its Optionen is a 404 as before.
 
   | What | Where | How the launch check sees it |
   |---|---|---|
-  | The contract for data processing (AVV) as a page | `apps/web/src/app/[locale]/(legal)/avv/page.tsx`, its text in `features/legal/texts.ts` beside the others, with a link from Datenschutz and AGB | the file exists |
-  | Datenschutz: section "Terminbuchung auf Creator-Seiten" (roles, data, purposes, legal bases, recipients, retention, rights, no cookies) and its line in "Speicherdauer" | `datenschutz()` in `features/legal/texts.ts`, shown by a new option `bookings` | the word "Terminbuchung" stands in that function |
+  | The contract for data processing (AVV) as a page | `apps/web/src/app/[locale]/(legal)/avv/page.tsx`, its text in `features/legal/texts.ts` beside the others, with a link from Datenschutz and AGB | the file exists, and `/de/avv` answers on the live site |
+  | Datenschutz: section "Terminbuchung auf Creator-Seiten" (roles, data, purposes, legal bases, recipients, retention, rights, no cookies) and its line in "Speicherdauer" | `datenschutz()` in `features/legal/texts.ts`, shown by a new option `bookings` that is on before the flag: the text comes first (O.7g) | the word "Terminbuchung" stands in that function, and in the live page's main part |
   | AGB: the paragraph on appointment booking (Linkyo is not a party to the appointment; what the creator owes the visitor) | `agb()` in `features/legal/texts.ts` | the same, in `agb()` |
   | The booking notice in the creator's name, and the 34 marked words | the messages `booking.*` listed in `features/bookings/visitor/legal-words.ts`; an approved key leaves that list | the list is empty |
   | The approval as a whole | Vercel: `LEGAL_REVIEWED=1` | the live pages show no draft banner |

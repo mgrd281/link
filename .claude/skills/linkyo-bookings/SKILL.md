@@ -416,7 +416,8 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
   the project must have from `supabase/migrations`, so a new migration needs no change in it, with two conditions: a
   function body is dollar-quoted, and a changed signature drops the old one. It reads Vault's names only, never prints a
   key and never takes one as an argument. What the owner and a lawyer supply is `legalSupply()`: a text that arrives
-  clears its line by itself. Proof: `check-bookings-live.test.ts`,
+  clears its line by itself. Written is not published: `LEGAL_TEXTS` are read on the live pages too (inside `<main>`, not
+  the menu), and "ready" needs both. Proof: `check-bookings-live.test.ts`,
   `e2e/launch-bookings-real.spec.ts` (the local stack), `e2e/launch-check.spec.ts` (a demo build fails it).
 
 ## The team's side (plan B8)

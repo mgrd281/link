@@ -7,7 +7,7 @@
  *   node apps/web/scripts/check-bookings-live.mjs --site=https://<the live site>   # the hosted project
  *   node apps/web/scripts/check-bookings-live.mjs --local [--site=http://localhost:3100]
  *
- * The site half is four public pages, six once bookings are on, read as any visitor reads them. The database half is
+ * The site half is five public pages, seven once bookings are on, read as any visitor reads them. The database half is
  * SELECTs:
  * - hosted: Supabase's Management API, `POST /v1/projects/<ref>/database/query/read-only`, which runs each statement as
  *   `supabase_read_only_user` and refuses every write. The key is a scoped access token with "Database: Read" for this
@@ -50,11 +50,21 @@ const PARITY_ZONES = 40;
 /** The System card's limits (features/admin/system/state.ts `LIMITS`; the test holds them equal). */
 export const BOOKINGS_JOB_MINUTES = 15;
 export const CALENDARS_JOB_MINUTES = 45;
+export const PARITY_HOURS = 48;
 
 /** The site lines that must be there once bookings are on (features/help/articles.ts, features/marketing/pages/features-page.tsx). */
 export const SITE_LINES = [
   { page: "/de/hilfe", mark: 'data-help-article="buchungszeiten"', what: "the help group Buchungen" },
   { page: "/de/funktionen", mark: 'id="terminbuchung"', what: "the group Terminbuchung on /funktionen" },
+];
+
+/** The word of the text on bookings, in the repository and on the live page alike. */
+const LEGAL_WORD = "Terminbuchung";
+/** The legal texts the flag waits for (O.7g): the page each one is on, and what is said while nobody has written it. */
+export const LEGAL_TEXTS = [
+  { page: "/de/avv", missing: "the AVV has no page (/avv)" },
+  { page: "/de/datenschutz", missing: 'the Datenschutz has no section "Terminbuchung auf Creator-Seiten"' },
+  { page: "/de/agb", missing: "the AGB have no paragraph on Terminbuchung" },
 ];
 
 /** What the team calls for a creator's bookings (20261225100000_booking_team.sql): signed-in members only. */
@@ -157,10 +167,12 @@ export function legalSupply(read = (file) => (existsSync(path.join(WEB, file)) ?
   const after = texts.indexOf("export function widerrufsbelehrung(");
   const list = read("src/features/bookings/visitor/legal-words.ts");
   const words = (list ?? "").match(/^\s+"[^"]+": LAWYER_REVIEW,$/gm) ?? [];
-  const missing = [];
-  if (read("src/app/[locale]/(legal)/avv/page.tsx") === null) missing.push("the AVV has no page (/avv)");
-  if (!texts.slice(0, Math.max(agb, 0)).includes("Terminbuchung")) missing.push('the Datenschutz has no section "Terminbuchung auf Creator-Seiten"');
-  if (agb < 0 || !texts.slice(agb, after).includes("Terminbuchung")) missing.push("the AGB have no paragraph on Terminbuchung");
+  const written = {
+    "/de/avv": read("src/app/[locale]/(legal)/avv/page.tsx") !== null,
+    "/de/datenschutz": texts.slice(0, Math.max(agb, 0)).includes(LEGAL_WORD),
+    "/de/agb": agb >= 0 && texts.slice(agb, after).includes(LEGAL_WORD),
+  };
+  const missing = LEGAL_TEXTS.filter(({ page }) => !written[page]).map((entry) => entry.missing);
   if (list === null) missing.push("the list of booking texts for the lawyer is not where it was (features/bookings/visitor/legal-words.ts)");
   if (words.length > 0) missing.push(`${String(words.length)} booking texts are still marked for the lawyer (features/bookings/visitor/legal-words.ts)`);
   return missing;
@@ -263,6 +275,9 @@ export const projectRef = (origin) => /^https:\/\/([a-z0-9]{20})\.supabase\.co$/
 /** What a page shows: its HTML without scripts (their data also carries words the page does not show). */
 const shown = (html) => html.replace(/<script\b[\s\S]*?<\/script>/g, "");
 
+/** The page's own part of that, without the menu and the footer every page has: they may name bookings too. */
+const body = (html) => /<main\b[\s\S]*<\/main>/.exec(shown(html))?.[0] ?? "";
+
 /**
  * What the public pages say. `get(path)` answers `{ status, headers, html }`. Stops after the first page of a demo build:
  * nothing below means anything there. A page that does not answer as a page says nothing, so it ends the check.
@@ -275,14 +290,20 @@ export async function readSite(get) {
   };
   const home = await page("/de");
   const origin = projectOrigin(home.headers);
-  if (origin === null) return { origin, bookings: false, lines: [], draft: false };
+  if (origin === null) return { origin, bookings: false, lines: [], draft: false, unpublished: [] };
   // The visitor's manage page exists only in a build with the bookings flag (a 404 without it).
   const bookings = (await page("/de/termin", [200, 404])).status === 200;
   const lines = [];
   if (bookings) for (const { page: path, mark, what } of SITE_LINES) if (!shown((await page(path)).html).includes(mark)) lines.push(what);
   let draft = false;
-  for (const path of ["/de/datenschutz", "/de/agb"]) if (/Entwurf: Dieser Text wird|\[vom Anwalt/.test(shown((await page(path)).html))) draft = true;
-  return { origin, bookings, lines, draft };
+  const unpublished = [];
+  for (const { page: path } of LEGAL_TEXTS) {
+    // The AVV has no page until somebody writes it.
+    const { status, html } = await page(path, path === "/de/avv" ? [200, 404] : [200]);
+    if (status !== 200 || !(path === "/de/avv" || body(html).includes(LEGAL_WORD))) unpublished.push(path);
+    if (status === 200 && /Entwurf: Dieser Text wird|\[vom Anwalt/.test(shown(html))) draft = true;
+  }
+  return { origin, bookings, lines, draft, unpublished };
 }
 
 // ── The verdict ─────────────────────────────────────────────────────────────────────────────
@@ -336,6 +357,12 @@ export function judge({ site, local, expected, database, legal }) {
   const daily = state.heartbeats["bookings-parity"];
   if (site.bookings && (daily === undefined || daily.run === null)) say("note", "The daily time zone check has not run yet");
   else if (site.bookings && (daily.ok === null || daily.ok - daily.run > 1)) say("fix", "The daily time zone check found a difference: see the line on time zones; its next run clears this one (O.7f)");
+  else if (site.bookings && daily.run > PARITY_HOURS * 60) {
+    // It runs inside the bookings job: one that stands still has its line above.
+    const job = state.heartbeats.bookings;
+    if (job !== undefined && job.ok !== null && job.ok <= BOOKINGS_JOB_MINUTES) say("fix", `The daily time zone check last ran ${String(Math.round(daily.run / 60))} h ago (at most ${String(PARITY_HOURS)}), though its job runs: ask the build team (O.7f)`);
+    else say("note", "Whether the daily time zone check runs was not judged: the bookings job it is part of does not run well");
+  }
 
   if (state.mfa === true) say("ok", "The team's second step is a must");
   else say("fix", "The team's second step is not a must yet: select public.team_mfa_require(true); (O.7e, docs/TEAM_MFA.md)");
@@ -366,7 +393,10 @@ export function judge({ site, local, expected, database, legal }) {
 
   for (const text of legal) say("owner", text.charAt(0).toUpperCase() + text.slice(1));
   if (site.draft) say("owner", "The live legal pages still show the draft banner or a mark for the lawyer (O.2, LEGAL_REVIEWED)");
-  if (legal.length === 0 && !site.draft) say("ok", "The legal texts are there and reviewed");
+  // Written is not published: a text this checkout has must stand on the live site too before the flag.
+  const late = LEGAL_TEXTS.filter(({ page, missing }) => site.unpublished.includes(page) && !legal.includes(missing)).map(({ page }) => page);
+  if (late.length > 0) say("fix", `This checkout has legal texts the live site does not show (${late.join(", ")}): merge them and redeploy without the build cache (O.7g)`);
+  if (legal.length === 0 && !site.draft && late.length === 0) say("ok", "The legal texts are on the live site and reviewed");
   return lines;
 }
 
