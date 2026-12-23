@@ -1,7 +1,7 @@
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
@@ -130,6 +130,10 @@ const onTrial = () => customer({ id: "cus_2", name: "Ole Sander", subscription: 
 const read = (change: Partial<World["customers"]> = {}): World["customers"] => ({ ready: true, failed: false, now: NOW, customers: [customer()], withheld: false, viewsMeasured: false, viewsFailed: false, ...change });
 const unread = (failed: boolean) => read({ ready: false, failed, now: 0, customers: [] });
 
+// The first import compiles the screen, which takes longer than a case may on a busy machine.
+beforeAll(async () => {
+  await import("./overview-screen");
+}, 60_000);
 beforeEach(() => {
   Object.assign(world, {
     payments: false,
