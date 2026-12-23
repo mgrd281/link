@@ -2,13 +2,26 @@
 
 import { coverImage, formatYears, hasImage, nextStep, type Block, type BlockOf, type CreatorKind, type ProjectStep } from "@linkyo/blocks";
 import { PROJECTS_STYLES, type ProjectsStyle } from "@linkyo/tokens/creator";
-import { Badge, cn, Icon, IconButton, initialsOf, Spinner, toast, type ToastInput } from "@linkyo/ui";
-import { Check, ChevronLeft, ChevronRight, CircleDashed, CircleCheck, ImageOff, ImagePlus, Link2, PencilLine } from "lucide-react";
+import {
+  addImageIcon,
+  Badge,
+  cn,
+  EmptyState,
+  Icon,
+  IconButton,
+  icons,
+  initialsOf,
+  noImageIcon,
+  Spinner,
+  toast,
+  type ToastInput,
+  unfinishedIcon,
+} from "@linkyo/ui";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useContext, useId, useRef, useState, type CSSProperties } from "react";
 
-import { blockIcon } from "@/features/directions/editor/ui";
+import { blockIcon } from "@/features/directions/shared/block-icons";
 import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
 import { Link } from "@/i18n/navigation";
 import { supabaseEnabled } from "@/lib/supabase/config";
@@ -158,13 +171,13 @@ export function WorkLayoutControl() {
                 <span className="text-small font-semibold">{t(style)}</span>
                 <span className="text-caption text-fg-secondary">{t(`${style}Hint`)}</span>
               </span>
-              {checked ? <Icon icon={Check} size="sm" className="mt-0.5 shrink-0" /> : null}
+              {checked ? <Icon icon={icons.confirm} size="sm" className="mt-0.5 shrink-0" /> : null}
             </label>
           );
         })}
       </fieldset>
       {/* Always there, so the line is read out when a choice makes it appear. */}
-      <p role="status" className="text-small font-regular text-fg-secondary empty:hidden">
+      <p role="status" className="text-small text-fg-secondary empty:hidden">
         {forced ? t("forced") : null}
       </p>
     </Panel>
@@ -250,9 +263,9 @@ export function AddWorkWays() {
 
   return (
     <ListGroup title={t("title")}>
-      <ListRow icon={PencilLine} title={t("type")} subtitle={t("typeHint")} onClick={type} />
-      <ListRow icon={ImagePlus} title={t("photos")} subtitle={t("photosHint")} value={uploading ? <Spinner className="size-icon-sm" /> : undefined} onClick={() => void photos()} />
-      {openAdd ? <ListRow icon={Link2} title={t("link")} subtitle={t("linkHint")} onClick={() => openAdd("workLink", index)} /> : null}
+      <ListRow icon={icons.edit} title={t("type")} subtitle={t("typeHint")} onClick={type} />
+      <ListRow icon={addImageIcon} title={t("photos")} subtitle={t("photosHint")} value={uploading ? <Spinner className="size-icon-sm" /> : undefined} onClick={() => void photos()} />
+      {openAdd ? <ListRow icon={icons.link} title={t("link")} subtitle={t("linkHint")} onClick={() => openAdd("workLink", index)} /> : null}
     </ListGroup>
   );
 }
@@ -299,12 +312,7 @@ export function WorkScreen() {
     >
       <PageViews current="work" />
       {projects.length === 0 ? (
-        <section aria-labelledby="work-empty-title" className="grid justify-items-center gap-2 rounded-lg border border-dashed border-line-strong p-8 text-center">
-          <h2 id="work-empty-title" className="text-title">
-            {t("empty.title")}
-          </h2>
-          <p className="max-w-prose text-small font-regular text-fg-secondary">{t("empty.body")}</p>
-        </section>
+        <EmptyState framed size="lg" headingLevel={2} title={t("empty.title")} description={t("empty.body")} />
       ) : (
         <div className="@container">
           {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it */}
@@ -329,7 +337,7 @@ function Cover({ project }: { project: Project }) {
     return <Image src={src} alt="" fill sizes="(min-width: 64rem) 12rem, 45vw" className="object-cover" {...remoteImageProps(src)} />;
   }
   return (
-    <span aria-hidden className="grid size-full place-items-center bg-tinted text-h3 font-semibold text-tinted-fg">
+    <span aria-hidden className="grid size-full place-items-center bg-tinted text-h3 text-tinted-fg">
       {initialsOf(project.title) || <Icon icon={blockIcon.project} size="lg" />}
     </span>
   );
@@ -380,7 +388,7 @@ function WorkCard({ project, position, count }: { project: Project; position: nu
           </span>
         ) : null}
         <span className="flex min-w-0 items-start gap-2">
-          <Icon icon={step ? CircleDashed : CircleCheck} size="sm" className={cn("mt-0.5 shrink-0", !step && "text-success-strong")} />
+          <Icon icon={step ? unfinishedIcon : icons.success} size="sm" className={cn("mt-0.5 shrink-0", !step && "text-success-strong")} />
           <span className="min-w-0">
             {step ? <span className="sr-only">{t("nextLabel")}: </span> : null}
             {step ? t(`next.${step}`) : t("complete")}
@@ -388,7 +396,7 @@ function WorkCard({ project, position, count }: { project: Project; position: nu
         </span>
         {waiting > 0 ? (
           <span className="flex min-w-0 items-start gap-2">
-            <Icon icon={ImageOff} size="sm" className="mt-0.5 shrink-0" />
+            <Icon icon={noImageIcon} size="sm" className="mt-0.5 shrink-0" />
             <span className="min-w-0">{t("altMissing", { count: waiting })}</span>
           </span>
         ) : null}
@@ -398,8 +406,8 @@ function WorkCard({ project, position, count }: { project: Project; position: nu
         // 44 px target each on touch screens; the 4 px between them keeps the two hit areas side by side.
         // At the card's foot (mt-auto), so a row of cards shows its arrows on one line.
         <span className="layer-raised relative mt-auto flex justify-end gap-1">
-          <IconButton icon={ChevronLeft} label={t("moveEarlier", { title })} disabled={position === 0} onClick={() => move(-1)} />
-          <IconButton icon={ChevronRight} label={t("moveLater", { title })} disabled={position === count - 1} onClick={() => move(1)} />
+          <IconButton icon={icons.previous} label={t("moveEarlier", { title })} disabled={position === 0} onClick={() => move(-1)} />
+          <IconButton icon={icons.next} label={t("moveLater", { title })} disabled={position === count - 1} onClick={() => move(1)} />
         </span>
       ) : null}
     </li>

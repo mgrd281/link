@@ -1,8 +1,8 @@
 import { hasImage, type Profile } from "@linkyo/blocks";
 import { tokens } from "@linkyo/tokens";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
-import { cn, Icon } from "@linkyo/ui";
-import { Hash, Languages, Mail, MapPin, type LucideIcon } from "lucide-react";
+import { cn, Icon, icons, languageIcon, numberIcon } from "@linkyo/ui";
+import { type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -55,9 +55,9 @@ export function KitCover({
   // wrapped line then starts with a mark, never with a stray " · ". Topics keep their dots, each bound to the word
   // before it (a no-break space), so no line of them starts with one either.
   const facts: { key: string; label: string; icon: LucideIcon; body: ReactNode }[] = [];
-  if (cover.facts.location) facts.push({ key: "location", label: t("facts.location"), icon: MapPin, body: <span dir="auto">{cover.facts.location}</span> });
-  if (cover.facts.topics.length > 0) facts.push({ key: "topics", label: t("facts.topics"), icon: Hash, body: <span dir="auto">{cover.facts.topics.join("\u00A0· ")}</span> });
-  if (cover.facts.languages.length > 0) facts.push({ key: "languages", label: t("facts.languages"), icon: Languages, body: languageList(cover.facts.languages, locale) });
+  if (cover.facts.location) facts.push({ key: "location", label: t("facts.location"), icon: icons.place, body: <span dir="auto">{cover.facts.location}</span> });
+  if (cover.facts.topics.length > 0) facts.push({ key: "topics", label: t("facts.topics"), icon: numberIcon, body: <span dir="auto">{cover.facts.topics.join("\u00A0· ")}</span> });
+  if (cover.facts.languages.length > 0) facts.push({ key: "languages", label: t("facts.languages"), icon: languageIcon, body: languageList(cover.facts.languages, locale) });
 
   return (
     <header className="grid min-w-0 grid-cols-1 gap-8 @work:grid-cols-12 @work:gap-x-6">
@@ -123,7 +123,7 @@ export function KitCover({
         <div className="hidden @prose:flex @prose:flex-row @prose:flex-wrap @prose:gap-3 print:hidden">
           {enquiry ? (
             <a href={enquiry} data-kit-enquiry="cover" className={cn(kitPrimaryButton, pressable)}>
-              <Icon icon={Mail} size="sm" className="shrink-0" />
+              <Icon icon={icons.email} size="sm" className="shrink-0" />
               {t("contact.write")}
             </a>
           ) : null}

@@ -1,8 +1,7 @@
 "use client";
 
 import { tokens } from "@linkyo/tokens";
-import { cn, Icon, LogoSymbol } from "@linkyo/ui";
-import { ArrowUpRight } from "lucide-react";
+import { cn, Icon, icons, LogoSymbol } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 
@@ -235,11 +234,11 @@ export function HeroDeck({ pages }: { pages: DeckPage[] }) {
                         <span dir="ltr">{pageAddress(page.slug)}</span>
                         {/* A well-known person's page is never shown as theirs: the address carries a "Concept" tag (ADR 0020). */}
                         {page.concept || page.preview ? (
-                          <span className="rounded-full border border-line px-2 text-caption font-medium text-fg-secondary">{t(page.concept ? "deck.conceptTag" : "deck.previewTag")}</span>
+                          <span className="rounded-full border border-line px-2 text-caption text-fg-secondary">{t(page.concept ? "deck.conceptTag" : "deck.previewTag")}</span>
                         ) : null}
                         <span className="grid size-control-sm place-items-center rounded-full bg-primary text-primary-fg">
                           <Icon
-                            icon={ArrowUpRight}
+                            icon={icons.external}
                             size="sm"
                             className="transition-transform duration-standard ease-standard group-hover:translate-x-0.5 group-hover:-translate-y-0.5 rtl:group-hover:-translate-x-0.5"
                           />

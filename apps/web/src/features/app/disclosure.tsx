@@ -1,7 +1,6 @@
 "use client";
 
-import { cn, Icon } from "@linkyo/ui";
-import { ChevronDown } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import { useId, useState, type ReactNode } from "react";
 
 /**
@@ -40,7 +39,7 @@ export function Disclosure({
       >
         {summary}
         <Icon
-          icon={ChevronDown}
+          icon={icons.expand}
           size="sm"
           className={cn("transition-transform duration-standard ease-emphasized motion-reduce:transition-none", open && "rotate-180")}
         />

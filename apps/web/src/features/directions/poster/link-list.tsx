@@ -1,7 +1,6 @@
 import type { BlockOf } from "@linkyo/blocks";
 import type { CreatorButtonStyle } from "@linkyo/tokens";
-import { cn, Icon } from "@linkyo/ui";
-import { ArrowUpRight } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import type { ReactNode } from "react";
 
 import { LinkGlyph } from "../shared/creator-kit";
@@ -112,7 +111,7 @@ export function LinkList({
                   {block.badge}
                 </span>
               ) : null}
-              <Icon icon={ArrowUpRight} size="sm" className="shrink-0" />
+              <Icon icon={icons.external} size="sm" className="shrink-0" />
             </a>
           </li>
         );

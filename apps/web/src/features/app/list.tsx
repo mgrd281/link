@@ -1,11 +1,12 @@
 "use client";
 
-import { cn, Icon } from "@linkyo/ui";
-import { ChevronRight, ChevronsUpDown, type LucideIcon } from "lucide-react";
+import { cn, Icon, icons, pickIcon } from "@linkyo/ui";
+import { type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, type ReactNode } from "react";
 
 import { Link } from "@/i18n/navigation";
+import { Tile } from "./tile";
 
 /*
  * Grouped lists for the dashboard, as in iOS Settings: a small group header, a white group of rows
@@ -21,23 +22,6 @@ const separator = (inset: boolean) =>
   );
 
 const rowBox = "flex w-full min-h-control-lg items-center gap-4 px-4 py-2 text-start lg:pointer-fine:min-h-touch-target";
-
-/**
- * The 32 px icon tile that leads a row: tinted, red for a dangerous action, green once a step is
- * done (Home's checklist, the Invite milestones).
- */
-export function Tile({ icon, tone = "default", done = false }: { icon: LucideIcon; tone?: "default" | "danger"; done?: boolean }) {
-  return (
-    <span
-      className={cn(
-        "grid size-control-sm shrink-0 place-items-center rounded-sm",
-        done ? "bg-success-subtle text-success-strong" : tone === "danger" ? "bg-danger-subtle text-danger-strong" : "bg-tinted text-tinted-fg",
-      )}
-    >
-      <Icon icon={icon} size="sm" />
-    </span>
-  );
-}
 
 export interface ListGroupProps {
   title?: string;
@@ -73,7 +57,7 @@ export function ListGroup({ title, titleId, headingLevel = 2, trailing, footer, 
       <ul role="list" className="overflow-hidden rounded-lg bg-group lg:border lg:border-line">
         {children}
       </ul>
-      {footer ? <p className="px-4 text-small font-regular text-fg-secondary">{footer}</p> : null}
+      {footer ? <p className="px-4 text-small text-fg-secondary">{footer}</p> : null}
     </section>
   );
 }
@@ -127,11 +111,11 @@ export function ListRow(props: ListRowProps) {
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span className={cn("text-body leading-snug", tone === "danger" && "text-danger-strong", done && "text-fg-secondary line-through")}>{title}</span>
         {subtitle ? (
-          <span className={cn(subtitleWrap ? "text-pretty wrap-anywhere" : "truncate", "text-small font-regular text-fg-secondary")}>{subtitleDir ? <bdi dir={subtitleDir}>{subtitle}</bdi> : subtitle}</span>
+          <span className={cn(subtitleWrap ? "text-pretty wrap-anywhere" : "truncate", "text-small text-fg-secondary")}>{subtitleDir ? <bdi dir={subtitleDir}>{subtitle}</bdi> : subtitle}</span>
         ) : null}
       </span>
       {value ? <span className="min-w-0 shrink truncate text-small text-fg-secondary">{value}</span> : null}
-      {end === "chevron" ? <Icon icon={ChevronRight} size="sm" className="text-fg-tertiary" /> : end === "none" ? null : end}
+      {end === "chevron" ? <Icon icon={icons.next} size="sm" className="text-fg-tertiary" /> : end === "none" ? null : end}
     </>
   );
 
@@ -202,7 +186,7 @@ export function PickerRow<T extends string>({
         <span aria-hidden lang={current?.lang} className="min-w-0 shrink truncate text-small text-fg-secondary">
           {current?.label}
         </span>
-        <Icon icon={ChevronsUpDown} size="sm" className="text-fg-tertiary" />
+        <Icon icon={pickIcon} size="sm" className="text-fg-tertiary" />
         {/* 16 px text: iOS zooms into a smaller select when it is focused. */}
         <select
           aria-label={label}
@@ -263,10 +247,10 @@ export function FieldGroup({
         </h2>
       ) : null}
       <div className="grid grid-cols-1 gap-5 rounded-lg bg-group p-4 lg:border lg:border-line lg:p-6">
-        {description ? <p className="text-small font-regular text-fg-secondary">{description}</p> : null}
+        {description ? <p className="text-small text-fg-secondary">{description}</p> : null}
         {children}
       </div>
-      {footer ? <p className="px-4 text-small font-regular text-fg-secondary">{footer}</p> : null}
+      {footer ? <p className="px-4 text-small text-fg-secondary">{footer}</p> : null}
     </section>
   );
 }

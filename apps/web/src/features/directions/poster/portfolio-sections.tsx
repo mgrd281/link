@@ -2,8 +2,7 @@ import type { BlockOf, ContactKind, LinkIcon, Profile } from "@linkyo/blocks";
 import { contactStatus, formatYears, linkLabelKey, projectTarget } from "@linkyo/blocks/project";
 import { hasImage } from "@linkyo/blocks/rules";
 import { tokens } from "@linkyo/tokens";
-import { cn, Icon } from "@linkyo/ui";
-import { ArrowRight, ArrowUpRight, ChevronDown } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useId, type ReactNode } from "react";
 
@@ -143,7 +142,7 @@ export function TimelineSection({ block, locale }: { block: BlockOf<"timeline">;
               item.url ? (
                 <a href={item.url} className={cn("inline-flex min-h-touch-target max-w-full items-center gap-1", textLink)}>
                   <span dir="auto" className="truncate">{item.org}</span>
-                  <Icon icon={ArrowUpRight} size="sm" className="shrink-0" />
+                  <Icon icon={icons.external} size="sm" className="shrink-0" />
                 </a>
               ) : (
                 <p dir="auto" className={cn(pageSide, "text-body text-creator-fg-muted")}>{item.org}</p>
@@ -152,7 +151,7 @@ export function TimelineSection({ block, locale }: { block: BlockOf<"timeline">;
               // An address without an organisation still leads somewhere: its host is the link text.
               <a href={item.url} className={cn("inline-flex min-h-touch-target max-w-full items-center gap-1", textLink)}>
                 <bdi dir="ltr" className="truncate">{linkDestination(item.url)}</bdi>
-                <Icon icon={ArrowUpRight} size="sm" className="shrink-0" />
+                <Icon icon={icons.external} size="sm" className="shrink-0" />
               </a>
             ) : null}
             {item.note ? <p dir="auto" className={cn(pageSide, "text-small text-creator-fg-muted")}>{ltrIslands(item.note)}</p> : null}
@@ -210,7 +209,7 @@ function QuoteFigure({ item, alone, wide, project }: { item: Quote; alone: boole
                 <bdi>{project.title}</bdi>
               </span>
             </span>
-            <Icon icon={ArrowRight} size="sm" className="shrink-0" />
+            <Icon icon={icons.forward} size="sm" className="shrink-0" />
           </a>
         ) : null}
       </figcaption>
@@ -258,7 +257,7 @@ export function QuotesSection({
         <details className="group">
           <summary className={cn("flex min-h-touch-target w-fit cursor-pointer list-none items-center gap-2 text-small [&::-webkit-details-marker]:hidden", textLink)}>
             {t("portfolio.moreQuotes")}
-            <Icon icon={ChevronDown} size="sm" className="transition-transform duration-micro group-open:-scale-y-100 motion-reduce:transition-none" />
+            <Icon icon={icons.expand} size="sm" className="transition-transform duration-micro group-open:-scale-y-100 motion-reduce:transition-none" />
           </summary>
           <div className={cn(columns(more.length), "pt-2")}>{more.map((item, index) => figure(item, QUOTES_SHOWN + index))}</div>
         </details>
@@ -400,7 +399,7 @@ export function BrandNames({ block, wide = false }: { block: BlockOf<"brands">; 
                 {/* The arrow stands outside the name's own direction, so it follows the page's (and turns in Arabic). */}
                 <span className="flex min-w-0 items-start gap-1 text-creator-accent-text transition-colors duration-micro group-hover:text-creator-fg motion-reduce:transition-none">
                   {name}
-                  <Icon icon={ArrowUpRight} size="sm" className="mt-1 shrink-0" />
+                  <Icon icon={icons.external} size="sm" className="mt-1 shrink-0" />
                 </span>
                 {role}
               </a>

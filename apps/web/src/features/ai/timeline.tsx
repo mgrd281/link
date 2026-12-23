@@ -2,8 +2,8 @@
 
 import { creatorTokens } from "@linkyo/tokens";
 import { isTemplate, type CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { cn, Icon, Spinner } from "@linkyo/ui";
-import { Check, Circle, CircleDot, Globe, Lightbulb, Link2, ListOrdered, Minus, Palette, PenLine, SearchX, X, type LucideIcon } from "lucide-react";
+import { Card, cn, currentIcon, hintIcon, Icon, icons, noResultsIcon, orderIcon, Spinner, todoIcon } from "@linkyo/ui";
+import { type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -110,26 +110,26 @@ export function StepGlyph({ status }: { status: StepStatus }) {
     <span className="flex min-w-6 shrink-0 items-center gap-2">
       {/* Keyed by state: the new glyph fades in where the old one was. */}
       <span key={status} className="grid size-6 place-items-center motion-safe:animate-fade-in">
-        {status === "pending" ? glyph(Circle, "text-fg-tertiary") : null}
+        {status === "pending" ? glyph(todoIcon, "text-fg-tertiary") : null}
         {status === "running" ? (
           <>
             {/* The spinner waits a moment before it shows (no flash for quick steps). */}
             <span className="motion-safe:animate-spinner-in motion-reduce:hidden">
               <Spinner className="size-icon-md text-fg" />
             </span>
-            <span className="hidden motion-reduce:inline-flex">{glyph(CircleDot, "text-fg")}</span>
+            <span className="hidden motion-reduce:inline-flex">{glyph(currentIcon, "text-fg")}</span>
           </>
         ) : null}
-        {status === "done" ? glyph(Check, "text-fg") : null}
-        {status === "skipped" ? glyph(Minus, "text-fg-secondary") : null}
-        {status === "failed" ? glyph(X, "text-danger-strong") : null}
+        {status === "done" ? glyph(icons.confirm, "text-fg") : null}
+        {status === "skipped" ? glyph(icons.unchanged, "text-fg-secondary") : null}
+        {status === "failed" ? glyph(icons.close, "text-danger-strong") : null}
       </span>
       <span className={cn("sr-only", status === "running" && "motion-reduce:not-sr-only motion-reduce:text-caption motion-reduce:font-medium motion-reduce:text-fg-secondary")}>{word}</span>
     </span>
   );
 }
 
-const SOURCE_ICONS: Record<RunSource["status"], LucideIcon> = { read: Check, handleOnly: Link2, skipped: Minus, failed: SearchX };
+const SOURCE_ICONS: Record<RunSource["status"], LucideIcon> = { read: icons.confirm, handleOnly: icons.link, skipped: icons.unchanged, failed: noResultsIcon };
 
 /** The sources the run read, as chips (addresses left to right in every language). */
 export function SourceChips({ sources, className }: { sources: readonly RunSource[]; className?: string }) {
@@ -141,7 +141,7 @@ export function SourceChips({ sources, className }: { sources: readonly RunSourc
         const line = sourceStatusLine(source);
         return (
           <li key={source.id} className="inline-flex max-w-full min-w-0 items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-caption">
-            <Icon icon={source.kind === "website" ? Globe : SOURCE_ICONS[source.status]} size="sm" className="shrink-0 text-fg-secondary" />
+            <Icon icon={source.kind === "website" ? icons.website : SOURCE_ICONS[source.status]} size="sm" className="shrink-0 text-fg-secondary" />
             <bdi dir="ltr" className="truncate font-medium">
               {source.label}
             </bdi>
@@ -157,12 +157,12 @@ export function SourceChips({ sources, className }: { sources: readonly RunSourc
 export function SourceList({ sources }: { sources: readonly RunSource[] }) {
   const t = useTranslations("ai.run.source");
   return (
-    <ul className="grid divide-y divide-line rounded-lg border border-line bg-surface">
+    <Card as="ul" size="none" className="grid divide-y divide-line">
       {sources.map((source) => {
         const line = sourceStatusLine(source);
         return (
           <li key={source.id} className="flex min-h-touch-target items-start gap-3 px-4 py-3">
-            <Icon icon={source.kind === "website" ? Globe : SOURCE_ICONS[source.status]} size="md" className="mt-0.5 shrink-0 text-fg-secondary" />
+            <Icon icon={source.kind === "website" ? icons.website : SOURCE_ICONS[source.status]} size="md" className="mt-0.5 shrink-0 text-fg-secondary" />
             <span className="grid min-w-0 gap-0.5">
               <bdi dir="ltr" className="truncate text-small font-semibold">
                 {source.label}
@@ -172,11 +172,11 @@ export function SourceList({ sources }: { sources: readonly RunSource[] }) {
           </li>
         );
       })}
-    </ul>
+    </Card>
   );
 }
 
-const NOTE_ICONS: Record<RunNote["topic"], LucideIcon> = { look: Palette, order: ListOrdered, copy: PenLine, missing: Lightbulb };
+const NOTE_ICONS: Record<RunNote["topic"], LucideIcon> = { look: icons.design, order: orderIcon, copy: icons.edit, missing: hintIcon };
 
 /** "Why like this?": the AI's short reasons, each with its topic's glyph and name. */
 export function NotesList({ notes }: { notes: readonly RunNote[] }) {
@@ -239,10 +239,10 @@ export function Timeline({ state, now, rows, className }: { state: RunState; now
   const t = useTranslations("ai.run");
   const shown = rows ?? AI_STEPS;
   return (
-    <ol aria-label={t("sheet.steps")} className={cn("grid rounded-lg border border-line bg-surface", className)}>
+    <Card as="ol" size="none" aria-label={t("sheet.steps")} className={cn("grid", className)}>
       {shown.map((step, i) => (
         <StepRow key={step} step={step} index={AI_STEPS.indexOf(step)} state={state} now={now} last={i === shown.length - 1} />
       ))}
-    </ol>
+    </Card>
   );
 }

@@ -433,7 +433,7 @@ export function DateTimes(props: DateTimesProps) {
               <legend className="sr-only">{words.times}</legend>
               {periods.map((group, index) => (
                 <div key={group.day + group.period} role="group" aria-labelledby={`period-${String(index)}`} className="grid gap-1">
-                  <p id={`period-${String(index)}`} className="text-caption font-medium text-creator-fg-muted">
+                  <p id={`period-${String(index)}`} className="text-caption text-creator-fg-muted">
                     {words[group.period]}
                     {/* A time on another date where the visitor is (tz=visitor) says which. */}
                     {group.day === selected ? null : ` · ${dated(group.day)}`}

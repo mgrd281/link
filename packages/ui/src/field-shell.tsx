@@ -84,7 +84,10 @@ export function FieldShell({ id, label, hideLabel = false, labelEnd, hint, error
       {labelEnd ? (
         <div className="flex items-baseline justify-between gap-2">
           {labelElement}
-          <span aria-hidden>{labelEnd}</span>
+          {/* A flex box, or its line would be the page's 24 px and push the field down when a count appears. */}
+          <span aria-hidden className="flex">
+            {labelEnd}
+          </span>
         </div>
       ) : (
         labelElement

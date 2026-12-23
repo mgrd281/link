@@ -1,7 +1,6 @@
 "use client";
 
-import { cn, Icon, icons, LogoSymbol, Skeleton, Spinner } from "@linkyo/ui";
-import { ChartNoAxesColumn, Eye, FileUser, Gift, House, Palette, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
+import { cn, Icon, icons, LogoSymbol, mediaKitIcon, Skeleton, Spinner } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, type ReactNode } from "react";
 
@@ -30,13 +29,13 @@ export function BrandSplash() {
 
 /** The rail's places, as in the shell (nav.tsx `PLACES`): Buchungen only in a build with bookings on. */
 const SPLASH_NAV = [
-  { key: "home", icon: House },
+  { key: "home", icon: icons.home },
   { key: "page", icon: icons.page },
-  { key: "design", icon: Palette },
-  { key: "analytics", icon: ChartNoAxesColumn },
+  { key: "design", icon: icons.design },
+  { key: "analytics", icon: icons.analytics },
   ...(bookingsEnabled ? [{ key: "bookings", icon: icons.booking }] : []),
-  { key: "mediaKit", icon: FileUser },
-  { key: "invite", icon: Gift },
+  { key: "mediaKit", icon: mediaKitIcon },
+  { key: "invite", icon: icons.invite },
 ] as const;
 
 /** A 44 px slot of the rail with its icon, where the shell's control will be. */
@@ -88,18 +87,18 @@ export function AppSplash() {
             </div>
             <div className="mt-auto grid gap-1 pt-3">
               <span className={railSlot}>
-                <Icon icon={Settings} size="md" />
+                <Icon icon={icons.settings} size="md" />
               </span>
             </div>
           </div>
           <div className="grid gap-1 pt-1">
             <span className={railSlot}>
-              <Icon icon={Eye} size="md" />
+              <Icon icon={icons.preview} size="md" />
             </span>
             {panel ? (
               <span className={railSlot}>
-                <Icon icon={PanelLeftClose} size="md" className="nav-folded:hidden" />
-                <Icon icon={PanelLeftOpen} size="md" className="hidden nav-folded:block" />
+                <Icon icon={icons.sidebarClose} size="md" className="nav-folded:hidden" />
+                <Icon icon={icons.sidebarOpen} size="md" className="hidden nav-folded:block" />
               </span>
             ) : null}
           </div>

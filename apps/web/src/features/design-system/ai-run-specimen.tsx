@@ -1,5 +1,6 @@
 "use client";
 
+import { Card } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useRef } from "react";
 
@@ -31,11 +32,11 @@ function Specimen({ recording }: { recording: Recording }) {
   const stage = useRef<HTMLDivElement>(null);
   const run = useRecordingReplay(recording, stage);
   return (
-    <div className="grid grid-cols-1 overflow-hidden rounded-xl border border-line bg-surface">
+    <Card size="none" className="rounded-panel grid grid-cols-1 overflow-hidden">
       <TryAiPanel state={run.state} source={recording.kind === "real" ? "recording" : "fixture"} className="w-full max-w-prose p-4 md:p-6" />
       <div ref={stage} className="border-t border-line bg-canvas pb-6">
         <TryAiStage replay={run} />
       </div>
-    </div>
+    </Card>
   );
 }

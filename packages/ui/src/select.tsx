@@ -29,7 +29,7 @@ export interface SelectProps<T extends string> extends Omit<SelectHTMLAttributes
   error?: string | undefined;
   /**
    * "md": 40 px (dense lists, the team console on laptops); "lg": 48 px; "auto": 48 px on touch screens
-   * and 40 px with a mouse on wide screens, like `TextField`.
+   * and 40 px with a mouse on wide screens, the words at 16 px on both, like `TextField` (a form's fields are one size).
    */
   size?: "md" | "lg" | "auto";
   /** "creator": on a creator's page, in the creator's roles (ADR 0127), as `TextField`'s. */
@@ -70,7 +70,7 @@ function SelectInner<T extends string>(
             fieldFrame({ tone, error: Boolean(error), within: false }),
             size === "md" && "h-control-md ps-3 pe-10 text-small pointer-coarse:text-body",
             size === "lg" && "h-control-lg ps-4 pe-10 text-body",
-            size === "auto" && "h-control-lg ps-4 pe-10 text-body lg:pointer-fine:h-control-md lg:pointer-fine:ps-3 lg:pointer-fine:text-small",
+            size === "auto" && "h-control-lg ps-4 pe-10 text-body lg:pointer-fine:h-control-md lg:pointer-fine:ps-3",
             value === "" && (creator ? "text-creator-fg-muted" : "text-fg-secondary"),
           )}
           {...props}

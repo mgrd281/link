@@ -1,8 +1,7 @@
 "use client";
 
 import { hasAudience } from "@linkyo/blocks/media-kit";
-import { ConfirmDialog, toast } from "@linkyo/ui";
-import { Activity, Globe, PersonStanding, Plus, Trash2, UsersRound } from "lucide-react";
+import { audienceIcon, ConfirmDialog, engagementIcon, icons, toast } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { Fragment, useState, type ReactNode } from "react";
 
@@ -68,12 +67,12 @@ export function AudiencePanel({ onEdit }: { onEdit: () => void }) {
     <>
       <ListGroup title={t("sections.audience")} titleId={NAV_ANCHORS.kitAudience} footer={source ?? t("audience.hint")}>
         {view === null ? (
-          <ListRow id={KIT_AUDIENCE_ADD} icon={Plus} title={t("audience.add")} onClick={onEdit} accessory="none" />
+          <ListRow id={KIT_AUDIENCE_ADD} icon={icons.add} title={t("audience.add")} onClick={onEdit} accessory="none" />
         ) : (
           <>
             {view.countries.length > 0 ? (
               <ListRow
-                icon={Globe}
+                icon={icons.website}
                 title={t("audience.countries")}
                 subtitle={<Shares items={view.countries.map((country) => ({ label: countryName(country.code, locale), share: country.share }))} />}
                 subtitleWrap
@@ -81,19 +80,19 @@ export function AudiencePanel({ onEdit }: { onEdit: () => void }) {
               />
             ) : null}
             {view.ages.length > 0 ? (
-              <ListRow icon={UsersRound} title={t("audience.ages")} subtitle={<Shares items={view.ages.map((age) => ({ label: ageBand(age.band), share: age.share }))} />} subtitleWrap onClick={onEdit} />
+              <ListRow icon={icons.team} title={t("audience.ages")} subtitle={<Shares items={view.ages.map((age) => ({ label: ageBand(age.band), share: age.share }))} />} subtitleWrap onClick={onEdit} />
             ) : null}
             {gender.length > 0 ? (
               <ListRow
-                icon={PersonStanding}
+                icon={audienceIcon}
                 title={t("audience.gender")}
                 subtitle={<Shares items={gender.map((part) => ({ label: t(`audience.${part.key as "women" | "men"}`), share: part.share }))} />}
                 subtitleWrap
                 onClick={onEdit}
               />
             ) : null}
-            {view.engagement === null ? null : <ListRow icon={Activity} title={t("audience.engagement")} value={<bdi dir="ltr">{percent(view.engagement, locale)}</bdi>} onClick={onEdit} />}
-            <ListRow icon={Trash2} tone="danger" title={t("audience.remove")} onClick={() => setAsking(true)} accessory="none" />
+            {view.engagement === null ? null : <ListRow icon={engagementIcon} title={t("audience.engagement")} value={<bdi dir="ltr">{percent(view.engagement, locale)}</bdi>} onClick={onEdit} />}
+            <ListRow icon={icons.delete} tone="danger" title={t("audience.remove")} onClick={() => setAsking(true)} accessory="none" />
           </>
         )}
       </ListGroup>

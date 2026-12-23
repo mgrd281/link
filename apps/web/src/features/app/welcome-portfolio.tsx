@@ -1,12 +1,11 @@
 "use client";
 
 import type { CreatorKind } from "@linkyo/blocks";
-import { Icon } from "@linkyo/ui";
-import { Check } from "lucide-react";
+import { Card, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { ImageInput, TextArea, TextInput } from "./form";
+import { ImageInput, TextAreaInput, TextInput } from "./form";
 import { workImageKind } from "./images";
 import { PROOF_SUMMARY_MAX, PROOF_TITLE_MAX, type ProofRow } from "./kinds";
 
@@ -53,7 +52,7 @@ export function ProofStep({
         const problem = problems[index] ?? null;
         return (
           // A card per piece of work: a hairline on the canvas, no shadow (ADR 0037).
-          <li key={n} data-proof={index} className="grid min-w-0 grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4 sm:p-5">
+          <Card as="li" size="sm" key={n} data-proof={index} className="grid min-w-0 grid-cols-1 gap-4 sm:p-5">
             <TextInput
               label={t("proofTitleN", { n })}
               value={row.title}
@@ -61,7 +60,7 @@ export function ProofStep({
               maxLength={PROOF_TITLE_MAX}
               error={problem === "title" ? tErrors("required") : undefined}
             />
-            <TextArea
+            <TextAreaInput
               label={t("proofSentenceN", { n })}
               value={row.summary}
               onValue={(summary) => change({ summary })}
@@ -72,7 +71,7 @@ export function ProofStep({
             {covers ? (
               <ImageInput label={t("proofCoverN", { n })} image={row.cover} onImage={(cover) => change({ cover })} kind={workImageKind(real)} shape="wide" />
             ) : null}
-          </li>
+          </Card>
         );
       })}
     </ol>
@@ -94,13 +93,13 @@ export function PortfolioMade({ made }: { made: Made }) {
     <ul aria-label={t("made")} className="grid gap-2 text-body">
       {made.projects > 0 ? (
         <li className="flex items-start gap-2">
-          <Icon icon={Check} size="md" className="mt-0.5 shrink-0 text-success-strong" />
+          <Icon icon={icons.confirm} size="md" className="mt-0.5 shrink-0 text-success-strong" />
           {t("madeProjects", { count: made.projects })}
         </li>
       ) : null}
       {made.contact !== null ? (
         <li className="flex min-w-0 items-start gap-2">
-          <Icon icon={Check} size="md" className="mt-0.5 shrink-0 text-success-strong" />
+          <Icon icon={icons.confirm} size="md" className="mt-0.5 shrink-0 text-success-strong" />
           <span className="min-w-0 break-words">{t.rich("madeContact", { label: made.contact, bdi })}</span>
         </li>
       ) : null}

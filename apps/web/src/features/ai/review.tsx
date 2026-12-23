@@ -2,12 +2,11 @@
 
 import type { Block, Page } from "@linkyo/blocks";
 import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { cn, Icon, Segmented } from "@linkyo/ui";
-import { Check } from "lucide-react";
+import { Card, cn, Icon, icons, Segmented } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useId, useMemo, useState, type ReactNode, type Ref } from "react";
 
-import { blockIcon } from "@/features/directions/editor/ui";
+import { blockIcon } from "@/features/directions/shared/block-icons";
 import { blockSummary, blockTitle } from "@/features/directions/editor/use-editor";
 import { platformName } from "@/features/directions/shared/creator-kit";
 
@@ -39,7 +38,7 @@ function BlockRow({ block, checked, onToggle }: { block: Block; checked: boolean
         <input type="checkbox" checked={checked} onChange={onToggle} aria-label={t("keepBlock", { title })} className="sr-only" />
         {/* The box: drawn, so it follows the palette (filled when kept). */}
         <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-sm border-emphasis", checked ? "border-primary bg-primary text-primary-fg" : "border-line-input bg-surface")}>
-          {checked ? <Icon icon={Check} size="sm" /> : null}
+          {checked ? <Icon icon={icons.confirm} size="sm" /> : null}
         </span>
         <span className="grid size-control-sm shrink-0 place-items-center rounded-md bg-canvas-muted text-fg">
           <Icon icon={blockIcon[block.type]} size="sm" />
@@ -160,7 +159,7 @@ export function DraftReview({
         data-review-title={kind}
         className={cn("grid grid-cols-1 gap-2", kind === "proposal" && (summary ? "max-lg:has-[[data-review-summary]:empty]:sr-only" : "max-lg:sr-only"))}
       >
-        <h2 id={headingId} ref={headingRef} tabIndex={-1} className={cn("text-h2 tracking-tight outline-none", kind === "proposal" && "max-lg:sr-only")}>
+        <h2 id={headingId} ref={headingRef} tabIndex={-1} className={cn("text-h2 outline-none", kind === "proposal" && "max-lg:sr-only")}>
           {kind === "ai" ? t("title") : tProposal("title")}
         </h2>
         {summary ? (
@@ -173,9 +172,9 @@ export function DraftReview({
       {notes && notes.length > 0 ? (
         <section className="grid grid-cols-1 gap-3">
           <h3 className="text-title">{t("notes")}</h3>
-          <div className="rounded-lg border border-line bg-surface p-4">
+          <Card size="sm">
             <NotesList notes={notes} />
-          </div>
+          </Card>
         </section>
       ) : null}
 
@@ -184,11 +183,11 @@ export function DraftReview({
           <span className="text-title">{t("blocks")}</span>
           <span className="text-small text-fg-secondary">{t("blocksHint")}</span>
         </legend>
-        <ul className="grid divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+        <Card as="ul" size="none" className="grid divide-y divide-line overflow-hidden">
           {draft.page.blocks.map((block) => (
             <BlockRow key={block.id} block={block} checked={!excluded.has(block.id)} onToggle={() => toggle(block.id)} />
           ))}
-        </ul>
+        </Card>
       </fieldset>
 
       <OtherLooks draft={draft.theme} value={look} onChange={(next) => change(excluded, next)} rtl={rtl} aiPick={aiLook} />

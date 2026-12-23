@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, cn } from "@linkyo/ui";
-import { Crosshair } from "lucide-react";
+import { Button, cn, focalPointIcon } from "@linkyo/ui";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useId, type MouseEvent } from "react";
@@ -49,7 +48,7 @@ export function FocalInput({ image, onFocal }: { image: ImageValue; onFocal: (fo
 
   return (
     <div className="grid grid-cols-1 gap-5">
-      <p className="text-small font-regular text-fg-secondary">{t("hint")}</p>
+      <p className="text-small text-fg-secondary">{t("hint")}</p>
       <div dir="ltr" className="grid grid-cols-1 gap-4">
         {/* The tap target is the picture itself; the sliders below are its keyboard twin. */}
         <div
@@ -82,7 +81,7 @@ export function FocalInput({ image, onFocal }: { image: ImageValue; onFocal: (fo
         <Slider id={`${id}-x`} label={t("x")} value={focal[0]} ltr onValue={(x) => set([x, focal[1]])} />
         <Slider id={`${id}-y`} label={t("y")} value={focal[1]} ltr onValue={(y) => set([focal[0], y])} />
       </div>
-      <Button type="button" variant="ghost" icon={Crosshair} className="justify-self-start" disabled={image.focal === undefined} onClick={() => onFocal(undefined)}>
+      <Button type="button" variant="ghost" icon={focalPointIcon} className="justify-self-start" disabled={image.focal === undefined} onClick={() => onFocal(undefined)}>
         {t("centre")}
       </Button>
     </div>

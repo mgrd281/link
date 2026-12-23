@@ -66,7 +66,7 @@ describe("the publish sheet's lazy boundary (ADR 0098)", () => {
     expect(of("features/app/publishing/preview-strip").map(({ file }) => file)).toEqual(["features/app/own-page-screen.tsx"]);
   });
 
-  it("keeps Settings › Sichtbarkeit out of the switch and the media kit's editor (SwitchListRow has its own module)", () => {
+  it("keeps Settings › Sichtbarkeit out of the switch and the media kit's editor (SwitchRow has its own module)", () => {
     // The switch imported the row from the screen that imports the switch, and the media kit's editor carried both.
     expect(of("features/app/settings/visibility-screen").map(({ file }) => file).sort()).toEqual(["app/[locale]/app/(shell)/settings/visibility/page.tsx", "features/app/settings-screen.tsx"]);
   });

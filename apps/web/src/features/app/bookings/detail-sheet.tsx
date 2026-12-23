@@ -1,7 +1,6 @@
 "use client";
 
-import { Badge, Banner, Button, cn, ConfirmDialog, Icon, icons, Sheet, Skeleton, toast } from "@linkyo/ui";
-import { UserX } from "lucide-react";
+import { Badge, Banner, Button, cn, ConfirmDialog, Icon, icons, personOffIcon, Sheet, Skeleton, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
@@ -10,8 +9,9 @@ import { buildCalendar } from "@/lib/ics";
 import { haptic } from "@/lib/haptics";
 import { formatterIn, offsetMinutes } from "@/lib/time/zoned";
 
-import { SwitchRow, TextArea } from "../form";
+import { TextAreaInput } from "../form";
 
+import { SwitchRow } from "../switch-row";
 import { ownerCalendarEvent } from "./calendar-file";
 import { cancelBooking } from "./cancel";
 import { useBookings } from "./context";
@@ -329,7 +329,7 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
           initialFocus={(dialog === "cancel" || dialog === "decline") && detail.visitorEmail ? "first-field" : "cancel"}
         >
           {(dialog === "cancel" || dialog === "decline") && detail.visitorEmail ? (
-            <TextArea label={t("dialogs.message", { name })} hint={t("dialogs.messageHint")} value={message} onValue={setMessage} max={500} rows={3} />
+            <TextAreaInput label={t("dialogs.message", { name })} hint={t("dialogs.messageHint")} value={message} onValue={setMessage} max={500} rows={3} />
           ) : null}
           {dialog === "forget" && detail.visitorEmail ? (
             <SwitchRow label={t("dialogs.forget.all", { name })} checked={forgetAll} onChecked={setForgetAll} />
@@ -437,7 +437,7 @@ function DetailBody({
         {fresh ? <FreshChip /> : null}
         {detail.noShows > 0 ? (
           <Badge tone="danger" size="sm">
-            <Icon icon={UserX} size="xs" />
+            <Icon icon={personOffIcon} size="xs" />
             {t("detail.noShows", { count: detail.noShows })}
           </Badge>
         ) : null}
@@ -531,7 +531,7 @@ function DetailBody({
           </Button>
         ) : null}
         {canNoShow && detail.status !== "no_show" ? (
-          <Button size="md" variant="secondary" icon={UserX} loading={busy === "noShow"} onClick={() => onDialog("noShow")}>
+          <Button size="md" variant="secondary" icon={personOffIcon} loading={busy === "noShow"} onClick={() => onDialog("noShow")}>
             {t("actions.noShow")}
           </Button>
         ) : null}

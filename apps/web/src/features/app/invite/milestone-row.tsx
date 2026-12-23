@@ -4,7 +4,7 @@ import { Skeleton } from "@linkyo/ui";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { Tile } from "../list";
+import { Tile } from "../tile";
 import { ProgressBar } from "../progress-bar";
 
 /** The inset hairline of the dashboard's rows (as `ListRow` draws it): from the text to the end. */
@@ -50,7 +50,7 @@ export function MilestoneRow({
           <h3 id={titleId} tabIndex={titleId ? -1 : undefined} className="text-body font-semibold leading-snug outline-none">
             {title}
           </h3>
-          <p className="text-small font-regular text-pretty text-fg-secondary">{status}</p>
+          <p className="text-small text-pretty text-fg-secondary">{status}</p>
           {progress ? (
             <div className="flex items-center gap-3 pt-1">
               <ProgressBar value={progress.value} max={progress.max} label={title} valueText={progress.valueText} className="min-w-0 flex-1" />

@@ -1,8 +1,7 @@
 "use client";
 
 import { AGE_BANDS, MEDIA_KIT_PLATFORMS, type MediaKitPlatform } from "@linkyo/blocks/rules";
-import { Button, Icon, IconButton } from "@linkyo/ui";
-import { CircleAlert, Plus, Trash2 } from "lucide-react";
+import { Button, Icon, IconButton, icons, Select } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useMemo, useState, type ReactNode } from "react";
 
@@ -12,7 +11,7 @@ import { COUNTRY_CODES } from "@/features/media-kit/countries";
 import { ageBand, countryName } from "@/features/media-kit/format";
 import type { Locale } from "@/i18n/routing";
 
-import { SelectField, TextInput } from "../form";
+import { TextInput } from "../form";
 import type { FieldErrors } from "../validate";
 
 import { KitSheet, useKitDraft } from "./kit-sheet";
@@ -26,7 +25,7 @@ const MAX_COUNTRIES = 5;
 function GroupError({ children }: { children: ReactNode }) {
   return (
     <p className="flex items-start gap-2 text-small text-danger-strong">
-      <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
+      <Icon icon={icons.error} size="sm" className="mt-0.5 shrink-0" />
       {children}
     </p>
   );
@@ -41,7 +40,7 @@ function Part({ title, hint, error, errorId, children }: { title: string; hint?:
     <fieldset aria-describedby={error ? errorId : undefined} className="grid min-w-0 grid-cols-1 gap-4 border-t border-line pt-6">
       <legend className="float-start grid w-full gap-1">
         <span className="text-body font-semibold">{title}</span>
-        {hint ? <span className="text-small font-regular text-fg-secondary">{hint}</span> : null}
+        {hint ? <span className="text-small text-fg-secondary">{hint}</span> : null}
       </legend>
       {children}
       {/* A polite live region from the start, so a sum that goes over is read out when it appears. */}
@@ -129,11 +128,12 @@ export function AudienceSheet({ onDone }: { onDone: () => void }) {
       onDone={onDone}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <SelectField<MediaKitPlatform | "">
+        <Select<MediaKitPlatform | "">
+          size="auto"
           label={t("source")}
           value={draft.platform}
           options={[{ value: "", label: t("sourceNone") }, ...MEDIA_KIT_PLATFORMS.map((platform) => ({ value: platform, label: platformName(platform) }))]}
-          onValue={(platform) => set({ platform })}
+          onValueChange={(platform) => set({ platform })}
         />
         <TextInput label={t("asOf")} type="date" value={draft.asOf} onValue={(asOf) => set({ asOf })} error={errorText(errors.asOf)} />
       </div>
@@ -145,11 +145,12 @@ export function AudienceSheet({ onDone }: { onDone: () => void }) {
             // Named by its country (by its place while none is chosen), so its two fields read as that country's; each
             // error hangs under its own field.
             <div key={index} data-kit-country={index} role="group" aria-label={row.code === "" ? `${name} ${String(index + 1)}` : name} className="flex min-w-0 items-start gap-3">
-              <SelectField
+              <Select
+                size="auto"
                 label={t("country")}
                 value={row.code}
                 options={[{ value: "", label: t("chooseCountry") }, ...countries]}
-                onValue={(code) => setCountry(index, { code })}
+                onValueChange={(code) => setCountry(index, { code })}
                 className="min-w-0 flex-1"
                 error={errorText(errors[`countries.${String(index)}.code`])}
               />
@@ -163,7 +164,7 @@ export function AudienceSheet({ onDone }: { onDone: () => void }) {
                 <div className="grid h-control-lg place-items-center lg:pointer-fine:h-control-md">
                   <IconButton
                     data-kit-country-remove=""
-                    icon={Trash2}
+                    icon={icons.delete}
                     label={tForm("removeItem", { name })}
                     onClick={() => {
                       const last = index === draft.countries.length - 1;
@@ -185,7 +186,7 @@ export function AudienceSheet({ onDone }: { onDone: () => void }) {
         {draft.countries.length < MAX_COUNTRIES ? (
           <Button
             data-kit-add-country=""
-            icon={Plus}
+            icon={icons.add}
             onClick={() => {
               const next = draft.countries.length;
               set({ countries: [...draft.countries, { code: "", share: "" }] });

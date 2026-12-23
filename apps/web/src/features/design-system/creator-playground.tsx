@@ -13,8 +13,7 @@ import {
   type CreatorThemeConfig,
   type ResolvedCreatorTheme,
 } from "@linkyo/tokens/creator";
-import { Badge, Button, cn, Icon, PlatformIcon, Segmented } from "@linkyo/ui";
-import { Check, Moon, RotateCcw, Shuffle, Sun, X } from "lucide-react";
+import { Badge, Button, Card, cn, Icon, icons, PlatformIcon, Segmented, startOverIcon, themeDarkIcon, themeLightIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
 import { useId, useMemo, useState, type CSSProperties } from "react";
@@ -25,6 +24,7 @@ import { themeStyle } from "@/features/creator/theme";
 import milaAvatar from "@/assets/samples/mila-avatar.jpg";
 
 import { Section, SubSection } from "./section";
+import { Shuffle } from "./specimen-icons";
 
 const DEFAULT: CreatorThemeConfig = { preset: "paper" };
 
@@ -101,7 +101,7 @@ export function CreatorThemesSection() {
     <Section id="creator" index="10" title={t("title")} description={t("description")}>
       <SubSection title={t("engine")} note={t("engineNote")}>
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="grid content-start gap-6 rounded-lg border border-line bg-surface p-5">
+          <Card className="grid content-start gap-6">
             <div className="grid gap-2">
               <label htmlFor={seedId} className="text-small font-medium">
                 {t("seed")}
@@ -125,8 +125,8 @@ export function CreatorThemesSection() {
                   value={theme.palette.mode}
                   onValueChange={(mode) => update({ mode })}
                   options={[
-                    { value: "light", label: t("light"), icon: Sun },
-                    { value: "dark", label: t("dark"), icon: Moon },
+                    { value: "light", label: t("light"), icon: themeLightIcon },
+                    { value: "dark", label: t("dark"), icon: themeDarkIcon },
                   ]}
                 />
               </div>
@@ -195,11 +195,11 @@ export function CreatorThemesSection() {
               <Button icon={Shuffle} onClick={() => setConfig(shuffleCreatorTheme())}>
                 {t("shuffle")}
               </Button>
-              <Button variant="ghost" icon={RotateCcw} onClick={() => setConfig(DEFAULT)}>
+              <Button variant="ghost" icon={startOverIcon} onClick={() => setConfig(DEFAULT)}>
                 {t("reset")}
               </Button>
             </div>
-          </div>
+          </Card>
           <div className="grid min-w-0 grid-cols-1 content-start gap-4">
             <MiniPage theme={theme} name="Mila Aurel" bio={sample("bio")} links={links} />
             {/* Two columns on a phone: four hex values do not fit 320 px (WCAG 1.4.10). */}
@@ -208,7 +208,7 @@ export function CreatorThemesSection() {
                 <figure key={role} className="grid gap-1">
                   <div className="h-10 rounded-sm border border-line" style={{ backgroundColor: value }} />
                   <figcaption className="grid">
-                    <span className="truncate text-caption font-medium">{role}</span>
+                    <span className="truncate text-caption">{role}</span>
                     <span className="font-mono text-caption text-fg-tertiary">{value}</span>
                   </figcaption>
                 </figure>
@@ -224,7 +224,7 @@ export function CreatorThemesSection() {
             <div key={check.pair} className="flex items-center justify-between gap-2 rounded-md border border-line bg-surface px-3 py-2">
               <span className="truncate font-mono text-caption text-fg-secondary">{check.pair}</span>
               <span className={cn("inline-flex items-center gap-1 font-mono text-caption", check.pass ? "text-success-strong" : "text-danger-strong")}>
-                <Icon icon={check.pass ? Check : X} size="sm" label={check.pass ? t("pass") : t("fail")} />
+                <Icon icon={check.pass ? icons.confirm : icons.close} size="sm" label={check.pass ? t("pass") : t("fail")} />
                 {check.ratio.toFixed(2)}
               </span>
             </div>
@@ -254,7 +254,7 @@ export function CreatorThemesSection() {
                   <span className="font-creator-display text-h3" style={{ fontWeight: "var(--creator-display-weight)" }}>
                     {creatorTokens.presets[preset.preset].label}
                   </span>
-                  {active ? <Icon icon={Check} size="sm" /> : null}
+                  {active ? <Icon icon={icons.confirm} size="sm" /> : null}
                 </span>
                 <span className="flex items-center gap-2">
                   <span className="h-control-sm flex-1 rounded-creator-button bg-creator-accent" />
@@ -277,11 +277,11 @@ export function CreatorThemesSection() {
             // Arabic letters and would leave them to a system monospace face that draws them one by one).
             const companions = locale === "ar" && !isArabic ? arabicStacks(id) : null;
             return (
-              <div
+              <Card
                 key={id}
                 lang={isArabic ? "ar" : undefined}
                 dir={isArabic ? "rtl" : undefined}
-                className="grid gap-2 rounded-lg border border-line bg-surface p-5"
+                className="grid gap-2"
                 style={{ "--pairing-display": companions?.display ?? display.stack, "--pairing-body": companions?.body ?? pairing.body.stack } as CSSProperties}
               >
                 <p
@@ -296,7 +296,7 @@ export function CreatorThemesSection() {
                 <Badge size="sm" tone="outline" className="justify-self-start font-sans">
                   {pairing.label}
                 </Badge>
-              </div>
+              </Card>
             );
           })}
         </div>

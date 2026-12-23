@@ -1,6 +1,5 @@
 import type { MediaKitCollab } from "@linkyo/blocks";
-import { cn, Icon } from "@linkyo/ui";
-import { ArrowUpRight } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 
 import { displayStyle, pageSide } from "@/features/directions/poster/styles";
 import { ltrIslands } from "@/features/directions/shared/ltr-islands";
@@ -29,7 +28,7 @@ export function KitCollabs({ collabs }: { collabs: readonly MediaKitCollab[] }) 
               >
                 {collab.brand}
               </span>
-              {linked ? <Icon icon={ArrowUpRight} size="sm" className="shrink-0 self-center text-creator-accent-text print:hidden" /> : null}
+              {linked ? <Icon icon={icons.external} size="sm" className="shrink-0 self-center text-creator-accent-text print:hidden" /> : null}
               {collab.year ? <span className="shrink-0 text-small text-creator-fg-muted tabular-nums">{collab.year}</span> : null}
             </span>
             {collab.work ? (

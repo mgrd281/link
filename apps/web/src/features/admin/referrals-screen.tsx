@@ -1,18 +1,32 @@
 "use client";
 
-import { Badge, Button, cn, ConfirmDialog, Icon, Segmented, Spinner, toast } from "@linkyo/ui";
-import { ArrowRight, BadgeCheck, ExternalLink, Lock, SearchCheck, UserCheck, UserX, X, type LucideIcon } from "lucide-react";
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  Icon,
+  icons,
+  personOffIcon,
+  personOnIcon,
+  Select,
+  Spinner,
+  Tabs,
+  toast,
+  verificationIcon,
+} from "@linkyo/ui";
+import { type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
 import { useAccount } from "@/features/account/store";
-import { SelectField, TextArea } from "@/features/app/form";
+import { TextAreaInput } from "@/features/app/form";
 import { Panel, Screen } from "@/features/app/screen";
 import { REFERRAL_RULES } from "@/features/referrals/rules";
 import { referralTeam, useReferralQueue } from "@/features/referrals/team";
 import type { DeclineReason, HeldInvite, QueueVerification, ReferralReason, ReferralSignals } from "@/features/referrals/types";
 import { Link } from "@/i18n/navigation";
-import { touchSegmented } from "@/lib/touch";
 
 import { count, date } from "./format";
 import { bdi, isolate } from "./bidi";
@@ -86,7 +100,7 @@ export function ProfileLinks({ links }: { links: readonly string[] }) {
               className="inline-flex max-w-full items-center gap-1 rounded-sm font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring"
             >
               <span className="min-w-0 break-all">{link.replace(/^https:\/\//, "")}</span>
-              <Icon icon={ExternalLink} size="sm" className="shrink-0" />
+              <Icon icon={icons.external} size="sm" className="shrink-0" />
             </a>
           ) : (
             <span dir="ltr" className="break-all text-fg-secondary">
@@ -102,10 +116,7 @@ export function ProfileLinks({ links }: { links: readonly string[] }) {
 /** A calm, honest "nothing here" box, as elsewhere in the console. */
 function Empty({ icon, text }: { icon: LucideIcon; text: string }) {
   return (
-    <div className="grid justify-items-center gap-3 rounded-xl border border-dashed border-line-strong p-8 text-center">
-      <Icon icon={icon} size="lg" className="text-fg-tertiary" />
-      <p className="text-body text-fg-secondary">{text}</p>
-    </div>
+    <EmptyState framed icon={icon} title={text} />
   );
 }
 
@@ -129,7 +140,7 @@ function VerificationCard({
   const locale = useLocale();
   const headingId = useId();
   return (
-    <article aria-labelledby={headingId} className="grid min-w-0 grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4 lg:p-6">
+    <Card as="article" size="sm" aria-labelledby={headingId} className="grid min-w-0 grid-cols-1 gap-4 lg:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid min-w-0 gap-1">
           <h2 id={headingId} className="text-title break-words">
@@ -143,7 +154,7 @@ function VerificationCard({
         </div>
         {request.verified ? (
           <Badge size="sm" tone="primary">
-            <Icon icon={BadgeCheck} size="sm" />
+            <Icon icon={icons.verified} size="sm" />
             {tCustomer("verified")}
           </Badge>
         ) : null}
@@ -162,20 +173,20 @@ function VerificationCard({
       </div>
       {canVerify && !own ? (
         <div className="flex flex-wrap gap-2">
-          <Button variant="primary" icon={BadgeCheck} onClick={onApprove} aria-describedby={headingId}>
+          <Button variant="primary" icon={icons.verified} onClick={onApprove} aria-describedby={headingId}>
             {t("approve")}
           </Button>
-          <Button icon={X} onClick={onDecline} aria-describedby={headingId}>
+          <Button icon={icons.close} onClick={onDecline} aria-describedby={headingId}>
             {t("decline")}
           </Button>
         </div>
       ) : (
         <p className="flex items-center gap-2 text-small text-fg-secondary">
-          <Icon icon={Lock} size="sm" className="shrink-0" />
+          <Icon icon={icons.locked} size="sm" className="shrink-0" />
           {own ? t("ownRequest") : tCreator("locked")}
         </p>
       )}
-    </article>
+    </Card>
   );
 }
 
@@ -217,11 +228,11 @@ function HeldRow({ invite, canManage, onDecide }: { invite: HeldInvite; canManag
   const locale = useLocale();
   const reason = useReasonLabel();
   return (
-    <li className="grid min-w-0 grid-cols-1 gap-3 rounded-lg border border-line bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+    <Card as="li" size="sm" className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
       <div className="grid min-w-0 gap-2">
         <p className="flex flex-wrap items-center gap-2 text-body">
           <CustomerLink id={invite.inviterId} username={invite.inviter} />
-          <Icon icon={ArrowRight} size="sm" className="shrink-0 text-fg-tertiary" />
+          <Icon icon={icons.forward} size="sm" className="shrink-0 text-fg-tertiary" />
           <CustomerLink id={invite.inviteeId} username={invite.invitee} />
         </p>
         <p className="text-small text-fg-secondary">{reason(invite.reason)}</p>
@@ -232,15 +243,15 @@ function HeldRow({ invite, canManage, onDecide }: { invite: HeldInvite; canManag
       </div>
       {canManage ? (
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" icon={UserCheck} onClick={() => onDecide("qualified")}>
+          <Button size="sm" icon={personOnIcon} onClick={() => onDecide("qualified")}>
             {t("held.release")}
           </Button>
-          <Button size="sm" variant="destructive" icon={UserX} onClick={() => onDecide("revoked")}>
+          <Button size="sm" variant="destructive" icon={personOffIcon} onClick={() => onDecide("revoked")}>
             {t("held.reject")}
           </Button>
         </div>
       ) : null}
-    </li>
+    </Card>
   );
 }
 
@@ -345,7 +356,7 @@ export function ReferralsScreen() {
         <span className="grid gap-1">
           <span className="inline-flex flex-wrap items-center gap-1 text-fg">
             <span dir="ltr">@{pending.invite.inviter}</span>
-            <Icon icon={ArrowRight} size="sm" />
+            <Icon icon={icons.forward} size="sm" />
             <span dir="ltr">{pending.invite.invitee ? `@${pending.invite.invitee}` : tCustomer("invites.none")}</span>
           </span>
           <span>{reasonLabel(pending.invite.reason)}</span>
@@ -358,56 +369,58 @@ export function ReferralsScreen() {
 
   return (
     <Screen title={t("title")} lead={t.rich("lead", { bdi })} wide>
-      <Segmented
+      <Tabs
         label={t("title")}
         value={pane}
         onValueChange={setPane}
-        className={cn("justify-self-start", touchSegmented)}
-        options={[
+        tabs={[
           { value: "verifications", label: t("tabs.verifications", { count: open.length }) },
           { value: "held", label: t("tabs.held", { count: held.length }) },
         ]}
-      />
-
-      {status === "loading" ? (
-        <p role="status" className="flex items-center gap-2 text-small text-fg-secondary">
-          <Spinner />
-          {tCustomer("loading")}
-        </p>
-      ) : status === "error" ? (
-        <div role="alert" className="grid justify-items-start gap-3 rounded-xl border border-line bg-surface p-4">
-          <p className="text-body text-fg-secondary">{tCustomer("toast.failed")}</p>
-          <Button onClick={() => referrals.reload()}>{tRetry("retry")}</Button>
-        </div>
-      ) : pane === "verifications" ? (
-        <>
-          {open.length === 0 ? (
-            <Empty icon={BadgeCheck} text={t("verifications.empty")} />
-          ) : (
-            <div className="grid grid-cols-1 gap-4">
-              {open.map((request) => (
-                <VerificationCard
-                  key={request.id}
-                  request={request}
-                  canVerify={can("creators.verify")}
-                  own={selfId !== null && request.customerId === selfId}
-                  onApprove={() => setPending({ kind: "approve", request })}
-                  onDecline={() => setPending({ kind: "decline", request })}
-                />
-              ))}
+        className="gap-6"
+      >
+        {() =>
+          status === "loading" ? (
+            <p role="status" className="flex items-center gap-2 text-small text-fg-secondary">
+              <Spinner />
+              {tCustomer("loading")}
+            </p>
+          ) : status === "error" ? (
+            <Card size="lg" role="alert" className="grid justify-items-start gap-3 p-4">
+              <p className="text-body text-fg-secondary">{tCustomer("toast.failed")}</p>
+              <Button onClick={() => referrals.reload()}>{tRetry("retry")}</Button>
+            </Card>
+          ) : pane === "verifications" ? (
+            <div className="grid grid-cols-1 gap-6">
+              {open.length === 0 ? (
+                <Empty icon={icons.verified} text={t("verifications.empty")} />
+              ) : (
+                <div className="grid grid-cols-1 gap-4">
+                  {open.map((request) => (
+                    <VerificationCard
+                      key={request.id}
+                      request={request}
+                      canVerify={can("creators.verify")}
+                      own={selfId !== null && request.customerId === selfId}
+                      onApprove={() => setPending({ kind: "approve", request })}
+                      onDecline={() => setPending({ kind: "decline", request })}
+                    />
+                  ))}
+                </div>
+              )}
+              {decided.length ? <DecidedList requests={decided} /> : null}
             </div>
-          )}
-          {decided.length ? <DecidedList requests={decided} /> : null}
-        </>
-      ) : held.length === 0 ? (
-        <Empty icon={SearchCheck} text={t("held.empty")} />
-      ) : (
-        <ul className="grid grid-cols-1 gap-2" aria-label={t("tabs.held", { count: held.length })}>
-          {held.map((invite) => (
-            <HeldRow key={invite.id} invite={invite} canManage={can("customers.manage")} onDecide={(next) => setPending({ kind: next, invite })} />
-          ))}
-        </ul>
-      )}
+          ) : held.length === 0 ? (
+            <Empty icon={verificationIcon} text={t("held.empty")} />
+          ) : (
+            <ul className="grid grid-cols-1 gap-2" aria-label={t("tabs.held", { count: held.length })}>
+              {held.map((invite) => (
+                <HeldRow key={invite.id} invite={invite} canManage={can("customers.manage")} onDecide={(next) => setPending({ kind: next, invite })} />
+              ))}
+            </ul>
+          )
+        }
+      </Tabs>
 
       {dialog && pending ? (
         <ConfirmDialog
@@ -424,14 +437,15 @@ export function ReferralsScreen() {
           onConfirm={confirm}
         >
           {pending.kind === "decline" ? (
-            <SelectField
+            <Select
+              size="auto"
               label={t("verifications.reason")}
               value={declineReason}
-              onValue={setDeclineReason}
+              onValueChange={setDeclineReason}
               options={DECLINE_REASONS.map((value) => ({ value, label: t.markup(`declineReasons.${value}`, { bdi: isolate }) }))}
             />
           ) : pending.kind === "qualified" || pending.kind === "revoked" ? (
-            <TextArea label={t("held.why")} value={why} onValue={setWhy} max={WHY_MAX} rows={2} />
+            <TextAreaInput label={t("held.why")} value={why} onValue={setWhy} max={WHY_MAX} rows={2} />
           ) : null}
         </ConfirmDialog>
       ) : null}

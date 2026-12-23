@@ -318,7 +318,7 @@ describe("the gallery form", () => {
     expect(button).not.toMatch(/\sdisabled=""/);
     const id = /aria-describedby="([^"]+)"/.exec(button)?.[1];
     expect(id).toBeTruthy();
-    expect(html).toContain(`<p id="${id ?? ""}" class="text-small font-regular text-fg-secondary">Die Galerie ist voll. Für mehr Fotos leg eine zweite Galerie an.</p>`);
+    expect(html).toContain(`<p id="${id ?? ""}" class="text-small text-fg-secondary">Die Galerie ist voll. Für mehr Fotos leg eine zweite Galerie an.</p>`);
     expect(html).toContain("50 von 50 Fotos");
   });
 

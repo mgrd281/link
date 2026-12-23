@@ -1,8 +1,8 @@
 "use client";
 
 import type { CreatorKind } from "@linkyo/blocks";
-import { Badge, Icon, Skeleton } from "@linkyo/ui";
-import { ArrowRight, AtSign, ChartNoAxesColumn, FolderKanban, Gift, HandHeart, ImagePlus, Palette, Plus, Scale, Send, TextQuote, X, type LucideIcon } from "lucide-react";
+import { addImageIcon, Badge, bioIcon, handleIcon, Icon, icons, legalIcon, Skeleton, thanksIcon } from "@linkyo/ui";
+import { type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { lazy, Suspense, useMemo, useState, type CSSProperties } from "react";
 
@@ -69,28 +69,28 @@ export function HomeScreen() {
   const isDone = homeTasksDone(doc, site);
   const steps: Record<HomeTaskKey, { icon: LucideIcon; run: () => void; hint?: string }> = {
     // Content first: a page without links has nothing to tap. What "3 things" suggests depends on the kind.
-    links: { icon: Plus, run: () => setAddOpen(true), hint: t(`checklist.linkHints.${linkHint(kind)}`) },
+    links: { icon: icons.add, run: () => setAddOpen(true), hint: t(`checklist.linkHints.${linkHint(kind)}`) },
     // Work first on a portfolio: the Add sheet offers a project from photos, a link or a blank form.
-    projects: { icon: FolderKanban, run: () => setAddOpen(true) },
+    projects: { icon: icons.portfolio, run: () => setAddOpen(true) },
     contact: {
-      icon: Send,
+      icon: icons.send,
       run: () => {
         // A page has one contact block, and it closes the page: a new one starts with the kind's closing line, at the end.
         const existing = doc.blocks.find((block) => block.type === "contact");
         edit(existing ? { mode: "edit", id: existing.id } : { mode: "create", block: startedBlock(blankBlock("contact", { artist: "", newsletter: "" }), kind, (key) => tPortfolio(key as "sentence")) });
       },
     },
-    photo: { icon: ImagePlus, run: () => setProfileOpen(true) },
-    bio: { icon: TextQuote, run: () => setProfileOpen(true) },
+    photo: { icon: addImageIcon, run: () => setProfileOpen(true) },
+    bio: { icon: bioIcon, run: () => setProfileOpen(true) },
     socials: {
-      icon: AtSign,
+      icon: handleIcon,
       run: () => {
         const existing = doc.blocks.find((block) => block.type === "socials");
         edit(existing ? { mode: "edit", id: existing.id } : { mode: "create", block: blankBlock("socials", { artist: name, newsletter: "" }), index: 0 });
       },
     },
-    look: { icon: Palette, run: () => router.push("/app/design") },
-    legal: { icon: Scale, run: () => router.push("/app/settings/legal") },
+    look: { icon: icons.design, run: () => router.push("/app/design") },
+    legal: { icon: legalIcon, run: () => router.push("/app/settings/legal") },
   };
   const tasks: HomeTask[] = homeTasks(site).map((key) => ({ key, done: isDone[key], ...steps[key] }));
   const { ready, complete, done, total } = homeProgress(doc, site);
@@ -110,7 +110,7 @@ export function HomeScreen() {
         <section aria-labelledby="prepared-title" className="relative grid gap-3 overflow-hidden rounded-lg bg-primary p-5 text-primary-fg [--color-focus:var(--color-primary-fg)]">
           <div className="flex items-start gap-3">
             <span className="grid size-control-md shrink-0 place-items-center rounded-full bg-primary-fg text-primary">
-              <Icon icon={HandHeart} size="md" />
+              <Icon icon={thanksIcon} size="md" />
             </span>
             <div className="grid min-w-0 flex-1 gap-1">
               <h2 id="prepared-title" className="text-body-lg font-semibold">
@@ -125,7 +125,7 @@ export function HomeScreen() {
               onClick={() => accountStore.updateSite((current) => ({ ...current, prepared: { at: current.prepared?.at ?? new Date().toISOString(), seen: true } }))}
               className="relative grid size-control-sm shrink-0 place-items-center rounded-full before:absolute before:inset-0 hover:bg-hover-inverse focus-visible:focus-ring pointer-coarse:before:-inset-2"
             >
-              <Icon icon={X} size="sm" />
+              <Icon icon={icons.close} size="sm" />
             </button>
           </div>
           <div className="flex flex-wrap gap-2 ps-12">
@@ -194,7 +194,7 @@ export function HomeScreen() {
           <KitDoor place="home" />
           {ready ? (
             <ListRow
-              icon={Gift}
+              icon={icons.invite}
               title={tInvite("title")}
               // The iPhone app names only the verification: it promises no paid plan (App Store 3.1.3(f)).
               subtitle={app ? tApp("inviteSubtitle", { count: REFERRAL_RULES.verificationAt }) : t("inviteSubtitle", { verify: REFERRAL_RULES.verificationAt, pro: REFERRAL_RULES.proForLifeAt })}
@@ -234,11 +234,11 @@ function WeekNotice({ title, body, more = false }: { title: string; body: string
     <Panel title={t("stats.title")} id={NAV_ANCHORS.homeWeek}>
       <div className="flex items-start gap-4">
         <span className="grid size-control-lg shrink-0 place-items-center rounded-full bg-selected text-selected-fg">
-          <Icon icon={ChartNoAxesColumn} size="md" />
+          <Icon icon={icons.analytics} size="md" />
         </span>
         <div className="grid min-w-0 gap-1">
           <p className="text-body font-semibold">{title}</p>
-          <p className="text-small font-regular text-fg-secondary">{body}</p>
+          <p className="text-small text-fg-secondary">{body}</p>
         </div>
       </div>
       {more ? <MoreLink /> : null}
@@ -255,7 +255,7 @@ function MoreLink() {
       className="relative inline-flex items-center gap-2 justify-self-start rounded-xs text-small font-semibold text-link before:absolute before:inset-x-0 before:-inset-y-3 pointer-fine:before:hidden transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring"
     >
       {t("stats.more")}
-      <Icon icon={ArrowRight} size="sm" />
+      <Icon icon={icons.forward} size="sm" />
     </Link>
   );
 }

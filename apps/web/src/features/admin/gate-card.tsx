@@ -1,6 +1,6 @@
 "use client";
 
-import { Icon, LogoSymbol } from "@linkyo/ui";
+import { Card, Icon, LogoSymbol } from "@linkyo/ui";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 export function GateCard({ icon, title, lead, id, children }: { icon: LucideIcon; title: string; lead: ReactNode; id?: string | undefined; children: ReactNode }) {
   return (
     <main className="grid min-h-dvh place-items-center bg-canvas px-4 py-10 text-fg">
-      <div className="grid w-full max-w-preview grid-cols-1 gap-6 rounded-xl border border-line bg-surface p-6 md:p-8">
+      <Card size="lg" className="grid w-full max-w-preview grid-cols-1 gap-6 md:p-8">
         <div className="flex items-center gap-3">
           <LogoSymbol className="size-control-lg" />
           <span className="grid size-control-lg place-items-center rounded-lg bg-selected text-selected-fg">
@@ -19,7 +19,7 @@ export function GateCard({ icon, title, lead, id, children }: { icon: LucideIcon
           </span>
         </div>
         <div className="grid grid-cols-1 gap-2">
-          <h1 className="text-h2 tracking-tight outline-none" {...(id ? { id, tabIndex: -1 } : {})}>
+          <h1 className="text-h2 outline-none" {...(id ? { id, tabIndex: -1 } : {})}>
             {title}
           </h1>
           <div className="text-body text-fg-secondary" {...(id ? { id: `${id}-lead` } : {})}>
@@ -27,7 +27,7 @@ export function GateCard({ icon, title, lead, id, children }: { icon: LucideIcon
           </div>
         </div>
         {children}
-      </div>
+      </Card>
     </main>
   );
 }

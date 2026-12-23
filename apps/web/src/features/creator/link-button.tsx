@@ -1,6 +1,5 @@
 import type { CreatorButtonStyle } from "@linkyo/tokens";
-import { cn, Icon } from "@linkyo/ui";
-import { ArrowUpRight, ChevronRight } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import type { ReactNode } from "react";
 
 /** Six themeable link styles (brand §7). Shapes come from `--creator-radius-button`. */
@@ -50,9 +49,9 @@ export function CreatorLink({ label, href, variant, leading, badge, className, e
         <span className="relative shrink-0 rounded-full bg-creator-accent px-2 py-0.5 text-caption text-creator-accent-fg">{badge}</span>
       ) : null}
       {variant === "minimal" ? (
-        <Icon icon={ArrowUpRight} size="sm" className="relative shrink-0" />
+        <Icon icon={icons.external} size="sm" className="relative shrink-0" />
       ) : leading ? (
-        <Icon icon={ChevronRight} size="sm" className="relative shrink-0 opacity-secondary" />
+        <Icon icon={icons.next} size="sm" className="relative shrink-0 opacity-secondary" />
       ) : null}
     </a>
   );

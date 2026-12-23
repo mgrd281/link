@@ -7,8 +7,9 @@ import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { SwitchRow, TextInput } from "../form";
+import { TextInput } from "../form";
 
+import { SwitchRow } from "../switch-row";
 import { useBookingsLive } from "./live";
 import type { OwnerLocale } from "./types";
 

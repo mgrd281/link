@@ -17,8 +17,7 @@ import {
 import { FEATURED_PROJECTS } from "@linkyo/blocks/rules";
 import { tokens } from "@linkyo/tokens";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
-import { cn, Icon } from "@linkyo/ui";
-import { ArrowRight, ArrowUpRight, ChevronDown, ChevronRight, Scale, Star } from "lucide-react";
+import { cn, Icon, icons, legalIcon, ratingIcon } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useId, type CSSProperties, type ReactNode } from "react";
 
@@ -163,7 +162,7 @@ export function ProjectsGroup({
         <details className={cn("group/more", full && "@work:max-w-creator")}>
           <summary className="inline-flex min-h-touch-target cursor-pointer list-none items-center gap-2 rounded-xs text-small font-semibold text-creator-accent-text transition-colors duration-micro hover:text-creator-fg focus-visible:focus-ring [&::-webkit-details-marker]:hidden">
             {t("portfolio.allProjects", { count: blocks.length })}
-            <Icon icon={ChevronDown} size="sm" className="transition-transform duration-standard ease-standard group-open/more:rotate-180 motion-reduce:transition-none" />
+            <Icon icon={icons.expand} size="sm" className="transition-transform duration-standard ease-standard group-open/more:rotate-180 motion-reduce:transition-none" />
           </summary>
           <ol start={rest[0]?.position} className="mt-2 border-t border-creator-line">
             {rest.map((entry) => (
@@ -502,8 +501,8 @@ function Shell({ entry, onOpen, className, label, children }: { entry: Entry; on
 /** The arrow that says where a card leads: on to the project's page, or out to its own link. */
 function TargetArrow({ target, className }: { target: CardTarget; className?: string }) {
   if (target.kind === "none") return null;
-  if (target.kind === "link") return <Icon icon={ArrowUpRight} size="sm" className={cn("shrink-0 text-creator-fg-muted", className)} />;
-  return <Icon icon={ArrowRight} size="sm" className={cn("shrink-0 text-creator-fg-muted", className)} />;
+  if (target.kind === "link") return <Icon icon={icons.external} size="sm" className={cn("shrink-0 text-creator-fg-muted", className)} />;
+  return <Icon icon={icons.forward} size="sm" className={cn("shrink-0 text-creator-fg-muted", className)} />;
 }
 
 /**
@@ -523,7 +522,7 @@ function Meta({ entry, locale, className }: { entry: Entry; locale: Profile["loc
   if (project.source?.stars !== undefined) {
     add(
       <span className="inline-flex items-center gap-1 align-bottom">
-        <Icon icon={Star} size="sm" />
+        <Icon icon={ratingIcon} size="sm" />
         <span aria-hidden className="font-semibold text-creator-fg">
           {f.compact(project.source.stars)}
         </span>
@@ -544,7 +543,7 @@ function Meta({ entry, locale, className }: { entry: Entry; locale: Profile["loc
   if (project.source?.license) {
     add(
       <span className="inline-flex items-center gap-1 align-bottom">
-        <Icon icon={Scale} size="sm" />
+        <Icon icon={legalIcon} size="sm" />
         <span className="sr-only">{t("portfolio.license", { license: project.source.license })}</span>
         <span aria-hidden>{project.source.license}</span>
       </span>,
@@ -890,7 +889,7 @@ function Row({ entry, compact, numbered, loud, wide, locale, onOpen }: { entry: 
           ) : target.kind === "link" ? (
             <TargetArrow target={target} className={cn("mt-1", wide && "@work:mt-0")} />
           ) : target.kind === "none" ? null : (
-            <Icon icon={ChevronRight} size="sm" className={cn("mt-1 shrink-0 text-creator-fg-muted", wide && "@work:mt-0")} />
+            <Icon icon={icons.next} size="sm" className={cn("mt-1 shrink-0 text-creator-fg-muted", wide && "@work:mt-0")} />
           )}
         </div>
       </Shell>

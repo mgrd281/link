@@ -12,6 +12,8 @@ export interface TextAreaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaE
   label: string;
   /** Visually hide the label (it stays available to screen readers). */
   hideLabel?: boolean | undefined;
+  /** The new text, as `Select`'s; `onChange` still gets the event. */
+  onValueChange?: ((value: string) => void) | undefined;
   hint?: ReactNode;
   /** Error message. Says what happened and how to fix it (brand §2). */
   error?: string | undefined;
@@ -38,7 +40,7 @@ export interface TextAreaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaE
  * follows the page, so the placeholder and the caret start on the page's side.
  */
 export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function TextArea(
-  { label, hideLabel = false, hint, error, live = false, count, mono = false, maxRows = MAX_ROWS, rows = 3, tone = "default", className, id, value, defaultValue, maxLength, disabled, ...props },
+  { label, hideLabel = false, hint, error, live = false, count, mono = false, maxRows = MAX_ROWS, rows = 3, tone = "default", className, id, value, defaultValue, maxLength, disabled, onChange, onValueChange, ...props },
   ref,
 ) {
   const autoId = useId();
@@ -78,6 +80,10 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
         defaultValue={defaultValue}
         maxLength={maxLength}
         disabled={disabled}
+        onChange={(event) => {
+          onChange?.(event);
+          onValueChange?.(event.target.value);
+        }}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
         dir={mono ? "ltr" : text ? "auto" : undefined}

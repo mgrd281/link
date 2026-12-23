@@ -2,16 +2,25 @@
 
 import type { Block, BlockType, Page } from "@linkyo/blocks";
 import { creatorTokens } from "@linkyo/tokens";
-import { Badge, Button, cn, Icon, IconButton, icons, Kbd, Logo, Menu, Switch, toast } from "@linkyo/ui";
-import { ArrowDown, ArrowUp, Copy, Eye, GripVertical, Plus, Share2, Sparkles, Trash2 } from "lucide-react";
+import { Badge, Button, cn, downIcon, Icon, IconButton, icons, Kbd, Logo, Menu, Switch, toast, upIcon } from "@linkyo/ui";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useMemo, type KeyboardEvent } from "react";
 
+import { blockIcon } from "@/features/directions/shared/block-icons";
 import { copyText } from "@/lib/clipboard";
 
 import { resolveMedia } from "../shared/media";
-import { blockIcon, AddTypeChips, CommandPalette, DropOverlay, SidebarNav, SortableBlocks, sampleClicks, useSortableRow, WorkspaceBadge } from "../editor/ui";
+import {
+  AddTypeChips,
+  CommandPalette,
+  DropOverlay,
+  SidebarNav,
+  SortableBlocks,
+  sampleClicks,
+  useSortableRow,
+  WorkspaceBadge,
+} from "../editor/ui";
 import { PreviewPane } from "../editor/preview-pane";
 import type { EditorDoc } from "../editor/state";
 import { thumbSizes, useDashboard } from "../editor/use-dashboard";
@@ -41,7 +50,7 @@ export function GalleryDashboard({ initial, profile, pageHref, now }: { initial:
         <SidebarNav />
         <div className="mt-auto grid gap-3 rounded-lg border border-line bg-surface p-4">
           <p className="text-small font-semibold">{t("plan")}</p>
-          <Button size="sm" icon={Sparkles} block>
+          <Button size="sm" icon={icons.ai} block>
             {t("upgrade")}
           </Button>
         </div>
@@ -59,11 +68,11 @@ export function GalleryDashboard({ initial, profile, pageHref, now }: { initial:
                 <span className="truncate font-mono">{url}</span>
               </p>
             </div>
-            <Button variant="ghost" icon={Eye} onClick={() => setPreviewOpen(true)} className="xl:hidden">
+            <Button variant="ghost" icon={icons.preview} onClick={() => setPreviewOpen(true)} className="xl:hidden">
               {t("openPreview")}
             </Button>
             <Button
-              icon={Share2}
+              icon={icons.share}
               onClick={() => {
                 void copyText(`https://${url}`);
                 toast({ title: t("copied"), tone: "success" });
@@ -71,14 +80,14 @@ export function GalleryDashboard({ initial, profile, pageHref, now }: { initial:
             >
               {t("share")}
             </Button>
-            <Button variant="primary" icon={Plus} trailing={<Kbd className="border-primary-fg bg-transparent text-primary-fg">N</Kbd>} onClick={focusAdd}>
+            <Button variant="primary" icon={icons.add} trailing={<Kbd className="border-primary-fg bg-transparent text-primary-fg">N</Kbd>} onClick={focusAdd}>
               {t("add")}
             </Button>
           </header>
 
           <section aria-label={t("addLabel")} className="grid gap-4 rounded-xl border border-line bg-surface p-5">
             <div className="flex items-center gap-3 rounded-lg border border-line-input bg-surface-elevated px-4 focus-within:border-focus focus-within:focus-field">
-              <Icon icon={Plus} size="md" className="text-fg-tertiary" />
+              <Icon icon={icons.add} size="md" className="text-fg-tertiary" />
               <label className="sr-only" htmlFor="gallery-add">
                 {t("addLabel")}
               </label>
@@ -227,7 +236,7 @@ function GalleryRow({
         aria-label={t("dragHandle", { title: label })}
         className="grid h-control-md w-6 shrink-0 cursor-grab touch-none place-items-center rounded-sm text-fg-tertiary opacity-0 transition-opacity duration-micro group-hover:opacity-100 focus-visible:opacity-100 focus-visible:focus-ring active:cursor-grabbing pointer-coarse:opacity-100"
       >
-        <Icon icon={GripVertical} size="sm" />
+        <Icon icon={icons.reorder} size="sm" />
       </button>
       <Thumb block={block} />
       <div className="grid min-w-0 flex-1 gap-0.5">
@@ -264,10 +273,10 @@ function GalleryRow({
       <Menu
         trigger={<IconButton icon={icons.more} label={t("moreFor", { title: label })} />}
         items={[
-          ...(first ? [] : [{ label: t("moveUp"), icon: ArrowUp, shortcut: "⌥↑", onSelect: () => onMove(-1) }]),
-          ...(last ? [] : [{ label: t("moveDown"), icon: ArrowDown, shortcut: "⌥↓", onSelect: () => onMove(1) }]),
-          { label: t("duplicate"), icon: Copy, onSelect: onDuplicate },
-          { label: t("delete"), icon: Trash2, destructive: true, onSelect: onRemove },
+          ...(first ? [] : [{ label: t("moveUp"), icon: upIcon, shortcut: "⌥↑", onSelect: () => onMove(-1) }]),
+          ...(last ? [] : [{ label: t("moveDown"), icon: downIcon, shortcut: "⌥↓", onSelect: () => onMove(1) }]),
+          { label: t("duplicate"), icon: icons.copy, onSelect: onDuplicate },
+          { label: t("delete"), icon: icons.delete, destructive: true, onSelect: onRemove },
         ]}
       />
     </li>

@@ -2,8 +2,20 @@
 
 import { creatorTokens, tokens, type CreatorButtonShape, type CreatorButtonStyle, type CreatorTemplateId } from "@linkyo/tokens";
 import { BUTTON_SHAPES, BUTTON_STYLES, PAIRING_IDS, resolveCreatorTheme, type CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { Button, cn, Icon, Segmented, Tabs, toast } from "@linkyo/ui";
-import { Check, Moon, PaintBucket, RotateCcw, Sun, SwatchBook } from "lucide-react";
+import {
+  Button,
+  cn,
+  customColorIcon,
+  Icon,
+  icons,
+  Segmented,
+  startOverIcon,
+  Tabs,
+  themeDarkIcon,
+  themeLightIcon,
+  toast,
+  vividIcon,
+} from "@linkyo/ui";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { startTransition, useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
@@ -46,7 +58,7 @@ function Swatch({ name, hex, checked, label, onChange }: { name: string; hex: st
       >
         {checked ? (
           <span className="grid size-5 place-items-center rounded-full bg-surface-elevated text-fg">
-            <Icon icon={Check} size="sm" />
+            <Icon icon={icons.confirm} size="sm" />
           </span>
         ) : null}
       </span>
@@ -68,7 +80,7 @@ function Choice({ name, checked, onChange, children, label }: { name: string; ch
       {children}
       <span className="flex items-center justify-between gap-2 px-1 text-small font-medium">
         {label}
-        {checked ? <Icon icon={Check} size="sm" className="text-link" /> : null}
+        {checked ? <Icon icon={icons.confirm} size="sm" className="text-link" /> : null}
       </span>
     </label>
   );
@@ -166,7 +178,7 @@ export function DesignScreen() {
               accent && !named ? "border-focus bg-selected text-selected-fg" : "border-line-strong hover:bg-hover",
             )}
           >
-            <Icon icon={SwatchBook} size="sm" />
+            <Icon icon={customColorIcon} size="sm" />
             {t("custom")}
             <input
               type="color"
@@ -179,14 +191,14 @@ export function DesignScreen() {
         </div>
         {/* The line keeps its height whether or not the reset is offered, so nothing below jumps. */}
         <div className="flex min-h-control-sm flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <p className="text-small font-regular text-fg-secondary">{t("colorSelected", { name: colorName })}</p>
+          <p className="text-small text-fg-secondary">{t("colorSelected", { name: colorName })}</p>
           {theme.accent ? (
-            <Button size="sm" variant="ghost" icon={RotateCcw} onClick={templateColor}>
+            <Button size="sm" variant="ghost" icon={startOverIcon} onClick={templateColor}>
               {t("reset")}
             </Button>
           ) : null}
         </div>
-        <p className="text-small font-regular text-fg-secondary">{t("colorHint")}</p>
+        <p className="text-small text-fg-secondary">{t("colorHint")}</p>
       </fieldset>
       <div className="grid min-w-0 grid-cols-1 gap-3">
         <h3 className="text-small font-semibold">{t("background")}</h3>
@@ -197,13 +209,13 @@ export function DesignScreen() {
           onValueChange={(value) => setTheme({ mode: value })}
           className="w-full *:flex-1 pointer-coarse:h-control-lg sm:w-auto sm:justify-self-start sm:*:flex-none"
           options={[
-            { value: "light", label: t("modes.light"), icon: Sun },
-            { value: "dark", label: t("modes.dark"), icon: Moon },
+            { value: "light", label: t("modes.light"), icon: themeLightIcon },
+            { value: "dark", label: t("modes.dark"), icon: themeDarkIcon },
             // Not the palette: that is the Design tab's own icon.
-            { value: "vivid", label: t("modes.vivid"), icon: PaintBucket },
+            { value: "vivid", label: t("modes.vivid"), icon: vividIcon },
           ]}
         />
-        <p className="text-small font-regular text-fg-secondary">{t(`modeHints.${mode}`)}</p>
+        <p className="text-small text-fg-secondary">{t(`modeHints.${mode}`)}</p>
       </div>
     </div>
   );
@@ -236,7 +248,7 @@ export function DesignScreen() {
         {BUTTON_STYLES.map((style: CreatorButtonStyle) => (
           <Choice key={style} name={`${id}-style`} checked={resolved.buttonStyle === style} onChange={() => setTheme({ buttonStyle: style })} label={t(`styles.${style}`)}>
             <span aria-hidden style={themeStyle(resolved)} className="grid h-16 place-items-center rounded-md bg-creator-bg px-3">
-              <span className={cn("grid h-control-sm w-full place-items-center rounded-creator-button font-creator-body text-caption font-medium", linkStyleClasses[style])}>{t("sampleButton")}</span>
+              <span className={cn("grid h-control-sm w-full place-items-center rounded-creator-button font-creator-body text-caption", linkStyleClasses[style])}>{t("sampleButton")}</span>
             </span>
           </Choice>
         ))}
@@ -309,7 +321,7 @@ export function DesignScreen() {
           <div className="border-t border-line pt-4">
             <Button
               variant="ghost"
-              icon={RotateCcw}
+              icon={startOverIcon}
               onClick={() => {
                 const before = doc;
                 dispatch({ type: "theme", theme: { template: theme.template, ...kept } });

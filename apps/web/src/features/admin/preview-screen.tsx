@@ -1,8 +1,7 @@
 "use client";
 
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { Button, Icon } from "@linkyo/ui";
-import { ArrowLeft } from "lucide-react";
+import { Button, Icon, icons } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo } from "react";
 
@@ -37,7 +36,7 @@ export function TeamPreviewScreen({ slug, lang }: { slug: string; lang: string |
           <span className="text-small font-medium">{t("badge")}</span>
           <Button asChild variant="primary" className="rounded-full">
             <Link href={`/admin/creators/${slug}`}>
-              <Icon icon={ArrowLeft} size="sm" />
+              <Icon icon={icons.back} size="sm" />
               {t("back")}
             </Link>
           </Button>

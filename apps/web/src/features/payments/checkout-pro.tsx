@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, Icon } from "@linkyo/ui";
-import { ArrowRight, BadgeCheck } from "lucide-react";
+import { Button, Icon, icons } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
@@ -76,20 +75,20 @@ export function CheckoutPro() {
       {state === "alreadyPro" ? (
         <div className="grid gap-4">
           <span aria-hidden className="grid size-control-xl place-items-center rounded-full bg-tinted text-tinted-fg">
-            <Icon icon={BadgeCheck} size="lg" />
+            <Icon icon={icons.verified} size="lg" />
           </span>
-          <h1 className="text-h1 tracking-tight text-balance">{t("alreadyPro.title")}</h1>
+          <h1 className="text-h1 text-balance">{t("alreadyPro.title")}</h1>
           <p className="text-body-lg text-pretty text-fg-secondary">{t("alreadyPro.body")}</p>
           <Button asChild variant="primary" size="cta" className="group justify-self-start">
             <Link href="/app">
               {t("alreadyPro.cta")}
-              <Icon icon={ArrowRight} size="md" />
+              <Icon icon={icons.forward} size="md" />
             </Link>
           </Button>
         </div>
       ) : (
         <>
-          <h1 className="text-h1 tracking-tight text-balance">{t("title")}</h1>
+          <h1 className="text-h1 text-balance">{t("title")}</h1>
           {snapshot.status === "loading" || (signedIn && state === "opening") ? (
             <CheckoutSkeleton />
           ) : !signedIn ? (

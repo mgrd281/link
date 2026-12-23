@@ -164,7 +164,7 @@ describe("TextArea", () => {
 
   it("counts near the limit only, hidden from screen readers, and says the limit in words once it is reached", () => {
     expect(area("kurz")).not.toContain("4/20");
-    expect(area("x".repeat(16))).toMatch(/<span aria-hidden="true"><span[^>]*>16\/20<\/span><\/span>/);
+    expect(area("x".repeat(16))).toMatch(/<span aria-hidden="true" class="flex"><span[^>]*>16\/20<\/span><\/span>/);
     expect(area("x".repeat(16))).not.toContain("Limit erreicht");
     expect(area("x".repeat(20))).toContain('<span class="sr-only">Limit erreicht</span>');
     expect(area("ab", { count: { limitLabel: "Limit erreicht", always: true } })).toContain("2/20");
@@ -315,6 +315,20 @@ describe("Card v3", () => {
     expect(creator).toContain("focus-visible:focus-ring");
   });
 
+  it("stands apart by a frame, a step in the fill, or a dashed frame, and never by two of them (D2.3)", () => {
+    const muted = renderToStaticMarkup(<Card tone="muted" />);
+    expect(muted).toContain("border-0 bg-canvas-muted");
+    expect(renderToStaticMarkup(<Card tone="elevated" />)).toContain("border-line bg-surface-elevated");
+    expect(renderToStaticMarkup(<Card tone="empty" />)).toContain("border-dashed border-line-strong");
+    expect(renderToStaticMarkup(<Card tone="empty" />)).not.toMatch(/\bbg-/);
+    for (const tone of ["surface", "elevated", "muted", "empty"] as const) expect(renderToStaticMarkup(<Card tone={tone} size="lg" />), tone).toMatch(/\brounded-panel p-6|p-6 rounded-panel\b/);
+  });
+
+  it("keeps its element's meaning: a list, a section with its heading", () => {
+    expect(renderToStaticMarkup(<Card as="ul" size="none" aria-label="Orte" />)).toMatch(/^<ul class="[^"]*" aria-label="Orte"><\/ul>$/);
+    expect(renderToStaticMarkup(<Card as="section" aria-labelledby="x" className="lg:p-6" />)).toMatch(/^<section class="[^"]*\bp-5 lg:p-6" aria-labelledby="x">/);
+  });
+
   it("can be one link, with the card's look (no control inside a card)", () => {
     const html = renderToStaticMarkup(
       <Card asChild interactive>
@@ -365,6 +379,36 @@ describe("RadioCard (promoted from the console's report decision)", () => {
     expect(html).toContain("text-creator-fg-muted");
     expect(html).toMatch(/<input[^>]*disabled=""/);
     expect(card({ unavailableLabel: "ausgebucht" })).toContain("ausgebucht");
+  });
+});
+
+describe("What D2.3 added to the pieces", () => {
+  const strip = (props: Partial<Parameters<typeof Tabs<"a" | "b">>[0]> = {}) =>
+    renderToStaticMarkup(
+      <Tabs label="Meldungen" value="a" onValueChange={() => undefined} tabs={[{ value: "a", label: "Offen", count: 1200 }, { value: "b", label: "Entschieden" }]} {...props}>
+        {(value) => value}
+      </Tabs>,
+    );
+
+  it("Tabs: a count after the label, and a strip that scrolls inside itself instead of sharing the width out", () => {
+    expect(strip()).toMatch(/Offen<span class="[^"]*tabular-nums[^"]*">1200<\/span>/);
+    expect(strip({ formatCount: (value) => new Intl.NumberFormat("de").format(value) })).toContain(">1.200</span>");
+    expect(strip()).toContain("flex-1");
+    const scrolls = strip({ scroll: true });
+    expect(scrolls).toContain("overflow-x-auto");
+    expect(scrolls).toContain("shrink-0");
+    expect(scrolls).not.toContain("flex-1");
+  });
+
+  it("EmptyState: a screen's first step is a size up, in the chosen tile", () => {
+    const html = renderToStaticMarkup(<EmptyState size="lg" framed icon={CalendarClock} title="Leer" headingLevel={2} />);
+    expect(html).toContain("size-control-xl bg-selected text-selected-fg");
+    expect(html).toMatch(/<h2 class="text-title text-fg">Leer<\/h2>/);
+  });
+
+  it("Select and TextField keep 16 px text on every screen in the size of a form (auto): no zoom on a phone, no jump on a laptop", () => {
+    const html = renderToStaticMarkup(<Select size="auto" label="Land" value="a" onValueChange={() => undefined} options={[{ value: "a", label: "A" }]} />);
+    expect(html).not.toContain("pointer-fine:text-small");
   });
 });
 

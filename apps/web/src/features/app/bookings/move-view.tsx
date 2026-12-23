@@ -9,7 +9,7 @@ import { groupSlots, slotEngine, type AvailabilityRows, type Slot } from "@/feat
 import { weekOf, weekStart } from "@/features/bookings/week";
 import { addDays, dayIn, formatterIn, offsetMinutes, wallToInstant, type Day } from "@/lib/time/zoned";
 
-import { SwitchRow } from "../form";
+import { SwitchRow } from "../switch-row";
 
 import { useBookings } from "./context";
 import type { BookingDetail, OwnerWarning } from "./types";

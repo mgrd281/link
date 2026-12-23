@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Icon, IconButton, icons, TextField, TooltipProvider } from "@linkyo/ui";
+import { Button, Card, Icon, IconButton, icons, TextField, TooltipProvider } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 
@@ -110,9 +110,11 @@ export function HelpCenter({
         </div>
 
         {searching && matches.length === 0 ? (
-          <div
+          <Card
+            tone="muted"
+            size="lg"
             data-help-empty
-            className="bg-canvas-muted grid max-w-prose justify-items-start gap-3 rounded-xl p-6 md:p-8"
+            className="grid max-w-prose justify-items-start gap-3 md:p-8"
           >
             <span
               aria-hidden
@@ -137,7 +139,7 @@ export function HelpCenter({
                 {t("contact")}
               </Link>
             </div>
-          </div>
+          </Card>
         ) : null}
 
         {groups.map((group) => {
@@ -155,12 +157,12 @@ export function HelpCenter({
               <ul className="grid gap-3">
                 {inGroup.map((article) => (
                   <li key={article.slug}>
-                    <details
+                    <Card asChild size="none" className="group scroll-mt-24 rounded-panel">
+                      <details
                       id={article.slug}
                       data-help-article={article.slug}
                       open={searching || target === article.slug ? true : undefined}
-                      className="group border-line bg-surface scroll-mt-24 rounded-xl border"
-                    >
+                      >
                       {/* A summary holds headings and phrasing only: the title and its short answer are its
                         own children, set in a grid with the glyph beside both. */}
                       <summary className="duration-micro hover:bg-hover focus-visible:focus-ring active:bg-pressed grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 rounded-xl p-5 transition-colors outline-none md:p-6 [&::-webkit-details-marker]:hidden">
@@ -197,6 +199,7 @@ export function HelpCenter({
                         ) : null}
                       </div>
                     </details>
+                    </Card>
                   </li>
                 ))}
               </ul>

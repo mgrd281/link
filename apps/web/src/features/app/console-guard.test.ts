@@ -46,8 +46,8 @@ const RENDERER_EXCEPTIONS = new Set([
   "features/directions/shared/dock-island.tsx",
 ]);
 const RENDERER_FORBIDDEN = ["bg-primary", "text-link", "bg-selected", "bg-tinted", "bg-canvas-muted"];
-/** Rule 6: what the media kit's renderer may take from @linkyo/ui (helpers, no components). */
-const MEDIA_KIT_UI = new Set(["cn", "Icon"]);
+/** Rule 6: what the media kit's renderer may take from @linkyo/ui: helpers and glyphs by meaning, no components. */
+const MEDIA_KIT_UI = { has: (name: string) => ["cn", "Icon", "icons"].includes(name) || /^[a-z]\w*Icon$/.test(name) };
 
 // ---------------------------------------------------------------------------------------------
 // Reading the code
@@ -211,7 +211,7 @@ function uiComponents(source: Source): string[] {
     const bindings = node.importClause?.namedBindings;
     const names = bindings && ts.isNamedImports(bindings) ? bindings.elements.map((element) => (element.propertyName ?? element.name).text) : ["*"];
     for (const name of names) {
-      if (!MEDIA_KIT_UI.has(name)) found.push(`${source.file}:${lineOf(source, node)}  "${name}" from @linkyo/ui: the media kit is drawn with creator classes (cn and Icon only)`);
+      if (!MEDIA_KIT_UI.has(name)) found.push(`${source.file}:${lineOf(source, node)}  "${name}" from @linkyo/ui: the media kit is drawn with creator classes (cn, Icon and glyphs only)`);
     }
   });
   return found;
@@ -251,7 +251,7 @@ describe("the guards themselves catch what they guard", () => {
   it("flags a Linkyo component in the media kit's renderer, and not its helpers", () => {
     const kit = parse(
       `${MEDIA_KIT}/sample.tsx`,
-      ['import { Button, cn, Icon, Switch as Toggle } from "@linkyo/ui";', 'import * as ui from "@linkyo/ui";', 'import { cx } from "../directions/shared/cx";'].join("\n"),
+      ['import { Button, cn, Icon, icons, languageIcon, Switch as Toggle } from "@linkyo/ui";', 'import * as ui from "@linkyo/ui";', 'import { cx } from "../directions/shared/cx";'].join("\n"),
     );
     expect(uiComponents(kit).map((line) => /"([^"]+)"/.exec(line)?.[1])).toEqual(["Button", "Switch", "*"]);
   });
@@ -307,7 +307,7 @@ describe("console guard (ADR 0062)", () => {
     expect(renderer.flatMap(rendererAppRoles)).toEqual([]);
   });
 
-  it("6. the media kit's renderer takes only cn and Icon from @linkyo/ui", () => {
+  it("6. the media kit's renderer takes only cn, Icon and glyphs from @linkyo/ui", () => {
     expect(renderer.filter((source) => source.file.startsWith(`${MEDIA_KIT}/`)).flatMap(uiComponents)).toEqual([]);
   });
 });

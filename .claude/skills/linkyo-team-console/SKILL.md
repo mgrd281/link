@@ -141,7 +141,7 @@ without name, e-mail, city and notes).
 ## The activity log
 
 - Every team function writes `audit(action, target_id, target, details)`. A new action also needs:
-  `ActivityEvent["action"]` in `types.ts`, an icon in `activity-screen.tsx` (`ICONS`), a sentence
+  `ActivityEvent["action"]` in `types.ts`, an icon in `activity-icons.ts` (`ACTIVITY_ICONS`), a sentence
   `admin.activity.actions.<action_with_underscore>` and, for customer actions, `admin.customer.historyLine.*`, in de,
   en and ar. An unknown action renders as its raw name (never a crash), but ship the sentence with it.
 - A money action is logged **after** Stripe did it and it is on record, never before: the log says what happened.
@@ -221,6 +221,9 @@ of it; reach for it before writing a one-off (`console-controls.test.ts` fails o
   catches it).
 - **Segments never wrap**: `Segmented` with `count` for the numbers ("Alle 14"), never "Alle · 14" in the label; panes
   that belong together are segments (Security: Alle, Fehlgeschlagen, Auffällig, Gesperrt).
+- **What switches the whole content below it is the kit's `Tabs`** (one customer, orders, reports, referrals, a prepared
+  page), so a screen reader hears tabs with their panels; what filters a list stays a `Segmented`. `scroll` where the
+  words may not fit 320 px in shares of one width.
 - **The editor's header**: who and the status on the first row, the tabs on a row of their own below `md`.
 - **"View as" is in the account menu** (a radio group under the account's name), on phones and laptops alike; the
   warning strip under the header says which role is in view.

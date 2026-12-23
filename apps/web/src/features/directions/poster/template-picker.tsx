@@ -3,8 +3,7 @@
 import type { Page } from "@linkyo/blocks";
 import { creatorTokens, type CreatorTemplateId } from "@linkyo/tokens";
 import { orderTemplates, resolveCreatorTheme, TEMPLATE_IDS, templatesFor } from "@linkyo/tokens/creator";
-import { cn, Icon, Segmented } from "@linkyo/ui";
-import { Check } from "lucide-react";
+import { cn, Icon, icons, Segmented } from "@linkyo/ui";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -127,7 +126,7 @@ export function TemplatePicker({
                   )}
                   {selected ? (
                     <span className="absolute end-2 top-2 grid size-6 place-items-center rounded-full bg-primary text-primary-fg">
-                      <Icon icon={Check} size="sm" />
+                      <Icon icon={icons.confirm} size="sm" />
                     </span>
                   ) : null}
                 </span>

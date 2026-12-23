@@ -3,8 +3,7 @@
 import type { Block, BlockOf } from "@linkyo/blocks";
 import { isBlankShow, withoutBlankShows } from "@linkyo/blocks/event-feeds";
 import { upcomingShows } from "@linkyo/blocks/events";
-import { Button, ConfirmDialog, Sheet, toast } from "@linkyo/ui";
-import { Trash2 } from "lucide-react";
+import { Button, ConfirmDialog, icons, Sheet, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -167,7 +166,7 @@ function EditForm({ source, creating, index, onDone }: { source: Block; creating
         footer={
           <>
             {!creating ? (
-              <Button variant="destructive" icon={Trash2} className="me-auto" onClick={remove}>
+              <Button variant="destructive" icon={icons.delete} className="me-auto" onClick={remove}>
                 {t("delete")}
               </Button>
             ) : null}

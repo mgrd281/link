@@ -1,8 +1,7 @@
 "use client";
 
 import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { Button, Sheet } from "@linkyo/ui";
-import { Download, Share } from "lucide-react";
+import { Button, icons, Sheet } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useMemo, useRef, type ReactNode } from "react";
 import { encode } from "uqr";
@@ -162,14 +161,14 @@ export function QrSheet({ open, onOpenChange, canShare, target }: { open: boolea
         // Phones: one full-width button per line, the vector file (for print) on top.
         <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center">
           {canShare ? (
-            <Button variant="ghost" icon={Share} onClick={() => void sharePng()}>
+            <Button variant="ghost" icon={icons.share} onClick={() => void sharePng()}>
               {t("share")}
             </Button>
           ) : null}
-          <Button variant="tinted" icon={Download} onClick={download}>
+          <Button variant="tinted" icon={icons.download} onClick={download}>
             {t("download")}
           </Button>
-          <Button variant="primary" icon={Download} onClick={downloadSvg}>
+          <Button variant="primary" icon={icons.download} onClick={downloadSvg}>
             {t.rich("downloadSvg", bdi)}
           </Button>
         </div>

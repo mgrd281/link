@@ -1,8 +1,7 @@
 "use client";
 
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { Button, cn, Icon, IconButton } from "@linkyo/ui";
-import { Eye, Smartphone, X } from "lucide-react";
+import { Button, cn, Icon, IconButton, icons, mobileIcon } from "@linkyo/ui";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { Dialog } from "radix-ui";
@@ -216,7 +215,7 @@ export function PreviewColumn({ label, openHref, children }: { label: string; op
         >
           {t("open")}
           {/* The page opens inside the dashboard: an eye, not the "leave the app" arrow. */}
-          <Icon icon={Eye} size="sm" />
+          <Icon icon={icons.preview} size="sm" />
         </Link>
       </div>
       {children}
@@ -263,7 +262,7 @@ export function PlainPreviewAside() {
         <p className="text-small font-medium">{label}</p>
         <Link href={previewHref} className="inline-flex h-control-sm items-center gap-2 rounded-sm px-2 text-small font-medium text-link hover:bg-hover focus-visible:focus-ring">
           {t("open")}
-          <Icon icon={Eye} size="sm" />
+          <Icon icon={icons.preview} size="sm" />
         </Link>
       </div>
       <PhonePreview hint className="min-h-0 flex-1" />
@@ -284,11 +283,11 @@ export function PreviewButton({ className, label, title, children }: { className
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
         {label === "full" ? (
-          <Button icon={Smartphone} className={className}>
+          <Button icon={mobileIcon} className={className}>
             {t("show")}
           </Button>
         ) : (
-          <IconButton icon={Smartphone} label={t("show")} className={className} />
+          <IconButton icon={mobileIcon} label={t("show")} className={className} />
         )}
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -307,7 +306,7 @@ export function PreviewButton({ className, label, title, children }: { className
           <div className="mx-auto flex w-full max-w-preview items-center justify-between gap-2">
             <Dialog.Title className="rounded-full border border-line bg-surface-elevated px-3 py-1 text-small font-medium text-fg">{title ?? shownLabel}</Dialog.Title>
             <Dialog.Close asChild>
-              <IconButton icon={X} label={t("close")} variant="secondary" />
+              <IconButton icon={icons.close} label={t("close")} variant="secondary" />
             </Dialog.Close>
           </div>
           {/* The page's renderer (and the media kit's) is a lazy chunk. Its first load waits here, inside the dialog:

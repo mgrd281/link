@@ -2,6 +2,11 @@
 
 **Status.** Accepted (Stage 2, WP2.3, 2026-11-24). The choice of faces is a lead decision, cheap to
 reverse: every face is one token and one `localFont` call; the founder may override it.
+**Replaced in part by [0127](0127-design-system-v3.md):** §3's separate Plex declarations and its two weights per family
+on product pages (Plex is declared once, 400 to 700, and comes first in the stack on Arabic pages); §4's alias ban as a
+warning (it is an error, and screens take their glyphs from the kit by meaning, never from `lucide-react` by name);
+§5's `MEDIA_TRANSPORT` set (the rule behind it holds); §6's list of kit parts (the kit of 0127 D2.2 stands on it). Everything else here still holds: the companion per pairing, the Arabic-only `unicode-range`,
+one glyph per meaning, the strokes and the mirroring, and the button shapes.
 
 **Context.** Three findings of the November audit (plan.md §2.5, §2.7, §2.4):
 

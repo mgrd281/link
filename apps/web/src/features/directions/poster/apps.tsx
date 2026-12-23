@@ -1,6 +1,5 @@
 import { hasImage, type BlockOf } from "@linkyo/blocks";
-import { cn, Icon } from "@linkyo/ui";
-import { ArrowUpRight, Scale, Star } from "lucide-react";
+import { cn, Icon, icons, legalIcon, ratingIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 
 import { CopyButton } from "../shared/copy-button";
@@ -35,7 +34,7 @@ function AppFacts({ block, pricing = true, wrap = false }: { block: BlockOf<"app
     <p className={cn("flex min-w-0 items-center text-caption text-creator-fg-muted", wrap ? "flex-wrap gap-x-3 gap-y-1" : "gap-1")}>
       {rating ? (
         <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-creator-fg">
-          <Icon icon={Star} size="sm" className="fill-current text-creator-accent-text" />
+          <Icon icon={ratingIcon} size="sm" className="fill-current text-creator-accent-text" />
           <span aria-hidden>{rating}</span>
           <span className="sr-only">{t("rating", { rating: rating })}</span>
         </span>
@@ -183,7 +182,7 @@ export function RepoCard({ block, surface, heading: Heading }: { block: BlockOf<
         <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-creator-fg-muted">
           {block.stars !== undefined ? (
             <li className="inline-flex items-center gap-1">
-              <Icon icon={Star} size="sm" />
+              <Icon icon={ratingIcon} size="sm" />
               <span aria-hidden className="font-semibold text-creator-fg">
                 {f.compact(block.stars)}
               </span>
@@ -198,7 +197,7 @@ export function RepoCard({ block, surface, heading: Heading }: { block: BlockOf<
           ) : null}
           {block.license ? (
             <li className="inline-flex items-center gap-1">
-              <Icon icon={Scale} size="sm" />
+              <Icon icon={legalIcon} size="sm" />
               {block.license}
             </li>
           ) : null}
@@ -229,7 +228,7 @@ export function RepoCard({ block, surface, heading: Heading }: { block: BlockOf<
       >
         <PlatformGlyph platform="github" size="sm" />
         {t("viewOnGithub")}
-        <Icon icon={ArrowUpRight} size="sm" className="transition-transform duration-micro group-hover:translate-x-0.5 group-hover:-translate-y-0.5 rtl:group-hover:-translate-x-0.5" />
+        <Icon icon={icons.external} size="sm" className="transition-transform duration-micro group-hover:translate-x-0.5 group-hover:-translate-y-0.5 rtl:group-hover:-translate-x-0.5" />
       </a>
     </article>
   );

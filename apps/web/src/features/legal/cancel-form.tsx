@@ -1,13 +1,11 @@
 "use client";
 
-import { Button, cn, TextField } from "@linkyo/ui";
-import { Printer } from "lucide-react";
+import { Button, cn, printIcon, TextArea, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { z } from "zod";
 
 import { useAccount } from "@/features/account/store";
-import { TextArea } from "@/features/app/form";
 import { calendarDay, clockTime, shortDate, type EmailLocale } from "@/features/email/templates/render";
 
 const isEmail = (value: string) => z.email().safeParse(value.trim()).success;
@@ -46,6 +44,8 @@ function Choice({ name, value, checked, onChange, children }: { name: string; va
  */
 export function CancelForm() {
   const t = useTranslations("legal");
+  // The words at the limit; every page of the website carries them (client-messages.ts, SITE).
+  const tForm = useTranslations("app.form");
   const locale = useLocale() as EmailLocale;
   const snapshot = useAccount();
   const [kind, setKind] = useState<Kind>("ordinary");
@@ -136,7 +136,7 @@ export function CancelForm() {
         </p>
         <p className="text-body text-pretty">{done.mailed ? t("cancel.doneMailed", { email: done.confirmationEmail }) : t("cancel.doneHeld")}</p>
         <p className="text-body text-pretty text-fg-secondary">{t("cancel.doneSave")}</p>
-        <Button type="button" variant="secondary" size="lg" icon={Printer} className="justify-self-start print:hidden" onClick={() => window.print()}>
+        <Button type="button" variant="secondary" size="lg" icon={printIcon} className="justify-self-start print:hidden" onClick={() => window.print()}>
           {t("print")}
         </Button>
       </div>
@@ -155,7 +155,7 @@ export function CancelForm() {
         </Choice>
       </fieldset>
       {kind === "extraordinary" ? (
-        <TextArea name="cancel-reason" label={t("cancel.reason")} value={reason} onValue={setReason} max={2000} rows={3} error={errors.reason} />
+        <TextArea name="cancel-reason" label={t("cancel.reason")} value={reason} onValueChange={setReason} maxLength={2000} rows={3} error={errors.reason} live count={{ limitLabel: tForm("limit") }} />
       ) : null}
       <TextField id="cancel-name" label={t("cancel.name")} value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" maxLength={120} size="auto" error={errors.name} live />
       <TextField

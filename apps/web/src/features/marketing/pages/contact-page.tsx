@@ -1,4 +1,4 @@
-import { cn, Icon, icons } from "@linkyo/ui";
+import { Card, cn, Icon, icons } from "@linkyo/ui";
 import type { LucideIcon } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -9,15 +9,15 @@ import { Link } from "@/i18n/navigation";
 import { SitePage, standaloneLink } from "./site-page";
 import { bdi } from "./text";
 
-function Card({ icon, title, children, className }: { icon: LucideIcon; title: string; children: ReactNode; className?: string }) {
+function ContactCard({ icon, title, children, className }: { icon: LucideIcon; title: string; children: ReactNode; className?: string }) {
   return (
-    <article className={cn("grid content-start justify-items-start gap-3 rounded-xl bg-canvas-muted p-6 md:p-8", className)}>
+    <Card as="article" tone="muted" size="lg" className={cn("grid content-start justify-items-start gap-3 md:p-8", className)}>
       <span aria-hidden className="grid size-control-md place-items-center rounded-full bg-tinted text-tinted-fg">
         <Icon icon={icon} size="md" />
       </span>
       <h2 className="text-h3 text-balance">{title}</h2>
       {children}
-    </article>
+    </Card>
   );
 }
 
@@ -36,7 +36,7 @@ export async function ContactPage({ locale }: { locale: string }) {
   return (
     <SitePage icon={icons.email} eyebrow={t("eyebrow")} title={t("title")} lead={t("lead")}>
       <div className="mx-auto grid w-full max-w-content gap-4 px-5 md:grid-cols-2 md:px-10">
-        <article className="grid content-start justify-items-start gap-3 rounded-xl border border-line bg-surface-elevated p-6 md:col-span-2 md:p-10">
+        <Card as="article" tone="elevated" size="lg" className="grid content-start justify-items-start gap-3 md:col-span-2 md:p-10">
           <h2 className="text-h3">{t("email.title")}</h2>
           <p className="text-body text-pretty text-fg-secondary">{t.rich("email.lead", { bdi })}</p>
           {email ? (
@@ -48,31 +48,31 @@ export async function ContactPage({ locale }: { locale: string }) {
           ) : (
             <p className="text-body text-fg-secondary">{t("email.missing")}</p>
           )}
-        </article>
-        <Card icon={icons.help} title={t("help.title")}>
+        </Card>
+        <ContactCard icon={icons.help} title={t("help.title")}>
           <p className="text-body text-pretty text-fg-secondary">{t("help.body")}</p>
           <Link href="/hilfe" className={standaloneLink}>
             {t("help.action")}
             <Icon icon={icons.next} size="sm" />
           </Link>
-        </Card>
+        </ContactCard>
         {legalLinksVisible ? (
-          <Card icon={icons.warning} title={t("report.title")}>
+          <ContactCard icon={icons.warning} title={t("report.title")}>
             <p className="text-body text-pretty text-fg-secondary">{t("report.body")}</p>
             <a href={`/${locale}/melden`} className={standaloneLink}>
               {t("report.action")}
               <Icon icon={icons.next} size="sm" />
             </a>
-          </Card>
+          </ContactCard>
         ) : null}
         {legalLinksVisible ? (
-          <Card icon={icons.document} title={t("imprint.title")} className="md:col-span-2">
+          <ContactCard icon={icons.document} title={t("imprint.title")} className="md:col-span-2">
             <p className="max-w-prose text-body text-pretty text-fg-secondary">{t.rich("imprint.body", { bdi })}</p>
             <a href={`/${locale}/impressum`} className={standaloneLink}>
               {common("imprint")}
               <Icon icon={icons.next} size="sm" />
             </a>
-          </Card>
+          </ContactCard>
         ) : null}
       </div>
     </SitePage>

@@ -2,8 +2,7 @@ import type { Block, BlockOf, Page } from "@linkyo/blocks";
 import { blocksShownNow } from "@linkyo/blocks/events";
 import { bookingView } from "@linkyo/blocks/booking";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
-import { cn, Icon } from "@linkyo/ui";
-import { ArrowUpRight, BadgeCheck, MapPin, Radio } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 
 import { CreatorLink } from "@/features/creator/link-button";
@@ -72,7 +71,7 @@ export function GalleryRenderer({
             </h1>
             {profile.location ? (
               <p className="inline-flex items-center justify-center gap-1 text-small text-creator-fg-muted">
-                <Icon icon={MapPin} size="sm" />
+                <Icon icon={icons.place} size="sm" />
                 {profile.location}
               </p>
             ) : null}
@@ -98,7 +97,7 @@ function BadgeCheckMark() {
   const t = useTranslations("creator");
   return (
     <span className="ms-2 inline-block align-middle text-creator-accent-text">
-      <Icon icon={BadgeCheck} size="lg" label={t("verified")} />
+      <Icon icon={icons.verified} size="lg" label={t("verified")} />
     </span>
   );
 }
@@ -177,7 +176,7 @@ function GalleryBlock({ block, theme, now }: { block: Block; theme: ResolvedCrea
           className={cn(card, "flex items-center gap-3 p-4 transition-colors duration-standard hover:border-creator-line-strong focus-visible:focus-ring")}
         >
           <span className="relative grid size-control-md shrink-0 place-items-center rounded-full bg-creator-accent text-creator-accent-fg">
-            <Icon icon={Radio} size="sm" />
+            <Icon icon={icons.live} size="sm" />
           </span>
           <span className="grid min-w-0 flex-1">
             <span className="text-small font-semibold">
@@ -187,7 +186,7 @@ function GalleryBlock({ block, theme, now }: { block: Block; theme: ResolvedCrea
               {block.title} · {t("watching", { count: f.compact(block.viewers ?? 0) })}
             </span>
           </span>
-          <Icon icon={ArrowUpRight} size="sm" className="shrink-0" />
+          <Icon icon={icons.external} size="sm" className="shrink-0" />
         </a>
       ) : null;
 

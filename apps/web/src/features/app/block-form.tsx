@@ -26,8 +26,7 @@ import {
 import { eventEnded } from "@linkyo/blocks/events";
 import { releaseDaysLeft } from "@linkyo/blocks/release";
 import { MAX_EVENT_DATES, MAX_GALLERY_IMAGES } from "@linkyo/blocks/rules";
-import { Badge, Button, Icon, icons } from "@linkyo/ui";
-import { ArrowDownUp } from "lucide-react";
+import { Badge, Button, Icon, icons, Select } from "@linkyo/ui";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
@@ -39,7 +38,7 @@ import { STORE_NAMES } from "@/features/directions/shared/stores";
 import { ChipsInput } from "./chips-input";
 import { feedLabel } from "./event-feeds/feed-messages";
 import { FeedPanelLazy } from "./event-feeds/feed-panel-lazy";
-import { FormSection, ImageInput, Repeater, SelectField, SwitchRow, TextArea, TextInput, UrlInput } from "./form";
+import { FormSection, ImageInput, Repeater, TextAreaInput, TextInput, UrlInput } from "./form";
 import { GalleryFields } from "./gallery-fields";
 import { fetchLinkMetadata, installCommand } from "./metadata";
 import { imageWithPicture, shortWithPoster } from "./picture-clip";
@@ -50,6 +49,7 @@ import { FOLD_FROM } from "./repeater-fold";
 import { byDate, showMissing, ticketLabel } from "./show-order";
 import { canCopyShow, pastShowsRemoval, showDateHint, showsState, withShowCopy } from "./shows";
 import { useSite } from "./site-context";
+import { SwitchRow } from "./switch-row";
 import { inPage, type FieldErrors } from "./validate";
 import { yearOf } from "./year";
 
@@ -228,10 +228,11 @@ export function BlockForm({
               autoComplete="off"
               spellCheck={false}
             />
-            <SelectField<LinkIcon | "auto">
+            <Select<LinkIcon | "auto">
+              size="auto"
               label={t("icon")}
               value={block.icon ?? "auto"}
-              onValue={(icon) => onChange(icon === "auto" ? { ...block, icon: undefined } : { ...block, icon })}
+              onValueChange={(icon) => onChange(icon === "auto" ? { ...block, icon: undefined } : { ...block, icon })}
               options={[{ value: "auto", label: t("iconAuto") }, ...LINK_ICONS.map((icon) => ({ value: icon, label: t(`icons.${icon}`) }))]}
             />
             <ImageInput label={t("thumbnail")} kind="thumb" image={block.thumbnail} onImage={(thumbnail) => onChange(thumbnail ? { ...block, thumbnail } : { ...block, thumbnail: undefined })} withAlt={false} />
@@ -246,7 +247,7 @@ export function BlockForm({
         <>
           <ImageInput label={t("image")} image={block.image} onImage={(image) => set(block, { image: image ?? noImage })} error={err("image.src")} />
           <TextInput label={t("title")} value={block.title} onValue={(title) => set(block, { title })} maxLength={120} error={err("title")} />
-          <TextArea label={t("description")} value={block.description ?? ""} onValue={(description) => set(block, { description: description || undefined })} max={240} />
+          <TextAreaInput label={t("description")} value={block.description ?? ""} onValue={(description) => set(block, { description: description || undefined })} max={240} />
           <UrlInput label={t("url")} value={block.url} onValue={(url) => set(block, { url })} error={err("url")} />
           {featured(block)}
           {affiliate(block)}
@@ -272,7 +273,7 @@ export function BlockForm({
       break;
     }
     case "text":
-      fields = <TextArea label={t("text")} value={block.text} onValue={(text) => set(block, { text })} max={2000} rows={6} error={err("text")} />;
+      fields = <TextAreaInput label={t("text")} value={block.text} onValue={(text) => set(block, { text })} max={2000} rows={6} error={err("text")} />;
       break;
     case "divider":
       fields = <p className="text-small text-fg-secondary">{t("dividerHint")}</p>;
@@ -295,7 +296,7 @@ export function BlockForm({
                   onValue={(url) => update({ ...item, url, platform: platformOf(url) ?? item.platform })}
                   error={err(`items.${index}.url`)}
                 />
-                <SelectField label={t("platform")} value={item.platform} onValue={(platform) => update({ ...item, platform })} options={platformOptions} />
+                <Select size="auto" label={t("platform")} value={item.platform} onValueChange={(platform) => update({ ...item, platform })} options={platformOptions} />
               </>
             )}
           />
@@ -338,10 +339,11 @@ export function BlockForm({
             error={err("url")}
           />
           <TextInput label={t("title")} value={block.title} onValue={(title) => set(block, { title })} maxLength={120} error={err("title")} />
-          <SelectField<VideoPlayback>
+          <Select<VideoPlayback>
+            size="auto"
             label={t("playback")}
             value={block.playback ?? "inline"}
-            onValue={(playback) => onChange(playback === "inline" ? { ...block, playback: undefined } : { ...block, playback })}
+            onValueChange={(playback) => onChange(playback === "inline" ? { ...block, playback: undefined } : { ...block, playback })}
             options={VIDEO_PLAYBACK.map((value) => ({ value, label: t(`playbackOptions.${value}`) }))}
           />
           <ImageInput label={t("poster")} kind="photo" shape="wide" image={block.poster} onImage={(poster) => set(block, { poster: poster ?? noImage })} withAlt={false} />
@@ -390,10 +392,11 @@ export function BlockForm({
           <TextInput label={t("releaseTitle")} value={block.title} onValue={(title) => set(block, { title })} maxLength={120} error={err("title")} />
           <TextInput label={t("artist")} value={block.artist} onValue={(artist) => set(block, { artist })} maxLength={120} error={err("artist")} />
           {/* One under the other at every width, so the date's hint has the sheet's full width. */}
-          <SelectField
+          <Select
+            size="auto"
             label={t("kind")}
             value={block.kind}
-            onValue={(kind) => set(block, { kind })}
+            onValueChange={(kind) => set(block, { kind })}
             options={(["single", "ep", "album", "playlist"] as const).map((value) => ({ value, label: t(`kinds.${value}`) }))}
           />
           <TextInput
@@ -418,7 +421,7 @@ export function BlockForm({
               render={(item, update, index) => (
                 <>
                   <UrlInput label={t("url")} value={item.url} onValue={(url) => update({ ...item, url, platform: platformOf(url) ?? item.platform })} error={err(`links.${index}.url`)} />
-                  <SelectField label={t("platform")} value={item.platform} onValue={(platform) => update({ ...item, platform })} options={platformOptions} />
+                  <Select size="auto" label={t("platform")} value={item.platform} onValueChange={(platform) => update({ ...item, platform })} options={platformOptions} />
                 </>
               )}
             />
@@ -448,7 +451,7 @@ export function BlockForm({
               onValue={(price) => set(block, { price: Math.max(0, Number(price) || 0) })}
               error={err("price")}
             />
-            <SelectField label={t("currency")} value={block.currency} onValue={(currency) => set(block, { currency })} options={(["EUR", "USD", "GBP", "CHF"] as const).map((value) => ({ value, label: value }))} />
+            <Select size="auto" label={t("currency")} value={block.currency} onValueChange={(currency) => set(block, { currency })} options={(["EUR", "USD", "GBP", "CHF"] as const).map((value) => ({ value, label: value }))} />
           </div>
           <UrlInput label={t("shopUrl")} value={block.url} onValue={(url) => set(block, { url })} error={err("url")} />
           {featured(block)}
@@ -460,7 +463,7 @@ export function BlockForm({
       fields = (
         <>
           <TextInput label={t("title")} value={block.title} onValue={(title) => set(block, { title })} maxLength={80} error={err("title")} />
-          <TextArea label={t("description")} value={block.description ?? ""} onValue={(description) => set(block, { description: description || undefined })} max={200} />
+          <TextAreaInput label={t("description")} value={block.description ?? ""} onValue={(description) => set(block, { description: description || undefined })} max={200} />
           <p className="rounded-md bg-canvas-muted p-3 text-small text-fg-secondary">{t("newsletterHint")}</p>
         </>
       );
@@ -469,10 +472,11 @@ export function BlockForm({
       fields = (
         <>
           <TextInput label={t("titleOptional")} value={block.title ?? ""} onValue={(title) => set(block, { title: title || undefined })} maxLength={80} />
-          <SelectField
+          <Select
+            size="auto"
             label={t("columns")}
             value={String(block.columns) as "2" | "3"}
-            onValue={(columns) => set(block, { columns: columns === "2" ? 2 : 3 })}
+            onValueChange={(columns) => set(block, { columns: columns === "2" ? 2 : 3 })}
             options={[
               { value: "3", label: t("columns3") },
               { value: "2", label: t("columns2") },
@@ -527,20 +531,22 @@ export function BlockForm({
               render={(item, update, index) => (
                 <>
                   <UrlInput label={t("url")} value={item.url} onValue={(url) => update({ ...item, url, store: url ? storeOf(url) : item.store })} error={err(`stores.${index}.url`)} />
-                  <SelectField<AppStore>
+                  <Select<AppStore>
+                    size="auto"
                     label={t("store")}
                     value={item.store}
-                    onValue={(store) => update({ ...item, store })}
+                    onValueChange={(store) => update({ ...item, store })}
                     options={APP_STORES.map((value) => ({ value, label: value === "web" ? t("storeWeb") : STORE_NAMES[value] }))}
                   />
                 </>
               )}
             />
           </FormSection>
-          <SelectField<AppPricing | "none">
+          <Select<AppPricing | "none">
+            size="auto"
             label={t("pricing")}
             value={block.pricing ?? "none"}
-            onValue={(pricing) => onChange(pricing === "none" ? { ...block, pricing: undefined } : { ...block, pricing })}
+            onValueChange={(pricing) => onChange(pricing === "none" ? { ...block, pricing: undefined } : { ...block, pricing })}
             options={[{ value: "none", label: t("pricingNone") }, ...APP_PRICING.map((value) => ({ value, label: t(`pricings.${value}`) }))]}
           />
           <TextInput label={t("category")} value={block.category ?? ""} onValue={(category) => set(block, { category: category || undefined })} maxLength={40} />
@@ -580,12 +586,13 @@ export function BlockForm({
             error={err("url")}
           />
           <TextInput label={t("skillName")} value={block.title} onValue={(title) => set(block, { title })} maxLength={80} error={err("title")} />
-          <TextArea label={t("description")} value={block.description ?? ""} onValue={(description) => set(block, { description: description || undefined })} max={240} />
+          <TextAreaInput label={t("description")} value={block.description ?? ""} onValue={(description) => set(block, { description: description || undefined })} max={240} />
           <TextInput label={t("install")} hint={t("installHint")} value={block.install ?? ""} onValue={(install) => set(block, { install: install.trim() ? install : undefined })} maxLength={200} />
-          <SelectField<"skill" | "repo">
+          <Select<"skill" | "repo">
+            size="auto"
             label={t("repoKind")}
             value={block.kind}
-            onValue={(kind) => set(block, { kind })}
+            onValueChange={(kind) => set(block, { kind })}
             options={[
               { value: "skill", label: t("repoKinds.skill") },
               { value: "repo", label: t("repoKinds.repo") },
@@ -610,10 +617,11 @@ export function BlockForm({
             error={err("url")}
           />
           <TextInput label={t("channel")} value={block.channel} onValue={(channel) => set(block, { channel })} maxLength={80} error={err("channel")} />
-          <SelectField
+          <Select
+            size="auto"
             label={t("platform")}
             value={block.platform}
-            onValue={(platform) => set(block, { platform })}
+            onValueChange={(platform) => set(block, { platform })}
             options={LIVE_PLATFORMS.map((value) => ({ value, label: platformName(value) }))}
           />
           <TextInput label={t("streamTitle")} value={block.title ?? ""} onValue={(title) => set(block, { title: title || undefined })} maxLength={140} />
@@ -742,7 +750,7 @@ function AboutFields({ block, onChange, err }: { block: BlockOf<"about">; onChan
   return (
     <>
       <SectionTitle value={block.title} onValue={(title) => onChange(withOptional(block, "title", title))} />
-      <TextArea label={tFields("text")} value={block.text} onValue={(text) => onChange({ ...block, text })} max={1000} rows={6} error={err("text")} />
+      <TextAreaInput label={tFields("text")} value={block.text} onValue={(text) => onChange({ ...block, text })} max={1000} rows={6} error={err("text")} />
       <ImageInput label={t("about.portrait")} image={block.portrait} onImage={(portrait) => onChange(withOptional(block, "portrait", portrait))} />
       <FormSection title={t("about.addFact")} description={t("about.factsHint")}>
         <Repeater<Fact>
@@ -911,7 +919,7 @@ function EventsFields({
         description={err("items") ?? (block.feed ? feedLabel(tFeeds, "ownHint", { provider: block.feed.provider }) : t("showCount", { count: items.length, max: MAX_EVENT_DATES }))}
       >
         {past ? (
-          <p className="flex items-start gap-2 text-small font-regular text-fg-secondary">
+          <p className="flex items-start gap-2 text-small text-fg-secondary">
             <Icon icon={icons.info} size="sm" className="mt-0.5 shrink-0" />
             {past.all ? t("allShowsPastNote") : t("pastShowsNote")}
           </p>
@@ -919,7 +927,7 @@ function EventsFields({
         {items.length >= 2 ? (
           // Two sizes side by side, so when they wrap (a 320 px phone) their 48 and 44 px touch areas keep apart.
           <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
-            <Button variant="tinted" size="sm" icon={ArrowDownUp} onClick={sortByDate}>
+            <Button variant="tinted" size="sm" icon={icons.sort} onClick={sortByDate}>
               {t("sortByDate")}
             </Button>
             {removal ? (
@@ -994,10 +1002,11 @@ function EventsFields({
                   <TextInput label={t("venue")} value={item.venue} onValue={(venue) => update({ ...item, venue })} maxLength={120} />
                 </div>
                 <UrlInput label={t("tickets")} value={item.url} onValue={(url) => update({ ...item, url })} error={err(`items.${index}.url`)} />
-                <SelectField
+                <Select
+                  size="auto"
                   label={t("status")}
                   value={item.status}
-                  onValue={(status) => update({ ...item, status })}
+                  onValueChange={(status) => update({ ...item, status })}
                   options={(["onsale", "few", "soldout"] as const).map((value) => ({ value, label: t(`statuses.${value}`) }))}
                 />
               </>
@@ -1092,15 +1101,16 @@ function QuotesFields({ block, onChange, err }: { block: BlockOf<"quotes">; onCh
           const consented = item.consent as boolean;
           return (
             <>
-              <TextArea label={t("text")} value={item.text} onValue={(text) => update({ ...item, text })} max={280} rows={3} error={err(`${path}.text`)} />
+              <TextAreaInput label={t("text")} value={item.text} onValue={(text) => update({ ...item, text })} max={280} rows={3} error={err(`${path}.text`)} />
               <TextInput label={t("name")} value={item.name} onValue={(name) => update({ ...item, name })} maxLength={60} error={err(`${path}.name`)} />
               <TextInput label={t("role")} hint={t("roleHint")} value={item.role} onValue={(role) => update({ ...item, role })} maxLength={80} error={err(`${path}.role`)} />
               <ImageInput label={t("photo")} kind="avatar" shape="round" withAlt={false} image={item.photo} onImage={(photo) => update(withOptional(item, "photo", photo))} />
               {projects.length > 0 ? (
-                <SelectField
+                <Select
+                  size="auto"
                   label={t("about")}
                   value={item.project ?? ""}
-                  onValue={(project) => update(withOptional(item, "project", project))}
+                  onValueChange={(project) => update(withOptional(item, "project", project))}
                   options={[{ value: "", label: t("aboutNone") }, ...projects.map((project) => ({ value: project.id, label: project.title }))]}
                 />
               ) : null}
@@ -1173,7 +1183,7 @@ function ContactFields({
           render={(way, update, index) => (
             <>
               {/* A new kind shapes the address again: a number moves from phone to WhatsApp as a chat link. */}
-              <SelectField<ContactKind> label={tFields("kind")} value={way.kind} onValue={(next) => update(shapeWay({ ...way, kind: next }))} options={CONTACT_KINDS.map((value) => ({ value, label: t(`kinds.${value}`) }))} />
+              <Select<ContactKind> size="auto" label={tFields("kind")} value={way.kind} onValueChange={(next) => update(shapeWay({ ...way, kind: next }))} options={CONTACT_KINDS.map((value) => ({ value, label: t(`kinds.${value}`) }))} />
               {isReachWay(way.kind) ? (
                 // Typed as the owner writes it; the address its kind builds is made when the field is left.
                 <TextInput

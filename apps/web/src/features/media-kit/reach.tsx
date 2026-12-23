@@ -1,6 +1,5 @@
 import type { MediaKitReach } from "@linkyo/blocks";
-import { cn, Icon } from "@linkyo/ui";
-import { ArrowUpRight } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { Fragment, type ReactNode } from "react";
 
@@ -75,7 +74,7 @@ function ReachCell({ account, locale }: { account: MediaKitReach; locale: KitLoc
         {/* The arrow says "check it there": an account still without its number (the owner's view) has nothing to check. */}
         {account.url && !pending ? (
           <Icon
-            icon={ArrowUpRight}
+            icon={icons.external}
             size="sm"
             className="ms-auto shrink-0 text-creator-accent-text transition-colors duration-micro group-hover:text-creator-fg motion-reduce:transition-none print:hidden"
           />

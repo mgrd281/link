@@ -1,11 +1,11 @@
 "use client";
 
-import { Badge, Button, Icon, icons, RadioCard } from "@linkyo/ui";
-import { ArrowLeft } from "lucide-react";
+import { Badge, Button, Card, Icon, icons, RadioCard } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useId, type ReactNode } from "react";
 
-import { MAIL_LOOK, mailWord } from "@/features/app/bookings/ui";
+import { MAIL_LOOK } from "@/features/app/bookings/look-icons";
+import { mailWord } from "@/features/app/bookings/ui";
 import { Screen } from "@/features/app/screen";
 import { Link } from "@/i18n/navigation";
 
@@ -117,12 +117,12 @@ function Closed({ title, lead, icon }: { title: string; lead: string; icon: Reac
   const t = useTranslations("admin.customers");
   return (
     <Screen title={title} lead={lead}>
-      <div className="grid justify-items-center gap-4 rounded-xl border border-dashed border-line-strong p-8 text-center">
+      <Card tone="empty" size="lg" className="grid justify-items-center gap-4 p-8 text-center">
         {icon}
-        <Button asChild icon={ArrowLeft}>
+        <Button asChild icon={icons.back}>
           <Link href="/admin">{t("toOverview")}</Link>
         </Button>
-      </div>
+      </Card>
     </Screen>
   );
 }

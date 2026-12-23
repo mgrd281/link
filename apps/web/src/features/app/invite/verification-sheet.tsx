@@ -1,8 +1,7 @@
 "use client";
 
 import { normalizeUrl } from "@linkyo/blocks";
-import { Button, Sheet, toast } from "@linkyo/ui";
-import { Plus } from "lucide-react";
+import { Button, icons, Sheet, toast } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
@@ -13,7 +12,7 @@ import { isRtl } from "@/i18n/routing";
 import type { VerificationResult } from "@/features/referrals/types";
 import { haptic } from "@/lib/haptics";
 
-import { TextArea, UrlInput } from "../form";
+import { TextAreaInput, UrlInput } from "../form";
 
 /** At most this many official profiles per request (as SQL request_verification() allows). */
 const MAX_LINKS = 3;
@@ -148,7 +147,7 @@ export function VerificationSheet({
           <Button
             variant="tinted"
             size="sm"
-            icon={Plus}
+            icon={icons.add}
             className="justify-self-start"
             onClick={() => {
               const next = links.length;
@@ -160,7 +159,7 @@ export function VerificationSheet({
             {t("addLink")}
           </Button>
         ) : null}
-        <TextArea label={t("note")} value={note} onValue={setNote} max={NOTE_MAX} />
+        <TextAreaInput label={t("note")} value={note} onValue={setNote} max={NOTE_MAX} />
         <button type="submit" hidden aria-hidden tabIndex={-1} />
       </form>
     </Sheet>

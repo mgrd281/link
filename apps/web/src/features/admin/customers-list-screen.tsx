@@ -1,8 +1,24 @@
 "use client";
 
 import { tokens } from "@linkyo/tokens";
-import { ActiveFilters, Avatar, Badge, Button, DataList, FilterChip, FilterGroup, FilterSheet, Icon, icons, Select, TextField, toast, type ActiveFilter } from "@linkyo/ui";
-import { ArrowLeft, EyeOff, UsersRound } from "lucide-react";
+import {
+  type ActiveFilter,
+  ActiveFilters,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  DataList,
+  EmptyState,
+  FilterChip,
+  FilterGroup,
+  FilterSheet,
+  Icon,
+  icons,
+  Select,
+  TextField,
+  toast,
+} from "@linkyo/ui";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
@@ -55,12 +71,12 @@ export function CustomersHidden() {
   const t = useTranslations("admin.customers");
   return (
     <Screen title={t("noAccessTitle")} lead={t("noAccessLead")}>
-      <div className="grid justify-items-center gap-4 rounded-xl border border-dashed border-line-strong p-8 text-center">
-        <Icon icon={EyeOff} size="lg" className="text-fg-tertiary" />
-        <Button asChild icon={ArrowLeft}>
+      <Card tone="empty" size="lg" className="grid justify-items-center gap-4 p-8 text-center">
+        <Icon icon={icons.hide} size="lg" className="text-fg-tertiary" />
+        <Button asChild icon={icons.back}>
           <Link href="/admin">{t("toOverview")}</Link>
         </Button>
-      </div>
+      </Card>
     </Screen>
   );
 }
@@ -242,10 +258,7 @@ function CustomersList() {
       </p>
 
       {ready && filtered.length === 0 ? (
-        <div className="grid justify-items-center gap-3 rounded-xl border border-dashed border-line-strong p-8 text-center">
-          <Icon icon={UsersRound} size="lg" className="text-fg-tertiary" />
-          <p className="text-body text-fg-secondary">{t("empty")}</p>
-        </div>
+        <EmptyState framed icon={icons.team} title={t("empty")} />
       ) : null}
 
       {shown.length > 0 ? (

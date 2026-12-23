@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, Icon, toast } from "@linkyo/ui";
-import { Check } from "lucide-react";
+import { Button, Icon, icons, toast } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
@@ -9,7 +8,7 @@ import { accountStore } from "@/features/account/store";
 import type { Legal } from "@/features/account/types";
 
 import { useLegalDraft } from "../drafts";
-import { TextArea, TextInput } from "../form";
+import { TextAreaInput, TextInput } from "../form";
 import { legalErrors, legalStatus, missingLegalFields, type LegalField } from "../legal";
 import { FieldGroup, FormActions } from "../list";
 import { HelpGroup } from "../help-link";
@@ -113,7 +112,7 @@ export function LegalScreen() {
         <p role="status" className="text-small font-medium">
           {status === "complete" ? (
             <span className="text-success-strong inline-flex items-center gap-2">
-              <Icon icon={Check} size="sm" />
+              <Icon icon={icons.confirm} size="sm" />
               {t("legalState.complete")}
             </span>
           ) : status === "incomplete" ? (
@@ -148,7 +147,7 @@ export function LegalScreen() {
             autoComplete="name"
             maxLength={120}
           />
-          <TextArea
+          <TextAreaInput
             label={t("legalAddress")}
             hint={t("legalAddressHint")}
             value={legal.address}

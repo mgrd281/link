@@ -93,7 +93,7 @@ describe("the order screen", () => {
     // Icon mirrors these glyphs itself (DIRECTIONAL); a hand-written flip on top would undo it.
     for (const glyph of [ArrowLeft, ArrowRight, Send]) expect(isDirectional(glyph), glyph.displayName).toBe(true);
     for (const file of ["features/app/orders/order-screen.tsx", "features/app/orders/briefing-form.tsx"]) {
-      const arrows = source(file).match(/<Icon icon=\{(?:ArrowLeft|ArrowRight|Send)\}[^>]*>/g) ?? [];
+      const arrows = source(file).match(/<Icon icon=\{icons\.(?:back|forward|send)\}[^>]*>/g) ?? [];
       expect(arrows.length, file).toBeGreaterThan(0);
       for (const arrow of arrows) expect(arrow, file).not.toMatch(/scale-x|mirror=\{false\}/);
       expect(source(file), file).not.toMatch(/scale-x-100/);

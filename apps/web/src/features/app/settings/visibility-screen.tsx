@@ -3,8 +3,7 @@
 import { hasImage } from "@linkyo/blocks/rules";
 import { SEARCH_DESCRIPTION_MAX, SEARCH_TITLE_MAX, type Visibility } from "@linkyo/blocks";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { Avatar, Icon, icons } from "@linkyo/ui";
-import { CirclePause, Search } from "lucide-react";
+import { Avatar, Icon, icons, onHoldIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -20,7 +19,7 @@ import { CREATOR_DOMAIN, pageAddress } from "@/lib/page-url";
 import { dashboardOrigin, DesktopQrPreview } from "../desktop-qr-lazy";
 import type { DesktopQrMessages } from "../desktop-qr-messages";
 import { previewQrValue } from "../desktop-qr-owner";
-import { TextArea, TextInput } from "../form";
+import { TextAreaInput, TextInput } from "../form";
 import { FieldGroup, ListGroup } from "../list";
 import { ManualSwitch } from "../publishing/manual-switch";
 import { usePublishing } from "../publishing/publishing-context";
@@ -28,7 +27,7 @@ import { SETTINGS_HREF } from "../routes";
 import { ColumnGroups, Screen } from "../screen";
 import { useSite } from "../site-context";
 
-import { SwitchListRow } from "./switch-list-row";
+import { SwitchRow } from "../switch-row";
 
 /**
  * The settings as they are stored: only what differs from the default (a pause, search engines off,
@@ -201,9 +200,9 @@ export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages
             <span role="status">{paused ? t("pausedNote") : accountStore.demo ? t("demoNote") : manual ? t("liveNoteManual") : t("liveNote")}</span>
           }
         >
-          <SwitchListRow icon={CirclePause} label={t("pause")} description={t("pauseHint")} checked={paused} onChecked={(next) => set({ paused: next })} />
-          <SwitchListRow
-            icon={Search}
+          <SwitchRow icon={onHoldIcon} label={t("pause")} description={t("pauseHint")} checked={paused} onChecked={(next) => set({ paused: next })} />
+          <SwitchRow
+            icon={icons.search}
             label={t("search")}
             description={paused ? t("searchPaused") : t("searchHint")}
             checked={visibility.search !== false}
@@ -228,7 +227,7 @@ export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages
             trailing={count(title, SEARCH_TITLE_MAX)}
             enterKeyHint="done"
           />
-          <TextArea
+          <TextAreaInput
             label={t("descriptionLabel")}
             hint={t("descriptionHint")}
             value={description}
@@ -296,7 +295,7 @@ export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages
         </PreviewFrame>
 
         <ListGroup title={t("groups.computers")} titleId="visibility-computers" footer={qrNote}>
-          <SwitchListRow
+          <SwitchRow
             id="visibility-desktop-qr"
             icon={icons.qrCode}
             label={t("desktopQr")}
@@ -331,7 +330,7 @@ export function VisibilityValue() {
   if (state === "public") return null;
   return state === "paused" ? (
     <span className="inline-flex items-center gap-1">
-      <Icon icon={CirclePause} size="sm" />
+      <Icon icon={onHoldIcon} size="sm" />
       {t("paused")}
     </span>
   ) : (

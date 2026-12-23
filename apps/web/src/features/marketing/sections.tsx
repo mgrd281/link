@@ -1,5 +1,4 @@
-import { Badge, Button, cn, Icon, icons, LogoGlyph } from "@linkyo/ui";
-import { Check, Gift, Plus, Server, ShieldCheck } from "lucide-react";
+import { Badge, Button, Card, cn, hostingIcon, Icon, icons, LogoGlyph } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -18,17 +17,7 @@ import { bdi } from "./pages/text";
 import { Picture } from "./picture";
 import { source } from "./picture-source";
 import { billingQuestions, faqQuestions, freeTrustBody, pricingPlans, pricingValues, type Plan, type PlanLine, type SiteState } from "./pricing";
-
-function SectionHeader({ id, title, lead, center = false }: { id: string; title: string; lead?: string; center?: boolean }) {
-  return (
-    <header className={cn("mk-reveal grid gap-4", center ? "max-w-prose md:mx-auto md:justify-items-center md:text-center" : "max-w-prose")}>
-      <h2 id={id} className={SECTION_TITLE}>
-        {title}
-      </h2>
-      {lead ? <p className="text-body-lg text-pretty text-fg-secondary">{lead}</p> : null}
-    </header>
-  );
-}
+import { SectionHeader } from "./section-header";
 
 function Shell({ id, labelledBy, className, children }: { id?: string; labelledBy: string; className?: string; children: ReactNode }) {
   return (
@@ -38,7 +27,7 @@ function Shell({ id, labelledBy, className, children }: { id?: string; labelledB
   );
 }
 
-const TRUST_ICONS = [Server, ShieldCheck, Gift] as const;
+const TRUST_ICONS = [hostingIcon, icons.security, icons.invite] as const;
 
 /** Three plain promises on soft cards, each with its icon in Linkyo Teal. */
 export function Trust({ state }: { state: SiteState }) {
@@ -61,7 +50,7 @@ export function Trust({ state }: { state: SiteState }) {
             style={order(index)}
           >
             <span aria-hidden className="row-span-2 grid size-control-md place-items-center rounded-full bg-tinted text-tinted-fg md:row-span-1">
-              <Icon icon={TRUST_ICONS[index] ?? Check} size="md" />
+              <Icon icon={TRUST_ICONS[index] ?? icons.confirm} size="md" />
             </span>
             <h3 className="text-body-lg font-semibold text-balance md:text-h3">{item.title}</h3>
             <p className="text-small text-pretty text-fg-secondary md:text-body">{item.body}</p>
@@ -148,7 +137,7 @@ function PlanLineItem({ line, children }: { line: PlanLine; children: ReactNode 
   return (
     <li data-when={line.when} className="flex items-start gap-3 text-body">
       <span aria-hidden className={cn("mt-0.5 grid size-6 shrink-0 place-items-center rounded-full", planned ? "bg-canvas-muted text-fg-secondary" : "bg-selected text-selected-fg")}>
-        <Icon icon={planned ? icons.event : Check} size="sm" />
+        <Icon icon={planned ? icons.event : icons.confirm} size="sm" />
       </span>
       <span className={cn("min-w-0", planned && "text-fg-secondary")}>{children}</span>
     </li>
@@ -172,14 +161,14 @@ function PlanCard({ plan, state }: { plan: Plan; state: SiteState }) {
   const free = plan.id === "free";
   const lead = PLAN_TEXT[plan.id].lead;
   return (
-    <article
+    <Card
+      as="article"
+      tone={free ? "elevated" : "muted"}
+      size="lg"
       aria-labelledby={titleId}
       data-plan={plan.id}
       data-when={plan.when}
-      className={cn(
-        "mk-reveal grid content-start gap-6 rounded-xl p-6 md:p-8",
-        free ? "border border-line bg-surface-elevated md:col-span-2 lg:col-span-1" : "bg-canvas-muted",
-      )}
+      className={cn("mk-reveal grid content-start gap-6 md:p-8", free && "md:col-span-2 lg:col-span-1")}
     >
       <header className="grid gap-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -195,18 +184,18 @@ function PlanCard({ plan, state }: { plan: Plan; state: SiteState }) {
       <p data-price className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         {free ? (
           <>
-            <span className="text-display-sm font-extrabold tracking-display tabular-nums">{t("pricing.free.price")}</span>
+            <span className="text-display-sm tabular-nums">{t("pricing.free.price")}</span>
             <span className="text-body font-medium text-fg-secondary">{t("pricing.free.per")}</span>
           </>
         ) : plan.id === "pro" ? (
           <>
-            <bdi className="text-display-sm font-extrabold tracking-display tabular-nums">{values.price}</bdi>
+            <bdi className="text-display-sm tabular-nums">{values.price}</bdi>
             <span className="text-body font-medium text-fg-secondary">{t("pricing.proLive.per")}</span>
             {vat ? <span className="text-small text-fg-secondary">{vat}</span> : null}
           </>
         ) : (
           <>
-            <span className="text-display-sm font-extrabold tracking-display tabular-nums">{text("pricing.service.from")}</span>
+            <span className="text-display-sm tabular-nums">{text("pricing.service.from")}</span>
             <span className="text-body font-medium text-fg-secondary">{t("pricing.service.once")}</span>
             {vat ? <span className="text-small text-fg-secondary">{vat}</span> : null}
           </>
@@ -258,7 +247,7 @@ function PlanCard({ plan, state }: { plan: Plan; state: SiteState }) {
           </Link>
         </Button>
       ) : null}
-    </article>
+    </Card>
   );
 }
 
@@ -330,7 +319,7 @@ export function Faq({ state }: { state: SiteState }) {
             <summary className="-mx-3 flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 rounded-md px-3 py-4 text-body-lg font-semibold text-balance outline-none transition-colors duration-micro focus-visible:focus-ring active:bg-pressed [&::-webkit-details-marker]:hidden">
               {t.rich(q.key, { bdi })}
               <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-canvas-muted text-fg-secondary transition-[rotate,background-color,color] duration-standard ease-standard group-open:rotate-45 group-open:bg-primary group-open:text-primary-fg motion-reduce:transition-none">
-                <Icon icon={Plus} size="sm" />
+                <Icon icon={icons.add} size="sm" />
               </span>
             </summary>
             <p className="pe-12 pb-5 text-body text-pretty text-fg-secondary">{t.rich(a.key, { bdi })}</p>

@@ -1,6 +1,6 @@
 import { tokens } from "@linkyo/tokens";
 import { composite, contrastRatio } from "@linkyo/tokens/creator";
-import { Badge, Logo, LogoGlyph, LogoSymbol, LogoWordmark } from "@linkyo/ui";
+import { Badge, Card, Logo, LogoGlyph, LogoSymbol, LogoWordmark } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 
 import { Section, Specimen, SubSection } from "./section";
@@ -107,7 +107,7 @@ export function ColorSection() {
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           <Swatch name="Ink" value={tokens.color.ink} hint={t("inkHint")} />
           <Swatch name="Paper" value={tokens.color.paper} hint={t("paperHint")} />
-          <Swatch name="Linkyo Teal" value={tokens.color.teal["700"]} hint={t("violetHint")} />
+          <Swatch name="Linkyo Teal" value={tokens.color.teal["700"]} hint={t("tealHint")} />
           <Swatch name="Spark" value={tokens.color.lime["400"]} hint={t("sparkHint")} />
         </div>
       </SubSection>
@@ -121,7 +121,7 @@ export function ColorSection() {
                   <figure key={step} className="grid gap-1">
                     <div className="h-10 rounded-sm border border-line" style={{ backgroundColor: value }} />
                     <figcaption className="grid">
-                      <span className="text-caption font-medium">{step}</span>
+                      <span className="text-caption">{step}</span>
                       <span className="font-mono text-caption text-fg-tertiary">{hex(value)}</span>
                     </figcaption>
                   </figure>
@@ -202,56 +202,67 @@ export function ColorSection() {
   );
 }
 
-const TYPE_STEPS = ["display-xl", "display", "h1", "h2", "h3", "body-lg", "body", "small", "caption"] as const;
-const typeClass: Record<(typeof TYPE_STEPS)[number], string> = {
-  "display-xl": "text-display-xl",
+/** Every type role of tokens.text, largest first (the satisfies clause fails when a role is missing or gone). */
+const TYPE_ROLES = {
+  displayHero: "text-display-hero",
+  display2xl: "text-display-2xl",
+  displayXl: "text-display-xl",
   display: "text-display",
+  displaySm: "text-display-sm",
   h1: "text-h1",
   h2: "text-h2",
+  titleLg: "text-title-lg",
   h3: "text-h3",
-  "body-lg": "text-body-lg",
+  title: "text-title",
+  bodyLg: "text-body-lg",
   body: "text-body",
+  prose: "text-prose",
+  label: "text-label",
   small: "text-small",
+  eyebrow: "text-eyebrow",
   caption: "text-caption",
-};
+} as const satisfies Record<keyof typeof tokens.text, string>;
+/** The two poster sizes show two letters: a sentence at 104 px would fill the screen. */
+const LETTERS_ONLY = new Set<string>(["displayHero", "display2xl"]);
 
 export function TypeSection() {
   const t = useTranslations("design.type");
   const oneLiner = useTranslations("brand")("oneLiner");
   return (
     <Section id="type" index="03" title={t("title")} description={t("description")}>
-      <SubSection title={t("scale")}>
-        <div className="grid divide-y divide-line rounded-lg border border-line bg-surface">
-          {TYPE_STEPS.map((step) => {
-            const style = tokens.text[step.replace(/-(\w)/g, (_, c: string) => c.toUpperCase()) as keyof typeof tokens.text];
+      <SubSection title={t("scale")} note={t("scaleNote")}>
+        <Card size="none" className="grid divide-y divide-line">
+          {(Object.keys(TYPE_ROLES) as (keyof typeof TYPE_ROLES)[]).map((role) => {
+            const style = tokens.text[role];
+            const className = TYPE_ROLES[role];
             return (
-              <div key={step} className="grid gap-2 p-5 md:grid-cols-4 md:items-baseline md:gap-6">
-                <p className="font-mono text-caption text-fg-tertiary">
-                  {step} · {style.fontSize}/{style.lineHeight} · {style.fontWeight}
+              <div key={role} className="grid gap-2 p-5 md:grid-cols-4 md:items-baseline md:gap-6">
+                <p dir="ltr" className="font-mono text-caption text-fg-tertiary rtl:text-end">
+                  {className.replace("text-", "")} · {"fluid" in style ? `${String(style.fluid.min)}–${String(style.fontSize)}` : style.fontSize}/{style.lineHeight} · {style.fontWeight}
                 </p>
-                <p className={`${typeClass[step]} min-w-0 break-words md:col-span-3`}>{oneLiner}</p>
+                <p className={`${className} min-w-0 break-words md:col-span-3`}>{LETTERS_ONLY.has(role) ? "Aa" : oneLiner}</p>
               </div>
             );
           })}
-        </div>
+        </Card>
       </SubSection>
       <SubSection title={t("families")} note={t("familiesNote")}>
         <div className="grid gap-4 md:grid-cols-3">
-          <div className="grid gap-3 rounded-lg border border-line bg-surface p-5">
+          <Card className="grid gap-3">
             <p className="text-display font-sans">Aa</p>
             <p className="text-small font-medium">Geist Sans</p>
             <p className="text-caption text-fg-secondary">{t("geist")}</p>
-          </div>
-          <div className="grid gap-3 rounded-lg border border-line bg-surface p-5">
+          </Card>
+          <Card className="grid gap-3">
             <p className="text-display font-mono">0→9</p>
             <p className="text-small font-medium">Geist Mono</p>
             <p className="text-caption text-fg-secondary">{t("geistMono")}</p>
-          </div>
-          <div className="grid gap-3 rounded-lg border border-line bg-surface p-5" lang="ar" dir="rtl">
+          </Card>
+          <Card className="grid gap-3" lang="ar" dir="rtl">
             <p className="font-arabic text-display">رابط</p>
             <p className="font-arabic text-small font-medium">IBM Plex Sans Arabic</p>
             <p className="font-arabic text-caption text-fg-secondary">رابط واحد. لكل ما تصنعه.</p>
-          </div>
+          </Card>
         </div>
       </SubSection>
     </Section>
@@ -276,7 +287,7 @@ export function LayoutSection() {
           ))}
         </div>
       </SubSection>
-      <SubSection title={t("radius")}>
+      <SubSection title={t("radius")} note={t("radiusNote")}>
         <div className="flex flex-wrap gap-4">
           {(Object.entries(tokens.radius) as [string, number][]).map(([key, value]) => (
             <figure key={key} className="grid justify-items-center gap-2">
@@ -294,19 +305,19 @@ export function LayoutSection() {
       <SubSection title={t("depth")} note={t("depthNote")}>
         {/* No shadows (ADR 0037): the three ways a surface stands apart. */}
         <div className="grid gap-6 sm:grid-cols-3">
-          <div className="grid h-32 place-items-center rounded-lg border border-line bg-surface">
+          <Card size="none" className="grid h-32 place-items-center">
             <span className="font-mono text-small">border-line</span>
-          </div>
-          <div className="grid h-32 place-items-center rounded-lg border border-line-strong bg-surface">
+          </Card>
+          <Card size="none" className="grid h-32 place-items-center border-line-strong">
             <span className="font-mono text-small">border-line-strong</span>
-          </div>
-          <div className="grid h-32 place-items-center rounded-lg bg-canvas-muted p-4">
+          </Card>
+          <Card tone="muted" size="sm" className="grid h-32 place-items-center">
             <span className="grid size-full place-items-center rounded-md bg-surface font-mono text-small">canvas-muted · surface</span>
-          </div>
+          </Card>
         </div>
       </SubSection>
       <SubSection title={t("grid")} note={t("gridNote")}>
-        <div className="grid gap-3 rounded-lg border border-line bg-surface p-5 font-mono text-caption text-fg-secondary sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="grid gap-3 font-mono text-caption text-fg-secondary sm:grid-cols-2 lg:grid-cols-4">
           <p>creator · {tokens.layout.creator}</p>
           <p>sidebar · {tokens.layout.sidebar}</p>
           <p>nav-rail · {tokens.layout.navRail}</p>
@@ -317,7 +328,7 @@ export function LayoutSection() {
           <p>touch · {tokens.size.touchTarget}</p>
           <p>xl · {tokens.breakpoint.xl}</p>
           <p>prose · {tokens.layout.prose}</p>
-        </div>
+        </Card>
       </SubSection>
     </Section>
   );

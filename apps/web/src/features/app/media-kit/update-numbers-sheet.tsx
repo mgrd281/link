@@ -121,7 +121,7 @@ export function UpdateNumbersSheet({ onDone }: { onDone: () => void }) {
                     <bdi dir="ltr" className="min-w-0 truncate">
                       {account.handle}
                     </bdi>
-                    <span className="shrink-0 text-small font-regular text-fg-secondary">{platformName(account.platform)}</span>
+                    <span className="shrink-0 text-small text-fg-secondary">{platformName(account.platform)}</span>
                   </legend>
                   {/* Only for an account saved without its profile (the saved kit decides, so the field stays while it is
                       typed): a number needs it, and this is where it can be given. */}

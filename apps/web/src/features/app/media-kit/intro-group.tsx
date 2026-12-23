@@ -1,8 +1,7 @@
 "use client";
 
 import { MEDIA_KIT_LIMITS } from "@linkyo/blocks/rules";
-import { Button, cn, Icon, Switch } from "@linkyo/ui";
-import { ChevronDown, Plus, X } from "lucide-react";
+import { Button, cn, Icon, icons, Switch } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -12,7 +11,7 @@ import type { Locale } from "@/i18n/routing";
 import { haptic } from "@/lib/haptics";
 
 import { ChipsInput } from "../chips-input";
-import { TextArea } from "../form";
+import { TextAreaInput } from "../form";
 import { FieldGroup } from "../list";
 import { NAV_ANCHORS } from "../routes";
 import { useSite } from "../site-context";
@@ -88,13 +87,13 @@ function LanguagesField({ values, onValues, onFocus }: { values: readonly string
               </option>
             ))}
           </select>
-          <Icon icon={ChevronDown} size="sm" className="pointer-events-none absolute inset-y-0 end-3 my-auto text-fg-tertiary" />
+          <Icon icon={icons.expand} size="sm" className="pointer-events-none absolute inset-y-0 end-3 my-auto text-fg-tertiary" />
         </div>
-        <p id={`${id}-hint`} className="text-small font-regular text-fg-secondary">
+        <p id={`${id}-hint`} className="text-small text-fg-secondary">
           {t("hint")}
         </p>
       </div>
-      <Button type="button" size="lg" icon={Plus} disabled={full || picked === ""} onClick={add} className="justify-self-start">
+      <Button type="button" size="lg" icon={icons.add} disabled={full || picked === ""} onClick={add} className="justify-self-start">
         {t("add")}
       </Button>
       {values.length > 0 ? (
@@ -110,7 +109,7 @@ function LanguagesField({ values, onValues, onFocus }: { values: readonly string
                   onClick={() => remove(index)}
                   className="grid size-touch-target shrink-0 place-items-center rounded-full text-fg-secondary transition-colors duration-micro hover:bg-hover hover:text-fg focus-visible:focus-ring"
                 >
-                  <Icon icon={X} size="sm" />
+                  <Icon icon={icons.close} size="sm" />
                 </button>
               </li>
             );
@@ -180,7 +179,7 @@ export function IntroGroup({ onFocus }: { onFocus: (focus: KitFocus) => void }) 
 
   return (
     <FieldGroup title={t("sections.intro")} titleId={NAV_ANCHORS.kitIntro}>
-      <TextArea
+      <TextAreaInput
         label={t("intro.label")}
         hint={t("intro.hint")}
         value={intro}

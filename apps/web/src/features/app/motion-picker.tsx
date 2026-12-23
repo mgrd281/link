@@ -1,8 +1,7 @@
 "use client";
 
 import type { Page } from "@linkyo/blocks";
-import { cn, Icon } from "@linkyo/ui";
-import { Ban, Check, Link2, Pause, PenTool, Play, Video } from "lucide-react";
+import { cn, craftedIcon, Icon, icons } from "@linkyo/ui";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useId, useState, type ReactNode } from "react";
@@ -122,7 +121,7 @@ export function MotionPicker({
       <p id={labelId} className="text-small text-fg">
         {t("motion")}
       </p>
-      <p id={leadId} className="text-small font-regular text-fg-secondary -mt-2">
+      <p id={leadId} className="text-small text-fg-secondary -mt-2">
         {t("motionLead")}
       </p>
       {/* Clips as tall tiles, two per row on phones and four in a wider sheet; then "none" and "own link" as
@@ -164,20 +163,20 @@ export function MotionPicker({
                     {/* The chosen clip's mark sits on its picture, so the name keeps the tile's whole width. */}
                     {choice === item.key ? (
                       <span className="border-line bg-surface-elevated text-fg absolute start-2 top-2 grid size-6 place-items-center rounded-full border">
-                        <Icon icon={Check} size="sm" />
+                        <Icon icon={icons.confirm} size="sm" />
                       </span>
                     ) : null}
                     {/* Real footage or a drawing, as a badge on the picture; screen readers hear it after the length. */}
                     <span aria-hidden className="absolute inset-x-2 bottom-2 flex">
-                      <span className="border-line bg-surface-elevated text-caption text-fg inline-flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 font-medium">
-                        <Icon icon={item.kind === "film" ? Video : PenTool} size="sm" className="shrink-0" />
+                      <span className="border-line bg-surface-elevated text-caption text-fg inline-flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5">
+                        <Icon icon={item.kind === "film" ? icons.video : craftedIcon} size="sm" className="shrink-0" />
                         <span className="truncate">{t(`motionKind.${item.kind}`)}</span>
                       </span>
                     </span>
                   </span>
                   <span className="grid min-w-0 px-1 pb-1">
                     <span className="text-small font-medium break-words">{title}</span>
-                    <span className="text-small font-regular text-fg-secondary">
+                    <span className="text-small text-fg-secondary">
                       {t("motionSeconds", { seconds: item.seconds })}
                       <span className="sr-only">, {t(`motionKindLong.${item.kind}`)}</span>
                     </span>
@@ -194,7 +193,7 @@ export function MotionPicker({
                   className="group size-touch-target focus-visible:focus-ring absolute end-1 top-1 grid place-items-center rounded-full"
                 >
                   <span className="size-control-sm border-line bg-surface-elevated text-fg duration-micro group-hover:bg-canvas-muted group-active:scale-pressed grid place-items-center rounded-full border transition-[background-color,scale] motion-reduce:group-active:scale-none">
-                    <Icon icon={playing ? Pause : Play} size="sm" solid />
+                    <Icon icon={playing ? icons.pause : icons.play} size="sm" solid />
                   </span>
                 </button>
               </div>
@@ -208,7 +207,7 @@ export function MotionPicker({
             onChange={() => choose("none")}
             className="min-h-touch-target text-small flex items-center gap-2 px-3 font-medium"
           >
-            <Icon icon={Ban} size="sm" className="shrink-0" />
+            <Icon icon={icons.block} size="sm" className="shrink-0" />
             <span className="min-w-0 break-words">{t("motionNone")}</span>
           </Tile>
           <Tile
@@ -217,7 +216,7 @@ export function MotionPicker({
             onChange={() => choose("own")}
             className="min-h-touch-target text-small flex items-center gap-2 px-3 font-medium"
           >
-            <Icon icon={Link2} size="sm" className="shrink-0" />
+            <Icon icon={icons.link} size="sm" className="shrink-0" />
             <span className="min-w-0 break-words">{t("motionOwn")}</span>
           </Tile>
         </div>

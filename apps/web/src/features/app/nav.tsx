@@ -1,8 +1,8 @@
 "use client";
 
 import { tokens } from "@linkyo/tokens";
-import { cn, Icon, icons, LogoSymbol, Tooltip } from "@linkyo/ui";
-import { ChartNoAxesColumn, CircleHelp, Eye, FileUser, Gift, House, Palette, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
+import { cn, Icon, icons, LogoSymbol, mediaKitIcon, Tooltip } from "@linkyo/ui";
+import { type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, type MouseEvent, type ReactNode } from "react";
 
@@ -55,13 +55,13 @@ export const modified = (event: MouseEvent) => event.button !== 0 || event.metaK
  * `SPLASH_NAV` in gate.tsx draws the same slots while the dashboard loads.
  */
 const PLACES: readonly { key: SectionKey; icon: LucideIcon }[] = [
-  { key: "home", icon: House },
+  { key: "home", icon: icons.home },
   { key: "page", icon: icons.page },
-  { key: "design", icon: Palette },
-  { key: "analytics", icon: ChartNoAxesColumn },
+  { key: "design", icon: icons.design },
+  { key: "analytics", icon: icons.analytics },
   ...(bookingsEnabled ? [{ key: "bookings" as const, icon: icons.booking }] : []),
-  { key: "mediaKit", icon: FileUser },
-  { key: "invite", icon: Gift },
+  { key: "mediaKit", icon: mediaKitIcon },
+  { key: "invite", icon: icons.invite },
 ];
 
 const TEAM_HREF = "/admin";
@@ -143,7 +143,7 @@ function NavPanelToggle() {
   return (
     <Tooltip content={t("panel")} side={side} sideOffset={RAIL_TIP_OFFSET}>
       <button type="button" aria-label={t("panel")} aria-expanded={open} aria-controls="nav-panel" onClick={toggle} className={railControl}>
-        <Icon icon={open ? PanelLeftClose : PanelLeftOpen} size="md" />
+        <Icon icon={open ? icons.sidebarClose : icons.sidebarOpen} size="md" />
       </button>
     </Tooltip>
   );
@@ -206,14 +206,14 @@ export function NavRail({
           // border shows in forced colours.
           className="relative grid size-touch-target shrink-0 place-items-center rounded-full border border-transparent bg-tinted text-tinted-fg transition-colors duration-micro hover:bg-tinted-hover focus-visible:focus-ring active:bg-tinted-hover"
         >
-          <Icon icon={Plus} size="md" />
+          <Icon icon={icons.add} size="md" />
         </button>
       </Tooltip>
       {/* The ⌘K palette (D-15), for the mouse too; not in the iPhone app (no `onSearch`). */}
       {onSearch ? (
         <Tooltip content={t("palette.open")} shortcut={shortcutText("palette", apple)} side={side} sideOffset={RAIL_TIP_OFFSET}>
           <button type="button" aria-label={t("palette.open")} aria-haspopup="dialog" onClick={onSearch} className={cn(railControl, "mt-1 shrink-0")}>
-            <Icon icon={Search} size="md" />
+            <Icon icon={icons.search} size="md" />
           </button>
         </Tooltip>
       ) : null}
@@ -228,17 +228,17 @@ export function NavRail({
         <ul role="list" className="mt-auto grid gap-1 pt-3">
           {onTeam ? (
             <li>
-              <RailLink href={TEAM_HREF} icon={ShieldCheck} label={t("teamArea")} selected={selected === TEAM_HREF} onNavigate={onNavigate} />
+              <RailLink href={TEAM_HREF} icon={icons.security} label={t("teamArea")} selected={selected === TEAM_HREF} onNavigate={onNavigate} />
             </li>
           ) : null}
-          {place("settings", Settings)}
+          {place("settings", icons.settings)}
         </ul>
       </nav>
       {/* Not places: outside the nav. */}
       <div className="grid gap-1 pt-1">
         {/* Help (W-04): the screen's own article where it has one, else the help page; same tab. */}
-        <RailLink href={helpLink(locale, helpFor(pathname))} icon={CircleHelp} label={t("settings.rows.help")} selected={false} />
-        <RailLink href={previewHref} icon={Eye} label={t("viewPage")} selected={false} />
+        <RailLink href={helpLink(locale, helpFor(pathname))} icon={icons.help} label={t("settings.rows.help")} selected={false} />
+        <RailLink href={previewHref} icon={icons.preview} label={t("viewPage")} selected={false} />
         {/* `contents`, not a grid box: while "Saved" is only read out (sr-only), it takes no row and no gap, so the eye does not move when the panel folds.
             Where the place has no panel, the status lives here, and there is nothing to fold. */}
         <div className={panel ? "hidden nav-folded:contents" : "contents"}>{status}</div>

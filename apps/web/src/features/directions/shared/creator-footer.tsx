@@ -1,5 +1,4 @@
-import { cn, Icon, LogoSymbol } from "@linkyo/ui";
-import { FileUser } from "lucide-react";
+import { cn, Icon, LogoSymbol, mediaKitIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 
 import { creatorFooterLinks, type CreatorFooterLinks } from "./footer-links";
@@ -84,7 +83,7 @@ export function CreatorFooter({
                 : "min-h-touch-target text-small text-creator-accent-text duration-micro hover:text-creator-fg focus-visible:focus-ring inline-flex items-center gap-2 rounded-xs px-2 font-semibold transition-colors motion-reduce:transition-none"
             }
           >
-            <Icon icon={FileUser} size="sm" className="shrink-0" />
+            <Icon icon={mediaKitIcon} size="sm" className="shrink-0" />
             {to.kit.label}
           </a>
           {creditLink}

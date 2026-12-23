@@ -14,8 +14,7 @@ import {
 } from "@linkyo/blocks/project";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { tokens, type CreatorButtonStyle } from "@linkyo/tokens";
-import { cn, Icon } from "@linkyo/ui";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Scale, Star } from "lucide-react";
+import { cn, Icon, icons, legalIcon, ratingIcon } from "@linkyo/ui";
 // next/image's attributes from its own module: `next/image` would bring its client component into the page (ADR 0008).
 import { getImageProps } from "next/dist/shared/lib/image-external-get-image-props";
 import { useTranslations } from "next-intl";
@@ -262,7 +261,7 @@ function ProjectBar({
   // phones) and the label names it once.
   const body = (
     <>
-      <Icon icon={ChevronLeft} size="md" className="shrink-0" />
+      <Icon icon={icons.previous} size="md" className="shrink-0" />
       {hasImage(profile.avatar) ? (
         <span className="relative size-control-sm shrink-0 overflow-hidden rounded-full bg-creator-surface-2">
           <MediaImage src={profile.avatar.src} focal={profile.avatar.focal} alt="" sizes={px(tokens.size.controlSm)} />
@@ -417,7 +416,7 @@ function Links({ links, style }: { links: { url: string; label?: string | undefi
                   <Opens words={t("portfolio.opens", { host: HOST_MARK })} host={hostOf(link.url)} />
                 </span>
               </span>
-              <Icon icon={ArrowUpRight} size="sm" className="shrink-0" />
+              <Icon icon={icons.external} size="sm" className="shrink-0" />
             </a>
           </li>
         );
@@ -476,7 +475,7 @@ function Repository({ source, title, locale }: { source: NonNullable<Project["so
         <ul aria-label={t("portfolio.repository")} className="flex flex-wrap items-center gap-x-5 gap-y-1 text-small text-creator-fg-muted">
           {source.stars !== undefined ? (
             <li className="inline-flex items-center gap-1">
-              <Icon icon={Star} size="sm" />
+              <Icon icon={ratingIcon} size="sm" />
               <span aria-hidden className="font-semibold text-creator-fg tabular-nums">
                 {f.compact(source.stars)}
               </span>
@@ -491,7 +490,7 @@ function Repository({ source, title, locale }: { source: NonNullable<Project["so
           ) : null}
           {source.license ? (
             <li className="inline-flex items-center gap-1">
-              <Icon icon={Scale} size="sm" />
+              <Icon icon={legalIcon} size="sm" />
               <span className="sr-only">{t("portfolio.license", { license: source.license })}</span>
               <bdi aria-hidden dir="ltr">
                 {source.license}
@@ -786,7 +785,7 @@ function NextProject({ next }: { next: NextTarget }) {
           <ProjectCover project={project} sizes={mediaSizes.workRowEnd} ratio="aspect-square @work:aspect-photo" size="thumb" />
         </span>
       ) : null}
-      <Icon icon={ChevronRight} size="md" className="shrink-0 text-creator-fg-muted" />
+      <Icon icon={icons.next} size="md" className="shrink-0 text-creator-fg-muted" />
     </>
   );
   const row = "flex min-h-20 w-full min-w-0 items-center gap-4 rounded-creator-card py-6 @work:gap-6";

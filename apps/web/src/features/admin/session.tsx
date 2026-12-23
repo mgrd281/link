@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, Icon, TextField } from "@linkyo/ui";
-import { ArrowRight, KeyRound, LogOut, ShieldX } from "lucide-react";
+import { Button, Icon, icons, keyIcon, noAccessIcon, TextField } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 
@@ -177,7 +176,7 @@ function TeamSetup({ account }: { account: Account }) {
   };
 
   return (
-    <GateCard icon={KeyRound} title={t("setupTitle")} lead={t("setupLead", { email: account.email })}>
+    <GateCard icon={keyIcon} title={t("setupTitle")} lead={t("setupLead", { email: account.email })}>
       <form noValidate onSubmit={(event) => void submit(event)} className="grid grid-cols-1 gap-5">
         <TextField
           id="team-name"
@@ -195,7 +194,7 @@ function TeamSetup({ account }: { account: Account }) {
           size="lg"
           type="password"
           ltr
-          icon={KeyRound}
+          icon={keyIcon}
           value={code}
           onChange={(event) => setCode(event.target.value)}
           autoComplete="off"
@@ -203,7 +202,7 @@ function TeamSetup({ account }: { account: Account }) {
           hint={t.rich("codeHint", { bdi })}
           error={error === "code" ? t("codeWrong") : error === "tooMany" ? tooMany("tooManyAttempts") : error === "network" ? t("network") : undefined}
         />
-        <Button type="submit" variant="primary" size="xl" block loading={busy} trailing={<Icon icon={ArrowRight} size="md" />}>
+        <Button type="submit" variant="primary" size="xl" block loading={busy} trailing={<Icon icon={icons.forward} size="md" />}>
           {t("setupSubmit")}
         </Button>
       </form>
@@ -218,7 +217,7 @@ function TeamSetup({ account }: { account: Account }) {
 function NoAccess({ account }: { account: Account }) {
   const t = useTranslations("admin.gate");
   return (
-    <GateCard icon={ShieldX} title={t("noAccessTitle")} lead={t("noAccessLead", { email: account.email })}>
+    <GateCard icon={noAccessIcon} title={t("noAccessTitle")} lead={t("noAccessLead", { email: account.email })}>
       <div className="flex flex-wrap gap-2">
         <Link
           href="/app"
@@ -226,7 +225,7 @@ function NoAccess({ account }: { account: Account }) {
         >
           {t("backToApp")}
         </Link>
-        <Button size="lg" variant="ghost" icon={LogOut} onClick={() => accountStore.logOut()}>
+        <Button size="lg" variant="ghost" icon={icons.signOut} onClick={() => accountStore.logOut()}>
           {t("switchAccount")}
         </Button>
       </div>

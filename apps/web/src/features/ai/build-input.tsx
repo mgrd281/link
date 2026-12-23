@@ -1,13 +1,12 @@
 "use client";
 
 import { detectLink, PLATFORMS, type Platform } from "@linkyo/blocks";
-import { Button, cn, Icon, IconButton } from "@linkyo/ui";
-import { ChevronDown, ChevronUp, CircleAlert, Globe, ImagePlus, Link2, Plus, Sparkles, X } from "lucide-react";
+import { addImageIcon, Button, Card, cn, collapseIcon, Icon, IconButton, icons, Select } from "@linkyo/ui";
 import Image from "next/image";
 import { useFormatter, useTranslations } from "next-intl";
 import { useId, useState, type Ref } from "react";
 
-import { SelectField, TextInput } from "@/features/app/form";
+import { TextInput } from "@/features/app/form";
 import { ImageError, pickFiles, type PreparedImage } from "@/features/app/images";
 import { mediaSizes, PlatformGlyph } from "@/features/directions/shared/creator-kit";
 
@@ -81,12 +80,12 @@ export function addSources(inputs: BuildInputs, text: string): { inputs: BuildIn
 
 /** The glyph of a source: the platform's own mark, a globe for a website, a link otherwise. */
 function SourceGlyph({ chip }: { chip: SourceChip }) {
-  if (chip.kind === "website") return <Icon icon={Globe} size="md" />;
+  if (chip.kind === "website") return <Icon icon={icons.website} size="md" />;
   const platform = detectLink(chip.url)?.platform;
   if (chip.kind !== "linkinbio" && chip.kind !== "linktree" && platform && (PLATFORMS as readonly string[]).includes(platform)) {
     return <PlatformGlyph platform={platform as Platform} size="md" />;
   }
-  return <Icon icon={Link2} size="md" />;
+  return <Icon icon={icons.link} size="md" />;
 }
 
 function SourceField({ inputs, onChange, error, onError }: { inputs: BuildInputs; onChange: (inputs: BuildInputs) => void; error: BuildErrors["sources"]; onError: (error: BuildErrors["sources"]) => void }) {
@@ -112,7 +111,7 @@ function SourceField({ inputs, onChange, error, onError }: { inputs: BuildInputs
       {chips.length > 0 ? (
         <ul aria-label={t("input.sources.label")} className="grid grid-cols-1 gap-2">
           {chips.map((chip) => (
-            <li key={chip.input} data-source-chip={chip.kind} className="grid grid-cols-1 gap-1 rounded-lg border border-line bg-surface py-2 ps-3 pe-1">
+            <Card as="li" size="none" key={chip.input} data-source-chip={chip.kind} className="grid grid-cols-1 gap-1 py-2 ps-3 pe-1">
               <div className="flex min-w-0 items-center gap-3">
                 <span className="grid size-control-sm shrink-0 place-items-center rounded-md bg-canvas-muted text-fg">
                   <SourceGlyph chip={chip} />
@@ -121,7 +120,7 @@ function SourceField({ inputs, onChange, error, onError }: { inputs: BuildInputs
                   {chip.label}
                 </bdi>
                 <IconButton
-                  icon={X}
+                  icon={icons.close}
                   label={t("input.sources.remove", { source: chip.label })}
                   onClick={() => {
                     onChange({ ...inputs, sources: inputs.sources.filter((source) => source !== chip.input) });
@@ -130,7 +129,7 @@ function SourceField({ inputs, onChange, error, onError }: { inputs: BuildInputs
                 />
               </div>
               <p className="ps-12 pe-3 text-small text-fg-secondary">{t(`platform.${chip.line}`)}</p>
-            </li>
+            </Card>
           ))}
         </ul>
       ) : null}
@@ -163,7 +162,7 @@ function SourceField({ inputs, onChange, error, onError }: { inputs: BuildInputs
               error === "invalid" ? "border-danger-strong bg-danger-subtle [--color-focus:var(--color-danger-strong)]" : "border-line-input bg-surface-elevated hover:border-fg-tertiary focus-visible:border-focus",
             )}
           />
-          <Button variant="tinted" size="lg" icon={Plus} onClick={add} className="lg:pointer-fine:h-control-md">
+          <Button variant="tinted" size="lg" icon={icons.add} onClick={add} className="lg:pointer-fine:h-control-md">
             {t("input.sources.add")}
           </Button>
         </div>
@@ -172,7 +171,7 @@ function SourceField({ inputs, onChange, error, onError }: { inputs: BuildInputs
       <div aria-live="polite" className="empty:hidden">
         {error ? (
           <p id={`${id}-error`} className="flex items-start gap-2 text-small text-danger-strong">
-            <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
+            <Icon icon={icons.error} size="sm" className="mt-0.5 shrink-0" />
             {t(`input.sources.${error}`)}
           </p>
         ) : full ? (
@@ -209,7 +208,7 @@ function AboutField({ value, onValue, error, fieldRef }: { value: string; onValu
       />
       <div className="flex items-start justify-between gap-3 text-small">
         <p id={`${id}-hint`} className={error ? "flex items-start gap-2 text-danger-strong" : "text-fg-secondary"}>
-          {error ? <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" /> : null}
+          {error ? <Icon icon={icons.error} size="sm" className="mt-0.5 shrink-0" /> : null}
           {error ? t("required") : t("hint")}
         </p>
         <p id={`${id}-count`} className="shrink-0 text-caption text-fg-secondary tabular-nums">
@@ -262,7 +261,7 @@ function PhotoField({ photo, onPhoto }: { photo: BuildInputs["photo"]; onPhoto: 
           </Button>
         </div>
       ) : (
-        <Button variant="secondary" icon={ImagePlus} loading={busy} className="justify-self-start" onClick={() => void choose()}>
+        <Button variant="secondary" icon={addImageIcon} loading={busy} className="justify-self-start" onClick={() => void choose()}>
           {t("add")}
         </Button>
       )}
@@ -280,7 +279,7 @@ export function QuotaLine({ quota, id }: { quota: AiQuota | null; id?: string | 
   const text = quota.plan === "free" ? (quota.left > 0 ? t("free") : t("used")) : [t("left", { count: quota.left }), quota.left === 0 ? resets : null].filter(Boolean).join(" ");
   return (
     <p id={id} data-quota-line className="flex items-start gap-2 text-small font-medium">
-      <Icon icon={Sparkles} size="sm" className="mt-0.5 shrink-0" />
+      <Icon icon={icons.ai} size="sm" className="mt-0.5 shrink-0" />
       {text}
     </p>
   );
@@ -321,7 +320,7 @@ export function BuildInput({
           className="inline-flex min-h-touch-target items-center gap-2 justify-self-start rounded-sm text-body font-semibold text-link transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring"
         >
           {t("input.paste.label")}
-          <Icon icon={inputs.pasteOpen ? ChevronUp : ChevronDown} size="sm" />
+          <Icon icon={inputs.pasteOpen ? collapseIcon : icons.expand} size="sm" />
         </button>
         <div id={pasteId} hidden={!inputs.pasteOpen} className="grid grid-cols-1 gap-2">
           {linktree ? <p className="text-small font-medium">{t("platform.linktree")}</p> : null}
@@ -358,10 +357,11 @@ export function BuildInput({
 
       <PhotoField photo={inputs.photo} onPhoto={(photo) => onChange({ ...inputs, photo })} />
 
-      <SelectField
+      <Select
+        size="auto"
         label={t("input.language.label")}
         value={inputs.pageLocale}
-        onValue={(pageLocale) => onChange({ ...inputs, pageLocale })}
+        onValueChange={(pageLocale) => onChange({ ...inputs, pageLocale })}
         options={[
           { value: "de", label: "Deutsch" },
           { value: "en", label: "English" },
@@ -369,10 +369,10 @@ export function BuildInput({
         ]}
       />
 
-      <div className="grid grid-cols-1 gap-2 rounded-lg border border-line bg-surface p-4 text-small text-fg-secondary">
+      <Card size="sm" className="grid grid-cols-1 gap-2 text-small text-fg-secondary">
         <p className="font-medium text-fg">{t("input.own")}</p>
         <p>{t("input.privacy")}</p>
-      </div>
+      </Card>
     </div>
   );
 }

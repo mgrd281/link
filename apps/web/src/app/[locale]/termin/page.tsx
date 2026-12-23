@@ -1,5 +1,4 @@
-import { Icon, Logo } from "@linkyo/ui";
-import { CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, CircleCheck, Info, Mail, Phone, TriangleAlert } from "lucide-react";
+import { Icon, icons, Logo } from "@linkyo/ui";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -34,16 +33,16 @@ const HASH_SCRIPT = `if(location.hash.length>1){var m=document.getElementById("m
  * carries neither the kit nor the tokens (view.tsx). The banners' glyphs are the kit Banner's own.
  */
 const GLYPHS: ManageGlyphs = {
-  calendar: <Icon icon={CalendarDays} size="sm" />,
-  ics: <Icon icon={CalendarPlus} size="sm" />,
-  mail: <Icon icon={Mail} size="sm" />,
-  phone: <Icon icon={Phone} size="sm" />,
-  previous: <Icon icon={ChevronLeft} size="sm" />,
-  next: <Icon icon={ChevronRight} size="sm" />,
-  check: <Icon icon={Check} size="sm" strong className="hidden shrink-0 group-has-checked/slot:block" />,
-  info: <Icon icon={Info} size="sm" className="mt-0.5 shrink-0 text-fg" />,
-  warning: <Icon icon={TriangleAlert} size="sm" className="mt-0.5 shrink-0 text-warning-strong" />,
-  success: <Icon icon={CircleCheck} size="sm" className="mt-0.5 shrink-0 text-success-strong" />,
+  calendar: <Icon icon={icons.event} size="sm" />,
+  ics: <Icon icon={icons.addToCalendar} size="sm" />,
+  mail: <Icon icon={icons.email} size="sm" />,
+  phone: <Icon icon={icons.phone} size="sm" />,
+  previous: <Icon icon={icons.previous} size="sm" />,
+  next: <Icon icon={icons.next} size="sm" />,
+  check: <Icon icon={icons.confirm} size="sm" strong className="hidden shrink-0 group-has-checked/slot:block" />,
+  info: <Icon icon={icons.info} size="sm" className="mt-0.5 shrink-0 text-fg" />,
+  warning: <Icon icon={icons.warning} size="sm" className="mt-0.5 shrink-0 text-warning-strong" />,
+  success: <Icon icon={icons.success} size="sm" className="mt-0.5 shrink-0 text-success-strong" />,
 };
 
 /**

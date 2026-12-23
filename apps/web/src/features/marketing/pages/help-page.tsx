@@ -1,4 +1,4 @@
-import { Icon, icons } from "@linkyo/ui";
+import { Card, Icon, icons } from "@linkyo/ui";
 import { getTranslations } from "next-intl/server";
 
 import { articleKeys, articleListed, HELP_ARTICLES, type HelpRelated, listedGroups } from "@/features/help/articles";
@@ -57,7 +57,7 @@ export async function HelpPage({ locale }: { locale: string }) {
     <SitePage current="help" icon={icons.help} eyebrow={t("sitePages.help.eyebrow")} title={t("sitePages.help.title")} lead={rich("sitePages.help.lead")}>
       <HelpCenter articles={articles} groups={groups} contactHref="/kontakt" />
       <section aria-labelledby="help-more-title" className="mx-auto mt-12 grid w-full max-w-content px-5 md:mt-16 md:px-10">
-        <div className="grid max-w-column-wide justify-items-start gap-3 rounded-xl bg-canvas-muted p-6 md:p-10">
+        <Card tone="muted" size="lg" className="grid max-w-column-wide justify-items-start gap-3 md:p-10">
           <h2 id="help-more-title" className="text-h3 text-balance">
             {t("sitePages.help.more.title")}
           </h2>
@@ -73,7 +73,7 @@ export async function HelpPage({ locale }: { locale: string }) {
               {t("sitePages.help.more.faq")}
             </Link>
           </div>
-        </div>
+        </Card>
       </section>
     </SitePage>
   );

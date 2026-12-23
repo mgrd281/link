@@ -1,7 +1,6 @@
 "use client";
 
-import { Badge, cn, Icon, IconButton, Skeleton } from "@linkyo/ui";
-import { ArrowLeft, ArrowRight, CircleCheck, X } from "lucide-react";
+import { Badge, Card, cn, Icon, IconButton, icons, Skeleton } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
@@ -110,7 +109,7 @@ export function OrderScreen({ orderId }: { orderId: string }) {
     <div data-console="frame" className="flex min-h-dvh flex-col bg-canvas text-fg">
       <header className={cn("sticky top-0 layer-sticky h-16 bg-canvas", scrolled && "border-b border-line")}>
         <div className="mx-auto flex h-full max-w-prose items-center gap-2 pr-[max(var(--spacing-2),env(safe-area-inset-right))] pl-[max(var(--spacing-2),env(safe-area-inset-left))] md:px-6">
-          <IconButton icon={X} label={t("back")} onClick={() => router.push("/app")} />
+          <IconButton icon={icons.close} label={t("back")} onClick={() => router.push("/app")} />
           <h1 className="min-w-0 flex-1 truncate text-body-lg font-semibold">{t("title")}</h1>
         </div>
       </header>
@@ -123,12 +122,12 @@ export function OrderScreen({ orderId }: { orderId: string }) {
           </div>
         ) : order === null ? (
           <Link href="/app" className={consoleLink}>
-            <Icon icon={ArrowLeft} size="sm" />
+            <Icon icon={icons.back} size="sm" />
             {t("back")}
           </Link>
         ) : (
           <>
-            <section aria-labelledby="order-number" className="grid gap-3 rounded-lg border border-line bg-surface p-4 lg:p-6">
+            <Card as="section" size="sm" aria-labelledby="order-number" className="grid gap-3 lg:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 id="order-number" className="text-h3">
                   <OrderNumber label={t("number", { number: SLOT })} number={order.number} />
@@ -145,16 +144,16 @@ export function OrderScreen({ orderId }: { orderId: string }) {
                   {t("due", due)}
                 </p>
               ) : null}
-            </section>
+            </Card>
 
             {view && view.briefing !== "none" ? (
-              <section aria-labelledby="briefing-title" className="grid gap-4 rounded-lg border border-line bg-surface p-4 lg:p-6">
+              <Card as="section" size="sm" aria-labelledby="briefing-title" className="grid gap-4 lg:p-6">
                 <h2 id="briefing-title" className="text-h3">
                   {t("briefing.title")}
                 </h2>
                 {sentDue && due ? (
                   <p ref={sentRef} tabIndex={-1} role="status" className="flex items-start gap-2 text-body font-medium outline-none">
-                    <Icon icon={CircleCheck} size="md" className="mt-0.5 shrink-0 text-success-strong" />
+                    <Icon icon={icons.success} size="md" className="mt-0.5 shrink-0 text-success-strong" />
                     {t("briefing.sent", due)}
                   </p>
                 ) : view.briefing === "form" ? (
@@ -165,11 +164,11 @@ export function OrderScreen({ orderId }: { orderId: string }) {
                 ) : (
                   <p className="text-body text-pretty text-fg-secondary">{t("briefing.locked")}</p>
                 )}
-              </section>
+              </Card>
             ) : null}
 
             {delivered.length > 0 ? (
-              <section aria-labelledby="proposals-title" className="grid gap-2 rounded-lg border border-line bg-surface p-4 lg:p-6">
+              <Card as="section" size="sm" aria-labelledby="proposals-title" className="grid gap-2 lg:p-6">
                 <h2 id="proposals-title" className="text-h3">
                   {t("proposals")}
                 </h2>
@@ -178,16 +177,16 @@ export function OrderScreen({ orderId }: { orderId: string }) {
                     <li key={proposal.id}>
                       <Link href={`/app/proposals/${proposal.id}`} className={consoleLink}>
                         {t("viewProposal")}
-                        <Icon icon={ArrowRight} size="sm" />
+                        <Icon icon={icons.forward} size="sm" />
                       </Link>
                     </li>
                   ))}
                 </ul>
-              </section>
+              </Card>
             ) : null}
 
             <Link href="/app" className={consoleLink}>
-              <Icon icon={ArrowLeft} size="sm" />
+              <Icon icon={icons.back} size="sm" />
               {t("back")}
             </Link>
           </>

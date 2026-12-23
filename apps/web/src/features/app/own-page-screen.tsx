@@ -2,8 +2,7 @@
 
 import { isBlockActive } from "@linkyo/blocks";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { Button, cn, Icon } from "@linkyo/ui";
-import { ChevronRight, CirclePause, Pencil } from "lucide-react";
+import { Button, cn, Icon, icons, onHoldIcon } from "@linkyo/ui";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -27,6 +26,7 @@ import { previewSearch, previewViewFrom, type PreviewView } from "./publishing/p
 import { usePublishing } from "./publishing/publishing-context";
 import { isReturnPath, LAST_APP_PATH_KEY } from "./routes";
 import { useSite } from "./site-context";
+import { useBrowserColor } from "./use-browser-color";
 
 /** The dashboard screen the page was opened from (the shell remembers it), else Start. Also "Done" of the media kit's full view. */
 export function readReturnPath(): string {
@@ -109,17 +109,8 @@ export function OwnPageScreen({ qrMessages }: { qrMessages: DesktopQrMessages })
     };
   }, [barTop]);
 
-  // Match the browser's top bar and overscroll area to the page background.
-  useEffect(() => {
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]') ?? document.head.appendChild(Object.assign(document.createElement("meta"), { name: "theme-color" }));
-    const previous = meta.content;
-    meta.content = theme.palette.bg;
-    document.documentElement.style.backgroundColor = theme.palette.bg;
-    return () => {
-      meta.content = previous;
-      document.documentElement.style.backgroundColor = "";
-    };
-  }, [theme.palette.bg]);
+  // The browser's bars and the overscroll take the page's background.
+  useBrowserColor(theme.palette.bg);
 
   const paused = doc.profile.visibility?.paused === true;
   // The team's answer only matters while the box can show; until then nothing is asked (ADR 0101).
@@ -147,12 +138,12 @@ export function OwnPageScreen({ qrMessages }: { qrMessages: DesktopQrMessages })
           {paused ? (
             <div data-console="local" data-paused-note className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-line bg-surface px-4 py-2 text-small text-fg">
               <span className="inline-flex items-center gap-2">
-                <Icon icon={CirclePause} size="sm" className="shrink-0" />
+                <Icon icon={onHoldIcon} size="sm" className="shrink-0" />
                 {tVisibility("ownPagePaused")}
               </span>
               <Link href="/app/settings/visibility" className="relative inline-flex items-center gap-1 rounded-sm font-semibold text-link transition-colors duration-micro before:absolute before:inset-x-0 before:-inset-y-3 hover:text-link-hover focus-visible:focus-ring pointer-fine:before:hidden">
                 {tVisibility("title")}
-                <Icon icon={ChevronRight} size="sm" className="shrink-0" />
+                <Icon icon={icons.next} size="sm" className="shrink-0" />
               </Link>
             </div>
           ) : null}
@@ -188,7 +179,7 @@ export function OwnPageScreen({ qrMessages }: { qrMessages: DesktopQrMessages })
           </Button>
           <Button asChild variant="primary" className="rounded-full">
             <Link href="/app/editor">
-              <Icon icon={Pencil} size="sm" />
+              <Icon icon={icons.edit} size="sm" />
               {t("edit")}
             </Link>
           </Button>

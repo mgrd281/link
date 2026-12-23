@@ -1,11 +1,10 @@
 "use client";
 
 import { Button, Icon, icons, Spinner, toast } from "@linkyo/ui";
-import { CircleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { SwitchRow } from "@/features/app/form";
+import { SwitchRow } from "@/features/app/switch-row";
 
 import { STEP_UP_CANCELLED, type StepUpCancelled } from "../mfa/step-up";
 import type { Loaded } from "../orders/load";
@@ -159,7 +158,7 @@ export function useCancelFuture(
         ) : (
           <div className="grid justify-items-start gap-3 rounded-md border border-line bg-surface p-3">
             <p className="flex items-start gap-2 text-small">
-              <Icon icon={shows === "needsStep" ? icons.locked : CircleAlert} size="sm" className="mt-0.5 shrink-0 text-fg-secondary" />
+              <Icon icon={shows === "needsStep" ? icons.locked : icons.error} size="sm" className="mt-0.5 shrink-0 text-fg-secondary" />
               {shows === "needsStep" ? t("future.needsStep") : t("future.unknown")}
             </p>
             {shows === "unknown" ? (

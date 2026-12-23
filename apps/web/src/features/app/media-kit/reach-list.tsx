@@ -2,8 +2,7 @@
 
 import type { MediaKitReach } from "@linkyo/blocks";
 import { MEDIA_KIT_LIMITS } from "@linkyo/blocks/rules";
-import { cn, IconButton, icons, Menu, toast } from "@linkyo/ui";
-import { ArrowDown, ArrowUp, Import, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { cn, downIcon, IconButton, icons, importIcon, Menu, toast, upIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useRef } from "react";
 
@@ -71,7 +70,7 @@ function AccountRow({ account, first, last, onEdit, onMove, onRemove }: { accoun
             <bdi dir="ltr">{account.handle}</bdi>
           </span>
           {/* In the dashboard's own direction: "المتابعون · Instagram" reads from the right in Arabic. */}
-          <span className="text-small font-regular text-pretty text-fg-secondary">{line(account)}</span>
+          <span className="text-small text-pretty text-fg-secondary">{line(account)}</span>
         </span>
         <span className={cn("text-small tabular-nums", kitRow.value, account.value === undefined ? "text-fg-tertiary" : "font-semibold text-fg")}>
           {account.value === undefined ? (
@@ -88,12 +87,12 @@ function AccountRow({ account, first, last, onEdit, onMove, onRemove }: { accoun
       <Menu
         trigger={<IconButton icon={icons.more} label={t("editor.more", { title: accountName(account) })} className="layer-raised" />}
         items={[
-          { label: t("editor.edit"), icon: Pencil, onSelect: onEdit },
-          ...(first ? [] : [{ label: t("editor.moveUp"), icon: ArrowUp, onSelect: () => onMove(-1) }]),
-          ...(last ? [] : [{ label: t("editor.moveDown"), icon: ArrowDown, onSelect: () => onMove(1) }]),
+          { label: t("editor.edit"), icon: icons.edit, onSelect: onEdit },
+          ...(first ? [] : [{ label: t("editor.moveUp"), icon: upIcon, onSelect: () => onMove(-1) }]),
+          ...(last ? [] : [{ label: t("editor.moveDown"), icon: downIcon, onSelect: () => onMove(1) }]),
           {
             label: t("mediaKit.reach.remove"),
-            icon: Trash2,
+            icon: icons.delete,
             destructive: true,
             onSelect: () => {
               focusAfterRemoval(row.current);
@@ -167,7 +166,7 @@ export function ReachList({ onEdit, onUpdate }: { onEdit: (editing: ReachEditing
   return (
     <ListGroup title={t("sections.reach")} titleId={NAV_ANCHORS.kitReach} footer={date ? t("reach.footer", { date }) : t("reach.footerUndated")}>
       {accounts.length === 0 ? (
-        <li className="px-4 py-3 text-small font-regular text-fg-secondary">{t("reach.empty")}</li>
+        <li className="px-4 py-3 text-small text-fg-secondary">{t("reach.empty")}</li>
       ) : (
         accounts.map((account, index) => (
           <AccountRow
@@ -181,9 +180,9 @@ export function ReachList({ onEdit, onUpdate }: { onEdit: (editing: ReachEditing
           />
         ))
       )}
-      {accounts.length < MEDIA_KIT_LIMITS.reach ? <ListRow id={KIT_REACH_ADD} icon={Plus} title={t("reach.add")} onClick={() => onEdit({ kind: "create" })} accessory="none" /> : null}
-      {accounts.length < MEDIA_KIT_LIMITS.reach ? <ListRow icon={Import} title={t("reach.suggest")} onClick={take} accessory="none" /> : null}
-      {accounts.length > 0 ? <ListRow icon={RefreshCw} title={t("reach.update")} onClick={onUpdate} accessory="none" /> : null}
+      {accounts.length < MEDIA_KIT_LIMITS.reach ? <ListRow id={KIT_REACH_ADD} icon={icons.add} title={t("reach.add")} onClick={() => onEdit({ kind: "create" })} accessory="none" /> : null}
+      {accounts.length < MEDIA_KIT_LIMITS.reach ? <ListRow icon={importIcon} title={t("reach.suggest")} onClick={take} accessory="none" /> : null}
+      {accounts.length > 0 ? <ListRow icon={icons.refresh} title={t("reach.update")} onClick={onUpdate} accessory="none" /> : null}
     </ListGroup>
   );
 }

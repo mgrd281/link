@@ -1,7 +1,7 @@
 "use client";
 
-import { Avatar, Button, cn, Icon, icons, KpiTile, Segmented, type KpiDelta } from "@linkyo/ui";
-import { ArrowRight, CalendarClock, CircleCheck, FilePen, Plus, Rocket, UserX, type LucideIcon } from "lucide-react";
+import { Avatar, Button, cn, draftIcon, Icon, icons, type KpiDelta, KpiTile, launchedIcon, personOffIcon, Segmented } from "@linkyo/ui";
+import { type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useState, type ReactNode } from "react";
 
@@ -64,7 +64,7 @@ function Attention({
         </span>
         <span className="min-w-0 flex-1 text-small">{label}</span>
         <span className="text-body font-semibold tabular-nums">{value}</span>
-        <Icon icon={ArrowRight} size="sm" className="text-fg-tertiary" />
+        <Icon icon={icons.forward} size="sm" className="text-fg-tertiary" />
       </Link>
     </li>
   );
@@ -155,16 +155,16 @@ export function OverviewScreen() {
       action={
         <Link href="/admin/activity" className="inline-flex min-h-touch-target items-center gap-1 rounded-sm text-small font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring">
           {t("allActivity")}
-          <Icon icon={ArrowRight} size="sm" />
+          <Icon icon={icons.forward} size="sm" />
         </Link>
       }
     >
       <dl className="grid grid-cols-3 gap-2">
         {(
           [
-            ["published", Rocket, live],
-            ["ready", CircleCheck, pagesCount("ready")],
-            ["drafts", FilePen, pagesCount("draft")],
+            ["published", launchedIcon, live],
+            ["ready", icons.success, pagesCount("ready")],
+            ["drafts", draftIcon, pagesCount("draft")],
           ] as const
         ).map(([key, icon, value]) => (
           <div key={key} className="grid gap-1 rounded-md bg-canvas-muted p-3">
@@ -190,7 +190,7 @@ export function OverviewScreen() {
       wide
       actions={
         can("pages.create") ? (
-          <Button asChild variant="primary" icon={Plus}>
+          <Button asChild variant="primary" icon={icons.add}>
             <Link href="/admin/creators">{t("newPage")}</Link>
           </Button>
         ) : null
@@ -336,14 +336,14 @@ export function OverviewScreen() {
                 ) : null}
                 {can("billing.view") ? (
                   <Attention
-                    icon={CalendarClock}
+                    icon={icons.booking}
                     label={t("trialsEnding", { days: TRIAL_DAYS })}
                     value={trialsEnding}
                     href="/admin/subscriptions?status=trialing"
                     tone={trialsEnding ? "warning" : "neutral"}
                   />
                 ) : null}
-                {can("customers.view") ? <Attention icon={UserX} label={t("suspended")} value={numbers.suspended} href="/admin/customers?status=suspended" tone="neutral" /> : null}
+                {can("customers.view") ? <Attention icon={personOffIcon} label={t("suspended")} value={numbers.suspended} href="/admin/customers?status=suspended" tone="neutral" /> : null}
               </ul>
             </Panel>
             <Panel title={t("signupsTitle")} id="signups-title" className="lg:col-span-2">
@@ -399,7 +399,7 @@ export function OverviewScreen() {
                 action={
                   <Link href="/admin/customers" className="inline-flex min-h-touch-target items-center gap-1 rounded-sm text-small font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring">
                     {t("allCustomers")}
-                    <Icon icon={ArrowRight} size="sm" />
+                    <Icon icon={icons.forward} size="sm" />
                   </Link>
                 }
               >

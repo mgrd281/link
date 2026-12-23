@@ -1,7 +1,7 @@
 "use client";
 
-import { Badge, Icon, icons, Skeleton, Spinner, toast } from "@linkyo/ui";
-import { CalendarClock, Check, FileX, type LucideIcon } from "lucide-react";
+import { Badge, cancelContractIcon, Icon, icons, Skeleton, Spinner, toast } from "@linkyo/ui";
+import { type LucideIcon } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
@@ -235,8 +235,8 @@ function PlanGroup({ view }: { view: PlanView }) {
         value={badge}
       />
       {/* "Renews on" for a past-due account, with its badge and note gone, would read as a healthy plan: not in the app. */}
-      {view.renewsAt && !(app && view.pastDue) ? <ListRow icon={CalendarClock} title={t("renews", { date: day(view.renewsAt) })} /> : null}
-      {view.endsAt ? <ListRow icon={CalendarClock} title={t(view.trial ? "trial" : "ends", { date: day(view.endsAt) })} /> : null}
+      {view.renewsAt && !(app && view.pastDue) ? <ListRow icon={icons.booking} title={t("renews", { date: day(view.renewsAt) })} /> : null}
+      {view.endsAt ? <ListRow icon={icons.booking} title={t(view.trial ? "trial" : "ends", { date: day(view.endsAt) })} /> : null}
     </ListGroup>
   );
 }
@@ -251,7 +251,7 @@ function IncludesGroup({ view, quota }: { view: PlanView; quota: AiQuotaView }) 
   return (
     <ListGroup title={t("groups.includes")}>
       {items.map((item) => (
-        <ListRow key={item} icon={Check} title={item} />
+        <ListRow key={item} icon={icons.confirm} title={item} />
       ))}
     </ListGroup>
   );
@@ -365,7 +365,7 @@ function BillingGroup({ view }: { view: PlanView }) {
           value={<bdi>{formatEuro(invoice.amount_cents, locale)}</bdi>}
         />
       ))}
-      {view.source === "stripe" ? <ListRow icon={FileX} title={tRows("cancel")} href="/kuendigen" /> : null}
+      {view.source === "stripe" ? <ListRow icon={cancelContractIcon} title={tRows("cancel")} href="/kuendigen" /> : null}
     </ListGroup>
   );
 }

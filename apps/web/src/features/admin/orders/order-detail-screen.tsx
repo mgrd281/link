@@ -1,7 +1,6 @@
 "use client";
 
-import { Badge, Button, ConfirmDialog, Icon, Skeleton, toast } from "@linkyo/ui";
-import { ArrowLeft, CircleAlert, ExternalLink, Pencil, PenTool, Send, Sparkles, Undo2, UserPlus } from "lucide-react";
+import { addPersonIcon, Badge, Button, Card, ConfirmDialog, craftedIcon, Icon, icons, Skeleton, toast } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -118,7 +117,7 @@ function Proposals({ order }: { order: TeamOrder }) {
                 <Badge size="sm" tone={proposal.status === "draft" ? "warning" : proposal.status === "superseded" ? "neutral" : "success"}>
                   {proposal.status === "draft" ? tReview("after") : proposal.status === "applied" ? tEvents("proposal_applied") : tEvents("proposal_delivered")}
                 </Badge>
-                {proposal.aiAssisted ? <Icon icon={Sparkles} size="sm" className="text-fg-secondary" /> : <Icon icon={PenTool} size="sm" className="text-fg-secondary" />}
+                {proposal.aiAssisted ? <Icon icon={icons.ai} size="sm" className="text-fg-secondary" /> : <Icon icon={craftedIcon} size="sm" className="text-fg-secondary" />}
                 {proposal.deliveredAt ? (
                   <span className="text-fg-secondary">
                     <When at={proposal.deliveredAt} />
@@ -207,7 +206,7 @@ function RefundButton({ order, onDone }: { order: TeamOrder; onDone: () => void 
   return (
     <>
       <Button variant="secondary" onClick={() => void openDialog()}>
-        <Icon icon={Undo2} size="sm" />
+        <Icon icon={icons.undo} size="sm" />
         {t("actions.refund")}
       </Button>
       {open ? (
@@ -273,7 +272,7 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
     return (
       <div className="mx-auto grid max-w-content gap-4 px-4 pt-6 md:px-8">
         <Link href="/admin/orders" className={consoleLink}>
-          <Icon icon={ArrowLeft} size="sm" />
+          <Icon icon={icons.back} size="sm" />
           {t("title")}
         </Link>
         {/* An order that could not be read is not "no such order". */}
@@ -325,11 +324,11 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
     <div className="mx-auto grid w-full max-w-content grid-cols-1 gap-6 px-4 pt-6 pb-10 md:px-8 lg:pt-10">
       <header className="grid gap-3">
         <Link href="/admin/orders" className={consoleLink}>
-          <Icon icon={ArrowLeft} size="sm" />
+          <Icon icon={icons.back} size="sm" />
           {t("title")}
         </Link>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-h2 tracking-tight tabular-nums">
+          <h1 className="text-h2 tabular-nums">
             <bdi>{order.number}</bdi>
           </h1>
           <PackageBadge value={order.package} />
@@ -348,7 +347,7 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
 
       {order.withdrawalPending ? (
         <p role="note" data-withdrawal-lock className="flex items-start gap-2 rounded-md border border-line-strong bg-danger-subtle px-4 py-3 text-small text-danger-strong">
-          <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
+          <Icon icon={icons.error} size="sm" className="mt-0.5 shrink-0" />
           {t("detail.withdrawalLock")}
         </p>
       ) : null}
@@ -358,30 +357,30 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
           {editor ? (
             <>
               <Button variant={order.assignee ? "secondary" : "primary"} disabled={locked || mine} loading={busy === "assign"} onClick={() => void assign()}>
-                <Icon icon={UserPlus} size="sm" />
+                <Icon icon={addPersonIcon} size="sm" />
                 {t("actions.assign")}
               </Button>
               {order.package === "start" ? (
                 <Button variant="secondary" disabled={running || ai === "blocked"} onClick={() => (ai === "confirm" ? setConfirmAi(true) : startAi())}>
-                  <Icon icon={Sparkles} size="sm" />
+                  <Icon icon={icons.ai} size="sm" />
                   {t("actions.ai")}
                 </Button>
               ) : null}
               {locked ? (
                 <Button variant="secondary" disabled>
-                  <Icon icon={Pencil} size="sm" />
+                  <Icon icon={icons.edit} size="sm" />
                   {t("actions.edit")}
                 </Button>
               ) : (
                 <Button asChild variant="secondary">
                   <Link href={`/admin/orders/${order.id}/proposal`}>
-                    <Icon icon={Pencil} size="sm" />
+                    <Icon icon={icons.edit} size="sm" />
                     {t("actions.edit")}
                   </Link>
                 </Button>
               )}
               <Button variant="primary" disabled={locked || draft === null || incomplete || running} loading={busy === "deliver"} onClick={() => void deliver()}>
-                <Icon icon={Send} size="sm" />
+                <Icon icon={icons.send} size="sm" />
                 {t("actions.deliver")}
               </Button>
             </>
@@ -391,7 +390,7 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
           ) : refund === "withdrawal" ? (
             // The refund of a withdrawal is decided in the contracts tab; from here it would be booked as the voluntary money-back.
             <Button variant="secondary" disabled aria-describedby="refund-locked">
-              <Icon icon={Undo2} size="sm" />
+              <Icon icon={icons.undo} size="sm" />
               {t("actions.refund")}
             </Button>
           ) : null}
@@ -419,7 +418,7 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
       ) : null}
 
       {state.phase !== "input" && state.phase !== "review" ? (
-        <section className="grid gap-3 rounded-lg border border-line bg-surface">
+        <Card as="section" size="none" className="grid gap-3">
           <AiRunView
             state={state}
             source="live"
@@ -441,7 +440,7 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
               </Button>
             </div>
           ) : null}
-        </section>
+        </Card>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -453,7 +452,7 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
           <Timeline order={order} />
           {order.customer.username ? (
             <Link href={`/admin/customers/${order.customer.id ?? ""}`} className={consoleLink}>
-              <Icon icon={ExternalLink} size="sm" />
+              <Icon icon={icons.external} size="sm" />
               <span dir="ltr">@{order.customer.username}</span>
             </Link>
           ) : null}

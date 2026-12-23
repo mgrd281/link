@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, cn, Icon } from "@linkyo/ui";
-import { ArrowRight, FlaskConical } from "lucide-react";
+import { Button, cn, Icon, icons, testIcon } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
 
@@ -158,7 +157,7 @@ export function CodeStep({
         <FormError message={error && !fieldError ? t(`errors.${error}`) : null} />
         {demoCode ? (
           <p id={`${id}-demo`} className="flex items-start gap-2 rounded-lg bg-selected p-3 text-small text-selected-fg">
-            <Icon icon={FlaskConical} size="sm" className="mt-0.5 shrink-0" />
+            <Icon icon={testIcon} size="sm" className="mt-0.5 shrink-0" />
             <span>{t.rich("code.demo", { code: demoCode, strong: (chunks) => <strong className="font-semibold tabular-nums">{chunks}</strong> })}</span>
           </p>
         ) : null}
@@ -175,7 +174,7 @@ export function CodeStep({
           error={fieldError}
           describedBy={["auth-lead", demoCode ? `${id}-demo` : null].filter(Boolean).join(" ")}
         />
-        <Button type="submit" variant="primary" size="cta" block loading={busy} trailing={<Icon icon={ArrowRight} size="md" className="transition-transform duration-micro group-hover/button:translate-x-0.5 rtl:group-hover/button:-translate-x-0.5" />}>
+        <Button type="submit" variant="primary" size="cta" block loading={busy} trailing={<Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover/button:translate-x-0.5 rtl:group-hover/button:-translate-x-0.5" />}>
           {t(intent === "signUp" ? "code.submit" : "code.submitLogin")}
         </Button>
         <div className="flex flex-wrap items-center justify-between gap-3 text-small">

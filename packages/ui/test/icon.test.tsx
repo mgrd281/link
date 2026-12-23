@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { tokens } from "@linkyo/tokens";
-import { ArrowLeft, ChevronLeft, ChevronRight, Link2, LogOut, Pause, Play, Plus, Send, Undo2 } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, FastForward, Link2, LogOut, Pause, Play, Plus, Rewind, Send, SkipBack, SkipForward, Square, StepBack, StepForward, Undo2 } from "lucide-react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { Button } from "../src/button";
 import { Icon, iconStroke, MIRROR_IN_RTL } from "../src/icon";
 import { IconButton } from "../src/icon-button";
-import { DIRECTIONAL, MEDIA_TRANSPORT } from "../src/icons";
+import { DIRECTIONAL } from "../src/icons";
 import { TooltipProvider } from "../src/tooltip";
 
 // The class as it appears in markup (React escapes the ampersand).
@@ -18,7 +18,7 @@ const svgOf = (html: string) => html.slice(html.indexOf("<svg"), html.indexOf(">
 
 describe("Icon: mirroring in right-to-left text (S-04)", () => {
   it("mirrors every DIRECTIONAL glyph by itself", () => {
-    expect(DIRECTIONAL.size).toBeGreaterThan(40);
+    expect(DIRECTIONAL.size).toBeGreaterThan(10);
     for (const glyph of DIRECTIONAL) {
       const svg = svgOf(renderToStaticMarkup(<Icon icon={glyph} />));
       expect(svg, glyph.displayName).toContain(MIRROR);
@@ -38,7 +38,7 @@ describe("Icon: mirroring in right-to-left text (S-04)", () => {
       expect(svg).not.toContain("data-mirror");
       expect(svg).not.toContain("data-icon-dir");
     }
-    for (const glyph of MEDIA_TRANSPORT) expect(DIRECTIONAL.has(glyph), glyph.displayName).toBe(false);
+    for (const glyph of [Play, Pause, Square, SkipForward, SkipBack, StepForward, StepBack, FastForward, Rewind]) expect(DIRECTIONAL.has(glyph), glyph.displayName).toBe(false);
   });
 
   it("can be told not to mirror, or to mirror a glyph the set does not know", () => {

@@ -2,7 +2,6 @@
 
 import type { Block, CreatorKind } from "@linkyo/blocks";
 import { Badge, Icon, icons } from "@linkyo/ui";
-import { ChevronRight } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useSyncExternalStore, type ComponentType } from "react";
@@ -151,7 +150,7 @@ function NextBookings({ state, lang }: { state: BookingsState; lang: OwnerLocale
                   {row.serviceTitle}
                   {who(row) ? <span className="text-small text-fg-secondary"> · {who(row)}</span> : null}
                 </span>
-                <Icon icon={ChevronRight} size="sm" className="text-fg-tertiary" />
+                <Icon icon={icons.next} size="sm" className="text-fg-tertiary" />
               </Link>
             </li>
           ))}

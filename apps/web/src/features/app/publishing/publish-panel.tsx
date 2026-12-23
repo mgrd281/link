@@ -33,7 +33,7 @@ export function PublishPanel() {
     <Panel>
       <div className="grid gap-1">
         <h2 className="text-body font-semibold">{t("panel.title")}</h2>
-        <p className="text-small font-regular text-fg-secondary">{t("panel.body", { date })}</p>
+        <p className="text-small text-fg-secondary">{t("panel.body", { date })}</p>
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Button asChild variant="tinted" icon={icons.preview}>
@@ -59,7 +59,7 @@ export function PublishPanel() {
         ) : null}
       </div>
       {block ? (
-        <p id={reasonId} className={cn("text-small font-regular", block === "unsavedLegal" ? "text-fg-secondary" : "text-danger-strong")}>
+        <p id={reasonId} className={cn("text-small", block === "unsavedLegal" ? "text-fg-secondary" : "text-danger-strong")}>
           {tSave(block)}
         </p>
       ) : null}

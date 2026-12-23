@@ -64,7 +64,7 @@ reports unknown classes.
   - spacing: the token scale only (`p-1`, `gap-3`; no half steps that the scale lacks);
   - controls: `h-control-sm|md|lg|xl`, `size-control-*`;
   - icons: `size-icon-*` via the `Icon` component's `size`.
-- **Motion:** `duration-micro|standard|slow` and `ease-standard`. Always add a `motion-reduce:` variant
+- **Motion:** `duration-micro|standard|slow` (and `duration-page`, `duration-exit`, below) and `ease-standard`. Always add a `motion-reduce:` variant
   for anything that moves.
 - **Springs and sheets (ADR 0056):** `ease-spring` + `duration-spring` are the iOS spring of
   `motion.spring` (response 0.35 s, damping 0.85) sampled into CSS `linear()`, so web and the Swift
@@ -90,6 +90,16 @@ reports unknown classes.
   language name, a greeting) take `font-arabic-island`, the system's Arabic face, so the page downloads no Plex file.
 - **Motion durations (v3):** `duration-page` (200 ms) for a page or panel change, `duration-exit` (160 ms) for
   something leaving; only where ADR 0061 and the motion rules allow motion at all.
+- **Page changes (ADR 0127, D2.6):** only creator documents fade into each other (`app/creator-motion.css`, imported by
+  their routes). The website does not (`@view-transition` there cost 60 to 200 ms of LCP on a slow phone, took the taps
+  while it ran and doubled the heroes' own entrance), and the dashboard uses no `ViewTransition`: its overlay took 3 of 6 quick
+  taps on "move down" when it was tried. Lists glide with `useFlip`, pushes use `motion-safe:animate-page-in`. Do not add either
+  without new measurements and, in the dashboard, the owner's answer to ADR 0061.
+- **Light, dark, Automatic (ADR 0127, D2.5):** `ThemeSwitch` always offers the three (`words` shows them beside the
+  icons). Nothing stored means Automatic. `lib/theme-script.ts` keeps `<html data-theme>` and the browser's bars in
+  step: it flips the `media` of the `theme-color` pair, never the `content`. A page that sets its own colour gives a
+  `theme-color` without a `prefers-color-scheme` query (creator pages) and is left alone; a client screen that shows
+  another ground uses `useBrowserColor` (`features/app/use-browser-color.ts`), never a write into the first meta.
 - **Print (the media kit, ADR 0095):** layout on paper only through `print:` variants, never container queries. The
   `@page` sheet, its margins (`tokens.print.margin`) and the running footer in the bottom margin boxes (address and
   page count at `tokens.print.type.footer`) are written in TypeScript from the tokens (`features/media-kit/paper.ts`),
@@ -107,13 +117,20 @@ reports unknown classes.
 - **One glyph per meaning.** Import the meaning from the registry, not a lucide name:
   `import { icons } from "@linkyo/ui"` → `<Icon icon={icons.analytics} />`. The registry
   (`packages/ui/src/icons.ts`) maps about 80 meanings (actions, ways through the product, states,
-  areas, content, playback); /design#icons shows them all. Need a new meaning? Add it there (and to
+  areas, content, playback); /design#icons shows them all. It is one object, loaded whole by every page
+  that draws an icon, so it holds the shared vocabulary only. A meaning of one or two screens is a single
+  name in `packages/ui/src/glyphs.ts` (`import { upIcon, printIcon } from "@linkyo/ui"`). Need a new
+  meaning? Look in both files first, then add it to the one it belongs to (`icons` also needs
   `ICON_GROUPS`), never a second glyph for an existing one. Lucide stays the only icon library; brand
   logos come from Simple Icons through `PlatformIcon`.
+- **No direct `lucide-react` import** outside `packages/ui` (`linkyo/icons-from-kit`). The one exception is a
+  table of pictograms for content (a page kind, a block type, a link's icon): a file of its own whose name
+  ends in `-icons.ts`. The type `LucideIcon` is free everywhere. A new glyph that points along the line of
+  text goes into `DIRECTIONAL`, or `packages/ui/test/directional.test.ts` fails.
 - **Deprecated aliases are banned** (`no-restricted-imports` in `packages/config/eslint`):
   `AlertTriangle` → `icons.warning`, `MoreHorizontal` → `icons.more`, `BarChart3`/`ChartColumn` →
-  `icons.analytics` (`ChartNoAxesColumn`), `Music2` → `icons.music`, `Briefcase` → `icons.work`.
-  The rule warns until the Stage 2 codemod, then errors. Laufbahn's files are exempt (its rendering
+  `icons.analytics` (`ChartNoAxesColumn`), `Music2` → `icons.music`, `Briefcase` → `workIcon`.
+  The rule is an error. Laufbahn's files are exempt (its rendering
   does not change).
 - **Sizes and strokes.** `size="xs" | "sm" | "md" | "lg"` (12, 16, 20, 24 px; never a `size-3`
   override). `Icon` sets the stroke so it is `icon.stroke-sm` (1.5 px) at xs and sm, `icon.stroke-md`
@@ -268,7 +285,9 @@ chart; replaces `<details>`), `CommandPalette` (⌘K; `useCommandPaletteShortcut
 D2.2): `FieldShell` (label, hint, error with a glyph, one polite live region; `TextField`, `Select` and
 `TextArea` stand on it), `TextArea` (grows to `maxRows`, a count near the limit), `Sheet` +
 `useDragToDismiss` (the app passes `onDragClose={haptic}`), `Tabs` (Segmented's track, one panel fade),
-`Card` (`size` sm/md/lg, `tone` surface/muted/creator, `interactive`), `RadioCard` (the whole card is the
+`Card` (`size` none/sm/md/lg, `tone` surface/elevated/muted/empty/creator, `as`, `asChild`, `interactive`; a
+surface built from `rounded-lg border bg-surface` by hand is a lint error, `linkyo/no-hand-built-card`, and what is
+no card is listed with its reason in `packages/config/eslint/kit-exceptions.js`), `RadioCard` (the whole card is the
 target; unavailable said in words), `Banner` (info/success/warning/danger, `announce`), `EmptyState`.
 The pickers (D2.2, second half): `TimeSlotGroup` (radio group per period, 44 px, tabular figures; the
 caller formats the times with `lib/time/zoned.ts`), `Calendar` (a `<table>` of links from `hrefFor(day)`

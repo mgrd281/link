@@ -1,12 +1,23 @@
 "use client";
 
-import { Avatar, Button, ConfirmDialog, Icon, IconButton, Select, Sheet, TextField, toast } from "@linkyo/ui";
-import { Check, KeyRound, Mail, Minus, Trash2, UserPlus } from "lucide-react";
+import {
+  addPersonIcon,
+  Avatar,
+  Button,
+  ConfirmDialog,
+  Icon,
+  IconButton,
+  icons,
+  keyIcon,
+  Select,
+  Sheet,
+  TextField,
+  toast,
+} from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState, type SubmitEvent } from "react";
 import { z } from "zod";
 
-import { SelectField } from "@/features/app/form";
 import { Panel, Screen } from "@/features/app/screen";
 import { bookingsEnabled } from "@/lib/flags";
 import { haptic } from "@/lib/haptics";
@@ -40,7 +51,7 @@ export function TeamScreen() {
       wide
       actions={
         can("team.manage") ? (
-          <Button variant="primary" icon={UserPlus} onClick={() => setAdding(true)}>
+          <Button variant="primary" icon={addPersonIcon} onClick={() => setAdding(true)}>
             {t("add")}
           </Button>
         ) : null
@@ -106,7 +117,7 @@ function MemberRow({ member, lastOwner }: { member: Member; lastOwner: boolean }
               options={ROLES.map((role) => ({ value: role, label: tRoles(`${role}.name`) }))}
               className="me-auto w-auto sm:me-0"
             />
-            <IconButton icon={Trash2} label={t("remove", { name: member.name })} className="text-danger-strong" onClick={() => setRemoving(true)} />
+            <IconButton icon={icons.delete} label={t("remove", { name: member.name })} className="text-danger-strong" onClick={() => setRemoving(true)} />
             <ConfirmDialog
               open={removing}
               onOpenChange={setRemoving}
@@ -159,7 +170,7 @@ function ResetSecondStep({ member }: { member: Member }) {
   const { name, email } = member;
   return (
     <>
-      <IconButton icon={KeyRound} label={t("mfaReset", { name })} onClick={() => setAsking(true)} />
+      <IconButton icon={keyIcon} label={t("mfaReset", { name })} onClick={() => setAsking(true)} />
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
@@ -205,7 +216,7 @@ function PermissionsMatrix() {
                 const allowed = ROLE_PERMISSIONS[role].includes(permission);
                 return (
                   <li key={role} className={allowed ? "flex items-center gap-1 text-caption text-fg" : "flex items-center gap-1 text-caption text-fg-tertiary"}>
-                    <Icon icon={allowed ? Check : Minus} size="sm" label={allowed ? t("allowed") : t("notAllowed")} className={allowed ? "text-success-strong" : "text-fg-tertiary"} />
+                    <Icon icon={allowed ? icons.confirm : icons.unchanged} size="sm" label={allowed ? t("allowed") : t("notAllowed")} className={allowed ? "text-success-strong" : "text-fg-tertiary"} />
                     {tRoles(`${role}.name`)}
                   </li>
                 );
@@ -240,7 +251,7 @@ function PermissionsMatrix() {
                   return (
                     <td key={role} className="px-2 py-2 text-center">
                       <Icon
-                        icon={allowed ? Check : Minus}
+                        icon={allowed ? icons.confirm : icons.unchanged}
                         size="sm"
                         label={allowed ? t("allowed") : t("notAllowed")}
                         className={allowed ? "inline-block text-success-strong" : "inline-block text-fg-tertiary"}
@@ -321,7 +332,7 @@ function AddMemberSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (
           label={t("email")}
           type="email"
           ltr
-          icon={Mail}
+          icon={icons.email}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           autoComplete="off"
@@ -329,7 +340,7 @@ function AddMemberSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (
           hint={t.rich("emailHint", { bdi })}
           error={tried && emailError ? t(`emailErrors.${emailError}`) : undefined}
         />
-        <SelectField label={t("role")} value={role} onValue={setRole} options={ROLES.map((value) => ({ value, label: tRoles(`${value}.name`) }))} />
+        <Select size="auto" label={t("role")} value={role} onValueChange={setRole} options={ROLES.map((value) => ({ value, label: tRoles(`${value}.name`) }))} />
         <p className="rounded-md bg-canvas-muted px-3 py-2 text-small text-fg-secondary">{tRoles(`${role}.description`)}</p>
       </form>
     </Sheet>

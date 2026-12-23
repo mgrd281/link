@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, cn, Icon, IconButton, icons, Skeleton } from "@linkyo/ui";
+import { Button, Card, cn, Icon, IconButton, icons, Skeleton } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useState, type CSSProperties } from "react";
 
@@ -10,8 +10,9 @@ import { addDays, dayIn, formatterIn, startOfDayIn, type Day } from "@/lib/time/
 
 import { weekGrid, type CellKind, type GridDay } from "./agenda";
 import { useBookings } from "./context";
+import { STATUS_LOOK } from "./look-icons";
 import { errorCode, type BookingRow, type BusySpan, type CalendarData } from "./types";
-import { STATUS_LOOK, statusWord } from "./ui";
+import { statusWord } from "./ui";
 
 /*
  * Übersicht's week (ADR 0110 §14): a read-only `TimeGrid` in 15-minute rows, from `md` in landscape and from `lg`. It
@@ -129,12 +130,12 @@ export function WeekView({ anchor, onAnchor }: { anchor: Day; onAnchor: (day: Da
         </li>
       </ul>
       {failed ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface p-4">
+        <Card size="sm" className="flex flex-wrap items-center gap-3">
           <p className="me-auto text-small text-fg-secondary">{t("failed")}</p>
           <Button size="sm" variant="secondary" icon={icons.refresh} onClick={() => setAttempt((count) => count + 1)}>
             {t("retry")}
           </Button>
-        </div>
+        </Card>
       ) : !grid ? (
         <Skeleton className="w-full rounded-lg" style={{ height: "calc(var(--spacing-3) * 44)" }} />
       ) : (
@@ -174,9 +175,10 @@ function Grid({
   });
   const hours = Array.from({ length: Math.ceil((to - from) / 60) }, (_, index) => from + index * 60);
   return (
-    <div
+    <Card
+      size="none"
       data-time-grid
-      className="grid min-w-0 overflow-hidden rounded-lg border border-line bg-surface"
+      className="grid min-w-0 overflow-hidden"
       style={{ gridTemplateColumns: "auto repeat(7, minmax(0, 1fr))", gridTemplateRows: `auto repeat(${String(count)}, var(--spacing-3))` }}
     >
       <div aria-hidden className="bg-surface" style={{ gridColumn: 1, gridRow: `1 / ${String(count + 2)}` }} />
@@ -248,6 +250,6 @@ function Grid({
           </div>
         );
       })}
-    </div>
+    </Card>
   );
 }

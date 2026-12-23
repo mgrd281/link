@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, Icon, Sheet } from "@linkyo/ui";
-import { ArrowRight, ChevronRight, Sparkles } from "lucide-react";
+import { Button, Icon, icons, Sheet } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 
 import { useAppMode } from "@/features/app-mode/use-app-mode";
@@ -40,7 +39,7 @@ export function ProSheet({ open, onOpenChange }: { open: boolean; onOpenChange: 
             {close}
           </Button>
           {paymentsEnabled && !app ? (
-            <Button asChild variant="primary" trailing={<Icon icon={ArrowRight} size="sm" />}>
+            <Button asChild variant="primary" trailing={<Icon icon={icons.forward} size="sm" />}>
               <Link href="/checkout/pro">{t("get")}</Link>
             </Button>
           ) : null}
@@ -49,7 +48,7 @@ export function ProSheet({ open, onOpenChange }: { open: boolean; onOpenChange: 
     >
       <div className="grid grid-cols-1 gap-4">
         <span className="grid size-control-xl place-items-center rounded-full bg-selected text-selected-fg">
-          <Sparkles aria-hidden className="size-icon-lg" />
+          <Icon icon={icons.ai} size="lg" />
         </span>
         {app ? null : <p className="text-body">{t("body", { price: formatEuro(PRICES["pro-monthly"].amountCents, locale), count: PRO_DRAFTS })}</p>}
         {paymentsEnabled || app ? null : <p className="text-body font-semibold">{t("soon")}</p>}
@@ -60,7 +59,7 @@ export function ProSheet({ open, onOpenChange }: { open: boolean; onOpenChange: 
           className="inline-flex items-center gap-1 justify-self-start rounded-sm font-semibold text-link transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring"
         >
           {app ? tApp("plan") : tPlan("open")}
-          <Icon icon={ChevronRight} size="sm" />
+          <Icon icon={icons.next} size="sm" />
         </Link>
       </div>
     </Sheet>

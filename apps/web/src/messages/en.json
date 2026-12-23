@@ -9,7 +9,6 @@
     "skip": "Skip to content",
     "home": "Linkyo home",
     "mainNav": "Main",
-    "phase": "Phase 0 · Foundations",
     "designSystem": "Design system",
     "directions": "Directions",
     "onThisPage": "On this page",
@@ -37,7 +36,7 @@
     "stats": {
       "tokens": "tokens",
       "components": "components",
-      "pairs": "contrast pairs checked",
+      "pairs": "contrast checks per creator palette",
       "locales": "languages"
     },
     "brand": {
@@ -58,7 +57,7 @@
     },
     "color": {
       "title": "Color",
-      "description": "Warm paper, deep ink, one deep teal. Spark is rare: live moments and celebration only.",
+      "description": "White, deep ink and one deep teal. The dashboard stays black and grey. Spark is rare: live moments and celebration only.",
       "anchors": "Brand anchors",
       "inkHint": "Text, dark backgrounds",
       "paperHint": "Text on dark surfaces",
@@ -71,16 +70,17 @@
       "light": "Light",
       "dark": "Dark",
       "contrast": "Contrast",
-      "violetHint": "Primary actions, focus, links"
+      "tealHint": "Primary actions, focus, links"
     },
     "type": {
       "title": "Typography",
       "description": "Geist for UI and body, Geist Mono for numbers. Self-hosted — no Google Fonts CDN.",
       "scale": "Type scale",
       "families": "Families",
-      "familiesNote": "Arabic glyphs fall through to IBM Plex Sans Arabic automatically.",
+      "familiesNote": "On Arabic pages IBM Plex Sans Arabic comes first: Plex draws the Arabic letters, Geist the Latin ones and the digits. A single Arabic word on any other page takes the system's face.",
       "geist": "UI, body, display (tracking −3 %)",
-      "geistMono": "Numbers, stats, code"
+      "geistMono": "Numbers, stats, code",
+      "scaleNote": "Four roles grow with the width of the window: display-hero, display, h1 and h2. All others stay fixed."
     },
     "layout": {
       "title": "Space, shape & depth",
@@ -91,18 +91,20 @@
       "depth": "Depth without shadows",
       "depthNote": "Linkyo uses no shadows. A surface stands apart with a hairline border, a stronger border for fields, or a step in the fill.",
       "grid": "Layout",
-      "gridNote": "Creator column, dashboard regions and touch targets (px)."
+      "gridNote": "Creator column, dashboard regions and touch targets (px).",
+      "radiusNote": "New code takes the role (control, card, panel, sheet, chip), not the step."
     },
     "motion": {
       "title": "Motion",
-      "description": "Motion explains, never decorates. With Reduce Motion, movement becomes a fade.",
+      "description": "Motion explains, never decorates. With Reduce Motion nothing moves; at most something fades.",
       "durations": "Durations & easing",
       "durationsNote": "Press Play. Turn on Reduce Motion in your OS to see the opacity fallback.",
       "play": "Play",
       "principles": "Principles",
       "principle1": "Micro (120 ms) for hover, press and toggles.",
       "principle2": "Standard (200 ms) for most transitions.",
-      "principle3": "Slow (320 ms) for sheets and pages. Drag lifts to 1.03 with e3."
+      "principle3": "Sheets come in on the iOS spring and leave faster than they came.",
+      "principle4": "Pages: only creator pages fade into each other. The website changes at once, and in the dashboard only the panes of Settings slide in."
     },
     "icons": {
       "title": "Icons",

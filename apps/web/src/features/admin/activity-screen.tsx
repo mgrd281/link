@@ -1,37 +1,7 @@
 "use client";
 
-import { cn, Icon, icons, Segmented } from "@linkyo/ui";
-import {
-  Ban,
-  BadgeCheck,
-  CalendarPlus,
-  CircleCheck,
-  CreditCard,
-  Download,
-  FilePen,
-  FilePlus2,
-  FileX2,
-  Gift,
-  History,
-  KeyRound,
-  Languages,
-  LogOut,
-  Mail,
-  NotebookPen,
-  Power,
-  PowerOff,
-  ReceiptText,
-  Send,
-  ShieldCheck,
-  ShieldOff,
-  Trash2,
-  Undo2,
-  UserCheck,
-  UserMinus,
-  UserPlus,
-  UserX,
-  type LucideIcon,
-} from "lucide-react";
+import { Card, cn, EmptyState, Icon, icons, Segmented } from "@linkyo/ui";
+import { type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -39,84 +9,14 @@ import { Screen } from "@/features/app/screen";
 import { useNow } from "@/features/directions/poster/live";
 import { touchSegmented } from "@/lib/touch";
 
+import { ACTIVITY_ICONS } from "./activity-icons";
 import { timeAgo } from "./format";
 import { bdi } from "./bidi";
 import { useAdmin } from "./session";
 import { readableActivity, type ActivityEvent } from "./types";
 
-const ICONS: Record<ActivityEvent["action"], LucideIcon> = {
-  "team.setup": ShieldCheck,
-  "member.add": UserPlus,
-  "member.role": ShieldCheck,
-  "member.remove": UserMinus,
-  "member.mfa": KeyRound,
-  "member.mfa_reset": KeyRound,
-  "team.mfa_on": ShieldCheck,
-  "team.mfa_off": ShieldOff,
-  "page.create": FilePlus2,
-  "page.copy": FilePlus2,
-  "page.edit": FilePen,
-  "page.verify": BadgeCheck,
-  "page.unverify": BadgeCheck,
-  "page.ready": CircleCheck,
-  "page.draft": FilePen,
-  "page.export": Download,
-  "page.delete": FileX2,
-  "page.language": Languages,
-  "invite.add": Mail,
-  "invite.remove": Mail,
-  "customer.plan": CreditCard,
-  "customer.trial": CalendarPlus,
-  "customer.cancel": CreditCard,
-  "customer.resume": CreditCard,
-  "customer.refund": ReceiptText,
-  "customer.suspend": UserX,
-  "customer.unsuspend": UserCheck,
-  "customer.verify": BadgeCheck,
-  "customer.unverify": BadgeCheck,
-  "customer.signout": LogOut,
-  "customer.note": NotebookPen,
-  "customer.delete": Trash2,
-  "customer.export": Download,
-  "ip.block": Ban,
-  "ip.unblock": ShieldOff,
-  "referral.release": UserPlus,
-  "referral.revoke": UserPlus,
-  "referral.restore": UserPlus,
-  "reward.verification": Gift,
-  "reward.pro": Gift,
-  "reward.revoke": Gift,
-  "reward.restore": Gift,
-  "verification.request": BadgeCheck,
-  "verification.approve": BadgeCheck,
-  "verification.decline": BadgeCheck,
-  "order.assign": UserCheck,
-  "order.proposal": FilePen,
-  "order.deliver": Send,
-  "order.refund": ReceiptText,
-  "withdrawal.accepted": Undo2,
-  "withdrawal.rejected": Undo2,
-  "withdrawal.handled": CircleCheck,
-  "cancellation.scheduled": FileX2,
-  "cancellation.ended": FileX2,
-  "cancellation.rejected": FileX2,
-  "cancellation.resumed": CircleCheck,
-  "cancellation.handled": CircleCheck,
-  "ai.enabled": Power,
-  "ai.disabled": PowerOff,
-  "moderation.hide": icons.hide,
-  "moderation.unpublish": icons.reports,
-  "moderation.lift": icons.preview,
-  "report.dismiss": icons.reports,
-  "booking.cancel": icons.cancelBooking,
-  "booking.resend": icons.send,
-  "booking.contact_viewed": icons.preview,
-  "booking.cancel_future": icons.cancelBooking,
-  "booking.find": icons.search,
-};
-
 /** Real accounts read actions straight from the database, which may know names this build does not. */
-const iconFor = (action: string): LucideIcon => (ICONS as Partial<Record<string, LucideIcon>>)[action] ?? History;
+const iconFor = (action: string): LucideIcon => (ACTIVITY_ICONS as Partial<Record<string, LucideIcon>>)[action] ?? icons.activity;
 
 /** About one customer (their account, money, invite program or bookings), not a page the team prepares. */
 export const isCustomerEvent = (action: ActivityEvent["action"]) => /^(customer|ip|referral|reward|verification|order|withdrawal|cancellation|moderation|report|booking)\./.test(action);
@@ -186,16 +86,13 @@ export function ActivityScreen() {
         options={(["all", "customers", "pages", "team"] as const).map((value) => ({ value, label: t(`filters.${value}`) }))}
       />
       {groups.length === 0 ? (
-        <div className="grid justify-items-center gap-3 rounded-xl border border-dashed border-line-strong p-8 text-center">
-          <Icon icon={History} size="lg" className="text-fg-tertiary" />
-          <p className="text-body text-fg-secondary">{t("empty")}</p>
-        </div>
+        <EmptyState framed icon={icons.activity} title={t("empty")} />
       ) : (
         groups.map((group) => (
-          <section key={group.key} aria-label={group.label} className="grid grid-cols-1 gap-2 rounded-xl border border-line bg-surface p-4">
+          <Card as="section" size="lg" key={group.key} aria-label={group.label} className="grid grid-cols-1 gap-2 p-4">
             <h2 className="text-small font-semibold text-fg-secondary">{group.label}</h2>
             <ActivityList events={group.events} now={now} />
-          </section>
+          </Card>
         ))
       )}
       <p className="text-caption text-fg-tertiary">{t.rich("note", { bdi })}</p>

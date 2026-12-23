@@ -1,26 +1,18 @@
 "use client";
 
-import { ConfirmDialog, Icon, icons, toast } from "@linkyo/ui";
 import {
-  Check,
-  CircleHelp,
-  CircleUserRound,
-  Download,
-  FileText,
-  FileX,
-  Gift,
-  Languages,
-  Link2,
-  LockKeyhole,
-  LogOut,
-  Receipt,
-  Scale,
-  ShieldCheck,
-  SunMoon,
-  View,
-  Undo2,
-  Upload,
-} from "lucide-react";
+  cancelContractIcon,
+  ConfirmDialog,
+  Icon,
+  icons,
+  languageIcon,
+  legalIcon,
+  privacyIcon,
+  profileIcon,
+  themeAutoIcon,
+  toast,
+  visibilityIcon,
+} from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
@@ -183,8 +175,8 @@ function DataGroup() {
   return (
     <>
       <ListGroup title={t("groups.data")} titleId="data" footer={t("footers.data")}>
-        <ListRow icon={Download} title={t("export")} accessory="none" onClick={() => void exportData()} />
-        <ListRow icon={Upload} title={t("import")} accessory="none" onClick={() => void chooseImport()} />
+        <ListRow icon={icons.download} title={t("export")} accessory="none" onClick={() => void exportData()} />
+        <ListRow icon={icons.upload} title={t("import")} accessory="none" onClick={() => void chooseImport()} />
       </ListGroup>
       <ConfirmDialog
         open={incoming !== null}
@@ -245,20 +237,20 @@ function ContractsGroup() {
   if (!contracts && !legalLinksVisible) return null;
   return (
     <ListGroup title={app ? tApp("legal") : t("groups.contracts")} titleId="contracts" footer={contracts ? t("footers.contracts") : undefined}>
-      {contracts && newestOrder ? <ListRow icon={Receipt} title={t("rows.orders")} href={`/app/orders/${newestOrder}`} /> : null}
-      {contracts ? <ListRow icon={Undo2} title={t("rows.withdraw")} href="/widerruf" /> : null}
-      {contracts ? <ListRow icon={FileX} title={t("rows.cancel")} href="/kuendigen" /> : null}
-      {legalLinksVisible ? <ListRow icon={Scale} title={t("rows.imprint")} href="/impressum" /> : null}
-      {legalLinksVisible ? <ListRow icon={LockKeyhole} title={t("rows.privacy")} href="/datenschutz" /> : null}
+      {contracts && newestOrder ? <ListRow icon={icons.orders} title={t("rows.orders")} href={`/app/orders/${newestOrder}`} /> : null}
+      {contracts ? <ListRow icon={icons.undo} title={t("rows.withdraw")} href="/widerruf" /> : null}
+      {contracts ? <ListRow icon={cancelContractIcon} title={t("rows.cancel")} href="/kuendigen" /> : null}
+      {legalLinksVisible ? <ListRow icon={legalIcon} title={t("rows.imprint")} href="/impressum" /> : null}
+      {legalLinksVisible ? <ListRow icon={privacyIcon} title={t("rows.privacy")} href="/datenschutz" /> : null}
       {legalLinksVisible && app ? (
         <ListRow
-          icon={FileText}
+          icon={icons.document}
           title={t("rows.terms")}
           accessory={<Icon icon={icons.external} size="sm" className="text-fg-tertiary" />}
           onClick={() => openExternal(`/${locale}/agb`)}
         />
       ) : null}
-      {legalLinksVisible && !app ? <ListRow icon={FileText} title={t("rows.terms")} href="/agb" /> : null}
+      {legalLinksVisible && !app ? <ListRow icon={icons.document} title={t("rows.terms")} href="/agb" /> : null}
     </ListGroup>
   );
 }
@@ -308,19 +300,19 @@ export function SettingsScreen() {
             onClick={openProfile}
           />
           <ListRow
-            icon={Link2}
+            icon={icons.link}
             title={t("rows.address")}
             subtitle={pageAddress(account.username)}
             subtitleDir="ltr"
             href="/app/settings/address"
           />
           <ListRow
-            icon={Scale}
+            icon={legalIcon}
             title={t("rows.legal")}
             value={
               legal === "complete" ? (
                 <span className="inline-flex items-center gap-1">
-                  <Icon icon={Check} size="sm" className="text-success-strong" />
+                  <Icon icon={icons.confirm} size="sm" className="text-success-strong" />
                   {t("legalState.complete")}
                 </span>
               ) : (
@@ -329,11 +321,11 @@ export function SettingsScreen() {
             }
             href="/app/settings/legal"
           />
-          <ListRow icon={View} title={t("rows.visibility")} value={<VisibilityValue />} href="/app/settings/visibility" />
+          <ListRow icon={visibilityIcon} title={t("rows.visibility")} value={<VisibilityValue />} href="/app/settings/visibility" />
           {/* The media kit belongs to the page; on phones this row and Home's are its doors (ADR 0095). */}
           <KitDoor place="settings" />
           <PickerRow
-            icon={Languages}
+            icon={languageIcon}
             label={t("rows.pageLanguage")}
             value={doc.profile.locale}
             options={LANGUAGES}
@@ -343,15 +335,15 @@ export function SettingsScreen() {
 
         <ListGroup>
           <ListRow
-            icon={CircleUserRound}
+            icon={profileIcon}
             title={t("rows.account")}
             subtitle={account.email}
             subtitleDir="ltr"
             href="/app/settings/account"
           />
-          {onTeam && !app ? <ListRow icon={ShieldCheck} title={tApp("teamArea")} href="/admin" /> : null}
+          {onTeam && !app ? <ListRow icon={icons.security} title={tApp("teamArea")} href="/admin" /> : null}
           {/* Phones have no rail: Invite is always reachable from here (its back link says "‹ Settings"). */}
-          <ListRow icon={Gift} title={tInvite("title")} href={INVITE_HREF} className="lg:hidden" />
+          <ListRow icon={icons.invite} title={tInvite("title")} href={INVITE_HREF} className="lg:hidden" />
         </ListGroup>
 
         {/* Not in the iPhone app: the app sets its language (and the account's, profiles.locale) and its
@@ -359,16 +351,16 @@ export function SettingsScreen() {
             would disagree with the app's. The page's language, for its visitors, stays above. */}
         {app ? null : (
           <ListGroup title={t("groups.app")} titleId="app" footer={t("footers.app")}>
-            <SegmentedRow icon={SunMoon} label={t("theme")}>
+            <SegmentedRow icon={themeAutoIcon} label={t("theme")}>
               <ThemeSwitch
-                withSystem
+                words
                 size="md"
                 label={t("theme")}
                 className="pointer-coarse:h-control-lg w-full *:flex-1 sm:w-auto sm:*:flex-none"
               />
             </SegmentedRow>
             <PickerRow
-              icon={Languages}
+              icon={languageIcon}
               label={t("rows.appLanguage")}
               value={locale}
               options={LANGUAGES}
@@ -382,7 +374,7 @@ export function SettingsScreen() {
 
         {/* Help (W-04): the website's help page in the same tab; also inside the iPhone app, where help is one of the pages it opens. */}
         <ListGroup>
-          <ListRow icon={CircleHelp} title={t("rows.help")} subtitle={t("rows.helpSubtitle")} href={helpLink(locale)} />
+          <ListRow icon={icons.help} title={t("rows.help")} subtitle={t("rows.helpSubtitle")} href={helpLink(locale)} />
         </ListGroup>
 
         <ContractsGroup />
@@ -399,7 +391,7 @@ export function SettingsScreen() {
               ) : undefined
             }
           >
-            <ListRow icon={LogOut} title={t("logout")} accessory="none" onClick={() => accountStore.logOut()} />
+            <ListRow icon={icons.signOut} title={t("logout")} accessory="none" onClick={() => accountStore.logOut()} />
           </ListGroup>
         )}
       </div>

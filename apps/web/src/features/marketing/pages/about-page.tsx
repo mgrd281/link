@@ -1,4 +1,4 @@
-import { Icon, icons } from "@linkyo/ui";
+import { Card, hostingIcon, Icon, icons, languageIcon } from "@linkyo/ui";
 import type { LucideIcon } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
@@ -17,8 +17,8 @@ import { bdi } from "./text";
 const VALUES: { key: "flat" | "privacy" | "languages" | "hosting" | "honest"; icon: LucideIcon; counting?: true }[] = [
   { key: "flat", icon: icons.design },
   { key: "privacy", icon: icons.security, counting: true },
-  { key: "languages", icon: icons.website },
-  { key: "hosting", icon: icons.place },
+  { key: "languages", icon: languageIcon },
+  { key: "hosting", icon: hostingIcon },
   { key: "honest", icon: icons.success },
 ];
 
@@ -46,7 +46,7 @@ export async function AboutPage({ locale }: { locale: string }) {
       <SiteSection id="werte" title={t("values.title")}>
         <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {VALUES.map((value) => (
-            <li key={value.key} className="mk-reveal grid content-start gap-3 rounded-xl bg-canvas-muted p-6 md:p-8">
+            <Card as="li" tone="muted" size="lg" key={value.key} className="mk-reveal grid content-start gap-3 md:p-8">
               <span aria-hidden className="grid size-control-md place-items-center rounded-full bg-tinted text-tinted-fg">
                 <Icon icon={value.icon} size="md" />
               </span>
@@ -55,7 +55,7 @@ export async function AboutPage({ locale }: { locale: string }) {
                 {t.rich(`values.items.${value.key}.body`, { bdi })}
                 {value.counting && statistics ? <> {t.rich(`values.items.${value.key}.counting`, { bdi })}</> : null}
               </p>
-            </li>
+            </Card>
           ))}
         </ul>
       </SiteSection>

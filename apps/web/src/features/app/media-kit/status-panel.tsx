@@ -2,8 +2,7 @@
 
 import type { BlockOf, MediaKit } from "@linkyo/blocks";
 import { kitChecklist, kitReadiness, kitStale, storedKit } from "@linkyo/blocks/media-kit";
-import { Badge, Button, cn, Icon, toast } from "@linkyo/ui";
-import { ArrowUpRight, ChevronRight, Circle, CircleAlert, CircleCheck, CirclePause, Eye, EyeOff, FileUser, Link2, PanelBottom, Plus, RefreshCw, Scale, Share, ShieldAlert } from "lucide-react";
+import { Badge, Button, cn, footerIcon, Icon, icons, legalIcon, mediaKitIcon, onHoldIcon, riskIcon, toast, todoIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 
@@ -15,12 +14,13 @@ import { kitAddress, kitUrl } from "@/lib/page-url";
 
 import { newBlockId } from "../blocks";
 import { legalStatus } from "../legal";
-import { ListGroup, ListRow, Tile } from "../list";
+import { ListGroup, ListRow } from "../list";
 import { NAV_ANCHORS } from "../routes";
-import { SwitchListRow } from "../settings/switch-list-row";
+import { Tile } from "../tile";
 import { CopyLinkButton, QrButton, ShareToolRow, useShareLink } from "../share-tools";
 import { useSite } from "../site-context";
 
+import { SwitchRow } from "../switch-row";
 import { kitButtons, kitLive } from "./kit-live";
 import { OWNER_KIT_HREF, PageWords } from "./kit-preview";
 import { pagePart } from "./kit-words";
@@ -73,7 +73,7 @@ function Needs({ words, email, reach, kit, tone }: { words: string[]; email: str
     <li className="px-4 pb-4 first:pt-4">
       <div role="alert" className={cn("grid gap-3 rounded-md p-3 text-small", tone === "warning" ? "bg-warning-subtle text-warning-strong" : "bg-danger-subtle text-danger-strong")}>
         <p className="flex items-start gap-2">
-          <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
+          <Icon icon={icons.error} size="sm" className="mt-0.5 shrink-0" />
           <span className="grid gap-1">
             {words.map((line) => (
               <span key={line}>{line}</span>
@@ -103,7 +103,7 @@ function Needs({ words, email, reach, kit, tone }: { words: string[]; email: str
  * A quiet line inside the group (the kit's freshness, the team's decision), with an optional action. Inset on every
  * side when it opens the group, so it never touches the group's edge.
  */
-function NoteRow({ icon, tone, children, action, ...data }: { icon: typeof CircleAlert; tone: "warning" | "danger"; children: ReactNode; action?: ReactNode; [data: `data-${string}`]: string }) {
+function NoteRow({ icon, tone, children, action, ...data }: { icon: typeof icons.error; tone: "warning" | "danger"; children: ReactNode; action?: ReactNode; [data: `data-${string}`]: string }) {
   return (
     <li className="px-4 pb-4 first:pt-4" {...data}>
       <div className={cn("grid gap-3 rounded-md p-3 text-small", tone === "warning" ? "bg-warning-subtle text-warning-strong" : "bg-danger-subtle text-danger-strong")}>
@@ -183,20 +183,20 @@ export function KitStatusGroup({ hidden, onUpdateNumbers }: { hidden: boolean; o
       footer={!on && content && isReady ? t("status.ready") : undefined}
     >
       {hidden ? (
-        <NoteRow icon={ShieldAlert} tone="danger">
+        <NoteRow icon={riskIcon} tone="danger">
           {t("status.hidden")}
         </NoteRow>
       ) : null}
       {on && paused ? (
         <NoteRow
           data-kit-paused=""
-          icon={CirclePause}
+          icon={onHoldIcon}
           tone="warning"
           action={
             <Button asChild size="sm" variant="secondary">
               <Link href="/app/settings/visibility">
                 {tVisibility("title")}
-                <Icon icon={ChevronRight} size="sm" />
+                <Icon icon={icons.next} size="sm" />
               </Link>
             </Button>
           }
@@ -204,15 +204,15 @@ export function KitStatusGroup({ hidden, onUpdateNumbers }: { hidden: boolean; o
           {t("status.paused")}
         </NoteRow>
       ) : null}
-      <SwitchListRow id="kit-switch" icon={FileUser} label={t("status.switch")} description={hint} checked={on} onChecked={flip} />
+      <SwitchRow id="kit-switch" icon={mediaKitIcon} label={t("status.switch")} description={hint} checked={on} onChecked={flip} />
       {needs ? <Needs tone="warning" kit={kit} words={missing((key) => t(key === "email" ? "errors.needsEmail" : "errors.needsReach"))} email={ready.email ? null : t("needs.email")} reach={ready.reach ? null : t("needs.reach")} /> : null}
       {broken ? <Needs tone="danger" kit={kit} words={missing((key) => t(key === "email" ? "status.brokenEmail" : "status.brokenReach"))} email={ready.email ? null : t("needs.email")} reach={ready.reach ? null : t("needs.reach")} /> : null}
       {stale && staleDate ? (
         <NoteRow
-          icon={RefreshCw}
+          icon={icons.refresh}
           tone="warning"
           action={
-            <Button size="sm" variant="secondary" icon={RefreshCw} onClick={onUpdateNumbers}>
+            <Button size="sm" variant="secondary" icon={icons.refresh} onClick={onUpdateNumbers}>
               {t("reach.update")}
             </Button>
           }
@@ -222,7 +222,7 @@ export function KitStatusGroup({ hidden, onUpdateNumbers }: { hidden: boolean; o
       ) : null}
       <Checklist items={checklist} />
       {legalStatus(site.legal) === "complete" ? null : (
-        <ListRow icon={Scale} title={t("status.legalLink")} subtitle={t("status.legalHint")} subtitleWrap href="/app/settings/legal" />
+        <ListRow icon={legalIcon} title={t("status.legalLink")} subtitle={t("status.legalHint")} subtitleWrap href="/app/settings/legal" />
       )}
     </ListGroup>
   );
@@ -245,7 +245,7 @@ function Checklist({ items }: { items: ReturnType<typeof kitChecklist> }) {
       <ul role="list" data-kit-checklist className="flex flex-wrap gap-x-4 gap-y-2">
         {parts.map(([key, done]) => (
           <li key={key} data-done={done ? "" : undefined} className={cn("inline-flex items-center gap-2 text-small", done ? "text-fg" : "text-fg-secondary")}>
-            <Icon icon={done ? CircleCheck : Circle} size="sm" className={done ? "text-success-strong" : "text-fg-tertiary"} />
+            <Icon icon={done ? icons.success : todoIcon} size="sm" className={done ? "text-success-strong" : "text-fg-tertiary"} />
             {t(`sections.${key}`)}
             <span className="sr-only">: {t(done ? "checklist.done" : "checklist.todo")}</span>
           </li>
@@ -271,14 +271,14 @@ export function KitAddressGroup({ hidden }: { hidden: boolean }) {
   if (accountStore.demo) {
     return (
       <ListGroup title={t("status.address")} footer={t("status.demoNote")}>
-        <ListRow icon={Eye} title={t("status.open")} href={OWNER_KIT_HREF} />
+        <ListRow icon={icons.preview} title={t("status.open")} href={OWNER_KIT_HREF} />
       </ListGroup>
     );
   }
   return (
     <ListGroup title={t("status.address")}>
       <li className="flex min-h-control-lg items-center gap-4 px-4 py-2 lg:pointer-fine:min-h-touch-target">
-        <Tile icon={Link2} />
+        <Tile icon={icons.link} />
         {/* An address reads left to right in every language; in Arabic it still hugs the start (right). It breaks
             after a slash where it must, and inside a long name only as a last resort. */}
         <p dir="ltr" data-kit-address className={cn("min-w-0 flex-1 wrap-anywhere text-start text-body font-semibold rtl:text-right", live ? "text-fg" : "text-fg-secondary")}>
@@ -289,16 +289,16 @@ export function KitAddressGroup({ hidden }: { hidden: boolean }) {
       {live ? (
         <>
           <li className="relative before:absolute before:start-16 before:end-0 before:top-0 before:border-t before:border-line">
-            <ShareToolRow icon={Share} label={t("status.share")} onClick={share} />
+            <ShareToolRow icon={icons.share} label={t("status.share")} onClick={share} />
           </li>
           <li className="relative before:absolute before:start-16 before:end-0 before:top-0 before:border-t before:border-line">
             <QrButton url={target.url} address={target.address} fileName={`${account.username}-media-kit`} appearance="row" />
           </li>
           {/* The public kit opens in a new tab: the arrow that leaves the dashboard, not the chevron. */}
-          <ListRow icon={FileUser} title={t("status.open")} href={target.url} external accessory={<Icon icon={ArrowUpRight} size="sm" className="text-fg-tertiary" />} />
+          <ListRow icon={mediaKitIcon} title={t("status.open")} href={target.url} external accessory={<Icon icon={icons.external} size="sm" className="text-fg-tertiary" />} />
         </>
       ) : (
-        <ListRow icon={Eye} title={t("status.open")} href={OWNER_KIT_HREF} />
+        <ListRow icon={icons.preview} title={t("status.open")} href={OWNER_KIT_HREF} />
       )}
     </ListGroup>
   );
@@ -361,9 +361,9 @@ export function KitOnPageGroup({ hidden }: { hidden: boolean }) {
     <PageWords>
       {(words) => (
         <ListGroup title={t("mediaKit.status.onPage")}>
-          <SwitchListRow
+          <SwitchRow
             id={KIT_FOOTER_SWITCH}
-            icon={PanelBottom}
+            icon={footerIcon}
             label={t("mediaKit.status.footerLink")}
             description={t.rich("mediaKit.status.footerLinkHint", { label: words("footerLink"), page: lang })}
             checked={kit.footerLink !== false}
@@ -371,7 +371,7 @@ export function KitOnPageGroup({ hidden }: { hidden: boolean }) {
           />
           {real && reachable && buttons.shown.length === 0 ? (
             <ListRow
-              icon={Plus}
+              icon={icons.add}
               title={t("mediaKit.status.addButton")}
               subtitle={t.rich("mediaKit.status.addButtonHint", { label: words("label"), page: lang })}
               subtitleWrap
@@ -382,10 +382,10 @@ export function KitOnPageGroup({ hidden }: { hidden: boolean }) {
           {dead ? (
             <NoteRow
               data-kit-dead-button=""
-              icon={CircleAlert}
+              icon={icons.error}
               tone="warning"
               action={
-                <Button size="sm" variant="secondary" icon={EyeOff} onClick={() => hideButton(dead.id)}>
+                <Button size="sm" variant="secondary" icon={icons.hide} onClick={() => hideButton(dead.id)}>
                   {t("mediaKit.status.hideButton")}
                 </Button>
               }

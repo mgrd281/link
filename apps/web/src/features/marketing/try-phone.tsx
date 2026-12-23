@@ -1,14 +1,14 @@
 "use client";
 
 import { resolveCreatorTheme, type CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { cn, Icon } from "@linkyo/ui";
-import { BatteryFull, CircleCheck, Lock, SignalHigh, Wifi } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { themeStyle } from "@/features/creator/theme";
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { pageAddress } from "@/lib/page-url";
 
+import { BatteryFull, SignalHigh, Wifi } from "./status-bar-icons";
 import { buildTryPage, type TryPageInput } from "./try-page";
 
 /**
@@ -196,7 +196,7 @@ export function TryPhone({
           {/* The browser's address bar, with the page's address. */}
           <div aria-hidden className="shrink-0 px-4 pb-2">
             <p dir="ltr" className="flex h-control-md items-center justify-center gap-2 rounded-full bg-creator-surface-2 px-4 font-sans text-small text-creator-fg-muted">
-              <Icon icon={Lock} size="sm" className="shrink-0" />
+              <Icon icon={icons.locked} size="sm" className="shrink-0" />
               <span className="truncate">{address}</span>
             </p>
           </div>
@@ -218,7 +218,7 @@ export function TryPhone({
               aria-hidden
               className="pointer-events-none absolute inset-x-6 top-24 flex items-center justify-center gap-2 rounded-full bg-creator-accent px-4 py-3 font-sans text-small font-semibold text-creator-accent-fg motion-safe:animate-pop-in"
             >
-              <Icon icon={CircleCheck} size="sm" className="shrink-0" />
+              <Icon icon={icons.success} size="sm" className="shrink-0" />
               <span className="truncate">{toast}</span>
             </p>
           ) : null}

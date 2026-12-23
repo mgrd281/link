@@ -1,7 +1,7 @@
 "use client";
 
 import { hasImage, NO_IMAGE, normalizeUrl, profileSchema, type Page } from "@linkyo/blocks";
-import { Button, ConfirmDialog, Sheet } from "@linkyo/ui";
+import { Button, ConfirmDialog, Select, Sheet } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -9,7 +9,7 @@ import { libraryClip } from "@/features/creator/motion-library";
 import { haptic } from "@/lib/haptics";
 
 import { Disclosure, focusFirstInvalid } from "./disclosure";
-import { ImageInput, SelectField, TextArea, TextInput } from "./form";
+import { ImageInput, TextAreaInput, TextInput } from "./form";
 import { MotionPicker } from "./motion-picker";
 import { PreviewButton } from "./preview";
 import { useShellChrome } from "./screen";
@@ -79,12 +79,13 @@ export function ProfileFields({
       />
       <TextInput label={nameLabel ?? t("name")} value={profile.displayName} onValue={(displayName) => onChange({ ...profile, displayName })} maxLength={60} error={errors.displayName} autoComplete="name" />
       <TextInput label={t("tagline")} hint={taglineHint ?? t("taglineHint")} value={profile.tagline ?? ""} onValue={(tagline) => onChange({ ...profile, tagline: tagline || undefined })} maxLength={80} />
-      <TextArea label={t("bio")} hint={t("bioHint")} value={profile.bio} onValue={(bio) => onChange({ ...profile, bio })} max={160} />
+      <TextAreaInput label={t("bio")} hint={t("bioHint")} value={profile.bio} onValue={(bio) => onChange({ ...profile, bio })} max={160} />
       {withLanguage ? (
-        <SelectField
+        <Select
+          size="auto"
           label={t("language")}
           value={profile.locale}
-          onValue={(locale) => onChange({ ...profile, locale })}
+          onValueChange={(locale) => onChange({ ...profile, locale })}
           options={[
             { value: "de", label: "Deutsch" },
             { value: "en", label: "English" },

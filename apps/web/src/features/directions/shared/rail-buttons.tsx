@@ -1,5 +1,4 @@
-import { Icon } from "@linkyo/ui";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Icon, icons } from "@linkyo/ui";
 
 import { RailButtonsIsland } from "./rail-buttons-island";
 
@@ -11,5 +10,5 @@ export { cardStep, railEdges } from "./rail-math";
  * for them (ADR 0008). `Icon` mirrors the chevrons in Arabic; never add `rtl:-scale-x-100`.
  */
 export function RailButtons({ from = "prose" }: { /** Where the buttons appear: from the reading column (default) or from layout.work (a canvas page's rows, ADR 0093). */ from?: "prose" | "work" | undefined } = {}) {
-  return <RailButtonsIsland back={<Icon icon={ChevronLeft} size="md" />} on={<Icon icon={ChevronRight} size="md" />} {...(from === "work" ? { from } : {})} />;
+  return <RailButtonsIsland back={<Icon icon={icons.previous} size="md" />} on={<Icon icon={icons.next} size="md" />} {...(from === "work" ? { from } : {})} />;
 }

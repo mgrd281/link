@@ -1,5 +1,4 @@
-import { Icon } from "@linkyo/ui";
-import { FileWarning, Languages } from "lucide-react";
+import { draftTextIcon, Icon, languageIcon } from "@linkyo/ui";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
@@ -72,13 +71,13 @@ export async function LegalPage({ locale, title, doc }: { locale: string; title:
       <div className="grid gap-3">
         {draft ? (
           <p role="note" className="border-line bg-surface text-small text-fg flex items-start gap-3 rounded-lg border p-4">
-            <Icon icon={FileWarning} size="sm" className="text-fg-secondary mt-0.5 shrink-0" />
+            <Icon icon={draftTextIcon} size="sm" className="text-fg-secondary mt-0.5 shrink-0" />
             <span>{t("draft")}</span>
           </p>
         ) : null}
         {locale === "de" ? null : (
           <p className="border-line bg-surface text-small text-fg flex items-start gap-3 rounded-lg border p-4">
-            <Icon icon={Languages} size="sm" className="text-fg-secondary mt-0.5 shrink-0" />
+            <Icon icon={languageIcon} size="sm" className="text-fg-secondary mt-0.5 shrink-0" />
             <span>{t("german")}</span>
           </p>
         )}

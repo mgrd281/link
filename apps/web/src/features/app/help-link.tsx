@@ -1,7 +1,6 @@
 "use client";
 
-import { cn, Icon } from "@linkyo/ui";
-import { CircleHelp } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 
 import type { HelpSlug } from "@/features/help/articles";
@@ -32,7 +31,7 @@ export function HelpLink({ slug, label, className }: ({ slug: ScreenHelp; label?
         className,
       )}
     >
-      <Icon icon={CircleHelp} size="sm" className="shrink-0" />
+      <Icon icon={icons.help} size="sm" className="shrink-0" />
       {/* The name says it is help ("Hilfe: Wie Linkyo zählt"); the eye has the glyph. */}
       <span className="sr-only">{t("groups.help")}: </span>
       {label ?? t(`helpLinks.${slug}`)}
@@ -46,7 +45,7 @@ export function HelpGroup({ slug }: { slug: ScreenHelp }) {
   const locale = useLocale();
   return (
     <ListGroup title={t("groups.help")}>
-      <ListRow icon={CircleHelp} title={t(`helpLinks.${slug}`)} subtitle={t(`helpLeads.${slug}`)} subtitleWrap href={helpLink(locale, slug)} />
+      <ListRow icon={icons.help} title={t(`helpLinks.${slug}`)} subtitle={t(`helpLeads.${slug}`)} subtitleWrap href={helpLink(locale, slug)} />
     </ListGroup>
   );
 }

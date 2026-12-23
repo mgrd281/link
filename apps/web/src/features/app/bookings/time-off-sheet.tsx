@@ -8,8 +8,9 @@ import { zoneLabel } from "@/features/bookings/format";
 import { haptic } from "@/lib/haptics";
 import { dayIn, wallToInstant } from "@/lib/time/zoned";
 
-import { SwitchRow, TextInput } from "../form";
+import { TextInput } from "../form";
 
+import { SwitchRow } from "../switch-row";
 import { useBookings } from "./context";
 import { errorCode } from "./types";
 import { minutesOf } from "./ui";

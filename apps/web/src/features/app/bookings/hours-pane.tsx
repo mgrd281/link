@@ -1,6 +1,6 @@
 "use client";
 
-import { Banner, Button, Combobox, IconButton, icons, Segmented, Select, Sheet, Skeleton, Switch } from "@linkyo/ui";
+import { Banner, Button, Card, Combobox, IconButton, icons, Segmented, Select, Sheet, Skeleton, Switch } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 
@@ -258,8 +258,8 @@ function WeekSection({ hours }: { hours: readonly HoursRange[] }) {
         options={[...PRESETS.map((value) => ({ value, label: t(`week.preset.${value}`) })), { value: "own" as const, label: t("week.preset.own") }]}
         className={`justify-self-start ${touchSegmented}`}
       />
-      {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it */}
-      <ul role="list" className="overflow-hidden rounded-lg border border-line bg-surface" data-week-editor>
+      {/* role="list": Safari (VoiceOver) drops the list semantics without it */}
+      <Card as="ul" size="none" role="list" className="overflow-hidden" data-week-editor>
         {order.map((weekday) => {
           const ranges = week[weekday];
           const on = ranges.length > 0;
@@ -291,7 +291,7 @@ function WeekSection({ hours }: { hours: readonly HoursRange[] }) {
             </li>
           );
         })}
-      </ul>
+      </Card>
       {rows.length === 0 ? <Banner status="warning" title={t("week.none")} /> : null}
       <div className="flex flex-wrap gap-3">
         <Button variant="primary" loading={busy} disabled={!dirty} onClick={() => void save()}>
@@ -428,8 +428,8 @@ function OverridesSection({ calendar }: { calendar: CalendarData }) {
       }
     >
       {days.length > 0 ? (
-        // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it
-        <ul role="list" className="overflow-hidden rounded-lg border border-line bg-surface" data-overrides>
+        // role="list": Safari (VoiceOver) drops the list semantics without it
+        <Card as="ul" size="none" role="list" className="overflow-hidden" data-overrides>
           {days.map((day) => (
             <li key={day} className="flex min-w-0 items-center gap-2 border-line ps-4 pe-2 py-2 not-first:border-t" data-override={day}>
               <span className="grid min-w-0 flex-1 gap-0.5">
@@ -446,9 +446,9 @@ function OverridesSection({ calendar }: { calendar: CalendarData }) {
               />
             </li>
           ))}
-        </ul>
+        </Card>
       ) : (
-        <p className="rounded-lg border border-line bg-surface p-4 text-small text-fg-secondary">{t("overrides.none")}</p>
+        <Card as="p" size="sm" className="text-small text-fg-secondary">{t("overrides.none")}</Card>
       )}
       {editing ? <OverrideSheet day={editing.day} ranges={editing.day === null ? [] : rangesOf(editing.day)} onClose={() => setEditing(null)} /> : null}
     </Section>
@@ -583,8 +583,8 @@ function TimeOffSection({ calendar }: { calendar: CalendarData }) {
       }
     >
       {entries.length > 0 ? (
-        // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it
-        <ul role="list" className="overflow-hidden rounded-lg border border-line bg-surface" data-time-off-list>
+        // role="list": Safari (VoiceOver) drops the list semantics without it
+        <Card as="ul" size="none" role="list" className="overflow-hidden" data-time-off-list>
           {entries.map((entry) => (
             <li key={entry.id} className="flex min-w-0 items-center gap-2 border-line ps-4 pe-2 py-2 not-first:border-t" data-time-off={entry.id}>
               <span className="grid min-w-0 flex-1 gap-0.5">
@@ -600,9 +600,9 @@ function TimeOffSection({ calendar }: { calendar: CalendarData }) {
               />
             </li>
           ))}
-        </ul>
+        </Card>
       ) : (
-        <p className="rounded-lg border border-line bg-surface p-4 text-small text-fg-secondary">{t("timeOff.none")}</p>
+        <Card as="p" size="sm" className="text-small text-fg-secondary">{t("timeOff.none")}</Card>
       )}
     </Section>
   );
@@ -627,12 +627,12 @@ function HolidaysSection({ calendar }: { calendar: CalendarData }) {
     const name = country ? new Intl.DisplayNames([lang], { type: "region" }).of(country) : null;
     return (
       <Section id={id} title={t("holidays.title")}>
-        <div className="grid gap-3 rounded-lg border border-line bg-surface p-4" data-holidays-elsewhere>
+        <Card size="sm" className="grid gap-3" data-holidays-elsewhere>
           <p className="text-small text-pretty">{name ? t("holidays.elsewhere", { country: name }) : t("holidays.elsewhereUnknown")}</p>
           <Button variant="secondary" icon={icons.holiday} className="justify-self-start" onClick={() => open({ kind: "timeOff" })}>
             {t("timeOff.add")}
           </Button>
-        </div>
+        </Card>
       </Section>
     );
   }
@@ -652,8 +652,8 @@ function HolidaysSection({ calendar }: { calendar: CalendarData }) {
         size="auto"
       />
       {list.length > 0 ? (
-        // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it
-        <ul role="list" className="overflow-hidden rounded-lg border border-line bg-surface" data-holidays>
+        // role="list": Safari (VoiceOver) drops the list semantics without it
+        <Card as="ul" size="none" role="list" className="overflow-hidden" data-holidays>
           {list.map((holiday) => {
             const name = tHoliday(holiday.name);
             const choice = overrides.get(holiday.day);
@@ -688,7 +688,7 @@ function HolidaysSection({ calendar }: { calendar: CalendarData }) {
               </li>
             );
           })}
-        </ul>
+        </Card>
       ) : null}
     </Section>
   );

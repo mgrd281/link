@@ -1,4 +1,4 @@
-import { Badge, cn, Icon, icons } from "@linkyo/ui";
+import { Badge, Card, cn, Icon, icons } from "@linkyo/ui";
 import type { LucideIcon } from "lucide-react";
 import Image, { type StaticImageData } from "next/image";
 import { getTranslations } from "next-intl/server";
@@ -69,7 +69,7 @@ export async function FeaturesPage({ locale }: { locale: string }) {
     ),
     statistics: <AnalyticsCard />,
     privacy: (
-      <figure className="grid w-full max-w-prose gap-4 rounded-xl border border-line bg-surface-elevated p-5 sm:p-6">
+      <Card as="figure" tone="elevated" size="lg" className="grid w-full max-w-prose gap-4 p-5 sm:p-6">
         <figcaption className="text-small font-semibold">{t("groups.privacy.caption")}</figcaption>
         <dl className="divide-y divide-line">
           {FACTS.map((fact) => (
@@ -79,7 +79,7 @@ export async function FeaturesPage({ locale }: { locale: string }) {
             </div>
           ))}
         </dl>
-      </figure>
+      </Card>
     ),
   };
   return (
@@ -104,11 +104,14 @@ export async function FeaturesPage({ locale }: { locale: string }) {
           const points = group.points ? featurePoints(group.key, (t.raw(`groups.${group.key}.points`) as unknown[]).length, state) : null;
           const planned = group.key === "statistics" && !state.statistics;
           return (
-            <section
+            <Card
+              as="section"
+              tone="muted"
+              size="lg"
               key={group.key}
               id={group.id}
               aria-labelledby={`${group.id}-title`}
-              className="mk-reveal grid scroll-mt-24 items-center gap-8 overflow-hidden rounded-xl bg-canvas-muted p-6 md:p-10 lg:grid-cols-2 lg:gap-12"
+              className="mk-reveal grid scroll-mt-24 items-center gap-8 overflow-hidden md:p-10 lg:grid-cols-2 lg:gap-12"
             >
               <div className={cn("grid content-start justify-items-start gap-4", index % 2 === 1 && "lg:order-last")}>
                 <span aria-hidden className="grid size-control-md place-items-center rounded-full bg-tinted text-tinted-fg">
@@ -139,7 +142,7 @@ export async function FeaturesPage({ locale }: { locale: string }) {
                 </Link>
               </div>
               <div className="grid min-w-0 justify-items-center">{pictures[group.key]}</div>
-            </section>
+            </Card>
           );
         })}
       </div>

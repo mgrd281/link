@@ -44,14 +44,14 @@ export function LinkCard({ username, ready }: { username: string; ready: boolean
             <h2 id={titleId} className="text-title">
               {t("link.readyTitle")}
             </h2>
-            <p className="text-small font-regular text-fg-secondary">{t("link.readyBody")}</p>
+            <p className="text-small text-fg-secondary">{t("link.readyBody")}</p>
           </>
         ) : null}
       </div>
       <div className="grid grid-cols-1 gap-1">
         <div className="flex items-center gap-2">
           {/* An address reads left to right in every language; in Arabic it still hugs the start (right). */}
-          <p dir="ltr" className="min-w-0 flex-1 truncate text-start text-h3 font-semibold rtl:text-right">
+          <p dir="ltr" className="min-w-0 flex-1 truncate text-start text-h3 rtl:text-right">
             <span className="text-fg-secondary">{CREATOR_DOMAIN}/</span>
             {username}
           </p>
@@ -59,12 +59,12 @@ export function LinkCard({ username, ready }: { username: string; ready: boolean
         </div>
         {/* The demo keeps everything in this browser; a real account's page is public at this address. */}
         {/* A paused page is not public (Settings › Sichtbarkeit): the line never says it is. */}
-        <p className="text-small font-regular text-fg-secondary">{accountStore.demo ? t("linkDemo") : doc.profile.visibility?.paused ? tVisibility("homePaused") : manual ? t("link.liveManual") : t("link.live")}</p>
+        <p className="text-small text-fg-secondary">{accountStore.demo ? t("linkDemo") : doc.profile.visibility?.paused ? tVisibility("homePaused") : manual ? t("link.liveManual") : t("link.live")}</p>
       </div>
       <ShareLinkButton username={username} variant={ready ? "primary" : "tinted"} />
       {ready ? (
         <Disclosure summary={t("link.howTo")}>
-          <p className="pt-1 text-small font-regular text-fg-secondary">{t("link.howToBody")}</p>
+          <p className="pt-1 text-small text-fg-secondary">{t("link.howToBody")}</p>
         </Disclosure>
       ) : null}
       {/* The rows run to the card's edges on phones; their icons line up with the content above, and

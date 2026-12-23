@@ -19,75 +19,12 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import type { Block, BlockType } from "@linkyo/blocks";
 import { creatorTokens, type CreatorPresetId } from "@linkyo/tokens";
-import { cn, Icon, icons, Kbd, LogoGlyph } from "@linkyo/ui";
+import { allIcon, cn, Icon, icons, Kbd, LogoGlyph, mobileIcon } from "@linkyo/ui";
 import { Command } from "cmdk";
-import {
-  AtSign,
-  CalendarDays,
-  Clapperboard,
-  ExternalLink,
-  FileText,
-  FolderGit2,
-  FolderKanban,
-  Handshake,
-  Image as ImageIcon,
-  Images,
-  Inbox,
-  LayoutGrid,
-  LetterText,
-  Link2,
-  Mail,
-  Milestone,
-  Minus,
-  Palette,
-  PanelsTopLeft,
-  Plus,
-  Quote,
-  Radio,
-  Redo2,
-  Send,
-  Settings,
-  ShoppingBag,
-  Smartphone,
-  Undo2,
-  Upload,
-  UserRound,
-  Video,
-  Wrench,
-  type LucideIcon,
-} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 
-export const blockIcon: Record<BlockType, LucideIcon> = {
-  link: Link2,
-  card: PanelsTopLeft,
-  // A titled part of the page. Not the letter H: that read as a letter, not as a heading.
-  header: icons.section,
-  // Not FileText: that one stands for documents (PDF links, the media kit).
-  text: LetterText,
-  divider: Minus,
-  socials: AtSign,
-  image: ImageIcon,
-  gallery: Images,
-  video: Video,
-  shorts: Clapperboard,
-  music: icons.music,
-  events: CalendarDays,
-  product: ShoppingBag,
-  newsletter: Mail,
-  live: Radio,
-  brands: Handshake,
-  app: Smartphone,
-  repo: FolderGit2,
-  project: FolderKanban,
-  about: UserRound,
-  tools: Wrench,
-  timeline: Milestone,
-  quotes: Quote,
-  contact: Send,
-  booking: icons.booking,
-};
+import { blockIcon } from "@/features/directions/shared/block-icons";
 
 export const ADD_TYPES: BlockType[] = ["link", "video", "music", "events", "image", "product", "newsletter", "header"];
 
@@ -99,13 +36,13 @@ export function sampleClicks(id: string): number {
 }
 
 export const NAV = [
-  { key: "page", icon: Smartphone },
-  { key: "content", icon: LayoutGrid },
-  { key: "design", icon: Palette },
+  { key: "page", icon: mobileIcon },
+  { key: "content", icon: allIcon },
+  { key: "design", icon: icons.design },
   { key: "analytics", icon: icons.analytics },
-  { key: "mediaKit", icon: FileText },
-  { key: "inbox", icon: Inbox },
-  { key: "settings", icon: Settings },
+  { key: "mediaKit", icon: icons.document },
+  { key: "inbox", icon: icons.inbox },
+  { key: "settings", icon: icons.settings },
 ] as const;
 
 export function SidebarNav({ density = "airy" }: { density?: "airy" | "dense" }) {
@@ -283,24 +220,24 @@ export function CommandPalette({
         <Command.Group heading={t("command.themeGroup")} className="px-1 py-2 text-caption text-fg-tertiary">
           {(Object.keys(creatorTokens.presets) as CreatorPresetId[]).map((preset) => (
             <Command.Item key={preset} onSelect={run(() => onTheme(preset))} className={item}>
-              <Icon icon={Palette} size="sm" className="text-fg-secondary" />
+              <Icon icon={icons.design} size="sm" className="text-fg-secondary" />
               {creatorTokens.presets[preset].label}
             </Command.Item>
           ))}
         </Command.Group>
         <Command.Group heading={t("command.actionsGroup")} className="px-1 py-2 text-caption text-fg-tertiary">
           <Command.Item onSelect={run(onUndo)} className={item}>
-            <Icon icon={Undo2} size="sm" className="text-fg-secondary" />
+            <Icon icon={icons.undo} size="sm" className="text-fg-secondary" />
             {t("undo")}
             <Kbd className="ms-auto">⌘Z</Kbd>
           </Command.Item>
           <Command.Item onSelect={run(onRedo)} className={item}>
-            <Icon icon={Redo2} size="sm" className="text-fg-secondary" />
+            <Icon icon={icons.redo} size="sm" className="text-fg-secondary" />
             {t("redo")}
             <Kbd className="ms-auto">⇧⌘Z</Kbd>
           </Command.Item>
           <Command.Item onSelect={run(onOpenPage)} className={item}>
-            <Icon icon={ExternalLink} size="sm" className="text-fg-secondary" />
+            <Icon icon={icons.external} size="sm" className="text-fg-secondary" />
             {t("openPage")}
           </Command.Item>
         </Command.Group>
@@ -315,7 +252,7 @@ export function DropOverlay({ visible }: { visible: boolean }) {
   return (
     <div className="layer-overlay pointer-events-none fixed inset-4 grid place-items-center rounded-xl border-emphasis border-dashed border-primary bg-selected motion-safe:animate-fade-in">
       <p className="flex items-center gap-3 text-h3 text-link">
-        <Icon icon={Upload} size="lg" />
+        <Icon icon={icons.upload} size="lg" />
         {t("dropHere")}
       </p>
     </div>
@@ -341,5 +278,3 @@ export function AddTypeChips({ onPick, className }: { onPick: (type: BlockType) 
     </ul>
   );
 }
-
-export { Plus };

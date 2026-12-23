@@ -3,11 +3,33 @@
 import { normalizeUrl } from "@linkyo/blocks/detect";
 import { hasImage } from "@linkyo/blocks/rules";
 import { tokens } from "@linkyo/tokens";
-import { Button, cn, Icon, IconButton, Switch, TextField, type TextFieldProps } from "@linkyo/ui";
-import { ArrowDown, ArrowUp, ChevronDown, CircleAlert, ImagePlus, Link2, Plus, Trash2 } from "lucide-react";
+import {
+  addImageIcon,
+  Button,
+  Card,
+  cn,
+  downIcon,
+  Icon,
+  IconButton,
+  icons,
+  TextArea,
+  TextField,
+  type TextFieldProps,
+  upIcon,
+} from "@linkyo/ui";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type Ref, type RefObject, type TextareaHTMLAttributes } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
 
@@ -16,7 +38,6 @@ import { lastOf, moveItem, removeItem, replaceItem } from "./latest-draft";
 import { useMediaOwner } from "./media-owner";
 import { afterRemove, focusAfterRemove, mapOpen, openItems, shiftOpen, syncFold, toggleOpen, type FoldState } from "./repeater-fold";
 
-import { haptic } from "@/lib/haptics";
 
 /** A form section with a small heading (forms read top to bottom, one column — brand §5). */
 export function FormSection({ title, description, children, className }: { title?: string; description?: string; children: ReactNode; className?: string }) {
@@ -48,7 +69,7 @@ export function TextInput({ value, onValue, variant = "outline", size = "auto", 
 export function UrlInput({ value, onValue, variant = "outline", size = "auto", live = true, onBlur, ...props }: TextProps) {
   return (
     <TextField
-      icon={Link2}
+      icon={icons.link}
       {...props}
       variant={variant}
       size={size}
@@ -73,182 +94,24 @@ export function UrlInput({ value, onValue, variant = "outline", size = "auto", l
   );
 }
 
-/** Rows a text area shows: what is written plus an empty line, between `rows` and eight (then it scrolls). */
-const MAX_ROWS = 8;
-
-export function TextArea({
-  label,
-  value,
+/**
+ * The kit's `TextArea` with the dashboard's ways, as `TextInput` is its `TextField`: `onValue` with the string, a
+ * maximum that is counted and said when reached, the message always there so that a late error is announced.
+ */
+export function TextAreaInput({
   onValue,
   max,
-  hint,
-  error,
-  live = true,
-  rows = 3,
   count = false,
-  mono = false,
+  live = true,
   ...props
-}: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChange" | "className"> & {
-  label: string;
-  value: string;
+}: Omit<ComponentProps<typeof TextArea>, "onChange" | "onValueChange" | "maxLength" | "count"> & {
   onValue: (value: string) => void;
   max: number;
-  hint?: string | undefined;
-  error?: string | undefined;
-  /** Keep the message mounted (a polite live region) even with no hint or error, as `TextField` does. */
-  live?: boolean | undefined;
   /** Show the count from the first character, where the limit is part of the task ("in one sentence"). */
   count?: boolean | undefined;
-  /** Code: the monospace face, left to right in every language, no wrapping of long lines. */
-  mono?: boolean | undefined;
 }) {
   const t = useTranslations("app.form");
-  const id = useId();
-  const messageId = `${id}-message`;
-  const hasMessage = live || hint !== undefined || error !== undefined;
-  const lines = value.split("\n").length;
-  const full = value.length >= max;
-  return (
-    <div className="grid grid-cols-1 gap-2">
-      <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor={id} className="text-small font-medium text-fg">
-          {label}
-        </label>
-        {/* The count only shows near the limit; the limit itself is read out below. */}
-        {value.length >= max * 0.8 || (count && value.length > 0) ? (
-          <span className={cn("text-caption tabular-nums", full ? "text-danger-strong" : "text-fg-tertiary")} aria-hidden>
-            {value.length}/{max}
-          </span>
-        ) : null}
-      </div>
-      <textarea
-        id={id}
-        rows={Math.min(MAX_ROWS, Math.max(rows, lines + 1))}
-        value={value}
-        maxLength={max}
-        onChange={(event) => onValue(event.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={hasMessage ? messageId : undefined}
-        // Text runs in its own direction (a German bio on an Arabic page reads left to right); an empty
-        // field follows the page, so the placeholder and the caret start on the page's side.
-        dir={mono ? "ltr" : value ? "auto" : undefined}
-        wrap={mono ? "off" : undefined}
-        spellCheck={mono ? false : undefined}
-        className={cn(
-          // Outlined like the text fields above it (see TextInput); it grows with its text instead of a resize handle.
-          "w-full min-w-0 resize-none rounded-md border px-4 py-3 text-start text-body text-fg outline-none transition-[border-color,background-color] duration-micro ease-standard lg:pointer-fine:px-3 lg:pointer-fine:py-2",
-          mono && "font-mono text-small",
-          "focus-visible:focus-field placeholder:text-fg-tertiary",
-          error
-            ? "border-danger-strong bg-danger-subtle focus-visible:border-danger-strong [--color-focus:var(--color-danger-strong)]"
-            : "border-line-input bg-surface-elevated hover:border-fg-tertiary focus-visible:border-focus",
-        )}
-        {...props}
-      />
-      {hasMessage ? (
-        <div id={messageId} aria-live="polite" className="text-small empty:-mt-2">
-          {error ? (
-            <span className="flex items-start gap-2 text-danger-strong">
-              <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
-              {error}
-            </span>
-          ) : hint ? (
-            <span className="block font-regular text-fg-secondary">{hint}</span>
-          ) : null}
-          {full ? <span className="sr-only">{t("limit")}</span> : null}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-export function SelectField<T extends string>({
-  label,
-  value,
-  onValue,
-  options,
-  className,
-  error,
-}: {
-  label: string;
-  value: T;
-  onValue: (value: T) => void;
-  options: readonly { value: T; label: string }[];
-  className?: string | undefined;
-  /** Said under the field, as a text field's (a choice still to make). */
-  error?: string | undefined;
-}) {
-  const id = useId();
-  const messageId = `${id}-message`;
-  return (
-    <div className={cn("grid grid-cols-1 gap-2", className)}>
-      <label htmlFor={id} className="text-small font-medium text-fg">
-        {label}
-      </label>
-      {/* The real select (the system's own list on iOS and macOS), framed like a text field, with our chevron. */}
-      <div className="relative grid">
-        <select
-          id={id}
-          value={value}
-          onChange={(event) => onValue(event.target.value as T)}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? messageId : undefined}
-          className={cn(
-            "h-control-lg w-full min-w-0 appearance-none rounded-md border ps-4 pe-10 text-body text-fg outline-none transition-[border-color,background-color] duration-micro ease-standard focus-visible:focus-field lg:pointer-fine:h-control-md lg:pointer-fine:ps-3",
-            error
-              ? "border-danger-strong bg-danger-subtle focus-visible:border-danger-strong [--color-focus:var(--color-danger-strong)]"
-              : "border-line-input bg-surface-elevated hover:border-fg-tertiary focus-visible:border-focus",
-          )}
-        >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <Icon icon={ChevronDown} size="sm" className="pointer-events-none absolute inset-y-0 end-3 my-auto text-fg-tertiary" />
-      </div>
-      {error ? (
-        <p id={messageId} className="flex items-start gap-2 text-small text-danger-strong">
-          <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-export function SwitchRow({
-  label,
-  description,
-  checked,
-  onChecked,
-  disabled = false,
-}: {
-  label: string;
-  description?: string | undefined;
-  checked: boolean;
-  onChecked: (checked: boolean) => void;
-  disabled?: boolean;
-}) {
-  const id = useId();
-  return (
-    <div className="flex items-start justify-between gap-4 rounded-md border border-line bg-surface p-3">
-      <label htmlFor={id} className="grid grid-cols-1 gap-0.5">
-        <span className="text-small font-medium">{label}</span>
-        {description ? <span className="text-caption text-fg-secondary">{description}</span> : null}
-      </label>
-      <Switch
-        id={id}
-        checked={checked}
-        onCheckedChange={(value) => {
-          haptic();
-          onChecked(value);
-        }}
-        disabled={disabled}
-      />
-    </div>
-  );
+  return <TextArea {...props} live={live} maxLength={max} onValueChange={onValue} count={{ limitLabel: t("limit"), always: count }} />;
 }
 
 /** A picture as a page keeps it: address, description, focal point, tone and measured size. */
@@ -335,14 +198,14 @@ export function ImageInput({
             message && "border-danger-strong",
           )}
         >
-          {resolved ? <Image src={resolved} alt="" fill sizes="10vw" className={kind === "logo" ? "object-contain p-2" : "object-cover"} {...remoteImageProps(resolved)} /> : <Icon icon={ImagePlus} size="lg" />}
+          {resolved ? <Image src={resolved} alt="" fill sizes="10vw" className={kind === "logo" ? "object-contain p-2" : "object-cover"} {...remoteImageProps(resolved)} /> : <Icon icon={addImageIcon} size="lg" />}
         </button>
         <div className="flex flex-wrap gap-2">
           {/* The visible word ("Upload") starts the name ("Upload Profile photo"), so voice control finds it. */}
           <Button
             variant="tinted"
             size="sm"
-            icon={ImagePlus}
+            icon={addImageIcon}
             loading={busy}
             onClick={() => void choose()}
             aria-label={present ? t("replaceNamed", { label }) : t("uploadNamed", { label })}
@@ -354,7 +217,7 @@ export function ImageInput({
             <Button
               size="sm"
               variant="destructive"
-              icon={Trash2}
+              icon={icons.delete}
               onClick={() => {
                 setProblem(null);
                 onImage(undefined);
@@ -365,10 +228,10 @@ export function ImageInput({
           ) : null}
         </div>
       </div>
-      {hint ? <p className="text-small font-regular text-fg-secondary">{hint}</p> : null}
+      {hint ? <p className="text-small text-fg-secondary">{hint}</p> : null}
       {message ? (
         <p key={problem ? "problem" : "error"} id={messageId} role={problem ? "alert" : undefined} className="flex items-start gap-2 text-small text-danger-strong">
-          <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
+          <Icon icon={icons.error} size="sm" className="mt-0.5 shrink-0" />
           {message}
         </p>
       ) : null}
@@ -690,7 +553,7 @@ export function Repeater<T extends object>({
           };
           if (!fold) {
             return (
-              <li key={index} className="grid grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4">
+              <Card as="li" size="sm" key={index} className="grid grid-cols-1 gap-4">
                 <div className="flex items-center gap-1">
                   {itemBadge ? (
                     <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -702,10 +565,10 @@ export function Repeater<T extends object>({
                   ) : (
                     <p className="min-w-0 flex-1 truncate text-small font-semibold">{name}</p>
                   )}
-                  <IconButton icon={ArrowUp} size="sm" label={t("moveUp", { name })} disabled={index === 0} onClick={() => move(index, -1)} />
-                  <IconButton icon={ArrowDown} size="sm" label={t("moveDown", { name })} disabled={index === items.length - 1} onClick={() => move(index, 1)} />
+                  <IconButton icon={upIcon} size="sm" label={t("moveUp", { name })} disabled={index === 0} onClick={() => move(index, -1)} />
+                  <IconButton icon={downIcon} size="sm" label={t("moveDown", { name })} disabled={index === items.length - 1} onClick={() => move(index, 1)} />
                   <IconButton
-                    icon={Trash2}
+                    icon={icons.delete}
                     size="sm"
                     label={t("removeItem", { name })}
                     disabled={items.length <= min}
@@ -714,7 +577,7 @@ export function Repeater<T extends object>({
                   />
                 </div>
                 {render(item, update, index)}
-              </li>
+              </Card>
             );
           }
           const isOpen = open?.has(index) ?? false;
@@ -741,11 +604,11 @@ export function Repeater<T extends object>({
         })}
       </ol>
       {items.length < max ? (
-        <Button ref={setAddButton} icon={Plus} onClick={add} className="justify-self-start">
+        <Button ref={setAddButton} icon={icons.add} onClick={add} className="justify-self-start">
           {addLabel}
         </Button>
       ) : limitNote && max > 0 ? (
-        <p className="text-small font-regular text-fg-secondary">{limitNote}</p>
+        <p className="text-small text-fg-secondary">{limitNote}</p>
       ) : null}
     </div>
   );
@@ -802,7 +665,7 @@ function FoldRow({
   const id = useId();
   const size = folded ? undefined : "sm";
   return (
-    <li className={folded ? cn("grid grid-cols-1 rounded-lg border border-line bg-surface px-4 py-2", open && "gap-4 pb-4") : "grid grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4"}>
+    <Card as="li" size={folded ? "none" : "sm"} className={cn("grid grid-cols-1", folded ? ["px-4 py-2", open && "gap-4 pb-4"] : "gap-4")}>
       <div className="flex flex-wrap items-center gap-1">
         {folded ? (
           <button
@@ -824,18 +687,18 @@ function FoldRow({
                 </span>
                 <ItemBadge>{badge}</ItemBadge>
               </span>
-              {detail ? <span className="truncate text-small font-regular text-fg-secondary">{detail}</span> : null}
+              {detail ? <span className="truncate text-small text-fg-secondary">{detail}</span> : null}
               {problem ? (
                 // What a row still needs wraps instead of ending in "…": beside the row's buttons on a 390 px phone,
                 // "Datum und Stadt fehlen" does not fit on one line.
-                <span className="flex min-w-0 items-start gap-1 text-small font-regular text-danger-strong">
-                  <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
+                <span className="flex min-w-0 items-start gap-1 text-small text-danger-strong">
+                  <Icon icon={icons.error} size="sm" className="mt-0.5 shrink-0" />
                   <span className="min-w-0 break-words">{problem}</span>
                 </span>
               ) : null}
             </span>
             <Icon
-              icon={ChevronDown}
+              icon={icons.expand}
               size="sm"
               className={cn("shrink-0 text-fg-tertiary transition-transform duration-standard ease-emphasized motion-reduce:transition-none", open && "rotate-180")}
             />
@@ -849,9 +712,9 @@ function FoldRow({
           </div>
         )}
         <div className="ms-auto flex shrink-0 items-center gap-1">
-          <IconButton icon={ArrowUp} size={size} label={t("moveUp", { name })} disabled={first} onClick={() => onMove(-1)} />
-          <IconButton icon={ArrowDown} size={size} label={t("moveDown", { name })} disabled={last} onClick={() => onMove(1)} />
-          <IconButton icon={Trash2} size={size} label={t("removeItem", { name })} disabled={!removable} onClick={onRemove} className="text-danger-strong" />
+          <IconButton icon={upIcon} size={size} label={t("moveUp", { name })} disabled={first} onClick={() => onMove(-1)} />
+          <IconButton icon={downIcon} size={size} label={t("moveDown", { name })} disabled={last} onClick={() => onMove(1)} />
+          <IconButton icon={icons.delete} size={size} label={t("removeItem", { name })} disabled={!removable} onClick={onRemove} className="text-danger-strong" />
         </div>
       </div>
       {open ? (
@@ -859,7 +722,7 @@ function FoldRow({
           {children}
         </div>
       ) : null}
-    </li>
+    </Card>
   );
 }
 
@@ -871,7 +734,7 @@ export function ItemThumb({ image }: { image: { src: string; alt: string } }) {
   const resolved = hasImage(image) ? resolveMedia(image.src) : null;
   return (
     <span className="relative grid size-control-md shrink-0 place-items-center overflow-hidden rounded-sm border border-line bg-canvas-muted text-fg-tertiary">
-      {resolved ? <Image src={resolved} alt="" fill sizes={`${String(tokens.size.controlMd)}px`} className="object-cover" {...remoteImageProps(resolved)} /> : <Icon icon={ImagePlus} size="sm" />}
+      {resolved ? <Image src={resolved} alt="" fill sizes={`${String(tokens.size.controlMd)}px`} className="object-cover" {...remoteImageProps(resolved)} /> : <Icon icon={addImageIcon} size="sm" />}
     </span>
   );
 }

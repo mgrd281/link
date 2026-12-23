@@ -253,9 +253,9 @@ test.describe("team console on the hosted database", () => {
     await expect(page.locator("nav, [role=menu]").getByText(words.nav.bookings, { exact: true })).toHaveCount(0);
 
     await page.goto(`/de/admin/customers/${paying.id}`);
-    const tabs = page.getByRole("radiogroup", { name: words.customer.tabs.label });
-    await expect(tabs.getByRole("radio", { name: words.customer.tabs.notes, exact: true })).toBeVisible();
-    await expect(tabs.getByRole("radio", { name: words.customer.tabs.bookings, exact: true })).toHaveCount(0);
+    const tabs = page.getByRole("tablist", { name: words.customer.tabs.label });
+    await expect(tabs.getByRole("tab", { name: words.customer.tabs.notes, exact: true })).toBeVisible();
+    await expect(tabs.getByRole("tab", { name: words.customer.tabs.bookings, exact: true })).toHaveCount(0);
     await page.locator("#main").getByRole("button", { name: words.customer.actions.more, exact: true }).click();
     await page.getByRole("menuitem", { name: words.customer.actions.suspend, exact: true }).click();
     await expect(page.getByRole("alertdialog").getByRole("textbox")).toBeVisible();
@@ -281,7 +281,7 @@ test.describe("team console on the hosted database", () => {
 
     await page.goto(`/ar/admin/customers/${paying.id}`);
     await expect(page.locator("[data-customer-source='live']")).toHaveText(ar.admin.customer.liveSource);
-    await page.getByRole("radio", { name: ar.admin.customer.tabs.billing }).click();
+    await page.getByRole("tab", { name: ar.admin.customer.tabs.billing }).click();
     // "Stripe (مدفوع)": the name inside <bdi>.
     await expect(page.locator("[data-plan-source='stripe'] bdi")).toHaveText("Stripe");
     await expectAccessible(page);

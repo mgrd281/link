@@ -3,11 +3,11 @@
 import type { Block, Page } from "@linkyo/blocks";
 import { creatorTokens, type CreatorPresetId } from "@linkyo/tokens";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { Badge, Button, cn, Icon, Kbd, Logo, Segmented, Switch, toast } from "@linkyo/ui";
-import { Copy, Eye, Plus, Share2, Sparkles, Trash2 } from "lucide-react";
+import { Badge, Button, cn, Icon, icons, Kbd, Logo, Segmented, Switch, toast } from "@linkyo/ui";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 
+import { blockIcon } from "@/features/directions/shared/block-icons";
 import { copyText } from "@/lib/clipboard";
 import { useMemo } from "react";
 
@@ -15,7 +15,7 @@ import { themeStyle } from "@/features/creator/theme";
 
 import { PreviewPane } from "../editor/preview-pane";
 import type { EditorDoc } from "../editor/state";
-import { blockIcon, AddTypeChips, CommandPalette, DropOverlay, SidebarNav, SortableBlocks, useSortableRow, WorkspaceBadge } from "../editor/ui";
+import { AddTypeChips, CommandPalette, DropOverlay, SidebarNav, SortableBlocks, useSortableRow, WorkspaceBadge } from "../editor/ui";
 import { useDashboard } from "../editor/use-dashboard";
 import { mediaSizes } from "../shared/creator-kit";
 import { resolveMedia } from "../shared/media";
@@ -48,7 +48,7 @@ export function MosaicDashboard({ initial, profile, pageHref, now }: { initial: 
         <WorkspaceBadge name={profile.displayName} url={url} />
         <SidebarNav />
         <div className="mt-auto">
-          <Button size="sm" icon={Sparkles} block variant="secondary">
+          <Button size="sm" icon={icons.ai} block variant="secondary">
             {t("upgrade")}
           </Button>
         </div>
@@ -61,11 +61,11 @@ export function MosaicDashboard({ initial, profile, pageHref, now }: { initial: 
               <h1 className="text-h2">{t("grid")}</h1>
               <p className="text-small text-fg-secondary">{t("gridHint")}</p>
             </div>
-            <Button variant="ghost" icon={Eye} onClick={() => setPreviewOpen(true)} className="xl:hidden">
+            <Button variant="ghost" icon={icons.preview} onClick={() => setPreviewOpen(true)} className="xl:hidden">
               {t("openPreview")}
             </Button>
             <Button
-              icon={Share2}
+              icon={icons.share}
               onClick={() => {
                 void copyText(`https://${url}`);
                 toast({ title: t("copied"), tone: "success" });
@@ -77,7 +77,7 @@ export function MosaicDashboard({ initial, profile, pageHref, now }: { initial: 
 
           <div className="flex items-center gap-3 rounded-full border border-line-input bg-surface-elevated ps-2 pe-4 focus-within:border-focus focus-within:focus-field">
             <span className="grid size-control-md shrink-0 place-items-center rounded-full bg-primary text-primary-fg">
-              <Icon icon={Plus} size="md" />
+              <Icon icon={icons.add} size="md" />
             </span>
             <label htmlFor="mosaic-add" className="sr-only">
               {t("addLabel")}
@@ -145,10 +145,10 @@ export function MosaicDashboard({ initial, profile, pageHref, now }: { initial: 
                     <Switch checked={selected.visible} onCheckedChange={() => dispatch({ type: "toggle", id: selected.id })} />
                   </label>
                   <div className="flex gap-2 border-t border-line pt-4">
-                    <Button size="sm" icon={Copy} onClick={() => dispatch({ type: "duplicate", id: selected.id })}>
+                    <Button size="sm" icon={icons.copy} onClick={() => dispatch({ type: "duplicate", id: selected.id })}>
                       {t("duplicate")}
                     </Button>
-                    <Button size="sm" variant="destructive" icon={Trash2} onClick={() => editor.remove(selected)}>
+                    <Button size="sm" variant="destructive" icon={icons.delete} onClick={() => editor.remove(selected)}>
                       {t("delete")}
                     </Button>
                   </div>

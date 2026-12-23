@@ -1,10 +1,9 @@
 "use client";
 
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { Button, Icon } from "@linkyo/ui";
-import { Pencil } from "lucide-react";
+import { Button, Icon, icons } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { accountStore } from "@/features/account/store";
 import { MediaKitPage } from "@/features/media-kit/page";
@@ -15,6 +14,7 @@ import { kitAddress, pageUrl } from "@/lib/page-url";
 import { readReturnPath } from "../own-page-screen";
 import { MEDIA_KIT_HREF } from "../routes";
 import { useSite } from "../site-context";
+import { useBrowserColor } from "../use-browser-color";
 
 import { kitLive } from "./kit-live";
 import type { KitMessages } from "./kit-messages";
@@ -46,16 +46,7 @@ export function OwnerKitScreen({ kitMessages }: { kitMessages: KitMessages }) {
   const [backTo] = useState(readReturnPath);
 
   // The browser's bars and the overscroll take the kit's background, as on the page's own view.
-  useEffect(() => {
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]') ?? document.head.appendChild(Object.assign(document.createElement("meta"), { name: "theme-color" }));
-    const previous = meta.content;
-    meta.content = theme.palette.bg;
-    document.documentElement.style.backgroundColor = theme.palette.bg;
-    return () => {
-      meta.content = previous;
-      document.documentElement.style.backgroundColor = "";
-    };
-  }, [theme.palette.bg]);
+  useBrowserColor(theme.palette.bg);
 
   return (
     <KitMessagesContext.Provider value={kitMessages}>
@@ -74,7 +65,7 @@ export function OwnerKitScreen({ kitMessages }: { kitMessages: KitMessages }) {
         <p className="line-clamp-2 min-w-0 flex-1 text-center text-small font-medium text-balance text-fg-secondary">{t("mediaKit.preview.owner")}</p>
         <Button asChild variant="primary">
           <Link href={MEDIA_KIT_HREF}>
-            <Icon icon={Pencil} size="sm" />
+            <Icon icon={icons.edit} size="sm" />
             {t("ownPage.edit")}
           </Link>
         </Button>

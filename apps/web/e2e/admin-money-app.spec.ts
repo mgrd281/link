@@ -30,7 +30,7 @@ test.describe("team money through Stripe @real", () => {
 
     await signInTeam(page, admin, `/de/admin/customers/${owner.id}`);
     await expect(page.getByRole("heading", { level: 1, name: "Lena Stripe" })).toBeVisible();
-    await page.getByRole("radio", { name: "Abo" }).click();
+    await page.getByRole("tab", { name: "Abo" }).click();
     await expect(page.locator("[data-plan-source]")).toHaveText("Stripe (bezahlt)");
     // A Stripe subscription changes only through Stripe: no plan or trial by hand.
     await expect(page.getByRole("button", { name: "Plan ändern" })).toHaveCount(0);
@@ -81,7 +81,7 @@ test.describe("team money through Stripe @real", () => {
     const admin = await createTeamMember("money-cx-admin", "admin");
 
     await signInTeam(page, admin, `/de/admin/customers/${owner.id}`);
-    await page.getByRole("radio", { name: "Abo" }).click();
+    await page.getByRole("tab", { name: "Abo" }).click();
     await page.getByRole("button", { name: "Aktionen" }).click();
     await page.getByRole("menuitem", { name: "Zum Ende des bezahlten Monats kündigen" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Zum Ende des bezahlten Monats kündigen" }).click();
@@ -135,7 +135,7 @@ test.describe("team money through Stripe @real", () => {
     const admin = await createTeamMember("money-own-admin", "admin");
 
     await signInTeam(page, admin, `/de/admin/customers/${owner.id}`);
-    await page.getByRole("radio", { name: "Abo" }).click();
+    await page.getByRole("tab", { name: "Abo" }).click();
     await expect(page.locator("[data-ends-at]")).toBeVisible();
     // The console does not offer it ...
     const actions = page.getByRole("button", { name: "Aktionen" });
@@ -163,7 +163,7 @@ test.describe("team money through Stripe @real", () => {
     const admin = await createTeamMember("money-src-admin", "admin");
 
     await signInTeam(page, admin, `/de/admin/customers/${team.id}`);
-    await page.getByRole("radio", { name: "Abo" }).click();
+    await page.getByRole("tab", { name: "Abo" }).click();
     await expect(page.locator("[data-plan-source]")).toHaveText("Team (kostenlos)");
     // The team's Pro brings no money.
     await expect(page.getByText("0,00 €").first()).toBeVisible();
@@ -176,7 +176,7 @@ test.describe("team money through Stripe @real", () => {
     await page.keyboard.press("Escape");
 
     await page.goto(`/de/admin/customers/${reward.id}`);
-    await page.getByRole("radio", { name: "Abo" }).click();
+    await page.getByRole("tab", { name: "Abo" }).click();
     await expect(page.locator("[data-plan-source]")).toHaveText("Belohnung (Pro für immer)");
   });
 

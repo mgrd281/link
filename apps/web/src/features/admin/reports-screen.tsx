@@ -1,11 +1,27 @@
 "use client";
 
-import { Badge, Button, cn, ConfirmDialog, Icon, icons, RadioCard, Segmented, Select, Sheet, Spinner, toast } from "@linkyo/ui";
-import { ArrowRight, Clock, EyeOff, Flag, Gavel, UserX } from "lucide-react";
+import {
+  Badge,
+  Button,
+  Card,
+  cn,
+  ConfirmDialog,
+  decisionIcon,
+  EmptyState,
+  Icon,
+  icons,
+  personOffIcon,
+  RadioCard,
+  Select,
+  Sheet,
+  Spinner,
+  Tabs,
+  toast,
+} from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
-import { TextArea } from "@/features/app/form";
+import { TextAreaInput } from "@/features/app/form";
 import { Panel, Screen } from "@/features/app/screen";
 import { useNow } from "@/features/directions/poster/live";
 import { moderationTeam, useModerationTarget, useReports, useYearCounts } from "@/features/moderation/team";
@@ -14,7 +30,6 @@ import { Link } from "@/i18n/navigation";
 import { bookingsEnabled } from "@/lib/flags";
 import { pageAddress, pageUrl } from "@/lib/page-url";
 import { supabaseEnabled } from "@/lib/supabase/config";
-import { touchSegmented } from "@/lib/touch";
 import { haptic } from "@/lib/haptics";
 
 import { bdi, isolate } from "./bidi";
@@ -30,15 +45,12 @@ import { useAdmin } from "./session";
  * and the decision to the reporter. The screen says plainly when those e-mails did not go out.
  */
 
-const DECISION_ICONS: Record<Decision, typeof Flag> = { hide_block: EyeOff, unpublish: icons.page, suspend: UserX, dismiss: icons.success };
+const DECISION_ICONS: Record<Decision, typeof icons.reports> = { hide_block: icons.hide, unpublish: icons.page, suspend: personOffIcon, dismiss: icons.success };
 
 /** A calm, honest "nothing here" box, as elsewhere in the console. */
 function Empty({ text }: { text: string }) {
   return (
-    <div className="grid justify-items-center gap-3 rounded-xl border border-dashed border-line-strong p-8 text-center">
-      <Icon icon={Flag} size="lg" className="text-fg-tertiary" />
-      <p className="text-body text-fg-secondary">{text}</p>
-    </div>
+    <EmptyState framed icon={icons.reports} title={text} />
   );
 }
 
@@ -118,7 +130,7 @@ function DecisionDialog({ report, onClose }: { report: Report; onClose: () => vo
           <Button variant="ghost" disabled={busy} onClick={close}>
             {t("dialog.cancel")}
           </Button>
-          <Button variant="primary" icon={Gavel} loading={busy} disabled={!valid || future.counting} onClick={() => void submit()}>
+          <Button variant="primary" icon={decisionIcon} loading={busy} disabled={!valid || future.counting} onClick={() => void submit()}>
             {t("dialog.confirm")}
           </Button>
         </>
@@ -183,7 +195,7 @@ function DecisionDialog({ report, onClose }: { report: Report; onClose: () => vo
           <Select label={t("dialog.ground")} size="auto" value={ground} onValueChange={setGround} options={GROUNDS.map((value) => ({ value, label: t(`grounds.${value}`) }))} />
         ) : null}
         {decision !== "" ? (
-          <TextArea
+          <TextAreaInput
             label={decision === "dismiss" ? t("dialog.reasonDismiss") : t("dialog.reason")}
             hint={decision === "dismiss" ? t("dialog.reasonDismissHint") : t("dialog.reasonHint")}
             value={reason}
@@ -233,7 +245,7 @@ function LiftDialog({ report, onClose }: { report: Report; onClose: () => void }
       initialFocus="first-field"
       onConfirm={() => void submit()}
     >
-      <TextArea label={t("inForce.liftReason")} value={reason} onValue={setReason} max={LIMITS.reason.max} rows={3} required />
+      <TextAreaInput label={t("inForce.liftReason")} value={reason} onValue={setReason} max={LIMITS.reason.max} rows={3} required />
     </ConfirmDialog>
   );
 }
@@ -248,7 +260,7 @@ function ReportCard({ report, now, onDecide, onLift }: { report: Report; now: nu
   const decision = report.decision;
   const restricted = decision !== null && decision.action !== "dismiss" && decision.liftedAt === null && report.account !== null;
   return (
-    <article aria-labelledby={headingId} data-report={report.id} className="grid min-w-0 grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4 lg:p-6">
+    <Card as="article" size="sm" aria-labelledby={headingId} data-report={report.id} className="grid min-w-0 grid-cols-1 gap-4 lg:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid min-w-0 gap-1">
           <h2 id={headingId} className="text-title min-w-0 break-all">
@@ -275,7 +287,7 @@ function ReportCard({ report, now, onDecide, onLift }: { report: Report; now: nu
 
       {report.state === "open" ? (
         <p className={cn("flex items-center gap-2 text-small", late ? "font-semibold text-danger-strong" : "text-fg-secondary")}>
-          <Icon icon={Clock} size="sm" className="shrink-0" />
+          <Icon icon={icons.time} size="sm" className="shrink-0" />
           <span>
             {late ? t.rich("overdue", { when: dateTime(due, locale), bdi }) : t.rich("due", { when: dateTime(due, locale), bdi })}
             {" · "}
@@ -356,7 +368,7 @@ function ReportCard({ report, now, onDecide, onLift }: { report: Report; now: nu
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {report.state === "open" ? (
-          <Button variant="primary" icon={Gavel} onClick={onDecide}>
+          <Button variant="primary" icon={decisionIcon} onClick={onDecide}>
             {t("decide")}
           </Button>
         ) : null}
@@ -384,11 +396,11 @@ function ReportCard({ report, now, onDecide, onLift }: { report: Report; now: nu
             className="inline-flex min-h-touch-target items-center gap-1 rounded-sm text-small font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring"
           >
             {t("openCustomer")}
-            <Icon icon={ArrowRight} size="sm" />
+            <Icon icon={icons.forward} size="sm" />
           </Link>
         ) : null}
       </div>
-    </article>
+    </Card>
   );
 }
 
@@ -438,12 +450,12 @@ export function ReportsScreen() {
   if (!allowed) {
     return (
       <Screen title={t("title")} lead={t("hidden")}>
-        <div className="grid justify-items-center gap-4 rounded-xl border border-dashed border-line-strong p-8 text-center">
-          <Icon icon={EyeOff} size="lg" className="text-fg-tertiary" />
+        <Card tone="empty" size="lg" className="grid justify-items-center gap-4 p-8 text-center">
+          <Icon icon={icons.hide} size="lg" className="text-fg-tertiary" />
           <Button asChild icon={icons.back}>
             <Link href="/admin">{tc("toOverview")}</Link>
           </Button>
-        </div>
+        </Card>
       </Screen>
     );
   }
@@ -457,37 +469,43 @@ export function ReportsScreen() {
   const shown = tab === "open" ? open : decided;
   return (
     <Screen title={t("title")} lead={t.rich("lead", { bdi })} grow>
-      <Segmented
+      <Tabs
         label={t("title")}
         value={tab}
         onValueChange={setTab}
-        className={cn("justify-self-start", touchSegmented)}
         formatCount={(value) => count(value, locale)}
-        options={[
+        tabs={[
           { value: "open", label: t("tabs.open"), ...(open.status === "ready" ? { count: open.reports.length } : {}) },
           { value: "decided", label: t("tabs.decided") },
         ]}
-      />
-      {shown.status === "loading" ? (
-        <div className="grid justify-items-center p-8">
-          <Spinner />
-        </div>
-      ) : shown.status === "error" ? (
-        <div className="grid justify-items-center gap-3 rounded-xl border border-dashed border-line-strong p-8 text-center">
-          <p className="text-body text-fg-secondary">{t("loadFailed")}</p>
-          <Button variant="secondary" icon={icons.refresh} onClick={() => shown.reload()}>
-            {t("retry")}
-          </Button>
-        </div>
-      ) : shown.reports.length === 0 ? (
-        <Empty text={t(`empty.${tab}`)} />
-      ) : (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          {shown.reports.map((report) => (
-            <ReportCard key={report.id} report={report} now={now} onDecide={() => setDeciding(report)} onLift={() => setLifting(report)} />
-          ))}
-        </div>
-      )}
+        className="gap-6"
+      >
+        {() =>
+          shown.status === "loading" ? (
+            <div className="grid justify-items-center p-8">
+              <Spinner />
+            </div>
+          ) : shown.status === "error" ? (
+            <EmptyState
+              framed
+              title={t("loadFailed")}
+              action={
+                <Button variant="secondary" icon={icons.refresh} onClick={() => shown.reload()}>
+                  {t("retry")}
+                </Button>
+              }
+            />
+          ) : shown.reports.length === 0 ? (
+            <Empty text={t(`empty.${tab}`)} />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              {shown.reports.map((report) => (
+                <ReportCard key={report.id} report={report} now={now} onDecide={() => setDeciding(report)} onLift={() => setLifting(report)} />
+              ))}
+            </div>
+          )
+        }
+      </Tabs>
       <YearPanel />
       {supabaseEnabled ? null : (
         <p className="flex items-start gap-2 rounded-md bg-canvas-muted px-3 py-2 text-small text-fg-secondary">

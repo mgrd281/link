@@ -1,8 +1,7 @@
 import { hasImage, type BlockOf, type Page } from "@linkyo/blocks";
 import { contactStatus } from "@linkyo/blocks/project";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
-import { cn, Icon } from "@linkyo/ui";
-import { BadgeCheck } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import type { CSSProperties, ReactNode } from "react";
 
@@ -85,7 +84,7 @@ export function StripHero(props: HeroProps & { strip?: ReactNode }): ReactNode {
             <bdi dir="auto">{profile.displayName}</bdi>
             {profile.verified ? (
               <span className="ms-2 inline-block align-middle text-creator-accent-text">
-                <Icon icon={BadgeCheck} size="sm" label={t(props.verifiedExample ? "verifiedExample" : "verified")} />
+                <Icon icon={icons.verified} size="sm" label={t(props.verifiedExample ? "verifiedExample" : "verified")} />
               </span>
             ) : null}
           </h1>

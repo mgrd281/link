@@ -1,5 +1,4 @@
-import { cn, Icon } from "@linkyo/ui";
-import { FlaskConical } from "lucide-react";
+import { cn, Icon, testIcon } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 
 import { paymentsMode } from "@/lib/flags";
@@ -13,7 +12,7 @@ export function TestBanner({ className }: { className?: string }) {
   if (paymentsMode !== "test") return null;
   return (
     <p role="note" className={cn("bg-tinted text-tinted-fg text-small flex items-center justify-center gap-2 px-4 py-2 text-center font-medium", className)}>
-      <Icon icon={FlaskConical} size="sm" className="shrink-0" />
+      <Icon icon={testIcon} size="sm" className="shrink-0" />
       {t("testMode")}
     </p>
   );

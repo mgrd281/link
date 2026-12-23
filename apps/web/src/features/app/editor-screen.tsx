@@ -2,8 +2,25 @@
 
 import { coverImage, FEATURED_PROJECTS, FEED_PROVIDER_NAMES, hasImage, MAX_PROJECTS, slugWord, suggestBlockOrder, type Block, type CreatorKind } from "@linkyo/blocks";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { Badge, Button, cn, Icon, IconButton, icons, initialsOf, Menu, Switch, toast, Tooltip } from "@linkyo/ui";
-import { ArrowDown, ArrowRight, ArrowUp, CalendarClock, ChevronRight, CopyPlus, GripVertical, Hourglass, ListOrdered, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import {
+  Badge,
+  Button,
+  cn,
+  downIcon,
+  duplicateIcon,
+  EmptyState,
+  Icon,
+  IconButton,
+  icons,
+  initialsOf,
+  Menu,
+  orderIcon,
+  pendingIcon,
+  Switch,
+  toast,
+  Tooltip,
+  upIcon,
+} from "@linkyo/ui";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -12,10 +29,11 @@ import { Fragment, useEffect, useEffectEvent, useId, useMemo, useRef, useState, 
 import { accountStore } from "@/features/account/store";
 import { useAiQuota } from "@/features/ai/quota";
 import { post } from "@/features/app-mode/bridge";
-import { SortableBlocks, blockIcon, useSortableRow } from "@/features/directions/editor/ui";
+import { SortableBlocks, useSortableRow } from "@/features/directions/editor/ui";
 import { thumbSizes } from "@/features/directions/editor/use-dashboard";
 import { blockSummary } from "@/features/directions/editor/use-editor";
 import { selfTitle } from "@/features/directions/poster/sections";
+import { blockIcon } from "@/features/directions/shared/block-icons";
 import { LinkGlyph, PlatformGlyph, platformName } from "@/features/directions/shared/creator-kit";
 import { linkGlyph } from "@/features/directions/shared/link-icons";
 import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
@@ -215,7 +233,7 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
           {[doc.profile.tagline, doc.profile.bio].find((text) => text?.trim()) ?? t("profileEmpty")}
         </span>
       </span>
-      <Icon icon={ChevronRight} size="md" className="shrink-0 text-fg-tertiary" />
+      <Icon icon={icons.next} size="md" className="shrink-0 text-fg-tertiary" />
     </button>
   );
 
@@ -229,7 +247,7 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
         <>
           <UndoRedo />
           {inShell && ai.enabled ? (
-            <Button asChild variant="ghost" icon={Sparkles}>
+            <Button asChild variant="ghost" icon={icons.ai}>
               <Link href="/app/build?mode=rebuild">{t("withAi")}</Link>
             </Button>
           ) : null}
@@ -263,7 +281,7 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
           </p>
         ))}
         {arranging && hasProjects ? (
-          <Button variant="ghost" icon={ListOrdered} className="justify-self-start" onClick={suggest}>
+          <Button variant="ghost" icon={orderIcon} className="justify-self-start" onClick={suggest}>
             {tPortfolio("suggestOrder")}
           </Button>
         ) : null}
@@ -271,27 +289,24 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
         {empty && emptyPageAsk(portfolio, inShell) === "work" ? (
           // A portfolio's first step is its work: the three ways to add a project, right here.
           <>
-            <div className="grid justify-items-center gap-1 rounded-lg border border-dashed border-line-strong p-8 text-center">
-              <p className="text-title">{tWork("empty.title")}</p>
-              <p className="max-w-prose text-small font-regular text-fg-secondary">{tWork("empty.body")}</p>
-            </div>
+            <EmptyState framed size="lg" title={tWork("empty.title")} description={tWork("empty.body")} />
             <AddWorkWays />
           </>
         ) : empty ? (
-          <div className="grid justify-items-center gap-4 rounded-lg border border-dashed border-line-strong p-8 text-center">
-            <span className="grid size-control-xl place-items-center rounded-full bg-selected text-selected-fg">
-              <Icon icon={icons.page} size="lg" />
-            </span>
-            <div className="grid grid-cols-1 gap-1">
-              {/* Its one button adds a link, so the words ask for one (a portfolio outside the dashboard too). */}
-              <p className="text-title">{t("emptyTitle")}</p>
-              <p className="max-w-prose text-small font-regular text-fg-secondary">{t("emptyBody")}</p>
-            </div>
-            {/* In a card, so rounded like every in-card button; the pill is for flow footers only. */}
-            <Button variant="primary" size="lg" icon={Plus} onClick={() => setAddOpen(true)}>
-              {t("addFirst")}
-            </Button>
-          </div>
+          // Its one button adds a link, so the words ask for one (a portfolio outside the dashboard too). In a card, so
+          // rounded like every in-card button; the pill is for flow footers only.
+          <EmptyState
+            framed
+            size="lg"
+            icon={icons.page}
+            title={t("emptyTitle")}
+            description={t("emptyBody")}
+            action={
+              <Button variant="primary" size="lg" icon={icons.add} onClick={() => setAddOpen(true)}>
+                {t("addFirst")}
+              </Button>
+            }
+          />
         ) : (
           <SortableBlocks
             blocks={doc.blocks}
@@ -340,7 +355,7 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
                         className="inline-flex min-h-touch-target items-center gap-1 rounded-xs text-small font-semibold text-fg transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring"
                       >
                         {tDesign(run.layout)}
-                        <Icon icon={ArrowRight} size="sm" />
+                        <Icon icon={icons.forward} size="sm" />
                       </Link>
                     ) : null}
                   </li>
@@ -352,7 +367,7 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
         )}
 
         {arranging ? (
-          <p className="text-small font-regular text-fg-secondary">{t("reorderHint")}</p>
+          <p className="text-small text-fg-secondary">{t("reorderHint")}</p>
         ) : inShell ? (
           // Adding content has its own door (the sidebar, the tab bar); a section is added here.
           empty ? null : (
@@ -363,7 +378,7 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
         ) : (
           // The team area has no Add elsewhere: both stay here, side by side where both labels fit.
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <Button size="lg" variant="tinted" icon={Plus} onClick={() => setAddOpen(true)}>
+            <Button size="lg" variant="tinted" icon={icons.add} onClick={() => setAddOpen(true)}>
               {tNav("add")}
             </Button>
             <Button size="lg" variant="ghost" icon={icons.section} onClick={addSection}>
@@ -557,7 +572,7 @@ function BlockRow({
               ),
         )}
       >
-        <Icon icon={GripVertical} size={arranging ? "md" : "sm"} />
+        <Icon icon={icons.reorder} size={arranging ? "md" : "sm"} />
       </button>
     </Tooltip>
   );
@@ -613,24 +628,24 @@ function BlockRow({
       <Menu
         trigger={<IconButton icon={icons.more} label={t("more", { title: label })} className="layer-raised" />}
         items={[
-          { label: t("edit"), icon: Pencil, onSelect: () => edit({ mode: "edit", id: block.id }) },
-          { label: t("addBelow"), icon: Plus, onSelect: () => setAddOpen(true, index + 1) },
-          ...(first ? [] : [{ label: t("moveUp"), icon: ArrowUp, shortcut: "⌥↑", onSelect: () => onMove(-1) }]),
-          ...(last ? [] : [{ label: t("moveDown"), icon: ArrowDown, shortcut: "⌥↓", onSelect: () => onMove(1) }]),
+          { label: t("edit"), icon: icons.edit, onSelect: () => edit({ mode: "edit", id: block.id }) },
+          { label: t("addBelow"), icon: icons.add, onSelect: () => setAddOpen(true, index + 1) },
+          ...(first ? [] : [{ label: t("moveUp"), icon: upIcon, shortcut: "⌥↑", onSelect: () => onMove(-1) }]),
+          ...(last ? [] : [{ label: t("moveDown"), icon: downIcon, shortcut: "⌥↓", onSelect: () => onMove(1) }]),
           // A page has one contact block, and at most MAX_PROJECTS projects: neither gets a copy then.
           ...(block.type === "contact" || (block.type === "project" && doc.blocks.filter((other) => other.type === "project").length >= MAX_PROJECTS)
             ? []
             : [
                 {
                   label: t("duplicate"),
-                  icon: CopyPlus,
+                  icon: duplicateIcon,
                   onSelect: () => {
                     dispatch({ type: "duplicate", id: block.id, word: slugWord(doc.profile.locale) });
                     announce(t("duplicated", { title: label }));
                   },
                 },
               ]),
-          { label: t("delete"), icon: Trash2, destructive: true, onSelect: remove },
+          { label: t("delete"), icon: icons.delete, destructive: true, onSelect: remove },
         ]}
       />
     </>
@@ -680,6 +695,7 @@ function BlockRow({
       ref={rowRef}
       style={rowStyle}
       data-row={block.id}
+      // eslint-disable-next-line linkyo/no-hand-built-card -- a sortable row: its frame and fill are states (dragged, new, grouped)
       className={cn(
         "group relative flex min-w-0 items-center gap-3 transition-[opacity,scale,background-color] duration-standard ease-standard",
         inShell
@@ -729,7 +745,7 @@ function BlockRow({
           {/* Written by the AI and not edited since (an edit makes it the owner's: "ai-edited"). */}
           {block.origin === "ai" ? (
             <Badge size="sm">
-              <Icon icon={Sparkles} size="sm" />
+              <Icon icon={icons.ai} size="sm" />
               {t("aiTag")}
             </Badge>
           ) : null}
@@ -742,7 +758,7 @@ function BlockRow({
               out the date), the full sentence for screen readers. Never cut: its words wrap inside it, as ShowsMark's. */}
           {release ? (
             <Badge size="sm" data-release-badge={release.phase} className="h-auto min-h-5 min-w-0 max-w-full whitespace-normal rounded-sm py-0.5 text-start">
-              <Icon icon={Hourglass} size="sm" className="shrink-0" />
+              <Icon icon={pendingIcon} size="sm" className="shrink-0" />
               <span aria-hidden className="min-w-0 break-words">
                 {release.phase === "later" ? release.date : tRelease("badgeShort", { days: release.days, count: release.count })}
               </span>
@@ -751,7 +767,7 @@ function BlockRow({
               </span>
             </Badge>
           ) : null}
-          {scheduled ? <Icon icon={CalendarClock} size="sm" label={t("scheduled")} /> : null}
+          {scheduled ? <Icon icon={icons.booking} size="sm" label={t("scheduled")} /> : null}
           {capped ? <Badge size="sm">{tPortfolio("capNote")}</Badge> : null}
           {typeName !== label || summary ? (
             // The type and the summary stay on one line together; only the summary is cut.

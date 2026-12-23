@@ -4,32 +4,7 @@ import type { Platform } from "@linkyo/blocks";
 import { detectLink, type Detection } from "@linkyo/blocks/detect";
 import type { CreatorButtonStyle } from "@linkyo/tokens";
 import type { CreatorThemeConfig, HeroStyle } from "@linkyo/tokens/creator";
-import { cn, Icon, icons, PlatformIcon } from "@linkyo/ui";
-import {
-  ArrowRight,
-  Camera,
-  Check,
-  CircleCheck,
-  Clapperboard,
-  FolderGit2,
-  Image as ImageIcon,
-  Link2,
-  MousePointer2,
-  MousePointerClick,
-  Palette,
-  Play,
-  Plus,
-  Radio,
-  RotateCcw,
-  ShoppingBag,
-  Smartphone,
-  Sparkles,
-  Square,
-  Ticket,
-  Video,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { Card, cn, Icon, icons, PlatformIcon, pointerIcon, startOverIcon, tryIcon } from "@linkyo/ui";
 import dynamic from "next/dynamic";
 import Image, { type StaticImageData } from "next/image";
 import { useLocale, useTranslations } from "next-intl";
@@ -49,6 +24,7 @@ import { pageAddress } from "@/lib/page-url";
 import type { TryItem, TryPageInput } from "./try-page";
 import type { Reveal } from "./try-phone";
 import { EXAMPLES, PERSONA, SAMPLE_FACTS, sampleOf } from "./try-samples";
+import { TYPE_ICONS } from "./type-icons";
 
 /** The phone's size: cut off by the stage's lower edge below lg, whole beside the controls on wide screens. */
 const PHONE = "max-lg:mk-play-crop lg:mk-play-phone";
@@ -68,7 +44,7 @@ export function TryEyebrow({ ai, children }: { ai: boolean; children: ReactNode 
   return (
     <p className="inline-flex items-center justify-self-start md:justify-self-center gap-2 rounded-full border border-line bg-surface py-1 ps-1 pe-3 text-small font-semibold text-fg-secondary">
       <span className="grid size-6 place-items-center rounded-full bg-selected text-selected-fg">
-        <Icon icon={ai ? Sparkles : MousePointerClick} size="sm" />
+        <Icon icon={ai ? icons.ai : tryIcon} size="sm" />
       </span>
       {children}
     </p>
@@ -103,7 +79,6 @@ const TABS: readonly Tab[] = ["name", "links", "look"];
 /** With the AI tab (a real recording exists): AI first and selected. */
 const AI_TABS: readonly Tab[] = ["ai", "name", "links", "look"];
 
-const TYPE_ICONS: Record<string, LucideIcon> = { music: icons.music, video: Video, shorts: Clapperboard, events: Ticket, product: ShoppingBag, live: Radio, image: ImageIcon, app: Smartphone, repo: FolderGit2 };
 const KNOWN = new Set(["music", "video", "shorts", "events", "product", "live", "image", "card", "link", "app", "repo"]);
 /** Profiles that become an icon under the name, as in the welcome flow (songs, videos and channels stay blocks). */
 const ICON_PROFILES: readonly SocialPlatform[] = ["instagram", "tiktok", "x", "threads", "linkedin", "facebook", "github", "whatsapp", "discord"];
@@ -146,8 +121,8 @@ function toAdded(found: Detection, key: string): Added {
 function BlockIcon({ item }: { item: Added }) {
   const platform = item.social ?? item.platform;
   // A shop link shows a bag, whichever shop system it runs on; an app a phone, whichever store it is in.
-  if ((item.type === "product" || item.type === "app") && !item.social) return <Icon icon={TYPE_ICONS[item.type] ?? Link2} size="sm" />;
-  return platform && platform !== "website" ? <PlatformGlyph platform={platform} size="sm" /> : <Icon icon={TYPE_ICONS[item.type] ?? Link2} size="sm" />;
+  if ((item.type === "product" || item.type === "app") && !item.social) return <Icon icon={TYPE_ICONS[item.type] ?? icons.link} size="sm" />;
+  return platform && platform !== "website" ? <PlatformGlyph platform={platform} size="sm" /> : <Icon icon={TYPE_ICONS[item.type] ?? icons.link} size="sm" />;
 }
 
 /** A link's thumbnail in the list: an example's own picture, else the platform's or the block's icon. */
@@ -236,7 +211,7 @@ function LookPreview({
 function Chosen() {
   return (
     <span aria-hidden className="absolute end-2 top-2 grid size-6 place-items-center rounded-full bg-primary text-primary-fg motion-safe:animate-pop-in">
-      <Icon icon={Check} size="sm" />
+      <Icon icon={icons.confirm} size="sm" />
     </span>
   );
 }
@@ -274,7 +249,7 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
   const tForm = useTranslations("app.form");
   const locale = useLocale();
   const id = useId();
-  const root = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const radios = useRef<(HTMLButtonElement | null)[]>([]);
   const strip = useRef<HTMLDivElement>(null);
@@ -793,7 +768,7 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
   const demoLabel = demo === "running" ? t("demo.stop") : demo === "done" ? t("demo.replay") : t("demo.play");
 
   return (
-    <div
+    <Card
       ref={root}
       onPointerDownCapture={(event) => {
         // A finger scrolling past the card is not taking over; a tap is (it ends in a click).
@@ -802,7 +777,8 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
       onClickCapture={takeOver}
       onFocusCapture={takeOver}
       onKeyDownCapture={takeOver}
-      className="relative mx-auto grid w-full max-w-prose grid-cols-1 overflow-hidden rounded-xl border border-line bg-surface lg:mk-play lg:max-w-none lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-rows-1"
+      size="none"
+      className="relative mx-auto grid w-full max-w-prose grid-cols-1 overflow-hidden rounded-panel lg:mk-play lg:max-w-none lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-rows-1"
     >
       {/* The editor first in reading and Tab order: a segmented control, one panel of fixed height
           (nothing jumps), and "Keep this page". */}
@@ -842,7 +818,7 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
               >
                 {entry === "ai" ? (
                   <>
-                    <Icon icon={Sparkles} size="sm" className="shrink-0" />
+                    <Icon icon={icons.ai} size="sm" className="shrink-0" />
                     {/* Arabic's long word gives way to "AI" on narrow phones; the full name stays in the tab's name. */}
                     <span className={cn("truncate", rtl && "max-sm:hidden")}>{t("ai.tab")}</span>
                     {rtl ? (
@@ -885,7 +861,7 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
                   {photo ? (
                     <Image key={photo.src} src={photo.own ? photo.src : PERSONA.picture} alt="" fill sizes={mediaSizes.avatar} className="object-cover motion-safe:animate-pop-in" />
                   ) : (
-                    <Icon icon={Camera} size="lg" />
+                    <Icon icon={icons.photography} size="lg" />
                   )}
                 </button>
                 {photo ? (
@@ -898,7 +874,7 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
                     aria-label={t("photo.remove")}
                     className="absolute -end-1 -top-1 grid size-8 place-items-center rounded-full border border-line bg-surface-elevated text-fg transition-colors duration-micro hover:bg-hover focus-visible:focus-ring"
                   >
-                    <Icon icon={X} size="sm" />
+                    <Icon icon={icons.close} size="sm" />
                   </button>
                 ) : null}
               </div>
@@ -951,7 +927,7 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
               </div>
             </div>
             <p id={`${id}-name-hint`} className="flex min-w-0 shrink-0 items-center gap-2 px-1 text-caption text-fg-secondary">
-              <Icon icon={Link2} size="sm" className="shrink-0" />
+              <Icon icon={icons.link} size="sm" className="shrink-0" />
               <span className="truncate">{t("name.address", { address: pageAddress(address || "…") })}</span>
             </p>
             {/* The photo button's description (an error is also said once through the status line). */}
@@ -980,7 +956,7 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
                       demoFocus === "link" && FIELD_ON,
                     )}
                   >
-                    <Icon icon={Link2} size="md" className="shrink-0 text-fg-tertiary" />
+                    <Icon icon={icons.link} size="md" className="shrink-0 text-fg-tertiary" />
                     <input
                       ref={linkTarget}
                       id={`${id}-link`}
@@ -1021,7 +997,7 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
                         detection ? "bg-primary text-primary-fg hover:bg-primary-hover" : "bg-tinted text-tinted-fg hover:bg-tinted-hover",
                       )}
                     >
-                      <Icon icon={Plus} size="md" />
+                      <Icon icon={icons.add} size="md" />
                     </button>
                   </div>
                   {/* One slot: the examples while the field is empty, else what the field says (the field's
@@ -1038,7 +1014,7 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
                         t("limit")
                       ) : detection ? (
                         <span key={detection.type} className="inline-flex items-center gap-2 font-semibold motion-safe:animate-fade-in">
-                          <Icon icon={CircleCheck} size="sm" />
+                          <Icon icon={icons.success} size="sm" />
                           {tPaste("detected", { type: draftProfile ? platformName(draftProfile.platform) : typeLabel(typeKey(detection)) })}
                         </span>
                       ) : null}
@@ -1058,7 +1034,7 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
                             }}
                             className="inline-flex h-control-sm shrink-0 items-center gap-2 rounded-full border border-line bg-surface ps-2 pe-3 text-small font-medium text-fg transition-[border-color,background-color,scale] duration-micro hover:border-line-strong hover:bg-hover focus-visible:focus-ring active:scale-pressed motion-reduce:active:scale-none"
                           >
-                            {example.icon ? <PlatformIcon icon={example.icon} size="sm" /> : <Icon icon={ShoppingBag} size="sm" />}
+                            {example.icon ? <PlatformIcon icon={example.icon} size="sm" /> : <Icon icon={icons.shop} size="sm" />}
                             {example.label}
                           </button>
                         ))}
@@ -1104,7 +1080,7 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
                               aria-label={tPaste("remove", { title: about.title })}
                               className="grid size-control-sm shrink-0 place-items-center rounded-full transition-colors duration-micro hover:bg-tinted-hover focus-visible:focus-ring lg:size-touch-target lg:text-fg-secondary lg:hover:bg-hover lg:hover:text-fg"
                             >
-                              <Icon icon={X} size="sm" />
+                              <Icon icon={icons.close} size="sm" />
                             </button>
                           </li>
                         );
@@ -1173,7 +1149,7 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
                         <LookPreview vars={customVars} button={base.button} hero={base.hero} photo={previewPhoto} name={previewName} />
                       ) : (
                         <span className="grid place-items-center rounded-md border border-line bg-canvas-muted text-fg-secondary max-lg:aspect-portrait">
-                          <Icon icon={Palette} size="lg" />
+                          <Icon icon={icons.design} size="lg" />
                         </span>
                       )}
                       {accent ? <Chosen /> : null}
@@ -1203,7 +1179,7 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
             )}
           >
             {t("cta")}
-            <Icon icon={ArrowRight} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
+            <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
           </Link>
           <p className="text-center text-caption text-fg-secondary">{t("ctaHint")}</p>
         </div>
@@ -1239,7 +1215,7 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
               className="absolute end-2 top-2 layer-raised grid size-touch-target place-items-center rounded-full border border-teal-700 bg-teal-800 text-teal-50 transition-[background-color,scale] duration-micro hover:bg-teal-700 focus-visible:focus-ring focus-visible:outline-teal-50 active:scale-pressed motion-reduce:active:scale-none lg:end-3 lg:top-3"
             >
               {/* Media controls keep their direction in Arabic: play points right, replay turns one way. */}
-              <Icon key={demo} icon={demo === "running" ? Square : demo === "done" ? RotateCcw : Play} size="sm" solid={demo !== "done"} className="motion-safe:animate-fade-in" />
+              <Icon key={demo} icon={demo === "running" ? icons.stop : demo === "done" ? startOverIcon : icons.play} size="sm" solid={demo !== "done"} className="motion-safe:animate-fade-in" />
               <span className="sr-only">{demoLabel}</span>
             </button>
             {near ? (
@@ -1271,11 +1247,11 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
       >
         {cursor.tap > 0 ? <span key={cursor.tap} className="mk-tap absolute -top-4 -left-4 size-8 rounded-full bg-primary" /> : null}
         <span className="absolute -top-3 -left-3 hidden size-6 rounded-full border-emphasis border-surface bg-scrim pointer-coarse:block" />
-        <Icon icon={MousePointer2} size="lg" className="relative fill-ink text-white pointer-coarse:hidden" />
+        <Icon icon={pointerIcon} size="lg" className="relative fill-ink text-white pointer-coarse:hidden" />
       </div>
       <p role="status" className="sr-only">
         {announcement}
       </p>
-    </div>
+    </Card>
   );
 }

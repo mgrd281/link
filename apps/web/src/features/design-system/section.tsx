@@ -1,3 +1,4 @@
+import { Card } from "@linkyo/ui";
 import type { ReactNode } from "react";
 
 export function Section({
@@ -43,7 +44,7 @@ export function SubSection({ title, note, children }: { title: string; note?: Re
 export function Specimen({ label, children, className }: { label?: string; children: ReactNode; className?: string }) {
   return (
     <div className={className}>
-      <div className="flex min-h-24 flex-wrap items-center gap-3 rounded-lg border border-line bg-surface p-5">{children}</div>
+      <Card className="flex min-h-24 flex-wrap items-center gap-3">{children}</Card>
       {label ? <p className="mt-2 text-caption text-fg-tertiary">{label}</p> : null}
     </div>
   );

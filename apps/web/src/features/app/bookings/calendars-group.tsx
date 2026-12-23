@@ -10,7 +10,7 @@ import { copyText } from "@/lib/clipboard";
 import { haptic } from "@/lib/haptics";
 
 import { ListGroup } from "../list";
-import { SwitchListRow } from "../settings/switch-list-row";
+import { SwitchRow } from "../switch-row";
 
 import { feedAddresses } from "./calendar-address";
 import { calendarSince, calendarStatus, feedSince, type CalendarStatus } from "./calendar-status";
@@ -221,7 +221,7 @@ export function FeedGroup({ settings }: { settings: BookingSettings }) {
             </Button>
           )}
         </li>
-        <SwitchListRow
+        <SwitchRow
           icon={icons.account}
           label={t("feedNames")}
           description={t("feedNamesHelp")}
@@ -482,7 +482,7 @@ export function BusyGroup({
             </>
           )}
         </li>
-        <SwitchListRow
+        <SwitchRow
           icon={icons.event}
           label={t("allDay")}
           description={t("allDayHelp")}

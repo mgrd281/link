@@ -1,8 +1,7 @@
 "use client";
 
 import type { MediaKit } from "@linkyo/blocks";
-import { Button, ConfirmDialog, Sheet } from "@linkyo/ui";
-import { Trash2 } from "lucide-react";
+import { Button, ConfirmDialog, icons, Sheet } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -71,7 +70,7 @@ export function KitSheet({
         footer={
           <>
             {remove ? (
-              <Button variant="destructive" icon={Trash2} className="me-auto" onClick={remove.onRemove}>
+              <Button variant="destructive" icon={icons.delete} className="me-auto" onClick={remove.onRemove}>
                 {remove.label}
               </Button>
             ) : null}
@@ -100,7 +99,7 @@ export function KitSheet({
           ) : null}
           {children}
           {remove ? (
-            <Button variant="destructive" size="lg" block icon={Trash2} className="lg:hidden" onClick={remove.onRemove}>
+            <Button variant="destructive" size="lg" block icon={icons.delete} className="lg:hidden" onClick={remove.onRemove}>
               {remove.label}
             </Button>
           ) : null}

@@ -1,14 +1,13 @@
 "use client";
 
-import { Button, Icon, IconButton } from "@linkyo/ui";
-import { CircleAlert, ImagePlus, Send, ShieldCheck, X } from "lucide-react";
+import { addImageIcon, Button, Card, Icon, IconButton, icons } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { clockTime, longDate, type EmailLocale } from "@/features/email/templates/render";
 import { accessToken } from "@/lib/supabase/access-token";
 
-import { TextArea } from "../form";
+import { TextAreaInput } from "../form";
 import { pickFiles } from "../images";
 import { uploadToBucket } from "../media-upload";
 
@@ -121,7 +120,7 @@ export function BriefingForm({ orderId, accountId, pkg, onSent }: { orderId: str
         void send();
       }}
     >
-      <TextArea
+      <TextAreaInput
         label={t("links")}
         hint={t("linksHint")}
         error={linksProblem || undefined}
@@ -147,7 +146,7 @@ export function BriefingForm({ orderId, accountId, pkg, onSent }: { orderId: str
                 {/* eslint-disable-next-line @next/next/no-img-element -- a local preview (object URL) of a private upload */}
                 <img src={photo.preview} alt={photo.name} className="size-full object-cover" />
                 <IconButton
-                  icon={X}
+                  icon={icons.close}
                   label={`${t("removePhoto")}: ${photo.name}`}
                   size="sm"
                   variant="secondary"
@@ -160,20 +159,20 @@ export function BriefingForm({ orderId, accountId, pkg, onSent }: { orderId: str
         ) : null}
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" variant="secondary" size="lg" loading={uploading} disabled={photos.length >= MAX_PHOTOS} onClick={() => void addPhotos()}>
-            <Icon icon={ImagePlus} size="md" />
+            <Icon icon={addImageIcon} size="md" />
             {t("addPhotos")}
           </Button>
           <span className="text-small text-fg-secondary">{t("photosHint")}</span>
         </div>
         {skipped > 0 ? (
           <p role="alert" className="flex items-start gap-2 text-small text-danger-strong" data-photos-skipped>
-            <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
+            <Icon icon={icons.error} size="sm" className="mt-0.5 shrink-0" />
             {t("photosSkipped", { count: skipped })}
           </p>
         ) : null}
       </div>
 
-      <TextArea
+      <TextAreaInput
         label={t("wishes")}
         hint={t("wishesHint")}
         value={wishes}
@@ -204,19 +203,19 @@ export function BriefingForm({ orderId, accountId, pkg, onSent }: { orderId: str
       </div>
 
       {pkg === "start" ? (
-        <p className="flex items-start gap-3 rounded-lg border border-line bg-surface p-4 text-small text-pretty text-fg-secondary" data-briefing-privacy>
-          <Icon icon={ShieldCheck} size="md" className="mt-0.5 shrink-0 text-fg" />
+        <Card as="p" size="sm" className="flex items-start gap-3 text-small text-pretty text-fg-secondary" data-briefing-privacy>
+          <Icon icon={icons.security} size="md" className="mt-0.5 shrink-0 text-fg" />
           {t("privacy")}
-        </p>
+        </Card>
       ) : null}
       {problem ? (
         <p role="alert" className="flex items-start gap-2 text-body text-danger-strong">
-          <Icon icon={CircleAlert} size="md" className="mt-0.5 shrink-0" />
+          <Icon icon={icons.error} size="md" className="mt-0.5 shrink-0" />
           {problem}
         </p>
       ) : null}
       <Button type="submit" variant="primary" size="lg" loading={busy} disabled={uploading} className="w-full sm:w-auto sm:justify-self-start">
-        <Icon icon={Send} size="md" />
+        <Icon icon={icons.send} size="md" />
         {t("submit")}
       </Button>
     </form>

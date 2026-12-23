@@ -1,6 +1,5 @@
 import { hasImage } from "@linkyo/blocks/rules";
-import { cn, Icon } from "@linkyo/ui";
-import { Image as ImageIcon } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 
 import { initials } from "@/features/share/story-card";
 
@@ -56,7 +55,7 @@ export function MediaImage({
           className,
         )}
       >
-        <Icon icon={ImageIcon} size="lg" />
+        <Icon icon={icons.image} size="lg" />
       </span>
     );
   }

@@ -1,8 +1,7 @@
 "use client";
 
 import { isTemplate } from "@linkyo/tokens/creator";
-import { Button, Icon, TextField } from "@linkyo/ui";
-import { CircleCheck, Gift, Link2 } from "lucide-react";
+import { Button, Icon, icons, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 import { z } from "zod";
@@ -260,7 +259,7 @@ export function SignupForm() {
         {username && !showField ? (
           // The address claimed on the homepage (or reserved by an invite), as one quiet line.
           <div className="flex min-h-control-lg items-center gap-3 rounded-lg border border-line px-4 text-small">
-            <Icon icon={status === "ok" ? CircleCheck : Link2} size="sm" className={status === "ok" ? "shrink-0 text-success-strong" : "shrink-0 text-fg-tertiary"} />
+            <Icon icon={status === "ok" ? icons.success : icons.link} size="sm" className={status === "ok" ? "shrink-0 text-success-strong" : "shrink-0 text-fg-tertiary"} />
             <span className="min-w-0 flex-1 truncate text-start text-fg">
               {locked ? t("fields.usernameReserved", { name: username }) : status === "ok" ? t("fields.usernameOk", { name: username }) : pageAddress(username)}
             </span>
@@ -299,7 +298,7 @@ export function SignupForm() {
             hint={
               status === "ok" ? (
                 <span className="flex items-center gap-2 text-success-strong">
-                  <Icon icon={CircleCheck} size="sm" />
+                  <Icon icon={icons.success} size="sm" />
                   {t("fields.usernameOk", { name: username })}
                 </span>
               ) : (
@@ -311,7 +310,7 @@ export function SignupForm() {
         {inviter ? (
           // Who invited them, as one quiet line: not a field, so the sign-up keeps its one field (ADR 0039).
           <div className="flex min-h-control-lg items-center gap-3 rounded-lg border border-line px-4 text-small">
-            <Icon icon={Gift} size="sm" className="shrink-0 text-fg-tertiary" />
+            <Icon icon={icons.invite} size="sm" className="shrink-0 text-fg-tertiary" />
             <span className="min-w-0 flex-1 truncate text-start text-fg">
               {inviter.name ? <WithName message={(name) => t("signup.invitedBy", { name })} name={inviter.name} /> : t("signup.invited")}
             </span>

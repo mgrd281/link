@@ -6,7 +6,7 @@ import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from
 
 import { useAppMode } from "@/features/app-mode/use-app-mode";
 
-import { Tile } from "../list";
+import { Tile } from "../tile";
 import { installApp, useInstallVariant } from "./install-store";
 
 /** localStorage: the Home hint has been shown in this browser (it shows once). */
@@ -62,7 +62,7 @@ export function InstallHint() {
         <h2 id={titleId} className="text-body font-semibold">
           {t.rich("title", { bdi: (chunks: ReactNode) => <bdi>{chunks}</bdi> })}
         </h2>
-        <p className="text-small font-regular text-fg-secondary">{t("body")}</p>
+        <p className="text-small text-fg-secondary">{t("body")}</p>
         <Button variant="primary" size="md" icon={icons.install} className="mt-2 justify-self-start" onClick={() => void installApp()}>
           {t("install")}
         </Button>

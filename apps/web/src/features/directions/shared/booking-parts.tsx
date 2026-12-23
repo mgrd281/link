@@ -1,6 +1,5 @@
 import type { BookingRow, BookingView, BookingWeek } from "@linkyo/blocks/booking";
 import { cn, Icon, icons } from "@linkyo/ui";
-import { ArrowUpRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { CSSProperties, ReactNode } from "react";
 
@@ -175,7 +174,7 @@ export function GenericBooking({
           className="flex min-h-touch-target items-center justify-center gap-2 rounded-creator-button border border-creator-line-strong px-4 py-2 text-body font-semibold text-creator-fg transition-colors duration-micro hover:bg-creator-surface-2 focus-visible:focus-ring"
         >
           {t("all")}
-          <Icon icon={ArrowUpRight} size="sm" className="shrink-0" />
+          <Icon icon={icons.external} size="sm" className="shrink-0" />
         </a>
       ) : null}
     </div>

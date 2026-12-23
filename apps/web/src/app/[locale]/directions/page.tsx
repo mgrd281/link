@@ -1,7 +1,6 @@
 import { creatorTokens, type CreatorTemplateId } from "@linkyo/tokens";
 import { resolveCreatorTheme, TEMPLATE_IDS } from "@linkyo/tokens/creator";
-import { Badge, Icon } from "@linkyo/ui";
-import { Check } from "lucide-react";
+import { Badge, Icon, icons } from "@linkyo/ui";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
@@ -60,7 +59,7 @@ function Traits({ items }: { items: string[] }) {
     <ul className="grid gap-2 pt-1">
       {items.map((trait) => (
         <li key={trait} className="text-small text-fg-secondary flex items-start gap-2">
-          <Icon icon={Check} size="sm" className="text-success-strong mt-0.5" />
+          <Icon icon={icons.confirm} size="sm" className="text-success-strong mt-0.5" />
           {trait}
         </li>
       ))}

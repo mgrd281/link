@@ -1,7 +1,6 @@
 "use client";
 
-import { Icon, Skeleton } from "@linkyo/ui";
-import { CircleAlert, CreditCard } from "lucide-react";
+import { Card, Icon, icons, Skeleton } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
 
@@ -42,21 +41,21 @@ export function PaymentSlot({
   const state = slotState({ publishableKey: stripePublishableKey, failed: failed || formFailed, clientSecret });
   if (state === "notSetUp") {
     return (
-      <div id={statusId} role="status" className="grid gap-1 rounded-lg border border-line-strong bg-surface p-4">
+      <Card size="sm" id={statusId} role="status" className="grid gap-1 border-line-strong">
         <p className="flex items-center gap-2 text-body font-semibold">
-          <Icon icon={CreditCard} size="md" className="shrink-0 text-fg-secondary" />
+          <Icon icon={icons.billing} size="md" className="shrink-0 text-fg-secondary" />
           {t("notSetUp.title")}
         </p>
         <p className="text-small text-pretty text-fg-secondary">{t("notSetUp.body")}</p>
-      </div>
+      </Card>
     );
   }
   if (state === "failed") {
     return (
-      <p id={statusId} role="alert" className="flex items-start gap-2 rounded-lg border border-line-strong bg-surface p-4 text-body">
-        <Icon icon={CircleAlert} size="md" className="mt-0.5 shrink-0 text-danger-strong" />
+      <Card as="p" size="sm" id={statusId} role="alert" className="flex items-start gap-2 border-line-strong text-body">
+        <Icon icon={icons.error} size="md" className="mt-0.5 shrink-0 text-danger-strong" />
         {t("loadFailed")}
-      </p>
+      </Card>
     );
   }
   if (state === "loading" || !clientSecret) return <Skeleton id={statusId} className="h-32 rounded-lg" />;

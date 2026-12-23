@@ -1,8 +1,7 @@
 "use client";
 
 import type { HeroStyle } from "@linkyo/tokens/creator";
-import { cn, Icon } from "@linkyo/ui";
-import { ArrowUpRight } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import type { CSSProperties } from "react";
 
 import { MediaImage, Monogram } from "@/features/directions/shared/creator-kit";
@@ -130,7 +129,7 @@ export function CardFace({
         </div>
         {compact ? null : (
           <span className="grid size-control-sm shrink-0 place-items-center rounded-full border border-creator-line bg-creator-glass text-creator-fg backdrop-blur-glass transition-colors max-sm:hidden duration-standard ease-standard group-hover:bg-creator-accent group-hover:text-creator-accent-fg group-focus-visible:bg-creator-accent group-focus-visible:text-creator-accent-fg">
-            <Icon icon={ArrowUpRight} size="sm" />
+            <Icon icon={icons.external} size="sm" />
           </span>
         )}
       </div>

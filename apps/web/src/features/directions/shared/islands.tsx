@@ -1,6 +1,5 @@
 import type { VideoPlayback } from "@linkyo/blocks";
-import { cn, Icon } from "@linkyo/ui";
-import { ArrowRight, ArrowUpRight, AtSign, Info, Play, ShieldCheck } from "lucide-react";
+import { cn, handleIcon, Icon, icons } from "@linkyo/ui";
 import type { ReactNode } from "react";
 
 import { cx } from "./cx";
@@ -79,9 +78,9 @@ export function ClickToLoad({
         button: cn("group/video relative isolate block w-full overflow-hidden text-start focus-visible:focus-ring", className),
       }}
       icons={{
-        play: <Icon icon={Play} size={compact ? "sm" : "md"} solid className={lead ? "translate-x-0.5 @work:size-icon-md" : "translate-x-0.5"} />,
-        external: <Icon icon={ArrowUpRight} size="sm" />,
-        shield: <Icon icon={ShieldCheck} size="lg" className="text-creator-accent-text" />,
+        play: <Icon icon={icons.play} size={compact ? "sm" : "md"} solid className={lead ? "translate-x-0.5 @work:size-icon-md" : "translate-x-0.5"} />,
+        external: <Icon icon={icons.external} size="sm" />,
+        shield: <Icon icon={icons.security} size="lg" className="text-creator-accent-text" />,
       }}
     >
       {children}
@@ -107,10 +106,10 @@ export function NewsletterForm() {
           "inline-flex h-control-lg w-full items-center justify-center gap-2 rounded-creator-button bg-creator-accent px-6 text-body font-semibold text-creator-accent-fg transition-[scale,opacity] duration-micro focus-visible:focus-ring active:scale-pressed @prose:w-auto",
       }}
       icons={{
-        info: <Icon icon={Info} size="md" />,
-        email: <Icon icon={AtSign} size="md" className="shrink-0 text-creator-fg-muted" />,
-        submit: <Icon icon={ArrowRight} size="md" />,
-        promise: <Icon icon={ShieldCheck} size="sm" className="shrink-0" />,
+        info: <Icon icon={icons.info} size="md" />,
+        email: <Icon icon={handleIcon} size="md" className="shrink-0 text-creator-fg-muted" />,
+        submit: <Icon icon={icons.forward} size="md" />,
+        promise: <Icon icon={icons.security} size="sm" className="shrink-0" />,
       }}
     />
   );

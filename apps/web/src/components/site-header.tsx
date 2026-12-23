@@ -28,9 +28,6 @@ export function SiteHeader({ active }: { active?: "design" | "directions" }) {
           <LogoSymbol className="h-6 sm:hidden" />
           <Logo className="hidden h-6 sm:block" title="Linkyo" />
         </Link>
-        <span className="hidden rounded-full border border-line-strong px-2 text-caption text-fg-secondary sm:inline-flex">
-          {t("phase")}
-        </span>
         <nav aria-label={t("mainNav")} className="ms-auto hidden items-center gap-1 md:flex">
           {nav.map((item) => (
             <Link

@@ -6,6 +6,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+import { DIRECT_GLYPHS, HAND_BUILT_SURFACES, KIT_SEVERITY } from "./kit-exceptions.js";
 import { LUCIDE_ALIAS_SEVERITY, lucideAliasOptions } from "./lucide-aliases.js";
 import linkyo from "./plugin.js";
 
@@ -77,6 +78,10 @@ export function createConfig({ react = false, next = false, tailwindEntry, tscon
       : [],
     next
       ? [
+          // The product draws its surfaces and glyphs through the kit (ADR 0127, D2.3 and D2.4); packages/ui builds them.
+          { files: ["**/src/**/*.{ts,tsx}"], ignores: TEST_FILES, rules: { "linkyo/no-hand-built-card": KIT_SEVERITY, "linkyo/icons-from-kit": KIT_SEVERITY } },
+          { files: HAND_BUILT_SURFACES, rules: { "linkyo/no-hand-built-card": "off" } },
+          { files: DIRECT_GLYPHS, rules: { "linkyo/icons-from-kit": "off" } },
           {
             plugins: { "@next/next": nextPlugin },
             rules: { ...nextPlugin.configs.recommended.rules, ...nextPlugin.configs["core-web-vitals"].rules },

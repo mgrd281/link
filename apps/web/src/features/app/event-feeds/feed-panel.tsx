@@ -4,8 +4,7 @@ import type { Block, BlockOf } from "@linkyo/blocks";
 import { afterConnect, feedHolder, feedView, prunedHidden, sameShow, type FeedView } from "@linkyo/blocks/event-feeds";
 import { eventEnded } from "@linkyo/blocks/events";
 import { EVENT_FEED_PROVIDERS, MAX_EVENT_DATES, type EventFeedProvider } from "@linkyo/blocks/rules";
-import { Badge, Button, Icon, icons } from "@linkyo/ui";
-import { Unlink } from "lucide-react";
+import { Badge, Button, disconnectIcon, Icon, icons } from "@linkyo/ui";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
@@ -43,7 +42,7 @@ const DAY_MS = 86_400_000;
  * Disconnect's icon: a broken chain link, straight from lucide, because the registry in @linkyo/ui is on every first
  * load and this panel is not (ADR 0104, Budgets). It points nowhere, so it never mirrors.
  */
-export const DISCONNECT_ICON = Unlink;
+export const DISCONNECT_ICON = disconnectIcon;
 
 const PROVIDER: EventFeedProvider = EVENT_FEED_PROVIDERS[0];
 const DATE = { day: "numeric", month: "long", year: "numeric" } as const;
@@ -285,7 +284,7 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
   // action did is said once, by the panel's own status line below: a note that were a live region too would speak
   // over it after a connect, and over the Add sheet's ticket notice when the panel first shows.
   const note = (icon: "info" | "warning", text: ReactNode, alert = false) => (
-    <p role={alert ? "alert" : undefined} className="flex items-start gap-2 text-small font-regular text-fg">
+    <p role={alert ? "alert" : undefined} className="flex items-start gap-2 text-small text-fg">
       <Icon icon={icon === "info" ? icons.info : icons.warning} size="sm" className="mt-0.5 shrink-0 text-fg-secondary" />
       <span>{text}</span>
     </p>
@@ -320,7 +319,7 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
         focusNow={focusSearch}
       />
     ) : null;
-  const lead = <p className="text-small font-regular text-fg-secondary">{words("lead")}</p>;
+  const lead = <p className="text-small text-fg-secondary">{words("lead")}</p>;
 
   let body: ReactNode;
   if (!source?.loaded) {
@@ -371,7 +370,7 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
         </div>
       ) : (
         <div className="grid gap-3">
-          <p className="text-small font-regular text-fg">{words("pending", { name: ref.name })}</p>
+          <p className="text-small text-fg">{words("pending", { name: ref.name })}</p>
           {/* 16 px between wrapped rows: a small button's touch area reaches 8 px past its edge (ADR 0104). */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-4">
             <Button variant="primary" size="md" loading={busy === "confirm"} onClick={() => void confirm()}>
@@ -392,7 +391,7 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
         <div className="grid grid-cols-1 gap-4">
           <div className="grid gap-1">
             {artistLine(<bdi dir="auto">{state.name}</bdi>)}
-            <p className="text-small font-regular text-fg-secondary">
+            <p className="text-small text-fg-secondary">
               {t("count", { count })}
               {synced ? ` · ${t("updated", { when: format.relativeTime(synced, now) })}` : null}
             </p>
@@ -429,7 +428,7 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
               <FeedRows view={view} onToggle={(id, hide) => toggle(state, id, hide)} />
               {/* The demo's sample artists are made up: the panel says their dates come from no provider, though the
                   preview names one under them as it would under real dates (ADR 0104, Demo). */}
-              <p className="text-small font-regular text-fg-secondary">{words(source.sample ? "sampleDates" : "syncedNote")}</p>
+              <p className="text-small text-fg-secondary">{words(source.sample ? "sampleDates" : "syncedNote")}</p>
               {view.duplicates.length > 0 ? (
                 <Button variant="tinted" size="sm" icon={icons.delete} className="justify-self-start" onClick={() => removeDuplicates(view)}>
                   {t("removeDuplicates", { count: view.duplicates.length })}

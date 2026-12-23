@@ -135,14 +135,14 @@ function Times({ legend, note, periods, glyphs }: { legend: string; note?: strin
     <fieldset aria-describedby={note ? `${id}-note` : undefined} className="@container grid min-w-0 gap-4 text-fg">
       <legend className="mb-1 text-small font-semibold">{legend}</legend>
       {note ? (
-        <p id={`${id}-note`} className="text-small font-regular text-fg-secondary">
+        <p id={`${id}-note`} className="text-small text-fg-secondary">
           {note}
         </p>
       ) : null}
       {periods.map((period, index) => (
         <div key={period.label || index} role="group" aria-labelledby={period.label ? `${id}-period-${String(index)}` : undefined} className="grid gap-2">
           {period.label ? (
-            <p id={`${id}-period-${String(index)}`} className="text-caption font-medium text-fg-secondary">
+            <p id={`${id}-period-${String(index)}`} className="text-caption text-fg-secondary">
               {period.label}
             </p>
           ) : null}
@@ -188,7 +188,7 @@ function Creator({ creator }: { creator: ManageCreator }) {
           </span>
         )}
       </span>
-      <h1 id="manage-title" tabIndex={-1} className="min-w-0 text-h2 tracking-tight text-balance focus:outline-none">
+      <h1 id="manage-title" tabIndex={-1} className="min-w-0 text-h2 text-balance focus:outline-none">
         {creator.title}
       </h1>
     </div>
@@ -227,7 +227,7 @@ export function ManageView({ screen, glyphs }: { screen: ManageScreen; glyphs: M
     case "code":
       return (
         <Frame kind="code">
-          <h1 id="manage-title" tabIndex={-1} className="text-h1 tracking-tight text-balance focus:outline-none">
+          <h1 id="manage-title" tabIndex={-1} className="text-h1 text-balance focus:outline-none">
             {screen.title}
           </h1>
           <p className="text-body text-pretty text-fg-secondary">{screen.intro}</p>
@@ -318,7 +318,7 @@ export function ManageView({ screen, glyphs }: { screen: ManageScreen; glyphs: M
       return (
         <Frame kind="cancel">
           <Creator creator={screen.creator} />
-          <h2 className="text-h3 font-semibold">{screen.title}</h2>
+          <h2 className="text-h3">{screen.title}</h2>
           <p className="text-body">{screen.when}</p>
           <Area label={screen.reason.label} hint={screen.reason.hint} name="reason" />
           <input type="hidden" name="idempotencyKey" value={screen.key} />
@@ -330,7 +330,7 @@ export function ManageView({ screen, glyphs }: { screen: ManageScreen; glyphs: M
       return (
         <Frame kind="forget">
           <Creator creator={screen.creator} />
-          <h2 className="text-h3 font-semibold">{screen.title}</h2>
+          <h2 className="text-h3">{screen.title}</h2>
           <p className="text-body text-pretty">{screen.body}</p>
           <Acts acts={screen.acts} glyphs={glyphs} />
           <Auth auth={screen.auth} />
@@ -351,7 +351,7 @@ export function ManageView({ screen, glyphs }: { screen: ManageScreen; glyphs: M
       return (
         <Frame kind="move">
           <Creator creator={screen.creator} />
-          <h2 className="text-h3 font-semibold">{screen.title}</h2>
+          <h2 className="text-h3">{screen.title}</h2>
           <p data-manage-pinned="" className="rounded-lg border border-line bg-surface px-4 py-3 text-body font-medium">
             {screen.pinned}
           </p>

@@ -6,15 +6,29 @@ import type { ReactNode } from "react";
 import { cn } from "./lib/cn";
 import { TRACK, TRACK_ITEM, TRACK_ITEM_ACTIVE } from "./lib/track";
 
-export interface TabsProps<T extends string> {
+export interface TabOption<T extends string> {
+  value: T;
+  label: string;
+  /** A count after the label ("Offen 3"), as `Segmented`'s badge. Read together with the label. */
+  count?: number | undefined;
+}
+
+export interface TabStripProps<T extends string> {
   /** Names the row of tabs for screen readers ("What to customize"). */
   label: string;
-  value: T;
   onValueChange: (value: T) => void;
-  tabs: readonly { value: T; label: string }[];
+  tabs: readonly TabOption<T>[];
+  /** Formats a count for the badge (thousands separators in the page's language). Default: as is. */
+  formatCount?: ((count: number) => string) | undefined;
+  /** More tabs than a phone is wide: the strip scrolls sideways inside itself instead of sharing the width out. */
+  scroll?: boolean | undefined;
+  className?: string | undefined;
+}
+
+export interface TabsProps<T extends string> extends TabStripProps<T> {
+  value: T;
   /** The active tab's content; the other tabs' content is not rendered. */
   children: (value: T) => ReactNode;
-  className?: string | undefined;
 }
 
 /**
@@ -23,36 +37,80 @@ export interface TabsProps<T extends string> {
  * `Direction.Provider`), Home and End jump to the ends. Only the active panel holds content, so hidden controls never
  * reach a screen reader or a search. Switching fades the new panel in: opacity only, the one motion of the piece, and
  * not at all under reduced motion. Moved from the dashboard into the kit (ADR 0127, D2.2).
+ *
+ * Tabs switch panels; one choice that filters or sets something is a `Segmented`.
  */
-export function Tabs<T extends string>({ label, value, onValueChange, tabs, children, className }: TabsProps<T>) {
+export function Tabs<T extends string>({ value, onValueChange, tabs, children, className, ...strip }: TabsProps<T>) {
   return (
-    <TabsPrimitive.Root value={value} onValueChange={(next) => onValueChange(next as T)} className={cn("grid min-w-0 grid-cols-1 gap-4", className)}>
-      <TabsPrimitive.List aria-label={label} className={cn("inline-flex h-control-md w-full pointer-coarse:h-control-lg sm:w-auto sm:justify-self-start", TRACK)}>
-        {tabs.map((tab) => (
-          <TabsPrimitive.Trigger
-            key={tab.value}
-            value={tab.value}
-            // The dashboard's section panel finds a tab by its value to focus it (Design's ?tab=).
-            data-tab={tab.value}
-            // Radix focuses a pressed tab from script, which makes browsers draw the keyboard focus ring
-            // for a mouse click. Select and focus it here instead, without the ring (the keyboard keeps it).
-            onMouseDown={(event) => {
-              if (event.button !== 0 || event.ctrlKey) return;
-              event.preventDefault();
-              onValueChange(tab.value);
-              event.currentTarget.focus({ preventScroll: true, focusVisible: false });
-            }}
-            className={cn("inline-flex min-w-0 flex-1 text-small sm:flex-none", TRACK_ITEM, "focus-visible:focus-ring", TRACK_ITEM_ACTIVE)}
-          >
-            {tab.label}
-          </TabsPrimitive.Trigger>
-        ))}
-      </TabsPrimitive.List>
+    <TabsRoot value={value} onValueChange={onValueChange} className={cn("grid min-w-0 grid-cols-1 gap-4", className)}>
+      <TabStrip onValueChange={onValueChange} tabs={tabs} {...strip} />
       {tabs.map((tab) => (
-        <TabsPrimitive.Content key={tab.value} value={tab.value} className="min-w-0 rounded-sm focus-visible:focus-ring motion-safe:animate-fade-in">
+        <TabPanel key={tab.value} value={tab.value}>
           {tab.value === value ? children(tab.value) : null}
-        </TabsPrimitive.Content>
+        </TabPanel>
       ))}
+    </TabsRoot>
+  );
+}
+
+/** The parts of `Tabs`, for a strip that stands in a bar of its own, away from its panels (the console's page editor). */
+export function TabsRoot<T extends string>({ value, onValueChange, className, children }: { value: T; onValueChange: (value: T) => void; className?: string | undefined; children: ReactNode }) {
+  return (
+    <TabsPrimitive.Root value={value} onValueChange={(next) => onValueChange(next as T)} className={className}>
+      {children}
     </TabsPrimitive.Root>
+  );
+}
+
+export function TabStrip<T extends string>({ label, onValueChange, tabs, formatCount = String, scroll = false, className }: TabStripProps<T>) {
+  return (
+    <TabsPrimitive.List
+      aria-label={label}
+      className={cn(
+        "inline-flex h-control-md pointer-coarse:h-control-lg sm:w-auto sm:justify-self-start",
+        scroll ? "max-w-full justify-self-start overflow-x-auto overscroll-x-contain" : "w-full",
+        TRACK,
+        className,
+      )}
+    >
+      {tabs.map((tab) => (
+        <TabsPrimitive.Trigger
+          key={tab.value}
+          value={tab.value}
+          // The dashboard's section panel finds a tab by its value to focus it (Design's ?tab=).
+          data-tab={tab.value}
+          // Radix focuses a pressed tab from script, which makes browsers draw the keyboard focus ring
+          // for a mouse click. Select and focus it here instead, without the ring (the keyboard keeps it).
+          onMouseDown={(event) => {
+            if (event.button !== 0 || event.ctrlKey) return;
+            event.preventDefault();
+            onValueChange(tab.value);
+            event.currentTarget.focus({ preventScroll: true, focusVisible: false });
+          }}
+          className={cn(
+            "inline-flex text-small",
+            tab.count === undefined ? undefined : "gap-2",
+            scroll ? "shrink-0" : "min-w-0 flex-1 sm:flex-none",
+            TRACK_ITEM,
+            // Inside the edge where the strip scrolls: it would clip a ring drawn outside the tab.
+            scroll ? "focus-visible:focus-field" : "focus-visible:focus-ring",
+            TRACK_ITEM_ACTIVE,
+          )}
+        >
+          {tab.label}
+          {tab.count === undefined ? null : (
+            <span className="rounded-full bg-hover px-2 text-caption tabular-nums text-fg-secondary">{formatCount(tab.count)}</span>
+          )}
+        </TabsPrimitive.Trigger>
+      ))}
+    </TabsPrimitive.List>
+  );
+}
+
+export function TabPanel({ value, className, children }: { value: string; className?: string | undefined; children: ReactNode }) {
+  return (
+    <TabsPrimitive.Content value={value} className={cn("min-w-0 rounded-sm focus-visible:focus-ring motion-safe:animate-fade-in", className)}>
+      {children}
+    </TabsPrimitive.Content>
   );
 }

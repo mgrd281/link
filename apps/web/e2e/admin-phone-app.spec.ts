@@ -114,7 +114,7 @@ test.describe("team console on a phone", () => {
     await expect(viewer).toBeInViewport({ ratio: 1 });
     await page.goto("/de/admin/customers");
     await page.locator("main a[href*='/admin/customers/cus_']").first().click();
-    await page.getByRole("radio", { name: de.admin.customer.tabs.security }).click();
+    await page.getByRole("tab", { name: de.admin.customer.tabs.security }).click();
     await expect(page.locator("main [data-ip]").first()).toBeVisible();
     expect(await overflow(page), "customer sign-ins").toEqual([]);
   });
@@ -148,7 +148,7 @@ test.describe("team console on a phone", () => {
     await page.getByRole("button", { name: de.admin.creators.create.submit }).click();
     await page.waitForURL(`**/admin/creators/${username}`);
     const status = await page.locator("[data-editor-status]").boundingBox();
-    const tabs = await page.getByRole("radiogroup", { name: de.admin.creator.tabsLabel }).boundingBox();
+    const tabs = await page.getByRole("tablist", { name: de.admin.creator.tabsLabel }).boundingBox();
     if (!status || !tabs) throw new Error("no header");
     // The tabs start below the status line: nothing overlaps.
     expect(tabs.y).toBeGreaterThanOrEqual(status.y + status.height - 1);
