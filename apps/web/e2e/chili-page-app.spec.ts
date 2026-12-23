@@ -310,8 +310,9 @@ test.describe("Chili Massage's prepared page", () => {
       expect(boxes.caption && boxes.caption.top - bottom).toBeLessThanOrEqual(24);
       if (!boxes.last || !boxes.plan || !boxes.foot || !boxes.caption || !boxes.about) throw new Error(locale);
       expect(boxes.plan.top).toBeGreaterThan(boxes.last.bottom);
-      expect(boxes.foot.top).toBeGreaterThan(boxes.plan.bottom);
-      expect(Math.min(...boxes.clips.map((clip) => clip.top))).toBeGreaterThan(boxes.foot.bottom);
+      expect(boxes.foot.top).toBeGreaterThan(boxes.plan.top);
+      expect(boxes.foot.bottom).toBeLessThan(boxes.plan.bottom);
+      expect(Math.min(...boxes.clips.map((clip) => clip.top))).toBeGreaterThan(boxes.plan.bottom);
       expect(boxes.about.top).toBeGreaterThan(boxes.caption.bottom);
       // 9:16, two fifths of the column each, so the third shows in part and says the row goes on; from the reading
       // start (the right in Arabic).
@@ -602,7 +603,7 @@ test.describe("Chili Massage's prepared page", () => {
         const enquiryBox = await enquiry.boundingBox();
         if (!enquiryBox) throw new Error(at);
         expect(Math.min(enquiryBox.width, enquiryBox.height), at).toBeGreaterThanOrEqual(44);
-        // One outlined booking link, by the heading on a computer or below the plan on a phone.
+        // One outlined booking link, by the heading on a computer or beside the phone enquiry on a phone.
         const book = page.locator('[data-section-action][data-block="treatments"]:visible');
         await expect(book, at).toHaveAttribute("data-section-action", size.width < 1120 ? "foot" : "head");
         await expect(book, at).toHaveAttribute("href", BOOKING);
@@ -619,10 +620,18 @@ test.describe("Chili Massage's prepared page", () => {
           const last = await rows.last().boundingBox();
           const monthly = await offer.boundingBox();
           if (!last || !monthly) throw new Error(at);
-          for (const gap of [monthly.y - last.y - last.height, action.y - monthly.y - monthly.height]) {
-            expect(gap, at).toBeGreaterThan(0);
-            expect(gap, at).toBeLessThanOrEqual(32);
+          const gap = monthly.y - last.y - last.height;
+          expect(gap, at).toBeGreaterThan(0);
+          expect(gap, at).toBeLessThanOrEqual(32);
+          for (const box of [enquiryBox, action]) {
+            expect(box.x, at).toBeGreaterThan(monthly.x);
+            expect(box.x + box.width, at).toBeLessThan(monthly.x + monthly.width);
+            expect(box.y, at).toBeGreaterThan(monthly.y);
+            expect(box.y + box.height, at).toBeLessThan(monthly.y + monthly.height);
           }
+          expect(Math.abs(action.y - enquiryBox.y), at).toBeLessThanOrEqual(1);
+          const [left, right] = locale === "ar" ? [action, enquiryBox] : [enquiryBox, action];
+          expect(right.x - left.x - left.width, at).toBeGreaterThanOrEqual(8);
         }
         await expect(rows.locator("table, a svg"), at).toHaveCount(0);
         await expect(rows.locator("a[data-place]"), at).toHaveCount(15);
@@ -659,6 +668,11 @@ test.describe("Chili Massage's prepared page", () => {
           expect(row.clamped, `${at} ${row.id}`).toBe(false);
           expect(row.cut, `${at} ${row.id}`).toEqual([]);
           if (row.id.includes("lymph")) expect(row.qualifier, `${at} ${row.id}`).toBe(true);
+        }
+        // Trial clicks can scroll the price headings out of view, so check the text first.
+        if (size.width < 1120) {
+          await enquiry.click({ trial: true });
+          await book.click({ trial: true });
         }
         // A price opens its own service. Every offered duration stays visible, with two options side by side.
         for (const venue of ["studio", "visit"] as const) {
@@ -742,6 +756,11 @@ test.describe("Chili Massage's prepared page", () => {
       expect(studio).toEqual(["treatment-classic", "treatment-back", "treatment-hot-stone", "treatment-lomi-lomi", "treatment-brazilian-lymph", "treatment-lymph"]);
       await menu.locator('[value="visit"]').check();
       await expect(offer).toBeHidden();
+      const visitBooking = page.locator('[data-block="treatments"][data-section-action="foot"]');
+      await expect(visitBooking).toBeVisible();
+      await expect(visitBooking).toHaveAttribute("href", BOOKING);
+      await expect(visitBooking).toHaveCSS("width", await menu.evaluate((el) => getComputedStyle(el).width));
+      await visitBooking.click({ trial: true });
       await expect(menu.getByRole("link")).toHaveCount(5);
       const visits = await cards.evaluateAll((items) => items.map((card) => card.getAttribute("data-block")));
       expect(visits).toEqual(["treatment-classic", "treatment-back", "treatment-brazilian-lymph"]);
