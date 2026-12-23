@@ -1,5 +1,4 @@
-import { Icon, Logo } from "@linkyo/ui";
-import { Languages } from "lucide-react";
+import { Icon, languageIcon, Logo } from "@linkyo/ui";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -60,9 +59,9 @@ export default async function CheckoutLayout({ children, params }: { children: R
         ) : (
           <div className="grid gap-5">
             <span aria-hidden className="grid size-control-xl place-items-center rounded-full bg-tinted text-tinted-fg">
-              <Icon icon={Languages} size="lg" />
+              <Icon icon={languageIcon} size="lg" />
             </span>
-            <h1 className="text-h1 tracking-tight text-balance">{t("title")}</h1>
+            <h1 className="text-h1 text-balance">{t("title")}</h1>
             <p className="text-body-lg text-pretty text-fg-secondary">{t("body")}</p>
             <Suspense>
               <GermanOnlyLink />

@@ -39,7 +39,7 @@ export default async function Page({ params }: Props) {
       </header>
       <TestBanner />
       <main id="main" className="mx-auto grid w-full max-w-prose grid-cols-1 gap-6 px-5 pt-8 pb-16 md:pt-12">
-        <h1 className="text-h1 tracking-tight text-balance">{t("title")}</h1>
+        <h1 className="text-h1 text-balance">{t("title")}</h1>
         <CancelForm />
       </main>
     </>

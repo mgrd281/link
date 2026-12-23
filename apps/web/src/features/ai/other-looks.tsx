@@ -2,8 +2,7 @@
 
 import { creatorTokens, type CreatorTemplateId } from "@linkyo/tokens";
 import { resolveCreatorTheme, TEMPLATE_IDS, type CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { cn, Icon } from "@linkyo/ui";
-import { Check, Sparkles } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useId, useMemo } from "react";
 
@@ -87,13 +86,13 @@ export function OtherLooks({
             />
             <span className="flex items-center justify-between gap-2">
               <Swatches theme={option.theme} rtl={rtl} />
-              {option.selected ? <Icon icon={Check} size="sm" className="text-fg" /> : null}
+              {option.selected ? <Icon icon={icons.confirm} size="sm" className="text-fg" /> : null}
             </span>
             <span className="grid min-w-0 gap-0.5">
               <span className="truncate text-small font-semibold">{option.label}</span>
               {option.detail ? (
                 <span className="flex items-center gap-1 text-caption text-fg-secondary">
-                  <Icon icon={Sparkles} size="sm" className="shrink-0" />
+                  <Icon icon={icons.ai} size="sm" className="shrink-0" />
                   {option.detail}
                 </span>
               ) : null}

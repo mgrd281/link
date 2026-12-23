@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, Icon, TextField } from "@linkyo/ui";
-import { ArrowLeft, ArrowRight, CircleAlert, Printer } from "lucide-react";
+import { Button, Icon, icons, printIcon, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
 import { z } from "zod";
@@ -126,7 +125,7 @@ export function WithdrawForm() {
         </p>
         <p className="text-body text-pretty">{receipt.mailed ? t("withdraw.doneMailed", { email: email.trim() }) : t("withdraw.doneHeld")}</p>
         <p className="text-body text-pretty text-fg-secondary">{t("withdraw.nextSteps")}</p>
-        <Button type="button" variant="secondary" size="lg" icon={Printer} className="justify-self-start print:hidden" onClick={() => window.print()}>
+        <Button type="button" variant="secondary" size="lg" icon={printIcon} className="justify-self-start print:hidden" onClick={() => window.print()}>
           {t("print")}
         </Button>
       </div>
@@ -141,13 +140,13 @@ export function WithdrawForm() {
         </p>
         {failed ? (
           <p role="alert" className="flex items-start gap-2 text-body text-danger-strong">
-            <Icon icon={CircleAlert} size="md" className="mt-0.5 shrink-0" />
+            <Icon icon={icons.error} size="md" className="mt-0.5 shrink-0" />
             {t("errors.server")}
           </p>
         ) : null}
         <div className="flex flex-col-reverse gap-3 sm:flex-row">
           <Button type="button" variant="secondary" size="lg" onClick={() => setStep("form")} disabled={busy}>
-            <Icon icon={ArrowLeft} size="md" />
+            <Icon icon={icons.back} size="md" />
             {t("withdraw.back")}
           </Button>
           <Button type="button" variant="primary" size="cta" loading={busy} onClick={() => void confirm()}>
@@ -218,7 +217,7 @@ export function WithdrawForm() {
       />
       <Button type="submit" variant="primary" size="cta" className="group justify-self-start">
         {t("withdraw.next")}
-        <Icon icon={ArrowRight} size="md" />
+        <Icon icon={icons.forward} size="md" />
       </Button>
     </form>
   );

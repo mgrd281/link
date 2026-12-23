@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, Icon, Skeleton } from "@linkyo/ui";
-import { ArrowRight } from "lucide-react";
+import { Button, Card, Icon, icons, Skeleton } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
@@ -124,7 +123,7 @@ export function CheckoutService({ pkg }: { pkg: ServicePackage }) {
 
   return (
     <div className="grid grid-cols-1 gap-8">
-      <h1 className="text-h1 tracking-tight text-balance">{t("title")}</h1>
+      <h1 className="text-h1 text-balance">{t("title")}</h1>
       {snapshot.status === "loading" ? (
         <CheckoutSkeleton />
       ) : !signedIn ? (
@@ -229,11 +228,11 @@ export function CheckoutDone({ sessionId, pro }: { sessionId: string | null; pro
   if (pro) {
     return (
       <div className="grid gap-6">
-        <h1 className="text-h1 tracking-tight text-balance">{t("pro")}</h1>
+        <h1 className="text-h1 text-balance">{t("pro")}</h1>
         <Button asChild variant="primary" size="cta" className="group justify-self-start">
           <Link href="/app">
             <AppLabel />
-            <Icon icon={ArrowRight} size="md" />
+            <Icon icon={icons.forward} size="md" />
           </Link>
         </Button>
       </div>
@@ -242,7 +241,7 @@ export function CheckoutDone({ sessionId, pro }: { sessionId: string | null; pro
   if (!order) {
     return (
       <div className="grid gap-6">
-        <h1 className="text-h1 tracking-tight text-balance">{t("title")}</h1>
+        <h1 className="text-h1 text-balance">{t("title")}</h1>
         {/* One live region for both texts, so the change from "confirming" to "takes longer" is announced. */}
         <p role="status" className="text-body text-pretty text-fg-secondary" data-done-state={late ? "late" : "pending"}>
           {late ? t("late") : t("pending")}
@@ -251,7 +250,7 @@ export function CheckoutDone({ sessionId, pro }: { sessionId: string | null; pro
           <Button asChild variant="primary" size="cta" className="group justify-self-start">
             <Link href="/app">
               <AppLabel />
-              <Icon icon={ArrowRight} size="md" />
+              <Icon icon={icons.forward} size="md" />
             </Link>
           </Button>
         ) : null}
@@ -263,20 +262,20 @@ export function CheckoutDone({ sessionId, pro }: { sessionId: string | null; pro
   const [before = "", after = ""] = t("line", { number: SLOT, package: tPackage(order.package), price: formatEuro(order.amountCents, locale) }).split(SLOT);
   return (
     <div className="grid gap-6">
-      <h1 className="text-h1 tracking-tight text-balance">{t("title")}</h1>
-      <div className="grid gap-2 rounded-xl border border-line bg-surface-elevated p-5 md:p-6">
+      <h1 className="text-h1 text-balance">{t("title")}</h1>
+      <Card tone="elevated" size="lg" className="grid gap-2 p-5 md:p-6">
         <p className="text-body-lg font-semibold" data-order-line>
           {before}
           <bdi dir="ltr">{order.number}</bdi>
           {after}
         </p>
         <p className="text-body">{t("due", { date: longDate(due, locale), time: clockTime(due, locale) })}</p>
-      </div>
+      </Card>
       <p className="text-body text-pretty text-fg-secondary">{t("next")}</p>
       <Button asChild variant="primary" size="cta" className="group justify-self-start">
         <Link href={`/app/orders/${order.id}`}>
           {t("briefing")}
-          <Icon icon={ArrowRight} size="md" />
+          <Icon icon={icons.forward} size="md" />
         </Link>
       </Button>
     </div>

@@ -1,5 +1,4 @@
-import { Button, Icon } from "@linkyo/ui";
-import { ArrowDown, ArrowRight, Check, PenTool, RotateCcw, Sparkles } from "lucide-react";
+import { Button, Card, craftedIcon, downIcon, Icon, icons, startOverIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 
 import { COMPANY } from "@/features/legal/company";
@@ -10,8 +9,8 @@ import { formatEuro, PRICES, VAT_MODE } from "./prices";
 type Locale = "de" | "en" | "ar";
 
 const PACKAGES = [
-  { id: "start", price: PRICES["service-start"], icon: Sparkles },
-  { id: "premium", price: PRICES["service-premium"], icon: PenTool },
+  { id: "start", price: PRICES["service-start"], icon: icons.ai },
+  { id: "premium", price: PRICES["service-premium"], icon: craftedIcon },
 ] as const;
 
 /**
@@ -40,25 +39,25 @@ export function ServicePage() {
           {PACKAGES.map(({ id, price, icon }) => {
             const features = t.raw(`${id}.features`) as string[];
             return (
-              <li key={id} className="grid content-start gap-6 rounded-xl border border-line bg-surface-elevated p-6 md:p-8">
+              <Card as="li" tone="elevated" size="lg" key={id} className="grid content-start gap-6 md:p-8">
                 <div className="grid gap-3">
                   <span aria-hidden className="grid size-control-md place-items-center rounded-full bg-tinted text-tinted-fg">
                     <Icon icon={icon} size="md" />
                   </span>
-                  <h3 id={`package-${id}`} className="text-h2 tracking-tight">
+                  <h3 id={`package-${id}`} className="text-h2">
                     {tOrders(id)}
                   </h3>
                   <p className="text-body text-pretty text-fg-secondary">{t(`${id}.who`)}</p>
                 </div>
                 <p className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-display-sm font-extrabold tracking-display tabular-nums">{formatEuro(price.amountCents, locale)}</span>
+                  <span className="text-display-sm tabular-nums">{formatEuro(price.amountCents, locale)}</span>
                   <span className="text-body font-medium text-fg-secondary">{t("once")}</span>
                 </p>
                 <ul className="grid gap-3 border-t border-line pt-6">
                   {features.map((feature) => (
                     <li key={feature} className="flex items-start gap-3 text-body">
                       <span aria-hidden className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-selected text-selected-fg">
-                        <Icon icon={Check} size="sm" />
+                        <Icon icon={icons.confirm} size="sm" />
                       </span>
                       {feature}
                     </li>
@@ -67,19 +66,19 @@ export function ServicePage() {
                 <Button asChild variant="primary" size="cta" className="group w-full text-center whitespace-normal">
                   <Link href={`/checkout/service?package=${id}`} aria-describedby={`package-${id}`}>
                     {t(`${id}.cta`)}
-                    <Icon icon={ArrowRight} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
+                    <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
                   </Link>
                 </Button>
-              </li>
+              </Card>
             );
           })}
         </ul>
         <p className="text-small text-pretty text-fg-secondary">{t("signIn")}</p>
       </section>
 
-      <section aria-labelledby="refund-title" className="grid max-w-prose gap-3 rounded-xl bg-canvas-muted p-6 md:p-8">
+      <Card as="section" tone="muted" size="lg" aria-labelledby="refund-title" className="grid max-w-prose gap-3 md:p-8">
         <span aria-hidden className="grid size-control-md place-items-center rounded-full bg-surface text-fg">
-          <Icon icon={RotateCcw} size="md" />
+          <Icon icon={startOverIcon} size="md" />
         </span>
         <h2 id="refund-title" className="text-h3 text-balance">
           {t("refund.title")}
@@ -90,9 +89,9 @@ export function ServicePage() {
           className="inline-flex min-h-touch-target items-center gap-2 self-start rounded-sm font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring"
         >
           {t("refund.link")}
-          <Icon icon={ArrowDown} size="sm" />
+          <Icon icon={downIcon} size="sm" />
         </a>
-      </section>
+      </Card>
 
       <div className="grid max-w-prose gap-2 text-small text-pretty text-fg-secondary">
         <p>{t("delivery")}</p>
@@ -102,7 +101,7 @@ export function ServicePage() {
       </div>
 
       <section id="bedingungen" aria-labelledby="conditions-title" className="grid max-w-prose scroll-mt-24 gap-4 border-t border-line pt-10">
-        <h2 id="conditions-title" className="text-h2 tracking-tight">
+        <h2 id="conditions-title" className="text-h2">
           {t("conditions.title")}
         </h2>
         <p className="text-body text-pretty">{t("conditions.revisions")}</p>

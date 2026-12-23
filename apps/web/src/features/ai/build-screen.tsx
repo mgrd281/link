@@ -2,8 +2,7 @@
 
 import { isKind, type Page } from "@linkyo/blocks";
 import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { Button, cn, Icon, IconButton, Skeleton, toast } from "@linkyo/ui";
-import { ArrowRight, CircleAlert, Sparkles, X } from "lucide-react";
+import { Button, Card, cn, Icon, IconButton, icons, Skeleton, toast } from "@linkyo/ui";
 import { useSearchParams } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -66,7 +65,7 @@ function WithoutAi({ href, className }: { href: string; className?: string }) {
       )}
     >
       {t("continueWithout")}
-      <Icon icon={ArrowRight} size="sm" />
+      <Icon icon={icons.forward} size="sm" />
     </Link>
   );
 }
@@ -335,7 +334,7 @@ export function BuildScreen() {
         onChange={setEdited}
         chip={
           <DraftChip>
-            <Icon icon={Sparkles} size="sm" />
+            <Icon icon={icons.ai} size="sm" />
             {tRun("draftChip")}
           </DraftChip>
         }
@@ -344,7 +343,7 @@ export function BuildScreen() {
             {result ? <p>{t("review.summary", { seconds: wholeSeconds(result.ms), blocks: result.page.blocks.length, fixed: result.fixed })}</p> : <p>{tRun("stopped", { count: state.blocks.length })}</p>}
             {result ? <p>{t("review.expires", { date: format.dateTime(new Date(result.expiresAt), { day: "numeric", month: "long" }) })}</p> : null}
             <p className="flex items-center gap-2 font-medium text-fg">
-              <Icon icon={Sparkles} size="sm" className="shrink-0" />
+              <Icon icon={icons.ai} size="sm" className="shrink-0" />
               {t("review.disclosure")}
             </p>
           </>
@@ -378,7 +377,7 @@ export function BuildScreen() {
               className="inline-flex min-h-touch-target items-center gap-2 rounded-sm text-small font-semibold text-link transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring"
             >
               {t("service", { price: formatEuro(PRICES["service-start"].amountCents, locale) })}
-              <Icon icon={ArrowRight} size="sm" />
+              <Icon icon={icons.forward} size="sm" />
             </Link>
           ) : null
         }
@@ -390,10 +389,10 @@ export function BuildScreen() {
     <div data-console="frame" data-build-screen className="flex min-h-dvh flex-col bg-canvas text-fg">
       <header data-scrolled={scrolled ? "" : undefined} className={cn("sticky top-0 layer-sticky h-16 bg-canvas", scrolled && !isLive(state) && "border-b border-line")}>
         <div className="mx-auto flex h-full max-w-content items-center gap-2 pr-[max(var(--spacing-2),env(safe-area-inset-right))] pl-[max(var(--spacing-2),env(safe-area-inset-left))] md:px-6">
-          <IconButton icon={X} label={t("header.close")} onClick={() => router.push(back)} />
+          <IconButton icon={icons.close} label={t("header.close")} onClick={() => router.push(back)} />
           <h1 className="min-w-0 flex-1 truncate text-body-lg font-semibold">{t("header.title")}</h1>
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-tinted px-3 py-1 text-caption font-semibold text-tinted-fg">
-            <Icon icon={Sparkles} size="sm" />
+            <Icon icon={icons.ai} size="sm" />
             {t("header.label")}
           </span>
         </div>
@@ -402,9 +401,9 @@ export function BuildScreen() {
       <main id="main" className="flex flex-1 flex-col">
         {unavailable ? (
           <div className="mx-auto grid w-full max-w-prose grid-cols-1 content-start gap-6 px-4 pt-8 pb-12 md:px-8">
-            <div className="grid justify-items-start gap-4 rounded-lg border border-line bg-surface p-6">
+            <Card size="none" className="grid justify-items-start gap-4 p-6">
               <span className="grid size-control-xl place-items-center rounded-full bg-selected text-selected-fg">
-                <Icon icon={Sparkles} size="lg" />
+                <Icon icon={icons.ai} size="lg" />
               </span>
               {/* Why: only the demo is told about real accounts; a failed question can be asked again. */}
               <p className="text-body">{t(OFF_MESSAGE[quotaView.off ?? "demo"])}</p>
@@ -421,12 +420,12 @@ export function BuildScreen() {
                 </Button>
               ) : null}
               <WithoutAi href={without} />
-            </div>
+            </Card>
           </div>
         ) : phase === "input" ? (
           <div className="mx-auto grid w-full max-w-prose grid-cols-1 content-start gap-8 px-4 pt-6 pb-12 md:px-8 md:pt-10">
             <div className="grid grid-cols-1 gap-2">
-              <h2 className="text-h1 tracking-tight">{t("entry.title")}</h2>
+              <h2 className="text-h1">{t("entry.title")}</h2>
               <p className="text-body text-fg-secondary">{t("entry.lead")}</p>
               {quota?.used === 0 ? <p className="text-small text-fg-secondary">{t("intro")}</p> : null}
             </div>
@@ -447,9 +446,9 @@ export function BuildScreen() {
         {!unavailable && (phase === "error" || (phase === "stopped" && !stoppedWithBlocks)) ? (
           <div className="mx-auto w-full max-w-content px-4 pt-2 pb-6 md:px-8">
             {phase === "error" && state.error ? (
-              <div role="alert" className="grid max-w-prose gap-2 rounded-lg border border-line-strong bg-surface p-5">
+              <Card role="alert" className="grid max-w-prose gap-2 border-line-strong">
                 <p className="flex items-center gap-2 text-body font-semibold">
-                  <Icon icon={CircleAlert} size="md" className="shrink-0 text-danger-strong" />
+                  <Icon icon={icons.error} size="md" className="shrink-0 text-danger-strong" />
                   {t("errors.title")}
                 </p>
                 <p className="text-body">{errorText(state.error, quota)}</p>
@@ -459,12 +458,12 @@ export function BuildScreen() {
                     {t("pro.get")}
                   </Button>
                 ) : null}
-              </div>
+              </Card>
             ) : (
-              <div className="grid max-w-prose gap-2 rounded-lg border border-line bg-surface p-5">
+              <Card className="grid max-w-prose gap-2">
                 <p className="text-body font-semibold">{tRun("stopped", { count: 0 })}</p>
                 <p className="text-small text-fg-secondary">{tRun("notCounted")}</p>
-              </div>
+              </Card>
             )}
           </div>
         ) : null}

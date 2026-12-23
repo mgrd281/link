@@ -2,8 +2,7 @@
 
 import { NO_IMAGE, type Page, type Profile } from "@linkyo/blocks";
 import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { Button, cn, Icon, Tabs } from "@linkyo/ui";
-import { CirclePlay, FlaskConical, Sparkles } from "lucide-react";
+import { Button, cn, Icon, icons, recordingIcon, Tabs, testIcon } from "@linkyo/ui";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 
@@ -125,7 +124,7 @@ export function AiRunView({
     source === "live" ? null : (
       <div className="mx-auto flex w-full max-w-content flex-wrap items-center gap-2 px-4 pt-4 md:px-8">
         <p data-run-source={source} className="inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface px-3 py-1 text-caption font-semibold">
-          <Icon icon={source === "recording" ? CirclePlay : FlaskConical} size="sm" />
+          <Icon icon={source === "recording" ? recordingIcon : testIcon} size="sm" />
           {source === "recording"
             ? t("recordingChip", { date: recordedAt ? format.dateTime(new Date(recordedAt), { day: "numeric", month: "long", year: "numeric" }) : "" })
             : t("fixtureChip")}
@@ -137,7 +136,7 @@ export function AiRunView({
   const phone = (
     <>
       <DraftChip>
-        <Icon icon={Sparkles} size="sm" />
+        <Icon icon={icons.ai} size="sm" />
         {t("draftChip")}
       </DraftChip>
       <DraftPhone page={page} theme={theme} label={t("phone")} busy={live && state.look !== null} followId={live ? newest : null} className={DRAFT_PHONE_HEIGHT.run} />

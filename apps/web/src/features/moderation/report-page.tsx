@@ -1,4 +1,4 @@
-import { cn, Icon, icons } from "@linkyo/ui";
+import { Card, cn, Icon, icons } from "@linkyo/ui";
 import { getTranslations } from "next-intl/server";
 
 import { COMPANY } from "@/features/legal/company";
@@ -36,7 +36,7 @@ export async function ReportPage({ locale, accepting }: { locale: string; accept
   return (
     <SitePage icon={icons.reports} eyebrow={t("eyebrow")} title={t("title")} lead={t("lead")}>
       <div className="mx-auto grid w-full max-w-content px-5 md:px-10">
-        <div className={cn("grid w-full max-w-prose gap-6 rounded-xl border border-line bg-surface-elevated p-5 md:p-10")}>
+        <Card tone="elevated" size="lg" className={cn("grid w-full max-w-prose gap-6 p-5 md:p-10")}>
           {accepting ? (
             <ReportForm contact={email ?? ""} markers={{ privacy: marker("form.privacy"), process: marker("form.process") }} />
           ) : (
@@ -53,7 +53,7 @@ export async function ReportPage({ locale, accepting }: { locale: string; accept
               ) : null}
             </div>
           )}
-        </div>
+        </Card>
       </div>
     </SitePage>
   );

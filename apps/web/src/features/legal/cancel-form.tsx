@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, cn, TextArea, TextField } from "@linkyo/ui";
-import { Printer } from "lucide-react";
+import { Button, cn, printIcon, TextArea, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { z } from "zod";
@@ -137,7 +136,7 @@ export function CancelForm() {
         </p>
         <p className="text-body text-pretty">{done.mailed ? t("cancel.doneMailed", { email: done.confirmationEmail }) : t("cancel.doneHeld")}</p>
         <p className="text-body text-pretty text-fg-secondary">{t("cancel.doneSave")}</p>
-        <Button type="button" variant="secondary" size="lg" icon={Printer} className="justify-self-start print:hidden" onClick={() => window.print()}>
+        <Button type="button" variant="secondary" size="lg" icon={printIcon} className="justify-self-start print:hidden" onClick={() => window.print()}>
           {t("print")}
         </Button>
       </div>

@@ -53,7 +53,7 @@ export default function DesignPage({ params }: { params: Promise<{ locale: strin
       <div className="mx-auto flex max-w-content gap-12 px-5">
         <aside className="hidden w-sidebar shrink-0 lg:block" aria-label={t("toc")}>
           <nav className="sticky top-24 grid gap-1 py-16">
-            <p className="mb-2 text-caption font-medium text-fg-tertiary">{t("toc")}</p>
+            <p className="mb-2 text-caption text-fg-tertiary">{t("toc")}</p>
             {SECTIONS.map((id, index) => (
               <a
                 key={id}
@@ -83,7 +83,7 @@ export default function DesignPage({ params }: { params: Promise<{ locale: strin
         <main id="main" className="min-w-0 flex-1 pb-24">
           <header className="grid gap-6 py-16">
             {/* One step smaller on phones: "Designsystem" at the display size is wider than a 390 px screen. */}
-            <h1 className="text-display-sm tracking-display sm:text-display">{t("title")}</h1>
+            <h1 className="text-display-sm sm:text-display">{t("title")}</h1>
             <p className="max-w-prose text-body-lg text-fg-secondary">{t("lead")}</p>
             <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4">
               {stats.map((stat) => (

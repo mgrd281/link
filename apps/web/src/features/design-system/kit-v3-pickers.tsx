@@ -4,6 +4,7 @@ import {
   AddToCalendar,
   Button,
   Calendar,
+  Card,
   Combobox,
   SelectionSummary,
   Stepper,
@@ -80,9 +81,10 @@ export function BookingPickersSpecimen() {
   return (
     <>
       <SubSection title={steps("title")} note={steps("note")}>
-        <div
+        <Card
+          size="sm"
           data-kit-piece="stepper"
-          className="border-line bg-surface grid max-w-prose gap-3 rounded-lg border p-4 sm:p-5"
+          className="grid max-w-prose gap-3 sm:p-5"
         >
           <Stepper
             label={steps("label")}
@@ -112,7 +114,7 @@ export function BookingPickersSpecimen() {
               </Button>
             )}
           </div>
-        </div>
+        </Card>
       </SubSection>
       <SubSection title={calendarWords("title")} note={calendarWords("note")}>
         {/* On a phone the month runs from edge to edge, so seven days of 44 px fit from a 320 px screen. */}

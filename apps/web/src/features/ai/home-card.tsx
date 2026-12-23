@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, Icon } from "@linkyo/ui";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { Button, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 
 import { ListGroup, ListRow } from "@/features/app/list";
@@ -23,7 +22,7 @@ export function AiHomeCard({ ready }: { ready: boolean }) {
   if (ready) {
     return (
       <ListGroup>
-        <ListRow icon={Sparkles} title={t("rebuild")} href="/app/build?mode=rebuild" />
+        <ListRow icon={icons.ai} title={t("rebuild")} href="/app/build?mode=rebuild" />
       </ListGroup>
     );
   }
@@ -31,16 +30,16 @@ export function AiHomeCard({ ready }: { ready: boolean }) {
     <section aria-labelledby="ai-home-title" data-ai-home className="grid grid-cols-1 gap-4 rounded-lg bg-group p-4 lg:border lg:border-line lg:p-6">
       <div className="flex items-start gap-4">
         <span className="grid size-control-lg shrink-0 place-items-center rounded-md bg-tinted text-tinted-fg">
-          <Icon icon={Sparkles} size="md" />
+          <Icon icon={icons.ai} size="md" />
         </span>
         <div className="grid min-w-0 flex-1 gap-1">
           <h2 id="ai-home-title" className="text-title">
             {t("title")}
           </h2>
-          <p className="text-small font-regular text-fg-secondary">{t("body")}</p>
+          <p className="text-small text-fg-secondary">{t("body")}</p>
         </div>
       </div>
-      <Button asChild variant="tinted" size="lg" className="w-full sm:w-auto sm:justify-self-start" trailing={<Icon icon={ArrowRight} size="md" />}>
+      <Button asChild variant="tinted" size="lg" className="w-full sm:w-auto sm:justify-self-start" trailing={<Icon icon={icons.forward} size="md" />}>
         <Link href="/app/build">{t("cta")}</Link>
       </Button>
     </section>

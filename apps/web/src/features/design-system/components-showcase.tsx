@@ -10,37 +10,25 @@ import {
   ConfirmDialog,
   Icon,
   IconButton,
+  icons,
   Kbd,
+  laptopIcon,
   Menu,
+  mobileIcon,
+  offlineIcon,
   Segmented,
   Skeleton,
   Switch,
   TextField,
   toast,
 } from "@linkyo/ui";
-import {
-  Bold,
-  Copy,
-  Eye,
-  EyeOff,
-  Italic,
-  Link2,
-  Ellipsis,
-  Monitor,
-  Plus,
-  RefreshCw,
-  Search,
-  Share2,
-  Smartphone,
-  Trash2,
-  WifiOff,
-} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import milaAvatar from "@/assets/samples/mila-avatar.jpg";
 
 import { Section, Specimen, SubSection } from "./section";
+import { Bold, Italic } from "./specimen-icons";
 import { DataKit, SelectionKit } from "./ui-kit";
 
 const VARIANTS = ["primary", "secondary", "ghost", "destructive"] as const;
@@ -55,7 +43,7 @@ export function ButtonSection() {
   return (
     <Section id="buttons" index="07" title={t("title")} description={t("description")}>
       <SubSection title={t("matrix")} note={t("matrixNote")}>
-        <div className="overflow-x-auto rounded-lg border border-line bg-surface" role="region" aria-label={t("matrix")} tabIndex={0}>
+        <Card size="none" className="overflow-x-auto" role="region" aria-label={t("matrix")} tabIndex={0}>
           <table className="w-full text-small">
             <caption className="sr-only">{t("matrix")}</caption>
             <thead>
@@ -78,7 +66,7 @@ export function ButtonSection() {
                   </th>
                   {SIZES.map((size) => (
                     <td key={size} className="px-5 py-4">
-                      <Button variant={variant} size={size} icon={variant === "destructive" ? Trash2 : Plus}>
+                      <Button variant={variant} size={size} icon={variant === "destructive" ? icons.delete : icons.add}>
                         {variant === "destructive" ? t("delete") : t("addLink")}
                       </Button>
                     </td>
@@ -87,13 +75,13 @@ export function ButtonSection() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Card>
       </SubSection>
 
       <SubSection title={t("states")} note={t("statesNote")}>
         <div className="grid gap-4">
           {(["primary", "secondary"] as const).map((variant) => (
-            <div key={variant} className="grid grid-cols-2 gap-4 rounded-lg border border-line bg-surface p-5 sm:grid-cols-3 lg:grid-cols-6">
+            <Card key={variant} className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
               {[
                 { key: "default", extra: "" },
                 { key: "hover", extra: variant === "primary" ? "bg-primary-hover" : "bg-surface-elevated border-line-input" },
@@ -117,12 +105,12 @@ export function ButtonSection() {
                 </Button>
                 <figcaption className="text-caption text-fg-tertiary">{t("state.loading")}</figcaption>
               </figure>
-            </div>
+            </Card>
           ))}
           <Specimen label={t("loadingNote")}>
             <Button
               variant="primary"
-              icon={Share2}
+              icon={icons.share}
               loading={saving}
               onClick={() => {
                 setSaving(true);
@@ -134,10 +122,10 @@ export function ButtonSection() {
             >
               {t("publish")}
             </Button>
-            <Button variant="secondary" icon={Copy}>
+            <Button variant="secondary" icon={icons.copy}>
               {t("copyLink")}
             </Button>
-            <Button variant="ghost" trailing={<Kbd>N</Kbd>} icon={Plus}>
+            <Button variant="ghost" trailing={<Kbd>N</Kbd>} icon={icons.add}>
               {t("addBlock")}
             </Button>
           </Specimen>
@@ -148,16 +136,16 @@ export function ButtonSection() {
         <Specimen>
           <IconButton icon={Bold} label={t("bold")} shortcut="⌘B" />
           <IconButton icon={Italic} label={t("italic")} shortcut="⌘I" />
-          <IconButton icon={Link2} label={t("insertLink")} variant="secondary" />
-          <IconButton icon={Plus} label={t("addBlock")} variant="primary" shortcut="N" />
-          <IconButton icon={RefreshCw} label={t("refresh")} loading />
-          <IconButton icon={Trash2} label={t("delete")} disabled />
+          <IconButton icon={icons.link} label={t("insertLink")} variant="secondary" />
+          <IconButton icon={icons.add} label={t("addBlock")} variant="primary" shortcut="N" />
+          <IconButton icon={icons.refresh} label={t("refresh")} loading />
+          <IconButton icon={icons.delete} label={t("delete")} disabled />
         </Specimen>
       </SubSection>
 
       <SubSection title={t("destructive")} note={t("destructiveNote")}>
         <Specimen>
-          <Button variant="destructive" icon={Trash2} onClick={() => setConfirmOpen(true)}>
+          <Button variant="destructive" icon={icons.delete} onClick={() => setConfirmOpen(true)}>
             {t("deleteBlock")}
           </Button>
         </Specimen>
@@ -193,12 +181,12 @@ export function ControlsSection() {
         {/* One column below md (an implicit grid track takes its widest field's width; reflow at 320, F3). */}
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <TextField label={t("displayName")} placeholder="Mila Aurel" hint={t("displayNameHint")} />
-          <TextField label={t("search")} icon={Search} placeholder={t("searchPlaceholder")} trailing={<Kbd>⌘K</Kbd>} />
+          <TextField label={t("search")} icon={icons.search} placeholder={t("searchPlaceholder")} trailing={<Kbd>⌘K</Kbd>} />
           <TextField
             label={t("url")}
             defaultValue="https://youtu.be/broken"
             error={t("urlError")}
-            icon={Link2}
+            icon={icons.link}
           />
           <TextField label={t("username")} defaultValue="milaaurel" disabled hint={t("usernameHint")} />
         </div>
@@ -206,7 +194,7 @@ export function ControlsSection() {
           size="xl"
           label={t("universalAdd")}
           hideLabel
-          icon={Plus}
+          icon={icons.add}
           placeholder={t("universalAddPlaceholder")}
           trailing={<Kbd>N</Kbd>}
         />
@@ -216,7 +204,7 @@ export function ControlsSection() {
           <label className="flex items-center gap-3 text-small">
             <Switch checked={visible} onCheckedChange={setVisible} />
             <span className="inline-flex items-center gap-2">
-              <Icon icon={visible ? Eye : EyeOff} size="sm" className="text-fg-secondary" />
+              <Icon icon={visible ? icons.preview : icons.hide} size="sm" className="text-fg-secondary" />
               {visible ? t("visible") : t("hidden")}
             </span>
           </label>
@@ -226,8 +214,8 @@ export function ControlsSection() {
             value={device}
             onValueChange={setDevice}
             options={[
-              { value: "mobile", label: t("mobile"), icon: Smartphone },
-              { value: "desktop", label: t("desktop"), icon: Monitor },
+              { value: "mobile", label: t("mobile"), icon: mobileIcon },
+              { value: "desktop", label: t("desktop"), icon: laptopIcon },
             ]}
           />
         </Specimen>
@@ -258,12 +246,12 @@ export function ControlsSection() {
           <Avatar name="Mila Aurel" size="xl" src={milaAvatar.src} />
           <Menu
             trigger={
-              <IconButton icon={Ellipsis} label={t("moreActions")} variant="secondary" />
+              <IconButton icon={icons.more} label={t("moreActions")} variant="secondary" />
             }
             items={[
-              { label: t("duplicate"), icon: Copy, shortcut: "⌘D", onSelect: () => toast({ title: t("duplicated") }) },
-              { label: t("hide"), icon: EyeOff, onSelect: () => toast({ title: t("hiddenToast") }) },
-              { label: t("delete"), icon: Trash2, destructive: true, onSelect: () => toast({ title: t("deletedToast") }) },
+              { label: t("duplicate"), icon: icons.copy, shortcut: "⌘D", onSelect: () => toast({ title: t("duplicated") }) },
+              { label: t("hide"), icon: icons.hide, onSelect: () => toast({ title: t("hiddenToast") }) },
+              { label: t("delete"), icon: icons.delete, destructive: true, onSelect: () => toast({ title: t("deletedToast") }) },
             ]}
           />
         </Specimen>
@@ -279,13 +267,13 @@ export function StatesSection() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="grid justify-items-center gap-4 p-8 text-center">
           <span className="grid size-avatar-lg place-items-center rounded-full bg-selected text-selected-fg">
-            <Icon icon={Link2} size="lg" />
+            <Icon icon={icons.link} size="lg" />
           </span>
           <div className="grid gap-1">
             <p className="text-h3">{t("emptyTitle")}</p>
             <p className="text-body text-fg-secondary">{t("emptyBody")}</p>
           </div>
-          <Button variant="primary" icon={Plus}>
+          <Button variant="primary" icon={icons.add}>
             {t("addLink")}
           </Button>
         </Card>
@@ -303,7 +291,7 @@ export function StatesSection() {
         </Card>
         <Card className="flex items-start gap-4 border-danger-strong p-5" role="alert">
           <span className="grid size-avatar-md shrink-0 place-items-center rounded-full bg-danger-subtle text-danger-strong">
-            <Icon icon={Link2} size="md" />
+            <Icon icon={icons.link} size="md" />
           </span>
           <div className="grid flex-1 gap-3">
             <div className="grid gap-1">
@@ -311,7 +299,7 @@ export function StatesSection() {
               <p className="text-small text-fg-secondary">{t("errorBody")}</p>
             </div>
             <div>
-              <Button size="sm" icon={RefreshCw}>
+              <Button size="sm" icon={icons.refresh}>
                 {t("retry")}
               </Button>
             </div>
@@ -319,7 +307,7 @@ export function StatesSection() {
         </Card>
         <div className="grid content-start gap-4">
           <div className="flex items-center gap-3 rounded-md bg-warning-subtle px-4 py-3 text-small text-warning-strong" role="status">
-            <Icon icon={WifiOff} size="sm" />
+            <Icon icon={offlineIcon} size="sm" />
             {t("offline")}
           </div>
           <div className="flex flex-wrap gap-2">

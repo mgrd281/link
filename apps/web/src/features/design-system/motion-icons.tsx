@@ -1,7 +1,7 @@
 "use client";
 
 import { tokens } from "@linkyo/tokens";
-import { Button, cn, Icon, ICON_GROUPS, iconStroke, icons, PlatformIcon, type IconMeaning, type IconSize } from "@linkyo/ui";
+import { Button, Card, cn, Icon, ICON_GROUPS, type IconMeaning, icons, type IconSize, iconStroke, PlatformIcon } from "@linkyo/ui";
 import { Link2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
@@ -57,7 +57,7 @@ export function MotionSection() {
   return (
     <Section id="motion" index="05" title={t("title")} description={t("description")}>
       <SubSection title={t("durations")} note={t("durationsNote")}>
-        <div className="grid gap-6 rounded-lg border border-line bg-surface p-5 md:grid-cols-[auto_1fr] md:items-center">
+        <Card className="grid gap-6 md:grid-cols-[auto_1fr] md:items-center">
           <EasingCurve />
           <div className="grid gap-4">
             {DURATIONS.map((d) => (
@@ -83,14 +83,14 @@ export function MotionSection() {
               </Button>
             </div>
           </div>
-        </div>
+        </Card>
       </SubSection>
       <SubSection title={t("principles")}>
         <ul className="grid gap-3 text-body text-fg-secondary md:grid-cols-2">
-          <li className="rounded-lg border border-line bg-surface p-5">{t("principle1")}</li>
-          <li className="rounded-lg border border-line bg-surface p-5">{t("principle2")}</li>
-          <li className="rounded-lg border border-line bg-surface p-5">{t("principle3")}</li>
-          <li className="rounded-lg border border-line bg-surface p-5">{t("principle4")}</li>
+          <Card as="li" className="text-fg-secondary">{t("principle1")}</Card>
+          <Card as="li" className="text-fg-secondary">{t("principle2")}</Card>
+          <Card as="li" className="text-fg-secondary">{t("principle3")}</Card>
+          <Card as="li" className="text-fg-secondary">{t("principle4")}</Card>
         </ul>
       </SubSection>
     </Section>
@@ -165,13 +165,13 @@ export function IconSection() {
         </div>
       </SubSection>
       <SubSection title={t("directional")} note={t("directionalNote")}>
-        <div className="grid gap-4 rounded-lg border border-line bg-surface p-5" data-testid="directional-icons">
+        <Card className="grid gap-4" data-testid="directional-icons">
           <DirectionRow dir="ltr" label={t("ltr")} />
           <DirectionRow dir="rtl" label={t("rtl")} />
-        </div>
+        </Card>
       </SubSection>
       <SubSection title={t("sizes")} note={t("sizesNote")}>
-        <div className="flex flex-wrap items-end gap-8 rounded-lg border border-line bg-surface p-5 text-fg">
+        <Card className="flex flex-wrap items-end gap-8 text-fg">
           {SIZES.map((size) => (
             <figure key={size} className="grid justify-items-center gap-2">
               <Icon icon={Link2} size={size} />
@@ -180,11 +180,11 @@ export function IconSection() {
               </figcaption>
             </figure>
           ))}
-        </div>
+        </Card>
         <p className="text-small text-fg-secondary">{t("uiNote")}</p>
       </SubSection>
       <SubSection title={t("weights")} note={t("weightsNote")}>
-        <div className="flex flex-wrap items-center gap-8 rounded-lg border border-line bg-surface p-5 text-fg">
+        <Card className="flex flex-wrap items-center gap-8 text-fg">
           <figure className="grid justify-items-center gap-2">
             <Icon icon={icons.home} size="md" />
             <figcaption className="text-caption text-fg-secondary">
@@ -211,7 +211,7 @@ export function IconSection() {
             </span>
             <figcaption className="text-caption text-fg-secondary">{t("solid")}</figcaption>
           </figure>
-        </div>
+        </Card>
       </SubSection>
       <SubSection title={t("platforms")} note={t("platformsNote")}>
         <div className="grid grid-cols-6 gap-2 sm:grid-cols-12">

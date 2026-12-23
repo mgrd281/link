@@ -39,7 +39,7 @@ export const DRAFT_PHONE_HEIGHT = {
 
 /** The quiet chip above the phone, outside the page ("Draft · made with AI"). */
 export function DraftChip({ children }: { children: ReactNode }) {
-  return <p className="inline-flex max-w-full items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-caption font-medium text-fg-secondary">{children}</p>;
+  return <p className="inline-flex max-w-full items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-caption text-fg-secondary">{children}</p>;
 }
 
 /** How far down an element sits inside a scroller's content (layout positions, so the scale does not count). */
