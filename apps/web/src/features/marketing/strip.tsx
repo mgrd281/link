@@ -1,5 +1,5 @@
 import { Button, Icon, icons } from "@linkyo/ui";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import { EXAMPLES } from "@/features/examples/catalog";
 import { LOOKS, PEOPLE_LOOKS } from "@/features/examples/looks";
@@ -26,6 +26,7 @@ const pageHref = (slug: ExampleShot) => `/${LOOKS[slug].locale}/p/${slug}`;
 export function Templates() {
   const t = useTranslations("marketing.templates");
   const tExamples = useTranslations("examples");
+  const locale = useLocale() as keyof typeof STRIP;
   return (
     <section id="templates" aria-labelledby="templates-title" className="scroll-mt-24 overflow-clip py-12 md:py-24">
       <div className={container(true)}>
@@ -33,7 +34,7 @@ export function Templates() {
       </div>
       <DriftScroller className="mk-zoom mk-no-scrollbar mt-10 snap-x snap-mandatory scroll-px-5 overflow-x-auto md:mt-12 md:snap-none md:overflow-x-hidden md:mask-x-from-90% md:mask-x-to-100% md:has-[:focus-visible]:overflow-x-auto md:has-[:focus-visible]:mask-none">
         <ul aria-label={t("label")} className="mk-drift flex w-max gap-4 px-5 py-4 md:px-10">
-          {STRIP.map((slug) => (
+          {STRIP[locale].map((slug) => (
             <li key={slug} className="w-[min(62vw,var(--container-menu))] shrink-0 snap-start">
               <a
                 href={pageHref(slug)}

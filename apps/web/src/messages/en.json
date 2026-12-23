@@ -7225,8 +7225,8 @@
     "more": "{count, plural, one {Show 1 more example page} other {Show # more example pages}}",
     "shownOf": "{shown} of {total} example pages",
     "newTab": "(opens in a new tab)",
-    "ctaTitle": "Nothing quite right?",
-    "ctaLead": "Tell us what you do – we'll pick a design, you fine-tune it.",
+    "ctaTitle": "Can’t decide?",
+    "ctaLead": "Sign up for free and tell us what you do. We’ll suggest a design; you can switch at any time.",
     "keys": "Space scrolls · ←/→ switches template",
     "glide": {
       "pause": "Pause auto-scroll",

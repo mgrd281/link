@@ -7225,8 +7225,8 @@
     "more": "{count, plural, one {Eine weitere Beispielseite} other {# weitere Beispielseiten}}",
     "shownOf": "{shown} von {total} Beispielseiten",
     "newTab": "(öffnet in neuem Tab)",
-    "ctaTitle": "Nichts Passendes dabei?",
-    "ctaLead": "Sag uns, was du machst – wir wählen ein Design, du passt es an.",
+    "ctaTitle": "Noch unentschieden?",
+    "ctaLead": "Registrier dich kostenlos und sag uns, was du machst. Wir schlagen dir ein Design vor; wechseln kannst du jederzeit.",
     "keys": "Leertaste scrollt · ←/→ wechselt die Vorlage",
     "glide": {
       "pause": "Automatisches Scrollen anhalten",

@@ -159,13 +159,23 @@ export const CONCEPT_FACES = {
 } satisfies Record<ConceptShot, StaticImageData>;
 
 /**
- * The strip, in an order that keeps neighbours different (colors, kinds, languages). The
- * magazine-style portraits lead; older examples with calmer photos follow.
+ * The strip per language: pages in the visitor's own language first, then the others, in an order that keeps neighbours
+ * different (kinds and colours). An example page exists in one language only, so a card leads to that language.
  */
-export const STRIP: readonly ExampleShot[] = [
-  "lou-ferreira", "yazan-khoury", "juno-kade", "noel-amadi", "layal-mansour", "theo-baptiste", "salma-rahhal", "kai-moreno",
-  "fenja-roth", "moritz-albrecht", "nico-hale", "noah-sarkis", "tomas-reyes", "elias-navarro", "sofia-laurent", "mara-vale",
-];
+export const STRIP: Readonly<Record<"de" | "en" | "ar", readonly ExampleShot[]>> = {
+  de: [
+    "lou-ferreira", "moritz-albrecht", "trattoria-lucia", "noel-amadi", "fenja-roth", "tomas-reyes", "baeckerei-sonnenkorn", "studio-mira",
+    "lena-vogt", "timo-lacht", "juno-kade", "layal-mansour", "theo-baptiste", "mara-vale", "yazan-khoury", "coach-yara",
+  ],
+  en: [
+    "juno-kade", "coach-yara", "elias-navarro", "theo-baptiste", "nico-hale", "kai-moreno", "mara-vale", "tobin-achterberg",
+    "novaplays", "noah-sarkis", "sofia-laurent", "lou-ferreira", "layal-mansour", "moritz-albrecht", "noel-amadi", "yazan-khoury",
+  ],
+  ar: [
+    "layal-mansour", "karim-almansour", "salma-rahhal", "adam-nour", "matbakh-reem", "yazan-khoury", "juno-kade", "lou-ferreira",
+    "theo-baptiste", "noel-amadi", "moritz-albrecht", "mara-vale", "coach-yara", "nico-hale", "trattoria-lucia", "kai-moreno",
+  ],
+};
 
 /** The tilted wall beside sign-up and sign-in: people pages only, the most striking first. */
 export const WALL: readonly ExampleShot[] = [
