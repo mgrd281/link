@@ -169,7 +169,7 @@ function Row({ item, Link, content }: { item: DataListItem; Link: ElementType; c
         <dl className="col-span-full grid grid-cols-2 gap-x-3 gap-y-1 text-small md:col-span-(--data-list-fields) md:grid-cols-subgrid md:items-center md:gap-x-0">
           {item.fields.map((field) => (
             <div key={field.label} className={cn("grid min-w-0 md:px-3", field.numeric && "md:text-end", whole, wholeText)}>
-              <dt className="truncate text-caption text-fg-tertiary md:sr-only">{field.label}</dt>
+              <dt className={cn("text-caption text-fg-tertiary md:sr-only", field.wrap ? "text-pretty break-words" : "truncate")}>{field.label}</dt>
               <dd className={cn("min-w-0 text-fg", field.wrap ? "text-pretty break-words" : "truncate", field.numeric && "tabular-nums")}>{field.value}</dd>
             </div>
           ))}
