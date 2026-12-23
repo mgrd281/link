@@ -2573,7 +2573,8 @@
         "label": "Vorlagen zeigen",
         "all": "Alle",
         "portfolio": "Portfolio"
-      }
+      },
+      "showAll": "Alle {count} Vorlagen zeigen"
     },
     "analytics": {
       "title": "Statistik",

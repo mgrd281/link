@@ -203,4 +203,22 @@ test.describe("team area fixes", () => {
     await sheet.getByRole("button", { name: "Preview" }).click();
     await expect(page.getByRole("dialog", { name: "Live preview" })).toBeVisible();
   });
+
+  test("at 1024 px, where the dashboard has the page beside it, the team area keeps its preview button on Page and Design", async ({ page, isMobile }) => {
+    test.skip(isMobile, "a window of its own");
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await owner(page);
+    const sheet = await editNizarBlock(page);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    const button = page.locator("main").getByRole("button", { name: "Preview", exact: true });
+    for (const tab of ["Page", "Design"]) {
+      await page.getByRole("tab", { name: tab, exact: true }).click();
+      await expect(button, tab).toBeVisible();
+      await expect(page.locator("[data-preview-aside]"), tab).toHaveCount(0);
+      await expect(page.locator("[data-plain-preview-aside]"), tab).toBeHidden();
+    }
+    await button.click();
+    await expect(page.getByRole("dialog", { name: "Live preview" })).toBeVisible();
+  });
 });

@@ -244,28 +244,32 @@ test.describe("dashboard navigation", () => {
     await question.accept();
   });
 
-  test("the live preview column and the desk layout switch at the same width", async ({ page, isMobile }) => {
-    test.skip(isMobile, "a phone is narrower than the desk breakpoint");
-    const { lg, desk } = tokens.breakpoint;
+  test("the live preview column and the layout switch at the same width", async ({ page, isMobile }) => {
+    test.skip(isMobile, "a phone is narrower than a tablet");
+    const { md, lg, desk } = tokens.breakpoint;
     await signedIn(page);
     await page.goto("/en/app/design");
     const aside = page.locator("[data-preview-aside]");
     const inline = page.locator("[data-sticky-preview]");
     const button = page.locator("#main").getByRole("button", { name: "Preview", exact: true });
-    // Phones and tablets: the Design screen keeps its own copy of the page under the bar.
-    await page.setViewportSize({ width: lg - 1, height: 900 });
+    // Phones: the Design screen keeps its own copy of the page under the bar.
+    await page.setViewportSize({ width: md - 1, height: 900 });
     await expect(inline).toBeVisible();
     await expect(aside).toHaveCount(0);
-    // Laptops below desk (dashboard on laptops): no copy over the template grid; the toolbar's button
-    // opens the page. Script and style switch at the same width.
-    await page.setViewportSize({ width: lg, height: 900 });
-    await expect(inline).toHaveCount(0);
+    // From tablets on (D5) the column shows beside the screen: no copy over the template grid, no button for what is
+    // in sight. Script and style switch at the same width.
+    for (const width of [md, lg - 1, lg, desk - 1]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(aside, String(width)).toBeVisible();
+      await expect(inline, String(width)).toHaveCount(0);
+      await expect(button, String(width)).toHaveCount(0);
+    }
+    // A low window between lg and desk has neither column nor copy: the toolbar's button opens the page.
+    await page.setViewportSize({ width: lg, height: 460 });
     await expect(aside).toHaveCount(0);
-    await expect(button).toBeVisible();
-    await page.setViewportSize({ width: desk - 1, height: 900 });
     await expect(inline).toHaveCount(0);
     await expect(button).toBeVisible();
-    // From desk the column shows.
+    // From desk the column shows, as before.
     await page.setViewportSize({ width: desk, height: 900 });
     await expect(aside).toBeVisible();
     await expect(inline).toHaveCount(0);

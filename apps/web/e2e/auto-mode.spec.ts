@@ -139,9 +139,10 @@ const storedMode = (page: Page) =>
     return db.sites[db.session.accountId]?.theme.mode;
   }, STORAGE_KEY);
 
-/** Chooses a design by its card, as a creator does. */
+/** Chooses a design by its card, as a creator does: on a laptop past the first two rows after "Show all" (D5). */
 async function choose(page: Page, template: CreatorTemplateId): Promise<void> {
   const card = page.locator(`#main label:has(input[name=poster-template][value="${template}"])`);
+  if (!(await card.isVisible())) await page.locator("#main fieldset button[aria-expanded=false][aria-controls]").click();
   await card.click();
   await expect(card.locator("input")).toBeChecked();
 }
