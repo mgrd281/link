@@ -90,7 +90,7 @@ for (const locale of LOCALES) {
             for (let up = element.parentElement; up; up = up.parentElement) if (/auto|scroll/.test(getComputedStyle(up).overflowX)) return false;
             return true;
           })
-          .map((element) => ({ name: (element.textContent ?? "").trim().slice(0, 40), box: element.getBoundingClientRect() }))
+          .map((element) => ({ name: element.textContent.trim().slice(0, 40), box: element.getBoundingClientRect() }))
           .filter(({ box }) => box.width > 1 && (box.left < -0.5 || box.right > document.documentElement.clientWidth + 0.5))
           .map(({ name, box }) => `${name} (${String(Math.round(box.left))} to ${String(Math.round(box.right))})`),
       );
