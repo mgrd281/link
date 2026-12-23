@@ -28,5 +28,5 @@ export const DIRECT_GLYPHS = [
   "**/features/previews/chili*",
 ];
 
-/** "warn" while the areas are converted one after the other, "error" from D2's last commit on. */
-export const KIT_SEVERITY = "warn";
+/** "error" since every area was converted (D2.3, D2.4). */
+export const KIT_SEVERITY = "error";

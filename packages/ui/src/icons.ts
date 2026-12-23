@@ -29,7 +29,6 @@ import {
   CreditCard,
   Download,
   Ellipsis,
-  ExternalLink,
   Eye,
   EyeOff,
   File as FileIcon,
@@ -255,8 +254,6 @@ export const DIRECTIONAL: ReadonlySet<LucideIcon> = new Set<LucideIcon>([
   LogIn,
   LogOut,
   Send,
-  // Until D2's last commit: no screen draws it after the icons codemod.
-  ExternalLink,
   ListOrdered,
   PanelLeftOpen,
   PanelLeftClose,

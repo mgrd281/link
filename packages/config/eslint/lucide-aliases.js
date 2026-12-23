@@ -10,6 +10,24 @@ export const LUCIDE_ALIASES = {
   ChartColumn: "ChartNoAxesColumn (icons.analytics)",
   Music2: "Music (icons.music)",
   Briefcase: "BriefcaseBusiness (workIcon)",
+  // D2.4: the duplicates the second codemod replaced.
+  ExternalLink: "ArrowUpRight (icons.external)",
+  SquareArrowOutUpRight: "ArrowUpRight (icons.external)",
+  Share2: "Share (icons.share)",
+  Trash: "Trash2 (icons.delete)",
+  SquarePen: "Pencil (icons.edit)",
+  PenLine: "Pencil (icons.edit)",
+  PencilLine: "Pencil (icons.edit)",
+  Pen: "Pencil (icons.edit)",
+  RotateCw: "RefreshCw (icons.refresh)",
+  RefreshCcw: "RefreshCw (icons.refresh)",
+  EllipsisVertical: "Ellipsis (icons.more)",
+  MoreVertical: "Ellipsis (icons.more)",
+  ArrowDownUp: "ArrowUpDown (icons.sort)",
+  FileX2: "FileX (cancelContractIcon)",
+  Monitor: "Laptop (laptopIcon)",
+  Cog: "Settings (icons.settings)",
+  UserCircle2: "CircleUserRound (profileIcon)",
 };
 
 /**

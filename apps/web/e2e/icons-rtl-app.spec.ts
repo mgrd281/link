@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 
 import { expect, test, type Frame, type Page } from "@playwright/test";
@@ -7,6 +7,7 @@ import * as lucide from "lucide-react";
 import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { LUCIDE_DIRECTIONAL } from "../../../packages/ui/test/directional";
 import ar from "../src/messages/ar.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
@@ -35,13 +36,10 @@ const SHOTS = process.env.ICONS_RTL_SHOTS;
 let counter = 0;
 const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
 
-/** lucide's own class name (`lucide-<name>`) of every glyph in DIRECTIONAL. */
+/** lucide's own class name (`lucide-<name>`) of every glyph that points along the line of text, in `DIRECTIONAL` or not. */
 const DIRECTIONAL_CLASSES: string[] = (() => {
-  const source = readFileSync(path.resolve(import.meta.dirname, "../../../packages/ui/src/icons.ts"), "utf8");
-  const start = source.indexOf("export const DIRECTIONAL");
-  const names = [...source.slice(start, source.indexOf("]);", start)).matchAll(/^\s+([A-Z][A-Za-z0-9]+),$/gm)].map((match) => match[1] ?? "");
   const exports = lucide as unknown as Record<string, ComponentType | undefined>;
-  return names.map((name) => {
+  return LUCIDE_DIRECTIONAL.map((name) => {
     const glyph = exports[name];
     if (!glyph) throw new Error(`lucide-react has no ${name}`);
     // The first class after "lucide" is the glyph's own name; the ones after it are its aliases.

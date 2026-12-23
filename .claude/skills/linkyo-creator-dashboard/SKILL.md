@@ -162,7 +162,7 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 - Every change is one `{type: "profile", patch: {mediaKit: storedKit(…)}}`: one undo step. Typed values are read by
   `parse-count.ts` (never guessed: "83.1" is refused, "83.1K" is 83,100; also amounts, shares in tenths and years) and
   checked by `validate-kit.ts` (`zodFieldErrors` from `validate.ts`; keys `mediaKit.*` resolve under
-  `app.mediaKit.errors`). `SelectField` takes an `error` like a text field; `yearOf` lives in `year.ts`.
+  `app.mediaKit.errors`). The kit's `Select` takes an `error` like a text field; `yearOf` lives in `year.ts`.
 - **Preview:** `Screen`'s `previewAside` takes a `PreviewColumn` (`preview.tsx`; `PreviewAside` is the same column
   with the page, markup unchanged); `PreviewButton` takes `title` and `children` for phones. The kit's renderer loads
   through `next/dynamic` (never in the first load) and speaks the **page's** language: the route passes the kit's
@@ -179,7 +179,7 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 - **Handles:** the reach sheet gives a typed name its "@" (`draftHandle`/`withAt` in `validate-kit.ts`), never a
   platform's id (a YouTube channel id, a Bluesky DID), and keeps the handle an account came with (`ReachDraft.origin`):
   "Take accounts from my page" names an old YouTube address by its bare name, and an "@" would invent a handle.
-- `SwitchListRow` has its own module, `settings/switch-list-row.tsx` (import it from there, never through a screen);
+- `SwitchRow` has its own module, `features/app/switch-row.tsx` (with an `icon` it is a grouped list's row; import it from there, never through a screen);
   `ListRow` takes `external` (a new tab, with the arrow) and `id`; `FieldGroup`'s titled heading is a jump target like `ListGroup`'s.
 - **Design pass:** the status's state is a `Badge` with a dot (success while it does what the switch says, warning
   while on but closed to brands, outline while off); notes inside a group are inset on every side when they open it
