@@ -6948,7 +6948,8 @@
           "hint": "Name oder ganze Adresse, zum Beispiel {example}.",
           "error": "Das ist kein Name einer Seite.",
           "title": "Buchungen auf {page}",
-          "unknown": "Die Seite {page} gibt es nicht."
+          "unknown": "Die Seite {page} gibt es nicht.",
+          "failed": "Die Liste der Seiten ließ sich nicht laden. Bitte such noch einmal."
         },
         "email": {
           "label": "E-Mail-Adresse, mit der gebucht wurde",

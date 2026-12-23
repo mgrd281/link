@@ -9,7 +9,7 @@ import { useNow } from "@/features/directions/poster/live";
 import { useReferralQueue } from "@/features/referrals/team";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
-import { useLiveCustomers } from "../live-customers";
+import { askCustomers, useLiveCustomers } from "../live-customers";
 import type { Role } from "../types";
 
 import { figuresWithheld } from "./access";
@@ -148,6 +148,8 @@ function useDemoCustomers() {
     ready: minute !== null,
     now: minute ?? 0,
     customers,
+    // They are all in this browser: nothing to wait for, and nothing that fails.
+    ask: (): Promise<readonly Customer[] | null> => Promise.resolve(customers),
     blockedIps: db.blockedIps,
     signedOut: (id: string) => db.patches[id]?.signedOut ?? [],
     // The demo has every customer in this browser: nothing is withheld.
@@ -166,6 +168,8 @@ function useLiveCustomerData() {
   return {
     ...live,
     customers,
+    /** For a member who looks one up by hand: the list once it is read, null when it could not be (live-customers.ts). */
+    ask: askCustomers,
     /** Customer figures are not available for this role on this database (customers/access.ts). */
     withheld: (role: Role) => figuresWithheld(live.access, role),
     signedOut: (id: string) => {

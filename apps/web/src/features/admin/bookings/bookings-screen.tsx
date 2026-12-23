@@ -53,7 +53,7 @@ function LookupPanel({ onSearch, onFound }: { onSearch: () => void; onFound: (lo
   const t = useBookingWords();
   const router = useRouter();
   const { can } = useAdmin();
-  const { customers } = useCustomers();
+  const { ask } = useCustomers();
   const step = useSecondStep();
   const id = useId();
   const [chosen, setChosen] = useState<Way>("reference");
@@ -75,6 +75,19 @@ function LookupPanel({ onSearch, onFound }: { onSearch: () => void; onFound: (lo
   const fail = (text: string) => {
     setError(text);
     document.getElementById(id)?.focus();
+  };
+
+  /** A page is known by the list of customers: until that is read, nobody can say that a page does not exist. */
+  const lookAt = async (page: string) => {
+    const mine = (search.current += 1);
+    onSearch();
+    setBusy(true);
+    const customers = await ask();
+    if (mine !== search.current) return;
+    setBusy(false);
+    const customer = customers?.find((entry) => entry.username === page);
+    if (customer) onFound({ way: "page", customer: customer.id });
+    else fail(customers === null ? t("lookup.page.failed") : t.markup("lookup.page.unknown", { page, bdi: isolate }));
   };
 
   const find = async (email: string) => {
@@ -101,14 +114,8 @@ function LookupPanel({ onSearch, onFound }: { onSearch: () => void; onFound: (lo
       else router.push(bookingHref(reference));
     } else if (way === "page") {
       const page = pageFromInput(text);
-      if (page === null) {
-        fail(t("lookup.page.error"));
-        return;
-      }
-      onSearch();
-      const customer = customers.find((entry) => entry.username === page);
-      if (customer) onFound({ way: "page", customer: customer.id });
-      else fail(t.markup("lookup.page.unknown", { page, bdi: isolate }));
+      if (page === null) fail(t("lookup.page.error"));
+      else void lookAt(page);
     } else if (isEmail(text)) void find(text);
     else fail(t("lookup.email.error"));
   };

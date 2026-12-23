@@ -6948,7 +6948,8 @@
           "hint": "Name or full address, for example {example}.",
           "error": "That is not the name of a page.",
           "title": "Bookings on {page}",
-          "unknown": "There is no page {page}."
+          "unknown": "There is no page {page}.",
+          "failed": "The list of pages could not be loaded. Please search again."
         },
         "email": {
           "label": "Email address used for the booking",

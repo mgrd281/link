@@ -458,6 +458,46 @@ commit;`);
     expect(await statusOf(visit.reference)).toBe("cancelled_owner");
   });
 
+  test("R17: a page is looked up once the list of customers is read, and a list that failed never reads as a page that is not there @real", async ({ page }) => {
+    const host = await creator();
+    const admin = await createTeamMember("bk-admin", "admin");
+    let answer: () => void = () => undefined;
+    let fails = false;
+    let held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route("**/rest/v1/rpc/admin_customers", async (route) => {
+      await held;
+      if (fails) await route.abort();
+      else await route.continue();
+    });
+    await signInTeam(page, admin, "/de/admin/bookings");
+    const search = button(lookup(page), W.lookup.submit);
+    await lookUp(page, "page", host.username);
+    await expect(search).toHaveAttribute("aria-busy", "true");
+    await expect(lookup(page).getByRole("status").filter({ hasText: W.lookup.searching })).toHaveCount(1);
+    await expect(lookup(page).getByRole("alert")).toHaveCount(0);
+    answer();
+    await expect(page.locator("[data-account-bookings]")).toBeVisible();
+    await expect(heading(page, 2, say("lookup.page.title", { page: host.username }))).toBeFocused();
+
+    // Not readable: the field says that, and the next search reads it again.
+    held = Promise.resolve();
+    fails = true;
+    await page.reload();
+    await lookUp(page, "page", host.username);
+    await expect(lookup(page)).toContainText(W.lookup.page.failed);
+    await expect(lookupField(page)).toBeFocused();
+    fails = false;
+    await search.click();
+    await expect(page.locator("[data-account-bookings]")).toBeVisible();
+    await expect(lookup(page)).not.toContainText(W.lookup.page.failed);
+
+    // The list is here now, so a page that is not on it does not exist.
+    await lookUp(page, "page", "gibt-es-hier-nicht");
+    await expect(lookup(page)).toContainText(say("lookup.page.unknown", { page: "gibt-es-hier-nicht" }));
+  });
+
   test("two at once: a stop lifted while the cancellation waits cancels nothing @real", async ({ request, baseURL }) => {
     const host = await creator();
     const visit = await book(request, baseURL, host);

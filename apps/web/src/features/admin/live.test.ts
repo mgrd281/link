@@ -145,6 +145,55 @@ describe("a read that fails", () => {
   });
 });
 
+describe("looking one customer up by hand", () => {
+  const offline: Answer = { data: null, error: { code: "", message: "TypeError: Failed to fetch" } };
+  const MILA = { id: "c1", username: "mila" };
+  const names = (list: readonly { username: string }[] | null) => list?.map(({ username }) => username) ?? null;
+  const reads = () => db.calls.filter((name) => name === "admin_customers").length;
+
+  it("waits for the list that is on its way", async () => {
+    let answer: (value: Answer) => void = () => undefined;
+    const table = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM) });
+    db.answer = (name) => (name === "admin_customers" ? new Promise<Answer>((resolve) => (answer = resolve)) : table(name));
+    const live = await fresh();
+    const seen: unknown[] = [];
+    const asked = live.askCustomers().then((list) => seen.push(names(list)));
+    await vi.waitFor(() => expect(reads()).toBe(1));
+    expect(seen).toEqual([]);
+    answer(fine([MILA]));
+    await asked;
+    expect(seen).toEqual([["mila"]]);
+    // It is there now: nothing is read again.
+    expect(names(await live.askCustomers())).toEqual(["mila"]);
+    expect(reads()).toBe(1);
+  });
+
+  it.each(["admin_me", "admin_customers"])("never takes a failed %s for an empty list, and reads again when asked again", async (broken) => {
+    const table = { admin_me: fine(me()), admin_team: fine(OLD_TEAM), admin_customers: fine([MILA]) };
+    db.answer = answers({ ...table, [broken]: offline });
+    const live = await fresh();
+    expect(await live.askCustomers()).toBeNull();
+    expect(live.liveCustomers()).toMatchObject({ ready: true, failed: true, customers: [] });
+    db.answer = answers(table);
+    expect(names(await live.askCustomers())).toEqual(["mila"]);
+    expect(live.liveCustomers().failed).toBe(false);
+  });
+
+  it("gives up on an answer that never comes", async () => {
+    vi.useFakeTimers();
+    try {
+      const table = answers({ admin_me: fine(me()) });
+      db.answer = (name) => (name === "admin_customers" ? new Promise<Answer>(() => undefined) : table(name));
+      const live = await fresh();
+      const asked = live.askCustomers();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await asked).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("two reads at once", () => {
   it("shows the newer one, also when the older one answers last", async () => {
     const waiting: ((answer: Answer) => void)[] = [];
