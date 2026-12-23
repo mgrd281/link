@@ -3866,8 +3866,8 @@
         "ends": "Endet am {date}",
         "trial": "Testphase bis {date}",
         "pastDue": "Die letzte Zahlung ging nicht durch. Stripe versucht es noch einmal. Prüf deine Zahlungsart unter „Zahlungen und Rechnungen“.",
-        "soon": "Pro kommt mit dem Start.",
-        "rewardSoon": "Pro für immer gehört dir. Pro kommt bald, und du zahlst nie dafür.",
+        "soon": "Pro kommt später.",
+        "rewardSoon": "Pro für immer gehört dir. Pro kommt später, und du zahlst nie dafür.",
         "includes": {
           "page": "Deine Seite mit allen Designs",
           "blocks": "Links, Videos, Musik, Termine und Projekte",
@@ -4262,7 +4262,7 @@
         "cv": "Mein Lebenslauf"
       },
       "import": {
-        "title": "Du kommst von Linktree, Beacons & Co.?",
+        "title": "Hast du schon eine Linkseite?",
         "lead": "Füge deine bisherige Seite ein. Wir übernehmen deine Profile und Links, du prüfst sie unten.",
         "label": "Deine bisherige Link-Seite",
         "placeholder": "beacons.ai/deinname",

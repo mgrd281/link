@@ -3866,8 +3866,8 @@
         "ends": "Ends on {date}",
         "trial": "Trial until {date}",
         "pastDue": "Your last payment didn't go through. Stripe will try again. Check your payment method under “Payments and invoices”.",
-        "soon": "Pro arrives with the launch.",
-        "rewardSoon": "Pro for life is yours. Pro is coming soon, and you'll never pay for it.",
+        "soon": "Pro is coming later.",
+        "rewardSoon": "Pro for life is yours. Pro is coming later, and you'll never pay for it.",
         "includes": {
           "page": "Your page with every design",
           "blocks": "Links, videos, music, shows and projects",
@@ -4262,7 +4262,7 @@
         "cv": "My CV"
       },
       "import": {
-        "title": "Coming from Linktree, Beacons & co.?",
+        "title": "Already have a link page?",
         "lead": "Paste your current page. We bring your profiles and links over, and you check them below.",
         "label": "Your current link page",
         "placeholder": "beacons.ai/yourname",

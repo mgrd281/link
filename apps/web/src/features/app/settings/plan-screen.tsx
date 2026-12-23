@@ -410,7 +410,7 @@ function PlanPlaceholder({ failed, retry }: { failed: boolean; retry: () => void
  * Plan (Settings › Plan): the plan and where it comes from, what it includes, the AI drafts left
  * and when new ones come, and, where contracts can be made, renewal, price, invoices and Stripe's
  * customer portal. Honest in every mode: the demo and production without payments say that Pro
- * comes with the launch and offer no button; a payments test build shows the portal (Stripe's
+ * is coming later and offer no button; a payments test build shows the portal (Stripe's
  * stand-in) and says no real money moves.
  */
 export function PlanScreen() {
