@@ -7,7 +7,8 @@
  *   node apps/web/scripts/check-bookings-live.mjs --site=https://<the live site>   # the hosted project
  *   node apps/web/scripts/check-bookings-live.mjs --local [--site=http://localhost:3100]
  *
- * The site half is three to seven public pages, read as any visitor reads them. The database half is SELECTs:
+ * The site half is four public pages, six once bookings are on, read as any visitor reads them. The database half is
+ * SELECTs:
  * - hosted: Supabase's Management API, `POST /v1/projects/<ref>/database/query/read-only`, which runs each statement as
  *   `supabase_read_only_user` and refuses every write. The key is a scoped access token with "Database: Read" for this
  *   one project (docs/SUPABASE_SETUP.md, "The launch check"), read from SUPABASE_ACCESS_TOKEN and from nowhere else: an
