@@ -1308,12 +1308,14 @@
     },
     "claim": {
       "label": "Wähl deine Seitenadresse",
-      "prefix": "linkyo.app/",
       "placeholder": "deinname",
       "cta": "Kostenlos registrieren",
       "hint": "Kleinbuchstaben, Zahlen und Bindestriche, 3–30 Zeichen.",
       "invalid": "Nutze 3–30 Kleinbuchstaben, Zahlen oder Bindestriche – kein Bindestrich am Anfang oder Ende.",
-      "ok": "linkyo.app/{name} sieht gut aus. Weiter zur Anmeldung …"
+      "free": "Diese Adresse ist frei.",
+      "taken": "Diese Adresse ist vergeben. Probier eine andere.",
+      "reserved": "Diese Adresse ist reserviert. Probier eine andere.",
+      "going": "Weiter zur Registrierung …"
     },
     "proof": {
       "title": "Gebaut auf drei Versprechen",
@@ -1736,9 +1738,10 @@
       "usernameOk": "linkyo.app/{name} ist frei",
       "email": "E-Mail",
       "password": "Passwort",
-      "usernameReserved": "linkyo.app/{name} ist für dich reserviert",
       "code": "Anmeldecode",
-      "changeAddress": "Ändern"
+      "changeAddress": "Ändern",
+      "addressFree": "Frei",
+      "addressReserved": "Für dich reserviert"
     },
     "errors": {
       "required": "Bitte gib deine E-Mail ein.",
@@ -1768,7 +1771,7 @@
       "title": "Kostenlos registrieren",
       "lead": "Nur deine E-Mail, kein Passwort. Deine Seite richtest du gleich danach ein.",
       "submit": "Registrieren",
-      "terms": "Mit dem Erstellen akzeptierst du die <terms>Nutzungsbedingungen</terms> und bestätigst die <privacy>Datenschutzerklärung</privacy>.",
+      "terms": "Mit der Registrierung stimmst du unseren <terms>AGB</terms> zu. Wie wir deine Daten verarbeiten, steht in der <privacy>Datenschutzerklärung</privacy>.",
       "haveAccount": "Schon ein Konto?",
       "login": "Anmelden",
       "preparedTitle": "Deine Seite ist fertig",

@@ -25,6 +25,7 @@ import type {
   AuthError,
   CodeRequest,
   DeviceInfo,
+  KnownUsername,
   Legal,
   LoginEvent,
   PublishError,
@@ -32,9 +33,9 @@ import type {
   Release,
   Result,
   Site,
-  UsernameStatus,
 } from "./types";
-import { localUsernameStatus, normalizeEmail, normalizeUsername } from "./username";
+import { normalizeEmail, normalizeUsername } from "./username";
+import { checkUsername } from "./username-check";
 
 /**
  * Real accounts (Supabase Auth + Postgres in Frankfurt, ADR 0030). Same contract as the demo store,
@@ -509,13 +510,8 @@ export class SupabaseAccountStore implements AccountStore {
     }
   }
 
-  usernameStatus = async (input: string): Promise<UsernameStatus> => {
-    const local = localUsernameStatus(input);
-    if (local !== "ok") return local;
-    const { data, error } = await this.client().rpc("username_status", { candidate: normalizeUsername(input) });
-    if (error) return "ok"; // The server checks again on submit.
-    return data === "invalidUsername" || data === "reservedUsername" || data === "usernameTaken" ? data : "ok";
-  };
+  /** "unknown" when nobody could say (no connection, past the limit): shown as nothing, decided on submit. */
+  usernameStatus = (input: string): Promise<KnownUsername> => checkUsername(input);
 
   /** What our server needs to know about a new account (the page itself is built there). */
   private static codeBody(input: CodeRequest) {

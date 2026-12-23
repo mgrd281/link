@@ -3,37 +3,80 @@
 import { isUsernameFormat } from "@linkyo/blocks/rules";
 import { Button, cn, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import type { KnownUsername } from "@/features/account/types";
+import { CHECK_DELAY, checkUsername } from "@/features/account/username-check";
 import { useRouter } from "@/i18n/navigation";
+import { CREATOR_DOMAIN } from "@/lib/page-url";
 
-type State = { kind: "idle" } | { kind: "ok"; name: string } | { kind: "invalid" };
+/** What the line under the field says: the rules, that the address is free, taken, reserved or malformed, or that sign-up opens. */
+type Line = "hint" | "free" | "taken" | "reserved" | "invalid" | "going";
+
+const LINE: Record<KnownUsername, Line> = { ok: "free", usernameTaken: "taken", reservedUsername: "reserved", invalidUsername: "hint", unknown: "hint" };
+const REFUSED: readonly Line[] = ["taken", "reserved", "invalid"];
+
+/**
+ * What is known about the name in the field: asked once typing rests, and only for a well-formed one (the format itself is
+ * said when the form is sent, not while someone is still typing). "unknown" until then, in the demo and offline.
+ */
+function useKnownUsername(name: string): KnownUsername {
+  const [answer, setAnswer] = useState<{ name: string; status: KnownUsername } | null>(null);
+  useEffect(() => {
+    if (!isUsernameFormat(name)) return;
+    const stop = new AbortController();
+    const timer = window.setTimeout(() => {
+      void checkUsername(name, stop.signal).then((status) => {
+        if (!stop.signal.aborted) setAnswer({ name, status });
+      });
+    }, CHECK_DELAY);
+    return () => {
+      stop.abort();
+      window.clearTimeout(timer);
+    };
+  }, [name]);
+  return answer?.name === name ? answer.status : "unknown";
+}
 
 /** The arrow leans forward when the button is hovered (mirrored in Arabic). */
 const ARROW = "transition-transform duration-micro group-hover/button:translate-x-0.5 rtl:group-hover/button:-translate-x-0.5";
 
 /**
- * Claim your address. Validates exactly like sign-up (profile username rules), then continues to
- * sign-up with the address already filled in, where availability is checked.
+ * Claim your address. While a name is typed, the line under the field says whether it is free (real accounts only,
+ * `/api/username`, ADR 0130; the demo cannot know and says nothing); a taken or reserved one stays here to be changed.
+ * Everything else goes on to sign-up with the address filled in, an empty field without one: a slow or missing answer
+ * never holds anyone up, the server decides when the account is made.
  * `tone="brand"` is for a Linkyo Teal surface: white button with teal text, white messages.
  */
 export function ClaimForm({ id, className, tone = "default" }: { id: string; className?: string; tone?: "default" | "brand" }) {
   const t = useTranslations("marketing.claim");
   const [value, setValue] = useState("");
-  const [state, setState] = useState<State>({ kind: "idle" });
+  const [sent, setSent] = useState<"invalid" | "going" | null>(null);
+  const field = useRef<HTMLInputElement>(null);
   const router = useRouter();
-  const messageId = `${id}-message`;
+  const name = value.trim().toLowerCase();
+  const known = useKnownUsername(name);
+  const line: Line = sent ?? LINE[known];
+  const refused = REFUSED.includes(line);
 
   return (
     <form
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        const name = value.trim().toLowerCase();
-        if (isUsernameFormat(name)) {
-          setState({ kind: "ok", name });
-          router.push(`/signup?name=${encodeURIComponent(name)}`);
-        } else setState({ kind: "invalid" });
+        // Nothing typed is no mistake: sign-up needs no address (ADR 0039, the welcome flow asks for one).
+        if (name === "") {
+          setSent("going");
+          router.push("/signup");
+          return;
+        }
+        if (!isUsernameFormat(name) || refused) {
+          if (!refused) setSent("invalid");
+          field.current?.focus();
+          return;
+        }
+        setSent("going");
+        router.push(`/signup?name=${encodeURIComponent(name)}`);
       }}
       className={cn("group/claim grid min-w-0 grid-cols-1 gap-3", className)}
     >
@@ -49,21 +92,22 @@ export function ClaimForm({ id, className, tone = "default" }: { id: string; cla
         )}
       >
         <div dir="ltr" className="flex min-w-0 flex-1 items-center ps-3">
-          <span className="shrink-0 text-body-lg text-fg-tertiary">{t("prefix")}</span>
+          <span className="shrink-0 text-body-lg text-fg-tertiary">{`${CREATOR_DOMAIN}/`}</span>
           <input
+            ref={field}
             id={id}
             value={value}
             onChange={(event) => {
               setValue(event.target.value);
-              if (state.kind !== "idle") setState({ kind: "idle" });
+              setSent(null);
             }}
             placeholder={t("placeholder")}
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
             inputMode="url"
-            aria-describedby={messageId}
-            aria-invalid={state.kind === "invalid" || undefined}
+            aria-describedby={line === "hint" ? `${id}-hint` : `${id}-answer`}
+            aria-invalid={refused || undefined}
             className="h-control-lg min-w-0 flex-1 bg-transparent text-body-lg font-medium text-fg outline-none placeholder:text-fg-tertiary"
           />
         </div>
@@ -71,30 +115,22 @@ export function ClaimForm({ id, className, tone = "default" }: { id: string; cla
           {t("cta")}
         </Button>
       </div>
-      {/* The rules show while the field is in use; screen readers always get them with the field. */}
-      <p
-        id={messageId}
-        role="status"
-        className={cn(
-          "flex items-start gap-2 ps-1 text-small",
-          tone === "brand" ? "text-primary-fg" : state.kind === "invalid" ? "text-danger-strong" : "text-fg-secondary",
-          state.kind === "idle" && "sr-only group-focus-within/claim:not-sr-only",
-        )}
-      >
-        {state.kind === "ok" ? (
-          <>
-            <Icon icon={icons.success} size="sm" className={cn("mt-0.5 shrink-0", tone === "default" && "text-success-strong")} />
-            <span>{t("ok", { name: state.name })}</span>
-          </>
-        ) : state.kind === "invalid" ? (
-          <>
-            <Icon icon={icons.error} size="sm" className="mt-0.5 shrink-0" />
-            {t("invalid")}
-          </>
-        ) : (
-          t("hint")
-        )}
-      </p>
+      {/* The rules show while the field is in use; screen readers always get them with the field. Two lines high, so an
+          answer that comes a moment later moves nothing (it is one or two lines long at 320 px). Only the answer is live:
+          the rules are not read out again on every change. */}
+      <div className={cn("grid min-h-10 content-start ps-1 text-small", tone === "brand" ? "text-primary-fg" : "text-fg-secondary", line === "hint" && "sr-only group-focus-within/claim:not-sr-only")}>
+        <p id={`${id}-hint`} hidden={line !== "hint"}>
+          {t("hint")}
+        </p>
+        <p id={`${id}-answer`} role="status" data-claim-line={line} className={cn("flex items-start gap-2 empty:hidden", tone === "default" && refused && "text-danger-strong")}>
+          {line === "hint" ? null : (
+            <>
+              <Icon icon={refused ? icons.error : icons.success} size="sm" className={cn("mt-0.5 shrink-0", tone === "default" && !refused && "text-success-strong")} />
+              <span className="min-w-0">{t(line)}</span>
+            </>
+          )}
+        </p>
+      </div>
     </form>
   );
 }

@@ -40,7 +40,9 @@ test("sign up with the code from the email, build the page; it is saved on the s
   await clearMail(page, email);
   await page.goto(`/de/signup?name=${name}`);
   await page.waitForLoadState("networkidle");
-  await expect(page.getByText(`linkyo.app/${name} ist frei`)).toBeVisible();
+  const line = page.locator("[data-claimed-address]");
+  await expect(line).toContainText(`linkyo.app/${name}`);
+  await expect(line.getByRole("status")).toHaveText("Frei");
   await page.locator("#signup-email").fill(email);
   await page.locator("form button[type=submit]").click();
   // No session yet: the code from the email comes first. No demo notes with real accounts.
@@ -96,7 +98,11 @@ test("an account with a password (the team) signs in with it; a wrong one is ref
   const secret = `pw-${Date.now()}-Linkyo`;
   const { error } = await admin().auth.admin.createUser({ email: teamEmail, password: secret, email_confirm: true });
   expect(error).toBeNull();
+  // The public page offers no password: creators have none (D3.5).
   await page.goto("/de/login");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("button", { name: "Mit Passwort anmelden" })).toHaveCount(0);
+  await page.goto("/de/login?next=/admin");
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Mit Passwort anmelden" }).click();
   await page.locator("#login-email").fill(teamEmail);

@@ -52,7 +52,18 @@ test.describe("accounts", () => {
     await page.waitForURL("**/en/signup?name=mila-aurel");
     // The claimed address comes along as one line; only the email is asked.
     await expect(page.locator("#signup-username")).toHaveCount(0);
-    await expect(page.getByText("linkyo.app/mila-aurel is available")).toBeVisible();
+    const line = page.locator("[data-claimed-address]");
+    await expect(line).toContainText("linkyo.app/mila-aurel");
+    // The demo cannot know whether an address is free, so it says nothing about it (D3.5).
+    await expect(line.getByRole("status")).toBeEmpty();
+  });
+
+  test("the homepage button works with an empty field: sign-up asks for the address later", async ({ page }) => {
+    await page.goto("/en");
+    await page.locator("#hero-cta").getByRole("button", { name: "Sign up for free" }).click();
+    await page.waitForURL("**/en/signup");
+    await expect(page.locator("[data-claimed-address]")).toHaveCount(0);
+    await expect(page.locator("#signup-email")).toBeVisible();
   });
 
   test("sign-up asks only for the email; the page address follows the name in the welcome flow", async ({ page }) => {
@@ -710,7 +721,7 @@ test.describe("prepared pages for creators", () => {
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("heading", { name: "Deine Seite ist fertig" })).toBeVisible();
     // The invite reserves the address: it shows as a line, without "Change".
-    await expect(page.getByText("linkyo.app/nizarals9 ist für dich reserviert")).toBeVisible();
+    await expect(page.locator("[data-claimed-address]")).toContainText(/linkyo\.app\/nizarals9\s*Für dich reserviert/);
     await expect(page.getByRole("button", { name: "Ändern" })).toHaveCount(0);
     await page.locator("#signup-email").fill("nezaralsweid4@gmail.com");
     await page.locator("form button[type=submit]").click();

@@ -688,7 +688,7 @@ test.describe("texts where contracts can be made (stub)", () => {
         expect(Number(await link.evaluate((element) => getComputedStyle(element).fontWeight))).toBeGreaterThanOrEqual(600);
       }
       if (locale === "de") {
-        await expect(terms).toHaveText("Nutzungsbedingungen");
+        await expect(terms).toHaveText("AGB");
         await expect(privacy).toHaveText("Datenschutzerklärung");
       }
       await page.mouse.move(0, 0);

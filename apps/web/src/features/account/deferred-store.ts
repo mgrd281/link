@@ -4,7 +4,7 @@ import type { ReferralOverview, VerificationResult } from "@/features/referrals/
 import { browserSupabase, loadBrowserSupabase } from "@/lib/supabase/browser";
 
 import { browserDevice } from "./login-context";
-import type { AccountSnapshot, AccountStore, CodeRequest, LoginEvent, PublishResult, Result, Site, UsernameStatus } from "./types";
+import type { AccountSnapshot, AccountStore, CodeRequest, KnownUsername, LoginEvent, PublishResult, Result, Site } from "./types";
 
 const LOADING: AccountSnapshot = { status: "loading" };
 
@@ -60,7 +60,7 @@ export class DeferredAccountStore implements AccountStore {
   };
   changeEmail = async (email: string): Promise<Result> => (await this.load()).changeEmail(email);
   changeUsername = async (username: string): Promise<Result> => (await this.load()).changeUsername(username);
-  usernameStatus = async (username: string): Promise<UsernameStatus> => (await this.load()).usernameStatus(username);
+  usernameStatus = async (username: string): Promise<KnownUsername> => (await this.load()).usernameStatus(username);
   // Only a signed-in account changes its page, and there is none before the real store is here.
   updateSite = (update: (site: Site) => Site): Result => (this.real ? this.real.updateSite(update) : { ok: false, error: "notFound" });
   flush = async (): Promise<{ updatedAt: string | null }> => (await this.load()).flush();

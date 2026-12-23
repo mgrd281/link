@@ -22,10 +22,13 @@ import { REVIEW } from "../../legal/texts";
  * report is handled, by a person, with a decision sent to both sides (`form.process`); and the
  * paragraphs of the e-mails that name the legal ground and the ways to object (`email.receipt`,
  * `email.decision`, `email.statement`). The e-mails show the marker too while it is here.
+ *
+ * The contact form (/kontakt, features/contact): that the website does not store a message (`form.privacy`).
  */
 export const LEGAL_PROMISES = {
   security: ["hosting.vercel", "hosting.noSale", "statistics.script", "statistics.how", "statistics.noBanner", "ai.photos", "account.signIns", "account.delete"],
   report: ["form.privacy", "form.process", "email.receipt", "email.decision", "email.statement"],
+  contact: ["form.privacy"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type InfoPage = keyof typeof LEGAL_PROMISES;
@@ -35,7 +38,13 @@ export const isLegalPromise = (page: InfoPage, key: string): boolean => (LEGAL_P
 /** The marker shown after a legal promise (German, like the legal drafts it belongs with). */
 export const LEGAL_PROMISE_MARKER = REVIEW.check;
 
-/** The review markers the informational pages still show: one per unreviewed legal promise. */
+/**
+ * Sentences a lawyer must see as well, whose page shows no marker: a bracketed note in the one sentence under the
+ * sign-up button would read as a broken form. The launch guard counts them the same; a key is the whole message key.
+ */
+export const UNMARKED_PROMISES: readonly string[] = ["auth.signup.terms"];
+
+/** The review markers still open: one per unreviewed legal promise, shown (`LEGAL_PROMISES`) or not (`UNMARKED_PROMISES`). */
 export function infoPageMarkers(): string[] {
-  return Object.values(LEGAL_PROMISES).flatMap((keys) => keys.map(() => LEGAL_PROMISE_MARKER));
+  return [...Object.values(LEGAL_PROMISES).flat(), ...UNMARKED_PROMISES].map(() => LEGAL_PROMISE_MARKER);
 }
