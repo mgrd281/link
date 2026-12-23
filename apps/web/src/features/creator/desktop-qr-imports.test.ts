@@ -259,7 +259,10 @@ describe("the desktop QR code's boundaries (ADR 0101)", () => {
     const call = url && ts.isJsxExpression(url) ? url.expression : undefined;
     expect(call && ts.isCallExpression(call) ? call.expression.getText() : null, file).toBe(place.url);
     const foot = attributes.get("foot");
-    expect(foot && ts.isStringLiteral(foot) ? foot.text : null, file).toBe(place.dock ? "dock" : null);
+    // One preview (Chili Massage) has a plain foot; what every other example gets stands after the colon.
+    const choice = foot && ts.isJsxExpression(foot) ? foot.expression : undefined;
+    const usual = choice && ts.isConditionalExpression(choice) ? choice.whenFalse : foot;
+    expect(usual && ts.isStringLiteral(usual) ? usual.text : null, file).toBe(place.dock ? "dock" : null);
     for (const name of ["config", "theme", "locale", "fit"]) expect(attributes.has(name), `${file}: ${name}`).toBe(true);
   });
 
