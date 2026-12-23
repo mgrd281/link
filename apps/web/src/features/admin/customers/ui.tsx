@@ -102,23 +102,21 @@ export function DeviceGlyph({ device }: { device: DeviceInfo }) {
 }
 
 /**
- * The device's glyph and its system and browser. A flex box (not inline-flex): an inline box that is
- * too wide is cut by its cell without an ellipsis ("Windows · Chron"). The names are Latin, so they
- * sit in their own isolate that ends in an ellipsis at their end, also in an Arabic row ("Windows ·
- * Chr…", never "…dows · Chrome"); the whole name is the title.
+ * The device's glyph and its system and browser. The names are Latin, so they sit in their own isolate, also in an
+ * Arabic row; where a column has no room for both, they take a second line.
  */
 export function DeviceLabel({ device }: { device: DeviceInfo }) {
   const t = useTranslations("admin.security.devices");
   const name = `${device.os} · ${device.browser}`;
   return (
-    <span className="flex min-w-0 items-center gap-2" title={name}>
+    <span className="flex min-w-0 items-center gap-2">
       <Icon
         icon={DEVICE_ICONS[device.type]}
         size="sm"
         label={t(device.type)}
         className="text-fg-tertiary shrink-0"
       />
-      <bdi className="min-w-0 break-words xl:truncate">{name}</bdi>
+      <bdi className="min-w-0 text-left break-words [[dir=rtl]_&]:text-right">{name}</bdi>
     </span>
   );
 }

@@ -55,9 +55,9 @@ interface Row {
  * The log's columns on laptops (from xl): customer, result, when, address, place, device, notes, the
  * action. The header and every row share them (a subgrid), so each column is as wide as its widest
  * value: the result, the time, the address, the notes and the action take what they need and are
- * never cut; the customer, the place and the device get the rest, at least `spacing-16` each and none more
- * than it needs while another is cut, and end in an ellipsis (the whole text is their title). Below xl a sign-in is the
- * phone's two lines: eight columns do not fit a tablet or a small laptop.
+ * never cut; the customer, the place and the device get the rest, at least `spacing-16` each, and take a second line
+ * where that is not enough (a row is as high as two lines anyway). Below xl a sign-in is the phone's two lines: eight
+ * columns do not fit a tablet or a small laptop.
  */
 const COLUMNS = "xl:grid-cols-[minmax(var(--spacing-16),auto)_auto_auto_auto_minmax(var(--spacing-16),auto)_minmax(var(--spacing-16),auto)_auto_auto]";
 
@@ -78,24 +78,18 @@ export function Place({ code, city, unknown }: { code: string; city?: string | u
 }
 
 /**
- * The place on a sign-in row: the country, then the city in its own isolate that on laptops truncates by
- * itself, so a Latin city in an Arabic row keeps its start ("Abu Dh…", not "…bi"). The city takes
- * the room the country leaves (it is cut first) and stands right after the dot on the row's side,
- * also in an Arabic row; the whole place is the title of a cut one.
+ * The place on a sign-in row: the country, then the city in its own isolate, right after the dot on the row's side, also
+ * a Latin city in an Arabic row. Both whole: what has no room beside the other goes below it.
  */
 function PlaceLine({ code, city, unknown }: { code: string; city?: string | undefined; unknown: string }) {
   const locale = useLocale();
-  const name = country(code, locale, unknown);
   return (
-    // Below xl it stands whole beside the address, or on a line of its own where that leaves no room.
-    <span className="flex min-w-0 grow items-center gap-1 max-xl:flex-wrap" title={city ? `${name} · ${city}` : name}>
-      <span className="min-w-0 xl:truncate">{name}</span>
+    <span className="flex min-w-0 grow flex-wrap items-center gap-x-1">
+      <span className="min-w-0">{country(code, locale, unknown)}</span>
       {city ? (
         <>
           <span className="shrink-0">·</span>
-          {/* Country and city shrink by their widths (leftover 7): a long country no longer squeezes the
-              city to nothing and leaves "Vereinigte Staat… ·" behind. */}
-          <bdi data-city className="min-w-0 text-left wrap-anywhere xl:truncate [[dir=rtl]_&]:text-right">
+          <bdi data-city className="min-w-0 text-left wrap-anywhere [[dir=rtl]_&]:text-right">
             {city}
           </bdi>
         </>
@@ -130,8 +124,7 @@ function LogRow({ row, now, canBlock, onBlock }: { row: Row; now: number; canBlo
             href={`/admin/customers/${customer.id}`}
             className="block min-w-0 grow basis-20 rounded-xs text-small font-semibold text-fg transition-colors duration-micro hover:text-link focus-visible:focus-ring max-xl:after:absolute max-xl:after:inset-0 xl:ms-4"
           >
-            {/* From xl cut in its own direction (a Latin name in an Arabic row keeps its start), on the row's side. */}
-            <bdi title={customer.name} className="block text-left break-words xl:truncate [[dir=rtl]_&]:text-right">
+            <bdi className="block text-left break-words [[dir=rtl]_&]:text-right">
               {customer.name}
             </bdi>
           </Link>

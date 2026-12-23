@@ -246,13 +246,13 @@ of it; reach for it before writing a one-off (`console-controls.test.ts` fails o
   badge or a value to the next line, a `Panel` its action. `features/admin/fits.ts` has the rest: `tileGrid(n)` for key
   figures (as many columns as keep a word whole, never a fixed `grid-cols-2` around figures or cards), `WRAPS` for a
   button with a long label. `admin-fit-app.spec.ts` measures every screen at 320, 390 and 1440 px, and names each word
-  that is cut from 320 to 1024 px; `misfits()` in `e2e/admin-bookings.ts` does it for the bookings.
+  that is cut from 320 to 1440 px; `misfits()` in `e2e/admin-bookings.ts` does it for the bookings.
 - **Very long logs get their own compact row** when a card per row would be too tall: Security's sign-ins are two lines
   below xl (who, result, when; device glyph, address, place, warnings: whole, so a long place or a warning takes a third
   line rather than run under the block button; the name's link covers the row) and the same elements become cells from `xl` through
   `xl:contents` (one DOM, one link per row). From xl the log is one grid whose header and rows are subgrids: result,
   time, address, notes and action are as wide as their values, customer, place and device share the rest (at least
-  `spacing-16`) and end in an ellipsis with a title; Latin names truncate inside their own `<bdi>`
+  `spacing-16`) and take a second line where that is not enough; Latin names sit in their own `<bdi>`
   (`admin-polish-app.spec.ts` measures it). Security must stay under about 2,500 px at 390 px, the demo's note not
   counted (`admin-phone-app.spec.ts`).
 - **Wide screens grow at 2xl** to `layout.content-wide` (`PlainScreen`), and the customers list sizes its columns to

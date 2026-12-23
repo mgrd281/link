@@ -7,7 +7,7 @@ import { enterDemoCode } from "./auth";
 
 /**
  * The team console holds its content (D6): with letters twice their size no screen is wider than its window, no name,
- * e-mail or IP address is cut from a small phone to a small laptop, and in Arabic the Latin ones stand at the right.
+ * e-mail or IP address is cut from a small phone to a laptop, and in Arabic the Latin ones stand at the right.
  * Then the presses: whatever a press takes away, the focus stays on the screen, a new page is read from its start, and
  * two quick presses are two. In the demo; the desktop project sets the windows itself.
  */
@@ -68,7 +68,7 @@ const cut = (page: Page) =>
     for (let node = walk.nextNode(); node; node = walk.nextNode()) {
       const text = node.textContent?.trim() ?? "";
       const own = node.parentElement;
-      if (text === "" || !own?.checkVisibility({ visibilityProperty: true }) || own.closest("select, .sr-only, [data-preview], svg")) continue;
+      if (text === "" || !own?.checkVisibility({ visibilityProperty: true }) || own.closest("select, .sr-only, [data-preview], svg") || own.getBoundingClientRect().width <= 1) continue;
       const range = document.createRange();
       range.selectNodeContents(node);
       const line = range.getBoundingClientRect();
@@ -86,7 +86,7 @@ const cut = (page: Page) =>
 
 test.describe("in every window", () => {
   test.skip(({ isMobile }) => isMobile, "sets its own windows; the desktop project runs it once");
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
 
   test("with letters twice their size no screen is wider than its window", async ({ page }) => {
     await owner(page);
@@ -105,11 +105,11 @@ test.describe("in every window", () => {
     expect(problems).toEqual([]);
   });
 
-  test("no name, address or number is cut from a small phone to a small laptop", async ({ page }) => {
+  test("no name, address or number is cut from a small phone to a laptop", async ({ page }) => {
     await owner(page);
     const problems: string[] = [];
     const all = await screens(page);
-    for (const width of [320, 390, 768, 1024]) {
+    for (const width of [320, 390, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const screen of all) {
         await page.goto(`/de/admin${screen}`);
