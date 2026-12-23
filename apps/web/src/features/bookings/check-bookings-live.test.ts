@@ -63,10 +63,12 @@ const state = (change: Partial<State> = {}): State => ({
   usernames: [...expected.usernames.keys()],
   vault: ["worker_origin", "worker_secret"],
   mfa: true,
-  teamRows: TEAM_ROWS,
+  teamRows: [...TEAM_ROWS],
+  members: 2,
   withoutStep: 0,
   heartbeats: { bookings: { run: 3, ok: 3 }, "booking-calendars": { run: 9, ok: 9 } },
   zones: ["Europe/Berlin", "Asia/Dubai"],
+  hidden: [],
   postgres: "17.6",
   ...change,
 });
@@ -82,6 +84,14 @@ const query =
   (change: Partial<State> = {}, functions: Record<string, string[]> = {}, team: Catalog["team"] = {}) =>
   (sql: string) =>
     Promise.resolve(sql === CATALOG_SQL ? { ...catalog, functions: { ...catalog.functions, ...functions }, team: { ...catalog.team, ...team } } : sql.includes("generate_series") ? zoneRows(sql) : state(change));
+
+/** Statement 1 of a project without some of the team's functions. */
+const withoutTeam =
+  (...gone: string[]) =>
+  (sql: string) => {
+    const kept = <T,>(all: Record<string, T>) => Object.fromEntries(Object.entries(all).filter(([name]) => !gone.includes(name)));
+    return sql === CATALOG_SQL ? Promise.resolve({ ...catalog, functions: kept(catalog.functions), team: kept(catalog.team) }) : query()(sql);
+  };
 
 const page = (html: string, status = 200, supabaseUrl?: string): Page => ({ status, headers: new Headers({ [CSP_HEADER]: contentSecurityPolicy({ supabaseUrl }) }), html });
 const site =
@@ -158,18 +168,25 @@ describe("the verdict", () => {
   });
 
   it.each<[string, Ports, RegExp]>([
+    // Every line names its step (docs/SUPABASE_SETUP.md, "The launch check").
     ["no second step", { query: query({ mfa: false }) }, /second step is not a must yet/],
     ["the second step's table missing", { query: query({ mfa: null }) }, /second step is not a must yet/],
-    ["a team function open to visitors", { query: query({}, {}, { admin_booking_contact: { anon: true, service_role: false, authenticated: true } }) }, /admin_booking_contact has other rights/],
-    ["a team function the server may call", { query: query({}, {}, { admin_booking_find: { anon: false, service_role: true, authenticated: true } }) }, /admin_booking_find has other rights/],
-    ["a team function members may not call", { query: query({}, {}, { admin_booking: { anon: false, service_role: false, authenticated: false } }) }, /admin_booking has other rights/],
-    ["a role without its booking permission", { query: query({ teamRows: 4 }) }, /4 of the 5 rows on bookings/],
+    ["a team function open to visitors", { query: query({}, {}, { admin_booking_contact: { anon: true, service_role: false, authenticated: true } }) }, /admin_booking_contact is open to anon: .*O\.7b/],
+    ["a team function the server may call", { query: query({}, {}, { admin_booking_find: { anon: false, service_role: true, authenticated: true } }) }, /admin_booking_find is open to service_role/],
+    ["a team function members may not call", { query: query({}, {}, { admin_booking: { anon: false, service_role: false, authenticated: false } }) }, /admin_booking is closed to authenticated/],
+    ["a role without its booking permission", { query: query({ teamRows: TEAM_ROWS.filter((row) => row !== "viewer bookings.view") }) }, /: missing viewer bookings\.view\. Run its insert again \(O\.7b/],
+    ["five rows, but not these five", { query: query({ teamRows: [...TEAM_ROWS.filter((row) => row !== "admin bookings.manage"), "editor bookings.manage"] }) }, /: missing admin bookings\.manage; not wanted: editor bookings\.manage\. Run its insert again and delete what is not wanted \(O\.7b/],
+    ["a sixth row", { query: query({ teamRows: [...TEAM_ROWS, "editor bookings.view"] }) }, /: not wanted: editor bookings\.view\. Delete what is not wanted \(O\.7b/],
     ["a member without the second step", { query: query({ withoutStep: 1 }) }, /1 member who may handle bookings has no second step: .*O\.7e, docs\/TEAM_MFA\.md/],
+    ["two members without it", { query: query({ withoutStep: 2 }) }, /2 members who may handle bookings have no second step/],
+    ["a team on which nobody may handle bookings", { query: query({ members: 0 }) }, /Nobody on the team may handle bookings/],
     ["no Vault entry", { query: query({ vault: [] }) }, /Vault has no worker_origin and no worker_secret/],
     ["worker_env on the hosted project", { query: query({ vault: ["worker_origin", "worker_secret", "worker_env"] }) }, /Vault has worker_env/],
     ["a job that never ran", { query: query({ heartbeats: { "booking-calendars": { run: 2, ok: 2 } } }) }, /The bookings job never ran/],
     ["a job that never went well", { query: query({ heartbeats: { bookings: { run: 2, ok: null }, "booking-calendars": { run: 2, ok: 2 } } }) }, /runs but never went well/],
-    ["an old heartbeat", { query: query({ heartbeats: { bookings: { run: 2, ok: 16 }, "booking-calendars": { run: 2, ok: 2 } } }) }, /last went well 16 min ago/],
+    ["the calendars never read well", { query: query({ heartbeats: { bookings: { run: 2, ok: 2 }, "booking-calendars": { run: 2, ok: null } } }) }, /The calendars job runs but never went well \(the System card/],
+    ["an old heartbeat", { query: query({ heartbeats: { bookings: { run: 2, ok: 16 }, "booking-calendars": { run: 2, ok: 2 } } }) }, /last went well 16 min ago \(at most 15\): it runs, but not well/],
+    ["a job nobody wakes any more", { query: query({ heartbeats: { bookings: { run: 2, ok: 2 }, "booking-calendars": { run: 46, ok: 46 } } }) }, /calendars job last went well 46 min ago \(at most 45\): nothing wakes it any more \(O\.7d/],
     ["an unknown time zone", { query: query({ zones: ["Mars/Base"] }) }, /1 zone differs: Mars\/Base/],
     ["an older function", { query: query({}, { booking_create: ["0".repeat(32)] }) }, /Migration .*: function booking_create is an older version\. Out of order: \d+ later files are there already/],
     ["bookings on, the site silent", { get: site({ bookings: true, lines: false }) }, /redeploy without the build cache/],
@@ -179,6 +196,60 @@ describe("the verdict", () => {
     expect(code).toBe(EXIT.notReady);
     expect(out).toMatch(line);
     expect(last).toMatch(/^not ready: 1 thing to fix$/);
+  });
+
+  it("says every cause at once, each on its own line", async () => {
+    const { out, last } = await check({ query: query({ teamRows: [], members: 0, vault: [] }, {}, { admin_booking: { anon: true, service_role: false, authenticated: true } }) });
+    for (const line of [/admin_booking is open to anon/, /missing .*viewer bookings\.view/, /Nobody on the team/, /Vault has no/]) expect(out).toMatch(line);
+    expect(last).toBe("not ready: 4 things to fix");
+  });
+
+  it("shows no green line for what it could not see", async () => {
+    // Without the functions there are no rights to judge: their migration is the thing to fix, and this line is no "ok".
+    const gone = await check({ query: withoutTeam("admin_booking", "admin_booking_find") });
+    expect(gone.code).toBe(EXIT.notReady);
+    expect(gone.out).toMatch(/FIX .*20261225100000_booking_team\.sql \(O\.7b\): function admin_booking is missing/);
+    expect(gone.out).toMatch(/^ {8}Who may call the team's booking functions was not judged: 2 of the 8 are missing/m);
+    expect(gone.out).not.toMatch(/ok +The team can handle bookings/);
+    // Files whose every part later ones replaced leave nothing to see: while something is missing, that is said.
+    expect(gone.out).not.toContain("cannot be seen");
+    const first = [...expected.functions].find(([, { file }]) => file === "20261220100000_bookings.sql")?.[0] ?? "";
+    const early = await check({ query: query({}, { [first]: [] }) });
+    expect(early.out).toMatch(/^ {8}Whether 20261220110000_booking_engine\.sql was applied cannot be seen, since later files replaced all it made: apply it in its turn/m);
+    // A database without the second step has nobody who could be counted.
+    const old = await check({ query: query({ mfa: null, members: null, withoutStep: null }) });
+    expect(old.code).toBe(EXIT.notReady);
+    expect(old.out).toMatch(/^ {8}Who on the team can handle bookings was not judged/m);
+    expect(old.out).not.toMatch(/Nobody on the team|ok +The team can handle bookings/);
+    // A user who does not see every row judges nothing: an empty answer is not "none".
+    const blind = await check({ query: query({ hidden: ["public.team_members"] }) });
+    expect(blind).toMatchObject({ code: EXIT.unchecked, last: "not checked: this database user does not see every row of public.team_members, so nothing was judged" });
+    expect(blind.out).not.toMatch(/^ok/m);
+    // The daily comparison is not claimed before its first run.
+    const young = await check({ get: site({ bookings: true }) });
+    expect(young.code).toBe(EXIT.ready);
+    expect(young.out).toMatch(/^ {8}The daily time zone check has not run yet/m);
+  });
+
+  it.each(["/de", "/de/termin", "/de/hilfe", "/de/funktionen", "/de/datenschutz", "/de/agb"])("says not checked (exit 2) when %s does not answer as a page", async (address) => {
+    const answer = site({ bookings: true });
+    const { code, out, last } = await check({ get: async (path) => (path === address ? { ...(await answer(path)), status: 500, html: "" } : answer(path)) });
+    expect({ code, last }).toEqual({ code: EXIT.unchecked, last: `not checked: the site answered 500 for ${address}` });
+    expect(out).not.toMatch(/^ok/m);
+  });
+
+  it("never says ready or not ready when something unexpected went wrong, and repeats nothing of it", async () => {
+    const thrown = (error: Error) => check({ query: () => Promise.reject(error) });
+    const { code, out } = await thrown(new TypeError(`cannot read ${TOKEN}`));
+    expect(code).toBe(EXIT.unchecked);
+    expect(out).toMatch(/not checked: something unexpected went wrong \(TypeError/);
+    expect(out).not.toMatch(/sbp_|cannot read/);
+    // Node puts a refused address into the error itself, password and all.
+    const wrong = await check({ get: site({ project: "http://127.0.0.1:54321" }), query: undefined } as unknown as Ports, ["--local"], { LINKYO_LOCAL_DB_URL: "postgresql//postgres:hunter2@127.0.0.1/postgres" });
+    expect(wrong.code).toBe(EXIT.unchecked);
+    expect(wrong.out).not.toContain("hunter2");
+    // A checkout without its migrations has nothing to compare with.
+    expect((await check({ migrations: [] })).last).toBe("not checked: this checkout has no migrations (supabase/migrations)");
   });
 
   it("allows worker_env on the local stack only, and reads it there without a key", async () => {
@@ -192,7 +263,7 @@ describe("the verdict", () => {
 describe("the key", () => {
   it("is asked for when missing, refused on the command line, and never printed", async () => {
     expect(await check({}, undefined, {})).toMatchObject({ code: EXIT.unchecked, last: expect.stringContaining("SUPABASE_ACCESS_TOKEN") as string });
-    for (const arg of [TOKEN, `--token=${TOKEN}`, "--password=hunter2-hunter2", "postgresql://postgres:hunter2-hunter2@db.example/postgres"]) {
+    for (const arg of [TOKEN, `--token=${TOKEN}`, "--password=hunter2-hunter2", "postgresql://postgres:hunter2-hunter2@db.example/postgres", "hunter2-hunter2"]) {
       const { code, out } = await check({}, ["--site=https://linkyo.example", arg]);
       expect(code, arg).toBe(EXIT.unchecked);
       expect(out).not.toMatch(/sbp_fc|hunter2/);
@@ -211,6 +282,13 @@ describe("the key", () => {
       expect(out).not.toContain("sbp_");
     }
     expect(calls).toHaveLength(4);
+    // An answer that is no row of facts (a proxy's page, a changed API) is "not checked" too, and is not repeated.
+    for (const answered of [new Response(`<p>${TOKEN}</p>`), Response.json([]), Response.json([{ facts: null }]), Response.json({ message: TOKEN })]) {
+      const { code, out } = await check({ query: undefined, request: () => Promise.resolve(answered) } as unknown as Ports);
+      expect(code).toBe(EXIT.unchecked);
+      expect(out).toMatch(/not checked: Supabase's answer /);
+      expect(out).not.toContain("sbp_");
+    }
     for (const { url, init } of calls) {
       expect(url).toBe(`https://api.supabase.com/v1/projects/${REF}/database/query/read-only`);
       expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${TOKEN}`);
@@ -226,7 +304,8 @@ describe("what it reads", () => {
       expect(sql).toMatch(/^(select|with)\b/);
       expect(sql.replace(/;\s*$/, "")).not.toContain(";");
       expect(sql).not.toMatch(/\b(insert|update|delete|create|alter|drop|grant|truncate|call|do)\b/i);
-      expect(sql).not.toMatch(/decrypted|\.secret\b|visitor_|auth\.|public\.profiles|public\.bookings\b/);
+      // Of auth only whether a member's registered factor is still there: no address, no secret.
+      expect(sql.replaceAll("auth.mfa_factors", "")).not.toMatch(/decrypted|\.secret\b|visitor_|auth\.|\bemail\b|public\.profiles|public\.bookings\b/);
       // Every table is named with its schema; the three without one are the statement's own.
       const tables = [...sql.replaceAll("extract(epoch from", "").matchAll(/\b(?:from|join) ([a-z_.]+)/g)].map((match) => match[1] ?? "");
       expect(tables.filter((table) => !table.includes(".") && !["known", "hours", "steps"].includes(table))).toEqual([]);
@@ -234,11 +313,19 @@ describe("what it reads", () => {
     // Who may call the team's functions is asked of each of the eight the migration grants, and the rows it writes are five.
     const granted = files.find(([file]) => file.endsWith("_booking_team.sql"))?.[1] ?? "";
     for (const name of TEAM_FUNCTIONS) expect(CATALOG_SQL).toContain(`'${name}'`);
+    // A missing one is a migration's line, so the check can never be ready without it.
+    for (const name of TEAM_FUNCTIONS) expect(expected.functions.has(name), name).toBe(true);
     expect([...new Set([...granted.matchAll(/^create function public\.(admin_\w+)\(/gm)].map((match) => match[1]))].sort()).toEqual([...TEAM_FUNCTIONS].sort());
-    expect(granted.match(/\('(?:owner|admin|editor|viewer)', 'bookings\.(?:view|manage)'\)/g)).toHaveLength(TEAM_ROWS);
+    const rows = [...granted.matchAll(/\('(owner|admin|editor|viewer)', '(bookings\.(?:view|manage))'\)/g)].map(([, role, permission]) => `${role ?? ""} ${permission ?? ""}`);
+    expect(rows.sort()).toEqual([...TEAM_ROWS].sort());
     // Tables that are not there are not asked.
     const empty = stateSql({ functions: {}, tables: [], team: {}, cron: false, vault: false });
-    for (const name of ["cron.job", "vault.secrets", "public."]) expect(empty).not.toContain(name);
+    for (const name of ["cron.job", "vault.secrets", "public.", "auth."]) expect(empty).not.toContain(name);
+    // Every table it reads rows of is also asked whether this user sees all of them.
+    const full = stateSql(catalog);
+    const asked = [...(/'hidden'.*?array\[([^\]]*)\]/.exec(full)?.[1] ?? "").matchAll(/'([^']+)'/g)].map((match) => match[1]);
+    const read = [...full.matchAll(/\b(?:from|join) ((?:public|cron|vault|auth)\.[a-z_]+)/g)].map((match) => match[1]);
+    expect([...new Set(read)].sort()).toEqual([...asked].sort());
   });
 
   it("takes the project from the live site's own policy", () => {
@@ -279,6 +366,10 @@ describe("what only the owner and a lawyer supply", () => {
     expect(without("src/app/[locale]/(legal)/avv/page.tsx", null)).toEqual(["the AVV has no page (/avv)"]);
     expect(without("src/features/legal/texts.ts", texts("", "Terminbuchung"))).toEqual(['the Datenschutz has no section "Terminbuchung auf Creator-Seiten"']);
     expect(without("src/features/legal/texts.ts", texts("Terminbuchung", ""))).toEqual(["the AGB have no paragraph on Terminbuchung"]);
+    // A file it cannot read, or cannot take apart any more, counts as missing, never as done.
+    expect(without("src/features/legal/texts.ts", 'h2("Terminbuchung")')).toHaveLength(2);
+    expect(without("src/features/legal/texts.ts", null)).toHaveLength(2);
+    expect(without("src/features/bookings/visitor/legal-words.ts", null)).toEqual(["the list of booking texts for the lawyer is not where it was (features/bookings/visitor/legal-words.ts)"]);
   });
 
   it("counts every word still marked for the lawyer", () => {

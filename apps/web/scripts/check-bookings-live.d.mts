@@ -29,13 +29,17 @@ export interface State {
   usernames: string[];
   vault: string[];
   mfa: boolean | null;
-  /** The rows of role_permissions on bookings. */
-  teamRows: number;
-  /** Members who may handle bookings and have no second step; null on a database without that step. */
+  /** The rows of role_permissions on bookings, each "role permission". */
+  teamRows: string[];
+  /** Members who may handle bookings; null on a database without the second step. */
+  members: number | null;
+  /** Those of them without a registered second step, or whose factor is gone; null likewise. */
   withoutStep: number | null;
   /** Ages in minutes by the database's clock. */
   heartbeats: Record<string, { run: number | null; ok: number | null }>;
   zones: string[];
+  /** Tables it read of which row level security shows this database user only a part. */
+  hidden: string[];
   postgres: string;
 }
 
@@ -70,7 +74,7 @@ export declare const BOOKINGS_JOB_MINUTES: number;
 export declare const CALENDARS_JOB_MINUTES: number;
 export declare const SITE_LINES: { page: string; mark: string; what: string }[];
 export declare const TEAM_FUNCTIONS: readonly string[];
-export declare const TEAM_ROWS: number;
+export declare const TEAM_ROWS: readonly string[];
 export declare const EXIT: { ready: 0; notReady: 1; unchecked: 2; waiting: 3 };
 export declare const CATALOG_SQL: string;
 export declare class Unchecked extends Error {}

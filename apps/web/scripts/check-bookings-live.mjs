@@ -15,7 +15,11 @@
  *   live site itself names, so nobody can check one project and launch another;
  * - local: `psql` against LINKYO_LOCAL_DB_URL, read-only (check-zone-parity.mjs `psql`).
  * It prints no key, no answer of the server as it came, no Vault value and nothing about a person: of Vault it reads the
- * names of three entries, never `vault.decrypted_secrets`, and of the team only how many members lack the second step.
+ * names of three entries, never `vault.decrypted_secrets`, and of the team only how many members may handle bookings and
+ * how many of them lack the second step.
+ *
+ * A line says "ok" only for something it saw: a page that does not answer, a table whose rows this database user may not
+ * all see, or anything unexpected ends the check with "not checked", and what a missing piece hides is a line without a mark.
  *
  * What a migration leaves behind is read from supabase/migrations themselves (`expectedSchema`), so a new migration needs
  * no change here: the newest body of each function by its MD5, the tables, the pg_cron jobs and the reserved usernames.
@@ -63,8 +67,8 @@ export const TEAM_FUNCTIONS = [
   "admin_bookings_cancel_future",
   "admin_bookings_summary",
 ];
-/** The rows of role_permissions on bookings: `bookings.view` for three roles, `bookings.manage` for two. */
-export const TEAM_ROWS = 5;
+/** The rows of role_permissions on bookings (the same migration; ROLE_PERMISSIONS in features/admin/types.ts). */
+export const TEAM_ROWS = ["admin bookings.manage", "admin bookings.view", "owner bookings.manage", "owner bookings.view", "viewer bookings.view"];
 
 export const EXIT = { ready: 0, notReady: 1, unchecked: 2, waiting: 3 };
 
@@ -147,13 +151,16 @@ export function judgeMigrations(expected, catalog) {
 /** What only the owner and a lawyer supply, as far as the repository shows it. `read` returns a file's text, or null. */
 export function legalSupply(read = (file) => (existsSync(path.join(WEB, file)) ? readFileSync(path.join(WEB, file), "utf8") : null)) {
   const texts = read("src/features/legal/texts.ts") ?? "";
+  // A file that is not there, or cannot be taken apart any more, counts as missing, never as done.
   const agb = texts.indexOf("export function agb(");
   const after = texts.indexOf("export function widerrufsbelehrung(");
-  const words = (read("src/features/bookings/visitor/legal-words.ts") ?? "").match(/^\s+"[^"]+": LAWYER_REVIEW,$/gm) ?? [];
+  const list = read("src/features/bookings/visitor/legal-words.ts");
+  const words = (list ?? "").match(/^\s+"[^"]+": LAWYER_REVIEW,$/gm) ?? [];
   const missing = [];
   if (read("src/app/[locale]/(legal)/avv/page.tsx") === null) missing.push("the AVV has no page (/avv)");
-  if (!texts.slice(0, agb).includes("Terminbuchung")) missing.push('the Datenschutz has no section "Terminbuchung auf Creator-Seiten"');
-  if (!texts.slice(agb, after).includes("Terminbuchung")) missing.push("the AGB have no paragraph on Terminbuchung");
+  if (!texts.slice(0, Math.max(agb, 0)).includes("Terminbuchung")) missing.push('the Datenschutz has no section "Terminbuchung auf Creator-Seiten"');
+  if (agb < 0 || !texts.slice(agb, after).includes("Terminbuchung")) missing.push("the AGB have no paragraph on Terminbuchung");
+  if (list === null) missing.push("the list of booking texts for the lawyer is not where it was (features/bookings/visitor/legal-words.ts)");
   if (words.length > 0) missing.push(`${String(words.length)} booking texts are still marked for the lawyer (features/bookings/visitor/legal-words.ts)`);
   return missing;
 }
@@ -176,18 +183,34 @@ export const CATALOG_SQL = `select pg_catalog.jsonb_build_object(
   'cron', pg_catalog.to_regclass('cron.job') is not null,
   'vault', pg_catalog.to_regclass('vault.secrets') is not null) as facts;`;
 
-/** Statement 2: the rows, asked only of the tables statement 1 found. Counts, names and ages; never a value or a person. */
+/** Whether a member (`m`) has the registered second step still, as public.team_mfa_state judges "registered" and "lost". */
+const HAS_STEP = "exists (select 1 from auth.mfa_factors f where f.id = m.mfa_factor_id and f.user_id = m.user_id and f.factor_type = 'totp' and f.status = 'verified')";
+
+/**
+ * Statement 2: the rows, asked only of the tables statement 1 found. Counts, names and ages; never a value or a person.
+ * `hidden` names the tables of which row level security shows this user only a part: their counts would mean nothing.
+ */
 export function stateSql(catalog) {
   const has = (table) => catalog.tables.includes(table);
+  const team = has("team_members") && has("role_permissions") && has("team_settings");
+  const read = [
+    ...(catalog.cron ? ["cron.job"] : []),
+    ...(catalog.vault ? ["vault.secrets"] : []),
+    ...["reserved_usernames", "role_permissions", "team_settings", "booking_heartbeat", "booking_settings"].filter(has).map((table) => `public.${table}`),
+    ...(team ? ["public.team_members", "auth.mfa_factors"] : []),
+  ];
+  const handlers = "(select pg_catalog.count(*) from public.team_members m join public.role_permissions r on r.role = m.role where r.permission = 'bookings.manage'";
   return `select pg_catalog.jsonb_build_object(
   'jobs', ${catalog.cron ? "(select coalesce(pg_catalog.jsonb_agg(j.jobname::text), '[]'::jsonb) from cron.job j where j.active and j.jobname like 'linkyo-%')" : "'[]'::jsonb"},
   'usernames', ${has("reserved_usernames") ? "(select coalesce(pg_catalog.jsonb_agg(r.username::text), '[]'::jsonb) from public.reserved_usernames r)" : "'[]'::jsonb"},
   'vault', ${catalog.vault ? "(select coalesce(pg_catalog.jsonb_agg(s.name), '[]'::jsonb) from vault.secrets s where s.name in ('worker_origin', 'worker_secret', 'worker_env'))" : "'[]'::jsonb"},
   'mfa', ${has("team_settings") ? "(select t.mfa_required from public.team_settings t)" : "null"},
-  'teamRows', ${has("role_permissions") ? "(select pg_catalog.count(*) from public.role_permissions r where r.permission in ('bookings.view', 'bookings.manage'))" : "0"},
-  'withoutStep', ${has("team_members") && has("role_permissions") && has("team_settings") ? "(select pg_catalog.count(*) from public.team_members m join public.role_permissions r on r.role = m.role where r.permission = 'bookings.manage' and m.mfa_factor_id is null)" : "null"},
+  'teamRows', ${has("role_permissions") ? "(select coalesce(pg_catalog.jsonb_agg(pg_catalog.concat(r.role, ' ', r.permission)), '[]'::jsonb) from public.role_permissions r where r.permission in ('bookings.view', 'bookings.manage'))" : "'[]'::jsonb"},
+  'members', ${team ? `${handlers})` : "null"},
+  'withoutStep', ${team ? `${handlers} and not ${HAS_STEP})` : "null"},
   'heartbeats', ${has("booking_heartbeat") ? "(select coalesce(pg_catalog.jsonb_object_agg(h.job, pg_catalog.jsonb_build_object('run', extract(epoch from pg_catalog.now() - h.last_run_at) / 60, 'ok', extract(epoch from pg_catalog.now() - h.last_ok_at) / 60)), '{}'::jsonb) from public.booking_heartbeat h)" : "'{}'::jsonb"},
   'zones', ${has("booking_settings") ? "(select coalesce(pg_catalog.jsonb_agg(distinct s.time_zone), '[]'::jsonb) from public.booking_settings s)" : "'[]'::jsonb"},
+  'hidden', ${read.length > 0 ? `(select coalesce(pg_catalog.jsonb_agg(t.name), '[]'::jsonb) from pg_catalog.unnest(array[${read.map(literal).join(", ")}]::text[]) t(name) where pg_catalog.row_security_active(t.name))` : "'[]'::jsonb"},
   'postgres', pg_catalog.current_setting('server_version')) as facts;`;
 }
 
@@ -241,19 +264,23 @@ const shown = (html) => html.replace(/<script\b[\s\S]*?<\/script>/g, "");
 
 /**
  * What the public pages say. `get(path)` answers `{ status, headers, html }`. Stops after the first page of a demo build:
- * nothing below means anything there.
+ * nothing below means anything there. A page that does not answer as a page says nothing, so it ends the check.
  */
 export async function readSite(get) {
-  const home = await get("/de");
-  if (home.status !== 200) throw new Unchecked(`the site answered ${String(home.status)} for /de`);
+  const page = async (path, statuses = [200]) => {
+    const answer = await get(path);
+    if (!statuses.includes(answer.status)) throw new Unchecked(`the site answered ${String(answer.status)} for ${path}`);
+    return answer;
+  };
+  const home = await page("/de");
   const origin = projectOrigin(home.headers);
   if (origin === null) return { origin, bookings: false, lines: [], draft: false };
   // The visitor's manage page exists only in a build with the bookings flag (a 404 without it).
-  const bookings = (await get("/de/termin")).status === 200;
+  const bookings = (await page("/de/termin", [200, 404])).status === 200;
   const lines = [];
-  if (bookings) for (const { page, mark, what } of SITE_LINES) if (!shown((await get(page)).html).includes(mark)) lines.push(what);
+  if (bookings) for (const { page: path, mark, what } of SITE_LINES) if (!shown((await page(path)).html).includes(mark)) lines.push(what);
   let draft = false;
-  for (const page of ["/de/datenschutz", "/de/agb"]) draft ||= /Entwurf: Dieser Text wird|\[vom Anwalt/.test(shown((await get(page)).html));
+  for (const path of ["/de/datenschutz", "/de/agb"]) if (/Entwurf: Dieser Text wird|\[vom Anwalt/.test(shown((await page(path)).html))) draft = true;
   return { origin, bookings, lines, draft };
 }
 
@@ -274,7 +301,7 @@ export function judge({ site, local, expected, database, legal }) {
     return lines;
   }
   const { catalog, state, parity } = database;
-  say("ok", "Real accounts are on, and the project checked is the one the site uses");
+  say("ok", local ? "Real accounts are on, and the site uses a stack on this machine" : "Real accounts are on, and the project checked is the one the site uses");
   say("note", site.bookings ? "Bookings are on" : "Bookings are off (NEXT_PUBLIC_BOOKINGS comes after this check, O.7h)");
 
   const { gaps, replaced, outOfOrder } = judgeMigrations(expected, { ...catalog, jobs: state.jobs, usernames: state.usernames });
@@ -284,8 +311,10 @@ export function judge({ site, local, expected, database, legal }) {
     const parts = `${missing.slice(0, 3).join("; ")}${missing.length > 3 ? `; and ${String(missing.length - 3)} more` : ""}`;
     // Run again over later files, an old one would put its old functions back.
     const late = index === 0 && outOfOrder.length > 0 ? `. Out of order: ${plural(outOfOrder.length, "later file is", "later files are")} there already, so do not run this one now; ask the build team` : "";
-    say("fix", `Migration ${file}: ${parts}${late}`);
+    say("fix", `Migration ${file} (O.7b): ${parts}${late}`);
   }
+  const unseen = gaps.length === 0 ? [] : replaced.filter((file) => file > gaps[0].file);
+  if (unseen.length > 0) say("note", `Whether ${unseen.join(" and ")} was applied cannot be seen, since later files replaced all it made: apply it in its turn, before the later ones`);
 
   const vault = (name) => state.vault.includes(name);
   const unset = ["worker_origin", "worker_secret"].filter((name) => !vault(name));
@@ -293,28 +322,43 @@ export function judge({ site, local, expected, database, legal }) {
   else if (vault("worker_env") && !local) say("fix", "Vault has worker_env, which only the local stack may have: ask Supabase to delete the entry (O.7d)");
   else say("ok", `Vault: ${vault("worker_env") ? "worker_origin, worker_secret and the local worker_env" : "worker_origin and worker_secret, no worker_env"} (names only)`);
 
-  for (const [job, limit, name] of [["bookings", BOOKINGS_JOB_MINUTES, "The bookings job"], ["booking-calendars", CALENDARS_JOB_MINUTES, "The calendars job"]]) {
+  for (const [job, limit, name, unwell] of [
+    ["bookings", BOOKINGS_JOB_MINUTES, "The bookings job", "O.7c: the e-mail settings; the System card says more"],
+    ["booking-calendars", CALENDARS_JOB_MINUTES, "The calendars job", "the System card says more; ask the build team"],
+  ]) {
     const beat = state.heartbeats[job];
     if (beat === undefined || beat.run === null) say("fix", `${name} never ran (O.7d: Vault's secret, the redeploy after O.7c)`);
-    else if (beat.ok === null) say("fix", `${name} runs but never went well (O.7c: the e-mail settings)`);
-    else if (beat.ok > limit) say("fix", `${name} last went well ${minutes(beat.ok)} ago (at most ${String(limit)})`);
+    else if (beat.ok === null) say("fix", `${name} runs but never went well (${unwell})`);
+    else if (beat.ok > limit) say("fix", `${name} last went well ${minutes(beat.ok)} ago (at most ${String(limit)}): ${beat.run > limit ? "nothing wakes it any more (O.7d: Vault's entries, the last deployment)" : `it runs, but not well (${unwell})`}`);
     else say("ok", `${name} went well ${minutes(beat.ok)} ago`);
   }
   const daily = state.heartbeats["bookings-parity"];
-  if (site.bookings && daily !== undefined && daily.run !== null && (daily.ok === null || daily.ok - daily.run > 1)) say("fix", "The daily time zone check found a difference");
+  if (site.bookings && (daily === undefined || daily.run === null)) say("note", "The daily time zone check has not run yet");
+  else if (site.bookings && (daily.ok === null || daily.ok - daily.run > 1)) say("fix", "The daily time zone check found a difference: see the line on time zones; its next run clears this one (O.7f)");
 
   if (state.mfa === true) say("ok", "The team's second step is a must");
   else say("fix", "The team's second step is not a must yet: select public.team_mfa_require(true); (O.7e, docs/TEAM_MFA.md)");
 
   // A missing or older function is a migration's line above; here only who may call it, and who can use it.
-  const open = TEAM_FUNCTIONS.filter((name) => catalog.team[name] !== undefined && (catalog.team[name].anon || catalog.team[name].service_role || !catalog.team[name].authenticated));
-  if (open.length > 0) say("fix", `Only signed-in members may call the team's booking functions, but ${open.join(", ")} ${open.length === 1 ? "has" : "have"} other rights: run 20261225100000_booking_team.sql's grants again`);
-  else if (state.teamRows !== TEAM_ROWS) say("fix", `The roles have ${String(state.teamRows)} of the ${String(TEAM_ROWS)} rows on bookings (role_permissions)`);
-  else if (state.withoutStep === null || state.withoutStep > 0) say("fix", `${state.withoutStep === null ? "The team's second step is missing" : `${plural(state.withoutStep, "member", "members")} who may handle bookings ${state.withoutStep === 1 ? "has" : "have"} no second step`}: they can neither cancel nor see a contact (O.7e, docs/TEAM_MFA.md)`);
-  else say("ok", "The team can handle bookings: the functions are for signed-in members only, and everyone who may use them has the second step");
+  const there = TEAM_FUNCTIONS.filter((name) => catalog.team[name] !== undefined);
+  const others = there.flatMap((name) => {
+    const { anon, service_role: server, authenticated } = catalog.team[name];
+    const open = [...(anon ? ["anon"] : []), ...(server ? ["service_role"] : [])];
+    return [...(open.length > 0 ? [`${name} is open to ${open.join(" and ")}`] : []), ...(authenticated ? [] : [`${name} is closed to authenticated`])];
+  });
+  const lost = TEAM_ROWS.filter((row) => !state.teamRows.includes(row));
+  const extra = state.teamRows.filter((row) => !TEAM_ROWS.includes(row));
+  const rows = [...(lost.length > 0 ? [`missing ${lost.join(", ")}`] : []), ...(extra.length > 0 ? [`not wanted: ${extra.join(", ")}`] : [])].join("; ");
+  if (others.length > 0) say("fix", `Only signed-in members may call the team's booking functions, but ${others.join(", ")}: run the grants of 20261225100000_booking_team.sql again (O.7b)`);
+  if (there.length < TEAM_FUNCTIONS.length) say("note", `Who may call the team's booking functions was not judged: ${String(TEAM_FUNCTIONS.length - there.length)} of the ${String(TEAM_FUNCTIONS.length)} are missing`);
+  if (rows !== "") say("fix", `The roles' rights on bookings (role_permissions) are not those of 20261225100000_booking_team.sql: ${rows}. ${lost.length === 0 ? "Delete what is not wanted" : `Run its insert again${extra.length > 0 ? " and delete what is not wanted" : ""}`} (O.7b)`);
+  if (state.members === null) say("note", "Who on the team can handle bookings was not judged: the second step's migration is missing");
+  else if (!(state.members > 0)) say("fix", "Nobody on the team may handle bookings: a first owner (docs/SUPABASE_SETUP.md, step 5) with the second step (O.7e)");
+  else if (state.withoutStep !== 0) say("fix", `${plural(state.withoutStep, "member", "members")} who may handle bookings ${state.withoutStep === 1 ? "has" : "have"} no second step: they can neither cancel nor see a contact (O.7e, docs/TEAM_MFA.md)`);
+  if (others.length === 0 && there.length === TEAM_FUNCTIONS.length && rows === "" && state.members > 0 && state.withoutStep === 0) say("ok", `The team can handle bookings: the functions are for signed-in members only, and ${state.members === 1 ? "the one who may use them has" : `all ${String(state.members)} who may use them have`} the second step`);
 
-  if (parity.failures.length === 0) say("ok", `Time zones: ${String(parity.zones)} agree for ${String(PARITY_DAYS)} days (Node's tzdata ${process.versions.tz ?? "?"}, Postgres ${state.postgres})`);
-  else say("fix", `Time zones: ${plural(parity.failures.length, "zone differs", "zones differ")}: ${parity.failures.slice(0, 5).join("; ")}`);
+  if (parity.zones > 0 && parity.failures.length === 0) say("ok", `Time zones: ${String(parity.zones)} agree for ${String(PARITY_DAYS)} days (Node's tzdata ${process.versions.tz ?? "?"}, Postgres ${state.postgres})`);
+  else say("fix", `Time zones: ${plural(parity.failures.length, "zone differs", "zones differ")}: ${parity.failures.slice(0, 5).join("; ")}. Ask the build team (O.7f)`);
 
   if (site.bookings && site.lines.length > 0) say("fix", `Bookings are on, but the site does not say so (${site.lines.join(", ")}): redeploy without the build cache`);
   else if (site.bookings) say("ok", "The site's booking lines are there");
@@ -353,7 +397,8 @@ export function readArguments(argv) {
     if (looksSecret(arg)) throw new Unchecked("a key never goes on the command line: type it into SUPABASE_ACCESS_TOKEN as docs/SUPABASE_SETUP.md shows");
     if (arg === "--local") local = true;
     else if (arg.startsWith("--site=")) site = arg.slice("--site=".length);
-    else throw new Unchecked(`unknown argument ${arg.split("=")[0]}; use --site=https://<the live site>, or --local`);
+    // Repeated only when it is a flag: anything else could be what was meant for the key.
+    else throw new Unchecked(`unknown argument${/^--[a-z][a-z-]*(=|$)/.test(arg) ? ` ${arg.split("=")[0]}` : ""}; use --site=https://<the live site>, or --local`);
   }
   site ??= local ? "http://localhost:3100" : null;
   if (site === null) throw new Unchecked("say which site: --site=https://<the live site>");
@@ -383,9 +428,12 @@ function hosted(ref, token, request = fetch) {
     if (response.status === 429) throw new Unchecked("Supabase asks for a pause (429): try again in a minute");
     // The body of an error may repeat what was sent: only its status is said.
     if (!response.ok) throw new Unchecked(`Supabase answered ${String(response.status)} to a read`);
-    const rows = await response.json();
-    if (!Array.isArray(rows) || rows.length !== 1) throw new Unchecked("Supabase's answer had another shape than one row");
-    return rows[0].facts;
+    const rows = await response.json().catch(() => {
+      throw new Unchecked("Supabase's answer could not be read");
+    });
+    const facts = Array.isArray(rows) && rows.length === 1 ? rows[0]?.facts : undefined;
+    if (typeof facts !== "object" || facts === null) throw new Unchecked("Supabase's answer had another shape than one row of facts");
+    return facts;
   };
 }
 
@@ -404,6 +452,7 @@ const localDatabase = (url) => (sql) => {
 async function readDatabase(query, fromMs, offered) {
   const catalog = await query(CATALOG_SQL);
   const state = await query(stateSql(catalog));
+  if (state.hidden.length > 0) throw new Unchecked(`this database user does not see every row of ${state.hidden.join(", ")}, so nothing was judged`);
   const zones = [...new Set([...offered, ...state.zones])].sort();
   const failures = [];
   for (let index = 0; index < zones.length; index += PARITY_ZONES) {
@@ -414,10 +463,18 @@ async function readDatabase(query, fromMs, offered) {
 }
 
 const siteReader = (site) => async (page) => {
-  const response = await fetch(`${site}${page}`, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => {
-    throw new Unchecked(`${site} did not answer`);
-  });
-  return { status: response.status, headers: response.headers, html: await response.text() };
+  try {
+    const response = await fetch(`${site}${page}`, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) });
+    return { status: response.status, headers: response.headers, html: await response.text() };
+  } catch {
+    throw new Unchecked(`${site} did not answer for ${page}`);
+  }
+};
+
+/** What an error nobody foresaw is called: its kind and where in these scripts, never its text, which may hold an address or a key. */
+const unexpected = (error) => {
+  const at = error instanceof Error ? /check-[\w-]+\.mjs:\d+/.exec(error.stack ?? "")?.[0] : undefined;
+  return `something unexpected went wrong (${error instanceof Error ? error.name : "error"}${at === undefined ? "" : `, ${at}`})`;
 };
 
 /** The whole check: prints its lines and answers the exit code. `ports` stand in for the network and the database in tests. */
@@ -425,6 +482,8 @@ export async function run(argv, env, ports = {}) {
   const print = ports.print ?? ((line) => console.log(line));
   try {
     const { local, site: address } = readArguments(argv);
+    const migrations = ports.migrations ?? migrationFiles();
+    if (migrations.length === 0) throw new Unchecked("this checkout has no migrations (supabase/migrations)");
     const now = ports.now ?? Date.now();
     print(`Linkyo's bookings before launch: ${address}, ${new Date(now).toISOString().slice(0, 16).replace("T", " ")} UTC. It only reads.`);
     const site = await readSite(ports.get ?? siteReader(address));
@@ -438,15 +497,15 @@ export async function run(argv, env, ports = {}) {
       const midnight = Math.floor(now / (24 * HOUR_MS)) * 24 * HOUR_MS;
       database = await readDatabase(query, midnight, ports.zones ?? [...offeredZones(), ...aliasTargets(), "Europe/Berlin"]);
     }
-    const lines = judge({ site, local, expected: expectedSchema(ports.migrations ?? migrationFiles()), database, legal: (ports.legal ?? legalSupply)() });
+    const lines = judge({ site, local, expected: expectedSchema(migrations), database, legal: (ports.legal ?? legalSupply)() });
     const label = { ok: "ok     ", fix: "FIX    ", owner: "OWNER  ", note: "       " };
     for (const line of lines) print(redact(`${label[line.level]} ${line.text}`));
     const { code, text } = verdict(lines);
     print(text);
     return code;
   } catch (error) {
-    if (!(error instanceof Unchecked)) throw error;
-    print(`not checked: ${redact(error.message)}`);
+    // Never exit 1 here: "not ready" is a judgement, and there was none.
+    print(`not checked: ${error instanceof Unchecked ? redact(error.message) : unexpected(error)}`);
     return EXIT.unchecked;
   }
 }
