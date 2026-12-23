@@ -141,8 +141,13 @@ test.describe("help", () => {
     await expect(article).toHaveAttribute("open", "");
     await expect(article.getByRole("heading", { level: 4 }).first()).toHaveText(de.marketing.faq.items.free.q);
     await expect(article).toContainText("€");
+    // As the app's document-start script marks the page (e2e/app-mode-app.spec.ts): the root may not be there yet.
     await page.addInitScript(() => {
-      document.documentElement.dataset.app = "ios";
+      new MutationObserver((_, observer) => {
+        if (!document.querySelector("html")) return;
+        document.documentElement.dataset.app = "ios";
+        observer.disconnect();
+      }).observe(document, { childList: true });
     });
     await page.goto("/de/hilfe");
     await expect(page.locator('[data-help-article="kosten"]')).toBeHidden();
@@ -199,9 +204,16 @@ test("/changelog: dated entries, newest first", async ({ page }) => {
   await expect(page.locator("[data-changelog] time").first()).toHaveText("3. Dezember 2026");
 });
 
-test("search engines find the site pages in every language", async ({ request }) => {
+test("search engines find the site pages in every language, each under its own address; the page under review waits", async ({ request }) => {
   const sitemap = await (await request.get("/sitemap.xml")).text();
-  for (const locale of LOCALES) for (const { path } of PAGES) expect(sitemap).toContain(`/${locale}${path}</loc>`);
+  for (const locale of LOCALES) {
+    for (const { key, path } of PAGES) {
+      const listed = `/${locale}${sitePath(locale, path)}</loc>`;
+      // /sicherheit shows the lawyer's marks: out of the search engines until they are gone (`UNDER_REVIEW`, lib/seo.ts).
+      if (key === "security") expect(sitemap).not.toContain(listed);
+      else expect(sitemap).toContain(listed);
+    }
+  }
   // The page service only where it can be booked.
   expect(sitemap).not.toContain("/service</loc>");
 });
