@@ -362,11 +362,11 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
     const element = root.current;
     if (!element) return;
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) {
-          setNear(true);
-          observer.disconnect();
-        }
+      (entries) => {
+        // While the page is busy waking up, one call can carry two entries: "not yet" and, after a scroll, "here". Any counts.
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        setNear(true);
       },
       // One screen ahead.
       { rootMargin: "100% 0%" },
@@ -627,8 +627,9 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
     if (!element || ai) return;
     let timer = 0;
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
+      (entries) => {
+        // Any entry of the call, as above: the browser says nothing more once the playground is in view.
+        if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
         // A moment to arrive (and for anyone who came here to type to start typing), then it plays.
         timer = window.setTimeout(() => {
@@ -655,6 +656,23 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
     controller.current?.abort();
     setSample(false);
   };
+
+  // A visitor can be faster than the page's scripts. What they typed before React was awake stands in the fields, but React
+  // never heard it and would empty them on its next render; a field already in use would have the demo type into it. Both
+  // count as taking over, as if it happened now. The persona's words, whole or half typed, are never the visitor's in a
+  // field nobody is in: a browser may put them back after a reload.
+  useEffect(() => {
+    const focused = document.activeElement;
+    const theirs = (field: HTMLInputElement | null, persona: string) => field !== null && field.value !== "" && (field === focused || !persona.startsWith(field.value));
+    const ownTyped = { name: theirs(nameTarget.current, PERSONA.name), tagline: theirs(taglineTarget.current, personaTagline) };
+    const inUse = root.current?.contains(focused) && !focused?.closest("[data-demo-button]");
+    if (!ownTyped.name && !ownTyped.tagline && !inUse) return;
+    interacted.current = true;
+    setSample(false);
+    if (ownTyped.name) setName(nameTarget.current?.value ?? "");
+    if (ownTyped.tagline) setTagline(taglineTarget.current?.value ?? "");
+    setOwn(ownTyped);
+  }, [personaTagline]);
 
   const showTab = (index: number, focus = false) => {
     const next = tabList[(index + tabList.length) % tabList.length];

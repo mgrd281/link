@@ -562,6 +562,70 @@ test("on phones a visitor first learns what Linkyo is and sees pages, then meets
   await context.close();
 });
 
+test("try it: the demo starts although a busy page reports \"not yet\" and \"here\" in one call", async ({ page }) => {
+  // While scripts are still working, Chromium hands an observer two entries at once: taken before the scroll, and after it.
+  // Here every observer of the playground is made to wait for the second one, so this happens on every run.
+  await page.addInitScript(() => {
+    const Native = window.IntersectionObserver;
+    window.IntersectionObserver = class extends Native {
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        const held: IntersectionObserverEntry[] = [];
+        super((entries, observer) => {
+          held.push(...entries);
+          const waits = entries.some(({ target, isIntersecting }) => !isIntersecting && target.querySelector("#try [role=tablist]"));
+          if (waits) document.documentElement.dataset.waiting = String(Number(document.documentElement.dataset.waiting ?? 0) + 1);
+          else callback(held.splice(0), observer);
+        }, options);
+      }
+    };
+  });
+  await page.goto("/en");
+  // Both observers have looked: the one that loads the phone and the one that starts the demo.
+  await expect(page.locator("html")).toHaveAttribute("data-waiting", "2");
+  const playground = page.locator("#try");
+  await playground.evaluate((element) => {
+    element.scrollIntoView({ block: "center", behavior: "instant" });
+  });
+  await expect(playground.getByRole("button", { name: "Stop demo" })).toBeVisible();
+  await expect(playground.locator("[data-try-preview]")).toBeVisible();
+});
+
+test("try it: what a visitor does before the page's scripts arrive counts: a typed name stays, a field in use is theirs", async ({ page }) => {
+  let arrive: () => void = () => undefined;
+  let scripts = Promise.resolve();
+  await page.route("**/_next/static/**/*.js*", async (route) => {
+    await scripts;
+    await route.continue();
+  });
+  const playground = page.locator("#try");
+  const name = playground.getByLabel("Your name", { exact: true });
+  const open = async () => {
+    scripts = new Promise((resolve) => (arrive = resolve));
+    await page.goto("/en", { waitUntil: "commit" });
+    await playground.evaluate((element) => {
+      element.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    await name.click();
+  };
+  const preview = playground.locator("[data-try-preview]");
+
+  await open();
+  await page.keyboard.type("Lea Hartmann");
+  arrive();
+  await expect(preview.getByRole("heading", { level: 1, includeHidden: true })).toHaveText("Lea Hartmann", { timeout: 15_000 });
+  await expect(name).toHaveValue("Lea Hartmann");
+  await expect(playground.getByRole("link", { name: "Keep this page" })).toHaveAttribute("href", /name=lea-hartmann&display=Lea\+Hartmann/);
+
+  // Only tapped, nothing typed yet: the demo does not type into it.
+  await open();
+  arrive();
+  await expect(preview).toBeVisible({ timeout: 15_000 });
+  await expect(playground.getByRole("button", { name: "Watch", exact: true })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(playground.getByRole("button", { name: "Stop demo" })).toHaveCount(0);
+  await expect(name).toHaveValue("");
+});
+
 test("on phones the page sits above its controls; keeping it carries the visitor's own name, photo, look and links into the welcome flow", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
