@@ -174,6 +174,23 @@ for (const row of BOOKINGS_ABSENT) {
   });
 }
 
+// ADR 0128 (H3.1): failure reports exist only with NEXT_PUBLIC_ERROR_REPORTS. With the switch the route answers 204, and
+// the privacy policy has its section on them; the System card and the second step need no row (401 and the gate are the
+// same in both shapes).
+test("no failure reports: POST /api/client-error", async ({ request, baseURL }) => {
+  const report = { k: "screen", n: "TypeError", m: "x is not a function", s: "", p: "/app", l: "de" };
+  const response = await request.post("/api/client-error", { headers: { origin: baseURL ?? "" }, data: report, maxRedirects: 0 });
+  expect(response.status(), "failure reports need NEXT_PUBLIC_ERROR_REPORTS").toBe(404);
+  expect(await response.text(), "no body").toBe("");
+});
+
+test("no failure reports: /de/datenschutz has no section on them", async ({ page }) => {
+  const response = await page.goto("/de/datenschutz");
+  expect(response?.status()).toBe(200);
+  await expect(page.locator("main h1")).toBeVisible();
+  await expect(page.locator("#fehlerberichte"), "the section belongs to NEXT_PUBLIC_ERROR_REPORTS").toHaveCount(0);
+});
+
 // Plans B5 and B7: the jobs pg_cron's worker_call posts to, the bookings' and the calendars', are absent without the flag,
 // even for a caller with the server's own maintenance secret (the shape sets one, as production has after O.7, so the 404
 // is the flag's; with the flag each route answers 202, so these rows fail in check-production-shape-forced.mjs as they

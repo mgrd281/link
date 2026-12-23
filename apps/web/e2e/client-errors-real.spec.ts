@@ -6,7 +6,7 @@ import en from "../src/messages/en.json" with { type: "json" };
 
 import { seedBookingAccount } from "./bookings";
 import { breakLegalScreen, CRASH_ROUTE, crashWord, failTwice, scrubbedMessage, staysSilent, watchReports } from "./client-errors";
-import { axe } from "./matrix";
+import { applyCell, axe, capture, matrix } from "./matrix";
 import { createRealAccount, createTeamMember, expect, realEnabled, seedPage, service, signIn, signInTeam, test, uniqueName, type RealAccount } from "./real";
 
 /**
@@ -136,9 +136,11 @@ test("an owner sees the failure on the Overview, an admin does not @real", async
   await expect(panel).toHaveCount(0);
 
   const owner = await createTeamMember("crash-owner", "owner");
-  for (const locale of ["de", "en", "ar"] as const) {
-    const said = WORDS[locale].admin.clientErrors;
-    await signInTeam(page, owner, `/${locale}/admin`);
+  for (const cell of matrix({ widths: [390, 1440], schemes: ["light"], motions: ["reduce"] })) {
+    const said = WORDS[cell.locale].admin.clientErrors;
+    const where = `${cell.locale} ${String(cell.width)}`;
+    await applyCell(page, cell);
+    await signInTeam(page, owner, `/${cell.locale}/admin`);
     const row = panel.getByRole("listitem").filter({ hasText: word });
     await expect(row).toContainText(said.kind.screen);
     await expect(row).toContainText(CRASH_ROUTE);
@@ -147,7 +149,9 @@ test("an owner sees the failure on the Overview, an admin does not @real", async
     await details.press("Enter");
     await expect(details).toHaveAttribute("aria-expanded", "true");
     await expect(row.getByRole("region", { name: said.details })).toContainText(".js:");
-    expect(await axe(page, "section[aria-labelledby=client-errors-title]"), locale).toEqual([]);
+    expect(await axe(page, "section[aria-labelledby=client-errors-title]"), where).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), where).toBeLessThanOrEqual(1);
+    await capture(page, "h", "client-errors", cell, { of: panel });
   }
 });
 
