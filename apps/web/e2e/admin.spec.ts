@@ -487,6 +487,8 @@ test.describe("referrals", () => {
 
     // Three invites give the review, not Pro for life: no badge in the customers list.
     await go(page, "Customers");
+    // The activity screen it comes from has a search of its own.
+    await expect(page.getByRole("heading", { level: 1, name: "Customers" })).toBeVisible();
     await page.getByLabel("Search").fill(creator.name);
     await expect(page.locator("main a[href*='/admin/customers/']").locator("visible=true")).toHaveCount(1);
     await expect(page.locator("main").getByText("Pro for life", { exact: true })).toHaveCount(0);
