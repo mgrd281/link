@@ -114,7 +114,7 @@ export function TemplatePicker({
 
   // One line about the chosen look (the cards only have room for a few words).
   const chosenLine = (
-    <p aria-live="polite" className="text-small text-fg-secondary">
+    <p aria-live="polite" className={cn("text-small text-fg-secondary", capped && "min-w-0 flex-1")}>
       {value ? (
         <>
           <span className="font-semibold text-fg">{creatorTokens.templates[value].label}</span> · {tTemplates(`${value}.description`)}
@@ -191,7 +191,8 @@ export function TemplatePicker({
         </div>
       </div>
       {capped ? (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        // The line wraps in its own column, so the button stays where it is whatever look is picked.
+        <div className="flex items-center gap-4">
           {chosenLine}
           {foldable(ids.length) ? (
             // The words stay; `aria-expanded` and the arrow say whether every look shows. Folding puts the choice first again.
@@ -200,7 +201,7 @@ export function TemplatePicker({
               size="sm"
               aria-expanded={open}
               aria-controls={gridId}
-              className="max-lg:hidden"
+              className="shrink-0 max-lg:hidden"
               onClick={() => {
                 if (open) setLead(value);
                 setOpen(!open);
