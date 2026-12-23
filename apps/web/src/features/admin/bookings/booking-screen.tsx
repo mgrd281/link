@@ -16,7 +16,7 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 import { dayIn, formatterIn } from "@/lib/time/zoned";
 
 import { bdi, isolate, ltr } from "../bidi";
-import { useCustomers } from "../customers/data";
+import { useKnownCustomer } from "../customers/queries";
 import { DemoNote } from "../customers/ui";
 import { WRAPS } from "../fits";
 import { STEP_UP_CANCELLED } from "../mfa/step-up";
@@ -81,8 +81,8 @@ function BookingFacts({ record, id }: { record: BookingRecord; id: string }) {
   const t = useBookingWords();
   const tPlace = useTranslations("booking.block.places");
   const times = useTimes(record);
-  const { customers } = useCustomers();
   const { creator } = record;
+  const { customer } = useKnownCustomer(creator.id);
   const kind = record.placeKind === null ? null : tPlace(record.placeKind);
   // A place the creator never named has its kind's word for a name.
   const place = record.placeLabel === kind ? null : record.placeLabel;
@@ -123,7 +123,7 @@ function BookingFacts({ record, id }: { record: BookingRecord; id: string }) {
             key: "page",
             label: t("record.page"),
             // An account the member cannot open (deleted meanwhile) is a plain name.
-            value: customers.some((customer) => customer.id === creator.id) ? (
+            value: customer ? (
               <Link
                 href={`/admin/customers/${creator.id}`}
                 className="-my-3 inline-flex min-h-touch-target items-center rounded-sm font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring"

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
- * The console's two stores against a stand-in for the browser's client: which database functions they call with and
- * without the second step (H2.1), and that an older answer never covers a newer one.
+ * The console's stores against a stand-in for the browser's client: which database functions they call with and without
+ * the second step (H2.1) and with and without the console's own reads (H2.4), and that an older answer never covers a
+ * newer one. The list of every customer is the way of a database without those reads: `fresh()` stands on one.
  */
 
 interface Answer { data: unknown; error: { code?: string; message: string } | null }
@@ -49,10 +50,12 @@ const offline: Answer = { data: null, error: { code: "", message: "TypeError: Fa
 const refused: Answer = { data: null, error: { code: "42501", message: "linkyo:forbidden" } };
 const MILA = { id: "c1", username: "mila", usage: { views30: 0, clicks30: 0 } };
 
-/** The stores of a page just loaded. */
-async function fresh() {
+/** The stores of a page just loaded; `list` false: the database answers the console's own questions. */
+async function fresh(list = true) {
   vi.resetModules();
-  return { ...(await import("./live")), ...(await import("./live-customers")) };
+  const stores = { ...(await import("./live")), ...(await import("./live-customers")), ...(await import("./customers/questions")) };
+  if (list) stores.listMode.on();
+  return stores;
 }
 
 beforeEach(() => {
@@ -424,5 +427,53 @@ describe("signing out", () => {
     answer(fine(me()));
     await Promise.race([read, new Promise((resolve) => setTimeout(resolve, 20))]);
     expect(live.liveTeam()).toEqual({ status: "loading" });
+  });
+});
+
+describe("a database that answers the console's own questions", () => {
+  const FULL = { admin_me: fine(me()), admin_team: fine(OLD_TEAM), admin_customers: fine([MILA]) };
+
+  it("is never asked for everybody: not at the start, not by hand, not after an action", async () => {
+    db.answer = answers(FULL);
+    const live = await fresh(false);
+    expect(await live.refreshLive()).toBe(true);
+    expect([...db.calls].sort()).toEqual(["admin_me", "admin_team"]);
+    expect(live.liveCustomers()).toMatchObject({ ready: false, failed: false });
+  });
+
+  it("is asked again after an action for what somebody looks at", async () => {
+    db.answer = answers(FULL);
+    const live = await fresh(false);
+    let answer = 1;
+    const numbers = live.liveQuestions((_question: { page: number }) => Promise.resolve(answer));
+    const stop = numbers.subscribe({ page: 1 }, () => undefined);
+    await vi.waitFor(() => expect(numbers.get({ page: 1 }).value).toBe(1));
+    answer = 2;
+    await live.refreshLive();
+    expect(numbers.get({ page: 1 })).toEqual({ value: 2, failed: false });
+    stop();
+  });
+
+  it("is forgotten with the session, what somebody looks at too", async () => {
+    db.answer = answers(FULL);
+    const live = await fresh(false);
+    await live.refreshLive();
+    const people = live.liveQuestions((_question: { page: number }) => Promise.resolve("Mila"));
+    const stop = people.subscribe({ page: 1 }, () => undefined);
+    await vi.waitFor(() => expect(people.get({ page: 1 }).value).toBe("Mila"));
+    session.status = "signedOut";
+    for (const listener of session.listeners) listener();
+    expect(people.get({ page: 1 })).toEqual({ value: null, failed: false });
+    stop();
+  });
+
+  it("that turns out to be an old one is asked for everybody from then on", async () => {
+    db.answer = answers({ ...FULL, admin_overview: { data: null, error: { code: "PGRST202", message: "Could not find the function public.admin_overview" } } });
+    const live = await fresh(false);
+    await expect(live.askConsole("admin_overview", {})).rejects.toThrow("missing");
+    db.calls = [];
+    await live.refreshLive();
+    expect([...db.calls].sort()).toEqual(ALL);
+    expect(live.liveCustomers()).toMatchObject({ ready: true, customers: [{ username: "mila" }] });
   });
 });

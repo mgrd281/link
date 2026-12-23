@@ -8,6 +8,7 @@ import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
 import type { ActivityState } from "./activity/use-activity";
+import { figuresOf } from "./customers/figures";
 import type { Customer } from "./customers/model";
 import type * as QueuesModule from "./queues";
 import { ROLE_PERMISSIONS, type ActivityEvent, type Permission, type Role } from "./types";
@@ -27,6 +28,8 @@ interface World {
   role: Role;
   clock: number | null;
   customers: { ready: boolean; failed: boolean; now: number; customers: Customer[]; withheld: boolean; viewsMeasured: boolean; viewsFailed: boolean };
+  /** What the next range asked brings, once these figures were drawn. */
+  after: World["customers"] | null;
   queues: QueuesModule.Queues;
   log: ActivityState;
   published: "loading" | "ready" | "error";
@@ -80,7 +83,14 @@ vi.mock("./session", () => ({
     can: (permission: Permission) => ROLE_PERMISSIONS[world.role].includes(permission),
   }),
 }));
-vi.mock("./customers/data", () => ({ useCustomers: () => ({ ...world.customers, blockedIps: [], withheld: () => world.customers.withheld }) }));
+// The answer of the console's own question, counted here from the customers of the case.
+vi.mock("./customers/queries", () => ({
+  useFigures: ({ range, months }: { range: number; months: number }) => {
+    const { customers, withheld, ...state } = world.customers;
+    if (world.after) world.customers = world.after;
+    return { ...state, busy: false, value: state.ready ? figuresOf(customers, [], NOW, range, months) : null, withheld: () => withheld };
+  },
+}));
 vi.mock("./queues", async (importOriginal) => ({ ...(await importOriginal<typeof QueuesModule>()), useQueues: () => world.queues }));
 vi.mock("./activity/use-activity", () => ({ useActivity: () => ({ ...world.log, loadMore: () => undefined, reload: () => undefined }) }));
 vi.mock("./data", () => ({
@@ -127,6 +137,7 @@ beforeEach(() => {
     role: "owner",
     clock: NOW,
     customers: read(),
+    after: null,
     queues: none(),
     log: { status: "ready", events: [], more: "none", partial: null },
     published: "ready",
@@ -134,6 +145,8 @@ beforeEach(() => {
 });
 
 const FILES = { de, en, ar } as const;
+/** The buttons for 7, 30 and 90 days. */
+const ranges = (page: string) => page.includes(`aria-label="${de.admin.overview.range}"`);
 type Lang = keyof typeof FILES;
 
 /** Whether money is shown is a constant of the build: the screen is loaded anew for each kind of build. */
@@ -206,6 +219,16 @@ describe("the customers could not be read", () => {
     expect(count(page, "data-load-failed")).toBe(1);
     expect(text(page)).toContain(de.admin.customers.stale);
     expect(rows(page)).toEqual(["Kunden nicht geladen – > /admin/customers"]);
+  });
+
+  it("leaves the way back to the other ranges once there were figures, never after a first failure", async () => {
+    expect(ranges(await html())).toBe(false);
+    world.customers = read();
+    world.after = unread(true);
+    const page = await html();
+    expect(ranges(page)).toBe(true);
+    expect(count(page, "data-load-failed")).toBe(1);
+    expect(page).not.toMatch(/ data-kpis[ =>]/);
   });
 
   it.each(["en", "ar"] as const)("reads in %s", async (lang) => {
@@ -297,6 +320,19 @@ describe("what needs a look", () => {
     expect(panel(page, "attention-title")).toBe("");
     expect(panel(page, "signups-title")).toContain("lg:col-span-3");
     expect(panel(page, "newest-title")).toBe("");
+  });
+
+  it("shows an owner who looks on as an editor what an editor is shown, though the whole answer is there", async () => {
+    world.payments = true;
+    world.customers = read({ customers: [customer(), onTrial(), customer({ id: "cus_3", name: "Ida Wolf", status: "suspended" })], viewsMeasured: true });
+    expect(panel(await html(), "newest-title")).toContain("/admin/customers/cus_1");
+    world.role = "editor";
+    world.queues = { orders: OFF, contracts: OFF, referrals: OFF, reports: OFF };
+    const page = await html();
+    expect(page).toMatch(/ data-kpis[ =>]/);
+    expect(text(page)).not.toMatch(/€|Umsatz|MRR|Zahlende|Lina|Ole/);
+    for (const gone of ["attention-title", "mrr-title", "newest-title"]) expect(panel(page, gone), gone).toBe("");
+    expect(page).not.toContain("/admin/customers/");
   });
 
   it("holds the queues of a role whose figures the database keeps back, and no row for the customers", async () => {
