@@ -278,6 +278,29 @@ test.describe("team console on the hosted database", () => {
     expect(calls.filter((name) => name.startsWith("admin_booking"))).toEqual([]);
   });
 
+  test("the newest customers keep their names on one line beside a plan and a failed payment", async ({ page, context, baseURL }) => {
+    const who = await member("de");
+    await signIn(context, baseURL, who);
+    const paying = customer("Real Konto-Prüfung", `real-${randomUUID().slice(0, 6)}@example.com`, true);
+    await hostedDatabase(page, who, "owner", [{ ...paying, subscription: { ...paying.subscription, status: "past_due" } }]);
+    for (const width of [320, 390, 440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/de/admin");
+      const row = page.getByRole("region", { name: de.admin.overview.newest }).getByRole("link", { name: paying.name });
+      await expect(row).toContainText(de.admin.customers.subscription.past_due);
+      const lines = await row.locator("bdi").first().evaluate((name) => {
+        const range = document.createRange();
+        range.selectNodeContents(name);
+        const words = range.getBoundingClientRect();
+        let cut = false;
+        for (let box: Element | null = name; box && box.tagName !== "A"; box = box.parentElement)
+          if (getComputedStyle(box).overflowX !== "visible" && box.getBoundingClientRect().right < words.right - 1) cut = true;
+        return { lines: range.getClientRects().length, cut };
+      });
+      expect(lines, `${String(width)} px`).toEqual({ lines: 1, cut: false });
+    }
+  });
+
   test("Arabic: Latin names and numbers in the console are isolated", async ({ page, context, baseURL }) => {
     const who = await member("ar");
     await signIn(context, baseURL, who);

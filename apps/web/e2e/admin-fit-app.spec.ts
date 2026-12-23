@@ -15,7 +15,8 @@ const TEAM_CODE = "linkyo-team-4827";
 const t = de.admin;
 
 async function owner(page: Page) {
-  const name = `fit-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  // Thirty letters without a break, the longest username: the hardest name for every list it stands in.
+  const name = `fit-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`.padEnd(30, "x");
   await page.goto(`/de/signup?name=${name}`);
   await page.waitForLoadState("networkidle");
   await page.locator("#signup-email").fill(`${name}@example.com`);

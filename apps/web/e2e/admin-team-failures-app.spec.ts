@@ -135,6 +135,8 @@ test.describe("the team's screens when an answer does not come", () => {
       await again(page).click();
       await expect(again(page)).toBeFocused();
       await expect(failed(page)).toBeVisible();
+      // That read is over: its last question would take the new answer, and the button with it.
+      await expect(again(page)).not.toHaveAttribute("aria-busy", "true");
 
       team = null;
       await again(page).click();
