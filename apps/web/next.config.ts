@@ -134,6 +134,9 @@ const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   transpilePackages: ["@linkyo/ui", "@linkyo/tokens", "@linkyo/blocks"],
+  // The browser formats Linkyo's messages with a small formatter of our own (i18n/format-message-browser.ts, ADR 0137):
+  // next-intl's is 12 KB gzip on every page. The server keeps the original; a test holds both to the same words.
+  turbopack: { resolveAlias: { "use-intl/format-message": { browser: "./src/i18n/format-message-browser.ts" } } },
   images: {
     formats: ["image/avif", "image/webp"],
     // A picture opened from its link shows in the browser instead of downloading (a project picture
