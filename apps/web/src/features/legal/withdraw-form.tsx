@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { useAccount } from "@/features/account/store";
 import { clockTime, shortDate, type EmailLocale } from "@/features/email/templates/render";
+import { useEarlyInput } from "@/lib/early-input";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
@@ -43,6 +44,7 @@ export function WithdrawForm() {
   const tPackage = useTranslations("orders.package");
   const locale = useLocale() as EmailLocale;
   const snapshot = useAccount();
+  const early = useEarlyInput();
   const [step, setStep] = useState<"form" | "review" | "done">("form");
   const [name, setName] = useState("");
   const [contract, setContract] = useState("");
@@ -158,8 +160,9 @@ export function WithdrawForm() {
   }
 
   return (
-    <form noValidate onSubmit={next} className="grid gap-5">
+    <form method="dialog" noValidate onSubmit={next} className="grid gap-5">
       <TextField
+        ref={early(setName)}
         id="withdraw-name"
         label={t("withdraw.name")}
         value={name}
@@ -190,6 +193,7 @@ export function WithdrawForm() {
         </div>
       ) : (
         <TextField
+          ref={early(setContract)}
           id={contractId}
           label={t("withdraw.contract")}
           hint={t("withdraw.contractHint")}
@@ -202,6 +206,7 @@ export function WithdrawForm() {
         />
       )}
       <TextField
+        ref={early(setEmail)}
         id="withdraw-email"
         type="email"
         label={t("withdraw.email")}
