@@ -3,7 +3,7 @@ import { isValidElement } from "react";
 /**
  * Linkyo's message formatter for the browser (ADR 0137). next.config.ts puts it in the place of next-intl's
  * (`use-intl/format-message`) in browser code only: that one brings a whole parser and formatter for ICU messages,
- * 12 KB gzip on every page with words in the browser. The server, the e-mails and the tests keep the original.
+ * 10 KB gzip on every page with words in the browser. The server, the e-mails and the tests keep the original.
  *
  * It reads what Linkyo's catalogue uses, nested as deep as you like:
  * - text and `{name}`;
