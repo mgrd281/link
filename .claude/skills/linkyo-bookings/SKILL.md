@@ -436,7 +436,9 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
 - **Route:** `POST /api/admin/bookings` (`features/admin/bookings/{contract,server}.ts`); after the answer it sends the
   rows named by the function, and a failure there is one log line, never a failed answer. A resend while the e-mail
   before is still on its way answers 200, sends nothing more and does not count against the 3 a day.
-- **Console:** `features/admin/bookings/**`; the skill `linkyo-team-console` has the place.
+- **Console:** `features/admin/bookings/**`; the skill `linkyo-team-console` has the place. Whether a page takes bookings
+  is `intakeOf()` (`types.ts`): switched on is not enough, a stopped account takes none. A booking's screen is on the
+  creator's clock and names it where the member's differs; the lists of the place are on the member's.
 - **Reports:** the pseudo-target `profile.bookings` (`BOOKINGS_TARGET` in `features/moderation/types.ts`); a report counts
   as one about bookings when its address ends in `/termin` (`isBookingReport`), with or without `https://`.
 - **End to end:** `e2e/admin-bookings-app.spec.ts` (the demo, with bookings on; without them B16 says that nothing shows),

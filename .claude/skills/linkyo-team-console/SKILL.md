@@ -91,7 +91,14 @@ without name, e-mail, city and notes).
   read first, then say what stands (`features/admin/bookings/actions.ts`; R14 in `e2e/bookings-admin-real-app.spec.ts`
   cuts the answer off and counts the calls).
 - **A stop comes before the code.** Suspending, hiding or taking offline never waits for a fresh code; what follows it
-  (`useCancelFuture()`, `features/admin/bookings/cancel-future.tsx`) asks, and says when the bookings still stand.
+  (`useCancelFuture()`, `features/admin/bookings/cancel-future.tsx`) asks, and says when the bookings still stand. While
+  it runs a toast with `lasting: true` says so; the caller takes it back for the result.
+- **One action at a time** on a booking: the other buttons are disabled while one runs, and every read of the bookings
+  gives up after `TIMEOUT_MS` (`bookings/read.ts`), so none stays busy for good. A search by page asks `askCustomers()`
+  (`customers/live-customers.ts`): "no such page" is said only once the customers were read.
+- **Focus after an action:** a part that came or was read again takes it through `showPart(headingId)`
+  (`bookings/ui.tsx`), never with a bare `focus()`. The phone's bar carries `data-team-tabbar`, which `globals.css` keeps
+  clear of what has the focus (`covered()` in `e2e/admin-bookings.ts` measures it).
 - **Something shown in clear** (a visitor's contact) leaves by itself: `watchContact()` in `contact-clock.ts` (10 minutes,
   `pagehide`, a sign-out). Never keep it in a store, the address, a title or a message.
 - **A route** hands the two words on as 403 `{ error }` (`refusalWord`, `routeRefusal`); `mfaRefusal` reads them from a
@@ -201,6 +208,9 @@ of it; reach for it before writing a one-off (`console-controls.test.ts` fails o
   record below `md`, aligned columns from `md`, no table that scrolls sideways or cuts a column off. Pass `linkAs={Link}`
   for rows that open something; actions go in `trailing` (it sits above the row's link). On a phone give a card only
   the fields that tell records apart (`useMediaQuery` with `tokens.breakpoint.md`, as the customer list does).
+- **Letters at twice their size** (WCAG 1.4.4) must fit at 320 px: a `DataList` wraps its title on a phone and moves a
+  badge or a value to the next line, a `Panel` its action; a button with a long label takes `WRAPS`
+  (`bookings/ui.tsx`). `misfits()` in `e2e/admin-bookings.ts` finds a word that is cut or runs out of its box.
 - **Very long logs get their own compact row** when a card per row would be too tall: Security's sign-ins are two lines
   below xl (who, result, when; address, place, device glyph, warnings, which wrap to a third line rather than run under
   the block button; the name's link covers the row) and the same elements become cells from `xl` through
