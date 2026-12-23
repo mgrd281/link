@@ -178,7 +178,15 @@ export function AccountBookings({
             {tc("loading")}
           </p>
         ) : null}
-        {state.status === "failed" ? <LoadFailed onRetry={reload} /> : null}
+        {state.status === "failed" ? (
+          <LoadFailed
+            onRetry={() => {
+              // The button goes with its notice, at once.
+              focus();
+              reload();
+            }}
+          />
+        ) : null}
         {data?.configured === false ? <p className="text-small text-fg-secondary">{t("tab.never")}</p> : null}
         {data?.configured ? (
           <>

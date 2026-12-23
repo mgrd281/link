@@ -309,6 +309,20 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     expect(await logged(page)).toEqual(Array.from({ length: 3 }, () => "booking.contact_viewed LY-4K7QX2"));
   });
 
+  test("B6b: details that leave because the member sent an e-mail again are said to be hidden", async ({ page }) => {
+    await ownerAt(page, `${PLACE}/LY-4K7QX2`);
+    await button(page, W.contact.open).click();
+    await giveReason(page, "visitor_asked", W.contact.confirm);
+    await expect(contact(page).locator("[data-contact=email]")).toContainText(JONAS.email);
+    await button(page, say("mails.resendLabel", { kind: W.mails.kinds.confirmation })).click();
+    await expect(toasts(page).filter({ hasText: W.mails.resentDemo })).toBeVisible();
+    await expect(contact(page)).toHaveCount(0);
+    await expect(record(page).getByRole("status")).toHaveText(W.contact.hiddenNews);
+    await expect(heading(page, 2, W.mails.title)).toBeFocused();
+    expect(await page.content()).not.toContain(JONAS.email);
+    await expect(button(page, W.contact.open)).toBeEnabled();
+  });
+
   test("B7: a cancelled booking says so, its buttons go, and the log names it", async ({ page, isMobile }) => {
     await ownerAt(page, `${PLACE}/LY-8M2RT5`);
     await button(page, W.cancel.open).click();

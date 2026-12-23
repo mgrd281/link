@@ -357,7 +357,40 @@ test.describe("Buchungen in the team console with real accounts @real", () => {
     await expect(toasts(page).filter({ hasText: W.errors.state })).toBeVisible();
     await expect(record(page).locator("[data-status=cancelled_owner]")).toBeVisible();
     await expect(button(page, W.cancel.open)).toHaveCount(0);
+    // The button that had the focus is gone; how the booking stands has it now.
+    await expect(heading(page, 2, W.record.facts)).toBeFocused();
     expect(await logged(admin)).toEqual([]);
+  });
+
+  test("R13b: what could not be read is read again, and the focus stays with it @real", async ({ page, request, baseURL }) => {
+    const host = await creator();
+    const visit = await book(request, baseURL, host);
+    const admin = await createTeamMember("bk-admin", "admin");
+    let fails = true;
+    await page.route(/\/rest\/v1\/rpc\/(admin_booking|admin_bookings_account)$/, (route) => (fails ? route.abort() : route.continue()));
+    await signInTeam(page, admin, recordAt(visit.reference));
+    const notice = page.locator("#main [data-load-failed]");
+    const again = notice.getByRole("button");
+    const inVain = () => Promise.all([page.waitForEvent("requestfailed"), again.press("Enter")]);
+    const title = page.locator("#main h1", { hasText: visit.reference });
+    await inVain();
+    await expect(title).toBeFocused();
+    await expect(notice).toBeVisible();
+    fails = false;
+    await again.press("Enter");
+    await expect(bookingPanel(page, visit.reference)).toBeVisible();
+    await expect(title).toBeFocused();
+
+    // The same where an account's bookings stand.
+    fails = true;
+    await page.goto(`/de/admin/customers/${host.id}`);
+    await customerTab(page, "bookings").click();
+    await inVain();
+    await expect(heading(page, 2, W.title)).toBeFocused();
+    fails = false;
+    await again.press("Enter");
+    await expect(page.locator("[data-account-bookings=ready]")).toBeVisible();
+    await expect(heading(page, 2, W.title)).toBeFocused();
   });
 
   test("R14: an answer lost on its way is looked up, never sent again: one cancellation for each visitor @real", async ({ page, request, baseURL }) => {

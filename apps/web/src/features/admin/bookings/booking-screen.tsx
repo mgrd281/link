@@ -279,6 +279,11 @@ function Booking({ record, refresh }: { record: BookingRecord; refresh: () => Pr
   const [opened, setOpened] = useState<{ contact: Contact; on: BookingRecord } | null>(null);
   const [hidden, setHidden] = useState(false);
   const { reference } = record;
+  // The booking was read again (after an action of the member): the details leave with it, and the page says so.
+  if (opened !== null && opened.on !== record) {
+    setOpened(null);
+    setHidden(true);
+  }
   const contact = manage && opened?.on === record ? opened.contact : null;
   const showing = contact !== null;
 
@@ -301,7 +306,8 @@ function Booking({ record, refresh }: { record: BookingRecord; refresh: () => Pr
     return watchContact(() => latestHide.current(), { page: window, view: document, signedOut: onSignOut });
   }, [showing, ids]);
 
-  // An action may take its own button away; the focus then goes to the heading of the part it belonged to.
+  // An action may take its own button away, and so may a booking that changed meanwhile; the focus then goes to the
+  // heading of the part it belonged to.
   const lost = useRef<string | null>(null);
   useEffect(() => {
     const part = lost.current;
@@ -328,7 +334,10 @@ function Booking({ record, refresh }: { record: BookingRecord; refresh: () => Pr
       }
       const word = errorWord(answer.error);
       if (word !== null) toast({ title: t(`errors.${word}`), tone: "danger" });
-      if ((READ_AGAIN as readonly string[]).includes(answer.error)) await refresh();
+      if ((READ_AGAIN as readonly string[]).includes(answer.error)) {
+        lost.current = name === "contact" || name === "cancel" ? "facts" : "mails";
+        await refresh();
+      }
     } finally {
       setBusy(null);
     }
@@ -457,6 +466,9 @@ function Frame({ reference, children }: { reference: string; children: ReactNode
   );
 }
 
+/** To the page's title, once what had the focus is gone with the rest of the page. */
+const focusTitle = () => document.querySelector<HTMLElement>("#main h1")?.focus();
+
 function Read({ reference }: { reference: string }) {
   const t = useBookingWords();
   const { state, reload, refresh } = useBooking(reference);
@@ -465,12 +477,25 @@ function Read({ reference }: { reference: string }) {
   useEffect(() => {
     if (record) lastLookup.seen(record);
   }, [record]);
+  // Reading it again after an action may fail: then the notice stands where the booking and its buttons stood.
+  const failed = state.status === "failed";
+  useEffect(() => {
+    if (failed && document.activeElement === document.body) focusTitle();
+  }, [failed]);
   if (state.status === "missing") return <BookingsMissing />;
   return (
     <Frame reference={reference}>
       <div className="grid min-w-0 grid-cols-1 gap-6">
         {state.status === "loading" ? <Loading /> : null}
-        {state.status === "failed" ? <LoadFailed onRetry={reload} /> : null}
+        {failed ? (
+          <LoadFailed
+            onRetry={() => {
+              // The button goes with its notice, at once.
+              focusTitle();
+              reload();
+            }}
+          />
+        ) : null}
         {state.status === "unknown" ? (
           <EmptyState
             framed

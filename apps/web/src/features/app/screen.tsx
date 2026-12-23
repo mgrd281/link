@@ -238,7 +238,10 @@ function PlainScreen({ title, lead, actions, children, preview = false, wide = f
               {/* A greeting names someone, and a username may be 30 letters without a break: the words break
                   anywhere rather than widen the page or run under the actions beside them (WCAG 1.4.10). */}
               <div className="grid min-w-0 flex-1 gap-1">
-                <h1 className="text-h2 tracking-tight wrap-anywhere">{title}</h1>
+                {/* Focusable by script, as in the shell: where the focus goes when what had it is gone. */}
+                <h1 tabIndex={-1} className="text-h2 tracking-tight wrap-anywhere outline-none">
+                  {title}
+                </h1>
                 {lead ? <div className="text-small text-fg-secondary">{lead}</div> : null}
               </div>
               {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
