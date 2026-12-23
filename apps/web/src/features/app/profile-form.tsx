@@ -66,6 +66,7 @@ export function ProfileFields({
   onCheck?: ((field: "motion") => void) | undefined;
 }) {
   const t = useTranslations("app.profile");
+  const { site } = useSite();
   const extras = Boolean(profile.location) || hasImage(profile.hero) || Boolean(profile.motion?.src) || hasImage(profile.logo);
   return (
     <div className="grid grid-cols-1 gap-6">
@@ -104,7 +105,7 @@ export function ProfileFields({
             image={profile.hero}
             onImage={(image) => onChange(image ? { ...profile, hero: { ...image, alt: profile.displayName } } : { ...profile, hero: undefined })}
           />
-          <MotionPicker profile={profile} onChange={onChange} onCheck={() => onCheck?.("motion")} error={errors.motion} />
+          <MotionPicker profile={profile} kind={site.kind} onChange={onChange} onCheck={() => onCheck?.("motion")} error={errors.motion} />
           <ImageInput
             label={t("logo")}
             kind="logo"
