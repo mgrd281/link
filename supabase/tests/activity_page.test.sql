@@ -102,9 +102,24 @@ select is(pg_temp.targets(public.admin_activity_page(about_id => (select id from
 select is(pg_temp.targets(public.admin_activity_page(about_id => (select id from auth.users where email = 'ap-kalle@example.com'), search_text => 'CUST-2', kinds => array['customer.%'])),
   '{cust-2}'::text[], '10 every condition at once');
 
+select is(pg_temp.targets(public.admin_activity_page(kinds => array_fill('nothing.%'::text, array[before]) || 'moderation.%'::text)), found, '10 a kind after ' || before || ' others')
+  from (values (39, '{Mila_Page}'::text[]), (40, '{}')) x(before, found);
+select is(pg_temp.targets(public.admin_activity_page(search_text => 'omar', actors => array_fill('nobody@example.com'::text, array[before]) || 'ap-admin@example.com'::text)), found,
+  '10 a member after ' || before || ' others') from (values (39, '{100%-rabatt}'::text[]), (40, '{}')) x(before, found);
+savepoint long;
+select pg_temp.entry(repeat('x', 80), 'page.edit');
+select is(pg_temp.targets(public.admin_activity_page(search_text => repeat('x', 80) || 'y')), array[repeat('x', 80)], '10 a search is its first 80 letters');
+rollback to long;
+
 -- ── 11 A role that sees no bookings ─────────────────────────────────────────────────────────
 select pg_temp.act('editor');
 select is(pg_temp.targets(public.admin_activity_page(max_rows => 3)), '{Mila_Page,100%-rabatt,cust-5}'::text[], '11 no booking, and still three');
+-- A page that left the bookings out only after counting would be short, or say that nothing comes after it.
+create temporary table editors (n integer primary key, page jsonb);
+insert into editors select 1, public.admin_activity_page(max_rows => 2);
+insert into editors select 2, public.admin_activity_page(before_id => (page ->> 'next')::bigint, max_rows => 2) from editors where n = 1;
+select isnt(page -> 'next', 'null'::jsonb, '11 a page that ends before a booking has one after it') from editors where n = 1;
+select is(pg_temp.targets(page), '{cust-5,cust-4}'::text[], '11 and that one is full') from editors where n = 2;
 select is(pg_temp.targets(public.admin_activity_page(kinds => array['booking.%'])), '{}'::text[], '11 not by its kind');
 select is(pg_temp.targets(public.admin_activity_page(search_text => 'LY-1')), '{}'::text[], '11 and not by a search');
 select pg_temp.act('viewer');
