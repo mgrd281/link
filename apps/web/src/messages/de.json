@@ -5803,6 +5803,7 @@
           "linkyo-purge-client-errors": "Alte Browserfehler löschen",
           "linkyo-purge-form-limits": "Formularzähler löschen",
           "linkyo-purge-page-stats": "Alte Statistikdaten löschen",
+          "linkyo-purge-rate-limits": "Zähler gegen Missbrauch löschen",
           "linkyo-purge-reports": "Alte Meldungsdaten löschen",
           "linkyo-purge-sign-ins": "Alte Anmeldungen löschen",
           "linkyo-purge-unconfirmed": "Unbestätigte Konten löschen",

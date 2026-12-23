@@ -2053,6 +2053,28 @@ export type Database = {
         };
         Relationships: [];
       };
+      rate_limits: {
+        Row: {
+          count: number;
+          ends_at: string;
+          key: string;
+          name: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          count: number;
+          ends_at: string;
+          key: string;
+          name: string;
+        };
+        Update: {
+          count?: number;
+          ends_at?: string;
+          key?: string;
+          name?: string;
+        };
+        Relationships: [];
+      };
       referrals: {
         Row: {
           created_at: string;
@@ -3586,6 +3608,11 @@ export type Database = {
       purge_form_limits: { Args: Record<PropertyKey, never>; Returns: number };
       purge_old_sign_ins: { Args: Record<PropertyKey, never>; Returns: number };
       purge_unconfirmed_accounts: { Args: Record<PropertyKey, never>; Returns: number };
+      rate_limit_take: {
+        Args: { limit_key: string; limit_name: string; max_count: number; window_seconds: number };
+        Returns: Json;
+      };
+      rate_limits_purge: { Args: Record<PropertyKey, never>; Returns: number };
       recent_failures: { Args: { email: string }; Returns: number };
       record_cancellation: {
         Args: {

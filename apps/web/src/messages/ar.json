@@ -5803,6 +5803,7 @@
           "linkyo-purge-client-errors": "حذف أخطاء المتصفح القديمة",
           "linkyo-purge-form-limits": "حذف عدادات النماذج",
           "linkyo-purge-page-stats": "حذف الإحصاءات القديمة",
+          "linkyo-purge-rate-limits": "حذف عدادات الحماية من إساءة الاستخدام",
           "linkyo-purge-reports": "حذف بيانات البلاغات القديمة",
           "linkyo-purge-sign-ins": "حذف سجلات الدخول القديمة",
           "linkyo-purge-unconfirmed": "حذف الحسابات غير المؤكدة",

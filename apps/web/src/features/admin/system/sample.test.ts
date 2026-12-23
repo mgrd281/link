@@ -20,7 +20,7 @@ describe("sampleSystem", () => {
       const judged = judge(sampleSystem(now, true));
       expect(judged.problems, new Date(now).toISOString()).toEqual([{ id: "mailsFailed", level: "look", count: 1 }]);
       expect(judged.tiles).toEqual({ job: "ok", mails: "look", cron: "ok", errors: "ok" });
-      expect([judged.cronFine, judged.cronAll]).toEqual([15, 15]);
+      expect([judged.cronFine, judged.cronAll]).toEqual([16, 16]);
     }
   });
 
