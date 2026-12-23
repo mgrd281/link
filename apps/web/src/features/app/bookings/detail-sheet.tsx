@@ -239,7 +239,7 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
         onOpenChange={(open) => {
           if (!open) close();
         }}
-        title={moving ? t("move.title") : detail ? name : t("detail.title")}
+        title={moving ? <span className="max-xs:text-small max-xs:font-semibold">{t("move.title")}</span> : detail ? name : t("detail.title")}
         description={!moving && detail ? `${detail.reference} · ${detail.serviceTitle}` : undefined}
         closeLabel={tEdit("close")}
         step={step}

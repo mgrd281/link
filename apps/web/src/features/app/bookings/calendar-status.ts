@@ -1,3 +1,4 @@
+import { clockOptions } from "@/features/bookings/format";
 import { formatterIn } from "@/lib/time/zoned";
 
 import type { CalendarConnection, CalendarError } from "./types";
@@ -47,8 +48,7 @@ export function calendarSince(locale: string, zone: string, at: string): string 
   return formatterIn(locale, zone, {
     day: "numeric",
     month: "long",
-    hour: new Intl.Locale(locale).hourCycle === "h12" ? "numeric" : "2-digit",
-    minute: "2-digit",
+    ...clockOptions(locale, zone),
   }).format(new Date(at));
 }
 

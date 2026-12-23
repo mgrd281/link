@@ -35,6 +35,12 @@ describe("times and days", () => {
     expect(formatTime(bookingLocale("en", "GB"), "Europe/Berlin", afternoon)).toBe("14:05");
     expect(formatTime(bookingLocale("en", "US"), "Europe/Berlin", afternoon)).toMatch(/^2:05\sPM$/);
     expect(formatTime(bookingLocale("de"), "America/New_York", afternoon)).toBe("08:05");
+    // English without a region, or from one that writes 12 hours itself: 24 hours, as bookingLocale says.
+    for (const locale of [bookingLocale("en"), bookingLocale("en", "AU")]) expect(formatTime(locale, "Europe/Berlin", afternoon), locale).toBe("14:05");
+    // The dashboard's plain locales: never "02:05 PM".
+    expect(formatTime("en", "Europe/Berlin", afternoon)).toMatch(/^2:05\sPM$/);
+    expect(formatTime("de", "America/New_York", afternoon)).toBe("08:05");
+    expect(formatTime("ar", "America/New_York", afternoon)).toBe("08:05");
   });
 
   it("weekdays short in German and English, narrow in Arabic", () => {

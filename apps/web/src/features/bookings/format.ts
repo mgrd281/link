@@ -33,10 +33,19 @@ export function listComma(locale: string): string {
   return isArabic(locale) ? "، " : ", ";
 }
 
+/**
+ * How a time is written: two-digit hours on a 24-hour clock, plain hours on a 12-hour one. `bookingLocale` says which of
+ * the two (its own pin, which `formatterIn` alone would drop); the dashboard's plain "en" has none, so its formatter's
+ * own clock counts.
+ */
+export function clockOptions(locale: string, zone: string): Intl.DateTimeFormatOptions {
+  const cycle = new Intl.Locale(locale).hourCycle ?? formatterIn(locale, zone, { hour: "numeric" }).resolvedOptions().hourCycle;
+  return cycle === "h12" ? { hour: "numeric", minute: "2-digit", hourCycle: "h12" } : { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+}
+
 /** The time of an instant on the clock of `zone`: two-digit hours on a 24-hour clock ("08:05", "14:05"), "2:05 PM". */
 export function formatTime(locale: string, zone: string, at: Date): string {
-  const twelve = new Intl.Locale(locale).hourCycle === "h12";
-  return formatterIn(locale, zone, { hour: twelve ? "numeric" : "2-digit", minute: "2-digit" }).format(at);
+  return formatterIn(locale, zone, clockOptions(locale, zone)).format(at);
 }
 
 /** The weekday of a calendar day: "Di", "Tue", "ث". */

@@ -2985,7 +2985,7 @@
         "full": "محجوز بالكامل",
         "closed": "مغلق",
         "zone": "المنطقة الزمنية: {zone}",
-        "theirZone": "يرى {name} الأوقات بتوقيت {zone}.",
+        "theirZone": "يرى {name} الأوقات حسب {zone}.",
         "theirTime": "بالنسبة إلى {name}: {time} ({zone})",
         "times": "الأوقات المتاحة يوم {day}",
         "noTimes": "لا يوجد وقت متاح في هذا اليوم.",
