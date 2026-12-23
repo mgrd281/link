@@ -105,7 +105,11 @@ export interface LoginEvent {
 export type LoginContext = Omit<LoginEvent, "id" | "at" | "result">;
 
 export type AccountSnapshot =
-  | { status: "loading" }
+  /**
+   * Real accounts: `failed` when somebody is signed in and their account or their page could not be read. Nobody is
+   * signed out for that and no page is written; the gates offer to read again (`reload()`).
+   */
+  | { status: "loading"; failed?: true | undefined }
   | { status: "signedOut" }
   | {
       status: "signedIn";

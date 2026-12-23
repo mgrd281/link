@@ -5540,12 +5540,12 @@
         "revenueOrdersLoading": "Seitenservice wird geladen …",
         "revenueOrdersFailed": "Seitenservice nicht geladen: nur Pro-Rechnungen",
         "vsStart": "in {days} Tagen",
-        "vsPrevious": "ggü. den {days} Tagen davor",
-        "vsLastMonth": "ggü. Vormonat bis heute",
-        "pointsContext": "Pp. {context}",
+        "vsPrevious": "zu den {days} Tagen davor",
+        "vsLastMonth": "zum Vormonat bis heute",
+        "pointsContext": "Prozentpunkte {context}",
         "trend": "Verlauf der letzten {days} Tage",
         "trendMonths": "Verlauf der letzten {months} Monate",
-        "mrrShort": "MRR (monatlich)"
+        "mrrShort": "Abo-Umsatz pro Monat"
       },
       "signupsTitle": "Neue Kunden pro Tag",
       "mrrTitle": "Monatlicher Umsatz",
@@ -5564,7 +5564,8 @@
       "rest": "Alle anderen",
       "contractsWaiting": "Widerrufe und Kündigungen warten",
       "ordersDue": "Aufträge überfällig oder in {hours} Stunden fällig",
-      "verificationsWaiting": "Verifizierungen warten",
+      "ordersOpen": "Offene Aufträge",
+      "verificationsWaiting": "Verifizierungen und Einladungen zu prüfen",
       "reportsWaiting": "Offene Meldungen",
       "system": {
         "title": "System",
@@ -6087,9 +6088,11 @@
       "shown": "{count, plural, one {# Eintrag} other {# Einträge}} angezeigt",
       "end": "Das ist der ganze Verlauf.",
       "endFiltered": "Mehr passt nicht zu deiner Auswahl.",
-      "note": "Die letzten 500 Einträge. E-Mails von Creators erscheinen hier nie.",
+      "note": "E-Mails von Creators erscheinen hier nie.",
       "noteReal": "E-Mails von Creators stehen hier nie. Änderungen an vorbereiteten Seiten siehst du nur in dem Browser, in dem sie gemacht wurden.",
       "notePartial": "Zu sehen sind die letzten {count} Einträge. Ältere erscheinen, sobald die Datenbank aktualisiert ist.",
+      "stale": "Das ist der Verlauf von vorhin. Neu laden hat nicht geklappt.",
+      "namesFailed": "Das Team ließ sich nicht laden. Namen im Team findet die Suche gerade nicht, E-Mails und Seiten schon.",
       "actions": {
         "team_setup": "{actor} hat den Teambereich eingerichtet",
         "member_add": "{actor} hat {target} ins Team geholt",
@@ -6172,6 +6175,7 @@
       "keys": "{label}: mit den Pfeiltasten jeden Wert vorlesen",
       "table": "Als Tabelle zeigen",
       "date": "Datum",
+      "none": "Noch keine Angaben.",
       "cohort": "Angemeldet",
       "size": "Kunden",
       "week": "{week, plural, =0 {W 0} other {W #}}"
@@ -6196,6 +6200,7 @@
       "export": "CSV exportieren",
       "search": "Suchen",
       "searchHint": "Name, E-Mail, Seite, IP",
+      "searchShort": "Name, E-Mail …",
       "plan": "Plan",
       "all": "Alle",
       "status": "Status",
@@ -6225,7 +6230,7 @@
         "since": "Kunde seit",
         "lastSeen": "Zuletzt aktiv",
         "views": "Aufrufe (30 T.)",
-        "mrr": "MRR",
+        "mrr": "Pro Monat",
         "status": "Status"
       },
       "pagination": "Seiten der Kundenliste",
@@ -6236,6 +6241,7 @@
       "noAccessLead": "Deine Rolle baut Seiten und bearbeitet Aufträge, ohne Kundendaten wie E-Mail-Adressen. Brauchst du Zugriff, frag eine Inhaberin oder einen Inhaber.",
       "stale": "Das sind die Zahlen von vorhin. Neu laden hat nicht geklappt.",
       "viewsFailed": "Aufrufe ließen sich nicht laden",
+      "rewardsFailed": "Die Belohnungen aus dem Einladungsprogramm ließen sich nicht laden. Wer „Pro für immer“ hat, ist gerade nicht zu sehen.",
       "exportFailed": "Der Export ließ sich nicht protokollieren, darum wurde keine Datei erstellt.",
       "toOverview": "Zur Übersicht",
       "figuresWithheldTitle": "Kundenzahlen sind für deine Rolle nicht verfügbar",
@@ -6444,7 +6450,8 @@
       "sources": {
         "stripe": "Stripe (bezahlt)",
         "team": "Team (kostenlos)",
-        "reward": "Belohnung (Pro für immer)"
+        "reward": "Belohnung (Pro für immer)",
+        "unread": "Nicht geladen"
       },
       "notMeasured": "Noch nicht gemessen",
       "billingErrors": {
@@ -6650,6 +6657,7 @@
         }
       },
       "empty": "Keine Aufträge in dieser Ansicht.",
+      "pagination": "Seiten der Auftragsliste",
       "withdrawalPending": "Widerruf eingegangen",
       "detail": {
         "briefing": "Briefing",
@@ -6765,6 +6773,11 @@
         "open": "Keine offene Meldung.",
         "decided": "Noch nichts entschieden."
       },
+      "capped": {
+        "open": "Die ältesten {count}. Weitere folgen, sobald einige entschieden sind.",
+        "decided": "Die neuesten {count} Entscheidungen."
+      },
+      "pagination": "Seiten der Meldungen",
       "loadFailed": "Die Meldungen konnten nicht geladen werden.",
       "received": "Eingang {when}",
       "due": "Ziel: Entscheidung {when}",
@@ -6870,7 +6883,7 @@
         "hours": "{hours} Std.",
         "none": "–"
       },
-      "sla": "Ziel {hours} Std.",
+      "sla": "{hours} Std. nach Eingang",
       "demo": "Beispieldaten: Diese Meldungen sind erfunden. Entscheidungen bleiben in diesem Browser, und nichts wird verschickt.",
       "bookings": "Buchungen"
     },

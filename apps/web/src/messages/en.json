@@ -5540,12 +5540,12 @@
         "revenueOrdersLoading": "Loading the page service …",
         "revenueOrdersFailed": "Page service not loaded: Pro invoices only",
         "vsStart": "in {days} days",
-        "vsPrevious": "vs. the {days} days before",
-        "vsLastMonth": "vs. last month to date",
-        "pointsContext": "pts {context}",
+        "vsPrevious": "against the {days} days before",
+        "vsLastMonth": "against last month to date",
+        "pointsContext": "percentage points {context}",
         "trend": "Trend over the last {days} days",
         "trendMonths": "Trend over the last {months} months",
-        "mrrShort": "MRR (monthly)"
+        "mrrShort": "Subscription revenue a month"
       },
       "signupsTitle": "New customers per day",
       "mrrTitle": "Monthly recurring revenue",
@@ -5564,7 +5564,8 @@
       "rest": "All others",
       "contractsWaiting": "Withdrawals and cancellations waiting",
       "ordersDue": "Orders overdue or due within {hours} hours",
-      "verificationsWaiting": "Verification requests waiting",
+      "ordersOpen": "Open orders",
+      "verificationsWaiting": "Verifications and invites to check",
       "reportsWaiting": "Open reports",
       "system": {
         "title": "System",
@@ -6087,9 +6088,11 @@
       "shown": "{count, plural, one {# entry} other {# entries}} shown",
       "end": "That's the whole log.",
       "endFiltered": "Nothing else matches your selection.",
-      "note": "The last 500 entries. Creators' emails never appear here.",
+      "note": "Creators' emails never appear here.",
       "noteReal": "Creators' emails never appear here. Changes to prepared pages only show in the browser they were made in.",
       "notePartial": "You see the last {count} entries. Older ones appear once the database is updated.",
+      "stale": "This is the activity from earlier. Reloading didn't work.",
+      "namesFailed": "The team couldn't be loaded. The search doesn't find team names right now, but it does find emails and pages.",
       "actions": {
         "team_setup": "{actor} set up the team area",
         "member_add": "{actor} added {target} to the team",
@@ -6172,6 +6175,7 @@
       "keys": "{label}: use the arrow keys to read each point",
       "table": "Show as table",
       "date": "Date",
+      "none": "No data yet.",
       "cohort": "Signed up",
       "size": "Customers",
       "week": "{week, plural, =0 {Wk 0} other {Wk #}}"
@@ -6196,6 +6200,7 @@
       "export": "Export CSV",
       "search": "Search",
       "searchHint": "Name, email, page, IP",
+      "searchShort": "Name, email …",
       "plan": "Plan",
       "all": "All",
       "status": "Status",
@@ -6225,7 +6230,7 @@
         "since": "Customer since",
         "lastSeen": "Last active",
         "views": "Views (30 d)",
-        "mrr": "MRR",
+        "mrr": "Per month",
         "status": "Status"
       },
       "pagination": "Pages of the customer list",
@@ -6236,6 +6241,7 @@
       "noAccessLead": "Your role builds pages and works on orders without customer data such as e-mail addresses. If you need access, ask an owner.",
       "stale": "These are the figures from earlier. Reloading didn't work.",
       "viewsFailed": "Views couldn't be loaded",
+      "rewardsFailed": "Rewards from the invite program couldn't be loaded. Who has “Pro for life” can't be shown right now.",
       "exportFailed": "The export couldn't be logged, so no file was made.",
       "toOverview": "Go to the overview",
       "figuresWithheldTitle": "Customer figures aren't available for your role",
@@ -6444,7 +6450,8 @@
       "sources": {
         "stripe": "Stripe (paid)",
         "team": "Team (free of charge)",
-        "reward": "Reward (Pro for life)"
+        "reward": "Reward (Pro for life)",
+        "unread": "Not loaded"
       },
       "notMeasured": "Not measured yet",
       "billingErrors": {
@@ -6650,6 +6657,7 @@
         }
       },
       "empty": "No orders in this view.",
+      "pagination": "Pages of the order list",
       "withdrawalPending": "Withdrawal received",
       "detail": {
         "briefing": "Briefing",
@@ -6765,6 +6773,11 @@
         "open": "No open report.",
         "decided": "Nothing decided yet."
       },
+      "capped": {
+        "open": "The oldest {count}. More follow once some are decided.",
+        "decided": "The latest {count} decisions."
+      },
+      "pagination": "Pages of reports",
       "loadFailed": "The reports could not be loaded.",
       "received": "Received {when}",
       "due": "Target: decide {when}",
@@ -6870,7 +6883,7 @@
         "hours": "{hours} h",
         "none": "–"
       },
-      "sla": "Target {hours} h",
+      "sla": "{hours} h after it came in",
       "demo": "Sample data: these reports are made up. Decisions stay in this browser, and nothing is sent.",
       "bookings": "Bookings"
     },
