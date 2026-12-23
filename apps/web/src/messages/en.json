@@ -6752,7 +6752,6 @@
         "decided": "Nothing decided yet."
       },
       "loadFailed": "The reports could not be loaded.",
-      "retry": "Load again",
       "received": "Received {when}",
       "due": "Target: decide {when}",
       "overdue": "Past the target since {when}",

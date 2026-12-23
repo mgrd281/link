@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { Suspense } from "react";
 
 import { ReportsScreen } from "@/features/admin/reports-screen";
 
@@ -13,5 +14,10 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  return <ReportsScreen />;
+  return (
+    // Filters can start from the address (?status=…); the screen reads it on the client.
+    <Suspense>
+      <ReportsScreen />
+    </Suspense>
+  );
 }

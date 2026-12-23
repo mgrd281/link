@@ -6752,7 +6752,6 @@
         "decided": "Noch nichts entschieden."
       },
       "loadFailed": "Die Meldungen konnten nicht geladen werden.",
-      "retry": "Noch einmal laden",
       "received": "Eingang {when}",
       "due": "Ziel: Entscheidung {when}",
       "overdue": "Über dem Ziel seit {when}",
