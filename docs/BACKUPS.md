@@ -52,15 +52,41 @@ read -rs DB_URL        # paste the connection string and press Enter; nothing is
 npx supabase@2.122.1 db dump --db-url "$DB_URL" -f roles.sql --role-only
 npx supabase@2.122.1 db dump --db-url "$DB_URL" -f schema.sql
 npx supabase@2.122.1 db dump --db-url "$DB_URL" -f data.sql --use-copy --data-only -x storage.buckets_vectors -x storage.vector_indexes
+npx supabase@2.122.1 db dump --db-url "$DB_URL" -f managed.sql --schema auth,storage
 unset DB_URL
 ```
 
-- `data.sql` holds everything about every person. Never put the three files into this repository, a chat or an e-mail, and
+- `data.sql` holds everything about every person. Never put the four files into this repository, a chat or an e-mail, and
   delete them when a newer copy is there.
-- The copy lacks the scheduled jobs, the Vault, the rights on the files and the files themselves (seen on the local stack,
-  2026-12-23). The build team can make the jobs and the rights again from `supabase/migrations/`.
-- We have run these commands on the local stack only, and **nobody has brought such a copy back yet**. It is better than
-  nothing and does not replace Pro.
+- Save `original.csv` on the same day (section 3, step 1) and keep it with them. It shows later what is missing.
+- **What only `managed.sql` holds:** the access rules of the files, and `on_auth_user_created`, the trigger that gives each
+  new account its profile. Without that trigger every new sign-up ends up without a profile, and nobody sees an error.
+- **What no file holds:** the scheduled jobs, the Vault, the list of migrations and the files themselves.
+
+**Bringing it back (build team).** Tried on 2026-12-23 with an emptied local database and never with a new project at
+Supabase: it is better than nothing and does not replace Pro. It takes `psql`, a new empty project in the same region, and
+its connection string in `NEW_DB_URL`.
+
+```bash
+psql --single-transaction --variable ON_ERROR_STOP=1 --file roles.sql --file schema.sql \
+  --command 'SET session_replication_role = replica' --file data.sql --dbname "$NEW_DB_URL"
+# Only what is ours: the rest of managed.sql is Supabase's own and is there already.
+awk '/^CREATE OR REPLACE TRIGGER "on_auth_user_created"/,/;$/; /^CREATE POLICY .* ON "storage"/,/;$/' managed.sql > ours.sql
+psql --single-transaction --variable ON_ERROR_STOP=1 --file ours.sql --dbname "$NEW_DB_URL"
+```
+
+1. If the first command stops at `GRANT SET ON PARAMETER`, take that line out of `roles.sql` and run it again. Nothing was
+   changed: it does everything or nothing.
+2. Make the jobs again: every `cron.schedule(…)` in `supabase/migrations/`, the newest one of each name. Then the entries of
+   the Vault ([SUPABASE_SETUP.md](SUPABASE_SETUP.md)); creators add their private calendars again.
+3. Before the site uses the new project, this must answer `1`, and a sign-up you try must have a profile:
+
+   ```sql
+   select count(*) from pg_trigger where tgname = 'on_auth_user_created';
+   ```
+
+4. Run the query of section 3, step 1 there too and compare it with `original.csv` (step 4). The list of migrations and the
+   Vault may be missing. Everything else the command names must be put right first.
 
 ## 2. The proof on our own computers (build team)
 
@@ -77,20 +103,27 @@ What it does, by itself:
 1. saves the local database into a file and restores it into a fresh, empty database in a container of its own, without a
    network;
 2. compares both with [`restore-check.sql`](../apps/web/scripts/restore-check.sql), line by line: every table with its
-   number of rows and its rights, every function, every access rule, every job, every migration;
-3. tries the comparison itself: in the copy it takes away a row, an access rule, a function and a migration, gives a right
-   too many, stops a job and changes a migration, one after the other. Each must be noticed, or the drill fails;
-4. stops the jobs of the copy with the two statements the owner uses in section 3;
-5. runs our checks of who may read what in the copy;
-6. deletes the copy and the file, also when something went wrong. The local database is only read.
+   columns, rules, rights and number of rows, every counter, role, function, trigger, access rule, job, bucket and migration;
+3. saves the copy too and compares the two files, entry by entry. That is where a changed word inside a row shows;
+4. tries the comparison itself: it damages the copy in about thirty ways, one after the other (a lost row, a rule that
+   allows everything, a job that does something else, a lost sign-up trigger). Each must be noticed, or the drill fails;
+5. stops the jobs of the copy with the two statements the owner uses in section 3;
+6. runs our checks of who may read what in the copy;
+7. deletes the copy and the file, also after an error, after Ctrl+C and when its output cannot be written any more. The
+   local database is only read.
 
-It says "The copy is complete", or what differs and ends with an error. It never touches the live database.
+It says "The copy is complete", or what differs and ends with an error. It never touches the live database. It cannot see
+what no backup holds: the files, the sign-in settings, the keys.
+
+**If the drill itself was killed** (`kill -9`, the computer went off), its copy can still be there, and it holds everything
+the local database held. The next run names it with the command that removes it. To look yourself:
+`docker ps -a --filter name=linkyo-restore-`.
 
 | Date | Time it took | Result |
 |---|---|---|
-| 2026-12-23 | 0.3 minutes (17.1 seconds) | 625 lines equal, 77 checks green |
+| 2026-12-23 | 0.4 minutes (21.3 seconds) | 762 lines and 2251 entries equal, 77 checks green |
 
-Of those 17 seconds, 6 went into starting an empty database, 2 into saving, 6 into bringing back, 4 into the comparison and
+Of those 21 seconds, 7 went into starting an empty database, 2 into saving, 4 into bringing back, 8 into the comparison and
 the checks. The local database is tiny. The live one will take longer; how long, only the drill below can tell.
 
 Run it again after a change to the database that adds an extension or a role, and add a line to the table.
@@ -116,13 +149,18 @@ starts at 100, [S6]). Run it, download the result as CSV and name the file `orig
 checksums, nothing about a person. Then note how big the database is:
 `select pg_size_pretty(pg_database_size(current_database()));`
 
-**Step 2. Restore into a new project.** Live project → Database → Backups → **Restore to a New Project** ([S3]). Take the
-newest backup. **Never press "Restore" in the list of the scheduled backups: that one overwrites the live database.**
+**Step 2. Restore into a new project.** Two buttons in the dashboard are called "Restore". One is harmless, the other
+**overwrites the live database**. The window that opens tells you which one you pressed ([S3], [S10]):
 
-- Name the new project `DRILL-delete-me`, so nobody can mistake it. Choose a strong password for it.
-- The dialog shows what the new project costs. The smallest size is about 0.32 US dollars a day ([S5]).
-- It stays in the same region, so in the EU ([S3]).
-- Note the time you pressed the button.
+1. Live project → Database → Backups → the tab **Restore to new project**. Not the tab "Scheduled backups".
+2. In the list "Available Backups", press **Restore** beside the newest backup.
+3. Read the title of the window:
+   - "**Restore to a new project from a backup**": this is the right one. Press **Continue**.
+   - "**Restore from backup**", with the words "This action cannot be undone": **stop. Press Cancel.** You are in the wrong
+     tab, and this one would overwrite the live database.
+4. The next window is called "Create new project". Name it `DRILL-delete-me`, so nobody can mistake it, and choose a strong
+   password. It shows what the new project costs; the smallest size is about 0.32 US dollars a day ([S5]).
+5. Note the time and press **Restore to new project**. The new project stays in the same region, so in the EU ([S3]).
 
 **Step 3. Stop the jobs in the new project, at once.** As soon as it answers, note the time again. Then **new project** (look
 at the name at the top) → SQL Editor. Run the first line, then the second:
@@ -150,10 +188,13 @@ Send both files to the build team, or run this yourself in this repository:
 node apps/web/scripts/restore-drill.mjs --compare original.csv copy.csv
 ```
 
-- **May differ:** the numbers of rows, by what happened since the backup and by what the clean-up jobs removed. A table
-  that is suddenly **EMPTY** is a question for the build team.
-- **Must not differ:** everything else. The command lists it and ends with an error. A line that begins with
-  `table|auth.` or `table|storage.` can come from Supabase, which looks after those two parts itself; the build team decides.
+- **May differ:** the numbers of rows and the counters, by what happened since the backup and by what the clean-up jobs
+  removed. A table that is suddenly **EMPTY** is a question for the build team.
+- **Must not differ:** everything else. The command lists it and ends with an error. A line with `auth.` or `storage.` in it,
+  or one that begins with `role|`, `setting|`, `extension|` or `event trigger|`, can come from Supabase, which looks after
+  those parts itself; the build team decides.
+- **"Jobs run in the copy"** means: step 3 did not work, or `copy.csv` was saved in the live project by mistake.
+- **What it does not see:** what stands in the rows. Two different names in the same place are equal to it. So:
 
 **Step 5. Look with your own eyes.** In both projects open the Table Editor and compare one account (`profiles`), one page
 (`sites`) and one order (`orders`), if there is one.
@@ -175,12 +216,13 @@ Take a breath, and write down the time and what you see. Then find your case:
 | What happened | What helps |
 |---|---|
 | The site or Supabase does not answer | Probably nothing is lost. Look at https://status.supabase.com and https://www.vercel-status.com, and wait. Restore nothing. On the Free plan Supabase can also pause a project that hardly anybody used for a week: the dashboard then shows it as paused, and "Resume project" brings it back with its data ([S9]) |
-| Some entries were deleted or changed by mistake | Restore **into a new project** (section 3, steps 2 and 3). The build team copies the missing entries into the live one. The site stays up, nobody else loses anything ([S3] recommends it) |
+| Some entries were deleted or changed by mistake | Restore **into a new project** (section 3, steps 2 and 3), but take the newest backup **from before the mistake**: the newest of all may have been made after it, and then the entries are missing there too. The build team copies the missing entries into the live project. The site stays up, nobody else loses anything ([S3] recommends it). Then **delete the new project the same day** (section 3, step 6): it holds everybody's data |
 | The whole database is damaged | Restore **over the live project**, below. **Everything since the backup is lost**, and the site is down meanwhile ([S1]) |
 | Files are gone | There is no copy. Ask the people for their pictures again |
 | The Supabase project was deleted | Its backups are gone with it ([S7]). Only a copy made by hand helps (section 1) |
 
-**While you are on the Free plan, only the first line and the last two apply.**
+**While you are on the Free plan, only the first line and the last two apply**, and a copy made by hand, if there is one
+(section 1).
 
 1. **Change nothing more.** No new version of the site, no change to the database. The version of the site that is online
    stays online.
@@ -190,11 +232,11 @@ Take a breath, and write down the time and what you see. Then find your case:
    Project**. Everybody then sees an error page, on creators' pages too ([S8]). "Resume Project" is in the same place.
 4. **Save what is there now**, also when it is damaged: the build team makes a copy by hand (section 1). After a restore the
    present state is gone.
-5. **Restore.** For the live project: Database → Backups → the newest backup **from before the damage** → Restore. Note
-   both times.
-6. **Check** (build team): the query of section 3 against the last `original.csv`, then the checks of the
-   [go-live table](SUPABASE_SETUP.md#go-live-order). Changes to the database made after the backup are missing now; run
-   them again, one by one.
+5. **Restore.** For the live project: Database → Backups → the tab "Scheduled backups" → the newest backup **from before the
+   damage** → Restore. Here the window "Restore from backup" is the right one. Note both times.
+6. **Check** (build team): the query of section 3 against the last `original.csv` (that the jobs run in the copy is right
+   this time), then the checks of the [go-live table](SUPABASE_SETUP.md#go-live-order). Changes to the database made after
+   the backup are missing now; run them again, one by one.
 7. **Start the jobs again** if you stopped them and did not restore over the live project:
 
    ```sql
@@ -226,19 +268,21 @@ Read on 2026-12-23. Plans and screens change; look again before you rely on a li
 | S1 | Daily backups on Pro, Team and Enterprise only; Pro keeps 7 days; projects on the Free plan should save their data themselves; files are not in a backup, and a restore does not bring back deleted ones; the project cannot be reached during a restore | https://supabase.com/docs/guides/platform/backups |
 | S2 | Pro costs 25 US dollars a month; "Automatic backups: Not included in Free" | https://supabase.com/pricing |
 | S3 | "Restore to a new project": paid plans only; what comes along (data, sign-ins, roles, the Vault's key) and what does not (files, sign-in settings, keys); same region; costs shown before the start; the jobs run as soon as it is done and cannot be held back; the new project cannot be restored into another new project itself | https://supabase.com/docs/guides/platform/clone-project |
-| S4 | A copy by hand with the command line; it never contains the Vault's key | https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore |
+| S4 | A copy by hand with the command line, and how to bring it back; it never contains the Vault's key; triggers and access rules in `auth` and `storage` have to be saved separately | https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore |
 | S5 | The smallest size costs 0.01344 US dollars an hour; the spending limit does not cover it | https://supabase.com/docs/guides/platform/manage-your-usage/compute |
 | S6 | The SQL editor starts with "100 rows"; the other choices are 500, 1,000 and "No limit" | the dashboard's public code: https://github.com/supabase/supabase, `apps/studio/state/sql-editor/sql-editor-session-state.ts` |
 | S7 | Deleting a project deletes its database, files and backups for good; you confirm by typing its name | https://supabase.com/docs/guides/platform/delete-project |
 | S8 | Pausing a project in Vercel; visitors get the error 503 | https://vercel.com/docs/projects/managing-projects#pausing-a-project |
 | S9 | Projects on the Free plan are paused after a week of low use, with a warning by e-mail before; for up to one year they come back as they were | https://supabase.com/docs/guides/platform/free-project-pausing |
+| S10 | The tabs, buttons and window titles of both ways to restore | the dashboard's public code: https://github.com/supabase/supabase, `apps/studio/components/interfaces/Database/Backups/` (`BackupsList.tsx`, `DatabaseBackupsNav.tsx`, `RestoreToNewProject/`) |
 
 **Could not be checked** without the paid plan and the live project (the build team never opens it):
 
 - how long a restore takes, for a new project and over the live one;
 - how soon after the change to Pro the first backup is there, and at what time of day it is made;
 - whether the live project makes the kind of backup ("physical") that "Restore to a New Project" needs. Supabase says so of
-  every project on Postgres 15.8.1.079 or newer ([S1]); ours should be, but look whether the page offers a backup;
+  every project on Postgres 15.8.1.079 or newer ([S1]); ours should be. Look at the tab "Scheduled backups": each backup
+  there carries the word "Physical" or "Logical" ([S10]);
 - whether a restore over the live project leaves the sign-in settings and the keys as they are. The documentation does not
   say it, so check a sign-in right afterwards;
 - that the statement which stops the jobs works in the live SQL editor. Supabase documents `cron.alter_job`
@@ -253,3 +297,4 @@ Read on 2026-12-23. Plans and screens change; look again before you rely on a li
 [S7]: https://supabase.com/docs/guides/platform/delete-project
 [S8]: https://vercel.com/docs/projects/managing-projects#pausing-a-project
 [S9]: https://supabase.com/docs/guides/platform/free-project-pausing
+[S10]: https://github.com/supabase/supabase/tree/master/apps/studio/components/interfaces/Database/Backups
