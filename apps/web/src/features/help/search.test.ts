@@ -14,6 +14,7 @@ import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
 import { articleKeys, articleListed, HELP_ARTICLES, HELP_GROUPS, HELP_SLUGS, helpHref, isHelpSlug, listedGroups, type HelpArticle } from "./articles";
+import { HELP_QUESTIONS } from "./questions";
 import { helpFold, matchArticles, queryWords, type SearchableArticle } from "./search";
 
 /**
@@ -51,6 +52,7 @@ describe("help articles", () => {
       "registrieren",
       "willkommen",
       "seitenadresse",
+      "app",
       "bloecke",
       "projekte",
       "vorlagen",
@@ -67,6 +69,7 @@ describe("help articles", () => {
       "buchungsdaten",
       "teilen",
       "statistik",
+      "kosten",
       "datenschutz-seite",
       "impressum",
       "konto-loeschen",
@@ -90,7 +93,8 @@ describe("help articles", () => {
       for (const article of articlesIn(locale)) {
         expect(article.title.length, article.slug).toBeGreaterThan(3);
         expect(article.summary.length, article.slug).toBeGreaterThan(10);
-        expect(article.body.length, article.slug).toBeGreaterThan(0);
+        // "kosten" is only the website's own answers.
+        expect(article.body.length + (article.slug in HELP_QUESTIONS ? 1 : 0), article.slug).toBeGreaterThan(0);
         for (const paragraph of [article.title, article.summary, ...article.body]) expect(paragraph, article.slug).not.toMatch(/[{}<>]/);
         // The same number of paragraphs in every language.
         expect(article.body.length, article.slug).toBe(articlesIn("de").find((entry) => entry.slug === article.slug)?.body.length);
@@ -138,10 +142,10 @@ describe("help articles", () => {
     for (const entry of booking) expect(entry.requires, entry.slug).toBe(entry.slug === "erinnerungen" ? "bookingReminders" : "bookings");
     const listed = (bookings: boolean, bookingReminders = bookings) => HELP_ARTICLES.filter((entry) => articleListed(entry, { statistics: true, publishing: true, bookings, bookingReminders }));
     expect(listedGroups(listed(true))).toEqual([...HELP_GROUPS]);
-    // Off: the four groups and fourteen articles of before, in the same order.
+    // Off: the four groups and sixteen articles of the page, in the same order.
     expect(listedGroups(listed(false))).toEqual(["start", "page", "share", "account"]);
     expect(listed(false)).toEqual(HELP_ARTICLES.filter((entry) => entry.group !== "bookings"));
-    expect(listed(false)).toHaveLength(14);
+    expect(listed(false)).toHaveLength(16);
     expect(listed(true).filter((entry) => !listed(true, false).includes(entry)).map((entry) => entry.slug)).toEqual(["erinnerungen"]);
   });
 

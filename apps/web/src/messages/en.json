@@ -7986,7 +7986,7 @@
     "help": {
       "meta": {
         "title": "Help · Linkyo",
-        "description": "Answers about Linkyo: signing up, blocks, templates, portfolio projects, design, cookie-free stats, your page address, sharing, privacy and deleting your account."
+        "description": "Answers about Linkyo: signing up, costs, blocks, templates, portfolios, design, cookie-free stats, your page address, sharing, privacy and deleting your account."
       },
       "eyebrow": "Help",
       "title": "How can we help?",
@@ -8000,9 +8000,8 @@
       },
       "more": {
         "title": "Didn’t find an answer?",
-        "lead": "Send us an email, or read the frequently asked questions on the home page.",
-        "contact": "Contact",
-        "faq": "Frequently asked questions"
+        "lead": "Tell us what is missing.",
+        "contact": "Contact"
       }
     },
     "contact": {
@@ -8620,6 +8619,20 @@
           "“Export my data” downloads a JSON file with your account, your page and your latest sign-ins, plus, if there are any, your subscription, invoices and invites.",
           "You find “Delete account” under “Settings” › “Account”. To confirm, you type the name in your page address. Your account, your page, your uploaded pictures and your stats are deleted; this cannot be undone.",
           "After that your address no longer works."
+        ]
+      },
+      "kosten": {
+        "title": "What Linkyo costs",
+        "summary": "Your page is free, with every template, link and section.",
+        "body": []
+      },
+      "app": {
+        "title": "Linkyo on your phone",
+        "summary": "Linkyo runs in the browser. You can put your dashboard on the Home Screen as an app.",
+        "body": [
+          "Open “Linkyo as an app” in Settings. It shows how it works on your device; some browsers install Linkyo right away, on an iPhone you use “Share” and “Add to Home Screen”.",
+          "It is the same dashboard as in the browser: what you change shows in both. Your visitors need no app.",
+          "A separate iPhone app is planned."
         ]
       }
     }

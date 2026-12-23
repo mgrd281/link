@@ -1,11 +1,13 @@
 import { Card, Icon, icons } from "@linkyo/ui";
 import { getTranslations } from "next-intl/server";
 
-import { articleKeys, articleListed, HELP_ARTICLES, type HelpRelated, listedGroups } from "@/features/help/articles";
+import { articleKeys, articleListed, HELP_ARTICLES, type HelpRelated, type HelpSlug, listedGroups } from "@/features/help/articles";
 import { HelpCenter, type HelpCenterArticle } from "@/features/help/help-center";
+import { BROWSER_ONLY, HELP_QUESTIONS } from "@/features/help/questions";
 import { Link } from "@/i18n/navigation";
 import { sitePath } from "@/i18n/pathnames";
 
+import { billingQuestions, faqQuestions, type MessageRef } from "../pricing";
 import { siteState } from "../site-state";
 import { SITE_NUMBERS } from "./numbers";
 import { SitePage, standaloneLink } from "./site-page";
@@ -19,6 +21,7 @@ import { bdi, plainTags } from "./text";
  */
 const RELATED: Record<HelpRelated, { label: string; inApp: boolean }> = {
   "/funktionen": { label: "marketing.nav.features", inApp: false },
+  "/preise": { label: "marketing.pricing.all", inApp: false },
   "/portfolio": { label: "marketing.nav.portfolio", inApp: false },
   "/templates": { label: "marketing.nav.templates", inApp: false },
   "/sicherheit": { label: "sitePages.security.eyebrow", inApp: true },
@@ -32,7 +35,7 @@ const RELATED: Record<HelpRelated, { label: string; inApp: boolean }> = {
  * the statistics follow the counting switch (`siteState()`), a paragraph about tour dates from
  * Ticketmaster shows only while they run (ADR 0104), and an article about a part that is off in this
  * build (`requires`) is neither listed nor found. Under the list, where to turn when no
- * article answers: the contact page and the homepage's questions.
+ * article answers: the contact page.
  */
 export async function HelpPage({ locale }: { locale: string }) {
   const t = await getTranslations({ locale });
@@ -40,16 +43,26 @@ export async function HelpPage({ locale }: { locale: string }) {
   // The numbers the articles name come from the code that sets them (./numbers.ts).
   const rich = (key: string) => t.rich(key, { ...SITE_NUMBERS, bdi });
   const plain = (key: string) => t.markup(key, { ...SITE_NUMBERS, ...plainTags });
+  // The home page's questions and those about paying, with the numbers of pricing.ts: the same messages, never a copy.
+  const language = locale as "de" | "en" | "ar";
+  const home = faqQuestions(state, language);
+  const billing = billingQuestions(state, language);
+  const asked = (slug: HelpSlug) => (HELP_QUESTIONS[slug] ?? []).flatMap((ask) => (ask === "billing" ? billing : home.filter((question) => question.key === ask)));
+  const richRef = ({ key, values }: MessageRef) => t.rich(`marketing.${key}`, { ...values, bdi });
+  const plainRef = ({ key, values }: MessageRef) => t.markup(`marketing.${key}`, { ...values, ...plainTags });
   const articles: HelpCenterArticle[] = HELP_ARTICLES.filter((article) => articleListed(article, state)).map((article) => {
     const base = `help.articles.${article.slug}`;
+    const questions = asked(article.slug);
     const { summary, body } = articleKeys(article, (t.raw(`${base}.body`) as string[]).length, state);
     return {
       slug: article.slug,
       group: article.group,
       title: plain(`${base}.title`),
       summary: plain(summary),
-      body: body.map(plain),
-      view: { title: rich(`${base}.title`), summary: rich(summary), body: body.map(rich) },
+      // The questions after the paragraphs, so the search finds an article by them too.
+      body: [...body.map(plain), ...questions.flatMap(({ q, a }) => [plainRef(q), plainRef(a)])],
+      view: { title: rich(`${base}.title`), summary: rich(summary), body: body.map(rich), questions: questions.map(({ q, a }) => ({ id: q.key, q: richRef(q), a: richRef(a) })) },
+      inApp: !BROWSER_ONLY.includes(article.slug),
       related: "related" in article ? { href: sitePath(locale, article.related), label: t(RELATED[article.related].label), inApp: RELATED[article.related].inApp } : undefined,
     };
   });
@@ -67,11 +80,6 @@ export async function HelpPage({ locale }: { locale: string }) {
             <Link href={sitePath(locale, "/kontakt")} className={standaloneLink}>
               <Icon icon={icons.email} size="md" />
               {t("sitePages.help.more.contact")}
-            </Link>
-            {/* The homepage's questions sit beside its prices: not from inside the iPhone app (app mode). */}
-            <Link href="/#faq" data-app-hide className={standaloneLink}>
-              <Icon icon={icons.help} size="md" />
-              {t("sitePages.help.more.faq")}
             </Link>
           </div>
         </Card>

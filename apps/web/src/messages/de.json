@@ -7986,7 +7986,7 @@
     "help": {
       "meta": {
         "title": "Hilfe · Linkyo",
-        "description": "Antworten zu Linkyo: registrieren, Blöcke, Vorlagen, Projekte im Portfolio, Design, Statistik ohne Cookies, Seitenadresse, Teilen, Datenschutz und Konto löschen."
+        "description": "Antworten zu Linkyo: registrieren, Kosten, Blöcke, Vorlagen, Portfolio, Design, Statistik ohne Cookies, Seitenadresse, Teilen, Datenschutz und Konto löschen."
       },
       "eyebrow": "Hilfe",
       "title": "Wie können wir helfen?",
@@ -8000,9 +8000,8 @@
       },
       "more": {
         "title": "Keine Antwort gefunden?",
-        "lead": "Schreib uns eine E-Mail, oder lies die häufigen Fragen auf der Startseite.",
-        "contact": "Kontakt",
-        "faq": "Häufige Fragen"
+        "lead": "Schreib uns, was dir fehlt.",
+        "contact": "Kontakt"
       }
     },
     "contact": {
@@ -8620,6 +8619,20 @@
           "„Meine Daten exportieren“ lädt eine JSON-Datei mit deinem Konto, deiner Seite und deinen letzten Anmeldungen, dazu, falls vorhanden, Abo, Rechnungen und Einladungen.",
           "„Konto löschen“ findest du unter „Einstellungen“ › „Konto“. Zur Bestätigung gibst du den Namen aus deiner Seitenadresse ein. Gelöscht werden dein Konto, deine Seite, deine hochgeladenen Bilder und deine Statistik; das lässt sich nicht rückgängig machen.",
           "Danach ist deine Adresse nicht mehr erreichbar."
+        ]
+      },
+      "kosten": {
+        "title": "Was Linkyo kostet",
+        "summary": "Deine Seite ist kostenlos, mit allen Vorlagen, Links und Abschnitten.",
+        "body": []
+      },
+      "app": {
+        "title": "Linkyo auf dem Handy",
+        "summary": "Linkyo läuft im Browser. Du kannst dein Dashboard als App auf den Home-Bildschirm legen.",
+        "body": [
+          "Öffne in den Einstellungen „Linkyo als App“. Dort steht, wie es auf deinem Gerät geht; manche Browser installieren Linkyo direkt, auf dem iPhone geht es über „Teilen“ und „Zum Home-Bildschirm“.",
+          "Es ist dasselbe Dashboard wie im Browser: Was du änderst, siehst du in beiden. Deine Besucher brauchen keine App.",
+          "Eine eigene iPhone-App ist geplant."
         ]
       }
     }

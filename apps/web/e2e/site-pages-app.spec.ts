@@ -114,8 +114,8 @@ test.describe("help", () => {
       await page.goto(`/${locale}${sitePath(locale, "/hilfe")}`);
       const search = page.getByRole("searchbox", { name: MESSAGES[locale].help.search.label });
       const articles = page.locator("[data-help-article]");
-      // Fourteen: "Manuell veröffentlichen" (ADR 0098) is listed wherever the build has manual publishing, as the demo does.
-      await expect(articles).toHaveCount(14);
+      // Sixteen: "Manuell veröffentlichen" (ADR 0098) is listed wherever the build has manual publishing, as the demo does.
+      await expect(articles).toHaveCount(16);
       await search.fill(BODY_WORDS[locale]);
       await expect(articles).toHaveCount(1);
       await expect(articles.first()).toHaveAttribute("data-help-article", "statistik");
@@ -130,10 +130,24 @@ test.describe("help", () => {
       await expect(empty).toBeVisible();
       await expect(empty.getByRole("link", { name: MESSAGES[locale].help.search.contact })).toHaveAttribute("href", `/${locale}${sitePath(locale, "/kontakt")}`);
       await empty.getByRole("button", { name: MESSAGES[locale].help.search.clear }).click();
-      await expect(articles).toHaveCount(14);
+      await expect(articles).toHaveCount(16);
       await expect(search).toHaveValue("");
     });
   }
+
+  test("what the home page asks as well stands in one article, with the same words, and inside the iPhone app no price does", async ({ page }) => {
+    await page.goto("/de/hilfe#kosten");
+    const article = page.locator('[data-help-article="kosten"]');
+    await expect(article).toHaveAttribute("open", "");
+    await expect(article.getByRole("heading", { level: 4 }).first()).toHaveText(de.marketing.faq.items.free.q);
+    await expect(article).toContainText("€");
+    await page.addInitScript(() => {
+      document.documentElement.dataset.app = "ios";
+    });
+    await page.goto("/de/hilfe");
+    await expect(page.locator('[data-help-article="kosten"]')).toBeHidden();
+    await expect(page.locator('[data-help-article="app"]')).toBeHidden();
+  });
 
   test("an address with an article's slug opens that article", async ({ page }) => {
     await page.goto("/de/hilfe#konto-loeschen");

@@ -4,6 +4,7 @@ import { Button, Card, Icon, IconButton, icons, TextField, TooltipProvider } fro
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 
+import { useAppMode } from "@/features/app-mode/use-app-mode";
 import { Link } from "@/i18n/navigation";
 
 import type { HelpGroup } from "./articles";
@@ -15,7 +16,10 @@ import { matchArticles, type SearchableArticle } from "./search";
  */
 export interface HelpCenterArticle extends SearchableArticle {
   group: HelpGroup;
-  view: { title: ReactNode; summary: ReactNode; body: ReactNode[] };
+  /** `questions`: the home page's and /preise's own that the article answers (questions.ts); their plain words end `body`. */
+  view: { title: ReactNode; summary: ReactNode; body: ReactNode[]; questions: { id: string; q: ReactNode; a: ReactNode }[] };
+  /** false: not inside Linkyo's iPhone app (`BROWSER_ONLY`). */
+  inApp: boolean;
   related?: { href: string; label: string; inApp: boolean } | undefined;
 }
 
@@ -37,7 +41,7 @@ function targetOf(hash: string, slugs: readonly string[]): string | null {
  * with an article's slug opens that article.
  */
 export function HelpCenter({
-  articles,
+  articles: every,
   groups,
   contactHref,
 }: {
@@ -47,6 +51,9 @@ export function HelpCenter({
 }) {
   const t = useTranslations("help.search");
   const id = useId();
+  // CSS hides such an article from the first paint (`data-app-hide`); this keeps the search from counting it.
+  const app = useAppMode();
+  const articles = useMemo(() => (app ? every.filter((article) => article.inApp) : every), [app, every]);
   const [query, setQuery] = useState("");
   const [target, setTarget] = useState<string | null>(null);
   const slugs = useMemo(() => articles.map((article) => article.slug), [articles]);
@@ -156,7 +163,7 @@ export function HelpCenter({
               </h2>
               <ul className="grid gap-3">
                 {inGroup.map((article) => (
-                  <li key={article.slug}>
+                  <li key={article.slug} data-app-hide={article.inApp ? undefined : true}>
                     <Card asChild size="none" className="group scroll-mt-24 rounded-panel">
                       <details
                       id={article.slug}
@@ -186,6 +193,12 @@ export function HelpCenter({
                           >
                             {paragraph}
                           </p>
+                        ))}
+                        {article.view.questions.map((question) => (
+                          <div key={question.id} data-help-question className="grid max-w-prose gap-1 pt-1">
+                            <h4 className="text-body font-semibold text-pretty">{question.q}</h4>
+                            <p className="text-body text-fg-secondary text-pretty">{question.a}</p>
+                          </div>
                         ))}
                         {article.related ? (
                           <Link
