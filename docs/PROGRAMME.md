@@ -1285,9 +1285,10 @@ health of mail and jobs, before any real booking exists (design critique W11).
 **Owner.** O.4 (TOTP on), O.6 (second owner), O.7b (the migrations, in timestamp order), O.7d (the heartbeat before the
 flag), O.7e (team enrols, then the setting), O.7e2 (failure reports); owner decision 25.
 
-**Status (2026-12-22, branch `work/h`).** All three items are built. Not done yet: the phase's reviews, its full gates
-and the merge. Nothing is applied to the hosted project. The decisions, where the build differs from the text above,
-the measured bytes and the risks are in [ADR 0128](DECISIONS/0128-before-the-bookings-flag.md).
+**Status (2026-12-23).** All three items are built, reviewed, through the full gates and published dark: the second
+step is no must until the owner makes it one, the failure reports' switch is off, and the migrations are not applied to
+the hosted project. The decisions, where the build differs from the text above, the measured bytes, the reviews, the
+gates and the risks are in [ADR 0128](DECISIONS/0128-before-the-bookings-flag.md).
 
 - **H2.1, built:** `20261224100000_team_mfa.sql` (entry 27, go-live row 16) with `team_mfa.test.sql`; the gate's cards
   and the code dialog (`features/admin/mfa/**`); the key button on Team & Rechte; [TEAM_MFA.md](TEAM_MFA.md).
