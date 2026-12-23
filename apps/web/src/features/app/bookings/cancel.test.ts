@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { cancelBooking, cancelled } from "./cancel";
-import { BookingsError, type BookingDetail, type BookingMail, type BookingsClient, type BookingStatus } from "./types";
+import { BookingsError, type BookingDetail, type BookingEvent, type BookingMail, type BookingsClient, type BookingStatus } from "./types";
 
 /*
  * The owner's "Absagen" (ADR 0110 §14; plan B5 after the merge with B6): one request to POST /api/bookings/owner, whose
@@ -25,7 +25,8 @@ const mail = (over: Partial<BookingMail> = {}): BookingMail => ({
   ...over,
 });
 
-const booking = (status: BookingStatus, mails: BookingMail[] = [], sequence = 1) => ({ id: "b1", status, sequence, mails }) as unknown as BookingDetail;
+const booking = (status: BookingStatus, mails: BookingMail[] = [], sequence = 1, by: BookingEvent["actor"] = "owner") =>
+  ({ id: "b1", status, sequence, mails, events: status.startsWith("cancelled") ? [{ at: "2027-03-01T08:00:00.000Z", actor: by, action: "cancelled" }] : [] }) as unknown as BookingDetail;
 
 function fakeClient(cancel: BookingsClient["cancel"], detail: BookingsClient["detail"] = () => Promise.resolve(null)) {
   const client = { cancel: vi.fn(cancel), detail: vi.fn(detail) };
@@ -92,6 +93,14 @@ describe("cancelBooking", () => {
       () => Promise.resolve(booking("cancelled_owner")),
     );
     await expect(cancelBooking(typed, "b1", null)).resolves.toEqual({ mailed: false });
+  });
+
+  it("keeps `state` when the Linkyo team cancelled it first: the owner's message never went out", async () => {
+    const { typed } = fakeClient(
+      () => Promise.reject(new BookingsError("state")),
+      () => Promise.resolve(booking("cancelled_owner", [mail()], 1, "team")),
+    );
+    await expect(cancelBooking(typed, "b1", "Krank.")).rejects.toMatchObject({ code: "state" });
   });
 
   it("keeps `state` when the person cancelled first, and an error the booking cannot settle without reading it", async () => {

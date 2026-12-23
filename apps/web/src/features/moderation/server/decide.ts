@@ -6,7 +6,7 @@ import type { EmailLocale, EmailT } from "@/features/email/templates/render";
 import { statementOfReasons } from "@/features/email/templates/statement-of-reasons";
 import type { EmailMessage } from "@/features/email/types";
 
-import { GROUNDS, isCategory, isDecision, LIMITS, MEDIA_KIT_TARGET, type DecideError, type Decision, type DecisionDone, type Ground } from "../types";
+import { BOOKINGS_TARGET, GROUNDS, isCategory, isDecision, LIMITS, MEDIA_KIT_TARGET, type DecideError, type Decision, type DecisionDone, type Ground } from "../types";
 
 import { missingFunction } from "./submit";
 
@@ -27,6 +27,12 @@ export interface DecideInput {
   block: string | null;
   report: string | null;
 }
+
+/** What `hide_block` takes that is no block, by the name `email.statement` has for it. */
+const NAMED_TARGETS = new Map<string, "mediaKit" | "bookings">([
+  [MEDIA_KIT_TARGET, "mediaKit"],
+  [BOOKINGS_TARGET, "bookings"],
+]);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -150,8 +156,8 @@ export async function decide(input: DecideInput, deps: DecideDeps): Promise<Deci
           page,
           action,
           blockLabel: done.blockLabel,
-          // The media kit is named in the creator's language, not by the database's label.
-          target: action === "hide_block" && input.block === MEDIA_KIT_TARGET ? "mediaKit" : undefined,
+          // The media kit and the bookings are named in the creator's language, not by the database's label.
+          target: action === "hide_block" ? NAMED_TARGETS.get(input.block ?? "") : undefined,
           ground,
           reason: input.reason,
           decidedAt: new Date(done.decidedAt),

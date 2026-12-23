@@ -4224,6 +4224,159 @@ Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
 }
 `;
 
+exports[`every e-mail template (snapshot) > statement-of-reasons (bookings, own finding) · ar 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>أُخفي محتوى على صفحتك في Linkyo</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">مرحبًا،</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">في 02‏/07‏/2027 أخفينا المحتوى «الحجوزات» على صفحتك linkyo.app/mila عن الزوار، في كل مكان وإلى أن نرفع القرار. يبقى باقي صفحتك متاحًا.</p>
+<h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">السبب</h2>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">جاء ذلك بعد فحص أجراه فريقنا. هذا ما وجدناه:</p>
+<blockquote style="margin:0 0 12px;padding:12px 16px;border:1px solid #DFDDD8;border-radius:14px;font-size:16px;line-height:1.55">Termine ohne das genannte Studio.</blockquote>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">الأساس: المحتوى يخالف شروطنا العامة (https://linkyo.app/ar/agb). أيّ قاعدة ولماذا، مذكور أعلاه.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">اتخذ هذا القرار شخص من فريقنا، ولم نستخدم فيه وسائل آلية.</p>
+<h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">إذا لم تكن موافقًا</h2>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">اكتب إلينا على hallo@linkyo.app خلال ستة أشهر واشرح لماذا تراه قرارًا خاطئًا، وسنعيد فحصه ونرد عليك. ويمكنك أيضًا اللجوء إلى جهة معتمدة لتسوية النزاعات خارج المحاكم (المادة 21 من قانون الخدمات الرقمية) أو إلى المحكمة. [vom Anwalt zu prüfen]</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">فريق Linkyo</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "ar",
+  "subject": "أُخفي محتوى على صفحتك في Linkyo",
+  "tag": "statement-of-reasons",
+  "text": "مرحبًا،
+
+في 02‏/07‏/2027 أخفينا المحتوى «الحجوزات» على صفحتك linkyo.app/mila عن الزوار، في كل مكان وإلى أن نرفع القرار. يبقى باقي صفحتك متاحًا.
+
+السبب
+
+جاء ذلك بعد فحص أجراه فريقنا. هذا ما وجدناه:
+
+„Termine ohne das genannte Studio.“
+
+الأساس: المحتوى يخالف شروطنا العامة (https://linkyo.app/ar/agb). أيّ قاعدة ولماذا، مذكور أعلاه.
+
+اتخذ هذا القرار شخص من فريقنا، ولم نستخدم فيه وسائل آلية.
+
+إذا لم تكن موافقًا
+
+اكتب إلينا على hallo@linkyo.app خلال ستة أشهر واشرح لماذا تراه قرارًا خاطئًا، وسنعيد فحصه ونرد عليك. ويمكنك أيضًا اللجوء إلى جهة معتمدة لتسوية النزاعات خارج المحاكم (المادة 21 من قانون الخدمات الرقمية) أو إلى المحكمة. [vom Anwalt zu prüfen]
+
+فريق Linkyo
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "mila@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > statement-of-reasons (bookings, own finding) · de 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="de" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Ein Inhalt deiner Linkyo-Seite ist ausgeblendet</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hallo,</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wir haben am 02.07.2027 den Inhalt „Buchungen“ auf deiner Seite linkyo.app/mila für Besucher ausgeblendet, überall und bis wir die Entscheidung aufheben. Der Rest deiner Seite bleibt online.</p>
+<h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Warum</h2>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Anlass war eine eigene Prüfung unseres Teams. Das haben wir festgestellt:</p>
+<blockquote style="margin:0 0 12px;padding:12px 16px;border:1px solid #DFDDD8;border-radius:14px;font-size:16px;line-height:1.55">Termine ohne das genannte Studio.</blockquote>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Grundlage: Der Inhalt verstößt gegen unsere Allgemeinen Geschäftsbedingungen (https://linkyo.app/de/agb). Welche Regel und warum, steht oben.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Diese Entscheidung hat ein Mensch aus unserem Team getroffen. Automatisierte Mittel haben wir dafür nicht eingesetzt.</p>
+<h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Wenn du nicht einverstanden bist</h2>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Schreib uns innerhalb von sechs Monaten an hallo@linkyo.app und erkläre, warum die Entscheidung aus deiner Sicht falsch ist; wir prüfen sie dann erneut und antworten dir. Du kannst dich außerdem an eine zertifizierte außergerichtliche Streitbeilegungsstelle (Art. 21 DSA) oder an ein Gericht wenden. [vom Anwalt zu prüfen]</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Linkyo-Team</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "de",
+  "subject": "Ein Inhalt deiner Linkyo-Seite ist ausgeblendet",
+  "tag": "statement-of-reasons",
+  "text": "Hallo,
+
+Wir haben am 02.07.2027 den Inhalt „Buchungen“ auf deiner Seite linkyo.app/mila für Besucher ausgeblendet, überall und bis wir die Entscheidung aufheben. Der Rest deiner Seite bleibt online.
+
+Warum
+
+Anlass war eine eigene Prüfung unseres Teams. Das haben wir festgestellt:
+
+„Termine ohne das genannte Studio.“
+
+Grundlage: Der Inhalt verstößt gegen unsere Allgemeinen Geschäftsbedingungen (https://linkyo.app/de/agb). Welche Regel und warum, steht oben.
+
+Diese Entscheidung hat ein Mensch aus unserem Team getroffen. Automatisierte Mittel haben wir dafür nicht eingesetzt.
+
+Wenn du nicht einverstanden bist
+
+Schreib uns innerhalb von sechs Monaten an hallo@linkyo.app und erkläre, warum die Entscheidung aus deiner Sicht falsch ist; wir prüfen sie dann erneut und antworten dir. Du kannst dich außerdem an eine zertifizierte außergerichtliche Streitbeilegungsstelle (Art. 21 DSA) oder an ein Gericht wenden. [vom Anwalt zu prüfen]
+
+Dein Linkyo-Team
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "mila@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > statement-of-reasons (bookings, own finding) · en 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Content on your Linkyo page is hidden</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hi,</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">On 07/02/2027 we hid the content “Bookings” on your page linkyo.app/mila from visitors, everywhere and until we lift the decision. The rest of your page stays online.</p>
+<h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Why</h2>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">It followed our team&#39;s own review. This is what we found:</p>
+<blockquote style="margin:0 0 12px;padding:12px 16px;border:1px solid #DFDDD8;border-radius:14px;font-size:16px;line-height:1.55">Termine ohne das genannte Studio.</blockquote>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Ground: the content breaks our terms and conditions (https://linkyo.app/en/agb). Which rule and why is written above.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">A person on our team took this decision. We used no automated means for it.</p>
+<h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">If you disagree</h2>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Write to us at hallo@linkyo.app within six months and explain why you believe the decision is wrong; we will then review it again and answer you. You can also turn to a certified out-of-court dispute settlement body (Art. 21 DSA) or to a court. [vom Anwalt zu prüfen]</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your Linkyo team</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "en",
+  "subject": "Content on your Linkyo page is hidden",
+  "tag": "statement-of-reasons",
+  "text": "Hi,
+
+On 07/02/2027 we hid the content “Bookings” on your page linkyo.app/mila from visitors, everywhere and until we lift the decision. The rest of your page stays online.
+
+Why
+
+It followed our team's own review. This is what we found:
+
+„Termine ohne das genannte Studio.“
+
+Ground: the content breaks our terms and conditions (https://linkyo.app/en/agb). Which rule and why is written above.
+
+A person on our team took this decision. We used no automated means for it.
+
+If you disagree
+
+Write to us at hallo@linkyo.app within six months and explain why you believe the decision is wrong; we will then review it again and answer you. You can also turn to a certified out-of-court dispute settlement body (Art. 21 DSA) or to a court. [vom Anwalt zu prüfen]
+
+Your Linkyo team
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "mila@example.com",
+}
+`;
+
 exports[`every e-mail template (snapshot) > statement-of-reasons (hide_block after a report) · ar 1`] = `
 {
   "html": "<!doctype html>

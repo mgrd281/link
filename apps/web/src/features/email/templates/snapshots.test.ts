@@ -186,6 +186,11 @@ const TEMPLATES: Record<string, Template> = {
       { to: "mila@example.com", locale, page: "linkyo.app/mila", action: "hide_block", target: "mediaKit", ground: "illegal", reason: "Fremde Fotos ohne Rechte.", decidedAt: summer, site: SITE, contact: "hallo@linkyo.app" },
       t,
     ),
+  "statement-of-reasons (bookings, own finding)": (locale, t) =>
+    statementOfReasons(
+      { to: "mila@example.com", locale, page: "linkyo.app/mila", action: "hide_block", target: "bookings", ground: "terms", reason: "Termine ohne das genannte Studio.", decidedAt: summer, site: SITE, contact: "hallo@linkyo.app" },
+      t,
+    ),
   "statement-of-reasons (suspend)": (locale, t) =>
     statementOfReasons({ to: "mila@example.com", locale, page: "linkyo.app/mila", action: "suspend", ground: "illegal", reason: "Wiederholte Verstöße.", decidedAt: due, site: SITE, contact: "hallo@linkyo.app" }, t),
   "booking-calendar-stale (times stay open)": calendarStale("open", false, "Privat"),

@@ -6,7 +6,7 @@ import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
-import { MEDIA_KIT_LABEL, MEDIA_KIT_TARGET } from "../types";
+import { BOOKINGS_LABEL, BOOKINGS_TARGET, MEDIA_KIT_LABEL, MEDIA_KIT_TARGET } from "../types";
 
 import { decide, parseDecision, refusal, type DecideDeps, type DecideInput } from "./decide";
 
@@ -141,6 +141,19 @@ describe("a decision on the server", () => {
       expect(named[locale]).toContain(MESSAGES[locale].email.statement.mediaKit);
       if (locale !== "de") expect(sent[0]?.text).not.toContain(MEDIA_KIT_LABEL);
     }
+  });
+
+  it("names hidden bookings in the creator's language, and a block called \"Buchungen\" by its own label (ADR 0110 §15)", async () => {
+    const named = { en: "“Bookings”", de: "„Buchungen“", ar: "«الحجوزات»" } as const;
+    for (const locale of ["en", "de", "ar"] as const) {
+      const { deps, sent } = world({ data: done({ locale, blockLabel: BOOKINGS_LABEL, report: null }), error: null });
+      expect((await decide({ ...hide, block: BOOKINGS_TARGET, report: null }, deps)).body).toEqual({ ok: true, creatorMailed: true, reporterMailed: false });
+      expect(sent[0]?.text).toContain(named[locale]);
+      expect(named[locale]).toContain(MESSAGES[locale].email.statement.bookings);
+    }
+    const own = world({ data: done({ blockLabel: BOOKINGS_LABEL, report: null }), error: null });
+    await decide({ ...hide, block: "bookings", report: null }, own.deps);
+    expect(own.sent[0]?.text).toContain(`“${BOOKINGS_LABEL}”`);
   });
 
   it("keeps a block's own name, even one that reads like the kit's", async () => {

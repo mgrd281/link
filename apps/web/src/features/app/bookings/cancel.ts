@@ -9,9 +9,14 @@ import { errorCode, type BookingDetail, type BookingsClient, type BookingsErrorC
  * reading the booking, never by sending again (the rule of a lost answer, as for a visitor's booking).
  */
 
-/** The owner's cancellation as the booking now stands, or null when it is not cancelled by the owner. */
+/**
+ * The owner's cancellation as the booking now stands, or null when it is not cancelled by the owner. The Linkyo team's
+ * cancellation leaves the same status (admin_booking_cancel, ADR 0110 §15), but the owner's own did not happen then: her
+ * message to the visitor was not sent.
+ */
 export function cancelled(detail: BookingDetail | null): { mailed: boolean } | null {
   if (detail?.status !== "cancelled_owner") return null;
+  if (detail.events.some((event) => event.action === "cancelled" && event.actor === "team")) return null;
   return { mailed: detail.mails.some((mail) => mail.recipient === "visitor" && mail.kind === "cancelled" && mail.sequence === detail.sequence) };
 }
 

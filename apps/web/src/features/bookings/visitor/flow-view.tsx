@@ -20,6 +20,7 @@ import { weekOf } from "@/features/bookings/week";
 import { hasCreatorLegal } from "@/features/creator/creator-legal";
 import type { PublicPage } from "@/features/creator/public-page";
 import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
+import { pageUrl } from "@/lib/page-url";
 import { addDays, dayIn, weekStart as weekStartOf } from "@/lib/time/zoned";
 
 import { choiceQuery, durationsAt, flowHref, placeQuery, readFlowOffer, readFlowQuery, resolveFlow, serviceQuery, submitWord, type FlowLang, type FlowOption, type FlowPlace, type FlowQuery, type FlowService } from "./flow";
@@ -156,7 +157,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
     <FlowFoot
       linkAgain={offer && !example ? <LinkAgain action={linkAgain.bind(null, username)} words={{ title: t("link.title"), label: t("link.label"), send: t("link.send"), sent: t("link.sent") }} /> : null}
       links={(() => {
-        const links = creatorFooterLinks({ locale: lang, address: `${home}/termin`, imprint: !example && hasCreatorLegal(found.legal) ? `${home}#imprint` : undefined, from: username });
+        const links = creatorFooterLinks({ locale: lang, address: example ? `${home}/termin` : `${pageUrl(username)}/termin`, imprint: !example && hasCreatorLegal(found.legal) ? `${home}#imprint` : undefined, from: username });
         return [
           ...(links.imprint ? [{ href: links.imprint, label: creator("imprint") }] : []),
           { href: links.privacy, label: creator("privacy") },

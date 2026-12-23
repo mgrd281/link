@@ -42,6 +42,19 @@ export type Restriction = Exclude<Decision, "dismiss">;
 export const MEDIA_KIT_TARGET = "profile.mediaKit";
 export const MEDIA_KIT_LABEL = "Media-Kit";
 
+/**
+ * The bookings (ADR 0110 §15) are hidden the same way: the target lists them last, as a row of type "bookings". The
+ * database reads the id as `booking_hidden` (20261225100000_booking_team.sql; types.test.ts compares).
+ */
+export const BOOKINGS_TARGET = "profile.bookings";
+export const BOOKINGS_LABEL = "Buchungen";
+
+/** Whether a report came from the booking page: its "Melden" sends the address, which ends in /termin. */
+export function isBookingReport(url: string | null): boolean {
+  if (url === null || !URL.canParse(url)) return false;
+  return /^\/[^/]+\/termin\/?$/.test(new URL(url).pathname);
+}
+
 /** Art. 17(3)(d)/(e): the content is illegal, or it breaks the terms. */
 export const GROUNDS = ["illegal", "terms"] as const;
 export type Ground = (typeof GROUNDS)[number];

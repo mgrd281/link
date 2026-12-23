@@ -4,8 +4,13 @@ import { join } from "node:path";
 import { NO_IMAGE, pageSchema } from "@linkyo/blocks";
 import { describe, expect, it } from "vitest";
 
+import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
+import { pageUrl } from "@/lib/page-url";
+
+import { urlFromInput } from "./form";
+import { pageFromInput } from "./page-input";
 import { SAMPLES } from "./sample";
-import { DECISIONS, dueAt, GROUNDS, LIMITS, MEDIA_KIT_LABEL, MEDIA_KIT_TARGET, overdue, PURGE_DAYS, REPORT_CATEGORIES, REPORT_SLA_HOURS } from "./types";
+import { BOOKINGS_LABEL, BOOKINGS_TARGET, DECISIONS, dueAt, GROUNDS, isBookingReport, LIMITS, MEDIA_KIT_LABEL, MEDIA_KIT_TARGET, overdue, PURGE_DAYS, REPORT_CATEGORIES, REPORT_SLA_HOURS } from "./types";
 
 const migration = readFileSync(join(process.cwd(), "../../supabase/migrations/20261128100000_reports.sql"), "utf8");
 const kitMigration = readFileSync(join(process.cwd(), "../../supabase/migrations/20261201100000_media_kit.sql"), "utf8");
@@ -92,6 +97,35 @@ describe("the media kit as a moderation target (20261201100000_media_kit.sql, AD
     expect(blocks.slice(first, -1).every((block) => block.unpublished === true)).toBe(true);
     expect(blocks.at(-1)?.id).toBe(MEDIA_KIT_TARGET);
     expect("unpublished" in (blocks.at(-1) ?? {})).toBe(false);
+  });
+});
+
+describe("the bookings as a moderation target (ADR 0110 §15, plan B8)", () => {
+  it("have the id and the label the newest functions use, and stand last in the target", () => {
+    const target = newestDefinition("admin_moderation_target");
+    const row = `'id', '${BOOKINGS_TARGET}', 'type', 'bookings', 'label', '${BOOKINGS_LABEL}'`;
+    expect(target.body).toContain(row);
+    expect(target.body.indexOf(`'id', '${MEDIA_KIT_TARGET}'`)).toBeLessThan(target.body.indexOf(row));
+    const moderate = newestDefinition("admin_moderate");
+    expect(moderate.body).toContain(`elsif target_block = '${BOOKINGS_TARGET}' then`);
+    expect(moderate.body).toContain(`select '${BOOKINGS_LABEL}' into label from public.booking_settings s`);
+  });
+
+  it("carry an id no block can have, while a block of the creator's own may be called `bookings`", () => {
+    const profile = { username: "mila", displayName: "Mila", bio: "", avatar: { src: NO_IMAGE, alt: "" }, locale: "de" };
+    const page = (id: string) => pageSchema.safeParse({ profile, blocks: [{ id, type: "text", text: "Hallo" }] }).success;
+    expect(page(BOOKINGS_TARGET)).toBe(false);
+    expect(page("bookings")).toBe(true);
+  });
+
+  it("are what a report from the booking page is about: the address its \"Melden\" sends", () => {
+    // The booking page's foot, the report form's address field and the server's reading of it, end to end.
+    const { report } = creatorFooterLinks({ locale: "ar", address: `${pageUrl("mila")}/termin`, from: "mila" });
+    const sent = new URL(report, "https://linkyo.app").searchParams.get("url") ?? "";
+    expect(pageFromInput(sent)).toBe("mila");
+    expect(isBookingReport(urlFromInput(sent))).toBe(true);
+    for (const url of ["https://linkyo.app/mila/termin?service=x", "https://linkyo.app/mila/termin/"]) expect(isBookingReport(url), url).toBe(true);
+    for (const url of ["https://linkyo.app/mila", "https://linkyo.app/mila/termine", "https://linkyo.app/termin", "/mila/termin", "", null]) expect(isBookingReport(url), String(url)).toBe(false);
   });
 });
 

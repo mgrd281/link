@@ -70,6 +70,9 @@ describe("the statement of reasons (Art. 17 DSA)", () => {
     expect(statement("de", { target: "mediaKit", blockLabel: null }).text).toContain("den Inhalt „Media-Kit“ auf deiner Seite linkyo.app/mila");
     expect(statement("ar", { target: "mediaKit", blockLabel: "Media-Kit" }).text).toContain("أخفينا المحتوى «الملف الإعلامي» على صفحتك");
     expect(statement("en", { target: "mediaKit" }).subject).toBe("Content on your Linkyo page is hidden");
+    expect(statement("en", { target: "bookings", blockLabel: "Buchungen" }).text).toContain("we hid the content “Bookings” on your page linkyo.app/mila from visitors");
+    expect(statement("de", { target: "bookings", blockLabel: null }).text).toContain("den Inhalt „Buchungen“ auf deiner Seite linkyo.app/mila");
+    expect(statement("ar", { target: "bookings", blockLabel: "Buchungen" }).text).toContain("أخفينا المحتوى «الحجوزات» على صفحتك");
   });
 
   it("is written in the creator's language, Arabic right to left", () => {
