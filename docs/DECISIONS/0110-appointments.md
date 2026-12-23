@@ -1367,7 +1367,8 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
     a fresh code; it refuses while the account's bookings are not stopped. A stop never waits for a code.
   - The log's lines about bookings are hidden from members without `bookings.view` (editors), in SQL and in the demo.
   - `calendar.disconnect` has no function and no entry: no team function touches a calendar.
-  - Deleting an account no longer drops a cancellation that waits for its visitor (`booking_profile_deleted()`).
+  - Deleting an account no longer drops what waits to tell a visitor that nothing comes of their booking: a cancellation,
+    and the word that a request lapsed or was declined (`booking_profile_deleted()`). Neither offers a link any more.
 
 ### 16. Demo, examples, flag and missing configuration
 
@@ -3010,7 +3011,9 @@ and the feed answer 404, and Buchungen with its Optionen is a 404 as before.
   a plain `rpc()`, never with `{ get: true }`.
 - **Many e-mails in one statement.** An account that goes, and a mass cancellation, write their visitors' e-mails
   together (`booking_notify_cancelled()`, internal): deleting an account with 500 future bookings took 560 ms in the
-  database and takes 150 to 270 ms.
+  database and takes 150 to 270 ms. The job then sends one e-mail at a time, some hundred in a run of 46 s every five
+  minutes, and takes the soonest appointments first (`created_at` counts on by a microsecond a row). So no screen
+  promises a number of minutes for them.
 - **One route** (`POST /api/admin/bookings`): the member's own session does the write, the server's key only sends what it
   left. An answer that got lost is never repeated by the console: it reads the booking again and says what stands. A
   second tap on "Noch einmal senden" while the e-mail is on its way answers 200 and sends nothing more; a lock held for

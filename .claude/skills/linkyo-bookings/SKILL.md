@@ -113,7 +113,8 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
   `ai.test.sql`'s list in the same change. `linkyo-booking-notify` and `linkyo-booking-calendars` wake a route through
   `worker_call`; `linkyo-cron-history` deletes `cron.job_run_details` rows older than 7 days.
 - **Account deletion.** The trigger `bookings_cancel_on_account_delete` (`booking_profile_deleted`) queues one
-  cancellation per future booking with `sequence + 1`; `/api/account/delete` sends nothing itself.
+  cancellation per future booking with `sequence + 1`; `/api/account/delete` sends nothing itself. A visitor's
+  cancellation or decline that already waits is kept; `renderRow` leaves out its manage link (`accountDeleted`).
 
 ## No double booking
 
@@ -429,7 +430,8 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
   those locks are held.
 - **Many at once:** `booking_notify_cancelled()` writes the visitors' e-mails of an account that goes, or of a mass
   cancellation, in one statement. Its rows must equal what `booking_snapshot()` makes for one booking (pgTAP compares
-  them byte for byte), so a new key goes into both.
+  them byte for byte), so a new key goes into both. The job claims by `due_at`, then `created_at`: they are written
+  soonest appointment first, a microsecond apart. Some hundred go out in a run, so promise nobody a number of minutes.
 - **Route:** `POST /api/admin/bookings` (`features/admin/bookings/{contract,server}.ts`); after the answer it sends the
   rows named by the function, and a failure there is one log line, never a failed answer. A resend while the e-mail
   before is still on its way answers 200, sends nothing more and does not count against the 3 a day.

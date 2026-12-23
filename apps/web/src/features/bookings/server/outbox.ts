@@ -138,7 +138,8 @@ function manageAccess(secrets: BookingSecrets, locale: EmailLocale, id: string, 
 
 /**
  * The mail of one row. Visitor mails about a booking carry its manage link and code, except the code e-mail of a hold
- * (no booking to manage yet) and a cancellation sent because the account was deleted (the booking is gone). A row to
+ * (no booking to manage yet) and those that outlived their account: a cancellation because it was deleted, and a lapsed
+ * or declined request that still waited then (`accountDeleted`, booking_profile_deleted). Those bookings are gone. A row to
  * the creator that belongs to no booking (`notify_email_code`, `calendar_stale`) is made from its snapshot alone.
  */
 export function renderRow(env: Pick<OutboxEnv, "secrets" | "site" | "ownHosts" | "now">, row: OutboxRow, sender: string, t: EmailT): EmailMessage {
@@ -151,7 +152,7 @@ export function renderRow(env: Pick<OutboxEnv, "secrets" | "site" | "ownHosts" |
   let manage: ManageAccess | undefined;
   let manageFor: BookingMailInput["manageFor"];
   if (row.recipient === "visitor" && secrets !== null) {
-    const gone = row.kind === "cancelled" && snapshot.reason === "account_deleted";
+    const gone = (row.kind === "cancelled" && snapshot.reason === "account_deleted") || snapshot.accountDeleted === true;
     if (booking !== null && row.kind !== "code" && !gone && typeof booking.id === "string" && typeof booking.tokenVersion === "number") {
       manage = manageAccess(secrets, locale, booking.id, booking.tokenVersion);
     }
