@@ -1,6 +1,5 @@
 "use client";
 
-import { icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 
@@ -38,9 +37,9 @@ function rememberShown() {
  * remembers it in localStorage, and it stays on that Home until it is dismissed, used, or Home is left.
  * While `show` is false nothing is decided and nothing is used up. Safari users find the steps in
  * Settings › Linkyo als App. Never in the iPhone app (app mode), and it is not used up there. Home hands in
- * its card (`Card`), so this chunk imports nothing of Home's first load.
+ * its card (`Card`) and the icon, so this chunk imports nothing of the kit, not even its icons.
  */
-export function InstallHint({ show, Card }: { show: boolean; Card: ComponentType<OfferCardProps> }) {
+export function InstallHint({ show, Card, icon }: { show: boolean; Card: ComponentType<OfferCardProps>; icon: OfferCardProps["icon"] }) {
   const t = useTranslations("app.install.hint");
   const variant = useInstallVariant();
   const app = useAppMode();
@@ -59,7 +58,7 @@ export function InstallHint({ show, Card }: { show: boolean; Card: ComponentType
   return (
     <Card
       data-install-hint
-      icon={icons.install}
+      icon={icon}
       title={t.rich("title", { bdi: (chunks: ReactNode) => <bdi>{chunks}</bdi> })}
       text={t("body")}
       action={t("install")}
