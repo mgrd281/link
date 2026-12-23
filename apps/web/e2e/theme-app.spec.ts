@@ -106,6 +106,8 @@ test("the dashboard's bars follow the choice, and its view of the page takes the
   await expect.poll(() => barColour(page)).toBe(shell);
 
   await page.goto("/en/app/preview");
+  // The view paints the page's own ground when it is up; until then the website's light meta stands first in the head.
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.backgroundColor)).not.toBe("");
   await expect.poll(() => barColour(page)).not.toBe(shell);
   const [bar, ground] = await page.evaluate(() => {
     const probe = document.createElement("i");
