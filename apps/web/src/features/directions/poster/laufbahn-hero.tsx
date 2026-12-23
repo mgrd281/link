@@ -131,11 +131,14 @@ function DossierName({
   );
 }
 
-/** The owner's availability in their own words: a still dot (decorative) and the words, on a soft pill. */
+/**
+ * The owner's availability in their own words: a still dot (decorative) and the words, on a soft pill. The dot has the
+ * words' white, never green: what they wrote may as well be "not available before May".
+ */
 export function StatusPill({ text, className, style }: { text: string; className?: string | undefined; style?: CSSProperties | undefined }): ReactNode {
   return (
     <p className={cn("inline-flex min-h-control-sm max-w-full items-center gap-2 rounded-full bg-hover-inverse px-3 text-small font-semibold text-white", className)} style={style}>
-      <span aria-hidden className="size-dot shrink-0 rounded-full bg-success" />
+      <span aria-hidden className="size-dot shrink-0 rounded-full bg-white opacity-secondary" />
       <span dir="auto" className={cn(pageSide, "min-w-0 break-words")}>
         {text}
       </span>

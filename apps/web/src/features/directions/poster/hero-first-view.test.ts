@@ -5,8 +5,11 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+import { EXAMPLES } from "@/features/examples/catalog";
+import { LOOKS } from "@/features/examples/looks";
 import { ELIJAH_THEME } from "@/features/previews/elijah";
 import { previewPage } from "@/features/previews/registry";
+import { STARS } from "@/features/previews/stars-data";
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
@@ -65,6 +68,12 @@ function inOrder(text: string, needles: readonly string[]): void {
 const ROLE: Record<Locale, string> = { en: "Founder of BUCHAN · Ghent", de: "Gründer von BUCHAN · Gent", ar: "مؤسس BUCHAN · غنت" };
 const SHARE: Record<Locale, string> = { en: "Share page", de: "Seite teilen", ar: "شارك الصفحة" };
 const CAP = "max-h-[calc(100svh-2*var(--spacing-24))]";
+/** What every class of the lower picture on wide, low screens begins with (programme D4 item 1). */
+const LAPTOP = "@prose:lg:landscape:";
+/** The portrait, mono and duotone heroes' cap there: 448 px, never more than the cap every screen has. */
+const LAPTOP_CAP = `${LAPTOP}max-h-[min(calc(100svh-2*var(--spacing-24)),calc(4*var(--spacing-24)+var(--spacing-16)))]`;
+/** Where a photo without a focal point is cut under it. */
+const FACE = `${LAPTOP}object-[50%_35%]`;
 
 describe("a hero that opens with actions (audit item 1)", () => {
   for (const locale of ["en", "de", "ar"] as const) {
@@ -93,6 +102,11 @@ describe("a hero that opens with actions (audit item 1)", () => {
       expect(html.match(/data-block="shop"/g)).toHaveLength(2);
       // The photo: 4:5, but never taller than the screen less 2 × spacing-24 (svh).
       expect(hero).toContain(`aspect-portrait w-full overflow-hidden mask-b-from-45% mask-b-to-90% @prose:rounded-t-creator-card ${CAP}`);
+      // As his page is served, on the canvas (ADR 0093), the photo stands beside the words from layout.work: it keeps
+      // this cap alone, never the column's lower one for laptops (programme D4 item 1).
+      const canvas = header(render(page, { ...ELIJAH_THEME, desktop: "canvas" }, locale));
+      expect(canvas).toContain(CAP);
+      expect(canvas).not.toContain(LAPTOP);
       // The spacing: the words set their own (name, role 2, line 3, actions 6, profiles 6), the actions 3 apart; from
       // layout.prose without the gutter, as the sections below, so the opening links are the column's width.
       expect(hero).toMatch(/class="relative grid px-creator-gutter justify-items-center -mt-16 w-full gap-0 @prose:px-0"/);
@@ -107,6 +121,8 @@ describe("a hero that opens with actions (audit item 1)", () => {
     const hero = header(render(portfolioSample("de"), { template: "atelier" }, "de"));
     inOrder(hero, ["<h1", "data-hero-links", "data-hero-actions", "</a>", "<ul", "<dl"]);
     expect(hero).toContain(CAP);
+    // On a laptop the picture gives way too (programme D4 item 1): the lower cap beside the one every screen has.
+    expect(hero).toContain(LAPTOP_CAP);
   });
 
   it("a hero without opening links or a contact action keeps its order (the music sample, his page without Shop and the Club)", () => {
@@ -134,6 +150,86 @@ describe("a hero that opens with actions (audit item 1)", () => {
       expect(html, template).not.toContain("data-hero-links");
       expect(html.indexOf("</header>"), template).toBeLessThan(html.indexOf('href="https://buchan.store/"'));
     }
+  });
+});
+
+describe("the lower picture on wide, low screens (programme D4 item 1)", () => {
+  const COLUMN = { nocturne: LAPTOP_CAP, daylight: LAPTOP_CAP, pulse: LAPTOP_CAP, atelier: LAPTOP_CAP, mono: LAPTOP_CAP } as const;
+  /** The heroes with a picture of their own shape: how each gives way. */
+  const OWN = {
+    studio: [`${LAPTOP}aspect-auto ${LAPTOP}max-h-none ${LAPTOP}min-h-[min(100dvh,calc(7*var(--spacing-24)))]`, `${LAPTOP}pt-24`],
+    signal: [`${LAPTOP}pt-8`, `${LAPTOP}w-2/5`],
+    bloom: [`${LAPTOP}pt-6`, `${LAPTOP}w-1/3`],
+  } as const;
+  /** The music sample with a contact block: something to tap in every hero. */
+  const booked = (): Page => {
+    const page = music("de");
+    const contact = portfolioSample("de").blocks.find((block) => block.type === "contact");
+    if (!contact) throw new Error("no contact block in the portfolio sample");
+    return { ...page, blocks: [...page.blocks, contact] };
+  };
+
+  it("holds every column design whose hero has something to tap, and no design whose hero has nothing", () => {
+    for (const [template, cap] of Object.entries(COLUMN)) {
+      expect(header(render(booked(), { template: template as "nocturne" }, "de")), template).toContain(cap);
+      expect(header(render(music("de"), { template: template as "nocturne" }, "de")), template).not.toContain(LAPTOP);
+    }
+    for (const [template, classes] of Object.entries(OWN)) {
+      const hero = header(render(booked(), { template: template as "studio" }, "de"));
+      for (const name of classes) expect(hero, template).toContain(name);
+      expect(header(render(music("de"), { template: template as "studio" }, "de")), template).not.toContain(LAPTOP);
+    }
+    // Marquee's logo and the box behind it; without a logo it is a photo like the others.
+    const logo = booked();
+    const branded = header(render({ ...logo, profile: { ...logo.profile, logo: { src: "sample:mila-hero", alt: "" } } }, { template: "marquee" }, "de"));
+    expect(branded).toContain(`${LAPTOP}max-h-[calc(3*var(--spacing-24))]`);
+    expect(branded).toMatch(/<h1 class="relative w-3\/5 @prose:lg:landscape:w-1\/3"/);
+    // Aura's round portrait is small enough.
+    expect(header(render(booked(), { template: "aura" }, "de"))).not.toContain(LAPTOP);
+  });
+
+  it("a photo with a short fade keeps its lower cap where the window is lower still", () => {
+    const page = booked();
+    const picture = page.profile.hero ?? page.profile.avatar;
+    const hero = header(render({ ...page, profile: { ...page.profile, hero: { ...picture, fade: "short" } } }, { template: "nocturne" }, "de"));
+    expect(hero).toContain(`${LAPTOP}max-h-[min(calc(100svh-3*var(--spacing-24)),calc(4*var(--spacing-24)+var(--spacing-16)))]`);
+    // And the name comes up to the end of that fade, so the button does not go down with it.
+    expect(hero).toContain(`-mt-6 ${LAPTOP}-mt-10`);
+  });
+
+  it("a face that fills its photo keeps its chin: four pages fade only in the photo's last band", () => {
+    const heroes = [
+      ...(["lina-beauty", "salma-rahhal"] as const).map((slug) => {
+        const page = EXAMPLES[slug];
+        const look = LOOKS[slug];
+        if (!page) throw new Error(`no example ${slug}`);
+        return [slug, header(render(page, look.theme, look.locale))] as const;
+      }),
+      ...(["donald-trump", "friedrich-merz"] as const).map((slug) => {
+        const star = STARS.find((entry) => entry.slug === slug);
+        const found = previewPage(slug, "de", NOW);
+        if (!star || !found) throw new Error(`no concept page ${slug}`);
+        return [slug, header(render(found.page, star.theme, "de"))] as const;
+      }),
+    ];
+    for (const [slug, hero] of heroes) {
+      expect(hero, slug).toContain(LAPTOP);
+      expect(hero, slug).toContain("mask-b-from-80%");
+      // Aimed by hand: the forehead and the chin, not the usual 35 %.
+      expect(hero, slug).not.toContain(FACE);
+    }
+  });
+
+  it("cuts a photo nobody aimed at 35 % from the top, picture and clip alike, and leaves an aimed one", () => {
+    const page = booked();
+    const picture = { ...(page.profile.hero ?? page.profile.avatar) };
+    delete picture.focal;
+    const plain = header(render({ ...page, profile: { ...page.profile, hero: picture, motion: { src: "sample:motion-lina" } } }, { template: "nocturne" }, "de"));
+    expect(/<img[^>]*>/.exec(plain)?.[0]).toContain(FACE);
+    expect(/<video[^>]*>/.exec(plain)?.[0]).toContain(FACE);
+    const aimed = header(render({ ...page, profile: { ...page.profile, hero: { ...picture, focal: [0.5, 0.2] } } }, { template: "nocturne" }, "de"));
+    expect(aimed).toContain(LAPTOP_CAP);
+    expect(aimed).not.toContain(FACE);
   });
 });
 

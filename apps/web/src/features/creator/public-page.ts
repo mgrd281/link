@@ -164,7 +164,8 @@ export function parsePage(raw: unknown): Page | null {
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
-const MODES = new Set(["light", "dark", "vivid"]);
+// "auto": light, and dark for a visitor in dark mode (./auto-mode.ts).
+const MODES = new Set(["light", "dark", "vivid", "auto"]);
 const BACKGROUNDS = new Set(["solid", "gradient", "image", "video"]);
 const known = <T extends string>(list: readonly T[], value: unknown): T | undefined =>
   typeof value === "string" && (list as readonly string[]).includes(value) ? (value as T) : undefined;
@@ -236,7 +237,10 @@ export type BookingPageContext = Pick<BookingContext, "hosts" | "domains" | "wor
  */
 function withBooking(page: Page, booking: PublicBooking | undefined, ctx: BookingPageContext | undefined, now: Date): Page {
   if (!booking || !ctx) return page;
-  return withBookingOffer(page, readBookingOffer(booking.offer), { ...ctx, username: page.profile.username, hours: readBookingHours(booking.hours), now });
+  const week = readBookingHours(booking.hours);
+  // The answer lists the next real days: the week gets the line that says whether the studio is open right now.
+  const hours = week && Array.isArray(booking.hours?.opening) ? { ...week, opening: true as const } : week;
+  return withBookingOffer(page, readBookingOffer(booking.offer), { ...ctx, username: page.profile.username, hours, now });
 }
 
 /**

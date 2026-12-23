@@ -221,6 +221,17 @@ describe("withBookingOffer without an offer", () => {
     expect(shown(withBookingOffer(page([booking("b")]), null, withHours))).toEqual([]);
   });
 
+  it("says that the hours are opening hours only when the reader of the answer said so (programme D4 item 3)", () => {
+    const read = readBookingHours(hours);
+    if (!read) throw new Error("no hours");
+    const week = (given: typeof read) => bookingView(withBookingOffer(page([booking("b", { hours: true })]), null, { ...ctx, hours: given }).blocks[0]!)?.hours;
+    expect(week({ ...read, opening: true })?.opening).toBe(true);
+    // Every other page keeps the week it had, without the key.
+    expect(Object.keys(week(read) ?? {})).toEqual(["zone", "groups"]);
+    // What SQL hands out beside the week is not read here: the page's loader decides (`opening` is days there).
+    expect(Object.keys(readBookingHours({ ...hours, opening: [] }) ?? {})).toEqual(["timeZone", "days"]);
+  });
+
   it("never trusts a `live` part that came with the page", () => {
     const forged = { ...booking("b"), live: { rows: [{ id: "x", title: "fake", minutes: [30], price: null, places: [], href: "https://evil.example" }], hours: null, all: null } } as Block;
     expect(shown(withBookingOffer(page([forged]), null, ctx))).toEqual([]);

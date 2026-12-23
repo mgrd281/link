@@ -330,7 +330,7 @@ function Header({ project, locale, theme }: { project: Project; locale: Locale; 
       <div data-poster-sentinel aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-0" />
       <div className="grid min-w-0 content-start gap-4 @work:col-span-8 @work:row-start-1">
         {project.source ? (
-          <p className="min-w-0 truncate font-mono text-small text-creator-accent-text">
+          <p className="min-w-0 truncate text-small text-creator-accent-text">
             <bdi dir="ltr">
               {project.source.owner}/{project.source.repo}
             </bdi>
@@ -501,8 +501,9 @@ function Repository({ source, title, locale }: { source: NonNullable<Project["so
       ) : null}
       {source.install ? (
         <div dir="ltr" className="flex min-w-0 items-center gap-2 rounded-creator-card bg-creator-surface-2 py-1 ps-4 pe-1">
-          {/* Wraps instead of cutting off, so the whole command stays readable on a phone. */}
-          <code className="min-w-0 flex-1 py-2 font-mono text-small wrap-anywhere">
+          {/* Wraps instead of cutting off, so the whole command stays readable on a phone. In the page's own face, as a
+              repository card's command (apps.tsx). */}
+          <code className="min-w-0 flex-1 py-2 font-creator-body text-small wrap-anywhere">
             <span aria-hidden className="text-creator-accent-text select-none">
               ${" "}
             </span>

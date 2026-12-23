@@ -5,7 +5,7 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 
-import { preloadArabicFace } from "@/arabic-font-preload";
+import { preloadArabicFace, preloadLinkyoFace } from "@/arabic-font-preload";
 import { PageDirection } from "@/components/page-direction";
 import { fontVariables } from "@/fonts";
 import { siteState } from "@/features/marketing/site-state";
@@ -73,7 +73,9 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
   const dir = isRtl(locale) ? "rtl" : "ltr";
-  // Arabic pages fetch Plex next to the CSS, so the system's face never shows first (src/arabic-font-preload.ts).
+  // Linkyo's face comes next to the CSS on every page here, and Plex on Arabic ones, so the system's never shows first
+  // (src/arabic-font-preload.ts). Creator pages under /u have a layout of their own and hint their theme's face.
+  preloadLinkyoFace();
   if (locale === "ar") preloadArabicFace();
 
   return (

@@ -3,6 +3,8 @@ import { tokens } from "@linkyo/tokens";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import type { Viewport } from "next";
 
+import { schemeColor, schemeStyle } from "@/features/creator/auto-mode";
+
 /**
  * The browser's own top area (the status bar, Safari's and Chrome's bars) over a creator page.
  *
@@ -44,12 +46,22 @@ export function phoneTop(profile: Pick<Page["profile"], "hero" | "avatar">, them
   return theme.layout.hero === "portrait" && profile.hero?.top ? profile.hero.top : null;
 }
 
-/** The page's `theme-color`: the head's ink on Laufbahn, a portrait photo's top edge on a phone, the page's own colour else. */
-export function browserThemeColor(profile: Pick<Page["profile"], "hero" | "avatar">, theme: ResolvedCreatorTheme): NonNullable<Viewport["themeColor"]> {
+/**
+ * The page's `theme-color`: the head's ink on Laufbahn, a portrait photo's top edge on a phone, the page's own colour else.
+ * With a dark twin (`dark`, a page that is dark in dark mode; features/creator/auto-mode.ts) the page's own colour is one
+ * for each scheme; a photo keeps its colour in both.
+ */
+export function browserThemeColor(profile: Pick<Page["profile"], "hero" | "avatar">, theme: ResolvedCreatorTheme, dark: ResolvedCreatorTheme | null = null): NonNullable<Viewport["themeColor"]> {
   const top = heroTop(profile, theme);
   if (top) return top;
   const phone = phoneTop(profile, theme);
-  return phone ? [{ media: PHONE, color: phone }, { media: WIDER, color: theme.palette.bg }] : theme.palette.bg;
+  if (!phone) return schemeColor(theme, dark);
+  if (!dark) return [{ media: PHONE, color: phone }, { media: WIDER, color: theme.palette.bg }];
+  return [
+    { media: PHONE, color: phone },
+    { media: `${WIDER} and (prefers-color-scheme: light)`, color: theme.palette.bg },
+    { media: `${WIDER} and (prefers-color-scheme: dark)`, color: dark.palette.bg },
+  ];
 }
 
 /**
@@ -57,9 +69,12 @@ export function browserThemeColor(profile: Pick<Page["profile"], "hero" | "avata
  * what shows in the safe areas and when the page is pulled past its top or its foot. The page's root paints its
  * own colour over it, so a phone's photo-coloured ground shows only above the page and past its ends. Safari 26 did not
  * take it alone on an iPhone (above).
+ *
+ * With a dark twin the rule that puts the dark palette on the page stands here too, before the phone's photo colour, which
+ * stays the last word on a phone.
  */
-export function rootBackground(profile: Pick<Page["profile"], "hero" | "avatar">, theme: ResolvedCreatorTheme): string {
-  const base = `html,body{background-color:${heroTop(profile, theme) ?? theme.palette.bg}}`;
+export function rootBackground(profile: Pick<Page["profile"], "hero" | "avatar">, theme: ResolvedCreatorTheme, dark: ResolvedCreatorTheme | null = null): string {
+  const base = `html,body{background-color:${heroTop(profile, theme) ?? theme.palette.bg}}${schemeStyle(theme, dark)}`;
   const phone = heroTop(profile, theme) ? null : phoneTop(profile, theme);
   return phone ? `${base}@media ${PHONE}{html,body{background-color:${phone}}}` : base;
 }

@@ -61,5 +61,18 @@ every language.
   the window's height; in the middle the row has moved about 6 % and cards two to six are whole; it leaves at 28 %.
 - At twice the text size the site pages, the gallery and the home page have no sideways scroll at 360 and 390 px in the three languages.
 
-The paid state (three cards, no Stripe.js on the home page) ran in `checkout-app.spec.ts` against the local database. Not checked: the
-live site, a real phone, Safari, Firefox, a screen reader, Lighthouse.
+The paid state (three cards, no Stripe.js on the home page) ran in `checkout-app.spec.ts` against the local database.
+
+**The phase's gates** (2026-12-23, on the finished design phase; ADRs 0129 to 0132 together):
+
+- Static: types, lint and token guard pass; 7,659 unit tests passed, 7 skipped. Database: 3,073 pgTAP assertions, no drift in the types.
+- The demo suite whole, desktop and mobile: 3,485 passed, 1 failed (the team's reports page at 200 % text, older than this phase).
+  With bookings on: 454 and 4 passed, and 150 and 4 again on the finished phase. The stand-in database: 76 passed, 10 with bookings on.
+- With real accounts: sign-up 14, the suite 274, `@global` 20, the contact form 20, `checkout-app` 18, the team's second factor 34. Two
+  cases of `reports-app` fail there because CI's build has no `SUPABASE_SECRET_KEY` and `/melden` is prerendered without it; they pass
+  with the key, and failed the same way before.
+- The production shape: 110 rows, 109 of them failing when forced.
+- Lighthouse on a phone, on a busy cloud machine: `/de/preise` 0.98 to 0.99, accessibility 1.0; `/de` 0.70 to 0.77 (0.70 to 0.81 before the
+  phase).
+
+Not checked: a real phone, Safari, Firefox, a screen reader.

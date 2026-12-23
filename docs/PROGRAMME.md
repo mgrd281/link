@@ -1433,6 +1433,14 @@ only where named.
 
 **Owner.** D2.6's tab motion [owner: ADR 0061]; the dark primary [owner: ADR 0032, 0007].
 
+**Status (2026-12-23).** Items 1 to 3 and 5 are built and reviewed on `work/d2` (`98cb9a67` to `807be317`, the review's
+fixes after it), through the gates and published. Item 4 was measured and left out: neither the website nor the
+dashboard uses view transitions. Item 6 waits for the owner's answer on the dark primary, and motion on tab changes for the one on ADR 0061.
+Numbers in ADR 0127 "Verified (D2.3–D2.7)".
+
+**Differs from the text above:** the booking screens went through the same codemods; only the visitor's manage page still
+draws the kit's look by hand (ADR 0127, D2.3 point 2).
+
 ---
 
 ## Phase D3 — Website and sign-up funnel
@@ -1489,6 +1497,22 @@ light/dark), SA-3, SA-8.
 
 **Owner.** Items 1, 2, 3 (partly) and 6; item 9's address waits on O.3, `/sicherheit`'s index on O.2.
 
+**Status (2026-12-23).** Items 4, 5 and 7 to 10 are built, reviewed, through the full gates and published: the page of
+the prices ([0132](DECISIONS/0132-prices-and-promises.md)), the checked address
+([0130](DECISIONS/0130-address-check.md)), the promises told once, the example strip in the visitor's language, the
+contact form ([0131](DECISIONS/0131-contact-form.md), closed until its e-mail goes out and the privacy policy names it)
+and the addresses in English and Arabic ([0129](DECISIONS/0129-localized-slugs.md)). Of item 3 the one line of edges, the
+prices' summary and the booking section (hidden while bookings are); of item 6 the prices, the language and the look in
+the frame.
+
+**Waits for the owner's answer** (built defaults change nothing): the real people out of the hero, the search and the
+gallery (item 1, ADR 0043); the sign-up form under the first sentence on phones (item 2, ADR 0049); the bento, the
+portfolio band and the promise cards out of the home page, which brings it from about 11 to 7 phone screens (item 3, ADR
+0051); the people search out of the header (item 6, ADR 0047); a visible "E-Mail" label (ADR 0039). Before more people
+are sent to the sign-up: one sign-up with a private address, to see that the code arrives (`docs/SUPABASE_SETUP.md`
+step 4). Not reached: Lighthouse 0.9 for `/de` on a busy cloud machine (0.70 to 0.81 before and after; 0.99 on the live
+site), a warning until H1.
+
 ---
 
 ## Phase D4 — Creator pages and the templates gallery
@@ -1531,6 +1555,40 @@ SA-3, SA-8 with the named changes; an extra screenshot review of all 95 examples
 **Risks.** A canvas default changes many examples' desktop look.
 
 **Owner.** Items 1 (default), 5 and 9.
+
+**Status (2026-12-23).** Items 1 to 4 and 6 to 8 are built and reviewed; items 1 (the canvas as default), 5 and 9 wait for the
+owner and change nothing until then.
+
+1. A lower picture on laptops ([0094](DECISIONS/0094-creator-page-conversion.md), "A lower picture on laptops").
+2. The hour of a show on its own line ([0096](DECISIONS/0096-bigger-galleries-and-date-lists.md), "The hour of a show").
+3. The opening line in the booking block and a white status dot ([0110](DECISIONS/0110-appointments.md) §7). It shows only once bookings
+   are on and `20261227100000_booking_opening.sql` has run on the hosted project (`docs/SUPABASE_SETUP.md` entry 32, go-live step 21); until
+   it has, `scripts/check-bookings-live.mjs` says "FIX".
+4. Typefaces ([0134](DECISIONS/0134-a-creator-page-loads-its-own-typefaces.md)).
+6. The tab of an example names the person: "Lou Ferreira · Beispielseite für … · Linkyo".
+7. The gallery by design ([0029](DECISIONS/0029-gallery-redesign.md), note).
+8. Automatic light and dark ([0133](DECISIONS/0133-automatic-light-and-dark.md)).
+
+**Differs from the plan.**
+
+- The opening line stands in the booking block, not in Laufbahn's head, whose status is the owner's own words.
+- Pulse and Laufbahn have no auto mode: their heads are drawn for one.
+- The hour of a show is a `<span>`, not a second `<time>`: one `<time>` stands for one show.
+- Lou is measured on her page at its own address (85,024 B); the example page carries Linkyo's label in Geist and has 154,512 B.
+- `/ar/templates` stays above 200 KB of fonts, because an Arabic page needs its four Arabic weights.
+- Until the visitor's first move the names on the gallery's cards stand in Linkyo's typeface.
+- A page whose hero has nothing to tap keeps its tall photo on a laptop.
+- Four pages whose face fills the photo (Lina, Salma, Trump, Merz) needed a short fade besides a focal point.
+- The opening days leave the database only for a page that shows them, and every save that changes them drops the page's cached copy.
+  Neither was in the plan; without the second a day off still read "Jetzt geöffnet" for the first visitor.
+- The answer "not found" below a creator's address hints Geist itself, because no page there does any more.
+- An Arabic page hints its text face too, and an Arabic example the face its name is drawn in: those faces have no fallback of the
+  same width, and the name re-wrapped when its own face came late (CLS 0.126 on /ar/p/elena-novak).
+
+**Verified.** Unit and SQL tests, the phase's browser specs on desktop and phone, the specs of the pages it touches, the demo build within
+its budgets and the production shape, on this branch (numbers in the commits). The full gate on the merged tree is still to come: root
+lint, all unit tests, the whole browser suite, Lighthouse and the picture baselines have not run for this phase, and their numbers
+belong here once they have.
 
 ---
 

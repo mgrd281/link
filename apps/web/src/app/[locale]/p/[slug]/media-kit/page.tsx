@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
+import { preloadCreatorFaces } from "@/creator-font-preload";
 import { MediaKitPage } from "@/features/media-kit/page";
 import { paperStyle } from "@/features/media-kit/paper";
 import { previewFooterLinks } from "@/features/previews/credit";
@@ -80,6 +81,7 @@ export default async function ExampleKitRoute({ params }: Props) {
   setRequestLocale(locale);
   const { preview, page } = found;
   const theme = resolveCreatorTheme(preview.theme, { rtlScript: locale === "ar" });
+  if (locale === "ar") preloadCreatorFaces(theme, { only: "display" });
   const chrome = await previewChrome({ preview, page, slug, locale, theme, path: "/media-kit" });
   // An address that works today, so a forwarded PDF still leads to the live kit.
   const printAddress = previewKitAddress(locale, slug);

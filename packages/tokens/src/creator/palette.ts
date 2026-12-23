@@ -19,6 +19,13 @@ import { contrastRatio, hexToOklch, oklchToHex, parseHex, toHex, type Oklch } fr
  */
 export type ThemeMode = "light" | "dark" | "vivid";
 
+/**
+ * What a creator may choose (D4 item 8): a mode, or `auto`, the light palette for everyone and the dark one for a
+ * visitor whose device is set to dark. The engine draws `auto` as light (`palette.mode` is "light"); the pages put the
+ * dark twin beside it as a CSS rule (apps/web `features/creator/auto-mode.ts`).
+ */
+export type ThemeModeChoice = ThemeMode | "auto";
+
 /** The color scheme browsers should use for a mode (form controls, scrollbars, status bar). */
 export const colorSchemeOf = (mode: ThemeMode): "light" | "dark" => (mode === "light" ? "light" : "dark");
 
@@ -29,7 +36,8 @@ export interface PaletteInput {
   neutral?: string | undefined;
   /** 0 = neutral gray surfaces … 1 = strongly tinted. Default 0.35. */
   tint?: number | undefined;
-  mode: ThemeMode;
+  /** `auto` gives the light palette (`ThemeModeChoice`). */
+  mode: ThemeModeChoice;
   /**
    * An optional second colour (hex): a fill under text, never text itself (ADR 0094). Kept exactly as
    * given when a label reaches 4.5:1 on it (`guardSpot`), dropped otherwise.

@@ -68,7 +68,7 @@ describe("a link's code", () => {
 
   it("shows the code left to right, selectable whole, beside a button named for what it copies", () => {
     const row = chip(render([link({ code: "WELCOME10" })]));
-    expect(row).toContain('<bdi dir="ltr" class="min-w-0 font-mono font-semibold tracking-wide wrap-anywhere select-all">WELCOME10</bdi>');
+    expect(row).toContain('<bdi dir="ltr" class="min-w-0 font-semibold tracking-wide wrap-anywhere select-all">WELCOME10</bdi>');
     expect(row).toContain('aria-label="Copy code WELCOME10"');
     // "Code WELCOME10" is one phrase: the word, a space, the code.
     expect(row).toMatch(/>Code<\/span> <bdi/);

@@ -91,6 +91,27 @@ afterEach(() => {
   errors.mockRestore();
 });
 
+/** A row's words, one entry a line, tags dropped. */
+const lines = (markup: string): string[] => (/<span class="grid min-w-0 flex-1 gap-0.5">(.*?)<\/span>(?:<span class="grid size-control-md|<\/div>|<\/a>)/.exec(markup)?.[1] ?? "").split(/(?=<span)/).map((line) => line.replace(/<[^>]+>/g, "")).filter((line) => line !== "");
+
+describe("the hour of a show (programme D4 item 2)", () => {
+  it("stands on a line of its own after the venue and before the status, with its weekday", () => {
+    const show: EventItem = { ...own("2026-12-12", "Wien", "20:00"), status: "soldout", venue: "Ein Saal mit einem sehr langen Namen am anderen Ende der Stadt" };
+    expect(lines(tabs([show], "de"))).toEqual(["Wien", "Ein Saal mit einem sehr langen Namen am anderen Ende der Stadt", "Sa · 20:00", "Ausverkauft"]);
+    const markup = tabs([show], "de");
+    // Its own element, never inside the line that is cut; no second <time>: the row's date is the one machines read.
+    expect(markup).toContain('<span data-event-time="" class="text-small text-creator-fg-muted tabular-nums">Sa · 20:00</span>');
+    expect(/<span dir="auto" class="[^"]*truncate[^"]*">(.*?)<\/span>/.exec(markup)?.[1]).toBe("Ein Saal mit einem sehr langen Namen am anderen Ende der Stadt");
+    expect(markup.match(/<time/g)).toHaveLength(1);
+  });
+
+  it("speaks the page's language, and a show without an hour has no such line", () => {
+    expect(lines(tabs([own("2026-12-12", "Wien", "20:00")], "en"))).toEqual(["Wien", "Halle am Fluss", "Sat · 20:00"]);
+    expect(lines(tabs([own("2026-12-12", "Wien", "20:00")], "ar"))).toEqual(["Wien", "Halle am Fluss", "السبت · 20:00"]);
+    expect(tabs([own("2026-12-12", "Wien")])).not.toContain("data-event-time");
+  });
+});
+
 describe("the attribution line", () => {
   it("is drawn once under a list of one month with a synced row, inside the [data-events] wrapper", () => {
     const markup = tabs([own("2026-12-10", "Graz"), synced("G5vZ1", "2026-12-12", "Wien")]);

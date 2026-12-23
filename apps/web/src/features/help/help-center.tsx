@@ -6,6 +6,7 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 
 import { useAppMode } from "@/features/app-mode/use-app-mode";
 import { Link } from "@/i18n/navigation";
+import { useEarlyInput } from "@/lib/early-input";
 
 import type { HelpGroup } from "./articles";
 import { matchArticles, type SearchableArticle } from "./search";
@@ -55,6 +56,7 @@ export function HelpCenter({
   const app = useAppMode();
   const articles = useMemo(() => (app ? every.filter((article) => article.inApp) : every), [app, every]);
   const [query, setQuery] = useState("");
+  const early = useEarlyInput();
   const [target, setTarget] = useState<string | null>(null);
   const slugs = useMemo(() => articles.map((article) => article.slug), [articles]);
   const matches = useMemo(() => matchArticles(articles, query), [articles, query]);
@@ -84,6 +86,7 @@ export function HelpCenter({
       <div className="max-w-content mx-auto grid w-full gap-8 px-5 md:gap-10 md:px-10">
         <div role="search" className="grid max-w-prose gap-3">
           <TextField
+            ref={early(setQuery)}
             id={`${id}-query`}
             type="search"
             label={t("label")}

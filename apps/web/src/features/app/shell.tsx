@@ -271,9 +271,10 @@ function useTitleScrolledAway(pathname: string) {
     const heading = document.querySelector("#main h1");
     if (!heading) return;
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        // Only "above the bar" counts: a heading below the fold is not intersecting either.
-        if (entry) setAway(!entry.isIntersecting && entry.boundingClientRect.top < tokens.spacing["16"]);
+      (entries) => {
+        // Only "above the bar" counts: a heading below the fold is not intersecting either. On a busy page one call can
+        // carry several entries, oldest first: the last one is where the heading is now.
+        for (const entry of entries) setAway(!entry.isIntersecting && entry.boundingClientRect.top < tokens.spacing["16"]);
       },
       // The top bar is h-16: the heading counts as gone once it is fully under the bar.
       { rootMargin: `-${tokens.spacing["16"]}px 0% 0% 0%` },

@@ -2,13 +2,18 @@ import localFont from "next/font/local";
 
 /**
  * Self-hosted fonts (GDPR: no Google Fonts CDN). Each exposes `--font-face-<id>`, which the token
- * font stacks reference (see @linkyo/tokens). Only Geist is preloaded; creator faces load on use.
+ * font stacks reference (see @linkyo/tokens). None is preloaded here: next/font puts such a hint into every page of
+ * the app, creator pages too, because `global-error` names all of them. The pages that are set in a face hint it
+ * themselves: Linkyo's own (Geist, and Plex on Arabic pages) in the layouts of Linkyo's pages, arabic-font-preload.ts,
+ * and in the answer "not found" below a creator's address (app/u/[username]/page.tsx); a creator page's display face in
+ * its page, creator-font-preload.ts (D4).
  */
 export const geist = localFont({
   src: "../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2",
   variable: "--font-face-geist",
   weight: "100 900",
   display: "swap",
+  preload: false,
 });
 export const geistMono = localFont({
   src: "../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2",

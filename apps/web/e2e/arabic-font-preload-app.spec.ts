@@ -6,7 +6,10 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
  *
  * - An Arabic page names Plex 400, 500, 600 and 700 in `<link rel="preload" as="font">`, each the very file of the page's
  *   `@font-face` rules (else the browser would fetch the face twice), and fetches each file once.
- * - A German or English page preloads nothing Arabic and fetches no Arabic file (no cost to them).
+ * - A German or English page preloads nothing Arabic and fetches no Arabic file (no cost to them). Linkyo's own pages
+ *   there preload one face, Geist, by the very file of its `@font-face` rule, and fetch it once (D4 item 4: the layouts
+ *   ask for it themselves, so a creator's page does not carry it; e2e/creator-fonts.spec.ts).
+ * - A look with an Arabic display face of its own hints that one file too, in the weight the name is drawn in.
  * - The Arabic example page loads without a layout shift (CLS 0) on a fast connection, the case Lighthouse measures
  *   (it loads unthrottled and simulates the slow network afterwards). The same load with the preload links taken out
  *   shifts, so the test would see the fix go. Measured on 2026-12-21 against `next start`, 5 loads each: 0 with the
@@ -33,6 +36,22 @@ const arabicFaceFiles = (page: Page) =>
         if (!(rule instanceof CSSFontFaceRule)) continue;
         if (!/(^|,\s*)U\+600-6FF\b/i.test(rule.style.getPropertyValue("unicode-range").trim())) continue;
         for (const match of rule.style.getPropertyValue("src").matchAll(/url\("?([^")]+)"?\)/g)) files.push(new URL(match[1] ?? "", sheet.href ?? location.href).href);
+      }
+    }
+    return [...new Set(files)];
+  });
+
+/** The woff2 files of the page's @font-face rules for Geist (not Geist Mono, a family of its own). */
+const geistFaceFiles = (page: Page) =>
+  page.evaluate(() => {
+    const files: string[] = [];
+    for (const sheet of Array.from(document.styleSheets)) {
+      for (const rule of Array.from(sheet.cssRules)) {
+        if (!(rule instanceof CSSFontFaceRule)) continue;
+        for (const match of rule.style.getPropertyValue("src").matchAll(/url\("?([^")]+)"?\)/g)) {
+          const href = new URL(match[1] ?? "", sheet.href ?? location.href).href;
+          if (/\/Geist_Variable[^/]*\.woff2/.test(href)) files.push(href);
+        }
       }
     }
     return [...new Set(files)];
@@ -68,6 +87,24 @@ for (const path of ["/ar", "/ar/p/elijahbuchan"]) {
   });
 }
 
+// A look whose Arabic name has a face of its own (creator-font-preload.ts, ARABIC_FILES): asked for with Plex, or the
+// name re-wraps when it arrives (CLS 0.126 and 0.120 on 2026-12-23).
+for (const [path, face] of [
+  ["/ar/p/elena-novak", "amiri_arabic_700_normal"],
+  ["/ar/p/freya-nilsen", "readex_pro_arabic_700_normal"],
+] as const) {
+  test(`${path} preloads the face its name is drawn in, the file its @font-face rule names, and fetches it once`, async ({ page }) => {
+    const requested = watchFonts(page);
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    const [href = "", ...others] = (await fontPreloads(page)).filter((address) => address.includes("_arabic_") && !address.includes("ibm_plex_sans_arabic"));
+    expect(href).toContain(face);
+    expect(others).toEqual([]);
+    expect(await arabicFaceFiles(page)).toContain(href);
+    expect(requested.filter((url) => url === href)).toHaveLength(1);
+  });
+}
+
 for (const path of ["/de", "/en", "/de/p/elijahbuchan"]) {
   test(`${path} preloads nothing Arabic and fetches no Arabic file`, async ({ page }) => {
     const requested = watchFonts(page);
@@ -77,6 +114,20 @@ for (const path of ["/de", "/en", "/de/p/elijahbuchan"]) {
     const arabic = await arabicFaceFiles(page);
     expect(arabic.length).toBeGreaterThan(0);
     expect(requested.filter((url) => arabic.includes(url))).toEqual([]);
+  });
+}
+
+for (const path of ["/de", "/en", "/de/login", "/nirgendwo/hier"]) {
+  test(`${path} preloads Geist and nothing else, the file its @font-face rule names, and fetches it once`, async ({ page }) => {
+    const requested = watchFonts(page);
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    const faces = await geistFaceFiles(page);
+    expect(faces).toHaveLength(1);
+    expect(await fontPreloads(page)).toEqual(faces);
+    expect(requested.filter((url) => url === faces[0])).toHaveLength(1);
+    // No second copy under another name of the same file.
+    expect(requested.filter((url) => /geist_variable/i.test(url))).toEqual(faces);
   });
 }
 

@@ -38,6 +38,9 @@ const CREATOR_ISLANDS = [
   // The QR code of the page on computers is drawn on the server, its words with it (ADR 0101): no island reads
   // them, so creator pages ship none of them. The dashboard's previews get them from their routes.
   "!creator.desktopQr",
+  // The opening line of a booking block's week (programme D4 item 3): its resting words are drawn on the server, and the
+  // page's own script carries the others (features/bookings/opening.ts). No island reads them.
+  "!creator.opening",
   // The moving pictures' play/pause names (a hero's or an image block's, and a clip's by its place in a row) are drawn
   // on the server (shared/motion.tsx, poster/cards.tsx) and handed to the island as props; the island reads no words.
   // The dashboard's previews, the team console and the prototypes draw them in the browser from their own groups.
@@ -81,6 +84,9 @@ export const SITE_EXCLUDES: readonly `!${string}`[] = [
   // (editor-screen's BlockRow); the playground's events blocks never name an artist.
   "!app.editor.feedBadge",
   "!app.editor.feedProblem",
+  // The gallery's design filter and the design's name in its preview: the server page hands these words to the gallery
+  // as props (templates/page.tsx), as it does the word "Terminbuchung".
+  "!examples.design",
 ];
 
 /**

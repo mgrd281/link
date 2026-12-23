@@ -329,7 +329,7 @@ function TextPlate({ project, wide }: { project: Project; wide: boolean }): Reac
   return (
     <div data-plate data-cover={figures.length > 0 ? "figure" : "title"} className={cn(plateFrame, "grid aspect-photo content-between gap-4 p-6", wide && "@work:p-10")}>
       {topic ? (
-        <span dir={project.source ? "ltr" : "auto"} className={cn(pageSide, "block min-w-0 truncate text-caption font-medium text-creator-fg-muted", project.source && "font-mono")}>
+        <span dir={project.source ? "ltr" : "auto"} className={cn(pageSide, "block min-w-0 truncate text-caption font-medium text-creator-fg-muted")}>
           {topic}
         </span>
       ) : (
@@ -649,7 +649,7 @@ function Cover({
     <div data-cover="title" className={cn("flex min-w-0 flex-col justify-between gap-4 rounded-creator-card bg-creator-surface-2", size === "lead" ? "p-6" : "p-4", roomy && "@work:p-6", ratio)}>
       {project.source ? (
         // The repository's name reads left to right and stays on the page's side.
-        <span className="block min-w-0 truncate font-mono text-caption text-creator-fg-muted">
+        <span className="block min-w-0 truncate text-caption text-creator-fg-muted">
           <bdi dir="ltr">
             {project.source.owner}/{project.source.repo}
           </bdi>

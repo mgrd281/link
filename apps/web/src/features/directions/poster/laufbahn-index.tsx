@@ -113,8 +113,9 @@ export function useCurrentSection(entries: readonly IndexEntry[], top: "first" |
     const at = READING_LINE * 100;
     const band = new IntersectionObserver(decide, { rootMargin: `-${String(at - 1)}% 0% -${String(100 - at)}% 0%` });
     for (const section of sections) band.observe(section);
-    const tail = new IntersectionObserver(([entry]) => {
-      atEnd = entry?.isIntersecting === true;
+    const tail = new IntersectionObserver((seen) => {
+      // On a busy page one call can carry several entries, oldest first: the last one is how it is now.
+      for (const entry of seen) atEnd = entry.isIntersecting;
       decide();
     });
     if (end) tail.observe(end);
@@ -185,9 +186,9 @@ export function BarReveal(): ReactNode {
     if (!bar || !name) return;
     const height = bar.getBoundingClientRect().height;
     const watch = new IntersectionObserver(
-      ([entry]) => {
-        // Gone above the bar's foot (not merely below the screen, as it may be on a short screen).
-        bar.toggleAttribute("data-lb-shown", entry !== undefined && !entry.isIntersecting && entry.boundingClientRect.top < height);
+      (entries) => {
+        // Gone above the bar's foot (not merely below the screen, as it may be on a short screen); the last entry counts.
+        for (const entry of entries) bar.toggleAttribute("data-lb-shown", !entry.isIntersecting && entry.boundingClientRect.top < height);
       },
       { rootMargin: `-${String(Math.round(height))}px 0% 0% 0%` },
     );

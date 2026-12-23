@@ -20,6 +20,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { startTransition, useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
+import { autoFits } from "@/features/creator/auto-mode";
 import { themeStyle } from "@/features/creator/theme";
 import { linkStyleClasses } from "@/features/creator/link-button";
 import { displayStyle } from "@/features/directions/poster/styles";
@@ -30,6 +31,7 @@ import { PhonePreview, PreviewButton, type PreviewFocus } from "./preview";
 import { DESIGN_TABS, designTabFrom, NAV_ANCHORS, type DesignTab } from "./routes";
 import { Panel, Screen, UndoRedo, useShellChrome } from "./screen";
 import { useSite } from "./site-context";
+import { SwitchRow } from "./switch-row";
 import { useMediaQuery } from "./use-media-query";
 import { WorkLayoutControl } from "./work-screen";
 
@@ -216,6 +218,11 @@ export function DesignScreen() {
           ]}
         />
         <p className="text-small text-fg-secondary">{t(`modeHints.${mode}`)}</p>
+        {/* A light page may be dark for visitors in dark mode (D4 item 8); "Hell" stays pressed. Choosing another
+            background or another look ends it. Not on a design whose head is drawn for one mode. */}
+        {mode === "light" && autoFits(resolved.layout) ? (
+          <SwitchRow label={t("auto.label")} description={t("auto.hint")} checked={theme.mode === "auto"} onChecked={(on) => setTheme({ mode: on ? "auto" : "light" })} />
+        ) : null}
       </div>
     </div>
   );

@@ -52,6 +52,7 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
 | Example flows | `app/[locale]/p/[slug]/termin/page.tsx` and `slots/route.ts`; `features/bookings/examples.ts` (moritz-albrecht, coach-yara, mira-sol, sarah-neumann), `visitor/server/example-action.ts` (books, stores and sends nothing) |
 | Block and action | `packages/blocks/src/schema.ts` (`booking` block, one per page), `rules.ts` (`BOOKING_SEGMENTS`, `BOOKING_ACTION_ID` `booking-action`, `BOOKING_PATH` `termin`, reserved names), `booking.ts` (subpath `@linkyo/blocks/booking`: offer and hours readers, `bookingView`, `bookingBarLink`), `booking-merge.ts` (`@linkyo/blocks/booking-merge`: `withBookingOffer`, `hoursGroups`, `bookingHref`, `isBookingAddress`); drawn by `features/directions/poster/booking.tsx` and `shared/booking-parts.tsx`; texts `features/bookings/block-text.ts`, `page-words.ts` |
 | Creator page | `features/creator/public-page.ts`: with the flag `loadPublicPage` reads `public_page_extras(handle, stale_days)` (feeds, offer, hours) and falls back to `public_event_feeds` on PGRST202; `toPublicPage`'s 5th parameter `BookingPageContext` applies the offer |
+| Opening line | "Jetzt geöffnet · bis 13:00" in the booking block (ADR 0110 §7, "Built"): `booking_opening_days(account, first_day, day_count)` (internal) and `booking_hours_for` in `20261227100000_booking_opening.sql`; `features/bookings/opening.ts` (`readOpening`, `openingScript`); `OpeningLine` in `shared/booking-parts.tsx`; the script tag `data-opening-script` in `app/u/[username]/page.tsx` |
 | Dashboard | `app/[locale]/app/(shell)/bookings/**`, `features/app/bookings/` (details in skill `linkyo-creator-dashboard`, "Buchungen"); `live.ts` and `preview-merge.ts` for Home, the setup sheet, the editor and the previews; Optionen › Kalender (`#kalender`): `calendars-group.tsx`, `calendar-add-sheet.tsx`, `calendar-address.ts`, `calendar-status.ts` |
 | Calendar file | `lib/ics.ts` (`buildCalendar`, also with `METHOD:PUBLISH` for the feed, `bookingInvite`, `parseCalendar`, `foldLine`, `escapeText`), `lib/ics.test.ts`; kit `AddToCalendar` in `packages/ui/src/add-to-calendar.tsx` |
 | Flag and guard | `lib/flags.ts` (`readBookings`, `bookingsEnabled`, `readBookingsLive`), `features/bookings/build-guard.ts` in `BUILD_GUARDS` (`next.config.ts`), `features/marketing/site-state.ts` (`bookings: await bookingsLive()`); `next.config.ts` `BOOKING_CSP_SOURCES` (enforced CSP and `Referrer-Policy: strict-origin`) |
@@ -488,6 +489,20 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
 - Playwright: `unset ANTHROPIC_BASE_URL PW_REUSE_SERVER`, `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium`, `--trace off`;
   never `page.unroute` the last route in these specs (flip a flag and use RegExp matchers).
 
+## The opening line (programme D4.3)
+
+- It shows only with the owner's yes (`hours_are_opening`), a studio, and a visible booking block with "Zeiten zeigen"; without
+  the block `booking_hours_for` hands out no `opening` at all. It never stands in cached HTML: the page holds the resting words, its
+  own script writes the state.
+- `opening` is 14 real days in the studio's zone. Whatever new thing closes or opens a day (a holiday, an override, time off)
+  belongs in `booking_opening_days`, with a case in `bookings.test.sql`; the slot engine and this function must agree.
+- **A save that changes those days drops the page's cached copy:** in `real-client.ts` it goes through `saveOpening()`
+  (settings: only the keys in `OPENING_SETTINGS`). Forget it and the first visitor still reads "Jetzt geöffnet" on a day off.
+- Without a Bundesland, and outside Germany, no holiday closes a day; `features/app/bookings/opening-note.tsx` says so beside the
+  question.
+- Tests: `opening.test.ts` (the script against a fake page), `e2e/booking-block.spec.ts` (needs a build with bookings),
+  `e2e/creator-live-real.spec.ts` (local stack).
+
 ## Demo and real BookingsClient
 
 - Every Buchungen screen, Home's card, the setup sheet and the editor's booking fields talk only to `BookingsClient`
@@ -570,7 +585,7 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
 
 ## Open items (B8)
 
-- `docs/SUPABASE_SETUP.md` lists the booking migrations as entries 20 to 26 and 30, go-live steps 9 to 15 and 19 (O.7b's
+- `docs/SUPABASE_SETUP.md` lists the booking migrations as entries 20 to 26, 30 and 32, go-live steps 9 to 15, 19 and 21 (O.7b's
   window, pending); steps 13 to 15 come before `NEXT_PUBLIC_BOOKINGS=1`.
 - `booking_owner_resend` (`20261222100000_booking_send_review.sql`) sends a lapsed request's "declined" e-mail without the
   reason, so it reads as a refusal by the creator; the team's resend gives it (plan B8). To fix with the next change there.

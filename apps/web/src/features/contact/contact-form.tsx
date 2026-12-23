@@ -4,6 +4,8 @@ import { Button, Icon, icons, TextArea, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
 
+import { useEarlyInput } from "@/lib/early-input";
+
 import { CONTACT_FIELDS, CONTACT_LIMITS, contactProblems, type ContactField, type ContactInput } from "./form";
 
 type Failure = "server" | "tooMany" | "unavailable";
@@ -17,6 +19,7 @@ export function ContactForm({ contact, policy, marker }: { contact: string; poli
   const t = useTranslations("contact");
   const locale = useLocale() as ContactInput["locale"];
   const id = useId();
+  const early = useEarlyInput();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
@@ -91,10 +94,11 @@ export function ContactForm({ contact, policy, marker }: { contact: string; poli
   }
 
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} className="grid max-w-prose grid-cols-1 gap-6" data-contact-form>
+    <form method="dialog" noValidate onSubmit={(event) => void submit(event)} className="grid max-w-prose grid-cols-1 gap-6" data-contact-form>
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-        <TextField id={`${id}-name`} label={t("form.name")} value={name} onChange={(event) => setName(event.target.value)} maxLength={CONTACT_LIMITS.name.max} autoComplete="name" size="auto" />
+        <TextField ref={early(setName)} id={`${id}-name`} label={t("form.name")} value={name} onChange={(event) => setName(event.target.value)} maxLength={CONTACT_LIMITS.name.max} autoComplete="name" size="auto" />
         <TextField
+          ref={early(setEmail)}
           id={`${id}-email`}
           type="email"
           label={t("form.email")}
@@ -113,6 +117,7 @@ export function ContactForm({ contact, policy, marker }: { contact: string; poli
         />
       </div>
       <TextArea
+        ref={early(setMessage)}
         id={`${id}-message`}
         label={t("form.message")}
         value={message}

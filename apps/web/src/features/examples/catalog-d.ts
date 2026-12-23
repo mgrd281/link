@@ -154,6 +154,8 @@ export const CATALOG_D: Record<string, Page> = {
       bio: "مكياج ناعم يُبرز جمالك الطبيعي. للعرائس والمناسبات، ودروس أونلاين خطوة بخطوة.",
       location: "دبي",
       photo: "ex6-salma-rahhal",
+      focal: [0.5, 0.6],
+      fade: "short",
       stats: [
         ["2.1 مليون", "متابعة"],
         ["+900", "عروس"],

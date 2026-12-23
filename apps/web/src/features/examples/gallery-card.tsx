@@ -25,6 +25,8 @@ export interface GalleryItem {
   focal?: readonly [number, number] | undefined;
   logo: string | null;
   hero: HeroStyle;
+  /** The design (template) the page is made with: its id, and its name as the design picker says it. */
+  design: { id: string; label: string };
   links: string[];
   /** Search words in all three languages (kind of page and category), see the templates page. */
   keywords?: string;
@@ -47,6 +49,7 @@ export function CardFace({
   label,
   compact = false,
   priority = false,
+  deferred = false,
 }: {
   item: GalleryItem;
   /** Category or badge, shown as a chip with the category's icon. */
@@ -54,6 +57,8 @@ export function CardFace({
   compact?: boolean;
   /** The first cards on screen: their pictures load first (they are the largest thing in view). */
   priority?: boolean;
+  /** One of many in a long grid: the browser draws it only when it comes near the screen (its shape is fixed). */
+  deferred?: boolean;
 }) {
   const logo = item.hero === "logo" && item.logo;
   return (
@@ -62,6 +67,7 @@ export function CardFace({
       className={cn(
         "relative isolate aspect-portrait overflow-hidden border border-line bg-creator-bg font-creator-body text-creator-fg",
         compact ? "rounded-xl" : "rounded-lg md:rounded-xl",
+        deferred && "[content-visibility:auto]",
       )}
     >
       <div className={cn("absolute inset-0 overflow-hidden", item.hero === "duotone" && "isolate bg-creator-bg")}>

@@ -12,6 +12,7 @@ import {
   Kbd,
   noResultsIcon,
   Segmented,
+  Select,
   Spinner,
   TooltipProvider,
   useDragToDismiss,
@@ -51,6 +52,17 @@ export interface Bookable {
   slugs: readonly string[];
 }
 
+/** The words of the design filter. The server page hands them over, so they stay out of the website's words in the browser. */
+export interface DesignWords {
+  /** The list's name for screen readers. */
+  filter: string;
+  /** The first choice: no design. */
+  all: string;
+  /** In the preview, before the design's name. */
+  name: string;
+}
+
+type Design = GalleryItem["design"];
 type Language = GalleryItem["locale"] | "all";
 const LANGUAGES = ["de", "en", "ar"] as const;
 
@@ -68,6 +80,20 @@ const typing = (target: EventTarget | null) =>
 const ARROW_WIDGETS = "[role=tablist], [role=radiogroup], [role=slider], [role=listbox], [role=menu], [role=grid], [role=region], [role=toolbar], video, audio";
 const ownsArrows = (target: EventTarget | null) =>
   target !== null && "closest" in target && (target as Element).closest(ARROW_WIDGETS) !== null;
+
+/** The designs these pages are made with, each once, by name. */
+export const designsOf = (items: readonly GalleryItem[]): Design[] =>
+  [...new Map(items.map(({ design }) => [design.id, design])).values()].sort((a, b) => a.label.localeCompare(b.label, "en"));
+
+/**
+ * The design list's choices: every design and how many of the found pages use it. A dot before the number, not brackets:
+ * a bracket after a number stands on the wrong side in Arabic. A design that would find nothing stays, greyed out.
+ */
+export const designOptions = (designs: readonly Design[], found: readonly GalleryItem[]) =>
+  designs.map(({ id, label }) => {
+    const count = found.filter((item) => item.design.id === id).length;
+    return { value: id, label: `${label} · ${String(count)}`, disabled: count === 0 };
+  });
 
 /** The search box. On phones it sits above the filters; on larger screens inside the sticky bar. */
 function SearchField({
@@ -272,10 +298,15 @@ const askedCategory = (bookable: boolean): Exclude<Filter, "all"> | null => {
   const asked = new URLSearchParams(window.location.search).get("category");
   return categoryRow(bookable).find((key): key is Exclude<Filter, "all"> => key === asked && key !== "all") ?? null;
 };
+/** A link may name a design too ("/templates?design=nocturne"), read the same way; one that no page uses counts as none. */
+const askedDesignOf = (designs: readonly Design[]): string | null => {
+  const asked = new URLSearchParams(window.location.search).get("design");
+  return designs.find(({ id }) => id === asked)?.id ?? null;
+};
 const stayPut = () => () => undefined;
 
 /**
- * The gallery: the still wall of pages next to the intro, then search, language and category filters
+ * The gallery: the still wall of pages next to the intro, then search, design, language and category filters
  * over a grid of cards. A card opens a phone-sized preview to flip through (buttons or arrow keys),
  * use as a template (sign-up starts with exactly that look) or open in full. On phones the preview is
  * a sheet: pull it down to close it.
@@ -285,14 +316,21 @@ const stayPut = () => () => undefined;
  *
  * `bookable`: the category "Terminbuchung", given only while bookings are live (the page leaves the prop out otherwise,
  * so its HTML says nothing of it). It cuts across the categories: a page in it keeps its own category's chip and label.
+ *
+ * `design`: the words of the design filter and of the preview's "Design: Nocturne" (see DesignWords).
  */
-export function ExampleGallery({ items, intro, wall, bookable }: { items: GalleryItem[]; intro: ReactNode; wall: ReactNode; bookable?: Bookable }) {
+export function ExampleGallery({ items, intro, wall, bookable, design }: { items: GalleryItem[]; intro: ReactNode; wall: ReactNode; bookable?: Bookable; design: DesignWords }) {
   const t = useTranslations("examples");
   const locale = useLocale();
   // The chip the visitor chose; until then the one the address names, else "all".
   const asked = useSyncExternalStore(stayPut, () => askedCategory(bookable !== undefined), () => null);
   const [chosen, setCategory] = useState<Filter | null>(null);
   const category = chosen ?? asked ?? "all";
+  // The design, likewise: the visitor's choice ("" is every design), until then the one the address names.
+  const designs = useMemo(() => designsOf(items), [items]);
+  const askedDesign = useSyncExternalStore(stayPut, () => askedDesignOf(designs), () => null);
+  const [picked, setDesign] = useState<string | null>(null);
+  const chosenDesign = picked ?? askedDesign ?? "";
   const [language, setLanguage] = useState<Language>("all");
   const [query, setQuery] = useState("");
   // The grid follows the search once typing pauses: the results come in as one wave, not card by card.
@@ -305,12 +343,12 @@ export function ExampleGallery({ items, intro, wall, bookable }: { items: Galler
   const [paused, setPaused] = useState(false);
   const [stepped, setStepped] = useState(false);
   const [direction, setDirection] = useState<1 | -1>(1);
-  // The pages' own typefaces load once the first screen is done (see data-fonts in globals.css).
-  const [faces, setFaces] = useState(false);
   const grid = useRef<HTMLUListElement>(null);
   const anchor = useRef<HTMLDivElement>(null);
   const searchWide = useRef<HTMLInputElement>(null);
   const searchPhone = useRef<HTMLInputElement>(null);
+  const designWide = useRef<HTMLSelectElement>(null);
+  const designPhone = useRef<HTMLSelectElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const lastShown = useRef<string | null>(null);
@@ -324,11 +362,21 @@ export function ExampleGallery({ items, intro, wall, bookable }: { items: Galler
     return () => window.clearTimeout(id);
   }, [query]);
 
+  // Words typed or a design picked before this script ran, or put back by the browser when the visitor returns: React
+  // leaves them in the fields and hears nothing of them, so the list would not follow. Taken over once at the start and
+  // once more when the page has loaded (a browser may fill the fields only then); the field on screen counts.
   useEffect(() => {
-    const go = () => window.setTimeout(() => setFaces(true), 0);
-    if (document.readyState === "complete") go();
-    else window.addEventListener("load", go, { once: true });
-    return () => window.removeEventListener("load", go);
+    const onScreen = <T extends HTMLElement>(...fields: (T | null)[]) => fields.find((field) => field?.offsetParent);
+    const takeOver = () => {
+      const typed = onScreen(searchWide.current, searchPhone.current)?.value;
+      const design = onScreen(designWide.current, designPhone.current)?.value;
+      if (typed) setQuery(typed);
+      if (design) setDesign(design);
+    };
+    takeOver();
+    if (document.readyState === "complete") return;
+    window.addEventListener("load", takeOver, { once: true });
+    return () => window.removeEventListener("load", takeOver);
   }, []);
 
   useEffect(() => {
@@ -371,13 +419,18 @@ export function ExampleGallery({ items, intro, wall, bookable }: { items: Galler
   );
 
   const terms = fold(settled).split(/\s+/).filter(Boolean);
-  const matching = items.filter(
+  const found = items.filter(
     (item) =>
       (language === "all" || item.locale === language) &&
       terms.every((term) => haystack.get(item.slug)?.includes(term)),
   );
-  const canBook = matching.filter((item) => bookable?.slugs.includes(item.slug));
-  const shown = category === "all" ? matching : category === "bookings" ? canBook : matching.filter((item) => item.category === category);
+  const canBeBooked = (item: GalleryItem) => bookable?.slugs.includes(item.slug) ?? false;
+  const inCategory = (list: GalleryItem[]) =>
+    category === "all" ? list : list.filter((item) => (category === "bookings" ? canBeBooked(item) : item.category === category));
+  // The category chips count what the design leaves, the designs what the category leaves.
+  const matching = chosenDesign === "" ? found : found.filter((item) => item.design.id === chosenDesign);
+  const canBook = matching.filter(canBeBooked);
+  const shown = inCategory(matching);
   const counts = Object.fromEntries(
     CATEGORIES.map((key) => [key, matching.filter((item) => item.category === key).length]),
   ) as Record<Category, number>;
@@ -395,10 +448,48 @@ export function ExampleGallery({ items, intro, wall, bookable }: { items: Galler
     setSettled("");
     setLanguage("all");
     setCategory("all");
+    // Not null: that would bring back the design the address names.
+    setDesign("");
     setLimit(STEP);
   };
   const visible = shown.slice(0, limit);
   const more = Math.min(STEP, shown.length - visible.length);
+  /** What the grid shows: another list of cards for every change of a filter (the list's key). */
+  const listKey = `${category}|${language}|${chosenDesign}|${settled}`;
+  /** Whether the visitor has moved on this page: from then on cards near the view get their page's own typefaces. */
+  const moved = useRef(false);
+  // Until then every card stands in Linkyo's typeface (data-fonts in globals.css), so a visit that ends on the first
+  // screen loads none of the pages' faces. The attribute is a constant of the card, so React never writes it again: a
+  // card keeps its face until the list changes.
+  useEffect(() => {
+    const list = grid.current;
+    if (!list) return;
+    const signs = ["scroll", "pointerdown", "keydown"] as const;
+    let watcher: IntersectionObserver | undefined;
+    const stop = () => signs.forEach((name) => window.removeEventListener(name, watch));
+    function watch() {
+      moved.current = true;
+      stop();
+      watcher = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            entry.target.removeAttribute("data-fonts");
+            watcher?.unobserve(entry.target);
+          }
+        },
+        { rootMargin: "100% 0%" },
+      );
+      for (const card of list?.querySelectorAll(":scope > li[data-fonts]") ?? []) watcher.observe(card);
+    }
+    if (moved.current) watch();
+    else signs.forEach((name) => window.addEventListener(name, watch, { passive: true }));
+    return () => {
+      stop();
+      watcher?.disconnect();
+    };
+  }, [limit, listKey]);
+
   /** Twelve more; focus goes to the first new card, and the first new row comes fully into view. */
   const showMore = () => {
     const first = limit;
@@ -546,6 +637,27 @@ export function ExampleGallery({ items, intro, wall, bookable }: { items: Galler
       className={cn("shrink-0", touchSegmented, className)}
     />
   );
+  const designFilter = (id: string, ref: RefObject<HTMLSelectElement | null>, className: string) => (
+    <Select
+      ref={ref}
+      id={id}
+      label={design.filter}
+      hideLabel
+      size="auto"
+      placeholder={design.all}
+      value={chosenDesign}
+      onValueChange={(next) => {
+        setDesign(next);
+        setLimit(STEP);
+        settle();
+      }}
+      options={designOptions(designs, inCategory(found))}
+      // Focus scrolling stops below the sticky header.
+      className={cn("[&_select]:scroll-mt-24", className)}
+    />
+  );
+  // On phones the number under the heading is news only once something is chosen: the intro has named it already.
+  const unfiltered = category === "all" && language === "all" && chosenDesign === "" && settled === "";
   const playLabel = paused ? t("glide.play") : t("glide.pause");
   const playButton = (className?: string) => (
     <IconButton
@@ -578,14 +690,16 @@ export function ExampleGallery({ items, intro, wall, bookable }: { items: Galler
             {t("galleryTitle")}
           </h2>
           <div className="flex min-h-control-md items-center justify-between gap-3 tight:flex-wrap">
-            <p aria-live="polite" className="text-small text-fg-secondary">
+            <p aria-live="polite" className={cn("text-small text-fg-secondary", unfiltered && "max-sm:sr-only")}>
               {t("results", { count: shown.length })}
             </p>
-            {languageFilter("md:hidden")}
+            {languageFilter("ms-auto md:hidden")}
+            {designFilter("examples-design", designWide, "max-md:hidden md:w-(--container-sidebar)")}
           </div>
         </div>
 
         <SearchField id="examples-search-phone" ref={searchPhone} className="md:hidden" {...searchProps} />
+        {designFilter("examples-design-phone", designPhone, "md:hidden")}
 
         {/* Sticks right under the header (no gap for cards to show through) on a solid band: on phones
             a full-width strip with a hairline, on larger screens search, language and categories in one
@@ -614,13 +728,12 @@ export function ExampleGallery({ items, intro, wall, bookable }: { items: Galler
           <>
             <ul
               ref={grid}
-              key={`${category}|${language}|${settled}`}
-              data-fonts={faces ? undefined : "later"}
+              key={listKey}
               className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4"
             >
               {visible.map((item, index) => (
                 // Each new set comes in with its own short stagger, not after the cards above it.
-                <li key={item.slug} className="mk-card-in" style={{ "--i": index % STEP } as CSSProperties}>
+                <li key={item.slug} data-fonts="later" className="mk-card-in" style={{ "--i": index % STEP } as CSSProperties}>
                   <button
                     type="button"
                     data-slug={item.slug}
@@ -643,7 +756,7 @@ export function ExampleGallery({ items, intro, wall, bookable }: { items: Galler
                       aria-hidden
                       className="block rounded-lg transition-[translate,scale] duration-spring ease-spring group-hover:-translate-y-1 group-focus-visible:focus-ring group-active:scale-pressed group-active:duration-micro md:rounded-xl motion-reduce:transition-none motion-reduce:group-hover:translate-y-0"
                     >
-                      <CardFace item={item} label={label(item)} />
+                      <CardFace item={item} label={label(item)} deferred />
                     </span>
                   </button>
                   <span id={`${item.slug}-about`} hidden>
@@ -776,6 +889,9 @@ export function ExampleGallery({ items, intro, wall, bookable }: { items: Galler
                     </Dialog.Close>
                   </div>
                   {current.badge ? <p className="text-caption text-fg-secondary">{t(`badgeNotes.${current.badge}`)}</p> : null}
+                  <p className="text-small text-fg-secondary">
+                    {design.name} <bdi>{current.design.label}</bdi>
+                  </p>
                   <Button asChild variant="primary" size="lg" block className="rounded-full">
                     <Link href={current.signup}>
                       {t("use")}

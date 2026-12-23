@@ -666,6 +666,23 @@ Group bookings (several seats per time) are not in this ADR: they need a session
   item D4.3's status pill uses these hours only when `hours_are_opening` is true and the account has a studio place, and
   it computes "Jetzt geöffnet" in the browser, never in cached HTML (today the pill is always green,
   `poster/laufbahn-hero.tsx:133-140`).
+- **Built (programme D4.3, 2026-12-23).** The line stands in the booking block, above the week, and Laufbahn's status dot is white:
+  its owner writes the status in their own words, which may as well say "not before May".
+  - **Three yeses and a page that shows it:** the owner's answer (`hours_are_opening`), a studio, "Zeiten zeigen" in the block, and
+    such a block on the page a visitor sees. Without the last one the database hands the days to nobody
+    (`booking_hours_for`, `20261227100000_booking_opening.sql`).
+  - **From the real days,** not the week: `hours.opening` holds the next 14 days in the studio's zone
+    (`booking_opening_days()`), each with the weekday's hours or the date's own, without holidays, days off and hours off, safe
+    against the change of clocks. `readOpening` (`features/bookings/opening.ts`) reads them strictly; anything odd means no line.
+  - **In the cached page** stand resting words that are always true ("Das sind auch die Öffnungszeiten"). A few lines of inline
+    script, only on a page that has the days, write "Jetzt geöffnet · bis 13:00", "Öffnet heute 14:00" or "Öffnet Mo 09:00" on the
+    studio's clock, again every half minute. Nothing moves, no bundle grows, and without JavaScript the resting words stay.
+  - **A change is on the page at once.** Saving hours, days with other hours, time off, holidays, places or the answer drops the
+    page's cached copy (`saveOpening()` in `features/app/bookings/real-client.ts`); without it the first visitor after a day
+    off still read "Jetzt geöffnet".
+  - **Holidays need a Bundesland.** Without one, and outside Germany, no holiday closes a day, for bookings and for this line alike.
+    Setup and Zeiten say so beside the question, and that a closed holiday is entered as time off.
+  - **Known limit:** the line trusts the visitor's device for the time. A clock that is wrong makes the line wrong.
 - **Nothing live in cached HTML**: no "next free: today 14:00" (cached pages would lie for up to 60 s and at the day
   turn). The section rises without `poster-reveal`'s opacity keyframes.
 - **Never** on concept pages (real people), project pages or the media kit.
@@ -1542,7 +1559,8 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   dark template is dark, a light one light, whatever the visitor's system says. When the plan's opt-in auto mode for
   creator pages (D4, its own ADR) lands, `/b` follows it with the same CSS rule and no script. Acceptance now: screenshots
   with `colorScheme: 'dark'` equal the page's own look in every template; after the auto mode, dark in a dark scheme with
-  axe 0 in both.
+  axe 0 in both. **Built (2026-12-23):** [0133](0133-automatic-light-and-dark.md); `flow-view.tsx` prints the rule inside its
+  frame, and a page without the mode prints what it did.
 - **The manage page** follows the system through the product tokens (§9), without a ThemeSwitch or storage; acceptance
   in both schemes.
 - **E-mails** as §11, checked in Apple Mail dark, Gmail Android dark (forced inversion) and Outlook.com dark in slice 5's
@@ -2554,8 +2572,8 @@ fail in the forced run, every row but the build check).
     so it needs its own font instances) or the plan accepts a bound above 0;
   - B3's `manage` and `ics` names are still open (item 1's notes): reserve both or move the two routes before
     go-live;
-  - the D4.3 pill (a page with `hours_are_opening` and a studio place) is not built; its acceptance line waits for
-    D4.3.
+  - (done, 2026-12-23) the D4.3 pill (a page with `hours_are_opening` and a studio place): the opening line in the booking block,
+    §7.
 
 **Plan B6 items 1, 2 and 2a (Buchungen in the dashboard and the owner's route), 2026-12-21**, branch
 `claude/blissful-maxwell-on7tl4` (`3c6fe80` to `1f5881e` and the documentation commit). With `NEXT_PUBLIC_BOOKINGS`

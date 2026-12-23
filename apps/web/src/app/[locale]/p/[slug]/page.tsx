@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
+import { preloadCreatorFaces } from "@/creator-font-preload";
 import { withExampleFlowLink } from "@/features/bookings/examples";
 import { desktopQrFit, desktopQrShown, exampleQrUrl } from "@/features/creator/desktop-qr";
 import { DesktopQrBox } from "@/features/creator/desktop-qr-box";
@@ -14,6 +15,7 @@ import { kitFooterLink } from "@/features/media-kit/entry";
 import { renderChiliSection } from "@/features/previews/chili-sections";
 import { ChiliHeader, studioPrefix } from "@/features/previews/chili-header";
 import { renderChiliList } from "@/features/previews/chili-prices";
+import { ChiliRating } from "@/features/previews/chili-reviews";
 import { resolvePreviewTheme } from "@/features/previews/chili-theme";
 import studio from "@/features/previews/chili.module.css";
 import { previewFooterLinks } from "@/features/previews/credit";
@@ -82,7 +84,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const images = [creatorCardImage(`/${locale}/p/${slug}/opengraph-image`, profile)];
   return {
     title: {
-      absolute: own ?? (sample ? t("sampleTitle", { kind: label }) : found.preview.concept ? t("conceptTitle", { name }) : t("title", { name })),
+      absolute: own ?? (sample ? t("sampleTitle", { name, kind: label }) : found.preview.concept ? t("conceptTitle", { name }) : t("title", { name })),
     },
     ...said,
     openGraph: { title: ogTitle, ...said, type: "profile", siteName: "Linkyo", locale: OG_LOCALES[locale] ?? "en_US", images },
@@ -119,6 +121,8 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
   const theme = resolvePreviewTheme(slug, found.preview.theme, locale);
   // Linkyo's label (with the photographers' credit on a portfolio) and dock: features/previews/preview-chrome.tsx.
   const chili = slug === "chilimassage";
+  // The `[locale]` layout hints Plex; the name stands in the look's own Arabic face.
+  if (locale === "ar" && !chili) preloadCreatorFaces(theme, { only: "display" });
   const chrome = await previewChrome({ preview: found.preview, page: found.page, slug, locale, theme, compact: chili });
   // A page that takes turns with clips (Sevag's) shows the clip its address names and names the next
   // one there once it has loaded, so a refresh brings the next clip (features/previews/rotation.ts).
@@ -146,6 +150,7 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
         now={now}
         className={chili ? studio.page : undefined}
         sectionAnchorPrefix={chili ? studioPrefix : undefined}
+        heroAfterTagline={chili ? <ChiliRating locale={page.profile.locale} /> : null}
         renderSection={chili ? renderChiliSection : undefined}
         renderLinkList={chili ? renderChiliList : undefined}
         overlay={chili ? <ChiliHeader page={page}>{chrome.overlay}</ChiliHeader> : chrome.overlay}

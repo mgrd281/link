@@ -180,7 +180,15 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     word of the page with the prices) — local only. Needs only the first migration's table and adds one name, so it may come before or
     after any other. Until it is applied the page works, but a sign-up that goes around the website's own check could take the name.
     Rollback: `delete from public.reserved_usernames where username = 'preise';`.
-32. `20261228100000_activity_pages.sql` (programme D6.7: `admin_activity_page()`, the team's whole activity log page by
+32. `20261227100000_booking_opening.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §7, programme D4 item 3: a creator
+    page says whether the studio is open right now. New, for the database alone: `booking_opening_days()`, the real
+    opening times of the next days, with holidays, days off, hours off and special days. Replaced whole, with the same
+    name and rights: `booking_hours_for()`, which adds the next 14 days for an account that said its booking hours are
+    its opening hours, has a studio and shows a booking block with its hours on the page (nobody else's days off are
+    handed out); every other answer is the one it was) — local only. Needs 20. The website
+    works without it: the booking block then lists the week as before and has no such line. Rollback: the block in the
+    file's header (two statements, no web release).
+33. `20261228100000_activity_pages.sql` (programme D6.7: `admin_activity_page()`, the team's whole activity log page by
     page, with the search, the kinds of entry and one customer's entries asked of the database) — local only. Needs only
     `20261119100200_team.sql`, so it may come before or after any other. It adds one function that reads; no table, no
     right and no other function changes. Until it is applied the console shows the last 300 entries, searches and filters
@@ -271,7 +279,8 @@ check fails stops the order.
 | 18 | `20261224120000_system_state.sql` (ADR 0128, programme H3.3), right after step 17 in the same O.7b window | `select has_function_privilege('authenticated', 'public.admin_system_state()', 'execute') and not has_function_privilege('anon', 'public.admin_system_state()', 'execute');`; then the owner's Übersicht shows the System card without "Der Datenbank fehlt die Migration für diese Karte" |
 | 19 | `20261225100000_booking_team.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §15, programme B8 item 1), right after step 18 in the same O.7b window | `select count(*) = 5 from public.role_permissions where permission in ('bookings.view', 'bookings.manage');`, `select has_function_privilege('authenticated', 'public.admin_booking(text)', 'execute') and not has_function_privilege('anon', 'public.admin_booking(text)', 'execute');`, `select not has_function_privilege('service_role', 'public.admin_booking_contact(text, text)', 'execute');` and `select to_regclass('public.bookings_visitor_address') is not null;` |
 | 20 | `20261226100000_reserved_preise.sql` ([ADR 0132](DECISIONS/0132-prices-and-promises.md)); it adds one reserved name and waits for nothing. First: `select count(*) = 0 from public.profiles where username = 'preise';` | `select count(*) = 1 from public.reserved_usernames where username = 'preise';` |
-| 21 | `20261228100000_activity_pages.sql` (programme D6.7); it adds one function that reads and waits for nothing but the team's first migration. Until it has been run, the launch check of the bookings (below) names it as missing, because it compares the project with the files here | `select has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute') from (select 'public.admin_activity_page(bigint, text[], text, text[], uuid, integer)'::regprocedure as f) x;`; then the console's Aktivität offers "Mehr laden" and no longer says that only the last entries are shown |
+| 21 | `20261227100000_booking_opening.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §7, programme D4 item 3), right after step 20 in the same O.7b window; it refuses to run before step 9 | `select to_regprocedure('public.booking_opening_days(uuid,date,integer)') is not null;`, `select not has_function_privilege('anon', 'public.booking_opening_days(uuid,date,integer)', 'execute') and not has_function_privilege('authenticated', 'public.booking_opening_days(uuid,date,integer)', 'execute');` and `select prosrc like '%''opening''%' from pg_proc where oid = 'public.booking_hours_for(uuid,jsonb)'::regprocedure;`. Until it has been run the launch check of the bookings ("The launch check") says FIX, because it compares the database with the files here |
+| 22 | `20261228100000_activity_pages.sql` (programme D6.7); it adds one function that reads and waits for nothing but the team's first migration. Until it has been run, the launch check of the bookings (below) names it as missing, because it compares the project with the files here | `select has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute') from (select 'public.admin_activity_page(bigint, text[], text, text[], uuid, integer)'::regprocedure as f) x;`; then the console's Aktivität offers "Mehr laden" and no longer says that only the last entries are shown |
 
 Steps 13 to 15 come before `NEXT_PUBLIC_BOOKINGS=1` on production. Without 13 and 14 no booking e-mail leaves, not even
 a hold's code: `siteState().bookings` probes `booking_job_fresh()` (step 13) besides `booking_offer()` and keeps every
@@ -280,10 +289,10 @@ every row untried, until step 14 is there. Without 15 bookings would work but Op
 calendar could be connected and no feed made, so a time already taken in a creator's own calendar would still be
 offered. Nothing probes step 15.
 
-Steps 16 to 19 come in the same O.7b window, in timestamp order like every other. The site and the console work without
+Steps 16 to 21 come in the same O.7b window, in timestamp order like every other. The site and the console work without
 them: no card of the second step appears, a failure report is dropped, the System card shows only what the server
-knows by itself, and the team has no "Buchungen". Bookings still wait for what they prepare: the second step as a must
-(O.7e) and the green heartbeat on the System card (O.7d).
+knows by itself, the team has no "Buchungen", and no page says whether a studio is open right now. Bookings still wait
+for what 16 to 19 prepare: the second step as a must (O.7e) and the green heartbeat on the System card (O.7d).
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
 fallback), server readers treat the release as absent, the route answers `unavailable`, and only the website's claims

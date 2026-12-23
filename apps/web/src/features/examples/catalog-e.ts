@@ -121,6 +121,7 @@ export const CATALOG_E: Record<string, Page> = {
       bio: "I write about leaving home and finding it somewhere else. My second novel is out now; come and hear me read.",
       location: "London · Beirut",
       photo: "ex7-noah-sarkis",
+      focal: [0.5, 0.45],
       stats: [
         ["180k", "copies sold"],
         ["16", "translations"],

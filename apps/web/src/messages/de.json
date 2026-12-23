@@ -904,6 +904,14 @@
       "title": "Diese Seite auf dem Handy",
       "hint": "Mit der Handykamera scannen",
       "label": "QR-Code zu {address}"
+    },
+    "opening": {
+      "label": "Das sind auch die Öffnungszeiten",
+      "open": "Jetzt geöffnet · bis {time}",
+      "always": "Jetzt geöffnet",
+      "today": "Öffnet heute {time}",
+      "day": "Öffnet {day} {time}",
+      "closed": "Zurzeit geschlossen"
     }
   },
   "mediaKit": {
@@ -2503,6 +2511,10 @@
         "dark": "Dunkle Bühne, dein Foto steht im Mittelpunkt.",
         "vivid": "Die ganze Seite in deiner Farbe."
       },
+      "auto": {
+        "label": "Im Dunkelmodus dunkel zeigen",
+        "hint": "Für alle, deren Gerät auf dunkel gestellt ist. Die Vorschau bleibt hell."
+      },
       "fonts": "Schriften",
       "arabicFonts": "Deine Seite ist auf Arabisch, deshalb nutzt sie eine Schrift für arabische Zeichen.",
       "buttons": "Buttons",
@@ -3170,10 +3182,12 @@
         },
         "opening": {
           "title": "Sind deine Buchungszeiten deine Öffnungszeiten?",
-          "lead": "Nur bei „Ja“ kann deine Seite sie als Öffnungszeiten zeigen. Buchbare Zeiten sind nicht immer Öffnungszeiten.",
+          "lead": "Nur bei „Ja“ kann deine Seite sie als Öffnungszeiten zeigen. Buchbare Zeiten sind nicht immer Öffnungszeiten. Hast du ein Studio und zeigst die Zeiten auf deiner Seite, steht dort auch, ob gerade geöffnet ist.",
           "no": "Nein",
           "yes": "Ja",
-          "saved": "Gespeichert"
+          "saved": "Gespeichert",
+          "noRegion": "Bis du dein Bundesland wählst, zeigt dich deine Seite auch an Feiertagen als geöffnet.",
+          "elsewhere": "Deine Seite kennt die Feiertage in deinem Land nicht und zeigt dich dann als geöffnet. Trag freie Tage unter Abwesenheit ein."
         },
         "overrides": {
           "title": "Andere Zeiten an einzelnen Tagen",
@@ -5314,7 +5328,7 @@
     "more": "Mehr zur Vorschau",
     "dockTitle": "Deine Seite?",
     "dockCta": "Sichern",
-    "sampleTitle": "Beispielseite für {kind} · Linkyo",
+    "sampleTitle": "{name} · Beispielseite für {kind} · Linkyo",
     "sampleBadge": "Beispiel · {kind}",
     "sampleNote": "{name} ist erfunden, Links und Termine sind Beispiele. So kann deine Seite als {kind} aussehen – fertig in wenigen Minuten.",
     "sampleDockTitle": "Deine eigene Seite?",
@@ -7229,6 +7243,11 @@
       "people": "Prominente",
       "portfolio": "Portfolio"
     },
+    "design": {
+      "filter": "Nach Design filtern",
+      "all": "Alle Designs",
+      "name": "Design:"
+    },
     "languages": {
       "de": "Deutsch",
       "en": "Englisch",
@@ -8552,7 +8571,7 @@
         "summary": "Wähl eine Farbe, einen hellen, dunklen oder farbigen Hintergrund, Schriften und Buttons.",
         "body": [
           "Unter „Design“ › „Farbe“ wählst du eine Farbe aus der Auswahl oder eine eigene. Der Kontrast von Text und Buttons folgt dabei dem Standard WCAG AA.",
-          "Der Hintergrund ist hell, dunkel oder ganz in deiner Farbe. Unter „Schrift“ und „Buttons“ stellst du die Schriften, den Stil der Buttons und ihre Ecken ein.",
+          "Der Hintergrund ist hell, dunkel oder ganz in deiner Farbe. Unter „Schrift“ und „Buttons“ stellst du die Schriften, den Stil der Buttons und ihre Ecken ein. Bei einem hellen Hintergrund kannst du „Im Dunkelmodus dunkel zeigen“ einschalten: Dann sehen Besucher deine Seite dunkel, wenn ihr Gerät auf dunkel gestellt ist. Pulse und Laufbahn haben das nicht.",
           "„Auf Vorlage zurücksetzen“ holt den Look der Vorlage zurück."
         ],
         "words": "Theme Hintergrundfarbe Schriftart Font"
@@ -8590,7 +8609,7 @@
         "title": "Buchungszeiten und Feiertage",
         "summary": "Wochenzeiten, Pausen, einzelne Tage, Abwesenheiten und Feiertage.",
         "body": [
-          "Unter „Buchungen“ › „Zeiten“ legst du für jeden Wochentag fest, wann man bei dir buchen kann. Eine Pause ist eine Lücke zwischen zwei Zeiträumen.",
+          "Unter „Buchungen“ › „Zeiten“ legst du für jeden Wochentag fest, wann man bei dir buchen kann. Eine Pause ist eine Lücke zwischen zwei Zeiträumen. Sind das auch deine Öffnungszeiten, antworte dort mit „Ja“: Mit einem Studio und „Zeiten zeigen“ im Block auf deiner Seite steht dann dort, ob gerade geöffnet ist.",
           "Für einzelne Tage kannst du andere Zeiten eintragen; an so einem Tag gelten nur sie. Während einer Abwesenheit kann niemand buchen, ob für ganze Tage oder ein paar Stunden.",
           "Liegt deine Zeitzone in Deutschland, wähle auch dein Bundesland: Dann ist an seinen Feiertagen geschlossen, und einzelne Tage kannst du öffnen. Feiertage, die nur in Teilen deines Bundeslands gelten, bleiben offen, bis du sie schließt. Für andere Länder berechnet Linkyo noch keine Feiertage: Trag deine freien Tage dann als Abwesenheit ein.",
           "Änderst du deine Zeiten oder trägst eine Abwesenheit ein, bleiben bestehende Buchungen, wie sie sind. Sag sie bei Bedarf einzeln ab."

@@ -14,13 +14,13 @@ vi.mock("@/i18n/navigation", () => ({ Link: () => null, useRouter: () => ({ push
 
 /** The gallery's category "Terminbuchung" (ADR 0110 §16): there with the prop, no trace of it without. */
 const FILES = { de, en, ar } as const;
-const item = (slug: string, category: GalleryItem["category"]): GalleryItem => ({ slug, name: slug, tagline: "", category, locale: "de", style: {}, photo: null, logo: null, hero: "portrait", links: [], signup: "/signup" });
+const item = (slug: string, category: GalleryItem["category"]): GalleryItem => ({ slug, name: slug, tagline: "", category, locale: "de", style: {}, photo: null, logo: null, hero: "portrait", design: { id: "nocturne", label: "Nocturne" }, links: [], signup: "/signup" });
 const ITEMS = [item("juno-kade", "music"), item("moritz-albrecht", "business"), item("sarah-neumann", "local")];
 
 const html = (locale: keyof typeof FILES, bookable?: Bookable) =>
   renderToStaticMarkup(
     <NextIntlClientProvider locale={locale} messages={FILES[locale]} timeZone="Europe/Berlin">
-      <ExampleGallery items={ITEMS} intro={null} wall={null} {...(bookable ? { bookable } : {})} />
+      <ExampleGallery items={ITEMS} intro={null} wall={null} design={FILES[locale].examples.design} {...(bookable ? { bookable } : {})} />
     </NextIntlClientProvider>,
   );
 /** The category row's chips as "word count". */

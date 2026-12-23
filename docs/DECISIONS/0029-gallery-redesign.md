@@ -67,3 +67,9 @@ The old page had several problems:
 - A new gallery category needs an icon in `CATEGORY_ICONS`; TypeScript enforces this.
 - Tests cover search, the language filter, the empty state and reset, flipping in the preview
   with keys, Escape, pausing, reduced motion, and that nothing overflows sideways.
+
+**Note (2026-12-23, programme D4.7).** The gallery says which design a page uses and shows the pages of one: a list "Alle Designs"
+with the number of pages behind each, `?design=<id>` in the address (as `?category=`), and the design's name in the preview, right
+above its main button. On phones the three figures and the second action of the intro are gone and the number of pages shows once
+something is chosen, so the gallery begins within the first screen. When the pages' own typefaces load:
+[0134](0134-a-creator-page-loads-its-own-typefaces.md).
