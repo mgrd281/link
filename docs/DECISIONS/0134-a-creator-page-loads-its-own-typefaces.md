@@ -20,7 +20,9 @@ gallery loaded the faces of all its cards on arrival: 518 KB for `/de/templates`
    - an Arabic page hints the Arabic face its name is drawn in, in that one weight, and its text face as well: Arabic faces have
      no fallback of the same width (`src/fonts.ts` says why), so a late one re-wraps the lines and moves what is below. Before,
      nothing hinted Amiri, Readex Pro, Rakkas, Lalezar or Changa: CLS 0.126 on `/ar/p/elena-novak` and 0.120 on `/ar/p/freya-nilsen`.
-     The Arabic example pages hint the name's face too; Plex they have from the `[locale]` layout.
+     The Arabic example pages hint the name's face too; Plex they have from the `[locale]` layout. On a slow phone (1.6 Mbit/s) Amiri
+     still comes after the first paint, and Elena's page moves as it did: 108 KB is too much for that line. `font-display: optional`
+     would end it and take the face away from most first visits, so the way is a smaller file (programme H1).
    - "not found" below a creator's address is Linkyo's own page. Next.js draws it in the browser, so the three pages under
      `/u/[username]` hint Geist where they call `notFound()`: the hint travels in that answer alone. On a slow phone the face is
      asked for after 1.2 to 1.5 s (2.0 to 2.3 s without the hint). In a `not-found.tsx` it would reach every creator page.

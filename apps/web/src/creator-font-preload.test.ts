@@ -54,13 +54,14 @@ describe("the creator faces a creator page and the booking flow preload", () => 
     const arabic = (config: CreatorThemeConfig, only?: "display") => creatorFaceAddresses(resolveCreatorTheme(config, { rtlScript: true }), { only }).map(fileOf);
     expect(arabic({ pairing: "elegant" }, "display")).toEqual(["amiri_arabic_700_normal.woff2"]);
     expect(arabic({ pairing: "editorial" }, "display")).toEqual(["amiri_arabic_400_normal.woff2"]);
-    expect(arabic({ pairing: "modern" }, "display")).toEqual(["readex_pro_arabic_700_normal.woff2"]);
+    // Its text stands in Readex Pro too, which no layout hints.
+    expect(arabic({ pairing: "modern" }, "display")).toEqual(["readex_pro_arabic_700_normal.woff2", "readex_pro_arabic_400_normal.woff2"]);
     expect(arabic({ template: "nocturne" }, "display")).toEqual(["rakkas_arabic_400_normal.woff2"]);
     expect(arabic({ pairing: "tech" }, "display")).toEqual(["ibm_plex_sans_arabic_arabic_700_normal.woff2"]);
     // The booking flow hints both: its first view is text.
     expect(arabic({ pairing: "stage" })).toEqual(["lalezar_arabic_400_normal.woff2", ...[400, 500, 600, 700].map((weight) => `ibm_plex_sans_arabic_arabic_${String(weight)}_normal.woff2`)]);
     // Every design has one, so a new template's Arabic face is hinted by itself or fails here.
-    for (const template of TEMPLATE_IDS) expect(arabic({ template }, "display"), template).toHaveLength(1);
+    for (const template of TEMPLATE_IDS) expect(arabic({ template }, "display")[0], template).toMatch(/_arabic_\d00_normal\.woff2$/);
   });
 
   it("each of a creator's three pages hints its theme's display face, an Arabic one its text face too, and nothing else (their shared layout knows no theme)", () => {

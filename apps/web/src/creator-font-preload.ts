@@ -79,12 +79,19 @@ const arabicFacesIn = (stack = ""): Readonly<Record<number, string>>[] =>
     return files ? [files] : [];
   });
 
-/** The name's face in the weight it is drawn in, and with the running text's faces every weight of them. */
+/**
+ * The name's face in the weight it is drawn in, and the text's faces: all their weights, or with `only: "display"` the
+ * regular weight of a text face other than Plex (Readex Pro, 10 KB: without it /ar/p/freya-nilsen moved by 0.118 on a slow
+ * phone, 2026-12-23). Plex comes from preloadArabicFace, which every Arabic page calls.
+ */
 function arabicAddresses(vars: Readonly<Record<string, string>>, { only }: Faces): string[] {
   const [name = {}] = arabicFacesIn(vars["--creator-font-display"]);
   const drawn = name[Number(vars["--creator-display-weight"])] ?? Object.values(name)[0];
-  const text = only === "display" ? [] : arabicFacesIn(vars["--creator-font-body"]).flatMap((files) => Object.values(files));
-  return [...new Set([...(drawn ? [drawn] : []), ...text])].map((href) => nextFontAddress(href));
+  const text = arabicFacesIn(vars["--creator-font-body"]);
+  const [own] = text;
+  const regular = own !== ARABIC_FILES["arabic-plex"] ? own?.[400] : undefined;
+  const rest = only === "display" ? (regular ? [regular] : []) : text.flatMap((files) => Object.values(files));
+  return [...new Set([...(drawn ? [drawn] : []), ...rest])].map((href) => nextFontAddress(href));
 }
 
 /** The addresses of the theme's display and body faces as next/font serves them, each once. */

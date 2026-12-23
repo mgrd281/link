@@ -88,20 +88,23 @@ for (const path of ["/ar", "/ar/p/elijahbuchan"]) {
 }
 
 // A look whose Arabic name has a face of its own (creator-font-preload.ts, ARABIC_FILES): asked for with Plex, or the
-// name re-wraps when it arrives (CLS 0.126 and 0.120 on 2026-12-23).
-for (const [path, face] of [
-  ["/ar/p/elena-novak", "amiri_arabic_400_normal"],
-  ["/ar/p/freya-nilsen", "readex_pro_arabic_700_normal"],
+// lines re-wrap when it arrives. On a slow phone Amiri still comes after the first paint (108 KB).
+for (const [path, faces] of [
+  ["/ar/p/elena-novak", ["amiri_arabic_400_normal"]],
+  // Its text is set in Readex Pro as well.
+  ["/ar/p/freya-nilsen", ["readex_pro_arabic_700_normal", "readex_pro_arabic_400_normal"]],
 ] as const) {
   test(`${path} preloads the face its name is drawn in, the file its @font-face rule names, and fetches it once`, async ({ page }) => {
     const requested = watchFonts(page);
     await page.goto(path);
     await page.waitForLoadState("networkidle");
-    const [href = "", ...others] = (await fontPreloads(page)).filter((address) => address.includes("_arabic_") && !address.includes("ibm_plex_sans_arabic"));
-    expect(href).toContain(face);
-    expect(others).toEqual([]);
-    expect(await arabicFaceFiles(page)).toContain(href);
-    expect(requested.filter((url) => url === href)).toHaveLength(1);
+    const hints = (await fontPreloads(page)).filter((address) => address.includes("_arabic_") && !address.includes("ibm_plex_sans_arabic"));
+    expect(hints.map((href) => /([a-z_]+_\d00_normal)\./.exec(href)?.[1])).toEqual(faces);
+    const rules = await arabicFaceFiles(page);
+    for (const href of hints) {
+      expect(rules).toContain(href);
+      expect(requested.filter((url) => url === href), href).toHaveLength(1);
+    }
   });
 }
 
