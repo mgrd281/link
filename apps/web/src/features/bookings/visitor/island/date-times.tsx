@@ -3,6 +3,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 
 import { bookingLocale, formatDayMonth, formatOffset, formatTime, formatWeekday, zoneLabel } from "@/features/bookings/format";
+import { useEarlyInput } from "@/lib/early-input";
 import { addDays, dayIn, formatterIn, offsetMinutes, type IsoWeekday } from "@/lib/time/zoned-core";
 
 import { browserZone, noop } from "./browser";
@@ -118,6 +119,7 @@ export function DateTimes(props: DateTimesProps) {
   const [week, setWeek] = useState(props.week);
   const [selected, setSelected] = useState(props.selected);
   const [chosen, setChosen] = useState<string | null>(null);
+  const early = useEarlyInput();
   const [state, setState] = useState<"ready" | "loading" | "failed">(props.failed ? "failed" : "ready");
   const [sheet, setSheet] = useState(false);
   const [said, setSaid] = useState("");
@@ -126,9 +128,10 @@ export function DateTimes(props: DateTimesProps) {
   const pending = useRef<string | null>(null);
   const live = useRef<HTMLParagraphElement>(null);
 
-  // A step reached by a choice takes focus at its title and says where it is (§18).
+  // A step reached by a choice takes focus at its title and says where it is (§18). Never from someone who was faster
+  // than the island and is already choosing a time.
   useEffect(() => {
-    if (window.location.search.length > 1) document.getElementById("flow-title")?.focus();
+    if (window.location.search.length > 1 && !document.activeElement?.closest("form")) document.getElementById("flow-title")?.focus();
     if (live.current) live.current.textContent = words.stepOf;
   }, [words.stepOf]);
 
@@ -446,6 +449,7 @@ export function DateTimes(props: DateTimesProps) {
                         className="group/slot relative flex min-h-touch-target cursor-pointer flex-col items-center justify-center rounded-creator-button border border-creator-line-strong bg-creator-surface px-2 py-1 text-small font-medium tabular-nums transition-colors duration-micro [--color-focus:var(--creator-fg)] not-has-checked:hover:bg-creator-surface-2 has-checked:border-emphasis has-checked:border-creator-accent-edge has-checked:bg-creator-accent has-checked:font-semibold has-checked:text-creator-accent-fg has-focus-visible:focus-ring motion-reduce:transition-none"
                       >
                         <input
+                          ref={early(setChosen)}
                           type="radio"
                           name="start"
                           value={slot.value}
