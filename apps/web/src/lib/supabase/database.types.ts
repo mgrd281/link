@@ -3175,6 +3175,10 @@ export type Database = {
       };
       booking_offer: { Args: { handle: string }; Returns: Json };
       booking_offer_for: { Args: { account: string; moment?: string; shown: Json }; Returns: Json };
+      booking_opening_days: {
+        Args: { account: string; day_count: number; first_day: string };
+        Returns: Json;
+      };
       booking_overrides_save: {
         Args: { expected_revision: number; override_day: string; ranges: Json };
         Returns: Json;
