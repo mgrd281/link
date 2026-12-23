@@ -438,12 +438,8 @@ interface Copy {
   /** His portrait at the top of the page, and his avatar in the compact bar. */
   portraitAlt: string;
   avatarAlt: string;
-  /**
-   * The page's actions under his sentence: the booking, calling him, the way there. The booking's words in the compact
-   * bar (`bar`, held by its title so the bar's name is the title alone, WCAG 2.5.3) and on the closing band's button
-   * (`band`, one line on a 320 px phone).
-   */
-  booking: Words & { bar: string; band: string };
+  /** The hero's title contains the short label shared by the bar, prices and contact button (WCAG 2.5.3). */
+  booking: Words & { short: string };
   call: Words;
   route: Words;
   /** The three sections' own titles (About brings its own with its block). */
@@ -452,10 +448,10 @@ interface Copy {
    * The three clips that open Massagen & Preise, in CHILI_CLIPS' order: what each one's still shows (its description:
    * frame 0, all that a visitor with reduced motion or data saver sees), and the line under the row that says they are
    * stock footage ("Symbolvideos") and names only what is shown. Their links take the booking's own words
-   * (`booking.bar`): stock footage stands for no treatment of his.
+   * (`booking.short`): stock footage stands for no treatment of his.
    */
   clips: { alts: [string, string, string]; caption: string };
-  treatments: { action: string; items: [Treatment, Treatment, Treatment, Treatment, Treatment, Treatment] };
+  treatments: [Treatment, Treatment, Treatment, Treatment, Treatment, Treatment];
   about: {
     title: string;
     reviews: string;
@@ -491,7 +487,7 @@ const COPY: Record<Locale, Copy> = {
     portraitAlt: "Vitalii im schwarzen T-Shirt, mit verschränkten Armen, lächelnd",
     avatarAlt: "Vitalii, Chili Massage",
     // Where the booking is made, so the tap leads where it says.
-    booking: { title: "Termin online buchen", subtitle: "Auf yipi · Studio oder Hausbesuch", bar: "Online buchen", band: "Online buchen" },
+    booking: { title: "Termin online buchen", subtitle: "Auf yipi · Studio oder Hausbesuch", short: "Online buchen" },
     call: { title: "Anrufen", subtitle: CHILI_PHONE_SHOWN },
     route: { title: "Route planen", subtitle: `Wexstraße 36 · nahe Großneumarkt` },
     sections: { treatments: "Massagen & Preise", directions: "Anfahrt" },
@@ -504,17 +500,14 @@ const COPY: Record<Locale, Copy> = {
       ],
       caption: "Symbolvideos: Kerzenlicht, Öl, Steine und Hände.",
     },
-    treatments: {
-      action: "Freie Termine ansehen",
-      items: [
-        { id: "classic", title: "Klassische Ganzkörpermassage", subtitle: menu("de", "classic") },
-        { id: "back", title: "Rücken, Nacken & Schultern", subtitle: menu("de", "back") },
-        { id: "hot-stone", title: "Hot-Stone-Massage", subtitle: menu("de", "hot-stone", "Mit warmen Basaltsteinen") },
-        { id: "lomi-lomi", title: "Lomi-Lomi-Massage", subtitle: menu("de", "lomi-lomi", "Hawaiianisch") },
-        { id: "brazilian-lymph", title: `Brasilianische Lymphmassage${NB}– Wellness`, subtitle: menu("de", "brazilian-lymph") },
-        { id: "lymph", title: `Lymphdrainage-Massage${NB}– Wellness`, subtitle: menu("de", "lymph") },
-      ],
-    },
+    treatments: [
+      { id: "classic", title: "Klassische Ganzkörpermassage", subtitle: menu("de", "classic") },
+      { id: "back", title: "Rücken, Nacken & Schultern", subtitle: menu("de", "back") },
+      { id: "hot-stone", title: "Hot-Stone-Massage", subtitle: menu("de", "hot-stone", "Mit warmen Basaltsteinen") },
+      { id: "lomi-lomi", title: "Lomi-Lomi-Massage", subtitle: menu("de", "lomi-lomi", "Hawaiianisch") },
+      { id: "brazilian-lymph", title: `Brasilianische Lymphmassage${NB}– Wellness`, subtitle: menu("de", "brazilian-lymph") },
+      { id: "lymph", title: `Lymphdrainage-Massage${NB}– Wellness`, subtitle: menu("de", "lymph") },
+    ],
     about: {
       title: "Über Vitalii",
       reviews: "Google-Bewertungen lesen",
@@ -550,7 +543,7 @@ const COPY: Record<Locale, Copy> = {
     ],
     portraitAlt: "Vitalii in a black T-shirt, arms crossed, smiling",
     avatarAlt: "Vitalii, Chili Massage",
-    booking: { title: "Book online", subtitle: "On yipi · studio or home visit", bar: "Book online", band: "Book online" },
+    booking: { title: "Book online", subtitle: "On yipi · studio or home visit", short: "Book online" },
     call: { title: "Call", subtitle: CHILI_PHONE_SHOWN },
     route: { title: "Get directions", subtitle: "Wexstraße 36 · near Großneumarkt" },
     sections: { treatments: "Massages & prices", directions: "Finding the studio" },
@@ -562,17 +555,14 @@ const COPY: Record<Locale, Copy> = {
       ],
       caption: "Stock footage: candlelight, oil, stones and hands.",
     },
-    treatments: {
-      action: "See available times",
-      items: [
-        { id: "classic", title: "Classic full-body massage", subtitle: menu("en", "classic") },
-        { id: "back", title: "Back, neck & shoulders", subtitle: menu("en", "back") },
-        { id: "hot-stone", title: "Hot stone massage", subtitle: menu("en", "hot-stone", "With warm basalt stones") },
-        { id: "lomi-lomi", title: "Lomi Lomi massage", subtitle: menu("en", "lomi-lomi", "Hawaiian") },
-        { id: "brazilian-lymph", title: `Brazilian lymphatic massage${NB}– wellness`, subtitle: menu("en", "brazilian-lymph") },
-        { id: "lymph", title: `Lymphatic drainage massage${NB}– wellness`, subtitle: menu("en", "lymph") },
-      ],
-    },
+    treatments: [
+      { id: "classic", title: "Classic full-body massage", subtitle: menu("en", "classic") },
+      { id: "back", title: "Back, neck & shoulders", subtitle: menu("en", "back") },
+      { id: "hot-stone", title: "Hot stone massage", subtitle: menu("en", "hot-stone", "With warm basalt stones") },
+      { id: "lomi-lomi", title: "Lomi Lomi massage", subtitle: menu("en", "lomi-lomi", "Hawaiian") },
+      { id: "brazilian-lymph", title: `Brazilian lymphatic massage${NB}– wellness`, subtitle: menu("en", "brazilian-lymph") },
+      { id: "lymph", title: `Lymphatic drainage massage${NB}– wellness`, subtitle: menu("en", "lymph") },
+    ],
     about: {
       title: "About Vitalii",
       reviews: "Read Google reviews",
@@ -606,7 +596,7 @@ const COPY: Record<Locale, Copy> = {
     ],
     portraitAlt: "فيتالي بقميص أسود، عاقدًا ذراعيه ومبتسمًا",
     avatarAlt: `فيتالي، ${ltr("Chili Massage")}`,
-    booking: { title: "احجز موعدًا عبر الإنترنت", subtitle: `عبر ${ltr("yipi")} · في الاستوديو أو ${keep("في منزلك")}`, bar: "احجز موعدًا", band: "احجز موعدًا عبر الإنترنت" },
+    booking: { title: "احجز موعدًا عبر الإنترنت", subtitle: `عبر ${ltr("yipi")} · في الاستوديو أو ${keep("في منزلك")}`, short: "احجز موعدًا" },
     call: { title: "اتصل", subtitle: rtlLine(ltr(CHILI_PHONE_SHOWN)) },
     // The square's name keeps to "قرب ساحة", so a narrow line never opens with it.
     route: { title: "الاتجاهات", subtitle: rtlLine(`${ltr("Wexstraße 36")} · ${keep("قرب ساحة")}${NB}${ltr("Großneumarkt")}`) },
@@ -619,17 +609,14 @@ const COPY: Record<Locale, Copy> = {
       ],
       caption: "فيديوهات تعبيرية: ضوء الشموع والزيت والأحجار والأيدي.",
     },
-    treatments: {
-      action: "اعرض المواعيد المتاحة",
-      items: [
-        { id: "classic", title: "مساج كلاسيكي للجسم كله", subtitle: menu("ar", "classic") },
-        { id: "back", title: "الظهر والرقبة والكتفان", subtitle: menu("ar", "back") },
-        { id: "hot-stone", title: "مساج بالأحجار الساخنة", subtitle: menu("ar", "hot-stone", "بأحجار البازلت الدافئة") },
-        { id: "lomi-lomi", title: "مساج لومي لومي", subtitle: menu("ar", "lomi-lomi", "من هاواي") },
-        { id: "brazilian-lymph", title: `مساج لمفاوي برازيلي${NB}– للعناية والاسترخاء`, subtitle: menu("ar", "brazilian-lymph") },
-        { id: "lymph", title: `مساج التصريف اللمفاوي${NB}– للعناية والاسترخاء`, subtitle: menu("ar", "lymph") },
-      ],
-    },
+    treatments: [
+      { id: "classic", title: "مساج كلاسيكي للجسم كله", subtitle: menu("ar", "classic") },
+      { id: "back", title: "الظهر والرقبة والكتفان", subtitle: menu("ar", "back") },
+      { id: "hot-stone", title: "مساج بالأحجار الساخنة", subtitle: menu("ar", "hot-stone", "بأحجار البازلت الدافئة") },
+      { id: "lomi-lomi", title: "مساج لومي لومي", subtitle: menu("ar", "lomi-lomi", "من هاواي") },
+      { id: "brazilian-lymph", title: `مساج لمفاوي برازيلي${NB}– للعناية والاسترخاء`, subtitle: menu("ar", "brazilian-lymph") },
+      { id: "lymph", title: `مساج التصريف اللمفاوي${NB}– للعناية والاسترخاء`, subtitle: menu("ar", "lymph") },
+    ],
     about: {
       title: "عن فيتالي",
       reviews: "اقرأ التقييمات على Google",
@@ -699,28 +686,28 @@ function chiliPage(locale: Locale): Page {
     // The page's actions, under his sentence (ADR 0094, audit item 1; beside his photo on a computer): the booking
     // first, filled, and the compact bar's action once the photo has gone (`barAction`); then calling him and the way
     // there, the two things a visitor of a studio asks next.
-    { id: "booking", type: "link", visible: true, highlight: true, title: copy.booking.title, subtitle: copy.booking.subtitle, url: CHILI_BOOKING_URL, icon: "calendar", barLabel: copy.booking.bar },
+    { id: "booking", type: "link", visible: true, highlight: true, title: copy.booking.title, subtitle: copy.booking.subtitle, url: CHILI_BOOKING_URL, icon: "calendar", barLabel: copy.booking.short },
     { id: "call", type: "link", visible: true, highlight: false, title: copy.call.title, subtitle: copy.call.subtitle, url: CHILI_PHONE, icon: "phone" },
     { id: "route", type: "link", visible: true, highlight: false, title: copy.route.title, subtitle: copy.route.subtitle, url: DIRECTIONS, icon: "map" },
     // 01 Massagen & Preise: the row of three clips (the page's own, untitled, so it stays in this section and is named
     // "Clips"), then their "Symbolvideos" line right under it, then each treatment as his booking profile lists it,
     // each price opening its service in the prepared view. The default renderer still has the profile
     // URL on each treatment and clip. The gallery shares one booking action in the prepared view.
-    { id: "treatments", type: "header", visible: true, highlight: false, title: copy.sections.treatments, action: { label: copy.treatments.action, url: CHILI_BOOKING_URL } },
+    { id: "treatments", type: "header", visible: true, highlight: false, title: copy.sections.treatments, action: { label: copy.booking.short, url: CHILI_BOOKING_URL } },
     {
       id: "clips",
       type: "shorts",
       visible: true,
       highlight: false,
       items: CHILI_CLIPS.map((clip, index) => ({
-        title: copy.booking.bar,
+        title: copy.booking.short,
         url: CHILI_BOOKING_URL,
         poster: { src: `sample:ex-clip-${clip.key}`, alt: copy.clips.alts[index] ?? "", tone: "dark" as const, w: CLIP_SIZE.w, h: CLIP_SIZE.h },
         motion: { src: `sample:motion-${clip.key}` },
       })),
     },
     { id: "clips-caption", type: "text", visible: true, highlight: false, text: copy.clips.caption, size: "small" },
-    ...copy.treatments.items.map(
+    ...copy.treatments.map(
       (item): Block => ({ id: `treatment-${item.id}`, type: "link", visible: true, highlight: false, title: item.title, subtitle: item.subtitle, url: CHILI_BOOKING_URL, icon: "calendar" }),
     ),
     // 02 Über Vitalii. A standard fact holds at most 40 letters, so the language list stays in the text here.
@@ -763,7 +750,7 @@ function chiliPage(locale: Locale): Page {
       highlight: false,
       title: copy.contact.title,
       text: copy.contact.text,
-      primary: { label: copy.booking.band, url: CHILI_BOOKING_URL, icon: "calendar" },
+      primary: { label: copy.booking.short, url: CHILI_BOOKING_URL, icon: "calendar" },
       links: [
         { kind: "phone", label: copy.contact.call, url: CHILI_PHONE },
         { kind: "link", label: "@chilimassage", url: INSTAGRAM },

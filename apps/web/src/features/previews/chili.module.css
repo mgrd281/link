@@ -183,13 +183,17 @@
   display: none;
 }
 
-.page [data-block="booking"] a > svg {
+.page [data-block="booking"] a > svg,
+.page [data-block="treatments"][data-section-action] > svg,
+.page [data-block="contact"] section > a > svg {
   width: var(--spacing-icon-md);
   height: var(--spacing-icon-md);
 }
 
 /* Share the spare room evenly, letting the longer directions label take the width it needs. */
 .page [data-hero-pair] {
+  --call-size: calc(var(--spacing-8) + var(--spacing-1));
+
   grid-template-columns: auto auto;
 }
 
@@ -210,11 +214,26 @@
   color: inherit;
 }
 
-.page [data-section-action="foot"] {
+/* Keep the label in place and the line handset available in forced colours. */
+@media (forced-colors: none) {
+  @supports (mask-composite: exclude) {
+    .page [data-hero-pair] [data-block="call"] > svg {
+      width: var(--call-size);
+      height: var(--call-size);
+      margin-inline-start: calc(var(--spacing-icon-lg) - var(--call-size));
+      border-radius: var(--radius-full);
+      background-color: currentcolor;
+      mask: linear-gradient(currentcolor 0 0), url("./chili-call.svg") center / contain no-repeat;
+      mask-composite: exclude;
+    }
+  }
+}
+
+.page [data-block="treatments"][data-section-action],
+.page [data-block="contact"] section > a {
+  border: var(--border-width-hairline) solid currentcolor;
   border-radius: var(--radius-full);
-  color: var(--pine);
-  border-color: color-mix(in srgb, var(--pine) 46%, var(--creator-bg));
-  font-weight: var(--font-weight-medium);
+  background-color: transparent;
 }
 
 .page [data-block="treatments"][data-section-action] {
@@ -223,9 +242,7 @@
   min-height: var(--spacing-touch-target);
   gap: var(--spacing-2);
   padding-inline: var(--spacing-5);
-  border-radius: var(--radius-full);
-  background-color: var(--pine);
-  color: var(--creator-accent-fg);
+  color: var(--pine);
   font-weight: var(--font-weight-semibold);
 }
 
@@ -321,9 +338,7 @@
 }
 
 .page [data-block="contact"] section > a {
-  border-radius: var(--radius-full);
-  background-color: var(--creator-bg);
-  color: var(--pine);
+  color: var(--creator-bg);
 }
 
 @container (width < 70rem) {
@@ -358,7 +373,48 @@
   }
 }
 
+/* Keep the booking label beside the studio name even when the shared bar switches to an icon. */
+@container (width < 23rem) {
+  .page [data-poster-bar] > div {
+    padding-inline-start: var(--spacing-3);
+    gap: var(--spacing-2);
+  }
+
+  .page [data-poster-bar] > div > button:first-child {
+    gap: var(--spacing-2);
+  }
+
+  .page [data-poster-bar] > div > button:first-child > span:first-child {
+    width: var(--spacing-6);
+    height: var(--spacing-6);
+  }
+
+  .page [data-poster-bar] > div > button:first-child > span[dir] {
+    font-size: var(--text-small);
+  }
+
+  .page [data-poster-bar] [data-bar-action] {
+    padding-inline: var(--spacing-2);
+  }
+
+  .page [data-poster-bar] [data-bar-action] > svg {
+    display: none;
+  }
+
+  .page [data-poster-bar] [data-bar-action] > span {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    clip-path: none;
+  }
+}
+
 @container (width < 22.5rem) {
+  .page [data-hero-pair] {
+    --call-size: var(--spacing-8);
+  }
+
   .page [data-hero-pair] a {
     font-size: var(--text-small);
   }
@@ -368,10 +424,15 @@
   }
 
   .page [data-block="booking"] a {
-    padding-inline: var(--spacing-5);
+    padding-inline: var(--spacing-4);
   }
 
   .page [data-block="booking"] a > span:first-child {
+    width: var(--spacing-8);
+    height: var(--spacing-8);
+  }
+
+  .page [data-block="booking"] a > svg {
     display: none;
   }
 
@@ -512,6 +573,10 @@
     gap: var(--spacing-4);
   }
 
+  .page [data-hero-pair] {
+    --call-size: var(--spacing-control-md);
+  }
+
   .page [data-hero-pair] a {
     min-height: var(--spacing-control-xl);
     gap: var(--spacing-3);
@@ -629,12 +694,8 @@
     border-color: var(--pine);
   }
 
-  .page [data-section-action="foot"]:hover {
-    background-color: var(--creator-surface-2);
-  }
-
   .page [data-block="treatments"][data-section-action]:hover {
-    background-color: color-mix(in srgb, var(--pine) 87%, var(--sage));
+    background-color: var(--sage);
   }
 
   .page .menu a:hover {
