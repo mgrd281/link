@@ -1,24 +1,9 @@
 import type { Page } from "@linkyo/blocks";
-import { cn, downIcon, Icon } from "@linkyo/ui";
 import type { ReactNode } from "react";
-
-import { pressable } from "@/features/directions/poster/styles";
 
 import studio from "./chili.module.css";
 
 export const studioPrefix = "studio-";
-
-const priceLabel = { de: "Preise", en: "Prices", ar: "الأسعار" };
-
-export function ChiliPriceShortcut({ page }: { page: Page }) {
-  if (!page.blocks.some((block) => block.id === "treatments" && block.visible)) return null;
-  return (
-    <a data-price-shortcut href={`#${studioPrefix}treatments`} className={cn(studio.priceShortcut, pressable)}>
-      {priceLabel[page.profile.locale]}
-      <Icon icon={downIcon} size="sm" />
-    </a>
-  );
-}
 
 /** The canvas has room for direct links to the three sections. Use the same titles in every locale. */
 export function ChiliHeader({ page, children }: { page: Page; children: ReactNode }) {
