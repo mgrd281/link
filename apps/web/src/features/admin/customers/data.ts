@@ -146,6 +146,8 @@ function useDemoCustomers() {
   );
   return {
     ready: minute !== null,
+    // Everything is in this browser: nothing can fail.
+    failed: false,
     now: minute ?? 0,
     customers,
     // They are all in this browser: nothing to wait for, and nothing that fails.
@@ -156,6 +158,7 @@ function useDemoCustomers() {
     withheld: (_role: Role) => false,
     // The sample customers carry made-up views and clicks (labelled as sample data on every screen).
     viewsMeasured: true,
+    viewsFailed: false,
     pageViews: null,
   };
 }
@@ -183,7 +186,8 @@ function useLiveCustomerData() {
 
 /**
  * Every customer the team can see (demo: this device's accounts and sample customers; real: the
- * database). `viewsMeasured` says whether views and clicks are numbers: always in the demo; on real
+ * database). `ready`, `failed` and `now` go through `CustomersGate` (gate.tsx): while `ready` is false the list is empty
+ * and `now` is 0, so nothing outside the gate counts from them. `viewsMeasured` says whether views and clicks are numbers: always in the demo; on real
  * accounts only once the page statistics count (ADR 0081, live.ts), else the screens say "not
  * measured" instead of showing 0.
  */

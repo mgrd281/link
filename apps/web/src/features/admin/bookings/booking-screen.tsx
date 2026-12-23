@@ -9,6 +9,7 @@ import { StatusChip } from "@/features/app/bookings/status";
 import { mailStamp, mailWord } from "@/features/app/bookings/ui";
 import { Panel, Screen } from "@/features/app/screen";
 import { clockOptions, formatLongDay, formatMinutes, zoneLabel } from "@/features/bookings/format";
+import { useNow } from "@/features/directions/poster/live";
 import { Link } from "@/i18n/navigation";
 import { copyText } from "@/lib/clipboard";
 import { supabaseEnabled } from "@/lib/supabase/config";
@@ -199,7 +200,8 @@ function Clock({ zone }: { zone: string | null }) {
 function Mails({ record, id, busy, onResend }: { record: BookingRecord; id: string; busy: string | null; onResend: ((mail: TeamMail) => void) | null }) {
   const t = useBookingWords();
   const times = useTimes(record);
-  const { now } = useCustomers();
+  // Its own clock: the customers' `now` is 0 while they load or could not be read, and an old mail would then look new.
+  const now = useNow() ?? 0;
   const { mails, resendsLeft } = record;
   const again = onResend === null ? [] : mails.filter((mail) => mayResend(mail, mails));
   return (
