@@ -10,7 +10,7 @@ import { bookingsEnabled } from "@/lib/flags";
 import { HelpLink } from "../help-link";
 import { ListGroup } from "../list";
 import { HELP_SWITCHES } from "../routes";
-import { SwitchListRow } from "../settings/switch-list-row";
+import { SwitchRow } from "../switch-row";
 import { useSite } from "../site-context";
 import { usePublishActions } from "./actions";
 import { rememberIntroDone } from "./intro-done";
@@ -80,7 +80,7 @@ export function ManualSwitch() {
           </span>
         }
       >
-        <SwitchListRow id="manual-publishing" icon={icons.live} label={t("setting.label")} description={t("setting.hint")} checked={wanted ?? manual} busy={busy} onChecked={change} />
+        <SwitchRow id="manual-publishing" icon={icons.live} label={t("setting.label")} description={t("setting.hint")} checked={wanted ?? manual} busy={busy} onChecked={change} />
       </ListGroup>
       <ConfirmDialog
         console

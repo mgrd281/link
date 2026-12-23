@@ -1,10 +1,9 @@
 "use client";
 
-import { Button, cn, Icon, icons, TextField } from "@linkyo/ui";
+import { Button, cn, Icon, icons, TextArea, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type SyntheticEvent } from "react";
 
-import { TextArea } from "@/features/app/form";
 import { clockTime, shortDate, type EmailLocale } from "@/features/email/templates/render";
 
 import { mayBeAnonymous, reportProblems, type ReportField } from "./form";
@@ -53,6 +52,8 @@ function focusField(id: string): void {
  */
 export function ReportForm({ contact, markers }: { contact: string; markers: { privacy: string | null; process: string | null } }) {
   const t = useTranslations("report");
+  // The words at the limit; every page of the website carries them (client-messages.ts, SITE).
+  const tForm = useTranslations("app.form");
   const locale = useLocale() as EmailLocale;
   // Untouched (null), the field shows the address the footer's link carried.
   const [pageInput, setPage] = useState<string | null>(null);
@@ -202,11 +203,13 @@ export function ReportForm({ contact, markers }: { contact: string; markers: { p
         label={t("form.explanation")}
         hint={t.markup("form.explanationHint", { min: LIMITS.explanation.min, bdi: (chunks) => chunks })}
         value={explanation}
-        onValue={setExplanation}
-        max={LIMITS.explanation.max}
+        onValueChange={setExplanation}
+        maxLength={LIMITS.explanation.max}
         rows={5}
         error={error("explanation")}
         required
+        live
+        count={{ limitLabel: tForm("limit") }}
       />
       </div>
 

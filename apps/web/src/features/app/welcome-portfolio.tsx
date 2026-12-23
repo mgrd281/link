@@ -6,7 +6,7 @@ import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { ImageInput, TextArea, TextInput } from "./form";
+import { ImageInput, TextAreaInput, TextInput } from "./form";
 import { workImageKind } from "./images";
 import { PROOF_SUMMARY_MAX, PROOF_TITLE_MAX, type ProofRow } from "./kinds";
 
@@ -61,7 +61,7 @@ export function ProofStep({
               maxLength={PROOF_TITLE_MAX}
               error={problem === "title" ? tErrors("required") : undefined}
             />
-            <TextArea
+            <TextAreaInput
               label={t("proofSentenceN", { n })}
               value={row.summary}
               onValue={(summary) => change({ summary })}

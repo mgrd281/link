@@ -35,7 +35,7 @@ import { useLocale, useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import { useId, useMemo, useState, type ReactNode } from "react";
 
-import { TextArea } from "@/features/app/form";
+import { TextAreaInput } from "@/features/app/form";
 import { Panel, Screen } from "@/features/app/screen";
 import { GROUNDS, LIMITS, type Ground } from "@/features/moderation/types";
 import { referralTeam, useCustomerReferrals } from "@/features/referrals/team";
@@ -811,7 +811,7 @@ function SuspendDialog({ customer, onClose, onSuspend }: { customer: Customer; o
           onValueChange={setGround}
           options={GROUNDS.map((value) => ({ value, label: tReports(`grounds.${value}`) }))}
         />
-        <TextArea
+        <TextAreaInput
           label={t("confirm.suspendReason")}
           hint={t.markup("confirm.suspendReasonHint", { bdi: isolate })}
           value={why}
@@ -1142,7 +1142,7 @@ function InvitesTab({ customer, now }: { customer: Customer; now: number }) {
           initialFocus="first-field"
           onConfirm={confirm}
         >
-          <TextArea
+          <TextAreaInput
             label={pending.kind === "reward" ? t("invites.why") : tr("held.why")}
             value={why}
             onValue={setWhy}

@@ -9,7 +9,7 @@ import { accountStore } from "@/features/account/store";
 import type { Legal } from "@/features/account/types";
 
 import { useLegalDraft } from "../drafts";
-import { TextArea, TextInput } from "../form";
+import { TextAreaInput, TextInput } from "../form";
 import { legalErrors, legalStatus, missingLegalFields, type LegalField } from "../legal";
 import { FieldGroup, FormActions } from "../list";
 import { HelpGroup } from "../help-link";
@@ -148,7 +148,7 @@ export function LegalScreen() {
             autoComplete="name"
             maxLength={120}
           />
-          <TextArea
+          <TextAreaInput
             label={t("legalAddress")}
             hint={t("legalAddressHint")}
             value={legal.address}

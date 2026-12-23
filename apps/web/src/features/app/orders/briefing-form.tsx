@@ -8,7 +8,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { clockTime, longDate, type EmailLocale } from "@/features/email/templates/render";
 import { accessToken } from "@/lib/supabase/access-token";
 
-import { TextArea } from "../form";
+import { TextAreaInput } from "../form";
 import { pickFiles } from "../images";
 import { uploadToBucket } from "../media-upload";
 
@@ -121,7 +121,7 @@ export function BriefingForm({ orderId, accountId, pkg, onSent }: { orderId: str
         void send();
       }}
     >
-      <TextArea
+      <TextAreaInput
         label={t("links")}
         hint={t("linksHint")}
         error={linksProblem || undefined}
@@ -173,7 +173,7 @@ export function BriefingForm({ orderId, accountId, pkg, onSent }: { orderId: str
         ) : null}
       </div>
 
-      <TextArea
+      <TextAreaInput
         label={t("wishes")}
         hint={t("wishesHint")}
         value={wishes}

@@ -5,7 +5,7 @@ import { ArrowRight, Clock, EyeOff, Flag, Gavel, UserX } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
-import { TextArea } from "@/features/app/form";
+import { TextAreaInput } from "@/features/app/form";
 import { Panel, Screen } from "@/features/app/screen";
 import { useNow } from "@/features/directions/poster/live";
 import { moderationTeam, useModerationTarget, useReports, useYearCounts } from "@/features/moderation/team";
@@ -183,7 +183,7 @@ function DecisionDialog({ report, onClose }: { report: Report; onClose: () => vo
           <Select label={t("dialog.ground")} size="auto" value={ground} onValueChange={setGround} options={GROUNDS.map((value) => ({ value, label: t(`grounds.${value}`) }))} />
         ) : null}
         {decision !== "" ? (
-          <TextArea
+          <TextAreaInput
             label={decision === "dismiss" ? t("dialog.reasonDismiss") : t("dialog.reason")}
             hint={decision === "dismiss" ? t("dialog.reasonDismissHint") : t("dialog.reasonHint")}
             value={reason}
@@ -233,7 +233,7 @@ function LiftDialog({ report, onClose }: { report: Report; onClose: () => void }
       initialFocus="first-field"
       onConfirm={() => void submit()}
     >
-      <TextArea label={t("inForce.liftReason")} value={reason} onValue={setReason} max={LIMITS.reason.max} rows={3} required />
+      <TextAreaInput label={t("inForce.liftReason")} value={reason} onValue={setReason} max={LIMITS.reason.max} rows={3} required />
     </ConfirmDialog>
   );
 }

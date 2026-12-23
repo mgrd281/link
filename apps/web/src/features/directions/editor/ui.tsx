@@ -22,72 +22,22 @@ import { creatorTokens, type CreatorPresetId } from "@linkyo/tokens";
 import { cn, Icon, icons, Kbd, LogoGlyph } from "@linkyo/ui";
 import { Command } from "cmdk";
 import {
-  AtSign,
-  CalendarDays,
-  Clapperboard,
   ExternalLink,
   FileText,
-  FolderGit2,
-  FolderKanban,
-  Handshake,
-  Image as ImageIcon,
-  Images,
   Inbox,
   LayoutGrid,
-  LetterText,
-  Link2,
-  Mail,
-  Milestone,
-  Minus,
   Palette,
-  PanelsTopLeft,
   Plus,
-  Quote,
-  Radio,
   Redo2,
-  Send,
   Settings,
-  ShoppingBag,
   Smartphone,
   Undo2,
   Upload,
-  UserRound,
-  Video,
-  Wrench,
-  type LucideIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 
-export const blockIcon: Record<BlockType, LucideIcon> = {
-  link: Link2,
-  card: PanelsTopLeft,
-  // A titled part of the page. Not the letter H: that read as a letter, not as a heading.
-  header: icons.section,
-  // Not FileText: that one stands for documents (PDF links, the media kit).
-  text: LetterText,
-  divider: Minus,
-  socials: AtSign,
-  image: ImageIcon,
-  gallery: Images,
-  video: Video,
-  shorts: Clapperboard,
-  music: icons.music,
-  events: CalendarDays,
-  product: ShoppingBag,
-  newsletter: Mail,
-  live: Radio,
-  brands: Handshake,
-  app: Smartphone,
-  repo: FolderGit2,
-  project: FolderKanban,
-  about: UserRound,
-  tools: Wrench,
-  timeline: Milestone,
-  quotes: Quote,
-  contact: Send,
-  booking: icons.booking,
-};
+import { blockIcon } from "@/features/directions/shared/block-icons";
 
 export const ADD_TYPES: BlockType[] = ["link", "video", "music", "events", "image", "product", "newsletter", "header"];
 

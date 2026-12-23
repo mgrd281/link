@@ -1,13 +1,12 @@
 "use client";
 
 import { hasImage, profileSchema, RESERVED_USERNAMES } from "@linkyo/blocks";
-import { Avatar, Badge, Button, Icon, icons, Segmented, Sheet, Skeleton, TextField } from "@linkyo/ui";
+import { Avatar, Badge, Button, Icon, icons, Segmented, Select, Sheet, Skeleton, TextField } from "@linkyo/ui";
 import { BadgeCheck, ChevronRight, Mail, Plus, Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type SubmitEvent } from "react";
 import { z } from "zod";
 
-import { SelectField } from "@/features/app/form";
 import { Screen } from "@/features/app/screen";
 import { useNow } from "@/features/directions/poster/live";
 import { resolveMedia } from "@/features/directions/shared/media";
@@ -282,7 +281,7 @@ function NewPageSheet({ open, onOpenChange, taken, defaultLocale }: { open: bool
           hint={t("slugHint")}
           error={tried && slugError ? t.markup(`slugErrors.${slugError}`, { bdi: isolate }) : undefined}
         />
-        <SelectField label={t("locale")} value={locale} onValue={setLocale} options={LOCALES.map((value) => ({ value, label: tLocales(value) }))} />
+        <Select size="auto" label={t("locale")} value={locale} onValueChange={setLocale} options={LOCALES.map((value) => ({ value, label: tLocales(value) }))} />
         <TextField
           id="new-email"
           label={t("email")}

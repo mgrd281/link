@@ -10,8 +10,9 @@ import { buildCalendar } from "@/lib/ics";
 import { haptic } from "@/lib/haptics";
 import { formatterIn, offsetMinutes } from "@/lib/time/zoned";
 
-import { SwitchRow, TextArea } from "../form";
+import { TextAreaInput } from "../form";
 
+import { SwitchRow } from "../switch-row";
 import { ownerCalendarEvent } from "./calendar-file";
 import { cancelBooking } from "./cancel";
 import { useBookings } from "./context";
@@ -329,7 +330,7 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
           initialFocus={(dialog === "cancel" || dialog === "decline") && detail.visitorEmail ? "first-field" : "cancel"}
         >
           {(dialog === "cancel" || dialog === "decline") && detail.visitorEmail ? (
-            <TextArea label={t("dialogs.message", { name })} hint={t("dialogs.messageHint")} value={message} onValue={setMessage} max={500} rows={3} />
+            <TextAreaInput label={t("dialogs.message", { name })} hint={t("dialogs.messageHint")} value={message} onValue={setMessage} max={500} rows={3} />
           ) : null}
           {dialog === "forget" && detail.visitorEmail ? (
             <SwitchRow label={t("dialogs.forget.all", { name })} checked={forgetAll} onChecked={setForgetAll} />

@@ -12,10 +12,11 @@ import { Fragment, useEffect, useEffectEvent, useId, useMemo, useRef, useState, 
 import { accountStore } from "@/features/account/store";
 import { useAiQuota } from "@/features/ai/quota";
 import { post } from "@/features/app-mode/bridge";
-import { SortableBlocks, blockIcon, useSortableRow } from "@/features/directions/editor/ui";
+import { SortableBlocks, useSortableRow } from "@/features/directions/editor/ui";
 import { thumbSizes } from "@/features/directions/editor/use-dashboard";
 import { blockSummary } from "@/features/directions/editor/use-editor";
 import { selfTitle } from "@/features/directions/poster/sections";
+import { blockIcon } from "@/features/directions/shared/block-icons";
 import { LinkGlyph, PlatformGlyph, platformName } from "@/features/directions/shared/creator-kit";
 import { linkGlyph } from "@/features/directions/shared/link-icons";
 import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";

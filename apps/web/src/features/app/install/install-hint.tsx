@@ -6,7 +6,7 @@ import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from
 
 import { useAppMode } from "@/features/app-mode/use-app-mode";
 
-import { Tile } from "../list";
+import { Tile } from "../tile";
 import { installApp, useInstallVariant } from "./install-store";
 
 /** localStorage: the Home hint has been shown in this browser (it shows once). */

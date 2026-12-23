@@ -1,6 +1,6 @@
 "use client";
 
-import { Banner, Button, Sheet, toast } from "@linkyo/ui";
+import { Banner, Button, Select, Sheet, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 
@@ -8,7 +8,7 @@ import { formatMinutes, zoneLabel } from "@/features/bookings/format";
 import { haptic } from "@/lib/haptics";
 import { dayIn, wallToInstant } from "@/lib/time/zoned";
 
-import { SelectField, TextArea, TextInput } from "../form";
+import { TextAreaInput, TextInput } from "../form";
 
 import { useBookings } from "./context";
 import type { Offer, OwnerLocale, OwnerWarning } from "./types";
@@ -209,7 +209,7 @@ export function AddBookingSheet({ open, onClose }: { open: boolean; onClose: () 
         {offer && options.length === 0 ? (
           <p className="text-small text-fg-secondary">{t("noServices")}</p>
         ) : (
-          <SelectField label={t("option")} value={draft.optionId} onValue={(optionId) => change({ optionId })} options={options} error={errors.optionId} />
+          <Select size="auto" label={t("option")} value={draft.optionId} onValueChange={(optionId) => change({ optionId })} options={options} error={errors.optionId} />
         )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextInput label={t("date")} type="date" value={draft.date} onValue={(date) => change({ date })} error={errors.date} required />
@@ -218,10 +218,11 @@ export function AddBookingSheet({ open, onClose }: { open: boolean; onClose: () 
         <TextInput label={t("name")} value={draft.name} onValue={(name) => change({ name })} error={errors.name} autoComplete="off" maxLength={80} required />
         <TextInput label={t("email")} type="email" ltr value={draft.email} onValue={(email) => change({ email })} error={errors.email} hint={t("emailHint")} autoComplete="off" />
         {draft.email.trim() ? (
-          <SelectField
+          <Select
+            size="auto"
             label={t("mailLanguage")}
             value={draft.locale}
-            onValue={(value) => change({ locale: value })}
+            onValueChange={(value) => change({ locale: value })}
             options={[
               { value: "de", label: "Deutsch" },
               { value: "en", label: "English" },
@@ -231,7 +232,7 @@ export function AddBookingSheet({ open, onClose }: { open: boolean; onClose: () 
         ) : null}
         <TextInput label={t("phone")} type="tel" ltr value={draft.phone} onValue={(phone) => change({ phone })} autoComplete="off" />
         {chosen?.kind === "visit" ? <TextInput label={t("address")} value={draft.address} onValue={(address) => change({ address })} autoComplete="off" /> : null}
-        <TextArea label={t("note")} value={draft.note} onValue={(note) => change({ note })} max={2000} rows={3} />
+        <TextAreaInput label={t("note")} value={draft.note} onValue={(note) => change({ note })} max={2000} rows={3} />
         <button type="submit" hidden aria-hidden tabIndex={-1} />
       </form>
     </Sheet>

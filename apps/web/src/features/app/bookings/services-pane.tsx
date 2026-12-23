@@ -1,6 +1,6 @@
 "use client";
 
-import { Banner, Button, ConfirmDialog, IconButton, icons, Sheet, Skeleton, toast } from "@linkyo/ui";
+import { Banner, Button, ConfirmDialog, IconButton, icons, Select, Sheet, Skeleton, toast } from "@linkyo/ui";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useState, type ReactNode } from "react";
@@ -10,9 +10,10 @@ import { checkVideoLink } from "@/features/bookings/video-link";
 import { haptic } from "@/lib/haptics";
 
 import { Disclosure } from "../disclosure";
-import { SelectField, SwitchRow, TextArea, TextInput } from "../form";
-import { Tile } from "../list";
+import { TextAreaInput, TextInput } from "../form";
+import { SwitchRow } from "../switch-row";
 
+import { Tile } from "../tile";
 import { useBookings } from "./context";
 import { errorCode, PLACE_KINDS, PRICE_MODES, type Approval, type Currency, type Offer, type Place, type PlaceInput, type PlaceKind, type PriceMode, type Service, type ServiceInput } from "./types";
 import { useBookingWords } from "./words";
@@ -541,15 +542,16 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
         {draft.options.map((option, index) => (
           <div key={option.key} className="grid min-w-0 gap-3 rounded-lg border border-line p-3" data-option-row>
             <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
-              <SelectField
+              <Select
+                size="auto"
                 label={t("duration")}
                 value={option.own ? "own" : option.minutes}
-                onValue={(value) => (value === "own" ? setOption(index, { own: true }) : setOption(index, { own: false, minutes: value }))}
+                onValueChange={(value) => (value === "own" ? setOption(index, { own: true }) : setOption(index, { own: false, minutes: value }))}
                 options={[...DURATIONS.map((minutes) => ({ value: String(minutes), label: formatMinutes(locale, minutes) })), { value: "own", label: t("ownDuration") }]}
                 error={option.own ? undefined : errors[`minutes-${option.key}`]}
               />
-              <SelectField label={t("place")} value={option.placeId} onValue={(placeId) => setOption(index, { placeId })} options={placeOptions} error={errors[`place-${option.key}`]} />
-              <SelectField label={t("price")} value={option.priceMode} onValue={(priceMode) => setOption(index, { priceMode })} options={PRICE_MODES.map((mode) => ({ value: mode, label: t(`priceModes.${mode}`) }))} />
+              <Select size="auto" label={t("place")} value={option.placeId} onValueChange={(placeId) => setOption(index, { placeId })} options={placeOptions} error={errors[`place-${option.key}`]} />
+              <Select size="auto" label={t("price")} value={option.priceMode} onValueChange={(priceMode) => setOption(index, { priceMode })} options={PRICE_MODES.map((mode) => ({ value: mode, label: t(`priceModes.${mode}`) }))} />
             </div>
             {option.own ? (
               <TextInput
@@ -601,27 +603,28 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
           {t("addOption")}
         </Button>
       </fieldset>
-      <TextArea label={t("description")} hint={t("descriptionHint")} value={draft.description} onValue={(description) => set({ description })} max={300} />
+      <TextAreaInput label={t("description")} hint={t("descriptionHint")} value={draft.description} onValue={(description) => set({ description })} max={300} />
       <Disclosure summary={t("more")}>
         <div className="grid min-w-0 gap-4 pt-3">
           <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
-            <SelectField label={t("bufferBefore")} value={draft.bufferBefore} onValue={(bufferBefore) => set({ bufferBefore })} options={minuteOptions(locale, BUFFERS, Number(draft.bufferBefore))} />
-            <SelectField label={t("bufferAfter")} value={draft.bufferAfter} onValue={(bufferAfter) => set({ bufferAfter })} options={minuteOptions(locale, BUFFERS, Number(draft.bufferAfter))} />
-            <SelectField label={t("minNotice")} value={draft.minNotice} onValue={(minNotice) => set({ minNotice })} options={[{ value: "default", label: t("asOptions") }, ...noticeOptions]} />
-            <SelectField label={t("maxDays")} value={draft.maxDays} onValue={(maxDays) => set({ maxDays })} options={[{ value: "default", label: t("asOptions") }, ...dayOptions]} />
+            <Select size="auto" label={t("bufferBefore")} value={draft.bufferBefore} onValueChange={(bufferBefore) => set({ bufferBefore })} options={minuteOptions(locale, BUFFERS, Number(draft.bufferBefore))} />
+            <Select size="auto" label={t("bufferAfter")} value={draft.bufferAfter} onValueChange={(bufferAfter) => set({ bufferAfter })} options={minuteOptions(locale, BUFFERS, Number(draft.bufferAfter))} />
+            <Select size="auto" label={t("minNotice")} value={draft.minNotice} onValueChange={(minNotice) => set({ minNotice })} options={[{ value: "default", label: t("asOptions") }, ...noticeOptions]} />
+            <Select size="auto" label={t("maxDays")} value={draft.maxDays} onValueChange={(maxDays) => set({ maxDays })} options={[{ value: "default", label: t("asOptions") }, ...dayOptions]} />
           </div>
           <p className="text-small text-fg-secondary">{t("bufferHint")}</p>
-          <SelectField
+          <Select
+            size="auto"
             label={t("approval")}
             value={draft.approval}
-            onValue={(approval) => set({ approval })}
+            onValueChange={(approval) => set({ approval })}
             options={[
               { value: "default", label: t("asOptions") },
               { value: "auto", label: t("approvalAuto") },
               { value: "manual", label: t("approvalManual") },
             ]}
           />
-          <SelectField label={t("currency")} value={draft.currency} onValue={(currency) => set({ currency })} options={CURRENCIES.map((currency) => ({ value: currency, label: currency }))} />
+          <Select size="auto" label={t("currency")} value={draft.currency} onValueChange={(currency) => set({ currency })} options={CURRENCIES.map((currency) => ({ value: currency, label: currency }))} />
           <SwitchRow label={t("active")} description={t("activeHint")} checked={draft.active} onChecked={(active) => set({ active })} />
         </div>
       </Disclosure>
@@ -709,10 +712,11 @@ function PlaceSheet({ place, usedBy, onClose, onSave }: { place: Place | null; u
           {tEdit("fixErrors", { count: errorCount })}
         </p>
       ) : null}
-      <SelectField
+      <Select
+        size="auto"
         label={t("kind")}
         value={draft.kind}
-        onValue={(kind) => set({ kind, detail: kind === place?.kind ? (place.detail ?? "") : "" })}
+        onValueChange={(kind) => set({ kind, detail: kind === place?.kind ? (place.detail ?? "") : "" })}
         options={PLACE_KINDS.map((kind) => ({ value: kind, label: words.placeKind(kind) }))}
       />
       <TextInput label={t("label")} hint={t("labelHint")} value={draft.label} onValue={(label) => set({ label })} maxLength={60} placeholder={words.placeKind(draft.kind)} autoComplete="off" />
@@ -723,8 +727,8 @@ function PlaceSheet({ place, usedBy, onClose, onSave }: { place: Place | null; u
         <>
           <TextInput label={t("area")} hint={t("areaHint")} value={draft.detail} onValue={(detail) => set({ detail })} error={errors.detail} maxLength={200} autoComplete="off" />
           <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
-            <SelectField label={t("travelBefore")} value={draft.travelBefore} onValue={(travelBefore) => set({ travelBefore })} options={minuteOptions(locale, BUFFERS, Number(draft.travelBefore))} />
-            <SelectField label={t("travelAfter")} value={draft.travelAfter} onValue={(travelAfter) => set({ travelAfter })} options={minuteOptions(locale, BUFFERS, Number(draft.travelAfter))} />
+            <Select size="auto" label={t("travelBefore")} value={draft.travelBefore} onValueChange={(travelBefore) => set({ travelBefore })} options={minuteOptions(locale, BUFFERS, Number(draft.travelBefore))} />
+            <Select size="auto" label={t("travelAfter")} value={draft.travelAfter} onValueChange={(travelAfter) => set({ travelAfter })} options={minuteOptions(locale, BUFFERS, Number(draft.travelAfter))} />
           </div>
           <SwitchRow label={t("confirmFirst")} description={t("confirmFirstHint")} checked={draft.confirmFirst} onChecked={(confirmFirst) => set({ confirmFirst })} />
         </>

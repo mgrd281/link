@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
 import { accountStore } from "@/features/account/store";
-import { blockIcon } from "@/features/directions/editor/ui";
+import { blockIcon } from "@/features/directions/shared/block-icons";
 import { useRouter } from "@/i18n/navigation";
 import { bookingsEnabled } from "@/lib/flags";
 import { haptic } from "@/lib/haptics";

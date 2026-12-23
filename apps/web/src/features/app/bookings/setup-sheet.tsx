@@ -1,7 +1,7 @@
 "use client";
 
 import type { Block } from "@linkyo/blocks";
-import { Banner, Button, Combobox, FilterChip, Icon, icons, Segmented, Sheet, Stepper } from "@linkyo/ui";
+import { Banner, Button, Combobox, FilterChip, Icon, icons, Segmented, Select, Sheet, Stepper } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
@@ -19,10 +19,11 @@ import { haptic } from "@/lib/haptics";
 import { touchSegmented } from "@/lib/touch";
 
 import { newBlockId } from "../blocks";
-import { SelectField, SwitchRow, TextArea, TextInput, UrlInput } from "../form";
+import { TextAreaInput, TextInput, UrlInput } from "../form";
 import { usePublishing } from "../publishing/publishing-context";
 import { useSite } from "../site-context";
 
+import { SwitchRow } from "../switch-row";
 import { BookingsProvider, useBookings } from "./context";
 import { refreshBookings } from "./live";
 import { takeBookingNotice } from "./notice";
@@ -483,10 +484,11 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
                       onChecked={(on) => set({ picked: on ? [...draft.picked, service.blockId] : draft.picked.filter((id) => id !== service.blockId) })}
                     />
                     {draft.picked.includes(service.blockId) && service.options.some((option) => option.minutes === null) ? (
-                      <SelectField
+                      <Select
+                        size="auto"
                         label={t("service.askMinutes", { title: service.title })}
                         value={draft.asked[service.blockId] ?? "60"}
-                        onValue={(value) => set({ asked: { ...draft.asked, [service.blockId]: value } })}
+                        onValueChange={(value) => set({ asked: { ...draft.asked, [service.blockId]: value } })}
                         options={DURATIONS.map((minutes) => ({ value: String(minutes), label: formatMinutes(locale, minutes) }))}
                       />
                     ) : null}
@@ -554,7 +556,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
                     {words.placeKind(kind)}
                   </legend>
                   {kind === "studio" ? (
-                    <TextArea label={tPlaces("address")} hint={t("place.studioPublic")} value={detail.detail} onValue={(value) => setPlace("studio", { detail: value })} error={errors.studio} max={200} rows={2} />
+                    <TextAreaInput label={tPlaces("address")} hint={t("place.studioPublic")} value={detail.detail} onValue={(value) => setPlace("studio", { detail: value })} error={errors.studio} max={200} rows={2} />
                   ) : null}
                   {kind === "video" ? (
                     <>
@@ -581,8 +583,8 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
                     <>
                       <TextInput label={tPlaces("area")} hint={tPlaces("areaHint")} placeholder={t("place.areaPlaceholder")} value={detail.detail} onValue={(value) => setPlace("visit", { detail: value })} error={errors.visit} maxLength={200} autoComplete="off" />
                       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
-                        <SelectField label={tPlaces("travelBefore")} value={detail.travelBefore} onValue={(travelBefore) => setPlace("visit", { travelBefore })} options={BUFFERS.map((minutes) => ({ value: String(minutes), label: formatMinutes(locale, minutes) }))} />
-                        <SelectField label={tPlaces("travelAfter")} value={detail.travelAfter} onValue={(travelAfter) => setPlace("visit", { travelAfter })} options={BUFFERS.map((minutes) => ({ value: String(minutes), label: formatMinutes(locale, minutes) }))} />
+                        <Select size="auto" label={tPlaces("travelBefore")} value={detail.travelBefore} onValueChange={(travelBefore) => setPlace("visit", { travelBefore })} options={BUFFERS.map((minutes) => ({ value: String(minutes), label: formatMinutes(locale, minutes) }))} />
+                        <Select size="auto" label={tPlaces("travelAfter")} value={detail.travelAfter} onValueChange={(travelAfter) => setPlace("visit", { travelAfter })} options={BUFFERS.map((minutes) => ({ value: String(minutes), label: formatMinutes(locale, minutes) }))} />
                       </div>
                       <SwitchRow label={tPlaces("confirmFirst")} description={tPlaces("confirmFirstHint")} checked={detail.confirmFirst} onChecked={(confirmFirst) => setPlace("visit", { confirmFirst })} />
                     </>
@@ -606,10 +608,11 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
             )}
             <ZoneField zone={draft.zone} onZone={(zone) => set({ zone, region: zoneCountry(zone) === "DE" ? draft.region : "" })} lang={lang} locale={locale} />
             {isGerman ? (
-              <SelectField
+              <Select
+                size="auto"
                 label={tHours("holidays.region")}
                 value={draft.region}
-                onValue={(region) => set({ region })}
+                onValueChange={(region) => set({ region })}
                 options={[{ value: "", label: tHours("holidays.noRegion") }, ...HOLIDAY_REGIONS.map((code) => ({ value: code, label: tHours(`regions.${code}`) })).sort((a, b) => a.label.localeCompare(b.label, lang))]}
               />
             ) : (
@@ -644,7 +647,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
                 </legend>
                 {missingLegal.map((field) =>
                   field === "address" ? (
-                    <TextArea key={field} label={tSettings("legalAddress")} value={draft.legal.address} onValue={(address) => set({ legal: { ...draft.legal, address } })} max={300} rows={2} error={errors.address} />
+                    <TextAreaInput key={field} label={tSettings("legalAddress")} value={draft.legal.address} onValue={(address) => set({ legal: { ...draft.legal, address } })} max={300} rows={2} error={errors.address} />
                   ) : (
                     <TextInput
                       key={field}

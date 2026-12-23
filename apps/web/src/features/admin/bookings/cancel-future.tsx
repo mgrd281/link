@@ -5,7 +5,7 @@ import { CircleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { SwitchRow } from "@/features/app/form";
+import { SwitchRow } from "@/features/app/switch-row";
 
 import { STEP_UP_CANCELLED, type StepUpCancelled } from "../mfa/step-up";
 import type { Loaded } from "../orders/load";

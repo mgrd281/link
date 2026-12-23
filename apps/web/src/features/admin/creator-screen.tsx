@@ -2,7 +2,7 @@
 
 import { profileSchema, RESERVED_USERNAMES, type Page } from "@linkyo/blocks";
 import { resolveCreatorTheme, type CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { Badge, Button, cn, ConfirmDialog, Icon, IconButton, Segmented, Skeleton, TextField, toast } from "@linkyo/ui";
+import { Badge, Button, cn, ConfirmDialog, Icon, IconButton, Segmented, Select, Skeleton, TextField, toast } from "@linkyo/ui";
 import { ArrowLeft, BadgeCheck, Copy, Download, Languages, Mail, Pencil, Plus, ShieldAlert, Trash2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useMemo, useState, type ReactNode, type SubmitEvent } from "react";
@@ -13,7 +13,7 @@ import { AddSheet } from "@/features/app/add-sheet";
 import { DesignScreen } from "@/features/app/design-screen";
 import { EditSheet } from "@/features/app/edit-sheet";
 import { EditorScreen } from "@/features/app/editor-screen";
-import { SelectField, SwitchRow } from "@/features/app/form";
+import { SwitchRow } from "@/features/app/switch-row";
 import { PhonePreview } from "@/features/app/preview";
 import { Panel, Screen } from "@/features/app/screen";
 import { EditorProvider, useSite, type SiteDoc } from "@/features/app/site-context";
@@ -603,7 +603,7 @@ function LanguagesPanel({ draft, locale, onLanguage }: { draft: PreparedDraft; l
       </ul>
       {allowed && target ? (
         <div className="flex flex-wrap items-end gap-2">
-          <SelectField label={t("add")} value={target} onValue={setNext} options={missing.map((value) => ({ value, label: tLocales(value) }))} className="min-w-0 flex-1" />
+          <Select size="auto" label={t("add")} value={target} onValueChange={setNext} options={missing.map((value) => ({ value, label: tLocales(value) }))} className="min-w-0 flex-1" />
           <Button icon={Plus} onClick={add}>
             {t("addButton")}
           </Button>

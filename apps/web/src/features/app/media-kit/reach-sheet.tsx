@@ -2,7 +2,7 @@
 
 import type { MediaKitReach } from "@linkyo/blocks";
 import { defaultMetric, MEDIA_KIT_EXTRAS, MEDIA_KIT_LIMITS, MEDIA_KIT_METRICS, MEDIA_KIT_PLATFORMS, type MediaKitPlatform } from "@linkyo/blocks/rules";
-import { Button, ConfirmDialog, Segmented, Sheet } from "@linkyo/ui";
+import { Button, ConfirmDialog, Segmented, Select, Sheet } from "@linkyo/ui";
 import { Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
@@ -13,7 +13,7 @@ import { compact } from "@/features/media-kit/format";
 import { haptic } from "@/lib/haptics";
 
 import { Disclosure, focusFirstInvalid } from "../disclosure";
-import { SelectField, TextInput, UrlInput } from "../form";
+import { TextInput, UrlInput } from "../form";
 import { useSite } from "../site-context";
 import type { FieldErrors } from "../validate";
 
@@ -157,12 +157,13 @@ export function ReachSheet({ editing, onDone }: { editing: ReachEditing; onDone:
               {tEdit("fixErrors", { count: errorCount })}
             </p>
           ) : null}
-          <SelectField<MediaKitPlatform>
+          <Select<MediaKitPlatform>
+            size="auto"
             label={t("platform")}
             value={draft.platform}
             options={MEDIA_KIT_PLATFORMS.map((platform) => ({ value: platform, label: platformName(platform) }))}
             // A new platform counts what it counts ("Subscribers" on YouTube) unless something else was chosen.
-            onValue={(platform) => set({ platform, metric: draft.metric === defaultMetric(draft.platform) ? defaultMetric(platform) : draft.metric, handle: draftHandle({ ...draft, platform }) })}
+            onValueChange={(platform) => set({ platform, metric: draft.metric === defaultMetric(draft.platform) ? defaultMetric(platform) : draft.metric, handle: draftHandle({ ...draft, platform }) })}
           />
           <TextInput
             label={t("handle")}

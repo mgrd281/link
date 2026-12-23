@@ -4,9 +4,10 @@ import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
+import { MAIL_LOOK } from "./look-icons";
 import { readMail } from "./read";
 import type { BookingDetail, BookingMail } from "./types";
-import { canResend, MAIL_LOOK, MAIL_WORDS, mailStamp, mailWord, POLLING_WINDOW_MS, type MailWord } from "./ui";
+import { canResend, MAIL_WORDS, mailStamp, mailWord, POLLING_WINDOW_MS, type MailWord } from "./ui";
 
 /*
  * Each e-mail's state in the booking's detail (ADR 0110 §12; plan B5 MAIL-1, after the merge with B6), read from

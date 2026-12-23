@@ -8,6 +8,7 @@ import { Copy, Eye, Plus, Share2, Sparkles, Trash2 } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 
+import { blockIcon } from "@/features/directions/shared/block-icons";
 import { copyText } from "@/lib/clipboard";
 import { useMemo } from "react";
 
@@ -15,7 +16,7 @@ import { themeStyle } from "@/features/creator/theme";
 
 import { PreviewPane } from "../editor/preview-pane";
 import type { EditorDoc } from "../editor/state";
-import { blockIcon, AddTypeChips, CommandPalette, DropOverlay, SidebarNav, SortableBlocks, useSortableRow, WorkspaceBadge } from "../editor/ui";
+import { AddTypeChips, CommandPalette, DropOverlay, SidebarNav, SortableBlocks, useSortableRow, WorkspaceBadge } from "../editor/ui";
 import { useDashboard } from "../editor/use-dashboard";
 import { mediaSizes } from "../shared/creator-kit";
 import { resolveMedia } from "../shared/media";

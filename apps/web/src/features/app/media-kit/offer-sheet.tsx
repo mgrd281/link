@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import { price } from "@/features/media-kit/format";
 import type { Locale } from "@/i18n/routing";
 
-import { TextArea, TextInput } from "../form";
+import { TextAreaInput, TextInput } from "../form";
 import { useSite } from "../site-context";
 import type { FieldErrors } from "../validate";
 
@@ -84,7 +84,7 @@ export function OfferSheet({ editing, onDone }: { editing: OfferEditing; onDone:
       }
     >
       <TextInput label={t("title")} hint={t("titleHint")} value={draft.title} onValue={(title) => set({ title })} maxLength={MEDIA_KIT_LIMITS.offerTitle} error={errorText(errors.title)} />
-      <TextArea label={t("detail")} value={draft.detail} onValue={(detail) => set({ detail })} max={MEDIA_KIT_LIMITS.offerDetail} rows={2} error={errorText(errors.detail)} />
+      <TextAreaInput label={t("detail")} value={draft.detail} onValue={(detail) => set({ detail })} max={MEDIA_KIT_LIMITS.offerDetail} rows={2} error={errorText(errors.detail)} />
       <div className="grid grid-cols-1 gap-2">
         {/* The words as the eye reads them; the segmented control carries them as its own name. */}
         <p aria-hidden className="text-small text-fg">

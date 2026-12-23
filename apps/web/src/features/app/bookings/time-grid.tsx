@@ -10,8 +10,9 @@ import { addDays, dayIn, formatterIn, startOfDayIn, type Day } from "@/lib/time/
 
 import { weekGrid, type CellKind, type GridDay } from "./agenda";
 import { useBookings } from "./context";
+import { STATUS_LOOK } from "./look-icons";
 import { errorCode, type BookingRow, type BusySpan, type CalendarData } from "./types";
-import { STATUS_LOOK, statusWord } from "./ui";
+import { statusWord } from "./ui";
 
 /*
  * Übersicht's week (ADR 0110 §14): a read-only `TimeGrid` in 15-minute rows, from `md` in landscape and from `lg`. It

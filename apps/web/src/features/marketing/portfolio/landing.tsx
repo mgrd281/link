@@ -1,7 +1,7 @@
 import { creatorTokens, tokens } from "@linkyo/tokens";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { Button, cn, Icon, LogoGlyph } from "@linkyo/ui";
-import { ArrowRight, BookOpenText, ChartNoAxesColumn, Expand, EyeOff, FolderKanban, Images, Info, Link2, Plus, type LucideIcon } from "lucide-react";
+import { ArrowRight, FolderKanban, Info, Plus } from "lucide-react";
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import type { CSSProperties, ReactNode } from "react";
@@ -16,6 +16,7 @@ import { phoneSizes } from "../assets";
 import { EXAMPLE_SHOTS, type ExampleShot } from "../examples";
 import { PortfolioFields, type FieldTab } from "./fields";
 import { pageHref, portfolioExamples, portfolioTemplates, professions, templateStartHref } from "./model";
+import { PROJECT_PARTS } from "./part-icons";
 import { LAPTOP_SHOTS, PROJECT_SHOTS } from "./shots";
 
 const px = (n: number): string => `${n}px`;
@@ -29,16 +30,6 @@ const sizes = {
 const order = (n: number) => ({ "--i": n }) as CSSProperties;
 const bdi = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
 const label = (id: keyof typeof creatorTokens.templates) => creatorTokens.templates[id].label;
-
-/** What a project page holds, each with its glyph (in the order a visitor reads a project). */
-const PROJECT_PARTS: { key: string; icon: LucideIcon }[] = [
-  { key: "figures", icon: ChartNoAxesColumn },
-  { key: "story", icon: BookOpenText },
-  { key: "pictures", icon: Images },
-  { key: "large", icon: Expand },
-  { key: "address", icon: Link2 },
-  { key: "confidential", icon: EyeOff },
-];
 
 /**
  * A phone around a capture: an ink bezel and a rounded screen. No camera island: the captures start

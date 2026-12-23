@@ -1,13 +1,13 @@
 "use client";
 
 import { detectLink, PLATFORMS, type Platform } from "@linkyo/blocks";
-import { Button, cn, Icon, IconButton } from "@linkyo/ui";
+import { Button, cn, Icon, IconButton, Select } from "@linkyo/ui";
 import { ChevronDown, ChevronUp, CircleAlert, Globe, ImagePlus, Link2, Plus, Sparkles, X } from "lucide-react";
 import Image from "next/image";
 import { useFormatter, useTranslations } from "next-intl";
 import { useId, useState, type Ref } from "react";
 
-import { SelectField, TextInput } from "@/features/app/form";
+import { TextInput } from "@/features/app/form";
 import { ImageError, pickFiles, type PreparedImage } from "@/features/app/images";
 import { mediaSizes, PlatformGlyph } from "@/features/directions/shared/creator-kit";
 
@@ -358,10 +358,11 @@ export function BuildInput({
 
       <PhotoField photo={inputs.photo} onPhoto={(photo) => onChange({ ...inputs, photo })} />
 
-      <SelectField
+      <Select
+        size="auto"
         label={t("input.language.label")}
         value={inputs.pageLocale}
-        onValue={(pageLocale) => onChange({ ...inputs, pageLocale })}
+        onValueChange={(pageLocale) => onChange({ ...inputs, pageLocale })}
         options={[
           { value: "de", label: "Deutsch" },
           { value: "en", label: "English" },

@@ -1,12 +1,12 @@
 "use client";
 
-import { Badge, Button, cn, ConfirmDialog, Icon, Segmented, Spinner, toast } from "@linkyo/ui";
+import { Badge, Button, cn, ConfirmDialog, Icon, Segmented, Select, Spinner, toast } from "@linkyo/ui";
 import { ArrowRight, BadgeCheck, ExternalLink, Lock, SearchCheck, UserCheck, UserX, X, type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
 import { useAccount } from "@/features/account/store";
-import { SelectField, TextArea } from "@/features/app/form";
+import { TextAreaInput } from "@/features/app/form";
 import { Panel, Screen } from "@/features/app/screen";
 import { REFERRAL_RULES } from "@/features/referrals/rules";
 import { referralTeam, useReferralQueue } from "@/features/referrals/team";
@@ -424,14 +424,15 @@ export function ReferralsScreen() {
           onConfirm={confirm}
         >
           {pending.kind === "decline" ? (
-            <SelectField
+            <Select
+              size="auto"
               label={t("verifications.reason")}
               value={declineReason}
-              onValue={setDeclineReason}
+              onValueChange={setDeclineReason}
               options={DECLINE_REASONS.map((value) => ({ value, label: t.markup(`declineReasons.${value}`, { bdi: isolate }) }))}
             />
           ) : pending.kind === "qualified" || pending.kind === "revoked" ? (
-            <TextArea label={t("held.why")} value={why} onValue={setWhy} max={WHY_MAX} rows={2} />
+            <TextAreaInput label={t("held.why")} value={why} onValue={setWhy} max={WHY_MAX} rows={2} />
           ) : null}
         </ConfirmDialog>
       ) : null}

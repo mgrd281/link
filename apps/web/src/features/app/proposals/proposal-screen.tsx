@@ -21,7 +21,7 @@ import { browserSupabase } from "@/lib/supabase/browser";
 import { isStale, useSignedUrls } from "@/lib/supabase/signed";
 import { haptic } from "@/lib/haptics";
 
-import { TextArea } from "../form";
+import { TextAreaInput } from "../form";
 import { usePublishing } from "../publishing/publishing-context";
 import { useSite, withSettings, type SiteDoc } from "../site-context";
 import { useScrolled } from "../use-scrolled";
@@ -465,7 +465,7 @@ export function ProposalScreen({ proposalId }: { proposalId: string }) {
       >
         <div className="grid gap-3">
           {roundsLine(false)}
-          <TextArea label={t("reviseLabel")} value={message} onValue={setMessage} max={2000} rows={6} />
+          <TextAreaInput label={t("reviseLabel")} value={message} onValue={setMessage} max={2000} rows={6} />
         </div>
       </Sheet>
     </div>

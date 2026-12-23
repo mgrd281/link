@@ -1,7 +1,7 @@
 "use client";
 
 import { cn, Icon } from "@linkyo/ui";
-import { ArrowRight, Camera, CodeXml, PenTool, type LucideIcon } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useLocale } from "next-intl";
 import { Tabs } from "radix-ui";
 import type { ReactNode } from "react";
@@ -9,9 +9,8 @@ import type { ReactNode } from "react";
 import { CardFace, type GalleryItem } from "@/features/examples/gallery-card";
 import { Link } from "@/i18n/navigation";
 
+import { FIELD_ICONS } from "./field-icons";
 import type { Profession } from "./model";
-
-const ICONS: Record<Profession, LucideIcon> = { photography: Camera, design: PenTool, build: CodeXml };
 
 /** One field's tab, prepared on the server: its pages as cards and its templates with their words. */
 export interface FieldTab {
@@ -44,7 +43,7 @@ export function PortfolioFields({ tabs, label, chip }: { tabs: FieldTab[]; label
             value={tab.key}
             className="flex min-h-touch-target flex-col items-center justify-center gap-1 rounded-lg border border-transparent px-2 py-2 text-center text-caption font-semibold text-balance text-fg-secondary transition-colors duration-micro hover:text-fg focus-visible:focus-ring data-[state=active]:border-line data-[state=active]:bg-surface-elevated data-[state=active]:text-fg md:h-control-md md:flex-row md:gap-2 md:rounded-full md:px-4 md:py-0 md:text-small md:whitespace-nowrap"
           >
-            <Icon icon={ICONS[tab.key]} size="sm" className="shrink-0" />
+            <Icon icon={FIELD_ICONS[tab.key]} size="sm" className="shrink-0" />
             {tab.label}
           </Tabs.Trigger>
         ))}

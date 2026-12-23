@@ -6,7 +6,6 @@ import { useLocale, useTranslations } from "next-intl";
 import { useId, useState, type SubmitEvent } from "react";
 import { z } from "zod";
 
-import { SelectField } from "@/features/app/form";
 import { Panel, Screen } from "@/features/app/screen";
 import { bookingsEnabled } from "@/lib/flags";
 import { haptic } from "@/lib/haptics";
@@ -329,7 +328,7 @@ function AddMemberSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (
           hint={t.rich("emailHint", { bdi })}
           error={tried && emailError ? t(`emailErrors.${emailError}`) : undefined}
         />
-        <SelectField label={t("role")} value={role} onValue={setRole} options={ROLES.map((value) => ({ value, label: tRoles(`${value}.name`) }))} />
+        <Select size="auto" label={t("role")} value={role} onValueChange={setRole} options={ROLES.map((value) => ({ value, label: tRoles(`${value}.name`) }))} />
         <p className="rounded-md bg-canvas-muted px-3 py-2 text-small text-fg-secondary">{tRoles(`${role}.description`)}</p>
       </form>
     </Sheet>

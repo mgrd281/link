@@ -4,7 +4,7 @@ import { Skeleton } from "@linkyo/ui";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { Tile } from "../list";
+import { Tile } from "../tile";
 import { ProgressBar } from "../progress-bar";
 
 /** The inset hairline of the dashboard's rows (as `ListRow` draws it): from the text to the end. */

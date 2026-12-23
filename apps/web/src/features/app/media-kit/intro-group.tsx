@@ -12,7 +12,7 @@ import type { Locale } from "@/i18n/routing";
 import { haptic } from "@/lib/haptics";
 
 import { ChipsInput } from "../chips-input";
-import { TextArea } from "../form";
+import { TextAreaInput } from "../form";
 import { FieldGroup } from "../list";
 import { NAV_ANCHORS } from "../routes";
 import { useSite } from "../site-context";
@@ -180,7 +180,7 @@ export function IntroGroup({ onFocus }: { onFocus: (focus: KitFocus) => void }) 
 
   return (
     <FieldGroup title={t("sections.intro")} titleId={NAV_ANCHORS.kitIntro}>
-      <TextArea
+      <TextAreaInput
         label={t("intro.label")}
         hint={t("intro.hint")}
         value={intro}

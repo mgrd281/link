@@ -15,12 +15,13 @@ import { kitAddress, kitUrl } from "@/lib/page-url";
 
 import { newBlockId } from "../blocks";
 import { legalStatus } from "../legal";
-import { ListGroup, ListRow, Tile } from "../list";
+import { ListGroup, ListRow } from "../list";
 import { NAV_ANCHORS } from "../routes";
-import { SwitchListRow } from "../settings/switch-list-row";
+import { Tile } from "../tile";
 import { CopyLinkButton, QrButton, ShareToolRow, useShareLink } from "../share-tools";
 import { useSite } from "../site-context";
 
+import { SwitchRow } from "../switch-row";
 import { kitButtons, kitLive } from "./kit-live";
 import { OWNER_KIT_HREF, PageWords } from "./kit-preview";
 import { pagePart } from "./kit-words";
@@ -204,7 +205,7 @@ export function KitStatusGroup({ hidden, onUpdateNumbers }: { hidden: boolean; o
           {t("status.paused")}
         </NoteRow>
       ) : null}
-      <SwitchListRow id="kit-switch" icon={FileUser} label={t("status.switch")} description={hint} checked={on} onChecked={flip} />
+      <SwitchRow id="kit-switch" icon={FileUser} label={t("status.switch")} description={hint} checked={on} onChecked={flip} />
       {needs ? <Needs tone="warning" kit={kit} words={missing((key) => t(key === "email" ? "errors.needsEmail" : "errors.needsReach"))} email={ready.email ? null : t("needs.email")} reach={ready.reach ? null : t("needs.reach")} /> : null}
       {broken ? <Needs tone="danger" kit={kit} words={missing((key) => t(key === "email" ? "status.brokenEmail" : "status.brokenReach"))} email={ready.email ? null : t("needs.email")} reach={ready.reach ? null : t("needs.reach")} /> : null}
       {stale && staleDate ? (
@@ -361,7 +362,7 @@ export function KitOnPageGroup({ hidden }: { hidden: boolean }) {
     <PageWords>
       {(words) => (
         <ListGroup title={t("mediaKit.status.onPage")}>
-          <SwitchListRow
+          <SwitchRow
             id={KIT_FOOTER_SWITCH}
             icon={PanelBottom}
             label={t("mediaKit.status.footerLink")}

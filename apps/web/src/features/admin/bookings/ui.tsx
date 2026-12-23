@@ -5,7 +5,8 @@ import { ArrowLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, type ReactNode } from "react";
 
-import { MAIL_LOOK, mailWord } from "@/features/app/bookings/ui";
+import { MAIL_LOOK } from "@/features/app/bookings/look-icons";
+import { mailWord } from "@/features/app/bookings/ui";
 import { Screen } from "@/features/app/screen";
 import { Link } from "@/i18n/navigation";
 

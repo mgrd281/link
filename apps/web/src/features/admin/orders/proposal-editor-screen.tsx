@@ -10,7 +10,7 @@ import type { Account, Result, Site } from "@/features/account/types";
 import { AddSheet } from "@/features/app/add-sheet";
 import { EditSheet } from "@/features/app/edit-sheet";
 import { EditorScreen } from "@/features/app/editor-screen";
-import { TextArea } from "@/features/app/form";
+import { TextAreaInput } from "@/features/app/form";
 import { pickFiles } from "@/features/app/images";
 import { MediaOwnerProvider } from "@/features/app/media-owner";
 import { uploadToBucket } from "@/features/app/media-upload";
@@ -96,7 +96,7 @@ function KitFields({ order, kit, stories, change }: { order: TeamOrder; kit: Kit
       <fieldset className="grid gap-3">
         <legend className="mb-2 text-small font-semibold">{t("plan")}</legend>
         {kit.postingPlan.map((entry) => (
-          <TextArea
+          <TextAreaInput
             key={entry.week}
             label={t("week", { week: entry.week })}
             value={entry.idea}
@@ -208,7 +208,7 @@ function ProposalTools({
       {readOnly ? null : (
         <>
           <Panel>
-            <TextArea label={t("editor.message")} value={meta.message} max={2000} rows={4} onValue={(message) => change(withMessage(message))} />
+            <TextAreaInput label={t("editor.message")} value={meta.message} max={2000} rows={4} onValue={(message) => change(withMessage(message))} />
           </Panel>
           {premium ? <KitFields order={order} kit={meta.kit} stories={meta.stories} change={change} /> : null}
           <div data-proposal-deliver className="grid gap-2">

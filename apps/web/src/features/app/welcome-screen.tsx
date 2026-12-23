@@ -6,37 +6,12 @@ import { Badge, Button, cn, Icon, icons, Logo, RadioCard, Skeleton, TextField, t
 import {
   ArrowLeft,
   ArrowRight,
-  BadgePercent,
-  BriefcaseBusiness,
-  Camera,
   Check,
   CircleCheck,
-  Clapperboard,
-  CodeXml,
-  DraftingCompass,
-  Feather,
   Footprints,
-  Gamepad2,
-  GraduationCap,
-  Images,
-  Laptop,
   Lightbulb,
-  Megaphone,
-  Mic,
-  Music,
-  Newspaper,
-  Palette,
   PartyPopper,
-  Presentation,
-  Scale,
-  Shapes,
-  ShoppingBag,
-  Smartphone,
   Sparkles,
-  SquarePlay,
-  Store,
-  Warehouse,
-  type LucideIcon,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -55,8 +30,9 @@ import { useRouter } from "@/i18n/navigation";
 import { bookingsEnabled } from "@/lib/flags";
 import { CREATOR_DOMAIN } from "@/lib/page-url";
 
-import { SwitchRow, TextArea, TextInput } from "./form";
+import { TextAreaInput, TextInput } from "./form";
 import { ImportBox, useImport } from "./import-box";
+import { KIND_ICONS } from "./kind-icons";
 import { usePublishing } from "./publishing/publishing-context";
 import { changeAddress } from "@/features/creator/refresh";
 
@@ -84,6 +60,7 @@ import { ProfileFields, useProfileDraft } from "./profile-form";
 import { ReachInput, type ReachValue } from "./reach-input";
 import { QrButton, ShareButtons } from "./share-tools";
 import { useSite } from "./site-context";
+import { SwitchRow } from "./switch-row";
 import { asksForCovers, emptyProof, PortfolioMade, proofField, ProofStep, type Made } from "./welcome-portfolio";
 
 /** The steps every kind shares, each with its own title and lead (`app.welcome.steps.*`). */
@@ -91,39 +68,6 @@ type SharedStep = Exclude<WelcomeStep, "proof" | "action">;
 
 /** Progress labels: six for portfolio kinds, five for everyone else (class names stay whole for Tailwind). */
 const PROGRESS_COLUMNS: Record<number, string> = { 5: "grid-cols-5", 6: "grid-cols-6" };
-
-/**
- * One outline glyph per kind, so the grid is one style: the three platform kinds used to wear the
- * platform's filled logo beside everyone else's line drawing. A new kind must name its glyph here.
- */
-const KIND_ICONS: Record<CreatorKind, LucideIcon> = {
-  // Short videos, pictures and long videos, drawn as what they are, not as the platform's mark.
-  tiktok: Clapperboard,
-  instagram: Images,
-  youtube: SquarePlay,
-  podcast: Mic,
-  affiliate: BadgePercent,
-  marketing: Megaphone,
-  coach: Presentation,
-  apps: Smartphone,
-  developer: CodeXml,
-  designer: Palette,
-  photographer: Camera,
-  freelancer: Laptop,
-  writer: Feather,
-  journalist: Newspaper,
-  business: BriefcaseBusiness,
-  shop: Store,
-  store: ShoppingBag,
-  engineer: DraftingCompass,
-  lawyer: Scale,
-  student: GraduationCap,
-  warehouse: Warehouse,
-  music: Music,
-  // A streamer is not only on Twitch: the kind gets an outline glyph, not a platform's logo.
-  streamer: Gamepad2,
-  other: Shapes,
-};
 
 /** The kind's glyph in its tile: every kind the same outline, at the same size. */
 function KindIcon({ kind }: { kind: CreatorKind }): ReactNode {
@@ -480,7 +424,7 @@ export function WelcomeScreen() {
           return (
             <div key={field} className="grid grid-cols-1 gap-4">
               {extraField(field)}
-              <SwitchRow label={tApp("bookings.welcome.shop")} description={tApp("bookings.welcome.shopHint")} checked={shopBookings} onChecked={setShopBookings} data-welcome-shop-bookings />
+              <SwitchRow label={tApp("bookings.welcome.shop")} description={tApp("bookings.welcome.shopHint")} checked={shopBookings} onChecked={setShopBookings} />
             </div>
           );
         }
@@ -506,7 +450,7 @@ export function WelcomeScreen() {
         }
         if (spec.multiline) {
           return (
-            <TextArea
+            <TextAreaInput
               key={field}
               label={tFields(`${field}.label`)}
               hint={hint}
@@ -536,7 +480,7 @@ export function WelcomeScreen() {
   const linksField = (
     // The links field: Linktree's "paste your links" answer brings focus here.
     <div id="welcome-links" className="grid grid-cols-1 gap-2">
-      <TextArea
+      <TextAreaInput
         label={tKinds(`${kind ?? "other"}.links`)}
         hint={tKinds(`${kind ?? "other"}.linksHint`)}
         value={links}

@@ -10,7 +10,7 @@ import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } fro
 
 import { accountStore } from "@/features/account/store";
 import { showsFromTickets } from "@/features/directions/editor/state";
-import { blockIcon } from "@/features/directions/editor/ui";
+import { blockIcon } from "@/features/directions/shared/block-icons";
 import { canReadClipboard, readText } from "@/lib/clipboard";
 import { bookingsEnabled } from "@/lib/flags";
 import { linkOnlyPlatform } from "@/lib/link-metadata";

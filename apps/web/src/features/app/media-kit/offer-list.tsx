@@ -7,9 +7,10 @@ import { useLocale, useTranslations } from "next-intl";
 import { price } from "@/features/media-kit/format";
 import type { Locale } from "@/i18n/routing";
 
-import { ListGroup, ListRow, PickerRow, Tile } from "../list";
+import { ListGroup, ListRow, PickerRow } from "../list";
 import { NAV_ANCHORS } from "../routes";
 
+import { Tile } from "../tile";
 import { isolated, KitItemRow, useKitEntries } from "./kit-list";
 import type { OfferEditing } from "./offer-sheet";
 import { useKitChange } from "./status-panel";

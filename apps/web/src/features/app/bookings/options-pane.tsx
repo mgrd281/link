@@ -9,10 +9,10 @@ import { isEmail, legalStatus, missingLegalFields } from "@/features/app/legal";
 import { dayIn } from "@/lib/time/zoned";
 import { touchSegmented } from "@/lib/touch";
 
-import { TextArea, TextInput } from "../form";
+import { TextAreaInput, TextInput } from "../form";
 import { FieldGroup, FormActions, ListGroup, ListRow, PickerRow, SegmentedRow } from "../list";
 import { usePublishing } from "../publishing/publishing-context";
-import { SwitchListRow } from "../settings/switch-list-row";
+import { SwitchRow } from "../switch-row";
 import { useSite } from "../site-context";
 
 import { CalendarsGroup, useCalendars } from "./calendars-group";
@@ -113,7 +113,7 @@ export function AcceptGroup({ state, calendars }: { state: BookingsState; calend
         </Banner>
       ) : null}
       <ListGroup title={t("accept.title")}>
-        <SwitchListRow
+        <SwitchRow
           icon={icons.booking}
           label={t("accept.label")}
           description={description}
@@ -249,7 +249,7 @@ function LegalFix() {
       <p className="text-small text-fg-secondary">{t("legal.lead")}</p>
       {missing.map((field) =>
         field === "address" ? (
-          <TextArea key={field} label={labels.address} value={draft.address} onValue={(address) => setDraft((current) => ({ ...current, address }))} max={300} rows={2} error={tried ? wrong.address : undefined} />
+          <TextAreaInput key={field} label={labels.address} value={draft.address} onValue={(address) => setDraft((current) => ({ ...current, address }))} max={300} rows={2} error={tried ? wrong.address : undefined} />
         ) : (
           <TextInput
             key={field}
@@ -426,7 +426,7 @@ function FieldsGroup({ settings }: { settings: BookingSettings }) {
         ]}
         onValue={(phoneField) => save({ phoneField })}
       />
-      <SwitchListRow icon={icons.edit} label={t("note")} description={t("noteHint")} checked={settings.noteField} busy={busy} onChecked={(noteField) => save({ noteField })} />
+      <SwitchRow icon={icons.edit} label={t("note")} description={t("noteHint")} checked={settings.noteField} busy={busy} onChecked={(noteField) => save({ noteField })} />
     </ListGroup>
   );
 }
@@ -440,8 +440,8 @@ function TextsGroup({ settings }: { settings: BookingSettings }) {
   const dirty = policy !== settings.policy || paymentNote !== settings.paymentNote;
   return (
     <FieldGroup title={t("title")} description={t("lead")}>
-      <TextArea label={t("policy")} hint={t("policyHint")} value={policy} onValue={setPolicy} max={500} rows={3} />
-      <TextArea label={t("payment")} hint={t("paymentHint")} value={paymentNote} onValue={setPaymentNote} max={200} rows={2} />
+      <TextAreaInput label={t("policy")} hint={t("policyHint")} value={policy} onValue={setPolicy} max={500} rows={3} />
+      <TextAreaInput label={t("payment")} hint={t("paymentHint")} value={paymentNote} onValue={setPaymentNote} max={200} rows={2} />
       <FormActions>
         {dirty ? (
           <Button
@@ -497,7 +497,7 @@ function MessagesGroup({ state }: { state: BookingsState }) {
     <div className="grid min-w-0 gap-6">
       <NotifyAddress state={state} />
       <ListGroup title={t("title")}>
-        <SwitchListRow
+        <SwitchRow
           icon={icons.email}
           label={t("replyTo")}
           description={state.notifyEmail.verified ? t("replyToHint") : t("replyToNeedsAddress")}
@@ -505,7 +505,7 @@ function MessagesGroup({ state }: { state: BookingsState }) {
           busy={busy}
           onChecked={(replyToVisible) => save({ replyToVisible })}
         />
-        <SwitchListRow icon={icons.locked} label={t("discreet")} description={t("discreetHint")} checked={settings.discreetEmails} busy={busy} onChecked={(discreetEmails) => save({ discreetEmails })} />
+        <SwitchRow icon={icons.locked} label={t("discreet")} description={t("discreetHint")} checked={settings.discreetEmails} busy={busy} onChecked={(discreetEmails) => save({ discreetEmails })} />
       </ListGroup>
     </div>
   );
@@ -731,7 +731,7 @@ function PageGroup({ settings }: { settings: BookingSettings }) {
         </Button>
       </span>
     ) : undefined}>
-      <SwitchListRow
+      <SwitchRow
         icon={icons.website}
         label={t("label")}
         description={t("hint")}

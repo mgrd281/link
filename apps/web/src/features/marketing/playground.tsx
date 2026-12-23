@@ -4,31 +4,23 @@ import type { Platform } from "@linkyo/blocks";
 import { detectLink, type Detection } from "@linkyo/blocks/detect";
 import type { CreatorButtonStyle } from "@linkyo/tokens";
 import type { CreatorThemeConfig, HeroStyle } from "@linkyo/tokens/creator";
-import { cn, Icon, icons, PlatformIcon } from "@linkyo/ui";
+import { cn, Icon, PlatformIcon } from "@linkyo/ui";
 import {
   ArrowRight,
   Camera,
   Check,
   CircleCheck,
-  Clapperboard,
-  FolderGit2,
-  Image as ImageIcon,
   Link2,
   MousePointer2,
   MousePointerClick,
   Palette,
   Play,
   Plus,
-  Radio,
   RotateCcw,
   ShoppingBag,
-  Smartphone,
   Sparkles,
   Square,
-  Ticket,
-  Video,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Image, { type StaticImageData } from "next/image";
@@ -49,6 +41,7 @@ import { pageAddress } from "@/lib/page-url";
 import type { TryItem, TryPageInput } from "./try-page";
 import type { Reveal } from "./try-phone";
 import { EXAMPLES, PERSONA, SAMPLE_FACTS, sampleOf } from "./try-samples";
+import { TYPE_ICONS } from "./type-icons";
 
 /** The phone's size: cut off by the stage's lower edge below lg, whole beside the controls on wide screens. */
 const PHONE = "max-lg:mk-play-crop lg:mk-play-phone";
@@ -103,7 +96,6 @@ const TABS: readonly Tab[] = ["name", "links", "look"];
 /** With the AI tab (a real recording exists): AI first and selected. */
 const AI_TABS: readonly Tab[] = ["ai", "name", "links", "look"];
 
-const TYPE_ICONS: Record<string, LucideIcon> = { music: icons.music, video: Video, shorts: Clapperboard, events: Ticket, product: ShoppingBag, live: Radio, image: ImageIcon, app: Smartphone, repo: FolderGit2 };
 const KNOWN = new Set(["music", "video", "shorts", "events", "product", "live", "image", "card", "link", "app", "repo"]);
 /** Profiles that become an icon under the name, as in the welcome flow (songs, videos and channels stay blocks). */
 const ICON_PROFILES: readonly SocialPlatform[] = ["instagram", "tiktok", "x", "threads", "linkedin", "facebook", "github", "whatsapp", "discord"];

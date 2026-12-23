@@ -3,8 +3,9 @@
 import { Badge, cn, Icon } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 
+import { MAIL_LOOK, STATUS_LOOK } from "./look-icons";
 import type { BookingMail, BookingStatus } from "./types";
-import { MAIL_LOOK, mailWord, STATUS_LOOK, statusWord } from "./ui";
+import { mailWord, statusWord } from "./ui";
 
 /**
  * A booking's status as a `Badge` with a glyph and a word (ADR 0110 §14, DG3): the fill only repeats what the glyph and

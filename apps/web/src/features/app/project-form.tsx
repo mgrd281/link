@@ -16,7 +16,7 @@ import {
   type CreatorKind,
   type ProjectStep,
 } from "@linkyo/blocks";
-import { Button, cn, Icon, IconButton } from "@linkyo/ui";
+import { Button, cn, Icon, IconButton, Select } from "@linkyo/ui";
 import { ArrowRight, ChevronLeft, ChevronRight, Crosshair, ImagePlus, Plus, RefreshCw, StarOff } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
@@ -27,12 +27,13 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { ChipsInput } from "./chips-input";
 import { FocalInput } from "./focal-input";
-import { ImageInput, Repeater, SelectField, SwitchRow, TextArea, TextInput, UrlInput, type ImageValue } from "./form";
+import { ImageInput, type ImageValue, Repeater, TextAreaInput, TextInput, UrlInput } from "./form";
 import { batchProblem, pickFiles, prepareAll, projectPictureLimit, storedImage, workImageKind, type ImageError, type PreparedImage } from "./images";
 import { onLatest } from "./latest-draft";
 import { useMediaOwner } from "./media-owner";
 import { fetchLinkMetadata, type LinkMetadata } from "./metadata";
 import { useSite } from "./site-context";
+import { SwitchRow } from "./switch-row";
 import { slugProblem, type FieldErrors } from "./validate";
 
 export type Project = BlockOf<"project">;
@@ -345,7 +346,7 @@ export function ProjectForm({
       ) : null}
       <TextInput data-project-title label={tFields("title")} value={block.title} onValue={(title) => change(withTitle(block, title, doc.blocks, word))} maxLength={60} error={err("title")} />
       {showInlineAddress ? <AddressFields block={block} onChange={change} saved={saved} username={account.username} err={err} inline /> : null}
-      <TextArea label={t("sentence")} hint={t("sentenceHint")} value={block.summary} onValue={(summary) => set({ summary: summary.replace(/\n/g, " ") })} max={140} rows={2} count error={err("summary")} />
+      <TextAreaInput label={t("sentence")} hint={t("sentenceHint")} value={block.summary} onValue={(summary) => set({ summary: summary.replace(/\n/g, " ") })} max={140} rows={2} count error={err("summary")} />
       <div className="grid grid-cols-1 gap-3">
         <ImageInput
           label={tFields("cover")}
@@ -501,7 +502,7 @@ function ResultFields({ block, set, err }: { block: Project; set: (patch: Partia
           </div>
         )}
       />
-      <TextArea label={t("resultText")} value={block.story?.result ?? ""} onValue={(result) => set({ story: storyWith(block, "result", result) })} max={600} rows={3} />
+      <TextAreaInput label={t("resultText")} value={block.story?.result ?? ""} onValue={(result) => set({ story: storyWith(block, "result", result) })} max={600} rows={3} />
     </>
   );
 }
@@ -517,9 +518,9 @@ function StoryFields({ block, set }: { block: Project; set: (patch: Partial<Proj
   const t = useTranslations("app.portfolio");
   return (
     <>
-      <TextArea label={t("storyAbout")} value={block.story?.about ?? ""} onValue={(text) => set({ story: storyWith(block, "about", text) })} max={600} rows={4} />
-      <TextArea label={t("storyProblem")} value={block.story?.problem ?? ""} onValue={(text) => set({ story: storyWith(block, "problem", text) })} max={600} rows={4} />
-      <TextArea label={t("storySolution")} value={block.story?.solution ?? ""} onValue={(text) => set({ story: storyWith(block, "solution", text) })} max={600} rows={4} />
+      <TextAreaInput label={t("storyAbout")} value={block.story?.about ?? ""} onValue={(text) => set({ story: storyWith(block, "about", text) })} max={600} rows={4} />
+      <TextAreaInput label={t("storyProblem")} value={block.story?.problem ?? ""} onValue={(text) => set({ story: storyWith(block, "problem", text) })} max={600} rows={4} />
+      <TextAreaInput label={t("storySolution")} value={block.story?.solution ?? ""} onValue={(text) => set({ story: storyWith(block, "solution", text) })} max={600} rows={4} />
     </>
   );
 }
@@ -974,12 +975,13 @@ function CodeFields({ block, onChange, err }: { block: Project; onChange: (block
           />
         </div>
       ) : null}
-      <TextArea label={t("codeText")} hint={t("codeHint")} value={code?.text ?? ""} onValue={(text) => setCode({ text })} max={2400} rows={6} mono error={err("code.text")} />
+      <TextAreaInput label={t("codeText")} hint={t("codeHint")} value={code?.text ?? ""} onValue={(text) => setCode({ text })} max={2400} rows={6} mono error={err("code.text")} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <SelectField<CodeLang | "none">
+        <Select<CodeLang | "none">
+          size="auto"
           label={t("codeLang")}
           value={code?.lang ?? "none"}
-          onValue={(lang) => setCode({ lang: lang === "none" ? undefined : lang })}
+          onValueChange={(lang) => setCode({ lang: lang === "none" ? undefined : lang })}
           options={[{ value: "none", label: "—" }, ...CODE_LANGS.map((lang) => ({ value: lang, label: lang }))]}
         />
         <TextInput label={t("codeFile")} ltr value={code?.file ?? ""} disabled={!code} onValue={(file) => setCode({ file: file || undefined })} maxLength={80} />

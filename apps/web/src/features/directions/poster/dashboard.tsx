@@ -8,9 +8,19 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
+import { blockIcon } from "@/features/directions/shared/block-icons";
 import { copyText } from "@/lib/clipboard";
 
-import { AddTypeChips, blockIcon, CommandPalette, DropOverlay, SidebarNav, SortableBlocks, sampleClicks, useSortableRow, WorkspaceBadge } from "../editor/ui";
+import {
+  AddTypeChips,
+  CommandPalette,
+  DropOverlay,
+  SidebarNav,
+  SortableBlocks,
+  sampleClicks,
+  useSortableRow,
+  WorkspaceBadge,
+} from "../editor/ui";
 import { PreviewPane } from "../editor/preview-pane";
 import type { EditorDoc } from "../editor/state";
 import { thumbSizes, useDashboard } from "../editor/use-dashboard";

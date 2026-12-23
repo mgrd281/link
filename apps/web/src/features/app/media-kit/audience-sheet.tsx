@@ -1,7 +1,7 @@
 "use client";
 
 import { AGE_BANDS, MEDIA_KIT_PLATFORMS, type MediaKitPlatform } from "@linkyo/blocks/rules";
-import { Button, Icon, IconButton } from "@linkyo/ui";
+import { Button, Icon, IconButton, Select } from "@linkyo/ui";
 import { CircleAlert, Plus, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useMemo, useState, type ReactNode } from "react";
@@ -12,7 +12,7 @@ import { COUNTRY_CODES } from "@/features/media-kit/countries";
 import { ageBand, countryName } from "@/features/media-kit/format";
 import type { Locale } from "@/i18n/routing";
 
-import { SelectField, TextInput } from "../form";
+import { TextInput } from "../form";
 import type { FieldErrors } from "../validate";
 
 import { KitSheet, useKitDraft } from "./kit-sheet";
@@ -129,11 +129,12 @@ export function AudienceSheet({ onDone }: { onDone: () => void }) {
       onDone={onDone}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <SelectField<MediaKitPlatform | "">
+        <Select<MediaKitPlatform | "">
+          size="auto"
           label={t("source")}
           value={draft.platform}
           options={[{ value: "", label: t("sourceNone") }, ...MEDIA_KIT_PLATFORMS.map((platform) => ({ value: platform, label: platformName(platform) }))]}
-          onValue={(platform) => set({ platform })}
+          onValueChange={(platform) => set({ platform })}
         />
         <TextInput label={t("asOf")} type="date" value={draft.asOf} onValue={(asOf) => set({ asOf })} error={errorText(errors.asOf)} />
       </div>
@@ -145,11 +146,12 @@ export function AudienceSheet({ onDone }: { onDone: () => void }) {
             // Named by its country (by its place while none is chosen), so its two fields read as that country's; each
             // error hangs under its own field.
             <div key={index} data-kit-country={index} role="group" aria-label={row.code === "" ? `${name} ${String(index + 1)}` : name} className="flex min-w-0 items-start gap-3">
-              <SelectField
+              <Select
+                size="auto"
                 label={t("country")}
                 value={row.code}
                 options={[{ value: "", label: t("chooseCountry") }, ...countries]}
-                onValue={(code) => setCountry(index, { code })}
+                onValueChange={(code) => setCountry(index, { code })}
                 className="min-w-0 flex-1"
                 error={errorText(errors[`countries.${String(index)}.code`])}
               />

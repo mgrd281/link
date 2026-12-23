@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useId, type ReactNode } from "react";
 
 import { Link } from "@/i18n/navigation";
+import { Tile } from "./tile";
 
 /*
  * Grouped lists for the dashboard, as in iOS Settings: a small group header, a white group of rows
@@ -21,23 +22,6 @@ const separator = (inset: boolean) =>
   );
 
 const rowBox = "flex w-full min-h-control-lg items-center gap-4 px-4 py-2 text-start lg:pointer-fine:min-h-touch-target";
-
-/**
- * The 32 px icon tile that leads a row: tinted, red for a dangerous action, green once a step is
- * done (Home's checklist, the Invite milestones).
- */
-export function Tile({ icon, tone = "default", done = false }: { icon: LucideIcon; tone?: "default" | "danger"; done?: boolean }) {
-  return (
-    <span
-      className={cn(
-        "grid size-control-sm shrink-0 place-items-center rounded-sm",
-        done ? "bg-success-subtle text-success-strong" : tone === "danger" ? "bg-danger-subtle text-danger-strong" : "bg-tinted text-tinted-fg",
-      )}
-    >
-      <Icon icon={icon} size="sm" />
-    </span>
-  );
-}
 
 export interface ListGroupProps {
   title?: string;

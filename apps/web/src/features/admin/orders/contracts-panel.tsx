@@ -5,7 +5,7 @@ import { AlarmClock, CircleAlert, CircleCheck, FileX2, Inbox, ShieldAlert, UserR
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { TextArea } from "@/features/app/form";
+import { TextAreaInput } from "@/features/app/form";
 import { clockTime, shortDate, type EmailLocale } from "@/features/email/templates/render";
 import { formatEuro } from "@/features/payments/prices";
 
@@ -104,7 +104,7 @@ function Decide({ item, action, onDone, onClose }: { item: ContractRequest; acti
           error={amountInvalid ? tErrors("required") : undefined}
         />
       ) : null}
-      <TextArea
+      <TextAreaInput
         label={action === "resume" ? t("actions.resumeNote") : t("actions.note")}
         hint={needsNote ? t("actions.noteRequired") : undefined}
         value={note}

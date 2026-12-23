@@ -8,7 +8,7 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useContext, useId, useRef, useState, type CSSProperties } from "react";
 
-import { blockIcon } from "@/features/directions/editor/ui";
+import { blockIcon } from "@/features/directions/shared/block-icons";
 import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
 import { Link } from "@/i18n/navigation";
 import { supabaseEnabled } from "@/lib/supabase/config";
