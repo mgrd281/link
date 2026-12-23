@@ -5377,7 +5377,8 @@
       "toApp": "Creator dashboard",
       "logout": "Log out",
       "account": "Account",
-      "accountMenu": "Account menu"
+      "accountMenu": "Account menu",
+      "hiddenLead": "This section isn't open to your role. If you need access, ask an owner."
     },
     "templates": {
       "title": "Templates",
@@ -6175,6 +6176,8 @@
       "page": "Page {page} of {pages}",
       "noAccessTitle": "Customers aren't visible to your role",
       "noAccessLead": "Your role builds pages and works on orders without customer data such as e-mail addresses. If you need access, ask an owner.",
+      "stale": "These are the figures from earlier. Reloading didn't work.",
+      "viewsFailed": "Views couldn't be loaded",
       "exportFailed": "The export couldn't be logged, so no file was made.",
       "toOverview": "Go to the overview",
       "figuresWithheldTitle": "Customer figures aren't available for your role",

@@ -5377,7 +5377,8 @@
       "toApp": "Zum Creator-Dashboard",
       "logout": "Abmelden",
       "account": "Konto",
-      "accountMenu": "Kontomenü"
+      "accountMenu": "Kontomenü",
+      "hiddenLead": "Dieser Bereich ist für deine Rolle nicht freigegeben. Brauchst du Zugriff, frag eine Inhaberin oder einen Inhaber."
     },
     "templates": {
       "title": "Vorlagen",
@@ -6175,6 +6176,8 @@
       "page": "Seite {page} von {pages}",
       "noAccessTitle": "Kunden sind für deine Rolle nicht sichtbar",
       "noAccessLead": "Deine Rolle baut Seiten und bearbeitet Aufträge, ohne Kundendaten wie E-Mail-Adressen. Brauchst du Zugriff, frag eine Inhaberin oder einen Inhaber.",
+      "stale": "Das sind die Zahlen von vorhin. Neu laden hat nicht geklappt.",
+      "viewsFailed": "Aufrufe ließen sich nicht laden",
       "exportFailed": "Der Export ließ sich nicht protokollieren, darum wurde keine Datei erstellt.",
       "toOverview": "Zur Übersicht",
       "figuresWithheldTitle": "Kundenzahlen sind für deine Rolle nicht verfügbar",
