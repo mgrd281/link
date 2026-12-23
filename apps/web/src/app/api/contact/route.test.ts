@@ -39,6 +39,17 @@ describe("POST /api/contact", () => {
     expect(state.built[0]?.text).toContain("Zeile eins\nZeile zwei");
   });
 
+  it("drops what no one can read and a transport may refuse, in the name and the message", async () => {
+    expect((await send({ ...good, name: "\u202eMila", message: "Zeile\u0000 eins\tmit Tab\nZeile zwei" }, "203.0.113.5")).status).toBe(201);
+    expect(state.built[0]?.text).toContain("Name: Mila");
+    expect(state.built[0]?.text).toContain("Zeile eins\tmit Tab\nZeile zwei");
+  });
+
+  it("does not count what another site sends, so it cannot use up a visitor's messages", async () => {
+    for (let n = 0; n < 9; n++) expect((await send(good, "203.0.113.6", { "sec-fetch-site": "cross-site" })).status).toBe(403);
+    expect((await send({ ...good, email: "sechs@example.com" }, "203.0.113.6")).status).toBe(201);
+  });
+
   it("is shut while the form is (409), and never says it sent what did not go out (502)", async () => {
     state.open = false;
     expect((await send(good, "203.0.113.2")).status).toBe(409);

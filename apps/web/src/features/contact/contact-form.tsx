@@ -42,6 +42,8 @@ export function ContactForm({ contact, policy, marker }: { contact: string; poli
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // The button only looks busy (`Button loading`): Enter in a field would send the same message a second time.
+    if (busy) return;
     setFailure(null);
     const found = contactProblems({ email, message });
     if (found.length > 0) {

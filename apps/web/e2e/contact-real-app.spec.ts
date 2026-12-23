@@ -50,3 +50,25 @@ for (const locale of ["de", "en", "ar"] as const) {
     expect(await page.context().cookies()).toEqual([]);
   });
 }
+
+test("a second Enter while the message is on its way sends no second one @real", async ({ page }) => {
+  await page.goto("/de/kontakt");
+  const form = page.locator("[data-contact-form]");
+  test.skip((await form.count()) === 0, "This build sends no e-mails, so the page has no form.");
+  await page.waitForLoadState("networkidle");
+  await page.route("**/api/contact", async (route) => {
+    await page.waitForTimeout(800);
+    await route.continue();
+  });
+  const sender = uniqueName("contact-twice").email;
+  const email = form.getByLabel(de.contact.form.email);
+  await form.getByLabel(de.contact.form.message).fill("Eine Frage, einmal gestellt.");
+  await email.fill(sender);
+  const first = page.waitForRequest("**/api/contact");
+  await email.press("Enter");
+  await first;
+  await email.press("Enter");
+  await expect(page.locator("[data-contact-done]")).toContainText(sender);
+  await page.waitForTimeout(1_500);
+  expect((await readCapturedMail({ tag: "contact-message" })).filter((mail) => mail.text.includes(sender))).toHaveLength(1);
+});

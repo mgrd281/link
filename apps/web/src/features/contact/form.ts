@@ -17,8 +17,11 @@ export interface ContactInput {
   locale: "de" | "en" | "ar";
 }
 
-/** One address with a dot in its domain and nothing that could break out of a mail header. */
-const EMAIL = /^[^\s@<>"(),:;\\[\]]+@[^\s@<>"(),:;\\[\]]+\.[^\s@<>"(),:;\\[\].]{2,}$/;
+/**
+ * One address with a dot in its domain, and nothing that could break out of a mail header or show another address than
+ * the one the answer goes to (`\p{C}`: control characters, and the invisible ones that turn the reading direction).
+ */
+const EMAIL = /^[^\s\p{C}@<>"(),:;\\[\]]+@(?:[^\s\p{C}@<>"(),:;\\[\].]+\.)+[^\s\p{C}@<>"(),:;\\[\].]{2,}$/u;
 
 /** The fields to correct, in the form's order (empty: it can be sent). */
 export function contactProblems({ email, message }: Pick<ContactInput, "email" | "message">): ContactField[] {

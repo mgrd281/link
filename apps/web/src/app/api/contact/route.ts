@@ -40,9 +40,12 @@ const body = z
 
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newReference = () => Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join("");
-/** One line, no control characters: a name goes into the e-mail's text, never into a header. */
+/** One line, no control characters, none that turns the reading direction: a name goes into the e-mail's text, never into a header. */
 // eslint-disable-next-line no-control-regex -- exactly the characters to drop.
-const oneLine = (text: string) => text.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim();
+const oneLine = (text: string) => text.replace(/[\u0000-\u001f\u007f\u2028\u2029\u202a-\u202e\u2066-\u2069]+/g, " ").trim();
+/** The message with its lines and tabs, without the control characters a transport could refuse the whole e-mail for. */
+// eslint-disable-next-line no-control-regex -- exactly the characters to drop.
+const lines = (text: string) => text.trim().replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "");
 
 const answer = (status: number, content: { ok: true } | { ok: false; error: string; fields?: string[] }, headers: Record<string, string> = {}) =>
   Response.json(content, { status, headers: { "Cache-Control": "no-store", ...headers } });
@@ -58,10 +61,11 @@ const tooMany = (verdict: Extract<Verdict, { ok: false }>) => answer(429, { ok: 
  */
 export async function POST(request: Request) {
   if (!contactFormOpen()) return answer(409, { ok: false, error: "unavailable" });
-  const byAddress = ADDRESS_LIMIT.take(addressKey(requestPlace(request.headers).ip));
-  if (!byAddress.ok) return tooMany(byAddress);
+  // Before the count, as in the booking routes: another site must not use up a visitor's messages.
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? new URL(request.url).host;
   if (!fromOwnPage(request.headers, host)) return answer(403, { ok: false, error: "refused" });
+  const byAddress = ADDRESS_LIMIT.take(addressKey(requestPlace(request.headers).ip));
+  if (!byAddress.ok) return tooMany(byAddress);
   const text = await readBody(request, MAX_BODY);
   if (text === null) return answer(413, { ok: false, error: "tooLarge" });
   let raw: unknown = null;
@@ -84,7 +88,7 @@ export async function POST(request: Request) {
   const sent = await deliver(
     async () =>
       contactMessage(
-        { to: COMPANY.email, name: oneLine(input.name).slice(0, CONTACT_LIMITS.name.max) || null, email, message: input.message.trim().replace(/\r\n?/g, "\n"), language: input.locale, reference: newReference() },
+        { to: COMPANY.email, name: oneLine(input.name).slice(0, CONTACT_LIMITS.name.max) || null, email, message: lines(input.message), language: input.locale, reference: newReference() },
         await loadTranslator("de"),
       ),
     "contact_message_failed",

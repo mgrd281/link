@@ -32,8 +32,8 @@ describe("when /kontakt offers its form (D3.9)", () => {
 describe("the form's rules", () => {
   it("wants one plain address and a message of 10 to 4,000 characters, in the form's order", () => {
     const message = "Eine Frage zu meinem Konto.";
-    expect(contactProblems({ email: " mila@example.com ", message })).toEqual([]);
-    for (const email of ["", "mila", "mila@example", "a b@example.com", "mila@example.com, x@y.de", "Mila <mila@example.com>", "mila@example.com\r\nBcc: x@y.de", `${"a".repeat(250)}@example.com`])
+    for (const email of [" mila@example.com ", "o'neil+linkyo@mail.example.co.uk", "jörg@bücher.example"]) expect(contactProblems({ email, message }), email).toEqual([]);
+    for (const email of ["", "mila", "mila@example", "a b@example.com", "mila@example.com, x@y.de", "Mila <mila@example.com>", "mila@example.com\r\nBcc: x@y.de", `${"a".repeat(250)}@example.com`, "mila@example..com", "mila\u0000@example.com", "mila\u202e@example.com", "mi\u200bla@example.com"])
       expect(contactProblems({ email, message }), JSON.stringify(email)).toEqual(["email"]);
     for (const words of ["", "   kurz   ", "x".repeat(CONTACT_LIMITS.message.max + 1)]) expect(contactProblems({ email: "mila@example.com", message: words })).toEqual(["message"]);
     expect(contactProblems({ email: "", message: "" })).toEqual(["email", "message"]);
