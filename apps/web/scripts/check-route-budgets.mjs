@@ -127,21 +127,23 @@ export const PAGE_CODE_RATCHETS = Object.freeze({
 });
 /** The prerendered Laufbahn page whose scripts are budgeted (programme phase L), by its route and its HTML. */
 export const LAUFBAHN_PAGE = Object.freeze({ route: "/de/p/jonas-brandt", html: "server/app/de/p/jonas-brandt.html" });
-/** Linkyo Teal 50 and 100 as tokens.json has them: side by side in a chunk, they are the generated token object. */
+/** Linkyo Teal 50 and 100 as tokens.json has them: side by side in a chunk, they are the generated `tokens`. */
 const TEAL = (() => {
   /** @type {{ color: { teal: Record<string, { $value: string }> } }} */
   const json = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../../packages/tokens/tokens.json"), "utf8"));
   return [json.color.teal["50"]?.$value, json.color.teal["100"]?.$value].map((value) => JSON.stringify(value ?? "missing"));
 })();
+/** A key every template has in the generated `creatorTokens`, a file of its own since ADR 0137; only the theme engine reads it. */
+const CREATOR_DESIGNS = "suggestFor";
 /**
  * What a chunk must not carry on a Laufbahn page, each by a string only it has: zod (its core class names), the
- * `@linkyo/blocks` barrel (a message of its schemas, which only the package root exports) and the design tokens (the
- * generated token object: Linkyo Teal 50 and 100 side by side, as quoted strings).
+ * `@linkyo/blocks` barrel (a message of its schemas, which only the package root exports) and the design tokens (either
+ * generated object: Linkyo Teal 50 and 100 side by side, as quoted strings, or a key of the creator designs).
  */
 export const LAUFBAHN_FORBIDDEN = Object.freeze([
   { name: "zod", test: (text) => text.includes("$ZodType") },
   { name: "the @linkyo/blocks barrel", test: (text) => text.includes("w and h come together") },
-  { name: "the design tokens", test: (text) => TEAL.every((value) => text.includes(value)) },
+  { name: "the design tokens", test: (text) => TEAL.every((value) => text.includes(value)) || text.includes(CREATOR_DESIGNS) },
 ]);
 /**
  * A date library in a chunk, each by a string only it has (ADR 0110 §24: the visitor's pages use `Intl` and

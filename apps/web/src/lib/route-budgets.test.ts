@@ -17,6 +17,8 @@ import {
   failureReportResults,
   FIRST_LOAD_RATCHETS,
   gzipSize,
+  ISLAND_FORBIDDEN,
+  LAUFBAHN_FORBIDDEN,
   LAUFBAHN_PAGE,
   PAGE_CODE_RATCHETS,
   ratchetResults,
@@ -134,6 +136,12 @@ describe("check-route-budgets: the Laufbahn page's scripts", () => {
       ["static/chunks/schemas.js", ["zod", "the @linkyo/blocks barrel"]],
       ["static/chunks/tokens.js", ["the design tokens"]],
     ]);
+  });
+
+  // The generated values are two files (ADR 0137); the creator designs, 4 KB gzip, passed unseen under the 200 and 12 KB.
+  it.each(["tokens.ts", "creator-tokens.ts"])("knows each generated file of @linkyo/tokens: %s", (name) => {
+    const text = readFileSync(path.join(import.meta.dirname, "../../../../packages/tokens/src/generated", name), "utf8");
+    for (const list of [LAUFBAHN_FORBIDDEN, ISLAND_FORBIDDEN]) expect(list.filter((entry) => entry.test(text)).map((entry) => entry.name)).toEqual(["the design tokens"]);
   });
 
   it("is null for a page that was not prerendered", () => {
