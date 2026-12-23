@@ -68,6 +68,12 @@ const demoState = (): Promise<DemoState> =>
   }));
 
 // ── Reading ─────────────────────────────────────────────────────────────────────────────────────
+interface Loaded<T> {
+  status: LoadStatus;
+  data: T | null;
+}
+
+/** Loads on mount, after every decision and on `reload()`: a failure then gives way to "loading" at once, so that the press is seen. */
 function useLoad<T>(load: (() => Promise<{ status: LoadStatus; data: T | null }>) | null, key: string): { status: LoadStatus; data: T | null; reload: () => void } {
   const shared = useSyncExternalStore(subscribe, getRevision, getRevision);
   const [own, setOwn] = useState(0);
@@ -89,7 +95,11 @@ function useLoad<T>(load: (() => Promise<{ status: LoadStatus; data: T | null }>
     // `shared` and `own` are the reasons to load again.
   }, [load, key, shared, own]);
   const current = state.key === key ? state : { status: "loading" as const, data: null };
-  return { status: load ? current.status : "unavailable", data: current.data, reload: () => setOwn((count) => count + 1) };
+  const reload = () => {
+    setState((before) => (before.status === "error" ? { ...before, status: "loading" } : before));
+    setOwn((count) => count + 1);
+  };
+  return { status: load ? current.status : "unavailable", data: current.data, reload };
 }
 
 /** A team function's answer: ready with its JSON, `unavailable` on a database without it, or a thrown error. */
@@ -101,11 +111,6 @@ async function rpc(call: PromiseLike<{ data: unknown; error: { code?: string; me
     throw new Error(error.message);
   }
   return { status: "ready", data: fromJson(data as never) };
-}
-
-interface Loaded<T> {
-  status: LoadStatus;
-  data: T | null;
 }
 
 const liveReports = (state: "open" | "decided") => async () => (await rpc(browserSupabase().rpc("admin_reports", { state, max_rows: 200 }))) as Loaded<Report[]>;
@@ -121,14 +126,14 @@ export function useReports(state: "open" | "decided", enabled = true): { status:
 }
 
 /** One account's blocks and restrictions in force (null id: nothing to load). */
-export function useModerationTarget(customerId: string | null): { status: LoadStatus; target: ModerationTarget | null } {
+export function useModerationTarget(customerId: string | null): { status: LoadStatus; target: ModerationTarget | null; reload: () => void } {
   const load = useMemo(() => {
     if (!customerId) return null;
     if (supabaseEnabled) return async () => (await rpc(browserSupabase().rpc("admin_moderation_target", { customer: customerId }))) as Loaded<ModerationTarget>;
     return async () => ({ status: "ready" as const, data: (await demoState()).targets.get(customerId) ?? null });
   }, [customerId]);
-  const { status, data } = useLoad(load, customerId ?? "");
-  return { status, target: data };
+  const { status, data, reload } = useLoad(load, customerId ?? "");
+  return { status, target: data, reload };
 }
 
 const liveCounts = async () => (await rpc(browserSupabase().rpc("admin_moderation_counts", {}))) as Loaded<YearCounts>;
@@ -158,9 +163,9 @@ async function demoCounts(): Promise<{ status: LoadStatus; data: YearCounts }> {
 }
 
 /** This year's figures (the transparency count). */
-export function useYearCounts(enabled = true): { status: LoadStatus; counts: YearCounts | null } {
-  const { status, data } = useLoad(enabled ? (supabaseEnabled ? liveCounts : demoCounts) : null, "year");
-  return { status, counts: data };
+export function useYearCounts(enabled = true): { status: LoadStatus; counts: YearCounts | null; reload: () => void } {
+  const { status, data, reload } = useLoad(enabled ? (supabaseEnabled ? liveCounts : demoCounts) : null, "year");
+  return { status, counts: data, reload };
 }
 
 // ── Writing ─────────────────────────────────────────────────────────────────────────────────────

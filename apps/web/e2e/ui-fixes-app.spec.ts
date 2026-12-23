@@ -163,7 +163,7 @@ test.describe("team area fixes", () => {
 
   /** Opens Nizar's page as a draft and a block of it in the edit sheet. */
   async function editNizarBlock(page: Page) {
-    await page.getByRole("navigation", { name: "Team area" }).locator("visible=true").getByRole("link", { name: "Creators" }).click();
+    await page.getByRole("navigation", { name: "Team area" }).locator("visible=true").getByRole("link", { name: "Prepared pages" }).click();
     await page.getByRole("link", { name: /Nizar/ }).click();
     await page.getByRole("button", { name: "Edit" }).click();
     await expect(page.getByRole("tab", { name: "Page" })).toBeVisible();

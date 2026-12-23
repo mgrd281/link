@@ -57,6 +57,7 @@ export function TemplatesScreen({
   people: GalleryItem[];
 }) {
   const t = useTranslations("admin.templates");
+  const tNav = useTranslations("admin.nav");
   const tGallery = useTranslations("examples");
   const [filter, setFilter] = useState<Filter>("designs");
   const label = (item: GalleryItem) =>
@@ -68,6 +69,7 @@ export function TemplatesScreen({
       title={t("title")}
       lead={t("lead", { designs: designs.length, pages: examples.length + people.length })}
       wide
+      back={{ href: "/admin/creators", label: tNav("creators") }}
     >
       <div className="grid grid-cols-1 gap-6">
         <Segmented<Filter>

@@ -8,7 +8,7 @@ import { THEME_STORAGE_KEY } from "@/lib/theme-script";
 import { touchSegmented } from "@/lib/touch";
 
 /** Light, dark, or "system": nothing chosen, so the page follows the device ("Automatic"). */
-type Choice = "light" | "dark" | "system";
+export type ThemeChoice = "light" | "dark" | "system";
 const EVENT = "ly-theme-change";
 
 /**
@@ -16,7 +16,7 @@ const EVENT = "ly-theme-change";
  * one there before the first paint and follows it afterwards (lib/theme-script.ts), and where the browser stores
  * nothing (blocked, full) the attribute is the only place that knows.
  */
-function readChoice(): Choice {
+function readChoice(): ThemeChoice {
   const worn = document.documentElement.dataset.theme;
   return worn === "light" || worn === "dark" ? worn : "system";
 }
@@ -31,7 +31,7 @@ function subscribe(onChange: () => void) {
   };
 }
 
-function apply(choice: Choice) {
+function apply(choice: ThemeChoice) {
   // The browser's bars follow `data-theme` by themselves (the observer in lib/theme-script.ts).
   if (choice === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = choice;
@@ -44,11 +44,17 @@ function apply(choice: Choice) {
   window.dispatchEvent(new Event(EVENT));
 }
 
-const CHOICES = [
+/** The three choices in their order, each with its icon. */
+export const THEME_CHOICES = [
   { value: "light", icon: themeLightIcon },
   { value: "dark", icon: themeDarkIcon },
   { value: "system", icon: themeAutoIcon },
 ] as const;
+
+/** What is chosen, and how to choose: the one place that writes the theme, for this switch and for a menu that offers it. */
+export function useThemeChoice(): [ThemeChoice, (choice: ThemeChoice) => void] {
+  return [useSyncExternalStore(subscribe, readChoice, () => "system" as const), apply];
+}
 
 /**
  * Light, dark or Automatic, the same three choices everywhere (ADR 0127, D2.5): until somebody picks one, Automatic is
@@ -69,16 +75,16 @@ export function ThemeSwitch({
   className?: string;
 }) {
   const t = useTranslations("common.theme");
-  const choice = useSyncExternalStore(subscribe, readChoice, () => "system" as const);
+  const [choice, choose] = useThemeChoice();
   return (
-    <Segmented<Choice>
+    <Segmented<ThemeChoice>
       size={size}
       label={label ?? t("label")}
       value={choice}
-      onValueChange={apply}
+      onValueChange={choose}
       // The bare icons are 44 px targets on a touch screen (they were 34 × 36).
       className={words ? className : cn(touchSegmented, className)}
-      options={CHOICES.map(({ value, icon }) => ({ value, icon, label: t(value), iconOnly: !words }))}
+      options={THEME_CHOICES.map(({ value, icon }) => ({ value, icon, label: t(value), iconOnly: !words }))}
     />
   );
 }

@@ -6,36 +6,40 @@ import {
   Card,
   cn,
   ConfirmDialog,
+  DataList,
   Icon,
   icons,
   keyIcon,
   KpiTile,
   riskIcon,
-  Segmented,
   TextField,
   toast,
   unprotectIcon,
 } from "@linkyo/ui";
-import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { LoginEvent } from "@/features/account/types";
 import { Screen } from "@/features/app/screen";
 import { Link } from "@/i18n/navigation";
-import { touchSegmented } from "@/lib/touch";
 
 import { useConsoleActions } from "./actions";
 import { bdi, isolate, ltr } from "./bidi";
 import { useCustomers } from "./customers/data";
+import { CustomersGate, KpiSkeleton } from "./customers/gate";
 import { daysAgo, riskFlags, type Customer, type RiskFlag } from "./customers/model";
 import { BlockButton, DemoNote, DeviceGlyph, DeviceLabel, RiskBadges } from "./customers/ui";
+import { FilterSegments } from "./filter-segments";
 import { count, country, dateTime, PAGE_SIZE, timeAgo } from "./format";
+import { HiddenScreen } from "./hidden-screen";
 import { STEP_UP_CANCELLED } from "./mfa/step-up";
 import { useAdmin } from "./session";
+import { oneOf, pageNumber, useUrlState } from "./url-state";
 
-type Pane = "all" | "failed" | "risky" | "blocked";
-const PANES: readonly Pane[] = ["all", "failed", "risky", "blocked"];
+const PANES = ["all", "failed", "risky", "blocked"] as const;
+/** `/admin/security?filter=risky&page=2`. */
+const FIELDS = { filter: oneOf(PANES, "all"), page: pageNumber };
+const TILES = "grid grid-cols-2 gap-3 lg:grid-cols-4";
 interface Row {
   login: LoginEvent;
   customer: Customer;
@@ -159,36 +163,50 @@ function LogRow({ row, now, canBlock, onBlock }: { row: Row; now: number; canBlo
 /** Every sign-in to every account: where, with what, and whether it looks wrong. Block an address in one tap. */
 export function SecurityScreen() {
   const t = useTranslations("admin.security");
+  const { can } = useAdmin();
+  return can("security.view") ? <SignIns /> : <HiddenScreen title={t("title")} />;
+}
+
+function SignIns() {
+  const t = useTranslations("admin.security");
   const tc = useTranslations("admin.customers");
   const locale = useLocale();
-  const params = useSearchParams();
   const { can } = useAdmin();
   const actions = useConsoleActions();
   const tCustomer = useTranslations("admin.customer");
-  const { customers, now, ready, blockedIps } = useCustomers();
-  const [pane, setPane] = useState<Pane>(PANES.find((value) => value === params.get("filter")) ?? "all");
-  const [page, setPage] = useState(0);
+  const { customers, now, ready, failed, blockedIps } = useCustomers();
+  const [{ filter: pane, page }, set] = useUrlState(FIELDS);
   const [ip, setIp] = useState("");
   const [reason, setReason] = useState("");
   const [ipError, setIpError] = useState<string | undefined>();
   const [pending, setPending] = useState<string | null>(null);
   const blocked = useMemo(() => new Set(blockedIps.map((entry) => entry.ip)), [blockedIps]);
   const log = useRef<HTMLElement>(null);
+  /** Set by the KPI tile until the pane it asked for is on screen: the address changes a moment later (url-state.ts). */
+  const pendingFocus = useRef(false);
   /**
    * The blocked addresses from the KPI tile on the first screen: on a phone the pane's segment can sit
    * past the edge of the sideways strip. Opens the pane, brings it into view and puts focus on its
    * segment, so a keyboard continues there.
    */
+  const toChosen = useCallback(() => {
+    pendingFocus.current = false;
+    const section = log.current;
+    if (!section) return;
+    section.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    section.querySelector<HTMLElement>("[role=radio][aria-checked=true]")?.focus({ preventScroll: true });
+  }, []);
   const showBlocked = () => {
-    setPane("blocked");
-    setPage(0);
-    requestAnimationFrame(() => {
-      const section = log.current;
-      if (!section) return;
-      section.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-      section.querySelector<HTMLElement>("[role=radio][aria-checked=true]")?.focus({ preventScroll: true });
-    });
+    if (pane === "blocked") {
+      toChosen();
+      return;
+    }
+    pendingFocus.current = true;
+    set({ filter: "blocked", page: 0 });
   };
+  useEffect(() => {
+    if (pendingFocus.current && pane === "blocked") toChosen();
+  }, [pane, toChosen]);
 
   const rows = useMemo<Row[]>(
     () =>
@@ -220,172 +238,179 @@ export function SecurityScreen() {
 
   return (
     <Screen title={t("title")} lead={t("lead")} wide>
-      {ready ? (
-        <>
-          <dl data-kpis className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <KpiTile label={t("kpi.signIns")} value={count(day.filter((row) => row.login.result === "success").length, locale)} footer={t("kpi.last24", { hours: 24 })} />
-            <KpiTile
-              label={t("kpi.failed")}
-              value={count(failedDay, locale)}
-              // A burst of failures is said in words, not only by the tile's colour.
-              footer={burst ? <span className="font-semibold text-danger-strong">{t("kpi.burst")}</span> : t("kpi.last24", { hours: 24 })}
-            />
-            <KpiTile label={t("kpi.newDevices")} value={count(newDevices, locale)} footer={t("kpi.last7", { days: 7 })} />
-            <KpiTile
-              label={t("kpi.blocked")}
-              value={count(blockedIps.length, locale)}
-              // The way to the blocked addresses, in the footer's one line (the page stays within its height
-              // budget); at least 24 px tall, the WCAG target size, and 44 px to a finger.
-              footer={
-                <button
-                  type="button"
-                  data-show-blocked
-                  onClick={showBlocked}
-                  className="relative -ms-1 inline-flex min-h-6 items-center gap-1 rounded-xs px-1 font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring before:absolute before:inset-x-0 before:-inset-y-3 pointer-fine:before:hidden"
-                >
-                  {t("kpi.manageBlocked")}
-                  <Icon icon={icons.next} size="sm" />
-                </button>
-              }
-            />
-          </dl>
+      <CustomersGate
+        ready={ready}
+        failed={failed}
+        skeleton={
+          <>
+            <KpiSkeleton labels={[t("kpi.signIns"), t("kpi.failed"), t("kpi.newDevices"), t("kpi.blocked")]} className={TILES} />
+            <DataList label={t.markup("logTitle", { bdi: isolate })} items={[]} loading loadingRows={5} />
+          </>
+        }
+      >
+        {() => (
+          <>
+            <dl data-kpis className={TILES}>
+              <KpiTile label={t("kpi.signIns")} value={count(day.filter((row) => row.login.result === "success").length, locale)} footer={t("kpi.last24", { hours: 24 })} />
+              <KpiTile
+                label={t("kpi.failed")}
+                value={count(failedDay, locale)}
+                // A burst of failures is said in words, not only by the tile's colour.
+                footer={burst ? <span className="font-semibold text-danger-strong">{t("kpi.burst")}</span> : t("kpi.last24", { hours: 24 })}
+              />
+              <KpiTile label={t("kpi.newDevices")} value={count(newDevices, locale)} footer={t("kpi.last7", { days: 7 })} />
+              <KpiTile
+                label={t("kpi.blocked")}
+                value={count(blockedIps.length, locale)}
+                // The way to the blocked addresses, in the footer's one line (the page stays within its height
+                // budget); at least 24 px tall, the WCAG target size, and 44 px to a finger.
+                footer={
+                  <button
+                    type="button"
+                    data-show-blocked
+                    onClick={showBlocked}
+                    className="relative -ms-1 inline-flex min-h-6 items-center gap-1 rounded-xs px-1 font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring before:absolute before:inset-x-0 before:-inset-y-3 pointer-fine:before:hidden"
+                  >
+                    {t("kpi.manageBlocked")}
+                    <Icon icon={icons.next} size="sm" />
+                  </button>
+                }
+              />
+            </dl>
 
-          <section ref={log} aria-labelledby="log-title" className="grid scroll-mt-16 grid-cols-1 gap-4">
-            <h2 id="log-title" className="sr-only">
-              {t.markup("logTitle", { bdi: isolate })}
-            </h2>
-            {/* Four panes, one line; the blocked addresses are a pane of their own (A-11). */}
-            <Segmented
-              label={t("filter")}
-              value={pane}
-              onValueChange={(next) => {
-                setPane(next);
-                setPage(0);
-              }}
-              className={cn("justify-self-start", touchSegmented)}
-              formatCount={(value) => count(value, locale)}
-              options={PANES.map((value) => ({ value, label: t(`filters.${value}`), count: value === "blocked" ? blockedIps.length : lists[value].length }))}
-            />
+            <section ref={log} aria-labelledby="log-title" className="grid scroll-mt-16 grid-cols-1 gap-4">
+              <h2 id="log-title" className="sr-only">
+                {t.markup("logTitle", { bdi: isolate })}
+              </h2>
+              {/* Four panes, one line; the blocked addresses are a pane of their own (A-11). */}
+              <FilterSegments
+                label={t("filter")}
+                value={pane}
+                onValueChange={(next) => set({ filter: next, page: 0 })}
+                formatCount={(value) => count(value, locale)}
+                options={PANES.map((value) => ({ value, label: t(`filters.${value}`), count: value === "blocked" ? blockedIps.length : lists[value].length }))}
+              />
 
-            {pane === "blocked" ? (
-              <div className="grid grid-cols-1 gap-4">
-                {can("security.manage") ? (
-                  <Card asChild size="sm" className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
-                    <form
-                      aria-label={t("blockTitle")}
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        const address = ip.trim();
-                        if (!IP.test(address)) {
-                          setIpError(t.markup("ipInvalid", { bdi: isolate }));
-                          return;
-                        }
-                        setIpError(undefined);
-                        block(address, reason.trim() || t("manual"));
-                        setIp("");
-                        setReason("");
-                      }}
-                    >
-                      <TextField label={t.markup("ipLabel", { bdi: isolate })} value={ip} onChange={(event) => setIp(event.target.value)} error={ipError} ltr placeholder="203.0.113.7" />
-                      <TextField label={t("reasonLabel")} value={reason} onChange={(event) => setReason(event.target.value)} />
-                      <Button type="submit" variant="primary" icon={icons.block}>
-                        {t("block")}
-                      </Button>
-                    </form>
-                  </Card>
-                ) : null}
-                {blockedIps.length === 0 ? (
-                  <Card as="p" tone="empty" size="none" className="p-6 text-center text-small text-fg-secondary">{t("noBlocked")}</Card>
-                ) : (
-                  <Card as="ul" size="none" aria-label={t("blockedTitle")} className="grid divide-y divide-line">
-                    {blockedIps.map((entry) => (
-                      <li key={entry.ip} className="flex items-center gap-3 px-4 py-3">
-                        <Icon icon={riskIcon} size="sm" className="shrink-0 text-danger-strong" />
-                        <span className="grid min-w-0 flex-1">
-                          <span dir="ltr" className="truncate text-start font-mono text-small">
-                            {entry.ip}
-                          </span>
-                          <span className="truncate text-caption text-fg-tertiary">
-                            {entry.reason} · {timeAgo(entry.at, now, locale)}
-                          </span>
-                        </span>
-                        {can("security.manage") ? (
-                          <Button
-                            size="sm"
-                            icon={unprotectIcon}
-                            onClick={() => {
-                              void actions.unblockIp(entry.ip).then((done) => {
-                                if (done === STEP_UP_CANCELLED) return;
-                                toast(done ? { title: t("unblockedToast", { ip: entry.ip }), tone: "success" } : { title: tCustomer("toast.failed"), tone: "danger" });
-                              });
-                            }}
-                          >
-                            {t("unblock")}
-                          </Button>
-                        ) : null}
-                      </li>
-                    ))}
-                  </Card>
-                )}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3">
-                {/* From xl one grid: the header and every row are subgrids of it, so the columns fit the values of the page. */}
-                <Card size="none" className={cn("overflow-hidden xl:grid xl:gap-x-3", COLUMNS)}>
-                  {/* The column names on wide screens; on a phone every value says what it is by its place and glyph. */}
-                  <div aria-hidden className="hidden border-b border-line bg-canvas-muted py-2 text-caption text-fg-secondary xl:col-span-full xl:grid xl:grid-cols-subgrid xl:gap-x-3">
-                    <span className="ps-4">{t("columns.customer")}</span>
-                    <span>{t("columns.result")}</span>
-                    <span>{t("columns.when")}</span>
-                    <span>{t.markup("columns.ip", { bdi: isolate })}</span>
-                    <span>{t("columns.place")}</span>
-                    <span>{t("columns.device")}</span>
-                    <span>{t("columns.flags")}</span>
-                    <span className="pe-4" />
-                  </div>
-                  {shown.length === 0 ? (
-                    <p className="px-4 py-8 text-center text-small text-fg-secondary xl:col-span-full">{t("empty")}</p>
+              {pane === "blocked" ? (
+                <div className="grid grid-cols-1 gap-4">
+                  {can("security.manage") ? (
+                    <Card asChild size="sm" className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+                      <form
+                        aria-label={t("blockTitle")}
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          const address = ip.trim();
+                          if (!IP.test(address)) {
+                            setIpError(t.markup("ipInvalid", { bdi: isolate }));
+                            return;
+                          }
+                          setIpError(undefined);
+                          block(address, reason.trim() || t("manual"));
+                          setIp("");
+                          setReason("");
+                        }}
+                      >
+                        <TextField label={t.markup("ipLabel", { bdi: isolate })} value={ip} onChange={(event) => setIp(event.target.value)} error={ipError} ltr placeholder="203.0.113.7" />
+                        <TextField label={t("reasonLabel")} value={reason} onChange={(event) => setReason(event.target.value)} />
+                        <Button type="submit" variant="primary" icon={icons.block}>
+                          {t("block")}
+                        </Button>
+                      </form>
+                    </Card>
+                  ) : null}
+                  {blockedIps.length === 0 ? (
+                    <Card as="p" tone="empty" size="none" className="p-6 text-center text-small text-fg-secondary">{t("noBlocked")}</Card>
                   ) : (
-                    <ul data-sign-ins aria-label={t.markup("logTitle", { bdi: isolate })} className="divide-y divide-line xl:col-span-full xl:grid xl:grid-cols-subgrid xl:gap-x-3">
-                      {shown.map((row) => (
-                        <LogRow key={row.login.id} row={row} now={now} canBlock={can("security.manage") && Boolean(row.login.ip) && !blocked.has(row.login.ip)} onBlock={setPending} />
+                    <Card as="ul" size="none" aria-label={t("blockedTitle")} className="grid divide-y divide-line">
+                      {blockedIps.map((entry) => (
+                        <li key={entry.ip} className="flex items-center gap-3 px-4 py-3">
+                          <Icon icon={riskIcon} size="sm" className="shrink-0 text-danger-strong" />
+                          <span className="grid min-w-0 flex-1">
+                            <span dir="ltr" className="truncate text-start font-mono text-small">
+                              {entry.ip}
+                            </span>
+                            <span className="truncate text-caption text-fg-tertiary">
+                              {entry.reason} · {timeAgo(entry.at, now, locale)}
+                            </span>
+                          </span>
+                          {can("security.manage") ? (
+                            <Button
+                              size="sm"
+                              icon={unprotectIcon}
+                              onClick={() => {
+                                void actions.unblockIp(entry.ip).then((done) => {
+                                  if (done === STEP_UP_CANCELLED) return;
+                                  toast(done ? { title: t("unblockedToast", { ip: entry.ip }), tone: "success" } : { title: tCustomer("toast.failed"), tone: "danger" });
+                                });
+                              }}
+                            >
+                              {t("unblock")}
+                            </Button>
+                          ) : null}
+                        </li>
                       ))}
-                    </ul>
+                    </Card>
                   )}
-                </Card>
-                <nav aria-label={t("pagination")} className="flex items-center justify-between gap-3">
-                  <Button icon={icons.previous} disabled={current === 0} onClick={() => setPage(current - 1)}>
-                    {tc("previous")}
-                  </Button>
-                  <span className="text-small text-fg-secondary tabular-nums">{t.rich("pageRange", { from: list.length ? current * PAGE_SIZE + 1 : 0, to: current * PAGE_SIZE + shown.length, total: list.length, bdi: ltr })}</span>
-                  <Button disabled={current >= pages - 1} onClick={() => setPage(current + 1)} trailing={<Icon icon={icons.next} size="sm" />}>
-                    {tc("next")}
-                  </Button>
-                </nav>
-              </div>
-            )}
-          </section>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3">
+                  {/* From xl one grid: the header and every row are subgrids of it, so the columns fit the values of the page. */}
+                  <Card size="none" className={cn("overflow-hidden xl:grid xl:gap-x-3", COLUMNS)}>
+                    {/* The column names on wide screens; on a phone every value says what it is by its place and glyph. */}
+                    <div aria-hidden className="hidden border-b border-line bg-canvas-muted py-2 text-caption text-fg-secondary xl:col-span-full xl:grid xl:grid-cols-subgrid xl:gap-x-3">
+                      <span className="ps-4">{t("columns.customer")}</span>
+                      <span>{t("columns.result")}</span>
+                      <span>{t("columns.when")}</span>
+                      <span>{t.markup("columns.ip", { bdi: isolate })}</span>
+                      <span>{t("columns.place")}</span>
+                      <span>{t("columns.device")}</span>
+                      <span>{t("columns.flags")}</span>
+                      <span className="pe-4" />
+                    </div>
+                    {shown.length === 0 ? (
+                      <p className="px-4 py-8 text-center text-small text-fg-secondary xl:col-span-full">{t("empty")}</p>
+                    ) : (
+                      <ul data-sign-ins aria-label={t.markup("logTitle", { bdi: isolate })} className="divide-y divide-line xl:col-span-full xl:grid xl:grid-cols-subgrid xl:gap-x-3">
+                        {shown.map((row) => (
+                          <LogRow key={row.login.id} row={row} now={now} canBlock={can("security.manage") && Boolean(row.login.ip) && !blocked.has(row.login.ip)} onBlock={setPending} />
+                        ))}
+                      </ul>
+                    )}
+                  </Card>
+                  <nav aria-label={t("pagination")} className="flex items-center justify-between gap-3">
+                    <Button icon={icons.previous} disabled={current === 0} onClick={() => set({ page: current - 1 })}>
+                      {tc("previous")}
+                    </Button>
+                    <span className="text-small text-fg-secondary tabular-nums">{t.rich("pageRange", { from: list.length ? current * PAGE_SIZE + 1 : 0, to: current * PAGE_SIZE + shown.length, total: list.length, bdi: ltr })}</span>
+                    <Button disabled={current >= pages - 1} onClick={() => set({ page: current + 1 })} trailing={<Icon icon={icons.next} size="sm" />}>
+                      {tc("next")}
+                    </Button>
+                  </nav>
+                </div>
+              )}
+            </section>
 
-          <PrivacyNote />
-          <DemoNote />
-          {pending ? (
-            <ConfirmDialog
-              open
-              onOpenChange={(open) => {
-                if (!open) setPending(null);
-              }}
-              title={t("confirmTitle", { ip: pending })}
-              description={t("confirmBody")}
-              confirmLabel={t("block")}
-              cancelLabel={t("keep")}
-              onConfirm={() => {
-                block(pending, t("fromLog"));
-                setPending(null);
-              }}
-            />
-          ) : null}
-        </>
-      ) : null}
+            <PrivacyNote />
+            <DemoNote />
+            {pending ? (
+              <ConfirmDialog
+                open
+                onOpenChange={(open) => {
+                  if (!open) setPending(null);
+                }}
+                title={t("confirmTitle", { ip: pending })}
+                description={t("confirmBody")}
+                confirmLabel={t("block")}
+                cancelLabel={t("keep")}
+                onConfirm={() => {
+                  block(pending, t("fromLog"));
+                  setPending(null);
+                }}
+              />
+            ) : null}
+          </>
+        )}
+      </CustomersGate>
     </Screen>
   );
 }
