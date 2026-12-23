@@ -81,6 +81,9 @@ export const SITE_EXCLUDES: readonly `!${string}`[] = [
   // (editor-screen's BlockRow); the playground's events blocks never name an artist.
   "!app.editor.feedBadge",
   "!app.editor.feedProblem",
+  // The gallery's design filter and the design's name in its preview: the server page hands these words to the gallery
+  // as props (templates/page.tsx), as it does the word "Terminbuchung".
+  "!examples.design",
 ];
 
 /**

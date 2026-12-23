@@ -5307,7 +5307,7 @@
     "more": "عن هذه المعاينة",
     "dockTitle": "صفحتك؟",
     "dockCta": "هذه صفحتي",
-    "sampleTitle": "صفحة مثال لـ{kind} · Linkyo",
+    "sampleTitle": "{name} · صفحة مثال لـ{kind} · Linkyo",
     "sampleBadge": "مثال · {kind}",
     "sampleNote": "{name} شخصية خيالية، والروابط والمواعيد أمثلة. هكذا يمكن أن تبدو صفحتك كـ{kind}، جاهزة خلال دقائق.",
     "sampleDockTitle": "صفحتك الخاصة؟",
@@ -7173,6 +7173,11 @@
       "careers": "مهن ووظائف",
       "people": "مشاهير",
       "portfolio": "معرض الأعمال"
+    },
+    "design": {
+      "filter": "التصفية حسب التصميم",
+      "all": "كل التصاميم",
+      "name": "التصميم:"
     },
     "languages": {
       "de": "الألمانية",

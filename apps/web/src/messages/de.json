@@ -5307,7 +5307,7 @@
     "more": "Mehr zur Vorschau",
     "dockTitle": "Deine Seite?",
     "dockCta": "Sichern",
-    "sampleTitle": "Beispielseite für {kind} · Linkyo",
+    "sampleTitle": "{name} · Beispielseite für {kind} · Linkyo",
     "sampleBadge": "Beispiel · {kind}",
     "sampleNote": "{name} ist erfunden, Links und Termine sind Beispiele. So kann deine Seite als {kind} aussehen – fertig in wenigen Minuten.",
     "sampleDockTitle": "Deine eigene Seite?",
@@ -7173,6 +7173,11 @@
       "careers": "Beruf & Karriere",
       "people": "Prominente",
       "portfolio": "Portfolio"
+    },
+    "design": {
+      "filter": "Nach Design filtern",
+      "all": "Alle Designs",
+      "name": "Design:"
     },
     "languages": {
       "de": "Deutsch",

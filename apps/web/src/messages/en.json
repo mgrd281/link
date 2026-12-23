@@ -5307,7 +5307,7 @@
     "more": "About this preview",
     "dockTitle": "Your page?",
     "dockCta": "Claim it",
-    "sampleTitle": "Example page for {kind} · Linkyo",
+    "sampleTitle": "{name} · Example page for {kind} · Linkyo",
     "sampleBadge": "Example · {kind}",
     "sampleNote": "{name} is fictional; links and dates are examples. This is what your page as a {kind} can look like, ready in minutes.",
     "sampleDockTitle": "Your own page?",
@@ -7173,6 +7173,11 @@
       "careers": "Careers",
       "people": "Famous people",
       "portfolio": "Portfolio"
+    },
+    "design": {
+      "filter": "Filter by design",
+      "all": "All designs",
+      "name": "Design:"
     },
     "languages": {
       "de": "German",

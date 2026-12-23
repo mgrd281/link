@@ -82,7 +82,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const images = [creatorCardImage(`/${locale}/p/${slug}/opengraph-image`, profile)];
   return {
     title: {
-      absolute: own ?? (sample ? t("sampleTitle", { kind: label }) : found.preview.concept ? t("conceptTitle", { name }) : t("title", { name })),
+      absolute: own ?? (sample ? t("sampleTitle", { name, kind: label }) : found.preview.concept ? t("conceptTitle", { name }) : t("title", { name })),
     },
     ...said,
     openGraph: { title: ogTitle, ...said, type: "profile", siteName: "Linkyo", locale: OG_LOCALES[locale] ?? "en_US", images },
