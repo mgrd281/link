@@ -30,6 +30,13 @@ tester.run("no-hand-built-card", noHandBuiltCard, {
     `const a = <div className="rounded-creator-card border border-creator-line bg-creator-surface p-4" />;`,
     // Only at some widths: the frame around a phone preview from 1024 px on.
     `const a = <div className="lg:rounded-xl lg:border lg:border-line lg:bg-surface" />;`,
+    // A picture's frame on the quiet fill has no padding.
+    `const a = <div className="overflow-hidden rounded-lg border border-line bg-canvas-muted" />;`,
+    // Names nobody in this file wrote down, and a constant with half a card.
+    `import { CARD } from "./look"; const a = <div className={CARD} />;`,
+    `const FRAME = "rounded-lg border border-line"; const a = <div className={cn(FRAME, "p-4")} />;`,
+    `let look = "rounded-lg border border-line bg-surface"; look = "p-4"; const a = <div className={look} />;`,
+    `const LOOP = LOOP + "rounded-lg"; const a = <div className={LOOP} />;`,
   ],
   invalid: [
     { code: `const a = <div className="grid gap-3 rounded-lg border border-line bg-surface p-4" />;`, errors: card("surface") },
@@ -39,6 +46,16 @@ tester.run("no-hand-built-card", noHandBuiltCard, {
     { code: "const a = <ul className={`rounded-lg border border-line-strong bg-surface ${x}`} />;", errors: card("surface", ' as="ul"') },
     { code: `const a = <article className={cn("mk-panel rounded-xl", dark ? "bg-ink" : "bg-canvas-muted", "p-6")} />;`, errors: card("muted", ' as="article"') },
     { code: `const a = <div className="rounded-xl border border-dashed border-line-strong p-8" />;`, errors: card("empty") },
+    // A frame around the quiet fill is a card as well (the page draft on the sign-up page had one).
+    { code: `const a = <figure className="flex rounded-xl border border-line bg-canvas-muted p-3" />;`, errors: card("muted", ' as="figure"') },
+    // Ways around the class list: joined strings, a constant of the file, a template's own expressions, a class map.
+    { code: `const a = <div className={"rounded-lg border border-line " + "bg-surface p-4"} />;`, errors: card("surface") },
+    { code: `const CARD = "rounded-lg border border-line bg-surface p-4"; const a = <div className={CARD} />;`, errors: card("surface") },
+    { code: `const FRAME = "rounded-lg border border-line" as const; const a = <div className={cn(FRAME, "bg-surface p-4")} />;`, errors: card("surface") },
+    { code: "const a = <div className={`rounded-lg border ${open ? \"border-line-strong\" : \"border-line\"} bg-surface p-4`} />;", errors: card("surface") },
+    { code: `const a = <div className={cn({ "rounded-lg border border-line bg-surface": true })} />;`, errors: card("surface") },
+    // Elements that can be a card too; the kit's Card takes them as its child.
+    ...["nav", "main", "fieldset", "span", "table", "blockquote"].map((name) => ({ code: `const a = <${name} className="rounded-lg border border-line bg-surface p-4" />;`, errors: card("surface", " asChild") })),
   ],
 });
 
@@ -48,12 +65,22 @@ tester.run("icons-from-kit", iconsFromKit, {
     `import type { LucideIcon } from "lucide-react";`,
     `import { type LucideIcon } from "lucide-react";`,
     { code: `import { Music, Video } from "lucide-react";`, filename: "/repo/apps/web/src/features/app/kind-icons.ts" },
+    { code: `export { Music, Video } from "lucide-react";`, filename: "/repo/apps/web/src/features/app/kind-icons.ts" },
+    `export type { LucideIcon } from "lucide-react";`,
+    `export { type LucideIcon } from "lucide-react";`,
+    `export { icons } from "@linkyo/ui"; export * from "./list"; const a = await import("./screen");`,
   ],
   invalid: [
     { code: `import { Trash2 } from "lucide-react";`, errors: [{ messageId: "direct", data: { name: "Trash2" } }] },
     { code: `import { Trash2 as Bin, type LucideIcon, Plus } from "lucide-react";`, errors: 2 },
     { code: `import * as Lucide from "lucide-react";`, errors: 1 },
     { code: `import { Music } from "lucide-react";`, filename: "/repo/apps/web/src/features/app/icons.ts", errors: 1 },
+    // Passed on, one glyph's own file, and fetched later.
+    { code: `export { Trash2 } from "lucide-react";`, errors: [{ messageId: "direct", data: { name: "Trash2" } }] },
+    { code: `export * from "lucide-react";`, errors: [{ messageId: "direct", data: { name: "the glyphs" } }] },
+    { code: `import Trash2 from "lucide-react/dist/esm/icons/trash-2";`, errors: [{ messageId: "direct", data: { name: "the glyphs" } }] },
+    { code: `import { DynamicIcon } from "lucide-react/dynamic";`, errors: [{ messageId: "direct", data: { name: "DynamicIcon" } }] },
+    { code: `const glyphs = await import("lucide-react");`, errors: [{ messageId: "direct", data: { name: "the glyphs" } }] },
   ],
 });
 

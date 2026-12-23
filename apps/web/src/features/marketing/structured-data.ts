@@ -72,12 +72,15 @@ function softwareApplication(input: Omit<StructuredDataInput, "faq">): Record<st
   };
 }
 
+/** Without the word joiner that keeps "E-Mail" on one line on the page (U+2060). */
+const words = (text: string) => text.replaceAll("\u2060", "");
+
 /** Questions as the page shows them, word for word. */
 const faqPage = (locale: string, faq: readonly QuestionAndAnswer[]): Record<string, unknown> => ({
   "@context": CONTEXT,
   "@type": "FAQPage",
   inLanguage: locale,
-  mainEntity: faq.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
+  mainEntity: faq.map(({ q, a }) => ({ "@type": "Question", name: words(q), acceptedAnswer: { "@type": "Answer", text: words(a) } })),
 });
 
 /** Who runs the site: named by the other blocks (`publisher`), so it stands beside them on both pages. */

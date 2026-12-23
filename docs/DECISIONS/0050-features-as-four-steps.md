@@ -1,5 +1,8 @@
 # 0050 — The lower homepage: four steps to try, then the offer, the questions, the last word
 
+**Amended (2026-12-23)** by [0132](0132-prices-and-promises.md): the lower home page has one honest plan card while nothing can be bought,
+five questions, and a footer with the language and the light/dark switch; the comparison is on `/preise`.
+
 **Context.** The founder pointed at "Eine Seite, die nach dir aussieht" on a phone and asked for everything from there
 down to be redone: very modern, the best phone experience, animation, buttons, layout, cleanliness and sequence, all
 10 of 10. What was there: four rows of the same pattern (a heading, a paragraph of four lines, a big tinted panel), the

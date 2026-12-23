@@ -71,7 +71,7 @@ export function MarketingFooter({ wide = false }: { /** The home page: its foote
           <Logo className="h-8" title="Linkyo" />
           <p className="max-w-prose text-small text-pretty text-fg-secondary">{t("tagline")}</p>
         </div>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 tight:grid-cols-1 lg:grid-cols-3">
           {groups(paymentsEnabled).map((group) => (
             <nav key={group.key} aria-label={t(group.key)} className="grid content-start gap-1">
               <p className={groupTitle}>{t(group.key)}</p>

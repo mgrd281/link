@@ -4,6 +4,8 @@ import { Button, Icon, icons, Logo } from "@linkyo/ui";
 import { useParams } from "next/navigation";
 import { useLocale } from "next-intl";
 
+import { useHeadScript } from "@/lib/use-head-script";
+
 /** The page's two lines in one language. */
 export interface KitNotFoundWords {
   title: string;
@@ -23,6 +25,8 @@ export interface KitNotFoundWords {
 export function KitNotFound({ words, fallback }: { words: Readonly<Record<string, KitNotFoundWords>>; fallback: string }) {
   const params = useParams<{ username?: string; locale?: string; slug?: string }>();
   const provided = useLocale();
+  // A prepared page's missing kit is drawn in the browser alone: Linkyo's page takes the visitor's look there too.
+  useHeadScript();
   const said = words[params.locale ?? provided] ?? words[fallback];
   const href = params.username ? `/${params.username}` : params.locale && params.slug ? `/${params.locale}/p/${params.slug}` : null;
   if (!said) return null;

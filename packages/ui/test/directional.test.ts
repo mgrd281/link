@@ -1,12 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-// eslint-disable-next-line no-restricted-imports -- looks the glyphs up by name; draws nothing
-import * as lucide from "lucide-react";
 import { describe, expect, it } from "vitest";
 
 import { DIRECTIONAL } from "../src/icons";
-import { LUCIDE_DIRECTIONAL } from "./directional";
+import { glyph, KNOWN, LUCIDE_DIRECTIONAL, NOT_MIRRORED, unsettled } from "./directional";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 const sources = ["packages/ui/src", "apps/web/src"].flatMap((folder) =>
@@ -14,7 +12,6 @@ const sources = ["packages/ui/src", "apps/web/src"].flatMap((folder) =>
     .filter((file) => /\.tsx?$/.test(file) && !/\.(test|spec)\./.test(file))
     .map((file) => path.join(folder, file)),
 );
-const glyph = (name: string) => (lucide as unknown as Record<string, lucide.LucideIcon | undefined>)[name];
 
 describe("DIRECTIONAL holds the directional glyphs the product draws", () => {
   it("knows every one that any file takes from lucide", () => {
@@ -22,10 +19,9 @@ describe("DIRECTIONAL holds the directional glyphs the product draws", () => {
     for (const file of sources) {
       for (const [, names = ""] of readFileSync(path.join(root, file), "utf8").matchAll(/(?:import|export) (?:type )?\{([^}]*)\} from "lucide-react"/g)) {
         for (const item of names.split(",")) {
-          const name = item.trim().split(/\s+as\s+/)[0]?.replace(/^Lucide|Icon$/g, "") ?? "";
-          if (!(LUCIDE_DIRECTIONAL as readonly string[]).includes(name)) continue;
-          const Glyph = glyph(name);
-          if (!Glyph || !DIRECTIONAL.has(Glyph)) missing.push(`${file}: ${name}`);
+          const name = item.trim().split(/\s+as\s+/)[0] ?? "";
+          const reason = unsettled(name);
+          if (reason) missing.push(`${file}: ${name} ${reason}`);
         }
       }
     }
@@ -33,7 +29,19 @@ describe("DIRECTIONAL holds the directional glyphs the product draws", () => {
   });
 
   it("holds nothing else", () => {
-    const known = new Set(LUCIDE_DIRECTIONAL.map(glyph));
-    for (const Glyph of DIRECTIONAL) expect(known.has(Glyph), Glyph.displayName).toBe(true);
+    for (const Glyph of DIRECTIONAL) expect(KNOWN.has(Glyph), Glyph.displayName).toBe(true);
+    for (const name of [...LUCIDE_DIRECTIONAL, ...NOT_MIRRORED]) expect(glyph(name), name).toBeDefined();
+  });
+
+  it("knows a glyph under each of its names", () => {
+    // lucide's second names of glyphs in the list that no screen draws: a new screen with one of them must fail.
+    for (const name of ["ListIndentIncrease", "ListIndentDecrease", "Indent", "Outdent", "AlignLeft", "AlignRight", "Text", "ArrowRightCircle", "ArrowLeftCircle", "ChevronRightCircle", "SquareArrowUpRightExit", "LucideReply", "ForwardIcon"])
+      expect(unsettled(name), name).toContain("missing in DIRECTIONAL");
+    // And of glyphs that are in the set: nothing to say.
+    for (const name of ["ArrowRight", "ArrowRightIcon", "LucideArrowRight", "SidebarOpen", "SkipBack", "Trash2", "Calendar", "LucideIcon"]) expect(unsettled(name), name).toBeNull();
+  });
+
+  it("asks about every glyph with a direction in its name that nobody has placed", () => {
+    for (const name of ["MoveUpRight", "ArrowRightFromLine", "ListTree", "ListStart", "ListEnd", "PanelLeftDashed", "MessageCircleReply", "PhoneForwarded", "SquareArrowRight"]) expect(unsettled(name), name).toContain("NOT_MIRRORED");
   });
 });

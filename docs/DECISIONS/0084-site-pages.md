@@ -3,6 +3,11 @@
 **Status.** Accepted (Stage 4, WP4.2, 2026-11-25). Amends [ADR 0038](0038-hero-two-lines.md) only in the
 promise's size from 1280 px; its two lines stay at every width (see 5).
 
+**Amended (2026-12-23).** The English and Arabic pages have addresses of their own (`/en/features`, `/ar/help`) and `/sicherheit`
+waits outside the search engines: [0129](0129-localized-slugs.md). §4: the comparison stands on `/preise`, a plan card shows only what
+exists today and what is planned stands on `/funktionen#geplant`; the one model stays: [0132](0132-prices-and-promises.md). `/kontakt`
+gets a form once its mail goes out: [0131](0131-contact-form.md).
+
 **Context.** The audit (plan §2) found the website without the pages a complete product site has (W-04: help,
 contact, features, about, changelog), without a security page (W-10), with a pricing section that left the page service
 as one quiet line and kept "(in Arbeit)" beside analytics that now run in production (W-06), with a sitemap of four

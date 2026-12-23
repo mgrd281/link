@@ -130,14 +130,14 @@ export async function PortfolioLanding({ locale }: { locale: string }) {
             </p>
             {/* Phones: two equal, full-width buttons, as in an app; wider screens: side by side. */}
             <div className="mk-rise grid w-full grid-cols-1 gap-3 sm:flex sm:w-auto sm:flex-wrap" style={order(4)}>
-              <Button asChild variant="primary" size="cta" className="group">
+              <Button asChild variant="primary" size="cta" className="group tight:control-wrap">
                 <Link href="/signup">
                   {t("hero.start")}
                   <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
                 </Link>
               </Button>
               {lead ? (
-                <Button asChild variant="tinted" size="cta">
+                <Button asChild variant="tinted" size="cta" className="tight:control-wrap">
                   <a href={pageHref(lead)}>
                     {/* One flex item: the button's gap would otherwise open around the <bdi>. */}
                     <span>{t.rich("hero.open", { name: nameOf(lead), bdi })}</span>

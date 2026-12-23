@@ -96,8 +96,9 @@ const TEXT_FIELDS: Partial<Record<StarterField, { multiline?: boolean; type?: "u
  * Welcome: five short steps from an empty account to a page worth sharing, with the page building
  * itself in the phone next to the form. It starts with what the page is for (TikTok, shop, writer …):
  * that picks a fitting template and the few questions that matter. Every step can be skipped.
- * Portfolio kinds (designer, photographer, developer, engineer, freelancer) get six: instead of links
- * they are asked for three pieces of work and one way to reach them, and end on a filled portfolio.
+ * Portfolio kinds (designer, photographer, developer, engineer, freelancer) get six: first of all
+ * they are asked for three pieces of work and one way to reach them, and end on a filled portfolio. Every
+ * kind can bring an old link page along (`ImportBox`): in the links step, or beside the way to be reached.
  */
 export function WelcomeScreen() {
   const t = useTranslations("app.welcome");
@@ -385,7 +386,8 @@ export function WelcomeScreen() {
             : { title: t("portfolio.doneTitle", { name }), lead: t.rich("portfolio.doneLead", { bdi }) }
           : shared(step);
 
-  // Shared by the links step and a portfolio's contact step.
+  // Shared by the links step and a portfolio's contact step: the old link page, and the two places its links land in.
+  const importBox = <ImportBox importer={importer} onPasteOnly={() => document.querySelector<HTMLElement>("#welcome-links textarea")?.focus()} />;
   const socialsFieldset = (
     <fieldset className="grid min-w-0 grid-cols-1 gap-3">
       <legend className="mb-3 text-body font-semibold">{t("socials")}</legend>
@@ -694,7 +696,7 @@ export function WelcomeScreen() {
 
           {step === "links" ? (
             <div className="grid grid-cols-1 gap-6">
-              <ImportBox importer={importer} onPasteOnly={() => document.querySelector<HTMLElement>("#welcome-links textarea")?.focus()} />
+              {importBox}
               {socialsFieldset}
               {extrasFieldset}
               {linksField}
@@ -734,6 +736,8 @@ export function WelcomeScreen() {
                 />
               </div>
               {extrasFieldset}
+              {/* Whoever brings a link page brings it here too: the website promises it for every kind of page. */}
+              {importBox}
               {socialsFieldset}
               {linksField}
             </div>

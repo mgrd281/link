@@ -76,7 +76,7 @@ export function HeaderPhoneAction({ signupLabel, after }: { signupLabel: string;
     <Link
       href="/app"
       data-header-dashboard
-      className="relative grid size-control-md place-items-center rounded-full transition-[scale] duration-micro before:absolute before:inset-0 focus-visible:focus-ring active:scale-pressed motion-reduce:transition-none pointer-coarse:before:-inset-0.5 md:hidden"
+      className="relative grid size-control-md place-items-center rounded-full transition-[scale] duration-micro before:absolute before:inset-0 focus-visible:focus-ring active:scale-pressed motion-reduce:transition-none pointer-coarse:before:-inset-0.5 tight:hidden md:hidden"
     >
       <Avatar name={account.name} src={account.avatar} size="sm" />
       <span className="sr-only">{t("dashboard")}</span>

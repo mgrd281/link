@@ -61,6 +61,7 @@ export async function HelpPage({ locale }: { locale: string }) {
       summary: plain(summary),
       // The questions after the paragraphs, so the search finds an article by them too.
       body: [...body.map(plain), ...questions.flatMap(({ q, a }) => [plainRef(q), plainRef(a)])],
+      words: t.has(`${base}.words`) ? t(`${base}.words`) : undefined,
       view: { title: rich(`${base}.title`), summary: rich(summary), body: body.map(rich), questions: questions.map(({ q, a }) => ({ id: q.key, q: richRef(q), a: richRef(a) })) },
       inApp: !BROWSER_ONLY.includes(article.slug),
       related: "related" in article ? { href: sitePath(locale, article.related), label: t(RELATED[article.related].label), inApp: RELATED[article.related].inApp } : undefined,
