@@ -181,6 +181,7 @@ describe("manual publishing's words (ADR 0098)", () => {
       "app.publishing.panel.title",
       "app.publishing.panel.body",
       "app.publishing.panel.preview",
+      "app.publishing.notice.title",
       "app.publishing.intro.title",
       "app.publishing.intro.dismiss",
       "app.publishing.sheet.added",

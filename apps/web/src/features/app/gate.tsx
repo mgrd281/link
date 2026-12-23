@@ -64,6 +64,8 @@ export function AppSplash() {
   const pathname = usePathname();
   const section = routeInfo(pathname).section;
   const panel = sectionPanelShown(section);
+  // Page, Arbeiten and Design have the live page beside them already on tablets (`Screen`'s preview="tablet").
+  const tablet = section === "page" || section === "design";
   const wide = section === "home" || section === "invite" || (section === "analytics" && !panel);
   // The screens that `grow` take the content width from laptops on (Screen), the forms stop at column-wide.
   const column = cn("mx-auto", wide ? "max-w-content" : cn("max-w-prose", isGrownPath(pathname) ? "lg:max-w-content" : "lg:max-w-column-wide"), panel && "lg:mx-0");
@@ -126,7 +128,7 @@ export function AppSplash() {
 
       <div aria-hidden className="min-w-0 flex-1">
         {/* Phones: the shell's bar (avatar at the start, the page at the end). */}
-        <div data-app-hide className="grid h-16 grid-cols-[1fr_auto_1fr] items-center pr-[max(var(--spacing-2),env(safe-area-inset-right))] pl-[max(var(--spacing-2),env(safe-area-inset-left))] lg:hidden">
+        <div data-app-hide className={cn("grid h-16 grid-cols-[1fr_auto_1fr] items-center pr-[max(var(--spacing-2),env(safe-area-inset-right))] pl-[max(var(--spacing-2),env(safe-area-inset-left))] lg:hidden", tablet && "md:not-short:over-preview-column")}>
           <span className="grid size-touch-target place-items-center">
             <Skeleton className="size-avatar-sm rounded-full" />
           </span>
@@ -152,7 +154,11 @@ export function AppSplash() {
 
       <div
         aria-hidden
-        className="sticky top-0 hidden h-dvh shrink-0 flex-col gap-3 border-s border-line px-4 pb-4 desk:flex desk:w-[calc(var(--container-preview-compact)+var(--spacing-8))] xl:w-[calc(var(--container-preview)+var(--spacing-8))]"
+        data-splash-aside
+        className={cn(
+          "sticky top-0 hidden h-dvh w-preview-column-compact shrink-0 flex-col gap-3 border-s border-line px-4 pb-4 desk:flex xl:w-preview-column",
+          tablet && "max-lg:between-bars md:not-short:flex",
+        )}
       >
         <div className="flex h-16 shrink-0 items-center">
           <Skeleton className="h-3 w-24" />

@@ -57,6 +57,7 @@ import { ProfileAvatar } from "./shell";
 import { headersOffPage, showsState } from "./shows";
 import { useSite } from "./site-context";
 import { useFlip } from "./use-flip";
+import { SIDE_PREVIEW_QUERY, useMediaQuery } from "./use-media-query";
 import { validatePage } from "./validate";
 import { AddWorkWays, PageViews } from "./work-screen";
 
@@ -128,6 +129,7 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
   const tNav = useTranslations("app.nav");
   const tDash = useTranslations("dashboard");
   const inShell = useShellChrome();
+  const beside = useMediaQuery(SIDE_PREVIEW_QUERY);
   const tPortfolio = useTranslations("app.portfolio");
   const tDesign = useTranslations("app.design.projects");
   const tWork = useTranslations("app.work");
@@ -241,7 +243,7 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
     <Screen
       title={title ?? t("title")}
       lead={lead}
-      preview
+      preview="tablet"
       grow
       actions={
         <>
@@ -251,9 +253,9 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
               <Link href="/app/build?mode=rebuild">{t("withAi")}</Link>
             </Button>
           ) : null}
-          {/* In the dashboard the page shows beside the list from the desk width, and phones have the
-              top bar's eye; the team area shows its own column from xl. */}
-          <PreviewButton className={inShell ? "hidden lg:inline-grid desk:hidden" : "xl:hidden"} />
+          {/* In the dashboard the page shows beside the list from tablets on, and phones have the top bar's eye:
+              only a low window from lg has neither. The team area shows its own column from xl. */}
+          {inShell && beside ? null : <PreviewButton className={inShell ? "hidden lg:inline-grid desk:hidden" : "xl:hidden"} />}
         </>
       }
     >

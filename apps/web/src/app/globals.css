@@ -103,6 +103,18 @@
     }
   }
 
+  /* Page, Arbeiten and Design have the live page beside them from md (tablets). Before the rule below, which wins from
+     desk and xl. Below lg only toasts keep clear of it: a sheet covers the whole width there, and so does its scrim. */
+  :root:has([data-preview-aside="md"]) {
+    @variant md {
+      --toast-end: calc(var(--container-preview-compact) + var(--spacing-8));
+    }
+
+    @variant lg {
+      --preview-column: calc(var(--container-preview-compact) + var(--spacing-8));
+    }
+  }
+
   /* The live preview column: compact from the desk breakpoint, full width from xl (its frame plus p-4). */
   :root:has([data-preview-aside]) {
     @variant desk {
@@ -302,7 +314,41 @@
     &:has([data-sticky-preview]) {
       scroll-padding-top: calc(30svh + var(--spacing-3) + var(--spacing-2));
     }
+
+    /* The live page beside a tablet's screen, and the loading frame's column: the whole height, where the bars were. */
+    :is([data-preview-aside], [data-splash-aside]) {
+      top: 0;
+      height: calc(100dvh - env(safe-area-inset-bottom));
+      margin-bottom: 0;
+    }
   }
+}
+
+/*
+ * The live preview column's box: its frame plus p-4, compact or full. Shared by the column (features/app/preview.tsx) and
+ * the loading frame that holds its place (features/app/gate.tsx), so nothing jumps when the screen arrives.
+ */
+@utility w-preview-column {
+  width: calc(var(--container-preview) + var(--spacing-8));
+}
+
+@utility w-preview-column-compact {
+  width: calc(var(--container-preview-compact) + var(--spacing-8));
+}
+
+/*
+ * On tablets it stands between the shell's top bar and its tab bar (64 px each). <main> keeps 96 px free for the tab bar,
+ * so the column gives 32 px back at its foot: no scroll for an empty strip, and it stays put at the page's end.
+ */
+@utility between-bars {
+  top: var(--spacing-16);
+  height: calc(100dvh - var(--spacing-32) - env(safe-area-inset-bottom));
+  margin-bottom: calc(var(--spacing-8) * -1);
+}
+
+/* The loading frame's top bar runs over the column's width too, as the shell's does. */
+@utility over-preview-column {
+  margin-inline-end: calc((var(--container-preview-compact) + var(--spacing-8)) * -1);
 }
 
 /*

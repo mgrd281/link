@@ -9,6 +9,12 @@ import { useCallback, useSyncExternalStore } from "react";
 export const DESK_QUERY = `(width >= ${tokens.breakpoint.desk / 16}rem)`;
 
 /**
+ * Where the live page stands beside Page, Arbeiten and Design: from the `md` breakpoint token (a tablet held upright)
+ * unless the window is as low as a phone held sideways (the `short` variant's height), and from `desk` in any case.
+ */
+export const SIDE_PREVIEW_QUERY = `(width >= ${tokens.breakpoint.md / 16}rem) and (height > ${tokens.viewport.short / 16}rem), ${DESK_QUERY}`;
+
+/**
  * Whether a media query matches, kept in sync as the window changes. The server (and the first client
  * render, for hydration) says false, so what it gates is mounted only on the client.
  */

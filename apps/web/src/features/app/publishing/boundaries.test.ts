@@ -27,7 +27,7 @@ function imports(): Import[] {
   for (const name of files) {
     const file = name.split(path.sep).join("/");
     const text = readFileSync(path.join(SRC, file), "utf8");
-    if (!["publish-sheet", "publishing/diff", "./diff", "manual-switch", "preview-strip", "visibility-screen", "publishing-intro", "intro-card", "intro-done", "/actions", "/outcome"].some((name) => text.includes(name))) continue;
+    if (!["publish-sheet", "publishing/diff", "./diff", "manual-switch", "preview-strip", "visibility-screen", "publishing-screen", "publishing-intro", "intro-card", "intro-done", "/actions", "/outcome"].some((name) => text.includes(name))) continue;
     const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const resolve = (specifier: string) =>
       specifier.startsWith("@/") ? specifier.slice(2) : specifier.startsWith(".") ? path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier)) : specifier;
@@ -61,8 +61,9 @@ describe("the publish sheet's lazy boundary (ADR 0098)", () => {
     expect(of("features/publishing/diff").map(({ file }) => file)).toEqual(["features/app/publishing/publish-sheet.tsx"]);
   });
 
-  it("loads the Settings switch only with Settings › Sichtbarkeit, and the strip only with View my page", () => {
-    expect(of("features/app/publishing/manual-switch").map(({ file }) => file)).toEqual(["features/app/settings/visibility-screen.tsx"]);
+  it("loads the Settings switch only with Settings › Veröffentlichen, and the strip only with View my page", () => {
+    expect(of("features/app/publishing/manual-switch").map(({ file }) => file)).toEqual(["features/app/settings/publishing-screen.tsx"]);
+    expect(of("features/app/settings/publishing-screen").map(({ file }) => file)).toEqual(["app/[locale]/app/(shell)/settings/publishing/page.tsx"]);
     expect(of("features/app/publishing/preview-strip").map(({ file }) => file)).toEqual(["features/app/own-page-screen.tsx"]);
   });
 

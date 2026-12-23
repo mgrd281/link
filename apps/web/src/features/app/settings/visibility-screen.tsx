@@ -21,7 +21,6 @@ import type { DesktopQrMessages } from "../desktop-qr-messages";
 import { previewQrValue } from "../desktop-qr-owner";
 import { TextAreaInput, TextInput } from "../form";
 import { FieldGroup, ListGroup } from "../list";
-import { ManualSwitch } from "../publishing/manual-switch";
 import { usePublishing } from "../publishing/publishing-context";
 import { SETTINGS_HREF } from "../routes";
 import { ColumnGroups, Screen } from "../screen";
@@ -122,8 +121,8 @@ function PreviewFrame({ title, notes = [], children }: { title: string; notes?: 
  * description search results and link cards show, with a live preview of both. Every switch is one
  * undoable change of the page, saved like any other; the texts are written when their field is left.
  *
- * Manual publishing (ADR 0098) has its group after "Deine Seite" (`ManualSwitch`). While it is on, the pause and
- * the search engines still apply at once, and the page's footer says so. The previews keep showing the saved page;
+ * While manual publishing is on (ADR 0098; its switch has a pane of its own, Settings › Veröffentlichen), the pause
+ * and the search engines still apply at once, and the page's footer says so. The previews keep showing the saved page;
  * with changes still private, the card says its name and photo are those visitors get once they are published.
  *
  * "Auf Computern" (ADR 0101) switches the page's QR code on computers (`visibility.desktopQr`, only `false` stored),
@@ -210,8 +209,6 @@ export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages
           />
         </ListGroup>
 
-        <ManualSwitch />
-
         <FieldGroup title={t("groups.texts")} titleId="visibility-texts" footer={t("textsFooter")}>
           <TextInput
             label={t("titleLabel")}
@@ -273,7 +270,7 @@ export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages
                     <bdi>{texts.description}</bdi>
                   </span>
                 ) : null}
-                <bdi dir="ltr" className="truncate text-caption text-creator-fg-muted">
+                <bdi dir="ltr" className="justify-self-start truncate text-caption text-creator-fg-muted">
                   {address}
                 </bdi>
               </span>
@@ -287,7 +284,7 @@ export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages
                   <bdi>{texts.description}</bdi>
                 </span>
               ) : null}
-              <bdi dir="ltr" className="text-caption text-fg-tertiary">
+              <bdi dir="ltr" className="justify-self-start text-caption text-fg-tertiary">
                 {CREATOR_DOMAIN}
               </bdi>
             </div>

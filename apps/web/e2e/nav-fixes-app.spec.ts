@@ -35,6 +35,8 @@ const back = (page: Page, to: string) => page.getByRole("link", { name: `Back: $
 const heading = (page: Page) => page.locator("#main h1").first();
 const settingsEntry = (page: Page, isMobile: boolean) =>
   isMobile ? page.getByRole("link", { name: /^Settings and account/ }) : place(page, "Settings");
+/** The section panel folded, as somebody chose it before: Settings' list then shows every pane's row on a laptop too. */
+const foldPanel = (page: Page) => page.addInitScript(() => window.localStorage.setItem("linkyo.navPanel", "folded"));
 const unsavedLegal = (page: Page) => page.getByRole("link", { name: "Legal notice not saved" }).locator("visible=true").first();
 
 const at = (page: Page, path: string) => page.waitForURL(new RegExp(`/en${path.replaceAll("/", "\\/")}$`));
@@ -42,6 +44,7 @@ const historyLength = (page: Page) => page.evaluate(() => window.history.length)
 
 test.describe("dashboard navigation", () => {
   test("after a Back, the next back link still steps back through history", async ({ page, isMobile }) => {
+    await foldPanel(page);
     await signedIn(page);
     await settingsEntry(page, isMobile).click();
     await at(page, "/app/settings");
@@ -112,6 +115,7 @@ test.describe("dashboard navigation", () => {
   });
 
   test("a Back right after a tap is a move through history: the pane does not slide in or take focus again", async ({ page, isMobile }) => {
+    await foldPanel(page);
     await signedIn(page);
     await settingsEntry(page, isMobile).click();
     await page.locator("#main").getByRole("link", { name: /^Account/ }).click();
@@ -240,28 +244,32 @@ test.describe("dashboard navigation", () => {
     await question.accept();
   });
 
-  test("the live preview column and the desk layout switch at the same width", async ({ page, isMobile }) => {
-    test.skip(isMobile, "a phone is narrower than the desk breakpoint");
-    const { lg, desk } = tokens.breakpoint;
+  test("the live preview column and the layout switch at the same width", async ({ page, isMobile }) => {
+    test.skip(isMobile, "a phone is narrower than a tablet");
+    const { md, lg, desk } = tokens.breakpoint;
     await signedIn(page);
     await page.goto("/en/app/design");
     const aside = page.locator("[data-preview-aside]");
     const inline = page.locator("[data-sticky-preview]");
     const button = page.locator("#main").getByRole("button", { name: "Preview", exact: true });
-    // Phones and tablets: the Design screen keeps its own copy of the page under the bar.
-    await page.setViewportSize({ width: lg - 1, height: 900 });
+    // Phones: the Design screen keeps its own copy of the page under the bar.
+    await page.setViewportSize({ width: md - 1, height: 900 });
     await expect(inline).toBeVisible();
     await expect(aside).toHaveCount(0);
-    // Laptops below desk (dashboard on laptops): no copy over the template grid; the toolbar's button
-    // opens the page. Script and style switch at the same width.
-    await page.setViewportSize({ width: lg, height: 900 });
-    await expect(inline).toHaveCount(0);
+    // From tablets on (D5) the column shows beside the screen: no copy over the template grid, no button for what is
+    // in sight. Script and style switch at the same width.
+    for (const width of [md, lg - 1, lg, desk - 1]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(aside, String(width)).toBeVisible();
+      await expect(inline, String(width)).toHaveCount(0);
+      await expect(button, String(width)).toHaveCount(0);
+    }
+    // A low window between lg and desk has neither column nor copy: the toolbar's button opens the page.
+    await page.setViewportSize({ width: lg, height: 460 });
     await expect(aside).toHaveCount(0);
-    await expect(button).toBeVisible();
-    await page.setViewportSize({ width: desk - 1, height: 900 });
     await expect(inline).toHaveCount(0);
     await expect(button).toBeVisible();
-    // From desk the column shows.
+    // From desk the column shows, as before.
     await page.setViewportSize({ width: desk, height: 900 });
     await expect(aside).toBeVisible();
     await expect(inline).toHaveCount(0);

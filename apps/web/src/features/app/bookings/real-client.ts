@@ -6,7 +6,7 @@ import { accessToken } from "@/lib/supabase/access-token";
 import { loadBrowserSupabase } from "@/lib/supabase/browser";
 import { missingInDatabase } from "@/lib/supabase/missing";
 
-import { defaultSettings, readBusySpan, readCalendarRow, readDetail, readExportRow, readMail, readRow, readState } from "./read";
+import { defaultSettings, readBusySpan, readCalendarRow, readDayStats, readDetail, readExportRow, readMail, readRow, readState } from "./read";
 import {
   BookingsError,
   type AddInput,
@@ -315,6 +315,11 @@ export const realClient: BookingsClient = {
   async exportRows() {
     const rows = await rpc<unknown>("my_booking_export");
     return Array.isArray(rows) ? rows.map(readExportRow).filter((row) => row !== null) : [];
+  },
+
+  async stats(from, to) {
+    const rows = await rpc<unknown>("my_booking_stats", { from_day: from, to_day: to });
+    return Array.isArray(rows) ? rows.map(readDayStats).filter((row) => row !== null) : [];
   },
 
   async notifyEmailConfirm(code) {

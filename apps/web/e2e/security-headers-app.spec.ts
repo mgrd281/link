@@ -213,7 +213,7 @@ test.describe("no violation in the dashboard and the team area (demo)", () => {
     await enterDemoCode(page);
     await page.waitForURL("**/de/app/welcome");
     await take();
-    for (const path of ["/de/app", "/de/app/editor", "/de/app/work", "/de/app/design", "/de/app/analytics", "/de/app/invite", "/de/app/settings", "/de/app/settings/account", "/de/app/settings/address", "/de/app/settings/legal", "/de/app/settings/plan"]) {
+    for (const path of ["/de/app", "/de/app/editor", "/de/app/work", "/de/app/design", "/de/app/analytics", "/de/app/invite", "/de/app/settings", "/de/app/settings/account", "/de/app/settings/address", "/de/app/settings/legal", "/de/app/settings/plan", "/de/app/settings/visibility", "/de/app/settings/publishing"]) {
       found.push(...(await sweep(page, path)));
     }
     // The team area: the gate, then the overview with the demo's team code.

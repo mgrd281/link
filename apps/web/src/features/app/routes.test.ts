@@ -30,6 +30,7 @@ import {
   SECTION_HREF,
   SETTINGS_HREF,
   SETTINGS_PANES,
+  settingsPanes,
   TAB_HREF,
   TABS,
   WORK_HREF,
@@ -67,8 +68,20 @@ describe("dashboard routes", () => {
     expect(routeInfo("/app/settings/visibility")).toEqual({ title: "settings.panes.visibility", tab: null, parent: SETTINGS_HREF, section: "settings" });
     expect(markedTab("/app/settings/visibility")).toBeNull();
     expect(isReturnPath("/app/settings/visibility")).toBe(true);
-    expect(SETTINGS_PANES).toEqual(["plan", "account", "address", "legal", "visibility"]);
+    // One order for the section panel, the palette and the list on the screen: what is about the page, then the account.
+    expect(SETTINGS_PANES).toEqual(["plan", "address", "legal", "visibility", "publishing", "account"]);
     for (const locale of [de, en, ar]) for (const pane of SETTINGS_PANES) expect(locale.app.settings.panes[pane].length, pane).toBeGreaterThan(0);
+  });
+
+  it("pushes the Publishing pane over Settings, and lists it only where changes can be published by hand (ADR 0098)", () => {
+    expect(routeInfo("/app/settings/publishing")).toEqual({ title: "settings.panes.publishing", tab: null, parent: SETTINGS_HREF, section: "settings" });
+    expect(routeInfo("/app/settings/publishing/")).toEqual(routeInfo("/app/settings/publishing"));
+    expect(markedTab("/app/settings/publishing")).toBeNull();
+    expect(isReturnPath("/app/settings/publishing")).toBe(true);
+    // One switch and its explanation: the pane keeps the reading width.
+    expect(isGrownPath("/app/settings/publishing")).toBe(false);
+    expect(settingsPanes(true)).toEqual(SETTINGS_PANES);
+    expect(settingsPanes(false)).toEqual(["plan", "address", "legal", "visibility", "account"]);
   });
 
   it("pushes the Plan pane over Settings, titled by its own message", () => {
@@ -261,6 +274,10 @@ describe("help for a screen (W-04)", () => {
     expect(helpFor("/app/analytics/")).toBe("statistik");
     // No article of its own: the help page's start.
     for (const path of ["/app/settings", "/app/settings/plan", "/app/settings/visibility", "/app/invite", "/app/media-kit", "/app/nowhere"]) expect(helpFor(path), path).toBeUndefined();
+    // The switch's own article, only in a build with the switch (ADR 0098).
+    expect(helpFor("/app/settings/publishing", { publishing: true })).toBe("veroeffentlichen");
+    expect(helpFor("/app/settings/publishing", { publishing: false })).toBeUndefined();
+    expect(helpFor("/app/settings/publishing", {})).toBeUndefined();
     for (const path of ["/app", "/app/editor", "/app/work", "/app/design", "/app/analytics", "/app/settings/address", "/app/settings/legal", "/app/settings/account"]) {
       const slug = helpFor(path);
       expect(slug && isHelpSlug(slug), path).toBe(true);
@@ -279,7 +296,7 @@ describe("help for a screen (W-04)", () => {
     expect(linked.map((article) => article.slug).sort()).toEqual(Object.keys(HELP_REQUIRES).sort());
     for (const article of linked) expect(HELP_REQUIRES[article.slug], article.slug).toBe("requires" in article ? article.requires : undefined);
     // Every article a screen links to either follows no switch or is in the copy.
-    for (const path of ["/app", "/app/editor", "/app/work", "/app/design", "/app/analytics", "/app/settings/address", "/app/settings/legal", "/app/settings/account", ...BOOKINGS_PANES.map(bookingsPaneHref)]) {
+    for (const path of ["/app", "/app/editor", "/app/work", "/app/design", "/app/analytics", "/app/settings/address", "/app/settings/legal", "/app/settings/account", "/app/settings/publishing", ...BOOKINGS_PANES.map(bookingsPaneHref)]) {
       const article = HELP_ARTICLES.find((entry) => entry.slug === helpFor(path, { publishing: true, bookings: true }));
       if (article !== undefined && "requires" in article) expect(HELP_REQUIRES[article.slug], path).toBe(article.requires);
     }

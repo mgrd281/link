@@ -92,8 +92,11 @@ interface ScreenProps {
   lead?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
-  /** The live page beside the screen (from the desk breakpoint). */
-  preview?: boolean;
+  /**
+   * The live page beside the screen, from the desk breakpoint. "tablet": already from `md` (Page, Arbeiten and
+   * Design), except on a window as low as a phone held sideways. Outside the shell both are the same (from `xl`).
+   */
+  preview?: boolean | "tablet";
   /** A wider column (Statistik, Home's two columns, Invite). */
   wide?: boolean;
   /**
@@ -207,7 +210,7 @@ function ShellScreen({ title, lead, actions, children, preview = false, wide = f
           </div>
         </div>
       </div>
-      {previewAside ?? (preview ? <PreviewAside /> : null)}
+      {previewAside ?? (preview ? <PreviewAside from={preview === "tablet" ? "md" : "desk"} /> : null)}
     </div>
   );
 }

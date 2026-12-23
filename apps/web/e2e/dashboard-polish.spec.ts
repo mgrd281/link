@@ -106,7 +106,7 @@ test.describe("D1: Design keeps the page where it is", () => {
     test(`at ${String(width)} the page is still at the top a second after Design opens, and after each filter`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await signedIn(page);
-      // The last look is chosen: its card sits in the grid's last row, below the window.
+      // One of the last looks is chosen: its card used to sit in the grid's last row, below the window.
       await seed(page, { template: "laufbahn" });
       // Smooth scrolling is what people get: the old picker moved the page with it.
       await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -118,11 +118,10 @@ test.describe("D1: Design keeps the page where it is", () => {
       await expect(chosen).toHaveCount(1);
       await page.waitForTimeout(1000);
       const scrolled = await page.evaluate(() => window.scrollY);
-      // The chosen look does not fit in the window (its place in the page, not where the window now is):
-      // its bottom edge is below it, which is what made the old picker scroll.
-      const place = await chosen.boundingBox();
-      expect((place?.y ?? 0) + (place?.height ?? 0) + scrolled, "the chosen look reaches below the window").toBeGreaterThan(height);
       expect(scrolled, "the page scrolled by itself").toBe(0);
+      // The chosen look stands first (D5), whole in the window.
+      await expect(cards.first().locator("input")).toBeChecked();
+      await expect(chosen).toBeInViewport({ ratio: 1 });
       // A smooth scroll that starts late (a busy page) is caught too.
       await page.waitForTimeout(1500);
       expect(await page.evaluate(() => window.scrollY), "the page scrolled by itself, late").toBe(0);
@@ -501,7 +500,8 @@ test.describe("D5: dead areas on laptops", () => {
         await page.waitForLoadState("networkidle");
         const info = await page.evaluate(() => {
           const area = document.querySelector("#main [data-screen-column]");
-          const groups = [...(area?.querySelectorAll(":scope > .\\@container > div > *") ?? [])].map((group) => group.getBoundingClientRect());
+          // Only the groups that are drawn: one that phones alone show (`lg:hidden`) has no box and no column.
+          const groups = [...(area?.querySelectorAll(":scope > .\\@container > div > *") ?? [])].map((group) => group.getBoundingClientRect()).filter((box) => box.width > 0);
           const aside = document.querySelector("[data-preview-aside]")?.getBoundingClientRect();
           const box = area?.getBoundingClientRect();
           return {
@@ -736,6 +736,7 @@ const APP_ROUTES = [
   "/settings/legal",
   "/settings/plan",
   "/settings/visibility",
+  "/settings/publishing",
   "/welcome",
   "/build",
   "/preview",

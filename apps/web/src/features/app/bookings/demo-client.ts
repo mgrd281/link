@@ -12,6 +12,7 @@ import {
   BookingsError,
   MAX_CALENDARS,
   type AddInput,
+  type BookingDayStats,
   type BookingDetail,
   type BookingEvent,
   type BookingMail,
@@ -361,6 +362,13 @@ function rowOf(booking: DemoBooking): BookingRow {
   const { serviceId: _service, optionId: _option, placeDetail: _detail, visitorAddress: _address, visitorNote: _note, visitorTimeZone: _zone, visitorLocale: _locale, cancelReason: _reason, sequence: _sequence, reschedules: _moves, mailed: _mailed, events: _events, mails: _mails, visitorKey: _key, ...row } = booking;
   return row;
 }
+
+/**
+ * Whether a booking was ever confirmed (the database's `confirmed_at`, which a cancellation keeps): it stands as one, the
+ * creator accepted it, or its first e-mail was the confirmation (booked without approval).
+ */
+const everConfirmed = (booking: DemoBooking): boolean =>
+  ["confirmed", "completed", "no_show"].includes(booking.status) || booking.events.some((event) => event.action === "accepted") || booking.mails.some((mail) => mail.kind === "confirmation");
 
 /** The demo's client over one account's sample, kept in this browser. */
 /** What the demo reads of the account's page for the gate, as my_bookings_state() reads the shown page. */
@@ -803,6 +811,29 @@ export function createDemoClient({
           confirmedAt: booking.status === "confirmed" || booking.status === "completed" || booking.status === "no_show" ? booking.createdAt : null,
           cancelledAt: booking.status.startsWith("cancelled") ? (booking.events.find((event) => event.action === "cancelled")?.at ?? null) : null,
         }));
+    },
+
+    // As my_booking_stats: by the local day of `createdAt`, visitors' bookings only, held times that lapsed left out.
+    async stats(from, to) {
+      if (to < from || to > addDays(from, 365)) throw new BookingsError("invalid");
+      const data = change((stored) => {
+        tick(stored);
+        return stored;
+      });
+      const days = new Map<Day, BookingDayStats>();
+      for (const booking of data.bookings) {
+        const day = dayIn(data.settings.timeZone, new Date(booking.createdAt));
+        if (day < from || day > to) continue;
+        const counts = days.get(day) ?? { day, booked: 0, confirmed: 0, cancelled: 0, declined: 0 };
+        days.set(day, counts);
+        if (booking.source !== "visitor") continue;
+        const confirmed = everConfirmed(booking);
+        if (confirmed || booking.status !== "expired") counts.booked += 1;
+        if (confirmed) counts.confirmed += 1;
+        if (booking.status === "cancelled_visitor" || booking.status === "cancelled_owner") counts.cancelled += 1;
+        if (booking.status === "declined") counts.declined += 1;
+      }
+      return [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
     },
 
     async notifyEmailConfirm(code) {

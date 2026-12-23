@@ -92,13 +92,18 @@ async function shot(page: Page, name: string) {
 test.describe("Settings › Visibility (D-09)", () => {
   test.skip(stubEnabled, "Runs on the demo build: it signs in with the demo code.");
 
-  test("pausing, search engines, the texts and their previews, saved as part of the page", async ({ page }) => {
+  test("pausing, search engines, the texts and their previews, saved as part of the page", async ({ page, isMobile }) => {
     const m = await signedIn(page);
     const v = m.app.visibility;
     await page.goto("/en/app/settings");
     const row = page.locator("#main").getByRole("link", { name: new RegExp(`^${m.app.settings.rows.visibility}`) });
-    await expect(row).toBeVisible();
-    await row.click();
+    if (isMobile) {
+      await row.click();
+    } else {
+      // On a laptop the section panel lists the pane; the row stands in the list only while it says what the panel cannot.
+      await expect(row).toBeHidden();
+      await page.locator("#nav-panel").getByRole("link", { name: m.app.settings.panes.visibility, exact: true }).click();
+    }
     await page.waitForURL("**/en/app/settings/visibility");
     await expect(heading(page)).toHaveText(v.title);
 
@@ -109,10 +114,9 @@ test.describe("Settings › Visibility (D-09)", () => {
     await expect(search).toBeChecked();
     expect(await stored(page)).toBeNull();
 
-    // One more group since manual publishing (ADR 0098): the page, publishing (on for a new account), the texts.
-    expect(await page.locator("#visibility-page, #visibility-publishing, #visibility-texts").evaluateAll((titles) => titles.map((title) => title.id))).toEqual(["visibility-page", "visibility-publishing", "visibility-texts"]);
-    await expect(page.locator("#visibility-publishing")).toHaveText(m.app.publishing.setting.group);
-    await expect(page.locator("#manual-publishing")).toHaveAttribute("aria-checked", "true");
+    // The page, then the texts; the switch for manual publishing (ADR 0098) has a pane of its own.
+    expect(await page.locator("#main h2[id^=visibility-]").evaluateAll((titles) => titles.map((title) => title.id))).toEqual(["visibility-page", "visibility-texts", "visibility-computers"]);
+    await expect(page.locator("#manual-publishing")).toHaveCount(0);
 
     // The previews show today's defaults: the name and the bio.
     const titlePreview = page.locator("[data-preview-title]");
@@ -180,8 +184,22 @@ test.describe("Settings › Visibility (D-09)", () => {
       await seed(page);
       await page.goto(`/${locale}/app/settings/visibility`);
       await expect(heading(page)).toHaveText(m.app.visibility.title);
-      await page.getByRole("textbox", { name: m.app.visibility.titleLabel }).fill(locale === "ar" ? "ميلا بيرغ – أغانٍ وحفلات" : "Mila Berg – Songs und Konzerte");
+      await page.getByRole("textbox", { name: m.app.visibility.titleLabel }).fill(locale === "ar" ? "ميلا بيرغ – أغانٍ وحفلات في برلين وهامبورغ" : "Mila Berg – Songs und Konzerte");
       await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+      // The link card: the picture's title, description and address, then the same under it. An address reads left to
+      // right, but its words stand at the title's start, in Arabic at the right.
+      const starts = await page.getByRole("figure", { name: m.app.visibility.previewCard }).locator("bdi").evaluateAll(
+        (all, rtl) =>
+          all.map((text) => {
+            const words = document.createRange();
+            words.selectNodeContents(text);
+            const box = words.getBoundingClientRect();
+            return Math.round(rtl ? box.right : box.left);
+          }),
+        locale === "ar",
+      );
+      expect(starts).toHaveLength(6);
+      for (const [title, address] of [[0, 2], [3, 5]] as const) expect(Math.abs((starts[title] ?? 0) - (starts[address] ?? 0)), starts.join(" ")).toBeLessThanOrEqual(1);
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
         expect(await axe(page), `${locale} ${scheme}`).toEqual([]);
@@ -215,6 +233,7 @@ test.describe("help in the dashboard (W-04)", () => {
       ["/de/app/settings/address", "/de/hilfe#seitenadresse"],
       ["/de/app/settings/legal", "/de/hilfe#impressum"],
       ["/de/app/settings/account", "/de/hilfe#konto-loeschen"],
+      ["/de/app/settings/publishing", "/de/hilfe#veroeffentlichen"],
       ["/de/app", "/de/hilfe#teilen"],
       ["/de/app/settings", "/de/hilfe"],
     ] as const) {

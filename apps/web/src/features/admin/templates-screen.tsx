@@ -1,21 +1,22 @@
 "use client";
 
+import type { CreatorTemplateId } from "@linkyo/tokens";
 import { cn, Icon, icons, Segmented } from "@linkyo/ui";
 import Image from "next/image";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState, type CSSProperties } from "react";
 
 import { Screen } from "@/features/app/screen";
-import { TEMPLATE_PREVIEW_SIZES, TEMPLATE_PREVIEWS } from "@/features/directions/poster/template-previews";
+import { TEMPLATE_PREVIEW_SIZES, templatePreview } from "@/features/directions/poster/template-previews";
 import { CardFace, type GalleryItem } from "@/features/examples/gallery-card";
 import { touchSegmented } from "@/lib/touch";
 
 /**
- * A design's thumbnail: its captured first screen (template-previews.ts); a design without one yet
- * shows its colours. Decorative: the card's link is named by the design's name.
+ * A design's thumbnail: its captured first screen in the reader's language (template-previews.ts); a
+ * design without one yet shows its colours. Decorative: the card's link is named by the design's name.
  */
 function DesignThumb({ design }: { design: DesignCard }) {
-  const preview = TEMPLATE_PREVIEWS[design.id as keyof typeof TEMPLATE_PREVIEWS];
+  const preview = templatePreview(design.id, useLocale());
   return preview ? (
     <span aria-hidden className="border-line relative block aspect-short overflow-hidden rounded-lg border md:rounded-xl">
       <Image src={preview} alt="" fill sizes={TEMPLATE_PREVIEW_SIZES} className="object-cover object-top" />
@@ -33,7 +34,7 @@ function DesignThumb({ design }: { design: DesignCard }) {
 
 /** One design of the theme engine, prepared on the server: its name, line and colours. */
 export interface DesignCard {
-  id: string;
+  id: CreatorTemplateId;
   label: string;
   description: string;
   style: CSSProperties;

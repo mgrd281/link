@@ -31,6 +31,7 @@ vi.mock("../site-context", async (importOriginal) => ({ ...(await importOriginal
 vi.mock("@/features/account/store", async (importOriginal) => ({ ...(await importOriginal<object>()), accountStore: { demo: false } }));
 
 const { KitAddressGroup, KitOnPageGroup, KitStatusGroup } = await import("./status-panel");
+const { KitOverview } = await import("./overview");
 
 type Locale = "de" | "en" | "ar";
 const MESSAGES = { de, en, ar } as unknown as Record<Locale, AbstractIntlMessages>;
@@ -197,6 +198,55 @@ describe("the kit on the page (ADR 0095)", () => {
     expect(html).toContain(`<span lang="ar" dir="rtl">${ar.mediaKit.label}</span>`);
     expect(html).toContain("„");
     expect(errors).toEqual([]);
+  });
+});
+
+describe("the footer link's switch (D5)", () => {
+  const group = createElement(KitOnPageGroup, { hidden: false });
+  const footerSwitch = (html: string) => /<button[^>]*id="kit-footer-link"[^>]*>/.exec(html)?.[0] ?? "";
+
+  it("waits while the kit is off: the choice shows, a press does nothing, and the line says when the link appears", () => {
+    for (const [dashboard, messages] of [["de", de], ["en", en], ["ar", ar]] as const) {
+      const html = render([group], { dashboard, profile: { mediaKit: { ...READY, on: undefined } } });
+      expect(footerSwitch(html)).toContain('aria-disabled="true"');
+      expect(footerSwitch(html)).toContain('aria-checked="true"');
+      // Focus stays on it, and nothing says that it is loading.
+      expect(footerSwitch(html)).not.toMatch(/ disabled="|aria-busy/);
+      expect(html).toContain(messages.app.mediaKit.status.footerLinkOff);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  it("works once the kit is on, and names the link it adds", () => {
+    const html = render([group], { profile: { mediaKit: { ...READY, footerLink: false } } });
+    expect(footerSwitch(html)).not.toContain("aria-disabled");
+    expect(footerSwitch(html)).toContain('aria-checked="false"');
+    expect(html).not.toContain(en.app.mediaKit.status.footerLinkOff);
+    expect(html).toContain(en.mediaKit.footerLink);
+  });
+});
+
+describe("the overview on phones (D5)", () => {
+  const done = { intro: true, reach: true, audience: false, collabs: false, work: true, offer: false, contact: true };
+  const rows = (html: string) => [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((match) => (match[1] ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+
+  it("lists the eight parts in the section panel's order, each done or still open in words", () => {
+    for (const [dashboard, messages] of [["de", de], ["en", en], ["ar", ar]] as const) {
+      const k = messages.app.mediaKit;
+      const html = render([createElement(KitOverview, { done, hidden: false, onOpen: () => undefined })], { dashboard, profile: { mediaKit: READY } });
+      expect(html).toContain(k.overview.title);
+      expect(rows(html)).toEqual([
+        `${k.sections.status} ${k.status.public}`,
+        ...(["intro", "reach", "audience", "collabs", "work", "offer", "contact"] as const).map((part) => `${k.sections[part]} ${done[part] ? k.checklist.done : k.checklist.todo}`),
+      ]);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  it("gives the status as the group under it does, and marks only the group's own badge", () => {
+    const html = render([createElement(KitOverview, { done, hidden: true, onOpen: () => undefined }), status(true)], { profile: { mediaKit: READY } });
+    expect(rows(html)[0]).toBe(`${en.app.mediaKit.sections.status} ${en.app.mediaKit.status.on}`);
+    expect(html.match(/data-kit-state/g)).toHaveLength(1);
   });
 });
 
