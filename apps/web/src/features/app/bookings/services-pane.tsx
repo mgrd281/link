@@ -10,11 +10,14 @@ import { haptic } from "@/lib/haptics";
 
 import { Disclosure } from "../disclosure";
 import { TextAreaInput, TextInput } from "../form";
+import { useRowFocus } from "../row-focus";
 import { SwitchRow } from "../switch-row";
 
 import { Tile } from "../tile";
 import { useBookings } from "./context";
+import { toFirstInvalid } from "./first-invalid";
 import { errorCode, PLACE_KINDS, PRICE_MODES, type Approval, type Currency, type Offer, type Place, type PlaceInput, type PlaceKind, type PriceMode, type Service, type ServiceInput } from "./types";
+import { useDiscard } from "./use-discard";
 import { useBookingWords } from "./words";
 
 /*
@@ -94,8 +97,9 @@ export function ServicesPane() {
   const saveServices = (services: ServiceInput[]) => (client ? save(() => client.saveServices(services, revision)) : Promise.resolve(false));
   const savePlaces = (places: PlaceInput[]) => (client ? save(() => client.savePlaces(places, revision)) : Promise.resolve(false));
 
+  // The arrows stay focusable (`aria-disabled`) while they rest: at an end, and while the list is on its way.
   const move = (index: number, by: -1 | 1) => {
-    if (!offer) return;
+    if (!offer || saving || !offer.services[index + by]) return;
     const list = offer.services.slice();
     const [item] = list.splice(index, 1);
     if (!item) return;
@@ -158,8 +162,8 @@ export function ServicesPane() {
                     <span className="text-small text-pretty text-fg-secondary">{optionsLine(service) || t("noOptions")}</span>
                   </span>
                 </button>
-                <IconButton icon={upIcon} label={t("up", { title: service.title })} disabled={saving || index === 0} onClick={() => move(index, -1)} />
-                <IconButton icon={downIcon} label={t("down", { title: service.title })} disabled={saving || index === offer.services.length - 1} onClick={() => move(index, 1)} />
+                <IconButton icon={upIcon} label={t("up", { title: service.title })} aria-disabled={saving || index === 0 ? true : undefined} onClick={() => move(index, -1)} />
+                <IconButton icon={downIcon} label={t("down", { title: service.title })} aria-disabled={saving || index === offer.services.length - 1 ? true : undefined} onClick={() => move(index, 1)} />
               </li>
             ))}
           </Card>
@@ -342,12 +346,8 @@ function EditSheet({
   form: "service" | "place";
 }) {
   const tEdit = useTranslations("app.edit");
-  const [discard, setDiscard] = useState(false);
+  const { close, question } = useDiscard(dirty, onClose);
   const [removing, setRemoving] = useState(false);
-  const close = () => {
-    if (dirty) setDiscard(true);
-    else onClose();
-  };
   return (
     <>
       <Sheet
@@ -395,18 +395,7 @@ function EditSheet({
           ) : null}
         </form>
       </Sheet>
-      <ConfirmDialog
-        open={discard}
-        onOpenChange={setDiscard}
-        title={tEdit("discardTitle")}
-        description={tEdit("discardBody")}
-        confirmLabel={tEdit("discard")}
-        cancelLabel={tEdit("keepEditing")}
-        onConfirm={() => {
-          setDiscard(false);
-          onClose();
-        }}
-      />
+      {question}
       {remove ? (
         <ConfirmDialog
           open={removing}
@@ -464,6 +453,7 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
   const [busy, setBusy] = useState(false);
   const dirty = JSON.stringify(draft) !== initial;
   const set = (patch: Partial<ServiceDraft>) => setDraft((current) => ({ ...current, ...patch }));
+  const [rowsRef, leaving] = useRowFocus<HTMLFieldSetElement>(draft.options.length);
   const setOption = (index: number, patch: Partial<OptionDraft>) =>
     setDraft((current) => ({ ...current, options: current.options.map((option, at) => (at === index ? { ...option, ...patch } : option)) }));
 
@@ -487,7 +477,10 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
       }
     }
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0) {
+      toFirstInvalid();
+      return;
+    }
     setBusy(true);
     await onSave(
       {
@@ -536,7 +529,7 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
         </p>
       ) : null}
       <TextInput label={t("name")} value={draft.title} onValue={(title) => set({ title })} error={errors.title} maxLength={80} autoComplete="off" />
-      <fieldset className="grid min-w-0 gap-3">
+      <fieldset ref={rowsRef} className="grid min-w-0 gap-3">
         <legend className="mb-2 text-small font-medium text-fg">{t("options")}</legend>
         {draft.options.map((option, index) => (
           <div key={option.key} className="grid min-w-0 gap-3 rounded-lg border border-line p-3" data-option-row>
@@ -584,7 +577,11 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
                 icon={icons.delete}
                 className="justify-self-start"
                 aria-label={t("removeOptionNamed", { number: index + 1 })}
-                onClick={() => setDraft((current) => ({ ...current, options: current.options.filter((_, at) => at !== index) }))}
+                data-row-remove
+                onClick={() => {
+                  leaving(index);
+                  setDraft((current) => ({ ...current, options: current.options.filter((_, at) => at !== index) }));
+                }}
               >
                 {t("removeOption")}
               </Button>
@@ -597,6 +594,7 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
           icon={icons.add}
           className="justify-self-start"
           disabled={draft.options.length >= MAX_OPTIONS}
+          data-row-add
           onClick={() => set({ options: [...draft.options, { id: undefined, key: rowKey(), minutes: "60", own: false, placeId: firstPlace, priceMode: "free", amount: "" }] })}
         >
           {t("addOption")}
@@ -668,7 +666,10 @@ function PlaceSheet({ place, usedBy, onClose, onSave }: { place: Place | null; u
       }
     }
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0) {
+      toFirstInvalid();
+      return;
+    }
     setBusy(true);
     const visit = draft.kind === "visit";
     await onSave(

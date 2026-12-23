@@ -276,6 +276,8 @@ test.describe("withdrawal and cancellation @real", () => {
     }
     const { username, email } = uniqueName("cx-settings");
     await createRealAccount({ email, username, locale: "de", onboarded: true });
+    // The section panel folded: on a laptop the panes' rows stand in the list only then.
+    await page.addInitScript(() => window.localStorage.setItem("linkyo.navPanel", "folded"));
     await signIn(page, email, "/de/app/settings");
     await page.waitForURL(/\/de\/app\/settings$/);
     const group = page.getByRole("region", { name: "Verträge und Rechtliches" });

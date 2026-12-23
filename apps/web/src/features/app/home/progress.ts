@@ -35,12 +35,20 @@ export function homeTasks(site: HomeSite): readonly HomeTaskKey[] {
   return portfolioPage(site) ? PORTFOLIO_TASKS : HOME_TASKS;
 }
 
+/** How far the steps that ask for three have come: things to tap, and pieces of work. */
+export function homeCounts(blocks: SiteDoc["blocks"]): { links: number; projects: number } {
+  return {
+    links: blocks.filter((block) => block.type !== "header" && block.type !== "divider").length,
+    projects: blocks.filter((block) => block.type === "project").length,
+  };
+}
+
 /** Which steps are done, from the page as it is now (every step, whichever list the page is offered). */
 export function homeTasksDone(doc: Pick<SiteDoc, "blocks" | "profile" | "theme">, site: Pick<Site, "legal">): Record<HomeTaskKey, boolean> {
-  const contentBlocks = doc.blocks.filter((block) => block.type !== "header" && block.type !== "divider");
+  const { links, projects } = homeCounts(doc.blocks);
   return {
-    links: contentBlocks.length >= 3,
-    projects: doc.blocks.filter((block) => block.type === "project").length >= PORTFOLIO_PROJECTS,
+    links: links >= 3,
+    projects: projects >= PORTFOLIO_PROJECTS,
     contact: doc.blocks.some((block) => block.type === "contact"),
     photo: hasImage(doc.profile.avatar) || hasImage(doc.profile.hero),
     bio: doc.profile.bio.trim().length > 0,

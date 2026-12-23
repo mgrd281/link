@@ -1,6 +1,6 @@
 "use client";
 
-import type { Block, BlockType } from "@linkyo/blocks";
+import type { Block } from "@linkyo/blocks";
 import { detectLink, detectMany } from "@linkyo/blocks/detect";
 import { upcomingShows } from "@linkyo/blocks/events";
 import { formatYears } from "@linkyo/blocks/project";
@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ChangeEvent, type ClipboardEvent, type KeyboardEvent } from "react";
 
 import { storeLabel } from "../shared/stores";
+import { blockTitle } from "./block-title";
 import { blockFromDetection, editorReducer, initialEditorState, type EditorDoc } from "./state";
 
 const isTypingTarget = (target: EventTarget | null): boolean =>
@@ -66,33 +67,6 @@ export function useEditor(initial: EditorDoc) {
     canUndo: state.past.length > 0,
     canRedo: state.future.length > 0,
   };
-}
-
-export function blockTitle(block: Block, typeLabel: (type: BlockType) => string): string {
-  switch (block.type) {
-    case "socials":
-    case "divider":
-      return typeLabel(block.type);
-    case "image":
-      return block.image.alt || typeLabel("image");
-    case "text":
-      return block.text.slice(0, 48);
-    case "live":
-      return block.title ?? block.channel;
-    case "gallery":
-    case "events":
-    case "shorts":
-    case "brands":
-    case "booking":
-      return block.title ?? typeLabel(block.type);
-    case "about":
-    case "tools":
-    case "timeline":
-    case "quotes":
-      return block.title ?? typeLabel(block.type);
-    default:
-      return block.title;
-  }
 }
 
 /** Universal Add: paste or type → smart detect → optimistic block (≤ 1 paste, < 5 s). */
@@ -209,15 +183,19 @@ export function useFileDrop(onFiles: (files: File[]) => void) {
   return dragging;
 }
 
-const list = (items: string[], max = 3): string =>
-  items.length > max ? `${items.slice(0, max).join(", ")} +${items.length - max}` : items.join(", ");
+const listWith =
+  (comma: string) =>
+  (items: string[], max = 3): string =>
+    items.length > max ? `${items.slice(0, max).join(comma)} +${items.length - max}` : items.join(comma);
 
 /**
  * One-line summary for editor rows (language-neutral: URLs, names, places). Events name the cities of their upcoming
  * shows at `now` (ADR 0097; default: the current time), or every city when none is upcoming, so a row never goes blank;
- * a connected artist's name comes before them (ADR 0104).
+ * a connected artist's name comes before them (ADR 0104). `comma` stands between them ("، " in an Arabic row), and a
+ * project's years keep their order there (an open end is "2022–", never "–2022").
  */
-export function blockSummary(block: Block, platformLabel: (platform: string) => string, now: Date = new Date()): string {
+export function blockSummary(block: Block, platformLabel: (platform: string) => string, now: Date = new Date(), comma = ", "): string {
+  const list = listWith(comma);
   switch (block.type) {
     case "socials":
       return list(block.items.map((item) => platformLabel(item.platform)));
@@ -251,7 +229,7 @@ export function blockSummary(block: Block, platformLabel: (platform: string) => 
       return block.text;
     // A project: its role and years ("Concept, photography · 2023–2025"; an open end stays open).
     case "project":
-      return [block.role, block.year ? formatYears(block.year, "") : undefined].filter((part) => part?.trim()).join(" · ");
+      return [block.role, block.year ? `\u2066${formatYears(block.year, "")}\u2069` : undefined].filter((part) => part?.trim()).join(" · ");
     case "about":
       return block.text;
     case "tools":

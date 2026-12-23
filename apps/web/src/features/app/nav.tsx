@@ -16,6 +16,7 @@ import { haptic } from "@/lib/haptics";
 import { jumpTo, rowAnchor } from "./jump";
 import { shortcutText, useApplePlatform } from "./keys";
 import { useNavPanel } from "./nav-state";
+import { usePublishing } from "./publishing/publishing-context";
 import {
   BOOKINGS_PANES,
   bookingsPaneHref,
@@ -27,7 +28,7 @@ import {
   routeInfo,
   SECTION_HREF,
   SETTINGS_HREF,
-  SETTINGS_PANES,
+  settingsPanes,
   type SectionKey,
 } from "./routes";
 import { useSite } from "./site-context";
@@ -266,6 +267,7 @@ function usePanelItems(section: SectionKey): PanelItem[] {
   const t = useTranslations("app");
   // The Invite screen leaves its people list out when the program could not be loaded; so does the panel.
   const referrals = useReferrals(section === "invite");
+  const publishing = usePublishing()?.available === true;
   const peopleShown = !(referrals.status === "error" || (referrals.status === "ready" && !referrals.data));
 
   switch (section) {
@@ -304,7 +306,7 @@ function usePanelItems(section: SectionKey): PanelItem[] {
       // The four panes (ADR 0110 §14), pages of their own as Settings' panes are; phones switch them with the tabs.
       return BOOKINGS_PANES.map((pane) => ({ kind: "route", key: pane, label: t(`bookings.panes.${pane}`), href: bookingsPaneHref(pane) }));
     case "settings":
-      return SETTINGS_PANES.map((pane) => ({ kind: "route", key: pane, label: t(`settings.panes.${pane}`), href: `${SETTINGS_HREF}/${pane}` }));
+      return settingsPanes(publishing).map((pane) => ({ kind: "route", key: pane, label: t(`settings.panes.${pane}`), href: `${SETTINGS_HREF}/${pane}` }));
     case "home":
     case "page":
     case "design":
@@ -414,11 +416,11 @@ export function SectionPanel({ pathname, pending, onNavigate, status }: NavProps
         </ul>
       </nav>
       <div className="px-2 pt-2 pb-3">
-        {/* Wraps: a status that needs two lines ("Gespeichert, nicht veröffentlicht", ADR 0098) keeps its words
-            together and "Demo" goes under it, instead of between them. */}
-        <div className="flex flex-wrap items-start gap-x-2 gap-y-1 px-3 text-caption text-fg-tertiary">
+        {/* "Demo" on a line of its own: beside a status of two lines ("Gespeichert, nicht veröffentlicht", ADR 0098) it
+            stood between its words, or began the next line with its dot. */}
+        <div className="grid gap-1 px-3 text-caption text-fg-tertiary">
           {status}
-          {accountStore.demo ? <span className="shrink-0">· {t("demo")}</span> : null}
+          {accountStore.demo ? <span>{t("demo")}</span> : null}
         </div>
       </div>
     </div>

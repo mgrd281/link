@@ -4,23 +4,25 @@ import type { Block, CreatorKind } from "@linkyo/blocks";
 import { Badge, Icon, icons } from "@linkyo/ui";
 import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useId, useSyncExternalStore, type ComponentType } from "react";
+import { useEffect, useId, useLayoutEffect, useSyncExternalStore, type ComponentType } from "react";
 
 import { bookingLocale } from "@/features/bookings/format";
 import { Link } from "@/i18n/navigation";
 import { addDays, dayIn } from "@/lib/time/zoned";
 
 import { BOOKINGS_HREF } from "../bookings/panes";
-import { useBookingsLive } from "../bookings/live";
-import type { BookingsState, NextBooking, OwnerLocale } from "../bookings/types";
+import { lapsingMoment, lapsingRequest, type HomeRequest } from "../bookings/lapsing";
+import { refreshBookings, useBookingsLive, type BookingsLive } from "../bookings/live";
+import type { BookingRow, BookingsState, NextBooking, OwnerLocale } from "../bookings/types";
 import type { HomeTask } from "./next-step";
 
 /*
- * Buchungen on Home (ADR 0110 §14, plan B6 item 4), loaded only with the flag on: the card "Nächste Buchungen" (two
- * rows and the link, shown while a booking starts within 7 days or a request waits) and the one NextStep task
- * "Buchungen einrichten", which stays until a time is bookable (after a health "Ja": "Buchungslink eintragen", until
- * the page has its outside link; once a service is set up: "Buchungen noch nicht offen", which opens the sheet on the
- * reasons, until visitors can book or bookings were switched off on purpose). Both read only `my_bookings_state()`.
+ * Buchungen on Home (ADR 0110 §14, plan B6 item 4), loaded only with the flag on: the one NextStep task "Buchungen
+ * einrichten", which stays until a time is bookable (after a health "Ja": "Buchungslink eintragen", until the page has
+ * its outside link; once a service is set up: "Buchungen noch nicht offen", which opens the sheet on the reasons, until
+ * visitors can book or bookings were switched off on purpose), under it the card "Nächste Buchungen" (two rows and the
+ * link, shown while a booking starts within 7 days or a request waits), and for Home's notice the request that lapses
+ * first. The task and the card read only `my_bookings_state()`; the list of requests is read only while it counts one.
  * The setup sheet opens from the task and from the welcome flow (`/app?bookings=setup`), in its own chunk.
  */
 
@@ -63,31 +65,87 @@ function useBookingTask(state: BookingsState | null, kind: CreatorKind | undefin
   // bookings back on. The sheet opens on what still keeps visitors from booking. Switched off on purpose (nothing else
   // missing, e.g. for a holiday): done, Home does not ask again.
   if (!state.reasons.includes("services")) {
-    const switchedOff = state.reasons.length > 0 && state.reasons.every((reason) => reason === "disabled");
-    return { key: "bookings", icon: icons.booking, done: state.open || switchedOff, run: () => ask("waiting"), title: t("waitingTask.title"), hint: t("waitingTask.hint"), action: t("waitingTask.action") };
+    const done = state.open || (state.reasons.length > 0 && state.reasons.every((reason) => reason === "disabled"));
+    // A finished step says what was done, never "noch nicht offen" with a tick.
+    return { key: "bookings", icon: icons.booking, done, run: () => ask("waiting"), title: t(done ? "task.title" : "waitingTask.title"), hint: t("waitingTask.hint"), action: t("waitingTask.action") };
   }
   return { key: "bookings", icon: icons.booking, done: state.open, run: () => ask("setup"), title: t("task.title"), hint: t("task.hint"), action: t("task.action") };
 }
 
+/** The open requests by the state they were read for: Home, opened again, has its notice in the first picture. */
+const requestsOf = new WeakMap<BookingsState, readonly BookingRow[]>();
+
 /**
- * Home's NextStep with the booking step: second, after the content step, so a page gets its links first. On a page that
- * is ready (no other NextStep), the booking step stands alone while it is open. Home hands in its NextStep, the page's
- * kind and blocks: this chunk importing NextStep or the site context would make the bundler cut Home's first load into
- * more, smaller chunks (ADR 0104, Budgets), which costs more than the code itself.
+ * Tells Home the open request that lapses within two hours, null for none and undefined while nobody knows yet. It
+ * always answers, also after a failed read, because Home's install hint waits for it. One timer runs to the next moment
+ * that changes the answer (a request comes within two hours, or lapses); then the bookings are read again too, since
+ * someone may have answered the request elsewhere.
  */
-export function BookingNextStep({ tasks, ready, NextStep, kind, blocks }: { tasks: readonly HomeTask[]; ready: boolean; NextStep: ComponentType<{ tasks: readonly HomeTask[] }>; kind: CreatorKind | undefined; blocks: readonly Block[] }) {
-  const live = useBookingsLive(useLocale() as OwnerLocale);
-  const task = useBookingTask(live.state, kind, blocks);
-  if (ready) return task && !task.done ? <NextStep tasks={[task]} /> : null;
-  if (!task) return <NextStep tasks={tasks} />;
-  return <NextStep tasks={[...tasks.slice(0, 1), task, ...tasks.slice(1)]} />;
+function useLapsingRequest({ client, state, failed }: BookingsLive, lang: OwnerLocale, onRequest: (request: HomeRequest | null | undefined) => void) {
+  // A read that fails later keeps the state it had, and with it the answer.
+  const unreadable = failed && state === null;
+  // Before the browser paints: coming back to Home, nothing moves under the reader's finger.
+  useLayoutEffect(() => {
+    if (!client || !state || state.counts.requested === 0) {
+      onRequest(state || unreadable ? null : undefined);
+      return;
+    }
+    const time = new Intl.DateTimeFormat(bookingLocale(lang), { hour: "2-digit", minute: "2-digit", timeZone: state.settings.timeZone });
+    let left = false;
+    let timer: number | undefined;
+    const show = (rows: readonly BookingRow[]) => {
+      if (left) return;
+      const now = Date.now();
+      const found = lapsingRequest(rows, now);
+      onRequest(found && { ...found, time: time.format(new Date(found.expiresAt)) });
+      const next = lapsingMoment(rows, now);
+      if (next === null) return;
+      timer = window.setTimeout(() => {
+        show(rows);
+        void refreshBookings();
+      }, next - now);
+    };
+    const known = requestsOf.get(state);
+    if (known) {
+      show(known);
+    } else {
+      client.list({ filter: "requests" }).then(
+        ({ items }) => {
+          requestsOf.set(state, items);
+          show(items);
+        },
+        () => show([]),
+      );
+    }
+    return () => {
+      left = true;
+      window.clearTimeout(timer);
+    };
+  }, [client, state, unreadable, lang, onRequest]);
 }
 
-/** "Nächste Buchungen" and the setup sheet's door (the task, the welcome flow's `?bookings=setup`). */
-export function BookingHomeCard() {
+export interface BookingHomeProps {
+  tasks: readonly HomeTask[];
+  ready: boolean;
+  NextStep: ComponentType<{ tasks: readonly HomeTask[] }>;
+  kind: CreatorKind | undefined;
+  blocks: readonly Block[];
+  onRequest: (request: HomeRequest | null | undefined) => void;
+}
+
+/**
+ * Buchungen on Home: NextStep with the booking step (second, after the content step, so a page gets its links first; on
+ * a page that is ready it stands alone while it is open), "Nächste Buchungen", and the setup sheet's door (the task, the
+ * welcome flow's `?bookings=setup`). A fragment, so each is a card of its own in Home's columns. Home hands in its
+ * NextStep, the page's kind and blocks: this chunk importing NextStep or the site context would make the bundler cut
+ * Home's first load into more, smaller chunks (ADR 0104, Budgets), which costs more than the code itself.
+ */
+export function BookingHome({ tasks, ready, NextStep, kind, blocks, onRequest }: BookingHomeProps) {
   const lang = useLocale() as OwnerLocale;
   const live = useBookingsLive(lang);
+  const task = useBookingTask(live.state, kind, blocks);
   const wanted = useRequest();
+  useLapsingRequest(live, lang, onRequest);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("bookings") !== "setup") return;
@@ -96,9 +154,11 @@ export function BookingHomeCard() {
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
     ask("setup");
   }, []);
-  const state = live.state;
+  const { state } = live;
+  const steps = ready ? (task && !task.done ? [task] : []) : task ? [...tasks.slice(0, 1), task, ...tasks.slice(1)] : tasks;
   return (
     <>
+      {steps.length > 0 ? <NextStep tasks={steps} /> : null}
       {state && (state.next.length > 0 || state.counts.requested > 0) ? <NextBookings state={state} lang={lang} /> : null}
       {wanted ? <BookingSetupSheet open start={wanted === "setup" ? undefined : wanted} onClose={() => ask(null)} /> : null}
     </>
@@ -120,13 +180,13 @@ function NextBookings({ state, lang }: { state: BookingsState; lang: OwnerLocale
     return new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: zone }).format(start);
   };
   const who = (row: NextBooking) => [row.visitorName ?? "", row.status === "requested" ? t("request") : ""].filter(Boolean).join(" · ");
-  // Compact on purpose (plan B6 item 4): a one-line row per booking, so NextStep's button stays in the first screen
-  // of a phone (above y = 400 at 390×844). On a touch screen the rows and "Alle Buchungen" are 44 px high (the header
-  // drops its top padding for it); a mouse keeps the 32 px link.
+  // Compact on purpose (plan B6 item 4): a one-line row per booking. On a touch screen the rows and "Alle Buchungen" are
+  // 44 px high (the header drops its top padding for it); a mouse keeps the 32 px link.
   return (
     <section aria-labelledby={titleId} className="grid grid-cols-1 overflow-hidden rounded-lg bg-group lg:border lg:border-line" data-home-bookings>
-      <div className="flex items-center justify-between gap-3 px-4 pt-2 pointer-coarse:pt-0">
-        <h2 id={titleId} className="flex min-w-0 items-center gap-2 text-caption font-semibold text-fg-secondary">
+      {/* On a narrow phone the link takes a line of its own instead of running into the badge. */}
+      <div className="flex items-center justify-between gap-x-3 px-4 max-xs:flex-wrap pt-2 pointer-coarse:pt-0">
+        <h2 id={titleId} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption font-semibold text-fg-secondary pointer-coarse:py-2">
           {t("title")}
           {state.counts.requested > 0 ? <Badge tone="neutral">{t("requests", { count: state.counts.requested })}</Badge> : null}
         </h2>

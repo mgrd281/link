@@ -115,6 +115,8 @@ const IMPORTED_LEGAL = {
 
 /** Leaves an unsaved edit in the legal notice, then goes back to Settings without reloading (drafts live in memory). */
 async function legalDraft(page: Page, name: string) {
+  // With the section panel folded a laptop's pane has its "‹ Settings" too.
+  await page.addInitScript(() => window.localStorage.setItem("linkyo.navPanel", "folded"));
   await page.goto("/en/app/settings/legal");
   await page.getByLabel("Full name or company").fill(name);
   await expect(page.getByRole("button", { name: "Discard" })).toBeVisible();

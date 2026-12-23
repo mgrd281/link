@@ -1,3 +1,4 @@
+import { blockSchema } from "@linkyo/blocks";
 import { createFormatter, createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 
@@ -181,6 +182,7 @@ describe("manual publishing's words (ADR 0098)", () => {
       "app.publishing.panel.title",
       "app.publishing.panel.body",
       "app.publishing.panel.preview",
+      "app.publishing.notice.title",
       "app.publishing.intro.title",
       "app.publishing.intro.dismiss",
       "app.publishing.sheet.added",
@@ -254,12 +256,22 @@ describe("manual publishing's words (ADR 0098)", () => {
   it("date a published version in the creator's time zone, with Latin digits in Arabic", () => {
     const at = new Date("2026-12-02T09:05:00Z");
     for (const locale of LOCALES) {
-      const text = createFormatter({ locale }).dateTime(at, publishedDateOptions("Asia/Dubai"));
+      const text = createFormatter({ locale }).dateTime(at, publishedDateOptions("Asia/Dubai", locale));
       expect(text, locale).toMatch(/2026/);
       // 09:05 UTC is 13:05 in Dubai (or 1:05 PM).
       expect(text, locale).toMatch(/\b(13|1):05\b/);
       expect(text, locale).not.toMatch(/[٠-٩۰-۹]/);
     }
-    expect(publishedDateOptions(undefined)).not.toHaveProperty("timeZone");
+    // One clock in the whole dashboard: 24 hours in Arabic, as Buchungen writes it.
+    expect(createFormatter({ locale: "ar" }).dateTime(at, publishedDateOptions("Asia/Dubai", "ar"))).toMatch(/13:05/);
+    expect(publishedDateOptions(undefined, "de")).not.toHaveProperty("timeZone");
+  });
+});
+
+describe("the edit sheet's one-line hint", () => {
+  it("stands under the title for every type of block, in every language", () => {
+    const types = blockSchema.options.map((option) => option.shape.type.value);
+    expect(types).toContain("booking");
+    for (const locale of LOCALES) for (const type of types) expect(flat[locale].get(`app.edit.hints.${type}`), `${locale}: ${type}`).toBeTruthy();
   });
 });

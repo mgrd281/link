@@ -18,6 +18,7 @@ import { resolveMedia } from "@/features/directions/shared/media";
 import { resolveMotion } from "@/features/directions/shared/motion";
 import { mediaSizes } from "@/features/directions/shared/platforms";
 
+import { clipsFor } from "./clips-for";
 import { UrlInput } from "./form";
 
 type Profile = Page["profile"];
@@ -74,14 +75,19 @@ function Tile({
  * that plays it right in the tile), none, or the owner's own MP4 link. A chosen clip also sets the
  * header picture to its first frame. Linkyo's clips are served from this site, so they play on the
  * public page too (it loads nothing from elsewhere).
+ *
+ * `kind`: what the page is for. Only the clips made for it are offered (`clipsFor`), and the one the page plays or
+ * played when the picker opened; a kind without a clip gets "None" and "Own link" alone.
  */
 export function MotionPicker({
   profile,
+  kind,
   onChange,
   onCheck,
   error,
 }: {
   profile: Profile;
+  kind: string | undefined;
   onChange: (profile: Profile) => void;
   /** The own link was left: check it now. */
   onCheck?: (() => void) | undefined;
@@ -100,6 +106,9 @@ export function MotionPicker({
   const [heroBefore, setHeroBefore] = useState<Hero>(() =>
     posterClip(profile.hero?.src) ? undefined : profile.hero,
   );
+  // A clip of another kind the page plays stays on offer while the picker is open, also after a tap on "None".
+  const [before] = useState(clip);
+  const clips = clipsFor(kind, clip, before);
   const [watching, setWatching] = useState<MotionClip["key"] | null>(null);
   const choice: Choice = clip ? clip.key : ownChosen || src ? "own" : "none";
 
@@ -132,74 +141,76 @@ export function MotionPicker({
         aria-describedby={leadId}
         className="grid grid-cols-1 gap-2"
       >
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {MOTION_LIBRARY.map((item) => {
-            const title = t(`motionClips.${item.key}`);
-            const playing = watching === item.key;
-            const still = resolveMedia(item.poster);
-            const url = resolveMotion(motionSrc(item));
-            return (
-              <div key={item.key} className="relative">
-                <Tile
-                  name={name}
-                  checked={choice === item.key}
-                  onChange={() => choose(item.key)}
-                  className="grid h-full content-start gap-2 p-2"
-                >
-                  <span className="aspect-portrait bg-canvas-muted relative block overflow-hidden rounded-md">
-                    <Image src={still} alt="" fill sizes={mediaSizes.half} className="object-cover" />
-                    {playing && url ? (
-                      <video
-                        src={url}
-                        poster={typeof still === "string" ? still : still.src}
-                        muted
-                        loop
-                        playsInline
-                        autoPlay
-                        aria-hidden
-                        className="absolute inset-0 size-full object-cover"
-                      />
-                    ) : null}
-                    {/* The chosen clip's mark sits on its picture, so the name keeps the tile's whole width. */}
-                    {choice === item.key ? (
-                      <span className="border-line bg-surface-elevated text-fg absolute start-2 top-2 grid size-6 place-items-center rounded-full border">
-                        <Icon icon={icons.confirm} size="sm" />
-                      </span>
-                    ) : null}
-                    {/* Real footage or a drawing, as a badge on the picture; screen readers hear it after the length. */}
-                    <span aria-hidden className="absolute inset-x-2 bottom-2 flex">
-                      <span className="border-line bg-surface-elevated text-caption text-fg inline-flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5">
-                        <Icon icon={item.kind === "film" ? icons.video : craftedIcon} size="sm" className="shrink-0" />
-                        <span className="truncate">{t(`motionKind.${item.kind}`)}</span>
+        {clips.length > 0 ? (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {clips.map((item) => {
+              const title = t(`motionClips.${item.key}`);
+              const playing = watching === item.key;
+              const still = resolveMedia(item.poster);
+              const url = resolveMotion(motionSrc(item));
+              return (
+                <div key={item.key} className="relative">
+                  <Tile
+                    name={name}
+                    checked={choice === item.key}
+                    onChange={() => choose(item.key)}
+                    className="grid h-full content-start gap-2 p-2"
+                  >
+                    <span className="aspect-portrait bg-canvas-muted relative block overflow-hidden rounded-md">
+                      <Image src={still} alt="" fill sizes={mediaSizes.half} className="object-cover" />
+                      {playing && url ? (
+                        <video
+                          src={url}
+                          poster={typeof still === "string" ? still : still.src}
+                          muted
+                          loop
+                          playsInline
+                          autoPlay
+                          aria-hidden
+                          className="absolute inset-0 size-full object-cover"
+                        />
+                      ) : null}
+                      {/* The chosen clip's mark sits on its picture, so the name keeps the tile's whole width. */}
+                      {choice === item.key ? (
+                        <span className="border-line bg-surface-elevated text-fg absolute start-2 top-2 grid size-6 place-items-center rounded-full border">
+                          <Icon icon={icons.confirm} size="sm" />
+                        </span>
+                      ) : null}
+                      {/* Real footage or a drawing, as a badge on the picture; screen readers hear it after the length. */}
+                      <span aria-hidden className="absolute inset-x-2 bottom-2 flex">
+                        <span className="border-line bg-surface-elevated text-caption text-fg inline-flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5">
+                          <Icon icon={item.kind === "film" ? icons.video : craftedIcon} size="sm" className="shrink-0" />
+                          <span className="truncate">{t(`motionKind.${item.kind}`)}</span>
+                        </span>
                       </span>
                     </span>
-                  </span>
-                  <span className="grid min-w-0 px-1 pb-1">
-                    <span className="text-small font-medium break-words">{title}</span>
-                    <span className="text-small text-fg-secondary">
-                      {t("motionSeconds", { seconds: item.seconds })}
-                      <span className="sr-only">, {t(`motionKindLong.${item.kind}`)}</span>
+                    <span className="grid min-w-0 px-1 pb-1">
+                      <span className="text-small font-medium break-words">{title}</span>
+                      <span className="text-small text-fg-secondary">
+                        {t("motionSeconds", { seconds: item.seconds })}
+                        <span className="sr-only">, {t(`motionKindLong.${item.kind}`)}</span>
+                      </span>
                     </span>
-                  </span>
-                </Tile>
-                {/* Outside the tile's label, so it is a control of its own: it plays the clip, it does not choose it.
-                  A 44 px target around a smaller disc, so it does not cover a narrow picture; the disc stays
-                  opaque on hover, readable over the moving picture. */}
-                <button
-                  type="button"
-                  aria-label={playing ? t("motionStop", { name: title }) : t("motionWatch", { name: title })}
-                  aria-pressed={playing}
-                  onClick={() => setWatching(playing ? null : item.key)}
-                  className="group size-touch-target focus-visible:focus-ring absolute end-1 top-1 grid place-items-center rounded-full"
-                >
-                  <span className="size-control-sm border-line bg-surface-elevated text-fg duration-micro group-hover:bg-canvas-muted group-active:scale-pressed grid place-items-center rounded-full border transition-[background-color,scale] motion-reduce:group-active:scale-none">
-                    <Icon icon={playing ? icons.pause : icons.play} size="sm" solid />
-                  </span>
-                </button>
-              </div>
-            );
-          })}
-        </div>
+                  </Tile>
+                  {/* Outside the tile's label, so it is a control of its own: it plays the clip, it does not choose it.
+                    A 44 px target around a smaller disc, so it does not cover a narrow picture; the disc stays
+                    opaque on hover, readable over the moving picture. */}
+                  <button
+                    type="button"
+                    aria-label={playing ? t("motionStop", { name: title }) : t("motionWatch", { name: title })}
+                    aria-pressed={playing}
+                    onClick={() => setWatching(playing ? null : item.key)}
+                    className="group size-touch-target focus-visible:focus-ring absolute end-1 top-1 grid place-items-center rounded-full"
+                  >
+                    <span className="size-control-sm border-line bg-surface-elevated text-fg duration-micro group-hover:bg-canvas-muted group-active:scale-pressed grid place-items-center rounded-full border transition-[background-color,scale] motion-reduce:group-active:scale-none">
+                      <Icon icon={playing ? icons.pause : icons.play} size="sm" solid />
+                    </span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
         <div className="grid grid-cols-2 gap-2">
           <Tile
             name={name}

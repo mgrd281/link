@@ -16,19 +16,23 @@
  *   node scripts/capture-example-shots.mjs concept:taylor-swift one concept page, three languages
  *   node scripts/capture-example-shots.mjs laptop:ronja-feldkamp the first screen of a laptop (1440 × 810)
  *   node scripts/capture-example-shots.mjs project:ronja-feldkamp/hafenlicht a project page on a phone
- *   node scripts/capture-example-shots.mjs templates            the first screen of every template
- *   node scripts/capture-example-shots.mjs template:werkbogen   one template
+ *   node scripts/capture-example-shots.mjs templates            the first screen of every template, in German
+ *   node scripts/capture-example-shots.mjs templates:en         the same in English (or templates:ar in Arabic)
+ *   node scripts/capture-example-shots.mjs template:werkbogen   one template in German
+ *   node scripts/capture-example-shots.mjs template:werkbogen:ar one template in another language
  *   BASE_URL=http://localhost:3100 node scripts/capture-example-shots.mjs
  *
  * Laptop and project pictures belong to the Portfolio page and go to
  * src/features/marketing/portfolio/shots/ (<slug>.laptop.jpg, <slug>.<project>.jpg).
  *
  * Template previews (the pickers in the dashboard, the welcome flow and the team area) go to
- * src/assets/templates/<id>.webp: the top of a phone's first screen (9:16, the cards' ratio) of the
- * Poster prototype in that template, always with the fictional sample creator (Mila Aurel), never a
- * real person's page. Templates made for portfolios (tokens: `use`) show the portfolio sample, the
- * others the link-in-bio sample. The list comes from tokens.json, so a new template is captured
- * without changing this script; `templates` is never part of the default run (no argument).
+ * src/assets/templates/<id>.webp (German) and <id>.<locale>.webp (English, Arabic): the top of a phone's
+ * first screen (9:16, the cards' ratio) of the Poster prototype in that template and language, always with
+ * the fictional sample creator (Mila Aurel, in Arabic Nour Haddad), never a real person's page. Templates
+ * made for portfolios (tokens: `use`) show the portfolio sample, the others the link-in-bio sample. The list
+ * comes from tokens.json, so a new template is captured without changing this script; `templates` is never
+ * part of the default run (no argument). Atelier is left out: another tool takes its picture, and every
+ * language shows that one.
  *
  * A new picture also needs its line in src/features/marketing/examples.ts (or, for the Portfolio
  * page's pictures, in src/features/marketing/portfolio/shots.ts). A new template preview needs its
@@ -60,6 +64,8 @@ const TALL_SCREENS = 2.5;
 const TEMPLATE_CLIP = { width: PHONE.width, height: Math.round((PHONE.width * 16) / 9) };
 const TEMPLATE_SCALE = 1.5;
 const TEMPLATE_QUALITY = 0.8;
+/** The template whose picture this script never takes. */
+const OTHER_TOOL = "atelier";
 
 /** Every template and what it is made for, from the tokens (so new templates need no change here). */
 const templateTokens = JSON.parse(readFileSync(path.resolve(HERE, "../../../packages/tokens/tokens.json"), "utf8")).creator.template;
@@ -87,26 +93,32 @@ const project = (address) => {
   jobs.push([localeOf(slug), slug, path.join(OUT_PORTFOLIO, `${slug}.${work}.jpg`), false, PHONE, `${slug}/${work}`]);
 };
 /**
- * A template's preview: the Poster prototype (`?chrome=0`, as visitors see it) in German with the
- * fictional sample; portfolio templates show the portfolio sample. Saved as WebP, so `tall` is unused.
+ * A template's preview: the Poster prototype (`?chrome=0`, as visitors see it) with the fictional sample,
+ * German unless another language is asked for; portfolio templates show the portfolio sample. Saved as
+ * WebP, so `tall` is unused.
  */
-const template = (id) => {
-  if (!TEMPLATES[id]) {
-    console.error(`✖ template ${id}: not in packages/tokens/tokens.json`);
+const template = (id, locale = "de") => {
+  const wrong = !TEMPLATES[id] ? "not in packages/tokens/tokens.json" : id === OTHER_TOOL ? "another tool takes this picture" : !LOCALES.includes(locale) ? `no language "${locale}"` : null;
+  if (wrong) {
+    console.error(`✖ template ${id}: ${wrong}`);
     process.exitCode = 1;
     return;
   }
   const portfolio = TEMPLATES[id].includes("portfolio") ? "&page=portfolio" : "";
-  jobs.push(["de", `template:${id}`, path.join(OUT_TEMPLATES, `${id}.webp`), false, PHONE, `directions/poster?template=${id}${portfolio}&chrome=0`]);
+  const file = locale === "de" ? `${id}.webp` : `${id}.${locale}.webp`;
+  jobs.push([locale, `template:${id}`, path.join(OUT_TEMPLATES, file), false, PHONE, `directions/poster?template=${id}${portfolio}&chrome=0`]);
 };
+/** Every template in one language. */
+const templates = (locale) => Object.keys(TEMPLATES).filter((id) => id !== OTHER_TOOL).forEach((id) => template(id, locale));
 const asked = process.argv.slice(2);
 if (asked.length > 0) {
   for (const name of asked) {
     if (name.startsWith("concept:")) concept(name.slice("concept:".length));
     else if (name.startsWith("laptop:")) laptop(name.slice("laptop:".length));
     else if (name.startsWith("project:")) project(name.slice("project:".length));
-    else if (name === "templates") Object.keys(TEMPLATES).forEach(template);
-    else if (name.startsWith("template:")) template(name.slice("template:".length));
+    else if (name === "templates") templates("de");
+    else if (name.startsWith("templates:")) templates(name.slice("templates:".length));
+    else if (name.startsWith("template:")) template(...name.slice("template:".length).split(":"));
     else example(name);
   }
 } else {
@@ -195,4 +207,4 @@ for (const [locale, slug, file, tall, viewport, address] of jobs) {
   console.log(`✔ ${address} (${locale}${viewport === LAPTOP ? ", laptop" : ""})`);
 }
 await browser.close();
-process.exit(failed > 0 ? 1 : 0);
+process.exit(failed > 0 ? 1 : (process.exitCode ?? 0));

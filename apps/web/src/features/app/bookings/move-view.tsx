@@ -168,7 +168,7 @@ export function MoveView({
       <div className="grid gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <p className="me-auto text-body font-semibold">{range}</p>
-          <IconButton icon={icons.previous} label={tFlow("previousWeek")} disabled={from <= today} onClick={() => setDay(addDays(from, -7) < today ? today : addDays(from, -7))} />
+          <IconButton icon={icons.previous} label={tFlow("previousWeek")} aria-disabled={from <= today ? true : undefined} onClick={() => setDay(addDays(from, -7) < today ? today : addDays(from, -7))} />
           <IconButton icon={icons.next} label={tFlow("nextWeek")} onClick={() => setDay(addDays(from, 7))} />
           <Button
             size="sm"

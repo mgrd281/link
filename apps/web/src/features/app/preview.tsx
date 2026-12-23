@@ -13,7 +13,7 @@ import { Link } from "@/i18n/navigation";
 import { useFeedMerge } from "./event-feeds/feed-context";
 import { usePublishing } from "./publishing/publishing-context";
 import { useSite } from "./site-context";
-import { DESK_QUERY, useMediaQuery } from "./use-media-query";
+import { DESK_QUERY, SIDE_PREVIEW_QUERY, useMediaQuery } from "./use-media-query";
 
 // The creator page's renderer (every block, every template) comes in its own chunk, loaded when a
 // preview first shows: the dashboard's first load does not carry it (ADR 0008).
@@ -79,7 +79,7 @@ function showInPreview(box: HTMLElement, element: HTMLElement | null) {
  * it), screen readers are told the frame is view only and "Open" shows the real page.
  *
  * The preview follows the block open in the edit sheet. A screen that is not editing a block can ask
- * for a part with `focus` (Design: the buttons while you change their style, the top for the fonts).
+ * for a part with `focus` (Design: the buttons while you change their style, the name for the fonts).
  */
 export function PhonePreview({ className, hint = false, frame, focus }: { className?: string; hint?: boolean; frame?: "bezel" | "hairline"; focus?: PreviewFocus | undefined }) {
   const t = useTranslations("app.preview");
@@ -119,7 +119,8 @@ export function PhonePreview({ className, hint = false, frame, focus }: { classN
   useEffect(() => {
     const box = scroller.current;
     if (!box || !focus) return;
-    showInPreview(box, focus.block ? box.querySelector<HTMLElement>(`[data-block-ids~="${CSS.escape(focus.block)}"]`) : null);
+    // Without a block, the page's name: under a photo a small copy would show the photo alone.
+    showInPreview(box, box.querySelector<HTMLElement>(focus.block ? `[data-block-ids~="${CSS.escape(focus.block)}"]` : "h1"));
   }, [focus]);
   // A project page starts at its top, and so does the portfolio it returns to.
   useEffect(() => {
@@ -161,7 +162,7 @@ export function PhonePreview({ className, hint = false, frame, focus }: { classN
         // overscroll. The edited block gets an outline (never a shadow) in the page's own accent, which
         // the theme engine keeps readable on the page's background, dark or light.
         style={themeStyle(theme)}
-        className="absolute inset-0 overflow-y-auto overscroll-contain bg-creator-bg [&_[data-editing]]:rounded-creator-card [&_[data-editing]]:[--color-focus:var(--creator-accent-text)] [&_[data-editing]]:focus-ring"
+        className="absolute inset-0 overflow-y-auto overscroll-contain bg-creator-bg [--color-focus:var(--creator-accent-text)] focus-visible:focus-field [&_[data-editing]]:rounded-creator-card [&_[data-editing]]:[--color-focus:var(--creator-accent-text)] [&_[data-editing]]:focus-ring"
         tabIndex={0}
         role="region"
         aria-label={t("region", { name: previewPage.profile.displayName })}
@@ -189,29 +190,37 @@ export function PhonePreview({ className, hint = false, frame, focus }: { classN
   );
 }
 
+/** The first width of the column beside a screen: laptops, or already tablets (Page, Arbeiten and Design). */
+type AsideFrom = "desk" | "md";
+
 /**
  * Wide screens: a preview stays in view next to whatever you edit. Compact (320 px) from the desk
- * breakpoint, so a 13–14" laptop window sees it too; full width from xl. Mounted only where it shows,
- * so smaller screens do not render it twice. Its header shares the 64 px toolbar line with the sidebar
- * logo and the screen's toolbar; the frame ends 16 px above the window's bottom. `label` names the
+ * breakpoint, so a 13–14" laptop window sees it too; full width from xl. With `from="md"` tablets have it as
+ * well, below `lg` between the shell's top bar and its tab bar (`between-bars`, globals.css). Mounted only
+ * where it shows, so smaller screens do not render it twice. Its header shares the 64 px toolbar line with
+ * the sidebar logo and the screen's toolbar; the frame ends 16 px above the window's bottom. `label` names the
  * column and its header, `openHref` is where "Open" leads (inside the dashboard: an eye), `children`
  * the frame (`PreviewAside`: the page; the media kit's editor: its kit, ADR 0095).
  */
-export function PreviewColumn({ label, openHref, children }: { label: string; openHref: string; children: ReactNode }) {
+export function PreviewColumn({ label, openHref, from = "desk", children }: { label: string; openHref: string; from?: AsideFrom; children: ReactNode }) {
   const t = useTranslations("app.preview");
-  const desk = useMediaQuery(DESK_QUERY);
-  if (!desk) return null;
+  const tablets = from === "md";
+  const shown = useMediaQuery(tablets ? SIDE_PREVIEW_QUERY : DESK_QUERY);
+  if (!shown) return null;
   return (
     <aside
-      data-preview-aside
+      data-preview-aside={from}
       aria-label={label}
-      className="sticky top-0 hidden h-dvh shrink-0 flex-col gap-3 border-s border-line bg-canvas-muted px-4 pb-4 desk:flex desk:w-[calc(var(--container-preview-compact)+var(--spacing-8))] xl:w-[calc(var(--container-preview)+var(--spacing-8))]"
+      className={cn(
+        "sticky top-0 hidden h-dvh w-preview-column-compact shrink-0 flex-col gap-3 border-s border-line bg-canvas-muted px-4 pb-4 xl:w-preview-column",
+        tablets ? "max-lg:between-bars md:flex" : "desk:flex",
+      )}
     >
       <div className="flex h-16 shrink-0 items-center justify-between gap-2">
         <p className="text-small font-medium">{label}</p>
         <Link
           href={openHref}
-          className="inline-flex h-control-sm items-center gap-2 rounded-sm px-2 text-small font-semibold text-link transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring"
+          className="relative inline-flex h-control-sm items-center gap-2 rounded-sm px-2 text-small font-semibold text-link transition-colors before:absolute before:inset-x-0 before:-inset-y-2 pointer-fine:before:hidden duration-micro hover:text-link-hover focus-visible:focus-ring"
         >
           {t("open")}
           {/* The page opens inside the dashboard: an eye, not the "leave the app" arrow. */}
@@ -233,11 +242,11 @@ function usePreviewLabel(): string {
 }
 
 /** The page beside the screen (`Screen`'s `preview`): the live page in a phone frame. */
-export function PreviewAside() {
+export function PreviewAside({ from }: { from: AsideFrom }) {
   const label = usePreviewLabel();
   const { previewHref } = useSite();
   return (
-    <PreviewColumn label={label} openHref={previewHref}>
+    <PreviewColumn label={label} openHref={previewHref} from={from}>
       <PhonePreview hint className="min-h-0 flex-1 max-w-preview-compact xl:max-w-preview" />
     </PreviewColumn>
   );
@@ -246,7 +255,7 @@ export function PreviewAside() {
 /**
  * The team area's column (outside the dashboard shell): extra-wide screens only, as before. Its
  * width includes the padding, so the frame ends inside the window instead of 32 px below it. Its own
- * marker (not data-preview-aside, which reserves the column from desk) keeps side panels clear of it.
+ * marker (not data-preview-aside, which reserves the column earlier) keeps side panels clear of it.
  */
 export function PlainPreviewAside() {
   const t = useTranslations("app.preview");

@@ -109,7 +109,7 @@ export function ListRow(props: ListRowProps) {
     <>
       {icon ? <Tile icon={icon} tone={tone} done={done} /> : leading}
       <span className="grid min-w-0 flex-1 gap-0.5">
-        <span className={cn("text-body leading-snug", tone === "danger" && "text-danger-strong", done && "text-fg-secondary line-through")}>{title}</span>
+        <span className={cn("text-body leading-snug wrap-anywhere hyphens-auto", tone === "danger" && "text-danger-strong", done && "text-fg-secondary line-through")}>{title}</span>
         {subtitle ? (
           <span className={cn(subtitleWrap ? "text-pretty wrap-anywhere" : "truncate", "text-small text-fg-secondary")}>{subtitleDir ? <bdi dir={subtitleDir}>{subtitle}</bdi> : subtitle}</span>
         ) : null}

@@ -9,7 +9,7 @@ import { useSite } from "../site-context";
  * When publishing cannot run (ADR 0098, spec §3.1): a publish saves first, so it cannot work while a save has failed,
  * while the page is too large to save, or while the legal notice has edits that wait for their own save. Every
  * Publish control reads this one answer: the phone bar's slot shows the save status instead, the toolbar's and the
- * strip's buttons and Home's panel stay in place, `aria-disabled`, and say why (`app.save.<reason>`).
+ * strip's buttons, Home's notice and the app's panel stay in place, `aria-disabled`, and say why (`app.save.<reason>`).
  */
 
 /** Why nothing can be published now; the key of its words in `app.save`. */

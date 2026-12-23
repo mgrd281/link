@@ -17,8 +17,8 @@ import { createRealAccount, realEnabled, service, signIn as realSignIn, test as 
 /**
  * Plan and billing (D-03) and the share tools (D-16), in the three modes a creator can meet:
  *
- * - the demo (default suite): Settings opens with the plan, the demo is Free and says Pro comes with
- *   the launch, no payment button; the QR code downloads as SVG in the page's accent colour; the
+ * - the demo (default suite): Settings opens with the plan, the demo is Free and says Pro is
+ *   coming later, no payment button; the QR code downloads as SVG in the page's accent colour; the
  *   delete dialog exports first; a pasted instagram.com/mila can go to the Social icons row;
  * - payments in test mode without the database (E2E_STUB=1, the build of stub-app.spec.ts with
  *   NEXT_PUBLIC_PAYMENTS=test): Free offers "Pro holen", Pro through Stripe shows renewal, invoices,
@@ -58,6 +58,9 @@ async function shot(page: Page, name: string, size: "phone" | "laptop"): Promise
   await page.screenshot({ path: path.join(SHOTS, `${name}-${size}.png`) });
   if (before) await page.setViewportSize(before);
 }
+
+/** The section panel folded, as somebody chose it before: Settings' list then shows every pane's row on a laptop too. */
+const foldPanel = (page: Page) => page.addInitScript(() => window.localStorage.setItem("linkyo.navPanel", "folded"));
 
 const downloaded = (download: Download) => download.path().then((file) => readFileSync(file, "utf8"));
 
@@ -121,10 +124,11 @@ const rgb = (hex: string) => {
 test.describe("plan and share tools (demo)", () => {
   test.skip(stubEnabled || realEnabled, "Runs on the demo build.");
 
-  test("Settings opens with the plan; the demo is Free, says Pro comes with the launch and offers no payment", async ({ page }) => {
+  test("Settings opens with the plan; the demo is Free, says Pro is coming later and offers no payment", async ({ page }) => {
+    await foldPanel(page);
     await signedIn(page, "de");
     await page.goto("/de/app/settings");
-    // The Settings list's row (on a laptop the section panel lists Plan too).
+    // The Settings list's row: on phones, and on a laptop while the section panel, which lists Plan too, is folded.
     const row = page.locator("#main").getByRole("link", { name: /^Plan/ }).first();
     await expect(row).toContainText("Kostenlos");
     // At the top: above the page's own rows (Profil, Seitenadresse).
@@ -133,8 +137,8 @@ test.describe("plan and share tools (demo)", () => {
     await row.click();
     await page.waitForURL("**/de/app/settings/plan");
     await expect(page.getByRole("heading", { name: "Dein Plan" })).toBeVisible();
-    await expect(page.getByText("Ohne Kosten und ohne Ablauf")).toBeVisible();
-    await expect(page.getByText("Pro kommt mit dem Start.")).toBeVisible();
+    await expect(page.getByText("Läuft nicht ab")).toBeVisible();
+    await expect(page.getByText("Pro kommt später.")).toBeVisible();
     await expect(page.getByText("Deine Seite mit allen Designs")).toBeVisible();
     await expect(page.getByText("KI-Entwürfe gibt es nur mit echten Konten.")).toBeVisible();
     // Nothing that could only fail here: no portal, no upgrade, no payment group.
@@ -151,8 +155,8 @@ test.describe("plan and share tools (demo)", () => {
     await page.goto("/ar/app/settings/plan");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.getByText("الخطة المجانية").first()).toBeVisible();
-    await expect(page.getByText("بلا تكلفة وبلا تاريخ انتهاء")).toBeVisible();
-    await expect(page.getByText("مع الإطلاق")).toBeVisible();
+    await expect(page.getByText("بلا تاريخ انتهاء", { exact: true })).toBeVisible();
+    await expect(page.getByText("يأتي Pro لاحقًا.")).toBeVisible();
     expect(await axe(page)).toEqual([]);
     await shot(page, "plan-demo-ar", "phone");
   });
@@ -334,7 +338,7 @@ test.describe("plan with payments in test mode (stub)", () => {
     await planRows(page);
     await quota(page, { enabled: true, plan: "free", allowance: 1, used: 0, left: 1, period: "life", resetsAt: null });
     await page.goto("/de/app/settings/plan");
-    await expect(page.getByText("Ohne Kosten und ohne Ablauf")).toBeVisible();
+    await expect(page.getByText("Läuft nicht ab")).toBeVisible();
     const upgrade = page.getByRole("link", { name: /Pro holen/ });
     await expect(upgrade).toHaveAttribute("href", "/de/checkout/pro");
     await expect(upgrade).toContainText("8,00 €");
@@ -342,8 +346,8 @@ test.describe("plan with payments in test mode (stub)", () => {
     await expect(page.getByText("1 KI-Entwurf kostenlos, einmal pro Konto")).toBeVisible();
     await expect(page.getByText("Noch 1 von 1")).toBeVisible();
     await expect(page.getByText("Zahlungen und Rechnungen")).toHaveCount(0);
-    // Payments exist here, so the demo's sentence about the launch is not said.
-    await expect(page.getByText("Pro kommt mit dem Start.")).toHaveCount(0);
+    // Payments exist here, so the demo's sentence is not said.
+    await expect(page.getByText("Pro kommt später.")).toHaveCount(0);
     expect(await axe(page)).toEqual([]);
     await shot(page, "plan-free-test-de", "phone");
   });
@@ -491,10 +495,12 @@ test.describe("the plan pane in the iPhone app (stub)", () => {
       const { viewport, isMobile, hasTouch } = info.project.use;
       const plain = await browser.newContext({ ...(baseURL ? { baseURL } : {}), ...(viewport ? { viewport } : {}), ...(isMobile ? { isMobile } : {}), ...(hasTouch ? { hasTouch } : {}) });
       const web = await plain.newPage();
+      // The list's row on a laptop too: with the section panel open only the panel lists the plan, without its name.
+      await foldPanel(web);
       await stubSignIn(plain, baseURL, who);
       await planRows(web, rows);
       await web.goto(`/${locale}/app/settings`);
-      await expect(web.locator(`a[href$="/${locale}/app/settings/plan"]`).getByText("Linkyo Pro")).toBeVisible();
+      await expect(web.locator(`#main a[href$="/${locale}/app/settings/plan"]`).getByText("Linkyo Pro")).toBeVisible();
       await plain.close();
 
       // The app: the same account, the same rows read; the row reads only "Plan".

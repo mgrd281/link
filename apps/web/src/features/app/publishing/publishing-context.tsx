@@ -3,7 +3,7 @@
 import type { Page } from "@linkyo/blocks";
 import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { usePathname } from "next/navigation";
-import { useFormatter } from "next-intl";
+import { useFormatter, useLocale } from "next-intl";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { accountStore, useAccount, useSignedIn } from "@/features/account/store";
@@ -19,7 +19,7 @@ import { PublishSheetLazy } from "./publish-sheet-lazy";
 
 /*
  * Manual publishing in the dashboard (ADR 0098). One provider, inside the creator's own SiteProvider, holds what the
- * controls show and does what they ask: the shell's buttons, the publish sheet, Settings › Sichtbarkeit and "View my
+ * controls show and does what they ask: the shell's buttons, the publish sheet, Settings › Veröffentlichen and "View my
  * page" all read `usePublishing()`. The team area's EditorProvider for prepared pages has none, so no publishing
  * control can appear in /admin.
  *
@@ -92,7 +92,8 @@ export function useDiscardQuestion(): DiscardQuestion | null {
 /** "2. Dez. 2026, 09:05" in the browser's own time zone, with Latin digits in Arabic; "" while off. */
 export function usePublishedDate(publishedAt: string | null): string {
   const format = useFormatter();
-  return publishedAt ? format.dateTime(new Date(publishedAt), publishedDateOptions(browserTimeZone())) : "";
+  const locale = useLocale();
+  return publishedAt ? format.dateTime(new Date(publishedAt), publishedDateOptions(browserTimeZone(), locale)) : "";
 }
 
 /**

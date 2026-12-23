@@ -261,9 +261,8 @@ test("/changelog: dated entries, newest first", async ({ page }) => {
   const dates = await page.locator("[data-changelog] time").evaluateAll((times) => times.map((time) => time.getAttribute("datetime") ?? ""));
   expect(dates.length).toBeGreaterThan(4);
   expect([...dates].sort().reverse()).toEqual(dates);
-  // The newest entries, all of 3 Dec 2026: a QR code of the page on computers (ADR 0101, on top), releases count down
-  // to their day (ADR 0099) and past show dates leave the page by themselves (ADR 0097).
-  await expect(page.locator("[data-changelog] time").first()).toHaveText("3. Dezember 2026");
+  // The newest entry: a dashboard that says one thing at a time (ADR 0135).
+  await expect(page.locator("[data-changelog] time").first()).toHaveText("23. Dezember 2026");
 });
 
 test("search engines find the site pages in every language, each under its own address; the page under review waits", async ({ request }) => {

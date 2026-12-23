@@ -12,8 +12,8 @@ import { settle } from "./matrix";
 
 /**
  * The dashboard on laptops (WP2.4): the section panel only where a place has four or more parts, the
- * wide column and Home's two columns, real template previews in a grid with "All · Portfolio", the
- * chosen look in view, the "Arbeiten" view of a page's projects (covers, order, next step, honest
+ * wide column and Home's two columns, real template previews with "All · Portfolio" in two rows and a
+ * button for the rest (D5), the chosen look first, Design in one and a half screens, the "Arbeiten" view of a page's projects (covers, order, next step, honest
  * counts, the three ways to add, the work layout), the tab bar's strong selected state, and a
  * portfolio's first step in the editor. Desktop (1440 × 900, wider where a test says so) and phone.
  * Demo mode: everything lives in this browser's storage.
@@ -97,6 +97,11 @@ async function axe(page: Page) {
   return results.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.length}× — ${v.nodes[0]?.target.join(" ")}`);
 }
 
+/** The template picker's cards on Design, drawn or not. */
+const CARDS = "#main fieldset label:has(input[name=poster-template])";
+/** "Show all 17 templates": the button under the two rows. */
+const showAll = (page: Page, locale: Locale) => page.getByRole("button", { name: MESSAGES[locale].app.design.showAll.replace("{count}", String(TEMPLATE_IDS.length)), exact: true });
+
 /** How many cards stand side by side in a grid's first row. */
 const firstRow = (page: Page, selector: string) =>
   page.locator(selector).evaluateAll((items) => {
@@ -157,9 +162,9 @@ test.describe("laptop layout", () => {
     expect(Math.abs(before - after)).toBeLessThanOrEqual(48);
   });
 
-  test("Design at 1440: real previews in a grid of 3 or 4, All · Portfolio, the chosen look marked and the page left alone", async ({ page }) => {
+  test("Design at 1440: real previews in two rows of six, All · Portfolio, the chosen look first and marked, the page left alone", async ({ page }) => {
     await signedIn(page);
-    // The last look is chosen: it sits in the grid's last row.
+    // One of the last looks is chosen: it stands first all the same.
     await seed(page, { template: "laufbahn" });
     // Every scroll the picker asks for: on laptops it has no scroller of its own, so it asks for none
     // (the page used to move by itself, see dashboard-polish.spec.ts).
@@ -183,16 +188,18 @@ test.describe("laptop layout", () => {
     });
     await page.goto("/en/app/design");
     await expect(heading(page)).toHaveText("Design");
-    const cards = "#main fieldset label:has(input[name=poster-template])";
+    const cards = CARDS;
+    // Every look is on the page; two rows of six are drawn, the rest waits behind the button.
     await expect(page.locator(cards)).toHaveCount(TEMPLATE_IDS.length);
+    await expect(page.locator(cards).locator("visible=true")).toHaveCount(12);
     // Every card shows its captured first screen.
     await expect(page.locator(`${cards} img`)).toHaveCount(TEMPLATE_IDS.length);
-    const perRow = await firstRow(page, cards);
-    expect(perRow).toBeGreaterThanOrEqual(3);
-    expect(perRow).toBeLessThanOrEqual(4);
-    // One card is chosen (frame, tick, fill), and nothing was scrolled to show it: the page stays at its top.
+    expect(await firstRow(page, cards)).toBe(6);
+    // One card is chosen (frame, tick, fill). It leads the grid, and nothing was scrolled to show it: the page stays at its top.
     const chosen = page.locator(`${cards}:has(input:checked)`);
     await expect(chosen).toHaveCount(1);
+    await expect(page.locator(cards).first().locator("input")).toHaveValue("laufbahn");
+    await expect(page.locator(cards).first().locator("input")).toBeChecked();
     expect(await page.evaluate(() => (window as unknown as { pickerScrolls: string[] }).pickerScrolls)).toEqual([]);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     // No second set of Design tabs: only the card's.
@@ -206,10 +213,102 @@ test.describe("laptop layout", () => {
     await page.getByRole("radio", { name: "Portfolio", exact: true }).click();
     await expect(page.locator(cards)).toHaveCount(templatesFor("portfolio").length);
     await expect(chosen).toHaveCount(1);
+    // They all fit in the two rows: every one is drawn, and there is no button for more.
+    await expect(page.locator(cards).locator("visible=true")).toHaveCount(templatesFor("portfolio").length);
+    await expect(showAll(page, "en")).toHaveCount(0);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await page.getByRole("radio", { name: "All", exact: true }).click();
     await expect(page.locator(cards)).toHaveCount(TEMPLATE_IDS.length);
   });
+
+  test("the button shows every look and folds them again: the choice is first then, and never hidden", async ({ page }) => {
+    await signedIn(page);
+    await seed(page, { template: "nocturne" });
+    await page.goto("/en/app/design");
+    await expect(heading(page)).toHaveText("Design");
+    const cards = page.locator(CARDS);
+    const drawn = cards.locator("visible=true");
+    const order = () => page.locator(`${CARDS} input`).evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
+    const button = showAll(page, "en");
+    await expect(drawn).toHaveCount(12);
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    // What the button controls is the grid that holds the cards.
+    const controlled = await button.getAttribute("aria-controls");
+    expect(await cards.first().evaluate((card) => card.parentElement?.id)).toBe(controlled);
+
+    await button.click();
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    await expect(button).toBeFocused();
+    await expect(drawn).toHaveCount(TEMPLATE_IDS.length);
+    // A look of row three: picked, it stays where it is.
+    const before = await order();
+    const late = before[14] ?? "";
+    await cards.nth(14).click();
+    await expect(cards.nth(14).locator("input")).toBeChecked();
+    expect(await order()).toEqual(before);
+
+    // Folded again it leads, and the two rows are full.
+    await button.click();
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(button).toBeFocused();
+    await expect(drawn).toHaveCount(12);
+    expect(await order()).toEqual([late, ...before.filter((id) => id !== late)]);
+    await expect(cards.first().locator("input")).toBeChecked();
+
+    // The arrow keys go to drawn cards only: from the first look back to the last one of row two.
+    await cards.first().locator("input").focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(cards.nth(11).locator("input")).toBeChecked();
+    await expect(cards.nth(11).locator("input")).toBeFocused();
+
+    // The next visit starts with the choice, folded.
+    const chosen = await cards.nth(11).locator("input").inputValue();
+    await page.reload();
+    await expect(cards.first().locator("input")).toHaveValue(chosen);
+    await expect(drawn).toHaveCount(12);
+  });
+
+  test("an undo of a look that is not drawn draws it", async ({ page }) => {
+    await signedIn(page);
+    await seed(page, { template: "nocturne" });
+    await page.goto("/en/app/design");
+    await expect(heading(page)).toHaveText("Design");
+    const cards = page.locator(CARDS);
+    // Two steps on this visit: a look of the third row, then one of the first.
+    await showAll(page, "en").click();
+    await cards.nth(15).click();
+    const late = await cards.nth(15).locator("input").inputValue();
+    await cards.nth(2).click();
+    await expect(cards.nth(2).locator("input")).toBeChecked();
+    await showAll(page, "en").click();
+    const card = page.locator(`${CARDS}:has(input[value="${late}"])`);
+    await expect(card).toBeHidden();
+    await page.locator("#main").getByRole("button", { name: "Undo", exact: true }).first().click();
+    await expect(card.locator("input")).toBeChecked();
+    await expect(card).toBeVisible();
+    // A thirteenth card in a third row, until the next visit.
+    await expect(cards.locator("visible=true")).toHaveCount(13);
+  });
+
+  for (const template of ["nocturne", "daylight"] as const) {
+    test(`Design ends within one and a half screens at 1440 × 900 (${template}), plain and customised`, async ({ page }) => {
+      const m = await signedIn(page);
+      await seed(page, { template });
+      await page.goto("/en/app/design");
+      await expect(heading(page)).toHaveText("Design");
+      await expect(page.locator(CARDS).locator("visible=true")).toHaveCount(12);
+      await page.evaluate(() => document.fonts.ready);
+      const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+      // The light look has the switch for dark mode, which makes it the longer page.
+      await expect(page.getByRole("switch", { name: m.app.design.auto.label })).toHaveCount(template === "daylight" ? 1 : 0);
+      const plain = await height();
+      expect(plain, "plain").toBeLessThanOrEqual(1350);
+      // A colour of one's own: the way back to the template's look comes, and nothing moves for it.
+      await page.locator("#main label").filter({ has: page.getByRole("radio", { name: m.app.design.swatches.grape, exact: true }) }).click();
+      await expect(page.getByRole("button", { name: m.app.design.resetAll, exact: true })).toBeVisible();
+      expect(await height(), "customised").toBe(plain);
+    });
+  }
 });
 
 test.describe("Arbeiten", () => {
@@ -267,7 +366,7 @@ test.describe("Arbeiten", () => {
     await expect(page.getByRole("navigation", { name: m.app.work.viewsLabel }).getByRole("link", { name: m.app.editor.blocks })).toHaveAttribute("aria-current", "page");
   });
 
-  test("four covers side by side on a laptop (1024, 1280, 1440), two on a phone", async ({ page, isMobile }) => {
+  test("four covers side by side on a laptop (1280, 1440), two beside the page at 1024 and on a phone", async ({ page, isMobile }) => {
     await signedIn(page);
     // More covers than a row holds, so three columns and four can be told apart.
     await seed(page, { kind: "photographer", projects: 6, links: 0 });
@@ -275,7 +374,7 @@ test.describe("Arbeiten", () => {
       if (width) await page.setViewportSize({ width, height: 900 });
       await page.goto("/en/app/work");
       await expect(page.locator("#main ul[aria-label] > li")).toHaveCount(6);
-      expect(await firstRow(page, "#main ul[aria-label] > li"), String(width || "phone")).toBe(isMobile ? 2 : 4);
+      expect(await firstRow(page, "#main ul[aria-label] > li"), String(width || "phone")).toBe(isMobile || width < tokens.breakpoint.desk ? 2 : 4);
     }
   });
 

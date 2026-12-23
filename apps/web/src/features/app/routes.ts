@@ -68,6 +68,7 @@ export type RouteTitle =
   | "settings.panes.legal"
   | "settings.panes.plan"
   | "settings.panes.visibility"
+  | "settings.panes.publishing"
   | "invite.title";
 
 export interface RouteInfo {
@@ -95,6 +96,8 @@ const ROUTES: Record<string, RouteInfo> = {
   "/app/settings/plan": { title: "settings.panes.plan", tab: null, parent: SETTINGS_HREF, section: "settings" },
   // Pause, search engines, search title and description (Stage 4, WP4.5, D-09).
   "/app/settings/visibility": { title: "settings.panes.visibility", tab: null, parent: SETTINGS_HREF, section: "settings" },
+  // The switch for manual publishing (ADR 0098); a build without it answers 404 (features/errors/gated-routes.ts).
+  "/app/settings/publishing": { title: "settings.panes.publishing", tab: null, parent: SETTINGS_HREF, section: "settings" },
   // Phones reach Invite from a Settings row (always there), so back leads to Settings, like the
   // legal notice opened from Home. Wide screens reach it from the rail and show no back link.
   "/app/invite": { title: "invite.title", tab: null, parent: SETTINGS_HREF, section: "invite" },
@@ -229,9 +232,12 @@ export const NAV_ANCHORS = {
   kitContact: "kit-contact",
 } as const;
 
-/** The Settings panes in the order the section panel and the palette list them. */
-export const SETTINGS_PANES = ["plan", "account", "address", "legal", "visibility"] as const;
+/** The Settings panes in the one order the section panel, the palette and the list on the screen show them. */
+export const SETTINGS_PANES = ["plan", "address", "legal", "visibility", "publishing", "account"] as const;
 export type SettingsPane = (typeof SETTINGS_PANES)[number];
+
+/** The panes to list: "Veröffentlichen" only where publishing by hand works (`usePublishing()?.available`, ADR 0098). */
+export const settingsPanes = (publishing: boolean): readonly SettingsPane[] => (publishing ? SETTINGS_PANES : SETTINGS_PANES.filter((pane) => pane !== "publishing"));
 
 /** The help article that belongs to a screen (the rail's "?" and the screen's own help link); none: the help page's start. */
 const HELP_FOR: Readonly<Record<string, HelpSlug>> = {
@@ -243,6 +249,8 @@ const HELP_FOR: Readonly<Record<string, HelpSlug>> = {
   "/app/settings/address": "seitenadresse",
   "/app/settings/legal": "impressum",
   "/app/settings/account": "konto-loeschen",
+  // Only in a build with manual publishing, as its article (`HELP_REQUIRES`).
+  "/app/settings/publishing": "veroeffentlichen",
   // Buchungen's panes (ADR 0110 §14); their articles follow bookings (`HELP_REQUIRES`).
   ...(bookingsEnabled
     ? { "/app/bookings": "buchungen-aendern", "/app/bookings/services": "buchungen-einrichten", "/app/bookings/hours": "buchungszeiten", "/app/bookings/options": "buchungen-einrichten" }
@@ -257,6 +265,7 @@ export const HELP_REQUIRES: Partial<Record<HelpSlug, SiteStateKey>> = {
   "buchungen-einrichten": "bookings",
   buchungszeiten: "bookings",
   "buchungen-aendern": "bookings",
+  veroeffentlichen: "publishing",
 };
 
 /**

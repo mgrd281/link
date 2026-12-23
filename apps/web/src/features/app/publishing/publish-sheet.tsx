@@ -102,11 +102,12 @@ export function PublishSheet({ open, onOpenChange }: { open: boolean; onOpenChan
         open={open}
         onOpenChange={onOpenChange}
         title={t("sheet.title")}
-        description={t("sheet.description")}
+        description={t(site.page.profile.visibility?.paused ? "sheet.descriptionPaused" : "sheet.description")}
         closeLabel={tEdit("close")}
         detent="large"
         returnFocus={publishReturnTarget}
         confirm={{ label: t("sheet.confirm"), onConfirm: confirm, busy, disabled: nothing }}
+        titleRow
         cancel={{ label: tEdit("cancel"), onCancel: close }}
         footer={
           <>

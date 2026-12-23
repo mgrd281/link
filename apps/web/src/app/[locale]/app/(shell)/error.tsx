@@ -4,6 +4,8 @@ import { Button, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 
+import { again } from "@/features/errors/again";
+
 /**
  * A screen in the dashboard failed to render. Only that screen is replaced: the sidebar and the tab
  * bar stay, so every other place is still one tap away, and saved work is untouched.
@@ -23,7 +25,7 @@ export default function ShellError({ error, reset }: { error: Error & { digest?:
         <h1 className="text-title text-balance">{t("title")}</h1>
         <p className="text-small text-fg-secondary">{t("body")}</p>
       </div>
-      <Button variant="primary" onClick={reset}>
+      <Button variant="primary" onClick={() => again(error, reset)}>
         {t("retry")}
       </Button>
     </div>

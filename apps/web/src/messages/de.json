@@ -1860,7 +1860,10 @@
       "error": "Nicht gespeichert",
       "unsavedLegal": "Impressum nicht gespeichert",
       "tooLarge": "Nicht gespeichert: Deine Seite ist zu groß. Entferne ein paar große Bilder.",
-      "unpublished": "Gespeichert, nicht veröffentlicht"
+      "unpublished": "Gespeichert, nicht veröffentlicht",
+      "short": {
+        "failed": "Ungespeichert"
+      }
     },
     "form": {
       "upload": "Hochladen",
@@ -2119,7 +2122,8 @@
         "tools": "Höchstens zwölf. Weniger wirkt stärker.",
         "timeline": "Die wichtigsten Stationen, höchstens sechs.",
         "quotes": "Nur echte Zitate, mit Namen oder Initialen und mit Einverständnis.",
-        "contact": "Ein Weg, ein Button. Er erscheint oben, in der Leiste und am Ende."
+        "contact": "Ein Weg, ein Button. Er erscheint oben, in der Leiste und am Ende.",
+        "booking": "Besucher wählen eine Leistung und fragen einen Termin an."
       },
       "addShort": "Hinzufügen",
       "back": "Zurück"
@@ -2330,6 +2334,7 @@
         "title": "Mach deine Seite fertig",
         "progress": "{done} von {total}",
         "isDone": "(erledigt)",
+        "added": "Schon {count} von 3 hinzugefügt.",
         "items": {
           "photo": {
             "title": "Foto hinzufügen",
@@ -2401,12 +2406,9 @@
         "topLinks": "Am meisten angeklickt",
         "sources": "Woher sie kommen"
       },
-      "preparedTitle": "Willkommen, {name}! Deine Seite ist fertig.",
-      "preparedBody": "Das Linkyo-Team hat sie für dich vorbereitet. Schau sie dir an und ändere, was du möchtest – alles gehört dir.",
-      "preparedView": "Meine Seite ansehen",
-      "preparedEdit": "Bearbeiten",
+      "preparedTitle": "Deine Seite ist fertig",
+      "preparedBody": "Unser Team hat sie für dich vorbereitet. Schau sie dir an.",
       "preparedDismiss": "Schließen",
-      "leadProgress": "{done} von {total} Schritten erledigt.",
       "leadReady": "Deine Seite ist bereit zum Teilen.",
       "leadComplete": "Alles erledigt. Teile deinen Link dort, wo deine Leute sind.",
       "next": {
@@ -2414,7 +2416,7 @@
         "actions": {
           "photo": "Foto wählen",
           "bio": "Bio schreiben",
-          "links": "Link hinzufügen",
+          "links": "Inhalte hinzufügen",
           "socials": "Profile verlinken",
           "look": "Design öffnen",
           "legal": "Impressum ausfüllen",
@@ -2443,9 +2445,8 @@
       },
       "proposal": {
         "title": "Dein Seitenvorschlag ist da",
-        "bodyTeam": "Unser Team hat deine Seite gestaltet. Schau sie dir an und entscheide.",
-        "bodyAi": "Unsere KI hat deine Seite entworfen, unser Team hat sie geprüft und verfeinert. Schau sie dir an und entscheide.",
-        "cta": "Vorschlag ansehen"
+        "bodyTeam": "Unser Team hat deine Seite gestaltet. Schau sie dir an.",
+        "bodyAi": "Von unserer KI entworfen, von unserem Team geprüft."
       }
     },
     "shareImage": {
@@ -2575,7 +2576,8 @@
         "label": "Vorlagen zeigen",
         "all": "Alle",
         "portfolio": "Portfolio"
-      }
+      },
+      "showAll": "Alle {count} Vorlagen zeigen"
     },
     "analytics": {
       "title": "Statistik",
@@ -3281,7 +3283,6 @@
           "email": "Gib eine gültige E-Mail-Adresse ein.",
           "save": "Im Impressum speichern",
           "all": "Ganzes Impressum",
-          "publish": "Gespeichert. Nach dem Veröffentlichen sehen Besucher das neue Impressum.",
           "wait": "Gespeichert. Es dauert einen Moment, bis es hier ankommt."
         },
         "dpa": {
@@ -3522,14 +3523,11 @@
           "lead": "Was kann man bei dir buchen? Mehr Leistungen legst du später unter Leistungen an.",
           "import": "Aus deiner Seite übernehmen",
           "importLead": "Auf deiner Seite gefunden. Wähle, was man buchen kann:",
-          "importNone": "Auf deiner Seite steht noch keine Leistung mit Dauer oder Preis.",
-          "importManual": "Selbst eingeben",
           "replace": "Die Zeilen unter „{header}“ durch den Buchungsblock ersetzen",
           "replaceHint": "Der Buchungsblock zeigt dieselben Leistungen, mit freien Zeiten.",
           "askMinutes": "Wie lange dauert „{title}“?",
           "places": "Wo findet es statt?",
           "placesHint": "Mehrere möglich.",
-          "defaultTitle": "Termin",
           "errors": {
             "places": "Wähle mindestens einen Ort.",
             "none": "Wähle mindestens eine Leistung."
@@ -3571,7 +3569,6 @@
         "waiting": {
           "title": "Buchungen sind eingeschaltet",
           "lead": "Besucher können buchen, sobald das erledigt ist:",
-          "unconfirmed": "E-Mail-Adresse noch nicht bestätigt",
           "unconfirmedHint": "Bestätige deine E-Mail-Adresse über den Link in unserer E-Mail."
         },
         "health": {
@@ -3607,6 +3604,11 @@
           "today": "Heute, {time}",
           "tomorrow": "Morgen, {time}",
           "request": "Anfrage"
+        },
+        "lapse": {
+          "title": "Antworte bis {time}",
+          "body": "Sonst verfällt die Terminanfrage von <bdi>{name}</bdi>.",
+          "bodyNoName": "Sonst verfällt die Terminanfrage."
         }
       },
       "notice": {
@@ -3639,7 +3641,17 @@
         "text": "Der Buchungsblock erscheint nach dem Veröffentlichen.",
         "action": "Jetzt veröffentlichen"
       },
-      "setupLead": "Lege eine Leistung, ihren Ort und deine Zeiten an. Dann kann man auf deiner Seite buchen."
+      "setupLead": "Lege eine Leistung, ihren Ort und deine Zeiten an. Dann kann man auf deiner Seite buchen.",
+      "stats": {
+        "title": "Buchungen",
+        "lead": "Gezählt an dem Tag, an dem gebucht wurde.",
+        "clicks": "Klicks auf „Termin buchen“",
+        "booked": "Gebucht oder angefragt",
+        "confirmed": "Bestätigt",
+        "cancelled": "Abgesagt oder abgelehnt",
+        "failed": "Dieser Zeitraum ließ sich gerade nicht laden.",
+        "retry": "Noch einmal versuchen"
+      }
     },
     "invite": {
       "title": "Freund:innen einladen",
@@ -3676,7 +3688,7 @@
         "pro": {
           "title": "Pro für immer",
           "locked": "Ab {count, plural, one {# Person} other {# Personen}}: alle Pro-Funktionen, kostenlos und dauerhaft.",
-          "yours": "Gehört dir. Pro kommt bald, und du zahlst nie dafür.",
+          "yours": "Gehört dir. Pro kommt später, und du zahlst nie dafür.",
           "active": "Gehört dir: alle Pro-Funktionen, kostenlos und dauerhaft."
         }
       },
@@ -3822,7 +3834,8 @@
         "address": "Seitenadresse",
         "legal": "Impressum",
         "plan": "Plan",
-        "visibility": "Sichtbarkeit"
+        "visibility": "Sichtbarkeit",
+        "publishing": "Veröffentlichen"
       },
       "emailConfirmTitle": "E-Mail ändern?",
       "emailConfirmBody": "Wir schicken einen Bestätigungslink an {new}. Bis du ihn öffnest, meldest du dich weiter mit {old} an.",
@@ -3855,7 +3868,7 @@
           "pro": "Linkyo Pro"
         },
         "source": {
-          "free": "Ohne Kosten und ohne Ablauf",
+          "free": "Läuft nicht ab",
           "stripe": "Abo über Stripe, {price} im Monat",
           "team": "Vom Linkyo-Team freigeschaltet",
           "reward": "Pro für immer, aus dem Einladungsprogramm"
@@ -3870,8 +3883,8 @@
         "ends": "Endet am {date}",
         "trial": "Testphase bis {date}",
         "pastDue": "Die letzte Zahlung ging nicht durch. Stripe versucht es noch einmal. Prüf deine Zahlungsart unter „Zahlungen und Rechnungen“.",
-        "soon": "Pro kommt mit dem Start.",
-        "rewardSoon": "Pro für immer gehört dir. Pro kommt bald, und du zahlst nie dafür.",
+        "soon": "Pro kommt später.",
+        "rewardSoon": "Pro für immer gehört dir. Pro kommt später, und du zahlst nie dafür.",
         "includes": {
           "page": "Deine Seite mit allen Designs",
           "blocks": "Links, Videos, Musik, Termine und Projekte",
@@ -3957,7 +3970,6 @@
           "lead": "Setz den Link in deine Instagram- und TikTok-Bio. Du kannst jederzeit mehr hinzufügen."
         }
       },
-      "lookLater": "Farben, Schriften und Buttons kannst du später unter Design verfeinern.",
       "socials": "Deine Profile",
       "platforms": {
         "instagram": "Instagram",
@@ -4266,7 +4278,7 @@
         "cv": "Mein Lebenslauf"
       },
       "import": {
-        "title": "Du kommst von Linktree, Beacons & Co.?",
+        "title": "Hast du schon eine Linkseite?",
         "lead": "Füge deine bisherige Seite ein. Wir übernehmen deine Profile und Links, du prüfst sie unten.",
         "label": "Deine bisherige Link-Seite",
         "placeholder": "beacons.ai/deinname",
@@ -4467,7 +4479,7 @@
         "title": "KI-Entwürfe gehören zu Pro",
         "body": "Mit Pro für {price} im Monat bekommst du bis zu {count} KI-Entwürfe im Monat.",
         "get": "Pro holen",
-        "soon": "Pro kommt bald",
+        "soon": "Pro kommt später",
         "later": "Nicht jetzt"
       },
       "service": "Lieber von unserem Team gestalten lassen? Ab {price}",
@@ -4830,7 +4842,8 @@
         "stale": "Deine Zahlen sind vom {date}. Zeit, sie zu aktualisieren.",
         "demoNote": "In der Demo gibt es keine öffentliche Adresse. Öffne das Media-Kit, um es so zu sehen wie Marken.",
         "legalHint": "Marken erwarten ein Impressum.",
-        "legalLink": "Impressum vervollständigen"
+        "legalLink": "Impressum vervollständigen",
+        "footerLinkOff": "Der Link erscheint, sobald dein Media-Kit eingeschaltet ist."
       },
       "needs": {
         "email": "Geschäftliche E-Mail hinzufügen",
@@ -5009,6 +5022,9 @@
         "year": "Gib ein Jahr zwischen 1950 und 2100 ein.",
         "amount": "Gib einen ganzen Betrag ein, z. B. 1200.",
         "countryTwice": "Dieses Land steht schon in der Liste."
+      },
+      "overview": {
+        "title": "Überblick"
       }
     },
     "feeds": {
@@ -5139,7 +5155,8 @@
         "legal": "Impressum Anschrift",
         "visibility": "pausieren Suchmaschinen SEO offline verstecken QR-Code Computer Handy",
         "help": "Anleitung Fragen FAQ",
-        "bookings": "Buchung Buchungen Termin buchen Terminbuchung Anfrage Anfragen Kalender booking bookings appointment"
+        "bookings": "Buchung Buchungen Termin buchen Terminbuchung Anfrage Anfragen Kalender booking bookings appointment",
+        "publishing": "manuell automatisch privat live Änderungen"
       }
     },
     "shortcuts": {
@@ -5167,7 +5184,8 @@
       "pause": "Seite pausieren",
       "pauseHint": "Besucher sehen nur deinen Namen, dein Foto und „Diese Seite ist gerade pausiert.“",
       "search": "Auf Suchmaschinen zeigen",
-      "searchHint": "Aus: Suchmaschinen werden gebeten, deine Seite nicht aufzunehmen und ihren Links nicht zu folgen.",
+      "searchHint": "Suchmaschinen dürfen deine Seite aufnehmen und ihren Links folgen.",
+      "searchHintOff": "Wir bitten Suchmaschinen, deine Seite nicht aufzunehmen und ihren Links nicht zu folgen.",
       "searchPaused": "Solange deine Seite pausiert ist, bitten wir Suchmaschinen immer, sie nicht aufzunehmen.",
       "pausedNote": "Pausiert: Besucher sehen gerade nur deinen Namen und dein Foto. Du siehst deine Seite weiter in der Vorschau.",
       "liveNote": "Besucher sehen Änderungen meist sofort, spätestens nach einer Minute. Suchmaschinen übernehmen sie bei ihrem nächsten Besuch.",
@@ -5186,7 +5204,8 @@
       "previewCardManual": "Name und Foto so, wie sie nach dem Veröffentlichen aussehen.",
       "state": {
         "paused": "Pausiert",
-        "hidden": "Ohne Suchmaschinen"
+        "hidden": "Ohne Suchmaschinen",
+        "public": "Öffentlich"
       },
       "offline": {
         "title": "Diese Seite ist gerade pausiert."
@@ -5235,6 +5254,7 @@
       "sheet": {
         "title": "Änderungen veröffentlichen",
         "description": "Danach sehen Besucher diese Version deiner Seite.",
+        "descriptionPaused": "Deine Seite ist pausiert. Besucher sehen diese Version, sobald du die Pause beendest.",
         "what": "Was sich ändert",
         "added": "{count, plural, one {# neuer Block} other {# neue Blöcke}}",
         "changed": "{count, plural, one {# Block geändert} other {# Blöcke geändert}}",
@@ -5288,18 +5308,23 @@
       },
       "appliedNote": "Noch nicht öffentlich: Veröffentliche, wenn alles passt.",
       "setting": {
-        "group": "Veröffentlichen",
         "label": "Manuell veröffentlichen",
+        "help": "So läuft das Veröffentlichen",
         "hint": "Änderungen bleiben privat, bis du sie veröffentlichst.",
         "on": "Besucher sehen die Version vom {date}.",
         "onPending": "Besucher sehen die Version vom {date}. Deine neueren Änderungen sind noch privat.",
+        "onPaused": "Deine Seite ist pausiert. Nach der Pause sehen Besucher die Version vom {date}.",
         "off": "Gespeicherte Änderungen sind nach spätestens einer Minute öffentlich.",
-        "demo": "Demo: Es gibt keine öffentliche Seite. „Live“ in der Ansicht deiner Seite zeigt, was Besucher sehen würden.",
+        "demo": "Demo: Eine öffentliche Seite gibt es hier nicht. Öffne deine Seite und wähle „Live“, dann siehst du sie wie ein Besucher.",
+        "demoOff": "Demo: Eine öffentliche Seite gibt es hier nicht.",
         "always": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke.",
         "alwaysBookings": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“, Buchungsbutton und ausgeblendete Blöcke.",
         "offTitle": "Manuell veröffentlichen ausschalten?",
         "offBody": "Deine Änderungen, die noch privat sind, werden dabei veröffentlicht. Möchtest du sie nicht, verwirf sie vorher.",
-        "offConfirm": "Veröffentlichen und ausschalten"
+        "offConfirm": "Veröffentlichen und ausschalten",
+        "stateOn": "Manuell",
+        "stateOff": "Automatisch",
+        "unavailable": "Manuell veröffentlichen geht gerade nicht. Deine Änderungen sind nach spätestens einer Minute öffentlich."
       },
       "preview": {
         "choose": "Welche Version",
@@ -5307,6 +5332,10 @@
         "live": "Live",
         "changesNote": "Nur du siehst diese Vorschau.",
         "liveNote": "So sehen Besucher deine Seite, veröffentlicht am {date}."
+      },
+      "notice": {
+        "title": "Änderungen noch privat",
+        "paused": "Deine Seite ist pausiert. Besucher sehen gerade keine Version."
       }
     },
     "release": {
@@ -7294,7 +7323,7 @@
     "galleryTitle": "Wähl eine Vorlage",
     "search": {
       "label": "Vorlagen durchsuchen",
-      "placeholder": "Name oder Beruf, z. B. Coach",
+      "placeholder": "Name oder Beruf",
       "clear": "Suche leeren",
       "shortcut": "Taste / springt zur Suche"
     },
@@ -8297,6 +8326,14 @@
       "lead": "Was auf der Website, auf den Seiten und im Dashboard neu ist, mit Datum. Neueste Änderungen zuerst.",
       "more": "Mehr dazu",
       "entries": {
+        "dashboardFocus": {
+          "title": "Ein aufgeräumtes Dashboard",
+          "items": [
+            "Start zeigt oben immer nur einen Hinweis, dein nächster Schritt bleibt im Blick.",
+            "Auf Tablets siehst du deine Seite beim Bearbeiten daneben; Design zeigt zuerst zwei Reihen Vorlagen.",
+            "Einstellungen haben überall dieselbe Reihenfolge; auf Laptops stehen Plan, Seitenadresse, Impressum, Sichtbarkeit und Konto links in der Leiste."
+          ]
+        },
         "tourDates": {
           "title": "Tourdaten von <bdi>Ticketmaster</bdi>",
           "items": [
@@ -8593,7 +8630,7 @@
         "title": "Manuell veröffentlichen",
         "summary": "Änderungen erst zeigen, wenn sie fertig sind.",
         "body": [
-          "Unter „Einstellungen“ › „Sichtbarkeit“ schaltest du „Manuell veröffentlichen“ ein oder aus. Ist es aus, ist jede gespeicherte Änderung nach spätestens einer Minute öffentlich. Ist es an, wird alles, was du änderst, gespeichert, bleibt aber privat.",
+          "Unter „Einstellungen“ › „Veröffentlichen“ schaltest du „Manuell veröffentlichen“ ein oder aus. Ist es aus, ist jede gespeicherte Änderung nach spätestens einer Minute öffentlich. Ist es an, wird alles, was du änderst, gespeichert, bleibt aber privat.",
           "Unter „Meine Seite ansehen“ wechselst du zwischen „Mit Änderungen“ und „Live“. „Änderungen veröffentlichen“ zeigt Besuchern die neue Version sofort; „Änderungen verwerfen“ holt die veröffentlichte zurück.",
           "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, der QR-Code auf Computern, Impressum, dein Media-Kit, „Gerade live“ und Blöcke, die du ausblendest. Das Veröffentlichen ist in jedem Plan enthalten."
         ]

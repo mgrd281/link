@@ -404,7 +404,9 @@ test.describe("Belegte Zeiten aus deinen Kalendern", () => {
     for (const text of [words.sheet.whereGoogle, words.sheet.whereOutlook, words.sheet.whereIcloud])
       await expect(sheet.getByText(text)).toBeVisible();
 
+    // A typed address does not go without a word.
     await visibleButton(sheet, EDIT.de.cancel).click();
+    await page.getByRole("alertdialog", { name: EDIT.de.discardTitle }).getByRole("button", { name: EDIT.de.discard, exact: true }).click();
     await expect(sheet).toBeHidden();
     await expect(addButton(page)).toBeFocused();
     await expect(calendars(page)).toHaveCount(1);

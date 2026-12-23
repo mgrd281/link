@@ -2,7 +2,7 @@
 
 import { hasImage } from "@linkyo/blocks/rules";
 import { tokens } from "@linkyo/tokens";
-import { Avatar, cn, currentIcon, Icon, icons, initialsOf, Spinner } from "@linkyo/ui";
+import { Avatar, cn, currentIcon, Icon, icons, initialsOf, Spinner, toast } from "@linkyo/ui";
 import { type LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
@@ -88,6 +88,8 @@ function useOpenedOnce(open: boolean): boolean {
 
 /** Where the legal notice is edited (its unsaved draft links there). */
 const LEGAL_HREF = "/app/settings/legal";
+/** The phone bar's save pill where it can be pressed: 44 px around the 32 px one. */
+const PILL_TARGET = "group grid h-touch-target min-w-touch-target place-items-center rounded-full focus-visible:focus-ring";
 
 /**
  * Browsers keep about 50 history entries per tab (Chrome, Firefox). From there a new page no longer
@@ -139,8 +141,11 @@ function useShownSave(): ShownSave {
  * element always holds the text it shows, so quick saves change nothing and nothing is read out.
  *
  * - `panel` (the section panel's foot): an inline glyph and text that wraps, never truncated.
- * - `compact` (the phone top bar, and the rail while the panel is folded): a glyph only when there is
- *   something to see; a lone green tick beside the avatar read as a "verified" badge.
+ * - `compact` (the rail while the panel is folded, 64 px wide): a glyph only when there is something to
+ *   see; a lone green tick beside the avatar read as a "verified" badge.
+ * - `bar` (the phone's top bar): the same, but as a pill with a short word beside the glyph, because touch
+ *   has no tooltip. Under 360 px the word is for screen readers only. What the short word leaves out (which
+ *   form is unsaved, why a save fails for good) is read out in full, once, and a press leads to it.
  *
  * Only one of them is visible at any width (phone bar `lg:hidden`, panel `nav-folded:hidden`, rail
  * `hidden nav-folded:contents`), so only one live region speaks.
@@ -149,7 +154,7 @@ function useShownSave(): ShownSave {
  * as the unsaved legal notice is a link to its pane. `quiet`: only the status text, for screen readers, where
  * the phone bar's slot shows the publish button instead (one live region still speaks).
  */
-export function SaveStatus({ layout, quiet = false }: { layout: "compact" | "panel"; quiet?: boolean }) {
+export function SaveStatus({ layout, quiet = false }: { layout: "compact" | "bar" | "panel"; quiet?: boolean }) {
   const t = useTranslations("app.save");
   const shown = useShownSave();
   const publishing = usePublishing();
@@ -178,7 +183,35 @@ export function SaveStatus({ layout, quiet = false }: { layout: "compact" | "pan
     );
   }
 
-  if (compact) {
+  if (layout === "bar" && shown !== "saved") {
+    const word = shown === "saving" ? text : t("short.failed");
+    // A failure stands on the danger fill: danger text on the grey one is 4.45:1, under AA.
+    const pill = (
+      <span className={cn("inline-flex h-control-sm items-center gap-1 rounded-full px-2 text-caption font-semibold transition-colors duration-micro", failed ? "bg-danger-subtle text-danger-strong" : "bg-tinted text-tinted-fg group-hover:bg-tinted-hover group-active:bg-tinted-hover")}>
+        {glyph}
+        <span className="max-xs:sr-only">{word}</span>
+        {shown === "tooLarge" || shown === "unsavedLegal" ? <span className="sr-only">{text}</span> : null}
+      </span>
+    );
+    return (
+      <p role="status" className="grid h-touch-target place-items-center">
+        {shown === "unsavedLegal" ? (
+          <Link href={LEGAL_HREF} className={PILL_TARGET}>
+            {pill}
+          </Link>
+        ) : shown === "tooLarge" ? (
+          // The word alone does not say what to do about it: a press says the whole sentence.
+          <button type="button" onClick={() => toast({ title: text, tone: "danger" })} className={PILL_TARGET}>
+            {pill}
+          </button>
+        ) : (
+          pill
+        )}
+      </p>
+    );
+  }
+
+  if (layout !== "panel") {
     return (
       // The glyph sits in a 44 px slot, so it lines up with the buttons beside it (or the rail's icons).
       <p role="status" className={shown === "saved" ? "sr-only" : "grid size-touch-target place-items-center"}>
@@ -243,19 +276,19 @@ export function SaveStatus({ layout, quiet = false }: { layout: "compact" | "pan
 }
 
 /**
- * The phone top bar's one 44 px slot beside search and "View my page" (ADR 0098). A save error or an unsaved legal
- * notice comes first: the save status as always (nothing can be published then). Otherwise, while manual
- * publishing has saved changes that visitors do not see, the publish button, with the save status reduced to its
- * words for screen readers. Otherwise the save status.
+ * The phone top bar's one slot beside search and "View my page" (ADR 0098), 44 px high. A save error or an unsaved
+ * legal notice comes first: the save status, a pill with a short word (nothing can be published then). Otherwise,
+ * while manual publishing has saved changes that visitors do not see, the publish button, with the save status
+ * reduced to its words for screen readers. Otherwise the save status.
  */
 function BarSlot() {
   const blocked = usePublishBlock() !== null;
   const publishing = usePublishing();
-  if (blocked || !publishing?.manual || !publishing.unpublished) return <SaveStatus layout="compact" />;
+  if (blocked || !publishing?.manual || !publishing.unpublished) return <SaveStatus layout="bar" />;
   return (
     <>
       <PublishButton placement="bar" />
-      <SaveStatus layout="compact" quiet />
+      <SaveStatus layout="bar" quiet />
     </>
   );
 }
@@ -567,7 +600,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               className="layer-sticky sticky top-0 grid h-16 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center border-b border-transparent bg-canvas-muted pr-[max(var(--spacing-2),env(safe-area-inset-right))] pl-[max(var(--spacing-2),env(safe-area-inset-left))] transition-colors duration-micro data-[scrolled]:border-line short:static lg:hidden"
             >
               {backTarget ? (
-                <BackLink href={backTarget.href} label={backTarget.label} className="justify-self-start" />
+                // Keyed: from one pushed screen to the next it is another link, so the focus goes to the new title
+                // (see above) instead of staying on a link that now leads somewhere else.
+                <BackLink key={backTarget.href} href={backTarget.href} label={backTarget.label} className="justify-self-start" />
               ) : (
                 <Link
                   href={SETTINGS_HREF}

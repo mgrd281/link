@@ -421,10 +421,11 @@ test.describe("the setup sheet's steps and finishes", () => {
     await expect(page.locator("main")).toBeVisible();
     // Done: the step waits only among the finished ones ("Erledigte anzeigen"), once Home has read the bookings' state
     // (a lazy chunk after the first paint); no open booking step is left.
-    const waitingDone = `${de.app.bookings.home.waitingTask.title} ${de.app.home.checklist.isDone}`;
-    await expect(page.getByRole("button", { name: waitingDone, exact: true })).toHaveCount(1);
+    // A finished step says what was done, never "noch nicht offen" with a tick.
+    const setUpDone = `${de.app.bookings.home.task.title} ${de.app.home.checklist.isDone}`;
+    await expect(page.getByRole("button", { name: setUpDone, exact: true })).toHaveCount(1);
     await expect(page.getByRole("button", { name: waitingTask })).toHaveCount(0);
-    await expect(page.getByText(de.app.bookings.home.task.title)).toHaveCount(0);
+    await expect(page.getByText(de.app.bookings.home.waitingTask.title)).toHaveCount(0);
   });
 
   test("\"Später\" closes without switching anything on", async ({ page }) => {
@@ -440,7 +441,7 @@ test.describe("Home (plan B6 item 4)", () => {
   test.skip(!bookingsOn, BOOKINGS_ON);
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test("at 390×844 with \"Nächste Buchungen\": the interim order, and NextStep's button above y = 400", async ({ page }) => {
+  test("at 390×844 with \"Nächste Buchungen\" and a request that lapses: one notice, then NextStep's button above y = 400, then the card", async ({ page }) => {
     await page.clock.install({ time: new Date("2027-05-10T07:20:00Z") });
     await signUp(page);
     await kindNameLook(page, "coach", "Ada Stern");
@@ -459,11 +460,17 @@ test.describe("Home (plan B6 item 4)", () => {
       expect(size?.height ?? 0, await target.innerText()).toBeGreaterThanOrEqual(44);
       expect(size?.width ?? 0, await target.innerText()).toBeGreaterThanOrEqual(44);
     }
-    // The sample is switched on: the booking task is done, so NextStep shows the next task of its own.
-    const button = page.locator("main section:has(#home-next)").getByRole("button").first();
+    // The sample is switched on: the booking task is done, so NextStep shows the next task of its own. Above it stands
+    // one notice (the sample's request lapses in ten minutes, in the owner's zone), and the card stands under it.
+    await expect(page.locator("[data-home-notice]")).toHaveCount(1);
+    await expect(page.locator("[data-home-notice=request]").getByRole("heading")).toHaveText(de.app.bookings.home.lapse.title.replace("{time}", "09:30"));
+    const step = page.locator("main section:has(#home-next)");
+    const button = step.getByRole("button").first();
     await expect(button).toBeVisible();
     const box = await button.boundingBox();
     expect(box?.y ?? 1000).toBeLessThan(400);
+    const [above, under] = [await step.boundingBox(), await card.boundingBox()];
+    expect(under?.y ?? 0).toBeGreaterThanOrEqual((above?.y ?? 0) + (above?.height ?? 0));
     await expectAccessible(page);
   });
 });
@@ -508,8 +515,9 @@ test.describe("two accounts in one tab (review of B6)", () => {
     await page.locator("footer [data-welcome-setup]").click();
     await page.waitForURL(/\/de\/app$/);
     await expect(setupStep(page, "service")).toBeVisible();
-    // B starts from nothing: no card, none of A's visitors behind the sheet, and none once it is closed.
+    // B starts from nothing: no card, no notice, none of A's visitors behind the sheet, and none once it is closed.
     await expect(page.locator("[data-home-bookings]")).toHaveCount(0);
+    await expect(page.locator("[data-home-notice=request]")).toHaveCount(0);
     for (const visitor of ofA) await expect(page.getByText(visitor)).toHaveCount(0);
     await visibleButton(setupSheet(page), de.app.bookings.setup.later).click();
     await expect(setupSheet(page)).toBeHidden();

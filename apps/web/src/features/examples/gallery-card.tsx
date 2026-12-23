@@ -102,8 +102,9 @@ export function CardFace({
       <div aria-hidden className="absolute inset-x-0 bottom-0 h-3/5 bg-linear-to-t from-creator-bg from-30% to-transparent" />
 
       {/* The chips line up with the name below. They sit on the page's own surface (not glass), so
-          their text keeps its contrast on any photo; a hairline in the page's line color frames them. */}
-      <div className={cn("absolute flex items-start justify-between gap-2", compact ? "inset-x-3 top-3" : "inset-x-3 top-3 sm:inset-x-4 sm:top-4")}>
+          their text keeps its contrast on any photo; a hairline in the page's line color frames them. Their words are the
+          site's, so they are set in its type: a page's mono type pulls joined Arabic letters apart. */}
+      <div className={cn("absolute flex items-start justify-between gap-2 font-sans", compact ? "inset-x-3 top-3" : "inset-x-3 top-3 sm:inset-x-4 sm:top-4")}>
         <span className="inline-flex min-w-0 items-center gap-1 rounded-full border border-creator-line bg-creator-surface px-2 py-1 text-caption font-semibold text-creator-fg">
           <Icon icon={CATEGORY_ICONS[item.category]} size="sm" className="shrink-0" />
           {compact ? null : <span className="truncate max-sm:hidden">{label}</span>}
@@ -119,7 +120,7 @@ export function CardFace({
         {/* Labels follow the site's direction; the page's own words keep their language and direction. */}
         <div dir={item.locale === "ar" ? "rtl" : "ltr"} lang={item.locale} className="grid min-w-0 gap-0.5">
           <p
-            className={cn("font-creator-display leading-tight", compact ? "line-clamp-2 text-body font-semibold" : "line-clamp-2 text-body-lg sm:text-h3")}
+            className={cn("font-creator-display leading-tight", compact ? "line-clamp-2 text-body font-semibold" : "line-clamp-2 text-body-lg hyphens-auto wrap-anywhere sm:text-h3")}
             style={displayStyle}
           >
             {item.name}

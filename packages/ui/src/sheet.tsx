@@ -186,14 +186,20 @@ function useToastsClear(open: boolean, content: RefObject<HTMLDivElement | null>
 }
 
 /**
- * With a mouse, start in the first field. On touch screens, don't pop the keyboard up uninvited. `sheet`: always the
- * sheet itself (its title is read out), where the body is a set of choices rather than a form (the filters).
+ * With a mouse, start in the first field that takes focus: not a switch's hidden checkbox (`tabindex="-1"`), and not a
+ * field in a closed <details>, whose `focus()` does nothing and would leave the keyboard on the page behind the sheet.
+ * On touch screens, don't pop the keyboard up uninvited. `sheet`: always the sheet itself (its title is read out),
+ * where the body is a set of choices rather than a form (the filters).
  */
 function focusStart(sheet: HTMLElement, initialFocus: "field" | "sheet" = "field") {
-  const field = initialFocus === "field" ? sheet.querySelector<HTMLElement>("[data-sheet-body] :is(input:not([type=hidden]), textarea, select)") : null;
-  if (field && window.matchMedia("(pointer: fine)").matches) field.focus();
-  // Touch: focus the sheet itself (no keyboard popping up, no tooltip on the close button).
-  else sheet.focus();
+  if (initialFocus === "field" && window.matchMedia("(pointer: fine)").matches) {
+    for (const field of sheet.querySelectorAll<HTMLElement>('[data-sheet-body] :is(input:not([type=hidden]), textarea, select):not([tabindex="-1"])')) {
+      field.focus();
+      if (document.activeElement === field) return;
+    }
+  }
+  // Touch, or no field to start in: the sheet itself (no keyboard popping up, no tooltip on the close button).
+  sheet.focus();
 }
 
 export interface SheetProps {
@@ -216,6 +222,11 @@ export interface SheetProps {
   confirm?:
     | { label: string; ariaLabel?: string | undefined; onConfirm: () => void; busy?: boolean | undefined; disabled?: boolean | undefined }
     | undefined;
+  /**
+   * Phones: the title on a row of its own under the two buttons. For a title whose longest word has no room between
+   * them ("Änderungen veröffentlichen" beside "Veröffentlichen").
+   */
+  titleRow?: boolean | undefined;
   /** The cancelling action of the phone's navigation row. Without it, the row's start just closes the sheet. */
   cancel?: { label: string; onCancel: () => void } | undefined;
   /** Which screen of the sheet is showing; when it changes, the new one slides in. */
@@ -275,6 +286,7 @@ export function Sheet({
   besidePreview = false,
   headerAction,
   confirm,
+  titleRow = false,
   cancel,
   step,
   back,
@@ -407,11 +419,19 @@ export function Sheet({
                     </Button>
                   </Dialog.Close>
                 )}
-                <Dialog.Title className="line-clamp-2 text-center text-body font-semibold text-balance lg:flex-1 lg:self-center lg:text-start lg:text-h3">{title}</Dialog.Title>
+                {/* A word that is wider than its room breaks, so nothing of it is cut without a sign. */}
+                <Dialog.Title
+                  className={cn(
+                    "line-clamp-2 text-center text-body font-semibold text-balance wrap-anywhere hyphens-auto lg:flex-1 lg:self-center lg:text-start lg:text-h3",
+                    titleRow && "max-lg:order-last max-lg:col-span-full",
+                  )}
+                >
+                  {title}
+                </Dialog.Title>
                 <Button
                   variant="primary"
                   size="sm"
-                  className="justify-self-end lg:hidden"
+                  className={cn("justify-self-end lg:hidden", titleRow && "col-start-3")}
                   aria-label={confirm.ariaLabel}
                   loading={confirm.busy}
                   aria-disabled={confirm.busy || confirm.disabled ? true : undefined}

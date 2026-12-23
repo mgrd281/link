@@ -57,7 +57,17 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   none; there the rail shows the save status and no fold toggle. Panel items are anchors (`NAV_ANCHORS`, focusable
   targets) or routes (Settings panes). A `#hash` jump works on every screen (`useJumpToHash`).
 
-## Widths on laptops
+## Home: one notice at a time (ADR 0135)
+
+- `home-screen.tsx`: the notice slot, NextStep, the offers, then the cards. `home/notice-order.ts` is the whole order (proposal,
+  a request that lapses within two hours, a prepared page, unpublished changes); each has its card in `home/home-notices.tsx`,
+  built from `home/notice.tsx`. A new notice joins both, never a card of its own above the step. NextStep's button starts above
+  y = 400 at 390 × 844 with any notice (`e2e/home-notices-app.spec.ts`); if one is over, shorten the notice's words.
+- The two offers (`home/offers.tsx`: manual publishing, then the app) stand under the step and wait while there is a notice.
+- Home's first load has no room (335,500 B): what only another screen needs gets a module of its own (`undo-redo.tsx`,
+  `directions/editor/block-title.ts`), and a lazy chunk gets shared components as props (ADR 0104).
+
+## Widths on laptops and tablets
 
 - Single column: `max-w-prose lg:max-w-column-wide` (840 px from `lg`) only for screens not listed below.
   Screens that have the room (`grow`: Page, Arbeiten, Design, Settings and every Settings pane; the list is
@@ -66,16 +76,19 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   Impressum, Sichtbarkeit) stand in two columns there (`ColumnGroups`): the form, and beside it its help
   article or previews, so no field gets wider than a form should be. A `wide` screen beside the section panel
   (Statistik, Einladen) may take `layout.content-wide` from 2xl (it reaches the window's end at 1920). Home and Invite: `wide`
-  (`layout.content`) with two columns once the column is at least `column-wide`
-  (`@container` + `@column-wide:columns-2`; `ColumnGroups` in `screen.tsx` does it for independent groups,
+  (`layout.content`) with two columns: Home from a container of 640 px (`@prose:columns-2`, so on tablets too), Invite from
+  `column-wide` (`@container` + `@column-wide:columns-2`; `ColumnGroups` in `screen.tsx` does it for independent groups,
   as Plan and Konto use it). CSS columns keep the phone's order for reading and focus;
   put `break-before-column` on the item that starts the second column, `break-inside-avoid` on items.
-- Arbeiten's covers: two across on a phone, three from a 560 px room, from 640 px up to four across
+- **Tablets (ADR 0135):** Page, Arbeiten and Design pass `preview="tablet"`: the live page stands beside them from `md`
+  (`SIDE_PREVIEW_QUERY` in `use-media-query.ts`; not on a window of 480 px or less in height), Home, Settings and the media
+  kit from `desk`. Inside those three the columns follow the room (`@creator:`, `@prose:`), never the window (`sm:`).
+- Arbeiten's covers (beside the page two across up to 1200 px): two across on a phone, three from a 560 px room, from 640 px up to four across
   that stretch to fill the row when there are fewer (never past `--work-tile-max`, 352 px). A card is a
   flex column and its arrows sit at its foot (`mt-auto`), so a row shows them on one line.
 - Beside the panel a column starts at the panel's edge (x = 288, folded 104); without a panel it is
   centred. `ShellChrome.panel` tells `Screen` which.
-- Check at 390, 1024, 1440 and 1920: at 1920 the main column is at least 760 px, or Home is two
+- Check at 390, 768, 1024, 1440 and 1920: at 1920 the main column is at least 760 px, or Home is two
   columns. The team area's `PlainScreen` does not change with these rules.
 
 ## Visibility, help, the palette (Stage 4, WP4.5)
@@ -86,6 +99,9 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   side (`features/creator/visibility.ts`, `paused-page.tsx`): a paused page keeps only name and photo, renders a
   calm offline page with `noindex` and no counter; search off is `noindex, nofollow`; the texts feed the metadata
   and the OG card. After a saved change the pane drops the cached page (`/api/account/revalidate`).
+- **Settings' order** is one list, `SETTINGS_PANES` (`routes.ts`; `settingsPanes(publishing)`): plan, address, legal, visibility,
+  publishing, account. The panel, the palette and `settings-screen.tsx` read it. On a laptop the screen leaves out the rows the
+  panel or the rail has (`lg:hidden lg:nav-folded:…`), except a value that needs attention. Every row says its state.
 - **The QR code on computers (ADR 0101):** `profile.visibility.desktopQr` (`false` = off, absent = on; only `false`
   is stored by `storedVisibility`; a live setting under manual publishing). Its group "Auf Computern"
   (`visibility-computers`) comes after the card preview: the switch `visibility-desktop-qr` through the pane's
@@ -113,17 +129,18 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 - `features/directions/poster/template-picker.tsx`: real first screens from
   `template-previews.ts` (WebP in `src/assets/templates`, captured with
   `node scripts/capture-example-shots.mjs templates` against a running build, from the Poster
-  prototype with the fictional sample, never a real person's page). A row on phones, a grid of 3–5 on
-  laptops (five from a room of `column-wide`), "Alle · Portfolio" from the tokens' `use`. The chosen card is centred in the row on phones;
+  prototype with the fictional sample, never a real person's page), in German, English and Arabic (`templatePreview(id, locale)`).
+  A row on phones, a grid of 3–5 on laptops (five from a room of `column-wide`), "Alle · Portfolio" from the tokens' `use`.
+  Design passes `capped`: two rows of smaller cards, four or six across, the chosen one first, and a button for the rest. The chosen card is centred in the row on phones;
   the grid never scrolls the page (it moved by 472 px at 1440 and put the title and the filter under
   the bar): a card below the window stays there, marked by its frame, tick and fill.
   `order` (the welcome flow) puts a kind's starter and suggestions first.
-- A new template: capture it (`template:<id>`), add its import, run `template-previews.test.ts`.
-- The live page on Design: a copy under the bar below `lg`, the toolbar's preview button from `lg`
-  to `desk`, the preview column from `desk`. The copy on a phone is a quarter of the screen at most
+- A new template: capture it (`template:<id>`, `template:<id>:en`, `template:<id>:ar`), add its imports, run `template-previews.test.ts`.
+- The live page on Design: a copy under the bar below `md`, the preview column from `md` (on a low window from `lg` the
+  toolbar's preview button instead). The copy on a phone is a quarter of the screen at most
   (`25svh` with its padding) in a hairline frame (`PhoneFrame frame="hairline"`; the column and the
   full-screen preview keep the dark bezel), and `PhonePreview`'s `focus` brings the part being changed
-  into view (the first button for colour and buttons, the top for fonts and a new look; the edit
+  into view (the first button for colour and buttons, the page's name for fonts and a new look; the edit
   sheet's block does the same by itself). It carries `data-toast-avoid`: a toast never stands over it.
 
 - **"Im Dunkelmodus dunkel zeigen"** (`design-screen.tsx`, ADR 0133): a `SwitchRow` under "Hintergrund", only beside "Hell" and
@@ -260,8 +277,8 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   `publishing/boundaries.test.ts` guards each lazy edge. Keep new publishing code out of the provider unless the
   shell needs it on its first render.
 - **Controls:** `PublishButton` (the phone bar's one slot, `BarSlot` in `shell.tsx`: a save error or an unsaved legal
-  notice first, then the button while changes wait; the toolbar; the strip), `PublishPanel` (first on Home, and on
-  Page, Arbeiten and Design in app mode), the save status "Gespeichert, nicht veröffentlicht" as a button. They are
+  notice first, then the button while changes wait; the toolbar; the strip), `PublishPanel` (on Page, Arbeiten and
+  Design in app mode; Home has its `ChangesNotice` in place of it), the save status "Gespeichert, nicht veröffentlicht" as a button. They are
   `aria-disabled` while busy, never `disabled`. Nothing can be published while a save failed, the page is too large or
   the legal notice waits for its save: every control reads that one answer, `usePublishBlock()` (`save-block.ts`,
   also the save status's first rule); the bar's slot then shows the save status, the toolbar's and the strip's
@@ -281,9 +298,10 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 - **Outside the frame** ("View my page" has no `data-console="frame"`): pass `console` to `Sheet`, `ConfirmDialog`
   and the `Toaster`, which put `data-console="local"` on themselves through `consoleSurface()` in `packages/ui`. That
   helper is the only place the marker may come from outside the shell; never pass `console` in the team console.
-- **Settings › Sichtbarkeit** has the "Veröffentlichen" group (`ManualSwitch`, only while available and onboarded):
-  switching off with private changes asks first. Home offers it once to existing accounts (`PublishingIntro`,
-  remembered per account; hidden while busy). New accounts get it from the welcome flow's `finish()`
+- **Settings › Veröffentlichen** (`/app/settings/publishing`, `settings/publishing-screen.tsx`; ADR 0135) has the switch
+  (`ManualSwitch`, only while available and onboarded): switching off with private changes asks first. Without manual publishing
+  the address is a 404 (`features/errors/gated-routes.ts`) and no list names it. Home offers it once to existing accounts, under
+  the next step and only while there is no notice (`PublishingIntro`, remembered per account; hidden while busy). New accounts get it from the welcome flow's `finish()`
   (`startByDefault()`, `MANUAL_FOR_NEW_ACCOUNTS`). `startByDefault()` is busy from its start, so Home never offers
   the switch while the flow waits for its details; `rememberIntroDone` (in `intro-done.ts`, also called by the
   switch) keeps the offer gone. Home's wrapper (`publishing-intro-lazy.tsx`) decides from `useIntroDone()` and the
@@ -322,6 +340,16 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   `Button` md and sm, `IconButton`, `Switch` (46 × 46), the toast's Undo and close. A text link or a
   toggle of your own does the same (`before:-inset-y-3` for one line of text). `e2e/dashboard-polish.spec.ts`
   measures every control of Home, Page, Arbeiten, Design and Settings at 390 px by hit-testing.
+
+## Sheets, focus and what cannot load (ADR 0135)
+
+- Typed values are never thrown away without a word: a sheet with a form closes through the question of the edit sheet, in
+  Buchungen with `useDiscard(dirty, onClose)` (`bookings/use-discard.tsx`); a draft on a pane outlives the pane (`useKeptDraft`).
+- A button that stops working by its own press is `aria-disabled`, not `disabled`: it keeps the focus. A row that removes itself
+  uses `useRowFocus` (`row-focus.ts`); a form that cannot be saved calls `toFirstInvalid()` (`bookings/first-invalid.ts`).
+- A chunk or a read that fails says so where it stands, with a way to ask again; `again(error, retry)` in
+  `features/errors/again.ts` reloads the page for a file that did not load, and asks again for everything else.
+- `e2e/dashboard-strangers-app.spec.ts` holds these, `e2e/dashboard-matrix-app.spec.ts` looks at every screen in every cell.
 
 ## Buttons
 

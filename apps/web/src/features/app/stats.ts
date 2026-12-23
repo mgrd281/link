@@ -126,9 +126,9 @@ const keyOf = (account: string, range: StatsRange) => `${account}:${range}`;
 function load(account: string, range: StatsRange) {
   const key = keyOf(account, range);
   const entry = entries.get(key);
-  if (entry?.pending) return;
+  if (entry?.pending) return Promise.resolve();
   entries.set(key, { state: entry?.state ?? LOADING, at: entry?.at ?? 0, pending: true });
-  void fetchLiveStats(range).then((state) => {
+  return fetchLiveStats(range).then((state) => {
     entries.set(key, { state, at: Date.now(), pending: false });
     for (const listener of listeners) listener();
   });
@@ -150,7 +150,7 @@ export function useLiveStats(account: string, range: StatsRange, enabled = true)
   useEffect(() => {
     if (!enabled) return;
     const entry = entries.get(key);
-    if (!entry || (!entry.pending && Date.now() - entry.at > FRESH_MS)) load(account, range);
+    if (!entry || (!entry.pending && Date.now() - entry.at > FRESH_MS)) void load(account, range);
   }, [account, range, enabled, key]);
   return useSyncExternalStore(
     subscribe,
@@ -159,7 +159,5 @@ export function useLiveStats(account: string, range: StatsRange, enabled = true)
   );
 }
 
-/** Asks again (the Stats screen's "Try again"). */
-export function reloadLiveStats(account: string, range: StatsRange): void {
-  load(account, range);
-}
+/** Asks again (the Stats screen's "Try again"); settles with the answer. */
+export const reloadLiveStats: (account: string, range: StatsRange) => Promise<void> = load;

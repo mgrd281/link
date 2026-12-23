@@ -1,12 +1,11 @@
 "use client";
 
 import type { CreatorKind } from "@linkyo/blocks";
-import { addImageIcon, Badge, bioIcon, handleIcon, Icon, icons, legalIcon, Skeleton, thanksIcon } from "@linkyo/ui";
+import { addImageIcon, Badge, bioIcon, handleIcon, Icon, icons, legalIcon, Skeleton } from "@linkyo/ui";
 import { type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { lazy, Suspense, useMemo, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useMemo, useState, type ComponentType, type CSSProperties } from "react";
 
-import { accountStore } from "@/features/account/store";
 import { AiHomeCard } from "@/features/ai/home-card";
 import { useAppMode } from "@/features/app-mode/use-app-mode";
 import { REFERRAL_RULES } from "@/features/referrals/rules";
@@ -14,18 +13,22 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { bookingsEnabled } from "@/lib/flags";
 
 import { blankBlock } from "./blocks";
+import type { HomeRequest } from "./bookings/lapsing";
+import { clickedLabel } from "./clicked-label";
+import type { BookingHomeProps } from "./home/booking-home";
+import { ChangesNotice, PreparedNotice, ProposalNotice, RequestNotice } from "./home/home-notices";
 import { LinkCard } from "./home/link-card";
 import { NextStep, TaskRow, type HomeTask } from "./home/next-step";
-import { homeProgress, homeTasks, homeTasksDone, linkHint, type HomeTaskKey } from "./home/progress";
-import { ProposalCard } from "./home/proposal-card";
+import { homeNotice } from "./home/notice-order";
+import { HomeOffers } from "./home/offers";
+import { homeCounts, homeProgress, homeTasks, homeTasksDone, linkHint, type HomeTaskKey } from "./home/progress";
+import { useWaitingProposal } from "./home/use-waiting-proposal";
 import { HomeIntents } from "./install/home-intents";
-import { InstallHint } from "./install/install-hint";
 import { ListGroup, ListRow } from "./list";
 import { KitDoor, kitStarted } from "./media-kit/kit-door";
 import { ProfileSheet } from "./profile-sheet-lazy";
 import { startedBlock } from "./project-start";
-import { PublishPanel } from "./publishing/publish-panel";
-import { PublishingIntroLazy } from "./publishing/publishing-intro-lazy";
+import { usePublishing } from "./publishing/publishing-context";
 import { INVITE_HREF, NAV_ANCHORS } from "./routes";
 import { sampleStats, totals } from "./sample-stats";
 import { Panel, Screen } from "./screen";
@@ -33,10 +36,18 @@ import { useSite } from "./site-context";
 import { statsSource, useLiveStats, type StatsDay } from "./stats";
 import { weekdayLong, weekdayName } from "./weekday";
 
-// Buchungen on Home (plan B6 item 4): the card and the booking step, in their own chunk and only with the flag on.
-const bookingHome = () => import("./home/booking-home");
-const BookingCard = bookingsEnabled ? lazy(() => bookingHome().then((module) => ({ default: module.BookingHomeCard }))) : null;
-const BookingNext = bookingsEnabled ? lazy(() => bookingHome().then((module) => ({ default: module.BookingNextStep }))) : null;
+const PlainHome = ({ tasks, ready }: { tasks: readonly HomeTask[]; ready: boolean }) => (ready ? null : <NextStep tasks={tasks} />);
+
+// Buchungen on Home (plan B6 item 4): the booking step and the card, in their own chunk and only with the flag on. If
+// that file does not load, Home is what it is without bookings, never an error page.
+const BookingHome = bookingsEnabled
+  ? lazy<ComponentType<BookingHomeProps>>(() =>
+      import("./home/booking-home").then(
+        (module) => ({ default: module.BookingHome }),
+        () => ({ default: PlainHome }),
+      ),
+    )
+  : null;
 
 /**
  * Home answers one question: what is my next step to get visitors? While the page is being built,
@@ -45,14 +56,15 @@ const BookingNext = bookingsEnabled ? lazy(() => bookingHome().then((module) => 
  * Which steps are offered (a portfolio starts with its work, then the way to reach its owner), which
  * are done, and when the page counts as ready, comes from `home/progress`.
  *
- * On a laptop Home is a dashboard, not a stretched phone: once its column has room for two
- * (`layout.column-wide`), the cards stand in two columns. CSS columns keep the phone's order: reading
+ * On tablets and laptops Home is a dashboard, not a stretched phone: once its column has room for two
+ * (`layout.prose`), the cards stand in two columns. CSS columns keep the phone's order: reading
  * and focus run down the first column, then the second. While the page is being built the link starts
  * the second column; once it is ready the week's numbers do.
  *
- * Manual publishing (ADR 0098) comes first: changes still private (`PublishPanel`), or, for an account that had
- * its page before the feature, the offer to switch it on (`PublishingIntro`, in its own chunk). In Linkyo's iPhone
- * app the screen frame shows the panel itself (`ShellScreen`), and the offer is not made there.
+ * Above the next step stands one notice at most (`homeNotice`): a proposal of our team, a booking request about to
+ * lapse, a page we prepared, or changes still private (manual publishing, ADR 0098). Two offers (publishing by hand,
+ * Linkyo as an app) stand under the step and wait until there is no notice (`HomeOffers`). In Linkyo's iPhone app the
+ * screen frame shows the private changes itself (`ShellScreen`), and neither offer is made there.
  */
 export function HomeScreen() {
   const t = useTranslations("app.home");
@@ -63,15 +75,27 @@ export function HomeScreen() {
   const router = useRouter();
   const { doc, site, account, setAddOpen, edit } = useSite();
   const [profileOpen, setProfileOpen] = useState(false);
+  const publishing = usePublishing();
+  const proposal = useWaitingProposal();
+  const [request, setRequest] = useState<HomeRequest | null | undefined>(BookingHome ? undefined : null);
+  const notice = homeNotice({
+    proposal: Boolean(proposal),
+    request: Boolean(request),
+    prepared: Boolean(site.prepared && !site.prepared.seen),
+    changes: Boolean(!app && publishing?.manual && publishing.unpublished),
+  });
   const name = doc.profile.displayName;
   const kind = site.kind as CreatorKind | undefined;
 
   const isDone = homeTasksDone(doc, site);
-  const steps: Record<HomeTaskKey, { icon: LucideIcon; run: () => void; hint?: string }> = {
+  // Started already: the step says how many of the three are there instead of what they could be.
+  const counts = homeCounts(doc.blocks);
+  const added = (count: number) => (count ? t("checklist.added", { count }) : undefined);
+  const steps: Record<HomeTaskKey, { icon: LucideIcon; run: () => void; hint?: string | undefined }> = {
     // Content first: a page without links has nothing to tap. What "3 things" suggests depends on the kind.
-    links: { icon: icons.add, run: () => setAddOpen(true), hint: t(`checklist.linkHints.${linkHint(kind)}`) },
+    links: { icon: icons.add, run: () => setAddOpen(true), hint: added(counts.links) ?? t(`checklist.linkHints.${linkHint(kind)}`) },
     // Work first on a portfolio: the Add sheet offers a project from photos, a link or a blank form.
-    projects: { icon: icons.portfolio, run: () => setAddOpen(true) },
+    projects: { icon: icons.portfolio, run: () => setAddOpen(true), hint: added(counts.projects) },
     contact: {
       icon: icons.send,
       run: () => {
@@ -97,76 +121,36 @@ export function HomeScreen() {
   const open = tasks.filter((task) => !task.done);
 
   // While the next-step card is showing, it already says how far along the page is ("2 of 6"): the
-  // line under the title would only repeat it, so it is left out until the page is ready.
-  const lead = complete ? t("leadComplete") : ready ? t("leadReady") : undefined;
+  // line under the title would only repeat it, so it is left out until the page is ready. A notice
+  // takes its place.
+  const lead = notice ? undefined : complete ? t("leadComplete") : ready ? t("leadReady") : undefined;
 
   return (
     <Screen title={t("title", { name })} lead={lead} preview wide>
-      {/* Until plan D5.1: ProposalCard › the prepared banner › PublishPanel › "Nächste Buchungen" › NextStep. */}
-      {/* Real accounts with the page service: a proposal from the team comes first. */}
-      <ProposalCard />
-      {site.prepared && !site.prepared.seen ? (
-        // The banner is teal: its focus rings are drawn in the color on teal, or they would not show.
-        <section aria-labelledby="prepared-title" className="relative grid gap-3 overflow-hidden rounded-lg bg-primary p-5 text-primary-fg [--color-focus:var(--color-primary-fg)]">
-          <div className="flex items-start gap-3">
-            <span className="grid size-control-md shrink-0 place-items-center rounded-full bg-primary-fg text-primary">
-              <Icon icon={thanksIcon} size="md" />
-            </span>
-            <div className="grid min-w-0 flex-1 gap-1">
-              <h2 id="prepared-title" className="text-body-lg font-semibold">
-                {t("preparedTitle", { name })}
-              </h2>
-              <p className="text-small">{t("preparedBody")}</p>
-            </div>
-            {/* 32 px to look at, 48 px to hit on a touch screen (the spacing scale has no 1.5 step). */}
-            <button
-              type="button"
-              aria-label={t("preparedDismiss")}
-              onClick={() => accountStore.updateSite((current) => ({ ...current, prepared: { at: current.prepared?.at ?? new Date().toISOString(), seen: true } }))}
-              className="relative grid size-control-sm shrink-0 place-items-center rounded-full before:absolute before:inset-0 hover:bg-hover-inverse focus-visible:focus-ring pointer-coarse:before:-inset-2"
-            >
-              <Icon icon={icons.close} size="sm" />
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-2 ps-12">
-            <Link
-              href="/app/preview"
-              className="inline-flex h-control-md items-center gap-2 rounded-md bg-primary-fg px-4 text-small font-semibold text-primary transition-[scale] duration-micro focus-visible:focus-ring active:scale-pressed motion-reduce:active:scale-none"
-            >
-              {t("preparedView")}
-            </Link>
-            <Link
-              href="/app/editor"
-              className="inline-flex h-control-md items-center gap-2 rounded-md border border-primary-fg px-4 text-small font-semibold transition-[scale] duration-micro focus-visible:focus-ring active:scale-pressed motion-reduce:active:scale-none"
-            >
-              {t("preparedEdit")}
-            </Link>
-          </div>
-        </section>
-      ) : null}
-
-      {app ? null : <PublishPanel />}
-      <PublishingIntroLazy />
-      {BookingCard ? (
-        <Suspense fallback={null}>
-          <BookingCard />
-        </Suspense>
+      {notice === "proposal" && proposal ? (
+        <ProposalNotice proposal={proposal} />
+      ) : notice === "request" && request ? (
+        <RequestNotice request={request} />
+      ) : notice === "prepared" ? (
+        <PreparedNotice />
+      ) : notice === "changes" ? (
+        <ChangesNotice />
       ) : null}
       {/* The Add sheet a shortcut of the installed app or a share asked for (install/intents.ts). */}
       <HomeIntents />
-      {/* Where the browser offers to install Linkyo: a hint, once (install/install-hint.tsx). */}
-      <InstallHint />
       <div className="@container">
-        <div className="-mb-6 *:mb-6 *:break-inside-avoid @column-wide:columns-2 @column-wide:gap-6">
-      {ready ? null : <AiHomeCard ready={false} />}
-      {BookingNext ? (
-        <Suspense fallback={ready ? null : <NextStep tasks={tasks} />}>
-          <BookingNext tasks={tasks} ready={ready} NextStep={NextStep} kind={kind} blocks={doc.blocks} />
+        <div className="-mb-6 *:mb-6 *:break-inside-avoid @prose:columns-2 @prose:gap-6">
+      {BookingHome ? (
+        <Suspense fallback={<PlainHome tasks={tasks} ready={ready} />}>
+          <BookingHome tasks={tasks} ready={ready} NextStep={NextStep} kind={kind} blocks={doc.blocks} onRequest={setRequest} />
         </Suspense>
-      ) : ready ? null : (
-        <NextStep tasks={tasks} />
+      ) : (
+        <PlainHome tasks={tasks} ready={ready} />
       )}
-      <div className={ready ? undefined : "@column-wide:break-before-column"}>
+      {/* `undefined`: an answer that could still bring a notice. */}
+      <HomeOffers quiet={notice !== null} pending={proposal === undefined || request === undefined} />
+      {ready ? null : <AiHomeCard ready={false} />}
+      <div className={ready ? undefined : "@prose:break-before-column"}>
         <LinkCard username={account.username} ready={ready} />
       </div>
       {ready ? <AiHomeCard ready /> : null}
@@ -182,7 +166,7 @@ export function HomeScreen() {
         </ListGroup>
       ) : null}
       {ready ? (
-        <div className="@column-wide:break-before-column">
+        <div className="@prose:break-before-column">
           <WeekStats />
         </div>
       ) : null}
@@ -215,8 +199,8 @@ export function HomeScreen() {
 /**
  * The last seven days at a glance, with the way to the full view. The demo shows labelled sample
  * numbers; a real account its own cookie-free counts once counting is on, and until then that its
- * numbers are coming (no invented numbers, no unmeasured zeros). On a laptop, where Home stands in
- * two columns, the card also names the most tapped blocks and where visitors came from, so the second
+ * numbers are coming (no invented numbers, no unmeasured zeros). On a laptop, where Home's two
+ * columns are wide, the card also names the most tapped blocks and where visitors came from, so the second
  * column carries the week instead of empty space.
  */
 function WeekStats() {
@@ -263,6 +247,7 @@ function MoreLink() {
 function LiveWeekStats() {
   const t = useTranslations("app.home");
   const tStats = useTranslations("app.analytics");
+  const tBooking = useTranslations("booking.action");
   const { account, doc, label } = useSite();
   const state = useLiveStats(account.id, 7);
   if (state.status === "off") return <WeekStatsEmpty />;
@@ -288,10 +273,11 @@ function LiveWeekStats() {
       days={stats.days}
       views={stats.totals.views}
       clicks={stats.totals.clicks}
-      links={stats.blocks.map((item) => {
-        const block = blocks.get(item.key);
-        return { key: item.key, label: block ? label(block) : tStats("removedBlock"), clicks: item.count };
-      })}
+      links={stats.blocks.map((item) => ({
+        key: item.key,
+        label: clickedLabel(item.key, blocks.get(item.key), { block: label, booking: () => tBooking("title"), removed: () => tStats("removedBlock") }),
+        clicks: item.count,
+      }))}
       sources={stats.referrers.map((item) => ({
         key: item.key,
         label: tStats.has(`sourceNames.${item.key}`) ? tStats(`sourceNames.${item.key}` as "sourceNames.other") : tStats("sourceNames.other"),
@@ -350,7 +336,7 @@ function WeekCard({ days, views, clicks, links, sources, sample }: WeekCardProps
         ].map((item, index) => (
           <div key={item.key} className={index === 0 ? "grid gap-1" : "grid gap-1 border-s border-line ps-3"}>
             <dt className="text-caption text-fg-secondary">{t(`stats.${item.key}` as "stats.views")}</dt>
-            <dd className="text-h3 tabular-nums md:text-h2">{item.value}</dd>
+            <dd className="text-h3 tabular-nums @column-wide:text-h2">{item.value}</dd>
           </div>
         ))}
       </dl>

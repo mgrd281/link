@@ -5,7 +5,8 @@ import { enterDemoCode } from "./auth";
 
 /**
  * "Moving header" in the profile: Linkyo's own clips to watch and choose, none, or an own link. A clip
- * also sets the header picture to its first frame; leaving it gives the picture back.
+ * also sets the header picture to its first frame; leaving it gives the picture back. A page that says what it is for
+ * is offered the clips made for that alone (D5); here most pages have not said it, so they see them all.
  * Demo mode (everything lives in this browser's storage); runs on desktop and on a phone.
  */
 
@@ -44,6 +45,24 @@ const storedProfile = (page: Page) =>
     if (!site) throw new Error("no site");
     return site.page.profile;
   }, STORAGE_KEY);
+
+/** What the page is for, as the welcome flow stores it, and optionally a clip it already plays. */
+async function setKind(page: Page, kind: string, clip?: { src: string; poster: string }) {
+  await page.evaluate(
+    ([key, next, playing]) => {
+      const db = JSON.parse(window.localStorage.getItem(key) ?? "{}") as { session: { accountId: string }; sites: Record<string, { kind?: string; page: { profile: StoredProfile } }> };
+      const site = db.sites[db.session.accountId];
+      if (!site) throw new Error("no site");
+      site.kind = next;
+      if (playing) {
+        site.page.profile.motion = { src: playing.src };
+        site.page.profile.hero = { src: playing.poster, alt: "A clip" };
+      }
+      window.localStorage.setItem(key, JSON.stringify(db));
+    },
+    [STORAGE_KEY, kind, clip] as const,
+  );
+}
 
 /** Settings → Profile, with "More for the header" open. */
 async function openPicker(page: Page, locale: "en" | "ar" = "en") {
@@ -107,6 +126,33 @@ test.describe("profile: moving header from Linkyo's clips", () => {
     await expect.poll(async () => (await storedProfile(page)).motion).toBeUndefined();
     const cleared = await storedProfile(page);
     expect(cleared.hero).toBeUndefined();
+  });
+
+  test("a kind is offered its own clips: a musician none but the one already playing, a warehouse all four", async ({ page }) => {
+    await signedIn(page);
+    await setKind(page, "music");
+    let sheet = await openPicker(page);
+    const group = sheet.getByRole("radiogroup", { name: "Moving header" });
+    await expect(group.getByRole("radio")).toHaveCount(2);
+    await expect(group.getByRole("radio", { name: "None" })).toBeChecked();
+    await expect(group.getByRole("radio", { name: "Own link" })).toHaveCount(1);
+    // No empty grid above them: the two tiles start where the group starts.
+    const [box, tile] = [await group.boundingBox(), await group.locator("label").first().boundingBox()];
+    expect(Math.abs((tile?.y ?? 0) - (box?.y ?? Infinity))).toBeLessThan(2);
+    await expect(sheet.getByRole("button", { name: /^Watch / })).toHaveCount(0);
+
+    // A clip chosen before the page said what it is for stays, also after a tap on "None" while the sheet is open.
+    await setKind(page, "music", { src: "sample:motion-lagerarbeit", poster: "sample:ex-motion-lagerarbeit" });
+    sheet = await openPicker(page);
+    await expect(group.getByRole("radio")).toHaveCount(3);
+    await expect(group.getByRole("radio", { name: /Warehouse work/ })).toBeChecked();
+    await group.getByText("None").click();
+    await expect(group.getByRole("radio", { name: "None" })).toBeChecked();
+    await expect(group.getByRole("radio")).toHaveCount(3);
+
+    await setKind(page, "warehouse");
+    sheet = await openPicker(page);
+    await expect(group.getByRole("radio")).toHaveCount(MOTION_CLIPS + 2);
   });
 
   test("Own link shows the link field, which is still checked", async ({ page }) => {

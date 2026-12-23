@@ -20,6 +20,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG = [
+  { date: "2026-12-23", key: "dashboardFocus" },
   { date: "2026-12-03", key: "tourDates", href: "/hilfe", when: "tourDates" },
   { date: "2026-12-03", key: "desktopQr", href: "/hilfe" },
   { date: "2026-12-03", key: "releaseCountdown", href: "/hilfe" },

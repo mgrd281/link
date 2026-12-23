@@ -223,6 +223,13 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   `e2e/booking-block.spec.ts` (the opening line; a build with bookings) and `e2e/creator-live-real.spec.ts` (`@real`: the opening line,
   a day off that closes the page at once, dark mode on a real page and its flow, at most 120,000 B of fonts). All run in the
   desktop project; the last one is in CI's booking job.
+- **The creator dashboard (phase D5, ADR 0135).** `e2e/home-notices-app.spec.ts` (one notice, its order, the next step's button on
+  a phone's first screen), `e2e/tablet-app.spec.ts` (768 × 1024: the page beside Page, Arbeiten and Design),
+  `e2e/settings-panes-app.spec.ts` (one order, nothing twice, the publishing pane), `e2e/media-kit-overview-app.spec.ts`,
+  `e2e/save-pill-app.spec.ts`, `e2e/stats-bookings-app.spec.ts` and `e2e/dashboard-strangers-app.spec.ts` (typed values, focus,
+  small phones) run on desktop and mobile; those about bookings need a build **and** a run with `NEXT_PUBLIC_BOOKINGS=1`.
+  `e2e/dashboard-matrix-app.spec.ts` opens eight screens in every cell of the matrix, with forced colours; its pictures are in
+  `test-results/matrix/d5/`: look at them, Arabic above all.
 - **Lanes.** The rules for parallel lanes (integration branch, `flock` for the local stack, ports) are in
   `docs/LANES.md`.
 
@@ -353,7 +360,7 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
   `real-e2e` build sets it; the demo always has the feature). With it, accounts that finish the welcome flow publish
   by hand: a `@real` spec that edits after the welcome flow and then reads the public page must publish first, or
   start from `createRealAccount` (no release) or `seedRelease`. After a change to publishing, the dashboard shell,
-  Settings › Sichtbarkeit, "View my page" or a reader of the public page, run on the demo build
+  Settings › Veröffentlichen or Sichtbarkeit, "View my page" or a reader of the public page, run on the demo build
   `publishing-app visibility-app console-theme-app icons-rtl-app compact-bar-app nav-panel-app dashboard-layout-app
   nav-fixes-app app ui-fixes-app` (desktop and mobile), and on the real build `publishing-app app-sync-app
   past-events-app` with `--grep @real` (past-events' daily refresh reads the published copy), plus the welcome-flow

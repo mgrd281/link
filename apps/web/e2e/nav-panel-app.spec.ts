@@ -149,7 +149,7 @@ test.describe("the section panel", () => {
 
     await place(page, "Settings").click();
     await expect(heading(page)).toHaveText("Settings");
-    await walkPanel(page, ["Plan", "Account", "Page address", "Legal notice", "Visibility"]);
+    await walkPanel(page, ["Plan", "Page address", "Legal notice", "Visibility", "Publishing", "Account"]);
     // On a pane, the rail's Settings says "you are under here", the pane's item says "here".
     await expect(place(page, "Settings")).toHaveAttribute("aria-current", "true");
   });
@@ -288,9 +288,11 @@ test.describe("the section panel", () => {
     await expect(heading(page)).toHaveText("Page address");
     await expect(address).toBeFocused();
     await expect(page.locator('[class*="animate-page-in"]')).toHaveCount(0);
-    // A content row still pushes the pane, as before.
-    await back(page, "Settings").click();
-    await page.locator("#main").getByRole("link", { name: /^Account/ }).click();
+    // A content row still pushes the pane, as before (the notice has gaps, so its row stands beside the panel too).
+    // Beside the open panel the rail is the way back: no "‹ Settings" before the pane's title.
+    await expect(page.getByRole("link", { name: "Back: Settings" }).locator("visible=true")).toHaveCount(0);
+    await place(page, "Settings").click();
+    await page.locator("#main").getByRole("link", { name: /^Legal notice/ }).click();
     await expect(page.locator('[class*="animate-page-in"]')).toHaveCount(1);
   });
 

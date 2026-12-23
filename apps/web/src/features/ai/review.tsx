@@ -7,7 +7,8 @@ import { useTranslations } from "next-intl";
 import { useId, useMemo, useState, type ReactNode, type Ref } from "react";
 
 import { blockIcon } from "@/features/directions/shared/block-icons";
-import { blockSummary, blockTitle } from "@/features/directions/editor/use-editor";
+import { blockTitle } from "@/features/directions/editor/block-title";
+import { blockSummary } from "@/features/directions/editor/use-editor";
 import { platformName } from "@/features/directions/shared/creator-kit";
 
 import { DRAFT_PHONE_HEIGHT, DraftColumns, DraftPhone } from "./draft-phone";

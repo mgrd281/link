@@ -41,7 +41,7 @@ import { usePublishing } from "./publishing/publishing-context";
 import { helpLink, INVITE_HREF } from "./routes";
 import { Screen } from "./screen";
 import { PlanRow } from "./settings/plan-screen";
-import { VisibilityValue } from "./settings/visibility-screen";
+import { visibilityState, VisibilityValue } from "./settings/visibility-screen";
 import { ProfileAvatar } from "./shell";
 import { useSite, type SiteDoc } from "./site-context";
 
@@ -260,6 +260,11 @@ function ContractsGroup() {
  * typing opens its own pane (address, legal notice, account) or the Profile sheet. Choices that
  * apply at once (page language, appearance, app language) are changed right in their row. The page
  * sits beside it on wide screens, so a new profile or page language shows live.
+ *
+ * Laptops have the section panel with the panes and the rail with the places beside the list, so a row that only
+ * repeats one of them is left out there: the panes' rows come back while the panel is folded, what the rail always
+ * shows does not. A row that says what the panel cannot (a legal notice with gaps, a paused page) always stays. The
+ * iPhone app has neither panel nor rail and keeps every row at every width.
  */
 export function SettingsScreen() {
   const t = useTranslations("app.settings");
@@ -278,6 +283,10 @@ export function SettingsScreen() {
   useOldHashes(openProfile);
 
   const legal = legalStatus(site.legal);
+  const publishing = usePublishing();
+  const paneRow = app ? "" : "lg:hidden lg:nav-folded:list-item";
+  const paneGroup = app ? "" : "lg:hidden lg:nav-folded:grid";
+  const railRow = app ? "" : "lg:hidden";
 
   return (
     <Screen title={t("title")} preview grow>
@@ -287,7 +296,7 @@ export function SettingsScreen() {
       <div className="@container">
       <div className="-mb-4 *:mb-4 *:break-inside-avoid @column-wide:columns-2 @column-wide:gap-6">
         {/* The plan first (D-03): what the account has, AI drafts left, and payments where they exist. */}
-        <ListGroup>
+        <ListGroup className={paneGroup}>
           <PlanRow icon={icons.billing} />
         </ListGroup>
 
@@ -305,6 +314,7 @@ export function SettingsScreen() {
             subtitle={pageAddress(account.username)}
             subtitleDir="ltr"
             href="/app/settings/address"
+            className={paneRow}
           />
           <ListRow
             icon={legalIcon}
@@ -320,10 +330,26 @@ export function SettingsScreen() {
               )
             }
             href="/app/settings/legal"
+            className={legal === "complete" ? paneRow : ""}
           />
-          <ListRow icon={visibilityIcon} title={t("rows.visibility")} value={<VisibilityValue />} href="/app/settings/visibility" />
+          <ListRow
+            icon={visibilityIcon}
+            title={t("rows.visibility")}
+            value={<VisibilityValue />}
+            href="/app/settings/visibility"
+            className={visibilityState(doc.profile.visibility) === "public" ? paneRow : ""}
+          />
+          {publishing?.available ? (
+            <ListRow
+              icon={icons.live}
+              title={t("panes.publishing")}
+              value={tApp(publishing.manual ? "publishing.setting.stateOn" : "publishing.setting.stateOff")}
+              href="/app/settings/publishing"
+              className={paneRow}
+            />
+          ) : null}
           {/* The media kit belongs to the page; on phones this row and Home's are its doors (ADR 0095). */}
-          <KitDoor place="settings" />
+          <KitDoor place="settings" className={railRow} />
           <PickerRow
             icon={languageIcon}
             label={t("rows.pageLanguage")}
@@ -333,7 +359,7 @@ export function SettingsScreen() {
           />
         </ListGroup>
 
-        <ListGroup>
+        <ListGroup className={paneGroup}>
           <ListRow
             icon={profileIcon}
             title={t("rows.account")}
@@ -341,9 +367,9 @@ export function SettingsScreen() {
             subtitleDir="ltr"
             href="/app/settings/account"
           />
-          {onTeam && !app ? <ListRow icon={icons.security} title={tApp("teamArea")} href="/admin" /> : null}
-          {/* Phones have no rail: Invite is always reachable from here (its back link says "‹ Settings"). */}
-          <ListRow icon={icons.invite} title={tInvite("title")} href={INVITE_HREF} className="lg:hidden" />
+          {onTeam && !app ? <ListRow icon={icons.security} title={tApp("teamArea")} href="/admin" className={railRow} /> : null}
+          {/* Phones and the iPhone app have no rail: Invite is always reachable from here (its back link says "‹ Settings"). */}
+          <ListRow icon={icons.invite} title={tInvite("title")} href={INVITE_HREF} className={railRow} />
         </ListGroup>
 
         {/* Not in the iPhone app: the app sets its language (and the account's, profiles.locale) and its
@@ -352,11 +378,12 @@ export function SettingsScreen() {
         {app ? null : (
           <ListGroup title={t("groups.app")} titleId="app" footer={t("footers.app")}>
             <SegmentedRow icon={themeAutoIcon} label={t("theme")}>
+              {/* On the smallest phones the words alone: beside their glyphs "Automatisch" was cut. */}
               <ThemeSwitch
                 words
                 size="md"
                 label={t("theme")}
-                className="pointer-coarse:h-control-lg w-full *:flex-1 sm:w-auto sm:*:flex-none"
+                className="pointer-coarse:h-control-lg w-full *:flex-1 max-xs:[&_svg]:hidden sm:w-auto sm:*:flex-none"
               />
             </SegmentedRow>
             <PickerRow
@@ -374,7 +401,7 @@ export function SettingsScreen() {
 
         {/* Help (W-04): the website's help page in the same tab; also inside the iPhone app, where help is one of the pages it opens. */}
         <ListGroup>
-          <ListRow icon={icons.help} title={t("rows.help")} subtitle={t("rows.helpSubtitle")} href={helpLink(locale)} />
+          <ListRow icon={icons.help} title={t("rows.help")} subtitle={t("rows.helpSubtitle")} subtitleWrap href={helpLink(locale)} />
         </ListGroup>
 
         <ContractsGroup />

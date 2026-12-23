@@ -137,18 +137,34 @@ export function watchBookings(account: string, locale: OwnerLocale, onChange: (v
 }
 
 /**
- * The live state for a dashboard screen in `locale`, read when the first screen asks and again when the window gets
- * focus. `withOffer` also reads the offer and the week (the previews and the editor), which Home does not need.
+ * Buchungen reads the state itself (on open, after every answer and cancellation, on its timer). Taken before such a
+ * read, this hands the result to the screens outside it, so Home shows no answered request until its own read is back.
+ * Nothing happens before the first read of `account`, or once another account is signed in.
  */
+export function stateSink(): (state: BookingsState) => void {
+  const owner = signedInAccount();
+  return (state) => {
+    if (owner && owner === signedInAccount() && current().state) emit({ state });
+  };
+}
+
+/**
+ * A dashboard screen in `locale` opens: it shows what this account read before, if anything, and reads again. The
+ * module outlives the screens, and bookings change elsewhere meanwhile (answered in Buchungen, booked by a visitor).
+ * `withOffer` also reads the offer and the week (the previews and the editor), which Home does not need.
+ */
+export function openBookings(locale: OwnerLocale, withOffer: boolean): void {
+  if (lang !== locale) live = EMPTY;
+  lang = locale;
+  if (withOffer) offerWanted = true;
+  void refreshBookings();
+}
+
+/** The live state for a dashboard screen, read when the screen opens and again when the window gets focus. */
 export function useBookingsLive(locale: OwnerLocale, withOffer = false): BookingsLive {
   const value = useSyncExternalStore(subscribe, current, () => EMPTY);
   useEffect(() => {
-    const fresh = lang !== locale || (withOffer && !offerWanted);
-    if (lang !== locale) live = EMPTY;
-    lang = locale;
-    if (withOffer) offerWanted = true;
-    // `current()` is EMPTY for another account's values (or before the store is loaded): read for this one.
-    if (fresh || !current().state) void refreshBookings();
+    openBookings(locale, withOffer);
     const wake = () => {
       if (document.visibilityState === "visible") void refreshBookings();
     };

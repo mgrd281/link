@@ -33,7 +33,7 @@ function random(seed: string) {
 }
 
 /** Blocks a visitor can tap (a button, a player, a project's card, the way to get in touch). */
-const CLICKABLE = new Set(["link", "card", "music", "video", "product", "events", "live", "shorts", "newsletter", "app", "repo", "project", "contact"]);
+const CLICKABLE = new Set(["link", "card", "music", "video", "product", "events", "live", "shorts", "newsletter", "app", "repo", "project", "contact", "booking"]);
 
 /** What a visitor can tap on the page: visible blocks of those types, and social icons with an address. */
 export const clickableBlocks = (blocks: readonly Block[]): Block[] =>

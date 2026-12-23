@@ -1636,6 +1636,34 @@ exceeded; SA-8.
 
 **Owner.** Items 2, 4 and 7's Buchungen row (owner decision 18).
 
+**Status (2026-12-23).** Items 1, 3, 5, 6, 7 (without the Buchungen row) and 8 are built and reviewed on `work/d5`
+([ADR 0135](DECISIONS/0135-one-notice-at-a-time.md)). Four reviews with fresh eyes (a phone, a laptop, the failing states, the code)
+followed; their findings are repaired, except three that need a decision (named in the ADR). Items 2, 4 and the row of item 7 wait
+for the owner's answers (rows 17 and 18 of the owner table). No migration.
+
+**Differs from the plan.**
+
+- Six parts were there already and dropped: the task "Buchungen einrichten", Buchungen in the rail, the palette and the PWA shortcut
+  (B6), Invite and the team area out of a laptop's Settings, Design's tabs from the kit (D2), and the SQL for the bookings' conversions
+  (`my_booking_stats`, B2), which nobody had called.
+- "Nächste Buchungen" stands under an open next step, not between the notice and the step: there the button stood at about 509.
+- The two offers are cards under the next step that wait while there is a notice, not rows above it.
+- The live page stands beside the screen from a window of 768 px, not from a 720 px container, and never on a low window: a phone held
+  sideways has a container that wide too. Arbeiten has it as well, because it is the second view of Page.
+- Two rows of the old cards would still have made Design 1,600 px long, so the cards are smaller there: six across, the whole picture.
+- "Taps auf Termin buchen" is called "Klicks", the word Stats uses. "Nicht erschienen" is left out, because `my_booking_stats` counts
+  it over all bookings and the rest over visitors' bookings only; it comes with the next migration of the bookings.
+- No one-time hint about moved navigation: the moves wait for the owner, and the one setting that moved (manual publishing) was never
+  on the live site. The changelog, the palette's words and the help article name its place.
+- Also repaired: clicks on the page's own booking button were called "Entfernter Block" in Stats and on Home; "Pro kommt mit dem Start"
+  still stood in the dashboard; the import box named an address it cannot read first.
+- The pictures of the looks exist in English and Arabic too (32 files), except the one that belongs to Atelier.
+
+**Verified.** Unit tests, the phase's browser specs and the specs of the screens it changes, in the demo with bookings, on this
+branch. Still to come on the merged tree, their numbers belong here: the four gate builds with the byte budgets (Home at most
+335,500 B), the whole browser suites, the real-account specs, Lighthouse, the picture baselines and the whole matrix
+(`e2e/dashboard-matrix-app.spec.ts`).
+
 ---
 
 ## Phase D6 — Team console

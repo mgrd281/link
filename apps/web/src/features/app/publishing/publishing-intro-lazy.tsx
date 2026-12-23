@@ -14,10 +14,10 @@ import { usePublishing } from "./publishing-context";
  * (actions.ts): the dashboard's first load carries neither (spec §11, "the intro card first"). It loads after Home's
  * first render, and only for an account that will be offered the switch. Home reaches the card only through here.
  *
- * The card is Home's first item, so a card that appears late would push everything below it down (and move a tap
- * aimed at "Link hinzufügen"). So this wrapper decides first, from what the first load knows (the feature works, the
- * welcome flow is done, the mode is off, the offer was not used on this device, outside the iPhone app), and while the
- * chunk loads it shows the same card with its buttons `aria-disabled` (intro-card.tsx): the real one takes its place.
+ * The card stands under the next step, above what Home shows after it, so a card that appears late would push those
+ * down. So `usePublishingOffer` decides first, from what the first load knows (the feature works, the welcome flow is
+ * done, the mode is off, the offer was not used on this device, outside the iPhone app), and while the chunk loads the
+ * wrapper shows the same card with its buttons `aria-disabled` (intro-card.tsx): the real one takes its place.
  */
 
 /** While the chunk loads: the card itself, unless a switch is already on its way (the real card hides then too). */
@@ -26,13 +26,14 @@ function IntroLoading() {
   return publishing?.busy ? null : <IntroCard />;
 }
 
-const Intro = dynamic(() => import("./publishing-intro").then((module) => module.PublishingIntro), { ssr: false, loading: IntroLoading });
+/** The offer, loaded only where it will show (`usePublishingOffer`, asked by Home: home/offers.tsx). */
+export const PublishingIntroLazy = dynamic(() => import("./publishing-intro").then((module) => module.PublishingIntro), { ssr: false, loading: IntroLoading });
 
-/** The offer, loaded only where it will show. */
-export function PublishingIntroLazy() {
+/** Whether this account is offered manual publishing now. */
+export function usePublishingOffer(): boolean {
   const publishing = usePublishing();
   const app = useAppMode();
   const { account, site } = useSite();
   const done = useIntroDone(account.id);
-  return publishing?.available && !publishing.manual && !done && !app && site.onboarded ? <Intro /> : null;
+  return Boolean(publishing?.available && !publishing.manual && !done && !app && site.onboarded);
 }
