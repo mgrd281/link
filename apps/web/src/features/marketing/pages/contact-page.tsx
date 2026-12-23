@@ -54,7 +54,7 @@ export async function ContactPage({ locale }: { locale: string }) {
           <h2 className="text-h3">{t(open ? "email.titleBeside" : "email.title")}</h2>
           <p className="text-body text-pretty text-fg-secondary">{t.rich("email.lead", { bdi })}</p>
           {email ? (
-            <a href={`mailto:${email}`} data-contact-email className={cn(standaloneLink, "max-w-full text-h3")}>
+            <a href={`mailto:${email}`} data-contact-email className={cn(standaloneLink, "max-w-full text-body-lg sm:text-h3")}>
               <Icon icon={icons.email} size="lg" className="shrink-0" />
               {/* An address reads left to right, also inside an Arabic page; a long one may break. */}
               <bdi className="min-w-0 break-all">{email}</bdi>

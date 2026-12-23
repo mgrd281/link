@@ -77,7 +77,7 @@ export function Hero() {
                 </span>
               ))}
             </span>
-            <span className="truncate">{t("hero.eyebrow")}</span>
+            <span className="min-w-0 text-balance">{t("hero.eyebrow")}</span>
           </p>
           <h1 id="hero-title" className="max-w-full text-h1 tracking-display text-balance md:text-display lg:text-display-sm xl:text-display 2xl:text-display-xl">
             <span className="mk-settle block">

@@ -72,6 +72,43 @@ for (const locale of LOCALES) {
   });
 }
 
+/**
+ * The page's own width says nothing about a part that is cut: the sections clip what runs over. So every heading, link and
+ * button is measured, except inside a row that scrolls and in the hero's tilted pages.
+ */
+for (const locale of LOCALES) {
+  test(`/${locale}: at 320 px no heading, link or button of the website runs out of the window`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 320, height: 568 });
+    for (const path of ["", ...PAGES.map((entry) => entry.path), "/templates", "/portfolio"]) {
+      await page.goto(`/${locale}${sitePath(locale, path)}`);
+      await page.evaluate(() => document.fonts.ready);
+      const cut = await page.locator("header, main, footer").locator("h1, h2, h3, a, button").evaluateAll((all) =>
+        all
+          .filter((element) => element.checkVisibility() && element.closest("[inert], [aria-hidden=true], .sr-only") === null)
+          .filter((element) => {
+            for (let up = element.parentElement; up; up = up.parentElement) if (/auto|scroll/.test(getComputedStyle(up).overflowX)) return false;
+            return true;
+          })
+          .map((element) => ({ name: (element.textContent ?? "").trim().slice(0, 40), box: element.getBoundingClientRect() }))
+          .filter(({ box }) => box.width > 1 && (box.left < -0.5 || box.right > document.documentElement.clientWidth + 0.5))
+          .map(({ name, box }) => `${name} (${String(Math.round(box.left))} to ${String(Math.round(box.right))})`),
+      );
+      expect(cut, path || "home").toEqual([]);
+    }
+  });
+}
+
+test("at 320 px the contact address stands on one line", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/de/kontakt");
+  await page.evaluate(() => document.fonts.ready);
+  const address = page.locator("[data-contact-email] bdi");
+  await expect(address).toHaveText(COMPANY.email);
+  const { height, line } = await address.evaluate((element) => ({ height: element.getBoundingClientRect().height, line: Number.parseFloat(getComputedStyle(element).lineHeight) }));
+  expect(height).toBeLessThan(line * 1.5);
+});
+
 test("every public page's meta description is its own (home, gallery, portfolio, sign-up and the site pages)", async ({ page }) => {
   test.setTimeout(120_000);
   for (const locale of ["de", "ar"] as const) {
