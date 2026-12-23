@@ -409,6 +409,30 @@ test.describe("marketing home", () => {
     await expect(page.locator("#analytics").getByRole("listitem").filter({ hasText: en.marketing.analytics.points[0] ?? "" })).toBeVisible();
   });
 
+  test("step 4: the days under the sample bars never touch, in every language down to 320 px", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const width of [320, 340, 360, 390]) {
+      await page.setViewportSize({ width, height: 700 });
+      for (const locale of ["en", "de", "ar"] as const) {
+        await page.goto(`/${locale}`);
+        const days = await page.locator('#analytics figure [role="img"] span[aria-hidden]').evaluateAll((names) =>
+          names
+            .filter((name) => getComputedStyle(name).visibility === "visible")
+            .map((name) => {
+              const range = document.createRange();
+              range.selectNodeContents(name);
+              const { left, right } = range.getBoundingClientRect();
+              return { left, right };
+            })
+            .sort((one, other) => one.left - other.left),
+        );
+        expect(days.length, `${locale} at ${width} px`).toBeGreaterThanOrEqual(3);
+        const gaps = days.slice(1).map((day, index) => day.left - (days[index]?.right ?? 0));
+        expect(Math.min(...gaps), `${locale} at ${width} px`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
   /**
    * The sample tile's three figures sit side by side in a card that is only about 290 px wide at
    * laptop width. "Click rate" was cut to "Click ra…" (the label was truncated), and "12,480" stuck out of
