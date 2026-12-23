@@ -7,7 +7,7 @@ import de from "../src/messages/de.json" with { type: "json" };
 import { enterDemoCode } from "./auth";
 import { bookingsOn, seedBookingAccount } from "./bookings";
 import { literal, session } from "./db";
-import { createRealAccount, realEnabled, signIn, test, uniqueName } from "./real";
+import { createRealAccount, realEnabled, seedPage, signIn, test, uniqueName } from "./real";
 
 /**
  * Bookings in the dashboard's numbers (D5 4.8, ADR 0110 §21): a click on the page's booking button has its name on Home
@@ -104,7 +104,11 @@ test.describe("with real accounts @real", () => {
 
   test("a click on the booking button is \"Termin buchen\" on Home and in Stats, never a removed block @real", async ({ page, isMobile }) => {
     const { username, email } = uniqueName("clicked");
-    await createRealAccount({ username, email, locale: "de", onboarded: true });
+    // A page worth sharing: Home counts nothing for an empty one.
+    const link = (id: string, title: string) => ({ id, type: "link" as const, title, url: `https://example.com/${id}`, visible: true, highlight: false });
+    const blocks = [link("first", "Erster Link"), link("second", "Zweiter Link"), link("third", "Dritter Link")];
+    const profile = { displayName: "Mira Okafor", bio: "Keramik, von Hand gemacht.", avatar: { src: "sample:mila-avatar", alt: "" } };
+    await createRealAccount({ username, email, locale: "de", onboarded: true, page: seedPage(username, "de", profile, blocks) });
     await answerStats(page);
     await signIn(page, email, "/de/app/analytics");
     const top = page.locator("main section:has(#top-links-title)");
