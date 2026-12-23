@@ -35,10 +35,10 @@
  * - the heavy dashboard screens (`/<locale>/app/editor`, `/design`, `/settings`, `/media-kit`) and sign-up
  *   (`/<locale>/signup`): first load at most their size on 2026-12-19 plus 2 % (a ratchet, programme phase G.1;
  *   phase H1 brings them down to 420 KB and lowers these numbers with it), `/design` and `/signup` their size on
- *   2026-12-23 plus 2 %, after the kit's adoption made them lighter (ADR 0127, D2.3 to D2.7); Home (`/<locale>/app`) at
- *   most 0.6 KB over its first load on that day (before it: over the one before bookings, ADR 0110 §24); the public page
- *   and the example page (`/u/<name>`, `/<locale>/p/<slug>`) at most their page code on 2026-12-21 (ratchets too: ADR
- *   0110's +0 B);
+ *   2026-12-23 plus 2 %, after the kit's adoption made them lighter (ADR 0127, D2.3 to D2.7); Home (`/<locale>/app`) its
+ *   size on 2026-12-23 plus 2 %, with the browser's own message formatter (ADR 0137; before it: 0.6 KB over an earlier
+ *   size, ADR 0110 §24); the public page (`/u/<name>`) at most its page code on that day plus 100 B (a ratchet too: ADR
+ *   0110's +0 B). The example page (`/<locale>/p/<slug>`) has the 35 KB alone;
  * - the home page (`/de`) and the page of the prices (`/de/preise`, ADR 0132): the HTML of each at most 60 KB;
  * - a Laufbahn page (`/de/p/jonas-brandt`, programme phase L): every script its prerendered HTML names (the `<script>`
  *   tags but the polyfills' `nomodule` one, the preloads and the chunks the page's flight data names for its client
@@ -102,12 +102,13 @@ export const BOOKINGS_ROUTES = Object.freeze(["/[locale]/app/bookings", "/[local
 /**
  * First-load ratchets (programme phase G.1): each route's first load (framework and page code, gzip) as measured on
  * 2026-12-19 on the demo build at `db37c9a`, plus 2 %, rounded up to 100 B; `/app/design` and `/signup` as measured on
- * 2026-12-23, after the kit's adoption (ADR 0127, D2.3 to D2.7), plus 2 %. Home (`/[locale]/app`) has the allowance of
- * ADR 0110 §24 instead: 0.6 KB over its first load on that day, after the adoption took 3.7 KB out of it. Lower a
- * number when a change makes the route lighter; never raise one without an ADR that says why.
+ * 2026-12-23, after the kit's adoption (ADR 0127, D2.3 to D2.7), plus 2 %; Home (`/[locale]/app`) as measured later that
+ * day, with the small message formatter and the rules without the schemas (ADR 0137), plus 2 %. That change took about
+ * 60 KB off the other five as well; their numbers follow when the packages of phase H1 that change them have landed.
+ * Lower a number when a change makes the route lighter; never raise one without an ADR that says why.
  */
 export const FIRST_LOAD_RATCHETS = Object.freeze({
-  "/[locale]/app": 335_500, // 334,865 B + 600 B; until D2.3 it was 339,228 B (338,308 B + 320 B of Chili's + 600 B)
+  "/[locale]/app": 332_600, // 325,989 B; until ADR 0137 it was 335,500 B (334,865 B + 600 B, ADR 0110 §24)
   "/[locale]/app/editor": 526_200, // 515,862 B
   "/[locale]/app/design": 476_500, // 467,100 B
   "/[locale]/app/settings": 488_700, // 479,039 B
@@ -116,12 +117,13 @@ export const FIRST_LOAD_RATCHETS = Object.freeze({
 });
 /**
  * Page-code ratchets (ADR 0110: the creator page's code +0 B with bookings, plan B4 item 6): the page code (gzip) of the
- * public page and the example page as measured on 2026-12-21 on the demo build, rounded up to 100 B. Below the 35 KB
- * of every creator page, so a kilobyte added to them fails here, not only one that crosses 35 KB.
+ * public page as measured on 2026-12-23 on the demo build, plus 100 B, rounded up to 100 B (ADR 0137). Below the 35 KB
+ * of every creator page, so a kilobyte added to it fails here, not only one that crosses 35 KB. Only the public page:
+ * the example page (`/[locale]/p/[slug]`) grows with the pages prepared there (Chili Massage's), so the 35 KB of every
+ * creator page are its limit.
  */
 export const PAGE_CODE_RATCHETS = Object.freeze({
-  "/u/[username]": 32_100, // 32,081 B
-  "/[locale]/p/[slug]": 33_900, // 33,844 B
+  "/u/[username]": 23_400, // 23,261 B; until ADR 0137 it was 32,100 B
 });
 /** The prerendered Laufbahn page whose scripts are budgeted (programme phase L), by its route and its HTML. */
 export const LAUFBAHN_PAGE = Object.freeze({ route: "/de/p/jonas-brandt", html: "server/app/de/p/jonas-brandt.html" });
