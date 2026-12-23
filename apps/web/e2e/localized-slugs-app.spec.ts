@@ -53,6 +53,9 @@ test("every address of the sitemap answers 200 without a redirect, is its own ca
     const alternates = [...html.matchAll(/<link rel="alternate" hrefLang="([^"]+)" href="([^"]+)"/gi)].map((match) => [match[1], new URL(match[2] ?? "", answer.url()).pathname] as const);
     expect(alternates.map(([code]) => code).sort(), path).toEqual(["ar", "de", "en", "x-default"]);
     for (const [code, to] of alternates) expect(listed.has(to), `${path} → ${String(code)}: ${to}`).toBe(true);
+    // The answer's Link header names the same versions as the page, the default language too (proxy.ts).
+    const header = [...(answer.headers().link ?? "").matchAll(/<([^>]+)>; rel="alternate"; hreflang="([^"]+)"/g)].map((match) => [match[2], new URL(match[1] ?? "", answer.url()).pathname] as const);
+    expect(Object.fromEntries(header), `Link header of ${path}`).toEqual(Object.fromEntries(alternates));
   }
 });
 

@@ -39,8 +39,21 @@ export default function proxy(request: NextRequest) {
   const response = intl(request);
   // next-intl names every localized address in all three languages (a Link header of hreflang
   // alternates). A prepared page's PDF is an attachment in one language, so its answer names none.
+  const alternates = response.headers.get("link");
   if (isPreparedDocument(pathname)) response.headers.delete("link");
+  else if (alternates) response.headers.set("link", germanDefault(alternates));
   return response;
+}
+
+/**
+ * "x-default" in that header: next-intl gives the address without a language ("/hilfe", a redirect by the browser's
+ * language), the page itself and the sitemap give the German one (`localeAlternates`, lib/seo.ts). Search engines get one
+ * answer, the page's.
+ */
+function germanDefault(alternates: string): string {
+  const at = (code: string) => new RegExp(`<[^>]*>(?=; rel="alternate"; hreflang="${code}")`);
+  const own = at(routing.defaultLocale).exec(alternates)?.[0];
+  return own ? alternates.replace(at("x-default"), () => own) : alternates;
 }
 
 // Everything but the API, Next's own paths and files. Each skipped name ends at a path boundary: as

@@ -15,6 +15,8 @@ vi.mock("next-intl/middleware", async () => {
       const alternates = ["de", "en", "ar"].map(
         (locale) => `<${request.nextUrl.origin}/${locale}${rest}>; rel="alternate"; hreflang="${locale}"`,
       );
+      // The real one's "x-default" is the address without a language.
+      alternates.push(`<${request.nextUrl.origin}${rest || "/"}>; rel="alternate"; hreflang="x-default"`);
       response.headers.set("link", alternates.join(", "));
       return response;
     },
@@ -50,6 +52,14 @@ describe("the PDFs of a prepared page (ADR 0089)", () => {
     ]) {
       expect(isPreparedDocument(path), path).toBe(false);
       expect(answer(path).headers.get("link"), path).toContain('hreflang="ar"');
+    }
+  });
+
+  it("name the German address as x-default, as the page and the sitemap do (lib/seo.ts)", () => {
+    for (const [path, german] of [["/en/templates", "/de/templates"], ["/ar", "/de"], ["/de/p/messi", "/de/p/messi"]] as const) {
+      const link = answer(path).headers.get("link");
+      expect(link, path).toContain(`<http://localhost${german}>; rel="alternate"; hreflang="x-default"`);
+      expect(link?.match(/hreflang="x-default"/g), path).toHaveLength(1);
     }
   });
 
