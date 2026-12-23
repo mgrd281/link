@@ -30,7 +30,8 @@ for (const locale of ["de", "en", "ar"] as const) {
     await field(page).focus();
     // What stands under the form moves exactly when the form grows or shrinks.
     const form = page.locator("main form").filter({ has: page.locator("input[inputmode=url]") }).first();
-    const height = async () => (await form.boundingBox())?.height;
+    // To a hundredth of a pixel: the browser's own sums differ by less (189.99994 and 190).
+    const height = async () => Math.round(((await form.boundingBox())?.height ?? 0) * 100) / 100;
     const before = await height();
     expect(before).toBeGreaterThan(0);
     await field(page).fill(LONG);
