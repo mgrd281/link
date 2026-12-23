@@ -7140,7 +7140,7 @@
       },
       "future": {
         "label": "Künftige Buchungen absagen",
-        "hint": "{count, plural, one {Es ist # Buchung.} other {Es sind # Buchungen.}} Wer schon eine E-Mail zur Buchung bekommen hat, bekommt in höchstens fünf Minuten auch die Absage. Vorher fragen wir nach einem frischen Code. Das lässt sich nicht zurücknehmen.",
+        "hint": "{count, plural, one {Es ist # Buchung.} other {Es sind # Buchungen.}} Wer schon eine E-Mail zur Buchung bekommen hat, bekommt in den nächsten Minuten auch die Absage. Bei vielen Buchungen dauert es länger, die frühesten Termine kommen zuerst. Vorher fragen wir nach einem frischen Code. Das lässt sich nicht zurücknehmen.",
         "counting": "Künftige Buchungen werden gezählt …",
         "unknown": "Die künftigen Buchungen ließen sich nicht zählen. Entscheidest du jetzt, bleiben sie bestehen.",
         "retry": "Noch einmal zählen",

@@ -78,6 +78,16 @@ describe("the words of the second step, the error panel and the System card", ()
     expect([1, 2, 5, 12].map(act)).toEqual(["عطل واحد", "عطلان", "5 أعطال", "12 عطلًا"]);
   });
 
+  it("promise no number of minutes for the e-mails of a mass cancellation: the job sends some hundred in five", () => {
+    for (const locale of LOCALES) {
+      for (const count of [1, 2, 400]) {
+        const hint = say(locale, "admin.bookings.future.hint", { count });
+        expect(hint, locale).not.toMatch(/fünf Minuten|five minutes|خمس دقائق|\d+ (Minuten|minutes|دقائق|دقيقة)/);
+        expect(hint, locale).toMatch(/Bei vielen Buchungen dauert es länger|With many bookings it takes longer|إذا كانت الحجوزات كثيرة/);
+      }
+    }
+  });
+
   it("count one waiting e-mail as one in German", () => {
     expect([1, 2].map((count) => say("de", "admin.overview.system.tiles.mailsQueued", { count }))).toEqual(["1 wartet", "2 warten"]);
   });

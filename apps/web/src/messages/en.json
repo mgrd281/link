@@ -7140,7 +7140,7 @@
       },
       "future": {
         "label": "Cancel future bookings",
-        "hint": "{count, plural, one {There is # booking.} other {There are # bookings.}} Whoever already got an email about their booking gets the cancellation too, within five minutes. We ask for a fresh code first. This can't be undone.",
+        "hint": "{count, plural, one {There is # booking.} other {There are # bookings.}} Whoever already got an email about their booking gets the cancellation too, within the next few minutes. With many bookings it takes longer, and the soonest appointments come first. We ask for a fresh code first. This can't be undone.",
         "counting": "Counting future bookings …",
         "unknown": "The future bookings could not be counted. If you decide now, they stay.",
         "retry": "Count again",
