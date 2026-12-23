@@ -384,8 +384,7 @@
 }
 
 @container (width < 40rem) {
-  /* Put the starting price within thumb reach without displacing the first booking.
-     The radius and languages remain in the venue selector and the About section. */
+  /* Phones link directly to the menu. Keep the figures in their respective sections. */
   .page [data-hero-links] + div {
     display: none;
   }
@@ -432,7 +431,7 @@
     --color-focus: var(--pine);
 
     display: flex;
-    flex-direction: column;
+    gap: var(--spacing-1);
     align-items: center;
     justify-content: center;
     min-width: clamp(var(--spacing-20), 22cqi, var(--spacing-24));
@@ -441,17 +440,9 @@
     border-radius: var(--radius-full);
     background-color: var(--creator-surface);
     color: var(--pine);
-    font-size: var(--text-body);
+    font-size: var(--text-small);
     font-weight: var(--font-weight-semibold);
     line-height: var(--leading-snug);
-  }
-
-  .priceShortcut > span {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--spacing-1);
-    font-weight: var(--font-weight-medium);
-    font-size: var(--text-small);
   }
 
   .page [data-desk-body] > section[id="studio-treatments"] {
