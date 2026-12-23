@@ -136,13 +136,21 @@ for (const locale of ["de", "ar"] as const) {
         );
         expect(tabs.length, path).toBeGreaterThan(1);
         for (const { name, over } of tabs) expect(over, `${path} at ${String(width)} px: "${name}" leaves its tab`).toBeLessThanOrEqual(0);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} at ${String(width)} px scrolls sideways`).toBeLessThanOrEqual(0);
-        // What does not fit is reached with the keyboard: the focused tab comes into view whole.
+        // The strip scrolls inside itself; it does not make the page wider.
+        const edges = await strip.evaluate((box) => [box.getBoundingClientRect().left, box.getBoundingClientRect().right]);
+        expect(edges[0], `${path} at ${String(width)} px: the strip's left`).toBeGreaterThanOrEqual(0);
+        expect(edges[1], `${path} at ${String(width)} px: the strip's right`).toBeLessThanOrEqual(width);
+        // What does not fit is reached with the keyboard, both ways: the focused tab shows whole, or fills the strip.
         await strip.getByRole("tab").first().focus();
-        await page.keyboard.press("End");
-        const last = strip.getByRole("tab").last();
-        await expect(last, path).toBeFocused();
-        await expect(last, `${path} at ${String(width)} px`).toBeInViewport({ ratio: 0.99 });
+        for (const [key, tab] of [["End", strip.getByRole("tab").last()], ["Home", strip.getByRole("tab").first()]] as const) {
+          await page.keyboard.press(key);
+          await expect(tab, path).toBeFocused();
+          const hidden = tab.evaluate((element) => {
+            const [box, around] = [element.getBoundingClientRect(), (element.parentElement ?? element).getBoundingClientRect()];
+            return Math.min(box.width, around.width) - (Math.min(box.right, around.right) - Math.max(box.left, around.left));
+          });
+          expect(await hidden, `${path} at ${String(width)} px: ${key} leaves a part of the tab hidden`).toBeLessThanOrEqual(1);
+        }
       }
     }
   });

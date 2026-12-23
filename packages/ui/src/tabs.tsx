@@ -65,6 +65,17 @@ export function TabsRoot<T extends string>({ value, onValueChange, className, ch
   );
 }
 
+/**
+ * Shows the focused tab whole. Browsers scroll to one that is hidden, but leave one alone that shows in part. Only the
+ * strip moves, never the page.
+ */
+function showWhole({ currentTarget: tab }: { currentTarget: HTMLElement }) {
+  const strip = tab.parentElement;
+  if (!strip) return;
+  const [inner, outer] = [tab.getBoundingClientRect(), strip.getBoundingClientRect()];
+  strip.scrollBy(Math.max(0, inner.right - outer.right) || Math.min(0, inner.left - outer.left), 0);
+}
+
 export function TabStrip<T extends string>({ label, onValueChange, tabs, formatCount = String, scroll = false, className }: TabStripProps<T>) {
   return (
     <TabsPrimitive.List
@@ -90,6 +101,7 @@ export function TabStrip<T extends string>({ label, onValueChange, tabs, formatC
             onValueChange(tab.value);
             event.currentTarget.focus({ preventScroll: true, focusVisible: false });
           }}
+          onFocus={showWhole}
           className={cn(
             "inline-flex text-small",
             tab.count === undefined ? undefined : "gap-2",
