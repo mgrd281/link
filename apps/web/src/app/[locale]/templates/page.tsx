@@ -1,5 +1,4 @@
-import { Button, Icon, LogoGlyph } from "@linkyo/ui";
-import { ArrowDown, ArrowRight, Info, LayoutTemplate } from "lucide-react";
+import { Button, downIcon, Icon, icons, LogoGlyph } from "@linkyo/ui";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
@@ -73,7 +72,7 @@ export default async function TemplatesPage({ params }: { params: Promise<{ loca
             <header className="mk-settle grid content-center gap-6">
               <p className="border-line bg-surface text-small text-fg-secondary inline-flex items-center gap-2 justify-self-start rounded-full border py-1 ps-1 pe-3 font-semibold">
                 <span className="bg-selected text-selected-fg grid size-6 place-items-center rounded-full">
-                  <Icon icon={LayoutTemplate} size="sm" />
+                  <Icon icon={icons.templates} size="sm" />
                 </span>
                 {t("eyebrow")}
               </p>
@@ -94,7 +93,7 @@ export default async function TemplatesPage({ params }: { params: Promise<{ loca
                   <Link href="/signup">
                     {t("ctaButton")}
                     <Icon
-                      icon={ArrowRight}
+                      icon={icons.forward}
                       size="md"
                       className="duration-micro transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5"
                     />
@@ -109,7 +108,7 @@ export default async function TemplatesPage({ params }: { params: Promise<{ loca
                   <a href="#gallery">
                     {t("browse")}
                     <Icon
-                      icon={ArrowDown}
+                      icon={downIcon}
                       size="md"
                       className="duration-micro transition-transform group-hover:translate-y-0.5"
                     />
@@ -120,7 +119,7 @@ export default async function TemplatesPage({ params }: { params: Promise<{ loca
               <ul aria-label={t("stats.label")} className="border-line flex flex-wrap gap-x-6 gap-y-2 border-t pt-5 sm:gap-x-8 sm:pt-6">
                 {stats.map((stat) => (
                   <li key={stat.label} className="flex items-baseline gap-2">
-                    <span className="text-h2 tracking-tight tabular-nums">{stat.value}</span>
+                    <span className="text-h2 tabular-nums">{stat.value}</span>
                     <span className="text-small text-fg-secondary">{stat.label}</span>
                   </li>
                 ))}
@@ -130,7 +129,7 @@ export default async function TemplatesPage({ params }: { params: Promise<{ loca
         />
 
         <p className="text-caption text-fg-tertiary -mt-10 flex max-w-prose items-start gap-2">
-          <Icon icon={Info} size="sm" className="mt-0.5 shrink-0" />
+          <Icon icon={icons.info} size="sm" className="mt-0.5 shrink-0" />
           {t("fictional")}
         </p>
         <section
@@ -139,7 +138,7 @@ export default async function TemplatesPage({ params }: { params: Promise<{ loca
         >
           <LogoGlyph className="text-primary-hover pointer-events-none absolute -end-10 -top-12 h-auto w-1/3 rotate-12 md:w-1/6 rtl:-rotate-12" />
           <div className="relative grid gap-2">
-            <h2 id="templates-cta" className="text-h2 tracking-tight text-balance">
+            <h2 id="templates-cta" className="text-h2 text-balance">
               {t("ctaTitle")}
             </h2>
             <p className="text-body-lg text-pretty">{t("ctaLead")}</p>
@@ -149,7 +148,7 @@ export default async function TemplatesPage({ params }: { params: Promise<{ loca
             className="h-control-xl bg-primary-fg text-body text-primary duration-micro focus-visible:focus-ring active:scale-pressed md:h-control-lg relative inline-flex w-full items-center justify-center gap-2 rounded-full px-6 font-semibold transition-transform hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 sm:w-auto sm:justify-self-start md:justify-self-end"
           >
             {t("ctaButton")}
-            <Icon icon={ArrowRight} size="md" />
+            <Icon icon={icons.forward} size="md" />
           </Link>
         </section>
       </main>

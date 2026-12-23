@@ -1,4 +1,4 @@
-import { Icon, icons } from "@linkyo/ui";
+import { Card, Icon, icons } from "@linkyo/ui";
 import { getTranslations } from "next-intl/server";
 
 import { Link } from "@/i18n/navigation";
@@ -23,7 +23,7 @@ export async function ChangelogPage({ locale }: { locale: string }) {
         {changelogEntries(state).map((entry) => {
           const items = (t.raw(`entries.${entry.key}.items`) as unknown[]).map((_, index) => `entries.${entry.key}.items.${String(index)}`);
           return (
-            <li key={entry.key} data-changelog={entry.key} className="grid gap-4 rounded-xl bg-canvas-muted p-6 md:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] lg:gap-10">
+            <Card as="li" tone="muted" size="lg" key={entry.key} data-changelog={entry.key} className="grid gap-4 md:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] lg:gap-10">
               <p className="text-small font-semibold text-fg-secondary">
                 <time dateTime={entry.date}>{formatDay(entry.date, locale)}</time>
               </p>
@@ -46,7 +46,7 @@ export async function ChangelogPage({ locale }: { locale: string }) {
                   </Link>
                 ) : null}
               </article>
-            </li>
+            </Card>
           );
         })}
       </ol>

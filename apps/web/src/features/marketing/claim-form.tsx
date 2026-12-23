@@ -1,8 +1,7 @@
 "use client";
 
 import { isUsernameFormat } from "@linkyo/blocks/rules";
-import { Button, cn, Icon } from "@linkyo/ui";
-import { ArrowRight, CircleAlert, CircleCheck } from "lucide-react";
+import { Button, cn, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -68,7 +67,7 @@ export function ClaimForm({ id, className, tone = "default" }: { id: string; cla
             className="h-control-lg min-w-0 flex-1 bg-transparent text-body-lg font-medium text-fg outline-none placeholder:text-fg-tertiary"
           />
         </div>
-        <Button type="submit" variant="primary" size="cta" className={cn("sm:h-control-lg", tone === "brand" && "bg-primary-fg text-primary hover:bg-primary-fg active:bg-primary-fg")} trailing={<Icon icon={ArrowRight} size="md" className={ARROW} />}>
+        <Button type="submit" variant="primary" size="cta" className={cn("sm:h-control-lg", tone === "brand" && "bg-primary-fg text-primary hover:bg-primary-fg active:bg-primary-fg")} trailing={<Icon icon={icons.forward} size="md" className={ARROW} />}>
           {t("cta")}
         </Button>
       </div>
@@ -84,12 +83,12 @@ export function ClaimForm({ id, className, tone = "default" }: { id: string; cla
       >
         {state.kind === "ok" ? (
           <>
-            <Icon icon={CircleCheck} size="sm" className={cn("mt-0.5 shrink-0", tone === "default" && "text-success-strong")} />
+            <Icon icon={icons.success} size="sm" className={cn("mt-0.5 shrink-0", tone === "default" && "text-success-strong")} />
             <span>{t("ok", { name: state.name })}</span>
           </>
         ) : state.kind === "invalid" ? (
           <>
-            <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
+            <Icon icon={icons.error} size="sm" className="mt-0.5 shrink-0" />
             {t("invalid")}
           </>
         ) : (

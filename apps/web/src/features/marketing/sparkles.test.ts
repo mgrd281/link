@@ -16,22 +16,12 @@ const FILES = [
   "features/admin/creators-screen.tsx",
 ];
 
-/** The names a file imports from lucide-react. */
-function lucideImports(source: string): string[] {
-  return [...source.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*["']lucide-react["']/g)].flatMap((match) =>
-    (match[1] ?? "")
-      .split(",")
-      .map((name) => name.trim().replace(/^type\s+/, ""))
-      .filter(Boolean),
-  );
-}
-
 describe("Sparkles only for AI", () => {
-  it.each(FILES)("%s does not import Sparkles", (file) => {
+  it.each(FILES)("%s does not draw the AI mark", (file) => {
     const source = readFileSync(path.join(SRC, file), "utf8");
-    const names = lucideImports(source);
-    expect(names.length).toBeGreaterThan(0);
-    expect(names.filter((name) => /^Sparkles(?:Icon)?(?:\s+as\s+\w+)?$|^LucideSparkles/.test(name))).toEqual([]);
-    expect(source).not.toMatch(/\bSparkles\b/);
+    // Glyphs come from the kit by meaning (D2.4); a direct import would be a lint error, and is looked for all the same.
+    expect(source).toMatch(/\bicons\.\w+/);
+    expect(source).not.toMatch(/\bicons\.ai\b/);
+    expect(source).not.toMatch(/\b(?:Lucide)?Sparkles(?:Icon)?\b/);
   });
 });

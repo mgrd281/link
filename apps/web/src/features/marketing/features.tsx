@@ -1,8 +1,7 @@
 import type { Page } from "@linkyo/blocks";
 import { creatorTokens, tokens } from "@linkyo/tokens";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { Badge, cn, Icon } from "@linkyo/ui";
-import { Check } from "lucide-react";
+import { Badge, Card, cn, Icon, icons } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import type { CSSProperties, ReactNode } from "react";
 
@@ -16,8 +15,8 @@ import { phoneSizes } from "./assets";
 import { CountUp } from "./count-up";
 import { Playground, TryEyebrow, type LookOption } from "./playground";
 import type { SiteState } from "./pricing";
-import { SECTION_TITLE } from "./headings";
 import { Picture } from "./picture";
+import { SectionHeader } from "./section-header";
 import { StoryPicture, type StoryArt } from "./story-picture";
 import { CARD_VARS, FACE_VARS, pickVars } from "./theme-vars";
 import { tryAiTab } from "./try-ai";
@@ -50,10 +49,13 @@ function Tile({
   children: ReactNode;
 }) {
   return (
-    <article
+    <Card
+      as="article"
+      tone="muted"
+      size="lg"
       id={id}
       className={cn(
-        "mk-reveal mk-panel relative isolate grid scroll-mt-24 content-start gap-6 overflow-hidden rounded-xl bg-canvas-muted p-5 md:p-8",
+        "mk-reveal mk-panel relative isolate grid scroll-mt-24 content-start gap-6 overflow-hidden p-5 md:p-8",
         wide && "md:col-span-2 md:grid-cols-2 md:items-center md:gap-10",
         className,
       )}
@@ -71,7 +73,7 @@ function Tile({
         {extra}
       </div>
       {children}
-    </article>
+    </Card>
   );
 }
 
@@ -128,7 +130,7 @@ function SharePreview() {
     <div className="mx-auto grid w-full max-w-preview gap-4 md:contents">
       <div className="grid gap-2 md:row-span-2">
         <span className="justify-self-start rounded-full bg-surface px-2 py-0.5 text-caption font-semibold text-fg-secondary">{t("preview")}</span>
-        <p className="me-10 justify-self-start rounded-xl rounded-es-xs border border-line bg-surface px-3 py-2 text-small">{t("chatIn")}</p>
+        <Card as="p" size="none" className="rounded-panel me-10 justify-self-start rounded-es-xs px-3 py-2 text-small">{t("chatIn")}</Card>
         <div className="mk-pop w-5/6 justify-self-end overflow-hidden rounded-xl rounded-ee-xs bg-primary text-primary-fg">
           <p className="px-3 pt-2 text-small">
             {t("chatOut")}{" "}
@@ -169,10 +171,10 @@ function SharePreview() {
 export function Languages() {
   return (
     <div aria-hidden className="grid gap-1 font-bold">
-      <p lang="de" className="text-h1 tracking-tight">
+      <p lang="de" className="text-h1">
         Hallo
       </p>
-      <p lang="en" className="text-h1 tracking-tight text-fg-secondary">
+      <p lang="en" className="text-h1 text-fg-secondary">
         Hello
       </p>
       {/* The system's Arabic face on German and English pages (no Arabic file for one word), Plex on Arabic ones. */}
@@ -193,11 +195,11 @@ function Readable({ swatches }: { swatches: Record<string, string>[] }) {
   return (
     <ul aria-hidden className="grid grid-cols-4 gap-2">
       {swatches.map((vars, index) => (
-        <li key={index} style={vars} className="grid aspect-square place-items-center rounded-lg bg-creator-accent text-h3 font-semibold text-creator-accent-fg">
+        <li key={index} style={vars} className="grid aspect-square place-items-center rounded-lg bg-creator-accent text-h3 text-creator-accent-fg">
           <span className="grid justify-items-center gap-1">
             Aa
             <span className="inline-flex items-center gap-0.5 rounded-full bg-creator-accent-fg px-2 text-caption text-creator-accent">
-              <Icon icon={Check} size="xs" />
+              <Icon icon={icons.confirm} size="xs" />
               AA
             </span>
           </span>
@@ -226,7 +228,7 @@ export function AnalyticsCard() {
     [t("ctr"), 0.31, true],
   ];
   return (
-    <figure className="mk-pop grid w-full max-w-prose gap-5 rounded-xl border border-line bg-surface-elevated p-4 sm:p-6">
+    <Card as="figure" tone="elevated" size="lg" className="mk-pop grid w-full max-w-prose gap-5 p-4 sm:p-6">
       <figcaption className="flex items-center justify-between gap-3">
         <span className="text-small font-semibold">{t("week")}</span>
         <Badge size="sm">{t("sample")}</Badge>
@@ -237,12 +239,12 @@ export function AnalyticsCard() {
           beside the others goes on to the next line. */}
       <dl className="flex flex-wrap gap-2">
         {figures.map(([label, value, percent]) => (
-          <div key={label} className="grid flex-auto content-between gap-1 rounded-lg bg-canvas-muted px-2 py-3">
-            <dt className="text-caption font-medium text-fg-secondary">{label}</dt>
+          <Card tone="muted" size="none" key={label} className="grid flex-auto content-between gap-1 px-2 py-3">
+            <dt className="text-caption text-fg-secondary">{label}</dt>
             <dd className="text-title tabular-nums">
               <CountUp value={value} percent={percent} />
             </dd>
-          </div>
+          </Card>
         ))}
       </dl>
       <div role="img" aria-label={`${t("visitors")}: ${days.map((day, i) => `${day} ${VISITS[i] ?? 0}`).join(", ")} (${t("sample")})`} className="grid h-24 grid-cols-7 gap-2">
@@ -270,7 +272,7 @@ export function AnalyticsCard() {
           </li>
         ))}
       </ul>
-    </figure>
+    </Card>
   );
 }
 
@@ -303,14 +305,18 @@ export function TryIt() {
   });
   return (
     <section id="try" aria-labelledby="try-title" className="mx-auto w-full max-w-content scroll-mt-16 px-5 py-12 md:px-10 md:py-24">
-      <header className="mk-reveal grid max-w-prose gap-4 md:mx-auto md:justify-items-center md:text-center">
-        <TryEyebrow ai={aiTab}>{aiTab ? t("try.ai.eyebrow") : t("try.eyebrow")}</TryEyebrow>
-        <h2 id="try-title" className={SECTION_TITLE}>
-          <span className="block">{t("try.title1")}</span>
-          <span className="block text-link">{t("try.title2")}</span>
-        </h2>
-        <p className="text-body-lg text-pretty text-fg-secondary">{aiTab ? t("try.ai.lead") : t("try.lead")}</p>
-      </header>
+      <SectionHeader
+        id="try-title"
+        center
+        above={<TryEyebrow ai={aiTab}>{aiTab ? t("try.ai.eyebrow") : t("try.eyebrow")}</TryEyebrow>}
+        title={
+          <>
+            <span className="block">{t("try.title1")}</span>
+            <span className="block text-link">{t("try.title2")}</span>
+          </>
+        }
+        lead={aiTab ? t("try.ai.lead") : t("try.lead")}
+      />
       {head ? (
         <div className="mt-10 md:mt-12">
           <Playground looks={[head, ...tail]} rtl={rtl} ai={aiTab} />
@@ -333,12 +339,16 @@ export function Features({ state }: { state: SiteState }) {
   const points = t.raw("analytics.points") as string[];
   return (
     <section id="features" aria-labelledby="features-title" className="mx-auto w-full max-w-content scroll-mt-16 px-5 py-12 md:px-10 md:py-24">
-      <header className="mk-reveal grid max-w-prose md:mx-auto md:justify-items-center md:text-center">
-        <h2 id="features-title" className={SECTION_TITLE}>
-          <span className="block text-fg-tertiary">{t("more.title1")}</span>
-          <span className="block">{t("more.title2")}</span>
-        </h2>
-      </header>
+      <SectionHeader
+        id="features-title"
+        center
+        title={
+          <>
+            <span className="block text-fg-tertiary">{t("more.title1")}</span>
+            <span className="block">{t("more.title2")}</span>
+          </>
+        }
+      />
       {/* Wide and narrow, then narrow and wide: a bento of two rows on wide screens. */}
       <div className="mt-10 grid grid-cols-1 gap-4 md:mt-12 md:grid-cols-2 lg:grid-cols-3">
         <Tile wide title={t("features.share.title")} body={t("features.share.body")}>
@@ -370,7 +380,7 @@ export function Features({ state }: { state: SiteState }) {
               {points.map((point) => (
                 <li key={point} className="flex items-center gap-3 text-small">
                   <span className="grid size-6 shrink-0 place-items-center rounded-full bg-selected text-selected-fg">
-                    <Icon icon={Check} size="sm" />
+                    <Icon icon={icons.confirm} size="sm" />
                   </span>
                   {point}
                 </li>

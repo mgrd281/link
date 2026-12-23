@@ -1,7 +1,6 @@
 import { creatorTokens, tokens } from "@linkyo/tokens";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { Button, cn, Icon, LogoGlyph } from "@linkyo/ui";
-import { ArrowRight, FolderKanban, Info, Plus } from "lucide-react";
+import { Button, Card, cn, Icon, icons, LogoGlyph } from "@linkyo/ui";
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import type { CSSProperties, ReactNode } from "react";
@@ -14,6 +13,8 @@ import { Link } from "@/i18n/navigation";
 
 import { phoneSizes } from "../assets";
 import { EXAMPLE_SHOTS, type ExampleShot } from "../examples";
+import { SECTION_TITLE } from "../headings";
+import { SectionHeader } from "../section-header";
 import { PortfolioFields, type FieldTab } from "./fields";
 import { pageHref, portfolioExamples, portfolioTemplates, professions, templateStartHref } from "./model";
 import { PROJECT_PARTS } from "./part-icons";
@@ -40,17 +41,6 @@ function DeviceFrame({ children, className }: { children: ReactNode; className?:
     <span className={cn("block rounded-xl border border-line-strong bg-ink p-2", className)}>
       <span className="relative isolate block aspect-phone overflow-hidden rounded-lg bg-canvas-muted">{children}</span>
     </span>
-  );
-}
-
-function SectionHeader({ id, title, lead }: { id: string; title: string; lead: string }) {
-  return (
-    <header className="mk-reveal grid max-w-prose gap-4">
-      <h2 id={id} className="text-h2 tracking-tight text-balance md:text-h1">
-        {title}
-      </h2>
-      <p className="text-body-lg text-pretty text-fg-secondary">{lead}</p>
-    </header>
   );
 }
 
@@ -123,7 +113,7 @@ export async function PortfolioLanding({ locale }: { locale: string }) {
           <div className="grid min-w-0 justify-items-start gap-5 md:gap-6">
             <p className="mk-rise inline-flex items-center gap-2 rounded-full border border-line bg-surface py-1 ps-1 pe-3 text-small font-semibold text-fg-secondary" style={order(0)}>
               <span aria-hidden className="grid size-6 place-items-center rounded-full bg-selected text-selected-fg">
-                <Icon icon={FolderKanban} size="sm" />
+                <Icon icon={icons.portfolio} size="sm" />
               </span>
               {t("hero.eyebrow")}
             </p>
@@ -143,7 +133,7 @@ export async function PortfolioLanding({ locale }: { locale: string }) {
               <Button asChild variant="primary" size="cta" className="group">
                 <Link href="/signup">
                   {t("hero.start")}
-                  <Icon icon={ArrowRight} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
+                  <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
                 </Link>
               </Button>
               {lead ? (
@@ -198,7 +188,7 @@ export async function PortfolioLanding({ locale }: { locale: string }) {
 
       {/* 3. What a project page can do. */}
       <section aria-labelledby="project-title" className="mx-auto w-full max-w-content px-5 md:px-10">
-        <div className="grid gap-10 overflow-hidden rounded-xl bg-canvas-muted p-6 md:p-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-x-16 lg:gap-y-10 lg:p-16">
+        <Card tone="muted" size="lg" className="grid gap-10 overflow-hidden md:p-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-x-16 lg:gap-y-10 lg:p-16">
           <div className="lg:col-start-2">
             <SectionHeader id="project-title" title={t("project.title")} lead={t("project.lead")} />
           </div>
@@ -232,7 +222,7 @@ export async function PortfolioLanding({ locale }: { locale: string }) {
               </li>
             ))}
           </ul>
-        </div>
+        </Card>
       </section>
 
       {/* 4. The templates. */}
@@ -243,7 +233,7 @@ export async function PortfolioLanding({ locale }: { locale: string }) {
             const theme = resolveCreatorTheme({ template: template.id }, { rtlScript: locale === "ar" });
             const start = templateStartHref(template.id);
             return (
-              <li key={template.id} className="grid grid-rows-[auto_1fr] overflow-hidden rounded-xl border border-line bg-surface">
+              <Card as="li" size="none" key={template.id} className="rounded-panel grid grid-rows-[auto_1fr] overflow-hidden">
                 {/* The template's name in its own colours and display face (the engine keeps them AA). */}
                 <div style={theme.cssVars} className="grid content-end gap-3 bg-creator-bg p-5 pt-12 text-creator-fg md:aspect-video">
                   <h3 className="font-creator-display text-h1 leading-none" style={displayStyle}>
@@ -274,7 +264,7 @@ export async function PortfolioLanding({ locale }: { locale: string }) {
                     </Link>
                   </Button>
                 </div>
-              </li>
+              </Card>
             );
           })}
         </ul>
@@ -283,13 +273,13 @@ export async function PortfolioLanding({ locale }: { locale: string }) {
           className="group mt-8 -mx-2 inline-flex min-h-touch-target items-center gap-2 rounded-full px-2 text-body font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring active:bg-pressed"
         >
           {t("templates.gallery")}
-          <Icon icon={ArrowRight} size="sm" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
+          <Icon icon={icons.forward} size="sm" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
         </Link>
       </section>
 
       {/* 5. Questions. */}
       <section aria-labelledby="portfolio-faq-title" className="mx-auto grid w-full max-w-content grid-cols-1 gap-8 px-5 pb-12 md:px-10 md:pb-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
-        <h2 id="portfolio-faq-title" className="mk-reveal text-h2 tracking-tight text-balance md:text-h1 lg:sticky lg:top-24 lg:self-start">
+        <h2 id="portfolio-faq-title" className={cn(SECTION_TITLE, "mk-reveal lg:sticky lg:top-24 lg:self-start")}>
           {t("faq.title")}
         </h2>
         <div className="divide-y divide-line border-y border-line">
@@ -299,7 +289,7 @@ export async function PortfolioLanding({ locale }: { locale: string }) {
                 {/* One flex item: the summary spreads its children apart, and a <bdi> is a child too. */}
                 <span>{item.q}</span>
                 <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-canvas-muted text-fg-secondary transition-[rotate,background-color,color] duration-standard ease-standard group-open:rotate-45 group-open:bg-primary group-open:text-primary-fg motion-reduce:transition-none">
-                  <Icon icon={Plus} size="sm" />
+                  <Icon icon={icons.add} size="sm" />
                 </span>
               </summary>
               <p className="pe-12 pb-5 text-body text-pretty text-fg-secondary">{item.a}</p>
@@ -321,11 +311,11 @@ export async function PortfolioLanding({ locale }: { locale: string }) {
             className="relative inline-flex h-control-xl w-full items-center justify-center gap-2 rounded-full bg-primary-fg px-6 text-body font-semibold text-primary transition-transform duration-micro hover:-translate-y-0.5 focus-visible:focus-ring active:scale-pressed motion-reduce:hover:translate-y-0 sm:w-auto"
           >
             {t("final.cta")}
-            <Icon icon={ArrowRight} size="md" />
+            <Icon icon={icons.forward} size="md" />
           </Link>
         </div>
         <p className="mt-6 flex max-w-prose items-start gap-2 text-caption text-fg-tertiary">
-          <Icon icon={Info} size="sm" className="mt-0.5 shrink-0" />
+          <Icon icon={icons.info} size="sm" className="mt-0.5 shrink-0" />
           {t("fictional")}
         </p>
       </section>

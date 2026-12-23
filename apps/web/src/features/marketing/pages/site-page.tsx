@@ -4,8 +4,9 @@ import type { ReactNode } from "react";
 
 import { MarketingFooter } from "../footer";
 import { MarketingHeader } from "../header";
-import { PAGE_TITLE, SECTION_TITLE } from "../headings";
+import { PAGE_TITLE } from "../headings";
 import type { MenuItem } from "../mobile-menu";
+import { SectionHeader } from "../section-header";
 
 /**
  * A page of the website (help, contact, features, about, changelog, security): the site's header and
@@ -60,12 +61,7 @@ export function SitePage({
 export function SiteSection({ id, title, lead, className, children }: { id: string; title: ReactNode; lead?: ReactNode; className?: string; children: ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-title`} className={cn("mx-auto grid w-full max-w-content scroll-mt-24 gap-6 px-5 py-10 md:gap-8 md:px-10 md:py-12", className)}>
-      <header className="grid max-w-prose gap-3">
-        <h2 id={`${id}-title`} className={SECTION_TITLE}>
-          {title}
-        </h2>
-        {lead ? <p className="text-body-lg text-pretty text-fg-secondary">{lead}</p> : null}
-      </header>
+      <SectionHeader id={`${id}-title`} title={title} lead={lead} still />
       {children}
     </section>
   );

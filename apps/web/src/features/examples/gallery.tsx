@@ -1,8 +1,21 @@
 "use client";
 
 import { tokens } from "@linkyo/tokens";
-import { Button, cn, Icon, IconButton, Kbd, Segmented, Spinner, TooltipProvider, useDragToDismiss } from "@linkyo/ui";
-import { ArrowRight, CalendarClock, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Globe, LayoutGrid, Pause, Play, Search, SearchX, X } from "lucide-react";
+import {
+  allIcon,
+  Button,
+  Card,
+  cn,
+  Icon,
+  IconButton,
+  icons,
+  Kbd,
+  noResultsIcon,
+  Segmented,
+  Spinner,
+  TooltipProvider,
+  useDragToDismiss,
+} from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { Dialog } from "radix-ui";
 import {
@@ -76,7 +89,7 @@ function SearchField({
       <label htmlFor={id} className="sr-only">
         {t("label")}
       </label>
-      <Icon icon={Search} size="sm" className="pointer-events-none absolute start-4 text-fg-secondary" />
+      <Icon icon={icons.search} size="sm" className="pointer-events-none absolute start-4 text-fg-secondary" />
       <input
         ref={ref}
         id={id}
@@ -99,7 +112,7 @@ function SearchField({
           aria-label={t("clear")}
           className="absolute end-1 grid size-control-sm place-items-center rounded-full text-fg-secondary transition-colors duration-micro hover:bg-hover hover:text-fg focus-visible:focus-ring pointer-coarse:end-0 pointer-coarse:size-touch-target"
         >
-          <Icon icon={X} size="sm" />
+          <Icon icon={icons.close} size="sm" />
         </button>
       ) : (
         <Kbd aria-hidden title={t("shortcut")} className="pointer-events-none absolute end-3 pointer-coarse:hidden">
@@ -151,7 +164,7 @@ function CategoryBar({
             // A 44 px target on touch: the chip stays 40 px and the invisible extension reaches into the row's own padding.
             className="group relative inline-flex h-control-md shrink-0 items-center gap-2 rounded-full bg-canvas-muted ps-3 pe-2 text-small font-medium text-fg-secondary transition-[background-color,color,scale] duration-micro ease-spring before:absolute before:inset-0 pointer-coarse:before:-inset-0.5 hover:bg-selected hover:text-fg focus-visible:focus-ring active:scale-pressed aria-pressed:bg-primary aria-pressed:text-primary-fg aria-pressed:hover:bg-primary-hover aria-pressed:hover:text-primary-fg data-empty:text-fg-tertiary"
           >
-            <Icon icon={key === "all" ? LayoutGrid : key === "bookings" ? CalendarClock : CATEGORY_ICONS[key]} size="sm" />
+            <Icon icon={key === "all" ? allIcon : key === "bookings" ? icons.booking : CATEGORY_ICONS[key]} size="sm" />
             {key === "all" ? t("all") : key === "bookings" ? bookable?.label : t(`categories.${key}`)}
             <span className="min-w-6 rounded-full bg-surface px-2 py-0.5 text-center text-caption text-fg-secondary tabular-nums transition-colors duration-micro ease-standard group-aria-pressed:bg-primary-fg group-aria-pressed:text-primary group-data-empty:hidden">
               {count}
@@ -523,7 +536,7 @@ export function ExampleGallery({ items, intro, wall, bookable }: { items: Galler
       }}
       // The visitor's own language first; short codes, as on the cards, with the full name for screen readers.
       options={[
-        { value: "all", label: t("language.all"), icon: Globe, iconOnly: true },
+        { value: "all", label: t("language.all"), icon: icons.website, iconOnly: true },
         ...[locale, ...LANGUAGES.filter((code) => code !== locale)].map((code) => ({
           value: code as Language,
           label: code.toUpperCase(),
@@ -536,7 +549,7 @@ export function ExampleGallery({ items, intro, wall, bookable }: { items: Galler
   const playLabel = paused ? t("glide.play") : t("glide.pause");
   const playButton = (className?: string) => (
     <IconButton
-      icon={paused ? Play : Pause}
+      icon={paused ? icons.play : icons.pause}
       solid
       label={playLabel}
       variant="tinted"
@@ -561,7 +574,7 @@ export function ExampleGallery({ items, intro, wall, bookable }: { items: Galler
         <div className="relative grid gap-1">
           {/* Where "back to the top of the results" scrolls to: just above the search and filters. */}
           <div ref={anchor} aria-hidden className="absolute inset-x-0 bottom-0 scroll-mt-24" />
-          <h2 id="gallery-title" className="text-h2 tracking-tight">
+          <h2 id="gallery-title" className="text-h2">
             {t("galleryTitle")}
           </h2>
           <div className="flex min-h-control-md items-center justify-between gap-3">
@@ -645,7 +658,7 @@ export function ExampleGallery({ items, intro, wall, bookable }: { items: Galler
               <div className="grid justify-items-center gap-3 pt-6">
                 <Button variant="tinted" size="xl" onClick={showMore} className="group w-full rounded-full font-semibold sm:w-auto sm:min-w-(--container-sidebar)">
                   {t("more", { count: more })}
-                  <Icon icon={ChevronDown} size="md" className="transition-transform duration-micro group-hover:translate-y-0.5 motion-reduce:transition-none" />
+                  <Icon icon={icons.expand} size="md" className="transition-transform duration-micro group-hover:translate-y-0.5 motion-reduce:transition-none" />
                 </Button>
                 <p className="flex items-center gap-3 text-caption text-fg-secondary tabular-nums">
                   <span aria-hidden className="h-1 w-16 overflow-hidden rounded-full bg-line">
@@ -657,16 +670,16 @@ export function ExampleGallery({ items, intro, wall, bookable }: { items: Galler
             ) : null}
           </>
         ) : (
-          <div className="grid justify-items-center gap-3 rounded-xl bg-canvas-muted px-6 py-16 text-center">
+          <Card tone="muted" size="none" className="rounded-panel grid justify-items-center gap-3 px-6 py-16 text-center">
             <span className="grid size-control-xl place-items-center rounded-full bg-surface text-fg-secondary">
-              <Icon icon={SearchX} size="lg" />
+              <Icon icon={noResultsIcon} size="lg" />
             </span>
             <p className="text-h3">{t("empty.title")}</p>
             <p className="max-w-prose text-small text-fg-secondary">{t("empty.text")}</p>
             <Button variant="tinted" size="lg" onClick={reset} className="rounded-full font-semibold">
               {t("empty.reset")}
             </Button>
-          </div>
+          </Card>
         )}
       </section>
 
@@ -734,17 +747,19 @@ export function ExampleGallery({ items, intro, wall, bookable }: { items: Galler
                       {current.name}
                     </Dialog.Title>
                     {playButton()}
-                    <IconButton icon={ChevronLeft} label={t("prev")} variant="tinted" data-keep-glide="" onClick={() => step(-1)} className="rounded-full" />
-                    <IconButton icon={ChevronRight} label={t("next")} variant="tinted" data-keep-glide="" onClick={() => step(1)} className="rounded-full" />
+                    <IconButton icon={icons.previous} label={t("prev")} variant="tinted" data-keep-glide="" onClick={() => step(-1)} className="rounded-full" />
+                    <IconButton icon={icons.next} label={t("next")} variant="tinted" data-keep-glide="" onClick={() => step(1)} className="rounded-full" />
                     <Dialog.Close asChild>
-                      <IconButton icon={X} label={t("close")} variant="tinted" className="rounded-full" />
+                      <IconButton icon={icons.close} label={t("close")} variant="tinted" className="rounded-full" />
                     </Dialog.Close>
                   </div>
                 </div>
                 {/* The panel comes before the page for the keyboard (Close, then its main action), last on screen. */}
-                <div
+                <Card
+                  tone="elevated"
+                  size="lg"
                   {...previewHandle}
-                  className="order-last mx-auto grid w-full max-w-preview touch-none gap-2 rounded-xl border border-line bg-surface-elevated p-3 text-fg lg:mx-0 lg:w-(--container-preview) lg:touch-auto lg:gap-4 lg:p-6"
+                  className="order-last mx-auto grid w-full max-w-preview touch-none gap-2 p-3 text-fg lg:mx-0 lg:w-(--container-preview) lg:touch-auto lg:gap-4 lg:p-6"
                 >
                   <div className="hidden items-start justify-between gap-2 lg:flex">
                     <div className="grid min-w-0 gap-2">
@@ -757,14 +772,14 @@ export function ExampleGallery({ items, intro, wall, bookable }: { items: Galler
                       </p>
                     </div>
                     <Dialog.Close asChild>
-                      <IconButton icon={X} label={t("close")} className="rounded-full" />
+                      <IconButton icon={icons.close} label={t("close")} className="rounded-full" />
                     </Dialog.Close>
                   </div>
                   {current.badge ? <p className="text-caption text-fg-secondary">{t(`badgeNotes.${current.badge}`)}</p> : null}
                   <Button asChild variant="primary" size="lg" block className="rounded-full">
                     <Link href={current.signup}>
                       {t("use")}
-                      <Icon icon={ArrowRight} size="md" />
+                      <Icon icon={icons.forward} size="md" />
                     </Link>
                   </Button>
                   <p className="text-center text-caption text-fg-secondary lg:text-start">{t("useHint")}</p>
@@ -776,18 +791,18 @@ export function ExampleGallery({ items, intro, wall, bookable }: { items: Galler
                   >
                     {t("open")}
                     <span className="sr-only">{t("newTab")}</span>
-                    <Icon icon={ExternalLink} size="sm" />
+                    <Icon icon={icons.external} size="sm" />
                   </a>
                   <div className="hidden items-center justify-between gap-2 border-t border-line pt-4 lg:flex">
-                    <IconButton icon={ChevronLeft} label={t("prev")} variant="tinted" data-keep-glide="" onClick={() => step(-1)} className="rounded-full" />
+                    <IconButton icon={icons.previous} label={t("prev")} variant="tinted" data-keep-glide="" onClick={() => step(-1)} className="rounded-full" />
                     <span className="flex items-center gap-2">
                       <span className="text-caption text-fg-secondary tabular-nums">{t("position", { index: position + 1, total: deck.length })}</span>
                       {playButton()}
                     </span>
-                    <IconButton icon={ChevronRight} label={t("next")} variant="tinted" data-keep-glide="" onClick={() => step(1)} className="rounded-full" />
+                    <IconButton icon={icons.next} label={t("next")} variant="tinted" data-keep-glide="" onClick={() => step(1)} className="rounded-full" />
                   </div>
                   <p className="hidden text-center text-caption text-fg-tertiary lg:pointer-fine:block">{t("keys")}</p>
-                </div>
+                </Card>
                 {/* The phone frame takes the next page's own background at once; a spinner shows only if
                     loading takes a while; the page comes in from the side it was asked for. */}
                 <div

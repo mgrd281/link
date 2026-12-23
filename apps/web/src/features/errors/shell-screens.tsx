@@ -1,7 +1,7 @@
 "use client";
 
-import { Button, Icon } from "@linkyo/ui";
-import { CircleAlert, SearchX, type LucideIcon } from "lucide-react";
+import { Button, Icon, icons, noResultsIcon } from "@linkyo/ui";
+import { type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, type ReactNode } from "react";
 
@@ -21,7 +21,7 @@ function ShellMessage({ icon, title, body, children }: { icon: LucideIcon; title
       </span>
       <div className="grid gap-1">
         <h1 className="text-title text-balance">{title}</h1>
-        <p className="text-small font-regular text-pretty text-fg-secondary">{body}</p>
+        <p className="text-small text-pretty text-fg-secondary">{body}</p>
       </div>
       {children}
     </div>
@@ -31,7 +31,7 @@ function ShellMessage({ icon, title, body, children }: { icon: LucideIcon; title
 export function ShellNotFound({ area }: { area: "app" | "admin" }) {
   const t = useTranslations("errors");
   return (
-    <ShellMessage icon={SearchX} title={t("notFound.title")} body={area === "app" ? t("notFound.appBody") : t("notFound.teamBody")}>
+    <ShellMessage icon={noResultsIcon} title={t("notFound.title")} body={area === "app" ? t("notFound.appBody") : t("notFound.teamBody")}>
       <Button asChild variant="primary">
         <Link href={area === "app" ? "/app" : "/admin"}>{area === "app" ? t("actions.dashboard") : t("actions.team")}</Link>
       </Button>
@@ -46,7 +46,7 @@ export function ShellError({ error, retry }: { error: unknown; retry: () => void
     dispatchEvent(new ErrorEvent("linkyo:crash", { error }));
   }, [error]);
   return (
-    <ShellMessage icon={CircleAlert} title={t("error.title")} body={t("error.body")}>
+    <ShellMessage icon={icons.error} title={t("error.title")} body={t("error.body")}>
       <Button variant="primary" onClick={retry}>
         {t("actions.retry")}
       </Button>

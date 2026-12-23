@@ -1,7 +1,6 @@
 "use client";
 
-import { cn, Icon } from "@linkyo/ui";
-import { ArrowRight, ChevronDown, CircleCheck, Globe, Link2, Play, RotateCcw, Square } from "lucide-react";
+import { cn, Icon, icons, startOverIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useRef, useState, type RefObject, type SubmitEvent } from "react";
 
@@ -135,7 +134,7 @@ export function TryAiStage({ replay: run, className }: { replay: RecordingReplay
         className="absolute end-4 top-3 layer-raised grid size-touch-target place-items-center rounded-full border border-line-strong bg-surface text-fg transition-[background-color,scale] duration-micro hover:bg-hover focus-visible:focus-ring active:scale-pressed motion-reduce:active:scale-none md:end-8"
       >
         {/* Media controls keep their direction in Arabic (play points right, the circle turns one way). */}
-        <Icon key={status} icon={status === "playing" ? Square : status === "done" ? RotateCcw : Play} size="sm" solid={status !== "done"} className="motion-safe:animate-fade-in" />
+        <Icon key={status} icon={status === "playing" ? icons.stop : status === "done" ? startOverIcon : icons.play} size="sm" solid={status !== "done"} className="motion-safe:animate-fade-in" />
         <span className="sr-only">{label}</span>
       </button>
       <AiRunView
@@ -250,7 +249,7 @@ export function TryAiPanel({
             empty ? "border-danger-strong" : "border-transparent",
           )}
         >
-          <Icon icon={chip?.kind === "website" ? Globe : Link2} size="md" className="shrink-0 text-fg-tertiary" />
+          <Icon icon={chip?.kind === "website" ? icons.website : icons.link} size="md" className="shrink-0 text-fg-tertiary" />
           <input
             ref={field}
             id={`${id}-link`}
@@ -281,7 +280,7 @@ export function TryAiPanel({
           </p>
         ) : chip ? (
           <p id={hintId} key={chip.line} className="flex items-start gap-2 text-small text-pretty text-fg-secondary motion-safe:animate-fade-in">
-            <Icon icon={CircleCheck} size="sm" className="mt-0.5 shrink-0 text-link" />
+            <Icon icon={icons.success} size="sm" className="mt-0.5 shrink-0 text-link" />
             {chip.line === "linktree" ? tRun("source.paste") : tPlatform(chip.line)}
           </p>
         ) : state ? (
@@ -300,7 +299,7 @@ export function TryAiPanel({
               className="-me-2 inline-flex min-h-touch-target shrink-0 items-center gap-1 rounded-full px-2 text-small font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring"
             >
               {t("all")}
-              <Icon icon={ChevronDown} size="sm" className={cn("transition-transform duration-standard ease-standard motion-reduce:transition-none", all && "rotate-180")} />
+              <Icon icon={icons.expand} size="sm" className={cn("transition-transform duration-standard ease-standard motion-reduce:transition-none", all && "rotate-180")} />
             </button>
           </>
         ) : (
@@ -321,7 +320,7 @@ export function TryAiPanel({
           className="group inline-flex h-control-lg items-center justify-center gap-2 rounded-full bg-primary px-6 text-body font-semibold text-primary-fg transition-[background-color,scale] duration-micro hover:bg-primary-hover focus-visible:focus-ring active:scale-pressed active:bg-primary-pressed motion-reduce:active:scale-none lg:h-control-xl"
         >
           {t("cta")}
-          <Icon icon={ArrowRight} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
+          <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
         </button>
         <p className="text-center text-caption text-fg-secondary">{t("hint")}</p>
       </div>

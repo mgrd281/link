@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, cn, Icon, Kbd, Skeleton, Spinner } from "@linkyo/ui";
-import { ChevronRight, LayoutGrid, Search, SearchX, WifiOff, X } from "lucide-react";
+import { allIcon, Button, cn, Icon, icons, Kbd, noResultsIcon, offlineIcon, Skeleton, Spinner } from "@linkyo/ui";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Dialog } from "radix-ui";
@@ -241,7 +240,7 @@ export function PeopleSearchPanel({
               magnifier, never a heavy dark ring. */}
           <div className="flex shrink-0 items-center gap-1 px-3 pt-3 pb-1 md:gap-0 md:border-b md:border-line md:p-0">
             <div className="group/field flex h-control-lg min-w-0 flex-1 items-center gap-3 rounded-full border border-transparent bg-canvas-muted ps-4 pe-1 transition-colors duration-micro focus-within:border-line-strong md:h-16 md:rounded-none md:border-0 md:bg-transparent md:ps-5">
-              <Icon icon={Search} size="md" className="shrink-0 text-fg-secondary transition-colors duration-micro group-focus-within/field:text-link" />
+              <Icon icon={icons.search} size="md" className="shrink-0 text-fg-secondary transition-colors duration-micro group-focus-within/field:text-link" />
               <label htmlFor={`${id}-input`} className="sr-only">
                 {t("placeholder")}
               </label>
@@ -279,7 +278,7 @@ export function PeopleSearchPanel({
                   className="group grid size-control-md shrink-0 place-items-center rounded-full focus-visible:focus-ring"
                 >
                   <span className="grid size-5 place-items-center rounded-full bg-fg-tertiary text-canvas transition-colors duration-micro group-hover:bg-fg-secondary md:text-surface-elevated">
-                    <Icon icon={X} size="xs" />
+                    <Icon icon={icons.close} size="xs" />
                   </span>
                 </button>
               ) : null}
@@ -312,7 +311,7 @@ export function PeopleSearchPanel({
                   }}
                   className="inline-flex h-control-sm shrink-0 items-center gap-2 rounded-full bg-canvas-muted px-3 text-small font-medium text-fg-secondary transition-[background-color,color,scale] duration-micro hover:text-fg focus-visible:focus-ring active:scale-pressed aria-pressed:bg-primary aria-pressed:text-primary-fg"
                 >
-                  <Icon icon={key ? CATEGORY_ICONS[key] : LayoutGrid} size="sm" />
+                  <Icon icon={key ? CATEGORY_ICONS[key] : allIcon} size="sm" />
                   {key ? tx(`categories.${key}`) : tx("all")}
                 </button>
               ))}
@@ -344,7 +343,7 @@ export function PeopleSearchPanel({
             ) : load.status === "error" ? (
               <div className="grid justify-items-center gap-3 px-6 py-12 text-center">
                 <span className="grid size-control-xl place-items-center rounded-full bg-canvas-muted text-fg-secondary">
-                  <Icon icon={WifiOff} size="lg" />
+                  <Icon icon={offlineIcon} size="lg" />
                 </span>
                 <p className="text-h3">{t("error.title")}</p>
                 <p className="max-w-prose text-small text-fg-secondary">{t("error.text")}</p>
@@ -423,7 +422,7 @@ export function PeopleSearchPanel({
                             <Spinner className="size-icon-sm text-link" />
                           ) : (
                             <Icon
-                              icon={ChevronRight}
+                              icon={icons.next}
                               size="sm"
                               className={cn("transition-[color,translate] duration-micro", choosing && position === active ? "translate-x-0.5 text-link rtl:-translate-x-0.5" : "text-fg-tertiary")}
                             />
@@ -435,7 +434,7 @@ export function PeopleSearchPanel({
                 ) : (
                   <div className="grid justify-items-center gap-3 px-6 py-10 text-center">
                     <span className="grid size-control-xl place-items-center rounded-full bg-canvas-muted text-fg-secondary">
-                      <Icon icon={SearchX} size="lg" />
+                      <Icon icon={noResultsIcon} size="lg" />
                     </span>
                     <p className="text-h3">{t("empty.title")}</p>
                     <p className="max-w-prose text-small text-pretty text-fg-secondary">{t("empty.text")}</p>

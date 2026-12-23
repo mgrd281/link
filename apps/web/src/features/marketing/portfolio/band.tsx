@@ -1,6 +1,5 @@
 import { creatorTokens } from "@linkyo/tokens";
-import { Button, cn, Icon } from "@linkyo/ui";
-import { ArrowRight, FolderKanban } from "lucide-react";
+import { Button, Card, cn, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 
 import { EXAMPLES } from "@/features/examples/catalog";
@@ -29,10 +28,10 @@ export function PortfolioBand() {
   const tTemplates = useTranslations("marketing.templates");
   return (
     <section id="portfolio-band" aria-labelledby="portfolio-band-title" className="mx-auto w-full max-w-content scroll-mt-24 px-5 py-12 md:px-10 md:py-24">
-      <div className="grid items-center gap-10 overflow-hidden rounded-xl bg-canvas-muted p-6 md:p-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:p-16">
+      <Card tone="muted" size="lg" className="grid items-center gap-10 overflow-hidden md:p-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:p-16">
         <div className="mk-reveal grid justify-items-start gap-5">
           <span aria-hidden className="grid size-control-md place-items-center rounded-full bg-tinted text-tinted-fg">
-            <Icon icon={FolderKanban} size="md" />
+            <Icon icon={icons.portfolio} size="md" />
           </span>
           <h2 id="portfolio-band-title" className={SECTION_TITLE}>
             {t("title")}
@@ -41,7 +40,7 @@ export function PortfolioBand() {
           <Button asChild variant="primary" size="cta" className="group mt-1 w-full sm:w-auto">
             <Link href="/portfolio">
               {t("cta")}
-              <Icon icon={ArrowRight} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
+              <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
             </Link>
           </Button>
         </div>
@@ -71,7 +70,7 @@ export function PortfolioBand() {
             );
           })}
         </ul>
-      </div>
+      </Card>
     </section>
   );
 }

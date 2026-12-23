@@ -1,5 +1,5 @@
-import { Icon, PlatformIcon } from "@linkyo/ui";
-import { Gift, MapPin, ShieldCheck, type LucideIcon } from "lucide-react";
+import { hostingIcon, Icon, icons, PlatformIcon } from "@linkyo/ui";
+import { type LucideIcon } from "lucide-react";
 import { siInstagram, siTiktok, siYoutube } from "simple-icons";
 import { useLocale, useTranslations } from "next-intl";
 import type { CSSProperties } from "react";
@@ -24,7 +24,7 @@ const STACK = Object.keys(CONCEPT_SHOTS) as ConceptShot[];
 const LOCALES = ["de", "en", "ar"] as const;
 
 /** The three promises under the address field, each with its own icon. */
-const PROMISE_ICONS: LucideIcon[] = [Gift, ShieldCheck, MapPin];
+const PROMISE_ICONS: LucideIcon[] = [icons.invite, icons.security, hostingIcon];
 
 /** Where a Linkyo link lives: the bios people know. Shown small, in the text color. */
 const BIO_PLATFORMS = [siInstagram, siTiktok, siYoutube];
@@ -105,7 +105,7 @@ export function Hero() {
           <ul aria-label={t("hero.promises")} className="hidden flex-wrap gap-x-5 gap-y-2 ps-1 lg:flex">
             {promises.map((promise, index) => (
               <li key={promise} className="inline-flex items-center gap-2 text-small font-medium text-fg-secondary">
-                <Icon icon={PROMISE_ICONS[index] ?? ShieldCheck} size="sm" className="text-link" />
+                <Icon icon={PROMISE_ICONS[index] ?? icons.security} size="sm" className="text-link" />
                 {promise}
               </li>
             ))}

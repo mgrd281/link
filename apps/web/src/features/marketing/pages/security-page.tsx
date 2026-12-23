@@ -1,4 +1,4 @@
-import { Icon, icons } from "@linkyo/ui";
+import { Card, hostingIcon, Icon, icons } from "@linkyo/ui";
 import type { LucideIcon } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
@@ -22,7 +22,7 @@ type SectionKey = "pages" | "hosting" | "statistics" | "ai" | "payments" | "acco
 function sections({ ai, payments }: { ai: boolean; payments: boolean }): { key: SectionKey; id: string; icon: LucideIcon; items: string[] }[] {
   return [
     { key: "pages", id: "seiten", icon: icons.hide, items: ["cookies", "thirdParty", "embeds"] },
-    { key: "hosting", id: "daten", icon: icons.place, items: ["vercel", "supabase", "noSale"] },
+    { key: "hosting", id: "daten", icon: hostingIcon, items: ["vercel", "supabase", "noSale"] },
     { key: "statistics", id: "statistik", icon: icons.analytics, items: ["what", "script", "how", "access", "noBanner"] },
     { key: "ai", id: "ki", icon: icons.ai, items: [ai ? "on" : "off", "photos", "publish"] },
     { key: "payments", id: "zahlungen", icon: icons.billing, items: [...(payments ? [] : ["off"]), "stripe", "data"] },
@@ -94,11 +94,14 @@ export async function SecurityPage({ locale }: { locale: string }) {
       </nav>
       <div className="mx-auto grid w-full max-w-content gap-4 px-5 pt-8 md:px-10 md:pt-12">
         {list.map((section) => (
-          <section
+          <Card
+            as="section"
+            tone="muted"
+            size="lg"
             key={section.key}
             id={section.id}
             aria-labelledby={`${section.id}-title`}
-            className="grid scroll-mt-24 gap-5 rounded-xl bg-canvas-muted p-6 md:p-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12"
+            className="grid scroll-mt-24 gap-5 md:p-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12"
           >
             <header className="grid content-start justify-items-start gap-4">
               <span aria-hidden className="grid size-control-md place-items-center rounded-full bg-tinted text-tinted-fg">
@@ -122,9 +125,9 @@ export async function SecurityPage({ locale }: { locale: string }) {
                 </p>
               ))}
             </div>
-          </section>
+          </Card>
         ))}
-        <section aria-labelledby="sicherheitsluecke-title" id="sicherheitsluecke" className="grid scroll-mt-24 justify-items-start gap-3 rounded-xl border border-line bg-surface-elevated p-6 md:p-10">
+        <Card as="section" tone="elevated" size="lg" aria-labelledby="sicherheitsluecke-title" id="sicherheitsluecke" className="grid scroll-mt-24 justify-items-start gap-3 md:p-10">
           <span aria-hidden className="grid size-control-md place-items-center rounded-full bg-tinted text-tinted-fg">
             <Icon icon={icons.warning} size="md" />
           </span>
@@ -136,7 +139,7 @@ export async function SecurityPage({ locale }: { locale: string }) {
             <Icon icon={icons.email} size="md" />
             {t("sections.report.action")}
           </Link>
-        </section>
+        </Card>
       </div>
     </SitePage>
   );
