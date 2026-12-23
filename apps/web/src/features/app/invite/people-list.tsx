@@ -1,7 +1,6 @@
 "use client";
 
-import { Avatar, Badge, Button, Skeleton, type BadgeProps } from "@linkyo/ui";
-import { UserRound, UserX } from "lucide-react";
+import { Avatar, Badge, type BadgeProps, Button, icons, personOffIcon, Skeleton } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -40,13 +39,13 @@ export function PeopleList({ people }: { people: readonly InvitedPerson[] | null
           <Skeleton className="h-3 w-32" />
         </li>
       ) : people.length === 0 ? (
-        <ListRow title={<span className="text-small font-regular text-fg-secondary">{t("empty")}</span>} />
+        <ListRow title={<span className="text-small text-fg-secondary">{t("empty")}</span>} />
       ) : (
         <>
           {shown?.map((person) => (
             <ListRow
               key={person.id}
-              {...(person.deleted ? { icon: UserX } : person.name ? { leading: <Avatar name={person.name} size="sm" /> } : { icon: UserRound })}
+              {...(person.deleted ? { icon: personOffIcon } : person.name ? { leading: <Avatar name={person.name} size="sm" /> } : { icon: icons.account })}
               title={person.deleted ? t("deleted") : person.name ? <bdi>{person.name}</bdi> : t("newMember")}
               subtitle={day.format(new Date(person.at))}
               value={

@@ -1,8 +1,7 @@
 "use client";
 
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { Button, Icon } from "@linkyo/ui";
-import { Pencil } from "lucide-react";
+import { Button, Icon, icons } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
@@ -66,7 +65,7 @@ export function OwnerKitScreen({ kitMessages }: { kitMessages: KitMessages }) {
         <p className="line-clamp-2 min-w-0 flex-1 text-center text-small font-medium text-balance text-fg-secondary">{t("mediaKit.preview.owner")}</p>
         <Button asChild variant="primary">
           <Link href={MEDIA_KIT_HREF}>
-            <Icon icon={Pencil} size="sm" />
+            <Icon icon={icons.edit} size="sm" />
             {t("ownPage.edit")}
           </Link>
         </Button>

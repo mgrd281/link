@@ -2,8 +2,8 @@
 
 import { hasImage } from "@linkyo/blocks/rules";
 import { tokens } from "@linkyo/tokens";
-import { Avatar, cn, Icon, icons, initialsOf, Spinner } from "@linkyo/ui";
-import { ChartNoAxesColumn, Check, CircleAlert, CircleDot, Eye, House, Palette, Plus, Search, type LucideIcon } from "lucide-react";
+import { Avatar, cn, currentIcon, Icon, icons, initialsOf, Spinner } from "@linkyo/ui";
+import { type LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { createContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -32,10 +32,10 @@ import { useScrolled } from "./use-scrolled";
 
 /** The four tabs of the phone tab bar (Add sits in the middle; Settings is the avatar in the top bar). */
 const NAV: readonly { key: TabKey; icon: LucideIcon }[] = [
-  { key: "home", icon: House },
+  { key: "home", icon: icons.home },
   { key: "page", icon: icons.page },
-  { key: "design", icon: Palette },
-  { key: "analytics", icon: ChartNoAxesColumn },
+  { key: "design", icon: icons.design },
+  { key: "analytics", icon: icons.analytics },
 ];
 
 /**
@@ -161,7 +161,7 @@ export function SaveStatus({ layout, quiet = false }: { layout: "compact" | "pan
       <Spinner className={compact ? "size-icon-md" : "size-icon-sm"} />
     ) : (
       <Icon
-        icon={shown === "saved" ? Check : failed ? CircleAlert : shown === "unpublished" ? icons.upload : CircleDot}
+        icon={shown === "saved" ? icons.confirm : failed ? icons.error : shown === "unpublished" ? icons.upload : currentIcon}
         size={compact ? "md" : "sm"}
         className={shown === "saved" ? "text-success-strong" : failed ? "text-danger-strong" : undefined}
       />
@@ -593,7 +593,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     onClick={() => setPalette(true)}
                     className="grid size-touch-target place-items-center rounded-md transition-colors duration-micro hover:bg-hover active:bg-pressed focus-visible:focus-ring"
                   >
-                    <Icon icon={Search} size="md" />
+                    <Icon icon={icons.search} size="md" />
                   </button>
                 )}
                 <BarSlot />
@@ -602,7 +602,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   aria-label={t("viewPage")}
                   className="grid size-touch-target place-items-center rounded-md transition-colors duration-micro hover:bg-hover active:bg-pressed focus-visible:focus-ring"
                 >
-                  <Icon icon={Eye} size="md" />
+                  <Icon icon={icons.preview} size="md" />
                 </Link>
               </div>
             </header>
@@ -642,10 +642,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                     haptic();
                     setAddOpen(true);
                   }}
-                  className="group grid content-center justify-items-center gap-1 text-caption font-medium text-link focus-visible:focus-ring"
+                  className="group grid content-center justify-items-center gap-1 text-caption text-link focus-visible:focus-ring"
                 >
                   <span className="grid h-control-sm w-12 place-items-center rounded-full bg-primary text-primary-fg transition-[background-color,scale] duration-spring ease-spring group-hover:bg-primary-hover group-active:scale-pressed group-active:duration-micro motion-reduce:group-active:scale-none">
-                    <Icon icon={Plus} size="md" />
+                    <Icon icon={icons.add} size="md" />
                   </span>
                   {t("nav.add")}
                 </button>

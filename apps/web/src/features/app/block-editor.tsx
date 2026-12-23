@@ -2,7 +2,6 @@
 
 import type { Block } from "@linkyo/blocks";
 import { Button, Icon, icons } from "@linkyo/ui";
-import { Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
@@ -132,7 +131,7 @@ export function BlockEditorFields({
       {creating ? null : <BlockTaps block={editor.draft} />}
       <BlockForm block={editor.draft} onChange={editor.change} errors={editor.errors ?? {}} creating={creating} attempt={editor.failedSaves} onBusy={editor.setBusy} />
       {!creating && onRemove ? (
-        <Button variant="destructive" size="lg" block icon={Trash2} className="lg:hidden" onClick={onRemove}>
+        <Button variant="destructive" size="lg" block icon={icons.delete} className="lg:hidden" onClick={onRemove}>
           {t("delete")}
         </Button>
       ) : null}

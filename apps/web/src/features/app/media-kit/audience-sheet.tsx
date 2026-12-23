@@ -1,8 +1,7 @@
 "use client";
 
 import { AGE_BANDS, MEDIA_KIT_PLATFORMS, type MediaKitPlatform } from "@linkyo/blocks/rules";
-import { Button, Icon, IconButton, Select } from "@linkyo/ui";
-import { CircleAlert, Plus, Trash2 } from "lucide-react";
+import { Button, Icon, IconButton, icons, Select } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useMemo, useState, type ReactNode } from "react";
 
@@ -26,7 +25,7 @@ const MAX_COUNTRIES = 5;
 function GroupError({ children }: { children: ReactNode }) {
   return (
     <p className="flex items-start gap-2 text-small text-danger-strong">
-      <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
+      <Icon icon={icons.error} size="sm" className="mt-0.5 shrink-0" />
       {children}
     </p>
   );
@@ -41,7 +40,7 @@ function Part({ title, hint, error, errorId, children }: { title: string; hint?:
     <fieldset aria-describedby={error ? errorId : undefined} className="grid min-w-0 grid-cols-1 gap-4 border-t border-line pt-6">
       <legend className="float-start grid w-full gap-1">
         <span className="text-body font-semibold">{title}</span>
-        {hint ? <span className="text-small font-regular text-fg-secondary">{hint}</span> : null}
+        {hint ? <span className="text-small text-fg-secondary">{hint}</span> : null}
       </legend>
       {children}
       {/* A polite live region from the start, so a sum that goes over is read out when it appears. */}
@@ -165,7 +164,7 @@ export function AudienceSheet({ onDone }: { onDone: () => void }) {
                 <div className="grid h-control-lg place-items-center lg:pointer-fine:h-control-md">
                   <IconButton
                     data-kit-country-remove=""
-                    icon={Trash2}
+                    icon={icons.delete}
                     label={tForm("removeItem", { name })}
                     onClick={() => {
                       const last = index === draft.countries.length - 1;
@@ -187,7 +186,7 @@ export function AudienceSheet({ onDone }: { onDone: () => void }) {
         {draft.countries.length < MAX_COUNTRIES ? (
           <Button
             data-kit-add-country=""
-            icon={Plus}
+            icon={icons.add}
             onClick={() => {
               const next = draft.countries.length;
               set({ countries: [...draft.countries, { code: "", share: "" }] });

@@ -1,7 +1,7 @@
 "use client";
 
-import { Button, Icon } from "@linkyo/ui";
-import { Check, type LucideIcon } from "lucide-react";
+import { Button, Icon, icons } from "@linkyo/ui";
+import { type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Disclosure } from "../disclosure";
@@ -31,7 +31,7 @@ export function TaskRow({ task }: { task: HomeTask }) {
   const t = useTranslations("app.home.checklist");
   return (
     <ListRow
-      icon={task.done ? Check : task.icon}
+      icon={task.done ? icons.confirm : task.icon}
       done={task.done}
       title={
         <>
@@ -81,7 +81,7 @@ export function NextStep({ tasks }: { tasks: readonly HomeTask[] }) {
           <h2 className="text-title">
             {step.title ?? t(`checklist.items.${step.key as HomeTaskKey}.title`)}
           </h2>
-          <p className="text-small font-regular text-fg-secondary">{step.hint ?? t(`checklist.items.${step.key as HomeTaskKey}.hint`)}</p>
+          <p className="text-small text-fg-secondary">{step.hint ?? t(`checklist.items.${step.key as HomeTaskKey}.hint`)}</p>
         </div>
       </div>
       <Button variant="primary" size="lg" icon={step.icon} className="w-full sm:w-auto sm:justify-self-start" onClick={step.run}>

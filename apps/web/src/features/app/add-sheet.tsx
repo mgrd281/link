@@ -3,8 +3,21 @@
 import { detectLink, detectMany, normalizeUrl, slugWord, type Block, type BlockOf, type BlockType, type CreatorKind, type Detection, type Platform } from "@linkyo/blocks";
 import { ticketmasterArtist } from "@linkyo/blocks/event-feeds";
 import { MAX_EVENT_DATES, MAX_GALLERY_IMAGES } from "@linkyo/blocks/rules";
-import { Badge, Button, cn, ConfirmDialog, Icon, Sheet, toast } from "@linkyo/ui";
-import { Building2, CircleAlert, ClipboardPaste, FolderKanban, ImagePlus, Images, Link2, Search } from "lucide-react";
+import {
+  addImageIcon,
+  Badge,
+  Button,
+  Card,
+  clientsIcon,
+  cn,
+  ConfirmDialog,
+  galleryIcon,
+  Icon,
+  icons,
+  pasteIcon,
+  Sheet,
+  toast,
+} from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
@@ -58,7 +71,7 @@ const closedForm = () => undefined;
  * every screen (sidebar, tab bar, the editor's buttons and its "Add below").
  */
 /** The icon of a preset entry (a block of an existing type, started for one purpose). */
-const PRESET_ICONS: Record<AddPreset, typeof Building2> = { clients: Building2 };
+const PRESET_ICONS: Record<AddPreset, typeof clientsIcon> = { clients: clientsIcon };
 
 /**
  * A type's card. Two across on a phone, the glyph above its name: beside it, a card is 170 px wide and
@@ -569,7 +582,7 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
                     : "border-line-input bg-surface-elevated hover:border-fg-tertiary has-[input:focus-visible]:border-focus",
                 )}
               >
-                <Icon icon={Link2} size="md" className="shrink-0 text-fg-tertiary" />
+                <Icon icon={icons.link} size="md" className="shrink-0 text-fg-tertiary" />
                 <input
                   id={inputId}
                   value={value}
@@ -601,7 +614,7 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
                 />
                 {/* Empty field: paste in one tap. With text: add it. Without clipboard access: Add waits for text. */}
                 {!value.trim() && canPaste ? (
-                  <Button type="button" variant="tinted" size="sm" icon={ClipboardPaste} onClick={() => void paste()}>
+                  <Button type="button" variant="tinted" size="sm" icon={pasteIcon} onClick={() => void paste()}>
                     {t("paste")}
                   </Button>
                 ) : (
@@ -614,7 +627,7 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
               <p id={`${inputId}-hint`} aria-live="polite" className={error ? "text-small text-danger-strong" : "min-h-control-sm text-small text-fg-secondary"}>
                 {error ? (
                   <span role="alert" className="flex items-start gap-2">
-                    <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
+                    <Icon icon={icons.error} size="sm" className="mt-0.5 shrink-0" />
                     {t("invalid")}
                   </span>
                 ) : workLink ? null : detection ? (
@@ -632,7 +645,7 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
                     {tShare("addToSocials")}
                   </Button>
                 ) : (
-                  <Button type="button" variant="ghost" icon={FolderKanban} loading={linking} className="justify-self-start" onClick={() => void linkAsProject()}>
+                  <Button type="button" variant="ghost" icon={icons.portfolio} loading={linking} className="justify-self-start" onClick={() => void linkAsProject()}>
                     {t("asProject")}
                   </Button>
                 )
@@ -645,7 +658,7 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
                 variant="tinted"
                 size="lg"
                 block
-                icon={ImagePlus}
+                icon={addImageIcon}
                 loading={uploading !== null && photos === null}
                 aria-disabled={(uploading !== null && photos !== null) || undefined}
                 onClick={() => void upload()}
@@ -659,7 +672,7 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
                 <div role="group" aria-label={t("photos")} className="grid grid-cols-2 gap-2">
                   <Button
                     size="lg"
-                    icon={Images}
+                    icon={galleryIcon}
                     loading={uploading === "gallery"}
                     aria-disabled={uploading === "project" || undefined}
                     onClick={() => void store(photos, "gallery")}
@@ -669,7 +682,7 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
                   <Button
                     size="lg"
                     variant="primary"
-                    icon={FolderKanban}
+                    icon={icons.portfolio}
                     loading={uploading === "project"}
                     aria-disabled={uploading === "gallery" || undefined}
                     onClick={() => void store(photos, "project")}
@@ -681,7 +694,7 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
                 <p className="text-caption text-fg-secondary">{t("photosHint")}</p>
               )}
               {/* How far the photos are (not read out after each one: the toasts say how it ended). */}
-              {progress ? <p className="text-small font-regular text-fg-secondary">{t("photosProgress", progress)}</p> : null}
+              {progress ? <p className="text-small text-fg-secondary">{t("photosProgress", progress)}</p> : null}
             </div>
             )}
 
@@ -692,7 +705,7 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
                   {t("searchLabel")}
                 </label>
                 <div className="flex items-center gap-2 rounded-md border border-line-input bg-surface-elevated ps-4 pe-2 transition-[border-color] duration-micro hover:border-fg-tertiary has-[input:focus-visible]:border-focus has-[input:focus-visible]:focus-field">
-                  <Icon icon={Search} size="md" className="shrink-0 text-fg-tertiary" />
+                  <Icon icon={icons.search} size="md" className="shrink-0 text-fg-tertiary" />
                   <input
                     id={`${inputId}-search`}
                     type="search"
@@ -710,12 +723,12 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
                   {query.trim() ? t("searchResults", { count: found }) : ""}
                 </p>
                 {query.trim() && found === 0 ? (
-                  <div data-add-empty className="grid gap-1 rounded-lg border border-line bg-surface p-4 text-center">
+                  <Card size="sm" data-add-empty className="grid gap-1 text-center">
                     <p className="text-small font-semibold">
                       {t.rich("searchEmpty", { query: query.trim(), bdi: (chunks) => <bdi>{chunks}</bdi> })}
                     </p>
                     <p className="text-small text-fg-secondary">{t("searchEmptyHint")}</p>
-                  </div>
+                  </Card>
                 ) : null}
               </div>
             )}

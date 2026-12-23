@@ -1,7 +1,6 @@
 "use client";
 
-import { CommandPalette, icons, Kbd, type PaletteCommand, Sheet } from "@linkyo/ui";
-import { ChartNoAxesColumn, CircleHelp, CreditCard, Eye, FileUser, FolderKanban, Gift, House, Keyboard, Link2, Palette, Scale, Settings, UserRound, View } from "lucide-react";
+import { CommandPalette, icons, Kbd, legalIcon, mediaKitIcon, type PaletteCommand, Sheet, shortcutsIcon, visibilityIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
@@ -17,7 +16,7 @@ import { isPortfolioKind, type CreatorKind } from "./kinds";
 import { BOOKINGS_HREF, helpLink, INVITE_HREF, MEDIA_KIT_HREF, SETTINGS_HREF, SETTINGS_PANES, TAB_HREF, WORK_HREF, type SettingsPane } from "./routes";
 import { useSite } from "./site-context";
 
-const PANE_ICONS: Record<SettingsPane, typeof Settings> = { plan: CreditCard, account: UserRound, address: Link2, legal: Scale, visibility: View };
+const PANE_ICONS: Record<SettingsPane, typeof icons.settings> = { plan: icons.billing, account: icons.account, address: icons.link, legal: legalIcon, visibility: visibilityIcon };
 
 /** Whether this device has a fine pointer (a mouse or a trackpad): touch-only devices get no shortcut list. */
 const subscribeNever = () => () => undefined;
@@ -92,18 +91,18 @@ export function DashboardPalette({
     // Arbeiten shows for pages that show work (`showsWork` in work-screen.tsx): a portfolio kind or a project on the page.
     const work = isPortfolioKind(site.kind as CreatorKind | undefined) || doc.blocks.some((block) => block.type === "project");
     const list: PaletteCommand[] = [
-      place("go-home", tApp("nav.home"), TAB_HREF.home, House),
+      place("go-home", tApp("nav.home"), TAB_HREF.home, icons.home),
       place("go-page", tApp("nav.page"), TAB_HREF.page, icons.page, [t("words.page")]),
-      ...(work ? [place("go-work", tApp("nav.work"), WORK_HREF, FolderKanban)] : []),
-      place("go-design", tApp("nav.design"), TAB_HREF.design, Palette, [t("words.design")]),
-      place("go-analytics", tApp("nav.analytics"), TAB_HREF.analytics, ChartNoAxesColumn, [t("words.analytics")]),
+      ...(work ? [place("go-work", tApp("nav.work"), WORK_HREF, icons.portfolio)] : []),
+      place("go-design", tApp("nav.design"), TAB_HREF.design, icons.design, [t("words.design")]),
+      place("go-analytics", tApp("nav.analytics"), TAB_HREF.analytics, icons.analytics, [t("words.analytics")]),
       // Buchungen (ADR 0110 §14), only with bookings on; its words leave out "Agentur", the media kit's agency bookings.
       ...(bookingsEnabled ? [place("go-bookings", tApp("nav.bookings"), BOOKINGS_HREF, icons.booking, [t("words.bookings")])] : []),
-      place("go-media-kit", tApp("nav.mediaKit"), MEDIA_KIT_HREF, FileUser, [t("words.mediaKit")]),
-      place("go-invite", tApp("nav.invite"), INVITE_HREF, Gift),
-      place("go-settings", tApp("nav.settings"), SETTINGS_HREF, Settings),
+      place("go-media-kit", tApp("nav.mediaKit"), MEDIA_KIT_HREF, mediaKitIcon, [t("words.mediaKit")]),
+      place("go-invite", tApp("nav.invite"), INVITE_HREF, icons.invite),
+      place("go-settings", tApp("nav.settings"), SETTINGS_HREF, icons.settings),
       ...SETTINGS_PANES.map((pane) => place(`go-${pane}`, tApp(`settings.panes.${pane}`), `${SETTINGS_HREF}/${pane}`, PANE_ICONS[pane], [tApp("nav.settings"), t(`words.${pane}`)])),
-      place("go-preview", tApp("viewPage"), "/app/preview", Eye),
+      place("go-preview", tApp("viewPage"), "/app/preview", icons.preview),
     ];
 
     const adding = t("groups.add");
@@ -131,9 +130,9 @@ export function DashboardPalette({
     }
 
     const help = t("groups.help");
-    list.push({ id: "help", label: t("help"), group: help, icon: CircleHelp, keywords: [t("words.help")], onSelect: go(helpLink(locale)) });
+    list.push({ id: "help", label: t("help"), group: help, icon: icons.help, keywords: [t("words.help")], onSelect: go(helpLink(locale)) });
     // Touch-only devices have no keyboard to press them with: no list there.
-    if (fine) list.push({ id: "shortcuts", label: t("shortcuts"), group: help, icon: Keyboard, hint: "?", onSelect: onShortcuts });
+    if (fine) list.push({ id: "shortcuts", label: t("shortcuts"), group: help, icon: shortcutsIcon, hint: "?", onSelect: onShortcuts });
     return list;
   }, [doc.blocks, edit, fine, label, locale, onAdd, onShortcuts, router, site.kind, t, tAdd, tApp, tTypes]);
 

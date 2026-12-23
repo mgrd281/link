@@ -3,8 +3,20 @@
 import { normalizeUrl } from "@linkyo/blocks/detect";
 import { hasImage } from "@linkyo/blocks/rules";
 import { tokens } from "@linkyo/tokens";
-import { Button, cn, Icon, IconButton, TextArea, TextField, type TextFieldProps } from "@linkyo/ui";
-import { ArrowDown, ArrowUp, ChevronDown, CircleAlert, ImagePlus, Link2, Plus, Trash2 } from "lucide-react";
+import {
+  addImageIcon,
+  Button,
+  Card,
+  cn,
+  downIcon,
+  Icon,
+  IconButton,
+  icons,
+  TextArea,
+  TextField,
+  type TextFieldProps,
+  upIcon,
+} from "@linkyo/ui";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import {
@@ -57,7 +69,7 @@ export function TextInput({ value, onValue, variant = "outline", size = "auto", 
 export function UrlInput({ value, onValue, variant = "outline", size = "auto", live = true, onBlur, ...props }: TextProps) {
   return (
     <TextField
-      icon={Link2}
+      icon={icons.link}
       {...props}
       variant={variant}
       size={size}
@@ -186,14 +198,14 @@ export function ImageInput({
             message && "border-danger-strong",
           )}
         >
-          {resolved ? <Image src={resolved} alt="" fill sizes="10vw" className={kind === "logo" ? "object-contain p-2" : "object-cover"} {...remoteImageProps(resolved)} /> : <Icon icon={ImagePlus} size="lg" />}
+          {resolved ? <Image src={resolved} alt="" fill sizes="10vw" className={kind === "logo" ? "object-contain p-2" : "object-cover"} {...remoteImageProps(resolved)} /> : <Icon icon={addImageIcon} size="lg" />}
         </button>
         <div className="flex flex-wrap gap-2">
           {/* The visible word ("Upload") starts the name ("Upload Profile photo"), so voice control finds it. */}
           <Button
             variant="tinted"
             size="sm"
-            icon={ImagePlus}
+            icon={addImageIcon}
             loading={busy}
             onClick={() => void choose()}
             aria-label={present ? t("replaceNamed", { label }) : t("uploadNamed", { label })}
@@ -205,7 +217,7 @@ export function ImageInput({
             <Button
               size="sm"
               variant="destructive"
-              icon={Trash2}
+              icon={icons.delete}
               onClick={() => {
                 setProblem(null);
                 onImage(undefined);
@@ -216,10 +228,10 @@ export function ImageInput({
           ) : null}
         </div>
       </div>
-      {hint ? <p className="text-small font-regular text-fg-secondary">{hint}</p> : null}
+      {hint ? <p className="text-small text-fg-secondary">{hint}</p> : null}
       {message ? (
         <p key={problem ? "problem" : "error"} id={messageId} role={problem ? "alert" : undefined} className="flex items-start gap-2 text-small text-danger-strong">
-          <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
+          <Icon icon={icons.error} size="sm" className="mt-0.5 shrink-0" />
           {message}
         </p>
       ) : null}
@@ -541,7 +553,7 @@ export function Repeater<T extends object>({
           };
           if (!fold) {
             return (
-              <li key={index} className="grid grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4">
+              <Card as="li" size="sm" key={index} className="grid grid-cols-1 gap-4">
                 <div className="flex items-center gap-1">
                   {itemBadge ? (
                     <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -553,10 +565,10 @@ export function Repeater<T extends object>({
                   ) : (
                     <p className="min-w-0 flex-1 truncate text-small font-semibold">{name}</p>
                   )}
-                  <IconButton icon={ArrowUp} size="sm" label={t("moveUp", { name })} disabled={index === 0} onClick={() => move(index, -1)} />
-                  <IconButton icon={ArrowDown} size="sm" label={t("moveDown", { name })} disabled={index === items.length - 1} onClick={() => move(index, 1)} />
+                  <IconButton icon={upIcon} size="sm" label={t("moveUp", { name })} disabled={index === 0} onClick={() => move(index, -1)} />
+                  <IconButton icon={downIcon} size="sm" label={t("moveDown", { name })} disabled={index === items.length - 1} onClick={() => move(index, 1)} />
                   <IconButton
-                    icon={Trash2}
+                    icon={icons.delete}
                     size="sm"
                     label={t("removeItem", { name })}
                     disabled={items.length <= min}
@@ -565,7 +577,7 @@ export function Repeater<T extends object>({
                   />
                 </div>
                 {render(item, update, index)}
-              </li>
+              </Card>
             );
           }
           const isOpen = open?.has(index) ?? false;
@@ -592,11 +604,11 @@ export function Repeater<T extends object>({
         })}
       </ol>
       {items.length < max ? (
-        <Button ref={setAddButton} icon={Plus} onClick={add} className="justify-self-start">
+        <Button ref={setAddButton} icon={icons.add} onClick={add} className="justify-self-start">
           {addLabel}
         </Button>
       ) : limitNote && max > 0 ? (
-        <p className="text-small font-regular text-fg-secondary">{limitNote}</p>
+        <p className="text-small text-fg-secondary">{limitNote}</p>
       ) : null}
     </div>
   );
@@ -653,7 +665,7 @@ function FoldRow({
   const id = useId();
   const size = folded ? undefined : "sm";
   return (
-    <li className={folded ? cn("grid grid-cols-1 rounded-lg border border-line bg-surface px-4 py-2", open && "gap-4 pb-4") : "grid grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4"}>
+    <Card as="li" size={folded ? "none" : "sm"} className={cn("grid grid-cols-1", folded ? ["px-4 py-2", open && "gap-4 pb-4"] : "gap-4")}>
       <div className="flex flex-wrap items-center gap-1">
         {folded ? (
           <button
@@ -675,18 +687,18 @@ function FoldRow({
                 </span>
                 <ItemBadge>{badge}</ItemBadge>
               </span>
-              {detail ? <span className="truncate text-small font-regular text-fg-secondary">{detail}</span> : null}
+              {detail ? <span className="truncate text-small text-fg-secondary">{detail}</span> : null}
               {problem ? (
                 // What a row still needs wraps instead of ending in "…": beside the row's buttons on a 390 px phone,
                 // "Datum und Stadt fehlen" does not fit on one line.
-                <span className="flex min-w-0 items-start gap-1 text-small font-regular text-danger-strong">
-                  <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
+                <span className="flex min-w-0 items-start gap-1 text-small text-danger-strong">
+                  <Icon icon={icons.error} size="sm" className="mt-0.5 shrink-0" />
                   <span className="min-w-0 break-words">{problem}</span>
                 </span>
               ) : null}
             </span>
             <Icon
-              icon={ChevronDown}
+              icon={icons.expand}
               size="sm"
               className={cn("shrink-0 text-fg-tertiary transition-transform duration-standard ease-emphasized motion-reduce:transition-none", open && "rotate-180")}
             />
@@ -700,9 +712,9 @@ function FoldRow({
           </div>
         )}
         <div className="ms-auto flex shrink-0 items-center gap-1">
-          <IconButton icon={ArrowUp} size={size} label={t("moveUp", { name })} disabled={first} onClick={() => onMove(-1)} />
-          <IconButton icon={ArrowDown} size={size} label={t("moveDown", { name })} disabled={last} onClick={() => onMove(1)} />
-          <IconButton icon={Trash2} size={size} label={t("removeItem", { name })} disabled={!removable} onClick={onRemove} className="text-danger-strong" />
+          <IconButton icon={upIcon} size={size} label={t("moveUp", { name })} disabled={first} onClick={() => onMove(-1)} />
+          <IconButton icon={downIcon} size={size} label={t("moveDown", { name })} disabled={last} onClick={() => onMove(1)} />
+          <IconButton icon={icons.delete} size={size} label={t("removeItem", { name })} disabled={!removable} onClick={onRemove} className="text-danger-strong" />
         </div>
       </div>
       {open ? (
@@ -710,7 +722,7 @@ function FoldRow({
           {children}
         </div>
       ) : null}
-    </li>
+    </Card>
   );
 }
 
@@ -722,7 +734,7 @@ export function ItemThumb({ image }: { image: { src: string; alt: string } }) {
   const resolved = hasImage(image) ? resolveMedia(image.src) : null;
   return (
     <span className="relative grid size-control-md shrink-0 place-items-center overflow-hidden rounded-sm border border-line bg-canvas-muted text-fg-tertiary">
-      {resolved ? <Image src={resolved} alt="" fill sizes={`${String(tokens.size.controlMd)}px`} className="object-cover" {...remoteImageProps(resolved)} /> : <Icon icon={ImagePlus} size="sm" />}
+      {resolved ? <Image src={resolved} alt="" fill sizes={`${String(tokens.size.controlMd)}px`} className="object-cover" {...remoteImageProps(resolved)} /> : <Icon icon={addImageIcon} size="sm" />}
     </span>
   );
 }

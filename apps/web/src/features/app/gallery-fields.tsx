@@ -2,8 +2,7 @@
 
 import type { BlockOf } from "@linkyo/blocks";
 import { hasImage, MAX_GALLERY_IMAGES, NO_IMAGE } from "@linkyo/blocks/rules";
-import { Button } from "@linkyo/ui";
-import { ImagePlus } from "lucide-react";
+import { addImageIcon, Button } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
@@ -249,13 +248,13 @@ export function GalleryFields({
     <>
       <TextInput label={t("titleOptional")} value={block.title ?? ""} onValue={(title) => emit({ ...latest.current.block, title: title || undefined })} maxLength={80} />
       <FormSection title={t("photos")} description={err("images") ?? t("photosHint", { max: MAX_GALLERY_IMAGES })}>
-        <p className="text-small font-regular text-fg-secondary">{tPortfolio("rights")}</p>
+        <p className="text-small text-fg-secondary">{tPortfolio("rights")}</p>
         <div className="flex flex-wrap items-center gap-3">
           {/* At 50 the button stays where focus may be, and its description says why it does nothing. */}
           <Button
             ref={addButton}
             variant="tinted"
-            icon={ImagePlus}
+            icon={addImageIcon}
             loading={running}
             aria-disabled={full || undefined}
             aria-describedby={full ? fullId : undefined}
@@ -266,10 +265,10 @@ export function GalleryFields({
           <span className="text-small text-fg-secondary tabular-nums">{t("photoCount", { count: images.length, max: MAX_GALLERY_IMAGES })}</span>
         </div>
         {/* Not read out after every photo (that would be noise): the status below says how it ended. */}
-        {progress ? <p className="text-small font-regular text-fg-secondary">{t("photosProgress", progress)}</p> : null}
+        {progress ? <p className="text-small text-fg-secondary">{t("photosProgress", progress)}</p> : null}
         <GalleryOutcome outcome={outcome} />
         {full ? (
-          <p id={fullId} className="text-small font-regular text-fg-secondary">
+          <p id={fullId} className="text-small text-fg-secondary">
             {t("photosFull")}
           </p>
         ) : null}

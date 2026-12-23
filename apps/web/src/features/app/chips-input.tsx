@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, Icon } from "@linkyo/ui";
-import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
+import { Button, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
@@ -123,7 +122,7 @@ export function ChipsInput({
         }}
         onBlur={confirm}
       />
-      <Button type="button" size="lg" icon={Plus} disabled={full || !text.trim()} onClick={confirm} className="justify-self-start">
+      <Button type="button" size="lg" icon={icons.add} disabled={full || !text.trim()} onClick={confirm} className="justify-self-start">
         {t("addChip")}
       </Button>
       {values.length > 0 ? (
@@ -135,16 +134,16 @@ export function ChipsInput({
               </span>
               {movable && index > 0 ? (
                 <ChipButton action="back" label={tForm("moveUp", { name: value })} onClick={() => move(index, -1)}>
-                  <Icon icon={ChevronLeft} size="sm" />
+                  <Icon icon={icons.previous} size="sm" />
                 </ChipButton>
               ) : null}
               {movable && index < values.length - 1 ? (
                 <ChipButton action="forward" label={tForm("moveDown", { name: value })} onClick={() => move(index, 1)}>
-                  <Icon icon={ChevronRight} size="sm" />
+                  <Icon icon={icons.next} size="sm" />
                 </ChipButton>
               ) : null}
               <ChipButton action="remove" label={t("removeChip", { label: value })} onClick={() => remove(index)}>
-                <Icon icon={X} size="sm" />
+                <Icon icon={icons.close} size="sm" />
               </ChipButton>
             </li>
           ))}

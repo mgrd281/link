@@ -2,8 +2,7 @@
 
 import { hasAiContent, isKind, type Page } from "@linkyo/blocks";
 import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { Button, cn, Icon, IconButton, Sheet, Skeleton, toast } from "@linkyo/ui";
-import { Copy, Download, PenTool, Sparkles, X } from "lucide-react";
+import { Button, Card, cn, craftedIcon, Icon, IconButton, icons, Sheet, Skeleton, toast } from "@linkyo/ui";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -143,7 +142,7 @@ function KitAside({ kit, stories }: { kit: Kit | null; stories: string[] }) {
       ]
     : [];
   return (
-    <section data-kit className="grid grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4">
+    <Card as="section" size="sm" data-kit className="grid grid-cols-1 gap-4">
       <div className="grid gap-1">
         <h3 className="text-title">{t("title")}</h3>
         <p className="text-small text-fg-secondary">{t("lead")}</p>
@@ -152,7 +151,7 @@ function KitAside({ kit, stories }: { kit: Kit | null; stories: string[] }) {
         <div key={bio.label} className="grid gap-2">
           <div className="flex items-center justify-between gap-2">
             <h4 className="text-small font-semibold">{bio.label}</h4>
-            <IconButton icon={Copy} size="sm" variant="ghost" label={t("copy", { label: bio.label })} onClick={() => void copy(bio.text)} />
+            <IconButton icon={icons.copy} size="sm" variant="ghost" label={t("copy", { label: bio.label })} onClick={() => void copy(bio.text)} />
           </div>
           <p dir="auto" className="rounded-md bg-canvas-muted px-3 py-2 text-small break-words whitespace-pre-line">
             {bio.text}
@@ -182,7 +181,7 @@ function KitAside({ kit, stories }: { kit: Kit | null; stories: string[] }) {
               <li key={path}>
                 {app ? (
                   <button type="button" className={storyLink} onClick={() => void downloadToApp(path, index)}>
-                    <Icon icon={Download} size="sm" />
+                    <Icon icon={icons.download} size="sm" />
                     {t("download", { n: index + 1 })}
                   </button>
                 ) : links.fresh.get(path) ? (
@@ -198,13 +197,13 @@ function KitAside({ kit, stories }: { kit: Kit | null; stories: string[] }) {
                       void downloadFresh(path);
                     }}
                   >
-                    <Icon icon={Download} size="sm" />
+                    <Icon icon={icons.download} size="sm" />
                     {t("download", { n: index + 1 })}
                   </a>
                 ) : (
                   // No address yet: a button that asks for one (never a link to "#", which would save this page).
                   <button type="button" className={storyLink} onClick={() => void downloadFresh(path)}>
-                    <Icon icon={Download} size="sm" />
+                    <Icon icon={icons.download} size="sm" />
                     {t("download", { n: index + 1 })}
                   </button>
                 )}
@@ -213,7 +212,7 @@ function KitAside({ kit, stories }: { kit: Kit | null; stories: string[] }) {
           </ul>
         </div>
       ) : null}
-    </section>
+    </Card>
   );
 }
 
@@ -253,7 +252,7 @@ export function ProposalScreen({ proposalId }: { proposalId: string }) {
   const header = (
     <header className={cn("sticky top-0 layer-sticky h-16 bg-canvas", scrolled && "border-b border-line")}>
       <div className="mx-auto flex h-full max-w-content items-center gap-2 pr-[max(var(--spacing-2),env(safe-area-inset-right))] pl-[max(var(--spacing-2),env(safe-area-inset-left))] md:px-6">
-        <IconButton icon={X} label={t("later")} onClick={() => router.push("/app")} />
+        <IconButton icon={icons.close} label={t("later")} onClick={() => router.push("/app")} />
         <h1 className="min-w-0 flex-1 truncate text-body-lg font-semibold">{t("title")}</h1>
       </div>
     </header>
@@ -371,7 +370,7 @@ export function ProposalScreen({ proposalId }: { proposalId: string }) {
           aiLook={aiAssisted}
           chip={
             <DraftChip>
-              <Icon icon={aiAssisted ? Sparkles : PenTool} size="sm" />
+              <Icon icon={aiAssisted ? icons.ai : craftedIcon} size="sm" />
               <span data-proposal-chip>{aiAssisted ? t("chipAi") : t("chipTeam")}</span>
             </DraftChip>
           }
@@ -379,17 +378,17 @@ export function ProposalScreen({ proposalId }: { proposalId: string }) {
             <>
               {aiAssisted ? (
                 <p className="flex items-center gap-2 font-medium text-fg">
-                  <Icon icon={Sparkles} size="sm" className="shrink-0" />
+                  <Icon icon={icons.ai} size="sm" className="shrink-0" />
                   {tAi("disclosure")}
                 </p>
               ) : null}
               {proposal.message ? (
-                <div className="mt-2 grid gap-1 rounded-lg border border-line bg-surface p-4 text-body text-fg">
+                <Card size="sm" className="mt-2 grid gap-1 text-body text-fg">
                   <span className="text-small font-semibold">{t("message")}</span>
                   <p dir="auto" className="break-words whitespace-pre-line">
                     {proposal.message}
                   </p>
-                </div>
+                </Card>
               ) : null}
             </>
           }

@@ -58,11 +58,11 @@ function FeedRow({ show, kind, onToggle }: { show: FeedShow; kind: Kind; onToggl
             </Fragment>
           ))}
         </span>
-        {kind === "hidden" ? <span className="text-small font-regular text-fg-secondary">{t("hiddenRow")}</span> : null}
+        {kind === "hidden" ? <span className="text-small text-fg-secondary">{t("hiddenRow")}</span> : null}
         {kind === "duplicate" ? (
           <span className="flex flex-wrap items-center gap-2">
             <Badge size="sm">{t("duplicate")}</Badge>
-            <span className="text-small font-regular text-fg-secondary">{t("duplicateNote")}</span>
+            <span className="text-small text-fg-secondary">{t("duplicateNote")}</span>
           </span>
         ) : null}
       </span>

@@ -1,7 +1,6 @@
 "use client";
 
-import { cn, Icon, IconButton } from "@linkyo/ui";
-import { ChevronLeft, Redo2, Undo2 } from "lucide-react";
+import { cn, Icon, IconButton, icons } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
@@ -66,7 +65,7 @@ export function BackLink({ href, label, variant = "bar", className }: { href: st
         className,
       )}
     >
-      <Icon icon={ChevronLeft} size={variant === "bar" ? "md" : "sm"} className="shrink-0" />
+      <Icon icon={icons.previous} size={variant === "bar" ? "md" : "sm"} className="shrink-0" />
       <span className="sr-only">{t("back")}: </span>
       <span className="truncate">{label}</span>
     </Link>
@@ -82,8 +81,8 @@ export function UndoRedo() {
   const { dispatch, canUndo, canRedo } = useSite();
   return (
     <div className="flex items-center gap-1">
-      <IconButton icon={Undo2} label={t("undo")} shortcut="⌘Z" disabled={!canUndo} onClick={() => dispatch({ type: "undo" })} />
-      <IconButton icon={Redo2} label={t("redo")} shortcut="⇧⌘Z" disabled={!canRedo} onClick={() => dispatch({ type: "redo" })} />
+      <IconButton icon={icons.undo} label={t("undo")} shortcut="⌘Z" disabled={!canUndo} onClick={() => dispatch({ type: "undo" })} />
+      <IconButton icon={icons.redo} label={t("redo")} shortcut="⇧⌘Z" disabled={!canRedo} onClick={() => dispatch({ type: "redo" })} />
     </div>
   );
 }
@@ -203,7 +202,7 @@ function ShellScreen({ title, lead, actions, children, preview = false, wide = f
         <div className={cn(gutters, "pt-4 pb-10 lg:pt-2")}>
           <div data-screen-column className={cn("mx-auto grid grid-cols-1 gap-6", align, column)}>
             {appPanel ? <PublishPanel /> : null}
-            {lead ? <div className="text-small font-regular text-fg-secondary">{lead}</div> : null}
+            {lead ? <div className="text-small text-fg-secondary">{lead}</div> : null}
             {children}
           </div>
         </div>
@@ -238,7 +237,7 @@ function PlainScreen({ title, lead, actions, children, preview = false, wide = f
               {/* A greeting names someone, and a username may be 30 letters without a break: the words break
                   anywhere rather than widen the page or run under the actions beside them (WCAG 1.4.10). */}
               <div className="grid min-w-0 flex-1 gap-1">
-                <h1 className="text-h2 tracking-tight wrap-anywhere">{title}</h1>
+                <h1 className="text-h2 wrap-anywhere">{title}</h1>
                 {lead ? <div className="text-small text-fg-secondary">{lead}</div> : null}
               </div>
               {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

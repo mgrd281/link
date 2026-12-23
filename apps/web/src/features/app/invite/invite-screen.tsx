@@ -1,7 +1,6 @@
 "use client";
 
-import { Button } from "@linkyo/ui";
-import { BadgeCheck, Infinity as InfinityIcon } from "lucide-react";
+import { Button, icons, unlimitedIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 
@@ -83,7 +82,7 @@ export function InviteScreen() {
   const failed = status === "error" || (status === "ready" && !data);
   const error = failed ? (
     <div className="grid justify-items-start gap-3">
-      <p className="text-small font-regular text-fg-secondary">{t("loadError")}</p>
+      <p className="text-small text-fg-secondary">{t("loadError")}</p>
       <Button variant="tinted" className="pointer-coarse:h-control-lg" onClick={reload}>
         {t("retry")}
       </Button>
@@ -130,7 +129,7 @@ export function InviteScreen() {
       </div>
 
       {data?.invitedBy ? (
-        <p className="text-small font-regular text-fg-secondary">
+        <p className="text-small text-fg-secondary">
           <WithName message={(name) => t("invitedBy", { name })} name={data.invitedBy.name} />
         </p>
       ) : null}
@@ -242,7 +241,7 @@ function Rewards({ data, verified, onRequest }: { data: ReferralOverview; verifi
   return (
     <>
       <MilestoneRow
-        icon={BadgeCheck}
+        icon={icons.verified}
         title={t("verification.title")}
         titleId={VERIFICATION_TITLE}
         status={status}
@@ -252,7 +251,7 @@ function Rewards({ data, verified, onRequest }: { data: ReferralOverview; verifi
       />
       {app ? null : (
         <MilestoneRow
-          icon={InfinityIcon}
+          icon={unlimitedIcon}
           title={t("pro.title")}
           status={pro?.revoked ? t("removed") : pro ? proYours : t("pro.locked", { count: REFERRAL_RULES.proForLifeAt })}
           done={Boolean(pro && !pro.revoked)}
@@ -269,8 +268,8 @@ function LockedRewards() {
   const app = useAppMode();
   return (
     <>
-      <MilestoneRow icon={BadgeCheck} title={t("verification.title")} status={t("verification.locked", { count: REFERRAL_RULES.verificationAt })} />
-      {app ? null : <MilestoneRow icon={InfinityIcon} title={t("pro.title")} status={t("pro.locked", { count: REFERRAL_RULES.proForLifeAt })} />}
+      <MilestoneRow icon={icons.verified} title={t("verification.title")} status={t("verification.locked", { count: REFERRAL_RULES.verificationAt })} />
+      {app ? null : <MilestoneRow icon={unlimitedIcon} title={t("pro.title")} status={t("pro.locked", { count: REFERRAL_RULES.proForLifeAt })} />}
     </>
   );
 }
@@ -282,7 +281,7 @@ function Rules() {
   const app = useAppMode();
   return (
     <Panel title={t("rules.title")} id={NAV_ANCHORS.inviteRules} className="scroll-mt-16">
-      <ol className="grid list-decimal gap-2 ps-5 text-small font-regular text-fg-secondary marker:text-fg-tertiary">
+      <ol className="grid list-decimal gap-2 ps-5 text-small text-fg-secondary marker:text-fg-tertiary">
         <li>{t("rules.share")}</li>
         <li>{t("rules.once")}</li>
         <li>{t("rules.notCounted")}</li>
@@ -292,7 +291,7 @@ function Rules() {
         {app ? null : <li>{t(paymentsEnabled ? "rules.proLive" : "rules.pro", { count: REFERRAL_RULES.proForLifeAt })}</li>}
       </ol>
       <Disclosure summary={t("rules.terms")}>
-        <div className="grid gap-2 pt-1 text-small font-regular text-fg-secondary">
+        <div className="grid gap-2 pt-1 text-small text-fg-secondary">
           {/* The app's terms say the same without the Pro reward it does not show. */}
           <p>{app ? tApp("terms") : t("terms.personal")}</p>
           <p>{t("terms.review", { days: REFERRAL_RULES.retryVerificationDays })}</p>

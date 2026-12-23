@@ -2,17 +2,22 @@
 
 import { detectMany, slugWord, type BlockOf } from "@linkyo/blocks";
 import { TEMPLATE_IDS } from "@linkyo/tokens/creator";
-import { Badge, Button, cn, Icon, icons, Logo, RadioCard, Skeleton, TextField, toast } from "@linkyo/ui";
 import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  CircleCheck,
-  Footprints,
-  Lightbulb,
-  PartyPopper,
-  Sparkles,
-} from "lucide-react";
+  Badge,
+  Button,
+  Card,
+  celebrateIcon,
+  cn,
+  hintIcon,
+  Icon,
+  icons,
+  Logo,
+  RadioCard,
+  Skeleton,
+  stepByStepIcon,
+  TextField,
+  toast,
+} from "@linkyo/ui";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -494,7 +499,7 @@ export function WelcomeScreen() {
         <ul className="flex flex-wrap gap-2" aria-label={t("found")}>
           {detected.map((detection) => (
             <li key={detection.url} className="inline-flex h-control-sm items-center gap-2 rounded-full bg-selected px-3 text-small text-selected-fg">
-              <Icon icon={Check} size="sm" />
+              <Icon icon={icons.confirm} size="sm" />
               {tTypes(detection.type === "shorts" ? "link" : detection.type)}
             </li>
           ))}
@@ -524,7 +529,7 @@ export function WelcomeScreen() {
             // Step 0: with AI from the owner's links, or the five steps by hand.
             <fieldset className="grid min-w-0 grid-cols-1 gap-6">
               <legend className="sr-only">{t("start.label")}</legend>
-              <h1 id="welcome-step" tabIndex={-1} className="text-h1 tracking-tight outline-none">
+              <h1 id="welcome-step" tabIndex={-1} className="text-h1 outline-none">
                 {t("start.title")}
               </h1>
               <div className="grid grid-cols-1 gap-3">
@@ -538,7 +543,7 @@ export function WelcomeScreen() {
                   >
                     <input type="radio" name="welcome-start" value={option} checked={start === option} onChange={() => setStart(option)} className="sr-only" />
                     <span className={cn("grid size-control-lg shrink-0 place-items-center rounded-md", start === option ? "bg-surface-elevated text-selected-fg" : "bg-canvas-muted text-fg")}>
-                      <Icon icon={option === "ai" ? Sparkles : Footprints} size="md" />
+                      <Icon icon={option === "ai" ? icons.ai : stepByStepIcon} size="md" />
                     </span>
                     <span className="grid min-w-0 flex-1 gap-1">
                       <span className="flex flex-wrap items-center gap-2">
@@ -548,12 +553,12 @@ export function WelcomeScreen() {
                       <span className="text-small text-fg-secondary">{t(`start.${option}.body`)}</span>
                       {option === "ai" && ai.quota?.plan === "free" && ai.quota.left > 0 ? (
                         <span className="flex items-center gap-1 text-small font-medium">
-                          <Icon icon={Check} size="sm" />
+                          <Icon icon={icons.confirm} size="sm" />
                           {t("start.ai.free")}
                         </span>
                       ) : null}
                     </span>
-                    {start === option ? <Icon icon={Check} size="md" className="shrink-0 text-link" /> : null}
+                    {start === option ? <Icon icon={icons.confirm} size="md" className="shrink-0 text-link" /> : null}
                   </label>
                 ))}
               </div>
@@ -571,9 +576,9 @@ export function WelcomeScreen() {
             {steps.map((key, i) => (
               <li key={key} className="grid grid-cols-1 gap-2">
                 <span aria-hidden className={cn("h-1 rounded-full transition-colors duration-standard", i <= index ? "bg-primary" : "bg-line-strong")} />
-                <span className={cn("flex items-center gap-1 text-caption font-medium", i === index ? "text-fg" : "text-fg-tertiary")} aria-current={i === index ? "step" : undefined}>
+                <span className={cn("flex items-center gap-1 text-caption", i === index ? "text-fg" : "text-fg-tertiary")} aria-current={i === index ? "step" : undefined}>
                   {/* Six labels share a phone's width: there the filled bar alone marks a step as done. */}
-                  {i < index ? <Icon icon={Check} size="sm" className={cn("text-success-strong", steps.length > 5 && "max-sm:hidden")} /> : null}
+                  {i < index ? <Icon icon={icons.confirm} size="sm" className={cn("text-success-strong", steps.length > 5 && "max-sm:hidden")} /> : null}
                   {t(`steps.${key}.short`)}
                 </span>
               </li>
@@ -584,13 +589,13 @@ export function WelcomeScreen() {
           <div className="grid grid-cols-1 gap-2">
             {fromAi ? (
               <p className="flex items-start gap-2 text-small font-medium">
-                <Icon icon={Sparkles} size="sm" className="mt-0.5 shrink-0" />
+                <Icon icon={icons.ai} size="sm" className="mt-0.5 shrink-0" />
                 {t("fromAi.lead")}
               </p>
             ) : (
               <p className="text-small font-medium text-fg-secondary">{t("stepOf", { n: index + 1, total: steps.length })}</p>
             )}
-            <h1 id="welcome-step" tabIndex={-1} className="text-h1 tracking-tight outline-none">
+            <h1 id="welcome-step" tabIndex={-1} className="text-h1 outline-none">
               {heading.title}
             </h1>
             {/* The look step counts the designs from the tokens, so the sentence never goes stale. */}
@@ -614,7 +619,7 @@ export function WelcomeScreen() {
                       <span className={cn("grid size-control-md place-items-center rounded-md", kind === option ? "bg-surface-elevated text-selected-fg" : "bg-canvas-muted text-fg")}>
                         <KindIcon kind={option} />
                       </span>
-                      {kind === option ? <Icon icon={Check} size="md" className="text-link" /> : null}
+                      {kind === option ? <Icon icon={icons.confirm} size="md" className="text-link" /> : null}
                     </span>
                     <span className="grid min-w-0 gap-0.5">
                       <span className="text-body font-semibold">{tKinds(`${option}.label`)}</span>
@@ -658,7 +663,7 @@ export function WelcomeScreen() {
                 hint={
                   (addressValue === account.username && !provisional) || addressStatus === "ok" ? (
                     <span className="flex items-center gap-2 text-success-strong">
-                      <Icon icon={CircleCheck} size="sm" />
+                      <Icon icon={icons.success} size="sm" />
                       {addressValue === account.username ? t("address.yours", { name: addressValue }) : tAuth("fields.usernameOk", { name: addressValue })}
                     </span>
                   ) : (
@@ -680,7 +685,7 @@ export function WelcomeScreen() {
               />
               {kind && doc.theme.template === STARTERS[kind].theme.template ? (
                 <p className="flex items-center gap-2 text-small font-medium text-link">
-                  <Icon icon={Lightbulb} size="sm" />
+                  <Icon icon={hintIcon} size="sm" />
                   {t("lookSuggested", { kind: tKinds(`${kind}.label`) })}
                 </p>
               ) : null}
@@ -735,11 +740,11 @@ export function WelcomeScreen() {
           ) : null}
 
           {step === "done" ? (
-            <div className="grid justify-items-start gap-4 rounded-xl border border-line bg-surface p-5">
+            <Card size="lg" className="grid justify-items-start gap-4 p-5">
               <span className="grid size-control-xl place-items-center rounded-full bg-success-subtle text-success-strong">
-                <Icon icon={PartyPopper} size="lg" />
+                <Icon icon={celebrateIcon} size="lg" />
               </span>
-              <p dir="ltr" className="text-h3 font-semibold">
+              <p dir="ltr" className="text-h3">
                 <span className="text-fg-secondary">{CREATOR_DOMAIN}/</span>
                 {account.username}
               </p>
@@ -748,7 +753,7 @@ export function WelcomeScreen() {
                 <ShareButtons username={account.username} compact />
                 <QrButton username={account.username} compact />
               </div>
-            </div>
+            </Card>
           ) : null}
             </>
           )}
@@ -779,7 +784,7 @@ export function WelcomeScreen() {
             ) : (
               <div key="steps" className="mx-auto flex max-w-prose items-center gap-2 md:px-10">
                 {index > 0 && !showStart && !fromAi ? (
-                  <Button variant="ghost" size="lg" icon={ArrowLeft} onClick={back}>
+                  <Button variant="ghost" size="lg" icon={icons.back} onClick={back}>
                     {t("back")}
                   </Button>
                 ) : null}
@@ -800,7 +805,7 @@ export function WelcomeScreen() {
                     setStarted(true);
                     setMoved(true);
                   }}
-                  trailing={<Icon icon={ArrowRight} size="md" />}
+                  trailing={<Icon icon={icons.forward} size="md" />}
                 >
                   {showStart ? t("start.continue") : fromAi ? t("fromAi.finish") : step === steps[steps.length - 2] ? t("finish") : t("continue")}
                 </Button>

@@ -49,7 +49,7 @@ function LegacyRepeater({ items, render, itemLabel, addLabel, max, min }: typeof
         const name = itemLabel(item, index);
         return h(
           "li",
-          { key: index, className: "grid grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4" },
+          { key: index, className: "border rounded-card border-line bg-surface text-fg p-4 grid grid-cols-1 gap-4" },
           h(
             "div",
             { className: "flex items-center gap-1" },
@@ -82,7 +82,7 @@ describe("a Repeater with a fold, below fold.from items", () => {
 
   it("looks as without a fold: every item open in today's row, no toggle, no second line, no problem line", () => {
     expect(rows).toHaveLength(5);
-    for (const row of rows) expect(row.startsWith(' class="grid grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4"')).toBe(true);
+    for (const row of rows) expect(row.startsWith(' class="border rounded-card border-line bg-surface text-fg p-4 grid grid-cols-1 gap-4"')).toBe(true);
     expect(markup).not.toContain("aria-expanded");
     expect(markup).not.toContain("Sa., 3. Juli 2027");
     expect(markup).not.toContain("Datum fehlt");
@@ -264,7 +264,7 @@ describe("a Repeater with item marks (ADR 0097: the events editor's Past)", () =
     const markup = repeater(names(6), 100, { fold: { from: FOLD_FROM, detail: (item) => `Zeile ${item.name}` }, itemBadge });
     const toggles = markup.split('<button type="button" aria-expanded="false"').slice(1);
     expect(toggles).toHaveLength(6);
-    expect(toggles[1]).toMatch(new RegExp(`<span dir="auto" class="min-w-0 truncate text-small font-semibold">Stadt 2</span>${mark}</span><span class="truncate text-small font-regular text-fg-secondary">Zeile Stadt 2</span>`));
+    expect(toggles[1]).toMatch(new RegExp(`<span dir="auto" class="min-w-0 truncate text-small font-semibold">Stadt 2</span>${mark}</span><span class="truncate text-small text-fg-secondary">Zeile Stadt 2</span>`));
     expect(toggles[4]).toContain(mark);
     expect(toggles[0]).not.toContain("Vorbei");
     expect(markup.match(/Vorbei/g)).toHaveLength(2);

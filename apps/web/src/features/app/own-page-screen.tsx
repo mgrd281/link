@@ -2,8 +2,7 @@
 
 import { isBlockActive } from "@linkyo/blocks";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { Button, cn, Icon } from "@linkyo/ui";
-import { ChevronRight, CirclePause, Pencil } from "lucide-react";
+import { Button, cn, Icon, icons, onHoldIcon } from "@linkyo/ui";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -139,12 +138,12 @@ export function OwnPageScreen({ qrMessages }: { qrMessages: DesktopQrMessages })
           {paused ? (
             <div data-console="local" data-paused-note className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-line bg-surface px-4 py-2 text-small text-fg">
               <span className="inline-flex items-center gap-2">
-                <Icon icon={CirclePause} size="sm" className="shrink-0" />
+                <Icon icon={onHoldIcon} size="sm" className="shrink-0" />
                 {tVisibility("ownPagePaused")}
               </span>
               <Link href="/app/settings/visibility" className="relative inline-flex items-center gap-1 rounded-sm font-semibold text-link transition-colors duration-micro before:absolute before:inset-x-0 before:-inset-y-3 hover:text-link-hover focus-visible:focus-ring pointer-fine:before:hidden">
                 {tVisibility("title")}
-                <Icon icon={ChevronRight} size="sm" className="shrink-0" />
+                <Icon icon={icons.next} size="sm" className="shrink-0" />
               </Link>
             </div>
           ) : null}
@@ -180,7 +179,7 @@ export function OwnPageScreen({ qrMessages }: { qrMessages: DesktopQrMessages })
           </Button>
           <Button asChild variant="primary" className="rounded-full">
             <Link href="/app/editor">
-              <Icon icon={Pencil} size="sm" />
+              <Icon icon={icons.edit} size="sm" />
               {t("edit")}
             </Link>
           </Button>

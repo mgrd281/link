@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, Icon, toast } from "@linkyo/ui";
-import { Check } from "lucide-react";
+import { Button, Icon, icons, toast } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
@@ -113,7 +112,7 @@ export function LegalScreen() {
         <p role="status" className="text-small font-medium">
           {status === "complete" ? (
             <span className="text-success-strong inline-flex items-center gap-2">
-              <Icon icon={Check} size="sm" />
+              <Icon icon={icons.confirm} size="sm" />
               {t("legalState.complete")}
             </span>
           ) : status === "incomplete" ? (

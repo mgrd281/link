@@ -2,7 +2,7 @@
 
 import type { MediaKit } from "@linkyo/blocks";
 import { isKitOn, kitStale } from "@linkyo/blocks/rules";
-import { FileUser } from "lucide-react";
+import { mediaKitIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 
 import { accountStore } from "@/features/account/store";
@@ -33,12 +33,12 @@ export function KitDoor({ place }: { place: "home" | "settings" }) {
   const real = !accountStore.demo;
   const open = real && isKitOn(doc.profile);
   const state = on ? t(open ? "mediaKit.status.public" : "mediaKit.status.on") : t("mediaKit.status.off");
-  if (place === "settings") return <ListRow icon={FileUser} title={t("nav.mediaKit")} value={state} href={MEDIA_KIT_HREF} />;
+  if (place === "settings") return <ListRow icon={mediaKitIcon} title={t("nav.mediaKit")} value={state} href={MEDIA_KIT_HREF} />;
   const staleDate = kitStale(kit) && kit?.reachAsOf ? kitDate(kit.reachAsOf, locale, "long") : null;
   const address = open && !staleDate;
   return (
     <ListRow
-      icon={FileUser}
+      icon={mediaKitIcon}
       title={t("nav.mediaKit")}
       value={state}
       subtitle={staleDate ? t("mediaKit.status.stale", { date: staleDate }) : address ? kitAddress(account.username) : undefined}

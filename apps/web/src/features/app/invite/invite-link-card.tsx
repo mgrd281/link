@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, IconButton, Skeleton, toast } from "@linkyo/ui";
-import { Copy, Share } from "lucide-react";
+import { Button, IconButton, icons, Skeleton, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -81,7 +80,7 @@ function Address({ code }: { code: string }) {
       </p>
       <IconButton
         variant="tinted"
-        icon={Copy}
+        icon={icons.copy}
         label={t("link.copy")}
         onClick={() => {
           haptic();
@@ -101,7 +100,7 @@ function Actions({ code }: { code: string }) {
         variant="primary"
         size="lg"
         block
-        icon={Share}
+        icon={icons.share}
         onClick={() => {
           haptic();
           share();

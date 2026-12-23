@@ -219,7 +219,7 @@ function Notice({ icon, title, body, children }: { icon: typeof icons.analytics;
         </span>
         <div className="grid grid-cols-1 gap-1">
           <h2 className="text-title">{title}</h2>
-          <p className="max-w-prose text-small font-regular text-fg-secondary">{body}</p>
+          <p className="max-w-prose text-small text-fg-secondary">{body}</p>
         </div>
         {children}
       </div>
@@ -303,7 +303,7 @@ function LiveAnalytics() {
     return (
       <Screen title={t("title")} wide lead={t("leadLive")}>
         <Notice icon={icons.analytics} title={t("nothingYet.title")} body={t("nothingYet.body")} />
-        <p className="flex items-start gap-2 text-small font-regular text-fg-secondary">
+        <p className="flex items-start gap-2 text-small text-fg-secondary">
           <Icon icon={icons.info} size="sm" className="mt-0.5 shrink-0" />
           {t("privacy")}
         </p>
@@ -446,7 +446,7 @@ function StatsView({ data, range, onRange, busy }: { data: ScreenStats | null; r
         </dl>
         {/* The screen's question ("is my page working?") answered in one sentence, before the chart.
             The title is isolated, so a Latin title in an Arabic sentence (or the other way) keeps its order. */}
-        {top && top.clicks > 0 ? <p className="text-small font-regular text-fg">{t("topInsight", { title: `\u2068${top.label}\u2069` })}</p> : null}
+        {top && top.clicks > 0 ? <p className="text-small text-fg">{t("topInsight", { title: `\u2068${top.label}\u2069` })}</p> : null}
       </div>
 
       {data ? (
@@ -484,7 +484,7 @@ function StatsView({ data, range, onRange, busy }: { data: ScreenStats | null; r
       ) : null}
 
       {/* A footnote on the ground, on the column's edge like the lead at the top (a box in the ground's own fill only indented it). */}
-      <div className="grid gap-2 text-small font-regular text-fg-secondary">
+      <div className="grid gap-2 text-small text-fg-secondary">
         <p className="flex items-start gap-2">
           <Icon icon={icons.info} size="sm" className="mt-0.5 shrink-0" />
           {t("privacy")}

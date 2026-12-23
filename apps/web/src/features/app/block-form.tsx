@@ -27,7 +27,6 @@ import { eventEnded } from "@linkyo/blocks/events";
 import { releaseDaysLeft } from "@linkyo/blocks/release";
 import { MAX_EVENT_DATES, MAX_GALLERY_IMAGES } from "@linkyo/blocks/rules";
 import { Badge, Button, Icon, icons, Select } from "@linkyo/ui";
-import { ArrowDownUp } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
@@ -920,7 +919,7 @@ function EventsFields({
         description={err("items") ?? (block.feed ? feedLabel(tFeeds, "ownHint", { provider: block.feed.provider }) : t("showCount", { count: items.length, max: MAX_EVENT_DATES }))}
       >
         {past ? (
-          <p className="flex items-start gap-2 text-small font-regular text-fg-secondary">
+          <p className="flex items-start gap-2 text-small text-fg-secondary">
             <Icon icon={icons.info} size="sm" className="mt-0.5 shrink-0" />
             {past.all ? t("allShowsPastNote") : t("pastShowsNote")}
           </p>
@@ -928,7 +927,7 @@ function EventsFields({
         {items.length >= 2 ? (
           // Two sizes side by side, so when they wrap (a 320 px phone) their 48 and 44 px touch areas keep apart.
           <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
-            <Button variant="tinted" size="sm" icon={ArrowDownUp} onClick={sortByDate}>
+            <Button variant="tinted" size="sm" icon={icons.sort} onClick={sortByDate}>
               {t("sortByDate")}
             </Button>
             {removal ? (

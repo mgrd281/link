@@ -1,7 +1,6 @@
 "use client";
 
-import { Badge, Button, cn, ConfirmDialog, Icon, toast } from "@linkyo/ui";
-import { Download, Laptop, Mail, Smartphone, Tablet, Trash2 } from "lucide-react";
+import { Badge, Button, cn, ConfirmDialog, Icon, icons, laptopIcon, mobileIcon, tabletIcon, toast } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useSyncExternalStore, type SubmitEvent } from "react";
 
@@ -86,7 +85,7 @@ function EmailGroup() {
           label={tAuth("fields.email")}
           type="email"
           ltr
-          icon={Mail}
+          icon={icons.email}
           value={email}
           onValue={(value) => {
             setEmail(value);
@@ -146,7 +145,7 @@ const readAccounts = () => {
     return "";
   }
 };
-const DEVICE_ICONS = { mobile: Smartphone, tablet: Tablet, desktop: Laptop } as const;
+const DEVICE_ICONS = { mobile: mobileIcon, tablet: tabletIcon, desktop: laptopIcon } as const;
 /** Sign-ins shown before "Show all". */
 const FIRST = 3;
 
@@ -269,7 +268,7 @@ function DeleteGroup() {
       <Button
         variant="destructive"
         size="md"
-        icon={Trash2}
+        icon={icons.delete}
         className="pointer-coarse:h-control-lg justify-self-start"
         onClick={() => setConfirm(true)}
       >
@@ -296,7 +295,7 @@ function DeleteGroup() {
         }}
       >
         <div className="grid justify-items-start gap-2">
-          <Button variant="tinted" size="md" icon={Download} loading={exporting} className="pointer-coarse:h-control-lg" onClick={() => void exportFirst()}>
+          <Button variant="tinted" size="md" icon={icons.download} loading={exporting} className="pointer-coarse:h-control-lg" onClick={() => void exportFirst()}>
             {tShare("exportFirst")}
           </Button>
           <p role="status" className="text-small text-fg-secondary empty:hidden">

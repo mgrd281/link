@@ -2,8 +2,7 @@
 
 import { hasImage } from "@linkyo/blocks/rules";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { Button, cn, Segmented, Sheet, toast } from "@linkyo/ui";
-import { Download, ImagePlus, Share } from "lucide-react";
+import { addImageIcon, Button, Card, cn, icons, Segmented, Sheet, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 
@@ -139,10 +138,10 @@ export function ShareImageSheet({ open, onOpenChange, onAddPhoto }: { open: bool
       closeLabel={t("close")}
       footer={
         <>
-          <Button variant="tinted" icon={Download} disabled={!ready} onClick={() => void download()}>
+          <Button variant="tinted" icon={icons.download} disabled={!ready} onClick={() => void download()}>
             {t("download")}
           </Button>
-          <Button variant="primary" icon={Share} disabled={!ready} onClick={() => void share()}>
+          <Button variant="primary" icon={icons.share} disabled={!ready} onClick={() => void share()}>
             {t("share")}
           </Button>
         </>
@@ -159,12 +158,12 @@ export function ShareImageSheet({ open, onOpenChange, onAddPhoto }: { open: bool
           ]}
         />
         {photoless ? (
-          <div className="flex w-full items-center gap-3 rounded-lg bg-canvas-muted p-3 text-small text-fg">
+          <Card tone="muted" size="none" className="flex w-full items-center gap-3 p-3 text-small text-fg">
             <span className="min-w-0 flex-1">{t("photoNudge")}</span>
-            <Button size="sm" variant="tinted" icon={ImagePlus} className="ms-auto" onClick={onAddPhoto}>
+            <Button size="sm" variant="tinted" icon={addImageIcon} className="ms-auto" onClick={onAddPhoto}>
               {t("addPhoto")}
             </Button>
-          </div>
+          </Card>
         ) : null}
         {/* The canvas is the picture; its description is the figure's caption for screen readers. A story
             is drawn at half the sheet's width, so the whole picture sits above the footer on a phone. */}

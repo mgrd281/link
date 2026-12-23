@@ -1,8 +1,7 @@
 "use client";
 
 import type { CreatorKind } from "@linkyo/blocks";
-import { cn, Icon } from "@linkyo/ui";
-import { CalendarDays, Mail, MessageCircle, Phone } from "lucide-react";
+import { chatIcon, cn, Icon, icons } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
@@ -21,7 +20,7 @@ const INPUT: Record<ReachWay, { type: string; inputMode: "url" | "email" | "tel"
   phone: { type: "tel", inputMode: "tel", autoComplete: "tel" },
 };
 
-const WAY_ICONS = { calendar: CalendarDays, email: Mail, whatsapp: MessageCircle, phone: Phone } as const;
+const WAY_ICONS = { calendar: icons.event, email: icons.email, whatsapp: chatIcon, phone: icons.phone } as const;
 
 /**
  * The page's one button: how people reach the owner (a segmented choice), one address field typed

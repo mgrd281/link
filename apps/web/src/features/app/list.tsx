@@ -1,7 +1,7 @@
 "use client";
 
-import { cn, Icon } from "@linkyo/ui";
-import { ChevronRight, ChevronsUpDown, type LucideIcon } from "lucide-react";
+import { cn, Icon, icons, pickIcon } from "@linkyo/ui";
+import { type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, type ReactNode } from "react";
 
@@ -57,7 +57,7 @@ export function ListGroup({ title, titleId, headingLevel = 2, trailing, footer, 
       <ul role="list" className="overflow-hidden rounded-lg bg-group lg:border lg:border-line">
         {children}
       </ul>
-      {footer ? <p className="px-4 text-small font-regular text-fg-secondary">{footer}</p> : null}
+      {footer ? <p className="px-4 text-small text-fg-secondary">{footer}</p> : null}
     </section>
   );
 }
@@ -111,11 +111,11 @@ export function ListRow(props: ListRowProps) {
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span className={cn("text-body leading-snug", tone === "danger" && "text-danger-strong", done && "text-fg-secondary line-through")}>{title}</span>
         {subtitle ? (
-          <span className={cn(subtitleWrap ? "text-pretty wrap-anywhere" : "truncate", "text-small font-regular text-fg-secondary")}>{subtitleDir ? <bdi dir={subtitleDir}>{subtitle}</bdi> : subtitle}</span>
+          <span className={cn(subtitleWrap ? "text-pretty wrap-anywhere" : "truncate", "text-small text-fg-secondary")}>{subtitleDir ? <bdi dir={subtitleDir}>{subtitle}</bdi> : subtitle}</span>
         ) : null}
       </span>
       {value ? <span className="min-w-0 shrink truncate text-small text-fg-secondary">{value}</span> : null}
-      {end === "chevron" ? <Icon icon={ChevronRight} size="sm" className="text-fg-tertiary" /> : end === "none" ? null : end}
+      {end === "chevron" ? <Icon icon={icons.next} size="sm" className="text-fg-tertiary" /> : end === "none" ? null : end}
     </>
   );
 
@@ -186,7 +186,7 @@ export function PickerRow<T extends string>({
         <span aria-hidden lang={current?.lang} className="min-w-0 shrink truncate text-small text-fg-secondary">
           {current?.label}
         </span>
-        <Icon icon={ChevronsUpDown} size="sm" className="text-fg-tertiary" />
+        <Icon icon={pickIcon} size="sm" className="text-fg-tertiary" />
         {/* 16 px text: iOS zooms into a smaller select when it is focused. */}
         <select
           aria-label={label}
@@ -247,10 +247,10 @@ export function FieldGroup({
         </h2>
       ) : null}
       <div className="grid grid-cols-1 gap-5 rounded-lg bg-group p-4 lg:border lg:border-line lg:p-6">
-        {description ? <p className="text-small font-regular text-fg-secondary">{description}</p> : null}
+        {description ? <p className="text-small text-fg-secondary">{description}</p> : null}
         {children}
       </div>
-      {footer ? <p className="px-4 text-small font-regular text-fg-secondary">{footer}</p> : null}
+      {footer ? <p className="px-4 text-small text-fg-secondary">{footer}</p> : null}
     </section>
   );
 }

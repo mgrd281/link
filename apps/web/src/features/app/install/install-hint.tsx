@@ -62,7 +62,7 @@ export function InstallHint() {
         <h2 id={titleId} className="text-body font-semibold">
           {t.rich("title", { bdi: (chunks: ReactNode) => <bdi>{chunks}</bdi> })}
         </h2>
-        <p className="text-small font-regular text-fg-secondary">{t("body")}</p>
+        <p className="text-small text-fg-secondary">{t("body")}</p>
         <Button variant="primary" size="md" icon={icons.install} className="mt-2 justify-self-start" onClick={() => void installApp()}>
           {t("install")}
         </Button>

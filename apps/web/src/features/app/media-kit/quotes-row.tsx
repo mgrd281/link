@@ -1,7 +1,7 @@
 "use client";
 
 import type { BlockOf } from "@linkyo/blocks";
-import { MessageSquareQuote } from "lucide-react";
+import { quoteIcon } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 
 import { ListGroup, PickerRow } from "../list";
@@ -34,7 +34,7 @@ export function QuotesRow() {
   return (
     <ListGroup title={t("sections.quotes")} footer={t("quotes.hint")}>
       <PickerRow
-        icon={MessageSquareQuote}
+        icon={quoteIcon}
         label={t("quotes.label")}
         value={current}
         options={[{ value: "", label: t("quotes.none") }, ...sections.map((block) => ({ value: block.id, label: name(block) }))]}

@@ -1,7 +1,6 @@
 "use client";
 
-import { Button } from "@linkyo/ui";
-import { ImageDown } from "lucide-react";
+import { Button, saveImageIcon } from "@linkyo/ui";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -31,9 +30,9 @@ export function ShareImageButton({ compact = false, appearance = "button" }: { c
   return (
     <>
       {appearance === "row" ? (
-        <ShareToolRow icon={ImageDown} label={t("open")} onClick={show} />
+        <ShareToolRow icon={saveImageIcon} label={t("open")} onClick={show} />
       ) : (
-        <Button icon={ImageDown} size={compact ? "md" : "lg"} onClick={show}>
+        <Button icon={saveImageIcon} size={compact ? "md" : "lg"} onClick={show}>
           {t("open")}
         </Button>
       )}

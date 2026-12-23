@@ -3,8 +3,7 @@
 import { PLATFORMS, type Platform } from "@linkyo/blocks";
 import type { KitWorkItem } from "@linkyo/blocks/media-kit";
 import { tokens } from "@linkyo/tokens";
-import { toast } from "@linkyo/ui";
-import { LayoutGrid } from "lucide-react";
+import { allIcon, toast } from "@linkyo/ui";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 
@@ -65,7 +64,7 @@ export function WorkList({ onChoose }: { onChoose: () => void }) {
 
   return (
     <ListGroup title={t("sections.work")} titleId={NAV_ANCHORS.kitWork} footer={t("work.hint")}>
-      {shown.length === 0 ? <li className="px-4 py-3 text-small font-regular text-fg-secondary">{t("work.empty")}</li> : null}
+      {shown.length === 0 ? <li className="px-4 py-3 text-small text-fg-secondary">{t("work.empty")}</li> : null}
       {shown.map(({ item }, index) => (
         <KitItemRow
           key={item.key}
@@ -86,7 +85,7 @@ export function WorkList({ onChoose }: { onChoose: () => void }) {
         />
       ))}
       {/* The count under the words, not beside them: beside them it squeezed "Von meiner Seite auswählen" into four lines. */}
-      <ListRow icon={LayoutGrid} title={t("work.choose")} subtitle={shown.length > 0 ? t("work.chosen", { count: shown.length }) : undefined} onClick={onChoose} accessory="none" />
+      <ListRow icon={allIcon} title={t("work.choose")} subtitle={shown.length > 0 ? t("work.chosen", { count: shown.length }) : undefined} onClick={onChoose} accessory="none" />
     </ListGroup>
   );
 }

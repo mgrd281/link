@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, ConfirmDialog, Icon, toast } from "@linkyo/ui";
-import { CircleCheck } from "lucide-react";
+import { Button, ConfirmDialog, Icon, icons, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useRef, useState, type SubmitEvent } from "react";
 
@@ -59,7 +58,7 @@ export function AddressScreen() {
   const hint =
     status === "ok" ? (
       <span className="text-success-strong flex items-start gap-2">
-        <Icon icon={CircleCheck} size="sm" className="mt-0.5 shrink-0" />
+        <Icon icon={icons.success} size="sm" className="mt-0.5 shrink-0" />
         {tAuth("fields.usernameOk", { name: next })}
       </span>
     ) : status === "checking" ? (

@@ -1,7 +1,7 @@
 "use client";
 
-import { Button, Icon, IconButton, toast } from "@linkyo/ui";
-import { ChevronRight, Copy, QrCode as QrIcon, Share, type LucideIcon } from "lucide-react";
+import { Button, Icon, IconButton, icons, toast } from "@linkyo/ui";
+import { type LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -51,10 +51,10 @@ export function ShareButtons({ username, compact = false }: { username: string; 
   const { copy, share } = useShareLink(username);
   return (
     <>
-      <Button icon={Copy} onClick={() => void copy()} size={compact ? "md" : "lg"}>
+      <Button icon={icons.copy} onClick={() => void copy()} size={compact ? "md" : "lg"}>
         {t("copy")}
       </Button>
-      <Button icon={Share} size={compact ? "md" : "lg"} onClick={share}>
+      <Button icon={icons.share} size={compact ? "md" : "lg"} onClick={share}>
         {t("share")}
       </Button>
     </>
@@ -68,7 +68,7 @@ export function CopyLinkButton({ username, target }: { username: string; target?
   return (
     <IconButton
       variant="tinted"
-      icon={Copy}
+      icon={icons.copy}
       label={t("copy")}
       onClick={() => {
         haptic();
@@ -100,7 +100,7 @@ export function ShareLinkButton({
       variant={variant}
       size="lg"
       block
-      icon={Share}
+      icon={icons.share}
       className={className}
       onClick={() => {
         haptic();
@@ -128,7 +128,7 @@ export function ShareToolRow({ icon, label, onClick }: { icon: LucideIcon; label
         <Icon icon={icon} size="sm" />
       </span>
       <span className="min-w-0 flex-1">{label}</span>
-      <Icon icon={ChevronRight} size="sm" className="text-fg-tertiary" />
+      <Icon icon={icons.next} size="sm" className="text-fg-tertiary" />
     </button>
   );
 }
@@ -170,9 +170,9 @@ export function QrButton({ compact = false, appearance = "button", ...target }: 
   return (
     <>
       {appearance === "row" ? (
-        <ShareToolRow icon={QrIcon} label={t("qr")} onClick={show} />
+        <ShareToolRow icon={icons.qrCode} label={t("qr")} onClick={show} />
       ) : (
-        <Button icon={QrIcon} size={compact ? "md" : "lg"} onClick={show}>
+        <Button icon={icons.qrCode} size={compact ? "md" : "lg"} onClick={show}>
           {t("qr")}
         </Button>
       )}

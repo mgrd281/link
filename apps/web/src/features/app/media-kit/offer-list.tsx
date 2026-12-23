@@ -1,7 +1,7 @@
 "use client";
 
 import { CURRENCIES, MEDIA_KIT_LIMITS, VAT_NOTES } from "@linkyo/blocks/rules";
-import { Coins, Plus, Receipt, Tag } from "lucide-react";
+import { icons, rateIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 
 import { price } from "@/features/media-kit/format";
@@ -46,12 +46,12 @@ export function OfferList({ onEdit }: { onEdit: (editing: OfferEditing) => void 
 
   return (
     <ListGroup title={t("sections.offer")} titleId={NAV_ANCHORS.kitOffer} footer={t("offer.footer")}>
-      {entries.length === 0 ? <li className="px-4 py-3 text-small font-regular text-fg-secondary">{t("offer.empty")}</li> : null}
+      {entries.length === 0 ? <li className="px-4 py-3 text-small text-fg-secondary">{t("offer.empty")}</li> : null}
       {entries.map((offer, index) => (
         <KitItemRow
           key={offer.id}
           data={`offer-${offer.id}`}
-          leading={<Tile icon={Tag} />}
+          leading={<Tile icon={icons.plan} />}
           title={<bdi dir="auto">{offer.title}</bdi>}
           subtitle={offer.detail === undefined ? undefined : <bdi dir="auto">{offer.detail}</bdi>}
           value={
@@ -71,18 +71,18 @@ export function OfferList({ onEdit }: { onEdit: (editing: OfferEditing) => void 
           onRemove={() => remove(offer, t("offer.removed", { name: isolated(offer.title) }))}
         />
       ))}
-      {entries.length < MEDIA_KIT_LIMITS.offers ? <ListRow icon={Plus} title={t("offer.add")} onClick={() => onEdit({ kind: "create" })} accessory="none" /> : null}
+      {entries.length < MEDIA_KIT_LIMITS.offers ? <ListRow icon={icons.add} title={t("offer.add")} onClick={() => onEdit({ kind: "create" })} accessory="none" /> : null}
       {priced ? (
         <>
           <PickerRow<Currency>
-            icon={Coins}
+            icon={rateIcon}
             label={t("offer.currency")}
             value={currency}
             options={CURRENCIES.map((code) => ({ value: code, label: currencyName(code, locale) }))}
             onValue={(next) => change({ currency: next })}
           />
           <PickerRow<VatNote>
-            icon={Receipt}
+            icon={icons.orders}
             label={t("offer.vat")}
             value={kit.vat ?? "plus"}
             options={VAT_NOTES.map((note) => ({ value: note, label: t(`offer.${VAT_WORDS[note]}`) }))}

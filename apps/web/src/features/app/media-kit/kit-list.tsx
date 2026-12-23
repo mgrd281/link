@@ -1,8 +1,7 @@
 "use client";
 
 import type { MediaKit } from "@linkyo/blocks";
-import { cn, IconButton, icons, Menu, toast } from "@linkyo/ui";
-import { ArrowDown, ArrowUp, Pencil, Trash2 } from "lucide-react";
+import { cn, downIcon, IconButton, icons, Menu, toast, upIcon } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useRef, type ReactNode } from "react";
 
@@ -94,7 +93,7 @@ export function KitItemRow({
       <span className={kitRow.leading}>{leading}</span>
       <span className="grid min-w-0 gap-0.5">
         <span className="text-body leading-snug text-pretty wrap-anywhere">{title}</span>
-        {subtitle ? <span className="line-clamp-2 text-small font-regular text-fg-secondary wrap-anywhere">{subtitle}</span> : null}
+        {subtitle ? <span className="line-clamp-2 text-small text-fg-secondary wrap-anywhere">{subtitle}</span> : null}
       </span>
       {value ? <span className={cn("text-small text-fg-secondary", kitRow.value)}>{value}</span> : null}
     </>
@@ -123,12 +122,12 @@ export function KitItemRow({
       <Menu
         trigger={<IconButton icon={icons.more} label={menuLabel} className="layer-raised" />}
         items={[
-          ...(onEdit ? [{ label: editLabel ?? t("edit"), icon: Pencil, onSelect: onEdit }] : []),
-          ...(first ? [] : [{ label: t("moveUp"), icon: ArrowUp, onSelect: () => onMove(-1) }]),
-          ...(last ? [] : [{ label: t("moveDown"), icon: ArrowDown, onSelect: () => onMove(1) }]),
+          ...(onEdit ? [{ label: editLabel ?? t("edit"), icon: icons.edit, onSelect: onEdit }] : []),
+          ...(first ? [] : [{ label: t("moveUp"), icon: upIcon, onSelect: () => onMove(-1) }]),
+          ...(last ? [] : [{ label: t("moveDown"), icon: downIcon, onSelect: () => onMove(1) }]),
           {
             label: removeLabel,
-            icon: Trash2,
+            icon: icons.delete,
             destructive: true,
             onSelect: () => {
               focusAfterRemoval(row.current);

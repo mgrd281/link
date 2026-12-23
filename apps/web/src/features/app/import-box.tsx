@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, Icon } from "@linkyo/ui";
-import { CircleAlert, CircleCheck, Import } from "lucide-react";
+import { Button, Card, Icon, icons, importIcon } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -55,10 +54,10 @@ export function ImportBox({ importer, onPasteOnly }: { importer: ReturnType<type
     if (state.kind === "error" && state.error === "paste") pasteOnly.current?.();
   }, [state]);
   return (
-    <section aria-labelledby={`${id}-title`} className="grid grid-cols-1 gap-3 rounded-xl bg-canvas-muted p-4">
+    <Card as="section" tone="muted" size="lg" aria-labelledby={`${id}-title`} className="grid grid-cols-1 gap-3 p-4">
       <div className="flex items-start gap-3">
         <span className="grid size-control-md shrink-0 place-items-center rounded-lg bg-primary text-primary-fg">
-          <Icon icon={Import} size="md" />
+          <Icon icon={importIcon} size="md" />
         </span>
         <div className="grid gap-1">
           <h2 id={`${id}-title`} className="text-body font-semibold">
@@ -98,18 +97,18 @@ export function ImportBox({ importer, onPasteOnly }: { importer: ReturnType<type
       <p id={`${id}-status`} role="status" className="text-small">
         {state.kind === "done" ? (
           <span className="flex items-start gap-2 text-success-strong">
-            <Icon icon={CircleCheck} size="sm" className="mt-0.5 shrink-0" />
+            <Icon icon={icons.success} size="sm" className="mt-0.5 shrink-0" />
             {t("done", { profiles: state.profiles, links: state.links })}
           </span>
         ) : state.kind === "error" ? (
           <span className="flex items-start gap-2 text-danger-strong">
-            <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
+            <Icon icon={icons.error} size="sm" className="mt-0.5 shrink-0" />
             {t(`errors.${state.error}`)}
           </span>
         ) : (
           <span className="text-fg-secondary">{t("hint")}</span>
         )}
       </p>
-    </section>
+    </Card>
   );
 }

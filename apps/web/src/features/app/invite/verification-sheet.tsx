@@ -1,8 +1,7 @@
 "use client";
 
 import { normalizeUrl } from "@linkyo/blocks";
-import { Button, Sheet, toast } from "@linkyo/ui";
-import { Plus } from "lucide-react";
+import { Button, icons, Sheet, toast } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
@@ -148,7 +147,7 @@ export function VerificationSheet({
           <Button
             variant="tinted"
             size="sm"
-            icon={Plus}
+            icon={icons.add}
             className="justify-self-start"
             onClick={() => {
               const next = links.length;

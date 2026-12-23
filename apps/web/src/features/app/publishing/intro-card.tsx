@@ -24,7 +24,7 @@ export function IntroCard({ onTurnOn, onDismiss, turning = false, busy = false }
           <h2 id={titleId} className="text-body font-semibold">
             {t("intro.title")}
           </h2>
-          <p className="text-small font-regular text-fg-secondary">{t("intro.body")}</p>
+          <p className="text-small text-fg-secondary">{t("intro.body")}</p>
         </div>
         {/* 32 px to look at; on touch screens a 48 px target (the kit's small button reaches only 36 px). */}
         <IconButton

@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, Icon } from "@linkyo/ui";
-import { ArrowRight, PenTool, Sparkles } from "lucide-react";
+import { Button, craftedIcon, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -45,16 +44,16 @@ export function ProposalCard() {
     <section aria-labelledby="proposal-title" data-proposal-card className="grid gap-4 rounded-lg border border-line-strong bg-surface p-4 lg:p-6">
       <div className="flex items-start gap-4">
         <span className="grid size-control-lg shrink-0 place-items-center rounded-md bg-tinted text-tinted-fg">
-          <Icon icon={proposal.aiAssisted ? Sparkles : PenTool} size="md" />
+          <Icon icon={proposal.aiAssisted ? icons.ai : craftedIcon} size="md" />
         </span>
         <div className="grid min-w-0 flex-1 gap-1">
           <h2 id="proposal-title" className="text-title">
             {t("title")}
           </h2>
-          <p className="text-small font-regular text-fg-secondary">{proposal.aiAssisted ? t("bodyAi") : t("bodyTeam")}</p>
+          <p className="text-small text-fg-secondary">{proposal.aiAssisted ? t("bodyAi") : t("bodyTeam")}</p>
         </div>
       </div>
-      <Button asChild variant="tinted" size="lg" className="w-full sm:w-auto sm:justify-self-start" trailing={<Icon icon={ArrowRight} size="md" />}>
+      <Button asChild variant="tinted" size="lg" className="w-full sm:w-auto sm:justify-self-start" trailing={<Icon icon={icons.forward} size="md" />}>
         <Link href={`/app/proposals/${proposal.id}`}>{t("cta")}</Link>
       </Button>
     </section>

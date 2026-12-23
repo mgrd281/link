@@ -3,8 +3,7 @@
 import { hasImage } from "@linkyo/blocks/rules";
 import { SEARCH_DESCRIPTION_MAX, SEARCH_TITLE_MAX, type Visibility } from "@linkyo/blocks";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { Avatar, Icon, icons } from "@linkyo/ui";
-import { CirclePause, Search } from "lucide-react";
+import { Avatar, Icon, icons, onHoldIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -201,9 +200,9 @@ export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages
             <span role="status">{paused ? t("pausedNote") : accountStore.demo ? t("demoNote") : manual ? t("liveNoteManual") : t("liveNote")}</span>
           }
         >
-          <SwitchRow icon={CirclePause} label={t("pause")} description={t("pauseHint")} checked={paused} onChecked={(next) => set({ paused: next })} />
+          <SwitchRow icon={onHoldIcon} label={t("pause")} description={t("pauseHint")} checked={paused} onChecked={(next) => set({ paused: next })} />
           <SwitchRow
-            icon={Search}
+            icon={icons.search}
             label={t("search")}
             description={paused ? t("searchPaused") : t("searchHint")}
             checked={visibility.search !== false}
@@ -331,7 +330,7 @@ export function VisibilityValue() {
   if (state === "public") return null;
   return state === "paused" ? (
     <span className="inline-flex items-center gap-1">
-      <Icon icon={CirclePause} size="sm" />
+      <Icon icon={onHoldIcon} size="sm" />
       {t("paused")}
     </span>
   ) : (

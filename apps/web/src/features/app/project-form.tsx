@@ -16,8 +16,7 @@ import {
   type CreatorKind,
   type ProjectStep,
 } from "@linkyo/blocks";
-import { Button, cn, Icon, IconButton, Select } from "@linkyo/ui";
-import { ArrowRight, ChevronLeft, ChevronRight, Crosshair, ImagePlus, Plus, RefreshCw, StarOff } from "lucide-react";
+import { addImageIcon, Button, Card, cn, focalPointIcon, Icon, IconButton, icons, noRatingIcon, Select } from "@linkyo/ui";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -365,7 +364,7 @@ export function ProjectForm({
         />
         {/* The picture the cards show: the cover, else the first picture. */}
         {coverImage(block) ? (
-          <Button type="button" variant="ghost" icon={Crosshair} data-group="focus" className="justify-self-start" onClick={() => open("focus")}>
+          <Button type="button" variant="ghost" icon={focalPointIcon} data-group="focus" className="justify-self-start" onClick={() => open("focus")}>
             {t("focus.open")}
           </Button>
         ) : null}
@@ -378,7 +377,7 @@ export function ProjectForm({
           onClick={() => takeStep(step)}
           className="flex min-h-touch-target items-center gap-2 justify-self-start rounded-xs text-start text-small font-semibold text-fg transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring"
         >
-          <Icon icon={ArrowRight} size="sm" className="shrink-0" />
+          <Icon icon={icons.forward} size="sm" className="shrink-0" />
           {t(`next.${step}`)}
         </button>
       ) : null}
@@ -394,7 +393,7 @@ export function ProjectForm({
               onClick={() => open(group.key)}
               className="inline-flex min-h-touch-target items-center gap-2 rounded-full border border-line-strong px-4 text-small font-medium transition-colors duration-micro hover:border-line-input hover:bg-hover focus-visible:focus-ring"
             >
-              <Icon icon={Plus} size="sm" />
+              <Icon icon={icons.add} size="sm" />
               {t(`groups.${group.key}`)}
             </button>
           ))}
@@ -412,7 +411,7 @@ function GroupRows({ rows, onOpen, ltr = false }: { rows: { key: GroupKey; summa
   const t = useTranslations("app.portfolio");
   if (rows.length === 0) return null;
   return (
-    <ul className="grid grid-cols-1 overflow-hidden rounded-lg border border-line bg-surface">
+    <Card as="ul" size="none" className="grid grid-cols-1 overflow-hidden">
       {rows.map((group, index) => (
         <li key={group.key} className={cn(index > 0 && "border-t border-line")}>
           <button
@@ -429,11 +428,11 @@ function GroupRows({ rows, onOpen, ltr = false }: { rows: { key: GroupKey; summa
                 </span>
               ) : null}
             </span>
-            <Icon icon={ChevronRight} size="md" className="shrink-0 text-fg-tertiary" />
+            <Icon icon={icons.next} size="md" className="shrink-0 text-fg-tertiary" />
           </button>
         </li>
       ))}
-    </ul>
+    </Card>
   );
 }
 
@@ -473,7 +472,7 @@ function PanelView({ title, back, onBack, children }: { title: string; back: str
   return (
     <div data-panel className="grid grid-cols-1 gap-5">
       <div className="flex items-center gap-2">
-        <IconButton icon={ChevronLeft} label={back} variant="tinted" className="shrink-0 rounded-full" onClick={onBack} />
+        <IconButton icon={icons.previous} label={back} variant="tinted" className="shrink-0 rounded-full" onClick={onBack} />
         <h3 ref={heading} tabIndex={-1} className="min-w-0 flex-1 text-h3 outline-none">
           {title}
         </h3>
@@ -487,7 +486,7 @@ function ResultFields({ block, set, err }: { block: Project; set: (patch: Partia
   const t = useTranslations("app.portfolio");
   return (
     <>
-      <p className="text-small font-regular text-fg-secondary">{t("figuresHint")}</p>
+      <p className="text-small text-fg-secondary">{t("figuresHint")}</p>
       <Repeater<Figure>
         items={block.results ?? []}
         onItems={(results) => set({ results: results.length > 0 ? results : undefined })}
@@ -646,15 +645,15 @@ function PictureFields({ block, onChange, real, batch, onDescribe }: { block: Pr
   const countId = useId();
   return (
     <>
-      <p className="text-small font-regular text-fg-secondary">{t("rights")}</p>
-      {real ? null : <p className="text-small font-regular text-fg-secondary">{t("demoPictures")}</p>}
+      <p className="text-small text-fg-secondary">{t("rights")}</p>
+      {real ? null : <p className="text-small text-fg-secondary">{t("demoPictures")}</p>}
       <div className="flex flex-wrap items-center gap-3">
         {/* Full: the button stays where focus may be (the batch that filled the project started from it), and the
             count ("6 von 6 Bildern") says why it does nothing. */}
         <Button
           type="button"
           variant="tinted"
-          icon={ImagePlus}
+          icon={addImageIcon}
           loading={batch.progress !== null}
           aria-disabled={full || undefined}
           aria-describedby={full ? countId : undefined}
@@ -667,7 +666,7 @@ function PictureFields({ block, onChange, real, batch, onDescribe }: { block: Pr
         </span>
       </div>
       {/* Says why Save waits; not read out after every picture. */}
-      {batch.progress ? <p className="text-small font-regular text-fg-secondary">{tFields("photosProgress", batch.progress)}</p> : null}
+      {batch.progress ? <p className="text-small text-fg-secondary">{tFields("photosProgress", batch.progress)}</p> : null}
       {/* Some failed: how many (the others are in). None could be prepared: why, as for a single picture. */}
       {problem ? (
         <p role="alert" className="text-small text-danger-strong">
@@ -945,7 +944,7 @@ function CodeFields({ block, onChange, err }: { block: Project; onChange: (block
           </p>
           <p dir="ltr" className="text-small text-fg-secondary [[dir=rtl]_&]:text-end">{[source.stars !== undefined ? `★ ${String(source.stars)}` : null, source.language, source.license].filter(Boolean).join(" · ")}</p>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" icon={RefreshCw} loading={refreshing} onClick={() => void refresh()}>
+            <Button type="button" size="sm" icon={icons.refresh} loading={refreshing} onClick={() => void refresh()}>
               {t("repoRefresh")}
             </Button>
             {source.stars !== undefined ? (
@@ -953,7 +952,7 @@ function CodeFields({ block, onChange, err }: { block: Project; onChange: (block
                 type="button"
                 size="sm"
                 variant="ghost"
-                icon={StarOff}
+                icon={noRatingIcon}
                 onClick={() => {
                   const { stars: _stars, ...rest } = source;
                   onChange({ ...block, source: rest });

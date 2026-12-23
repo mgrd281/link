@@ -156,7 +156,7 @@ export function FeedSearch({ provider, sample, lookup, connect, initial = "", se
       </div>
       {problem ? (
         <div role="alert" className="grid gap-2">
-          <p className="flex items-start gap-2 text-small font-regular text-fg">
+          <p className="flex items-start gap-2 text-small text-fg">
             <Icon icon={icons.warning} size="sm" className="mt-0.5 shrink-0" />
             <span>{feedText(t, problem.key, values(problem))}</span>
           </p>
@@ -167,10 +167,10 @@ export function FeedSearch({ provider, sample, lookup, connect, initial = "", se
           ) : null}
         </div>
       ) : null}
-      <p role="status" className={found ? "text-small font-regular text-fg-secondary" : "sr-only"}>
+      <p role="status" className={found ? "text-small text-fg-secondary" : "sr-only"}>
         {found ? t("resultsCount", { count: artists.length }) : null}
       </p>
-      {found && artists.length === 0 ? <p className="text-small font-regular text-fg-secondary">{t("noResults")}</p> : null}
+      {found && artists.length === 0 ? <p className="text-small text-fg-secondary">{t("noResults")}</p> : null}
       {artists.length > 0 ? (
         // Safari (VoiceOver) drops the list semantics of a <ul> without bullets unless the role is set.
         // eslint-disable-next-line jsx-a11y/no-redundant-roles -- see above
@@ -192,7 +192,7 @@ export function FeedSearch({ provider, sample, lookup, connect, initial = "", se
                   ) : null}
                 </span>
                 {artist.genre || upcoming ? (
-                  <span className="text-small font-regular text-fg-secondary">
+                  <span className="text-small text-fg-secondary">
                     {artist.genre ? <bdi dir="auto">{artist.genre}</bdi> : null}
                     {artist.genre && upcoming ? " · " : null}
                     {upcoming}
@@ -221,7 +221,7 @@ export function FeedSearch({ provider, sample, lookup, connect, initial = "", se
                   </Button>
                 </span>
                 {refused ? (
-                  <p role="alert" className="flex items-start gap-2 text-small font-regular text-fg">
+                  <p role="alert" className="flex items-start gap-2 text-small text-fg">
                     <Icon icon={icons.warning} size="sm" className="mt-0.5 shrink-0" />
                     <span>{feedText(t, refused.key, values(refused))}</span>
                   </p>
@@ -232,7 +232,7 @@ export function FeedSearch({ provider, sample, lookup, connect, initial = "", se
         </ul>
       ) : null}
       {sample ? (
-        <p className="text-small font-regular text-fg-secondary">
+        <p className="text-small text-fg-secondary">
           {feedText(t, "sampleNote", { provider, names: sampleNames(SAMPLE_ARTISTS.map((artist) => artist.name), locale) })}
         </p>
       ) : null}

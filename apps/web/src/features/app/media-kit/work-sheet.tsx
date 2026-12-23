@@ -2,7 +2,7 @@
 
 import type { MediaKitWork } from "@linkyo/blocks";
 import { MEDIA_KIT_LIMITS } from "@linkyo/blocks/rules";
-import { cn } from "@linkyo/ui";
+import { Card, cn } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -41,14 +41,14 @@ export function WorkSheet({ onDone }: { onDone: () => void }) {
   return (
     <KitSheet title={t("choose")} description={t("hint")} form="work" dirty={dirty} errorCount={0} onSave={onSave} onDone={onDone}>
       {choices.length === 0 ? (
-        <p className="text-small font-regular text-fg-secondary">{t("none")}</p>
+        <p className="text-small text-fg-secondary">{t("none")}</p>
       ) : (
         <div className="grid gap-3">
           <p aria-live="polite" className="text-small font-semibold text-fg-secondary tabular-nums">
             {t("chosen", { count: chosen.length })}
           </p>
-          {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it */}
-          <ul role="list" className="grid overflow-hidden rounded-lg border border-line bg-surface">
+          {/* role="list": Safari (VoiceOver) drops the list semantics without it */}
+          <Card as="ul" size="none" role="list" className="grid overflow-hidden">
             {choices.map(({ ref, item }) => {
               const key = workRefKey(ref);
               const position = chosen.findIndex((candidate) => workRefKey(candidate) === key);
@@ -69,7 +69,7 @@ export function WorkSheet({ onDone }: { onDone: () => void }) {
                       <span className="truncate text-body leading-snug">
                         <bdi dir="auto">{item.title}</bdi>
                       </span>
-                      <span className="truncate text-small font-regular text-fg-secondary">{place(item)}</span>
+                      <span className="truncate text-small text-fg-secondary">{place(item)}</span>
                     </span>
                     {/* The box: empty (framed at 3:1, as the review's checkboxes), or the tile's place in the kit. It is drawn
                         for the eye; the checkbox carries the state, and the line after it the place, for assistive tech. */}
@@ -88,7 +88,7 @@ export function WorkSheet({ onDone }: { onDone: () => void }) {
                 </li>
               );
             })}
-          </ul>
+          </Card>
         </div>
       )}
     </KitSheet>

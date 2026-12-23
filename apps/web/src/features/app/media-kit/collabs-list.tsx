@@ -2,8 +2,7 @@
 
 import type { MediaKitCollab } from "@linkyo/blocks";
 import { MEDIA_KIT_LIMITS } from "@linkyo/blocks/rules";
-import { toast } from "@linkyo/ui";
-import { Import, Plus } from "lucide-react";
+import { icons, importIcon, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 
 import { ListGroup, ListRow } from "../list";
@@ -69,7 +68,7 @@ export function CollabsList({ onEdit }: { onEdit: (editing: CollabEditing) => vo
 
   return (
     <ListGroup title={t("sections.collabs")} titleId={NAV_ANCHORS.kitCollabs} footer={t("collabs.footer")}>
-      {entries.length === 0 ? <li className="px-4 py-3 text-small font-regular text-fg-secondary">{t("collabs.empty")}</li> : null}
+      {entries.length === 0 ? <li className="px-4 py-3 text-small text-fg-secondary">{t("collabs.empty")}</li> : null}
       {entries.map((collab, index) => (
         <KitItemRow
           key={collab.id}
@@ -86,8 +85,8 @@ export function CollabsList({ onEdit }: { onEdit: (editing: CollabEditing) => vo
           onRemove={() => remove(collab, t("collabs.removed", { name: isolated(collab.brand) }))}
         />
       ))}
-      {room ? <ListRow icon={Plus} title={t("collabs.add")} onClick={() => onEdit({ kind: "create" })} accessory="none" /> : null}
-      {room ? <ListRow icon={Import} title={t("collabs.take")} onClick={take} accessory="none" /> : null}
+      {room ? <ListRow icon={icons.add} title={t("collabs.add")} onClick={() => onEdit({ kind: "create" })} accessory="none" /> : null}
+      {room ? <ListRow icon={importIcon} title={t("collabs.take")} onClick={take} accessory="none" /> : null}
     </ListGroup>
   );
 }
