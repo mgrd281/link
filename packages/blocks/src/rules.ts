@@ -29,6 +29,8 @@ export const RESERVED_USERNAMES = new Set([
   "portfolios", "sicherheit", "ueber-uns",
   // Bookings (ADR 0110 §1): the manage page is /<locale>/termin, so nobody may own a look-alike such as linkyo/termin.
   "appointments", "booking", "bookings", "termin", "termine",
+  // The price page's German word (D3); "pricing" is in the first group.
+  "preise",
 ]);
 
 /**

@@ -13,13 +13,14 @@ import type { AuthError, CodeRequest } from "../types";
 import { AuthHeading } from "./auth-shell";
 import { CodeStep } from "./code-step";
 import { FormError } from "./fields";
-import { useLeaveWhenSignedIn, useSearchParam } from "./shared";
+import { safeNext, useLeaveWhenSignedIn, useSearchParam } from "./shared";
 
 const locales = ["de", "en", "ar"] as const;
 
 /**
- * Sign in without a password: the email, then the 6-digit code we send to it. With real accounts an
- * account that has a password (the team) can use it instead.
+ * Sign in without a password: the email, then the 6-digit code we send to it. Only the team has passwords, so only the
+ * way to the team area offers one (`/login?next=/admin…`, where the team gate sends people; real accounts only): on the
+ * public page it promised creators a password they do not have (D3.5).
  */
 export function LoginForm() {
   const t = useTranslations("auth");
@@ -32,6 +33,7 @@ export function LoginForm() {
   const [withPassword, setWithPassword] = useState(false);
   const [password, setPassword] = useState("");
   const leaving = useLeaveWhenSignedIn();
+  const team = safeNext(useSearchParam("next"))?.startsWith("/admin") === true;
   // Back from an email link that no longer works (expired or used), whose account is suspended, or
   // whose sign-in could not finish (the account could not be read: /api/auth/confirm): say so, in the
   // words the code sign-in uses, until the next try.
@@ -40,6 +42,8 @@ export function LoginForm() {
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // The button only looks busy (`Button loading`): a second Enter in the field would ask for a second code.
+    if (busy) return;
     if (!z.email().safeParse(email.trim()).success) {
       // An empty field says what is missing; only a typed address that is not one "looks incomplete".
       setError(email.trim() === "" ? "required" : "invalidEmail");
@@ -155,7 +159,7 @@ export function LoginForm() {
         <Button type="submit" variant="primary" size="cta" block loading={busy || leaving}>
           {withPassword ? t("login.passwordSubmit") : t("login.submit")}
         </Button>
-        {supabaseEnabled && (
+        {supabaseEnabled && team && (
           <button
             type="button"
             onClick={() => {

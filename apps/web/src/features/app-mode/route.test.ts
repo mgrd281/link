@@ -43,7 +43,7 @@ describe("navigate(path)", () => {
 
   it("refuses every page outside the dashboard: the app loads those itself, so its navigation policy sees them", () => {
     // pushState never asks WKNavigationDelegate: a page reached this way would pass the app's policy by.
-    for (const path of ["/de", "/", "/en/hilfe#statistik", "/de/checkout/pro", "/checkout/pro", "/de/service", "/de/kuendigen", "/de/datenschutz", "/de/admin", "/de/application", "/de/app/../checkout/pro", "/de/app/%2e%2e/checkout/pro"]) {
+    for (const path of ["/de", "/", "/en/help#statistik", "/de/checkout/pro", "/checkout/pro", "/de/service", "/de/kuendigen", "/de/datenschutz", "/de/admin", "/de/application", "/de/app/../checkout/pro", "/de/app/%2e%2e/checkout/pro"]) {
       expect(navigationTarget(path, ORIGIN), path).toBeNull();
     }
   });

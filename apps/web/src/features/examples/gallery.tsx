@@ -656,7 +656,7 @@ export function ExampleGallery({ items, intro, wall, bookable }: { items: Galler
             {more > 0 ? (
               // One wide, quiet button, as in an app (full width on phones), with the count beneath it.
               <div className="grid justify-items-center gap-3 pt-6">
-                <Button variant="tinted" size="xl" onClick={showMore} className="group w-full rounded-full font-semibold sm:w-auto sm:min-w-(--container-sidebar)">
+                <Button variant="tinted" size="xl" onClick={showMore} className="group w-full min-w-0 rounded-full px-4 text-center font-semibold whitespace-normal sm:w-auto sm:min-w-(--container-sidebar) sm:px-6">
                   {t("more", { count: more })}
                   <Icon icon={icons.expand} size="md" className="transition-transform duration-micro group-hover:translate-y-0.5 motion-reduce:transition-none" />
                 </Button>

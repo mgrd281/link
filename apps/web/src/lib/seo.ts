@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 
+import { sitePath } from "@/i18n/pathnames";
 import { routing } from "@/i18n/routing";
 
 /**
@@ -11,10 +12,11 @@ export const NOINDEX = { index: false, follow: false } as const;
 
 /**
  * The same page in each language, for search engines (hreflang) and the canonical address of this
- * one. German is the default ("x-default").
+ * one. German is the default ("x-default"). `path` is the page's name in the code (its folder); each language's
+ * address is its own word (i18n/pathnames.ts).
  */
 export function localeAlternates(path: string, locale: string) {
-  const at = (code: string) => `/${code}${path}`;
+  const at = (code: string) => `/${code}${sitePath(code, path)}`;
   return {
     canonical: at(locale),
     languages: { ...Object.fromEntries(routing.locales.map((code) => [code, at(code)])), "x-default": at(routing.defaultLocale) },
@@ -25,7 +27,13 @@ export function localeAlternates(path: string, locale: string) {
  * The public pages, each in every language: the sitemap lists them (app/sitemap.ts), e2e/routes.ts
  * checks them, and each has a description of its own (`PAGE_DESCRIPTIONS`).
  */
-export const PUBLIC_PATHS = ["", "/templates", "/portfolio", "/funktionen", "/hilfe", "/kontakt", "/ueber-uns", "/changelog", "/sicherheit", "/signup"] as const;
+export const PUBLIC_PATHS = ["", "/templates", "/portfolio", "/funktionen", "/preise", "/hilfe", "/kontakt", "/ueber-uns", "/changelog", "/sicherheit", "/signup"] as const;
+
+/**
+ * Public pages search engines leave out for now: open to every visitor and linked, but `noindex` and not in the sitemap.
+ * /sicherheit shows the lawyer's review markers until its promises are approved (O.2); take it out of this list then.
+ */
+export const UNDER_REVIEW: readonly PublicPath[] = ["/sicherheit"];
 
 /** Public only where contracts can be made (payments on): the page service. */
 export const PAID_PATHS = ["/service"] as const;
@@ -48,6 +56,7 @@ export const PAGE_DESCRIPTIONS: Record<PublicPath, string> = {
   "/templates": "examples.meta.description",
   "/portfolio": "portfolioLanding.meta.description",
   "/funktionen": "sitePages.features.meta.description",
+  "/preise": "sitePages.pricing.meta.description",
   "/hilfe": "sitePages.help.meta.description",
   "/kontakt": "sitePages.contact.meta.description",
   "/ueber-uns": "sitePages.about.meta.description",
@@ -75,12 +84,12 @@ export function pageDescription(path: PublicPath, { statistics }: { statistics: 
 }
 
 /**
- * The sitemap: every public page in German, English and Arabic, each entry naming its language
+ * The sitemap: every public page but those under review, in German, English and Arabic, each entry naming its language
  * versions (and German as the default for other languages).
  */
 export function sitemapEntries({ base, payments }: { base: URL; payments: boolean }): MetadataRoute.Sitemap {
-  const url = (locale: string, path: string) => new URL(`/${locale}${path}`, base).toString();
-  return publicPaths({ payments }).flatMap((path) =>
+  const url = (locale: string, path: string) => new URL(`/${locale}${sitePath(locale, path)}`, base).toString();
+  return publicPaths({ payments }).filter((path) => !UNDER_REVIEW.includes(path)).flatMap((path) =>
     routing.locales.map((locale) => ({
       url: url(locale, path),
       changeFrequency: "weekly" as const,

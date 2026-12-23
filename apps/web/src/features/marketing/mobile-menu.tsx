@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
 
 import { LocaleSwitch } from "@/components/locale-switch";
+import { ThemeSwitch } from "@/components/theme-switch";
 import { Link } from "@/i18n/navigation";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
@@ -128,7 +129,7 @@ export function HeaderAuth({ login, signup }: { login: NavItem; signup: NavItem 
  *
  * - On top, where the header is: the logo and the close button, in the menu button's place.
  * - The places on the site, each with its icon and one line that says what is there.
- * - The language, written out.
+ * - The language, written out, and light, dark or Automatic (icons: three words do not fit 320 px).
  * - At the bottom, in reach of the thumb: the one action, sign-up. Logging in is the quiet line
  *   under it, for people who already have an account. Someone signed in gets "edit my page" there
  *   instead, and the dashboard as the quiet line.
@@ -147,7 +148,7 @@ export function MobileMenu({
   home: string;
   cta: NavItem;
   login: NavItem;
-  labels: { menu: string; close: string; language: string; haveAccount: string };
+  labels: { menu: string; close: string; language: string; theme: string; haveAccount: string };
 }) {
   const t = useTranslations("marketing.nav");
   const locale = useLocale();
@@ -224,7 +225,15 @@ export function MobileMenu({
             <LocaleSwitch variant="full" />
           </div>
 
-          <div style={{ "--i": items.length + 1 } as CSSProperties} className="mk-menu-row mk-safe-bottom mt-auto grid gap-4 pt-10">
+          <div style={{ "--i": items.length + 1 } as CSSProperties} className="mk-menu-row mt-6 grid gap-3">
+            {/* The group itself carries this name for screen readers. */}
+            <p aria-hidden className="text-caption font-semibold text-fg-secondary">
+              {labels.theme}
+            </p>
+            <ThemeSwitch size="md" className="w-full [&>button]:flex-1" />
+          </div>
+
+          <div style={{ "--i": items.length + 2 } as CSSProperties} className="mk-menu-row mk-safe-bottom mt-auto grid gap-4 pt-10">
             {account ? (
               <>
                 <p className="flex min-w-0 items-center gap-3 text-small text-fg-secondary">

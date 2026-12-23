@@ -16,6 +16,7 @@ import { CountUp } from "./count-up";
 import { Playground, TryEyebrow, type LookOption } from "./playground";
 import type { SiteState } from "./pricing";
 import { Picture } from "./picture";
+import { container } from "./section";
 import { SectionHeader } from "./section-header";
 import { StoryPicture, type StoryArt } from "./story-picture";
 import { CARD_VARS, FACE_VARS, pickVars } from "./theme-vars";
@@ -304,17 +305,13 @@ export function TryIt() {
     };
   });
   return (
-    <section id="try" aria-labelledby="try-title" className="mx-auto w-full max-w-content scroll-mt-16 px-5 py-12 md:px-10 md:py-24">
+    <section id="try" aria-labelledby="try-title" className={cn(container(true), "scroll-mt-16 py-12 md:py-24")}>
       <SectionHeader
         id="try-title"
         center
         above={<TryEyebrow ai={aiTab}>{aiTab ? t("try.ai.eyebrow") : t("try.eyebrow")}</TryEyebrow>}
-        title={
-          <>
-            <span className="block">{t("try.title1")}</span>
-            <span className="block text-link">{t("try.title2")}</span>
-          </>
-        }
+        title={t("try.title1")}
+        accent={t("try.title2")}
         lead={aiTab ? t("try.ai.lead") : t("try.lead")}
       />
       {head ? (
@@ -338,17 +335,8 @@ export function Features({ state }: { state: SiteState }) {
   const swatches = READABLE.map((accent) => resolveCreatorTheme({ accent, mode: "vivid" }).cssVars);
   const points = t.raw("analytics.points") as string[];
   return (
-    <section id="features" aria-labelledby="features-title" className="mx-auto w-full max-w-content scroll-mt-16 px-5 py-12 md:px-10 md:py-24">
-      <SectionHeader
-        id="features-title"
-        center
-        title={
-          <>
-            <span className="block text-fg-tertiary">{t("more.title1")}</span>
-            <span className="block">{t("more.title2")}</span>
-          </>
-        }
-      />
+    <section id="features" aria-labelledby="features-title" className={cn(container(true), "scroll-mt-16 py-12 md:py-24")}>
+      <SectionHeader id="features-title" center title={t("more.title1")} accent={t("more.title2")} />
       {/* Wide and narrow, then narrow and wide: a bento of two rows on wide screens. */}
       <div className="mt-10 grid grid-cols-1 gap-4 md:mt-12 md:grid-cols-2 lg:grid-cols-3">
         <Tile wide title={t("features.share.title")} body={t("features.share.body")}>

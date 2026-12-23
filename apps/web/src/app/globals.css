@@ -117,6 +117,13 @@
     }
   }
 
+  /* The contact form (ADR 0131) puts the focus on the first field that is not right: that field, with its label, stops
+     clear of the website's sticky header (h-16), never under it (WCAG 2.4.11). The browser moves a field that is
+     partly in view only as far as the window's edge. */
+  html:has([data-contact-form], [data-contact-done]) {
+    scroll-padding-block-start: calc(var(--spacing-16) + var(--spacing-10));
+  }
+
   /* A creator page (ADR 0094, audit item 35): a control reached by Tab or a screen reader stops clear of the
      compact bar at the top (56 px and its hairline) and, while it is up, of the privacy bar at the foot (one
      control row), never under either (WCAG 2.4.11), at every width. The top only for a page in the window

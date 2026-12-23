@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, expect, test, type Page } from "@playwright/test";
 
+import { sitePath } from "../src/i18n/pathnames";
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
@@ -188,7 +189,7 @@ async function expectAppScreen(page: Page, locale: Locale, where: string) {
  * router's links never ask the app's navigation policy, so a link to the website would carry the web
  * view on to the homepage and its prices.
  */
-const APP_PAGES = /^\/(?:de|en|ar)\/(?:app(?:\/.*)?|hilfe|kontakt|melden|impressum|datenschutz|sicherheit|login|signup)$/;
+const APP_PAGES = /^\/(?:de|en|ar)\/(?:app(?:\/.*)?|hilfe|help|kontakt|contact|melden|impressum|datenschutz|sicherheit|security|login|signup)$/;
 const PURCHASE_PATH = /^\/(?:de|en|ar)\/(?:checkout|service|kuendigen|widerruf|admin)(?:\/|$)|\/app\/orders\//;
 
 /**
@@ -338,7 +339,7 @@ test.describe("in the app, on a phone", () => {
 
       // Help and the legal pages the dashboard opens: without the website's header and footer.
       for (const address of ["/hilfe", "/impressum", "/datenschutz"]) {
-        await page.goto(`/${locale}${address}`);
+        await page.goto(`/${locale}${sitePath(locale, address)}`);
         await expect(page.locator("h1").first()).toBeVisible();
         await expect(page.locator("header[data-app-hide]").first(), address).toBeHidden();
         await expect(page.locator("footer[data-app-hide]").first(), address).toBeHidden();
@@ -354,7 +355,7 @@ test.describe("in the app, on a phone", () => {
     test(`${locale}: every link from help, contact, the legal and sign-in pages stays on the app's pages, two levels deep, with no price`, async ({ page, baseURL }) => {
       test.setTimeout(240_000);
       const origin = new URL(baseURL ?? page.url()).origin;
-      const starts = ["/hilfe", "/kontakt", "/impressum", "/datenschutz", "/sicherheit", "/login", "/signup"].map((address) => `/${locale}${address}`);
+      const starts = ["/hilfe", "/kontakt", "/impressum", "/datenschutz", "/sicherheit", "/login", "/signup"].map((address) => `/${locale}${sitePath(locale, address)}`);
       const { problems, seen, checked } = await walk(page, origin, starts);
       expect(problems).toEqual([]);
       // It looked at something: every start page, and the links between them (help → contact → Impressum …).

@@ -1,7 +1,8 @@
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 
-import { billingQuestions, faqQuestions, freeTrustBody, pricingPlans, pricingValues, type MessageRef, type SiteState } from "@/features/marketing/pricing";
+import { billingQuestions, faqQuestions, pricingPlans, pricingValues, type MessageRef, type SiteState } from "@/features/marketing/pricing";
+import { promiseBody } from "@/features/marketing/promises";
 import { REVISIONS, VAT_MODE } from "@/features/payments/prices";
 
 import ar from "./ar.json";
@@ -20,7 +21,7 @@ const LOCALES = ["de", "en", "ar"] as const satisfies readonly Locale[];
 
 /** "Being built" in each language: never next to a feature that is live. */
 const IN_THE_WORKS = /in Arbeit|in the works|قيد التطوير/i;
-/** The live feature that used to carry it: the cookie-free statistics ("Analytics ohne Cookies"). */
+/** The live feature that used to carry it: the cookie-free statistics ("Statistik"). */
 const STATISTICS = { de: /Analytics|Statistik/, en: /analytics|stats/i, ar: /إحصاء/ } as const;
 
 /** The translator without its key types: the keys are built by the model. */
@@ -56,8 +57,8 @@ const FREE_ORDER = ["templates", "links", "media", "tourDates", "publishing", "s
 function sentences(locale: Locale, state: SiteState): string[] {
   const text = plain(locale);
   const lines = pricingPlans(state).flatMap((plan) => plan.lines.map((line) => text({ key: line.key, values: pricingValues(locale) })));
-  const questions = [...faqQuestions(state, FILES[locale].marketing.faq.items.length), ...billingQuestions(state, locale)].flatMap(({ q, a }) => [text(q), text(a)]);
-  return [...lines, ...questions, text(freeTrustBody(state))];
+  const questions = [...faqQuestions(state, locale), ...billingQuestions(state, locale)].flatMap(({ q, a }) => [text(q), text(a)]);
+  return [...lines, ...questions, text(promiseBody("free", state))];
 }
 
 describe("the pricing comparison", () => {
@@ -123,8 +124,7 @@ describe("pricing messages", () => {
   for (const locale of LOCALES) {
     it(`${locale}: no "in the works" beside the statistics where pages are counted`, () => {
       for (const state of STATES.filter((entry) => entry.statistics)) {
-        // The iOS app's answer is about the app, which is still being built (its widget shows the stats).
-        const about = sentences(locale, state).filter((sentence) => STATISTICS[locale].test(sentence) && !sentence.includes("iOS"));
+        const about = sentences(locale, state).filter((sentence) => STATISTICS[locale].test(sentence));
         expect(about.length, "the statistics are named").toBeGreaterThan(0);
         expect(
           about.filter((sentence) => IN_THE_WORKS.test(sentence)),
@@ -166,12 +166,6 @@ describe("pricing messages", () => {
       expect(plain(locale)({ key: "pricing.free.lines.tourDates", values: pricingValues(locale) })).toContain("Ticketmaster");
     });
   }
-
-  it("the FAQ still says honestly that the iOS app is in the works", () => {
-    expect(de.marketing.faq.items.at(-1)?.a).toMatch(/iOS-App ist in Arbeit/);
-    expect(en.marketing.faq.items.at(-1)?.a).toMatch(/iOS app is in the works/);
-    expect(ar.marketing.faq.items.at(-1)?.a).toMatch(/iOS/);
-  });
 
   /** Words that say VAT is included, in each language. */
   const VAT_WORDS = { de: /Mehrwertsteuer/, en: /VAT/, ar: /ضريبة/ } as const;

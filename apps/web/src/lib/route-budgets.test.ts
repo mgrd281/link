@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -22,6 +23,9 @@ import {
   readIsland,
   readPageScripts,
   readRoutes,
+  readSiteHtml,
+  SITE_HTML,
+  siteHtmlResults,
   STEP_ISLANDS,
 } from "../../scripts/check-route-budgets.mjs";
 
@@ -135,6 +139,36 @@ describe("check-route-budgets: the Laufbahn page's scripts", () => {
 
   it("is null for a page that was not prerendered", () => {
     expect(readPageScripts(app, "server/app/de/p/nobody.html")).toBeNull();
+  });
+});
+
+/** The website's prerendered HTML (programme phase D3): the home page and the page of the prices, 60 KB gzip each. */
+describe("check-route-budgets: the website's HTML", () => {
+  const app = mkdtempSync(path.join(tmpdir(), "linkyo-html-budget-"));
+  mkdirSync(path.join(app, ".next", "server", "app", "de"), { recursive: true });
+  const write = (html: string, body: string) => writeFileSync(path.join(app, ".next", html), body, "utf8");
+  afterAll(() => rmSync(app, { recursive: true, force: true }));
+
+  it("budgets /de and /de/preise at 60 KB each", () => {
+    expect(SITE_HTML).toEqual([
+      { route: "/de", html: "server/app/de.html" },
+      { route: "/de/preise", html: "server/app/de/preise.html" },
+    ]);
+    expect(BUDGETS.siteHtml).toBe(60_000);
+  });
+
+  it("fails a page over its budget and one that was not prerendered, each by its name", () => {
+    write("server/app/de.html", "<html></html>");
+    expect(siteHtmlResults(readSiteHtml(app)).map(({ name, ok, detail }) => ({ name, ok, detail }))).toEqual([
+      { name: "HTML /de", ok: true, detail: undefined },
+      { name: "HTML /de/preise", ok: false, detail: "server/app/de/preise.html missing (not prerendered?)" },
+    ]);
+    // Bytes gzip cannot shorten: over 60,000 B whatever it does.
+    write("server/app/de/preise.html", randomBytes(61_000).toString("latin1"));
+    const [home, prices] = siteHtmlResults(readSiteHtml(app));
+    expect(home?.ok).toBe(true);
+    expect(prices).toMatchObject({ name: "HTML /de/preise", budget: 60_000, ok: false });
+    expect(prices?.value).toBeGreaterThan(60_000);
   });
 });
 

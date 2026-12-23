@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
 /**
- * The example strip's scroller (sections.tsx, `Templates`). From `md` the row inside slides with the page and the
+ * The example strip's scroller (strip.tsx, `Templates`). From `md` the row inside slides with the page and the
  * scroller hides its overflow; keyboard focus inside lets it scroll (globals.css `mk-drift`, programme D1.7). The
  * browser's own scroll to a focused card is not enough: it runs while the row still slides (the slide and the mask stop
  * only once `:focus-visible` matches), so a card could land half outside the scroller (WCAG 2.4.11; live check of

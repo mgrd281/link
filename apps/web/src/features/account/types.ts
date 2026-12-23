@@ -175,6 +175,9 @@ export type Result =
 
 export type UsernameStatus = "ok" | Extract<AuthError, "invalidUsername" | "reservedUsername" | "usernameTaken">;
 
+/** What is known about an address: an answer, or "unknown" where nobody could say (no connection, past the limit; ADR 0130). */
+export type KnownUsername = UsernameStatus | "unknown";
+
 /** A new account's page: the address they chose and how it starts. */
 export interface SignUpInput {
   username: string;
@@ -221,7 +224,8 @@ export interface AccountStore {
   /** Real accounts confirm the new address by email first (`pending: "confirmEmail"`). */
   changeEmail(email: string): Promise<Result>;
   changeUsername(username: string): Promise<Result>;
-  usernameStatus(username: string): Promise<UsernameStatus>;
+  /** Whether an address is free, as far as can be known now; the server decides when it is taken into use. */
+  usernameStatus(username: string): Promise<KnownUsername>;
 
   /** Applies at once; real accounts save in the background (see `syncState`). */
   updateSite(update: (site: Site) => Site): Result;

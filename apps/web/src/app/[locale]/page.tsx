@@ -6,7 +6,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { SITE_COUNTS } from "@/features/examples/looks";
 import { MarketingHome } from "@/features/marketing/home";
 import { plainTags } from "@/features/marketing/pages/text";
-import { billingQuestions, faqQuestions, type MessageRef, type SiteState } from "@/features/marketing/pricing";
+import { faqQuestions, type MessageRef, type SiteState } from "@/features/marketing/pricing";
 import { siteState } from "@/features/marketing/site-state";
 import { homeStructuredData } from "@/features/marketing/structured-data";
 import { routing, type Locale } from "@/i18n/routing";
@@ -34,13 +34,12 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 async function structuredData(locale: Locale, state: SiteState): Promise<{ type: string; json: string }[]> {
   const t = await getTranslations({ locale, namespace: "marketing" });
   const plain = ({ key, values }: MessageRef) => t.markup(key, { ...values, ...plainTags });
-  const questions = [...faqQuestions(state, (t.raw("faq.items") as unknown[]).length), ...billingQuestions(state, locale)];
   const blocks = homeStructuredData({
     base: siteUrl(),
     locale,
     description: await description(locale),
     names: { free: t("pricing.free.name"), pro: t("pricing.pro.name") },
-    faq: questions.map(({ q, a }) => ({ q: plain(q), a: plain(a) })),
+    faq: faqQuestions(state, locale).map(({ q, a }) => ({ q: plain(q), a: plain(a) })),
     state,
   });
   return blocks.map((block) => ({ type: String(block["@type"]), json: jsonLd(block) }));

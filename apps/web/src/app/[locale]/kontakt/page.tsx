@@ -9,7 +9,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return sitePageMetadata(locale, "contact");
 }
 
-/** /kontakt: the existing contact (the e-mail address in COMPANY) and the way to the Impressum. No form. */
+/** /kontakt: the form while it can be sent (`contactFormOpen`), the e-mail address in COMPANY, and the way to the Impressum. Static. */
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);

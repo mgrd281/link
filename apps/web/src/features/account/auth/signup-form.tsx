@@ -1,7 +1,7 @@
 "use client";
 
 import { isTemplate } from "@linkyo/tokens/creator";
-import { Button, Icon, icons, TextField } from "@linkyo/ui";
+import { Badge, Button, Icon, icons, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 import { z } from "zod";
@@ -12,11 +12,12 @@ import { legalLinksVisible } from "@/features/legal/company";
 import { isReferralCode } from "@/features/referrals/rules";
 import { Link } from "@/i18n/navigation";
 import { CREATOR_DOMAIN, pageAddress } from "@/lib/page-url";
+import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { accountStore } from "../store";
 import { readTryDraft } from "../try-draft";
 import type { AuthError, CodeRequest, SignUpInput } from "../types";
-import { newProvisionalUsername } from "../username";
+import { localUsernameStatus, newProvisionalUsername } from "../username";
 import { AuthHeading } from "./auth-shell";
 import { CodeStep } from "./code-step";
 import { DraftThumbnail } from "./draft-thumbnail";
@@ -52,15 +53,6 @@ async function lookUpPrepared(input: { email: string; username: string; invite: 
   } catch {
     return { kind: "none" };
   }
-}
-
-/** A free neutral address for people who did not claim one yet; they pick theirs in the welcome flow. */
-async function freeProvisionalUsername(): Promise<string> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const name = newProvisionalUsername();
-    if ((await accountStore.usernameStatus(name)) === "ok") return name;
-  }
-  return newProvisionalUsername();
 }
 
 const emailOk = (email: string) => z.email().safeParse(email.trim()).success;
@@ -167,7 +159,9 @@ export function SignupForm() {
   const leaving = useLeaveWhenSignedIn();
 
   const status = useUsernameStatus(username);
-  const usernameError = errors.username ?? (username.length >= 3 && status && status !== "ok" && status !== "checking" ? status : undefined);
+  const usernameError = errors.username ?? (username.length >= 3 && status && status !== "ok" && status !== "checking" && status !== "unknown" ? status : undefined);
+  // "Free" is only said where it can be known: the demo has no other accounts to ask (D3.5).
+  const free = supabaseEnabled && status === "ok";
   const locked = Boolean(invite && prefill);
   // The address field only shows to change the claimed address or when it has a problem.
   const showField = !locked && (editing || Boolean(usernameError));
@@ -183,10 +177,14 @@ export function SignupForm() {
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // The button only looks busy (`Button loading`): a second Enter in the field would ask for a second code.
+    if (busy) return;
     const next: Errors = {};
+    // Only what can be said here; whether the address is free is the server's answer to this request (a page the team
+    // prepared belongs to its owner's e-mail address, whatever the check of the name said).
     if (username) {
-      const nameStatus = await accountStore.usernameStatus(username);
-      if (nameStatus !== "ok") next.username = nameStatus;
+      const local = localUsernameStatus(username);
+      if (local !== "ok") next.username = local;
     }
     next.email = emailError(email);
     setErrors(next);
@@ -205,11 +203,11 @@ export function SignupForm() {
       showError(prepared.kind === "mismatch" ? "inviteMismatch" : "reservedForCreator");
       return;
     }
-    const codeRequest: CodeRequest = {
+    const ask = (address: string): CodeRequest => ({
       email: email.trim(),
       locale: signupLocale,
       signUp: {
-        username: prepared.kind === "match" ? prepared.username : username || (await freeProvisionalUsername()),
+        username: address,
         prepared: prepared.kind === "match" ? { page: prepared.page, theme: prepared.theme } : undefined,
         invite: invite || undefined,
         // From the playground the whole look waits in the draft (page color, type, buttons); the address has its template and accent.
@@ -218,8 +216,15 @@ export function SignupForm() {
         // it only if it belongs to someone. The lookup only decides the "invited by" line.
         ref: isReferralCode(ref) ? ref : undefined,
       },
-    };
-    const result = await accountStore.requestCode(codeRequest);
+    });
+    const chosen = prepared.kind === "match" ? prepared.username : username;
+    let codeRequest = ask(chosen || newProvisionalUsername());
+    let result = await accountStore.requestCode(codeRequest);
+    // The random address was somebody's after all: another one, without a word (nobody typed it).
+    if (!chosen && !result.ok && result.error === "usernameTaken") {
+      codeRequest = ask(newProvisionalUsername());
+      result = await accountStore.requestCode(codeRequest);
+    }
     setBusy(false);
     if (result.ok) {
       setDemoCode(result.demoCode);
@@ -258,11 +263,23 @@ export function SignupForm() {
         <FormError message={banner ? t(`errors.${banner}`) : null} />
         {username && !showField ? (
           // The address claimed on the homepage (or reserved by an invite), as one quiet line.
-          <div className="flex min-h-control-lg items-center gap-3 rounded-lg border border-line px-4 text-small">
-            <Icon icon={status === "ok" ? icons.success : icons.link} size="sm" className={status === "ok" ? "shrink-0 text-success-strong" : "shrink-0 text-fg-tertiary"} />
-            <span className="min-w-0 flex-1 truncate text-start text-fg">
-              {locked ? t("fields.usernameReserved", { name: username }) : status === "ok" ? t("fields.usernameOk", { name: username }) : pageAddress(username)}
-            </span>
+          <div className="flex min-h-control-lg items-center gap-3 rounded-lg border border-line px-4 py-2 text-small" data-claimed-address>
+            <Icon icon={icons.link} size="sm" className="shrink-0 text-fg-tertiary" />
+            {/* The whole address, on as many lines as it needs (30 characters at 320 px); what is known of it beside or under it. */}
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+              <bdi id="signup-address" dir="ltr" className="min-w-0 font-medium wrap-anywhere text-fg">
+                {pageAddress(username)}
+              </bdi>
+              {/* There before its words are, so they are read out; out of the row while it is empty. */}
+              <span role="status" className="empty:sr-only">
+                {locked || free ? (
+                  <Badge tone="success">
+                    <Icon icon={icons.success} size="xs" />
+                    {t(locked ? "fields.addressReserved" : "fields.addressFree")}
+                  </Badge>
+                ) : null}
+              </span>
+            </div>
             {locked ? null : (
               <button
                 type="button"
@@ -270,7 +287,8 @@ export function SignupForm() {
                   setEditing(true);
                   focusLater("signup-username");
                 }}
-                className="shrink-0 rounded-xs font-semibold text-link focus-visible:focus-ring hover:text-fg transition-colors duration-micro"
+                aria-describedby="signup-address"
+                className="-me-2 inline-flex min-h-touch-target min-w-touch-target shrink-0 items-center justify-center rounded-full px-2 font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring active:bg-pressed"
               >
                 {t("fields.changeAddress")}
               </button>
@@ -296,10 +314,10 @@ export function SignupForm() {
             maxLength={30}
             error={usernameError ? t(`errors.${usernameError}`) : undefined}
             hint={
-              status === "ok" ? (
-                <span className="flex items-center gap-2 text-success-strong">
-                  <Icon icon={icons.success} size="sm" />
-                  {t("fields.usernameOk", { name: username })}
+              free ? (
+                <span className="flex items-start gap-2 text-success-strong">
+                  <Icon icon={icons.success} size="sm" className="mt-0.5 shrink-0" />
+                  <span className="min-w-0 wrap-anywhere">{t("fields.usernameOk", { name: username })}</span>
                 </span>
               ) : (
                 t("fields.usernameHint")

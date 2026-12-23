@@ -1271,7 +1271,7 @@
       "hints": {
         "features": "Everything your page can do",
         "templates": "Browse them and start with one",
-        "pricing": "Free, Pro comes later",
+        "pricing": "What is free and what costs money",
         "portfolio": "Show your work, each piece on its own page",
         "help": "Short answers to the main questions"
       },
@@ -1287,11 +1287,6 @@
       "title1": "One link.",
       "title2": "Everything you create.",
       "lead": "Music, videos, dates and a shop on one page. Ready in five minutes.",
-      "pills": [
-        "Free forever",
-        "No cookies",
-        "Data in Frankfurt"
-      ],
       "deck": {
         "carousel": "carousel",
         "slide": "slide",
@@ -1308,56 +1303,20 @@
     },
     "claim": {
       "label": "Choose your page address",
-      "prefix": "linkyo.app/",
       "placeholder": "yourname",
       "cta": "Sign up for free",
       "hint": "Lowercase letters, numbers and dashes, 3–30 characters.",
       "invalid": "Use 3–30 lowercase letters, numbers or dashes — no dash at the start or end.",
-      "ok": "linkyo.app/{name} looks good. Taking you to sign-up…"
-    },
-    "proof": {
-      "title": "Built on three promises",
-      "cookies": {
-        "value": "0",
-        "label": "cookies on your page. No banner needed."
-      },
-      "eu": {
-        "value": "100 %",
-        "label": "of your data stored in Frankfurt, Germany."
-      },
-      "free": {
-        "value": "0 €",
-        "label": "for everything you need to start. No card."
-      }
+      "free": "This address is available.",
+      "taken": "This address is taken. Try another one.",
+      "reserved": "This address is reserved. Try another one.",
+      "going": "Taking you to sign-up…"
     },
     "templates": {
       "title": "Pages with character",
       "lead": "Music, sport, comedy, shops, consulting: every page in its own look. All examples are made up – yours will look just as good.",
       "label": "Templates",
       "open": "See {name}'s example page"
-    },
-    "story": {
-      "title": "Everything you make. One page.",
-      "lead": "Your page groups itself into clear sections. You add things — Linkyo arranges them.",
-      "steps": [
-        {
-          "title": "Your portrait, front and center",
-          "body": "A full-width photo fades into your page, your name set like a poster. On scroll, a compact bar with your name and a share button takes over."
-        },
-        {
-          "title": "Shows that sort themselves",
-          "body": "Add dates once. Visitors filter by month, sold-out shows grey out, past ones leave by themselves, the rest link straight to tickets."
-        },
-        {
-          "title": "One tap to every service",
-          "body": "Paste a release once and fans pick Spotify, Apple Music, YouTube Music or wherever they listen."
-        },
-        {
-          "title": "Merch, partners, the right label",
-          "body": "A two-up shop, partner logos, and paid links labelled as ads — the way German law expects."
-        }
-      ],
-      "phone": "A creator page scrolling from the portrait to the shop"
     },
     "paste": {
       "title": "Paste a link. Done.",
@@ -1387,8 +1346,8 @@
       "remove": "Remove {title}"
     },
     "analytics": {
-      "title": "Analytics without cookies",
-      "lead": "See which links work and where your visitors come from — counted anonymously, so there is nothing to consent to.",
+      "title": "Stats for your page",
+      "lead": "See which links work and where your visitors come from.",
       "visitors": "Visitors",
       "clicks": "Clicks",
       "ctr": "Click rate",
@@ -1410,17 +1369,17 @@
         "Vinyl"
       ],
       "points": [
-        "No cookies, no fingerprinting",
+        "Counting stores nothing on your visitors’ devices",
         "No ad pixels on your page",
-        "Hosted in Frankfurt"
+        "The numbers are stored in Frankfurt"
       ]
     },
     "pricing": {
       "title": "Start free. Stay free.",
-      "lead": "Free costs nothing and needs no credit card. Pro and the page service come with the launch.",
+      "lead": "Your page costs nothing, and you don’t need a credit card.",
       "free": {
         "name": "Free",
-        "price": "0 €",
+        "price": "€0",
         "per": "forever",
         "cta": "Sign up for free",
         "lead": "Everything your page needs.",
@@ -1431,7 +1390,7 @@
           "tourDates": "Tour dates from <bdi>Ticketmaster</bdi>, kept current",
           "bookings": "Appointment booking on your page",
           "publishing": "Prepare changes and publish them when you choose",
-          "statistics": "Cookie-free analytics",
+          "statistics": "Stats: views, clicks and sources",
           "imprint": "An imprint for your page"
         }
       },
@@ -1456,7 +1415,7 @@
       "compare": "The plans side by side",
       "when": {
         "now": "Now",
-        "launch": "Comes with the launch",
+        "launch": "Coming later",
         "planned": "Planned"
       },
       "service": {
@@ -1479,7 +1438,7 @@
           },
           "when": {
             "q": "When can I get Pro?",
-            "a": "With the launch. Until then nothing can be bought on Linkyo, and everything there is is free. Pro will then cost {price} a month{vat, select, standard19 {, VAT included} other {}}."
+            "a": "There is no date yet. Right now nothing is for sale on Linkyo, and everything you can use today is free. Pro will cost {price} a month{vat, select, standard19 {, VAT included} other {}}."
           },
           "pay": {
             "q": "How do I pay for Pro?",
@@ -1496,60 +1455,53 @@
           },
           "service": {
             "q": "What does the page service cost?",
-            "aOff": "Start will cost {start} and Premium {premium}, each one-off{vat, select, standard19 { and VAT included} other {}}, no subscription. You can book it with the launch.",
+            "aOff": "Start will cost {start} and Premium {premium}, each one-off{vat, select, standard19 { and VAT included} other {}}, no subscription. It cannot be booked yet.",
             "aOn": "Start costs {start} and Premium {premium}, each one-off{vat, select, standard19 { and VAT included} other {}}, no subscription. Everything else is on the page service's page."
           }
         }
-      }
+      },
+      "later": "Coming later: Pro with AI drafts for {price} a month, and the page service, where we design your page for you, from {start}{vat, select, standard19 { (incl. VAT)} other {}}.",
+      "all": "See all prices"
     },
     "faq": {
       "title": "Questions, answered",
-      "items": [
-        {
+      "items": {
+        "free": {
           "q": "Is Linkyo really free?",
-          "a": "Yes. All templates, links, sections and cookie-free analytics cost nothing. Pro comes with the launch, with AI drafts for your page."
+          "a": "Yes. All templates, links, sections and the stats cost nothing. Your email address is enough to sign up, no payment details. Pro comes later, with AI drafts for {price} a month."
         },
-        {
-          "q": "Does my page show a cookie banner?",
-          "a": "No. Creator pages set no cookies and load no trackers, so they show no cookie banner. Pages with videos show a slim bar about external content; a YouTube video loads only once someone taps it."
+        "move": {
+          "q": "I already have a link page. Do I start over?",
+          "a": "No. While setting up, paste the address of your current page. From Beacons, bio.link, lnk.bio and Carrd we take over your profiles and links if the page allows reading it. Linktree doesn’t allow it: copy your links there and paste them all at once."
         },
-        {
-          "q": "Where is my data stored?",
-          "a": "Accounts, pages and pictures are stored at Supabase in Frankfurt, Germany. The privacy policy describes who processes data for us."
-        },
-        {
+        "own": {
           "q": "Can I use my own photos, colors and fonts?",
           "a": "Yes, your own photos and colors; fonts you pick from our font pairings. Start from a template, then change colors, fonts and buttons. Linkyo adjusts the shades so that text stays readable."
         },
-        {
-          "q": "Does it work in Arabic and other right-to-left languages?",
-          "a": "Yes. Every template supports Arabic with a proper Arabic typeface and a mirrored layout."
+        "banner": {
+          "q": "Does my page show a cookie banner?",
+          "a": "No. Creator pages set no cookies and load no trackers, so they show no cookie banner. Pages with videos show a slim bar about external content; a YouTube video loads only once someone taps it."
         },
-        {
-          "q": "Is there an app?",
-          "a": "A native iOS app is in the works: edit your page, add links from the share sheet and see your stats in a widget."
+        "data": {
+          "q": "Where is my data stored?",
+          "a": "Accounts, pages and pictures are stored at Supabase in Frankfurt, Germany. The privacy policy describes who processes data for us."
         }
-      ],
+      },
       "lead": "Short, honest answers.",
       "more": "More answers in the help center"
     },
     "final": {
       "title": "Get started. It's free.",
-      "lead": "Choose your address and start with a template that fits your photo. No credit card, no notice period.",
-      "soon": "Coming to Pro:"
+      "lead": "Choose your address and start with a template that fits what you do."
     },
     "footer": {
       "tagline": "One link. Everything you create.",
       "product": "Product",
-      "legal": "Legal",
       "templates": "Templates",
       "pricing": "Pricing",
       "faq": "FAQ",
       "editor": "Try the editor",
-      "imprint": "Imprint",
-      "privacy": "Privacy",
-      "terms": "Terms",
-      "made": "Made in Germany · Hosted in Frankfurt",
+      "made": "Made in Germany · Data in Frankfurt",
       "rights": "© 2026 Linkyo",
       "features": "Features",
       "portfolio": "Portfolio",
@@ -1565,20 +1517,23 @@
     "skip": "Skip to content",
     "trust": {
       "title": "What you can count on",
-      "items": [
-        {
-          "title": "Hosted in Frankfurt",
-          "body": "Your page and your data live in data centres in Germany. We pick EU providers first."
-        },
-        {
-          "title": "No cookies, no banner",
-          "body": "Your page sets no cookies and loads no trackers. Videos load only after a tap – nothing to click away."
-        },
-        {
+      "items": {
+        "free": {
           "title": "Free for good",
-          "body": "Templates, links and cookie-free analytics cost nothing. No credit card, no notice period."
+          "short": "Free for good",
+          "body": "Templates, links and stats cost nothing. There is no trial that runs out."
+        },
+        "privacy": {
+          "title": "No cookies, no trackers",
+          "short": "No trackers",
+          "body": "Your page loads nothing from other providers on its own; a YouTube video plays only after a tap."
+        },
+        "data": {
+          "title": "Your data in Frankfurt",
+          "short": "Data in Frankfurt",
+          "body": "We store accounts, pages and uploaded pictures at Supabase in Frankfurt, Germany."
         }
-      ]
+      }
     },
     "features": {
       "title1": "Everything you need.",
@@ -1647,7 +1602,7 @@
       "limit": "Six links are enough to try it.",
       "added": "On your page",
       "cta": "Keep this page",
-      "ctaHint": "Free · no card · your draft comes along",
+      "ctaHint": "Free · your draft comes along",
       "photo": {
         "add": "Add a photo",
         "change": "Change photo",
@@ -1707,9 +1662,9 @@
     "real": {
       "metaDescription": "The creator page that looks premium in five minutes: designs with character, portfolios with project pages, music, shows and a shop. Free to start, data stored in Frankfurt.",
       "analyticsBadge": "In the works",
-      "faqFree": "Yes. All templates, links and sections cost nothing. Cookie-free analytics is planned.",
+      "faqFree": "Yes. All templates, links and sections cost nothing. Your email address is enough to sign up, no payment details. Cookie-free stats are planned.",
       "faqFreePaid": "Yes. All templates, links and sections cost nothing. Pro includes AI drafts; your own domain, selling and an email list are planned.",
-      "trustFree": "Templates and links cost nothing. No credit card, no notice period."
+      "trustFree": "Templates and links cost nothing. There is no trial that runs out."
     },
     "portfolio": {
       "title": "Portfolios with project pages",
@@ -1717,6 +1672,13 @@
       "cta": "See portfolios",
       "label": "Portfolio examples",
       "template": "<bdi>{name}</bdi> template"
+    },
+    "bookings": {
+      "title": "Bookings right on your page",
+      "free": "Included in Free",
+      "cta": "Try an example",
+      "note": "Only an example: nothing is booked and nothing is sent.",
+      "more": "Everything about appointment booking"
     }
   },
   "auth": {
@@ -1736,9 +1698,10 @@
       "usernameOk": "linkyo.app/{name} is available",
       "email": "Email",
       "password": "Password",
-      "usernameReserved": "linkyo.app/{name} is reserved for you",
       "code": "Sign-in code",
-      "changeAddress": "Change"
+      "changeAddress": "Change",
+      "addressFree": "Available",
+      "addressReserved": "Reserved for you"
     },
     "errors": {
       "required": "Please enter your email.",
@@ -1768,7 +1731,7 @@
       "title": "Sign up for free",
       "lead": "Just your email, no password. You set up your page right after.",
       "submit": "Sign up",
-      "terms": "By creating an account you accept the <terms>terms of use</terms> and confirm the <privacy>privacy policy</privacy>.",
+      "terms": "By signing up you agree to our <terms>terms</terms>. The <privacy>privacy policy</privacy> explains how we process your data.",
       "haveAccount": "Already have an account?",
       "login": "Sign in",
       "preparedTitle": "Your page is ready",
@@ -7268,8 +7231,8 @@
     "more": "{count, plural, one {Show 1 more example page} other {Show # more example pages}}",
     "shownOf": "{shown} of {total} example pages",
     "newTab": "(opens in a new tab)",
-    "ctaTitle": "Nothing quite right?",
-    "ctaLead": "Tell us what you do – we'll pick a design, you fine-tune it.",
+    "ctaTitle": "Can’t decide?",
+    "ctaLead": "Sign up for free and tell us what you do. We’ll suggest a design; you can switch at any time.",
     "keys": "Space scrolls · ←/→ switches template",
     "glide": {
       "pause": "Pause auto-scroll",
@@ -7862,6 +7825,18 @@
         "button": "View calendars",
         "once": "We write to you about this at most once a day."
       }
+    },
+    "contact": {
+      "subject": "Message from the contact form ({reference})",
+      "name": "Name: {name}",
+      "noName": "not given",
+      "email": "Email: {email}",
+      "languages": {
+        "de": "Page language: German",
+        "en": "Page language: English",
+        "ar": "Page language: Arabic"
+      },
+      "reply": "A reply to this email goes to the sender’s address above."
     }
   },
   "portfolioLanding": {
@@ -8029,7 +8004,7 @@
     "help": {
       "meta": {
         "title": "Help · Linkyo",
-        "description": "Answers about Linkyo: signing up, blocks, templates, portfolio projects, design, cookie-free stats, your page address, sharing, privacy and deleting your account."
+        "description": "Answers about Linkyo: signing up, costs, blocks, templates, portfolios, design, cookie-free stats, your page address, sharing, privacy and deleting your account."
       },
       "eyebrow": "Help",
       "title": "How can we help?",
@@ -8043,9 +8018,8 @@
       },
       "more": {
         "title": "Didn’t find an answer?",
-        "lead": "Send us an email, or read the frequently asked questions on the home page.",
-        "contact": "Contact",
-        "faq": "Frequently asked questions"
+        "lead": "Tell us what is missing.",
+        "contact": "Contact"
       }
     },
     "contact": {
@@ -8059,7 +8033,8 @@
       "email": {
         "title": "Email",
         "lead": "For anything about Linkyo.",
-        "missing": "The contact address is being set up."
+        "missing": "The contact address is being set up.",
+        "titleBeside": "Prefer email?"
       },
       "help": {
         "title": "Look it up first?",
@@ -8074,6 +8049,10 @@
       "imprint": {
         "title": "Provider",
         "body": "Who runs Linkyo, with name, address and every detail about the provider, is in the imprint."
+      },
+      "leadForm": "A question about your account, a bug or an idea: write to us here or by email.",
+      "form": {
+        "title": "Write a message"
       }
     },
     "features": {
@@ -8166,6 +8145,11 @@
           "caption": "A creator page as it opens",
           "action": "Security & privacy"
         }
+      },
+      "later": {
+        "title": "Planned",
+        "lead": "This is not there yet. We name a date only once something is finished.",
+        "pro": "Part of Pro"
       }
     },
     "about": {
@@ -8200,7 +8184,7 @@
             "body": "German, English and Arabic from the start. Arabic pages read right to left, with a typeface that fits their template."
           },
           "hosting": {
-            "title": "Hosted in Frankfurt",
+            "title": "Data in Frankfurt",
             "body": "The server functions run at Vercel in Frankfurt, Germany, and pages are delivered through Vercel’s global network. Accounts, pages and pictures are stored at Supabase in Frankfurt."
           },
           "honest": {
@@ -8403,6 +8387,31 @@
     },
     "og": {
       "site": "linkyo"
+    },
+    "pricing": {
+      "meta": {
+        "title": "Pricing · Linkyo",
+        "description": "What Linkyo costs: your page is free, with every template and no credit card. Plus Pro and the page service compared, and answers about cancelling."
+      },
+      "eyebrow": "Pricing",
+      "title": "What Linkyo costs.",
+      "lead": "Your page is free. Pro and the page service cannot be bought yet; here is what they will cost.",
+      "leadPaid": "Your page is free. You pay for Pro monthly and for the page service once.",
+      "compare": {
+        "title": "Free and Pro side by side",
+        "caption": "What Free and Pro include",
+        "feature": "Feature",
+        "price": "Price",
+        "included": "Included",
+        "excluded": "Not included",
+        "month": "{price} a month",
+        "plannedLink": "What is still planned",
+        "once": "{count, plural, one {# draft, once} other {# drafts, once}}"
+      },
+      "service": {
+        "title": "Page service: we design your page",
+        "lead": "Paid once, no subscription. You need a free account for it: that is where the finished page lands."
+      }
     }
   },
   "help": {
@@ -8633,6 +8642,20 @@
           "“Export my data” downloads a JSON file with your account, your page and your latest sign-ins, plus, if there are any, your subscription, invoices and invites.",
           "You find “Delete account” under “Settings” › “Account”. To confirm, you type the name in your page address. Your account, your page, your uploaded pictures and your stats are deleted; this cannot be undone.",
           "After that your address no longer works."
+        ]
+      },
+      "kosten": {
+        "title": "What Linkyo costs",
+        "summary": "Your page is free, with every template, link and section.",
+        "body": []
+      },
+      "app": {
+        "title": "Linkyo on your phone",
+        "summary": "Linkyo runs in the browser. You can put your dashboard on the Home Screen as an app.",
+        "body": [
+          "Open “Linkyo as an app” in Settings. It shows how it works on your device; some browsers install Linkyo right away, on an iPhone you use “Share” and “Add to Home Screen”.",
+          "It is the same dashboard as in the browser: what you change shows in both. Your visitors need no app.",
+          "A separate iPhone app is planned."
         ]
       }
     }
@@ -9068,6 +9091,28 @@
       "forgetYes": "Yes, delete",
       "forgotten": "Your details have been deleted.",
       "home": "Linkyo, to the home page"
+    }
+  },
+  "contact": {
+    "form": {
+      "name": "Your name (optional)",
+      "email": "Your email address",
+      "message": "Your message",
+      "limit": "Limit reached",
+      "privacy": "Your message reaches us as an email; the website does not store it. The <policy>privacy policy</policy> explains how we handle your data.",
+      "submit": "Send message"
+    },
+    "errors": {
+      "email": "Please enter a valid email address.",
+      "message": "Please write at least {min} characters.",
+      "server": "That didn’t work. Try again in a moment, or write to us at <email></email>.",
+      "tooMany": "Many messages just came from here. Try again later, or write to us at <email></email>.",
+      "unavailable": "The form isn’t taking messages right now. Please write to us at <email></email>."
+    },
+    "done": {
+      "title": "Your message is sent",
+      "body": "Our answer will go to <email></email>.",
+      "another": "Another message"
     }
   }
 }

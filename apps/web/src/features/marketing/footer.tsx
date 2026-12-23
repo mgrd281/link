@@ -1,10 +1,14 @@
-import { Logo } from "@linkyo/ui";
-import { useTranslations } from "next-intl";
+import { cn, Logo } from "@linkyo/ui";
+import { useLocale, useTranslations } from "next-intl";
 
+import { LocaleSwitch } from "@/components/locale-switch";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { LegalLinks } from "@/features/legal/legal-links";
 import { Link } from "@/i18n/navigation";
+import { sitePath } from "@/i18n/pathnames";
 import { paymentsEnabled } from "@/lib/flags";
+
+import { container } from "./section";
 
 // Phones: each link is a 44 px row, as in an app's list, and gives way under the finger; wide screens: compact.
 const linkClass =
@@ -26,7 +30,7 @@ function groups(payments: boolean): { key: "product" | "support" | "company"; li
         { key: "features", href: "/funktionen" },
         { key: "templates", href: "/templates" },
         { key: "portfolio", href: "/portfolio" },
-        { key: "pricing", href: "/#pricing" },
+        { key: "pricing", href: "/preise" },
         ...(payments ? [{ key: "service" as const, href: "/service" }] : []),
         { key: "changelog", href: "/changelog" },
       ],
@@ -52,15 +56,16 @@ function groups(payments: boolean): { key: "product" | "support" | "company"; li
 
 /**
  * The footer: the logo and its line, three short groups (the product, help and contact, Linkyo
- * itself), then one quiet band with the rights, the legal pages and the light/dark switch. The legal
+ * itself), then one quiet band with the rights, the legal pages, the language and light, dark or Automatic. The legal
  * pages become links with the company details (or in a payments test build); until then they are
  * named only (LegalLinks). Not inside the iPhone app (`data-app-hide`, app mode), where help and legal
  * pages stand alone: the footer leads to the prices and the rest of the website.
  */
-export function MarketingFooter() {
+export function MarketingFooter({ wide = false }: { /** The home page: its footer starts on the hero's line. */ wide?: boolean }) {
   const t = useTranslations("marketing.footer");
+  const locale = useLocale();
   return (
-    <footer data-app-hide className="mx-auto grid max-w-content gap-10 px-5 pt-12 pb-10 md:px-10 md:pt-24">
+    <footer data-app-hide className={cn(container(wide), "grid gap-10 pt-12 pb-10 md:pt-24")}>
       <div className="grid gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-16">
         <div className="grid content-start gap-3">
           <Logo className="h-8" title="Linkyo" />
@@ -71,7 +76,7 @@ export function MarketingFooter() {
             <nav key={group.key} aria-label={t(group.key)} className="grid content-start gap-1">
               <p className={groupTitle}>{t(group.key)}</p>
               {group.links.map((link) => (
-                <Link key={link.key} href={link.href} className={linkClass}>
+                <Link key={link.key} href={sitePath(locale, link.href)} className={linkClass}>
                   {t(link.key)}
                 </Link>
               ))}
@@ -88,7 +93,10 @@ export function MarketingFooter() {
           {/* The legal pages: named, or links once the company details are in. */}
           <LegalLinks />
         </div>
-        <ThemeSwitch size="md" />
+        <div className="flex flex-wrap items-center gap-3">
+          <LocaleSwitch variant="touch" />
+          <ThemeSwitch size="md" />
+        </div>
       </div>
     </footer>
   );

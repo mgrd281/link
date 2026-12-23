@@ -7,6 +7,7 @@ export const ROUTES = [
   "/portfolio",
   // The website's own pages (Stage 4, WP4.2): features, help, contact, about, changelog, security.
   "/funktionen",
+  "/preise",
   "/hilfe",
   "/kontakt",
   "/ueber-uns",

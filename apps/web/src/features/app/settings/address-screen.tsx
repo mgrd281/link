@@ -42,6 +42,8 @@ export function AddressScreen() {
   const next = value === account.username ? value : toSlug(value, true);
   const status = useUsernameStatus(next, account.username);
   const changed = next !== account.username;
+  // "unknown": the check did not get through; the change itself is decided on the server (`change_username`).
+  const ready = status === "ok" || status === "unknown";
 
   // Reserved or taken: at once. Too short: once the field is left (not while the first letters are typed).
   const problem = error
@@ -70,7 +72,7 @@ export function AddressScreen() {
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     setValue(next);
-    if (changed && status === "ok") setConfirm(true);
+    if (changed && ready) setConfirm(true);
   };
   const change = async () => {
     // "Change address" goes away with the change. Focus that came by keyboard (on the dialog's button)
@@ -124,9 +126,9 @@ export function AddressScreen() {
             error={problem}
           />
           {/* Shown while the new address is free (or being checked); the old one stops working, so a confirm comes first. */}
-          {changed && (status === "ok" || status === "checking") ? (
+          {changed && (ready || status === "checking") ? (
             <FormActions>
-              <Button type="submit" variant="primary" size="md" disabled={status !== "ok"} loading={busy}>
+              <Button type="submit" variant="primary" size="md" disabled={!ready} loading={busy}>
                 {t("addressSave")}
               </Button>
             </FormActions>

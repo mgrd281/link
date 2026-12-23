@@ -1,12 +1,17 @@
 import type { ReactNode } from "react";
 
+import { Bookings } from "./bookings-section";
+import { Faq } from "./faq";
+import { FinalCta } from "./final-cta";
 import { MarketingFooter } from "./footer";
 import { MarketingHeader } from "./header";
 import { Hero } from "./hero";
 import { Features, TryIt } from "./features";
 import { PortfolioBand } from "./portfolio/band";
 import type { SiteState } from "./pricing";
-import { Faq, FinalCta, Pricing, Templates, Trust } from "./sections";
+import { Pricing } from "./pricing-summary";
+import { Templates } from "./strip";
+import { Trust } from "./trust";
 
 /**
  * linkyo.app — the marketing home (de/en/ar): light, calm, the product in motion.
@@ -28,13 +33,14 @@ export function MarketingHome({ state, structuredData }: { state: SiteState; str
         {/* Portfolios: two real pages, and the way to the Portfolio page. */}
         <PortfolioBand />
         <TryIt />
+        <Bookings state={state} />
         <Features state={state} />
         <Pricing state={state} />
         <Faq state={state} />
         {structuredData}
-        <FinalCta />
+        <FinalCta wide />
       </main>
-      <MarketingFooter />
+      <MarketingFooter wide />
     </>
   );
 }

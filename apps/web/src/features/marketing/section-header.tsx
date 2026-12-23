@@ -11,6 +11,7 @@ import { SECTION_TITLE } from "./headings";
 export function SectionHeader({
   id,
   title,
+  accent,
   lead,
   above,
   center = false,
@@ -18,6 +19,8 @@ export function SectionHeader({
 }: {
   id: string;
   title: ReactNode;
+  /** The second line of a title in two halves, in Linkyo Teal, as the hero's promise has it. */
+  accent?: ReactNode;
   lead?: ReactNode;
   above?: ReactNode;
   /** Centred from tablets on; phones always read from the start edge. */
@@ -29,7 +32,14 @@ export function SectionHeader({
     <header className={cn("grid max-w-prose gap-4", !still && "mk-reveal", center && "md:mx-auto md:justify-items-center md:text-center")}>
       {above}
       <h2 id={id} className={SECTION_TITLE}>
-        {title}
+        {accent === undefined ? (
+          title
+        ) : (
+          <>
+            <span className="block">{title}</span>
+            <span className="block text-link">{accent}</span>
+          </>
+        )}
       </h2>
       {lead ? <p className="text-body-lg text-pretty text-fg-secondary">{lead}</p> : null}
     </header>

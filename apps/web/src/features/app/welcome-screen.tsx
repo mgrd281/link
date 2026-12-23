@@ -133,7 +133,7 @@ export function WelcomeScreen() {
   const provisional = isProvisionalUsername(account.username);
   const addressValue = (address ?? (provisional ? suggestUsername(profile.profile.displayName) : account.username)).trim().toLowerCase();
   const addressStatus = useUsernameStatus(addressValue, account.username);
-  const addressProblem = addressError ?? (addressValue.length >= 3 && addressStatus && addressStatus !== "ok" && addressStatus !== "checking" ? addressStatus : null);
+  const addressProblem = addressError ?? (addressValue.length >= 3 && addressStatus && addressStatus !== "ok" && addressStatus !== "checking" && addressStatus !== "unknown" ? addressStatus : null);
   // A name that is still the address is only a placeholder: a neutral address leaves the field empty
   // (the address then follows what they type), a chosen one becomes a name ("mila-aurel" → "Mila Aurel").
   const named = useRef(false);

@@ -142,10 +142,11 @@ test.describe("on a phone", () => {
     { name: "the home page", path: "/de" },
     { name: "the template gallery", path: "/de/templates" },
     { name: "a creator page", path: "/de/p/messi" },
-    // The website's own pages (Stage 4): the help search and its articles, the features, the contact.
+    // The website's own pages: the help search and its articles, the features, the contact, the prices.
     { name: "the help page", path: "/de/hilfe" },
     { name: "the features page", path: "/de/funktionen" },
     { name: "the contact page", path: "/de/kontakt" },
+    { name: "the prices page", path: "/de/preise" },
   ] as const;
 
   for (const entry of PAGES) {

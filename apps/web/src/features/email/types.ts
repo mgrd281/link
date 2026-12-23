@@ -19,6 +19,8 @@ export type EmailTag =
   | "report-decision"
   | "statement-of-reasons"
   | "report-digest"
+  // The contact form (/kontakt), to Linkyo itself.
+  | "contact-message"
   // Bookings (ADR 0110 §11; features/email/templates/booking-mail.ts).
   | "booking-confirmation"
   | "booking-request"

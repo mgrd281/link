@@ -760,8 +760,13 @@ test.describe("the iPhone app's web side @real", () => {
     // The network is back; A's retry timer (5 s after its last failure) would have fired meanwhile.
     net.failAll = false;
     await page.waitForTimeout(8_000);
-    await page.getByRole("button", { name: de.auth.login.withPassword }).click();
+    // Only the way to the team area offers a password (D3.5). This document has to stay, so its address says so for a
+    // moment; the form reads it again with the first letter, and B still goes on to the dashboard.
+    const at = (address: string) => page.evaluate((to) => { window.history.replaceState(window.history.state, "", to); }, address);
+    await at("/de/login?next=/admin");
     await page.locator("#login-email").fill(b.email);
+    await page.getByRole("button", { name: de.auth.login.withPassword }).click();
+    await at("/de/login");
     await page.locator("#login-password").fill(password);
     await page.getByRole("button", { name: de.auth.login.passwordSubmit, exact: true }).click();
     await page.waitForURL((url) => url.pathname.startsWith("/de/app"), { timeout: 30_000 });

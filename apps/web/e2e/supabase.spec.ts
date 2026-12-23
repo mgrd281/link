@@ -40,7 +40,9 @@ test("sign up with the code from the email, build the page; it is saved on the s
   await clearMail(page, email);
   await page.goto(`/de/signup?name=${name}`);
   await page.waitForLoadState("networkidle");
-  await expect(page.getByText(`linkyo.app/${name} ist frei`)).toBeVisible();
+  const line = page.locator("[data-claimed-address]");
+  await expect(line).toContainText(`linkyo.app/${name}`);
+  await expect(line.getByRole("status")).toHaveText("Frei");
   await page.locator("#signup-email").fill(email);
   await page.locator("form button[type=submit]").click();
   // No session yet: the code from the email comes first. No demo notes with real accounts.
@@ -96,7 +98,11 @@ test("an account with a password (the team) signs in with it; a wrong one is ref
   const secret = `pw-${Date.now()}-Linkyo`;
   const { error } = await admin().auth.admin.createUser({ email: teamEmail, password: secret, email_confirm: true });
   expect(error).toBeNull();
+  // The public page offers no password: creators have none (D3.5).
   await page.goto("/de/login");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("button", { name: "Mit Passwort anmelden" })).toHaveCount(0);
+  await page.goto("/de/login?next=/admin");
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Mit Passwort anmelden" }).click();
   await page.locator("#login-email").fill(teamEmail);
@@ -266,7 +272,7 @@ test("the owner finds a customer, suspends them, writes a note and blocks an add
   await expect(page.getByText("Account suspended").first()).toBeVisible();
   await expect.poll(async () => (await admin().from("profiles").select("status").eq("id", customerId).single()).data?.status).toBe("suspended");
 
-  await page.getByRole("radio", { name: "Notes" }).click();
+  await page.getByRole("tab", { name: "Notes" }).click();
   await page.getByLabel("Add a note").fill("Asked us to pause the account.");
   await page.getByRole("button", { name: "Save note" }).click();
   await expect(page.getByText("Asked us to pause the account.")).toBeVisible();
@@ -381,7 +387,7 @@ test("a friend who signs up through an invite link in another browser counts; th
   await signInTeam(ownerPage, boss, "/en/admin/customers");
   await ownerPage.getByLabel("Search").fill(inviterName);
   await ownerPage.locator("main a[href*='/admin/customers/']").locator("visible=true").first().click();
-  await ownerPage.getByRole("radio", { name: "Invites" }).click();
+  await ownerPage.getByRole("tab", { name: "Invites" }).click();
   const invites = ownerPage.locator("#main").getByRole("list", { name: "Invited accounts" });
   const row = invites.getByRole("listitem").filter({ hasText: "Counts" });
   await expect(row).toHaveCount(1);

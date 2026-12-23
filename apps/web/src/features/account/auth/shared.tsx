@@ -6,8 +6,9 @@ import { INTENT_RETURN } from "@/features/app/install/intents";
 import { useRouter } from "@/i18n/navigation";
 
 import { accountStore, useAccount } from "../store";
-import type { UsernameStatus } from "../types";
+import type { KnownUsername } from "../types";
 import { localUsernameStatus, normalizeUsername } from "../username";
+import { CHECK_DELAY } from "../username-check";
 
 const noop = () => () => undefined;
 
@@ -45,13 +46,14 @@ export function useLeaveWhenSignedIn() {
 
 /**
  * Live check of a username while it is typed: format and reserved names at once, "taken" a moment
- * later (real accounts ask the server). `checking` until the answer for this exact name is in.
+ * later (real accounts ask the server). `checking` until the answer for this exact name is in; `unknown` when
+ * nobody could say: show nothing then and let the form go on, the server decides.
  */
-export function useUsernameStatus(input: string, current?: string): UsernameStatus | "checking" | null {
+export function useUsernameStatus(input: string, current?: string): KnownUsername | "checking" | null {
   const name = normalizeUsername(input);
   const skip = !name || name === current;
   const local = skip ? null : localUsernameStatus(name);
-  const [answer, setAnswer] = useState<{ name: string; status: UsernameStatus } | null>(null);
+  const [answer, setAnswer] = useState<{ name: string; status: KnownUsername } | null>(null);
   useEffect(() => {
     if (local !== "ok") return;
     let live = true;
@@ -61,7 +63,7 @@ export function useUsernameStatus(input: string, current?: string): UsernameStat
           if (live) setAnswer({ name, status });
         });
       },
-      accountStore.demo ? 0 : 250,
+      accountStore.demo ? 0 : CHECK_DELAY,
     );
     return () => {
       live = false;

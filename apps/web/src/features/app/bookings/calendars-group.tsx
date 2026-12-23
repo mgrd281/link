@@ -1,7 +1,7 @@
 "use client";
 
 import { Banner, Button, ConfirmDialog, Icon, icons, RadioCard, Skeleton, toast } from "@linkyo/ui";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
 
@@ -10,6 +10,7 @@ import { copyText } from "@/lib/clipboard";
 import { haptic } from "@/lib/haptics";
 
 import { ListGroup } from "../list";
+import { helpLink } from "../routes";
 import { SwitchRow } from "../switch-row";
 
 import { feedAddresses } from "./calendar-address";
@@ -96,6 +97,7 @@ export type Calendars = ReturnType<typeof useCalendars>;
 
 export function CalendarsGroup({ settings, calendars }: { settings: BookingSettings; calendars: Calendars }) {
   const t = useTranslations("app.bookings.options.calendars");
+  const locale = useLocale();
   const { help } = useBookings();
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -115,7 +117,7 @@ export function CalendarsGroup({ settings, calendars }: { settings: BookingSetti
       <BusyGroup settings={settings} {...calendars} />
       {help ? (
         <div className="px-4">
-          <PlaceLink href={`/hilfe#${ANCHOR}`} icon={icons.help}>
+          <PlaceLink href={helpLink(locale, ANCHOR)} icon={icons.help}>
             {t("helpLink")}
           </PlaceLink>
         </div>

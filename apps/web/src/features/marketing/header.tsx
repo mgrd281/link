@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { PeopleSearch } from "@/features/search/people-search";
 import { Link } from "@/i18n/navigation";
+import { sitePath } from "@/i18n/pathnames";
 
 import { HeaderAuth, HeaderPhoneAction, MobileMenu, type MenuItem } from "./mobile-menu";
 
@@ -33,14 +34,13 @@ export function MarketingHeader({
   const common = useTranslations("common");
   const locale = useLocale();
   // Absolute links, so the menu also works from other pages (the template gallery). Portfolio sits
-  // between the gallery and the prices: it is a part of the product, not a section of the homepage.
-  // The features and the help have pages of their own; the homepage's questions stay in the footer.
+  // between the gallery and the prices. All five have pages of their own; the homepage's questions stay in the footer.
   const items: MenuItem[] = [
-    { key: "features", href: `/${locale}/funktionen`, label: t("nav.features"), hint: t("nav.hints.features") },
+    { key: "features", href: `/${locale}${sitePath(locale, "/funktionen")}`, label: t("nav.features"), hint: t("nav.hints.features") },
     { key: "templates", href: `/${locale}/templates`, label: t("nav.templates"), hint: t("nav.hints.templates") },
     { key: "portfolio", href: `/${locale}/portfolio`, label: t("nav.portfolio"), hint: t("nav.hints.portfolio") },
-    { key: "pricing", href: `/${locale}#pricing`, label: t("nav.pricing"), hint: t("nav.hints.pricing") },
-    { key: "help", href: `/${locale}/hilfe`, label: t("nav.help"), hint: t("nav.hints.help") },
+    { key: "pricing", href: `/${locale}${sitePath(locale, "/preise")}`, label: t("nav.pricing"), hint: t("nav.hints.pricing") },
+    { key: "help", href: `/${locale}${sitePath(locale, "/hilfe")}`, label: t("nav.help"), hint: t("nav.hints.help") },
   ];
   const cta = { href: `/${locale}/signup`, label: t("nav.start") };
   const login = { href: `/${locale}/login`, label: t("nav.login") };
@@ -85,7 +85,7 @@ export function MarketingHeader({
             home={`/${locale}`}
             cta={cta}
             login={login}
-            labels={{ menu: t("nav.menu"), close: t("nav.close"), language: common("language"), haveAccount: t("nav.haveAccount") }}
+            labels={{ menu: t("nav.menu"), close: t("nav.close"), language: common("language"), theme: common("theme.label"), haveAccount: t("nav.haveAccount") }}
           />
         </div>
       </div>

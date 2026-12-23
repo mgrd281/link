@@ -4,20 +4,22 @@ import { helpAddress } from "./href";
 
 /**
  * The help articles of /hilfe, as data. Each has a stable slug: it is the article's anchor on the
- * help page (`/de/hilfe#statistik`) and the name other places link to (the dashboard's help entry,
+ * help page (`/de/hilfe#statistik`, `/en/help#statistik`) and the name other places link to (the dashboard's help entry,
  * WP4.5), so a slug is never renamed. The words live in the messages under `help.articles.<slug>`
  * (`title`, `summary`, `body`: a list of paragraphs) in German, English and Arabic.
  *
  * Every article describes what the product does today. Something that is planned says so in its own
  * words ("geplant", "planned", "مخطط له"). An article about a part that only some builds have names the
  * switch it follows (`requires`), and shows only where that part is on.
+ *
+ * Questions the home page and /preise ask as well are named in ./questions.ts, never written a second time.
  */
 
 export const HELP_GROUPS = ["start", "page", "bookings", "share", "account"] as const;
 export type HelpGroup = (typeof HELP_GROUPS)[number];
 
 /** A page of the website an article points on to, under its body. */
-export type HelpRelated = "/funktionen" | "/portfolio" | "/templates" | "/sicherheit" | "/sicherheit#statistik";
+export type HelpRelated = "/funktionen" | "/preise" | "/portfolio" | "/templates" | "/sicherheit" | "/sicherheit#statistik";
 
 export interface HelpArticle {
   slug: string;
@@ -53,6 +55,7 @@ export const HELP_ARTICLES = [
   { slug: "registrieren", group: "start" },
   { slug: "willkommen", group: "start" },
   { slug: "seitenadresse", group: "start" },
+  { slug: "app", group: "start" },
   // Connecting Ticketmaster: after the paragraph on past dates (ADR 0097), only where tour dates run (ADR 0104).
   { slug: "bloecke", group: "page", related: "/funktionen", tourDates: { after: 4 } },
   { slug: "projekte", group: "page", related: "/portfolio" },
@@ -76,6 +79,7 @@ export const HELP_ARTICLES = [
   // shows on computers, ADR 0101), only while pages are counted.
   { slug: "teilen", group: "share", counting: { after: 3 } },
   { slug: "statistik", group: "share", related: "/sicherheit#statistik", counting: "explains" },
+  { slug: "kosten", group: "account", related: "/preise" },
   { slug: "datenschutz-seite", group: "account", related: "/sicherheit" },
   { slug: "impressum", group: "account" },
   { slug: "konto-loeschen", group: "account" },

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 
 import { literal } from "./db";
-import { typedSignIn } from "./mailpit";
+import { clearMail, mail, typedSignIn } from "./mailpit";
 import { axe } from "./matrix";
 import { clientAs, createTeamMember, enrolFactor, expect, mailboxClient, openAs, PUBLISHABLE_KEY, realEnabled, service, sessionClient, signIn, signInTeam, SUPABASE_URL, teamClientAs, test, tokenOf, totp, type RealAccount } from "./real";
 import { button, card, codeBox, inConsole, isolated, LOCALES, MFA, newMember, plain, resetButton, secondStep, shot, shownKey, sideways, smallTargets, sql, teamRow, WORDS, wrongTotp } from "./team-mfa";
@@ -31,6 +31,48 @@ async function setItUp(page: Page): Promise<string> {
   await expect(inConsole(page)).toBeVisible();
   return secret;
 }
+
+test.describe("the way in from outside @real", () => {
+  // The public sign-in offers no password (programme D3.5): the team's way in is its own address.
+  for (const locale of ["de", "ar"] as const) {
+    test(`${locale}: signed out at a team address, a member is offered the password and comes back to it, with the password as with a code @real`, async ({ page }) => {
+      const words = WORDS[locale].auth.login;
+      const member = await newMember("mfa-way", "viewer");
+      const password = `pw-${member.username}-Linkyo`;
+      const { error } = await service().auth.admin.updateUserById(member.id, { password });
+      expect(error).toBeNull();
+
+      await page.goto(`/${locale}/login`);
+      await page.waitForLoadState("networkidle");
+      await expect(page.locator("#login-email")).toBeVisible();
+      await expect(button(page, words.withPassword)).toHaveCount(0);
+
+      await page.goto(`/${locale}/admin/activity`);
+      await page.waitForURL(`**/${locale}/login?next=%2Fadmin%2Factivity`);
+      await button(page, words.withPassword).click();
+      await expect(page.locator("#login-password")).toBeFocused();
+      await page.locator("#login-email").fill(member.email);
+      await page.locator("#login-password").fill(password);
+      await button(page, words.passwordSubmit).click();
+      await page.waitForURL(`**/${locale}/admin/activity`);
+      await expect(card(page, WORDS[locale].admin.mfa.setup.title)).toBeVisible();
+
+      await page.context().clearCookies();
+      await page.evaluate(() => {
+        window.localStorage.clear();
+        window.sessionStorage.clear();
+      });
+      await clearMail(page, member.email);
+      await page.goto(`/${locale}/admin/activity`);
+      await page.waitForURL(`**/${locale}/login?next=%2Fadmin%2Factivity`);
+      await page.locator("#login-email").fill(member.email);
+      await button(page, words.submit).click();
+      await codeBox(page).fill((await mail(page, member.email)).code);
+      await page.waitForURL(`**/${locale}/admin/activity`);
+      await expect(card(page, WORDS[locale].admin.mfa.setup.title)).toBeVisible();
+    });
+  }
+});
 
 test.describe("the team's second step, no must yet @real", () => {
   test("M1: a new owner meets the set-up card; Später opens the console, and a reload asks again @real", async ({ page }) => {

@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import en from "../src/messages/en.json" with { type: "json" };
+
 import { enterDemoCode } from "./auth";
 
 test.describe("marketing home", () => {
@@ -346,7 +348,7 @@ test.describe("marketing home", () => {
     const figures = page.locator("#analytics dd .sr-only");
     await expect(figures).toHaveText(["12,480", "3,912", "31%"]);
     await expect(page.locator("#analytics")).toContainText("Sample data");
-    await expect(page.locator("#analytics").getByRole("listitem").filter({ hasText: "No cookies, no fingerprinting" })).toBeVisible();
+    await expect(page.locator("#analytics").getByRole("listitem").filter({ hasText: en.marketing.analytics.points[0] ?? "" })).toBeVisible();
   });
 
   /**
@@ -408,52 +410,11 @@ test.describe("marketing home", () => {
     }
   });
 
-  test("pricing, questions, the last word and the footer", async ({ page }) => {
-    const pricing = page.locator("#pricing");
-    await expect(pricing.locator("[data-plan]").getByRole("heading", { level: 3 })).toHaveText(["Free", "Pro", "Page service"]);
-    // The Free plan lists what exists today: the app that is still being built is no included feature. Manual
-    // publishing is a Free line since ADR 0098, there today in the demo (templates, links, media, publishing,
-    // statistics, imprint). Tour dates from Ticketmaster (ADR 0104) need real accounts and the key: the demo lists
-    // them under "Planned", never as there today.
-    const free = pricing.locator('[data-plan="free"]');
-    await expect(free.getByRole("listitem")).toHaveCount(7);
-    await expect(free.locator('li[data-when="now"]')).toHaveCount(6);
-    await expect(free.locator('li[data-when="planned"]')).toHaveText(["Tour dates from Ticketmaster, kept current"]);
-    await expect(free).not.toContainText(/iOS|coming|soon|in the works/i);
-    await expect(pricing.getByRole("link", { name: "Sign up for free" })).toHaveAttribute("href", "/en/signup");
-    // Pro and the page service are not for sale yet: no button.
-    await expect(pricing.locator('[data-plan="pro"]').getByRole("link")).toHaveCount(0);
-    await expect(pricing.locator('[data-plan="service"]').getByRole("link")).toHaveCount(0);
-    await expect(page.locator("#start").getByRole("textbox", { name: "Choose your page address" })).toBeVisible();
-    // The site's footer (the page in the playground's phone has its own).
-    const footer = page.getByRole("contentinfo");
-    await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link")).toHaveText(["Features", "Templates", "Portfolio", "Pricing", "Changelog"]);
-    await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link", { name: "Portfolio" })).toHaveAttribute("href", "/en/portfolio");
-    await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link", { name: "Features" })).toHaveAttribute("href", "/en/funktionen");
-    // Help and contact lead to the real product only: the help pages, the questions, the editor to try, the contact.
-    const resources = footer.getByRole("navigation", { name: "Help & contact" }).getByRole("link");
-    await expect(resources).toHaveText(["Help", "FAQ", "Try the editor", "Contact"]);
-    await expect(resources.first()).toHaveAttribute("href", "/en/hilfe");
-    await expect(resources.nth(2)).toHaveAttribute("href", "/en#try");
-    await expect(footer.getByRole("navigation", { name: "About Linkyo" }).getByRole("link")).toHaveText(["About", "Security & privacy"]);
-    // The design system and the prototypes stay reachable by address, but nothing here leads there.
-    await expect(footer.locator('a[href*="/directions"], a[href$="/design"]')).toHaveCount(0);
-    await expect(footer).not.toContainText(/prototype/i);
-    await expect(footer).toContainText("Imprint");
-  });
-
   test("the promise sits on two lines and the sentence under it on two at most", async ({ page }) => {
     const lines = (selector: string) =>
       page.locator(selector).evaluate((element) => Math.round(element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight)));
     expect(await lines("#hero-title")).toBe(2);
     expect(await lines("#hero-title + p")).toBeLessThanOrEqual(2);
-  });
-
-  test("FAQ answers open in place", async ({ page }) => {
-    const answer = page.getByText("Creator pages set no cookies and load no trackers, so they show no cookie banner.");
-    await expect(answer).toBeHidden();
-    await page.getByText("Does my page show a cookie banner?").click();
-    await expect(answer).toBeVisible();
   });
 
   test("in-page navigation reaches every section", async ({ page }) => {
@@ -488,54 +449,6 @@ test("no page sets a cookie, also for a visitor whose browser speaks another lan
   await expect(page).toHaveURL(/\/en$/);
   expect(await context.cookies()).toEqual([]);
   await context.close();
-});
-
-test("phone menu: a full screen with the places, the language, sign-up, and logging in as a quiet line", async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  const page = await context.newPage();
-  await page.goto("/en");
-  await page.getByRole("button", { name: "Menu" }).click();
-  const menu = page.locator("#mk-menu");
-  await expect(menu).toBeVisible();
-  // It covers the screen, like a screen in an app.
-  const box = await menu.boundingBox();
-  expect(box && [Math.round(box.width), Math.round(box.height)]).toEqual([390, 844]);
-  // Every place says what is there; Portfolio sits between the templates and the prices.
-  await expect(menu.getByRole("link", { name: /Templates/ })).toContainText("Browse them and start with one");
-  await expect(menu.getByRole("navigation", { name: "Menu" }).getByRole("link")).toHaveText([/^Features/, /^Templates/, /^Portfolio/, /^Pricing/, /^Help/]);
-  await expect(menu.getByRole("link", { name: /^Help/ })).toHaveAttribute("href", "/en/hilfe");
-  await expect(menu.getByRole("link", { name: /Portfolio/ })).toHaveAttribute("href", "/en/portfolio");
-  // The language, written out; the current one is marked.
-  await expect(menu.getByRole("link", { name: "English" })).toHaveAttribute("aria-current", "true");
-  await expect(menu.getByRole("link", { name: "العربية" })).toHaveAttribute("href", "/ar");
-  // One action; logging in is there for people who already have an account.
-  await expect(menu.getByRole("link", { name: "Sign up for free" })).toHaveAttribute("href", "/en/signup");
-  await expect(menu.getByText("Already have an account?")).toBeVisible();
-  await expect(menu.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/en/login");
-  // Choosing a place closes the menu.
-  await menu.getByRole("link", { name: /Pricing/ }).click();
-  await expect(menu).toBeHidden();
-  // So does the close button, which gives the focus back to the menu button.
-  await page.getByRole("button", { name: "Menu" }).click();
-  await menu.getByRole("button", { name: "Close menu" }).click();
-  await expect(menu).toBeHidden();
-  await context.close();
-});
-
-test("the header names Portfolio between the templates and the prices, in every language", async ({ page }) => {
-  const names = {
-    de: ["Funktionen", "Vorlagen", "Portfolio", "Preise", "Hilfe"],
-    en: ["Features", "Templates", "Portfolio", "Pricing", "Help"],
-    ar: ["المزايا", "القوالب", "معرض الأعمال", "الأسعار", "المساعدة"],
-  } as const;
-  for (const locale of ["de", "en", "ar"] as const) {
-    await page.goto(`/${locale}/templates`);
-    const nav = page.getByRole("banner").getByRole("navigation").first();
-    await expect(nav.getByRole("link")).toHaveText([...names[locale]]);
-    await expect(nav.getByRole("link", { name: names[locale][2] })).toHaveAttribute("href", `/${locale}/portfolio`);
-    // The page you are on is marked.
-    await expect(nav.getByRole("link", { name: names[locale][1] })).toHaveAttribute("aria-current", "page");
-  }
 });
 
 test("on phones a visitor first learns what Linkyo is and sees pages, then meets sign-up", async ({ browser }) => {
@@ -716,4 +629,25 @@ test("the hero pages follow the reading direction in Arabic", async ({ page }) =
   await tabs.nth(0).focus();
   await page.keyboard.press("ArrowLeft");
   await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+});
+
+test("at 1440 px everything on the home page starts on one line: the logo, every section, the footer", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const locale of ["de", "en", "ar"] as const) {
+    await page.goto(`/${locale}`);
+    const starts = await page.evaluate((rtl) => {
+      // A container is what carries the page's side padding: its content edge is the line.
+      const line = (element: Element) => {
+        const box = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return Math.round(rtl ? window.innerWidth - box.right + parseFloat(style.paddingRight) : box.left + parseFloat(style.paddingLeft));
+      };
+      const holders = [document.querySelector("header > div"), ...document.querySelectorAll("#main > section"), document.querySelector("footer")];
+      // The hero and the strip run to the screen's edge; their container is the first child.
+      return holders.flatMap((holder) => (holder ? [[holder.id || holder.tagName, line(parseFloat(getComputedStyle(holder).paddingLeft) > 0 ? holder : (holder.firstElementChild ?? holder))] as const] : []));
+    }, locale === "ar");
+    expect(starts.length, locale).toBeGreaterThan(8);
+    expect(new Set(starts.map(([, start]) => start)).size, `${locale}: ${JSON.stringify(starts)}`).toBe(1);
+  }
 });

@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { sitePath } from "../src/i18n/pathnames";
+
 /**
  * Programme phase G.6: on the website at 1440 px, the header's logo starts where the page's first heading starts (the
  * left edge in de and en, the right edge in ar), so the page reads from one start line. Measured to the pixel (±1 for
@@ -14,6 +16,7 @@ const PAGES = [
   "",
   "/portfolio",
   "/funktionen",
+  "/preise",
   "/templates",
   "/hilfe",
   "/kontakt",
@@ -26,13 +29,8 @@ const PAGES = [
   "/agb",
 ] as const;
 
-/**
- * Measured 2026-12-19: every page lines up (0 px) but the three legal pages, whose prose column is centred and starts
- * 216 px inside the logo's line (the programme expected the home page here; its hero heading lines up). D3 (website)
- * empties the list.
- */
-const LEGAL = ["/impressum", "/datenschutz", "/agb"];
-const KNOWN: Readonly<Record<"de" | "en" | "ar", readonly string[]>> = { de: LEGAL, en: LEGAL, ar: LEGAL };
+/** Empty since D3: the legal pages' prose column starts on the logo's line too. */
+const KNOWN: Readonly<Record<"de" | "en" | "ar", readonly string[]>> = { de: [], en: [], ar: [] };
 
 for (const locale of ["de", "en", "ar"] as const) {
   test(`G.6: the logo and the first heading share one start edge at 1440 px (${locale})`, async ({ page }) => {
@@ -42,7 +40,7 @@ for (const locale of ["de", "en", "ar"] as const) {
     const off: string[] = [];
     const measured: string[] = [];
     for (const path of PAGES) {
-      await page.goto(`/${locale}${path}`);
+      await page.goto(`/${locale}${sitePath(locale, path)}`);
       await page.waitForLoadState("load");
       const edges = await page.evaluate((rtl) => {
         const logo = document.querySelector('header a[aria-label="Linkyo"] svg') ?? document.querySelector('header a[aria-label="Linkyo"]');

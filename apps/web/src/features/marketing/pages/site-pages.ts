@@ -8,6 +8,7 @@ export const SITE_PAGES = {
   about: "/ueber-uns",
   changelog: "/changelog",
   security: "/sicherheit",
+  pricing: "/preise",
 } as const satisfies Record<string, PublicPath>;
 
 export type SitePageKey = keyof typeof SITE_PAGES;

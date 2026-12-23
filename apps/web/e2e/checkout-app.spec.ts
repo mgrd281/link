@@ -391,27 +391,18 @@ test.describe("page service and checkout @real", () => {
     await expect(card("pro").getByRole("link", { name: "Pro bestellen" })).toHaveAttribute("href", "/de/checkout/pro");
     await expect(card("service").getByRole("link", { name: "Zum Seitenservice" })).toHaveAttribute("href", "/de/service");
     await expect(page.locator("#faq")).toContainText("Pro enthält KI-Entwürfe; eigene Domain, Verkauf und E-Mail-Liste sind geplant.");
-    // The cookie-free statistics: a Free line that is there today where the build counts pages
-    // (LINKYO_ANALYTICS), listed as planned where it does not; never "in Arbeit" beside a live line.
-    const statistics = card("free").locator("li", { hasText: "Analytics ohne Cookies" });
-    await expect(statistics).toHaveCount(1);
+    // The statistics: a Free line where the build counts pages, never "in Arbeit" beside a live line.
+    const statistics = card("free").locator('li[data-when="now"]', { hasText: "Statistik: Aufrufe, Klicks und Herkunft" });
+    // LINKYO_ANALYTICS while building decides; not counted, the line is on /funktionen under "Geplant" and not here.
+    const counted = (await page.locator("#analytics").getByText("In Arbeit").count()) === 0;
+    await expect(statistics).toHaveCount(counted ? 1 : 0);
     await expect(pricing).not.toContainText("in Arbeit");
-    if ((await statistics.getAttribute("data-when")) !== "now") {
-      // Not counted: "Analytics ohne Cookies" only as planned or qualified, or as the analytics section's own title.
-      const unqualified = await page.evaluate(() => {
-        const clone = document.body.cloneNode(true) as HTMLElement;
-        clone.querySelectorAll('#analytics h2, #analytics h3, [data-when="planned"], script, style').forEach((node) => node.remove());
-        const text = clone.textContent;
-        const phrase = "Analytics ohne Cookies";
-        let count = 0;
-        for (let at = text.indexOf(phrase); at !== -1; at = text.indexOf(phrase, at + phrase.length)) {
-          const rest = text.slice(at + phrase.length, at + phrase.length + 14);
-          if (!rest.startsWith(" (in Arbeit)") && !rest.startsWith(" ist in Arbeit")) count += 1;
-        }
-        return count;
-      });
-      expect(unqualified).toBe(0);
-    }
+    // The full page sells the same two things.
+    await page.goto("/de/preise");
+    await expect(page.locator('#vergleich a[href="/de/checkout/pro"]')).toHaveCount(1);
+    await expect(page.locator('#seitenservice a[href="/de/service"]')).toHaveCount(1);
+    await expect(page.locator('[data-row="drafts"] td').first()).toContainText("1 Entwurf");
+    await expect(page.locator("#fragen dt")).toHaveCount(5);
     for (const path of ["/de/templates", "/de/impressum", "/de/datenschutz", "/de/agb", "/de/widerrufsbelehrung", "/de/widerruf", "/de/kuendigen"]) await page.goto(path);
     const { username, email } = uniqueName("co-public");
     await createRealAccount({ email, username, locale: "de", onboarded: true });

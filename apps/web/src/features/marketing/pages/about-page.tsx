@@ -4,8 +4,9 @@ import { getTranslations } from "next-intl/server";
 
 import { legalLinksVisible } from "@/features/legal/company";
 import { Link } from "@/i18n/navigation";
+import { sitePath } from "@/i18n/pathnames";
 
-import { FinalCta } from "../sections";
+import { FinalCta } from "../final-cta";
 import { siteState } from "../site-state";
 import { SitePage, SiteSection, standaloneLink } from "./site-page";
 import { bdi } from "./text";
@@ -69,7 +70,7 @@ export async function AboutPage({ locale }: { locale: string }) {
                 {common("imprint")}
               </a>
             ) : null}
-            <Link href="/kontakt" className={standaloneLink}>
+            <Link href={sitePath(locale, "/kontakt")} className={standaloneLink}>
               <Icon icon={icons.email} size="md" />
               {t("who.contact")}
             </Link>

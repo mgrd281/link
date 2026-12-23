@@ -371,6 +371,12 @@ jobs:
         env:
           E2E_SUPABASE: 1
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
+      # The contact form (ADR 0131): this is the only job whose build has a transport, so the only one whose page has it.
+      - name: The contact form sends one e-mail to Linkyo
+        run: pnpm --filter @linkyo/web exec playwright test e2e/contact-real-app --grep @real --project desktop --project mobile
+        env:
+          E2E_SUPABASE: 1
+          EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
       # SA-7's positive path (ADR 0110 §12, honest reminders): a server started with the switch on shows the reminder
       # settings and saves them. Alone, since the server keeps its answer a minute and the test writes the heartbeat.
       - name: Buchungen's reminders on, with LINKYO_BOOKING_REMINDERS=on

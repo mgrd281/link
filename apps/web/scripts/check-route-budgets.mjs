@@ -37,7 +37,7 @@
  *   phase H1 brings them down to 420 KB and lowers these numbers with it); Home (`/<locale>/app`) at most 0.6 KB over
  *   its first load before bookings (ADR 0110), and the public page and the example page (`/u/<name>`,
  *   `/<locale>/p/<slug>`) at most their page code on 2026-12-21 (ratchets too: ADR 0110's +0 B);
- * - the home page (`/de`): its HTML at most 60 KB;
+ * - the home page (`/de`) and the page of the prices (`/de/preise`, ADR 0132): the HTML of each at most 60 KB;
  * - a Laufbahn page (`/de/p/jonas-brandt`, programme phase L): every script its prerendered HTML names (the `<script>`
  *   tags but the polyfills' `nomodule` one, the preloads and the chunks the page's flight data names for its client
  *   components, the islands' lazily loaded chunks included) at most 200 KB together, framework included, and none of
@@ -77,7 +77,7 @@ export const DIST = process.env.NEXT_DIST_DIR || ".next";
 export const BUDGETS = Object.freeze({
   creatorPageCode: 35 * KB,
   appFirstLoad: 350 * KB,
-  homeHtml: 60 * KB,
+  siteHtml: 60 * KB,
   ogImage: 300 * KB,
   laufbahnPageScripts: 200 * KB,
   bookingPageCode: 35 * KB,
@@ -179,8 +179,11 @@ export const STEP_ISLANDS = Object.freeze([
   Object.freeze({ step: "step 2", marker: "data-booking-strip" }),
   Object.freeze({ step: "step 3", marker: "data-booking-success" }),
 ]);
-/** The prerendered home page whose HTML is budgeted. */
-export const HOME_HTML = "server/app/de.html";
+/** The website's prerendered pages whose HTML is budgeted, each at `BUDGETS.siteHtml`: the home page and the prices. */
+export const SITE_HTML = Object.freeze([
+  Object.freeze({ route: "/de", html: "server/app/de.html" }),
+  Object.freeze({ route: "/de/preise", html: "server/app/de/preise.html" }),
+]);
 /** Strings only Supabase's browser libraries carry (their client headers and the auth client's name). */
 export const SUPABASE_SIGNATURE = /supabase-js|supabase-ssr|GoTrueClient/;
 /**
@@ -374,12 +377,31 @@ export function readCards(appDir) {
   return cards.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-/** The home page's HTML as prerendered (`/de`), raw and gzip. */
-export function readHome(appDir) {
-  const file = join(appDir, DIST, HOME_HTML);
-  if (!existsSync(file)) return null;
-  const buffer = readFileSync(file);
-  return { raw: buffer.length, gzip: gzipSize(buffer) };
+/**
+ * The HTML of the website's budgeted pages (`SITE_HTML`) as prerendered, raw and gzip; `size` is null for a page the
+ * build did not prerender.
+ * @param {string} appDir the app's folder (the one holding `.next`)
+ */
+export function readSiteHtml(appDir) {
+  return SITE_HTML.map(({ route, html }) => {
+    const file = join(appDir, DIST, html);
+    if (!existsSync(file)) return { route, html, size: null };
+    const buffer = readFileSync(file);
+    return { route, html, size: { raw: buffer.length, gzip: gzipSize(buffer) } };
+  });
+}
+
+/**
+ * Their rows: each page's HTML against `BUDGETS.siteHtml`; a page that was not prerendered fails.
+ * @param {ReturnType<typeof readSiteHtml>} pages
+ */
+export function siteHtmlResults(pages) {
+  const budget = BUDGETS.siteHtml;
+  return pages.map(({ route, html, size }) =>
+    size
+      ? { name: `HTML ${route}`, value: size.gzip, budget, ok: size.gzip <= budget }
+      : { name: `HTML ${route}`, value: Number.NaN, budget, ok: false, detail: `${html} missing (not prerendered?)` },
+  );
 }
 
 /** A chunk an HTML file names: script tags, preloads and the flight data's chunk lists all spell `static/chunks/<name>.js`. */
@@ -536,7 +558,7 @@ export function failureReportResults(routes) {
 export function checkBudgets(appDir, { demo }) {
   const routes = readRoutes(appDir);
   const cards = readCards(appDir);
-  const home = readHome(appDir);
+  const siteHtml = readSiteHtml(appDir);
   /** @type {{ name: string, value: number, budget: number, ok: boolean, count?: boolean, detail?: string }[]} */
   const results = [];
   for (const route of CREATOR_ROUTES) {
@@ -568,11 +590,7 @@ export function checkBudgets(appDir, { demo }) {
     const shipping = appRoutes.filter(([, stats]) => stats.supabaseChunks.length > 0).map(([route]) => route);
     results.push({ name: "demo build: no Supabase chunk in /app routes", value: shipping.length, budget: 0, ok: shipping.length === 0, ...(shipping.length ? { detail: shipping.join(", ") } : {}) });
   }
-  results.push(
-    home
-      ? { name: "HTML /de", value: home.gzip, budget: BUDGETS.homeHtml, ok: home.gzip <= BUDGETS.homeHtml }
-      : { name: "HTML /de", value: Number.NaN, budget: BUDGETS.homeHtml, ok: false, detail: `${HOME_HTML} missing (not prerendered?)` },
-  );
+  results.push(...siteHtmlResults(siteHtml));
   const laufbahn = readPageScripts(appDir, LAUFBAHN_PAGE.html);
   if (laufbahn) {
     const carrying = laufbahn.scripts.filter((script) => script.carries.length > 0);
@@ -661,7 +679,7 @@ export function checkBudgets(appDir, { demo }) {
     count: true,
     ...(traces.length ? { detail: traces.map((entry) => `${entry.route}: ${entry.missing.join(", ")}`).join("; ") } : {}),
   });
-  return { routes, cards, home, laufbahn, island, results };
+  return { routes, cards, siteHtml, laufbahn, island, results };
 }
 
 const kb = (bytes) => (Number.isNaN(bytes) ? "?" : `${(bytes / KB).toFixed(1)} KB`);

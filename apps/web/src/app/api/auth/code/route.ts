@@ -66,7 +66,9 @@ export async function POST(request: Request) {
     if (claim.kind === "match") username = claim.username;
     const local = localUsernameStatus(username);
     if (local !== "ok") return fail(local);
-    const { data: status } = await service.rpc("username_status", { candidate: username });
+    const { data: status, error: unknown } = await service.rpc("username_status", { candidate: username });
+    // No answer is not "taken": nobody should give up their name because the database was busy.
+    if (unknown) return fail("serverError");
     if (status !== "ok") return fail(status === "reservedUsername" || status === "invalidUsername" ? status : "usernameTaken");
 
     // An invite link's code: a malformed one is dropped and never fails the sign-up. The database
