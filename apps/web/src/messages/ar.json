@@ -5520,7 +5520,6 @@
         "activeHint": "{share} من كل العملاء",
         "views": "مشاهدات الصفحات",
         "viewsHint": "كل الصفحات، آخر {days} يومًا",
-        "viewsNotMeasured": "لم تُقَس بعد",
         "revenue": "إيرادات الشهر",
         "revenueHint": "فواتير <bdi>Pro</bdi> وخدمة الصفحات، بعد خصم المبالغ المستردة",
         "revenueSubscriptions": "فواتير <bdi>Pro</bdi>، بعد خصم المبالغ المستردة",

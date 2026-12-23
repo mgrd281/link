@@ -5520,7 +5520,6 @@
         "activeHint": "{share} of all customers",
         "views": "Page views",
         "viewsHint": "All pages, last {days} days",
-        "viewsNotMeasured": "Not measured yet",
         "revenue": "Revenue this month",
         "revenueHint": "Pro invoices and page service, net of refunds",
         "revenueSubscriptions": "Pro invoices, net of refunds",

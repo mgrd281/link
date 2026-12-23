@@ -5520,7 +5520,6 @@
         "activeHint": "{share} aller Kunden",
         "views": "Seitenaufrufe",
         "viewsHint": "Alle Seiten, letzte {days} Tage",
-        "viewsNotMeasured": "Noch nicht gemessen",
         "revenue": "Umsatz im Monat",
         "revenueHint": "Pro-Rechnungen und Seitenservice, abzüglich Erstattungen",
         "revenueSubscriptions": "Pro-Rechnungen, abzüglich Erstattungen",
