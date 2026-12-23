@@ -20,7 +20,10 @@ export interface TabStripProps<T extends string> {
   tabs: readonly TabOption<T>[];
   /** Formats a count for the badge (thousands separators in the page's language). Default: as is. */
   formatCount?: ((count: number) => string) | undefined;
-  /** More tabs than a phone is wide: the strip scrolls sideways inside itself instead of sharing the width out. */
+  /**
+   * More tabs than a phone is wide: they keep their own widths and the strip scrolls sideways inside itself. Without it
+   * they share the width out, and the strip scrolls only where their words need more (letters at twice their size).
+   */
   scroll?: boolean | undefined;
   className?: string | undefined;
 }
@@ -67,8 +70,8 @@ export function TabStrip<T extends string>({ label, onValueChange, tabs, formatC
     <TabsPrimitive.List
       aria-label={label}
       className={cn(
-        "inline-flex h-control-md pointer-coarse:h-control-lg sm:w-auto sm:justify-self-start",
-        scroll ? "max-w-full justify-self-start overflow-x-auto overscroll-x-contain" : "w-full",
+        "inline-flex h-control-md max-w-full overflow-x-auto overscroll-x-contain pointer-coarse:h-control-lg sm:w-auto sm:justify-self-start",
+        scroll ? "justify-self-start" : "w-full",
         TRACK,
         className,
       )}
@@ -90,10 +93,11 @@ export function TabStrip<T extends string>({ label, onValueChange, tabs, formatC
           className={cn(
             "inline-flex text-small",
             tab.count === undefined ? undefined : "gap-2",
-            scroll ? "shrink-0" : "min-w-0 flex-1 sm:flex-none",
+            // A tab may grow, never get narrower than its words: they would lie on its neighbour's.
+            scroll ? "shrink-0" : "min-w-fit flex-1 sm:flex-none",
             TRACK_ITEM,
-            // Inside the edge where the strip scrolls: it would clip a ring drawn outside the tab.
-            scroll ? "focus-visible:focus-field" : "focus-visible:focus-ring",
+            // Inside the edge: a strip that scrolls would clip a ring drawn outside the tab.
+            "focus-visible:focus-field",
             TRACK_ITEM_ACTIVE,
           )}
         >
