@@ -44,7 +44,8 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * by the phone and directions links, then three figures. Three numbered sections and the closing band follow.
  * - 01 Massagen & Preise opens with the six treatments. Studio prices are selected first. Visitors can switch to
  *   home visits and tap a price to book through yipi. The monthly studio offer has a separate phone enquiry.
- *   On phones the booking button follows the offer. On computers it sits beside the section title. The section
+ *   On phones, studio booking and the phone enquiry share a row. Home visits keep a full-width booking button.
+ *   On computers the booking button sits beside the section title. The section
  *   ends with three clips sharing the canvas in thirds (`ShortsRail`'s `apart`) and their "Symbolvideos" line.
  * - 02 Über Vitalii: his motto, set as a quotation, then how a massage begins and his six languages, after his
  *   listing's words, for him to approve; beside them two facts (his studies, his massage courses). The home visits
