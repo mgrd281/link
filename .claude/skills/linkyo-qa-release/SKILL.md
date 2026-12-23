@@ -358,8 +358,10 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
 
 ## Live check
 
-Production is https://link-web-one.vercel.app. Vercel deploys each push in about a minute. Poll with
-curl until the new content appears, then check the changed URLs return 200.
+Production is https://link-web-one.vercel.app. Vercel deploys each push in about two to six minutes. Poll with
+curl until the new content appears, then check the changed URLs return 200. A commit that was pushed to the work branch
+as well gets two deployments and one shared "Vercel" status: the first "success" may be the preview's (23 Dec 2026: three
+minutes before the live one). `gh api repos/mgrd281/link/commits/<sha>/statuses` lists both; wait for the second.
 
 - **Where a creator page leads (release check, ADR 0094).** "Made with Linkyo" and the address printed on the
   link preview card (`pageAddress`: the creator domain, `NEXT_PUBLIC_CREATOR_DOMAIN` or linkyo.app, then the
