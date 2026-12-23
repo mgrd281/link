@@ -1,4 +1,5 @@
 import { tokens } from "@linkyo/tokens";
+import { auditPalette, generatePalette } from "@linkyo/tokens/creator";
 import type { Metadata } from "next";
 import { useTranslations } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -42,7 +43,8 @@ export default function DesignPage({ params }: { params: Promise<{ locale: strin
   const stats = [
     { value: countLeaves(tokens).toLocaleString(locale), label: t("stats.tokens") },
     { value: String(UI_COMPONENT_MODULES), label: t("stats.components") },
-    { value: (4000 * 19).toLocaleString(locale), label: t("stats.pairs") },
+    // What every creator palette is held to (packages/tokens/src/creator/palette.ts), counted, not written down.
+    { value: auditPalette(generatePalette({ accent: tokens.semantic.primary.light, mode: "light" })).length.toLocaleString(locale), label: t("stats.pairs") },
     { value: "3", label: t("stats.locales") },
   ];
   return (

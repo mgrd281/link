@@ -28,6 +28,8 @@ const DURATIONS = [
   { key: "micro", className: "duration-micro" },
   { key: "standard", className: "duration-standard" },
   { key: "slow", className: "duration-slow" },
+  { key: "page", className: "duration-page" },
+  { key: "exit", className: "duration-exit" },
 ] as const;
 
 /** Cubic-bezier curve drawn from the easing token (0..1 → 100-unit viewBox). */
@@ -84,10 +86,11 @@ export function MotionSection() {
         </div>
       </SubSection>
       <SubSection title={t("principles")}>
-        <ul className="grid gap-3 text-body text-fg-secondary md:grid-cols-3">
+        <ul className="grid gap-3 text-body text-fg-secondary md:grid-cols-2">
           <li className="rounded-lg border border-line bg-surface p-5">{t("principle1")}</li>
           <li className="rounded-lg border border-line bg-surface p-5">{t("principle2")}</li>
           <li className="rounded-lg border border-line bg-surface p-5">{t("principle3")}</li>
+          <li className="rounded-lg border border-line bg-surface p-5">{t("principle4")}</li>
         </ul>
       </SubSection>
     </Section>

@@ -9,7 +9,6 @@
     "skip": "Zum Inhalt springen",
     "home": "Linkyo Startseite",
     "mainNav": "Hauptnavigation",
-    "phase": "Phase 0 · Fundament",
     "designSystem": "Designsystem",
     "directions": "Richtungen",
     "onThisPage": "Auf dieser Seite",
@@ -37,7 +36,7 @@
     "stats": {
       "tokens": "Tokens",
       "components": "Komponenten",
-      "pairs": "geprüfte Kontrastpaare",
+      "pairs": "Kontrastprüfungen je Creator-Palette",
       "locales": "Sprachen"
     },
     "brand": {
@@ -58,7 +57,7 @@
     },
     "color": {
       "title": "Farbe",
-      "description": "Warmes Papier, tiefes Ink, ein tiefes Petrol. Spark bleibt selten: nur für Live und Feiermomente.",
+      "description": "Weiß, tiefes Ink und ein tiefes Petrol. Das Dashboard bleibt schwarz und grau. Spark ist selten: nur für Live und Feiermomente.",
       "anchors": "Markenfarben",
       "inkHint": "Text, dunkle Flächen",
       "paperHint": "Text auf dunklen Flächen",
@@ -71,16 +70,17 @@
       "light": "Hell",
       "dark": "Dunkel",
       "contrast": "Kontrast",
-      "violetHint": "Hauptaktionen, Fokus, Links"
+      "tealHint": "Hauptaktionen, Fokus, Links"
     },
     "type": {
       "title": "Typografie",
       "description": "Geist für UI und Fließtext, Geist Mono für Zahlen. Selbst gehostet – kein Google-Fonts-CDN.",
       "scale": "Schriftskala",
       "families": "Schriftfamilien",
-      "familiesNote": "Arabische Zeichen fallen automatisch auf IBM Plex Sans Arabic zurück.",
+      "familiesNote": "Auf arabischen Seiten kommt IBM Plex Sans Arabic zuerst: Plex zeichnet die arabischen Buchstaben, Geist die lateinischen und die Ziffern. Ein einzelnes arabisches Wort auf einer anderen Seite nimmt die Schrift des Systems.",
       "geist": "UI, Fließtext, Display (Laufweite −3 %)",
-      "geistMono": "Zahlen, Statistiken, Code"
+      "geistMono": "Zahlen, Statistiken, Code",
+      "scaleNote": "Vier Rollen wachsen mit der Breite des Fensters: display-hero, display, h1 und h2. Alle anderen bleiben fest."
     },
     "layout": {
       "title": "Raum, Form & Tiefe",
@@ -91,18 +91,20 @@
       "depth": "Tiefe ohne Schatten",
       "depthNote": "Linkyo nutzt keine Schatten. Eine Fläche hebt sich durch eine feine Linie ab, durch eine stärkere Linie bei Feldern oder durch eine Stufe in der Füllung.",
       "grid": "Layout",
-      "gridNote": "Creator-Spalte, Dashboard-Bereiche und Touch-Ziele (px)."
+      "gridNote": "Creator-Spalte, Dashboard-Bereiche und Touch-Ziele (px).",
+      "radiusNote": "Neuer Code nimmt die Rolle (control, card, panel, sheet, chip), nicht die Stufe."
     },
     "motion": {
       "title": "Bewegung",
-      "description": "Bewegung erklärt, sie schmückt nie. Mit „Bewegung reduzieren“ wird daraus ein Überblenden.",
+      "description": "Bewegung erklärt, sie schmückt nie. Mit „Bewegung reduzieren“ bewegt sich nichts mehr, höchstens blendet etwas über.",
       "durations": "Dauer & Kurve",
       "durationsNote": "Drück auf Abspielen. Aktiviere „Bewegung reduzieren“ im System, um den Fallback zu sehen.",
       "play": "Abspielen",
       "principles": "Prinzipien",
       "principle1": "Micro (120 ms) für Hover, Drücken und Schalter.",
       "principle2": "Standard (200 ms) für die meisten Übergänge.",
-      "principle3": "Slow (320 ms) für Sheets und Seiten. Ziehen hebt auf 1,03 mit e3."
+      "principle3": "Sheets kommen mit der Feder von iOS herein und gehen schneller, als sie kamen.",
+      "principle4": "Seiten: Nur Creator-Seiten blenden ineinander über. Die Website wechselt sofort, und im Dashboard schieben sich nur die Unterseiten der Einstellungen herein."
     },
     "icons": {
       "title": "Icons",
