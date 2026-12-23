@@ -1433,6 +1433,14 @@ only where named.
 
 **Owner.** D2.6's tab motion [owner: ADR 0061]; the dark primary [owner: ADR 0032, 0007].
 
+**Status (2026-12-23).** Items 1 to 3 and 5 are built and reviewed on `work/d2` (`98cb9a67` to `807be317`, the review's
+fixes after it), through the gates and published. Item 4 was measured and left out: neither the website nor the
+dashboard uses view transitions. Item 6 waits for the owner's answer on the dark primary, and motion on tab changes for the one on ADR 0061.
+Numbers in ADR 0127 "Verified (D2.3–D2.7)".
+
+**Differs from the text above:** the booking screens went through the same codemods; only the visitor's manage page still
+draws the kit's look by hand (ADR 0127, D2.3 point 2).
+
 ---
 
 ## Phase D3 — Website and sign-up funnel

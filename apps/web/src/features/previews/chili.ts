@@ -24,7 +24,8 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *   number +49 176 41412161 and his Instagram as the listing's website.
  * - Instagram: the two handles only. Instagram shows neither profile without signing in, so no follower counts.
  * - Guest feedback in the prepared view only (chili-reviews.tsx). Google Maps supplies the rating and reviews.
- *   Without a live response, show only the aggregate supplied in the studio's Google Maps screenshot.
+ *   The hero alone shows the aggregate, using the supplied Google Maps screenshot without a live response.
+ *   Below About, show up to five attributed text reviews in Google's order. Omit the section when none are available.
  *
  * - OpenStreetMap (© OpenStreetMap contributors, ODbL), read on 19 Dec 2026, for the map and the way there: the
  *   streets and buildings around Wexstraße 36; the walk to the S-Bahn station Stadthausbrücke's entrance on

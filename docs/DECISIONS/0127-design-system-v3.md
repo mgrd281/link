@@ -652,7 +652,9 @@ it, the guides apart:
   sticks to the end of the page. `console-tabs-app`: from the dialog and from the list, de and ar.
 - **Tabs over each other.** Tabs that share the width out could get narrower than their words: with letters at 200 % the
   labels of reports and referrals ran into each other at 320 and 390 px. A tab keeps room for its words, and a strip that is
-  too wide scrolls inside itself; the focus ring therefore lies inside the tab in every strip. Unit and `console-tabs-app`.
+  too wide scrolls inside itself; the focus ring therefore lies inside the tab in every strip. The strip also moves to the
+  focused tab: Chromium leaves one alone that shows in part, which cut off the end of every long strip before. Unit and
+  `console-tabs-app`.
 - **The theme switch without storage** and **the look on pages the browser draws itself:** points 7 and 9 above.
   `theme-app`: storage that cannot be read and storage that takes nothing new; an unknown example, an example's missing
   project and media kit, a team address without payments, and the website after the way home. The second fault was older
@@ -664,7 +666,50 @@ it, the guides apart:
   is gone. `icons-from-kit` also sees a glyph passed on, fetched later or taken from its own file. A name imported from
   another file cannot be followed.
 - **Guides** that named files, imports and limits from before D2.
-- **A spec of the phase that failed:** since `807be317` `console-tabs-app` counted the empty, hidden panels of `Tabs` too.
+- **Specs of the phase that failed:** since `807be317` `console-tabs-app` counted the empty, hidden panels of `Tabs` too;
+  `ui-fixes-app` and, with real accounts, `supabase.spec.ts` still looked for the radios that became tabs.
 
-**Verified (D2.3–D2.7).** «date, commit, unit and e2e counts, route budgets before and after, the pages whose pictures
-changed»
+**Verified (D2.3–D2.7).**
+
+Measured on `work/d2` on 2026-12-23, after the review's fixes; demo build (no Supabase variables, bookings off):
+
+- **Gates.** `pnpm lint` (token guard included), `pnpm typecheck` and `pnpm test` pass at `e654a56f`: config 150, ui 143,
+  blocks 635, tokens 102 and web 6,573 passed (6 skipped), 0 failed. After it only the kit's `TabStrip` changed (the
+  strip follows the focus): the kit's units, its lint and the types passed again.
+- **Production build** (`f980ba98`): `next build` passes.
+- **Route budgets,** first load against the build before the phase (`18095e32`): no route of 82 is heavier, the median is
+  3.2 KB lighter. `/app` 338.6 → 334.9 KB of 335.5, editor 519.4 → 517.3 of 526.2, `/app/design` 490.7 → 467.2 of 476.5,
+  settings 480.8 → 479.9 of 488.7, media kit 494.2 → 491.6 of 499.6, sign-up 342.6 → 339.3 of 345.7; the HTML of `/de`
+  57.5 → 57.1 KB of 60. The most went from `/kuendigen` (368.0 → 295.9) and `/melden` (377.3 → 305.5). Page code of the
+  creator pages is unchanged; `/[locale]/p/[slug]` stays over its ratchet as before (35.0 KB of 33.9, Chili Massage).
+- **Playwright** on that build, desktop and mobile:
+  - team area, theme and kit (`console-tabs-app`, `theme-app`, `not-found-app`, `kit-v3-app`, `reports-app`, `admin`,
+    `admin-phone-app`, `admin-polish-app`): 212 passed, 31 skipped, 1 failed. The failure was the new tabs test, which
+    measured the page instead of the strip; corrected, `console-tabs-app` passes (12 of 12);
+  - dashboard, website and creator pages (`design-system-v2-app`, `dashboard-polish`, `dashboard-fixes-app`,
+    `console-theme-app`, `icons-rtl-app`, `settings-fixes-app`, `app-mode-app`, `creator-polish-app`,
+    `portfolio-landing-app`, `home`, `pwa-app`, `portfolio-project-app`, `media-kit-app`, `ui-fixes-app`,
+    `admin-orders-phone-app`, `admin-system-app`, `team-fixes-app`): 398 passed, 79 skipped, 3 failed. Two were the
+    old radios named above (corrected, passed); the third is the media kit's 1.5 s wait under load, as in D2.2 (18 of 18
+    when repeated);
+  - `a11y` (axe, WCAG 2.2 AA), `touch-targets`, `focus-not-obscured-app` and `security-headers-app`: 879 passed, 14
+    skipped;
+  - `try-phone` and `client-errors-app` passed at `e654a56f`.
+- **Pictures.** The review's fixes were compared before and after at 320, 390 and 1440 in de and ar and looked at: the page
+  draft on sign-up (light, dark), the tabs of reports, referrals and a prepared page at normal size and at 200 %, a prepared
+  page as it opens, an unknown example in dark. Changed: the draft's hairline, the tabs at 200 %, where the page opens, and
+  the look of the unknown page.
+- **The release's gates** (2026-12-23), on `db4f1e54`: the phase with the team's bookings of plan B8 joined, before the last
+  two changes of the tab strip.
+  - The demo suite whole, desktop and mobile: 3,420 passed, 5 failed. Four are the test of the tabs at 200 % named above;
+    the fifth, `nav-panel-app` in dark, measured the links' colours while they still changed (120 ms after the switch of the
+    scheme). The spec waits now: 16 of 16.
+  - `supabase.spec.ts` with real accounts: 14 passed. The stand-in database (`stub-app`, `admin-hosted-app`,
+    `admin-orders-phone-app`): 64 passed, and 10 with bookings on.
+  - Bookings on, on `b77706f1` before the review's fixes: 454 and 4 passed; the production shape 106 rows, 105 of them
+    failing when forced. Both were repeated after the fixes with the website phase on top: 150 and 4 passed, 110 rows,
+    109 forced.
+- **Not done:** a comparison of the pictures of every screen of the adoption; a real phone, Safari, Firefox, a screen
+  reader.
+- **Left as it was:** with letters at 200 % on a phone the team's header and phone bar still run together, and
+  the reports page gets wider than the phone (its header and the cards' chips).
