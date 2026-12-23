@@ -237,7 +237,10 @@ function PlainScreen({ title, lead, actions, children, preview = false, wide = f
               {/* A greeting names someone, and a username may be 30 letters without a break: the words break
                   anywhere rather than widen the page or run under the actions beside them (WCAG 1.4.10). */}
               <div className="grid min-w-0 flex-1 gap-1">
-                <h1 className="text-h2 wrap-anywhere">{title}</h1>
+                {/* Focusable by script, as in the shell: where the focus goes when what had it is gone. */}
+                <h1 tabIndex={-1} className="text-h2 wrap-anywhere outline-none">
+                  {title}
+                </h1>
                 {lead ? <div className="text-small text-fg-secondary">{lead}</div> : null}
               </div>
               {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -280,9 +283,10 @@ export function Panel({ children, className, title, action, id }: { children: Re
       )}
     >
       {title ? (
-        <div className="flex items-center justify-between gap-3">
+        // The title wraps beside its action; where even its longest word has no room there, the action goes below it.
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           {/* With an id it is a jump target of the section panel: focusable by script, no ring of its own. */}
-          <h2 id={id} tabIndex={id ? -1 : undefined} className={cn("text-title", id && "outline-none")}>
+          <h2 id={id} tabIndex={id ? -1 : undefined} className={cn("min-w-min max-w-full flex-1 text-title break-words", id && "outline-none")}>
             {title}
           </h2>
           {action}

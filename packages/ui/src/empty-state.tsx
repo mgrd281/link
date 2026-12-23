@@ -56,7 +56,7 @@ export function EmptyState({ icon, title, description, action, headingLevel, fra
       ) : null}
       <div className="grid max-w-prose gap-1">
         <Title className={cn(large ? "text-title" : "text-body font-semibold", creator ? "text-creator-fg" : "text-fg")}>{title}</Title>
-        {description ? <div className={cn("text-small", creator ? "text-creator-fg-muted" : "text-fg-secondary")}>{description}</div> : null}
+        {description ? <div className={cn("text-small", large && "justify-self-center max-w-prose", creator ? "text-creator-fg-muted" : "text-fg-secondary")}>{description}</div> : null}
       </div>
       {action ? <div className={large ? undefined : "mt-1"}>{action}</div> : null}
     </div>

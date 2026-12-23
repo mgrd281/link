@@ -65,6 +65,10 @@ describe("where the kit's rules hold", () => {
     expect(rulesOf({})).toEqual([]);
   });
 
+  it("names code only: a pattern open at its end makes eslint read the stylesheets and pictures beside the code", () => {
+    for (const pattern of [...HAND_BUILT_SURFACES, ...DIRECT_GLYPHS]) expect(pattern).toMatch(/\/\*\*$|\.tsx?$|\.\{ts,tsx\}$/);
+  });
+
   it("with the listed exceptions and no others", () => {
     const off = rulesOf({ next: true }).filter((block) => Object.values(block.rules).includes("off"));
     expect(off.map((block) => block.files)).toEqual([HAND_BUILT_SURFACES, DIRECT_GLYPHS]);

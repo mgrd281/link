@@ -244,7 +244,8 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       *Check:* the last line begins with "waiting" (only texts are missing) or is "ready".
 - [ ] **O.7g The lawyer's part.** The booking texts are approved (O.2) and published: the AVV page, the Datenschutz
       section, the AGB paragraph, the marked words, `LEGAL_REVIEWED=1`. What exactly, and where each goes: ADR 0110
-      "Merge notes", plan B8, "Not built: item 3 (legal)".
+      "Merge notes", plan B8, "Not built: item 3 (legal)". The texts are live before the flag: the check reads them on the
+      site.
       *Check:* the launch check's last line is "ready". The flag waits for this line.
 - [ ] **O.7h** Set `NEXT_PUBLIC_BOOKINGS=1` for Production and redeploy **without the build cache** (the website's pages
       are built once, and a cached build keeps them without the booking lines). Book, move and cancel one appointment on

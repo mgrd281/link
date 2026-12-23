@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { SwitchRow } from "@/features/app/switch-row";
+import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { STEP_UP_CANCELLED, type StepUpCancelled } from "../mfa/step-up";
 import type { Loaded } from "../orders/load";
@@ -13,7 +14,7 @@ import { bookingsTeam, errorWord, type Answer, type Refusal } from "./actions";
 import { useBookingsHere } from "./here";
 import { useAccountBookings } from "./read";
 import type { AccountBookings } from "./types";
-import { useSecondStep } from "./ui";
+import { useSecondStep, WRAPS } from "./ui";
 
 /*
  * "Künftige Buchungen absagen" in the dialogs that stop an account (ADR 0110 §15, programme B8): suspend, take the page
@@ -137,7 +138,18 @@ export function useCancelFuture(
   const after = async () => {
     const next = afterStop(shows, on);
     if (next === "say") say("future.notDone");
-    if (next === "cancel" && customer) await finishStop(on, () => bookingsTeam.cancelFuture(customer, upcoming), say);
+    if (next !== "cancel" || !customer) return;
+    // The dialog is closed, and many bookings take a while: until the answer is in, this says what is going on. The
+    // demo answers at once.
+    const arrived = supabaseEnabled ? toast({ title: t("future.running"), lasting: true }) : undefined;
+    await finishStop(
+      on,
+      () => bookingsTeam.cancelFuture(customer, upcoming),
+      (...result) => {
+        arrived?.();
+        say(...result);
+      },
+    );
   };
   const stand = () => {
     if (afterStop(shows, on) !== "nothing") say("future.notDone");
@@ -165,6 +177,7 @@ export function useCancelFuture(
               <Button
                 size="sm"
                 icon={icons.refresh}
+                className={WRAPS.sm}
                 onClick={() => {
                   box.current?.focus();
                   setWaited(false);

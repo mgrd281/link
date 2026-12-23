@@ -401,7 +401,9 @@ describe("What D2.3 added to the pieces", () => {
   });
 
   it("EmptyState: a screen's first step is a size up, in the chosen tile", () => {
-    const html = renderToStaticMarkup(<EmptyState size="lg" framed icon={CalendarClock} title="Leer" headingLevel={2} />);
+    const html = renderToStaticMarkup(<EmptyState size="lg" framed icon={CalendarClock} title="Leer" description="Fang an." headingLevel={2} />);
+    // The measure counts in the sentence's own letters, not in the box's larger ones: the lines break where they did.
+    expect(html).toMatch(/class="text-small justify-self-center max-w-prose[^"]*">Fang an\./);
     expect(html).toContain("size-control-xl bg-selected text-selected-fg");
     expect(html).toMatch(/<h2 class="text-title text-fg">Leer<\/h2>/);
   });

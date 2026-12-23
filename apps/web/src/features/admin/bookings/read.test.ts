@@ -24,7 +24,8 @@ vi.mock("@/lib/supabase/browser", () => ({
     auth: { getSession: () => Promise.resolve({ data: { session: { user: { id: "u1" } } }, error: null }) },
     rpc: (name: string, args?: unknown) => {
       db.calls.push([name, args]);
-      return Promise.resolve(db.answer(name) as Answer);
+      const answer = Promise.resolve(db.answer(name) as Answer);
+      return Object.assign(answer, { abortSignal: () => answer });
     },
   }),
 }));

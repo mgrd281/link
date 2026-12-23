@@ -29,7 +29,7 @@ interface SamplePage {
   services: AccountBookings["services"];
   calendars: ("ok" | "stale")[];
 }
-/** The first two are customers of customers/sample.ts, the third is the page of the fifth sample report. */
+/** Customers of customers/sample.ts, so a page is found by its name; the third is the page of the fifth sample report. */
 const PAGES = {
   moritz: {
     id: "cus_f0dc7448ec7816",
@@ -50,7 +50,7 @@ const PAGES = {
     ],
     calendars: ["ok", "stale"],
   },
-  ruhe: { id: "sample-ruhe", username: "studio-ruhe", services: [{ title: "Massage", active: true }], calendars: [] },
+  lea: { id: "cus_e1c0de82372f2e", username: "leawagner", services: [{ title: "Massage", active: true }], calendars: [] },
 } satisfies Record<string, SamplePage>;
 
 interface SampleMail extends Omit<TeamMail, "resendable"> {
@@ -128,7 +128,7 @@ function seed(now: number): SampleBooking[] {
   const when = (starts: number, minutes: number) => ({ startsAt: iso(starts), endsAt: iso(starts + minutes * MINUTE), minutes });
   const place = (placeKind: BookingRecord["placeKind"], placeLabel: string) => ({ placeKind, placeLabel });
   const base = { gone: null, sequence: 0 };
-  const { moritz, noah, ruhe } = PAGES;
+  const { moritz, noah, lea } = PAGES;
 
   const jonas = { made: at(-2, 18, 12), starts: at(3, 10) };
   const moved = { made: at(-9, 12, 40), changed: at(-1, 9, 5), from: at(5, 9), to: at(8, 9) };
@@ -147,7 +147,7 @@ function seed(now: number): SampleBooking[] {
     ...base,
     ...booked(at(-4, 9 + days), "confirmation"),
     reference,
-    page: ruhe,
+    page: lea,
     status: "confirmed",
     service: "Massage",
     ...when(at(days, hour), 60),

@@ -565,6 +565,8 @@ Every existing screen moved onto the tokens and the kit above (programme phase "
    a prepared page). What filters a list or sets something stays a `Segmented`. The console gets the one panel fade that
    `Tabs` has had since D2.2; the dashboard gets no motion it did not have.
 4. **`Card`, `muted`, has no frame at all.** It carried an invisible one, 1 px on every side; only `/design` used it.
+   The dashboard's two dashed boxes (an empty page, an empty Work screen) took the kit's corners with `EmptyState`: 28 px, as
+   every dashed box has had since D2.2, instead of 20.
 
 ### One icon per meaning (D2.4)
 

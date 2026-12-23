@@ -279,7 +279,7 @@ wrapping, so the fluid website roles never move a creator's name.
 Reach for these before writing a one-off: `Select` (the system's own select, framed like a text
 field; never an unstyled `<select>`), `Segmented` (one line, scrolls sideways, optional counts),
 `FilterSheet` + `FilterGroup` + `FilterChip` + `ActiveFilters` (a long list's filters behind one
-button), `DataList` (card rows on phones, aligned columns from md), `KpiTile` (inside a `<dl>`;
+button), `DataList` (card rows on phones, whose titles wrap; aligned columns from md), `KpiTile` (inside a `<dl>`;
 change as arrow + signed text + words, optional sparkline), `ChartTable` (the numbers behind a
 chart; replaces `<details>`), `CommandPalette` (⌘K; `useCommandPaletteShortcut`). Kit v3 (ADR 0127
 D2.2): `FieldShell` (label, hint, error with a glyph, one polite live region; `TextField`, `Select` and

@@ -24,8 +24,8 @@ export const HAND_BUILT_SURFACES = [
 /** Files that draw lucide's glyphs directly although they are no pictogram table (linkyo/icons-from-kit). */
 export const DIRECT_GLYPHS = [
   // Laufbahn's rendering stays exactly as it is, and one customer's preview is not touched.
-  "**/features/directions/poster/laufbahn*",
-  "**/features/previews/chili*",
+  "**/features/directions/poster/laufbahn*.{ts,tsx}",
+  "**/features/previews/chili*.{ts,tsx}",
 ];
 
 /** "error" since every area was converted (D2.3, D2.4). */

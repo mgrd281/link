@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cancelText, mayResend, readAccount, readBooking, readContact, readFound, readSummary, REASONS, type TeamMail } from "./types";
+import { cancelText, intakeOf, mayResend, readAccount, readBooking, readContact, readFound, readSummary, REASONS, type TeamMail } from "./types";
 
 /*
  * What the console reads of the database's answers (contract B8 §3.1): a full answer comes back as it is, and anything
@@ -202,6 +202,21 @@ describe("mayResend", () => {
   it("never offers the creator's own e-mail", () => {
     const one = mail({ kind: "owner_new", recipient: "owner" });
     expect(mayResend(one, [one])).toBe(false);
+  });
+});
+
+describe("intakeOf", () => {
+  it("says on or off only of a page nobody stopped", () => {
+    expect(intakeOf({ hidden: false, stopped: false, enabled: true })).toBe("on");
+    expect(intakeOf({ hidden: false, stopped: false, enabled: false })).toBe("off");
+  });
+
+  it("says what the team did before what the creator chose: a suspended account takes no bookings", () => {
+    for (const enabled of [true, false]) {
+      expect(intakeOf({ hidden: false, stopped: true, enabled })).toBe("stopped");
+      // The database counts hidden bookings as stopped too; the word names which it was.
+      expect(intakeOf({ hidden: true, stopped: true, enabled })).toBe("hidden");
+    }
   });
 });
 

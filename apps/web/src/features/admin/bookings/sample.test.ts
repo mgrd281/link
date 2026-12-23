@@ -23,7 +23,7 @@ afterEach(() => {
 
 const MORITZ = "cus_f0dc7448ec7816";
 const NOAH = "cus_d3459fd06f6469";
-const RUHE = "sample-ruhe";
+const LEA = "cus_e1c0de82372f2e";
 const REFERENCES = ["LY-4K7QX2", "LY-8M2RT5", "LY-2V9HC7", "LY-6P3WN8", "LY-5D1JK4", "LY-7G0SB3", "LY-9T6XE1", "LY-3C8ZQ6", "LY-1A4FM6", "LY-1B5GN7", "LY-1C6HP8"];
 const record = (reference: string) => {
   const found = demo.booking(reference);
@@ -42,7 +42,7 @@ describe("the bookings", () => {
 
   it("read as the database's answers do", () => {
     for (const booking of all()) expect(readBooking(booking), booking.reference).toEqual(booking);
-    for (const customer of [MORITZ, NOAH, RUHE, "somebody"]) expect(readAccount(demo.account(customer)), customer).toEqual(demo.account(customer));
+    for (const customer of [MORITZ, NOAH, LEA, "somebody"]) expect(readAccount(demo.account(customer)), customer).toEqual(demo.account(customer));
     expect(readSummary(demo.summary())).toEqual(demo.summary());
     expect(readFound(demo.find("jonas.weber@example.com"))).toEqual(demo.find("jonas.weber@example.com"));
     expect(readContact(demo.contact("LY-4K7QX2"))).toEqual(demo.contact("LY-4K7QX2"));
@@ -120,12 +120,14 @@ describe("the pages", () => {
     for (const [id, username] of [
       [MORITZ, "moritzlange164"],
       [NOAH, "noahkruger"],
+      // The page of the fifth sample report: looked up by its name, it is there too.
+      [LEA, "leawagner"],
     ]) expect(customers.find((customer) => customer.id === id)?.username).toBe(username);
-    for (const booking of all()) expect([MORITZ, NOAH, RUHE]).toContain(booking.creator.id);
+    for (const booking of all()) expect([MORITZ, NOAH, LEA]).toContain(booking.creator.id);
   });
 
   it("count the bookings one can open", () => {
-    const wanted = { [MORITZ]: [3, 1], [NOAH]: [2, 0], [RUHE]: [3, 0] };
+    const wanted = { [MORITZ]: [3, 1], [NOAH]: [2, 0], [LEA]: [3, 0] };
     for (const [customer, [upcoming, requests]] of Object.entries(wanted)) {
       const own = all().filter((booking) => booking.creator.id === customer);
       const ahead = own.filter((booking) => ["requested", "confirmed"].includes(booking.status) && Date.parse(booking.startsAt) > NOW);
@@ -135,7 +137,7 @@ describe("the pages", () => {
     }
     expect(demo.account(MORITZ).services.map((service) => service.active)).toEqual([true, true, false]);
     expect(demo.account(NOAH).calendars.map((calendar) => calendar.state)).toEqual(["ok", "stale"]);
-    expect(demo.account(RUHE).calendars).toEqual([]);
+    expect(demo.account(LEA).calendars).toEqual([]);
   });
 
   it("are not set up for anybody else", () => {
@@ -149,7 +151,7 @@ describe("the figures", () => {
   it("are the fixed ones, and their calendars are the pages' own", () => {
     const { bookings, creatorsOn, calendars, days } = demo.summary();
     expect({ days, bookings, creatorsOn }).toEqual({ days: 30, bookings: { created: 31, cancelled: 4, ended: 24, noShow: 2 }, creatorsOn: 3 });
-    const states = [MORITZ, NOAH, RUHE].flatMap((customer) => demo.account(customer).calendars.map((calendar) => calendar.state));
+    const states = [MORITZ, NOAH, LEA].flatMap((customer) => demo.account(customer).calendars.map((calendar) => calendar.state));
     expect(calendars).toEqual({ connected: states.length, stale: states.filter((state) => state === "stale").length, broken: 0, brokenLately: 0 });
   });
 
@@ -206,8 +208,8 @@ describe("what the team does there", () => {
 it("is one demo until the page is loaded again", async () => {
   vi.resetModules();
   const first = await import("./sample");
-  first.bookingsDemo().cancelFuture(RUHE);
-  expect((await import("./sample")).bookingsDemo().account(RUHE).upcoming).toBe(0);
+  first.bookingsDemo().cancelFuture(LEA);
+  expect((await import("./sample")).bookingsDemo().account(LEA).upcoming).toBe(0);
   vi.resetModules();
-  expect((await import("./sample")).bookingsDemo().account(RUHE).upcoming).toBe(3);
+  expect((await import("./sample")).bookingsDemo().account(LEA).upcoming).toBe(3);
 });
