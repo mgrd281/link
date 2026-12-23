@@ -1286,7 +1286,7 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
         expect(first.wide, `${at}: sideways at the top`).toBeLessThanOrEqual(0);
         expect(first.bottom, `${at}: the booking's end`).toBeLessThanOrEqual(size.height);
 
-        // Phones show the starting price in the shortcut. Wider screens keep all three figures (P8).
+        // Phones link to the menu. Wider screens keep all three figures (P8).
         const shortcut = page.locator("[data-price-shortcut]");
         if (size.width < 640) await expect(shortcut, at).toBeInViewport({ ratio: 1 });
         else await expect(shortcut, at).toBeHidden();
@@ -1441,8 +1441,6 @@ const STUDIO_LINKS = ["#studio-treatments", "#studio-about", "#studio-directions
 test.describe("Chili Massage's section navigation", () => {
   for (const locale of LOCALES) {
     test(`${locale}: one tap on the first-screen price shortcut reveals the menu and first price below the bar`, async ({ browser }) => {
-      const startingPrice = { de: chiliDe, en: chiliEn, ar: chiliAr }[locale].profile.stats?.[0]?.value;
-      if (!startingPrice) throw new Error(`Missing starting price for ${locale}`);
       const label = { de: "Preise", en: "Prices", ar: "الأسعار" }[locale];
       for (const size of [{ width: 402, height: 658 }, { width: 320, height: 568 }]) {
         const at = `${locale} ${String(size.width)} × ${String(size.height)}`;
@@ -1452,8 +1450,8 @@ test.describe("Chili Massage's section navigation", () => {
         const url = page.url();
         const shortcut = page.locator("a[data-price-shortcut]");
         await expect(shortcut, at).toHaveAttribute("href", "#studio-treatments");
-        await expect(shortcut, at).toContainText(label, { useInnerText: true });
-        await expect(shortcut, at).toContainText(startingPrice, { useInnerText: true });
+        await expect(shortcut, at).toHaveText(label, { useInnerText: true });
+        await expect(shortcut, at).toHaveAccessibleName(label);
         await expect(shortcut, at).toBeInViewport({ ratio: 1 });
         const box = await shortcut.boundingBox();
         if (!box) throw new Error(at);

@@ -194,6 +194,8 @@ base.describe("reports in a demo build", () => {
     await baseExpect(dialog.getByRole("button", { name: en.admin.customer.actions.suspend })).toBeDisabled();
     await baseExpect(dialog.getByLabel(en.admin.customer.confirm.suspendGround)).toBeVisible();
     await dialog.getByLabel(en.admin.customer.confirm.suspendReason).fill("Repeated fake ticket sales after a warning.");
+    // The menu it came from fades out behind the dialog; half faded, its words fail the contrast check.
+    await baseExpect(page.locator("[role=menu]")).toHaveCount(0);
     baseExpect(await axe(page)).toEqual([]);
     await dialog.getByRole("button", { name: en.admin.customer.actions.suspend }).click();
     await baseExpect(page.getByText(en.admin.customer.toast.suspended, { exact: true }).first()).toBeVisible();
