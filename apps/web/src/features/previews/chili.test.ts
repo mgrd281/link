@@ -535,11 +535,11 @@ describe("Chili Massage's preview", () => {
     }
   });
 
-  it("says where the booking is made and where he comes, and calls each link by what it does", () => {
+  it("introduces his studies and massage training, then names the booking and contact actions", () => {
     const wanted = {
-      de: { bio: "30\u00A0Minuten für den Rücken oder 90 für den ganzen Körper?", booking: "Auf yipi · Studio oder Hausbesuch", bar: "Online buchen", call: "Anrufen" },
-      en: { bio: "30\u00A0minutes for your back or 90 for a full-body massage?", booking: "On yipi · studio or home visit", bar: "Book online", call: "Call" },
-      ar: { bio: "نصف ساعة للظهر أم 90 دقيقة للجسم كله؟", booking: "عبر \u2066yipi\u2069 · في الاستوديو أو في\u00A0منزلك", bar: "احجز موعدًا", call: "اتصل" },
+      de: { bio: "Ich habe in Polen Physiotherapie studiert und in Thailand einen Massagekurs besucht.", booking: "Auf yipi · Studio oder Hausbesuch", bar: "Online buchen", call: "Anrufen" },
+      en: { bio: "I studied physiotherapy in Poland and took a massage course in Thailand.", booking: "On yipi · studio or home visit", bar: "Book online", call: "Call" },
+      ar: { bio: "درستُ العلاج الطبيعي في بولندا وتدرّبتُ على المساج في تايلاند.", booking: "عبر \u2066yipi\u2069 · في الاستوديو أو في\u00A0منزلك", bar: "احجز موعدًا", call: "اتصل" },
     };
     for (const locale of LOCALES) {
       const page = pages[locale];

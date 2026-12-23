@@ -493,22 +493,37 @@ test.describe("Chili Massage's prepared page", () => {
     }
   });
 
-  test("his photo fades only in its last band on a phone (his crossed arms show, the name overlaps that band), and never on a computer", async ({ browser }) => {
+  test("the portrait keeps his fingers and watch clear on short phones and stays opaque on scroll", async ({ browser }) => {
     for (const locale of ["de", "ar"] as const) {
       const page = await phone(browser, "no-preference");
       await page.goto(`/${locale}/p/chilimassage`);
-      await expect(page.locator("header img").first()).toHaveJSProperty("complete", true);
+      const image = page.locator("header img").first();
       await page.evaluate(() => document.fonts.ready);
-      const { photo, name } = await heroBoxes(page);
-      if (!photo || !name) throw new Error(locale);
-      // The name overlaps the photo's last spacing-6 band (24 px), no more.
-      expect(Math.abs(photo.bottom - name.top - 24), locale).toBeLessThanOrEqual(2);
-      // His crossed arms, about three quarters down, are drawn whole: his dark shirt and arms, not the page's light colour
-      // (the long fade from 45 % left them at about 150 of 255 there).
-      expect(await brightness(page, photo.left + photo.width / 2, photo.top + photo.height * 0.72), locale).toBeLessThan(80);
-      // The first view still holds the photo, the name and the booking.
-      const booking = await page.locator("[data-hero-links] a").first().boundingBox();
-      expect(booking && booking.y + booking.height, locale).toBeLessThanOrEqual(844);
+      for (const viewport of [PHONE.viewport, { width: 402, height: 658 }, { width: 320, height: 568 }]) {
+        const at = `${locale} ${String(viewport.width)}`;
+        await page.setViewportSize(viewport);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await image.evaluate((img: HTMLImageElement) => img.decode());
+        const { photo, name } = await heroBoxes(page);
+        if (!photo || !name) throw new Error(at);
+        await expect(image, at).toHaveCSS("object-fit", "contain");
+        await expect(image, at).toHaveCSS("object-position", "50% 100%");
+        expect(Math.abs(photo.bottom - name.top - 8), at).toBeLessThanOrEqual(2);
+        // A 4:5 image, centred in a wider frame. The watch face is 44% across
+        // and 83% down the original. Neither it nor the shirt should wash out.
+        const center = photo.left + photo.width / 2;
+        const watch = center - 0.06 * photo.height * 0.8;
+        expect(await brightness(page, center, photo.top + photo.height * 0.72), at).toBeLessThan(80);
+        expect(await brightness(page, watch, photo.top + photo.height * 0.83), at).toBeLessThan(145);
+        // The seal moves to the right in Arabic, above the fingertips at 67%.
+        const inset = await image.evaluate((img) => Number.parseFloat(getComputedStyle(img.parentElement ?? img, "::after").bottom));
+        expect(inset, at).toBeGreaterThan(photo.height * 0.33);
+        const booking = await page.locator("[data-hero-links] a").first().boundingBox();
+        expect(booking && booking.y + booking.height, at).toBeLessThanOrEqual(viewport.height);
+      }
+      await page.evaluate(() => window.scrollTo(0, 75));
+      await expect(page.locator("[data-desk-hero] header > div").first()).toHaveCSS("animation-name", "none");
+      await expect(page.locator("[data-desk-hero] header > div").first()).toHaveCSS("opacity", "1");
       await page.context().close();
     }
     // On a computer the photo stands beside the words and does not fade as the page scrolls.
@@ -1154,6 +1169,7 @@ const FIRST_VIEWS = [
   { width: 360, height: 740 },
   { width: 375, height: 667 },
   { width: 390, height: 664 },
+  { width: 402, height: 658 },
   { width: 390, height: 844 },
   { width: 768, height: 1024 },
   { width: 1024, height: 768 },
