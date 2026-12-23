@@ -9,12 +9,20 @@ import { useState, type CSSProperties, type KeyboardEvent } from "react";
  * hover and arrow keys read a point out; every chart has the same numbers as a table).
  */
 
+/** The top of the axis: a round number whose half is a whole one too (nobody signs up by halves), but for 1. */
 const niceMax = (value: number) => {
-  if (value <= 0) return 1;
+  if (value <= 1) return 1;
   const power = 10 ** Math.floor(Math.log10(value));
-  const step = [1, 2, 2.5, 5, 10].find((candidate) => candidate * power >= value) ?? 10;
+  const step = [1, 2, 3, 4, 5, 6, 8, 10].find((candidate) => candidate * power >= value && Number.isInteger((candidate * power) / 2)) ?? 10;
   return step * power;
 };
+
+/** The lines of the axis, each with a label of its own: without a value there is one 0, not "0 €" three times. */
+export function axis(points: readonly { value: number }[], format: (value: number) => string): { top: number; ticks: { at: number; label: string }[] } {
+  const top = niceMax(Math.max(0, ...points.map((point) => point.value)));
+  const ticks = [0, top / 2, top].filter(Number.isInteger).map((at) => ({ at, label: format(at) }));
+  return { top, ticks: ticks.filter(({ label }, index) => ticks.findIndex((tick) => tick.label === label) === index) };
+}
 
 export interface Point {
   date: string;
@@ -37,8 +45,7 @@ export function ColumnChart({
   const ui = useTranslations("ui");
   const locale = useLocale();
   const [active, setActive] = useState<number | null>(null);
-  const top = niceMax(Math.max(...points.map((point) => point.value)));
-  const ticks = [0, 0.5, 1].map((fraction) => top * fraction);
+  const { top, ticks } = axis(points, format);
   const date = (iso: string) =>
     new Intl.DateTimeFormat(
       locale,
@@ -80,13 +87,13 @@ export function ColumnChart({
           aria-hidden
           className="text-caption text-fg-tertiary relative h-(--container-menu) w-12 text-end tabular-nums"
         >
-          {ticks.map((tick) => (
+          {ticks.map(({ at, label: words }) => (
             <span
-              key={tick}
+              key={at}
               className="absolute end-0 bottom-(--y) translate-y-1/2"
-              style={{ "--y": `${(tick / top) * 100}%` } as CSSProperties}
+              style={{ "--y": `${(at / top) * 100}%` } as CSSProperties}
             >
-              {format(tick)}
+              {words}
             </span>
           ))}
         </div>
@@ -103,12 +110,12 @@ export function ColumnChart({
           onPointerLeave={() => setActive(null)}
           className="focus-visible:focus-ring relative h-(--container-menu) rounded-sm"
         >
-          {ticks.map((tick) => (
+          {ticks.map(({ at }) => (
             <span
-              key={tick}
+              key={at}
               aria-hidden
               className="border-line absolute inset-x-0 bottom-(--y) border-t"
-              style={{ "--y": `${(tick / top) * 100}%` } as CSSProperties}
+              style={{ "--y": `${(at / top) * 100}%` } as CSSProperties}
             />
           ))}
           <ol aria-hidden className="absolute inset-0 grid auto-cols-fr grid-flow-col items-end gap-0.5">
@@ -120,7 +127,8 @@ export function ColumnChart({
               >
                 <span
                   className={cn(
-                    "bg-primary duration-micro h-(--h) w-full max-w-8 rounded-t-xs transition-opacity",
+                    // The brand's teal for marks, not for fills under white words: in the dark that is the light one.
+                    "bg-link duration-micro h-(--h) w-full max-w-8 rounded-t-xs transition-opacity",
                     active !== null && active !== index && "opacity-secondary",
                   )}
                   style={
@@ -173,18 +181,21 @@ export function RankedBars({
   label: string;
   format: (value: number) => string;
 }) {
+  const t = useTranslations("admin.charts");
   const top = Math.max(1, ...items.map((item) => item.value));
+  // An empty box under a heading looks like something that did not load.
+  if (items.length === 0) return <p className="text-small text-fg-secondary">{t("none")}</p>;
   return (
     <ul aria-label={label} className="grid grid-cols-1 gap-2">
       {items.map((item) => (
         <li key={item.key} className="grid grid-cols-1 gap-1">
           <div className="text-small flex items-baseline justify-between gap-3">
-            <span className="truncate">{item.label}</span>
+            <span className="min-w-0 break-words">{item.label}</span>
             <span className="text-fg-secondary shrink-0 tabular-nums">{format(item.value)}</span>
           </div>
           <span aria-hidden className="bg-canvas-muted block h-2 overflow-hidden rounded-full">
             <span
-              className="bg-primary block h-full w-(--w) rounded-full"
+              className="bg-link block h-full w-(--w) rounded-full"
               style={{ "--w": `${(item.value / top) * 100}%` } as CSSProperties}
             />
           </span>
@@ -222,7 +233,8 @@ export function CohortGrid({
   return (
     <div className="grid grid-cols-1 gap-3">
       <div className="overflow-x-auto" role="region" aria-label={label} tabIndex={0}>
-        <table className="min-w-prose text-caption w-full border-separate border-spacing-0.5">
+        {/* On a phone the weeks stand close: more of them are in view, and the one at the edge is cut, so it goes on. */}
+        <table className="sm:min-w-prose text-caption w-full border-separate border-spacing-0.5">
           <caption className="sr-only">{label}</caption>
           <thead>
             <tr className="text-fg-tertiary">
@@ -267,7 +279,7 @@ export function CohortGrid({
           </tbody>
         </table>
       </div>
-      <div aria-hidden className="text-caption text-fg-tertiary flex items-center gap-2">
+      <div aria-hidden className="text-caption text-fg-tertiary flex flex-wrap items-center gap-2">
         <span>0 %</span>
         <span className="flex gap-0.5">
           {STEPS.map((color) => (

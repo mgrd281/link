@@ -230,20 +230,22 @@ function PlainScreen({ title, lead, actions, children, preview = false, wide = f
                 href={back.href}
                 label={back.label}
                 variant="toolbar"
-                className="relative justify-self-start before:absolute before:inset-x-0 before:-inset-y-2 pointer-fine:before:hidden"
+                className="relative max-w-full justify-self-start before:absolute before:inset-x-0 before:-inset-y-2 pointer-fine:before:hidden"
               />
             ) : null}
-            <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
               {/* A greeting names someone, and a username may be 30 letters without a break: the words break
-                  anywhere rather than widen the page or run under the actions beside them (WCAG 1.4.10). */}
-              <div className="grid min-w-0 flex-1 gap-1">
+                  anywhere rather than widen the page or run under the actions beside them (WCAG 1.4.10). On a phone the
+                  lead has the whole width below title and actions (`contents` puts it into their row), and actions
+                  without room beside the title take a line of their own. */}
+              <div className="contents md:grid md:min-w-0 md:flex-1 md:gap-1">
                 {/* Focusable by script, as in the shell: where the focus goes when what had it is gone. */}
-                <h1 tabIndex={-1} className="text-h2 wrap-anywhere outline-none">
+                <h1 tabIndex={-1} className="min-w-0 grow text-h2 wrap-anywhere outline-none">
                   {title}
                 </h1>
-                {lead ? <div className="text-small text-fg-secondary">{lead}</div> : null}
+                {lead ? <div className="order-last basis-full text-small text-fg-secondary">{lead}</div> : null}
               </div>
-              {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+              {actions ? <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div> : null}
             </div>
           </header>
           {children}
@@ -283,10 +285,11 @@ export function Panel({ children, className, title, action, id }: { children: Re
       )}
     >
       {title ? (
-        // The title wraps beside its action; where even its longest word has no room there, the action goes below it.
+        // The title wraps beside its action; where even its longest word has no room there, the action goes below it. A word
+        // wider than the card itself (letters at twice their size) breaks.
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           {/* With an id it is a jump target of the section panel: focusable by script, no ring of its own. */}
-          <h2 id={id} tabIndex={id ? -1 : undefined} className={cn("min-w-min max-w-full flex-1 text-title break-words", id && "outline-none")}>
+          <h2 id={id} tabIndex={id ? -1 : undefined} className={cn("min-w-0 grow basis-[min-content] text-title break-words", id && "outline-none")}>
             {title}
           </h2>
           {action}

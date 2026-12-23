@@ -1,21 +1,26 @@
 "use client";
 
 import { Badge, Card, Icon, icons, Segmented, Skeleton, Tabs } from "@linkyo/ui";
-import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { Screen } from "@/features/app/screen";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { Link } from "@/i18n/navigation";
 
+import { Pager, stepped } from "../pager";
 import { useAdmin } from "../session";
+import { oneOf, pageNumber, useUrlState } from "../url-state";
 
 import { AiSwitch } from "./ai-switch";
 import { ContractsPanel, SlaBadge } from "./contracts-panel";
 import { LoadFailed, useLoad } from "./load";
 import { loadQueue, type OrderPackage, type OrderScope, type OrderStatus, type QueueOrder } from "./orders-data";
 
-const SCOPES: readonly OrderScope[] = ["open", "mine", "delivered", "all"];
+const SCOPES = ["open", "mine", "delivered", "all"] as const satisfies readonly OrderScope[];
+/** `/admin/orders?scope=mine&page=2`, `/admin/orders?tab=contracts`. */
+const FIELDS = { tab: oneOf(["orders", "contracts"], "orders"), scope: oneOf(SCOPES, "open"), page: pageNumber };
+const PAGE_SIZE = 25;
+const LIST_ID = "orders-list";
 
 /** The clock the chips count from; it moves once a minute. */
 export function useMinuteClock(): Date {
@@ -68,18 +73,18 @@ function Customer({ order }: { order: QueueOrder }) {
   return (
     <span className="grid min-w-0">
       {order.customer.username ? (
-        <span dir="ltr" className="truncate text-start font-medium">
+        <span dir="ltr" className="text-start font-medium wrap-anywhere rtl:text-end">
           @{order.customer.username}
         </span>
       ) : null}
-      <span dir="ltr" className="truncate text-start text-caption text-fg-secondary">
+      <span dir="ltr" className="text-start text-caption wrap-anywhere text-fg-secondary rtl:text-end">
         {order.customer.email}
       </span>
     </span>
   );
 }
 
-function Queue({ scope, now }: { scope: OrderScope; now: Date }) {
+function Queue({ scope, now, page, onStep }: { scope: OrderScope; now: Date; page: number; onStep: (step: 1 | -1, pages: number) => void }) {
   const t = useTranslations("admin.orders");
   const { state, reload } = useLoad(() => loadQueue(scope), scope);
 
@@ -93,7 +98,9 @@ function Queue({ scope, now }: { scope: OrderScope; now: Date }) {
   }
   // Not "no orders in this view": orders near their date may be waiting behind a failed request.
   if (state.status === "failed") return <LoadFailed onRetry={reload} />;
-  const orders = state.data;
+  const pages = Math.max(1, Math.ceil(state.data.length / PAGE_SIZE));
+  const current = Math.min(page, pages - 1);
+  const orders = state.data.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
   if (orders.length === 0) {
     return (
       <Card as="p" size="sm" className="flex items-center gap-2 text-small text-fg-secondary">
@@ -113,6 +120,9 @@ function Queue({ scope, now }: { scope: OrderScope; now: Date }) {
 
   return (
     <>
+      <p id={LIST_ID} tabIndex={-1} className="sr-only scroll-mt-20 lg:scroll-mt-4">
+        {t(`filters.${scope}`)}
+      </p>
       {/* Phones: one card per order. */}
       <ul data-orders-list className="grid gap-3 md:hidden">
         {orders.map((order) => (
@@ -190,6 +200,7 @@ function Queue({ scope, now }: { scope: OrderScope; now: Date }) {
           </tbody>
         </table>
       </Card>
+      {pages > 1 ? <Pager label={t("pagination")} page={current} pages={pages} top={LIST_ID} onStep={(step) => onStep(step, pages)} /> : null}
     </>
   );
 }
@@ -202,13 +213,11 @@ function Queue({ scope, now }: { scope: OrderScope; now: Date }) {
 export function OrdersScreen() {
   const t = useTranslations("admin.orders");
   const { can } = useAdmin();
-  const params = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
+  const [address, set] = useUrlState(FIELDS);
   const now = useMinuteClock();
   const contracts = can("billing.view");
-  const tab = params.get("tab") === "contracts" && contracts ? "contracts" : "orders";
-  const [scope, setScope] = useState<OrderScope>(SCOPES.find((value) => value === params.get("scope")) ?? "open");
+  const tab = contracts ? address.tab : "orders";
+  const { scope, page } = address;
 
   const orders = (
     <div className="grid gap-4">
@@ -217,13 +226,13 @@ export function OrdersScreen() {
           label={t("tabs.orders")}
           size="sm"
           value={scope}
-          onValueChange={setScope}
+          onValueChange={(next) => set({ scope: next, page: 0 })}
           className="whitespace-nowrap"
           options={SCOPES.map((value) => ({ value, label: t(`filters.${value}`) }))}
         />
       </div>
       {/* A new filter is a new list (it starts from its skeleton). */}
-      <Queue key={scope} scope={scope} now={now} />
+      <Queue key={scope} scope={scope} now={now} page={page} onStep={(step, pages) => set((place) => ({ page: stepped(place.page, step, pages) }))} />
     </div>
   );
 
@@ -238,7 +247,7 @@ export function OrdersScreen() {
         <Tabs
           label={t("title")}
           value={tab}
-          onValueChange={(next) => router.replace(next === "contracts" ? `${pathname}?tab=contracts` : pathname)}
+          onValueChange={(next) => set({ tab: next })}
           tabs={[
             { value: "orders", label: t("tabs.orders") },
             { value: "contracts", label: t("tabs.contracts") },

@@ -16,11 +16,17 @@ vi.mock("@/features/account/store", () => ({
     },
   },
 }));
-const db = vi.hoisted(() => ({ user: "u1", unread: null as object | null, calls: [] as string[], answer: (_name: string): unknown => null }));
+// `unread`: the session could not be renewed, which the client answers; `broken`: reading it throws, which it does not.
+const db = vi.hoisted(() => ({ user: "u1", unread: null as object | null, broken: false, calls: [] as string[], answer: (_name: string): unknown => null }));
 vi.mock("@/lib/supabase/browser", () => ({
   loadBrowserSupabase: () => Promise.resolve({}),
   browserSupabase: () => ({
-    auth: { getSession: () => Promise.resolve({ data: { session: db.user && !db.unread ? { user: { id: db.user } } : null }, error: db.unread }) },
+    auth: {
+      getSession: () =>
+        db.broken
+          ? Promise.reject(new TypeError("Failed to fetch"))
+          : Promise.resolve({ data: { session: db.user && !db.unread ? { user: { id: db.user } } : null }, error: db.unread }),
+    },
     rpc: (name: string) => {
       db.calls.push(name);
       return Promise.resolve(db.answer(name) as Answer);
@@ -38,6 +44,10 @@ const me = (patch: Record<string, unknown> = {}) => ({ role: "owner", email: "el
 const mfa = (patch: Record<string, unknown> = {}) => ({ required: false, ok: true, here: false, state: "none", factor: null, mailFresh: false, ...patch });
 const fine = (data: unknown): Answer => ({ data, error: null });
 const answers = (table: Record<string, Answer>) => (name: string) => table[name] ?? fine([]);
+/** No network: the database client answers it as an error, it does not reject. */
+const offline: Answer = { data: null, error: { code: "", message: "TypeError: Failed to fetch" } };
+const refused: Answer = { data: null, error: { code: "42501", message: "linkyo:forbidden" } };
+const MILA = { id: "c1", username: "mila", usage: { views30: 0, clicks30: 0 } };
 
 /** The stores of a page just loaded. */
 async function fresh() {
@@ -48,6 +58,7 @@ async function fresh() {
 beforeEach(() => {
   db.user = "u1";
   db.unread = null;
+  db.broken = false;
   db.calls = [];
   session.status = "signedIn";
   session.listeners.clear();
@@ -56,7 +67,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const ALL = ["admin_activity", "admin_blocked_ips", "admin_customers", "admin_me", "admin_me", "admin_page_stats", "admin_team"];
+/** Not the log: its panels ask for their own page of it (activity/use-activity.ts). */
+const ALL = ["admin_blocked_ips", "admin_customers", "admin_me", "admin_me", "admin_page_stats", "admin_team"];
 
 describe("the console's reads and the second step", () => {
   it("reads as before on a database without it", async () => {
@@ -93,7 +105,7 @@ describe("the console's reads and the second step", () => {
     expect([...db.calls].sort()).toEqual(["admin_me", "admin_me"]);
     const team = live.liveTeam();
     // Still a member: the account menu keeps the way into the team area, and the gate knows the role.
-    expect(team).toMatchObject({ status: "ready", account: "u1", me: { email: "elke@example.com", role: "owner" }, members: [], activity: [], mfa: { ok: false, step: "registered", factor: "f1" } });
+    expect(team).toMatchObject({ status: "ready", account: "u1", me: { email: "elke@example.com", role: "owner" }, members: [], mfa: { ok: false, step: "registered", factor: "f1" } });
     // Not an old database: empty permissions there would read as one (customers/access.ts).
     expect(live.liveCustomers()).toMatchObject({ ready: true, customers: [], access: { legacy: false, withheld: false } });
   });
@@ -107,7 +119,17 @@ describe("the console's reads and the second step", () => {
 });
 
 describe("a read that fails", () => {
-  const offline: Answer = { data: null, error: { code: "", message: "TypeError: Failed to fetch" } };
+  it("is never \"not on the team\" when the first look at who this is fails", async () => {
+    db.answer = answers({ admin_me: offline });
+    const live = await fresh();
+    await live.refreshLive();
+    expect(live.liveTeam()).toEqual({ status: "failed" });
+    // Nothing changed the second time: the card stays as it is and says nothing new.
+    expect(await live.refreshLive()).toBe(false);
+    db.answer = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM) });
+    expect(await live.refreshLive()).toBe(true);
+    expect(live.liveTeam()).toMatchObject({ status: "ready", membersFailed: false });
+  });
 
   it("keeps what the same member saw, and says so", async () => {
     db.answer = answers({ admin_me: fine(me({ mfa: mfa({ here: true, state: "registered", factor: "f1" }) })), admin_team: fine(TEAM) });
@@ -116,8 +138,17 @@ describe("a read that fails", () => {
     const before = live.liveTeam();
     db.answer = answers({ admin_me: offline });
     expect(await live.refreshLive()).toBe(false);
-    // Never "no access to the team area" because the network was away for a moment.
-    expect(live.liveTeam()).toBe(before);
+    // Never "no access to the team area" because the network was away for a moment. The Team screen says that what it
+    // shows is from before: a role just changed is not on it.
+    const after = live.liveTeam();
+    expect(after).toEqual({ ...before, membersFailed: true, old: true });
+    // A second failure is no news: nothing is drawn again.
+    await live.refreshLive();
+    expect(live.liveTeam()).toBe(after);
+    db.answer = answers({ admin_me: fine(me()), admin_team: fine(TEAM) });
+    expect(await live.refreshLive()).toBe(true);
+    expect(live.liveTeam()).toMatchObject({ status: "ready", membersFailed: false });
+    expect(live.liveTeam()).not.toHaveProperty("old");
   });
 
   it("keeps it too when the session is over and cannot be renewed", async () => {
@@ -130,7 +161,7 @@ describe("a read that fails", () => {
     // Without a session the database would answer nobody, which reads as "not on the team".
     db.answer = answers({ admin_me: fine(null) });
     expect(await live.refreshLive()).toBe(false);
-    expect(live.liveTeam()).toBe(before);
+    expect(live.liveTeam()).toEqual({ ...before, membersFailed: true, old: true });
     expect(db.calls).not.toContain("admin_team");
   });
 
@@ -141,13 +172,161 @@ describe("a read that fails", () => {
     db.user = "u9";
     db.answer = answers({ admin_me: offline });
     await live.refreshLive();
-    expect(live.liveTeam()).toEqual({ status: "none" });
+    expect(live.liveTeam()).toEqual({ status: "failed" });
+  });
+
+  describe("on its way to the team's list", () => {
+    it("keeps the console open: who this is was answered", async () => {
+      db.answer = answers({ admin_me: fine(me()), admin_team: offline });
+      const live = await fresh();
+      await live.refreshLive();
+      expect(live.liveTeam()).toMatchObject({ status: "ready", membersFailed: true, members: [], me: { name: "elke@example.com", role: "owner" } });
+    });
+
+    it("keeps the members shown before, and says that they may be old", async () => {
+      db.answer = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM) });
+      const live = await fresh();
+      await live.refreshLive();
+      db.answer = answers({ admin_me: fine(me()), admin_team: offline });
+      await live.refreshLive();
+      const team = live.liveTeam();
+      if (team.status !== "ready") throw new Error(team.status);
+      expect([team.membersFailed, team.me.name, team.members.map((member) => member.name)]).toEqual([true, "Elke", ["Elke", "Omar"]]);
+      db.answer = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM) });
+      await live.refreshLive();
+      expect(live.liveTeam()).toMatchObject({ status: "ready", membersFailed: false });
+    });
+
+    it("never shows them the members another account saw", async () => {
+      db.answer = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM) });
+      const live = await fresh();
+      await live.refreshLive();
+      db.user = "u2";
+      db.answer = answers({ admin_me: fine(me({ email: "omar@example.com" })), admin_team: offline });
+      await live.refreshLive();
+      expect(live.liveTeam()).toMatchObject({ status: "ready", account: "u2", members: [], membersFailed: true });
+    });
+  });
+});
+
+describe("customers that could not be read", () => {
+  const FULL = { admin_me: fine(me()), admin_team: fine(OLD_TEAM), admin_customers: fine([MILA]) };
+  const blocked = { ip: "203.0.113.7", at: "2026-12-01T00:00:00Z" };
+
+  it.each(["admin_me", "admin_customers", "admin_blocked_ips"])("are a failure, not none at all (%s)", async (broken) => {
+    db.answer = answers({ ...FULL, [broken]: offline });
+    const live = await fresh();
+    await live.refreshLive();
+    // `now` is 0 while nothing is there: nobody may take the time from here.
+    expect(live.liveCustomers()).toMatchObject({ ready: false, failed: true, customers: [], now: 0, account: null, access: { withheld: false } });
+  });
+
+  it.each([null, "", {}])("are a failure when the answer is no list (%o)", async (odd) => {
+    db.answer = answers({ ...FULL, admin_customers: fine(odd) });
+    const live = await fresh();
+    await live.refreshLive();
+    expect(live.liveCustomers()).toMatchObject({ ready: false, failed: true });
+  });
+
+  it.each(["admin_me", "admin_customers", "admin_blocked_ips"])("leave the figures from before on the screen, with their time (%s)", async (broken) => {
+    db.answer = answers({ ...FULL, admin_blocked_ips: fine([blocked]) });
+    const live = await fresh();
+    await live.refreshLive();
+    const before = live.liveCustomers();
+    expect(before).toMatchObject({ ready: true, failed: false, account: "u1", customers: [{ username: "mila" }] });
+    db.answer = answers({ ...FULL, [broken]: offline });
+    await live.refreshLive();
+    expect(live.liveCustomers()).toEqual({ ...before, failed: true });
+    db.answer = answers(FULL);
+    await live.refreshLive();
+    expect(live.liveCustomers()).toMatchObject({ ready: true, failed: false, blockedIps: [] });
+  });
+
+  it("keep nothing of another account", async () => {
+    db.answer = answers(FULL);
+    const live = await fresh();
+    await live.refreshLive();
+    db.user = "u9";
+    db.answer = answers({ ...FULL, admin_customers: offline });
+    await live.refreshLive();
+    expect(live.liveCustomers()).toMatchObject({ ready: false, failed: true, customers: [], account: null });
+  });
+
+  it("are not the empty answer from before the second step", async () => {
+    db.answer = answers({ admin_me: fine(me({ permissions: [], mfa: mfa({ required: true, ok: false, state: "registered", factor: "f1" }) })) });
+    const live = await fresh();
+    await live.refreshLive();
+    expect(live.liveCustomers()).toMatchObject({ ready: true, account: null });
+    db.answer = answers({ ...FULL, admin_me: fine(me({ mfa: mfa({ required: true, here: true, state: "registered", factor: "f1" }) })), admin_customers: offline });
+    await live.refreshLive();
+    expect(live.liveCustomers()).toMatchObject({ ready: false, failed: true });
+  });
+
+  it("are all there for a role that may not see the blocked addresses", async () => {
+    db.answer = answers({ ...FULL, admin_blocked_ips: refused });
+    const live = await fresh();
+    await live.refreshLive();
+    expect(live.liveCustomers()).toMatchObject({ ready: true, failed: false, customers: [{ username: "mila" }], blockedIps: [] });
+  });
+});
+
+describe("page views that could not be read", () => {
+  const FULL = { admin_me: fine(me()), admin_team: fine(OLD_TEAM), admin_customers: fine([MILA]) };
+  const STATS = { from: "2026-11-24", to: "2026-12-23", since: "2026-12-01", days: [{ day: "2026-12-20", views: 9, visitors: 5, clicks: 2 }], pages: [{ id: "c1", views: 9, clicks: 2 }] };
+
+  it("leave the customers there and say so", async () => {
+    db.answer = answers({ ...FULL, admin_page_stats: offline });
+    const live = await fresh();
+    await live.refreshLive();
+    expect(live.liveCustomers()).toMatchObject({ ready: true, failed: false, customers: [{ username: "mila" }], viewsMeasured: false, viewsFailed: true, pageViews: null });
+  });
+
+  it("are not kept from before: they would stand there without a word", async () => {
+    db.answer = answers({ ...FULL, admin_page_stats: fine(STATS) });
+    const live = await fresh();
+    await live.refreshLive();
+    expect(live.liveCustomers()).toMatchObject({ viewsMeasured: true, viewsFailed: false, customers: [{ usage: { views30: 9 } }] });
+    db.answer = answers({ ...FULL, admin_page_stats: offline });
+    await live.refreshLive();
+    expect(live.liveCustomers()).toMatchObject({ ready: true, viewsMeasured: false, viewsFailed: true, pageViews: null, customers: [{ usage: { views30: 0 } }] });
+  });
+
+  it.each([
+    ["the function is missing", { data: null, error: { code: "PGRST202", message: "Could not find the function public.admin_page_stats" } }],
+    ["nothing was counted", fine(null)],
+  ])("are \"not measured\" when %s", async (_why, answer) => {
+    db.answer = answers({ ...FULL, admin_page_stats: answer });
+    const live = await fresh();
+    await live.refreshLive();
+    expect(live.liveCustomers()).toMatchObject({ ready: true, failed: false, viewsMeasured: false, viewsFailed: false });
+  });
+});
+
+describe("no network at all, and an answer that throws", () => {
+  const FULL = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM), admin_customers: fine([MILA]) });
+  const cut = { offline: () => (db.answer = () => offline), throwing: () => (db.broken = true) };
+
+  it.each(["offline", "throwing"] as const)("is a failure on the first look, in both stores, and said to whoever asked (%s)", async (how) => {
+    cut[how]();
+    const live = await fresh();
+    await expect(live.refreshLive()).resolves.toBe(false);
+    expect(live.liveTeam()).toEqual({ status: "failed" });
+    expect(live.liveCustomers()).toMatchObject({ ready: false, failed: true });
+  });
+
+  it.each(["offline", "throwing"] as const)("leaves what was shown, in both stores (%s)", async (how) => {
+    db.answer = FULL;
+    const live = await fresh();
+    await live.refreshLive();
+    const team = live.liveTeam();
+    cut[how]();
+    await expect(live.refreshLive()).resolves.toBe(false);
+    expect(live.liveTeam()).toEqual({ ...team, membersFailed: true, old: true });
+    expect(live.liveCustomers()).toMatchObject({ ready: true, failed: true, customers: [{ username: "mila" }] });
   });
 });
 
 describe("looking one customer up by hand", () => {
-  const offline: Answer = { data: null, error: { code: "", message: "TypeError: Failed to fetch" } };
-  const MILA = { id: "c1", username: "mila" };
   const names = (list: readonly { username: string }[] | null) => list?.map(({ username }) => username) ?? null;
   const reads = () => db.calls.filter((name) => name === "admin_customers").length;
 
@@ -173,7 +352,7 @@ describe("looking one customer up by hand", () => {
     db.answer = answers({ ...table, [broken]: offline });
     const live = await fresh();
     expect(await live.askCustomers()).toBeNull();
-    expect(live.liveCustomers()).toMatchObject({ ready: true, failed: true, customers: [] });
+    expect(live.liveCustomers()).toMatchObject({ ready: false, failed: true, customers: [] });
     db.answer = answers(table);
     expect(names(await live.askCustomers())).toEqual(["mila"]);
     expect(live.liveCustomers().failed).toBe(false);

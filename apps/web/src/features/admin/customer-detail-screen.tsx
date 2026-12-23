@@ -3,7 +3,7 @@
 import {
   Badge,
   Button,
-  Card,
+  cn,
   ConfirmDialog,
   DataList,
   Icon,
@@ -15,6 +15,7 @@ import {
   refundIcon,
   removePersonIcon,
   Select,
+  Skeleton,
   startOverIcon,
   TabPanel,
   TabsRoot,
@@ -24,7 +25,7 @@ import {
 import { type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { TextAreaInput } from "@/features/app/form";
 import { Panel, Screen } from "@/features/app/screen";
@@ -37,22 +38,35 @@ import { pageAddress } from "@/lib/page-url";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { useConsoleActions, type Done } from "./actions";
-import { bdi, isolate } from "./bidi";
+import { useActivity } from "./activity/use-activity";
+import { bdi, isolate, isolateLtr } from "./bidi";
 import { billingActions, scheduledEnd, type BillingAnswer } from "./billing";
 import { useCancelFuture } from "./bookings/cancel-future";
 import { useBookingsHere } from "./bookings/here";
 import type { Statement } from "./customer-status";
 import { CustomersHidden } from "./customers-list-screen";
 import { sessionsOf, useCustomers } from "./customers/data";
+import { CustomersGate } from "./customers/gate";
 import { DAY, hasProForLife, isPaying, monthlyRevenue, riskFlags, subscriptionSource, type Customer } from "./customers/model";
+import type { CustomerPatch } from "./customers/overrides";
 import { BlockButton, DemoNote, DeviceLabel, PlanBadge, RiskBadges, StatusBadges } from "./customers/ui";
+import { WRAPS } from "./fits";
 import { count, date, dateTime, money, timeAgo } from "./format";
 import { STEP_UP_CANCELLED, type StepUpCancelled } from "./mfa/step-up";
+import { moneyShown } from "./money-shown";
+import { LoadFailed } from "./orders/load";
+import { focusIfLost } from "./pager";
 import { bare, CustomerLink, ProfileLinks, SignalChips, useReasonLabel, WHY_MAX } from "./referrals-screen";
 import { Place } from "./security-screen";
 import { useAdmin } from "./session";
+import type { ActivityEvent } from "./types";
+import { lastAddress, oneOf, rememberSearch, useUrlState } from "./url-state";
 
-type Tab = "overview" | "billing" | "security" | "notes" | "invites" | "bookings";
+const TABS = ["overview", "billing", "security", "notes", "invites", "bookings"] as const;
+type Tab = (typeof TABS)[number];
+/** `/admin/customers/<id>?tab=security`. */
+const FIELDS = { tab: oneOf(TABS, "overview") };
+const LIST = "/admin/customers";
 type Pending =
   | { kind: "suspend" | "cancel" | "stripeCancel" | "stripeResume" | "signoutAll" | "delete" }
   | { kind: "refund"; invoice: string; amount: number }
@@ -77,11 +91,82 @@ function Facts({ items }: { items: [string, ReactNode][] }) {
       {items.map(([term, value]) => (
         <div key={term} className="grid min-w-0 gap-0.5">
           <dt className="text-caption text-fg-tertiary">{term}</dt>
-          <dd className="text-small min-w-0 truncate">{value}</dd>
+          <dd className="text-small min-w-0 wrap-anywhere">{value}</dd>
         </div>
       ))}
     </dl>
   );
+}
+
+/** What the log holds about one customer; the blocked addresses belong to nobody. */
+const ABOUT_CUSTOMERS = ["customer.%", "referral.%", "reward.%", "verification.%", "moderation.%", "report.%", "booking.%"] as const;
+
+/**
+ * The newest of what the team did with one customer, out of the whole log; the older entries stand in Activity. Mounted
+ * only on the notes' tab: nobody else asks the log.
+ */
+function CustomerHistory({ customer, now }: { customer: Customer; now: number }) {
+  const t = useTranslations("admin.customer");
+  const tActivity = useTranslations("admin.activity");
+  const tLog = useTranslations("admin.activity.actions");
+  const locale = useLocale();
+  const { db } = useAdmin();
+  const { status, events, more, partial, old, reload } = useActivity({ about: { id: customer.id, username: customer.username }, kinds: ABOUT_CUSTOMERS, rows: 50 });
+  /** This page's own short line; else the log's sentence; an action newer than this build by its name. */
+  const describe = (event: ActivityEvent) => {
+    const actor = db.members.find((member) => member.email === event.actor)?.name ?? event.actor;
+    const key = event.action.replace(".", "_");
+    if (t.has(`historyLine.${key}`)) return t.rich(`historyLine.${key}`, { actor, bdi });
+    return tLog.has(key) ? tLog.rich(key, { actor, target: event.target, bdi }) : `${actor} · ${event.action} · ${event.target}`;
+  };
+  return (
+    <Panel title={t("history")} id="history-title">
+      {old ? <LoadFailed title={tActivity("stale")} onRetry={reload} /> : null}
+      {status === "loading" ? (
+        <div aria-busy className="grid grid-cols-1 gap-3">
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="h-4 w-2/3" />
+        </div>
+      ) : status === "failed" ? (
+        <LoadFailed onRetry={reload} />
+      ) : events.length === 0 ? (
+        <p className="text-small text-fg-secondary">{partial === null ? t("noHistory") : t("noHistoryRecent", { count: partial })}</p>
+      ) : (
+        <ul className="grid grid-cols-1 gap-2">
+          {events.map((event) => (
+            <li key={event.id} className="text-small wrap-anywhere">
+              {describe(event)}
+              <span className="text-caption text-fg-tertiary block">{timeAgo(event.at, now, locale)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {/* The log then looks for the customer's name; the name is in no address (url-state.ts). */}
+      {status === "ready" && more !== "none" ? (
+        <Link
+          href="/admin/activity?q=1"
+          onClick={() => rememberSearch("/admin/activity", customer.username)}
+          className="inline-flex min-h-touch-target items-center gap-1 justify-self-start rounded-sm text-small font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring"
+        >
+          {t("historyMore")}
+          <Icon icon={icons.forward} size="sm" />
+        </Link>
+      ) : null}
+    </Panel>
+  );
+}
+
+/** 14 more days of trial from its end, or from this moment: what is written down never rests on when the customers were last read. */
+function longerTrial({ trialEndsAt, startedAt }: Customer["subscription"]): CustomerPatch {
+  const today = Date.now();
+  const base = Math.max(today, trialEndsAt ? Date.parse(trialEndsAt) : today);
+  return {
+    plan: "pro",
+    subscriptionStatus: "trialing",
+    trialEndsAt: new Date(base + 14 * DAY).toISOString(),
+    ...(startedAt ? {} : { startedAt: new Date(today).toISOString() }),
+  };
 }
 
 /** One customer, everything the team may see and do: page, subscription, devices and sign-ins, notes. */
@@ -92,30 +177,70 @@ export function CustomerDetailScreen({ id }: { id: string }) {
   const tk = useTranslations("app.welcome.kinds");
   const locale = useLocale();
   const router = useRouter();
-  const { can, db } = useAdmin();
+  const { can } = useAdmin();
   const bookingsHere = useBookingsHere();
   const actions = useConsoleActions();
-  const { customers, now, ready, blockedIps, signedOut, viewsMeasured } = useCustomers();
+  const { customers, now, ready, failed, blockedIps, signedOut, viewsMeasured, viewsFailed, rewards } = useCustomers();
   const customer = customers.find((candidate) => candidate.id === id);
-  const [tab, setTab] = useState<Tab>("overview");
+  const [address, set] = useUrlState(FIELDS);
   const [pending, setPending] = useState<Pending>(null);
   const [confirmText, setConfirmText] = useState("");
   const [note, setNote] = useState("");
   const noteId = useId();
   const blocked = useMemo(() => new Set(blockedIps.map((entry) => entry.ip)), [blockedIps]);
+  /** Deleted here, and on the way back to the list: this page is no longer about anybody, which is not "not found". */
+  const [gone, setGone] = useState(false);
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
 
   // Editors see no customers (and no e-mail addresses), also when the address is typed in.
   if (!can("customers.view")) return <CustomersHidden />;
-  if (!ready) return <Screen title={t("loading")}>{null}</Screen>;
+  // The rows, the filters and the search somebody came from.
+  const back = { href: lastAddress(LIST), label: t("back") };
+  // Not read, or read before and this one was not there then: that says nothing about whether they exist.
+  if (!ready || gone || (failed && !customer)) {
+    return (
+      // As wide as the page that takes its place, so that nothing moves sideways.
+      <Screen title={failed && !gone ? t("loadFailedTitle") : t("loading")} back={back} wide>
+        <CustomersGate
+          ready={false}
+          failed={failed && !gone}
+          skeleton={
+            <div aria-busy className="grid grid-cols-1 gap-3">
+              <Skeleton className="h-control-xl rounded-lg" />
+              <Skeleton className="h-control-xl rounded-lg" />
+              <Skeleton className="h-control-xl rounded-lg" />
+            </div>
+          }
+        >
+          {() => null}
+        </CustomersGate>
+      </Screen>
+    );
+  }
   if (!customer) {
     return (
       <Screen title={t("notFound")} lead={t("notFoundLead")}>
         <Button asChild icon={icons.back} className="justify-self-start">
-          <Link href="/admin/customers">{t("back")}</Link>
+          <Link href={back.href}>{back.label}</Link>
         </Button>
       </Screen>
     );
   }
+
+  const tabs = TABS.filter((key) =>
+    key === "billing" ? can("billing.view") : key === "security" ? can("security.view") : key === "invites" ? can("customers.view") : key === "bookings" ? bookingsHere : true,
+  );
+  // A colleague's link to a tab this role has not opens the first one.
+  const tab: Tab = tabs.includes(address.tab) ? address.tab : "overview";
+  const setTab = (next: Tab) => set({ tab: next });
+  /** Views and clicks: a number only where they were read; else that they were not, or that nobody counts them. */
+  const measured = (value: number) => (viewsMeasured ? count(value, locale) : viewsFailed ? tc("viewsFailed") : t("notMeasured"));
 
   const unknown = tc("unknownCountry");
   const sub = customer.subscription;
@@ -151,27 +276,16 @@ export function CustomerDetailScreen({ id }: { id: string }) {
         customer,
         "plan",
         plan === "pro"
-          ? { plan, subscriptionStatus: "active", startedAt: new Date(now).toISOString(), canceledAt: null }
+          ? { plan, subscriptionStatus: "active", startedAt: new Date().toISOString(), canceledAt: null }
           : { plan, subscriptionStatus: null, canceledAt: null },
       ),
       t("toast.plan", { plan: plan === "pro" ? "Pro" : tc("plans.free") }),
     );
-  const extendTrial = () => {
-    const base = Math.max(now, sub.trialEndsAt ? Date.parse(sub.trialEndsAt) : now);
-    void run(
-      actions.subscription(customer, "trial", {
-        plan: "pro",
-        subscriptionStatus: "trialing",
-        trialEndsAt: new Date(base + 14 * DAY).toISOString(),
-        ...(sub.startedAt ? {} : { startedAt: new Date(now).toISOString() }),
-      }),
-      t.markup("toast.trial", { bdi: isolate }),
-    );
-  };
+  const extendTrial = () => void run(actions.subscription(customer, "trial", longerTrial(sub)), t.markup("toast.trial", { bdi: isolate }));
   const resume = () => void run(actions.subscription(customer, "resume", { subscriptionStatus: "active", canceledAt: null }), t("toast.resumed"));
   const toggleVerified = () =>
     void run(actions.verified(customer, !customer.verified), customer.verified ? t("toast.unverified") : t("toast.verified"));
-  const signOut = (deviceId: string) => void run(actions.signOut(customer, [deviceId], signedOut(customer.id)), t("toast.signedOut"));
+  const signOut = (deviceId: string) => void run(actions.signOut(customer, [deviceId], signedOut(customer.id)), t("toast.signedOut")).then(() => focusIfLost("devices-title"));
 
   /** Suspends or lets back in. `after`: what becomes of the future bookings, once the suspension is in force. */
   const setStatus = async (statement: Statement | null, after?: () => Promise<void>) => {
@@ -194,7 +308,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
     if (pending.kind === "suspend") void setStatus(null);
     else if (pending.kind === "cancel") {
       void run(
-        actions.subscription(customer, "cancel", { subscriptionStatus: "canceled", canceledAt: new Date(now).toISOString() }),
+        actions.subscription(customer, "cancel", { subscriptionStatus: "canceled", canceledAt: new Date().toISOString() }),
         t("toast.canceled"),
       );
     } else if (pending.kind === "stripeCancel") {
@@ -213,12 +327,17 @@ export function CustomerDetailScreen({ id }: { id: string }) {
     } else if (pending.kind === "refund") {
       void runBilling(actions.refund(customer, pending.invoice), () => t("toast.refunded"), money_.refund === "stripe");
     } else if (pending.kind === "block") {
-      void run(actions.blockIp(pending.ip, customer.username), t("toast.blocked", { ip: pending.ip }));
+      void run(actions.blockIp(pending.ip, customer.username), t.markup("toast.blocked", { ip: pending.ip, bdi: isolateLtr })).then(() => focusIfLost("signins-title"));
     } else {
-      void actions.remove(customer).then((removed) => {
+      // Before the console reads the customers again, back to the rows somebody came from; who left meanwhile stays there.
+      const leave = () => {
+        if (!here.current) return;
+        setGone(true);
+        router.push(lastAddress(LIST));
+      };
+      void actions.remove(customer, leave).then((removed) => {
         if (removed === STEP_UP_CANCELLED) return;
         toast(removed ? { title: t("toast.deleted"), tone: "success" } : { title: t("toast.failed"), tone: "danger" });
-        if (removed) router.push("/admin/customers");
       });
     }
     setPending(null);
@@ -275,11 +394,6 @@ export function CustomerDetailScreen({ id }: { id: string }) {
       : []),
   ];
 
-  const history = db.activity.filter(
-    (event) =>
-      event.target === customer.username &&
-      (/^(customer|referral|reward|verification|moderation|report|booking)\./.test(event.action) || event.action === "ip.block"),
-  );
   // Suspending asks for reasons and has a dialog of its own (SuspendDialog); letting back in only asks.
   const suspending = pending?.kind === "suspend" && customer.status !== "suspended";
   const dialog = pending && !suspending
@@ -329,7 +443,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
                 destructive: true,
               },
         block: {
-          title: t("confirm.blockTitle", { ip: pending.kind === "block" ? pending.ip : "" }),
+          title: t.markup("confirm.blockTitle", { ip: pending.kind === "block" ? pending.ip : "", bdi: isolateLtr }),
           body: t("confirm.blockBody"),
           label: t("actions.block"),
           destructive: true,
@@ -350,7 +464,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
   return (
     <Screen
       title={customer.name}
-      back={{ href: "/admin/customers", label: t("back") }}
+      back={back}
       lead={
         <span className="grid gap-2">
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -405,330 +519,310 @@ export function CustomerDetailScreen({ id }: { id: string }) {
       }
       wide
     >
-      {/* The tabs are wider than a phone: the strip scrolls sideways inside itself, the page never does. */}
-      <TabsRoot value={tab} onValueChange={setTab} className="grid min-w-0 grid-cols-1 gap-6">
-        <TabStrip
-          label={t("tabs.label")}
-          onValueChange={setTab}
-          scroll
-          tabs={(["overview", "billing", "security", "notes", "invites", "bookings"] as const)
-            .filter((key) =>
-              key === "billing"
-                ? can("billing.view")
-                : key === "security"
-                  ? can("security.view")
-                  : key === "invites"
-                    ? can("customers.view")
-                    : key === "bookings"
-                      ? bookingsHere
-                      : true,
-            )
-            .map((value) => ({ value, label: t(`tabs.${value}`) }))}
-        />
-        <TabPanel key={tab} value={tab}>
-          {tab === "overview" ? (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <Panel title={t("account")} id="account-title">
-                <Facts
-                  items={[
-                    [t("facts.country"), <Place key="place" code={customer.country} city={customer.city} unknown={unknown} />],
-                    [
-                      t("facts.language"),
-                      new Intl.DisplayNames([locale], { type: "language" }).of(customer.locale) ??
-                        customer.locale,
-                    ],
-                    [t("facts.since"), date(customer.createdAt, locale)],
-                    [t("facts.lastSeen"), timeAgo(customer.lastSeenAt, now, locale)],
-                    [
-                      t("facts.source"),
-                      <span key="origin" data-customer-source={customer.source}>
-                        {customer.source === "live" ? t("liveSource") : customer.source === "device" ? tc("thisDevice") : t("sample")}
-                      </span>,
-                    ],
-                    [
-                      t("facts.id"),
-                      <span key="id" dir="ltr" className="text-caption font-mono">
-                        {customer.id}
-                      </span>,
-                    ],
-                  ]}
-                />
-              </Panel>
-              <Panel
-                title={t("page")}
-                id="page-title"
-                action={
-                  <Link
-                    href={`/p/${customer.username}`}
-                    // 20 px to see beside the panel's title, 44 px to a finger.
-                    className="text-small text-link focus-visible:focus-ring relative inline-flex items-center gap-1 rounded-sm font-medium hover:text-fg transition-colors duration-micro before:absolute before:inset-x-0 before:-inset-y-3 pointer-fine:before:hidden"
-                  >
-                    {t("openPage")}
-                    <Icon icon={icons.external} size="sm" />
-                  </Link>
-                }
-              >
-                <Facts
-                  items={[
-                    [t("facts.kind"), kindLabel(customer.usage.kind)],
-                    [
-                      t("facts.template"),
-                      customer.usage.template
-                        ? customer.usage.template.charAt(0).toUpperCase() + customer.usage.template.slice(1)
-                        : "–",
-                    ],
-                    [t("facts.blocks"), count(customer.usage.blocks, locale)],
-                    [t("facts.onboarded"), customer.usage.onboarded ? t("yes") : t("no")],
-                    [t.markup("facts.views", { bdi: isolate }), viewsMeasured ? count(customer.usage.views30, locale) : t("notMeasured")],
-                    [t.markup("facts.clicks", { bdi: isolate }), viewsMeasured ? count(customer.usage.clicks30, locale) : t("notMeasured")],
-                  ]}
-                />
-              </Panel>
-            </div>
-          ) : null}
-
-          {tab === "billing" ? (
-            <div className="grid grid-cols-1 gap-6">
-              <Panel title={t("subscription")} id="subscription-title">
-                <Facts
-                  items={[
-                    [t("facts.plan"), sub.plan === "pro" ? "Pro" : tc("plans.free")],
-                    [
-                      t.markup("facts.planSource", { bdi: isolate }),
-                      <span key="source" data-plan-source={source ?? (hasProForLife(customer) ? "reward" : "none")}>
-                        {source ? t.rich(`sources.${source}`, { bdi }) : hasProForLife(customer) ? t.rich("sources.reward", { bdi }) : "–"}
-                      </span>,
-                    ],
-                    [t("facts.status"), sub.status ? tc(`subscription.${sub.status}`) : "–"],
-                    [t("facts.mrr"), money(monthlyRevenue(customer, now), locale, true)],
-                    [t("facts.started"), sub.startedAt ? date(sub.startedAt, locale) : "–"],
-                    ends
-                      ? [t("facts.endsAt"), <span key="ends" data-ends-at>{date(ends, locale)}</span>]
-                      : [
-                          t("facts.renews"),
-                          sub.renewsAt && sub.status !== "canceled" ? date(sub.renewsAt, locale) : "–",
-                        ],
-                    [
-                      t("facts.trialEnds"),
-                      sub.trialEndsAt && sub.status === "trialing" ? date(sub.trialEndsAt, locale) : "–",
-                    ],
-                    [t("facts.canceled"), sub.canceledAt ? date(sub.canceledAt, locale) : "–"],
-                  ]}
-                />
-                {/* "Demo: no money moves" is true only in the demo. */}
-                {supabaseEnabled ? null : <p className="text-caption text-fg-tertiary">{t.rich("billingNote", { bdi })}</p>}
-                {money_.waitingForPayments ? (
-                  <p role="note" data-stripe-waiting className="text-small text-fg-secondary">
-                    {t.rich("stripeWaiting", { bdi })}
-                  </p>
-                ) : supabaseEnabled && source === "stripe" ? (
-                  <p className="text-caption text-fg-tertiary">{t.rich("stripeNote", { bdi })}</p>
+      {/* `ready` here; after a failed refresh the page from before, under a note that says so. */}
+      <CustomersGate ready={ready} failed={failed} skeleton={null}>
+        {() => (
+          <>
+            {/* The tabs are wider than a phone: the strip scrolls sideways inside itself, the page never does. */}
+            <TabsRoot value={tab} onValueChange={setTab} className="grid min-w-0 grid-cols-1 gap-6">
+              <TabStrip
+                label={t("tabs.label")}
+                onValueChange={setTab}
+                scroll
+                tabs={tabs.map((value) => ({ value, label: t(`tabs.${value}`) }))}
+              />
+              <TabPanel key={tab} value={tab}>
+                {tab === "overview" ? (
+                  <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                    <Panel title={t("account")} id="account-title">
+                      <Facts
+                        items={[
+                          [t("facts.country"), <Place key="place" code={customer.country} city={customer.city} unknown={unknown} />],
+                          [
+                            t("facts.language"),
+                            new Intl.DisplayNames([locale], { type: "language" }).of(customer.locale) ??
+                              customer.locale,
+                          ],
+                          [t("facts.since"), date(customer.createdAt, locale)],
+                          [t("facts.lastSeen"), timeAgo(customer.lastSeenAt, now, locale)],
+                          [
+                            t("facts.source"),
+                            <span key="origin" data-customer-source={customer.source}>
+                              {customer.source === "live" ? t("liveSource") : customer.source === "device" ? tc("thisDevice") : t("sample")}
+                            </span>,
+                          ],
+                          [
+                            t("facts.id"),
+                            <span key="id" dir="ltr" className="text-caption font-mono">
+                              {customer.id}
+                            </span>,
+                          ],
+                        ]}
+                      />
+                    </Panel>
+                    <Panel
+                      title={t("page")}
+                      id="page-title"
+                      action={
+                        <Link
+                          href={`/p/${customer.username}`}
+                          // 20 px to see beside the panel's title, 44 px to a finger.
+                          className="text-small text-link focus-visible:focus-ring relative inline-flex items-center gap-1 rounded-sm font-medium hover:text-fg transition-colors duration-micro before:absolute before:inset-x-0 before:-inset-y-3 pointer-fine:before:hidden"
+                        >
+                          {t("openPage")}
+                          <Icon icon={icons.external} size="sm" />
+                        </Link>
+                      }
+                    >
+                      <Facts
+                        items={[
+                          [t("facts.kind"), kindLabel(customer.usage.kind)],
+                          [
+                            t("facts.template"),
+                            customer.usage.template
+                              ? customer.usage.template.charAt(0).toUpperCase() + customer.usage.template.slice(1)
+                              : "–",
+                          ],
+                          [t("facts.blocks"), count(customer.usage.blocks, locale)],
+                          [t("facts.onboarded"), customer.usage.onboarded ? t("yes") : t("no")],
+                          [t.markup("facts.views", { bdi: isolate }), measured(customer.usage.views30)],
+                          [t.markup("facts.clicks", { bdi: isolate }), measured(customer.usage.clicks30)],
+                        ]}
+                      />
+                    </Panel>
+                  </div>
                 ) : null}
-              </Panel>
-              <Panel title={t("invoices")} id="invoices-title">
-                {sub.invoices.length === 0 ? (
-                  <p className="text-small text-fg-secondary">{t("noInvoices")}</p>
-                ) : (
-                  <DataList
-                    label={t("invoices")}
-                    items={[...sub.invoices].reverse().map((invoice) => ({
-                      id: invoice.id,
-                      title: date(invoice.at, locale),
-                      fields: [
-                        // The id reads left to right; the cell keeps the page's side (start in Arabic too).
-                        { label: t("invoice.number"), value: <span dir="ltr" className="font-mono text-caption">{invoice.id}</span> },
-                        {
-                          label: t("invoice.status"),
-                          value: (
-                            <Badge size="sm" tone={invoice.status === "paid" ? "success" : invoice.status === "failed" ? "danger" : "neutral"}>
-                              {t(`invoice.${invoice.status}`)}
+
+                {tab === "billing" ? (
+                  <div className="grid grid-cols-1 gap-6">
+                    <Panel title={t("subscription")} id="subscription-title">
+                      <Facts
+                        items={[
+                          [t("facts.plan"), sub.plan === "pro" ? "Pro" : tc("plans.free")],
+                          [
+                            t.markup("facts.planSource", { bdi: isolate }),
+                            <span key="source" data-plan-source={source ?? (hasProForLife(customer) ? "reward" : rewards === "error" ? "unread" : "none")}>
+                              {source ? t.rich(`sources.${source}`, { bdi }) : hasProForLife(customer) ? t.rich("sources.reward", { bdi }) : rewards === "error" ? t("sources.unread") : "–"}
+                            </span>,
+                          ],
+                          [t("facts.status"), sub.status ? tc(`subscription.${sub.status}`) : "–"],
+                          // The tab stays without payments: the plan is given there (moneyShown only leaves the money out).
+                          ...(moneyShown ? [[t("facts.mrr"), money(monthlyRevenue(customer, now), locale, true)] satisfies [string, ReactNode]] : []),
+                          [t("facts.started"), sub.startedAt ? date(sub.startedAt, locale) : "–"],
+                          ends
+                            ? [t("facts.endsAt"), <span key="ends" data-ends-at>{date(ends, locale)}</span>]
+                            : [
+                                t("facts.renews"),
+                                sub.renewsAt && sub.status !== "canceled" ? date(sub.renewsAt, locale) : "–",
+                              ],
+                          [
+                            t("facts.trialEnds"),
+                            sub.trialEndsAt && sub.status === "trialing" ? date(sub.trialEndsAt, locale) : "–",
+                          ],
+                          [t("facts.canceled"), sub.canceledAt ? date(sub.canceledAt, locale) : "–"],
+                        ]}
+                      />
+                      {/* "Demo: no money moves" is true only in the demo. */}
+                      {supabaseEnabled ? null : <p className="text-caption text-fg-tertiary">{t.rich("billingNote", { bdi })}</p>}
+                      {money_.waitingForPayments ? (
+                        <p role="note" data-stripe-waiting className="text-small text-fg-secondary">
+                          {t.rich("stripeWaiting", { bdi })}
+                        </p>
+                      ) : supabaseEnabled && source === "stripe" ? (
+                        <p className="text-caption text-fg-tertiary">{t.rich("stripeNote", { bdi })}</p>
+                      ) : null}
+                    </Panel>
+                    <Panel title={t("invoices")} id="invoices-title">
+                      {sub.invoices.length === 0 ? (
+                        <p className="text-small text-fg-secondary">{t("noInvoices")}</p>
+                      ) : (
+                        <DataList
+                          label={t("invoices")}
+                          items={[...sub.invoices].reverse().map((invoice) => ({
+                            id: invoice.id,
+                            title: date(invoice.at, locale),
+                            fields: [
+                              // The id reads left to right; the cell keeps the page's side (start in Arabic too).
+                              { label: t("invoice.number"), value: <span dir="ltr" className="font-mono text-caption">{invoice.id}</span> },
+                              {
+                                label: t("invoice.status"),
+                                value: (
+                                  <Badge size="sm" tone={invoice.status === "paid" ? "success" : invoice.status === "failed" ? "danger" : "neutral"}>
+                                    {t(`invoice.${invoice.status}`)}
+                                  </Badge>
+                                ),
+                              },
+                              { label: t("invoice.amount"), value: money(invoice.amount, locale, true), numeric: true },
+                            ],
+                            trailing:
+                              money_.refund && invoice.status === "paid" ? (
+                                <Button size="sm" variant="ghost" icon={refundIcon} onClick={() => setPending({ kind: "refund", invoice: invoice.id, amount: invoice.amount })}>
+                                  {t("actions.refund")}
+                                </Button>
+                              ) : undefined,
+                          }))}
+                        />
+                      )}
+                    </Panel>
+                  </div>
+                ) : null}
+
+                {tab === "security" ? (
+                  <div className="grid grid-cols-1 gap-6">
+                    <Panel title={t("devices")} id="devices-title">
+                      {devices.length === 0 ? (
+                        <p className="text-small text-fg-secondary">{t("noDevices")}</p>
+                      ) : (
+                        <ul className="grid grid-cols-1 gap-2">
+                          {devices.map((device) => (
+                            <li
+                              key={device.deviceId}
+                              className="border-line grid grid-cols-1 gap-2 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                            >
+                              <div className="text-small grid min-w-0 grid-cols-1 gap-1 wrap-anywhere">
+                                <span className="flex flex-wrap items-center gap-2 font-medium">
+                                  <DeviceLabel device={device.device} />
+                                  {device.signedOut ? (
+                                    <Badge size="sm" tone="neutral">
+                                      {t("signedOut")}
+                                    </Badge>
+                                  ) : null}
+                                </span>
+                                <span className="text-caption text-fg-secondary">
+                                  <span dir="ltr" className="font-mono">
+                                    {device.ip}
+                                  </span>{" "}
+                                  · <Place code={device.country ?? ""} city={device.city} unknown={unknown} /> ·{" "}
+                                  {t("lastUsed", { when: timeAgo(device.lastAt, now, locale) })} ·{" "}
+                                  {t("signIns", { count: device.signIns })}
+                                </span>
+                                <span className="text-caption text-fg-tertiary">
+                                  {t("deviceId")}:{" "}
+                                  <span dir="ltr" className="font-mono">
+                                    {device.deviceId}
+                                  </span>
+                                </span>
+                              </div>
+                              {can("customers.manage") && !device.signedOut ? (
+                                <Button
+                                  size="sm"
+                                  icon={icons.signOut}
+                                  onClick={() => signOut(device.deviceId)}
+                                  className={cn(WRAPS.sm, "justify-self-start")}
+                                >
+                                  {t("actions.signout")}
+                                </Button>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </Panel>
+                    <Panel title={t.markup("signInLog", { bdi: isolate })} id="signins-title">
+                      <DataList
+                        label={t.markup("signInLog", { bdi: isolate })}
+                        // Laptops: place, device and signature as wide as their values (leftover 4), nothing cut.
+                        sizing="content"
+                        columnsFrom="xl"
+                        items={customer.logins.map((login) => ({
+                          id: login.id,
+                          // The date and time stay whole (leftover 3): the result sits under it, so only the compact
+                          // block button shares its line. Below sm it may wrap: large text would widen the page.
+                          title: <span className="sm:whitespace-nowrap">{dateTime(login.at, locale)}</span>,
+                          subtitle: (
+                            <Badge size="sm" tone={login.result === "success" ? "success" : "danger"}>
+                              {ts(`result.${login.result}`)}
                             </Badge>
                           ),
-                        },
-                        { label: t("invoice.amount"), value: money(invoice.amount, locale, true), numeric: true },
-                      ],
-                      trailing:
-                        money_.refund && invoice.status === "paid" ? (
-                          <Button size="sm" variant="ghost" icon={refundIcon} onClick={() => setPending({ kind: "refund", invoice: invoice.id, amount: invoice.amount })}>
-                            {t("actions.refund")}
-                          </Button>
-                        ) : undefined,
-                    }))}
-                  />
-                )}
-              </Panel>
-            </div>
-          ) : null}
-
-          {tab === "security" ? (
-            <div className="grid grid-cols-1 gap-6">
-              <Panel title={t("devices")} id="devices-title">
-                {devices.length === 0 ? (
-                  <p className="text-small text-fg-secondary">{t("noDevices")}</p>
-                ) : (
-                  <ul className="grid grid-cols-1 gap-2">
-                    {devices.map((device) => (
-                      <li
-                        key={device.deviceId}
-                        className="border-line grid gap-2 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
-                      >
-                        <div className="text-small grid min-w-0 gap-1">
-                          <span className="flex flex-wrap items-center gap-2 font-medium">
-                            <DeviceLabel device={device.device} />
-                            {device.signedOut ? (
-                              <Badge size="sm" tone="neutral">
-                                {t("signedOut")}
-                              </Badge>
-                            ) : null}
-                          </span>
-                          <span className="text-caption text-fg-secondary">
-                            <span dir="ltr" className="font-mono">
-                              {device.ip}
-                            </span>{" "}
-                            · <Place code={device.country ?? ""} city={device.city} unknown={unknown} /> ·{" "}
-                            {t("lastUsed", { when: timeAgo(device.lastAt, now, locale) })} ·{" "}
-                            {t("signIns", { count: device.signIns })}
-                          </span>
-                          <span className="text-caption text-fg-tertiary">
-                            {t("deviceId")}:{" "}
-                            <span dir="ltr" className="font-mono">
-                              {device.deviceId}
-                            </span>
-                          </span>
-                        </div>
-                        {can("customers.manage") && !device.signedOut ? (
-                          <Button
-                            size="sm"
-                            icon={icons.signOut}
-                            onClick={() => signOut(device.deviceId)}
-                            className="justify-self-start"
-                          >
-                            {t("actions.signout")}
-                          </Button>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Panel>
-              <Panel title={t.markup("signInLog", { bdi: isolate })} id="signins-title">
-                <DataList
-                  label={t.markup("signInLog", { bdi: isolate })}
-                  // Laptops: place, device and signature as wide as their values (leftover 4), nothing cut.
-                  sizing="content"
-                  items={customer.logins.map((login) => ({
-                    id: login.id,
-                    // The date and time stay whole on a phone (leftover 3): the result sits under it, so
-                    // only the compact block button shares its line.
-                    title: <span className="whitespace-nowrap">{dateTime(login.at, locale)}</span>,
-                    subtitle: (
-                      <Badge size="sm" tone={login.result === "success" ? "success" : "danger"}>
-                        {ts(`result.${login.result}`)}
-                      </Badge>
-                    ),
-                    trailing:
-                      // The glyph with its name and a tooltip.
-                      can("security.manage") && login.ip && !blocked.has(login.ip) ? <BlockButton compact ip={login.ip} onBlock={(ip) => setPending({ kind: "block", ip })} /> : null,
-                    fields: [
-                      { label: ts.markup("columns.ip", { bdi: isolate }), value: <span dir="ltr" data-ip className="font-mono text-caption">{login.ip || "–"}</span> },
-                      { label: ts("columns.place"), value: <Place code={login.country ?? ""} city={login.city} unknown={unknown} /> },
-                      { label: ts("columns.device"), value: <DeviceLabel device={login.device} /> },
-                      { label: ts("columns.signature"), value: <span dir="ltr" className="font-mono text-caption text-fg-secondary">{login.signature ?? "–"}</span> },
-                      { label: ts("columns.flags"), value: riskFlags(login, customer.logins, blocked).length ? <RiskBadges flags={riskFlags(login, customer.logins, blocked)} /> : "–" },
-                    ],
-                  }))}
-                />
-                <p className="text-caption text-fg-tertiary">{ts.rich("retention", { bdi })}</p>
-              </Panel>
-            </div>
-          ) : null}
-
-          {tab === "notes" ? (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <Panel title={t("notes")} id="notes-title">
-                {can("customers.manage") ? (
-                  <form
-                    className="grid gap-2"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      if (!note.trim()) return;
-                      void actions.note(customer, note.trim()).then((saved) => {
-                        if (saved === STEP_UP_CANCELLED) return;
-                        if (saved) setNote("");
-                        else toast({ title: t("toast.failed"), tone: "danger" });
-                      });
-                    }}
-                  >
-                    <label htmlFor={noteId} className="text-small font-medium">
-                      {t("addNote")}
-                    </label>
-                    <textarea
-                      id={noteId}
-                      value={note}
-                      onChange={(event) => setNote(event.target.value)}
-                      rows={3}
-                      dir="auto"
-                      placeholder={t("notePlaceholder")}
-                      className="border-line-input bg-surface-elevated text-body sm:text-small text-fg hover:border-fg-tertiary focus-visible:border-focus focus-visible:focus-field rounded-md border p-3 outline-none"
-                    />
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      disabled={!note.trim()}
-                      className="justify-self-start"
-                    >
-                      {t("saveNote")}
-                    </Button>
-                  </form>
+                          trailing:
+                            // The glyph with its name and a tooltip.
+                            can("security.manage") && login.ip && !blocked.has(login.ip) ? <BlockButton compact ip={login.ip} onBlock={(ip) => setPending({ kind: "block", ip })} /> : null,
+                          fields: [
+                            { label: ts.markup("columns.ip", { bdi: isolate }), value: <span dir="ltr" data-ip className="font-mono text-caption">{login.ip || "–"}</span> },
+                            { label: ts("columns.place"), value: <Place code={login.country ?? ""} city={login.city} unknown={unknown} /> },
+                            { label: ts("columns.device"), value: <DeviceLabel device={login.device} /> },
+                            { label: ts("columns.signature"), value: <span dir="ltr" className="font-mono text-caption text-fg-secondary">{login.signature ?? "–"}</span> },
+                            { label: ts("columns.flags"), value: riskFlags(login, customer.logins, blocked).length ? <RiskBadges flags={riskFlags(login, customer.logins, blocked)} /> : "–" },
+                          ],
+                        }))}
+                      />
+                      <p className="text-caption text-fg-tertiary">{ts.rich("retention", { bdi })}</p>
+                    </Panel>
+                  </div>
                 ) : null}
-                {customer.notes.length === 0 ? (
-                  <p className="text-small text-fg-secondary">{t("noNotes")}</p>
-                ) : (
-                  <ul className="grid gap-2">
-                    {customer.notes.map((entry) => (
-                      <li key={entry.id} className="bg-canvas-muted grid gap-1 rounded-md p-3">
-                        <p dir="auto" className="text-small whitespace-pre-line">
-                          {entry.text}
-                        </p>
-                        <p className="text-caption text-fg-tertiary">
-                          {entry.author} · {timeAgo(entry.at, now, locale)}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Panel>
-              <Panel title={t("history")} id="history-title">
-                {history.length === 0 ? (
-                  <p className="text-small text-fg-secondary">{t("noHistory")}</p>
-                ) : (
-                  <ul className="grid gap-2">
-                    {history.map((event) => (
-                      <li key={event.id} className="text-small">
-                        {t.rich(`historyLine.${event.action.replace(".", "_")}`, {
-                          actor: db.members.find((member) => member.email === event.actor)?.name ?? event.actor,
-                          bdi,
-                        })}
-                        <span className="text-caption text-fg-tertiary block">
-                          {timeAgo(event.at, now, locale)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Panel>
-            </div>
-          ) : null}
 
-          {/* Mounted only while open: the invite program is loaded when someone looks at it. */}
-          {tab === "invites" ? <InvitesTab customer={customer} now={now} /> : null}
+                {tab === "notes" ? (
+                  <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                    <Panel title={t("notes")} id="notes-title">
+                      {can("customers.manage") ? (
+                        <form
+                          className="grid grid-cols-1 gap-2"
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            if (!note.trim()) return;
+                            void actions.note(customer, note.trim()).then((saved) => {
+                              if (saved === STEP_UP_CANCELLED) return;
+                              if (saved) setNote("");
+                              else toast({ title: t("toast.failed"), tone: "danger" });
+                            });
+                          }}
+                        >
+                          <label htmlFor={noteId} className="text-small font-medium">
+                            {t("addNote")}
+                          </label>
+                          <textarea
+                            id={noteId}
+                            value={note}
+                            onChange={(event) => setNote(event.target.value)}
+                            rows={3}
+                            // Empty it is the page's own direction, so that the hint stands where the writing starts.
+                            dir={note ? "auto" : undefined}
+                            placeholder={t("notePlaceholder")}
+                            className="border-line-input bg-surface-elevated text-body sm:text-small text-fg hover:border-fg-tertiary focus-visible:border-focus focus-visible:focus-field rounded-md border p-3 outline-none"
+                          />
+                          <Button
+                            type="submit"
+                            variant="primary"
+                            disabled={!note.trim()}
+                            className={cn(WRAPS.md, "justify-self-start")}
+                          >
+                            {t("saveNote")}
+                          </Button>
+                        </form>
+                      ) : null}
+                      {customer.notes.length === 0 ? (
+                        <p className="text-small text-fg-secondary">{t("noNotes")}</p>
+                      ) : (
+                        <ul className="grid gap-2">
+                          {customer.notes.map((entry) => (
+                            <li key={entry.id} className="bg-canvas-muted grid gap-1 rounded-md p-3">
+                              <p dir="auto" className="text-small whitespace-pre-line">
+                                {entry.text}
+                              </p>
+                              <p className="text-caption text-fg-tertiary">
+                                {entry.author} · {timeAgo(entry.at, now, locale)}
+                              </p>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </Panel>
+                    <CustomerHistory customer={customer} now={now} />
+                  </div>
+                ) : null}
 
-          {/* Read again once the account is stopped or back: only then may what still stands be cancelled here. */}
-          {tab === "bookings" && bookingsHere ? <AccountBookings key={customer.status} customer={customer} now={now} /> : null}
-        </TabPanel>
-      </TabsRoot>
+                {/* Mounted only while open: the invite program is loaded when someone looks at it. */}
+                {tab === "invites" ? <InvitesTab customer={customer} now={now} /> : null}
 
-      <DemoNote />
+                {/* Read again once the account is stopped or back: only then may what still stands be cancelled here. */}
+                {tab === "bookings" && bookingsHere ? <AccountBookings key={customer.status} customer={customer} now={now} /> : null}
+              </TabPanel>
+            </TabsRoot>
+
+            <DemoNote />
+          </>
+        )}
+      </CustomersGate>
 
       {suspending ? <SuspendDialog customer={customer} onClose={() => setPending(null)} onSuspend={(statement, after) => void setStatus(statement, after)} /> : null}
       {dialog ? (
@@ -855,7 +949,6 @@ function InvitesTab({ customer, now }: { customer: Customer; now: number }) {
   const tr = useTranslations("admin.referrals");
   const ts = useTranslations("admin.security.columns");
   const tNav = useTranslations("admin.nav");
-  const tRetry = useTranslations("app.invite");
   const locale = useLocale();
   const { can, me } = useAdmin();
   const program = useCustomerReferrals(customer.id);
@@ -866,14 +959,7 @@ function InvitesTab({ customer, now }: { customer: Customer; now: number }) {
   const rewardIds = useId();
 
   if (status === "loading") return <TabLoading />;
-  if (status === "error") {
-    return (
-      <Card size="lg" role="alert" className="grid justify-items-start gap-3 p-4">
-        <p className="text-body text-fg-secondary">{t("toast.failed")}</p>
-        <Button onClick={() => program.reload()}>{tRetry("retry")}</Button>
-      </Card>
-    );
-  }
+  if (status === "error") return <LoadFailed onRetry={program.reload} />;
 
   const rewards = data ? data.rewards : rewardsOf(customer);
   const proForLife = rewards.pro_for_life;

@@ -90,6 +90,12 @@ describe("Arabic team console strings", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("isolate an IP address, and the target of an entry about one: only signs and figures, it would turn around", () => {
+    const addresses = arabic.filter(([key, message]) => message.includes("{ip}") || (key.includes(".activity.actions.ip_") && message.includes("{target}")));
+    expect(addresses.length).toBeGreaterThan(5);
+    expect(addresses.filter(([, message]) => /\{(ip|target)\}/.test(message.replace(/<bdi>[\s\S]*?<\/bdi>/g, "")))).toEqual([]);
+  });
+
   it("keep German and English free of the tag (it is only for Arabic)", () => {
     for (const messages of [de, en]) {
       const tagged = SCOPE.flatMap((key) => strings(at(messages, key), key)).filter(([, message]) => message.includes("<bdi>"));

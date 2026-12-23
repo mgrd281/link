@@ -81,11 +81,12 @@ export function FilterSheet({ title, activeCount, activeLabel, resetLabel, doneL
         initialFocus="sheet"
         onDragClose={onDragClose}
         footer={
-          <div className="flex w-full gap-3">
+          // Beside each other where both labels fit; on a small phone, or with large text, below each other.
+          <div className="flex w-full flex-wrap gap-3">
             <Button variant="ghost" size="lg" disabled={activeCount === 0} onClick={onReset}>
               {resetLabel}
             </Button>
-            <Button variant="primary" size="lg" className="flex-1" onClick={() => setOpen(false)}>
+            <Button variant="primary" size="lg" className="max-w-full grow" onClick={() => setOpen(false)}>
               {doneLabel}
             </Button>
           </div>

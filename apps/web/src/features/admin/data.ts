@@ -2,7 +2,7 @@
 
 import type { Page } from "@linkyo/blocks";
 import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { accessToken } from "@/lib/supabase/access-token";
 
@@ -22,8 +22,12 @@ export interface PublishedPage {
 
 export type Published = { status: "loading" } | { status: "ready"; pages: PublishedPage[] } | { status: "error" };
 
-export function usePublished(token: string | undefined): Published {
-  const [state, setState] = useState<{ token: string | undefined; value: Published }>({ token, value: { status: "loading" } });
+const LOADING: Published = { status: "loading" };
+
+/** The published pages, and `reload`, which asks the server once more: until it answers they are `loading` again. */
+export function usePublished(token: string | undefined): Published & { reload: () => void } {
+  const [version, setVersion] = useState(0);
+  const [state, setState] = useState<{ token: string | undefined; version: number; value: Published }>({ token, version, value: LOADING });
   useEffect(() => {
     let alive = true;
     // Demo: the team token from the code entered in this browser. Real accounts: the member's own
@@ -33,14 +37,16 @@ export function usePublished(token: string | undefined): Published {
       .then((bearer) => fetch("/api/admin/prepared", { headers: bearer ? { Authorization: `Bearer ${bearer}` } : {}, cache: "no-store" }))
       .then(async (response) => (response.ok ? ((await response.json()) as { pages: PublishedPage[] }) : Promise.reject(new Error(String(response.status)))))
       .then(
-        (data) => alive && setState({ token, value: { status: "ready", pages: data.pages } }),
-        () => alive && setState({ token, value: { status: "error" } }),
+        (data) => alive && setState({ token, version, value: { status: "ready", pages: data.pages } }),
+        () => alive && setState({ token, version, value: { status: "error" } }),
       );
     return () => {
       alive = false;
     };
-  }, [token]);
-  return state.token === token ? state.value : { status: "loading" };
+  }, [token, version]);
+  const reload = useCallback(() => setVersion((current) => current + 1), []);
+  const value = state.token === token && state.version === version ? state.value : LOADING;
+  return useMemo(() => ({ ...value, reload }), [value, reload]);
 }
 
 /** One row per creator: a local draft, a published page, or both (a draft that updates a published page). */

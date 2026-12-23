@@ -75,22 +75,29 @@ export interface KpiTrends {
   churn: Trend;
 }
 
-/** Every key figure of the overview with its trend over `rangeDays`. */
+/**
+ * Every key figure of the overview with its trend over `rangeDays`. `now` is the full minute before the customers were
+ * read, so somebody who signed up in that minute is later than `now` and on the list all the same: the figures of today
+ * count everybody (240 beside a chart of 241 is a mistake to whoever looks).
+ */
 export function kpiTrends(customers: readonly Customer[], now: number, rangeDays: number, points = 12): KpiTrends {
   const range = rangeDays * DAY;
   const start = now - range;
   const moments = samples(now, rangeDays, points);
   const slice = range / points;
+  const today = customers.length;
+  const paying = payingAt(customers, now);
+  const last = points - 1;
   return {
     customers: trend(
-      customersAt(customers, now),
+      today,
       customersAt(customers, start),
-      moments.map((at) => customersAt(customers, at)),
+      moments.map((at, index) => (index === last ? today : customersAt(customers, at))),
     ),
     newCustomers: trend(
-      signupsBetween(customers, start, now),
+      signupsBetween(customers, start, Infinity),
       signupsBetween(customers, start - range, start),
-      Array.from({ length: points }, (_, index) => signupsBetween(customers, start + index * slice, start + (index + 1) * slice)),
+      Array.from({ length: points }, (_, index) => signupsBetween(customers, start + index * slice, index === last ? Infinity : start + (index + 1) * slice)),
     ),
     mrr: trend(
       mrrAtTime(customers, now),
@@ -98,14 +105,14 @@ export function kpiTrends(customers: readonly Customer[], now: number, rangeDays
       moments.map((at) => mrrAtTime(customers, at)),
     ),
     paying: trend(
-      payingAt(customers, now),
+      paying,
       payingAt(customers, start),
       moments.map((at) => payingAt(customers, at)),
     ),
     conversion: trend(
-      conversionAt(customers, now),
+      today ? paying / today : 0,
       conversionAt(customers, start),
-      moments.map((at) => conversionAt(customers, at)),
+      moments.map((at, index) => (index === last ? (today ? paying / today : 0) : conversionAt(customers, at))),
     ),
     churn: trend(churnBetween(customers, start, now), churnBetween(customers, start - range, start), []),
   };

@@ -6,23 +6,28 @@ import { createContext, useContext, useEffect, useState, type ReactNode, type Su
 
 import { accountStore, useAccount } from "@/features/account/store";
 import type { Account } from "@/features/account/types";
+import { AccountUnread } from "@/features/account/unread";
 import { BrandSplash } from "@/features/app/gate";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { bdi } from "./bidi";
-import { GateCard } from "./gate-card";
-import { refreshLive, useLiveTeam } from "./live";
+import { useRefresh } from "./customers/gate";
+import { GateCard, UnreadCard } from "./gate-card";
+import { refreshLive, useLiveTeam, type LiveTeam } from "./live";
 import { MfaGate } from "./mfa/gate";
 import { gateStep } from "./mfa/gate-step";
 import { useSkipped } from "./mfa/skip";
 import { StepUpHost } from "./mfa/step-up-host";
 import { adminStore, useAdminDb } from "./store";
 import { can, type AdminDb, type Member, type Permission, type Role } from "./types";
+import { returnPath } from "./url-state";
 
 interface AdminValue {
   account: Account;
   db: AdminDb;
+  /** The team's list could not be read: `db.members` are those shown before, or none, and nobody may act on them. */
+  membersFailed: boolean;
   me: Member;
   /** The role screens follow: the member's own, or the one an owner is previewing. */
   role: Role;
@@ -56,10 +61,21 @@ function LiveGate({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   useEffect(() => {
-    if (snapshot.status === "signedOut") router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    if (snapshot.status === "signedOut") router.replace(`/login?next=${encodeURIComponent(returnPath(pathname, window.location.search))}`);
   }, [snapshot.status, pathname, router]);
+  if (snapshot.status === "loading" && snapshot.failed) return <AccountUnread />;
   if (snapshot.status !== "signedIn") return <BrandSplash />;
   return <LiveTeamGate account={snapshot.account}>{children}</LiveTeamGate>;
+}
+
+/**
+ * What the team's answer says about this account. One read for the account before it (another tab signed in as somebody
+ * else) says nothing yet: its own is on the way. Once it was asked for (`tried`) and the other one's is still there, it
+ * could not be read, and the splash would stay for ever.
+ */
+export function answerFor(team: LiveTeam, account: string, tried: string | null): LiveTeam["status"] {
+  if (team.status !== "ready" || team.account === account) return team.status;
+  return tried === account ? "failed" : "loading";
 }
 
 function LiveTeamGate({ account, children }: { account: Account; children: ReactNode }) {
@@ -67,29 +83,38 @@ function LiveTeamGate({ account, children }: { account: Account; children: React
   const local = useAdminDb();
   const [viewAs, setViewAs] = useState<Role | null>(null);
   const skipped = useSkipped(account.id);
+  /** The account the team was last read for, whatever came of it. */
+  const [tried, setTried] = useState<string | null>(null);
   // Another account signed in: read the team again.
   useEffect(() => {
-    void refreshLive();
+    let current = true;
+    void refreshLive().then(() => {
+      if (current) setTried(account.id);
+    });
+    return () => {
+      current = false;
+    };
   }, [account.id]);
-  if (team.status === "loading" || local === null) return <BrandSplash />;
-  // Read for the account before this one (another tab signed in as somebody else): its answer is on the way.
-  if (team.status === "ready" && team.account !== account.id) return <BrandSplash />;
-  if (team.status === "none") return <NoAccess account={account} />;
+  const answer = answerFor(team, account.id, tried);
+  if (answer === "loading" || local === null) return <BrandSplash />;
+  if (answer === "failed") return <TeamFailed />;
+  if (answer === "none" || team.status !== "ready") return <NoAccess account={account} />;
   // The second step (H2.1): a card in front of the console until this session has it, or "later" while it is no must.
   const step = gateStep(team.mfa, skipped);
   if (team.mfa && step !== "open") return <MfaGate step={step} mfa={team.mfa} owner={team.me.role === "owner"} accountId={account.id} />;
   const role = team.me.role === "owner" && viewAs ? viewAs : team.me.role;
-  // Prepared pages are still kept in this browser and published by script; their history with them.
-  const pageActivity = local.activity.filter((event) => event.action.startsWith("page.") || event.action.startsWith("invite."));
   const db: AdminDb = {
     version: 1,
     members: team.members,
     drafts: local.drafts,
-    activity: [...team.activity, ...pageActivity].sort((a, b) => b.at.localeCompare(a.at)),
+    // Prepared pages are still kept in this browser and published by script; their history with them. The database's log
+    // is read a page at a time by the screens that show it (activity/use-activity.ts).
+    activity: local.activity.filter((event) => event.action.startsWith("page.") || event.action.startsWith("invite.")),
   };
   const value: AdminValue = {
     account,
     db,
+    membersFailed: team.membersFailed,
     me: team.me,
     role,
     viewAs: team.me.role === "owner" ? viewAs : null,
@@ -113,7 +138,7 @@ function DemoGate({ children }: { children: ReactNode }) {
   const [viewAs, setViewAs] = useState<Role | null>(null);
 
   useEffect(() => {
-    if (snapshot.status === "signedOut") router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    if (snapshot.status === "signedOut") router.replace(`/login?next=${encodeURIComponent(returnPath(pathname, window.location.search))}`);
   }, [snapshot.status, pathname, router]);
 
   if (snapshot.status !== "signedIn" || db === null) return <BrandSplash />;
@@ -125,6 +150,7 @@ function DemoGate({ children }: { children: ReactNode }) {
   const value: AdminValue = {
     account: snapshot.account,
     db,
+    membersFailed: false,
     me,
     role,
     viewAs: me.role === "owner" ? viewAs : null,
@@ -210,6 +236,19 @@ function TeamSetup({ account }: { account: Account }) {
         {t("backToApp")}
       </Link>
     </GateCard>
+  );
+}
+
+/** Nobody could say whether this account is on the team: that is no "no access". */
+function TeamFailed() {
+  const t = useTranslations("admin.gate");
+  const { busy, refresh } = useRefresh();
+  return (
+    <UnreadCard busy={busy} onRetry={() => void refresh()}>
+      <Button asChild variant="ghost" size="lg">
+        <Link href="/app">{t("backToApp")}</Link>
+      </Button>
+    </UnreadCard>
   );
 }
 

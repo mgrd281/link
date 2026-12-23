@@ -9,6 +9,7 @@ import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { Link } from "@/i18n/navigation";
 
 import { usePublished } from "./data";
+import { LoadFailed } from "./orders/load";
 import { useAdmin } from "./session";
 import { LOCALES } from "./types";
 
@@ -28,6 +29,10 @@ export function TeamPreviewScreen({ slug, lang }: { slug: string; lang: string |
     <>
       {page && theme ? (
         <PosterRenderer page={{ ...page, profile: { ...page.profile, verified } }} theme={theme} preview />
+      ) : published.status === "error" ? (
+        <div className="p-8">
+          <LoadFailed onRetry={published.reload} />
+        </div>
       ) : (
         <p className="p-8 text-body text-fg-secondary">{published.status === "loading" ? t("loading") : t("missing")}</p>
       )}

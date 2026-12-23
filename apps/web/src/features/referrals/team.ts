@@ -8,6 +8,7 @@ import { overrides } from "@/features/admin/customers/overrides";
 import { refreshLive } from "@/features/admin/live";
 import { mfaRefusal } from "@/features/admin/mfa/answers";
 import { backToGate, STEP_UP_CANCELLED, withStepUp, type StepUpCancelled } from "@/features/admin/mfa/step-up";
+import { changed, useRevision } from "@/features/admin/revision";
 import { adminStore } from "@/features/admin/store";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { supabaseEnabled } from "@/lib/supabase/config";
@@ -34,21 +35,6 @@ const noop = () => undefined;
 /** The demo store, when this build runs without real accounts. */
 const demoStore = accountStore instanceof LocalAccountStore ? accountStore : null;
 
-// ── What changed: actions bump it, every hook here reloads ─────────────────────────────────────
-let revision = 0;
-const revisionListeners = new Set<() => void>();
-const subscribeRevision = (listener: () => void) => {
-  revisionListeners.add(listener);
-  return () => {
-    revisionListeners.delete(listener);
-  };
-};
-const getRevision = () => revision;
-function changed() {
-  revision += 1;
-  for (const listener of revisionListeners) listener();
-}
-
 /** Demo: the raw stored accounts, read whenever they change (this tab or another). */
 const readDemo = () => {
   try {
@@ -63,9 +49,12 @@ function useDemoRaw(): string {
 
 // ── Reading ─────────────────────────────────────────────────────────────────────────────────────
 
-/** Loads `load()` on mount, after every action here and on `reload()`; a reload keeps the data on screen. */
+/**
+ * Loads `load()` on mount, with every reload of the console (revision.ts: also after each action here) and on
+ * `reload()`; a reload keeps the data on screen, and a failure gives way to "loading" at once, so that the press is seen.
+ */
 function useLive<T>(load: (() => Promise<T>) | null, key: string): { status: LoadStatus; data: T | null; reload: () => void } {
-  const shared = useSyncExternalStore(subscribeRevision, getRevision, getRevision);
+  const shared = useRevision();
   const [own, setOwn] = useState(0);
   const [state, setState] = useState<{ key: string; status: LoadStatus; data: T | null }>({ key, status: "loading", data: null });
   useEffect(() => {
@@ -85,7 +74,11 @@ function useLive<T>(load: (() => Promise<T>) | null, key: string): { status: Loa
     // `shared` and `own` are the reasons to load again.
   }, [load, key, shared, own]);
   const current = state.key === key ? state : { status: "loading" as const, data: null };
-  return { status: current.status, data: current.data, reload: () => setOwn((count) => count + 1) };
+  const reload = () => {
+    setState((before) => (before.status === "error" ? { ...before, status: "loading" } : before));
+    setOwn((count) => count + 1);
+  };
+  return { status: current.status, data: current.data, reload };
 }
 
 /** A team function's JSON answer, or a thrown error (the screen then offers to try again). */
@@ -101,33 +94,33 @@ async function rpcJson<T>(call: PromiseLike<{ data: Json | null; error: { messag
 const loadQueue = () => rpcJson<ReferralQueue | null>(browserSupabase().rpc("admin_referral_queue")).then((queue) => queue ?? EMPTY_QUEUE);
 
 /** `enabled` false: nothing is asked (a role that may not read the queue gets no forbidden call). */
-function useLiveQueue(enabled = true): { status: LoadStatus; queue: ReferralQueue; reload(): void } {
+function useLiveQueue(enabled = true): { status: LoadStatus; queue: ReferralQueue; reload: () => void } {
   const { status, data, reload } = useLive(enabled ? loadQueue : null, "queue");
   return { status, queue: data ?? EMPTY_QUEUE, reload };
 }
 
-function useDemoQueue(_enabled = true): { status: LoadStatus; queue: ReferralQueue; reload(): void } {
+function useDemoQueue(_enabled = true): { status: LoadStatus; queue: ReferralQueue; reload: () => void } {
   const raw = useDemoRaw();
   const queue = useMemo(() => (raw && demoStore ? demoStore.teamQueue() : EMPTY_QUEUE), [raw]);
   return { status: "ready", queue, reload: noop };
 }
 
 /** Open verification requests, held invites and every reward, for `/admin/referrals` and the customers list. */
-export const useReferralQueue: (enabled?: boolean) => { status: LoadStatus; queue: ReferralQueue; reload(): void } = supabaseEnabled ? useLiveQueue : useDemoQueue;
+export const useReferralQueue: (enabled?: boolean) => { status: LoadStatus; queue: ReferralQueue; reload: () => void } = supabaseEnabled ? useLiveQueue : useDemoQueue;
 
-function useLiveCustomer(customerId: string): { status: LoadStatus; data: CustomerReferrals | null; reload(): void } {
+function useLiveCustomer(customerId: string): { status: LoadStatus; data: CustomerReferrals | null; reload: () => void } {
   const load = useMemo(() => () => rpcJson<CustomerReferrals | null>(browserSupabase().rpc("admin_customer_referrals", { customer: customerId })), [customerId]);
   return useLive(load, customerId);
 }
 
-function useDemoCustomer(customerId: string): { status: LoadStatus; data: CustomerReferrals | null; reload(): void } {
+function useDemoCustomer(customerId: string): { status: LoadStatus; data: CustomerReferrals | null; reload: () => void } {
   const raw = useDemoRaw();
   const data = useMemo(() => (raw && demoStore ? demoStore.teamCustomer(customerId) : null), [raw, customerId]);
   return { status: "ready", data, reload: noop };
 }
 
 /** One customer's invites, rewards and verification requests (the customer's Invites tab). */
-export const useCustomerReferrals: (customerId: string) => { status: LoadStatus; data: CustomerReferrals | null; reload(): void } = supabaseEnabled
+export const useCustomerReferrals: (customerId: string) => { status: LoadStatus; data: CustomerReferrals | null; reload: () => void } = supabaseEnabled
   ? useLiveCustomer
   : useDemoCustomer;
 
@@ -154,7 +147,6 @@ async function done(call: () => PromiseLike<{ error: { message: string } | null 
   if (answer === STEP_UP_CANCELLED) return answer;
   if (answer) return false;
   await refreshLive();
-  changed();
   return true;
 }
 

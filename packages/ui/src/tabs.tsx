@@ -4,6 +4,7 @@ import { Tabs as TabsPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 
 import { cn } from "./lib/cn";
+import { showWhole } from "./lib/show-whole";
 import { TRACK, TRACK_ITEM, TRACK_ITEM_ACTIVE } from "./lib/track";
 
 export interface TabOption<T extends string> {
@@ -63,17 +64,6 @@ export function TabsRoot<T extends string>({ value, onValueChange, className, ch
       {children}
     </TabsPrimitive.Root>
   );
-}
-
-/**
- * Shows the focused tab whole. Browsers scroll to one that is hidden, but leave one alone that shows in part. Only the
- * strip moves, never the page.
- */
-function showWhole({ currentTarget: tab }: { currentTarget: HTMLElement }) {
-  const strip = tab.parentElement;
-  if (!strip) return;
-  const [inner, outer] = [tab.getBoundingClientRect(), strip.getBoundingClientRect()];
-  strip.scrollBy(Math.max(0, inner.right - outer.right) || Math.min(0, inner.left - outer.left), 0);
 }
 
 export function TabStrip<T extends string>({ label, onValueChange, tabs, formatCount = String, scroll = false, className }: TabStripProps<T>) {

@@ -146,6 +146,8 @@ function useDemoCustomers() {
   );
   return {
     ready: minute !== null,
+    // Everything is in this browser: nothing can fail.
+    failed: false,
     now: minute ?? 0,
     customers,
     // They are all in this browser: nothing to wait for, and nothing that fails.
@@ -156,18 +158,25 @@ function useDemoCustomers() {
     withheld: (_role: Role) => false,
     // The sample customers carry made-up views and clicks (labelled as sample data on every screen).
     viewsMeasured: true,
+    viewsFailed: false,
     pageViews: null,
+    rewards: "ready" as Rewards,
   };
 }
+
+/** Whether the rewards of the invite program are known: they are read apart from the customers and may fail alone. */
+export type Rewards = "loading" | "ready" | "error";
 
 /** Real accounts: the team-only database view; a device counts as signed out once none of its sessions is open. */
 function useLiveCustomerData() {
   const live = useLiveCustomers();
-  const { queue } = useReferralQueue();
+  const { queue, status: rewards } = useReferralQueue();
   const customers = useMemo(() => withRewards(live.customers, queue.rewards), [live.customers, queue.rewards]);
   return {
     ...live,
     customers,
+    /** Until "ready" nobody is said to have, or not to have, Pro for life. */
+    rewards,
     /** For a member who looks one up by hand: the list once it is read, null when it could not be (live-customers.ts). */
     ask: askCustomers,
     /** Customer figures are not available for this role on this database (customers/access.ts). */
@@ -183,7 +192,8 @@ function useLiveCustomerData() {
 
 /**
  * Every customer the team can see (demo: this device's accounts and sample customers; real: the
- * database). `viewsMeasured` says whether views and clicks are numbers: always in the demo; on real
+ * database). `ready`, `failed` and `now` go through `CustomersGate` (gate.tsx): while `ready` is false the list is empty
+ * and `now` is 0, so nothing outside the gate counts from them. `viewsMeasured` says whether views and clicks are numbers: always in the demo; on real
  * accounts only once the page statistics count (ADR 0081, live.ts), else the screens say "not
  * measured" instead of showing 0.
  */

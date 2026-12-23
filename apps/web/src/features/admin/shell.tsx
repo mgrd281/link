@@ -1,24 +1,28 @@
 "use client";
 
 import { tokens } from "@linkyo/tokens";
-import { Avatar, Badge, cn, Icon, icons, Logo } from "@linkyo/ui";
+import { Avatar, Badge, cn, Icon, icons, Kbd, Logo } from "@linkyo/ui";
 import type { LucideIcon } from "lucide-react";
 import { NextIntlClientProvider, useLocale, useMessages, useTimeZone, useTranslations } from "next-intl";
 import { DropdownMenu } from "radix-ui";
-import { useId, useMemo, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { THEME_CHOICES, useThemeChoice, type ThemeChoice } from "@/components/theme-switch";
 import { accountStore } from "@/features/account/store";
+import { isPaletteKey, openDialog, shortcutText, useApplePlatform } from "@/features/app/keys";
 import { Link, usePathname } from "@/i18n/navigation";
 import { bookingsEnabled, paymentsEnabled } from "@/lib/flags";
 
 import { useBookingsHere } from "./bookings/here";
 import { othersPageMessages } from "./editor-words";
+import { moneyShown } from "./money-shown";
+import { TeamPalette } from "./palette";
 import { countOf, QueuesProvider, useQueues, waitingContract } from "./queues";
 import { useAdmin } from "./session";
 import { ROLES, type Permission, type Role } from "./types";
 
 interface NavItem {
-  key: "overview" | "customers" | "orders" | "reports" | "bookings" | "subscriptions" | "security" | "analytics" | "creators" | "templates" | "referrals" | "team" | "activity";
+  key: "overview" | "customers" | "orders" | "reports" | "bookings" | "subscriptions" | "security" | "analytics" | "creators" | "referrals" | "team" | "activity";
   href: string;
   icon: LucideIcon;
   /** Shown only to roles with this permission. */
@@ -29,9 +33,10 @@ interface NavItem {
 
 /**
  * Two groups: the business (customers and money) and the team's own work (prepared pages). Every
- * glyph is the registry's meaning (A-20): customers a contact card, creators a person with a star
+ * glyph is the registry's meaning (A-20): customers a contact card, prepared pages a person with a star
  * (not a second framed person beside the card), the team a group of people, referrals the invite
- * program's gift, as in the dashboard.
+ * program's gift, as in the dashboard. The templates are a part of the prepared pages: reached from
+ * there and from the search, and there "Vorbereitete Seiten" is the current entry.
  */
 const GROUPS: { key: "business" | "teamWork"; items: NavItem[] }[] = [
   {
@@ -45,7 +50,8 @@ const GROUPS: { key: "business" | "teamWork"; items: NavItem[] }[] = [
       { key: "reports", href: "/admin/reports", icon: icons.reports, permission: "reports.manage", requires: "reports" },
       // Bookings to look up and their health (ADR 0110 §15). No badge: nothing there waits for a decision.
       ...(bookingsEnabled ? [{ key: "bookings" as const, href: "/admin/bookings", icon: icons.booking, permission: "bookings.view" as const, requires: "bookings" as const }] : []),
-      { key: "subscriptions", href: "/admin/subscriptions", icon: icons.billing, permission: "billing.view" },
+      // Subscriptions are money: not where Linkyo takes none.
+      ...(moneyShown ? [{ key: "subscriptions" as const, href: "/admin/subscriptions", icon: icons.billing, permission: "billing.view" as const }] : []),
       { key: "security", href: "/admin/security", icon: icons.security, permission: "security.view" },
       { key: "analytics", href: "/admin/analytics", icon: icons.analytics, permission: "analytics.view" },
     ],
@@ -54,7 +60,6 @@ const GROUPS: { key: "business" | "teamWork"; items: NavItem[] }[] = [
     key: "teamWork",
     items: [
       { key: "creators", href: "/admin/creators", icon: icons.creators },
-      { key: "templates", href: "/admin/templates", icon: icons.templates },
       // The invite program: verification requests and held invites (ADR 0064).
       { key: "referrals", href: "/admin/referrals", icon: icons.invite, permission: "orders.view" },
       { key: "team", href: "/admin/team", icon: icons.team },
@@ -65,12 +70,18 @@ const GROUPS: { key: "business" | "teamWork"; items: NavItem[] }[] = [
 /** The phone's tab bar keeps the three most used; the rest sit under "More". */
 const PHONE_TABS: NavItem["key"][] = ["overview", "customers", "creators"];
 
-const isActive = (pathname: string, href: string) => (href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`));
+/** A tab's word: one line at its usual size; twice as large it breaks inside its column instead of running into the next. */
+const TAB_LABEL = "max-w-full text-center wrap-anywhere hyphens-auto";
+
+const within = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
+const isActive = (pathname: string, href: string) =>
+  href === "/admin" ? pathname === href : within(pathname, href) || (href === "/admin/creators" && within(pathname, "/admin/templates"));
 
 export function RoleBadge({ role, size = "sm" }: { role: Role; size?: "sm" | "md" }) {
   const t = useTranslations("admin.roles");
   return (
-    <Badge size={size} tone={role === "owner" ? "primary" : role === "admin" ? "success" : role === "editor" ? "warning" : "neutral"}>
+    // One line at its usual size; twice as large its word breaks rather than leave the card.
+    <Badge size={size} className={cn("h-auto max-w-full whitespace-normal wrap-anywhere", size === "md" ? "min-h-6" : "min-h-5")} tone={role === "owner" ? "primary" : role === "admin" ? "success" : role === "editor" ? "warning" : "neutral"}>
       {t(`${role}.name`)}
     </Badge>
   );
@@ -135,10 +146,48 @@ function WaitingBadge({ waiting, id, className }: { waiting: Waiting | undefined
   );
 }
 
+const MENU = "layer-popover grid min-w-menu gap-0.5 rounded-md border border-line-strong bg-surface-elevated p-1 text-fg motion-safe:animate-pop-in";
+/** On a low screen every entry can be reached: the menu scrolls inside the room it has. */
+const MENU_ROOM = "max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto overscroll-contain";
+const MENU_LABEL = "flex items-center gap-2 px-3 py-1 text-caption font-semibold text-fg-secondary";
+const MENU_ITEM = "flex h-control-md cursor-default items-center gap-3 rounded-sm px-3 text-small outline-none data-highlighted:bg-hover";
+
+/** One of several in the account menu: the chosen one carries a check and a semibold label, never colour alone. */
+function MenuChoice({ value, stay, children }: { value: string; /** Leave the menu open, so the change is seen. */ stay?: boolean; children: ReactNode }) {
+  return (
+    <DropdownMenu.RadioItem value={value} onSelect={stay ? (event) => event.preventDefault() : undefined} className={cn(MENU_ITEM, "data-[state=checked]:font-semibold")}>
+      <span className="grid size-icon-sm shrink-0 place-items-center">
+        <DropdownMenu.ItemIndicator>
+          <Icon icon={icons.confirm} size="sm" strong />
+        </DropdownMenu.ItemIndicator>
+      </span>
+      {children}
+    </DropdownMenu.RadioItem>
+  );
+}
+
+/** Light, dark or Automatic, as items of the menu: arrow keys reach nothing else in one (so no `ThemeSwitch` here). */
+function ThemeItems() {
+  const t = useTranslations("common.theme");
+  const [choice, choose] = useThemeChoice();
+  return (
+    <>
+      <DropdownMenu.Label className={MENU_LABEL}>{t("label")}</DropdownMenu.Label>
+      <DropdownMenu.RadioGroup value={choice} onValueChange={(value) => choose(value as ThemeChoice)}>
+        {THEME_CHOICES.map(({ value, icon }) => (
+          <MenuChoice key={value} value={value} stay>
+            <span className="min-w-0 flex-1">{t(value)}</span>
+            <Icon icon={icon} size="sm" className="text-fg-secondary" />
+          </MenuChoice>
+        ))}
+      </DropdownMenu.RadioGroup>
+    </>
+  );
+}
+
 /**
  * "View as" for owners, inside the account menu (A-11: not on top of the overview): every screen with
- * another role's permissions, to check what a teammate sees. The chosen role carries a check and a
- * semibold label, never colour alone.
+ * another role's permissions, to check what a teammate sees.
  */
 function ViewAsItems() {
   const t = useTranslations("admin.shell");
@@ -148,34 +197,25 @@ function ViewAsItems() {
   return (
     <>
       <DropdownMenu.Separator className="my-1 border-t border-line" />
-      <DropdownMenu.Label className="flex items-center gap-2 px-3 py-1 text-caption font-semibold text-fg-secondary">
+      <DropdownMenu.Label className={MENU_LABEL}>
         <Icon icon={icons.preview} size="sm" />
         {t("viewAs")}
       </DropdownMenu.Label>
       <DropdownMenu.RadioGroup value={viewAs ?? "owner"} onValueChange={(value) => setViewAs(value === "owner" ? null : (value as Role))}>
         {ROLES.map((role) => (
-          <DropdownMenu.RadioItem
-            key={role}
-            value={role}
-            className="flex h-control-md cursor-default items-center gap-3 rounded-sm px-3 text-small outline-none data-highlighted:bg-hover data-[state=checked]:font-semibold"
-          >
-            <span className="grid size-icon-sm shrink-0 place-items-center">
-              <DropdownMenu.ItemIndicator>
-                <Icon icon={icons.confirm} size="sm" strong />
-              </DropdownMenu.ItemIndicator>
-            </span>
+          <MenuChoice key={role} value={role}>
             {tRoles(`${role}.name`)}
-          </DropdownMenu.RadioItem>
+          </MenuChoice>
         ))}
       </DropdownMenu.RadioGroup>
     </>
   );
 }
 
+/** Everything about the person at the desk: who it is and as what, the way to the dashboard, the appearance, the way out. */
 function AccountMenu({ trigger }: { trigger: ReactNode }) {
   const t = useTranslations("admin.shell");
-  const { me } = useAdmin();
-  const item = "flex h-control-md cursor-default items-center gap-3 rounded-sm px-3 text-small outline-none data-highlighted:bg-hover";
+  const { me, role } = useAdmin();
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
@@ -184,25 +224,31 @@ function AccountMenu({ trigger }: { trigger: ReactNode }) {
           align="end"
           sideOffset={tokens.spacing["2"]}
           collisionPadding={tokens.spacing["2"]}
-          className="layer-popover grid min-w-menu gap-0.5 rounded-md border border-line-strong bg-surface-elevated p-1 text-fg motion-safe:animate-pop-in"
+          className={cn(MENU, MENU_ROOM)}
         >
           <DropdownMenu.Label className="grid grid-cols-1 gap-0.5 px-3 py-2">
-            <span className="text-small font-semibold">{me.name}</span>
-            <span dir="ltr" className="truncate text-start text-caption text-fg-secondary">
+            <span className="text-small font-semibold">
+              <bdi>{me.name}</bdi>
+            </span>
+            <span dir="ltr" className="text-caption wrap-anywhere text-start text-fg-secondary rtl:text-end">
               {me.email}
+            </span>
+            <span className="pt-1">
+              <RoleBadge role={role} />
             </span>
           </DropdownMenu.Label>
           <DropdownMenu.Separator className="my-1 border-t border-line" />
-          <DropdownMenu.Item asChild className={item}>
+          <DropdownMenu.Item asChild className={MENU_ITEM}>
             <Link href="/app">
-              {/* The same way to the dashboard as the sidebar's link, so the same glyph. */}
               <Icon icon={icons.switchArea} size="sm" />
               {t("toApp")}
             </Link>
           </DropdownMenu.Item>
+          <DropdownMenu.Separator className="my-1 border-t border-line" />
+          <ThemeItems />
           <ViewAsItems />
           <DropdownMenu.Separator className="my-1 border-t border-line" />
-          <DropdownMenu.Item className={item} onSelect={() => accountStore.logOut()}>
+          <DropdownMenu.Item className={MENU_ITEM} onSelect={() => accountStore.logOut()}>
             <Icon icon={icons.signOut} size="sm" />
             {t("logout")}
           </DropdownMenu.Item>
@@ -262,9 +308,34 @@ function OthersPageWords({ children }: { children: ReactNode }) {
   );
 }
 
+/** An open menu or select list holds the keyboard, as a dialog does. */
+const openList = () => document.querySelector("[role=menu][data-state=open], [role=listbox][data-state=open]") !== null;
+
+/**
+ * ⌘K / Ctrl+K opens the search over the console's sections, from a field too, and closes it again. Over an open dialog,
+ * menu or list it does nothing.
+ */
+function usePaletteKey(palette: boolean, setPalette: (open: boolean) => void) {
+  const open = useRef(palette);
+  useEffect(() => {
+    open.current = palette;
+  }, [palette]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || !isPaletteKey(event)) return;
+      if (!open.current && (openDialog() || openList())) return;
+      event.preventDefault();
+      setPalette(!open.current);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setPalette]);
+}
+
 function Frame({ children }: { children: ReactNode }) {
   const t = useTranslations("admin.shell");
   const tNav = useTranslations("admin.nav");
+  const tPalette = useTranslations("app.palette");
   const pathname = usePathname();
   const { me, role, can } = useAdmin();
   const waiting = useWaiting();
@@ -280,6 +351,9 @@ function Frame({ children }: { children: ReactNode }) {
   const moreWaiting = more.reduce((sum, item) => sum + (waiting[item.key]?.count ?? 0), 0);
   const moreUrgent = more.some((item) => waiting[item.key]?.urgent);
   const describe = (key: NavItem["key"], place: string) => (waiting[key] ? `${ids}-${place}-${key}` : undefined);
+  const apple = useApplePlatform();
+  const [palette, setPalette] = useState(false);
+  usePaletteKey(palette, setPalette);
 
   return (
     <div className="flex min-h-dvh bg-canvas text-fg">
@@ -297,13 +371,16 @@ function Frame({ children }: { children: ReactNode }) {
             {t("team")}
           </Badge>
         </Link>
-        <div className="flex min-w-0 items-center gap-3">
-          <Avatar name={me.name} />
-          <span className="grid min-w-0 justify-items-start gap-1">
-            <span className="max-w-full truncate text-small font-semibold">{me.name}</span>
-            <RoleBadge role={role} />
-          </span>
-        </div>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setPalette(true)}
+          className="flex h-control-md shrink-0 items-center gap-3 rounded-sm border border-line-strong bg-surface px-3 text-small text-fg-secondary transition-colors duration-micro hover:bg-hover hover:text-fg focus-visible:focus-ring"
+        >
+          <Icon icon={icons.search} size="sm" />
+          <span className="min-w-0 flex-1 truncate text-start">{tPalette("open")}</span>
+          <Kbd>{shortcutText("palette", apple)}</Kbd>
+        </button>
         <nav aria-label={tNav("label")} className="grid grid-cols-1 gap-4">
           {groups.map((group) => (
             <div key={group.key} className="grid grid-cols-1 gap-0.5">
@@ -328,20 +405,17 @@ function Frame({ children }: { children: ReactNode }) {
             </div>
           ))}
         </nav>
-        <div className="mt-auto grid gap-4">
-          <Link href="/app" className="inline-flex h-control-md items-center gap-2 rounded-sm px-3 text-small font-semibold text-link transition-colors duration-micro hover:bg-hover hover:text-fg focus-visible:focus-ring">
-            <Icon icon={icons.switchArea} size="sm" />
-            {t("toApp")}
-          </Link>
+        <div className="mt-auto grid grid-cols-1">
           <AccountMenu
             trigger={
               <button type="button" className="flex min-w-0 items-center gap-3 rounded-md border border-line bg-surface p-2 text-start hover:bg-surface-elevated focus-visible:focus-ring">
                 <Avatar name={me.name} size="sm" />
-                <span className="grid min-w-0 flex-1">
-                  <span className="truncate text-small font-medium">{t("account")}</span>
-                  <span dir="ltr" className="truncate text-start text-caption text-fg-tertiary">
-                    {me.email}
+                <span className="grid min-w-0 flex-1 justify-items-start gap-1">
+                  <span className="max-w-full truncate text-small font-medium">
+                    <span className="sr-only">{t("account")}: </span>
+                    <bdi>{me.name}</bdi>
                   </span>
+                  <RoleBadge role={role} />
                 </span>
               </button>
             }
@@ -350,14 +424,25 @@ function Frame({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="layer-sticky sticky top-0 flex h-16 items-center gap-2 border-b border-line bg-canvas ps-4 pe-2 lg:hidden">
-          <Link href="/admin" className="flex min-w-0 flex-1 items-center gap-2 rounded-sm focus-visible:focus-ring">
-            <Logo className="h-6" title="Linkyo" />
+        <header className="layer-sticky sticky top-0 flex h-16 items-center gap-1 border-b border-line bg-canvas ps-4 pe-2 lg:hidden">
+          {/* With letters at twice their size there is less room: the chip goes first (its line below is not in view), then
+              the logo gets smaller, before either lies under the buttons. */}
+          <Link href="/admin" className="flex h-6 min-w-0 flex-1 flex-wrap items-center gap-x-2 overflow-hidden rounded-sm focus-visible:focus-ring">
+            <Logo className="h-6 max-w-full" title="Linkyo" />
             <Badge size="sm" tone="primary">
               {t("team")}
             </Badge>
           </Link>
-          <RoleBadge role={role} />
+          {/* Phones have no ⌘K: the search opens from here. */}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setPalette(true)}
+            className="grid size-touch-target place-items-center rounded-md transition-colors duration-micro hover:bg-hover active:bg-pressed focus-visible:focus-ring"
+          >
+            <Icon icon={icons.search} size="md" />
+            <span className="sr-only">{tPalette("open")}</span>
+          </button>
           <AccountMenu
             trigger={
               // The name comes from hidden text, not aria-label: the avatar's initials are visible
@@ -377,35 +462,46 @@ function Frame({ children }: { children: ReactNode }) {
 
       {/* data-team-tabbar: a focused control scrolls clear of this bar and of the header (globals.css). */}
       <nav data-team-tabbar aria-label={tNav("label")} className="layer-sticky fixed inset-x-0 bottom-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
-        <ul className="mx-auto grid h-16 max-w-prose grid-cols-4">
+        {/* As many equal columns as there are tabs: an editor has three. */}
+        <ul className="mx-auto grid min-h-16 max-w-prose auto-cols-fr grid-flow-col">
           {tabs.map((item) => {
             const active = isActive(pathname, item.href);
             return (
-              <li key={item.key} className="grid">
+              <li key={item.key} className="grid min-w-0 grid-cols-1">
                 {/* As in the dashboard's tab bar (S-05): no pill; the chosen tab is tinted, its icon strong and its label semibold. */}
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className="grid content-center justify-items-center gap-1 text-caption font-medium text-fg-secondary transition-colors duration-micro focus-visible:focus-ring aria-[current=page]:font-semibold aria-[current=page]:text-link"
+                  className="grid min-w-0 grid-cols-1 content-center justify-items-center gap-1 text-caption font-medium text-fg-secondary transition-colors duration-micro focus-visible:focus-ring aria-[current=page]:font-semibold aria-[current=page]:text-link"
                 >
-                  <span className="grid h-control-sm w-12 place-items-center">
+                  <span className="grid h-control-sm w-12 max-w-full place-items-center">
                     <Icon icon={item.icon} size="lg" strong={active} />
                   </span>
-                  {tNav(item.key)}
+                  {item.key === "creators" ? (
+                    // A tab is 80 px wide on a small phone: its word is short, its name the section's own and holds that word.
+                    <>
+                      <span aria-hidden className={TAB_LABEL}>
+                        {tNav("creatorsShort")}
+                      </span>
+                      <span className="sr-only">{tNav("creators")}</span>
+                    </>
+                  ) : (
+                    <span className={TAB_LABEL}>{tNav(item.key)}</span>
+                  )}
                 </Link>
               </li>
             );
           })}
-          <li className="grid">
+          <li className="grid min-w-0 grid-cols-1">
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
                 <button
                   type="button"
                   aria-current={moreActive ? "page" : undefined}
                   aria-describedby={moreWaiting > 0 ? `${ids}-more` : undefined}
-                  className="grid content-center justify-items-center gap-1 text-caption font-medium text-fg-secondary transition-colors duration-micro focus-visible:focus-ring aria-[current=page]:font-semibold aria-[current=page]:text-link"
+                  className="grid min-w-0 grid-cols-1 content-center justify-items-center gap-1 text-caption font-medium text-fg-secondary transition-colors duration-micro focus-visible:focus-ring aria-[current=page]:font-semibold aria-[current=page]:text-link"
                 >
-                  <span className="relative grid h-control-sm w-12 place-items-center">
+                  <span className="relative grid h-control-sm w-12 max-w-full place-items-center">
                     <Icon icon={icons.more} size="lg" strong={moreActive} />
                     {moreWaiting > 0 ? (
                       <WaitingBadge
@@ -415,7 +511,7 @@ function Frame({ children }: { children: ReactNode }) {
                       />
                     ) : null}
                   </span>
-                  {tNav("more")}
+                  <span className={TAB_LABEL}>{tNav("more")}</span>
                 </button>
               </DropdownMenu.Trigger>
               <DropdownMenu.Portal>
@@ -424,7 +520,7 @@ function Frame({ children }: { children: ReactNode }) {
                   align="end"
                   sideOffset={tokens.spacing["2"]}
                   collisionPadding={tokens.spacing["2"]}
-                  className="layer-popover grid min-w-menu gap-0.5 rounded-md border border-line-strong bg-surface-elevated p-1 text-fg motion-safe:animate-pop-in"
+                  className={cn(MENU, MENU_ROOM)}
                 >
                   {more.map((item) => {
                     const active = isActive(pathname, item.href);
@@ -448,6 +544,7 @@ function Frame({ children }: { children: ReactNode }) {
           </li>
         </ul>
       </nav>
+      <TeamPalette open={palette} onOpenChange={setPalette} sections={all.map(({ key, href, icon }) => ({ key, href, icon, label: tNav(key) }))} />
     </div>
   );
 }

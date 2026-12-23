@@ -40,8 +40,9 @@ async function owner(page: Page, locale: "de" | "en" | "ar" = "de", name = `team
   return name;
 }
 
-async function axe(page: Page) {
-  const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+async function axe(page: Page, only?: string) {
+  const builder = new AxeBuilder({ page }).withTags(WCAG);
+  const results = await (only ? builder.include(only) : builder).analyze();
   return results.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.length}× — ${v.nodes[0]?.target.join(" ")}`);
 }
 
@@ -124,8 +125,11 @@ test.describe("team console on a phone", () => {
     await owner(page);
     await page.goto("/de/admin/security");
     await expect(page.locator("[data-sign-ins] > li")).toHaveCount(25);
+    // Without the demo's own note, which real accounts never see: names and places stand whole on a phone now, so a sign-in
+    // from a long country name takes a third line.
+    const note = await page.locator("main p", { hasText: "example.com" }).boundingBox();
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
-    expect(height).toBeLessThanOrEqual(2500);
+    expect(height - (note?.height ?? 0)).toBeLessThanOrEqual(2500);
     // The blocked addresses are reachable from the first screen: the KPI tile opens their pane (its
     // segment may sit past the edge of the sideways strip on a phone).
     const manage = page.getByRole("button", { name: de.admin.security.kpi.manageBlocked });
@@ -156,15 +160,145 @@ test.describe("team console on a phone", () => {
   });
 });
 
+/** The bottom bar on phones, the sidebar on wide screens. */
+const nav = (page: Page) => page.getByRole("navigation", { name: de.admin.nav.label }).locator("visible=true");
+
+/** The one account button: at the foot of the sidebar, in the header of a phone. */
+async function openAccount(page: Page) {
+  await page.getByRole("button", { name: new RegExp(`^${de.admin.shell.account}`) }).locator("visible=true").click();
+  return page.getByRole("menu");
+}
+
+async function viewAs(page: Page, role: "editor" | "viewer") {
+  await (await openAccount(page)).getByRole("menuitemradio", { name: de.admin.roles[role].name }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+}
+
+const focusOnMain = (page: Page) => expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("main");
+
+test.describe("team console: one account button, a search over the sections", () => {
+  test.beforeEach(async ({ page, isMobile }) => {
+    if (isMobile) await page.setViewportSize(PHONE);
+  });
+
+  test("the account menu holds the role, the appearance and the way to the dashboard", async ({ page }) => {
+    const name = await owner(page);
+    // The name and the role stand on the button at the foot of the sidebar and nowhere else around the screen.
+    await expect(page.locator("aside a[href$='/app'], header a[href$='/app']")).toHaveCount(0);
+    const menu = await openAccount(page);
+    await expect(menu).toContainText(name);
+    await expect(menu).toContainText(de.admin.roles.owner.name);
+    await expect(menu.getByRole("menuitem", { name: de.admin.shell.toApp })).toHaveAttribute("href", "/de/app");
+    await expect(menu.getByText(de.common.theme.label)).toBeVisible();
+    await expect(menu.getByRole("menuitemradio", { name: de.common.theme.system })).toBeChecked();
+    // The change is seen behind the open menu.
+    await menu.getByRole("menuitemradio", { name: de.common.theme.dark }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect(menu.getByRole("menuitemradio", { name: de.common.theme.dark })).toBeChecked();
+    // The arrow keys reach every entry, the last one too.
+    await page.keyboard.press("End");
+    await expect(menu.getByRole("menuitem", { name: de.admin.shell.logout })).toBeFocused();
+    // The menu alone: Radix hides the page behind an open one from screen readers, its links included.
+    expect(await axe(page, "[role=menu]")).toEqual([]);
+    await menu.getByRole("menuitemradio", { name: de.common.theme.system }).click();
+    await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+  });
+
+  test("a small phone: every entry of both menus can be reached", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "phone layout");
+    await owner(page);
+    await page.setViewportSize({ width: 320, height: 568 });
+    for (const open of [() => openAccount(page), async () => (await nav(page).getByRole("button", { name: de.admin.nav.more }).click(), page.getByRole("menu"))]) {
+      const menu = await open();
+      const box = await menu.boundingBox();
+      expect(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= 320 && box.y + box.height <= 568, JSON.stringify(box)).toBe(true);
+      const last = menu.getByRole("menuitem").last();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+    }
+  });
+
+  test("the bar has as many equal columns as the role has tabs", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "phone layout");
+    await owner(page);
+    const columns = async () => {
+      const boxes = await Promise.all((await nav(page).locator("ul > li").all()).map((tab) => tab.boundingBox()));
+      return { count: boxes.length, widths: new Set(boxes.map((box) => Math.round(box?.width ?? 0))), total: Math.round(boxes.reduce((sum, box) => sum + (box?.width ?? 0), 0)) };
+    };
+    expect(await columns()).toEqual({ count: 4, widths: new Set([98]), total: PHONE.width });
+    await viewAs(page, "editor");
+    expect(await columns()).toEqual({ count: 3, widths: new Set([130]), total: PHONE.width });
+    // The short word on the tab is part of the section's name.
+    const tab = nav(page).getByRole("link", { name: de.admin.nav.creators });
+    await expect(tab.locator("[aria-hidden=true]", { hasText: de.admin.nav.creatorsShort })).toBeVisible();
+    // The templates belong to the prepared pages.
+    await tab.click();
+    await page.getByRole("link", { name: de.admin.creators.templates }).click();
+    await page.waitForURL("**/de/admin/templates");
+    await expect(nav(page).locator("[aria-current=page]")).toHaveText(new RegExp(de.admin.nav.creators));
+  });
+
+  test("the search lists the sections of this role, moves there and gives the focus back", async ({ page, isMobile }) => {
+    await owner(page);
+    const palette = page.getByRole("dialog", { name: de.app.palette.label });
+    const field = palette.getByRole("combobox");
+    const button = page.getByRole("button", { name: new RegExp(`^${de.app.palette.open}`) }).locator("visible=true").first();
+    const open = () => (isMobile ? button.click() : page.keyboard.press("ControlOrMeta+k"));
+    await expect(page.locator("main [data-kpis]")).toBeVisible();
+
+    // Found by another word than its name; the focus goes to the section it opened.
+    await button.focus();
+    await open();
+    await expect(field).toBeFocused();
+    await expect(palette.getByRole("option", { name: de.admin.nav.customers, exact: true })).toHaveCount(1);
+    await expect(palette.getByRole("option", { name: de.admin.nav.templates, exact: true })).toHaveCount(1);
+    await field.fill("Entwürfe");
+    await expect(palette.getByRole("option")).toHaveText([de.admin.nav.creators]);
+    await page.keyboard.press("Enter");
+    await page.waitForURL("**/de/admin/creators");
+    await expect(palette).toHaveCount(0);
+    await focusOnMain(page);
+
+    // Opened again it starts empty; Escape gives the focus back to where it was.
+    await button.focus();
+    await open();
+    await expect(field).toHaveValue("");
+    expect(await axe(page)).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(palette).toHaveCount(0);
+    await expect(button).toBeFocused();
+
+    // Rights decide here as in the navigation.
+    await viewAs(page, "editor");
+    await button.focus();
+    await open();
+    await expect(palette.getByRole("option", { name: de.admin.nav.creators, exact: true })).toHaveCount(1);
+    for (const hidden of [de.admin.nav.customers, de.admin.nav.security, de.admin.nav.subscriptions]) await expect(palette.getByRole("option", { name: hidden, exact: true })).toHaveCount(0);
+    if (!isMobile) {
+      // The same keys close it; over an open menu they do nothing.
+      await page.keyboard.press("ControlOrMeta+k");
+      await expect(palette).toHaveCount(0);
+      const menu = await openAccount(page);
+      await page.keyboard.press("ControlOrMeta+k");
+      await expect(menu).toBeVisible();
+      await expect(palette).toHaveCount(0);
+    }
+  });
+});
+
 test.describe("team console: icons, trends, Arabic", () => {
   test("navigation glyphs: Contact, UsersRound, UserStar, Gift; the chosen tab is strong and semibold", async ({ page, isMobile }) => {
     await owner(page, "en");
     const glyph = (name: string) =>
       page.getByRole("navigation", { name: "Team area" }).locator("visible=true").getByRole("link", { name, exact: true }).first().locator("svg").getAttribute("class");
-    // Customers and creators are two shapes (a contact card, a person with a star), side by side in the tab bar.
+    // Customers and prepared pages are two shapes (a contact card, a person with a star), side by side in the tab bar.
     if (isMobile) {
       expect(await glyph("Customers")).toContain("lucide-contact");
-      expect(await glyph("Creators")).toContain("lucide-user-star");
+      expect(await glyph("Prepared pages")).toContain("lucide-user-star");
       await page.getByRole("navigation", { name: "Team area" }).locator("visible=true").getByRole("button", { name: "More" }).click();
       expect(await page.getByRole("menuitem", { name: "Team" }).locator("svg").getAttribute("class")).toContain("lucide-users-round");
       expect(await page.getByRole("menuitem", { name: "Referrals" }).locator("svg").getAttribute("class")).toContain("lucide-gift");
@@ -172,7 +306,7 @@ test.describe("team console: icons, trends, Arabic", () => {
     } else {
       expect(await glyph("Customers")).toContain("lucide-contact");
       expect(await glyph("Team")).toContain("lucide-users-round");
-      expect(await glyph("Creators")).toContain("lucide-user-star");
+      expect(await glyph("Prepared pages")).toContain("lucide-user-star");
       expect(await glyph("Referrals")).toContain("lucide-gift");
     }
     // S-05: the current tab is marked by a strong stroke and a semibold label, never colour alone.
@@ -198,7 +332,7 @@ test.describe("team console: icons, trends, Arabic", () => {
     await expect(page.locator("[data-revenue-orders=off]")).toBeVisible();
   });
 
-  test("Arabic: the greeting isolates the name, the layout is mirrored", async ({ page }) => {
+  test("Arabic: the greeting isolates the name, the layout is mirrored", async ({ page, isMobile }) => {
     await owner(page, "ar");
     const heading = await page.locator("main h1").textContent();
     expect(heading).toMatch(/⁨[^⁩]+⁩/);
@@ -207,18 +341,19 @@ test.describe("team console: icons, trends, Arabic", () => {
     await expect(page.locator("main a[href*='/admin/customers/cus_']").first()).toBeVisible();
     // The demo note's Latin words sit in <bdi>.
     await expect(page.locator("main bdi", { hasText: "example.com" })).toBeVisible();
-    // An e-mail address truncates by itself, left to right, so the ellipsis falls at its end.
+    // An e-mail address runs left to right by itself: whole on a phone, and in a column of a wide screen its ellipsis falls
+    // at its end.
     const email = page.locator("main li span[dir='ltr']", { hasText: "@" }).first();
     await expect(email).toHaveCSS("direction", "ltr");
-    await expect(email).toHaveCSS("text-overflow", "ellipsis");
+    await expect(email).toHaveCSS("text-overflow", isMobile ? "clip" : "ellipsis");
     // The sign-in log's pager reads "1–25 من …": the range is isolated left to right, so its first
     // figure stands on the left of the dash, not "25–1".
     await page.goto("/ar/admin/security");
-    // A Latin city on a sign-in row truncates by itself too (its start stays).
+    // So does a Latin city on a sign-in row, which is whole everywhere.
     const city = page.locator("main [data-sign-ins] bdi[data-city]").first();
     if ((await city.count()) > 0) {
       await expect(city).toHaveCSS("direction", "ltr");
-      await expect(city).toHaveCSS("text-overflow", "ellipsis");
+      await expect(city).toHaveCSS("text-overflow", "clip");
     }
     const range = page.locator("main nav bdi[dir='ltr']").first();
     await expect(range).toHaveText(/^1–\d+$/);

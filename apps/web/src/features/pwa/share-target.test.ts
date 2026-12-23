@@ -63,6 +63,11 @@ describe("Home's intents", () => {
     expect(safeNext("/app/design")).toBe("/app/design");
   });
 
+  it("lets the team area's filters through too, as its own screens write them", () => {
+    for (const value of ["/admin", "/admin/customers?plan=pro&status=past_due,trialing&page=2", "/admin/customers/0f4c5a3e-1111?tab=security"]) expect(safeNext(value), value).toBe(value);
+    for (const value of ["/admin?next=//evil.example", "/admin/reports?tab=<b>", "/admin/reports?u=https:", "/admin/reports?a=%2F", "/admin/reports?a=1#x", "/admin/reports?"]) expect(safeNext(value), value).toBeNull();
+  });
+
   it("let nothing else through sign-in", () => {
     for (const value of ["/app?next=//evil.example", "/app?shared=https://evil.example", "/app?shared=a b", "/app?add=2", "/app/?shared=x", "//evil.example/app?add=1", "/app?add=1&x=1"]) {
       expect(INTENT_RETURN.test(value), value).toBe(false);

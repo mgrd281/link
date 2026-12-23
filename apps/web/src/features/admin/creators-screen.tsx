@@ -1,9 +1,9 @@
 "use client";
 
 import { hasImage, profileSchema, RESERVED_USERNAMES } from "@linkyo/blocks";
-import { Avatar, Badge, Button, EmptyState, Icon, icons, Segmented, Select, Sheet, Skeleton, TextField } from "@linkyo/ui";
+import { Avatar, Badge, Button, cn, EmptyState, Icon, icons, Segmented, Select, Sheet, Skeleton, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
-import { useState, type SubmitEvent } from "react";
+import { useId, useState, type ReactNode, type SubmitEvent } from "react";
 import { z } from "zod";
 
 import { Screen } from "@/features/app/screen";
@@ -16,12 +16,18 @@ import { haptic } from "@/lib/haptics";
 
 import { useCreatorRows, usePublished, type CreatorRow } from "./data";
 import { isolate } from "./bidi";
+import { WRAPS } from "./fits";
 import { timeAgo } from "./format";
+import { LoadFailed } from "./orders/load";
 import { useAdmin } from "./session";
 import { adminStore, blankPreparedPage } from "./store";
 import { LOCALES, nameIn, type Locale } from "./types";
+import { oneOf, useSearchText, useUrlState } from "./url-state";
 
-type Filter = "all" | "draft" | "ready" | "published";
+const FILTERS = ["all", "draft", "ready", "published"] as const;
+type Filter = (typeof FILTERS)[number];
+/** `/admin/creators?status=ready`; what somebody searched for stays in this tab (url-state.ts). */
+const FIELDS = { status: oneOf(FILTERS, "all") };
 
 export function StatusBadge({ status }: { status: CreatorRow["status"] }) {
   const t = useTranslations("admin.status");
@@ -52,27 +58,27 @@ function Row({ row, now }: { row: CreatorRow; now: number | null }) {
         <CreatorAvatar row={row} />
         <span className="grid min-w-0 flex-1 gap-1">
           <span className="flex min-w-0 items-center gap-1">
-            <span className="truncate text-body font-semibold">{name}</span>
+            {/* Whole, in its own direction: a Latin name in an Arabic row too. */}
+            <bdi className="min-w-0 text-body font-semibold wrap-anywhere">{name}</bdi>
             {row.verified ? <Icon icon={icons.verified} size="sm" label={t("verified")} className="shrink-0 text-link" /> : null}
           </span>
           <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small text-fg-secondary">
-            <span dir="ltr" className="truncate">
+            {/* The list of the published pages says so above; a draft says where it stands. */}
+            {row.draft ? <StatusBadge status={row.status} /> : null}
+            {row.draft && row.published ? (
+              <Badge size="sm" tone="outline">
+                {t("live")}
+              </Badge>
+            ) : null}
+            <span dir="ltr" className="min-w-0 wrap-anywhere">
               {pageAddress(row.username)}
             </span>
-            <span className="inline-flex items-center gap-1">
-              <Icon icon={icons.email} size="sm" />
-              {t("invites", { count: row.invites })}
+            <span className="inline-flex max-w-full items-center gap-1">
+              <Icon icon={icons.email} size="sm" className="shrink-0" />
+              <span className="min-w-0 wrap-anywhere">{t("invites", { count: row.invites })}</span>
             </span>
             {row.updatedAt && now !== null ? <span>{timeAgo(row.updatedAt, now, locale)}</span> : null}
           </span>
-        </span>
-        <span className="flex shrink-0 flex-col items-end gap-1">
-          <StatusBadge status={row.status} />
-          {row.draft && row.published ? (
-            <Badge size="sm" tone="outline">
-              {t("live")}
-            </Badge>
-          ) : null}
         </span>
         <Icon icon={icons.next} size="md" className="shrink-0 text-fg-tertiary" />
       </Link>
@@ -80,9 +86,32 @@ function Row({ row, now }: { row: CreatorRow; now: number | null }) {
   );
 }
 
+/** One of the screen's two lists, named by its heading. */
+function Part({ title, lead, busy, children }: { title: string; lead?: string; busy?: boolean; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="grid grid-cols-1 gap-3">
+      <div className="grid grid-cols-1 gap-1">
+        <h2 id={id} className="text-title">
+          {title}
+        </h2>
+        {lead ? <p className="text-small text-fg-secondary">{lead}</p> : null}
+      </div>
+      {busy ? (
+        <div className="grid grid-cols-1 gap-2" aria-busy>
+          {children}
+        </div>
+      ) : (
+        <ul className="grid grid-cols-1 gap-2">{children}</ul>
+      )}
+    </section>
+  );
+}
+
 /**
- * Every prepared page in one list: drafts in progress, pages ready for publishing, and pages already
- * live for a creator to claim. Search and filter keep it quick with many creators.
+ * Every prepared page, in two lists: what is being built, which only this browser holds, and what the server has
+ * published for a creator to claim. Search and filter keep it quick with many creators. Until the server has answered
+ * nothing here counts its pages, says that there are none or calls an address free.
  */
 export function CreatorsScreen() {
   const t = useTranslations("admin.creators");
@@ -92,8 +121,8 @@ export function CreatorsScreen() {
   const published = usePublished(db.token);
   const rows = useCreatorRows(db, published);
   const now = useNow();
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [{ status: filter }, set] = useUrlState(FIELDS);
+  const [query, setQuery] = useSearchText();
   const [creating, setCreating] = useState(false);
 
   const needle = query.trim().toLowerCase();
@@ -102,7 +131,12 @@ export function CreatorsScreen() {
       (filter === "all" || row.status === filter) &&
       (!needle || [row.slug, row.username, ...Object.values(row.name)].some((text) => text.toLowerCase().includes(needle))),
   );
-  const counts = (status: Filter) => (status === "all" ? rows.length : rows.filter((row) => row.status === status).length);
+  const listed = published.status === "ready";
+  const drafts = visible.filter((row) => row.draft);
+  const live = visible.filter((row) => !row.draft);
+  /** What this device alone knows is counted at once; the rest once the server has answered. */
+  const counted = (status: Filter) =>
+    listed || status === "draft" || status === "ready" ? { count: status === "all" ? rows.length : rows.filter((row) => row.status === status).length } : {};
 
   return (
     <Screen
@@ -110,39 +144,43 @@ export function CreatorsScreen() {
       lead={t("lead")}
       wide
       actions={
-        can("pages.create") ? (
-          <Button variant="primary" icon={icons.add} onClick={() => setCreating(true)}>
-            {t("new")}
+        <>
+          <Button asChild variant="ghost" icon={icons.templates} className={cn(WRAPS.md, "max-md:hidden")}>
+            <Link href="/admin/templates">{t("templates")}</Link>
           </Button>
-        ) : null
+          {can("pages.create") ? (
+            // The sheet looks an address up in the rows: without the server's it would call a taken one free.
+            <Button variant="primary" icon={icons.add} className={WRAPS.md} disabled={!listed} onClick={() => setCreating(true)}>
+              {t("new")}
+            </Button>
+          ) : null}
+        </>
       }
     >
+      {/* Beside two buttons a phone's title breaks inside its words: there the templates have a line of their own. */}
+      <Button asChild variant="ghost" icon={icons.templates} className={cn(WRAPS.md, "justify-self-start md:hidden")}>
+        <Link href="/admin/templates">{t("templates")}</Link>
+      </Button>
+
       {/* A finger gets 44 px: the field is 48 px tall on touch screens ("auto"), the segments 44 (touchSegmented). */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto] md:items-end">
         <TextField id="creators-search" label={t("search")} icon={icons.search} value={query} onChange={(event) => setQuery(event.target.value)} type="search" autoComplete="off" size="auto" />
         <Segmented
           label={t("filter")}
           value={filter}
-          onValueChange={setFilter}
+          onValueChange={(next) => set({ status: next })}
           className={touchSegmented}
           // The count is the segment's badge: one line, never "Alle ·" over "14" (A-11).
           formatCount={(value) => new Intl.NumberFormat(locale).format(value)}
-          options={(["all", "draft", "ready", "published"] as const).map((value) => ({
+          options={FILTERS.map((value) => ({
             value,
             label: value === "all" ? t("all") : tStatus(value),
-            count: counts(value),
+            ...counted(value),
           }))}
         />
       </div>
 
-      {published.status === "error" ? <p className="rounded-md bg-warning-subtle px-3 py-2 text-small text-warning-strong">{t("publishedError")}</p> : null}
-
-      {published.status === "loading" && rows.length === 0 ? (
-        <div className="grid grid-cols-1 gap-2" aria-busy>
-          <Skeleton className="h-control-xl rounded-lg" />
-          <Skeleton className="h-control-xl rounded-lg" />
-        </div>
-      ) : visible.length === 0 ? (
+      {listed && visible.length === 0 ? (
         <EmptyState
           framed
           size="lg"
@@ -157,13 +195,30 @@ export function CreatorsScreen() {
             ) : undefined
           }
         />
-      ) : (
-        <ul className="grid grid-cols-1 gap-2" aria-label={t("listLabel")}>
-          {visible.map((row) => (
+      ) : null}
+
+      {drafts.length > 0 ? (
+        <Part title={t("draftsTitle")} lead={t("draftsLead")}>
+          {drafts.map((row) => (
             <Row key={row.slug} row={row} now={now} />
           ))}
-        </ul>
-      )}
+        </Part>
+      ) : null}
+
+      {published.status === "error" ? (
+        <LoadFailed title={t("publishedError")} onRetry={published.reload} />
+      ) : published.status === "loading" ? (
+        <Part title={t("publishedTitle")} busy>
+          <Skeleton className="h-control-xl rounded-lg" />
+          <Skeleton className="h-control-xl rounded-lg" />
+        </Part>
+      ) : live.length > 0 ? (
+        <Part title={t("publishedTitle")}>
+          {live.map((row) => (
+            <Row key={row.slug} row={row} now={now} />
+          ))}
+        </Part>
+      ) : null}
 
       <NewPageSheet open={creating} onOpenChange={setCreating} taken={rows} defaultLocale={LOCALES.find((code) => code === locale) ?? "de"} />
     </Screen>

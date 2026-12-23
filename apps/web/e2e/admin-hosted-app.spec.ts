@@ -121,6 +121,9 @@ function customer(name: string, email: string, paid: boolean) {
   };
 }
 
+/** What the hosted project says of a function it does not have. */
+const MISSING_PAGE = { code: "PGRST202", message: "Could not find the function public.admin_activity_page(max_rows) in the schema cache", details: null, hint: null };
+
 /**
  * The team functions the browser calls, answered as the hosted database does for `role`. Every call is
  * recorded; admin_customers() answers the trap rows, so a leak would show on screen too.
@@ -139,6 +142,8 @@ async function hostedDatabase(page: Page, who: Member, role: Role, rows: unknown
     if (request.method() === "OPTIONS") return route.continue();
     const name = new URL(request.url()).pathname.split("/").pop() ?? "";
     calls.push(name);
+    // A function of a later migration (20261228100000_activity_pages.sql): the log falls back to admin_activity().
+    if (name === "admin_activity_page") return route.fulfill({ status: 404, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(MISSING_PAGE) });
     if (!(name in answers)) return route.continue();
     return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(answers[name]) });
   });
@@ -271,6 +276,29 @@ test.describe("team console on the hosted database", () => {
     }
     expect(calls).toContain("admin_me");
     expect(calls.filter((name) => name.startsWith("admin_booking"))).toEqual([]);
+  });
+
+  test("the newest customers keep their names on one line beside a plan and a failed payment", async ({ page, context, baseURL }) => {
+    const who = await member("de");
+    await signIn(context, baseURL, who);
+    const paying = customer("Real Konto-Prüfung", `real-${randomUUID().slice(0, 6)}@example.com`, true);
+    await hostedDatabase(page, who, "owner", [{ ...paying, subscription: { ...paying.subscription, status: "past_due" } }]);
+    for (const width of [320, 390, 440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/de/admin");
+      const row = page.getByRole("region", { name: de.admin.overview.newest }).getByRole("link", { name: paying.name });
+      await expect(row).toContainText(de.admin.customers.subscription.past_due);
+      const lines = await row.locator("bdi").first().evaluate((name) => {
+        const range = document.createRange();
+        range.selectNodeContents(name);
+        const words = range.getBoundingClientRect();
+        let cut = false;
+        for (let box: Element | null = name; box && box.tagName !== "A"; box = box.parentElement)
+          if (getComputedStyle(box).overflowX !== "visible" && box.getBoundingClientRect().right < words.right - 1) cut = true;
+        return { lines: range.getClientRects().length, cut };
+      });
+      expect(lines, `${String(width)} px`).toEqual({ lines: 1, cut: false });
+    }
   });
 
   test("Arabic: Latin names and numbers in the console are isolated", async ({ page, context, baseURL }) => {

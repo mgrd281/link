@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { Suspense } from "react";
 
 import { ReferralsScreen } from "@/features/admin/referrals-screen";
 
@@ -16,5 +17,10 @@ export async function generateMetadata({
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  return <ReferralsScreen />;
+  return (
+    // The tab can start from the address (?tab=…); the screen reads it on the client.
+    <Suspense>
+      <ReferralsScreen />
+    </Suspense>
+  );
 }

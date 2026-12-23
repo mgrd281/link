@@ -31,7 +31,9 @@ import { Link } from "@/i18n/navigation";
 import { count, date } from "./format";
 import { bdi, isolate } from "./bidi";
 import { STEP_UP_CANCELLED, type StepUpCancelled } from "./mfa/step-up";
+import { LoadFailed } from "./orders/load";
 import { useAdmin } from "./session";
+import { oneOf, useUrlState } from "./url-state";
 
 /*
  * The team's side of the invite program (ADR 0064): verification requests to decide (the blue check
@@ -255,7 +257,8 @@ function HeldRow({ invite, canManage, onDecide }: { invite: HeldInvite; canManag
   );
 }
 
-type Pane = "verifications" | "held";
+/** `/admin/referrals?tab=held`. */
+const FIELDS = { tab: oneOf(["verifications", "held"], "verifications") };
 type Pending =
   | { kind: "approve"; request: QueueVerification }
   | { kind: "decline"; request: QueueVerification }
@@ -267,14 +270,14 @@ type Pending =
 export function ReferralsScreen() {
   const t = useTranslations("admin.referrals");
   const tCustomer = useTranslations("admin.customer");
-  const tRetry = useTranslations("app.invite");
   const { can, me } = useAdmin();
   const account = useAccount();
   const selfId = account.status === "signedIn" ? account.account.id : null;
   const referrals = useReferralQueue();
   const { status, queue } = referrals;
   const reasonLabel = useReasonLabel();
-  const [pane, setPane] = useState<Pane>("verifications");
+  const locale = useLocale();
+  const [{ tab: pane }, set] = useUrlState(FIELDS);
   const [pending, setPending] = useState<Pending>(null);
   const [declineReason, setDeclineReason] = useState<DeclineReason>("profileNotLinked");
   const [why, setWhy] = useState("");
@@ -372,10 +375,12 @@ export function ReferralsScreen() {
       <Tabs
         label={t("title")}
         value={pane}
-        onValueChange={setPane}
+        onValueChange={(next) => set({ tab: next })}
+        formatCount={(value) => count(value, locale)}
         tabs={[
-          { value: "verifications", label: t("tabs.verifications", { count: open.length }) },
-          { value: "held", label: t("tabs.held", { count: held.length }) },
+          // A number only for a queue that was read: nothing to do is good news, so it has to be true.
+          { value: "verifications", label: t("tabs.verifications"), ...(status === "ready" ? { count: open.length } : {}) },
+          { value: "held", label: t("tabs.held"), ...(status === "ready" ? { count: held.length } : {}) },
         ]}
         className="gap-6"
       >
@@ -386,10 +391,7 @@ export function ReferralsScreen() {
               {tCustomer("loading")}
             </p>
           ) : status === "error" ? (
-            <Card size="lg" role="alert" className="grid justify-items-start gap-3 p-4">
-              <p className="text-body text-fg-secondary">{tCustomer("toast.failed")}</p>
-              <Button onClick={() => referrals.reload()}>{tRetry("retry")}</Button>
-            </Card>
+            <LoadFailed onRetry={referrals.reload} />
           ) : pane === "verifications" ? (
             <div className="grid grid-cols-1 gap-6">
               {open.length === 0 ? (
@@ -413,7 +415,7 @@ export function ReferralsScreen() {
           ) : held.length === 0 ? (
             <Empty icon={verificationIcon} text={t("held.empty")} />
           ) : (
-            <ul className="grid grid-cols-1 gap-2" aria-label={t("tabs.held", { count: held.length })}>
+            <ul className="grid grid-cols-1 gap-2" aria-label={t("tabs.held")}>
               {held.map((invite) => (
                 <HeldRow key={invite.id} invite={invite} canManage={can("customers.manage")} onDecide={(next) => setPending({ kind: next, invite })} />
               ))}

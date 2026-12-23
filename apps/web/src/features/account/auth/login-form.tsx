@@ -21,7 +21,8 @@ const locales = ["de", "en", "ar"] as const;
 /**
  * Sign in without a password: the email, then the 6-digit code we send to it. Only the team has passwords, so only the
  * way to the team area offers one (`/login?next=/admin…`, where the team gate sends people; real accounts only): on the
- * public page it promised creators a password they do not have (D3.5).
+ * public page it promised creators a password they do not have (D3.5). That way also says whose sign-in it is, and does
+ * not invite anybody to make a page.
  */
 export function LoginForm() {
   const t = useTranslations("auth");
@@ -108,7 +109,7 @@ export function LoginForm() {
 
   return (
     <>
-      <AuthHeading title={t("login.title")} lead={t("login.lead")} />
+      <AuthHeading title={team ? t("login.teamTitle") : t("login.title")} lead={team ? t("login.teamLead") : t("login.lead")} />
       <form method="dialog" noValidate onSubmit={(event) => void submit(event)} className="grid grid-cols-1 gap-4">
         <FormError
           message={
@@ -180,15 +181,18 @@ export function LoginForm() {
           </button>
         )}
       </form>
-      <p className="text-small text-fg-secondary text-center">
-        {t("login.noAccount")}{" "}
-        <Link
-          href="/signup"
-          className="min-h-touch-target text-link duration-micro hover:text-fg focus-visible:focus-ring active:bg-pressed -mx-2 inline-flex items-center rounded-full px-2 font-semibold transition-colors"
-        >
-          {t("login.signup")}
-        </Link>
-      </p>
+      {/* Nobody signs up for the team: a member has an account already, or is asked by an owner to make one. */}
+      {team ? null : (
+        <p className="text-small text-fg-secondary text-center">
+          {t("login.noAccount")}{" "}
+          <Link
+            href="/signup"
+            className="min-h-touch-target text-link duration-micro hover:text-fg focus-visible:focus-ring active:bg-pressed -mx-2 inline-flex items-center rounded-full px-2 font-semibold transition-colors"
+          >
+            {t("login.signup")}
+          </Link>
+        </p>
+      )}
     </>
   );
 }

@@ -1762,6 +1762,8 @@
     "login": {
       "title": "Willkommen zurück",
       "lead": "Gib deine E-Mail ein, wir schicken dir einen 6‑stelligen Code. Ganz ohne Passwort.",
+      "teamTitle": "Anmeldung fürs Linkyo-Team",
+      "teamLead": "Gib die E-Mail deines Linkyo-Kontos ein, wir schicken dir einen 6‑stelligen Code.",
       "submit": "Code senden",
       "withPassword": "Mit Passwort anmelden",
       "withCode": "Stattdessen Code per E-Mail",
@@ -5351,9 +5353,9 @@
   "admin": {
     "meta": {
       "overview": "Team · Übersicht",
-      "creators": "Team · Creator-Seiten",
+      "creators": "Team · Vorbereitete Seiten",
       "templates": "Team · Vorlagen",
-      "creator": "Team · Creator-Seite",
+      "creator": "Team · Vorbereitete Seite",
       "referrals": "Team · Empfehlungen",
       "team": "Team · Mitglieder & Rechte",
       "activity": "Team · Verlauf",
@@ -5391,7 +5393,16 @@
       "toApp": "Zum Creator-Dashboard",
       "logout": "Abmelden",
       "account": "Konto",
-      "accountMenu": "Kontomenü"
+      "accountMenu": "Kontomenü",
+      "findPlaceholder": "Bereich suchen …",
+      "words": {
+        "customers": "Name E-Mail Konto Nutzer",
+        "security": "Anmeldungen IP-Adresse sperren",
+        "creators": "Creator Entwürfe Einladung",
+        "team": "Mitglieder Rollen Rechte",
+        "activity": "Protokoll Änderungen wer"
+      },
+      "hiddenLead": "Dieser Bereich ist für deine Rolle nicht freigegeben. Brauchst du Zugriff, frag eine Inhaberin oder einen Inhaber."
     },
     "templates": {
       "title": "Vorlagen",
@@ -5405,7 +5416,8 @@
     "nav": {
       "label": "Teambereich",
       "overview": "Übersicht",
-      "creators": "Creator",
+      "creators": "Vorbereitete Seiten",
+      "creatorsShort": "Seiten",
       "templates": "Vorlagen",
       "referrals": "Empfehlungen",
       "team": "Team",
@@ -5485,10 +5497,12 @@
     "overview": {
       "title": "Hallo {name}",
       "lead": "Kunden, Umsatz, Wachstum und was Aufmerksamkeit braucht – auf einen Blick.",
+      "leadPlain": "Kunden, Wachstum und was Aufmerksamkeit braucht – auf einen Blick.",
       "newPage": "Neue Seite",
       "published": "Veröffentlicht",
       "ready": "Bereit zur Freigabe",
       "drafts": "Entwürfe",
+      "draftsHere": "Entwürfe und Freigaben: nur die auf diesem Gerät.",
       "team": "Im Team",
       "recent": "Zuletzt",
       "allActivity": "Ganzer Verlauf",
@@ -5520,23 +5534,24 @@
         "activeHint": "{share} aller Kunden",
         "views": "Seitenaufrufe",
         "viewsHint": "Alle Seiten, letzte {days} Tage",
-        "viewsNotMeasured": "Noch nicht gemessen",
         "revenue": "Umsatz im Monat",
         "revenueHint": "Pro-Rechnungen und Seitenservice, abzüglich Erstattungen",
         "revenueSubscriptions": "Pro-Rechnungen, abzüglich Erstattungen",
         "revenueOrdersLoading": "Seitenservice wird geladen …",
         "revenueOrdersFailed": "Seitenservice nicht geladen: nur Pro-Rechnungen",
         "vsStart": "in {days} Tagen",
-        "vsPrevious": "ggü. den {days} Tagen davor",
-        "vsLastMonth": "ggü. Vormonat bis heute",
-        "pointsContext": "Pp. {context}",
+        "vsPrevious": "zu den {days} Tagen davor",
+        "vsLastMonth": "zum Vormonat bis heute",
+        "pointsContext": "Prozentpunkte {context}",
         "trend": "Verlauf der letzten {days} Tage",
         "trendMonths": "Verlauf der letzten {months} Monate",
-        "mrrShort": "MRR (monatlich)"
+        "mrrShort": "Abo-Umsatz pro Monat"
       },
       "signupsTitle": "Neue Kunden pro Tag",
       "mrrTitle": "Monatlicher Umsatz",
       "attention": "Braucht Aufmerksamkeit",
+      "nothingWaiting": "Gerade wartet nichts auf dich.",
+      "queueFailed": "nicht geladen",
       "pastDue": "Zahlungen fehlgeschlagen",
       "risky": "Auffällige Anmeldungen heute",
       "trialsEnding": "Testphasen enden in {days} Tagen",
@@ -5549,7 +5564,8 @@
       "rest": "Alle anderen",
       "contractsWaiting": "Widerrufe und Kündigungen warten",
       "ordersDue": "Aufträge überfällig oder in {hours} Stunden fällig",
-      "verificationsWaiting": "Verifizierungen warten",
+      "ordersOpen": "Offene Aufträge",
+      "verificationsWaiting": "Verifizierungen und Einladungen zu prüfen",
       "reportsWaiting": "Offene Meldungen",
       "system": {
         "title": "System",
@@ -5772,17 +5788,20 @@
       }
     },
     "creators": {
-      "title": "Creator-Seiten",
+      "title": "Vorbereitete Seiten",
       "lead": "Seiten, die wir für Creator vorbereiten: bauen, Einladung hinzufügen, freigeben, veröffentlichen.",
       "new": "Neue Seite",
+      "templates": "Vorlagen ansehen",
       "search": "Suchen (Name, Adresse)",
       "filter": "Nach Status filtern",
       "all": "Alle",
-      "listLabel": "Creator-Seiten",
+      "draftsTitle": "Entwürfe auf diesem Gerät",
+      "draftsLead": "Sie liegen nur in diesem Browser. Andere im Team sehen sie nicht.",
+      "publishedTitle": "Veröffentlichte Seiten",
       "verified": "Verifiziert",
       "invites": "{count, plural, =0 {keine Einladung} one {# Einladung} other {# Einladungen}}",
       "live": "Live-Version",
-      "publishedError": "Veröffentlichte Seiten konnten nicht geladen werden. Entwürfe sind trotzdem da.",
+      "publishedError": "Die veröffentlichten Seiten ließen sich nicht laden.",
       "emptyTitle": "Noch keine vorbereiteten Seiten",
       "emptyBody": "Leg die erste Seite für einen Creator an. Er bekommt sie fertig, sobald er sich mit seiner E-Mail anmeldet.",
       "noMatch": "Nichts gefunden.",
@@ -5814,7 +5833,7 @@
       }
     },
     "creator": {
-      "back": "Zurück zu den Creator-Seiten",
+      "back": "Zurück zu den vorbereiteten Seiten",
       "notFoundTitle": "Seite nicht gefunden",
       "notFoundLead": "Diese Seite gibt es nicht (mehr) – oder sie liegt in einem anderen Browser.",
       "copy": "{label} kopieren",
@@ -5924,8 +5943,8 @@
       "title": "Empfehlungen",
       "lead": "Verifizierungsanfragen und Einladungen zur Prüfung. Pro für immer aus Einladungen ist nie Umsatz.",
       "tabs": {
-        "verifications": "Verifizierung ({count})",
-        "held": "Zu prüfen ({count})"
+        "verifications": "Verifizierung",
+        "held": "Zu prüfen"
       },
       "verifications": {
         "ownRequest": "Eine andere Person im Team prüft deine eigene Anfrage.",
@@ -5988,10 +6007,19 @@
       "lead": "Wer mitarbeitet und was jede Rolle darf. Mitglieder melden sich mit ihrem eigenen Linkyo-Konto an (gleiche E-Mail).",
       "add": "Mitglied hinzufügen",
       "members": "{count, plural, one {# Mitglied} other {# Mitglieder}}",
+      "stale": "Das ist die Liste von vorhin. Neu laden hat nicht geklappt.",
       "onlyOwners": "Team und Rollen verwalten nur Inhaber:innen.",
       "you": "du",
       "roleOf": "Rolle von {name}",
       "roleChanged": "{name} ist jetzt {role}.",
+      "roleDialog": {
+        "title": "Rolle von {name} ändern?",
+        "body": "Von {from} zu {to}.",
+        "gains": "Darf danach auch",
+        "loses": "Darf danach nicht mehr",
+        "ownerNote": "Inhaber:innen dürfen alles, auch andere Inhaber:innen aus dem Team nehmen.",
+        "confirm": "Rolle ändern"
+      },
       "remove": "{name} entfernen",
       "removeTitle": "{name} entfernen?",
       "removeBody": "Die Person verliert sofort den Zugang zum Teambereich. Ihre Änderungen bleiben im Verlauf.",
@@ -6018,8 +6046,14 @@
         },
         "role": "Rolle",
         "added": "{name} ist jetzt im Team.",
+        "addedEmail": "{email} ist jetzt im Team.",
         "failed": "Das hat nicht geklappt. Bitte versuch es noch einmal.",
-        "noAccount": "Mit {email} gibt es noch kein Linkyo-Konto. Bitte die Person, sich zuerst zu registrieren."
+        "noAccount": "Mit {email} gibt es noch kein Linkyo-Konto.",
+        "inviteLead": "Schick der Person diesen Text. Hat sie sich registriert, fügst du sie hier noch einmal hinzu.",
+        "inviteText": "Hallo, ich möchte dich ins Linkyo-Team holen. Leg dir dafür bitte zuerst ein Linkyo-Konto mit dieser E-Mail-Adresse an:\n{link}\nSag mir kurz Bescheid, wenn es fertig ist.",
+        "inviteSubject": "Dein Zugang zum Linkyo-Team",
+        "inviteCopy": "Text kopieren",
+        "inviteMail": "E-Mail schreiben"
       },
       "failed": "Das hat nicht geklappt. Bitte versuch es noch einmal.",
       "mfaSince": "Zweiter Schritt seit {date}",
@@ -6036,15 +6070,29 @@
     "activity": {
       "title": "Verlauf",
       "lead": "Wer wann was geändert hat – neueste zuerst.",
+      "search": "Suchen (Name, E-Mail, Seite)",
       "filter": "Verlauf filtern",
       "filters": {
         "all": "Alles",
         "pages": "Seiten",
         "team": "Team",
-        "customers": "Kunden"
+        "customers": "Kunden",
+        "money": "Geld",
+        "moderation": "Moderation",
+        "bookings": "Buchungen",
+        "system": "System"
       },
       "empty": "Noch keine Einträge.",
-      "note": "Die letzten 500 Einträge. E-Mails von Creators erscheinen hier nie.",
+      "noMatch": "Kein Eintrag passt zu deiner Auswahl.",
+      "more": "Mehr laden",
+      "shown": "{count, plural, one {# Eintrag} other {# Einträge}} angezeigt",
+      "end": "Das ist der ganze Verlauf.",
+      "endFiltered": "Mehr passt nicht zu deiner Auswahl.",
+      "note": "E-Mails von Creators erscheinen hier nie.",
+      "noteReal": "E-Mails von Creators stehen hier nie. Änderungen an vorbereiteten Seiten siehst du nur in dem Browser, in dem sie gemacht wurden.",
+      "notePartial": "Zu sehen sind die letzten {count} Einträge. Ältere erscheinen, sobald die Datenbank aktualisiert ist.",
+      "stale": "Das ist der Verlauf von vorhin. Neu laden hat nicht geklappt.",
+      "namesFailed": "Das Team ließ sich nicht laden. Namen im Team findet die Suche gerade nicht, E-Mails und Seiten schon.",
       "actions": {
         "team_setup": "{actor} hat den Teambereich eingerichtet",
         "member_add": "{actor} hat {target} ins Team geholt",
@@ -6127,6 +6175,7 @@
       "keys": "{label}: mit den Pfeiltasten jeden Wert vorlesen",
       "table": "Als Tabelle zeigen",
       "date": "Datum",
+      "none": "Noch keine Angaben.",
       "cohort": "Angemeldet",
       "size": "Kunden",
       "week": "{week, plural, =0 {W 0} other {W #}}"
@@ -6151,6 +6200,7 @@
       "export": "CSV exportieren",
       "search": "Suchen",
       "searchHint": "Name, E-Mail, Seite, IP",
+      "searchShort": "Name, E-Mail …",
       "plan": "Plan",
       "all": "Alle",
       "status": "Status",
@@ -6180,7 +6230,7 @@
         "since": "Kunde seit",
         "lastSeen": "Zuletzt aktiv",
         "views": "Aufrufe (30 T.)",
-        "mrr": "MRR",
+        "mrr": "Pro Monat",
         "status": "Status"
       },
       "pagination": "Seiten der Kundenliste",
@@ -6189,6 +6239,9 @@
       "page": "Seite {page} von {pages}",
       "noAccessTitle": "Kunden sind für deine Rolle nicht sichtbar",
       "noAccessLead": "Deine Rolle baut Seiten und bearbeitet Aufträge, ohne Kundendaten wie E-Mail-Adressen. Brauchst du Zugriff, frag eine Inhaberin oder einen Inhaber.",
+      "stale": "Das sind die Zahlen von vorhin. Neu laden hat nicht geklappt.",
+      "viewsFailed": "Aufrufe ließen sich nicht laden",
+      "rewardsFailed": "Die Belohnungen aus dem Einladungsprogramm ließen sich nicht laden. Wer „Pro für immer“ hat, ist gerade nicht zu sehen.",
       "exportFailed": "Der Export ließ sich nicht protokollieren, darum wurde keine Datei erstellt.",
       "toOverview": "Zur Übersicht",
       "figuresWithheldTitle": "Kundenzahlen sind für deine Rolle nicht verfügbar",
@@ -6197,6 +6250,7 @@
     },
     "customer": {
       "loading": "Lädt …",
+      "loadFailedTitle": "Kunde",
       "notFound": "Kunde nicht gefunden",
       "notFoundLead": "Dieses Konto wurde gelöscht oder die Adresse stimmt nicht.",
       "back": "Alle Kunden",
@@ -6361,6 +6415,8 @@
       },
       "history": "Was das Team geändert hat",
       "noHistory": "Das Team hat noch nichts geändert.",
+      "noHistoryRecent": "In den letzten {count} Einträgen des Verlaufs steht nichts zu diesem Kunden.",
+      "historyMore": "Ältere Einträge im Verlauf",
       "historyLine": {
         "customer_plan": "{actor} hat den Plan geändert",
         "customer_trial": "{actor} hat die Testphase verlängert",
@@ -6394,7 +6450,8 @@
       "sources": {
         "stripe": "Stripe (bezahlt)",
         "team": "Team (kostenlos)",
-        "reward": "Belohnung (Pro für immer)"
+        "reward": "Belohnung (Pro für immer)",
+        "unread": "Nicht geladen"
       },
       "notMeasured": "Noch nicht gemessen",
       "billingErrors": {
@@ -6422,6 +6479,7 @@
     "subscriptions": {
       "title": "Abos",
       "lead": "Wiederkehrender Umsatz und alle Pro-Pläne: was reinkommt, was gefährdet ist.",
+      "noPayments": "Abos gibt es erst, wenn Linkyo Zahlungen annimmt.",
       "mrr": "Monatlicher Umsatz (MRR)",
       "arr": "{arr} im Jahr",
       "paying": "Zahlende Kunden",
@@ -6599,6 +6657,7 @@
         }
       },
       "empty": "Keine Aufträge in dieser Ansicht.",
+      "pagination": "Seiten der Auftragsliste",
       "withdrawalPending": "Widerruf eingegangen",
       "detail": {
         "briefing": "Briefing",
@@ -6714,8 +6773,12 @@
         "open": "Keine offene Meldung.",
         "decided": "Noch nichts entschieden."
       },
+      "capped": {
+        "open": "Die ältesten {count}. Weitere folgen, sobald einige entschieden sind.",
+        "decided": "Die neuesten {count} Entscheidungen."
+      },
+      "pagination": "Seiten der Meldungen",
       "loadFailed": "Die Meldungen konnten nicht geladen werden.",
-      "retry": "Noch einmal laden",
       "received": "Eingang {when}",
       "due": "Ziel: Entscheidung {when}",
       "overdue": "Über dem Ziel seit {when}",
@@ -6820,7 +6883,7 @@
         "hours": "{hours} Std.",
         "none": "–"
       },
-      "sla": "Ziel {hours} Std.",
+      "sla": "{hours} Std. nach Eingang",
       "demo": "Beispieldaten: Diese Meldungen sind erfunden. Entscheidungen bleiben in diesem Browser, und nichts wird verschickt.",
       "bookings": "Buchungen"
     },

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SwitchRow } from "@/features/app/switch-row";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
+import { WRAPS } from "../fits";
 import { STEP_UP_CANCELLED, type StepUpCancelled } from "../mfa/step-up";
 import type { Loaded } from "../orders/load";
 import { useAdmin } from "../session";
@@ -14,7 +15,7 @@ import { bookingsTeam, errorWord, type Answer, type Refusal } from "./actions";
 import { useBookingsHere } from "./here";
 import { useAccountBookings } from "./read";
 import type { AccountBookings } from "./types";
-import { useSecondStep, WRAPS } from "./ui";
+import { useSecondStep } from "./ui";
 
 /*
  * "Künftige Buchungen absagen" in the dialogs that stop an account (ADR 0110 §15, programme B8): suspend, take the page

@@ -1,0 +1,114 @@
+import { NextIntlClientProvider } from "next-intl";
+import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import ar from "@/messages/ar.json";
+import de from "@/messages/de.json";
+import en from "@/messages/en.json";
+
+import type { LiveTeam } from "./live";
+
+/*
+ * The gate in front of the console on real accounts: what it shows for each answer to "is this account on the team",
+ * and that a failure to ask is never "Kein Zugang". A static render runs no effect, so nothing here is asked again.
+ */
+const world = vi.hoisted((): { team: unknown; account: unknown } => ({ team: { status: "loading" }, account: null }));
+vi.mock("@/lib/supabase/config", () => ({ supabaseEnabled: true, SUPABASE_URL: "http://127.0.0.1:9", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" }));
+vi.mock("@/i18n/navigation", () => ({
+  Link: ({ href, className, children }: { href: string; className?: string; children: ReactElement }) => (
+    <a href={href} className={className}>
+      {children}
+    </a>
+  ),
+  usePathname: () => "/admin",
+  useRouter: () => ({ replace: () => undefined }),
+}));
+vi.mock("@/features/account/store", () => ({
+  accountStore: { logOut: () => undefined, reload: () => Promise.resolve() },
+  useAccount: () => world.account,
+}));
+vi.mock("@/features/app/gate", () => ({ BrandSplash: () => <i>splash</i> }));
+vi.mock("./live", () => ({ refreshLive: () => Promise.resolve(true), liveTeam: () => world.team, useLiveTeam: () => world.team, withTeam: (store: object) => store }));
+vi.mock("./store", () => ({ adminStore: {}, useAdminDb: () => ({ version: 1, members: [], drafts: [], activity: [] }) }));
+
+const { AdminGate, answerFor, useAdmin } = await import("./session");
+
+const FILES = { de, en, ar } as const;
+const LANGS = ["de", "en", "ar"] as const;
+const ELKE = { id: "u1", email: "elke@example.com", name: "Elke", role: "owner", addedAt: "2026-11-01T00:00:00Z" } as const;
+const READY: LiveTeam = { status: "ready", account: "u1", me: ELKE, permissions: [], mfa: null, members: [ELKE], membersFailed: false };
+
+const SIGNED_IN = { status: "signedIn", account: { id: "u1", email: "elke@example.com", username: "elke" } };
+
+function Console() {
+  const { me, membersFailed } = useAdmin();
+  return (
+    <p>
+      {me.name}, {membersFailed ? "old list" : "whole list"}
+    </p>
+  );
+}
+const draw = (team: LiveTeam, lang: (typeof LANGS)[number] = "de") => {
+  world.team = team;
+  return renderToStaticMarkup(
+    <NextIntlClientProvider locale={lang} messages={FILES[lang]} timeZone="Europe/Berlin">
+      <AdminGate>
+        <Console />
+      </AdminGate>
+    </NextIntlClientProvider>,
+  ).replaceAll("&#x27;", "'");
+};
+
+beforeEach(() => {
+  world.team = { status: "loading" };
+  world.account = SIGNED_IN;
+});
+
+describe("the gate of the console with real accounts", () => {
+  it.each(LANGS)("says that it could not load, with the way to try again and the way back (%s)", (lang) => {
+    const html = draw({ status: "failed" }, lang);
+    const { crash } = FILES[lang].app;
+    const { gate } = FILES[lang].admin;
+    expect(html).toContain("data-load-failed");
+    for (const words of [crash.title, crash.body, crash.retry, gate.backToApp]) expect(html).toContain(words);
+    expect(html).toMatch(/<a href="\/app"/);
+    expect(html).not.toContain(gate.noAccessTitle);
+    // The heading takes the focus; an alert on top of it would say everything twice.
+    expect(html).toMatch(/<h1[^>]* tabindex="-1"/);
+    expect(html).not.toContain('role="alert"');
+  });
+
+  it("says \"no access\" only to an account the database answered is not on the team", () => {
+    const html = draw({ status: "none" });
+    expect(html).toContain(de.admin.gate.noAccessTitle);
+    expect(html).not.toContain("data-load-failed");
+  });
+
+  it("shows the splash while it asks, and while the answer is still another account's", () => {
+    expect(draw({ status: "loading" })).toBe("<i>splash</i>");
+    expect(draw({ ...READY, account: "u9" })).toBe("<i>splash</i>");
+  });
+
+  it("does not stay on the splash for ever when the new account's answer never came", () => {
+    const other: LiveTeam = { ...READY, account: "u9" };
+    expect([answerFor(other, "u1", null), answerFor(other, "u1", "u9"), answerFor(other, "u1", "u1")]).toEqual(["loading", "loading", "failed"]);
+    // Everything else is said as it was answered.
+    for (const team of [READY, { status: "none" }, { status: "failed" }, { status: "loading" }] as const satisfies LiveTeam[]) expect(answerFor(team, "u1", "u1")).toBe(team.status);
+  });
+
+  it.each(LANGS)("an account that could not be read: the way to read it again, and nobody is sent to the sign-in (%s)", (lang) => {
+    world.account = { status: "loading", failed: true };
+    const html = draw({ status: "loading" }, lang);
+    const { crash } = FILES[lang].app;
+    expect(html).toContain("data-load-failed");
+    for (const words of [crash.title, crash.body, crash.retry]) expect(html).toContain(words);
+    world.account = { status: "loading" };
+    expect(draw({ status: "loading" }, lang)).toBe("<i>splash</i>");
+  });
+
+  it("opens the console, which hears whether the team's list is whole", () => {
+    expect(draw(READY)).toContain("<p>Elke, whole list</p>");
+    expect(draw({ ...READY, membersFailed: true })).toContain("<p>Elke, old list</p>");
+  });
+});

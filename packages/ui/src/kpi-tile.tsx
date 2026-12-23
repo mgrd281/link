@@ -55,8 +55,8 @@ export function sparklinePoints(values: readonly number[]): string {
 
 /**
  * A key figure: label, value, the change as a chip (an arrow, a signed number and the direction in
- * words: never colour alone, WCAG 1.4.1) and an optional sparkline in the palette's primary role, so
- * it is teal in the team area and black in the dashboard (A-19). Time runs in the reading direction:
+ * words: never colour alone, WCAG 1.4.1) and an optional sparkline in the palette's link role, so
+ * it is teal in the team area (a light one in the dark) and black in the dashboard (A-19). Time runs in the reading direction:
  * right to left, the trend arrow and the sparkline mirror.
  */
 export function KpiTile({ label, value, delta, trend, trendLabel, footer, loading = false, className }: KpiTileProps) {
@@ -68,7 +68,7 @@ export function KpiTile({ label, value, delta, trend, trendLabel, footer, loadin
     // moves its row's figures down together, so they stay level. Outside a grid it is a plain grid.
     <div className={cn("row-span-2 grid min-w-0 grid-rows-subgrid content-start gap-2 rounded-lg border border-line bg-surface p-4", className)}>
       {/* Two lines before it is cut: half a phone is too narrow for "Zahlung fehlgeschlagen" on one. */}
-      <dt className="line-clamp-2 text-small text-pretty text-fg-secondary">{label}</dt>
+      <dt className="line-clamp-2 text-small text-pretty break-words text-fg-secondary">{label}</dt>
       <dd className="grid content-start gap-2">
         {loading ? (
           <Skeleton className="h-control-sm w-24" />
@@ -97,7 +97,7 @@ export function KpiTile({ label, value, delta, trend, trendLabel, footer, loadin
           <svg
             viewBox="0 0 100 32"
             preserveAspectRatio="none"
-            className={cn("h-8 w-full text-primary", MIRROR_IN_RTL)}
+            className={cn("h-8 w-full text-link", MIRROR_IN_RTL)}
             role={trendLabel ? "img" : undefined}
             aria-label={trendLabel}
             aria-hidden={trendLabel ? undefined : true}

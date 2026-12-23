@@ -1673,6 +1673,36 @@ de/en/ar, light/dark), SA-3, SA-4 for tabs; SA-6 real-mode console suite with TO
 
 **Owner.** Item 2's phone tabs.
 
+**Status (2026-12-23).** Items 1 to 8 are built and reviewed ([0136](DECISIONS/0136-console-says-when-it-could-not-read.md)). Two things wait for the
+owner and change nothing until then: the phone's tabs with one inbox (item 2), and inviting somebody who has no account (item 6). The migration
+`20261228100000_activity_pages.sql` waits for its go-ahead (`docs/SUPABASE_SETUP.md` entry 33, go-live step 22); without it the log shows its last
+300 entries and says so.
+
+**Differs from the plan.**
+
+- Item 9: the page is called "Vorbereitete Seiten", because half of it comes from the server; "Entwürfe auf diesem Gerät" names the drafts'
+  part. It keeps its tab on the phone, as item 2 and ADR 0083 say.
+- Templates are reached from the prepared pages and from ⌘K, not from the navigation.
+- The palette finds sections, not customers: its list is on the screen before anybody types.
+- The function is `admin_activity_page(...)` beside `admin_activity(integer)`, not a changed one: a console of before keeps working.
+- A list of members or customers from before a failed read stays on the screen and says so; roles cannot be changed on it.
+- Not in the plan, found by the walks through the joined build: open reports above 200 counted as 200, a member signed out when only the account's own
+  row could not be read, lists crushed on tablets, reports and orders as one page of up to 104,000 px, letters at twice their size that ran out
+  of the window on nine screens, the focus lost after a press.
+
+**Left out.**
+
+- Strips that scroll sideways end inside a word without a cue: that needs a mask in the kit and would change every strip of the dashboard.
+- The empty state of the editor for a prepared page ("Füg ein Foto …" cut at 390 px, two buttons to add): the dashboard's own component.
+- The sample booking in Arabic keeps a German service and place: a creator's own words are never translated.
+- The role table names orders where orders are off: the right also opens the invite program, which is there.
+- Paging customers on the server, `admin_bootstrap()`, prepared pages on the server: H2.4, H1.7 and H3.4.
+
+**Verified.** Unit and SQL tests, the phase's browser specs on desktop and phone (the two that need a stand-in for Supabase by hand) and the demo
+build, on this branch. The full gate on the merged tree is still to come: all unit tests, the whole browser suite, the `@real` suite with a
+second step and Lighthouse have not run on the final state, and their numbers belong here once they have. The first load of `/app` has to be
+measured again once D5 is merged: together they share its last bytes.
+
 ---
 
 ## Phase H1 — Performance
