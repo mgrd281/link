@@ -2,6 +2,7 @@
 
 import {
   Badge,
+  type BadgeProps,
   Button,
   Card,
   cn,
@@ -14,6 +15,7 @@ import {
   RadioCard,
   Select,
   Sheet,
+  Skeleton,
   Spinner,
   Tabs,
   toast,
@@ -35,8 +37,11 @@ import { haptic } from "@/lib/haptics";
 import { bdi, isolate } from "./bidi";
 import { useCancelFuture } from "./bookings/cancel-future";
 import { count, dateTime, timeAgo } from "./format";
+import { HiddenScreen } from "./hidden-screen";
 import { STEP_UP_CANCELLED } from "./mfa/step-up";
+import { LoadFailed } from "./orders/load";
 import { useAdmin } from "./session";
+import { oneOf, useUrlState } from "./url-state";
 
 /*
  * The team's queue for reports from the public form (DSA Art. 16 and 17; features/moderation): what was
@@ -45,7 +50,18 @@ import { useAdmin } from "./session";
  * and the decision to the reporter. The screen says plainly when those e-mails did not go out.
  */
 
+/** `/admin/reports?tab=decided`. */
+const FIELDS = { tab: oneOf(["open", "decided"], "open") };
+
 const DECISION_ICONS: Record<Decision, typeof icons.reports> = { hide_block: icons.hide, unpublish: icons.page, suspend: personOffIcon, dismiss: icons.success };
+
+/** A report's chips hold whole phrases ("Persönliche Daten oder Privatsphäre"): on a phone with large text they wrap. */
+function Chip({ size = "md", className, ...props }: BadgeProps) {
+  return <Badge size={size} className={cn("h-auto min-w-0 max-w-full rounded-md py-0.5 text-start whitespace-normal", size === "sm" ? "min-h-5" : "min-h-6", className)} {...props} />;
+}
+
+/** And its buttons: the glyph stands above the word before that word leaves the card. */
+const ROOMY = "h-auto min-h-control-md max-w-full flex-wrap py-1 whitespace-normal hyphens-auto wrap-anywhere";
 
 /** A calm, honest "nothing here" box, as elsewhere in the console. */
 function Empty({ text }: { text: string }) {
@@ -159,6 +175,9 @@ function DecisionDialog({ report, onClose }: { report: Report; onClose: () => vo
                 <Spinner />
                 {t("dialog.loading")}
               </p>
+            ) : target.status === "error" ? (
+              // Unread is not "nothing to hide": without a block the decision cannot be sent.
+              <LoadFailed onRetry={target.reload} />
             ) : blocks.length === 0 ? (
               <p className="text-small text-fg-secondary">{t("dialog.blockNone")}</p>
             ) : (
@@ -262,26 +281,26 @@ function ReportCard({ report, now, onDecide, onLift }: { report: Report; now: nu
   return (
     <Card as="article" size="sm" aria-labelledby={headingId} data-report={report.id} className="grid min-w-0 grid-cols-1 gap-4 lg:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="grid min-w-0 gap-1">
+        <div className="grid min-w-0 grid-cols-1 gap-1">
           <h2 id={headingId} className="text-title min-w-0 break-all">
             <bdi dir="ltr">{pageAddress(report.page)}</bdi>
           </h2>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-fg-secondary">
-            <Badge size="sm" tone="outline">
+            <Chip size="sm" tone="outline">
               {t(`categories.${report.category}`)}
-            </Badge>
+            </Chip>
             {bookingsEnabled && isBookingReport(report.url) ? (
-              <Badge size="sm" tone="outline">
+              <Chip size="sm" tone="outline">
                 {t("bookings")}
-              </Badge>
+              </Chip>
             ) : null}
             <span>{t.rich("received", { when: now === null ? dateTime(report.receivedAt, locale) : timeAgo(report.receivedAt, now, locale), bdi })}</span>
           </p>
         </div>
         {late ? (
-          <Badge tone="danger" dot>
+          <Chip tone="danger" dot>
             {t("overdueBadge")}
-          </Badge>
+          </Chip>
         ) : null}
       </div>
 
@@ -297,31 +316,31 @@ function ReportCard({ report, now, onDecide, onLift }: { report: Report; now: nu
       ) : null}
 
       <div className="flex flex-wrap gap-2">
-        {report.account === null ? <Badge tone="neutral">{t("noAccount")}</Badge> : null}
-        {report.account?.status === "suspended" ? <Badge tone="danger">{t("suspended")}</Badge> : null}
-        {report.account?.offline ? <Badge tone="warning">{t("offline")}</Badge> : null}
+        {report.account === null ? <Chip tone="neutral">{t("noAccount")}</Chip> : null}
+        {report.account?.status === "suspended" ? <Chip tone="danger">{t("suspended")}</Chip> : null}
+        {report.account?.offline ? <Chip tone="warning">{t("offline")}</Chip> : null}
       </div>
 
       {report.purged ? (
         <p className="text-small text-fg-secondary">{t.rich("purged", { days: PURGE_DAYS, bdi })}</p>
       ) : (
         <dl className="grid grid-cols-1 gap-3">
-          <div className="grid gap-1">
+          <div className="grid grid-cols-1 gap-1">
             <dt className="text-caption text-fg-tertiary">{t("explanation")}</dt>
             {/* The reporter's own words, in their language and direction. */}
-            <dd lang={report.locale} dir="auto" className="whitespace-pre-line break-words rounded-md bg-canvas-muted p-3 text-body">
+            <dd lang={report.locale} dir="auto" className="whitespace-pre-line wrap-anywhere rounded-md bg-canvas-muted p-3 text-body">
               {report.explanation}
             </dd>
           </div>
           {report.url ? (
-            <div className="grid gap-1">
+            <div className="grid grid-cols-1 gap-1">
               <dt className="text-caption text-fg-tertiary">{t("link")}</dt>
               <dd dir="ltr" className="break-all text-start text-small">
                 {report.url}
               </dd>
             </div>
           ) : null}
-          <div className="grid gap-1">
+          <div className="grid grid-cols-1 gap-1">
             <dt className="text-caption text-fg-tertiary">{t("reporter")}</dt>
             <dd className="text-small">
               {report.reporterName || report.reporterEmail ? (
@@ -343,17 +362,17 @@ function ReportCard({ report, now, onDecide, onLift }: { report: Report; now: nu
       )}
 
       {decision ? (
-        <div className="grid gap-2 rounded-md border border-line p-3">
+        <div className="grid grid-cols-1 gap-2 rounded-md border border-line p-3">
           <p className="flex flex-wrap items-center gap-2 text-small font-semibold">
             <Icon icon={DECISION_ICONS[decision.action]} size="sm" className="shrink-0" />
             {decision.action === "hide_block" ? t.rich("outcome.hide_block", { block: decision.blockLabel ?? "", bdi }) : t(`outcome.${decision.action}`)}
             {decision.ground ? (
-              <Badge size="sm" tone="outline">
+              <Chip size="sm" tone="outline">
                 {t(`grounds.${decision.ground}`)}
-              </Badge>
+              </Chip>
             ) : null}
           </p>
-          <p className="whitespace-pre-line break-words text-small">{decision.reason}</p>
+          <p className="whitespace-pre-line wrap-anywhere text-small">{decision.reason}</p>
           <p className="text-caption text-fg-secondary">
             {t.rich("decidedBy", { who: decision.by || "–", when: dateTime(decision.at, locale), bdi })}
             {decision.liftedAt ? (
@@ -368,12 +387,12 @@ function ReportCard({ report, now, onDecide, onLift }: { report: Report; now: nu
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {report.state === "open" ? (
-          <Button variant="primary" icon={decisionIcon} onClick={onDecide}>
+          <Button variant="primary" icon={decisionIcon} onClick={onDecide} className={ROOMY}>
             {t("decide")}
           </Button>
         ) : null}
         {restricted ? (
-          <Button variant="secondary" onClick={onLift}>
+          <Button variant="secondary" onClick={onLift} className={ROOMY}>
             {t("inForce.lift")}
           </Button>
         ) : null}
@@ -404,12 +423,28 @@ function ReportCard({ report, now, onDecide, onLift }: { report: Report; now: nu
   );
 }
 
-/** This year's figures, for the transparency report. */
+/** This year's figures, for the transparency report. A database that does not know them shows none; a failed read says so. */
 function YearPanel() {
   const t = useTranslations("admin.reports");
   const locale = useLocale();
-  const { counts, status } = useYearCounts();
-  if (status !== "ready" || !counts) return null;
+  const { counts, status, reload } = useYearCounts();
+  if (status === "unavailable") return null;
+  // The year the database counted; while there is no answer, the one it is.
+  const title = t.markup("year.title", { year: String(counts?.year ?? new Date().getFullYear()), bdi: isolate });
+  if (status === "error" || !counts) {
+    return (
+      <Panel title={title} id="reports-year">
+        {status === "error" ? (
+          <LoadFailed onRetry={reload} />
+        ) : (
+          <div aria-busy className="grid grid-cols-1 gap-3">
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-4 w-1/2" />
+          </div>
+        )}
+      </Panel>
+    );
+  }
   const decided = Object.values(counts.byAction).reduce((sum, value) => sum + value, 0);
   const restricted = (counts.byAction.hide_block ?? 0) + (counts.byAction.unpublish ?? 0) + (counts.byAction.suspend ?? 0);
   const figures: [string, string][] = [
@@ -420,7 +455,7 @@ function YearPanel() {
     [t("year.median"), counts.medianHours === null ? t("year.none") : t.markup("year.hours", { hours: new Intl.NumberFormat(locale).format(counts.medianHours), bdi: isolate })],
   ];
   return (
-    <Panel title={t.markup("year.title", { year: String(counts.year), bdi: isolate })} id="reports-year">
+    <Panel title={title} id="reports-year">
       <p className="text-small text-fg-secondary">{t("year.note")}</p>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
         {figures.map(([term, value]) => (
@@ -436,29 +471,17 @@ function YearPanel() {
 
 export function ReportsScreen() {
   const t = useTranslations("admin.reports");
-  const tc = useTranslations("admin.customers");
   const locale = useLocale();
   const { can } = useAdmin();
   const now = useNow();
   const allowed = can("reports.manage");
-  const [tab, setTab] = useState<"open" | "decided">("open");
+  const [{ tab }, set] = useUrlState(FIELDS);
   const open = useReports("open", allowed);
   const decided = useReports("decided", allowed && tab === "decided");
   const [deciding, setDeciding] = useState<Report | null>(null);
   const [lifting, setLifting] = useState<Report | null>(null);
 
-  if (!allowed) {
-    return (
-      <Screen title={t("title")} lead={t("hidden")}>
-        <Card tone="empty" size="lg" className="grid justify-items-center gap-4 p-8 text-center">
-          <Icon icon={icons.hide} size="lg" className="text-fg-tertiary" />
-          <Button asChild icon={icons.back}>
-            <Link href="/admin">{tc("toOverview")}</Link>
-          </Button>
-        </Card>
-      </Screen>
-    );
-  }
+  if (!allowed) return <HiddenScreen title={t("title")} lead={t("hidden")} />;
   if (open.status === "unavailable") {
     return (
       <Screen title={t("title")}>
@@ -472,7 +495,7 @@ export function ReportsScreen() {
       <Tabs
         label={t("title")}
         value={tab}
-        onValueChange={setTab}
+        onValueChange={(next) => set({ tab: next })}
         formatCount={(value) => count(value, locale)}
         tabs={[
           { value: "open", label: t("tabs.open"), ...(open.status === "ready" ? { count: open.reports.length } : {}) },
@@ -486,15 +509,7 @@ export function ReportsScreen() {
               <Spinner />
             </div>
           ) : shown.status === "error" ? (
-            <EmptyState
-              framed
-              title={t("loadFailed")}
-              action={
-                <Button variant="secondary" icon={icons.refresh} onClick={() => shown.reload()}>
-                  {t("retry")}
-                </Button>
-              }
-            />
+            <LoadFailed title={t("loadFailed")} onRetry={shown.reload} />
           ) : shown.reports.length === 0 ? (
             <Empty text={t(`empty.${tab}`)} />
           ) : (

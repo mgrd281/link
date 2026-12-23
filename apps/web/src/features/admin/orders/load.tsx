@@ -2,7 +2,7 @@
 
 import { Button, Card, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /**
  * A read of the team console that may fail. A failed read is its own state: it is never shown as an
@@ -49,17 +49,28 @@ export function useLoad<T>(read: () => Promise<T>, key: string): { state: Loaded
   return { state, reload, refresh };
 }
 
-/** "This view could not be loaded", with the way out: load it again. */
-export function LoadFailed({ onRetry }: { onRetry: () => void }) {
+/**
+ * "This view could not be loaded" (or `title`), with the way out: load it again. With `busy` the button stays and shows
+ * that it works. Whenever the notice goes (a skeleton or the answer takes its place) while its button has the focus, the
+ * focus stays on the page or in the dialog around it instead of getting lost; a caller may still send it to a heading.
+ */
+export function LoadFailed({ title, busy, onRetry }: { title?: string | undefined; busy?: boolean | undefined; onRetry: () => void | Promise<void> }) {
   const t = useTranslations("app.crash");
+  const notice = useRef<HTMLElement>(null);
+  // A layout effect: its end runs while the button is still there.
+  useLayoutEffect(() => {
+    const here = notice.current;
+    return () => {
+      if (here?.contains(document.activeElement)) here.closest<HTMLElement>("[role=dialog], [role=alertdialog], #main")?.focus({ preventScroll: true });
+    };
+  }, []);
   return (
-    <Card size="sm" role="alert" data-load-failed className="grid justify-items-start gap-3">
+    <Card ref={notice} size="sm" role="alert" data-load-failed className="grid justify-items-start gap-3">
       <p className="flex items-center gap-2 text-small font-medium">
         <Icon icon={icons.error} size="sm" className="shrink-0 text-danger-strong" />
-        {t("title")}
+        {title ?? t("title")}
       </p>
-      <Button variant="secondary" size="sm" onClick={onRetry}>
-        <Icon icon={icons.refresh} size="sm" />
+      <Button variant="secondary" size="sm" icon={icons.refresh} loading={busy} onClick={() => void onRetry()}>
         {t("retry")}
       </Button>
     </Card>

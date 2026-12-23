@@ -121,6 +121,9 @@ function customer(name: string, email: string, paid: boolean) {
   };
 }
 
+/** What the hosted project says of a function it does not have. */
+const MISSING_PAGE = { code: "PGRST202", message: "Could not find the function public.admin_activity_page(max_rows) in the schema cache", details: null, hint: null };
+
 /**
  * The team functions the browser calls, answered as the hosted database does for `role`. Every call is
  * recorded; admin_customers() answers the trap rows, so a leak would show on screen too.
@@ -139,6 +142,8 @@ async function hostedDatabase(page: Page, who: Member, role: Role, rows: unknown
     if (request.method() === "OPTIONS") return route.continue();
     const name = new URL(request.url()).pathname.split("/").pop() ?? "";
     calls.push(name);
+    // A function of a later migration (20261228100000_activity_pages.sql): the log falls back to admin_activity().
+    if (name === "admin_activity_page") return route.fulfill({ status: 404, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(MISSING_PAGE) });
     if (!(name in answers)) return route.continue();
     return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(answers[name]) });
   });

@@ -44,6 +44,7 @@ import { StatusBadge } from "./creators-screen";
 import { bdi, isolate } from "./bidi";
 import { usePublished, type PublishedPage } from "./data";
 import { useOrigin } from "./format";
+import { LoadFailed } from "./orders/load";
 import { useAdmin } from "./session";
 import { adminStore, exportPrepared } from "./store";
 import { LOCALES, nameIn, type Locale, type PreparedDraft } from "./types";
@@ -74,6 +75,7 @@ const pickLocale = (pages: Partial<Record<Locale, Page>>, preferred: string): Lo
  */
 export function CreatorScreen({ slug }: { slug: string }) {
   const t = useTranslations("admin.creator");
+  const tNav = useTranslations("admin.nav");
   const { db } = useAdmin();
   const published = usePublished(db.token);
   const draft = db.drafts[slug];
@@ -87,6 +89,15 @@ export function CreatorScreen({ slug }: { slug: string }) {
         <Skeleton className="h-control-xl w-1/2 rounded-md" />
         <Skeleton className="h-control-xl rounded-lg" />
       </div>
+    );
+  }
+  // Not read is not "not found".
+  if (published.status === "error") {
+    return (
+      <Screen title={tNav("creators")}>
+        <BackLink />
+        <LoadFailed onRetry={published.reload} />
+      </Screen>
     );
   }
   return (
