@@ -82,47 +82,29 @@
   gap: 0;
 }
 
-.heading h3,
-.score {
+.heading h3 {
   font-family: var(--display);
   font-weight: var(--font-weight-regular);
   letter-spacing: var(--tracking-snug);
   line-height: var(--leading-tight);
-}
-
-.heading h3 {
   font-size: var(--text-h2);
 }
 
 .source {
+  width: fit-content;
   min-height: var(--spacing-touch-target);
-  padding: var(--spacing-4) var(--spacing-5);
-  border: var(--rule);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(120deg, var(--paper), var(--creator-surface) 85%);
-  font-weight: var(--font-weight-medium);
-  scroll-margin-block-start: var(--spacing-16);
-}
-
-.score {
-  font-size: calc(var(--text-display-sm) + var(--spacing-2));
-  line-height: var(--leading-none);
-  margin-inline-end: var(--spacing-2);
-}
-
-.rating {
-  display: grid;
-  gap: var(--spacing-1);
-  color: var(--creator-fg-muted);
-}
-
-.rating .stars {
-  width: var(--spacing-24);
-}
-
-.provider {
-  margin-inline-start: auto;
   font-weight: var(--font-weight-semibold);
+  font-size: var(--text-small);
+  color: var(--pine);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-3);
+  color: var(--creator-fg-muted);
 }
 
 .info {
@@ -141,13 +123,19 @@
 }
 
 .note {
+  --color-focus: var(--pine);
+
   margin: auto;
   width: min(90%, var(--container-preview));
-  padding: var(--spacing-4) var(--spacing-5) var(--spacing-5);
+  padding: var(--spacing-4) var(--spacing-5) var(--spacing-3);
   border-radius: var(--radius-lg);
   background: var(--creator-surface);
   color: var(--pine);
   line-height: var(--leading-normal);
+}
+
+.note .source {
+  margin-top: var(--spacing-2);
 }
 
 .note::backdrop {
@@ -251,10 +239,7 @@
   text-align: end;
 }
 
-.source:is(:hover, :focus-visible) {
-  border-color: var(--pine);
-}
-
+.source:is(:hover, :focus-visible),
 .lead a:hover,
 .action a:hover {
   color: var(--creator-fg);
@@ -287,16 +272,6 @@
     gap: var(--spacing-1);
   }
 
-  .source {
-    gap: var(--spacing-1);
-    padding-inline: var(--spacing-3);
-    font-size: var(--text-caption);
-  }
-
-  .rating .stars {
-    width: var(--spacing-20);
-  }
-
   .card {
     flex-basis: calc(100% - var(--spacing-8));
     padding-inline: var(--spacing-3);
@@ -321,18 +296,5 @@
 
   .card p {
     font-size: var(--text-body-lg);
-  }
-
-  .panel:has(.track) .source {
-    width: fit-content;
-  }
-
-  .panel:not(:has(.track)) {
-    grid-template-columns: minmax(0, 1fr) 1fr;
-    align-items: center;
-  }
-
-  .source {
-    gap: var(--spacing-4);
   }
 }
