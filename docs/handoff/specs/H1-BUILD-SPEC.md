@@ -1214,3 +1214,13 @@ the pages behind the footer of short pages such as `/melden` (347 KB, fetched be
 - `/de/templates` and `/de/p/chilimassage` have no Lighthouse number yet; the first loads of both are measured.
 - `clips-phone.sh` was not run as it stands here; its commands were.
 - The trial clips were checked for size, not looked at by a person.
+
+## 15. After the contract: what a trial build on another machine showed (2026-12-23, 16:10 UTC)
+
+Numbers and catches in `measures.md`, "Trials of 2026-12-23, 16:10 UTC". For the builders:
+
+1. **zod:** where a page still needs zod (editor, settings, design, media kit, the server's own code), `import * as z from "zod"` instead of `import { z } from "zod"` alone takes 50.8 KB gz off (English messages stay, types and 636 block tests green). It is one line per file (53 files) and adds to item C, which takes zod out of the first load. Do it in `base`, with a lint rule or a test that finds `import { z } from "zod"`.
+2. **`/u` and `globals.css`:** in the trial `/u/[username]` with a sheet of its own STILL FETCHED the whole `globals.css`, against what item F says about `global-error.tsx`. Look at the network of a finished build before believing either. If it is fetched, `global-error.tsx` gets a small sheet of its own in the same package, or item F brings nothing on `/u`.
+3. **Classes:** a folder list without `features/creator` and `features/documents` lost 22 classes (desktop QR, link-button, paused page, legal, not-found, miniature). Compare item F's list with that.
+4. **Pictures:** `admin/overview` and `admin/queues` reach the registry too (`directions/poster/live` -> `creator-kit` -> `media`), and `/app` and `/admin` ask for none of its pictures on the first screen.
+5. **Amiri's two files, 108 and 100 KB, can be 50 KB each** (for package `creator`, beside item F). On a slow phone they come after the first paint and re-wrap the lines of an Arabic page (CLS 0.128 on /ar/p/elena-novak at 1.6 Mbit/s, on the live site as well). Cut with `pyftsubset … --layout-features='*' --no-hinting` to the letters of Arabic, Persian, Urdu, Kurdish, Uyghur and Maghrebi writing with vowel signs, digits, punctuation and spaces (tried: 1,643 of 5,429 glyphs, 49,440 B; tools in `scratchpad/amiri/v`). The `unicode-range` of these two faces in `src/fonts.ts` must say exactly the same characters, or a missing letter would break a joined word; compare drawings before and after at 390 and 1440 on every Arabic page in Amiri, with vowel signs too. Put the command into a script beside the fonts, as the licence note asks for nothing else (OFL, no reserved name). Then order: the name's face is asked for BEFORE Plex's four weights on an Arabic page.

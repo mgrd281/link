@@ -2114,3 +2114,40 @@ measuring script is inline and sends to our own address: both allowed by the pol
   `linkyo-link-metadata` (a new picture host goes into `remote-images.ts` and nowhere else).
 - A rule for all of them, one sentence: "A page under the enforced policy keeps it while people go on inside the site; what a
   page needs from another host must be allowed where they came from, too, or the page loads itself anew (`OwnDocument`)."
+
+## 21. What "base" left for the packages after it (23 December; wins over the sections above)
+
+Built and closed: 686a4526; b1dc4d72; a0905b16; a2b8baa1; 993c7c0e; 8e983aae; 44de23fd. The tree every package starts from is `trial/h` (bcd91400): the live site, D5, D6 (closed 26072494), H1 "base" and H2 "base" joined.
+
+**From the builder**
+
+- limits: rate_limit_take(limit_name, limit_key, max_count, window_seconds) returns {ok, retryAfter}. It accepts names of a-z and hyphens up to 40 characters, keys of exactly 43 base64url characters and windows of 1 to 86400 seconds. Otherwise it raises 22023 or 23514. Only service_role may call it. The seven app.settings words are in place.
+- console: admin_customers_page, admin_customer, admin_customer_lookup, admin_overview, admin_analytics and admin_sign_ins_page are in database.types.ts with the arguments of section 12.3. admin.customers.exportUnread is in place. A ready comparison of SQL and TypeScript for 400 customers can serve figures.test.ts: script /tmp/claude-0/s/479666850261/scratchpad/h2-base/cmp/cmp.ts, answers /tmp/claude-0/s/479666850261/scratchpad/h2-base/out.txt.
+- close: the SUPABASE_SETUP.md items of section 20 are done (entries 34 and 35, steps 23 and 24, the job row, the table at the top). Check them against the ADR numbers once those exist; the entries name the programme items for now.
+- close or owner: until rate_limits.sql has run on the hosted project, the launch check of the bookings never says 'ready'. The privacy sentence of question 3 is therefore needed before the bookings flag (O.7h) too. The docs say so.
+- Whoever owns check-bookings-live.mjs: its advice 'out of order, do not run this one now' is wrong for migrations that replace nothing, such as rate_limits and activity_pages. The docs explain it for step 24; the script is unchanged.
+- Older gap, not mended: the 'Scheduled jobs' table in docs/SUPABASE_SETUP.md has no rows for linkyo-purge-page-stats (migration 13) and linkyo-purge-reports (migration 14), so its count is two short.
+- H3 ground: the job list now has sixteen entries (ai.test.sql, sample.ts, sample.test.ts, card.test.tsx). Count again when you add yours.
+
+**From the closer**
+
+- console: the CSV export must read with `after`, not with contract 6.4's page loop. Start with 00000000-0000-0000-0000-000000000000, then pass the last id of each answer, and stop when an answer has fewer rows than `size` (at most 100). That answer has only now, viewsMeasured and rows (no total, page or countries), in id order; `sort` and `page` are ignored. Sort the finished rows in the browser.
+- console: the six function names are unchanged. Kinds and templates that are no key arrive as 'other' from the list, Overview's newest and Analytics; admin_customer() gives the raw kind and the template cut at 40. Names are cut at 120. The old admin_customers() still gives all of these raw and whole.
+- console: 57014 (timeout) and 22023 do not mean that a function is missing, so they must not switch to the old list; show them as a failure.
+- console: until step 23 has run on the hosted project, one page with odd `blocks` still makes admin_customers(), the fallback, fail.
+- limits: rate_limit_take() is unchanged. Every new key leaves a row (about 245 bytes, measured by the reviewer) until its window ends plus at most 5 minutes, so do not count on keys a stranger can vary freely without a second, coarser limit.
+- limits: the details of a 23514 error repeat the value that was passed. Log only the error code.
+- close: the records should say that step 23 replaces admin_customers() and must run in its turn, and that linkyo-purge-rate-limits runs every 5 minutes. docs/PROGRAMME.md was not touched.
+- H3: the job list stays at sixteen entries; only the schedule of linkyo-purge-rate-limits changed. Anything that later replaces admin_customers() must start from the body in 20261230100000_console_reads.sql, or the guard is lost.
+
+**Open**
+
+- Not done: no production build, no browser suite, nothing on the hosted project (as ordered).
+- The log (Security) reaches the 8 s limit at roughly a million sign-ins in 30 days; that is an estimate between the two measured sizes. The way out named in the header is to store a sign-in's flags in a column when it is recorded. All times come from a shared local machine.
+- With plan_cache_mode forced to generic at 200,000 accounts, Overview did not finish within my 100 s limit for the whole script. In the normal mode it stayed at 6-7 s over nine calls in one session, so I changed nothing.
+- Deviation from the contract: console_reads replaces admin_customers(), which the contract leaves as it is. Its rollback keeps the new line.
+- Deviation from the contract: admin_customers_page has the extra argument `after`, and docs/SUPABASE_SETUP.md was changed although it is not in the package's list.
+- The commit message of 993c7c0e says the list, Overview and one customer take 'a tenth of the time'. Measured, it is about a fifth to an eighth for the list and an eighth or less for Overview.
+- By my reading, older migrations also compare `username` with ::citext under an empty search_path, which would not use the name's index. Not measured, not changed.
+- prettier --check warns about sample.ts; it did so before this work too, and I did not reformat it.
+
