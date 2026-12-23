@@ -32,13 +32,19 @@ function useTimes(record: BookingRecord) {
   const locale = useLocale();
   const zone = record.creator.timeZone ?? "UTC";
   const start = new Date(record.startsAt);
-  const short = formatterIn(locale, zone, { day: "numeric", month: "short", year: "numeric", ...clockOptions(locale, zone) });
+  const thisYear = dayIn(zone, new Date()).slice(0, 4);
+  /** The year only where it is another one. */
+  const stamp = (at: string) => {
+    const date = new Date(at);
+    const year = dayIn(zone, date).startsWith(thisYear) ? {} : ({ year: "numeric" } as const);
+    return formatterIn(locale, zone, { day: "numeric", month: "short", ...year, ...clockOptions(locale, zone) }).format(date);
+  };
   return {
     day: formatLongDay(locale, dayIn(zone, start)),
     clock: formatterIn(locale, zone, clockOptions(locale, zone)).formatRange(start, new Date(record.endsAt)),
     length: formatMinutes(locale, record.minutes),
     zone: zoneLabel(locale, zone, start),
-    stamp: (at: string) => short.format(new Date(at)),
+    stamp,
   };
 }
 
@@ -68,7 +74,10 @@ function BookingFacts({ record, id }: { record: BookingRecord; id: string }) {
   const tPlace = useTranslations("booking.block.places");
   const times = useTimes(record);
   const { customers } = useCustomers();
-  const { creator, placeKind, placeLabel } = record;
+  const { creator } = record;
+  const kind = record.placeKind === null ? null : tPlace(record.placeKind);
+  // A place the creator never named has its kind's word for a name.
+  const place = record.placeLabel === kind ? null : record.placeLabel;
   const page = <bdi dir="ltr">{`@${creator.username}`}</bdi>;
   return (
     <Panel id={id} title={t("record.facts")} action={<StatusChip status={record.status} />}>
@@ -93,12 +102,12 @@ function BookingFacts({ record, id }: { record: BookingRecord; id: string }) {
             key: "place",
             label: t("record.place"),
             value:
-              placeKind === null && placeLabel === null ? (
+              kind === null && place === null ? (
                 "–"
               ) : (
                 <span className="grid gap-0.5">
-                  {placeKind === null ? null : <span>{tPlace(placeKind)}</span>}
-                  {placeLabel === null ? null : <bdi className="justify-self-start">{placeLabel}</bdi>}
+                  {kind === null ? null : <span>{kind}</span>}
+                  {place === null ? null : <bdi className="justify-self-start">{place}</bdi>}
                 </span>
               ),
           },
@@ -142,17 +151,17 @@ function ContactPanel({ contact, id, onHide }: { contact: Contact; id: string; o
     const value = contact[key];
     const label = t(`contact.${key}`);
     return (
-      <div key={key} data-contact={key} className="flex min-w-0 items-center justify-between gap-3 border-b border-line py-2">
-        <div className="grid min-w-0 gap-0.5">
-          <dt className="text-caption text-fg-secondary">{label}</dt>
-          <dd className="min-w-0 text-body wrap-anywhere">{value ? <bdi dir={key === "name" ? "auto" : "ltr"}>{value}</bdi> : <span className="text-fg-secondary">{t("contact.none")}</span>}</dd>
-        </div>
+      <div key={key} data-contact={key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 border-b border-line py-2">
+        <dt className="text-caption text-fg-secondary">{label}</dt>
+        <dd className="col-start-1 min-w-0 text-body wrap-anywhere">{value ? <bdi dir={key === "name" ? "auto" : "ltr"}>{value}</bdi> : <span className="text-fg-secondary">{t("contact.none")}</span>}</dd>
         {value ? (
-          <IconButton
-            icon={icons.copy}
-            label={t("contact.copy", { label })}
-            onClick={() => void copyText(value).then((done) => toast(done ? { title: t("contact.copied", { label }), tone: "success" } : { title: t("errors.failed"), tone: "danger" }))}
-          />
+          <dd className="col-start-2 row-span-2 row-start-1">
+            <IconButton
+              icon={icons.copy}
+              label={t("contact.copy", { label })}
+              onClick={() => void copyText(value).then((done) => toast(done ? { title: t("contact.copied", { label }), tone: "success" } : { title: t("errors.failed"), tone: "danger" }))}
+            />
+          </dd>
         ) : null}
       </div>
     );
@@ -225,10 +234,11 @@ function History({ record }: { record: BookingRecord }) {
       <ol data-history className="grid min-w-0 grid-cols-1 gap-4">
         {record.events.map((event, index) => (
           <li key={`${event.at}-${String(index)}`} data-event={event.action} className="grid min-w-0 gap-0.5 border-s border-line-strong ps-3">
-            <span className="text-small font-semibold">{t(t.has(`history.actions.${event.action}`) ? `history.actions.${event.action}` : "history.actions.other")}</span>
-            {event.action === "moved" && event.oldStartsAt !== null && event.newStartsAt !== null ? (
-              <span className="text-small">{t("history.moved", { from: times.stamp(event.oldStartsAt), to: times.stamp(event.newStartsAt) })}</span>
-            ) : null}
+            <span className="text-small font-semibold">
+              {event.action === "moved" && event.oldStartsAt !== null && event.newStartsAt !== null
+                ? t("history.moved", { from: times.stamp(event.oldStartsAt), to: times.stamp(event.newStartsAt) })
+                : t(t.has(`history.actions.${event.action}`) ? `history.actions.${event.action}` : "history.actions.other")}
+            </span>
             <span className="text-caption text-fg-secondary">
               {times.stamp(event.at)} · {t.rich(`history.actors.${event.actor}`, { bdi })}
             </span>
@@ -363,32 +373,34 @@ function Booking({ record, refresh }: { record: BookingRecord; refresh: () => Pr
 
   return (
     <div data-booking={record.reference} className={COLUMNS}>
-      <div className="grid min-w-0 grid-cols-1 content-start gap-6">
-        <BookingFacts record={record} id={`${ids}-facts`} />
-        {manage && (mayOpen || record.cancellable) ? (
-          <Panel title={t("record.actions")}>
-            <div data-booking-actions className="grid min-w-0 grid-cols-1 gap-4">
-              {step === "missing" ? (
-                <SecondStepNote text="record" />
-              ) : (
-                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                  {mayOpen ? (
-                    <Button id={`${ids}-open`} icon={icons.preview} loading={busy === "contact"} onClick={() => setAsking("contact")}>
-                      {t("contact.open")}
-                    </Button>
-                  ) : null}
-                  {record.cancellable ? (
-                    <Button variant="destructive" icon={icons.cancelBooking} className="border border-line-strong" loading={busy === "cancel"} onClick={() => setAsking("cancel")}>
-                      {t("cancel.open")}
-                    </Button>
-                  ) : null}
-                </div>
-              )}
-            </div>
-          </Panel>
-        ) : null}
-        {contact ? <ContactPanel contact={contact} id={`${ids}-contact`} onHide={hide} /> : null}
-        <p role="status" className="-mt-6 text-small text-fg-secondary">
+      <div className="min-w-0">
+        <div className="grid min-w-0 grid-cols-1 gap-6">
+          <BookingFacts record={record} id={`${ids}-facts`} />
+          {manage && (mayOpen || record.cancellable) ? (
+            <Panel title={t("record.actions")}>
+              <div data-booking-actions className="grid min-w-0 grid-cols-1 gap-4">
+                {step === "missing" ? (
+                  <SecondStepNote text="record" />
+                ) : (
+                  <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                    {mayOpen ? (
+                      <Button id={`${ids}-open`} icon={icons.preview} loading={busy === "contact"} onClick={() => setAsking("contact")}>
+                        {t("contact.open")}
+                      </Button>
+                    ) : null}
+                    {record.cancellable ? (
+                      <Button variant="destructive" icon={icons.cancelBooking} className="border border-line-strong" loading={busy === "cancel"} onClick={() => setAsking("cancel")}>
+                        {t("cancel.open")}
+                      </Button>
+                    ) : null}
+                  </div>
+                )}
+              </div>
+            </Panel>
+          ) : null}
+          {contact ? <ContactPanel contact={contact} id={`${ids}-contact`} onHide={hide} /> : null}
+        </div>
+        <p role="status" className="text-small text-fg-secondary">
           {hidden && !showing ? <span className="mt-6 block">{t("contact.hiddenNews")}</span> : null}
         </p>
       </div>
