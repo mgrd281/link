@@ -364,8 +364,9 @@ export function CustomerDetailScreen({ id }: { id: string }) {
       lead={
         <span className="grid gap-2">
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {customer.email ? <span dir="ltr">{customer.email}</span> : null}
-            <span dir="ltr">{pageAddress(customer.username)}</span>
+            {/* An address can be longer than a phone is wide: it breaks rather than widen the page. */}
+            {customer.email ? <span dir="ltr" className="wrap-anywhere">{customer.email}</span> : null}
+            <span dir="ltr" className="wrap-anywhere">{pageAddress(customer.username)}</span>
           </span>
           <span className="flex flex-wrap items-center gap-2">
             <span data-customer-chips className="flex flex-wrap items-center gap-2">

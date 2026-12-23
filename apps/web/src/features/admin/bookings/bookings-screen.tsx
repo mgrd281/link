@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, DataList, IconButton, icons, KpiTile, Segmented, Skeleton } from "@linkyo/ui";
+import { Button, cn, DataList, IconButton, icons, KpiTile, Segmented, Skeleton } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 
@@ -211,7 +211,7 @@ function FoundList({ found, id }: { found: Found; id: string }) {
             fields: [
               { label: t("record.when"), value: startOf(booking, locale), wrap: true },
               { label: t("columns.creator"), value: <bdi dir="ltr" className="wrap-anywhere">{`@${booking.creator.username}`}</bdi>, wrap: true },
-              { label: t("columns.person"), value: <bdi>{booking.visitor.name}</bdi> },
+              { label: t("columns.person"), value: <bdi>{booking.visitor.name}</bdi>, wrap: true },
             ],
             trailing: <StatusChip status={booking.status} />,
           }))}
@@ -265,7 +265,8 @@ function Figures({ summary }: { summary: BookingsSummary | null }) {
             key={tile}
             label={label(tile)}
             loading={summary === null}
-            className={index === TILES.length - 1 ? "max-xl:col-span-2" : undefined}
+            // The tile cuts a label after two lines; for a reader with large letters these say all they have to.
+            className={cn("[&>dt]:line-clamp-none [&>dt]:wrap-anywhere", index === TILES.length - 1 && "max-xl:col-span-2")}
             {...(summary === null ? { value: "" } : figure(tile, summary))}
           />
         ))}
