@@ -904,6 +904,14 @@
       "title": "Diese Seite auf dem Handy",
       "hint": "Mit der Handykamera scannen",
       "label": "QR-Code zu {address}"
+    },
+    "opening": {
+      "label": "Das sind auch die Öffnungszeiten",
+      "open": "Jetzt geöffnet · bis {time}",
+      "always": "Jetzt geöffnet",
+      "today": "Öffnet heute {time}",
+      "day": "Öffnet {day} {time}",
+      "closed": "Zurzeit geschlossen"
     }
   },
   "mediaKit": {
@@ -3163,7 +3171,7 @@
         },
         "opening": {
           "title": "Sind deine Buchungszeiten deine Öffnungszeiten?",
-          "lead": "Nur bei „Ja“ kann deine Seite sie als Öffnungszeiten zeigen. Buchbare Zeiten sind nicht immer Öffnungszeiten.",
+          "lead": "Nur bei „Ja“ kann deine Seite sie als Öffnungszeiten zeigen. Buchbare Zeiten sind nicht immer Öffnungszeiten. Hast du ein Studio und zeigst die Zeiten auf deiner Seite, steht dort auch, ob gerade geöffnet ist.",
           "no": "Nein",
           "yes": "Ja",
           "saved": "Gespeichert"
@@ -8534,7 +8542,7 @@
         "title": "Buchungszeiten und Feiertage",
         "summary": "Wochenzeiten, Pausen, einzelne Tage, Abwesenheiten und Feiertage.",
         "body": [
-          "Unter „Buchungen“ › „Zeiten“ legst du für jeden Wochentag fest, wann man bei dir buchen kann. Eine Pause ist eine Lücke zwischen zwei Zeiträumen.",
+          "Unter „Buchungen“ › „Zeiten“ legst du für jeden Wochentag fest, wann man bei dir buchen kann. Eine Pause ist eine Lücke zwischen zwei Zeiträumen. Sind das auch deine Öffnungszeiten, antworte dort mit „Ja“: Mit einem Studio und „Zeiten zeigen“ im Block auf deiner Seite steht dann dort, ob gerade geöffnet ist.",
           "Für einzelne Tage kannst du andere Zeiten eintragen; an so einem Tag gelten nur sie. Während einer Abwesenheit kann niemand buchen, ob für ganze Tage oder ein paar Stunden.",
           "Liegt deine Zeitzone in Deutschland, wähle auch dein Bundesland: Dann ist an seinen Feiertagen geschlossen, und einzelne Tage kannst du öffnen. Feiertage, die nur in Teilen deines Bundeslands gelten, bleiben offen, bis du sie schließt. Für andere Länder berechnet Linkyo noch keine Feiertage: Trag deine freien Tage dann als Abwesenheit ein.",
           "Änderst du deine Zeiten oder trägst eine Abwesenheit ein, bleiben bestehende Buchungen, wie sie sind. Sag sie bei Bedarf einzeln ab."

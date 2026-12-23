@@ -904,6 +904,14 @@
       "title": "This page on your phone",
       "hint": "Scan with your phone's camera",
       "label": "QR code for {address}"
+    },
+    "opening": {
+      "label": "These are also the opening hours",
+      "open": "Open now · until {time}",
+      "always": "Open now",
+      "today": "Opens today {time}",
+      "day": "Opens {day} {time}",
+      "closed": "Closed at the moment"
     }
   },
   "mediaKit": {
@@ -3163,7 +3171,7 @@
         },
         "opening": {
           "title": "Are your booking hours your opening hours?",
-          "lead": "Only with “Yes” can your page show them as opening hours. Bookable hours aren't always opening hours.",
+          "lead": "Only with “Yes” can your page show them as opening hours. Bookable hours aren't always opening hours. If you have a studio and show the times on your page, it also says whether you are open right now.",
           "no": "No",
           "yes": "Yes",
           "saved": "Saved"
@@ -8534,7 +8542,7 @@
         "title": "Booking hours and public holidays",
         "summary": "Weekly hours, breaks, single days, time off and public holidays.",
         "body": [
-          "Under “Bookings” › “Hours” you set when people can book you on each day of the week. A break is a gap between two time ranges.",
+          "Under “Bookings” › “Hours” you set when people can book you on each day of the week. A break is a gap between two time ranges. If these are your opening hours too, answer “Yes” there: with a studio and “Show times” in the block on your page, the page then says whether you are open right now.",
           "You can add other hours for single days; on such a day only they apply. Nobody can book during time off, whether it is whole days or a few hours.",
           "If your time zone is in Germany, choose your German state too: you are then closed on its public holidays, and you can open single days. Holidays that apply only in parts of your state stay open until you close them. For other countries Linkyo doesn’t calculate holidays yet: add your days off as time off.",
           "When you change your hours or add time off, existing bookings stay as they are. Cancel them one by one if you need to."
