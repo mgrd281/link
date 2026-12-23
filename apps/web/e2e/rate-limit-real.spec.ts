@@ -9,7 +9,7 @@ import { literal, session } from "./db";
 import { expect, realEnabled, test, uniqueName } from "./real";
 
 /**
- * The limits that count for the whole site (programme H2.7, lib/server/shared-limit.ts, ADR 0137): what one server counted
+ * The limits that count for the whole site (programme H2.7, lib/server/shared-limit.ts, ADR 0090-csp-and-limits): what one server counted
  * in the table `rate_limits` holds on another one, which starts with an empty memory. A second `next start` of the same
  * build is that other server.
  */
