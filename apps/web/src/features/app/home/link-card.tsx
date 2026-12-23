@@ -50,8 +50,8 @@ export function LinkCard({ username, ready }: { username: string; ready: boolean
       </div>
       <div className="grid grid-cols-1 gap-1">
         <div className="flex items-center gap-2">
-          {/* An address reads left to right in every language; in Arabic it still hugs the start (right). */}
-          <p dir="ltr" className="min-w-0 flex-1 truncate text-start text-h3 rtl:text-right">
+          {/* An address reads left to right in every language; in Arabic it still hugs the start (right). Never cut: a long one breaks. */}
+          <p dir="ltr" className="min-w-0 flex-1 text-start text-h3 wrap-anywhere rtl:text-right">
             <span className="text-fg-secondary">{CREATOR_DOMAIN}/</span>
             {username}
           </p>

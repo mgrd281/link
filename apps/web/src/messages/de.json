@@ -2402,10 +2402,8 @@
         "topLinks": "Am meisten angeklickt",
         "sources": "Woher sie kommen"
       },
-      "preparedTitle": "Willkommen, {name}! Deine Seite ist fertig.",
-      "preparedBody": "Das Linkyo-Team hat sie für dich vorbereitet. Schau sie dir an und ändere, was du möchtest – alles gehört dir.",
-      "preparedView": "Meine Seite ansehen",
-      "preparedEdit": "Bearbeiten",
+      "preparedTitle": "Deine Seite ist fertig",
+      "preparedBody": "Unser Team hat sie für dich vorbereitet. Schau sie dir an.",
       "preparedDismiss": "Schließen",
       "leadProgress": "{done} von {total} Schritten erledigt.",
       "leadReady": "Deine Seite ist bereit zum Teilen.",
@@ -2415,7 +2413,7 @@
         "actions": {
           "photo": "Foto wählen",
           "bio": "Bio schreiben",
-          "links": "Link hinzufügen",
+          "links": "Inhalte hinzufügen",
           "socials": "Profile verlinken",
           "look": "Design öffnen",
           "legal": "Impressum ausfüllen",
@@ -2444,9 +2442,8 @@
       },
       "proposal": {
         "title": "Dein Seitenvorschlag ist da",
-        "bodyTeam": "Unser Team hat deine Seite gestaltet. Schau sie dir an und entscheide.",
-        "bodyAi": "Unsere KI hat deine Seite entworfen, unser Team hat sie geprüft und verfeinert. Schau sie dir an und entscheide.",
-        "cta": "Vorschlag ansehen"
+        "bodyTeam": "Unser Team hat deine Seite gestaltet. Schau sie dir an.",
+        "bodyAi": "Von unserer KI entworfen, von unserem Team geprüft."
       }
     },
     "shareImage": {
@@ -3607,6 +3604,11 @@
           "today": "Heute, {time}",
           "tomorrow": "Morgen, {time}",
           "request": "Anfrage"
+        },
+        "lapse": {
+          "title": "Antworte bis {time}",
+          "body": "Sonst verfällt die Terminanfrage von <bdi>{name}</bdi>.",
+          "bodyNoName": "Sonst verfällt die Terminanfrage."
         }
       },
       "notice": {
@@ -5323,6 +5325,9 @@
         "live": "Live",
         "changesNote": "Nur du siehst diese Vorschau.",
         "liveNote": "So sehen Besucher deine Seite, veröffentlicht am {date}."
+      },
+      "notice": {
+        "title": "Änderungen noch privat"
       }
     },
     "release": {

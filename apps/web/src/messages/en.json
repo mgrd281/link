@@ -2402,10 +2402,8 @@
         "topLinks": "Clicked most",
         "sources": "Where they come from"
       },
-      "preparedTitle": "Welcome, {name}! Your page is ready.",
-      "preparedBody": "The Linkyo team prepared it for you. Have a look and change anything you like – it's all yours.",
-      "preparedView": "View my page",
-      "preparedEdit": "Edit",
+      "preparedTitle": "Your page is ready",
+      "preparedBody": "Our team prepared it for you. Have a look.",
       "preparedDismiss": "Dismiss",
       "leadProgress": "{done} of {total} steps done.",
       "leadReady": "Your page is ready to share.",
@@ -2415,7 +2413,7 @@
         "actions": {
           "photo": "Choose a photo",
           "bio": "Write your bio",
-          "links": "Add a link",
+          "links": "Add content",
           "socials": "Link your profiles",
           "look": "Open Design",
           "legal": "Fill in legal notice",
@@ -2444,9 +2442,8 @@
       },
       "proposal": {
         "title": "Your page proposal is here",
-        "bodyTeam": "Our team designed your page. Have a look and decide.",
-        "bodyAi": "Our AI drafted your page, and our team checked and refined it. Have a look and decide.",
-        "cta": "View proposal"
+        "bodyTeam": "Our team designed your page. Have a look.",
+        "bodyAi": "Drafted by our AI, checked by our team."
       }
     },
     "shareImage": {
@@ -3607,6 +3604,11 @@
           "today": "Today, {time}",
           "tomorrow": "Tomorrow, {time}",
           "request": "Request"
+        },
+        "lapse": {
+          "title": "Answer by {time}",
+          "body": "Otherwise you lose the booking request from <bdi>{name}</bdi>.",
+          "bodyNoName": "Otherwise you lose the booking request."
         }
       },
       "notice": {
@@ -5323,6 +5325,9 @@
         "live": "Live",
         "changesNote": "Only you can see this preview.",
         "liveNote": "This is what visitors see, published on {date}."
+      },
+      "notice": {
+        "title": "Changes still private"
       }
     },
     "release": {
