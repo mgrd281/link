@@ -1305,12 +1305,17 @@
       "label": "Wähl deine Seitenadresse",
       "placeholder": "deinname",
       "cta": "Kostenlos registrieren",
-      "hint": "Kleinbuchstaben, Zahlen und Bindestriche, 3–30 Zeichen.",
-      "invalid": "Nutze 3–30 Kleinbuchstaben, Zahlen oder Bindestriche – kein Bindestrich am Anfang oder Ende.",
+      "hint": "Kleinbuchstaben, Zahlen und Bindestriche, 3 bis 30 Zeichen.",
+      "invalid": "Mindestens 3 Zeichen: Buchstaben von a bis z, Zahlen oder Bindestriche.",
       "free": "Diese Adresse ist frei.",
       "taken": "Diese Adresse ist vergeben. Probier eine andere.",
       "reserved": "Diese Adresse ist reserviert. Probier eine andere.",
-      "going": "Weiter zur Registrierung …"
+      "going": "Weiter zur Registrierung …",
+      "made": {
+        "becomes": "Deine Adresse wird {name}.",
+        "free": "{name} ist frei.",
+        "taken": "{name} ist vergeben. Probier eine andere Adresse."
+      }
     },
     "templates": {
       "title": "Seiten mit Charakter",

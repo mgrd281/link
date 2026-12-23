@@ -1305,12 +1305,17 @@
       "label": "Choose your page address",
       "placeholder": "yourname",
       "cta": "Sign up for free",
-      "hint": "Lowercase letters, numbers and dashes, 3–30 characters.",
-      "invalid": "Use 3–30 lowercase letters, numbers or dashes — no dash at the start or end.",
+      "hint": "Lowercase letters, numbers and dashes, 3 to 30 characters.",
+      "invalid": "At least 3 characters: letters from a to z, numbers or dashes.",
       "free": "This address is available.",
       "taken": "This address is taken. Try another one.",
       "reserved": "This address is reserved. Try another one.",
-      "going": "Taking you to sign-up…"
+      "going": "Taking you to sign-up…",
+      "made": {
+        "becomes": "Your address will be {name}.",
+        "free": "{name} is available.",
+        "taken": "{name} is taken. Try another address."
+      }
     },
     "templates": {
       "title": "Pages with character",

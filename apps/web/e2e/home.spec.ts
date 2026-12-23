@@ -12,13 +12,31 @@ test.describe("marketing home", () => {
   test("hero states the promise and claims an address with real username rules", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/One link\.\s*Everything you create\./);
     const field = page.getByRole("textbox", { name: "Choose your page address" }).first();
-    await field.fill("-bad");
-    await field.press("Enter");
-    await expect(page.getByText("Use 3–30 lowercase letters").first()).toBeVisible();
-    await expect(field).toHaveAttribute("aria-invalid", "true");
+    // Too short, letters no address has, and an e-mail address (it stays private): said here, with what an address needs.
+    for (const typed of ["ab", "متجر سارة", "mila@example.com"]) {
+      await field.fill(typed);
+      await field.press("Enter");
+      await expect(page.getByText(en.marketing.claim.invalid).first(), typed).toBeVisible();
+      await expect(field, typed).toHaveAttribute("aria-invalid", "true");
+      expect(new URL(page.url()).pathname, typed).toBe("/en");
+    }
     await field.fill("mila-aurel");
     await field.press("Enter");
     await page.waitForURL("**/en/signup?name=mila-aurel");
+  });
+
+  test("a name or a pasted page address claims the address it stands for, and the line under the field names it", async ({ page }) => {
+    const field = page.getByRole("textbox", { name: "Choose your page address" }).first();
+    await field.fill("Nora Müller");
+    await expect(page.locator("[data-claim-line]").first()).toHaveText("Your address will be nora-muller.");
+    await expect(field).not.toHaveAttribute("aria-invalid");
+    await field.press("Enter");
+    await page.waitForURL("**/en/signup?name=nora-muller");
+    await page.goBack();
+    // Sent before the line has said it: it goes on all the same.
+    await field.fill("https://linkyo.app/nora");
+    await field.press("Enter");
+    await page.waitForURL("**/en/signup?name=nora");
   });
 
   test("try it: an App Store link becomes an app card, a GitHub skill a card with its install command", async ({ page }) => {
