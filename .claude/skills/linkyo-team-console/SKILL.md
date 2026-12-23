@@ -95,7 +95,7 @@ without name, e-mail, city and notes).
   it runs a toast with `lasting: true` says so; the caller takes it back for the result.
 - **One action at a time** on a booking: the other buttons are disabled while one runs, and every read of the bookings
   gives up after `TIMEOUT_MS` (`bookings/read.ts`), so none stays busy for good. A search by page asks `askCustomers()`
-  (`customers/live-customers.ts`): "no such page" is said only once the customers were read.
+  (`features/admin/live-customers.ts`): "no such page" is said only once the customers were read.
 - **Focus after an action:** a part that came or was read again takes it through `showPart(headingId)`
   (`bookings/ui.tsx`), never with a bare `focus()`. The phone's bar carries `data-team-tabbar`, which `globals.css` keeps
   clear of what has the focus (`covered()` in `e2e/admin-bookings.ts` measures it).
