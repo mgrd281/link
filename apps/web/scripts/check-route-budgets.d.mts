@@ -1,7 +1,7 @@
 /** Types of the parts of check-route-budgets.mjs that TypeScript code reads (the e2e checks). */
 
 /** The budgets, in bytes (gzip for code and HTML, the file itself for pictures). */
-export declare const BUDGETS: Readonly<{ creatorPageCode: number; appFirstLoad: number; homeHtml: number; ogImage: number; laufbahnPageScripts: number; bookingPageCode: number; bookingIsland: number; bookingsFirstLoad: number }>;
+export declare const BUDGETS: Readonly<{ creatorPageCode: number; appFirstLoad: number; siteHtml: number; ogImage: number; laufbahnPageScripts: number; bookingPageCode: number; bookingIsland: number; bookingsFirstLoad: number }>;
 
 /** gzip size of a buffer at zlib's default level (what `next start` sends). */
 export declare function gzipSize(buffer: Uint8Array): number;
@@ -40,6 +40,15 @@ export declare const FAILURE_REPORT_MARKERS: Readonly<{ crash: string; send: str
 
 /** The failure reports' two rows: other routes with the crash event, and all routes with the address, both budgeted at none. */
 export declare function failureReportResults(routes: Readonly<Record<string, Pick<RouteStats, "failureChunks">>>): { name: string; value: number; budget: number; ok: boolean; count: boolean; detail?: string }[];
+
+/** The website's prerendered pages whose HTML is budgeted at `BUDGETS.siteHtml`: the home page and the prices. */
+export declare const SITE_HTML: readonly Readonly<{ route: string; html: string }>[];
+
+/** The HTML of those pages, raw and gzip; `size` is null for a page the build did not prerender. */
+export declare function readSiteHtml(appDir: string): { route: string; html: string; size: { raw: number; gzip: number } | null }[];
+
+/** Their rows: each page's HTML against `BUDGETS.siteHtml`; a page that was not prerendered fails. */
+export declare function siteHtmlResults(pages: ReturnType<typeof readSiteHtml>): { name: string; value: number; budget: number; ok: boolean; detail?: string }[];
 
 /** The prerendered Laufbahn page whose scripts are budgeted (programme phase L). */
 export declare const LAUFBAHN_PAGE: Readonly<{ route: string; html: string }>;
