@@ -1754,6 +1754,8 @@
     "login": {
       "title": "Willkommen zurück",
       "lead": "Gib deine E-Mail ein, wir schicken dir einen 6‑stelligen Code. Ganz ohne Passwort.",
+      "teamTitle": "Anmeldung fürs Linkyo-Team",
+      "teamLead": "Gib die E-Mail deines Linkyo-Kontos ein, wir schicken dir einen 6‑stelligen Code.",
       "submit": "Code senden",
       "withPassword": "Mit Passwort anmelden",
       "withCode": "Stattdessen Code per E-Mail",
@@ -5992,10 +5994,19 @@
       "lead": "Wer mitarbeitet und was jede Rolle darf. Mitglieder melden sich mit ihrem eigenen Linkyo-Konto an (gleiche E-Mail).",
       "add": "Mitglied hinzufügen",
       "members": "{count, plural, one {# Mitglied} other {# Mitglieder}}",
+      "stale": "Das ist die Liste von vorhin. Neu laden hat nicht geklappt.",
       "onlyOwners": "Team und Rollen verwalten nur Inhaber:innen.",
       "you": "du",
       "roleOf": "Rolle von {name}",
       "roleChanged": "{name} ist jetzt {role}.",
+      "roleDialog": {
+        "title": "Rolle von {name} ändern?",
+        "body": "Von {from} zu {to}.",
+        "gains": "Darf danach auch",
+        "loses": "Darf danach nicht mehr",
+        "ownerNote": "Inhaber:innen dürfen alles, auch andere Inhaber:innen aus dem Team nehmen.",
+        "confirm": "Rolle ändern"
+      },
       "remove": "{name} entfernen",
       "removeTitle": "{name} entfernen?",
       "removeBody": "Die Person verliert sofort den Zugang zum Teambereich. Ihre Änderungen bleiben im Verlauf.",
@@ -6022,8 +6033,14 @@
         },
         "role": "Rolle",
         "added": "{name} ist jetzt im Team.",
+        "addedEmail": "{email} ist jetzt im Team.",
         "failed": "Das hat nicht geklappt. Bitte versuch es noch einmal.",
-        "noAccount": "Mit {email} gibt es noch kein Linkyo-Konto. Bitte die Person, sich zuerst zu registrieren."
+        "noAccount": "Mit {email} gibt es noch kein Linkyo-Konto.",
+        "inviteLead": "Schick der Person diesen Text. Hat sie sich registriert, fügst du sie hier noch einmal hinzu.",
+        "inviteText": "Hallo, ich möchte dich ins Linkyo-Team holen. Leg dir dafür bitte zuerst ein Linkyo-Konto mit dieser E-Mail-Adresse an:\n{link}\nSag mir kurz Bescheid, wenn es fertig ist.",
+        "inviteSubject": "Dein Zugang zum Linkyo-Team",
+        "inviteCopy": "Text kopieren",
+        "inviteMail": "E-Mail schreiben"
       },
       "failed": "Das hat nicht geklappt. Bitte versuch es noch einmal.",
       "mfaSince": "Zweiter Schritt seit {date}",
@@ -6040,15 +6057,27 @@
     "activity": {
       "title": "Verlauf",
       "lead": "Wer wann was geändert hat – neueste zuerst.",
+      "search": "Suchen (Name, E-Mail, Seite)",
       "filter": "Verlauf filtern",
       "filters": {
         "all": "Alles",
         "pages": "Seiten",
         "team": "Team",
-        "customers": "Kunden"
+        "customers": "Kunden",
+        "money": "Geld",
+        "moderation": "Moderation",
+        "bookings": "Buchungen",
+        "system": "System"
       },
       "empty": "Noch keine Einträge.",
+      "noMatch": "Kein Eintrag passt zu deiner Auswahl.",
+      "more": "Mehr laden",
+      "shown": "{count, plural, one {# Eintrag} other {# Einträge}} angezeigt",
+      "end": "Das ist der ganze Verlauf.",
+      "endFiltered": "Mehr passt nicht zu deiner Auswahl.",
       "note": "Die letzten 500 Einträge. E-Mails von Creators erscheinen hier nie.",
+      "noteReal": "E-Mails von Creators stehen hier nie. Änderungen an vorbereiteten Seiten siehst du nur in dem Browser, in dem sie gemacht wurden.",
+      "notePartial": "Zu sehen sind die letzten {count} Einträge. Ältere erscheinen, sobald die Datenbank aktualisiert ist.",
       "actions": {
         "team_setup": "{actor} hat den Teambereich eingerichtet",
         "member_add": "{actor} hat {target} ins Team geholt",

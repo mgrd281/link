@@ -1754,6 +1754,8 @@
     "login": {
       "title": "Welcome back",
       "lead": "Enter your email and we'll send you a 6‑digit code. No password needed.",
+      "teamTitle": "Linkyo team sign-in",
+      "teamLead": "Enter the email of your Linkyo account and we'll send you a 6‑digit code.",
       "submit": "Send code",
       "withPassword": "Sign in with password",
       "withCode": "Get a code by e-mail instead",
@@ -5992,10 +5994,19 @@
       "lead": "Who works on Linkyo and what each role may do. Members sign in with their own Linkyo account (same email).",
       "add": "Add member",
       "members": "{count, plural, one {# member} other {# members}}",
+      "stale": "This is the list from earlier. Reloading didn't work.",
       "onlyOwners": "Only owners manage the team and roles.",
       "you": "you",
       "roleOf": "Role of {name}",
       "roleChanged": "{name} is now {role}.",
+      "roleDialog": {
+        "title": "Change {name}'s role?",
+        "body": "From {from} to {to}.",
+        "gains": "Will also be able to",
+        "loses": "Will no longer be able to",
+        "ownerNote": "Owners can do everything, including removing other owners from the team.",
+        "confirm": "Change role"
+      },
       "remove": "Remove {name}",
       "removeTitle": "Remove {name}?",
       "removeBody": "They lose access to the team area right away. Their changes stay in the activity log.",
@@ -6022,8 +6033,14 @@
         },
         "role": "Role",
         "added": "{name} is now on the team.",
+        "addedEmail": "{email} is now on the team.",
         "failed": "That didn't work. Please try again.",
-        "noAccount": "There's no Linkyo account for {email} yet. Ask them to sign up first."
+        "noAccount": "There's no Linkyo account for {email} yet.",
+        "inviteLead": "Send this text to the person. Once they have signed up, add them here again.",
+        "inviteText": "Hi, I'd like to add you to the Linkyo team. Please create a Linkyo account with this email address first:\n{link}\nLet me know when it's done.",
+        "inviteSubject": "Your access to the Linkyo team",
+        "inviteCopy": "Copy the text",
+        "inviteMail": "Write an email"
       },
       "failed": "That didn't work. Please try again.",
       "mfaSince": "Second step since {date}",
@@ -6040,15 +6057,27 @@
     "activity": {
       "title": "Activity",
       "lead": "Who changed what, and when. Newest first.",
+      "search": "Search (name, email, page)",
       "filter": "Filter activity",
       "filters": {
         "all": "All",
         "pages": "Pages",
         "team": "Team",
-        "customers": "Customers"
+        "customers": "Customers",
+        "money": "Money",
+        "moderation": "Moderation",
+        "bookings": "Bookings",
+        "system": "System"
       },
       "empty": "No entries yet.",
+      "noMatch": "No entry matches your selection.",
+      "more": "Load more",
+      "shown": "{count, plural, one {# entry} other {# entries}} shown",
+      "end": "That's the whole log.",
+      "endFiltered": "Nothing else matches your selection.",
       "note": "The last 500 entries. Creators' emails never appear here.",
+      "noteReal": "Creators' emails never appear here. Changes to prepared pages only show in the browser they were made in.",
+      "notePartial": "You see the last {count} entries. Older ones appear once the database is updated.",
       "actions": {
         "team_setup": "{actor} set up the team area",
         "member_add": "{actor} added {target} to the team",
