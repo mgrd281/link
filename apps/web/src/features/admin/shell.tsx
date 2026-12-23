@@ -9,21 +9,22 @@ import { useId, useMemo, type ReactNode } from "react";
 
 import { accountStore } from "@/features/account/store";
 import { Link, usePathname } from "@/i18n/navigation";
-import { paymentsEnabled } from "@/lib/flags";
+import { bookingsEnabled, paymentsEnabled } from "@/lib/flags";
 
+import { useBookingsHere } from "./bookings/here";
 import { othersPageMessages } from "./editor-words";
 import { countOf, QueuesProvider, useQueues, waitingContract } from "./queues";
 import { useAdmin } from "./session";
 import { ROLES, type Permission, type Role } from "./types";
 
 interface NavItem {
-  key: "overview" | "customers" | "orders" | "reports" | "subscriptions" | "security" | "analytics" | "creators" | "templates" | "referrals" | "team" | "activity";
+  key: "overview" | "customers" | "orders" | "reports" | "bookings" | "subscriptions" | "security" | "analytics" | "creators" | "templates" | "referrals" | "team" | "activity";
   href: string;
   icon: LucideIcon;
   /** Shown only to roles with this permission. */
   permission?: Permission;
-  /** Shown only where this queue exists on the deployment's database (`off` hides it). */
-  requires?: "reports";
+  /** Shown only where the deployment's database has it: the reports' queue (`off` hides it), the team's booking functions. */
+  requires?: "reports" | "bookings";
 }
 
 /**
@@ -42,6 +43,8 @@ const GROUPS: { key: "business" | "teamWork"; items: NavItem[] }[] = [
       ...(paymentsEnabled ? [{ key: "orders" as const, href: "/admin/orders", icon: icons.orders, permission: "orders.view" as const }] : []),
       // Reports from the public form (DSA notice and action): hidden where the database has none.
       { key: "reports", href: "/admin/reports", icon: icons.reports, permission: "reports.manage", requires: "reports" },
+      // Bookings to look up and their health (ADR 0110 §15). No badge: nothing there waits for a decision.
+      ...(bookingsEnabled ? [{ key: "bookings" as const, href: "/admin/bookings", icon: icons.booking, permission: "bookings.view" as const, requires: "bookings" as const }] : []),
       { key: "subscriptions", href: "/admin/subscriptions", icon: icons.billing, permission: "billing.view" },
       { key: "security", href: "/admin/security", icon: icons.security, permission: "security.view" },
       { key: "analytics", href: "/admin/analytics", icon: icons.analytics, permission: "analytics.view" },
@@ -267,7 +270,8 @@ function Frame({ children }: { children: ReactNode }) {
   const waiting = useWaiting();
   const queues = useQueues();
   const ids = useId();
-  const shown = (item: NavItem) => (!item.permission || can(item.permission)) && (!item.requires || queues[item.requires].status !== "off");
+  const here = { reports: queues.reports.status !== "off", bookings: useBookingsHere() };
+  const shown = (item: NavItem) => (!item.permission || can(item.permission)) && (!item.requires || here[item.requires]);
   const groups = GROUPS.map((group) => ({ ...group, items: group.items.filter(shown) })).filter((group) => group.items.length > 0);
   const all = groups.flatMap((group) => group.items);
   const tabs = all.filter((item) => PHONE_TABS.includes(item.key));

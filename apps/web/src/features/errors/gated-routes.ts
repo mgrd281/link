@@ -3,8 +3,8 @@ import { bookingsEnabled, paymentsEnabled } from "@/lib/flags";
 /**
  * Addresses inside the dashboard (/app) and the team area (/admin) whose route exists but that can
  * never show anything in this build: page-service orders and proposals without payments, or with an
- * id that is no order id, and Buchungen (/app/bookings and its panes) without bookings (ADR 0110 §16:
- * off until live, nothing of bookings reachable).
+ * id that is no order id, and Buchungen (/app/bookings and its panes, /admin/bookings) without bookings
+ * (ADR 0110 §16: off until live, nothing of bookings reachable).
  *
  * Why this lives outside the pages: both areas sit behind a gate in the browser (the session is read
  * there, demo accounts live in local storage). While it reads the session the gate shows its splash
@@ -36,6 +36,8 @@ export function gatedRouteMissing(area: GatedArea, segments: readonly string[], 
     // /app/orders/<id> and /app/proposals/<id>: the customer's order and the team's proposal.
     return (first === "orders" || first === "proposals") && id !== undefined && rest.length === 0 && orderMissing(id, payments);
   }
+  // /admin/bookings and /admin/bookings/<reference>: only with bookings on, and only for what can be a reference.
+  if (first === "bookings") return !bookings || (id !== undefined && !/^ly-?[0-9a-z]{6}$/i.test(id));
   // /admin/orders, /admin/orders/<id> and /admin/orders/<id>/proposal: the page-service queue.
   if (first !== "orders") return false;
   if (id === undefined) return !payments;

@@ -2,7 +2,7 @@
 
 import { Badge, Button, ConfirmDialog, Icon, icons, toast } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { Panel } from "@/features/app/screen";
 import { zoneLabel } from "@/features/bookings/format";
@@ -134,19 +134,28 @@ function CancelFuture({ customer, upcoming, onDone }: { customer: Pick<Customer,
 /**
  * One account's bookings for the team: whether its page takes them, its services and calendars, and how many are ahead.
  * Counts only, never a list of the people who booked (ADR 0110 §15). It is the tab "Buchungen" of a customer, and
- * (`standalone`) the answer to a page's name in the lookup, where it takes the focus and leads on to the customer.
+ * (`standalone`) the answer to a page's name in the lookup, where it leads on to the customer. `headingId`: for a caller
+ * that moves the focus to its heading.
  */
-export function AccountBookings({ customer, now, standalone = false }: { customer: Pick<Customer, "id" | "username" | "status">; now: number; standalone?: boolean }) {
+export function AccountBookings({
+  customer,
+  now,
+  standalone = false,
+  headingId,
+}: {
+  customer: Pick<Customer, "id" | "username" | "status">;
+  now: number;
+  standalone?: boolean;
+  headingId?: string;
+}) {
   const t = useBookingWords();
   const tc = useTranslations("admin.customer");
   const locale = useLocale();
   const { can } = useAdmin();
   const { state, reload } = useAccountBookings(customer.id);
-  const id = useId();
+  const ownId = useId();
+  const id = headingId ?? ownId;
   const focus = () => document.getElementById(id)?.focus();
-  useEffect(() => {
-    if (standalone) document.getElementById(id)?.focus();
-  }, [standalone, id]);
   // This database has no bookings for the team: the tab is not offered then.
   if (state.status === "off") return null;
 

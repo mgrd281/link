@@ -1,0 +1,495 @@
+"use client";
+
+import { Button, ConfirmDialog, EmptyState, Icon, IconButton, icons, Skeleton, toast } from "@linkyo/ui";
+import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+
+import { StatusChip } from "@/features/app/bookings/status";
+import { mailStamp, mailWord } from "@/features/app/bookings/ui";
+import { Panel, Screen } from "@/features/app/screen";
+import { clockOptions, formatLongDay, formatMinutes, zoneLabel } from "@/features/bookings/format";
+import { Link } from "@/i18n/navigation";
+import { copyText } from "@/lib/clipboard";
+import { supabaseEnabled } from "@/lib/supabase/config";
+import { dayIn, formatterIn } from "@/lib/time/zoned";
+
+import { bdi, isolate, ltr } from "../bidi";
+import { useCustomers } from "../customers/data";
+import { DemoNote } from "../customers/ui";
+import { STEP_UP_CANCELLED } from "../mfa/step-up";
+import { LoadFailed } from "../orders/load";
+import { useAdmin } from "../session";
+import { bookingsTeam, errorWord, type Answer, type Refusal } from "./actions";
+import { onSignOut, watchContact } from "./contact-clock";
+import { lastLookup } from "./last-lookup";
+import { useBooking } from "./read";
+import { cancelText, mayResend, type BookingRecord, type Contact, type Reason, type TeamMail } from "./types";
+import { BookingsHidden, BookingsMissing, Facts, mailKind, MailState, ReasonFields, SecondStepNote, useBookingsGate, useBookingWords, useSecondStep } from "./ui";
+
+/** Every time on this screen is on the creator's clock, as the appointment is. */
+function useTimes(record: BookingRecord) {
+  const locale = useLocale();
+  const zone = record.creator.timeZone ?? "UTC";
+  const start = new Date(record.startsAt);
+  const short = formatterIn(locale, zone, { day: "numeric", month: "short", year: "numeric", ...clockOptions(locale, zone) });
+  return {
+    day: formatLongDay(locale, dayIn(zone, start)),
+    clock: formatterIn(locale, zone, clockOptions(locale, zone)).formatRange(start, new Date(record.endsAt)),
+    length: formatMinutes(locale, record.minutes),
+    zone: zoneLabel(locale, zone, start),
+    stamp: (at: string) => short.format(new Date(at)),
+  };
+}
+
+// ── What it is ──────────────────────────────────────────────────────────────────────────────────
+
+function Person({ record }: { record: BookingRecord }) {
+  const t = useBookingWords();
+  const { visitor, visitorGone } = record;
+  if (visitor === null) return <span className="text-fg-secondary">{t(`record.gone.${visitorGone ?? "retention"}`)}</span>;
+  return (
+    <span className="grid gap-0.5">
+      <bdi className="justify-self-start">{visitor.name}</bdi>
+      {visitor.email === null ? (
+        <span>{t("record.noEmail")}</span>
+      ) : (
+        <bdi dir="ltr" className="justify-self-start">
+          {visitor.email}
+        </bdi>
+      )}
+      <span className="text-caption text-fg-secondary">{t("record.masked")}</span>
+    </span>
+  );
+}
+
+function BookingFacts({ record, id }: { record: BookingRecord; id: string }) {
+  const t = useBookingWords();
+  const tPlace = useTranslations("booking.block.places");
+  const times = useTimes(record);
+  const { customers } = useCustomers();
+  const { creator, placeKind, placeLabel } = record;
+  const page = <bdi dir="ltr">{`@${creator.username}`}</bdi>;
+  return (
+    <Panel id={id} title={t("record.facts")} action={<StatusChip status={record.status} />}>
+      <Facts
+        items={[
+          {
+            key: "when",
+            label: t("record.when"),
+            value: (
+              <span className="grid gap-0.5">
+                <span className="font-semibold">{times.day}</span>
+                <span>
+                  {times.clock} · {times.length}
+                </span>
+                <span className="text-caption text-fg-secondary">{times.zone}</span>
+              </span>
+            ),
+          },
+          { key: "person", label: t("record.person"), value: <Person record={record} /> },
+          { key: "service", label: t("record.service"), value: <bdi>{record.service}</bdi> },
+          {
+            key: "place",
+            label: t("record.place"),
+            value:
+              placeKind === null && placeLabel === null ? (
+                "–"
+              ) : (
+                <span className="grid gap-0.5">
+                  {placeKind === null ? null : <span>{tPlace(placeKind)}</span>}
+                  {placeLabel === null ? null : <bdi className="justify-self-start">{placeLabel}</bdi>}
+                </span>
+              ),
+          },
+          {
+            key: "page",
+            label: t("record.page"),
+            // An account the member cannot open (deleted meanwhile) is a plain name.
+            value: customers.some((customer) => customer.id === creator.id) ? (
+              <Link
+                href={`/admin/customers/${creator.id}`}
+                className="-my-3 inline-flex min-h-touch-target items-center rounded-sm font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring"
+              >
+                {page}
+              </Link>
+            ) : (
+              page
+            ),
+          },
+          {
+            key: "created",
+            label: t("record.created"),
+            value: (
+              <span className="grid gap-0.5">
+                <span>{times.stamp(record.createdAt)}</span>
+                <span className="text-caption text-fg-secondary">{t(`record.sources.${record.source}`)}</span>
+              </span>
+            ),
+          },
+        ]}
+      />
+    </Panel>
+  );
+}
+
+// ── The person's details in clear ───────────────────────────────────────────────────────────────
+
+/** The one place that holds them. They leave the state with it (`watchContact`, "Ausblenden", another read). */
+function ContactPanel({ contact, id, onHide }: { contact: Contact; id: string; onHide: () => void }) {
+  const t = useBookingWords();
+  const row = (key: keyof Contact) => {
+    const value = contact[key];
+    const label = t(`contact.${key}`);
+    return (
+      <div key={key} data-contact={key} className="flex min-w-0 items-center justify-between gap-3 border-b border-line py-2">
+        <div className="grid min-w-0 gap-0.5">
+          <dt className="text-caption text-fg-secondary">{label}</dt>
+          <dd className="min-w-0 text-body wrap-anywhere">{value ? <bdi dir={key === "name" ? "auto" : "ltr"}>{value}</bdi> : <span className="text-fg-secondary">{t("contact.none")}</span>}</dd>
+        </div>
+        {value ? (
+          <IconButton
+            icon={icons.copy}
+            label={t("contact.copy", { label })}
+            onClick={() => void copyText(value).then((done) => toast(done ? { title: t("contact.copied", { label }), tone: "success" } : { title: t("errors.failed"), tone: "danger" }))}
+          />
+        ) : null}
+      </div>
+    );
+  };
+  return (
+    <Panel id={id} title={t("contact.title")}>
+      <div data-contact-panel className="grid min-w-0 grid-cols-1 gap-4">
+        <dl className="grid min-w-0 grid-cols-1">{(["name", "email", "phone"] as const).map(row)}</dl>
+        <p className="text-small text-pretty text-fg-secondary">{t("contact.note")}</p>
+        <Button icon={icons.hide} className="justify-self-start max-sm:w-full" onClick={onHide}>
+          {t("contact.hide")}
+        </Button>
+      </div>
+    </Panel>
+  );
+}
+
+// ── Its e-mails and its history ─────────────────────────────────────────────────────────────────
+
+function Mails({ record, id, busy, onResend }: { record: BookingRecord; id: string; busy: string | null; onResend: ((mail: TeamMail) => void) | null }) {
+  const t = useBookingWords();
+  const times = useTimes(record);
+  const { now } = useCustomers();
+  const { mails, resendsLeft } = record;
+  const again = onResend === null ? [] : mails.filter((mail) => mayResend(mail, mails));
+  return (
+    <Panel id={id} title={t("mails.title")}>
+      {mails.length === 0 ? (
+        <p className="text-small text-fg-secondary">{t("mails.none")}</p>
+      ) : (
+        <ul data-mails className="grid min-w-0 grid-cols-1">
+          {mails.map((mail) => {
+            const kind = mailKind(t, mail.kind);
+            const stamp = mailStamp(mail);
+            return (
+              <li key={mail.id} data-mail={mail.kind} className="grid min-w-0 gap-1 border-b border-line py-3 first:pt-0 last:border-0 last:pb-0">
+                <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <span className="min-w-0 text-small font-semibold">{kind}</span>
+                  <MailState mail={mail} now={now} />
+                </span>
+                <span className="text-caption text-fg-secondary">
+                  {t(mail.recipient === "visitor" ? "mails.toVisitor" : "mails.toOwner")} · {t(`mails.${stamp.word}`, { time: times.stamp(stamp.at) })}
+                </span>
+                {mailWord(mail, now) === "unknown" ? <p className="text-caption text-pretty">{t("mails.unknownHint")}</p> : null}
+                {onResend !== null && resendsLeft > 0 && again.includes(mail) ? (
+                  <Button size="sm" icon={icons.send} aria-label={t("mails.resendLabel", { kind })} loading={busy === mail.id} className="mt-1 justify-self-start" onClick={() => onResend(mail)}>
+                    {t("mails.resend")}
+                  </Button>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {again.length > 0 && resendsLeft === 0 ? (
+        <p data-resend-limit className="flex items-start gap-2 text-small text-pretty text-fg-secondary">
+          <Icon icon={icons.info} size="sm" className="mt-0.5 shrink-0" />
+          {t("errors.limitResend")}
+        </p>
+      ) : null}
+    </Panel>
+  );
+}
+
+function History({ record }: { record: BookingRecord }) {
+  const t = useBookingWords();
+  const times = useTimes(record);
+  return (
+    <Panel title={t("history.title")}>
+      <ol data-history className="grid min-w-0 grid-cols-1 gap-4">
+        {record.events.map((event, index) => (
+          <li key={`${event.at}-${String(index)}`} data-event={event.action} className="grid min-w-0 gap-0.5 border-s border-line-strong ps-3">
+            <span className="text-small font-semibold">{t(t.has(`history.actions.${event.action}`) ? `history.actions.${event.action}` : "history.actions.other")}</span>
+            {event.action === "moved" && event.oldStartsAt !== null && event.newStartsAt !== null ? (
+              <span className="text-small">{t("history.moved", { from: times.stamp(event.oldStartsAt), to: times.stamp(event.newStartsAt) })}</span>
+            ) : null}
+            <span className="text-caption text-fg-secondary">
+              {times.stamp(event.at)} · {t.rich(`history.actors.${event.actor}`, { bdi })}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </Panel>
+  );
+}
+
+// ── The screen ──────────────────────────────────────────────────────────────────────────────────
+
+const COLUMNS = "grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]";
+
+function Loading() {
+  return (
+    <div aria-busy data-booking="loading" className={COLUMNS}>
+      <Skeleton className="h-32 rounded-lg" />
+      <Skeleton className="h-32 rounded-lg" />
+    </div>
+  );
+}
+
+/** After these the booking stands otherwise than the screen says: it is read again. */
+const READ_AGAIN: readonly Refusal[] = ["too_late", "notFound", "gone", "state", "unclear", "limitResend", "unread"];
+
+function Booking({ record, refresh }: { record: BookingRecord; refresh: () => Promise<void> }) {
+  const t = useBookingWords();
+  const { can } = useAdmin();
+  const step = useSecondStep();
+  const manage = can("bookings.manage");
+  const ids = useId();
+  const [asking, setAsking] = useState<"contact" | "cancel" | null>(null);
+  const [reasons, setReasons] = useState<{ contact: Reason | null; cancel: Reason | null }>({ contact: null, cancel: null });
+  /** "contact", "cancel" or the id of the e-mail that goes out again. */
+  const [busy, setBusy] = useState<string | null>(null);
+  // Held with the record it was opened on: with every new read of the booking the details are gone.
+  const [opened, setOpened] = useState<{ contact: Contact; on: BookingRecord } | null>(null);
+  const [hidden, setHidden] = useState(false);
+  const { reference } = record;
+  const contact = manage && opened?.on === record ? opened.contact : null;
+  const showing = contact !== null;
+
+  const hide = () => {
+    const inside = document.getElementById(`${ids}-contact`)?.closest("section")?.contains(document.activeElement) === true;
+    // At once: on `pagehide` the browser keeps a picture of what stands now.
+    flushSync(() => {
+      setOpened(null);
+      setHidden(true);
+    });
+    if (inside) document.getElementById(`${ids}-open`)?.focus();
+  };
+  const latestHide = useRef(hide);
+  useEffect(() => {
+    latestHide.current = hide;
+  });
+  useEffect(() => {
+    if (!showing) return undefined;
+    document.getElementById(`${ids}-contact`)?.focus();
+    return watchContact(() => latestHide.current(), { page: window, view: document, signedOut: onSignOut });
+  }, [showing, ids]);
+
+  // An action may take its own button away; the focus then goes to the heading of the part it belonged to.
+  const lost = useRef<string | null>(null);
+  useEffect(() => {
+    const part = lost.current;
+    lost.current = null;
+    if (part !== null && (part === "facts" || document.activeElement === null || document.activeElement === document.body)) document.getElementById(`${ids}-${part}`)?.focus();
+  }, [record, ids]);
+
+  /** Runs one action and says how it ended; what it did is read from the booking. */
+  const run = async <T,>(name: string, work: () => Promise<Answer<T> | typeof STEP_UP_CANCELLED>, done: (answer: { ok: true } & T) => void | Promise<void>) => {
+    if (busy !== null) return;
+    setBusy(name);
+    try {
+      const answer = await work();
+      // The closed code dialog has said so.
+      if (answer === STEP_UP_CANCELLED) return;
+      if (answer.ok) {
+        await done(answer);
+        return;
+      }
+      const word = errorWord(answer.error);
+      if (word !== null) toast({ title: t(`errors.${word}`), tone: "danger" });
+      if ((READ_AGAIN as readonly string[]).includes(answer.error)) await refresh();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const openContact = (reason: Reason) =>
+    run(
+      "contact",
+      () => bookingsTeam.contact(reference, reason),
+      (answer) => {
+        setReasons((before) => ({ ...before, contact: null }));
+        setHidden(false);
+        setOpened({ contact: answer.contact, on: record });
+      },
+    );
+  const cancel = (reason: Reason) =>
+    run(
+      "cancel",
+      () => bookingsTeam.cancel(reference, reason),
+      async (answer) => {
+        setReasons((before) => ({ ...before, cancel: null }));
+        const silent = !answer.mailed && record.status !== "pending_code";
+        toast({ title: t(!supabaseEnabled ? "cancel.demo" : silent ? "cancel.doneNoMail" : "cancel.done"), tone: "success" });
+        lost.current = "facts";
+        await refresh();
+      },
+    );
+  const resend = (mail: TeamMail) =>
+    void run(
+      mail.id,
+      () => bookingsTeam.resend(record, mail),
+      async () => {
+        toast({ title: t(supabaseEnabled ? "mails.resent" : "mails.resentDemo"), tone: "success" });
+        lost.current = "mails";
+        await refresh();
+      },
+    );
+
+  const mayOpen = record.visitor !== null && !showing;
+  const reason = asking === null ? null : reasons[asking];
+  const confirm = () => {
+    if (asking === null || reason === null) return;
+    setAsking(null);
+    void (asking === "contact" ? openContact(reason) : cancel(reason));
+  };
+  const reasonFields = asking === null ? null : <ReasonFields reason={reason} onReason={(value) => setReasons((before) => ({ ...before, [asking]: value }))} />;
+
+  return (
+    <div data-booking={record.reference} className={COLUMNS}>
+      <div className="grid min-w-0 grid-cols-1 content-start gap-6">
+        <BookingFacts record={record} id={`${ids}-facts`} />
+        {manage && (mayOpen || record.cancellable) ? (
+          <Panel title={t("record.actions")}>
+            <div data-booking-actions className="grid min-w-0 grid-cols-1 gap-4">
+              {step === "missing" ? (
+                <SecondStepNote text="record" />
+              ) : (
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                  {mayOpen ? (
+                    <Button id={`${ids}-open`} icon={icons.preview} loading={busy === "contact"} onClick={() => setAsking("contact")}>
+                      {t("contact.open")}
+                    </Button>
+                  ) : null}
+                  {record.cancellable ? (
+                    <Button variant="destructive" icon={icons.cancelBooking} className="border border-line-strong" loading={busy === "cancel"} onClick={() => setAsking("cancel")}>
+                      {t("cancel.open")}
+                    </Button>
+                  ) : null}
+                </div>
+              )}
+            </div>
+          </Panel>
+        ) : null}
+        {contact ? <ContactPanel contact={contact} id={`${ids}-contact`} onHide={hide} /> : null}
+        <p role="status" className="-mt-6 text-small text-fg-secondary">
+          {hidden && !showing ? <span className="mt-6 block">{t("contact.hiddenNews")}</span> : null}
+        </p>
+      </div>
+      <div className="grid min-w-0 grid-cols-1 content-start gap-6">
+        <Mails record={record} id={`${ids}-mails`} busy={busy} onResend={manage ? resend : null} />
+        <History record={record} />
+      </div>
+      <ConfirmDialog
+        open={asking === "contact"}
+        onOpenChange={(open) => {
+          if (!open) setAsking(null);
+        }}
+        title={t.markup("contact.askTitle", { reference, bdi: isolate })}
+        description={t("contact.askBody")}
+        confirmLabel={t("contact.confirm")}
+        cancelLabel={t("back")}
+        destructive={false}
+        confirmDisabled={reason === null}
+        initialFocus="first-field"
+        onConfirm={confirm}
+      >
+        {reasonFields}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={asking === "cancel"}
+        onOpenChange={(open) => {
+          if (!open) setAsking(null);
+        }}
+        title={t.markup("cancel.askTitle", { reference, bdi: isolate })}
+        description={t(`cancel.${cancelText(record)}`)}
+        confirmLabel={t("cancel.confirm")}
+        cancelLabel={t("cancel.keep")}
+        confirmDisabled={reason === null}
+        initialFocus="first-field"
+        onConfirm={confirm}
+      >
+        {reasonFields}
+      </ConfirmDialog>
+    </div>
+  );
+}
+
+function Frame({ reference, children }: { reference: string; children: ReactNode }) {
+  const t = useBookingWords();
+  return (
+    <Screen title={isolate(reference)} wide back={{ href: "/admin/bookings", label: t("title") }}>
+      {children}
+    </Screen>
+  );
+}
+
+function Read({ reference }: { reference: string }) {
+  const t = useBookingWords();
+  const { state, reload, refresh } = useBooking(reference);
+  const record = state.status === "ready" ? state.data : null;
+  // The list somebody comes back to says the same as the booking they looked at.
+  useEffect(() => {
+    if (record) lastLookup.seen(record);
+  }, [record]);
+  if (state.status === "missing") return <BookingsMissing />;
+  return (
+    <Frame reference={reference}>
+      <div className="grid min-w-0 grid-cols-1 gap-6">
+        {state.status === "loading" ? <Loading /> : null}
+        {state.status === "failed" ? <LoadFailed onRetry={reload} /> : null}
+        {state.status === "unknown" ? (
+          <EmptyState
+            framed
+            headingLevel={2}
+            icon={icons.booking}
+            title={t("record.missing.title")}
+            description={t.rich("record.missing.lead", { reference, bdi: ltr })}
+            action={
+              <Button asChild variant="primary" icon={icons.search}>
+                <Link href="/admin/bookings">{t("record.missing.action")}</Link>
+              </Button>
+            }
+          />
+        ) : null}
+        {record ? <Booking record={record} refresh={refresh} /> : null}
+        <DemoNote>{t("demo")}</DemoNote>
+      </div>
+    </Frame>
+  );
+}
+
+/**
+ * One booking for the team (`/admin/bookings/LY-…`): what it is, what was mailed, what happened to it, and the three
+ * things a member can do: open the contact, cancel it, send an e-mail again. The person who booked is masked by the
+ * database until a member asks for them with a reason.
+ */
+export function BookingScreen({ reference }: { reference: string }) {
+  const gate = useBookingsGate();
+  if (gate === "hidden") return <BookingsHidden />;
+  if (gate === "missing") return <BookingsMissing />;
+  if (gate === "loading") {
+    return (
+      <Frame reference={reference}>
+        <Loading />
+      </Frame>
+    );
+  }
+  return <Read key={reference} reference={reference} />;
+}

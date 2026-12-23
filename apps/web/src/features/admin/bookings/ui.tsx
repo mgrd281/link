@@ -10,7 +10,8 @@ import { Screen } from "@/features/app/screen";
 import { Link } from "@/i18n/navigation";
 
 import { backToGate } from "../mfa/step-up";
-import { useRealTeam } from "./here";
+import { useAdmin } from "../session";
+import { useBookingsHere, useRealTeam } from "./here";
 import { REASONS, type Reason, type TeamMail } from "./types";
 
 /*
@@ -99,6 +100,16 @@ export function SecondStepNote({ text }: { text: "record" | "lookup" }) {
       </div>
     </div>
   );
+}
+
+/** What an address of Buchungen shows: only `here` asks the database for anything. */
+export function useBookingsGate(): "here" | "loading" | "hidden" | "missing" {
+  const { can } = useAdmin();
+  const here = useBookingsHere();
+  const team = useRealTeam();
+  if (!can("bookings.view")) return "hidden";
+  if (here) return "here";
+  return team?.status === "loading" ? "loading" : "missing";
 }
 
 /** In place of a screen that is not for this member, or not there yet: why, and the way back. */

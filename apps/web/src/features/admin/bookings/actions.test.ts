@@ -10,7 +10,7 @@ import type { BookingRecord, TeamMail } from "./types";
  */
 
 const live = vi.hoisted(() => ({ refreshLive: vi.fn(() => Promise.resolve(true)) }));
-vi.mock("../live", async (actual) => ({ ...(await actual<typeof import("../live")>()), refreshLive: live.refreshLive }));
+vi.mock("../live", async (actual) => ({ ...(await actual<object>()), refreshLive: live.refreshLive }));
 const account = vi.hoisted(() => ({ email: "elke@example.com" }));
 vi.mock("@/features/account/store", () => ({ accountStore: { getSnapshot: () => ({ status: "signedIn", account }), subscribe: () => () => undefined } }));
 const config = vi.hoisted(() => ({ real: true }));
@@ -25,7 +25,7 @@ vi.mock("../store", () => ({ adminStore: log, useAdminDb: () => null }));
 
 interface DbError { code?: string; message: string; details?: string }
 type DbAnswer = { data: unknown; error: DbError | null } | "throws";
-const db = vi.hoisted(() => ({ calls: [] as [string, unknown][], answers: {} as Record<string, unknown[]> }));
+const db = vi.hoisted((): { calls: [string, unknown][]; answers: Record<string, unknown[]> } => ({ calls: [], answers: {} }));
 vi.mock("@/lib/supabase/browser", () => ({
   browserSupabase: () => ({
     rpc: (name: string, args?: unknown) => {
@@ -66,7 +66,7 @@ const LOST: Record<string, () => Promise<Response>> = {
 };
 const fine = (data: unknown): DbAnswer => ({ data, error: null });
 const refused = (word: string, details?: string, code = "P0001"): DbAnswer => ({ data: null, error: { code, message: `linkyo:${word}`, ...(details ? { details } : {}) } });
-const sent = () => posts.map(({ init }) => JSON.parse(String(init.body)) as unknown);
+const sent = () => posts.map(({ init }) => JSON.parse(init.body as string) as unknown);
 
 /** Stands for the dialog: answers every question, and notes whether it was asked quietly. */
 let leave: (() => void) | null = null;

@@ -51,6 +51,7 @@ describe("routeOf", () => {
       ["/en/app/orders/3f2a9c1e-7b4d-4e8a-9c2f-1a2b3c4d5e6f", "/app/orders/:id"],
       ["/de/admin/orders/3f2a9c1e/proposal", "/admin/orders/:id/proposal"],
       ["/de/admin/creators/mila", "/admin/creators/:id"],
+      ["/de/admin/bookings/LY-4K7QX2", "/admin/bookings/:id"],
       ["/de/admin/creators/mila/x", "/admin/*"],
       ["/app/settings/nowhere", "/app/*"],
       ["/app/mila%40example.com", "/app/*"],

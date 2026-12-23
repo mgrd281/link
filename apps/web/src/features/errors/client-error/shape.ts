@@ -29,7 +29,7 @@ export const ROUTES: readonly string[] = [
   "/app/build", "/app/design", "/app/editor", "/app/invite", "/app/media-kit", "/app/orders/:id", "/app/preview",
   "/app/preview/media-kit", "/app/proposals/:id", "/app/settings", "/app/settings/account", "/app/settings/address",
   "/app/settings/legal", "/app/settings/plan", "/app/settings/visibility", "/app/welcome", "/app/work",
-  "/admin", "/admin/activity", "/admin/analytics", "/admin/creators", "/admin/creators/:id", "/admin/customers",
+  "/admin", "/admin/activity", "/admin/analytics", "/admin/bookings", "/admin/bookings/:id", "/admin/creators", "/admin/creators/:id", "/admin/customers",
   "/admin/customers/:id", "/admin/orders", "/admin/orders/:id", "/admin/orders/:id/proposal", "/admin/preview/:id",
   "/admin/referrals", "/admin/reports", "/admin/security", "/admin/subscriptions", "/admin/team", "/admin/templates",
 ];

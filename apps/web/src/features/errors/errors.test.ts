@@ -57,9 +57,15 @@ describe("addresses behind the dashboard and team gates that can never exist", (
         expect(gatedRouteMissing("app", ["(shell)", "bookings", ...pane, "__PAGE__"], payments, false)).toBe(true);
         expect(gatedRouteMissing("app", ["(shell)", "bookings", ...pane], payments, true)).toBe(false);
       }
-      // Other screens never depend on the switch; nor does the team area.
+      // Other screens never depend on the switch.
       expect(gatedRouteMissing("app", ["(shell)", "editor"], payments, false)).toBe(false);
-      expect(gatedRouteMissing("admin", ["(shell)", "bookings"], payments, false)).toBe(false);
+      expect(gatedRouteMissing("admin", ["(shell)", "reports"], payments, false)).toBe(false);
+      // The team's place and one booking (plan B8): only with bookings, and only for what can be a reference.
+      expect(gatedRouteMissing("admin", ["(shell)", "bookings"], payments, false)).toBe(true);
+      expect(gatedRouteMissing("admin", ["(shell)", "bookings", "LY-4K7QX2"], payments, false)).toBe(true);
+      expect(gatedRouteMissing("admin", ["(shell)", "bookings"], payments, true)).toBe(false);
+      for (const reference of ["LY-4K7QX2", "ly4k7qx2"]) expect(gatedRouteMissing("admin", ["(shell)", "bookings", reference], payments, true), reference).toBe(false);
+      for (const reference of ["x1", "LY-12", ID, "LY-4K7QX2-1"]) expect(gatedRouteMissing("admin", ["(shell)", "bookings", reference], payments, true), reference).toBe(true);
     }
   });
 });

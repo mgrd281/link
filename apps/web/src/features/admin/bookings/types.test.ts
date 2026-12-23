@@ -11,11 +11,9 @@ type Json = Record<string, unknown>;
 /** The answer without one key, or with another value there. A path "calendars.stale" goes one level down. */
 function change(from: Json, path: string, value?: unknown): Json {
   const [head = "", ...rest] = path.split(".");
-  const next = { ...from };
-  if (rest.length > 0) next[head] = change(from[head] as Json, rest.join("."), value);
-  else if (value === undefined) delete next[head];
-  else next[head] = value;
-  return next;
+  if (rest.length > 0) return { ...from, [head]: change(from[head] as Json, rest.join("."), value) };
+  if (value !== undefined) return { ...from, [head]: value };
+  return Object.fromEntries(Object.entries(from).filter(([key]) => key !== head));
 }
 
 const AT = "2026-12-24T12:00:00+00:00";

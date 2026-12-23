@@ -3,6 +3,7 @@
 import { Badge, Button, cn, Icon, icons, Tooltip } from "@linkyo/ui";
 import { EyeOff, FlaskConical, Laptop, Smartphone, Tablet, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 
 import type { DeviceInfo } from "@/features/account/types";
 import { supabaseEnabled } from "@/lib/supabase/config";
@@ -177,15 +178,15 @@ export function FiguresWithheld() {
   );
 }
 
-/** Says which numbers are sample data, in every screen that shows them. */
-export function DemoNote() {
+/** Says which numbers are sample data, in every screen that shows them. `children`: a screen's own sentence. */
+export function DemoNote({ children }: { children?: ReactNode }) {
   const t = useTranslations("admin.customers");
   // Real accounts: nothing on these screens is sample data.
   if (supabaseEnabled) return null;
   return (
     <p className="bg-canvas-muted text-small text-fg-secondary flex items-start gap-2 rounded-md px-3 py-2">
       <Icon icon={FlaskConical} size="sm" className="mt-0.5 shrink-0" />
-      <span>{t.rich("demoNote", { bdi })}</span>
+      <span>{children ?? t.rich("demoNote", { bdi })}</span>
     </p>
   );
 }

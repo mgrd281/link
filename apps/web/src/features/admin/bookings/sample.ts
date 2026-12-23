@@ -80,7 +80,7 @@ const FITS: Partial<Record<string, readonly BookingRecord["status"][]>> = {
 const STANDS: readonly BookingRecord["status"][] = ["pending_code", "requested", "confirmed"];
 /** What went to the person before, so that a cancellation reaches them too (`booking_mailed()`). */
 const hears = (booking: SampleBooking) =>
-  booking.person !== null && booking.person.email !== null && booking.mails.some((mail) => mail.recipient === "visitor" && ["confirmation", "request_received", "code"].includes(mail.kind));
+  typeof booking.person?.email === "string" && booking.mails.some((mail) => mail.recipient === "visitor" && ["confirmation", "request_received", "code"].includes(mail.kind));
 
 type Sent = "delivered" | "undeliverable" | "accepted";
 
