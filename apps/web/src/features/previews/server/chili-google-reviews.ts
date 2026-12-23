@@ -61,7 +61,7 @@ export const chiliGoogleReviews = cache(async (locale: Profile["locale"]): Promi
       const parsed = review.safeParse(entry);
       return parsed.success ? [parsed.data] : [];
     });
-    return { source: "places", score: rating, count: userRatingCount, reviews: entries.slice(0, 3), attributions };
+    return { source: "places", score: rating, count: userRatingCount, reviews: entries.slice(0, 5), attributions };
   } catch {
     return snapshot;
   }

@@ -28,10 +28,11 @@ const BOOKING_LABELS = {
   en: { hero: "Book online", short: "Book online" },
   ar: { hero: "احجز موعدًا عبر الإنترنت", short: "احجز موعدًا" },
 };
-const REVIEWS = {
-  de: "4,9 58 Rezensionen Google Maps",
-  en: "4.9 58 reviews Google Maps",
-  ar: "4.9 58 تقييمًا Google Maps",
+const REVIEWS_URL = "https://www.google.com/maps/place//data=!4m4!3m3!1s0x47b18f4a4080cc39:0x57962bcd2d9e1bb8!9m1!1b1";
+const RATING_COUNT = {
+  de: "58 Rezensionen auf Google Maps",
+  en: "58 reviews on Google Maps",
+  ar: "58 تقييمًا على خرائط Google",
 };
 const MONTHLY = {
   de: { title: "Monatsabo", details: "1 Massage pro Monat · 60 Min. im Studio", price: "62,10 €", regular: "69 €", saving: "6,90 €", action: "Abo anfragen" },
@@ -761,38 +762,37 @@ test.describe("Chili Massage's prepared page", () => {
     }
   });
 
-  test("Google Maps supplies the guest rating and reviews link, booking stays on yipi", async ({ browser }) => {
+  test("Google Maps supplies one hero rating and a reviews link in its source note, booking stays on yipi", async ({ browser }) => {
     for (const locale of LOCALES) {
       const page = await phone(browser, "reduce");
-      await page.goto(`/${locale}/p/chilimassage#studio-reviews`);
+      await page.goto(`/${locale}/p/chilimassage`);
       await page.evaluate(() => document.fonts.ready);
-      const panel = page.locator("#studio-reviews");
-      await expect(panel).toBeInViewport();
-      const reviews = panel.getByRole("link", { name: REVIEWS[locale], exact: true });
-      await expect(reviews).toHaveAttribute("id", "studio-google-reviews");
-      await expect(reviews).toHaveAccessibleDescription(/Google.*4[.,]9.*5/u);
-      await expect(reviews).toHaveAttribute("href", "https://www.google.com/maps/place//data=!4m4!3m3!1s0x47b18f4a4080cc39:0x57962bcd2d9e1bb8!9m1!1b1");
-      await expect(reviews.locator("bdi")).toHaveText(locale === "de" ? "4,9" : "4.9");
-      await expect(reviews.locator("#chili-count")).toContainText("58");
-      await expect(reviews).toContainText("Google Maps");
-      await expect(panel).not.toContainText(/yipi|4[.,]8/iu);
-      await expect(panel.locator("[data-review], [data-reviews-track], [data-rail-buttons], a[href*='yipi.life']")).toHaveCount(0);
+      // The supplied snapshot has no individual reviews. It must not produce a second rating or an empty rail.
+      await expect(page.locator("#studio-reviews, #guest-reviews-title, [data-review], [data-reviews-track]")).toHaveCount(0);
+      await expect(page.locator('[data-block="about"] [data-rail-buttons]')).toHaveCount(0);
+      await expect(page.locator(`a[href="${REVIEWS_URL}"]`)).toHaveCount(1);
       await expect(page.locator('[data-block="booking"] a').first()).toHaveAttribute("href", BOOKING);
-      await panel.locator('button[popovertarget="chili-review-source"]').first().click();
-      const note = panel.locator("[popover]");
-      await expect(note).toBeVisible();
-      await expect(note).toContainText(/Momentaufnahme|snapshot|لا يتحدّث تلقائيًا/u);
-      await page.keyboard.press("Escape");
-      await expect(note).toBeHidden();
       const rating = page.locator("header button[data-chili-rating]");
+      await expect(rating).toBeInViewport({ ratio: 1 });
       await expect(rating).toHaveAttribute("popovertarget", "chili-review-source");
-      await expect(rating).toContainText(locale === "de" ? "4,9" : "4.9");
-      await expect(rating).toContainText("58");
-      await expect(rating).toContainText("Google");
-      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(rating.locator("bdi")).toHaveText(locale === "de" ? "4,9" : "4.9");
+      await expect(rating).toContainText(RATING_COUNT[locale]);
+      await expect(rating).toHaveAccessibleName(/4[.,]9.*5.*58.*Google/u);
+      const note = page.locator("#chili-review-source[popover]");
+      await expect(note).toBeHidden();
       await rating.tap();
       await expect(note).toBeVisible();
+      await expect(note).toContainText(/Momentaufnahme|snapshot|محفوظ من لقطة شاشة/u);
+      await expect(note).not.toContainText(/yipi|4[.,]8/iu);
+      const reviews = note.getByRole("link", { name: chiliAbout(locale).reviews, exact: true });
+      await expect(reviews).toHaveAttribute("id", "studio-google-reviews");
+      await expect(reviews).toHaveAttribute("href", REVIEWS_URL);
+      await expect(reviews).toBeInViewport({ ratio: 1 });
       await page.keyboard.press("Escape");
+      await expect(note).toBeHidden();
+      await rating.press("Enter");
+      await expect(note).toBeVisible();
+      await note.getByRole("button").tap();
       await expect(note).toBeHidden();
       await page.context().close();
     }
@@ -1315,10 +1315,16 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
         await expect(about.locator("blockquote svg")).toHaveAttribute("aria-hidden", "true");
         await expect(about.locator("dl dt")).toHaveText([...bio.facts.map(([label]) => label), bio.languages.label]);
         await expect(about.locator("dl dd")).toHaveText([...bio.facts.map(([, value]) => value), bio.languages.value]);
-        const reviews = about.getByRole("link", { name: REVIEWS[locale], exact: true });
-        await expect(reviews).toBeVisible();
-        await expect(reviews).toHaveAttribute("href", "https://www.google.com/maps/place//data=!4m4!3m3!1s0x47b18f4a4080cc39:0x57962bcd2d9e1bb8!9m1!1b1");
+        await expect(about.locator("#studio-reviews, [data-reviews-track]"), at).toHaveCount(0);
+        await expect(about.getByRole("link", { name: bio.reviews, exact: true }), at).toHaveCount(0);
+        const rating = page.locator("[data-chili-rating]");
+        await rating.click();
+        const reviews = page.locator("#chili-review-source").getByRole("link", { name: bio.reviews, exact: true });
+        await expect(reviews, at).toBeInViewport({ ratio: 1 });
+        await expect(reviews, at).toHaveAttribute("href", REVIEWS_URL);
         expect(await reviews.evaluate((link) => link.getBoundingClientRect().height), at).toBeGreaterThanOrEqual(44);
+        await page.keyboard.press("Escape");
+        await expect(reviews, at).toBeHidden();
         const quotation = await about.locator("blockquote").boundingBox();
         const facts = await about.locator("dl").boundingBox();
         if (!quotation || !facts) throw new Error(at);
@@ -1470,13 +1476,14 @@ test.describe("Chili Massage's section navigation", () => {
  * On the canvas Tab starts at the three section links. Both layouts then reach the preview's badge (language, about the preview), the
  * Google score, booking, calling him, directions, the venue selector and the ten visible studio rates. The three
  * playback buttons follow the monthly enquiry, with a scroll region on a phone. The section action sits beside
- * the heading on a computer or just before the clips on a phone.
+ * the heading on a computer or just before the clips on a phone. Without review text, focus goes straight
+ * from the clips to the map. The link to all reviews is inside the closed rating popover.
  * No stop is covered by the compact bar.
  */
 const START = ["badge", "badge", "rating", "booking", "call", "route"];
 const CLIP_STOPS = ["clips", "clips", "clips"];
 const PRICES = RATES.filter((rate) => rate.place === "studio").map((rate) => rate.block);
-const END = ["about", "about", "map", "map", "map-credit", "map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "credit", "footer", "footer"];
+const END = ["map", "map", "map-credit", "map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "credit", "footer", "footer"];
 const KEYBOARD_PHONE = [...START, "input", ...PRICES, "monthly-offer", "treatments", "clips", ...CLIP_STOPS, ...END];
 const KEYBOARD_CANVAS = [...STUDIO_LINKS, ...START, "treatments", "input", ...PRICES, "monthly-offer", ...CLIP_STOPS, ...END];
 
