@@ -19,6 +19,7 @@ import {
   gzipSize,
   LAUFBAHN_PAGE,
   PAGE_CODE_RATCHETS,
+  RAW_BUDGETS,
   ratchetResults,
   readIsland,
   readPageScripts,
@@ -73,10 +74,10 @@ describe("check-route-budgets: dynamic chunks", () => {
 
   // Review of B4 and B6: a kilobyte on a creator page or on Home stayed under the 35 KB and 350 KB caps, so nothing failed.
   it("fails a route that grows a kilobyte past its ratchet while it stays under its cap, and one the build lacks", () => {
-    const at = (route: string, total: number, page: number) => [route, { total: { gzip: total }, page: { gzip: page } }] as const;
+    const at = (route: string, total: number, page: number) => [route, { total: { raw: 0, gzip: total }, page: { gzip: page } }] as const;
     const home = FIRST_LOAD_RATCHETS["/[locale]/app"] ?? 0;
     const profile = PAGE_CODE_RATCHETS["/u/[username]"] ?? 0;
-    const routes = Object.fromEntries([...Object.entries(FIRST_LOAD_RATCHETS).map(([route, budget]) => at(route, budget, 0)), at("/u/[username]", 0, profile)]);
+    const routes = Object.fromEntries([...Object.entries(FIRST_LOAD_RATCHETS).map(([route, budget]) => at(route, budget, 0)), ...Object.keys(RAW_BUDGETS).map((route) => at(route, 0, 0)), at("/u/[username]", 0, profile)]);
     expect(ratchetResults(routes).filter((row) => !row.ok)).toEqual([]);
     expect(home + 1_000).toBeLessThan(BUDGETS.appFirstLoad);
     expect(profile + 1_000).toBeLessThan(BUDGETS.creatorPageCode);
@@ -87,6 +88,16 @@ describe("check-route-budgets: dynamic chunks", () => {
     ]);
     const { "/u/[username]": _gone, ...without } = routes;
     expect(ratchetResults(without).filter((row) => !row.ok)).toEqual([{ name: "page code /u/[username] (ratchet)", value: Number.NaN, budget: profile, ok: false, detail: "route missing from the build" }]);
+  });
+
+  // Programme H2.6: the report form's page weighed 1.09 MB before compression, 390 KB of it Zod.
+  it("holds the first load of /melden to 750 KB uncompressed: to the byte, and a build without the page fails", () => {
+    expect(RAW_BUDGETS["/[locale]/melden"]).toBeLessThanOrEqual(750_000);
+    const rows = (raw?: number) => ratchetResults(raw === undefined ? {} : { "/[locale]/melden": { total: { raw, gzip: 1 }, page: { gzip: 1 } } }).filter((row) => row.name.includes("/melden"));
+    const name = "first load /[locale]/melden (uncompressed)";
+    expect(rows(750_000)).toEqual([{ name, value: 750_000, budget: 750_000, ok: true }]);
+    expect(rows(750_001)).toEqual([{ name, value: 750_001, budget: 750_000, ok: false }]);
+    expect(rows()).toEqual([{ name, value: Number.NaN, budget: 750_000, ok: false, detail: "route missing from the build" }]);
   });
 });
 
