@@ -4831,7 +4831,8 @@
         "stale": "Deine Zahlen sind vom {date}. Zeit, sie zu aktualisieren.",
         "demoNote": "In der Demo gibt es keine öffentliche Adresse. Öffne das Media-Kit, um es so zu sehen wie Marken.",
         "legalHint": "Marken erwarten ein Impressum.",
-        "legalLink": "Impressum vervollständigen"
+        "legalLink": "Impressum vervollständigen",
+        "footerLinkOff": "Der Link erscheint, sobald dein Media-Kit eingeschaltet ist."
       },
       "needs": {
         "email": "Geschäftliche E-Mail hinzufügen",
@@ -5010,6 +5011,9 @@
         "year": "Gib ein Jahr zwischen 1950 und 2100 ein.",
         "amount": "Gib einen ganzen Betrag ein, z. B. 1200.",
         "countryTwice": "Dieses Land steht schon in der Liste."
+      },
+      "overview": {
+        "title": "Überblick"
       }
     },
     "feeds": {

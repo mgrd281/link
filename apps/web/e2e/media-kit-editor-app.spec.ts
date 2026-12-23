@@ -113,6 +113,18 @@ async function axe(page: Page) {
 
 const kitSwitch = (page: Page, locale: Locale = "en") => page.getByRole("switch", { name: MESSAGES[locale].app.mediaKit.status.switch });
 const accounts = (page: Page) => page.locator("#main [data-kit-account]");
+/**
+ * Phones fold away what was done when the editor opened (e2e/media-kit-overview-app.spec.ts): the overview's rows bring
+ * these parts back. On a laptop nothing folds, and there is no overview.
+ */
+async function openParts(page: Page, locale: Locale, ...parts: (keyof typeof en.app.mediaKit.sections)[]) {
+  if ((page.viewportSize()?.width ?? 0) >= 1024) return;
+  const overview = page.locator("section:has(> div > #kit-overview)");
+  for (const part of parts) {
+    await overview.getByRole("button", { name: MESSAGES[locale].app.mediaKit.sections[part] }).click();
+    await expect(page.locator(`#kit-${part}`)).toBeFocused();
+  }
+}
 /** The kit as the screen shows it: the aside on wide screens, the preview button's dialog on smaller ones. */
 async function preview(page: Page, isMobile: boolean, locale: Locale = "en"): Promise<Locator> {
   const label = MESSAGES[locale].app.mediaKit.preview.label;
@@ -250,6 +262,7 @@ test.describe("the media kit's editor (ADR 0095)", () => {
     const k = m.app.mediaKit;
     await seed(page, { kit: TWO_ACCOUNTS });
     await page.goto("/en/app/media-kit");
+    await openParts(page, "en", "reach");
     // Old numbers: the status says so, the group's footer dates them.
     await expect(page.getByText(k.status.stale.replace("{date}", longDate(new Date("2026-01-15T12:00:00Z"))))).toBeVisible();
     await page.locator("#main").getByRole("button", { name: k.reach.update }).last().click();
@@ -295,6 +308,7 @@ test.describe("the media kit's editor (ADR 0095)", () => {
     const k = m.app.mediaKit;
     await seed(page, { kit: TWO_ACCOUNTS });
     await page.goto("/en/app/media-kit");
+    await openParts(page, "en", "reach");
     // One handle on two platforms: two ⋯ buttons, two names.
     await expect(accountMore(page, "Instagram")).toHaveCount(1);
     await expect(accountMore(page, "TikTok")).toHaveCount(1);
@@ -315,6 +329,7 @@ test.describe("the media kit's editor (ADR 0095)", () => {
     const k = m.app.mediaKit;
     await seed(page, { kit: { ...TWO_ACCOUNTS, email: "hello@mila-aurel.example" } });
     await page.goto("/en/app/media-kit");
+    await openParts(page, "en", "contact");
     const email = page.getByLabel(k.contact.email, { exact: true });
     await email.fill("mila@");
     await email.press("Tab");
@@ -335,6 +350,7 @@ test.describe("the media kit's editor (ADR 0095)", () => {
     await page.goto("/ar/app/media-kit");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(heading(page)).toHaveText(m.app.nav.mediaKit);
+    await openParts(page, "ar", "reach");
     await expect(accounts(page).first().locator("bdi[dir=ltr]").first()).toHaveText("@mila.aurel");
     const row = await accounts(page).first().evaluate((item) => {
       const glyph = item.querySelector("button span")?.getBoundingClientRect();
@@ -362,6 +378,7 @@ test.describe("the media kit's editor (ADR 0095)", () => {
       await page.goto("/en/app/media-kit");
       await expect(kitSwitch(page)).toHaveAttribute("aria-checked", "true");
       expect(await axe(page)).toEqual([]);
+      await openParts(page, "en", "reach");
       await accounts(page).first().locator("button[id^=kit-row-]").click();
       await expect(page.getByRole("dialog", { name: m.app.mediaKit.reach.editTitle })).toBeVisible();
       expect(await axe(page)).toEqual([]);
@@ -557,6 +574,7 @@ test.describe("the media kit's editor, part two (ADR 0095, P7)", () => {
     const k = m.app.mediaKit;
     await seed(page, { kit: { ...TWO_ACCOUNTS, audience: { asOf: "2026-11-20", countries: [{ code: "DE", share: 42 }] } } });
     await page.goto("/en/app/media-kit");
+    await openParts(page, "en", "audience");
     await page.getByRole("button", { name: new RegExp(`^${k.audience.countries}`) }).click();
     const sheet = page.getByRole("dialog", { name: k.audience.edit });
     const add = sheet.getByRole("button", { name: k.audience.addCountry });
@@ -661,6 +679,7 @@ test.describe("the media kit's editor, part two (ADR 0095, P7)", () => {
     });
     await page.goto("/ar/app/media-kit");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await openParts(page, "ar", "reach", "collabs", "offer", "audience");
     await expect(page.locator("#main [data-kit-item^=offer-]")).toContainText("1,200");
     await expect(page.getByRole("button", { name: new RegExp(`^${k.audience.countries}`) })).toBeVisible();
     expect(await axe(page)).toEqual([]);
@@ -702,6 +721,7 @@ test.describe("the media kit's editor, every part at once and at every width (AD
     await seed(page, { kit: FILLED });
     await page.goto("/en/app/media-kit");
     await expect(accounts(page)).toHaveCount(2);
+    await openParts(page, "en", "intro", "audience", "collabs", "offer", "contact", "reach");
     // The editor and its kit, every section drawn: the aside on laptops, the preview's dialog on phones.
     let kit = await preview(page, isMobile);
     await expect(kit.getByRole("heading", { name: en.mediaKit.sections.audience })).toBeVisible();
@@ -780,6 +800,7 @@ test.describe("the media kit's editor, design pass (ADR 0095)", () => {
     const k = m.app.mediaKit;
     await seed(page, { pageLocale: "de", email: false, kit: { ...TWO_ACCOUNTS, offers: [{ id: "o1", title: "Gesponsertes Video", detail: "Ein Video, 60 Sekunden", from: 1200 }] } });
     await page.goto("/de/app/media-kit");
+    await openParts(page, "de", "offer", "reach");
     // Before a tap, the switch's line says what it waits for.
     await expect(page.getByText("Aus. Zum Einschalten fehlt noch eine geschäftliche E-Mail.")).toBeVisible();
     // The handle and the service's title keep their room: the number and the price stand under the words, nothing is

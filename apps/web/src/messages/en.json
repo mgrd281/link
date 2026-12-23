@@ -4831,7 +4831,8 @@
         "stale": "Your numbers are from {date}. Time to update them.",
         "demoNote": "The demo has no public address. Open the media kit to see it as brands will.",
         "legalHint": "Brands expect a legal notice.",
-        "legalLink": "Complete your legal notice"
+        "legalLink": "Complete your legal notice",
+        "footerLinkOff": "The link appears once your media kit is on."
       },
       "needs": {
         "email": "Add a business e-mail",
@@ -5010,6 +5011,9 @@
         "year": "Enter a year from 1950 to 2100.",
         "amount": "Enter a whole amount, like 1200.",
         "countryTwice": "This country is already listed."
+      },
+      "overview": {
+        "title": "Overview"
       }
     },
     "feeds": {

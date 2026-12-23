@@ -45,6 +45,25 @@ function lead(id: string) {
   target.focus({ preventScroll: true });
 }
 
+/**
+ * What the kit's status says, as a badge: the switch's state, and whether brands can open the kit (`hidden`: not
+ * while the team hides it). Green where it does what the switch says (the demo too), amber while switched on but
+ * closed to brands, outlined while off; the words carry it, the colour only repeats them. Beside the status group's
+ * title, and as the overview's first value on phones (`data` marks the group's own).
+ */
+export function KitStateBadge({ hidden, ...data }: { hidden: boolean; [data: `data-${string}`]: string }) {
+  const t = useTranslations("app.mediaKit.status");
+  const { doc } = useSite();
+  const real = !accountStore.demo;
+  const live = kitLive(doc.profile, hidden);
+  const on = doc.profile.mediaKit?.on === true;
+  return (
+    <Badge {...data} tone={!on ? "outline" : live || !real ? "success" : "warning"} dot>
+      {t(!on ? "off" : real && live ? "public" : "on")}
+    </Badge>
+  );
+}
+
 /** Stores a change of the kit as one step of the page's history (one undo), only what differs from the defaults. */
 export function useKitChange(): { kit: MediaKit; change: (patch: Partial<MediaKit>) => void } {
   const { doc, dispatch } = useSite();
@@ -162,24 +181,16 @@ export function KitStatusGroup({ hidden, onUpdateNumbers }: { hidden: boolean; o
   };
 
   const missing = (words: (key: "email" | "reach") => string) => [...(ready.email ? [] : [words("email")]), ...(ready.reach ? [] : [words("reach")])];
-  const state = !on ? t("status.off") : real && live ? t("status.public") : t("status.on");
   // Off and not ready yet: the line says what the switch waits for, before a tap has to (after a tap, the alert
   // under it says so, with a button to each, and the line goes back to what "off" means).
   const waiting = ready.email ? "reach" : ready.reach ? "email" : "both";
   const hint = !on ? (isReady || needs ? t("status.switchHint") : t("status.switchHintNeeds", { missing: waiting })) : !real ? t("status.switchHintDemo") : live ? t("status.switchHintOn") : t("status.switchHintBlocked");
-  // The state as a badge beside the group's title: green where it does what the switch says (the demo too), amber
-  // while switched on but closed to brands, outlined while off. Words carry it; the colour only repeats them.
-  const tone = !on ? "outline" : live || !real ? "success" : "warning";
 
   return (
     <ListGroup
       title={t("sections.status")}
       titleId={NAV_ANCHORS.kitStatus}
-      trailing={
-        <Badge data-kit-state tone={tone} dot>
-          {state}
-        </Badge>
-      }
+      trailing={<KitStateBadge hidden={hidden} data-kit-state="" />}
       footer={!on && content && isReady ? t("status.ready") : undefined}
     >
       {hidden ? (
@@ -228,7 +239,10 @@ export function KitStatusGroup({ hidden, onUpdateNumbers }: { hidden: boolean; o
   );
 }
 
-/** "What brands look for": each part done or still open, in words and shape (never colour alone). No score. */
+/**
+ * "What brands look for": each part done or still open, in words and shape (never colour alone). No score. From `lg`:
+ * a phone's overview (`KitOverview`) says the same, part by part, at the top of the screen.
+ */
 function Checklist({ items }: { items: ReturnType<typeof kitChecklist> }) {
   const t = useTranslations("app.mediaKit");
   const parts = [
@@ -239,7 +253,7 @@ function Checklist({ items }: { items: ReturnType<typeof kitChecklist> }) {
     ["audience", items.audience],
   ] as const;
   return (
-    <li className="relative grid gap-2 px-4 py-3 before:absolute before:start-4 before:end-0 before:top-0 before:border-t before:border-line">
+    <li className="relative grid gap-2 px-4 py-3 max-lg:hidden before:absolute before:start-4 before:end-0 before:top-0 before:border-t before:border-line">
       <p className="text-small font-semibold text-fg-secondary">{t("checklist.title")}</p>
       {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it */}
       <ul role="list" data-kit-checklist className="flex flex-wrap gap-x-4 gap-y-2">
@@ -309,11 +323,12 @@ const focusFooterSwitch = () => requestAnimationFrame(() => document.getElementB
 
 /**
  * The way in from the page: the small footer link (on unless switched off; it shows only while brands can open the
- * kit) and, for real accounts, a button of its own at the end of the page, offered while the kit can be opened and
- * nothing on the page leads to it yet (a button switched off on the page is switched on again, never added twice).
- * While the kit cannot be opened, a button to it that visitors still see gets a note and "Hide the button": it would
- * lead to "not found". Each is one step of the page's history, with a toast to take it back. The page's words are in
- * the page's language, marked with it.
+ * kit, so while the kit is off its switch keeps the choice, says when the link appears and does nothing) and, for real
+ * accounts, a button of its own at the end of the page, offered while the kit can be opened and nothing on the page
+ * leads to it yet (a button switched off on the page is switched on again, never added twice). While the kit cannot
+ * be opened, a button to it that visitors still see gets a note and "Hide the button": it would lead to "not found".
+ * Each is one step of the page's history, with a toast to take it back. The page's words are in the page's language,
+ * marked with it.
  */
 export function KitOnPageGroup({ hidden }: { hidden: boolean }) {
   const t = useTranslations("app");
@@ -365,8 +380,9 @@ export function KitOnPageGroup({ hidden }: { hidden: boolean }) {
             id={KIT_FOOTER_SWITCH}
             icon={footerIcon}
             label={t("mediaKit.status.footerLink")}
-            description={t.rich("mediaKit.status.footerLinkHint", { label: words("footerLink"), page: lang })}
+            description={kit.on === true ? t.rich("mediaKit.status.footerLinkHint", { label: words("footerLink"), page: lang }) : t("mediaKit.status.footerLinkOff")}
             checked={kit.footerLink !== false}
+            busy={kit.on !== true}
             onChecked={(next) => change({ footerLink: next })}
           />
           {real && reachable && buttons.shown.length === 0 ? (
