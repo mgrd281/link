@@ -181,6 +181,8 @@ describe("DataList (A-11, A-19)", () => {
     expect([...new Set(html.match(/(?<![\w-])md:[\w():/-]+/g))]).toEqual(["md:max-xl:basis-1/6"]);
     expect(html).toContain("xl:grid-cols-subgrid");
     expect(html).toContain("max-xl:break-words xl:truncate");
+    // A name wider than the card breaks inside it: its box may shrink, and a grid would be as wide as the name.
+    expect(html).toMatch(/<div class="[^"]*min-w-0 grow basis-\[min-content\][^"]*"><span class="block min-w-0 xl:grid/);
     expect(renderToStaticMarkup(<DataList label="Kunden" items={items} />)).not.toContain("max-xl:");
   });
 

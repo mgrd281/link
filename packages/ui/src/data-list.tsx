@@ -139,6 +139,7 @@ const FROM = {
     whole: "md:col-span-full",
     row: "md:col-span-full md:grid md:grid-cols-subgrid md:gap-x-0 md:px-0",
     title: "md:min-w-0 md:ps-4 md:pe-3",
+    text: "md:grid",
     // The words of a title and a label: whole on a card, one line in a column.
     words: "max-md:text-pretty max-md:break-words md:truncate",
     // A value of a card: whole too, also one without a blank to break at.
@@ -155,6 +156,7 @@ const FROM = {
     whole: "xl:col-span-full",
     row: "xl:col-span-full xl:grid xl:grid-cols-subgrid xl:gap-x-0 xl:px-0",
     title: "xl:min-w-0 xl:ps-4 xl:pe-3",
+    text: "xl:grid",
     words: "max-xl:text-pretty max-xl:break-words xl:truncate",
     value: "max-xl:wrap-anywhere xl:truncate",
     trailing: "xl:order-last xl:ms-0 xl:pe-4",
@@ -195,12 +197,14 @@ function Row({ item, Link, content, from }: { item: DataListItem; Link: ElementT
         interactive && "transition-colors duration-micro hover:bg-hover",
       )}
     >
-      {/* On a phone the title keeps its longest word; a badge without room beside it takes the next line. */}
-      <div className={cn("flex min-w-min max-w-full flex-1 items-center gap-3", from.title, whole)}>
+      {/* On a phone the title keeps its longest word; a badge without room beside it takes the next line. Only a word wider
+          than the card itself breaks. */}
+      <div className={cn("flex min-w-0 grow basis-[min-content] items-center gap-3", from.title, whole)}>
         {item.leading ? <span className="shrink-0">{item.leading}</span> : null}
-        <span className={cn("grid min-w-0", wholeText)}>
-          <span className={from.words}>{title}</span>
-          {item.subtitle ? <span className={cn(from.words, "text-small text-fg-secondary")}>{item.subtitle}</span> : null}
+        {/* No grid on a card: its column would be as wide as a name of thirty letters, and the card would cut it. */}
+        <span className={cn("block min-w-0", from.text, wholeText)}>
+          <span className={cn("block", from.words)}>{title}</span>
+          {item.subtitle ? <span className={cn("block text-small text-fg-secondary", from.words)}>{item.subtitle}</span> : null}
         </span>
       </div>
       <div className={cn("relative layer-raised ms-auto flex items-center justify-end gap-2", from.trailing)}>
