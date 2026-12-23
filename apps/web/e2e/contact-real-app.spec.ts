@@ -51,6 +51,28 @@ for (const locale of ["de", "en", "ar"] as const) {
   });
 }
 
+// The form is about as tall as a phone's window, so the field above the button is just partly in view when it is sent.
+for (const locale of ["de", "en", "ar"] as const) {
+  test(`${locale}: the field that is not right stands below the header, with its label @real`, async ({ page }) => {
+    const words = MESSAGES[locale].contact;
+    for (const size of [{ width: 320, height: 780 }, { width: 390, height: 664 }, { width: 390, height: 780 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size);
+      await page.goto(`/${locale}${sitePath(locale, "/kontakt")}`);
+      const form = page.locator("[data-contact-form]");
+      test.skip((await form.count()) === 0, "This build sends no e-mails, so the page has no form.");
+      await page.waitForLoadState("networkidle");
+      await form.getByRole("button", { name: words.form.submit }).click();
+      const email = form.getByLabel(words.form.email);
+      await expect(email).toBeFocused();
+      const where = `${size.width} x ${size.height}`;
+      const header = await page.locator("header").first().evaluate((element) => element.getBoundingClientRect().bottom);
+      const label = await form.locator("label", { hasText: words.form.email }).evaluate((element) => element.getBoundingClientRect().top);
+      expect(label, `${where}: the label's top edge, below the header`).toBeGreaterThanOrEqual(header);
+      expect((await email.boundingBox())?.y ?? Infinity, `${where}: in the window`).toBeLessThan(size.height);
+    }
+  });
+}
+
 test("a second Enter while the message is on its way sends no second one @real", async ({ page }) => {
   await page.goto("/de/kontakt");
   const form = page.locator("[data-contact-form]");
