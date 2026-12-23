@@ -699,7 +699,17 @@ Measured on `work/d2` on 2026-12-23, after the review's fixes; demo build (no Su
   draft on sign-up (light, dark), the tabs of reports, referrals and a prepared page at normal size and at 200 %, a prepared
   page as it opens, an unknown example in dark. Changed: the draft's hairline, the tabs at 200 %, where the page opens, and
   the look of the unknown page.
-- **Not run here:** the full browser suite, the builds with bookings on, with real accounts and in the production shape, and
-  a comparison of the pictures of every screen of the adoption.
+- **The release's gates** (2026-12-23), on `db4f1e54`: the phase with the team's bookings of plan B8 joined, before the last
+  two changes of the tab strip.
+  - The demo suite whole, desktop and mobile: 3,420 passed, 5 failed. Four are the test of the tabs at 200 % named above;
+    the fifth, `nav-panel-app` in dark, measured the links' colours while they still changed (120 ms after the switch of the
+    scheme). The spec waits now: 16 of 16.
+  - `supabase.spec.ts` with real accounts: 14 passed. The stand-in database (`stub-app`, `admin-hosted-app`,
+    `admin-orders-phone-app`): 64 passed, and 10 with bookings on.
+  - Bookings on, on `b77706f1` before the review's fixes: 454 and 4 passed; the production shape 106 rows, 105 of them
+    failing when forced. Both were repeated after the fixes with the website phase on top: 150 and 4 passed, 110 rows,
+    109 forced.
+- **Not done:** a comparison of the pictures of every screen of the adoption; a real phone, Safari, Firefox, a screen
+  reader.
 - **Left as it was:** with letters at 200 % on a phone the team's header and phone bar still run together, and
   the reports page gets wider than the phone (its header and the cards' chips).
