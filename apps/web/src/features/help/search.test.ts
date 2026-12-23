@@ -2,6 +2,8 @@ import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 
 import { REMINDER_MAX, REMINDER_PRESETS } from "@/features/app/bookings/reminder-choice";
+import { spanText } from "@/features/app/bookings/span";
+import { holidaysBetween } from "@/features/bookings/holidays";
 import { BOOKING_LIMITS } from "@/features/bookings/limits";
 import { SITE_NUMBERS } from "@/features/marketing/pages/numbers";
 import { plainTags } from "@/features/marketing/pages/text";
@@ -169,10 +171,27 @@ describe("help articles", () => {
       // 5 to 480 minutes and 30, 90 or 365 days: `minutes_range` and `retention_days_known` in 20261220100000_bookings.sql.
       holds("buchungen-einrichten", 5, 480, requestHours);
       holds("buchungsdaten", 30, 90, 365, purgeClosedDays);
-      holds("erinnerungen", REMINDER_PRESETS[0] ?? 0, REMINDER_MAX / 1440, 24);
+      holds("erinnerungen", REMINDER_PRESETS[0] ?? 0, REMINDER_MAX / 1440);
     }
+    // The first reminder is a day before (reminder_minutes defaults to {1440}); the select calls it that, never 24 hours.
+    expect([spanText("de", 1440), spanText("en", 1440), spanText("ar", 1440)]).toEqual(["1 Tag", "1 day", "يوم"]);
+    for (const [locale, words] of [["de", "einen Tag vorher"], ["en", "one day before"], ["ar", "بيوم واحد"]] as const) expect(bodyOf(locale, "erinnerungen"), locale).toContain(words);
     // /funktionen says "drei", "three" and "ثلاثة".
     expect(maxCalendars).toBe(3);
+  });
+
+  it("promises in the booking articles only what the code does", () => {
+    const says = (slug: string, words: Record<Locale, string>) => {
+      for (const locale of ["de", "en", "ar"] as const) expect(bodyOf(locale, slug), `${locale}, ${slug}`).toContain(words[locale]);
+    };
+    // Without a state nothing is closed, not even on a nationwide holiday: the article asks for the state first.
+    expect(holidaysBetween(null, "2027-01-01", "2027-12-31")).toEqual([]);
+    expect(holidaysBetween("DE-HH", "2027-01-01", "2027-12-31").length).toBeGreaterThan(8);
+    says("buchungszeiten", { de: "wähle auch dein Bundesland: Dann ist an seinen Feiertagen geschlossen", en: "choose your German state too: you are then closed on its public holidays", ar: "فاختر ولايتك أيضًا: عندها يكون الحجز مغلقًا في عطلاتها الرسمية" });
+    // date-times.tsx offers the switch to the visitor's own zone for video and phone only.
+    says("zeitzonen", { de: "Bei Video und Telefon kann sie mit „In meiner Zeitzone anzeigen“", en: "For video and phone appointments they can switch", ar: "وفي مواعيد الفيديو والهاتف" });
+    // my_bookings_state's reasons: the health question has to be answered as well, not only the agreement accepted.
+    says("buchungen-einrichten", { de: "die Frage nach Gesundheitsleistungen beantwortet", en: "answered the question about health services", ar: "وأجبت عن سؤال الخدمات الصحية" });
   });
 
   it("lists the article about bookings and the own calendar only where bookings are live (ADR 0110 §13, plan B7)", () => {

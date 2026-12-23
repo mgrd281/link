@@ -8098,7 +8098,7 @@
           "points": [
             "Your hours, breaks, time off and German public holidays, in your time zone",
             "Confirmation by email with a calendar entry and a link to reschedule or cancel",
-            "Your page doesn’t offer busy times from up to three calendars of your own"
+            "Times that are busy in up to three calendars of your own aren’t offered on your page"
           ],
           "action": "See examples",
           "picture": "Moritz Albrecht’s example page on a phone, with a button to book"
@@ -8503,9 +8503,9 @@
         "summary": "A service, a place, your times and the legal part: then people can book on your page.",
         "body": [
           "Under “Bookings” in your dashboard you tap “Set up bookings” and go through four steps: service, place, times, legal. You can take over services that are already on your page. At the end you tap “Turn on bookings”.",
-          "A service has a length of 5 to 480 minutes, a place (studio, home visit, video call or phone call) and a price: a fixed price, a starting price, free or on request. People pay you directly, not through Linkyo. Your page never shows a video link; it comes by email with the confirmation.",
-          "People can book once your page is public, your legal notice is complete and you have accepted the data processing agreement. What is still missing is listed under “Bookings” › “Options”. Booking through Linkyo is not available for health services yet.",
-          "Under “Options” you also decide how short the notice may be, how far ahead people can book, how many bookings a day has at most, and whether new bookings are confirmed at once or come as a request first. You answer a request by the time shown with it, after 24 hours at the latest. Otherwise it expires."
+          "A service has a length of 5 to 480 minutes, a place (studio, home visit, video call or phone call) and a price: a fixed price, a starting price, free or on request. It can also have several lengths or places. People pay you directly, not through Linkyo. Your page never shows a video link: it comes by email with the confirmation, or you send it yourself.",
+          "People can book once your page is public, your legal notice is complete and you have accepted the data processing agreement and answered the question about health services. What is still missing is listed under “Bookings” › “Options”. Booking through Linkyo is not available for health services yet.",
+          "Under “Options” you also decide how short the notice may be, how far ahead people can book, how many bookings a day has at most, and whether new bookings are confirmed at once or come as a request first. Home visits always come as a request at first; you change that under “Services”, in the place. You answer a request by the time shown with it, after 24 hours at the latest. Otherwise it expires."
         ]
       },
       "buchungszeiten": {
@@ -8514,7 +8514,7 @@
         "body": [
           "Under “Bookings” › “Hours” you set when people can book you on each day of the week. A break is a gap between two time ranges.",
           "You can add other hours for single days; on such a day only they apply. Nobody can book during time off, whether it is whole days or a few hours.",
-          "If your time zone is set to Germany, you are closed on public holidays. Choose your state so its holidays count too; you can open single days. For other countries Linkyo doesn’t calculate holidays yet: add days off there as time off.",
+          "If your time zone is in Germany, choose your German state too: you are then closed on its public holidays, and you can open single days. Holidays that apply only in parts of your state stay open until you close them. For other countries Linkyo doesn’t calculate holidays yet: add your days off as time off.",
           "When you change your hours or add time off, existing bookings stay as they are. Cancel them one by one if you need to."
         ]
       },
@@ -8523,8 +8523,8 @@
         "summary": "Your hours are in your time zone. People booking see their own as well.",
         "body": [
           "Your booking hours are in the time zone shown under “Bookings” › “Hours”. You change it there too.",
-          "The booking page names this time zone. If someone is in another one, they also see the time in their own and can switch to it with “Show in my time zone”.",
-          "Linkyo takes daylight saving time into account. If you change your time zone, existing bookings keep their moment; only new times are offered differently."
+          "The booking page names this time zone. If it is a different time where the person is, they also see the time they chose in their own time zone. For video and phone appointments they can switch to it completely with “Show in my time zone”.",
+          "Linkyo takes daylight saving time into account. If you change your time zone, existing bookings stay at the same moment; only new times are offered differently."
         ]
       },
       "termin-buchen": {
@@ -8533,7 +8533,7 @@
         "body": [
           "To book, people choose a service, then a day and a time, and finally enter their name and email address. For a home visit they add the address. The page asks for a phone number and a note only if you turn that on under “Options”. The steps are available in German, English and Arabic.",
           "Then an email arrives with the booking number and a link to reschedule or cancel; for a confirmed booking it also carries a calendar entry. If bookings come to you as a request first, it says that you still have to answer.",
-          "When there are unusually many bookings, the page first asks for a code from an email before a time is booked. That way nobody can fill your times with made-up addresses.",
+          "If something looks unusual, for example many bookings in a short time, the page first asks for a code from an email before a time is booked. That makes it hard to block your times with made-up addresses.",
           "“Book an appointment” on your page leads to your free times. You can also share them directly: it is your page’s address with /termin at the end."
         ]
       },
@@ -8543,7 +8543,7 @@
         "body": [
           "Open the booking under “Bookings”. There you reschedule it, cancel it or answer a request. If the person gave an email address, they get an email about it.",
           "The person who booked opens the appointment with the link in the email and can reschedule or cancel it there. You decide until when and how often under “Options”: “Cancel until” and “Self-rescheduling”. After that, only you can change it.",
-          "If the link is lost, “Send the link again” at the very bottom of the booking page sends it once more. The booking number, which starts with LY-, and the code from the email work as well.",
+          "If the link is lost, “Send the link again” at the very bottom of the booking page sends it once more. It also works without the link: with the booking number, which starts with LY-, and the code from the email. The address for this is in the same email.",
           "Appointments made on the phone or in person you enter yourself with “Add booking”. If someone didn’t come, choose “Mark as no-show”; no message goes out about it."
         ]
       },
@@ -8551,7 +8551,7 @@
         "title": "Appointment reminders",
         "summary": "One or two emails before the appointment.",
         "body": [
-          "Under “Bookings” › “Options” you set when the person who booked gets an email reminder: from 30 minutes to 7 days before. A second reminder is possible. At first there is one, 24 hours before.",
+          "Under “Bookings” › “Options” you set when the person who booked gets an email reminder: from 30 minutes to 7 days before. A second reminder is possible. At first there is one, one day before.",
           "A new setting applies to bookings made or moved from then on. If you reschedule an appointment, the reminder moves with it; if you cancel it, the reminder is dropped.",
           "If the time for the reminder has already passed when someone books, none is sent."
         ]
@@ -8572,9 +8572,9 @@
         "summary": "Where the details are, when they are deleted and how to delete them sooner.",
         "body": [
           "The name, the email address and whatever else you ask for are with the booking in your dashboard, never on your page. Ask only for what you need, and please not about health.",
-          "Linkyo deletes these details after a period you choose under “Bookings” › “Options”: 30, 90 or 365 days after the appointment, 90 at first. The booking stays, without a name. For a cancelled appointment it happens 30 days after the cancellation at the latest.",
+          "Linkyo deletes these details after a period you choose under “Bookings” › “Options”: 30, 90 or 365 days after the appointment, 90 at first. The appointment stays in your list without a name. For cancelled appointments and declined requests the details are deleted after 30 days at the latest; after that the entry disappears too.",
           "Once the appointment is over or cancelled, you can also do it right away with “Delete details” on the booking. The person who booked can then delete their own details too, with the link in the email.",
-          "“Export as CSV” downloads your bookings as a file. If you delete your account, Linkyo cancels all upcoming appointments and writes to the people who booked them."
+          "In the “Overview” you also find “Export as CSV” behind the three dots (“More”): it downloads your bookings as a file. If you delete your account, Linkyo cancels all upcoming appointments and writes to everyone whose email address is with the booking."
         ]
       },
       "teilen": {
