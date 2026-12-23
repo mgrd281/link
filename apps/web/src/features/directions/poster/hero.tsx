@@ -850,6 +850,8 @@ export function PosterHero({
           "relative grid gap-3 px-creator-gutter",
           start ? "justify-items-start text-start @prose:px-0" : "justify-items-center",
           below ? "pt-6" : (treatment === "logo" && profile.logo) || short ? "-mt-6" : treatment === "monogram" ? "-mt-12" : "-mt-16",
+          // Where the picture is low (above), the name comes up to the end of a short fade: the button stays in view.
+          acts && short && "@prose:lg:landscape:-mt-10",
           // Its groups set their own spacing, and its links take the column's width in every language (a box
           // centred in the header would shrink to its words): from layout.prose without the gutter, as the sections
           // below drop it, so the opening links are as wide as every link under them.

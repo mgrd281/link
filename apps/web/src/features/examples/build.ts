@@ -15,6 +15,8 @@ export interface Persona {
   photo?: string;
   /** Where the photo should stay in view when it is cropped (0–1, 0–1). */
   focal?: [number, number];
+  /** "short": the hero photo fades only in its last band, so the chin of a face that fills the photo stays clear. */
+  fade?: "short";
   logo?: string;
   stats?: [string, string][];
   /** A moving picture (a looping clip in /media/motion); the photo should be its first frame. */
@@ -397,7 +399,7 @@ export function examplePage(slug: string, locale: Page["profile"]["locale"], per
       ...(persona.tagline ? { tagline: persona.tagline } : {}),
       ...(persona.location ? { location: persona.location } : {}),
       avatar: { ...h.image(persona.photo, persona.focal), alt: persona.name },
-      ...(persona.photo && !persona.portraitOnly ? { hero: { ...h.image(persona.photo, persona.focal), alt: persona.name } } : {}),
+      ...(persona.photo && !persona.portraitOnly ? { hero: { ...h.image(persona.photo, persona.focal), alt: persona.name, ...(persona.fade ? { fade: persona.fade } : {}) } } : {}),
       ...(persona.logo ? { logo: { ...h.image(persona.logo), alt: persona.name } } : {}),
       ...(persona.motion ? { motion: { src: `sample:motion-${persona.motion}` } } : {}),
       ...(persona.stats ? { stats: persona.stats.map(([value, label]) => ({ value, label })) } : {}),

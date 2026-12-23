@@ -52,6 +52,8 @@ export interface Star {
    * (poster/hero.tsx). Without one a face in the top third is kept.
    */
   focal?: [number, number] | undefined;
+  /** "short": the photo fades only in its last band, so the chin of a face that fills the photo stays clear. */
+  fade?: "short" | undefined;
   credit?: string | undefined;
   theme: CreatorThemeConfig;
 }
@@ -174,7 +176,7 @@ export function starPage(star: Star, locale: StarLocale): Page {
       bio: clip(star.bio[locale], 160),
       ...(star.location ? { location: clip(star.location[locale], 60) } : {}),
       avatar: image,
-      hero: image,
+      hero: { ...image, ...(star.fade ? { fade: star.fade } : {}) },
       ...(star.stats.length ? { stats: star.stats.slice(0, 3).map((stat) => ({ value: clip(stat.value, 12), label: clip(stat.label[locale], 24) })) } : {}),
       verified: false,
       locale,
