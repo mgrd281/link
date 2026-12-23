@@ -3164,6 +3164,10 @@ export type Database = {
         };
         Returns: string;
       };
+      booking_notify_cancelled: {
+        Args: { ended: Database["public"]["Tables"]["bookings"]["Row"][]; moment: string; reason: string };
+        Returns: undefined;
+      };
       booking_notify_email_confirm: { Args: { code: string }; Returns: Json };
       booking_notify_email_start: {
         Args: { account: string; email: string; global_hmac: string };

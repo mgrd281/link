@@ -10,7 +10,7 @@
 --   admin_booking_contact(ref, reason), admin_booking_cancel(ref, reason), admin_booking_find(email) and
 --   admin_bookings_cancel_future(customer);
 -- - internal: booking_mask_name(text), booking_mask_email(text), booking_team_limit(text, integer), booking_stopped(uuid),
---   booking_mail_fits(text, text);
+--   booking_mail_fits(text, text), booking_notify_cancelled(bookings[], timestamptz, text);
 -- - the index bookings_visitor_address, for admin_booking_find.
 --
 -- Changed, each copied whole from 20261204100000_manual_publishing.sql with only what its last comment paragraph says:
@@ -20,7 +20,9 @@
 -- Changed as well:
 -- - booking_profile_deleted(), copied whole from 20261220100000_bookings.sql: a cancellation already waiting for its
 --   visitor is sent instead of superseded when the account goes. The team cancels everything and deletes the account in
---   one go; until now its visitors would have heard nothing;
+--   one go; until now its visitors would have heard nothing. Its rows are written in one statement: deleting an account
+--   with 500 future bookings took 0.6 to 1.5 seconds, now 0.15 to 0.3;
+-- - booking_cancel_all_future(uuid, text), copied whole from 20261220120000_booking_review.sql: its e-mails too;
 -- - admin_activity(integer), copied whole from 20261119100200_team.sql, and the policy "team reads the activity log" of the
 --   same file: entries whose action starts with 'booking.' only for members with bookings.view (an editor has
 --   activity.view, and none of the booking screens).
@@ -42,8 +44,9 @@
 --   drop index public.bookings_visitor_address;
 --   delete from public.role_permissions where permission in ('bookings.view', 'bookings.manage');
 --   run the definitions of admin_moderation_target and admin_moderate from 20261204100000_manual_publishing.sql again;
---   run the definition of booking_profile_deleted from 20261220100000_bookings.sql and of admin_activity from
---     20261119100200_team.sql again (both with "create or replace");
+--   run the definition of booking_profile_deleted from 20261220100000_bookings.sql, of booking_cancel_all_future from
+--     20261220120000_booking_review.sql and of admin_activity from 20261119100200_team.sql again (all three with "create or
+--     replace"), and then: drop function public.booking_notify_cancelled(public.bookings[], timestamptz, text);
 --   alter policy "team reads the activity log" on public.audit_log using (public.has_permission('activity.view'));
 
 -- ── What this migration builds on ───────────────────────────────────────────────────────────
@@ -603,7 +606,38 @@ begin
 end;
 $$;
 
--- ── The account goes: a cancellation that waits still goes out ──────────────────────────────
+-- ── Many bookings end at once: their visitors' e-mails in one statement ─────────────────────
+/**
+ * One cancellation, unclaimed, for each of these bookings of one account whose visitor had a first e-mail: the rows
+ * booking_notify(b, 'cancelled', 'visitor', moment, null, 0, reason) would write one by one, with the same conflict rule.
+ * The bookings come as they are after the cancellation (status, sequence + 1).
+ *
+ * booking_snapshot() reads the account's settings, both page copies, the legal notice and the address for the part
+ * 'owner', which is the same in every row: 500 bookings took it 0.5 to 1 second. Here it reads them once; each booking's
+ * own part still comes from booking_snapshot(), asked without the account, so nothing of a snapshot is written twice.
+ */
+create function public.booking_notify_cancelled(ended public.bookings[], moment timestamptz, reason text) returns void
+language plpgsql set search_path = '' as $$
+declare
+  shared jsonb;
+begin
+  if cardinality(ended) = 0 then
+    return;
+  end if;
+  shared := jsonb_build_object('owner', public.booking_snapshot(ended[1], 'cancelled', 'visitor') -> 'owner', 'reason', reason);
+  insert into public.booking_notifications as n (booking_id, profile_id, kind, recipient, sequence, nth, due_at, expires_at,
+      snapshot, created_at)
+    select b.id, b.profile_id, 'cancelled', 'visitor', b.sequence, 0, moment, b.ends_at,
+      public.booking_snapshot(jsonb_populate_record(b, '{"profile_id": null}'), 'cancelled', 'visitor') || shared, moment
+    from unnest(ended) b
+    where b.visitor_email is not null and public.booking_mailed(b.id)
+  on conflict on constraint booking_notifications_once do update set
+    state = 'queued', attempts = 0, last_error = null, permanent = false, delivery = null, provider_id = null,
+    sent_at = null, finished_at = null, due_at = excluded.due_at, expires_at = excluded.expires_at,
+    claim = excluded.claim, claimed_until = excluded.claimed_until, snapshot = excluded.snapshot;
+end;
+$$;
+
 /**
  * Before a profile goes (every path: delete_my_account, a team deletion, auth.users' cascade): its queued rows are
  * superseded, and every future request or confirmed booking whose visitor had a first e-mail gets one cancellation,
@@ -612,14 +646,13 @@ $$;
  * the job; auth.users may already be gone in a cascade, so the snapshot reads it with a left join.
  *
  * As in 20261220100000_bookings.sql, and a visitor's cancellation that is already waiting (the team cancelled the bookings
- * a moment before, or the creator one of them) stays in the queue. Its booking is over, so the loop below would not write
- * it again. The reason becomes 'account_deleted': its e-mail then offers no link to a booking that is gone
- * (features/bookings/server/outbox.ts, renderRow).
+ * a moment before, or the creator one of them) stays in the queue. Its booking is over, so nothing below would write it
+ * again. The reason becomes 'account_deleted': its e-mail then offers no link to a booking that is gone
+ * (features/bookings/server/outbox.ts, renderRow). The new rows are written in one statement (booking_notify_cancelled).
  */
 create or replace function public.booking_profile_deleted() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
-  b public.bookings;
   moment timestamptz := public.booking_clock();
 begin
   update public.booking_notifications n set snapshot = n.snapshot || '{"reason": "account_deleted"}'::jsonb
@@ -627,20 +660,64 @@ begin
   update public.booking_notifications n set state = 'superseded', last_error = 'account_deleted', snapshot = '{}'::jsonb,
       finished_at = moment
     where n.profile_id = old.id and n.state = 'queued' and not (n.recipient = 'visitor' and n.kind = 'cancelled');
+  perform public.booking_notify_cancelled(array(
+      select jsonb_populate_record(x, jsonb_build_object('status', 'cancelled_owner', 'sequence', x.sequence + 1, 'cancelled_at', moment))
+      from public.bookings x
+      where x.profile_id = old.id and x.status in ('requested', 'confirmed') and x.starts_at > moment
+      order by x.starts_at), moment, 'account_deleted');
+  return old;
+end;
+$$;
+
+/**
+ * Cancels every future live booking of an account (a team decision, ADR §15): holds end, requests and confirmed
+ * bookings become cancelled_owner with sequence + 1, each mailed visitor gets a cancellation (unclaimed, for the job).
+ * `reason` is a code ('moderation', …), never free text. Answers how many changed.
+ *
+ * As in 20261220120000_booking_review.sql, and the e-mails are written together after the loop (booking_notify_cancelled).
+ */
+create or replace function public.booking_cancel_all_future(account uuid, reason text) returns integer
+language plpgsql security definer set search_path = '' set lock_timeout = '3s' as $$
+declare
+  b public.bookings;
+  moment timestamptz;
+  ended public.bookings[] := array[]::public.bookings[];
+  changed integer := 0;
+begin
+  if coalesce(reason, '') !~ '^[a-z_]{1,40}$' then
+    raise exception 'linkyo:invalid' using errcode = 'P0001', detail = 'reason';
+  end if;
+  -- The profile in key share before the settings, as booking_settings_lock takes them (the order of an account's
+  -- deletion: its profile row, then the cascade to booking_settings), so the two never wait on each other in a circle.
+  perform 1 from public.profiles p where p.id = account for key share;
+  if not found then
+    return 0;
+  end if;
+  perform 1 from public.booking_settings x where x.profile_id = account for update;
+  moment := public.booking_clock();
   for b in
     select * from public.bookings x
-    where x.profile_id = old.id and x.status in ('requested', 'confirmed') and x.starts_at > moment
-      and x.visitor_email is not null
+    where x.profile_id = account and x.status in ('pending_code', 'requested', 'confirmed') and x.starts_at > moment
     order by x.starts_at
+    for update
   loop
-    if public.booking_mailed(b.id) then
-      b.sequence := b.sequence + 1;
-      b.status := 'cancelled_owner';
-      b.cancelled_at := moment;
-      perform public.booking_notify(b, 'cancelled', 'visitor', moment, null, 0, jsonb_build_object('reason', 'account_deleted'));
+    update public.booking_notifications n set state = 'superseded', last_error = 'cancelled', snapshot = '{}'::jsonb, finished_at = moment
+      where n.booking_id = b.id and n.state = 'queued';
+    if b.status = 'pending_code' then
+      update public.bookings x set status = 'expired', hold_code_hash = null, updated_at = moment where x.id = b.id;
+      insert into public.booking_events (booking_id, profile_id, at, actor, action) values (b.id, account, moment, 'team', 'expired');
+    else
+      update public.bookings x set status = 'cancelled_owner', sequence = x.sequence + 1, cancelled_at = moment,
+          expires_at = null, updated_at = moment
+        where x.id = b.id returning * into b;
+      insert into public.booking_events (booking_id, profile_id, at, actor, action, old_starts_at)
+        values (b.id, account, moment, 'team', 'cancelled', b.starts_at);
+      ended := ended || b;
     end if;
+    changed := changed + 1;
   end loop;
-  return old;
+  perform public.booking_notify_cancelled(ended, moment, reason);
+  return changed;
 end;
 $$;
 
@@ -904,7 +981,7 @@ grant execute on function public.admin_moderate(uuid, text, text, text, text, uu
 
 -- ── Grants ──────────────────────────────────────────────────────────────────────────────────
 revoke execute on function public.booking_mask_name(text), public.booking_mask_email(text), public.booking_team_limit(text, integer),
-  public.booking_stopped(uuid), public.booking_mail_fits(text, text)
+  public.booking_stopped(uuid), public.booking_mail_fits(text, text), public.booking_notify_cancelled(public.bookings[], timestamptz, text)
   from public, anon, authenticated, service_role;
 revoke execute on function public.admin_bookings_summary(integer), public.admin_bookings_account(uuid), public.admin_booking(text),
   public.admin_booking_contact(text, text), public.admin_booking_resend(text, uuid), public.admin_booking_cancel(text, text),

@@ -153,7 +153,8 @@ select ok(p.prosecdef and 'search_path=""' = any (p.proconfig) and p.provolatile
   from fns join pg_proc p on p.oid = ('public.' || f)::regprocedure;
 select ok(not has_function_privilege(r, 'public.' || f, 'execute'), '1 ' || r || ' may not call ' || f)
   from unnest(array['anon', 'authenticated', 'service_role']) r
-  cross join unnest(array['booking_mask_name(text)', 'booking_mask_email(text)', 'booking_team_limit(text,integer)', 'booking_stopped(uuid)', 'booking_mail_fits(text,text)']) f;
+  cross join unnest(array['booking_mask_name(text)', 'booking_mask_email(text)', 'booking_team_limit(text,integer)', 'booking_stopped(uuid)', 'booking_mail_fits(text,text)',
+    'booking_notify_cancelled(bookings[],timestamptz,text)']) f;
 select is(array[public.booking_mask_name('  Jonas Weber'), public.booking_mask_name('ليلى'), public.booking_mask_name(' '), public.booking_mask_name(null),
     public.booking_mask_email('jonas@gmail.com'), public.booking_mask_email('@x'), public.booking_mask_email(null)],
   array['J•••', 'ل•••', null, null, 'j•••@g•••', null, null], '1 the mask keeps one letter, and nothing of nothing');
@@ -481,6 +482,10 @@ select is(array[pg_temp.status_of('LY-ANNA02'), pg_temp.status_of('LY-NEW008'), 
 select is((select jsonb_agg(jsonb_build_array(n.kind, n.recipient, n.snapshot ->> 'reason', n.claim) order by n.due_at, n.id) from public.booking_notifications n
     where n.booking_id in (pg_temp.at('LY-ANNA02'), pg_temp.at('LY-NEW008'), pg_temp.at('LY-NEW009')) and n.state = 'queued'),
   '[["cancelled", "visitor", "moderation", null], ["cancelled", "visitor", "moderation", null]]'::jsonb, '12 one e-mail per visitor, unclaimed: for the job');
+select is((select array_agg(b.reference || ' ' || (n.snapshot::text = (public.booking_snapshot(b, 'cancelled', 'visitor') || '{"reason": "moderation"}')::text) order by b.reference)
+    from public.booking_notifications n join public.bookings b on b.id = n.booking_id where b.profile_id = pg_temp.who('mira') and n.state = 'queued'
+      and n.kind = 'cancelled' and n.snapshot ->> 'reason' = 'moderation'), array['LY-ANNA02 true', 'LY-NEW008 true'],
+  '12 written together, each snapshot is byte for byte what booking_snapshot() makes of its booking');
 select is((select jsonb_agg(jsonb_build_array(l.action, l.target, l.target_id, l.details)) from public.audit_log l),
   jsonb_build_array(jsonb_build_array('booking.cancel_future', 'tt-mira', pg_temp.who('mira'), '{"count": 2}'::jsonb)), '12 one entry with the count');
 select is(public.admin_bookings_cancel_future(pg_temp.who('mira')) -> 'cancelled', '0'::jsonb, '12 a second time there is nothing');
@@ -526,8 +531,94 @@ select is((select jsonb_agg(jsonb_build_array(n.snapshot #>> '{booking,reference
 select is((select count(*)::int from public.booking_notifications n where n.profile_id = pg_temp.who('mira') and n.state = 'queued' and n.kind <> 'cancelled'), 0,
   '14 every other e-mail of the account is superseded');
 
+-- The e-mails are written in one statement, the account's part read once. What each row must be is what the loop of
+-- 20261220100000_bookings.sql made: booking_notify()'s values with booking_snapshot() of that booking. This trigger fires
+-- before the real one (triggers of one event go by name) and keeps them, at the moment of the deletion itself: in the
+-- cascade from auth.users the account's address is already gone.
+create temporary table expected (path text, booking uuid, notification jsonb);
+grant all on expected to public;
+create function pg_temp.expect_cancellations() returns trigger language plpgsql as $$
+declare
+  b public.bookings;
+  moment timestamptz := public.booking_clock();
+begin
+  for b in select * from public.bookings x where x.profile_id = old.id and x.status in ('requested', 'confirmed') and x.starts_at > moment
+      and x.visitor_email is not null order by x.starts_at loop
+    if public.booking_mailed(b.id) then
+      b.sequence := b.sequence + 1;
+      b.status := 'cancelled_owner';
+      b.cancelled_at := moment;
+      insert into expected values (current_setting('test.path'), b.id, jsonb_build_object('profile_id', b.profile_id, 'kind', 'cancelled', 'recipient', 'visitor',
+        'sequence', b.sequence, 'nth', 0, 'due_at', moment, 'expires_at', b.ends_at, 'state', 'queued', 'delivery', null, 'attempts', 0, 'claim', null,
+        'claimed_until', null, 'snapshot', public.booking_snapshot(b, 'cancelled', 'visitor') || '{"reason": "account_deleted"}', 'created_at', moment));
+    end if;
+  end loop;
+  return old;
+end;
+$$;
+create trigger aa_expected before delete on public.profiles for each row execute function pg_temp.expect_cancellations();
+-- Nova: a published copy with another name, a complete legal notice, her own proven address, discreet e-mails; a request
+-- and a confirmed booking with every detail, one of her own entries whose visitor never had an e-mail, and one that is over.
+update public.moderation_decisions set lifted_at = now() where profile_id = pg_temp.who('nova') and lifted_at is null;
+update public.booking_settings set enabled = true, approval = 'auto', notify_email = 'praxis@nova.example', notify_email_verified_at = now(), reply_to_visible = true,
+  discreet_emails = true, policy = 'Bitte pünktlich', payment_note = 'Bar vor Ort' where profile_id = pg_temp.who('nova');
+insert into public.site_releases (profile_id, page, theme) select s.profile_id, jsonb_set(s.page, '{profile,displayName}', '"Nova im Netz"'), s.theme from public.sites s
+  where s.profile_id = pg_temp.who('nova');
+select pg_temp.book('nova', 'LY-ACC012', '2027-03-10 10:00', 'Uwe Ü. "Ohm"', 'uwe@example.net', '{"phone": "+49 170 5550002", "note": "Zeile 1\nZeile 2", "locale": "ar"}');
+update public.bookings set place_kind = 'visit', visitor_address = 'Hof 4, 10999 Berlin', price_mode = 'fixed', price_cents = 4900 where id = pg_temp.at('LY-ACC012');
+select pg_temp.book('nova', 'LY-ACC013', '2027-03-11 10:00', 'Vera Volt', 'vera@example.net', '{"locale": "en"}');
+update public.bookings set status = 'requested', confirmed_at = null, sequence = 3, expires_at = public.booking_clock() + interval '1 day' where id = pg_temp.at('LY-ACC013');
+insert into public.bookings (reference, profile_id, service_title, minutes, price_mode, currency, place_kind, place_label, starts_at, ends_at,
+    status, source, visitor_name, visitor_email, idempotency_key, request_hash)
+  select 'LY-ACC014', pg_temp.who('nova'), 'Direkt', 60, 'free', 'EUR', 'studio', 'Studio', pg_temp.berlin('2027-03-12 10:00'), pg_temp.berlin('2027-03-12 11:00'),
+    'confirmed', 'owner', 'Willi West', 'willi@example.net', gen_random_uuid(), repeat('0', 64);
+/** What the account's deletion had to write, and every row it wrote; the deletion itself is taken back. */
+create function pg_temp.deleted(path text, statement text) returns table (expected_rows jsonb, written_rows jsonb) language plpgsql as $$
+declare
+  before uuid[] := array(select n.id from public.booking_notifications n);
+begin
+  perform set_config('test.path', path, true);
+  begin
+    execute statement;
+    expected_rows := (select jsonb_agg(e.notification order by e.booking) from expected e where e.path = deleted.path);
+    written_rows := (select jsonb_agg(to_jsonb(n) - array['id', 'booking_id', 'dedupe_key', 'provider_id', 'last_error', 'permanent', 'sent_at', 'finished_at', 'attempted_at',
+          'unsettled_at', 'settle_looks', 'previous_provider_ids', 'sent_subject'] order by n.snapshot #>> '{booking,id}')
+      from public.booking_notifications n where n.id <> all (before));
+    raise exception 'back' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  return next;
+end;
+$$;
+create temporary table deletions as select v.path, d.* from (values ('profile', 'delete from public.profiles where id = pg_temp.who(''nova'')'),
+  ('cascade', 'delete from auth.users where id = pg_temp.who(''nova'')')) v(path, statement) cross join lateral pg_temp.deleted(v.path, v.statement) d;
+select is(array_agg(jsonb_array_length(d.expected_rows) order by d.path), array[2, 2], '14 two of her visitors have to hear of it, on either path') from deletions d;
+select is(d.written_rows, d.expected_rows, '14 written in one statement, every row is what one booking at a time made, by the ' || d.path) from deletions d;
+select ok(d.written_rows::text = d.expected_rows::text, '14 byte for byte: ' || d.path) from deletions d;
+select is(d.written_rows #> '{0,snapshot,owner}', '{"username": "tt-nova", "displayName": "Nova im Netz", "email": "praxis@nova.example", "locale": "de",
+    "timeZone": "Europe/Berlin", "discreet": true, "replyTo": "praxis@nova.example", "policy": "Bitte pünktlich", "paymentNote": "Bar vor Ort", "cancelUntilMinutes": 1440,
+    "legal": {"name": "Nova Muster", "address": "Musterstraße 1, 10115 Berlin", "email": "nova@tt.example"}}'::jsonb, '14 with the account''s part whole: ' || d.path) from deletions d;
+-- Without a proven address of her own the snapshot falls back to the account's, which the cascade has already deleted.
+update public.booking_settings set notify_email_verified_at = null where profile_id = pg_temp.who('nova');
+delete from expected;
+select is(array[d.written_rows #>> '{0,snapshot,owner,email}', d.written_rows::text], array[case v.path when 'profile' then 'nova@tt.example' end, d.expected_rows::text],
+    '14 the account''s address while it is there: ' || v.path)
+  from (values ('profile', 'delete from public.profiles where id = pg_temp.who(''nova'')'), ('cascade', 'delete from auth.users where id = pg_temp.who(''nova'')')) v(path, statement)
+  cross join lateral pg_temp.deleted(v.path, v.statement) d;
+drop trigger aa_expected on public.profiles;
+-- The conflict rule of booking_notify(): a row with the same key is written anew, never twice.
+select public.booking_notify_cancelled(array(select b from public.bookings b where b.profile_id = pg_temp.who('nova')), public.booking_clock(), 'moderation');
+create temporary table first_time as select n.id, n.snapshot from public.booking_notifications n where n.booking_id = pg_temp.at('LY-ACC012') and n.kind = 'cancelled';
+update public.booking_notifications n set state = 'sent', delivery = 'delivered', attempts = 2, provider_id = 'p', sent_at = now(), finished_at = now(), snapshot = '{}'
+  where n.id = (select f.id from first_time f);
+select public.booking_notify_cancelled(array(select b from public.bookings b where b.profile_id = pg_temp.who('nova')), public.booking_clock(), 'moderation');
+select is((select jsonb_agg(jsonb_build_array(n.id, n.state, n.delivery, n.attempts, n.provider_id, n.sent_at, n.finished_at, n.claim, n.snapshot)) from public.booking_notifications n
+    where n.booking_id = pg_temp.at('LY-ACC012') and n.kind = 'cancelled'),
+  (select jsonb_build_array(jsonb_build_array(f.id, 'queued', null, 0, null, null, null, null, f.snapshot)) from first_time f), '14 written twice, it is one row, queued again');
+select lives_ok($$ select public.booking_notify_cancelled('{}', now(), 'moderation') $$, '14 and for no booking nothing is written');
+
 -- ── 15 The activity log, read by every role ─────────────────────────────────────────────────
-select is_empty($$ select 1 from public.audit_log l where l.target || l.details::text ~* 'gmail|weber|5550001|hinter|lea|mia|mond|lang|nia|nord|ole|ost@' $$, '15 no visitor is in the log');
+select is_empty($$ select 1 from public.audit_log l where l.target || l.details::text ~* 'gmail|weber|555000|hinter|lea|mia|mond|lang|nia|nord|ole|ost@|uwe|vera' $$, '15 no visitor is in the log');
 select is((select l.action from public.audit_log l order by l.at desc, l.id desc limit 1), 'booking.cancel', '15 its newest entry is one of the bookings''');
 select pg_temp.act('edi');
 set local role authenticated;
