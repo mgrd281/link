@@ -92,6 +92,8 @@ export const CATALOG_B: Record<string, Page> = {
       bio: "مكياج العرائس والمناسبات في برلين. أشارك أسراري على إنستغرام كل يوم.",
       location: "برلين",
       photo: "ex4-motion-lina",
+      // The middle, said aloud: the clip over it always keeps the middle, so the two are cut alike on every screen.
+      focal: [0.5, 0.5],
       motion: "lina",
       stats: [
         ["640 ألف", "متابعة"],
@@ -373,7 +375,7 @@ export const CATALOG_B: Record<string, Page> = {
       bio: "Ehrliche Preise, schnelle Termine, alle Marken.",
       location: "Dortmund",
       photo: "ex-mechanic",
-      focal: [0.5, 0.4],
+      focal: [0.5, 0.65],
     },
     (h) => [
       h.link("Werkstatt-Termin buchen", "termin", { highlight: true }),

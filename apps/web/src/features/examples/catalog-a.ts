@@ -243,7 +243,7 @@ export const CATALOG_A: Record<string, Page> = {
       bio: "Your voice at City Hall. Parks, safer streets and a fair deal for local businesses.",
       location: "Riverside",
       photo: "ex-councillor",
-      focal: [0.5, 0.3],
+      focal: [0.5, 0.4],
     },
     (h) => [
       h.link("Report an issue in the ward", "report", { highlight: true }),
