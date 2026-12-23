@@ -178,6 +178,14 @@ describe("the head (round 6): type first, on ink", () => {
     expect(headOf(bare)).toContain("pb-10");
   });
 
+  it("shows the owner's status beside a dot without a colour of its own: whatever they wrote, it is not a green light", () => {
+    const page = render(jonas);
+    const pills = [...page.matchAll(/<p class="[^"]*bg-hover-inverse[^"]*"[^>]*>(.*?)<\/p>/g)].map((match) => match[1] ?? "");
+    expect(pills.length).toBeGreaterThan(0);
+    for (const pill of pills) expect(pill).toMatch(/^<span aria-hidden="true" class="size-dot shrink-0 rounded-full bg-white opacity-secondary"><\/span>/);
+    expect(page).not.toContain("bg-success");
+  });
+
   it("keeps the name's space under a live pill when there is no status", () => {
     const live: Block = { ...base, id: "live", type: "live", platform: "twitch", channel: "example", isLive: true, title: "Q&A", url: "https://www.twitch.tv/example" };
     const noStatus: Page = {
