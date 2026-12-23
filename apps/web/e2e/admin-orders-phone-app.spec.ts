@@ -164,6 +164,7 @@ async function database(page: Page, who: Member) {
     admin_me: () => ({ role: "owner", email: who.email, permissions: OWNER }),
     admin_team: () => [{ id: who.id, email: who.email, name: "Mara Team", role: "owner", addedAt: "2026-11-01T00:00:00Z" }],
     admin_activity: () => [],
+    admin_activity_page: () => ({ rows: [], next: null }),
     admin_customers: () => [],
     admin_blocked_ips: () => [],
     admin_referral_queue: () => ({ verifications: [], held: [], rewards: [] }),
