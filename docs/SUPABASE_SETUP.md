@@ -183,7 +183,8 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     page says whether the studio is open right now. New, for the database alone: `booking_opening_days()`, the real
     opening times of the next days, with holidays, days off, hours off and special days. Replaced whole, with the same
     name and rights: `booking_hours_for()`, which adds the next 14 days for an account that said its booking hours are
-    its opening hours and that has a studio; every other answer is the one it was) — local only. Needs 20. The website
+    its opening hours, has a studio and shows a booking block with its hours on the page (nobody else's days off are
+    handed out); every other answer is the one it was) — local only. Needs 20. The website
     works without it: the booking block then lists the week as before and has no such line. Rollback: the block in the
     file's header (two statements, no web release).
 
