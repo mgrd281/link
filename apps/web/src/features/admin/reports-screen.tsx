@@ -2,6 +2,7 @@
 
 import {
   Badge,
+  type BadgeProps,
   Button,
   Card,
   cn,
@@ -51,10 +52,16 @@ import { oneOf, useUrlState } from "./url-state";
 
 /** `/admin/reports?tab=decided`. */
 const FIELDS = { tab: oneOf(["open", "decided"], "open") };
-/** A chip with a whole phrase in it ("Persönliche Daten oder Privatsphäre"): on a small screen or in large text it wraps. */
-const PHRASE = "h-auto min-h-5 min-w-0 max-w-full rounded-md py-0.5 text-start whitespace-normal";
 
 const DECISION_ICONS: Record<Decision, typeof icons.reports> = { hide_block: icons.hide, unpublish: icons.page, suspend: personOffIcon, dismiss: icons.success };
+
+/** A report's chips hold whole phrases ("Persönliche Daten oder Privatsphäre"): on a phone with large text they wrap. */
+function Chip({ size = "md", className, ...props }: BadgeProps) {
+  return <Badge size={size} className={cn("h-auto min-w-0 max-w-full rounded-md py-0.5 text-start whitespace-normal", size === "sm" ? "min-h-5" : "min-h-6", className)} {...props} />;
+}
+
+/** And its buttons: the glyph stands above the word before that word leaves the card. */
+const ROOMY = "h-auto min-h-control-md max-w-full flex-wrap py-1 whitespace-normal hyphens-auto wrap-anywhere";
 
 /** A calm, honest "nothing here" box, as elsewhere in the console. */
 function Empty({ text }: { text: string }) {
@@ -274,26 +281,26 @@ function ReportCard({ report, now, onDecide, onLift }: { report: Report; now: nu
   return (
     <Card as="article" size="sm" aria-labelledby={headingId} data-report={report.id} className="grid min-w-0 grid-cols-1 gap-4 lg:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="grid min-w-0 gap-1">
+        <div className="grid min-w-0 grid-cols-1 gap-1">
           <h2 id={headingId} className="text-title min-w-0 break-all">
             <bdi dir="ltr">{pageAddress(report.page)}</bdi>
           </h2>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-fg-secondary">
-            <Badge size="sm" tone="outline" className={PHRASE}>
+            <Chip size="sm" tone="outline">
               {t(`categories.${report.category}`)}
-            </Badge>
+            </Chip>
             {bookingsEnabled && isBookingReport(report.url) ? (
-              <Badge size="sm" tone="outline">
+              <Chip size="sm" tone="outline">
                 {t("bookings")}
-              </Badge>
+              </Chip>
             ) : null}
             <span>{t.rich("received", { when: now === null ? dateTime(report.receivedAt, locale) : timeAgo(report.receivedAt, now, locale), bdi })}</span>
           </p>
         </div>
         {late ? (
-          <Badge tone="danger" dot>
+          <Chip tone="danger" dot>
             {t("overdueBadge")}
-          </Badge>
+          </Chip>
         ) : null}
       </div>
 
@@ -309,31 +316,31 @@ function ReportCard({ report, now, onDecide, onLift }: { report: Report; now: nu
       ) : null}
 
       <div className="flex flex-wrap gap-2">
-        {report.account === null ? <Badge tone="neutral">{t("noAccount")}</Badge> : null}
-        {report.account?.status === "suspended" ? <Badge tone="danger">{t("suspended")}</Badge> : null}
-        {report.account?.offline ? <Badge tone="warning">{t("offline")}</Badge> : null}
+        {report.account === null ? <Chip tone="neutral">{t("noAccount")}</Chip> : null}
+        {report.account?.status === "suspended" ? <Chip tone="danger">{t("suspended")}</Chip> : null}
+        {report.account?.offline ? <Chip tone="warning">{t("offline")}</Chip> : null}
       </div>
 
       {report.purged ? (
         <p className="text-small text-fg-secondary">{t.rich("purged", { days: PURGE_DAYS, bdi })}</p>
       ) : (
         <dl className="grid grid-cols-1 gap-3">
-          <div className="grid gap-1">
+          <div className="grid grid-cols-1 gap-1">
             <dt className="text-caption text-fg-tertiary">{t("explanation")}</dt>
             {/* The reporter's own words, in their language and direction. */}
-            <dd lang={report.locale} dir="auto" className="whitespace-pre-line break-words rounded-md bg-canvas-muted p-3 text-body">
+            <dd lang={report.locale} dir="auto" className="whitespace-pre-line wrap-anywhere rounded-md bg-canvas-muted p-3 text-body">
               {report.explanation}
             </dd>
           </div>
           {report.url ? (
-            <div className="grid gap-1">
+            <div className="grid grid-cols-1 gap-1">
               <dt className="text-caption text-fg-tertiary">{t("link")}</dt>
               <dd dir="ltr" className="break-all text-start text-small">
                 {report.url}
               </dd>
             </div>
           ) : null}
-          <div className="grid gap-1">
+          <div className="grid grid-cols-1 gap-1">
             <dt className="text-caption text-fg-tertiary">{t("reporter")}</dt>
             <dd className="text-small">
               {report.reporterName || report.reporterEmail ? (
@@ -355,17 +362,17 @@ function ReportCard({ report, now, onDecide, onLift }: { report: Report; now: nu
       )}
 
       {decision ? (
-        <div className="grid gap-2 rounded-md border border-line p-3">
+        <div className="grid grid-cols-1 gap-2 rounded-md border border-line p-3">
           <p className="flex flex-wrap items-center gap-2 text-small font-semibold">
             <Icon icon={DECISION_ICONS[decision.action]} size="sm" className="shrink-0" />
             {decision.action === "hide_block" ? t.rich("outcome.hide_block", { block: decision.blockLabel ?? "", bdi }) : t(`outcome.${decision.action}`)}
             {decision.ground ? (
-              <Badge size="sm" tone="outline" className={PHRASE}>
+              <Chip size="sm" tone="outline">
                 {t(`grounds.${decision.ground}`)}
-              </Badge>
+              </Chip>
             ) : null}
           </p>
-          <p className="whitespace-pre-line break-words text-small">{decision.reason}</p>
+          <p className="whitespace-pre-line wrap-anywhere text-small">{decision.reason}</p>
           <p className="text-caption text-fg-secondary">
             {t.rich("decidedBy", { who: decision.by || "–", when: dateTime(decision.at, locale), bdi })}
             {decision.liftedAt ? (
@@ -380,12 +387,12 @@ function ReportCard({ report, now, onDecide, onLift }: { report: Report; now: nu
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {report.state === "open" ? (
-          <Button variant="primary" icon={decisionIcon} onClick={onDecide}>
+          <Button variant="primary" icon={decisionIcon} onClick={onDecide} className={ROOMY}>
             {t("decide")}
           </Button>
         ) : null}
         {restricted ? (
-          <Button variant="secondary" onClick={onLift}>
+          <Button variant="secondary" onClick={onLift} className={ROOMY}>
             {t("inForce.lift")}
           </Button>
         ) : null}

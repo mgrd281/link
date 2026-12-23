@@ -179,7 +179,8 @@ export function CustomerDetailScreen({ id }: { id: string }) {
   // Not read, or read before and this one was not there then: that says nothing about whether they exist.
   if (!ready || (failed && !customer)) {
     return (
-      <Screen title={failed ? t("loadFailedTitle") : t("loading")} back={back}>
+      // As wide as the page that takes its place, so that nothing moves sideways.
+      <Screen title={failed ? t("loadFailedTitle") : t("loading")} back={back} wide>
         <CustomersGate
           ready={false}
           failed={failed}
