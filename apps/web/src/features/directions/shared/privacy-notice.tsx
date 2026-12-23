@@ -1,5 +1,4 @@
-import { Icon } from "@linkyo/ui";
-import { ShieldCheck } from "lucide-react";
+import { Icon, icons } from "@linkyo/ui";
 
 import { PrivacyNotice as PrivacyNoticeIsland } from "./privacy";
 import { noticeClasses } from "./privacy-classes";
@@ -15,8 +14,8 @@ export function PrivacyNotice({ providers, canvas = false }: { providers: string
       {...(canvas ? { canvas } : {})}
       classes={noticeClasses}
       icons={{
-        shield: <Icon icon={ShieldCheck} size="md" />,
-        manage: <Icon icon={ShieldCheck} size="md" className="text-creator-accent-text @column-wide:hidden" />,
+        shield: <Icon icon={icons.security} size="md" />,
+        manage: <Icon icon={icons.security} size="md" className="text-creator-accent-text @column-wide:hidden" />,
       }}
     />
   );

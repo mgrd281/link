@@ -1,6 +1,5 @@
 import type { AppStore, BlockOf } from "@linkyo/blocks";
-import { cn, Icon } from "@linkyo/ui";
-import { Globe } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import type { StaticImageData } from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -59,7 +58,7 @@ export function StoreBadges({ title, stores, className }: { title: string; store
           aria-label={t("getApp", { app: title, store: "web" })}
           className={cn("inline-flex h-touch-target items-center gap-2 rounded-full border border-creator-line-strong px-4 text-small font-semibold", pressable)}
         >
-          <Icon icon={Globe} size="sm" />
+          <Icon icon={icons.website} size="sm" />
           {t("stores.web")}
         </a>
       ) : null}

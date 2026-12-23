@@ -1,6 +1,5 @@
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
-import { cn, Icon, LogoGlyph } from "@linkyo/ui";
-import { CalendarDays, Check, Eye, Globe, Info, Languages } from "lucide-react";
+import { cn, Icon, icons, languageIcon, LogoGlyph } from "@linkyo/ui";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
@@ -105,7 +104,7 @@ export async function previewChrome({
             aria-label={compact ? `${t("languageMenu")} · ${locale.toUpperCase()}` : t("languageMenu")}
             className={pillButton}
           >
-            <Icon icon={compact ? Globe : Languages} size="sm" />
+            <Icon icon={compact ? icons.website : languageIcon} size="sm" />
             {compact ? <span>{locale.toUpperCase()}</span> : null}
           </button>
           <div
@@ -126,7 +125,7 @@ export async function previewChrome({
                     className="h-control-md hover:bg-hover focus-visible:focus-ring aria-[current=page]:text-link flex items-center justify-between gap-3 rounded-md px-3 font-medium"
                   >
                     {LANGUAGE_NAMES[language] ?? language}
-                    {language === locale ? <Icon icon={Check} size="sm" /> : null}
+                    {language === locale ? <Icon icon={icons.confirm} size="sm" /> : null}
                   </a>
                 </li>
               ))}
@@ -137,7 +136,7 @@ export async function previewChrome({
       {/* After the language button the two sit 12 px apart on a touch screen (8 otherwise), so that their 6 px extensions meet without overlapping. */}
       <button type="button" popoverTarget="preview-info" aria-label={t("more")} className={cn(pillButton, languages.length > 1 && "pointer-coarse:ms-3")}>
         {compact ? <span>{t("previewBadge")}</span> : null}
-        <Icon icon={Info} size="sm" />
+        <Icon icon={icons.info} size="sm" />
       </button>
       <div
         id="preview-info"
@@ -145,7 +144,7 @@ export async function previewChrome({
         className="max-w-preview border-line bg-surface-elevated text-small text-fg backdrop:bg-scrim inset-x-4 top-16 bottom-auto m-0 mx-auto w-auto rounded-xl border p-4 text-start font-sans"
       >
         <p className="flex items-center gap-2 font-semibold">
-          <Icon icon={Eye} size="sm" className="text-link" />
+          <Icon icon={icons.preview} size="sm" className="text-link" />
           {label}
         </p>
         <p className="text-fg-secondary mt-2">{notes.join(" ")}</p>
@@ -157,7 +156,7 @@ export async function previewChrome({
             data-preview-booking=""
             className="text-link hover:text-fg focus-visible:focus-ring duration-micro mt-2 inline-flex min-h-touch-target items-center gap-2 rounded-md font-semibold transition-colors motion-reduce:transition-none"
           >
-            <Icon icon={CalendarDays} size="sm" />
+            <Icon icon={icons.event} size="sm" />
             {t("bookingPreview")}
           </a>
         ) : null}

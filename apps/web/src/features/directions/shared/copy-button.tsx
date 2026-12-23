@@ -1,5 +1,4 @@
-import { cn, Icon } from "@linkyo/ui";
-import { Check, Copy } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import type { ReactNode } from "react";
 
 import { CopyButtonIsland } from "./copy-button-island";
@@ -32,8 +31,8 @@ export function CopyButton({
       announce={announce}
       className={cn("transition-[background-color,scale] duration-micro active:scale-pressed focus-visible:focus-ring motion-reduce:active:scale-none", className)}
       icons={{
-        copy: <Icon icon={Copy} size="sm" className="shrink-0" />,
-        copied: <Icon icon={Check} size="sm" className={cn("shrink-0", "motion-safe:animate-pop-in")} />,
+        copy: <Icon icon={icons.copy} size="sm" className="shrink-0" />,
+        copied: <Icon icon={icons.confirm} size="sm" className={cn("shrink-0", "motion-safe:animate-pop-in")} />,
       }}
     >
       {children}

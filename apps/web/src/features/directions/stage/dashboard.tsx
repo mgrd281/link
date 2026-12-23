@@ -2,8 +2,7 @@
 
 import type { Block, Page } from "@linkyo/blocks";
 import { creatorTokens } from "@linkyo/tokens";
-import { Badge, Button, cn, Icon, IconButton, icons, Kbd, LogoGlyph, Menu, Switch, toast } from "@linkyo/ui";
-import { ArrowDown, ArrowUp, Command as CommandIcon, Copy, Eye, GripVertical, Plus, Share2, Trash2 } from "lucide-react";
+import { Badge, Button, cn, commandIcon, downIcon, Icon, IconButton, icons, Kbd, LogoGlyph, Menu, Switch, toast, upIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo } from "react";
 
@@ -64,7 +63,7 @@ export function StageDashboard({ initial, profile, pageHref, now }: { initial: E
           onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }))}
           className="flex h-control-sm items-center gap-2 rounded-sm border border-line bg-surface px-2 text-small text-fg-tertiary transition-colors duration-micro hover:text-fg focus-visible:focus-ring"
         >
-          <Icon icon={CommandIcon} size="sm" />
+          <Icon icon={commandIcon} size="sm" />
           <span className="min-w-0 flex-1 truncate text-start">{t("command.placeholder")}</span>
           <Kbd>⌘K</Kbd>
         </button>
@@ -94,9 +93,9 @@ export function StageDashboard({ initial, profile, pageHref, now }: { initial: E
             {t("live")}
           </Badge>
           <div className="ms-auto flex items-center gap-2">
-            <IconButton icon={Eye} label={t("openPreview")} onClick={() => setPreviewOpen(true)} className="xl:hidden" />
+            <IconButton icon={icons.preview} label={t("openPreview")} onClick={() => setPreviewOpen(true)} className="xl:hidden" />
             <IconButton
-              icon={Share2}
+              icon={icons.share}
               label={t("share")}
               onClick={() => {
                 void copyText(`https://${url}`);
@@ -121,7 +120,7 @@ export function StageDashboard({ initial, profile, pageHref, now }: { initial: E
 
           <div className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 focus-within:border-focus focus-within:focus-field">
             <span className="grid size-control-sm place-items-center rounded-sm bg-primary text-primary-fg">
-              <Icon icon={Plus} size="sm" />
+              <Icon icon={icons.add} size="sm" />
             </span>
             <label htmlFor="stage-add" className="sr-only">
               {t("addLabel")}
@@ -251,7 +250,7 @@ function StageRow({
         aria-label={t("dragHandle", { title: label })}
         className="grid h-control-md w-6 shrink-0 cursor-grab touch-none place-items-center rounded-sm text-fg-tertiary opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:focus-ring pointer-coarse:opacity-100"
       >
-        <Icon icon={GripVertical} size="sm" />
+        <Icon icon={icons.reorder} size="sm" />
       </button>
       <span className={cn("grid size-control-sm shrink-0 place-items-center rounded-sm bg-canvas-muted text-fg-secondary", !block.visible && "border border-dashed border-line-strong bg-transparent")}>
         <Icon icon={blockIcon[block.type]} size="sm" />
@@ -278,10 +277,10 @@ function StageRow({
       <Menu
         trigger={<IconButton icon={icons.more} label={t("moreFor", { title: label })} size="sm" />}
         items={[
-          ...(first ? [] : [{ label: t("moveUp"), icon: ArrowUp, shortcut: "⌥↑", onSelect: () => onMove(-1) }]),
-          ...(last ? [] : [{ label: t("moveDown"), icon: ArrowDown, shortcut: "⌥↓", onSelect: () => onMove(1) }]),
-          { label: t("duplicate"), icon: Copy, shortcut: "⌘D", onSelect: onDuplicate },
-          { label: t("delete"), icon: Trash2, destructive: true, shortcut: "⌫", onSelect: onRemove },
+          ...(first ? [] : [{ label: t("moveUp"), icon: upIcon, shortcut: "⌥↑", onSelect: () => onMove(-1) }]),
+          ...(last ? [] : [{ label: t("moveDown"), icon: downIcon, shortcut: "⌥↓", onSelect: () => onMove(1) }]),
+          { label: t("duplicate"), icon: icons.copy, shortcut: "⌘D", onSelect: onDuplicate },
+          { label: t("delete"), icon: icons.delete, destructive: true, shortcut: "⌫", onSelect: onRemove },
         ]}
       />
     </li>

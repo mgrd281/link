@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, Icon, Logo } from "@linkyo/ui";
-import { ArrowRight } from "lucide-react";
+import { Button, Icon, icons, Logo } from "@linkyo/ui";
 import { useParams } from "next/navigation";
 import { useLocale } from "next-intl";
 
@@ -36,7 +35,7 @@ export function KitNotFound({ words, fallback }: { words: Readonly<Record<string
           <Button asChild variant="primary" size="cta" className="group">
             <a href={href} data-kit-back>
               {said.back}
-              <Icon icon={ArrowRight} size="md" className="duration-micro transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
+              <Icon icon={icons.forward} size="md" className="duration-micro transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
             </a>
           </Button>
         ) : null}

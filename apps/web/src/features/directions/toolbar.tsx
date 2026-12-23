@@ -2,8 +2,7 @@
 
 import { creatorTokens, type CreatorPresetId, type CreatorTemplateId } from "@linkyo/tokens";
 import { isTemplate, TEMPLATE_IDS } from "@linkyo/tokens/creator";
-import { cn, Icon, IconButton } from "@linkyo/ui";
-import { SlidersHorizontal, X } from "lucide-react";
+import { adjustIcon, cn, Icon, IconButton, icons } from "@linkyo/ui";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -49,7 +48,7 @@ export function DirectionToolbar({
   if (!open) {
     return (
       <div className="layer-overlay fixed end-4 bottom-4" data-theme="dark">
-        <IconButton icon={SlidersHorizontal} label={t("toolbar.show")} variant="secondary" onClick={() => setOpen(true)} />
+        <IconButton icon={adjustIcon} label={t("toolbar.show")} variant="secondary" onClick={() => setOpen(true)} />
       </div>
     );
   }
@@ -107,7 +106,7 @@ export function DirectionToolbar({
           </label>
         ) : null}
         <button type="button" onClick={() => setOpen(false)} aria-label={t("toolbar.hide")} className="grid size-control-sm place-items-center rounded-sm text-fg-secondary hover:bg-hover hover:text-fg focus-visible:focus-ring">
-          <Icon icon={X} size="sm" />
+          <Icon icon={icons.close} size="sm" />
         </button>
       </nav>
     </div>

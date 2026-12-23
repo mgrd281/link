@@ -2,8 +2,7 @@
 
 import type { Page } from "@linkyo/blocks";
 import { resolveCreatorTheme, type CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { cn, Icon, IconButton } from "@linkyo/ui";
-import { Check, ExternalLink, X } from "lucide-react";
+import { cn, Icon, IconButton, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
@@ -55,7 +54,7 @@ export function PreviewPane({
         <p className="flex items-center gap-2 text-small font-medium">
           {t("preview")}
           <span className="inline-flex items-center gap-1 text-caption text-success-strong">
-            <Icon icon={Check} size="sm" />
+            <Icon icon={icons.confirm} size="sm" />
             {t("synced")}
           </span>
         </p>
@@ -67,9 +66,9 @@ export function PreviewPane({
             className="inline-flex h-control-sm items-center gap-2 rounded-sm px-2 text-small font-medium text-link hover:bg-hover focus-visible:focus-ring"
           >
             {t("openPage")}
-            <Icon icon={ExternalLink} size="sm" />
+            <Icon icon={icons.external} size="sm" />
           </a>
-          <IconButton icon={X} label={t("closePreview")} size="sm" onClick={onClose} className="xl:hidden" />
+          <IconButton icon={icons.close} label={t("closePreview")} size="sm" onClick={onClose} className="xl:hidden" />
         </div>
       </div>
       <div

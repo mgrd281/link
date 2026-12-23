@@ -1,7 +1,6 @@
 import type { Platform } from "@linkyo/blocks";
 import { tokens } from "@linkyo/tokens";
-import { Icon, PlatformIcon } from "@linkyo/ui";
-import { Globe, Mail } from "lucide-react";
+import { Icon, icons, PlatformIcon } from "@linkyo/ui";
 import type { SimpleIcon } from "simple-icons";
 import {
   siApplemusic,
@@ -138,7 +137,7 @@ export function PlatformGlyph({
   outlineWeb?: boolean;
 }) {
   if (outlineWeb && (platform === "email" || platform === "website" || !(platform in SIMPLE))) {
-    return <Icon icon={platform === "email" ? Mail : Globe} size={size} className={className} />;
+    return <Icon icon={platform === "email" ? icons.email : icons.website} size={size} className={className} />;
   }
   // Anything unknown (older stored data) is a website: the solid globe, never an outline icon.
   return <PlatformIcon icon={SIMPLE[platform] ?? GLOBE_GLYPH} size={size} className={className} />;

@@ -1,6 +1,5 @@
 import type { BlockOf } from "@linkyo/blocks";
-import { cn, Icon } from "@linkyo/ui";
-import { BellRing, CalendarClock } from "lucide-react";
+import { cn, Icon, icons, remindIcon } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 
 import { PlatformGlyph, platformName } from "../shared/creator-kit";
@@ -34,7 +33,7 @@ export function LiveNextRow({ block, surface }: { block: Live; surface: string }
         platform: platformName(block.platform),
         glyph: <PlatformGlyph platform={block.platform} size="lg" />,
         smallGlyph: <PlatformGlyph platform={block.platform} size="sm" className="shrink-0" />,
-        bell: <Icon icon={BellRing} size="md" />,
+        bell: <Icon icon={remindIcon} size="md" />,
       }}
     />
   );
@@ -57,5 +56,5 @@ export function HeroLive({ block }: { block: Live }) {
     );
   }
   if (!block.startsAt) return null;
-  return <PlannedLiveIsland block={block} platform={platform} icon={<Icon icon={CalendarClock} size="sm" />} />;
+  return <PlannedLiveIsland block={block} platform={platform} icon={<Icon icon={icons.booking} size="sm" />} />;
 }

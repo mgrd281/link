@@ -1,5 +1,4 @@
-import { Button, Icon, Logo } from "@linkyo/ui";
-import { ArrowRight } from "lucide-react";
+import { Button, Icon, icons, Logo } from "@linkyo/ui";
 
 /**
  * An address nobody has (yet): Linkyo's own calm page with the way to make one. Its words come from the
@@ -18,7 +17,7 @@ export function CreatorNotFoundScreen({ title, body, cta, href }: { title: strin
         <Button asChild variant="primary" size="cta" className="group">
           <a href={href}>
             {cta}
-            <Icon icon={ArrowRight} size="md" className="duration-micro transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
+            <Icon icon={icons.forward} size="md" className="duration-micro transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
           </a>
         </Button>
       </div>

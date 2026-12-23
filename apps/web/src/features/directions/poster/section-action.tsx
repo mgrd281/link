@@ -1,5 +1,4 @@
-import { cn, Icon } from "@linkyo/ui";
-import { ArrowUpRight } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import type { ReactNode } from "react";
 
 import { ltrIslands } from "../shared/ltr-islands";
@@ -34,7 +33,7 @@ export function SectionAction({ action, block, place, className }: { action: Act
       <span dir="auto" className="min-w-0 text-balance break-words">
         {ltrIslands(action.label)}
       </span>
-      <Icon icon={ArrowUpRight} size="sm" className="shrink-0" />
+      <Icon icon={icons.external} size="sm" className="shrink-0" />
     </a>
   );
 }

@@ -2,8 +2,7 @@ import type { Block, BlockOf, Page } from "@linkyo/blocks";
 import { blocksShownNow } from "@linkyo/blocks/events";
 import { bookingView } from "@linkyo/blocks/booking";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
-import { cn, Icon } from "@linkyo/ui";
-import { ArrowUpRight, BadgeCheck, Ticket } from "lucide-react";
+import { cn, Icon, icons, ticketIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -70,7 +69,7 @@ export function StageRenderer({
           <div className="absolute inset-x-0 bottom-0 grid gap-3 px-creator-gutter pb-6">
             <p className="inline-flex items-center gap-2 text-small font-medium text-creator-fg">
               {profile.location}
-              {profile.verified ? <Icon icon={BadgeCheck} size="sm" label={t("verified")} className="text-creator-accent-text" /> : null}
+              {profile.verified ? <Icon icon={icons.verified} size="sm" label={t("verified")} className="text-creator-accent-text" /> : null}
             </p>
             <h1 className="font-creator-display text-display leading-none break-words @preview:text-display-xl" style={displayStyle}>
               {profile.displayName}
@@ -142,7 +141,7 @@ function StageBlock({ block, theme, now }: { block: Block; theme: ResolvedCreato
           <span className="min-w-0 flex-1 truncate text-small">
             {block.title} · <span className="text-creator-fg-muted">{t("watching", { count: f.compact(block.viewers ?? 0) })}</span>
           </span>
-          <Icon icon={ArrowUpRight} size="sm" className="shrink-0" />
+          <Icon icon={icons.external} size="sm" className="shrink-0" />
         </a>
       ) : null;
 
@@ -239,7 +238,7 @@ function StageBlock({ block, theme, now }: { block: Block; theme: ResolvedCreato
                         soldOut ? "text-creator-fg-muted" : "bg-creator-accent text-creator-accent-fg",
                       )}
                     >
-                      {soldOut ? null : <Icon icon={Ticket} size="sm" />}
+                      {soldOut ? null : <Icon icon={ticketIcon} size="sm" />}
                       {soldOut ? t("soldOut") : event.status === "few" ? t("fewLeft") : t("tickets")}
                     </span>
                   </EventRow>

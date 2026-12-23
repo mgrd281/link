@@ -1,5 +1,4 @@
-import { cn, Icon } from "@linkyo/ui";
-import { Download } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 
 import { textLink } from "@/features/directions/poster/portfolio-sections";
@@ -26,7 +25,7 @@ export function PrintButton({ className }: { className?: string | undefined }) {
       copied={t("copied")}
       className={cn(kitSecondaryButton, pressable, className)}
       copyClassName={cn("inline-flex min-h-touch-target items-center text-small", textLink)}
-      icon={<Icon icon={Download} size="sm" className="shrink-0" />}
+      icon={<Icon icon={icons.download} size="sm" className="shrink-0" />}
     />
   );
 }

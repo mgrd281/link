@@ -1,7 +1,6 @@
 import { PLATFORMS, type Platform } from "@linkyo/blocks";
 import type { KitWorkItem } from "@linkyo/blocks/media-kit";
-import { cn, Icon } from "@linkyo/ui";
-import { ArrowUpRight } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 
 import { deskZoom, pageSide } from "@/features/directions/poster/styles";
 import { MediaImage, mediaSizes, platformName } from "@/features/directions/shared/creator-kit";
@@ -48,7 +47,7 @@ export function KitWork({ work }: { work: readonly KitWorkItem[] }) {
                     ) : (
                       <span className="min-w-0 truncate">{place.text}</span>
                     )}
-                    <Icon icon={ArrowUpRight} size="sm" className="shrink-0 print:hidden" />
+                    <Icon icon={icons.external} size="sm" className="shrink-0 print:hidden" />
                   </span>
                 ) : null}
               </span>

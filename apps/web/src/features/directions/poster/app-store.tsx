@@ -1,6 +1,5 @@
 import type { AppStore, BlockOf } from "@linkyo/blocks";
-import { cn, Icon, PlatformIcon } from "@linkyo/ui";
-import { Globe } from "lucide-react";
+import { cn, Icon, icons, PlatformIcon } from "@linkyo/ui";
 import { siAppstore, siGoogleplay } from "simple-icons";
 
 import { GetButtonIsland, OtherStoresIsland } from "./app-store-island";
@@ -15,7 +14,7 @@ type Store = BlockOf<"app">["stores"][number];
  */
 
 export function StoreGlyph({ store, size = "sm" }: { store: AppStore; size?: "sm" | "md" }) {
-  if (store === "web") return <Icon icon={Globe} size={size} />;
+  if (store === "web") return <Icon icon={icons.website} size={size} />;
   return <PlatformIcon icon={store === "appstore" ? siAppstore : siGoogleplay} size={size} />;
 }
 

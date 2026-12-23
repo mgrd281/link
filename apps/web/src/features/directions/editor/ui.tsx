@@ -19,21 +19,8 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import type { Block, BlockType } from "@linkyo/blocks";
 import { creatorTokens, type CreatorPresetId } from "@linkyo/tokens";
-import { cn, Icon, icons, Kbd, LogoGlyph } from "@linkyo/ui";
+import { allIcon, cn, Icon, icons, Kbd, LogoGlyph, mobileIcon } from "@linkyo/ui";
 import { Command } from "cmdk";
-import {
-  ExternalLink,
-  FileText,
-  Inbox,
-  LayoutGrid,
-  Palette,
-  Plus,
-  Redo2,
-  Settings,
-  Smartphone,
-  Undo2,
-  Upload,
-} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 
@@ -49,13 +36,13 @@ export function sampleClicks(id: string): number {
 }
 
 export const NAV = [
-  { key: "page", icon: Smartphone },
-  { key: "content", icon: LayoutGrid },
-  { key: "design", icon: Palette },
+  { key: "page", icon: mobileIcon },
+  { key: "content", icon: allIcon },
+  { key: "design", icon: icons.design },
   { key: "analytics", icon: icons.analytics },
-  { key: "mediaKit", icon: FileText },
-  { key: "inbox", icon: Inbox },
-  { key: "settings", icon: Settings },
+  { key: "mediaKit", icon: icons.document },
+  { key: "inbox", icon: icons.inbox },
+  { key: "settings", icon: icons.settings },
 ] as const;
 
 export function SidebarNav({ density = "airy" }: { density?: "airy" | "dense" }) {
@@ -233,24 +220,24 @@ export function CommandPalette({
         <Command.Group heading={t("command.themeGroup")} className="px-1 py-2 text-caption text-fg-tertiary">
           {(Object.keys(creatorTokens.presets) as CreatorPresetId[]).map((preset) => (
             <Command.Item key={preset} onSelect={run(() => onTheme(preset))} className={item}>
-              <Icon icon={Palette} size="sm" className="text-fg-secondary" />
+              <Icon icon={icons.design} size="sm" className="text-fg-secondary" />
               {creatorTokens.presets[preset].label}
             </Command.Item>
           ))}
         </Command.Group>
         <Command.Group heading={t("command.actionsGroup")} className="px-1 py-2 text-caption text-fg-tertiary">
           <Command.Item onSelect={run(onUndo)} className={item}>
-            <Icon icon={Undo2} size="sm" className="text-fg-secondary" />
+            <Icon icon={icons.undo} size="sm" className="text-fg-secondary" />
             {t("undo")}
             <Kbd className="ms-auto">⌘Z</Kbd>
           </Command.Item>
           <Command.Item onSelect={run(onRedo)} className={item}>
-            <Icon icon={Redo2} size="sm" className="text-fg-secondary" />
+            <Icon icon={icons.redo} size="sm" className="text-fg-secondary" />
             {t("redo")}
             <Kbd className="ms-auto">⇧⌘Z</Kbd>
           </Command.Item>
           <Command.Item onSelect={run(onOpenPage)} className={item}>
-            <Icon icon={ExternalLink} size="sm" className="text-fg-secondary" />
+            <Icon icon={icons.external} size="sm" className="text-fg-secondary" />
             {t("openPage")}
           </Command.Item>
         </Command.Group>
@@ -265,7 +252,7 @@ export function DropOverlay({ visible }: { visible: boolean }) {
   return (
     <div className="layer-overlay pointer-events-none fixed inset-4 grid place-items-center rounded-xl border-emphasis border-dashed border-primary bg-selected motion-safe:animate-fade-in">
       <p className="flex items-center gap-3 text-h3 text-link">
-        <Icon icon={Upload} size="lg" />
+        <Icon icon={icons.upload} size="lg" />
         {t("dropHere")}
       </p>
     </div>
@@ -291,5 +278,3 @@ export function AddTypeChips({ onPick, className }: { onPick: (type: BlockType) 
     </ul>
   );
 }
-
-export { Plus };

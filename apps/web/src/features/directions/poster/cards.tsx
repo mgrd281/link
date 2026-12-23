@@ -1,8 +1,7 @@
 import type { BlockOf } from "@linkyo/blocks";
 import { hasImage } from "@linkyo/blocks/rules";
 import type { CreatorButtonStyle } from "@linkyo/tokens";
-import { cn, Icon, PlatformIcon } from "@linkyo/ui";
-import { ArrowUpRight, ChevronDown, Eye, Mail } from "lucide-react";
+import { cn, Icon, icons, PlatformIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { siYoutubeshorts } from "simple-icons";
@@ -180,7 +179,7 @@ function ReleaseRow({ block, surface, now }: { block: BlockOf<"music">; surface:
           {status ? <ReleaseTime status={status} /> : null}
         </span>
         <span className="grid size-touch-target shrink-0 place-items-center pe-2">
-          <Icon icon={ChevronDown} size="md" className="transition-transform duration-standard ease-standard group-open/release:rotate-180 motion-reduce:transition-none" />
+          <Icon icon={icons.expand} size="md" className="transition-transform duration-standard ease-standard group-open/release:rotate-180 motion-reduce:transition-none" />
         </span>
       </summary>
       <div className="grid gap-3 p-3 pt-0 @prose:p-4 @prose:pt-0">
@@ -528,7 +527,7 @@ export function ShortsRail({
                     "rounded-xs text-small leading-snug font-semibold text-creator-accent-text transition-colors duration-micro hover:text-creator-fg focus-visible:focus-ring motion-reduce:transition-none",
                   )}
                 >
-                  {ltrIslands(item.title)} <Icon icon={ArrowUpRight} size="sm" className="inline rtl:-scale-x-100" />
+                  {ltrIslands(item.title)} <Icon icon={icons.external} size="sm" className="inline rtl:-scale-x-100" />
                 </a>
               ) : null}
             </>
@@ -550,7 +549,7 @@ export function ShortsRail({
                     as words ("80K views"), not the figure and then the words. */}
                 {item.views ? (
                   <span className="absolute start-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-creator-glass px-2 py-0.5 text-caption font-medium whitespace-nowrap text-creator-fg backdrop-blur-glass">
-                    <Icon icon={Eye} size="sm" />
+                    <Icon icon={icons.preview} size="sm" />
                     <span aria-hidden>{f.compact(item.views)}</span>
                     <span className="sr-only">{t("views", { count: f.compact(item.views) })}</span>
                   </span>
@@ -730,7 +729,7 @@ export function TextLink({ block, style }: { block: BlockOf<"link">; style: Crea
           {block.badge}
         </span>
       ) : null}
-      <Icon icon={ArrowUpRight} size="sm" className="shrink-0" />
+      <Icon icon={icons.external} size="sm" className="shrink-0" />
     </a>
   );
   if (block.code === undefined) return link;
@@ -846,7 +845,7 @@ export function FeaturedCard({
             {t.rich("shopProduct", { title: product.title, bdi })} ·{" "}
             {/* The price reads left to right in every language, and the arrow never leaves it for a line of its own. */}
             <span className="whitespace-nowrap">
-              <bdi dir="ltr">{f.price(product.price, product.currency)}</bdi> <Icon icon={ArrowUpRight} size="sm" className="inline" />
+              <bdi dir="ltr">{f.price(product.price, product.currency)}</bdi> <Icon icon={icons.external} size="sm" className="inline" />
             </span>
           </span>
         ) : null}
@@ -860,7 +859,7 @@ export function NewsletterCard({ block, surface, heading: Heading }: { block: Bl
     <section aria-label={block.title} className={cn("grid gap-5 rounded-creator-card p-5 @prose:p-6", surface)}>
       <div className="flex items-start gap-4">
         <span aria-hidden className="grid size-control-lg shrink-0 place-items-center rounded-full bg-creator-accent text-creator-accent-fg">
-          <Icon icon={Mail} size="md" />
+          <Icon icon={icons.email} size="md" />
         </span>
         <div className="grid min-w-0 gap-1">
           <Heading dir="auto" className={cn(pageSide, "font-creator-display text-h3 leading-tight")} style={displayStyle}>

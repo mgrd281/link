@@ -1,5 +1,4 @@
-import { Icon, Logo } from "@linkyo/ui";
-import { ArrowRight, X } from "lucide-react";
+import { Icon, icons, Logo } from "@linkyo/ui";
 import { useLocale } from "next-intl";
 
 import { localePath } from "@/lib/locale-path";
@@ -22,8 +21,8 @@ export function LinkyoDock({ title, cta, href, closeLabel }: { title: string; ct
       closeLabel={closeLabel}
       parts={{
         logo: <Logo className="h-5 shrink-0" title="Linkyo" />,
-        arrow: <Icon icon={ArrowRight} size="sm" />,
-        close: <Icon icon={X} size="sm" />,
+        arrow: <Icon icon={icons.forward} size="sm" />,
+        close: <Icon icon={icons.close} size="sm" />,
       }}
     />
   );

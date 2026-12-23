@@ -1,7 +1,6 @@
 import type { BlockOf } from "@linkyo/blocks";
 import { FEED_PROVIDER_NAMES, feedKey } from "@linkyo/blocks/rules";
-import { cn, Icon } from "@linkyo/ui";
-import { ChevronDown, Ticket } from "lucide-react";
+import { cn, Icon, icons, ticketIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -52,7 +51,7 @@ function EventRow({ event, surface }: { event: EventItem; surface: string }) {
       </span>
       {soldOut ? null : (
         <span className="grid size-control-md shrink-0 place-items-center rounded-full bg-creator-accent text-creator-accent-fg">
-          <Icon icon={Ticket} size="sm" label={t("tickets")} />
+          <Icon icon={ticketIcon} size="sm" label={t("tickets")} />
         </span>
       )}
     </EventLink>
@@ -119,7 +118,7 @@ export function EventTabs({ items, surface, fold = true }: { items: EventItem[];
     shown === null ? null : (
       <>
         {t("events.showAll", { count: items.length })}
-        <Icon icon={ChevronDown} size="sm" className={eventsFoldChevron} />
+        <Icon icon={icons.expand} size="sm" className={eventsFoldChevron} />
       </>
     );
   // The fold's words and class lists travel to the island only when it folds: a page whose dates span two months

@@ -2,8 +2,7 @@ import type { Block, Page } from "@linkyo/blocks";
 import { blocksShownNow } from "@linkyo/blocks/events";
 import { bookingView } from "@linkyo/blocks/booking";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
-import { cn, Icon } from "@linkyo/ui";
-import { ArrowUpRight, BadgeCheck, CalendarDays, Radio } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -93,7 +92,7 @@ export function MosaicRenderer({
               {profile.displayName}
             </h1>
             <p className="inline-flex items-center gap-1 text-small font-medium text-creator-fg-muted">
-              {profile.verified ? <Icon icon={BadgeCheck} size="sm" label={t("verified")} className="text-creator-accent-text" /> : null}
+              {profile.verified ? <Icon icon={icons.verified} size="sm" label={t("verified")} className="text-creator-accent-text" /> : null}
               {profile.location}
             </p>
           </div>
@@ -202,15 +201,15 @@ function MosaicTile({ block, size, theme }: { block: Block; size: TileSize; them
         >
           <span className="flex items-start justify-between gap-2">
             <span className="grid size-control-md shrink-0 place-items-center rounded-full bg-creator-accent-fg text-creator-accent">
-              <Icon icon={Radio} size="sm" />
+              <Icon icon={icons.live} size="sm" />
             </span>
-            {size === "s" ? <Icon icon={ArrowUpRight} size="md" className="shrink-0" /> : null}
+            {size === "s" ? <Icon icon={icons.external} size="md" className="shrink-0" /> : null}
           </span>
           <span className="grid min-w-0 flex-1 content-end">
             <span className="text-caption font-bold tracking-wide uppercase">{t("liveNow")}</span>
             <span className="text-small">{t("watching", { count: f.compact(block.viewers ?? 0) })}</span>
           </span>
-          {size === "s" ? null : <Icon icon={ArrowUpRight} size="md" className="shrink-0" />}
+          {size === "s" ? null : <Icon icon={icons.external} size="md" className="shrink-0" />}
         </Tile>
       ) : null;
 
@@ -220,7 +219,7 @@ function MosaicTile({ block, size, theme }: { block: Block; size: TileSize; them
       const href = block.type === "app" ? block.stores[0]?.url : block.url;
       return href ? (
         <Tile size={size} href={href} tone="surface" className={cn("flex flex-col justify-between gap-6 p-4", size === "s" && "aspect-square")}>
-          <Icon icon={ArrowUpRight} size="md" className="self-end transition-transform duration-micro group-hover:-translate-y-0.5" />
+          <Icon icon={icons.external} size="md" className="self-end transition-transform duration-micro group-hover:-translate-y-0.5" />
           <span className="font-creator-display text-h3 leading-tight" style={displayStyle}>
             {block.title}
           </span>
@@ -242,7 +241,7 @@ function MosaicTile({ block, size, theme }: { block: Block; size: TileSize; them
             ) : (
               <span />
             )}
-            <Icon icon={ArrowUpRight} size="md" className="transition-transform duration-micro group-hover:-translate-y-0.5" />
+            <Icon icon={icons.external} size="md" className="transition-transform duration-micro group-hover:-translate-y-0.5" />
           </span>
           <span className="font-creator-display text-h3 leading-tight" style={displayStyle}>
             {block.title}
@@ -255,7 +254,7 @@ function MosaicTile({ block, size, theme }: { block: Block; size: TileSize; them
       return (
         <Tile size={size} className="grid gap-3 p-4">
           <span className="flex items-center gap-2 text-caption font-semibold tracking-wide text-creator-fg-muted uppercase">
-            <Icon icon={CalendarDays} size="sm" />
+            <Icon icon={icons.event} size="sm" />
             {block.title ?? t("upcoming")}
           </span>
           <ol className="grid gap-2">

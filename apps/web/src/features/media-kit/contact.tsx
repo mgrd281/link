@@ -1,5 +1,4 @@
-import { cn, Icon } from "@linkyo/ui";
-import { ArrowUpRight, Mail } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 
 import { textLink } from "@/features/directions/poster/portfolio-sections";
@@ -77,7 +76,7 @@ export function KitContact({ contact, name, enquiry, inDashboard }: { contact: C
         <div className="flex w-full flex-col gap-3 @prose:w-auto @prose:flex-row @prose:flex-wrap @work:w-full print:hidden">
           {enquiry ? (
             <a href={enquiry} data-kit-enquiry="contact" className={cn(kitPrimaryButton, pressable, "@work:flex-1 @work:px-4 @work:whitespace-nowrap")}>
-              <Icon icon={Mail} size="sm" className="shrink-0" />
+              <Icon icon={icons.email} size="sm" className="shrink-0" />
               {t("contact.write")}
             </a>
           ) : null}
@@ -93,7 +92,7 @@ export function KitContact({ contact, name, enquiry, inDashboard }: { contact: C
             <span dir="auto" className="min-w-0 break-words">
               {contact.action.label}
             </span>
-            <Icon icon={ArrowUpRight} size="sm" className="shrink-0 print:hidden" />
+            <Icon icon={icons.external} size="sm" className="shrink-0 print:hidden" />
           </a>
         ) : null}
       </div>

@@ -1,5 +1,4 @@
-import { cn, Icon } from "@linkyo/ui";
-import { Pause, Play } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -23,7 +22,7 @@ function useMotionNames(): { play: string; pause: string } {
   return { play: t("motionPlay"), pause: t("motionPause") };
 }
 
-const icons = (size: "sm" | "md") => ({ pause: <Icon icon={Pause} size={size} solid />, play: <Icon icon={Play} size={size} solid className="translate-x-px" /> });
+const glyphsFor = (size: "sm" | "md") => ({ pause: <Icon icon={icons.pause} size={size} solid />, play: <Icon icon={icons.play} size={size} solid className="translate-x-px" /> });
 
 /**
  * A moving picture over the hero photo: a short silent clip that loops, with a button that pauses and
@@ -45,7 +44,7 @@ export function HeroMotion({ src, className, tone = "page" }: { src: string; cla
         paused: cn(VIDEO, "opacity-0", className),
         button: cn(BUTTON, ink ? "size-control-lg" : "size-control-sm", ink ? "focus-visible:focus-ring-inverse" : "focus-visible:focus-ring"),
       }}
-      icons={icons(ink ? "md" : "sm")}
+      icons={glyphsFor(ink ? "md" : "sm")}
       names={names}
     />
   );
@@ -78,7 +77,7 @@ export function ClipMotion({ src, names, describedBy }: { src: string; names: { 
         paused: cn(VIDEO, "opacity-0"),
         button: cn("absolute end-3 bottom-3 size-control-sm before:absolute before:inset-0 pointer-coarse:before:-inset-2", DISC, "focus-visible:focus-ring-duo"),
       }}
-      icons={icons("sm")}
+      icons={glyphsFor("sm")}
       names={names}
       describedBy={describedBy}
     />
@@ -129,7 +128,7 @@ export function BlockMotion({
         paused: cn(VIDEO, "opacity-0", own),
         button: cn(BUTTON, "size-control-sm before:absolute before:inset-0 focus-visible:focus-ring-duo pointer-coarse:before:-inset-2"),
       }}
-      icons={icons("sm")}
+      icons={glyphsFor("sm")}
       position={focal ? `${String(focal[0] * 100)}% ${String(focal[1] * 100)}%` : undefined}
       link={link}
       names={names}

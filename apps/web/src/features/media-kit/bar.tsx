@@ -1,7 +1,6 @@
 import { hasImage, type Profile } from "@linkyo/blocks";
 import { tokens } from "@linkyo/tokens";
-import { cn, Icon } from "@linkyo/ui";
-import { Mail } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 
 import { ShareButton } from "@/features/directions/poster/share";
@@ -66,7 +65,7 @@ export function KitBar({ profile, base, enquiry, inDashboard, share = true }: { 
               pressable,
             )}
           >
-            <Icon icon={Mail} size="sm" className="shrink-0" />
+            <Icon icon={icons.email} size="sm" className="shrink-0" />
             <span className="@max-prose:sr-only">{t("contact.write")}</span>
           </a>
         ) : null}

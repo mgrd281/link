@@ -1,5 +1,4 @@
-import { cn, Icon } from "@linkyo/ui";
-import { Check, Share } from "lucide-react";
+import { cn, Icon, icons } from "@linkyo/ui";
 import type { ReactNode } from "react";
 
 import { ShareActionIsland, ShareButtonIsland } from "./share-island";
@@ -19,7 +18,7 @@ export function ShareButton({ title, className }: { title: string; className?: s
         "grid size-touch-target shrink-0 place-items-center rounded-full text-creator-fg transition-colors duration-micro hover:bg-creator-surface-2 focus-visible:focus-ring",
         className,
       )}
-      icons={{ share: <Icon icon={Share} size="md" />, copied: <Icon icon={Check} size="md" /> }}
+      icons={{ share: <Icon icon={icons.share} size="md" />, copied: <Icon icon={icons.confirm} size="md" /> }}
     />
   );
 }
@@ -35,8 +34,8 @@ export function ShareAction({ title, label, className }: { title: string; label:
       label={label}
       className={className}
       icons={{
-        share: <Icon icon={Share} size="md" className="shrink-0" />,
-        copied: <Icon icon={Check} size="md" className={cn("shrink-0", "motion-safe:animate-pop-in")} />,
+        share: <Icon icon={icons.share} size="md" className="shrink-0" />,
+        copied: <Icon icon={icons.confirm} size="md" className={cn("shrink-0", "motion-safe:animate-pop-in")} />,
       }}
     />
   );
