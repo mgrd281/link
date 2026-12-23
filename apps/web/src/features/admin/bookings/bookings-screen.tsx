@@ -4,10 +4,11 @@ import { Button, DataList, IconButton, icons, KpiTile, Segmented, Skeleton } fro
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 
+import { StatusChip } from "@/features/app/bookings/status";
 import { TextInput } from "@/features/app/form";
 import { isEmail } from "@/features/app/legal";
-import { StatusChip } from "@/features/app/bookings/status";
 import { Panel, Screen } from "@/features/app/screen";
+import { clockOptions } from "@/features/bookings/format";
 import { normaliseReference } from "@/features/bookings/reference";
 import { pageFromInput } from "@/features/moderation/page-input";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -17,7 +18,7 @@ import { touchSegmented } from "@/lib/touch";
 import { isolate, ltr } from "../bidi";
 import { useCustomers } from "../customers/data";
 import { DemoNote } from "../customers/ui";
-import { count, dateTime, percent, timeAgo } from "../format";
+import { count, percent, timeAgo } from "../format";
 import { STEP_UP_CANCELLED } from "../mfa/step-up";
 import { LoadFailed } from "../orders/load";
 import { useAdmin } from "../session";
@@ -177,7 +178,13 @@ function LookupPanel({ onSearch, onFound }: { onSearch: () => void; onFound: (lo
 
 /** When an appointment is, on its creator's clock. */
 const startOf = (booking: FoundBooking, locale: string) =>
-  formatterIn(locale, booking.creator.timeZone ?? "UTC", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(booking.startsAt));
+  formatterIn(locale, booking.creator.timeZone ?? "UTC", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    ...clockOptions(locale, booking.creator.timeZone ?? "UTC"),
+  }).format(new Date(booking.startsAt));
 
 function FoundList({ found, id }: { found: Found; id: string }) {
   const t = useBookingWords();
@@ -195,6 +202,7 @@ function FoundList({ found, id }: { found: Found; id: string }) {
         <DataList
           label={t("lookup.email.title", { count: total })}
           linkAs={Link}
+          sizing="content"
           items={bookings.map((booking) => ({
             id: booking.reference,
             href: bookingHref(booking.reference),
@@ -202,7 +210,7 @@ function FoundList({ found, id }: { found: Found; id: string }) {
             subtitle: <bdi>{booking.service}</bdi>,
             fields: [
               { label: t("record.when"), value: startOf(booking, locale), wrap: true },
-              { label: t("columns.creator"), value: <bdi dir="ltr">{`@${booking.creator.username}`}</bdi> },
+              { label: t("columns.creator"), value: <bdi dir="ltr" className="wrap-anywhere">{`@${booking.creator.username}`}</bdi>, wrap: true },
               { label: t("columns.person"), value: <bdi>{booking.visitor.name}</bdi> },
             ],
             trailing: <StatusChip status={booking.status} />,
@@ -230,7 +238,8 @@ function Result({ shown }: { shown: Shown }) {
 
 // ── How it runs ─────────────────────────────────────────────────────────────────────────────────
 
-const TILES = ["created", "cancelled", "noShow", "creatorsOn", "calendars"] as const;
+/** The longest label last: there its tile is two columns wide until all five fit in one row. */
+const TILES = ["created", "cancelled", "noShow", "calendars", "creatorsOn"] as const;
 
 function Figures({ summary }: { summary: BookingsSummary | null }) {
   const t = useBookingWords();
@@ -250,13 +259,13 @@ function Figures({ summary }: { summary: BookingsSummary | null }) {
       <h2 id={id} className="text-title">
         {t("figures.title", { count: summary?.days ?? WINDOW_DAYS })}
       </h2>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {TILES.map((tile, index) => (
           <KpiTile
             key={tile}
             label={label(tile)}
             loading={summary === null}
-            className={index === TILES.length - 1 ? "max-sm:col-span-2" : undefined}
+            className={index === TILES.length - 1 ? "max-xl:col-span-2" : undefined}
             {...(summary === null ? { value: "" } : figure(tile, summary))}
           />
         ))}
@@ -272,7 +281,11 @@ const JOBS = [
 ] as const;
 const MAIL_ROWS = ["failed", "undeliverable", "unknown", "due", "retrying"] as const;
 
-const clock = (iso: string, locale: string) => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+/** The place's own times (when it was read, when an e-mail failed) are on the member's clock, written as the bookings' are. */
+function ownTime(iso: string, locale: string, day: Intl.DateTimeFormatOptions = {}): string {
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return formatterIn(locale, zone, { ...day, ...clockOptions(locale, zone) }).format(new Date(iso));
+}
 
 function HealthRows({ summary }: { summary: BookingsSummary }) {
   const t = useBookingWords();
@@ -281,27 +294,29 @@ function HealthRows({ summary }: { summary: BookingsSummary }) {
   const { at, heartbeats, calendars, mails } = summary;
   const judged = judgeBookingJobs({ at, heartbeats, calendars });
   return (
-    <Rows
-      narrow
-      rows={[
-        ...JOBS.map(({ job, label, judged: which }) => {
-          const last = heartbeats.find((beat) => beat.job === job)?.lastOkAt ?? null;
-          return {
-            key: job,
-            label: tSystem(`rows.${label}`),
-            value: (
-              <span data-job={job} data-level={judged[which]} className="inline-flex flex-wrap items-baseline justify-end gap-x-3">
-                <span>{last === null ? tSystem("rows.never") : timeAgo(last, Date.parse(at), locale)}</span>
-                <LevelWord level={judged[which]}>{tSystem(`level.${judged[which]}`)}</LevelWord>
-              </span>
-            ),
-          };
-        }),
-        // "Davon …" needs the number it is part of.
-        ...(["connected", "stale", "broken"] as const).map((key) => ({ key, label: tSystem(`rows.${key}`), value: count(calendars[key], locale) })),
-        ...MAIL_ROWS.map((key) => ({ key, label: t(`health.${key}`), value: count(mails[key], locale) })),
-      ]}
-    />
+    // Two lists side by side, not one in two columns: "Davon veraltet" stays under the number it is part of.
+    <div className="grid min-w-0 grid-cols-1 items-start gap-x-8 lg:grid-cols-2">
+      <Rows
+        narrow
+        rows={[
+          ...JOBS.map(({ job, label, judged: which }) => {
+            const last = heartbeats.find((beat) => beat.job === job)?.lastOkAt ?? null;
+            return {
+              key: job,
+              label: tSystem(`rows.${label}`),
+              value: (
+                <span data-job={job} data-level={judged[which]} className="inline-flex flex-wrap items-baseline justify-end gap-x-3">
+                  <span>{last === null ? tSystem("rows.never") : timeAgo(last, Date.parse(at), locale)}</span>
+                  <LevelWord level={judged[which]}>{tSystem(`level.${judged[which]}`)}</LevelWord>
+                </span>
+              ),
+            };
+          }),
+          ...(["connected", "stale", "broken"] as const).map((key) => ({ key, label: tSystem(`rows.${key}`), value: count(calendars[key], locale) })),
+        ]}
+      />
+      <Rows narrow rows={MAIL_ROWS.map((key) => ({ key, label: t(`health.${key}`), value: count(mails[key], locale) }))} />
+    </div>
   );
 }
 
@@ -332,7 +347,7 @@ function Health({ state }: { state: ReturnType<typeof useBookingsSummary> }) {
     // The button goes with the notice it stands in.
     document.getElementById(id)?.focus();
   };
-  const asOf = state.status === "ready" ? tSystem("asOf", { time: clock(state.data.at, locale) }) : null;
+  const asOf = state.status === "ready" ? tSystem("asOf", { time: ownTime(state.data.at, locale) }) : null;
   return (
     <Panel
       id={id}
@@ -363,35 +378,45 @@ function Health({ state }: { state: ReturnType<typeof useBookingsSummary> }) {
 function Problems({ summary }: { summary: BookingsSummary | null }) {
   const t = useBookingWords();
   const locale = useLocale();
+  const id = useId();
   const now = summary === null ? 0 : Date.parse(summary.at);
   const problems = summary?.problems ?? [];
   return (
-    <Panel title={t("problems.title")}>
-      <div data-problems={summary?.problems.length} aria-busy={summary === null} className="grid min-w-0 grid-cols-1 gap-3">
-        {summary !== null && problems.length === 0 ? <p className="text-small text-fg-secondary">{t("problems.none")}</p> : null}
-        {summary === null ? <Lines /> : null}
-        {problems.length > 0 ? (
-          <>
-            <p className="text-small text-fg-secondary">{t("problems.lead", { max: PROBLEMS_MAX })}</p>
-            <DataList
-              label={t("problems.title")}
-              linkAs={Link}
-              items={problems.map((problem, index) => ({
-                id: `${problem.reference}-${String(index)}`,
-                href: bookingHref(problem.reference),
-                title: <bdi dir="ltr">{problem.reference}</bdi>,
-                subtitle: mailKind(t, problem.kind),
-                fields: [
-                  { label: t("problems.mail"), value: t(problem.recipient === "visitor" ? "mails.toVisitor" : "mails.toOwner"), wrap: true },
-                  { label: t("problems.at"), value: dateTime(problem.at, locale), wrap: true },
-                ],
-                trailing: <MailState mail={problem} now={now} />,
-              }))}
-            />
-          </>
-        ) : null}
+    <section aria-labelledby={id} aria-busy={summary === null} data-problems={summary?.problems.length} className="grid min-w-0 grid-cols-1 gap-3">
+      <div className="grid gap-1">
+        <h2 id={id} className="text-title">
+          {t("problems.title")}
+        </h2>
+        {problems.length > 0 ? <p className="text-small text-fg-secondary">{t("problems.lead", { max: PROBLEMS_MAX })}</p> : null}
       </div>
-    </Panel>
+      <DataList
+        label={t("problems.title")}
+        linkAs={Link}
+        sizing="content"
+        loading={summary === null}
+        empty={t("problems.none")}
+        items={problems.map((problem, index) => ({
+          // One booking may have several.
+          id: `${problem.reference}-${String(index)}`,
+          href: bookingHref(problem.reference),
+          title: <bdi dir="ltr">{problem.reference}</bdi>,
+          fields: [
+            {
+              label: t("problems.mail"),
+              value: (
+                <span className="grid">
+                  <span>{mailKind(t, problem.kind)}</span>
+                  <span className="text-caption text-fg-secondary">{t(problem.recipient === "visitor" ? "mails.toVisitor" : "mails.toOwner")}</span>
+                </span>
+              ),
+              wrap: true,
+            },
+            { label: t("problems.at"), value: ownTime(problem.at, locale, { day: "numeric", month: "short", year: "numeric" }), wrap: true },
+          ],
+          trailing: <MailState mail={problem} now={now} />,
+        }))}
+      />
+    </section>
   );
 }
 
@@ -410,7 +435,6 @@ function Place({ here }: { here: boolean }) {
   return (
     <Screen title={t("title")} lead={t("lead")} wide>
       <div data-bookings={summary.status} className="grid min-w-0 grid-cols-1 gap-6">
-        <DemoNote>{t("demo")}</DemoNote>
         <LookupPanel
           onSearch={() => {
             lastLookup.set(null);
@@ -424,10 +448,9 @@ function Place({ here }: { here: boolean }) {
         />
         {shown ? <Result key={shown.search} shown={shown} /> : null}
         {summary.status === "failed" ? null : <Figures summary={data} />}
-        <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-2">
-          <Health state={summary} />
-          {summary.status === "failed" ? null : <Problems summary={data} />}
-        </div>
+        <Health state={summary} />
+        {summary.status === "failed" ? null : <Problems summary={data} />}
+        <DemoNote>{t("demo")}</DemoNote>
       </div>
     </Screen>
   );
