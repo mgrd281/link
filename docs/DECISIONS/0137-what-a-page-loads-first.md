@@ -23,15 +23,21 @@ needed what it had; but three things that no visitor asked for travelled with al
    the text's place.
    - `format-message-browser.test.ts` reads **every message of the three languages** through both, with every kind of value a page
      hands over (numbers from 0 to a million, 1.5, texts with markup signs, Arabic names, dates, elements, missing values), and
-     expects the same text: 20,988 messages, 123,570 runs. A message in a form the browser cannot read fails there by its key.
+     expects the same text: 20,988 messages, 123,570 runs. A message one of the two cannot read fails there by its key.
    - In `next dev` a value that was forgotten is reported, as next-intl does.
 2. **Rules without the schemas** (`packages/blocks`). The lists and limits the schemas are built from stand in `rules.ts`,
    `hasAiContent` and `isBlockActive` in `project.ts`; `schema.ts` and `ai-plan.ts` are the only files that load Zod.
    `"sideEffects": false` tells the build that a name brings only the file that declares it. `test/without-zod.test.ts` holds it.
 3. **`import * as z from "zod"`**, never `import { z }`: a page that does need Zod gets what it calls, and the English messages.
-   `src/lib/zod-import.test.ts` holds it, with a list of the last files that still take the whole object. The list only shrinks.
+   A default import, `{ z }` from `zod/v4`, `export … from "zod"` and `import("zod")` bring the whole object just the same.
+   `src/lib/zod-import.test.ts` refuses all of them, but for a list of the last files that still take it whole: three screens of
+   the team, the demo's account store (it asks for Zod later, and in the demo only) and the server's part of one customer's page.
+   The list only shrinks.
 4. **The tokens in two files**: `tokens.ts` and `creator-tokens.ts`. The package exports the same names. `TEMPLATE_IDS` and
-   `isTemplate` stand in `creator/templates.ts` (`@linkyo/tokens/creator/templates`), without the colour engine.
+   `isTemplate` stand in `creator/templates.ts` (`@linkyo/tokens/creator/templates`), without the colour engine. The budget check
+   of the Laufbahn page and the booking steps ("no design tokens") knows both files. The package's own lint, type check and tests
+   wait for its build (`packages/tokens/turbo.json`): git does not keep the generated files, and Turborepo's rule for all
+   packages builds only the ones a package depends on, not the package itself.
 5. **The example page has no ratchet of its own.** Its page code grows with the pages the team prepares there (Chili Massage's), so
    the ratchet of 33,900 B failed for work that was wanted, and was over by 1 KB for days. The 35 KB of every creator page are its limit
    (`PAGE_CODE_RATCHETS` keeps the public page).
@@ -52,7 +58,7 @@ needed what it had; but three things that no visitor asked for travelled with al
 | first load `/templates` | 328,880 B | 315,972 B | −12,908 B |
 | first load `/preise` | 212,706 B | 200,811 B | −11,895 B |
 | first load `/signup` | 340,211 B | 281,165 B | −59,046 B |
-| first load `/login` | 309,030 B | 301,594 B | −7,436 B |
+| first load `/login` | 309,030 B | 245,921 B | −63,109 B |
 | first load `/melden` | 306,008 B | 243,192 B | −62,816 B |
 | first load `/widerruf` | 314,393 B | 251,892 B | −62,501 B |
 | first load `/kuendigen` | 296,442 B | 233,562 B | −62,880 B |
@@ -67,16 +73,14 @@ needed what it had; but three things that no visitor asked for travelled with al
 | first load `/admin/creators` | 474,768 B | 470,545 B | −4,223 B |
 
 The largest cuts are where a page took one name from `@linkyo/blocks` and Zod came with it: `/app/invite` −105,083 B,
-`/app/settings/visibility` −104,234 B, the team's order page −105,860 B. The four screens whose e-mail check still takes the whole of Zod
-(`/login`, `/admin/creators`, one creator, `/admin/team`) lost 3 to 7 KB only; a later package takes them off Zod. The Laufbahn example's
+`/app/settings/visibility` −104,234 B, the team's order page −105,860 B. The three screens whose e-mail check still takes the whole of
+Zod (`/admin/creators`, one creator, `/admin/team`) lost 3 to 4 KB only; a later package takes them off Zod. The Laufbahn example's
 scripts went from 173.9 to 165.1 KB.
 
-**What got heavier: the home page's first 5 s on a laptop.** The home page fetches sign-up and login ahead. Before, both shared one
-script with the whole of Zod. Now sign-up has the small Zod and login still the whole one, so a laptop, which shows both links,
-fetches both: 573,912 → 586,806 B, over the 579,700 B of `HOME_JS_5S` (`e2e/home-speed-app.spec.ts`, desktop). A phone, which shows
-sign-up alone, went from 556,014 to 505,103 B. The number stays where it is: `import * as z` (or `isEmail`) in
-`features/account/auth/login-form.tsx` ends it, which this package left out because the team console's branch changes that file.
-Tried in a build of its own: 531,133 B on a laptop, and `/login` 245,921 B instead of 301,594.
+**The home page's first 5 s**, sign-up and login fetched ahead: 573,912 → 531,133 B on a laptop, which shows both links, and
+556,014 → 505,103 B on a phone, which shows sign-up alone. The two share one script with Zod in it. So they must take Zod the same way:
+as long as login still took the whole object, a laptop fetched the small Zod and the whole one, 586,806 B, over the 579,700 B of
+`HOME_JS_5S` (`e2e/home-speed-app.spec.ts`). That limit stays for now; the package that stops fetching the two ahead lowers it.
 
 **Dropped.** Compiling the messages at build time (next-intl's `experimental.messages.precompile`): it fails on the lists in our
 catalogue and has no `t.raw`, and we use both. `zod/mini`: another way to write every schema, for less than what item 3 gives.

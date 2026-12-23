@@ -379,9 +379,10 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
   `{n, plural, =0 {…} one {…} other {# …}}` and `{x, select, … other {…}}`, nested. It does not know quoted signs (`'{'`,
   `''`), `{n, number}`, dates or times inside a message, `selectordinal`, `offset`, `<br/>` or a choice without `other`:
   format a number or a date first and hand it over as text. `src/i18n/format-message-browser.test.ts` reads the whole
-  catalogue through both and names the key of a message the browser could not read.
-- **Zod in the browser (ADR 0137):** `import * as z from "zod"`, never `import { z }`
-  (`src/lib/zod-import.test.ts`); an e-mail field needs no Zod at all, `isEmail` (`src/lib/is-email.ts`) is the same rule.
+  catalogue through both and names the key of a message one of them cannot read.
+- **Zod in the browser (ADR 0137):** `import * as z from "zod"` and nothing else: `import { z }`, a default import, the
+  same from `zod/v4` and `import("zod")` bring all of it (`src/lib/zod-import.test.ts`); an e-mail field needs no Zod at
+  all, `isEmail` (`src/lib/is-email.ts`) is the same rule.
   `firstLoad(page)` (`src/lib/client-closure.ts`, for tests) says what a page's first load reaches, and by which imports.
 - **Accessibility:** WCAG 2.2 AA. Moving content can be paused, and reduced motion is respected.
 - **Decisions:** big decisions get an ADR in `docs/DECISIONS/` plus a row in its `README.md`.
