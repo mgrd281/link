@@ -2,7 +2,7 @@
 
 import { Button, Icon, icons, keyIcon, noAccessIcon, TextField } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
-import { createContext, useContext, useEffect, useState, type ReactNode, type SubmitEvent } from "react";
+import { createContext, useContext, useEffect, useId, useState, type ReactNode, type SubmitEvent } from "react";
 
 import { accountStore, useAccount } from "@/features/account/store";
 import type { Account } from "@/features/account/types";
@@ -11,6 +11,7 @@ import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { bdi } from "./bidi";
+import { useRefresh } from "./customers/gate";
 import { GateCard } from "./gate-card";
 import { refreshLive, useLiveTeam } from "./live";
 import { MfaGate } from "./mfa/gate";
@@ -23,6 +24,8 @@ import { can, type AdminDb, type Member, type Permission, type Role } from "./ty
 interface AdminValue {
   account: Account;
   db: AdminDb;
+  /** The team's list could not be read: `db.members` are those shown before, or none, and nobody may act on them. */
+  membersFailed: boolean;
   me: Member;
   /** The role screens follow: the member's own, or the one an owner is previewing. */
   role: Role;
@@ -67,13 +70,23 @@ function LiveTeamGate({ account, children }: { account: Account; children: React
   const local = useAdminDb();
   const [viewAs, setViewAs] = useState<Role | null>(null);
   const skipped = useSkipped(account.id);
+  /** The account the team was last read for, whatever came of it. */
+  const [tried, setTried] = useState<string | null>(null);
   // Another account signed in: read the team again.
   useEffect(() => {
-    void refreshLive();
+    let current = true;
+    void refreshLive().then(() => {
+      if (current) setTried(account.id);
+    });
+    return () => {
+      current = false;
+    };
   }, [account.id]);
   if (team.status === "loading" || local === null) return <BrandSplash />;
-  // Read for the account before this one (another tab signed in as somebody else): its answer is on the way.
-  if (team.status === "ready" && team.account !== account.id) return <BrandSplash />;
+  if (team.status === "failed") return <TeamFailed />;
+  // Read for the account before this one (another tab signed in as somebody else): its answer is on the way. Once it was
+  // asked for and is still the other one's, it could not be read, and the splash would stay for ever.
+  if (team.status === "ready" && team.account !== account.id) return tried === account.id ? <TeamFailed /> : <BrandSplash />;
   if (team.status === "none") return <NoAccess account={account} />;
   // The second step (H2.1): a card in front of the console until this session has it, or "later" while it is no must.
   const step = gateStep(team.mfa, skipped);
@@ -90,6 +103,7 @@ function LiveTeamGate({ account, children }: { account: Account; children: React
   const value: AdminValue = {
     account,
     db,
+    membersFailed: team.membersFailed,
     me: team.me,
     role,
     viewAs: team.me.role === "owner" ? viewAs : null,
@@ -125,6 +139,7 @@ function DemoGate({ children }: { children: ReactNode }) {
   const value: AdminValue = {
     account: snapshot.account,
     db,
+    membersFailed: false,
     me,
     role,
     viewAs: me.role === "owner" ? viewAs : null,
@@ -209,6 +224,32 @@ function TeamSetup({ account }: { account: Account }) {
       <Link href="/app" className="justify-self-start text-small font-semibold text-link focus-visible:focus-ring hover:text-fg transition-colors duration-micro">
         {t("backToApp")}
       </Link>
+    </GateCard>
+  );
+}
+
+/**
+ * Nobody could say whether this account is on the team: that is no "no access". The heading takes the focus as on every
+ * card in front of the console, so it needs no alert; a second failure leaves card and focus as they are.
+ */
+function TeamFailed() {
+  const t = useTranslations("admin.gate");
+  const tCrash = useTranslations("app.crash");
+  const { busy, refresh } = useRefresh();
+  const id = useId();
+  useEffect(() => {
+    document.getElementById(id)?.focus();
+  }, [id]);
+  return (
+    <GateCard id={id} icon={icons.error} title={tCrash("title")} lead={tCrash("body")}>
+      <div data-load-failed className="flex flex-wrap gap-2">
+        <Button variant="primary" size="lg" icon={icons.refresh} loading={busy} onClick={() => void refresh()}>
+          {tCrash("retry")}
+        </Button>
+        <Button asChild variant="ghost" size="lg">
+          <Link href="/app">{t("backToApp")}</Link>
+        </Button>
+      </div>
     </GateCard>
   );
 }

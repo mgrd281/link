@@ -1762,6 +1762,8 @@
     "login": {
       "title": "Welcome back",
       "lead": "Enter your email and we'll send you a 6‑digit code. No password needed.",
+      "teamTitle": "Linkyo team sign-in",
+      "teamLead": "Enter the email of your Linkyo account and we'll send you a 6‑digit code.",
       "submit": "Send code",
       "withPassword": "Sign in with password",
       "withCode": "Get a code by e-mail instead",
@@ -5376,9 +5378,9 @@
   "admin": {
     "meta": {
       "overview": "Team · Overview",
-      "creators": "Team · Creator pages",
+      "creators": "Team · Prepared pages",
       "templates": "Team · Templates",
-      "creator": "Team · Creator page",
+      "creator": "Team · Prepared page",
       "referrals": "Team · Referrals",
       "team": "Team · Members & roles",
       "activity": "Team · Activity",
@@ -5416,7 +5418,16 @@
       "toApp": "Creator dashboard",
       "logout": "Log out",
       "account": "Account",
-      "accountMenu": "Account menu"
+      "accountMenu": "Account menu",
+      "findPlaceholder": "Find a section …",
+      "words": {
+        "customers": "name email account user",
+        "security": "sign-ins IP address block",
+        "creators": "creators drafts invite",
+        "team": "members roles permissions",
+        "activity": "log changes who"
+      },
+      "hiddenLead": "This section isn't open to your role. If you need access, ask an owner."
     },
     "templates": {
       "title": "Templates",
@@ -5430,7 +5441,8 @@
     "nav": {
       "label": "Team area",
       "overview": "Overview",
-      "creators": "Creators",
+      "creators": "Prepared pages",
+      "creatorsShort": "Pages",
       "templates": "Templates",
       "referrals": "Referrals",
       "team": "Team",
@@ -5510,10 +5522,12 @@
     "overview": {
       "title": "Hi {name}",
       "lead": "Customers, revenue, growth and what needs a look, at a glance.",
+      "leadPlain": "Customers, growth and what needs a look, at a glance.",
       "newPage": "New page",
       "published": "Published",
       "ready": "Ready to approve",
       "drafts": "Drafts",
+      "draftsHere": "Drafts and pages to approve: only those on this device.",
       "team": "On the team",
       "recent": "Recently",
       "allActivity": "All activity",
@@ -5545,7 +5559,6 @@
         "activeHint": "{share} of all customers",
         "views": "Page views",
         "viewsHint": "All pages, last {days} days",
-        "viewsNotMeasured": "Not measured yet",
         "revenue": "Revenue this month",
         "revenueHint": "Pro invoices and page service, net of refunds",
         "revenueSubscriptions": "Pro invoices, net of refunds",
@@ -5562,6 +5575,8 @@
       "signupsTitle": "New customers per day",
       "mrrTitle": "Monthly recurring revenue",
       "attention": "Needs a look",
+      "nothingWaiting": "Nothing is waiting for you right now.",
+      "queueFailed": "not loaded",
       "pastDue": "Payments failed",
       "risky": "Unusual sign-ins today",
       "trialsEnding": "Trials ending in {days} days",
@@ -5797,17 +5812,20 @@
       }
     },
     "creators": {
-      "title": "Creator pages",
+      "title": "Prepared pages",
       "lead": "Pages we prepare for creators: build, add the invite, approve, publish.",
       "new": "New page",
+      "templates": "See the templates",
       "search": "Search (name, address)",
       "filter": "Filter by status",
       "all": "All",
-      "listLabel": "Creator pages",
+      "draftsTitle": "Drafts on this device",
+      "draftsLead": "They are only in this browser. Nobody else on the team sees them.",
+      "publishedTitle": "Published pages",
       "verified": "Verified",
       "invites": "{count, plural, =0 {no invite} one {# invite} other {# invites}}",
       "live": "Live version",
-      "publishedError": "Published pages couldn't be loaded. Drafts are still here.",
+      "publishedError": "The published pages couldn't be loaded.",
       "emptyTitle": "No prepared pages yet",
       "emptyBody": "Create the first page for a creator. They get it ready the moment they sign up with their email.",
       "noMatch": "Nothing found.",
@@ -5839,7 +5857,7 @@
       }
     },
     "creator": {
-      "back": "Back to creator pages",
+      "back": "Back to prepared pages",
       "notFoundTitle": "Page not found",
       "notFoundLead": "This page doesn't exist (anymore), or it lives in another browser.",
       "copy": "Copy {label}",
@@ -5949,8 +5967,8 @@
       "title": "Referrals",
       "lead": "Verification requests and invites to check. Pro for life from invites is never revenue.",
       "tabs": {
-        "verifications": "Verification ({count})",
-        "held": "To check ({count})"
+        "verifications": "Verification",
+        "held": "To check"
       },
       "verifications": {
         "ownRequest": "Someone else on the team reviews your own request.",
@@ -6013,10 +6031,19 @@
       "lead": "Who works on Linkyo and what each role may do. Members sign in with their own Linkyo account (same email).",
       "add": "Add member",
       "members": "{count, plural, one {# member} other {# members}}",
+      "stale": "This is the list from earlier. Reloading didn't work.",
       "onlyOwners": "Only owners manage the team and roles.",
       "you": "you",
       "roleOf": "Role of {name}",
       "roleChanged": "{name} is now {role}.",
+      "roleDialog": {
+        "title": "Change {name}'s role?",
+        "body": "From {from} to {to}.",
+        "gains": "Will also be able to",
+        "loses": "Will no longer be able to",
+        "ownerNote": "Owners can do everything, including removing other owners from the team.",
+        "confirm": "Change role"
+      },
       "remove": "Remove {name}",
       "removeTitle": "Remove {name}?",
       "removeBody": "They lose access to the team area right away. Their changes stay in the activity log.",
@@ -6043,8 +6070,14 @@
         },
         "role": "Role",
         "added": "{name} is now on the team.",
+        "addedEmail": "{email} is now on the team.",
         "failed": "That didn't work. Please try again.",
-        "noAccount": "There's no Linkyo account for {email} yet. Ask them to sign up first."
+        "noAccount": "There's no Linkyo account for {email} yet.",
+        "inviteLead": "Send this text to the person. Once they have signed up, add them here again.",
+        "inviteText": "Hi, I'd like to add you to the Linkyo team. Please create a Linkyo account with this email address first:\n{link}\nLet me know when it's done.",
+        "inviteSubject": "Your access to the Linkyo team",
+        "inviteCopy": "Copy the text",
+        "inviteMail": "Write an email"
       },
       "failed": "That didn't work. Please try again.",
       "mfaSince": "Second step since {date}",
@@ -6061,15 +6094,27 @@
     "activity": {
       "title": "Activity",
       "lead": "Who changed what, and when. Newest first.",
+      "search": "Search (name, email, page)",
       "filter": "Filter activity",
       "filters": {
         "all": "All",
         "pages": "Pages",
         "team": "Team",
-        "customers": "Customers"
+        "customers": "Customers",
+        "money": "Money",
+        "moderation": "Moderation",
+        "bookings": "Bookings",
+        "system": "System"
       },
       "empty": "No entries yet.",
+      "noMatch": "No entry matches your selection.",
+      "more": "Load more",
+      "shown": "{count, plural, one {# entry} other {# entries}} shown",
+      "end": "That's the whole log.",
+      "endFiltered": "Nothing else matches your selection.",
       "note": "The last 500 entries. Creators' emails never appear here.",
+      "noteReal": "Creators' emails never appear here. Changes to prepared pages only show in the browser they were made in.",
+      "notePartial": "You see the last {count} entries. Older ones appear once the database is updated.",
       "actions": {
         "team_setup": "{actor} set up the team area",
         "member_add": "{actor} added {target} to the team",
@@ -6214,6 +6259,8 @@
       "page": "Page {page} of {pages}",
       "noAccessTitle": "Customers aren't visible to your role",
       "noAccessLead": "Your role builds pages and works on orders without customer data such as e-mail addresses. If you need access, ask an owner.",
+      "stale": "These are the figures from earlier. Reloading didn't work.",
+      "viewsFailed": "Views couldn't be loaded",
       "exportFailed": "The export couldn't be logged, so no file was made.",
       "toOverview": "Go to the overview",
       "figuresWithheldTitle": "Customer figures aren't available for your role",
@@ -6222,6 +6269,7 @@
     },
     "customer": {
       "loading": "Loading …",
+      "loadFailedTitle": "Customer",
       "notFound": "Customer not found",
       "notFoundLead": "This account was deleted or the address is wrong.",
       "back": "All customers",
@@ -6386,6 +6434,8 @@
       },
       "history": "What the team changed",
       "noHistory": "Nothing changed by the team yet.",
+      "noHistoryRecent": "The last {count} entries of the activity log say nothing about this customer.",
+      "historyMore": "Older entries in the activity log",
       "historyLine": {
         "customer_plan": "{actor} changed the plan",
         "customer_trial": "{actor} extended the trial",
@@ -6447,6 +6497,7 @@
     "subscriptions": {
       "title": "Subscriptions",
       "lead": "Recurring revenue and every Pro plan: what comes in, what's at risk.",
+      "noPayments": "There are no subscriptions until Linkyo takes payments.",
       "mrr": "Monthly recurring revenue",
       "arr": "{arr} a year",
       "paying": "Paying customers",
@@ -6740,7 +6791,6 @@
         "decided": "Nothing decided yet."
       },
       "loadFailed": "The reports could not be loaded.",
-      "retry": "Load again",
       "received": "Received {when}",
       "due": "Target: decide {when}",
       "overdue": "Past the target since {when}",

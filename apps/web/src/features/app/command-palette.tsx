@@ -2,7 +2,7 @@
 
 import { CommandPalette, icons, Kbd, legalIcon, mediaKitIcon, type PaletteCommand, Sheet, shortcutsIcon, visibilityIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
-import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 import { accountStore } from "@/features/account/store";
 import { blockIcon } from "@/features/directions/shared/block-icons";
@@ -14,6 +14,7 @@ import { addMenu, entryKey, searchText, type AddEntry } from "./add-search";
 import { shortcutKeys, SHORTCUTS, useApplePlatform, type ShortcutId } from "./keys";
 import { isPortfolioKind, type CreatorKind } from "./kinds";
 import { usePublishing } from "./publishing/publishing-context";
+import { useReturnFocus } from "./return-focus";
 import { BOOKINGS_HREF, helpLink, INVITE_HREF, MEDIA_KIT_HREF, SETTINGS_HREF, settingsPanes, TAB_HREF, WORK_HREF, type SettingsPane } from "./routes";
 import { useSite } from "./site-context";
 
@@ -30,39 +31,6 @@ const PANE_ICONS: Record<SettingsPane, typeof icons.settings> = {
 const subscribeNever = () => () => undefined;
 const hasFinePointer = () => window.matchMedia("(any-pointer: fine)").matches;
 const useFinePointer = () => useSyncExternalStore(subscribeNever, hasFinePointer, () => false);
-
-/**
- * Focus goes back where it was when the palette closes. The palette opens from a key press or a button
- * without a Radix trigger, so Radix has nothing to return to (the same as `Sheet`): what had focus is
- * read before the palette takes it (a layout effect runs before Radix's focus scope moves it), and it
- * gets focus back once the palette is gone, unless something else took it meanwhile (a sheet a command
- * opened) or it left with the screen (a command that navigated: the shell focuses the new title).
- */
-function useReturnFocus(open: boolean) {
-  const returnTo = useRef<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    if (open) {
-      const active = document.activeElement;
-      returnTo.current = active instanceof HTMLElement && active !== document.body ? active : null;
-      return;
-    }
-    const target = returnTo.current;
-    returnTo.current = null;
-    if (!target) return;
-    let timer = 0;
-    // After Radix's own close focus (a task after the dialog unmounts), which lands on the page.
-    const frame = requestAnimationFrame(() => {
-      timer = window.setTimeout(() => {
-        const now = document.activeElement;
-        if (target.isConnected && (!now || now === document.body)) target.focus({ preventScroll: true });
-      });
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-    };
-  }, [open]);
-}
 
 /**
  * The ⌘K palette of the dashboard (D-15), on the kit's palette (a combobox with a listbox, the result

@@ -176,6 +176,8 @@ export interface ActivityEvent {
     | "booking.cancel_future"
     | "booking.find";
   target: string;
+  /** The account it was done to, where the database knows it; entries kept in this browser have none. */
+  targetId?: string | null;
 }
 
 export interface AdminDb {

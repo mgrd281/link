@@ -48,21 +48,26 @@ export const dueOrders = (orders: readonly QueueOrder[], now: Date) =>
 /** The numbers a badge shows: null while loading, off or failed. */
 export const countOf = <T,>(queue: Queue<T>, count: (data: T) => number): number | null => (queue.status === "ready" ? count(queue.data) : null);
 
-/** The real-mode order queues (payments on, real accounts): read again on every move inside the team area. */
+const LOADING = { status: "loading" } as const;
+
+/**
+ * The real-mode order queues (payments on, real accounts): read again on every move inside the team area. Until the
+ * first answer they load, they are not `off`: something with a deadline may be waiting.
+ */
 function useOrderQueues(enabled: boolean, contractsAllowed: boolean): Pick<Queues, "orders" | "contracts"> {
   const pathname = usePathname();
-  const [state, setState] = useState<Pick<Queues, "orders" | "contracts">>({ orders: OFF, contracts: OFF });
+  const [state, setState] = useState<Pick<Queues, "orders" | "contracts">>({ orders: LOADING, contracts: LOADING });
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    void Promise.all([settle(() => loadQueue("open")), contractsAllowed ? settle(loadContracts) : Promise.resolve(OFF)]).then(([orders, contracts]) => {
+    void Promise.all([settle(() => loadQueue("open")), contractsAllowed ? settle(loadContracts) : Promise.resolve(LOADING)]).then(([orders, contracts]) => {
       if (live) setState({ orders, contracts });
     });
     return () => {
       live = false;
     };
   }, [enabled, contractsAllowed, pathname]);
-  return enabled ? state : { orders: OFF, contracts: OFF };
+  return useMemo(() => ({ orders: enabled ? state.orders : OFF, contracts: enabled && contractsAllowed ? state.contracts : OFF }), [enabled, contractsAllowed, state]);
 }
 
 export function QueuesProvider({ children }: { children: ReactNode }) {
