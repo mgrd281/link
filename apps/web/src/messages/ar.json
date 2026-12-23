@@ -5620,8 +5620,8 @@
             "fix": "راجع المهمة <bdi>linkyo-booking-calendars</bdi> في <bdi>Supabase</bdi> تحت <bdi>Database → Cron Jobs</bdi>، وسجلات <bdi>/api/maintenance/booking-calendars</bdi> في <bdi>Vercel</bdi>."
           },
           "calendarsStale": {
-            "what": "عدد التقاويم القديمة بين المتصلة: {stale} من {connected}.",
-            "fix": "وجود بضعة تقاويم قديمة أمر عادي، أما هذا العدد معًا فيدل على خلل في القراءة. راجع السجلات في <bdi>Vercel</bdi>."
+            "what": "عدد التقاويم غير المحدّثة بين المتصلة: {stale} من {connected}.",
+            "fix": "وجود بضعة تقاويم غير محدّثة أمر عادي، أما هذا العدد معًا فيدل على خلل في القراءة. راجع السجلات في <bdi>Vercel</bdi>."
           },
           "parityMismatch": {
             "what": "يستخدم الخادم وقاعدة البيانات قواعد مختلفة للمناطق الزمنية، وقد تظهر المواعيد بتوقيت خاطئ.",

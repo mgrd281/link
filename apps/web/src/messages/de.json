@@ -5620,8 +5620,8 @@
             "fix": "Prüfe in Supabase unter Database → Cron Jobs die Aufgabe linkyo-booking-calendars und in Vercel die Logs von /api/maintenance/booking-calendars."
           },
           "calendarsStale": {
-            "what": "{stale} von {connected} verbundenen Kalendern sind veraltet.",
-            "fix": "Einzelne veraltete Kalender sind normal. So viele auf einmal sprechen für einen Fehler beim Lesen: Sieh dir in Vercel die Logs an."
+            "what": "{stale} von {connected} verbundenen Kalendern sind nicht aktuell.",
+            "fix": "Dass einzelne Kalender nicht aktuell sind, ist normal. So viele auf einmal sprechen für einen Fehler beim Lesen: Sieh dir in Vercel die Logs an."
           },
           "parityMismatch": {
             "what": "Server und Datenbank rechnen mit verschiedenen Zeitzonen-Regeln. Termine könnten mit falscher Uhrzeit erscheinen.",

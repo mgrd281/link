@@ -59,7 +59,7 @@ export function sampleSystem(now: number, bookings: boolean = bookingsEnabled): 
             week: { sent: 74, delivered: 72, undeliverable: 1, failed: 1, expired: 0, unknown: 0 },
           }
         : null,
-      calendars: bookings ? { connected: 7, stale: 1, broken: 0 } : null,
+      calendars: bookings ? { connected: 7, stale: 1, broken: 0, brokenLately: 0 } : null,
       clientErrors: { sinceYesterday: 3, week: 11 },
       cron: TASKS.filter(([job]) => bookings || !job.startsWith("linkyo-booking-")).map((task) => ran(task, now)),
     },

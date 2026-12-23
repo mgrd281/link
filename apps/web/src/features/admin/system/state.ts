@@ -51,7 +51,8 @@ export interface SystemDatabase {
   has: Record<(typeof HAS)[number], boolean>;
   heartbeats: Heartbeat[] | null;
   outbox: { queued: number; due: number; oldestDueAt: string | null; retrying: number; maxAttempts: number; day: MailCounts; week: MailCounts } | null;
-  calendars: { connected: number; stale: number; broken: number } | null;
+  /** `brokenLately`: those of `broken` that were read well within the last two days. */
+  calendars: { connected: number; stale: number; broken: number; brokenLately: number } | null;
   /** Sums of hits: Berlin's yesterday and today; the last seven Berlin days. */
   clientErrors: { sinceYesterday: number; week: number } | null;
   cron: CronJob[] | null;
@@ -219,7 +220,7 @@ function readDatabase(value: unknown): SystemDatabase | null {
     has,
     heartbeats: readAll(from.heartbeats, readHeartbeat),
     outbox: readOutbox(from.outbox),
-    calendars: readFields(from.calendars, ["connected", "stale", "broken"], isCount),
+    calendars: readFields(from.calendars, ["connected", "stale", "broken", "brokenLately"], isCount),
     clientErrors: readFields(from.clientErrors, ["sinceYesterday", "week"], isCount),
     cron: readAll(from.cron, readCronJob),
   };
@@ -286,14 +287,17 @@ function checkJob(db: SystemDatabase, on: boolean, age: Age): Check {
 function checkParity(db: SystemDatabase, on: boolean, jobFresh: boolean, age: Age): Check {
   const beat = db.heartbeats?.find((entry) => entry.job === "bookings-parity");
   if (beat === undefined || beat.lastRunAt === null) return on && jobFresh ? says("look", "parityNever") : quiet("idle");
+  // Only the real job compares, not its rehearsal: with bookings off an old answer would never change again.
+  if (!on && age(beat.lastRunAt) > LIMITS.parityHours * 60) return quiet("idle");
   if (beat.lastOkAt === null || Date.parse(beat.lastOkAt) < Date.parse(beat.lastRunAt)) return says(on ? "act" : "look", "parityMismatch");
   return on && jobFresh && age(beat.lastOkAt) > LIMITS.parityHours * 60 ? says("look", "parityLate", at(beat.lastOkAt)) : quiet("ok");
 }
 
-/** The job that reads the creators' calendars, then the calendars themselves when many went stale at once. */
+/** The job that reads the creators' calendars, then the calendars themselves when many went stale or broke at once. */
 function checkCalendars(db: SystemDatabase, on: boolean, age: Age): Check {
   if (!on || db.heartbeats === null || db.calendars === null || db.calendars.connected === 0) return quiet("idle");
-  const { connected, stale } = db.calendars;
+  const { connected, brokenLately } = db.calendars;
+  const stale = db.calendars.stale + brokenLately;
   const lastOkAt = db.heartbeats.find((entry) => entry.job === "booking-calendars")?.lastOkAt ?? null;
   if (lastOkAt === null) return says("act", "calendarsJobNever");
   const minutes = age(lastOkAt);

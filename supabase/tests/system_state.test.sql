@@ -103,23 +103,27 @@ create function pg_temp.calendar(who text, changes jsonb) returns uuid language 
     select * from jsonb_populate_record(null::public.connections, jsonb_build_object('id', gen_random_uuid(), 'profile_id',
       (select id from auth.users where email = 'sy-' || who || '@example.com'), 'provider', 'ics', 'vault_secret_id', gen_random_uuid(), 'scopes', '{}',
       'label', 'Privat', 'host', 'secret-host.example.org', 'url_hash', encode(extensions.digest(gen_random_uuid()::text, 'sha256'), 'hex'), 'state', 'ok',
-      'created_at', now() - interval '2 days', 'last_ok_at', now()) || changes)
+      'created_at', now() - interval '2 days', 'last_ok_at', now(), 'reread', false) || changes)
   returning id;
 $$;
 select pg_temp.calendar('kalle', '{}'), pg_temp.calendar('kalle', jsonb_build_object('last_ok_at', now() - interval '31 minutes')),
   pg_temp.calendar('kalle', '{"state": "broken", "last_ok_at": null, "last_error": "not_found"}'), pg_temp.calendar('mona', '{"state": "broken"}');
-select is(public.admin_system_state() -> 'calendars', '{"connected": 3, "stale": 1, "broken": 1}'::jsonb, '9 only accounts with bookings on; a broken one is not "stale" too');
+select is(public.admin_system_state() -> 'calendars', '{"connected": 3, "stale": 1, "broken": 1, "brokenLately": 0}'::jsonb, '9 only accounts with bookings on; a broken one is not "stale" too');
 select pg_temp.calendar('kalle', jsonb_build_object('state', 'new', 'last_ok_at', null, 'created_at', now() - interval '10 minutes'));
 select is(public.admin_system_state() -> 'calendars' ->> 'stale', '1', '9 a new one has time for its first read');
 select pg_temp.calendar('kalle', jsonb_build_object('state', 'new', 'last_ok_at', null, 'created_at', now() - interval '31 minutes'));
 select is(public.admin_system_state() -> 'calendars' ->> 'stale', '2', '9 31 minutes without one is stale');
 update public.profiles set status = 'suspended' where id = (select id from auth.users where email = 'sy-lena@example.com');
 select pg_temp.calendar('lena', jsonb_build_object('last_ok_at', now() - interval '5 days')), pg_temp.calendar('lena', '{"state": "broken"}');
-select is(public.admin_system_state() -> 'calendars', '{"connected": 5, "stale": 2, "broken": 1}'::jsonb, '9 a suspended account''s calendars are read by nobody, so they do not count');
+select is(public.admin_system_state() -> 'calendars', '{"connected": 5, "stale": 2, "broken": 1, "brokenLately": 0}'::jsonb, '9 a suspended account''s calendars are read by nobody, so they do not count');
 select pg_temp.calendar('kalle', jsonb_build_object('last_ok_at', now() - interval '5 days', 'reading_since', now() - interval '10 minutes'));
-select is(public.admin_system_state() -> 'calendars', '{"connected": 6, "stale": 2, "broken": 1}'::jsonb, '9 after a pause (reading_since) a calendar has time for its next read');
+select is(public.admin_system_state() -> 'calendars', '{"connected": 6, "stale": 2, "broken": 1, "brokenLately": 0}'::jsonb, '9 after a pause (reading_since) a calendar has time for its next read');
 select pg_temp.calendar('kalle', jsonb_build_object('last_ok_at', now() - interval '5 days', 'reading_since', now() - interval '31 minutes'));
 select is(public.admin_system_state() -> 'calendars' ->> 'stale', '3', '9 31 minutes after the pause it is stale');
+select pg_temp.calendar('kalle', jsonb_build_object('state', 'broken', 'last_ok_at', now() - interval '31 minutes')),
+  pg_temp.calendar('kalle', jsonb_build_object('state', 'broken', 'last_ok_at', now() - interval '29 minutes')),
+  pg_temp.calendar('kalle', jsonb_build_object('state', 'broken', 'last_ok_at', now() - interval '3 days'));
+select is(public.admin_system_state() -> 'calendars', '{"connected": 10, "stale": 3, "broken": 4, "brokenLately": 1}'::jsonb, '9 broken lately: read well within two days, but not for 30 minutes');
 
 -- ── 10 Browser errors ───────────────────────────────────────────────────────────────────────
 insert into public.client_errors (day, signature, kind, route, name, message, locale, browsers, devices, hits)

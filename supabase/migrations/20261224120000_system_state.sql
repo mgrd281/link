@@ -87,7 +87,10 @@ begin
         'connected', count(*),
         'stale', count(*) filter (where c.state <> 'broken' and greatest(coalesce(c.last_ok_at, c.created_at), c.reading_since)
           <= now() - make_interval(mins => public.booking_limit('calendar_stale_minutes'))),
-        'broken', count(*) filter (where c.state = 'broken'))
+        'broken', count(*) filter (where c.state = 'broken'),
+        -- Read well until lately: one address its creator took back is no fault of ours, many at once may be.
+        'brokenLately', count(*) filter (where c.state = 'broken' and c.last_ok_at > now() - interval '2 days'
+          and c.last_ok_at <= now() - make_interval(mins => public.booking_limit('calendar_stale_minutes'))))
       into calendars
       from public.connections c
       join public.booking_settings s on s.profile_id = c.profile_id and s.enabled

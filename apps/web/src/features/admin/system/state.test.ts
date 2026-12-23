@@ -56,7 +56,7 @@ const DATABASE: SystemDatabase = {
     { job: "bookings-parity", lastRunAt: ago(400), lastOkAt: ago(400) },
   ],
   outbox: OUTBOX,
-  calendars: { connected: 6, stale: 1, broken: 1 },
+  calendars: { connected: 6, stale: 1, broken: 1, brokenLately: 0 },
   clientErrors: { sinceYesterday: 3, week: 9 },
   cron: [
     task("linkyo-booking-tick", "* * * * *", 1),
@@ -140,7 +140,7 @@ describe("3. bookings off", () => {
         {
           ...outbox({ due: 9, oldestDueAt: ago(600), retrying: 4, maxAttempts: 5, day: { ...NONE, failed: 30 } }),
           heartbeats: without("booking-calendars"),
-          calendars: { connected: 9, stale: 9, broken: 0 },
+          calendars: { connected: 9, stale: 9, broken: 0, brokenLately: 0 },
         },
         { ...OFF, bookingEmail: false },
       ),
@@ -187,6 +187,9 @@ describe("5. the time zones", () => {
     expect(judge(well(parity(ago(49 * 60), ago(49 * 60)))).problems).toEqual([{ id: "parityLate", level: "look", when: ago(49 * 60) }]);
     expect(lines(well({ heartbeats: without("bookings-parity") }, OFF))).toEqual([]);
     expect(lines(well(parity(ago(49 * 60), ago(49 * 60)), OFF))).toEqual([]);
+    // Nobody compares again while bookings are off, so an old mismatch is no news; on again, it is red until compared.
+    expect(lines(well(parity(ago(49 * 60), ago(72 * 60)), OFF))).toEqual([]);
+    expect(lines(well(parity(ago(49 * 60), ago(72 * 60))))).toEqual(["act parityMismatch"]);
   });
 
   it("stay out while the job that compares them is down", () => {
@@ -210,16 +213,20 @@ describe("6. the calendars", () => {
   });
 
   it("matter only once somebody connected one", () => {
-    expect(lines(well({ heartbeats: without("booking-calendars"), calendars: { connected: 0, stale: 0, broken: 0 } }))).toEqual([]);
+    expect(lines(well({ heartbeats: without("booking-calendars"), calendars: { connected: 0, stale: 0, broken: 0, brokenLately: 0 } }))).toEqual([]);
     expect(lines(well({ heartbeats: without("booking-calendars"), calendars: null }))).toEqual([]);
   });
 
   it("are ours to look at only when many went stale at once", () => {
-    expect(judge(well({ calendars: { connected: 6, stale: 3, broken: 0 } })).problems).toEqual([{ id: "calendarsStale", level: "look", stale: 3, connected: 6 }]);
-    expect(lines(well({ calendars: { connected: 3, stale: 2, broken: 0 } }))).toEqual([]);
-    expect(lines(well({ calendars: { connected: 7, stale: 3, broken: 4 } }))).toEqual([]);
+    expect(judge(well({ calendars: { connected: 6, stale: 3, broken: 0, brokenLately: 0 } })).problems).toEqual([{ id: "calendarsStale", level: "look", stale: 3, connected: 6 }]);
+    expect(lines(well({ calendars: { connected: 3, stale: 2, broken: 0, brokenLately: 0 } }))).toEqual([]);
+    expect(lines(well({ calendars: { connected: 7, stale: 3, broken: 4, brokenLately: 0 } }))).toEqual([]);
+    // Those that broke within two days count too: every calendar refused at once is a fault, not eight old addresses.
+    expect(judge(well({ calendars: { connected: 8, stale: 0, broken: 8, brokenLately: 8 } })).problems).toEqual([{ id: "calendarsStale", level: "look", stale: 8, connected: 8 }]);
+    expect(lines(well({ calendars: { connected: 6, stale: 1, broken: 4, brokenLately: 2 } }))).toEqual(["look calendarsStale"]);
+    expect(lines(well({ calendars: { connected: 6, stale: 0, broken: 6, brokenLately: 2 } }))).toEqual([]);
     // The job itself is late: that is the cause, one line.
-    expect(lines(well({ ...read(31), calendars: { connected: 6, stale: 6, broken: 0 } }))).toEqual(["look calendarsJobStale"]);
+    expect(lines(well({ ...read(31), calendars: { connected: 6, stale: 6, broken: 0, brokenLately: 0 } }))).toEqual(["look calendarsJobStale"]);
   });
 });
 
