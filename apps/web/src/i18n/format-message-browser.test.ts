@@ -19,7 +19,7 @@ import formatInBrowser from "./format-message-browser";
  */
 
 type Values = Record<string, unknown>;
-type Format = (path: string, message: unknown, values: Values | undefined, options: unknown) => unknown;
+type Format = (path: string, message: unknown, values: Values | undefined, options: ReturnType<typeof optionsFor>) => unknown;
 
 /** What the formatter's parser (FormatJS) makes of a message: only the parts read here. */
 interface Part {
@@ -71,7 +71,7 @@ function optionsFor(locale: string) {
 
 /** An error reads the same to the visitor whoever throws it: next-intl reports it and shows the key. */
 const FAILED = Symbol("next-intl shows the key");
-const outcome = (format: Format, path: string, message: string, values: Values | undefined, options: unknown): unknown => {
+const outcome = (format: Format, path: string, message: string, values: Values | undefined, options: ReturnType<typeof optionsFor>): unknown => {
   try {
     return format(path, message, values, options);
   } catch {
@@ -108,7 +108,7 @@ const COUNTS: unknown[] = [...NUMBERS, -1, -0, "3", 7n, null, undefined, Number.
 /** What a tag is given: an element around its words, plain text around them, only them, nothing, and no function at all. */
 const TAGS: unknown[] = [
   (chunks: ReactNode) => createElement("strong", { key: "t0" }, chunks),
-  (chunks: ReactNode) => `<b>${String(chunks)}</b>`,
+  (chunks: string[]) => `<b>${String(chunks)}</b>`,
   (chunks: ReactNode) => chunks,
   () => null,
   "no function",

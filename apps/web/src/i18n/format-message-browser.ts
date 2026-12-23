@@ -136,7 +136,7 @@ function render(list: Node[], values: Values, options: Options, count: number): 
         for (const part of render(chosen ?? pick("other") ?? [], values, options, number)) add(part);
       }
       // A number is written as it is (a page formats it first where it matters); null, undefined and false are nothing.
-      else add(/^(?:string|number|bigint)$/.test(typeof value) ? String(value) : value || "");
+      else add(/^(?:string|number|bigint)$/.test(typeof value) ? String(value) : value === false ? "" : (value ?? ""));
     }
   }
   return out;
