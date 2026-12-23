@@ -13,6 +13,7 @@ import { addDays, dayIn, formatRangeIn, formatterIn, type Day, type IsoWeekday }
 import { touchSegmented } from "@/lib/touch";
 
 import { useBookings } from "./context";
+import { OpeningNote } from "./opening-note";
 import type { CalendarData, HoursRange } from "./types";
 import { dayWords, minutesOf, weekdayWords } from "./ui";
 import { useSave } from "./use-save";
@@ -381,10 +382,11 @@ function TimeField({ label, value, onValue, invalid, describedBy }: { label: str
   );
 }
 
-function OpeningSection() {
+/** Exported for its test (opening-note.test.tsx). */
+export function OpeningSection() {
   const t = useTranslations("app.bookings.hours");
   const id = useId();
-  const { client, state } = useBookings();
+  const { client, state, zone } = useBookings();
   const { run } = useSave();
   const value = state?.settings.hoursAreOpening ? "yes" : "no";
   return (
@@ -402,6 +404,7 @@ function OpeningSection() {
         ]}
         className={`justify-self-start ${touchSegmented}`}
       />
+      {value === "yes" ? <OpeningNote zone={zone} region={state?.settings.holidayRegion ?? null} /> : null}
     </Section>
   );
 }

@@ -3178,7 +3178,9 @@
           "lead": "Nur bei „Ja“ kann deine Seite sie als Öffnungszeiten zeigen. Buchbare Zeiten sind nicht immer Öffnungszeiten. Hast du ein Studio und zeigst die Zeiten auf deiner Seite, steht dort auch, ob gerade geöffnet ist.",
           "no": "Nein",
           "yes": "Ja",
-          "saved": "Gespeichert"
+          "saved": "Gespeichert",
+          "noRegion": "Bis du dein Bundesland wählst, zeigt dich deine Seite auch an Feiertagen als geöffnet.",
+          "elsewhere": "Deine Seite kennt die Feiertage in deinem Land nicht und zeigt dich dann als geöffnet. Trag freie Tage unter Abwesenheit ein."
         },
         "overrides": {
           "title": "Andere Zeiten an einzelnen Tagen",
