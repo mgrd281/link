@@ -4,7 +4,6 @@ import { tokens } from "@linkyo/tokens";
 import { Avatar, Badge, cn, Icon, icons, Kbd, Logo } from "@linkyo/ui";
 import type { LucideIcon } from "lucide-react";
 import { NextIntlClientProvider, useLocale, useMessages, useTimeZone, useTranslations } from "next-intl";
-import dynamic from "next/dynamic";
 import { DropdownMenu } from "radix-ui";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -17,6 +16,7 @@ import { bookingsEnabled, paymentsEnabled } from "@/lib/flags";
 import { useBookingsHere } from "./bookings/here";
 import { othersPageMessages } from "./editor-words";
 import { moneyShown } from "./money-shown";
+import { TeamPalette } from "./palette";
 import { countOf, QueuesProvider, useQueues, waitingContract } from "./queues";
 import { useAdmin } from "./session";
 import { ROLES, type Permission, type Role } from "./types";
@@ -30,9 +30,6 @@ interface NavItem {
   /** Shown only where the deployment's database has it: the reports' queue (`off` hides it), the team's booking functions. */
   requires?: "reports" | "bookings";
 }
-
-/** The search over the console's sections comes in its own chunk, loaded the first time it opens (ADR 0008). */
-const PaletteBody = dynamic(() => import("./palette").then((module) => module.TeamPalette), { ssr: false });
 
 /**
  * Two groups: the business (customers and money) and the team's own work (prepared pages). Every
@@ -352,9 +349,6 @@ function Frame({ children }: { children: ReactNode }) {
   const describe = (key: NavItem["key"], place: string) => (waiting[key] ? `${ids}-${place}-${key}` : undefined);
   const apple = useApplePlatform();
   const [palette, setPalette] = useState(false);
-  // From its first opening on it stays mounted.
-  const [paletteLoaded, setPaletteLoaded] = useState(false);
-  if (palette && !paletteLoaded) setPaletteLoaded(true);
   usePaletteKey(palette, setPalette);
 
   return (
@@ -542,7 +536,7 @@ function Frame({ children }: { children: ReactNode }) {
           </li>
         </ul>
       </nav>
-      {paletteLoaded ? <PaletteBody open={palette} onOpenChange={setPalette} sections={all.map(({ key, href, icon }) => ({ key, href, icon, label: tNav(key) }))} /> : null}
+      <TeamPalette open={palette} onOpenChange={setPalette} sections={all.map(({ key, href, icon }) => ({ key, href, icon, label: tNav(key) }))} />
     </div>
   );
 }

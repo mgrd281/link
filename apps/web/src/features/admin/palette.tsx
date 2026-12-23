@@ -24,7 +24,8 @@ const WORDS = ["customers", "security", "creators", "team", "activity"] as const
  * are respected), the templates and the way to the creator dashboard. No customers: the kit lists every command for an
  * empty field, and people's names would be on screen unasked; their own search is one step away.
  *
- * In a chunk of its own, loaded the first time it opens, then kept mounted by the frame: its effects outlive a close.
+ * Always mounted by the frame, so its effects outlive a close, and loaded with it: a chunk of its own spares a team
+ * screen 2 KB, but splits the dialog's shared chunk and costs every screen of the creators' dashboard 0.4 KB.
  */
 export function TeamPalette({ open, onOpenChange, sections }: { open: boolean; onOpenChange: (open: boolean) => void; sections: readonly Section[] }) {
   const t = useTranslations("app.palette");
