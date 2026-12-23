@@ -114,7 +114,7 @@ function CancelFuture({ customer, upcoming, onDone }: { customer: Pick<Customer,
           <SecondStepButton />
         </>
       ) : (
-        <Button variant="destructive" icon={icons.cancelBooking} loading={busy} className="max-w-full border border-line-strong max-sm:w-full" onClick={() => setOpen(true)}>
+        <Button variant="destructive" icon={icons.cancelBooking} loading={busy} className="max-w-full border border-line-strong max-sm:w-full" onClick={() => setOpen(!busy)}>
           {t("future.label")}
         </Button>
       )}

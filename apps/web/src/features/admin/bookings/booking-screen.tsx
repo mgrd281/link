@@ -207,7 +207,7 @@ function Mails({ record, id, busy, onResend }: { record: BookingRecord; id: stri
                 </span>
                 {mailWord(mail, now) === "unknown" ? <p className="text-caption text-pretty">{t("mails.unknownHint")}</p> : null}
                 {onResend !== null && resendsLeft > 0 && again.includes(mail) ? (
-                  <Button size="sm" icon={icons.send} aria-label={t("mails.resendLabel", { kind })} loading={busy === mail.id} className="mt-1 justify-self-start" onClick={() => onResend(mail)}>
+                  <Button size="sm" icon={icons.send} aria-label={t("mails.resendLabel", { kind })} loading={busy === mail.id} disabled={busy !== null && busy !== mail.id} className="mt-1 justify-self-start" onClick={() => onResend(mail)}>
                     {t("mails.resend")}
                   </Button>
                 ) : null}
@@ -309,6 +309,11 @@ function Booking({ record, refresh }: { record: BookingRecord; refresh: () => Pr
     if (part !== null && (part === "facts" || document.activeElement === null || document.activeElement === document.body)) document.getElementById(`${ids}-${part}`)?.focus();
   }, [record, ids]);
 
+  // One at a time: while an action runs, the others stand back where everybody sees it. A question that opened all the
+  // same would close on a call nobody makes.
+  const ask = (question: "contact" | "cancel") => {
+    if (busy === null) setAsking(question);
+  };
   /** Runs one action and says how it ended; what it did is read from the booking. */
   const run = async <T,>(name: string, work: () => Promise<Answer<T> | typeof STEP_UP_CANCELLED>, done: (answer: { ok: true } & T) => void | Promise<void>) => {
     if (busy !== null) return;
@@ -384,12 +389,12 @@ function Booking({ record, refresh }: { record: BookingRecord; refresh: () => Pr
                 ) : (
                   <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                     {mayOpen ? (
-                      <Button id={`${ids}-open`} icon={icons.preview} loading={busy === "contact"} onClick={() => setAsking("contact")}>
+                      <Button id={`${ids}-open`} icon={icons.preview} loading={busy === "contact"} disabled={busy !== null && busy !== "contact"} onClick={() => ask("contact")}>
                         {t("contact.open")}
                       </Button>
                     ) : null}
                     {record.cancellable ? (
-                      <Button variant="destructive" icon={icons.cancelBooking} className="border border-line-strong" loading={busy === "cancel"} onClick={() => setAsking("cancel")}>
+                      <Button variant="destructive" icon={icons.cancelBooking} className="border border-line-strong" loading={busy === "cancel"} disabled={busy !== null && busy !== "cancel"} onClick={() => ask("cancel")}>
                         {t("cancel.open")}
                       </Button>
                     ) : null}

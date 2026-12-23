@@ -426,6 +426,38 @@ commit;`);
     await removeBookingAccount(host);
   });
 
+  test("R16: one action at a time: while the contact details are on their way nothing else opens a question, and then it does @real", async ({ page, request, baseURL }) => {
+    const host = await creator();
+    const visit = await book(request, baseURL, host);
+    await mailsTo(visit.email, "booking-confirmation", 1);
+    const admin = await createTeamMember("bk-admin", "admin");
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route("**/rest/v1/rpc/admin_booking_contact", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await signInTeam(page, admin, recordAt(visit.reference));
+    await button(page, W.contact.open).click();
+    await giveReason(page, "creator_asked", W.contact.confirm);
+    const waiting = button(page, W.contact.open);
+    await expect(waiting).toHaveAttribute("aria-busy", "true");
+    // The others stand back where everybody sees it: a question that opened now would close on a call nobody makes.
+    await expect(button(page, W.cancel.open)).toBeDisabled();
+    await expect(button(page, say("mails.resendLabel", { kind: W.mails.kinds.confirmation }))).toBeDisabled();
+    await waiting.press("Enter");
+    await expect(question(page)).toHaveCount(0);
+
+    answer();
+    await expect(contact(page).locator("[data-contact=email]")).toContainText(visit.email);
+    await button(page, W.cancel.open).click();
+    await giveReason(page, "visitor_asked", W.cancel.confirm);
+    await expect(toasts(page).filter({ hasText: W.cancel.done })).toBeVisible();
+    expect(await statusOf(visit.reference)).toBe("cancelled_owner");
+  });
+
   test("two at once: a stop lifted while the cancellation waits cancels nothing @real", async ({ request, baseURL }) => {
     const host = await creator();
     const visit = await book(request, baseURL, host);
