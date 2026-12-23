@@ -48,6 +48,8 @@ export interface Site {
   bookings: boolean;
   lines: string[];
   draft: boolean;
+  /** The pages of LEGAL_TEXTS that do not show their text on bookings. */
+  unpublished: string[];
 }
 
 export interface Page {
@@ -72,7 +74,9 @@ export interface Ports {
 export declare const MIGRATIONS_DIR: string;
 export declare const BOOKINGS_JOB_MINUTES: number;
 export declare const CALENDARS_JOB_MINUTES: number;
+export declare const PARITY_HOURS: number;
 export declare const SITE_LINES: { page: string; mark: string; what: string }[];
+export declare const LEGAL_TEXTS: { page: string; missing: string }[];
 export declare const TEAM_FUNCTIONS: readonly string[];
 export declare const TEAM_ROWS: readonly string[];
 export declare const EXIT: { ready: 0; notReady: 1; unchecked: 2; waiting: 3 };

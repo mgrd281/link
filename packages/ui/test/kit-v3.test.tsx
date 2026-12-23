@@ -394,6 +394,10 @@ describe("What D2.3 added to the pieces", () => {
     expect(strip()).toMatch(/Offen<span class="[^"]*tabular-nums[^"]*">1200<\/span>/);
     expect(strip({ formatCount: (value) => new Intl.NumberFormat("de").format(value) })).toContain(">1.200</span>");
     expect(strip()).toContain("flex-1");
+    // Shared out, a tab still keeps room for its words, and the strip scrolls once they are too wide together.
+    expect(strip()).toContain("min-w-fit");
+    expect(strip()).not.toContain("min-w-0 flex-1");
+    expect(strip()).toContain("overflow-x-auto");
     const scrolls = strip({ scroll: true });
     expect(scrolls).toContain("overflow-x-auto");
     expect(scrolls).toContain("shrink-0");
@@ -401,7 +405,9 @@ describe("What D2.3 added to the pieces", () => {
   });
 
   it("EmptyState: a screen's first step is a size up, in the chosen tile", () => {
-    const html = renderToStaticMarkup(<EmptyState size="lg" framed icon={CalendarClock} title="Leer" headingLevel={2} />);
+    const html = renderToStaticMarkup(<EmptyState size="lg" framed icon={CalendarClock} title="Leer" description="Fang an." headingLevel={2} />);
+    // The measure counts in the sentence's own letters, not in the box's larger ones: the lines break where they did.
+    expect(html).toMatch(/class="text-small justify-self-center max-w-prose[^"]*">Fang an\./);
     expect(html).toContain("size-control-xl bg-selected text-selected-fg");
     expect(html).toMatch(/<h2 class="text-title text-fg">Leer<\/h2>/);
   });

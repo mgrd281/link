@@ -22,13 +22,13 @@ interface Sample {
 
 const page = (id: string, username: string, blocks: ModerationTarget["blocks"]): ModerationTarget => ({ id, username, status: "active", locale: "de", blocks, inForce: [] });
 
-/** A report from the booking page of `studio-ruhe`, whose bookings are in the team's bookings demo too. */
+/** A report from the booking page of a sample customer, whose bookings are in the team's bookings demo too. */
 const BOOKING_SAMPLE: Sample = {
   report: (now) => ({
     id: "5a3e1c00-0000-4000-8000-000000000005",
     receivedAt: at(now, 1),
-    page: "studio-ruhe",
-    url: "https://linkyo.app/studio-ruhe/termin",
+    page: "leawagner",
+    url: "https://linkyo.app/leawagner/termin",
     category: "fraud",
     explanation: "Ich habe über die Buchungsseite einen Termin gebucht und vorab überwiesen. Unter der Adresse gibt es kein Studio.",
     reporterName: "Mia Beispiel",
@@ -37,10 +37,10 @@ const BOOKING_SAMPLE: Sample = {
     state: "open",
     decidedAt: null,
     purged: false,
-    account: { id: "sample-ruhe", username: "studio-ruhe", status: "active", offline: false },
+    account: { id: "cus_e1c0de82372f2e", username: "leawagner", status: "active", offline: false },
     decision: null,
   }),
-  target: page("sample-ruhe", "studio-ruhe", [
+  target: page("cus_e1c0de82372f2e", "leawagner", [
     { id: "bookings", type: "text", label: "Buchungsablauf", visible: true, hidden: false },
     { id: BOOKINGS_TARGET, type: "bookings", label: BOOKINGS_LABEL, visible: true, hidden: false },
   ]),

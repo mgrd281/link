@@ -65,7 +65,8 @@ because the check stands before anything is read or changed.
     Control and Do Not Track are honoured twice, in the browser and on the server.
 13. **D13. `/app` and `/admin` only.** Creator pages, booking pages and the website send nothing; two rows in the
     route budgets fail a build that carries the code anywhere else. Paid for by loading the dashboard's "not found"
-    screen only when it is shown; the ratchet of `/app` stays at 339,228 B.
+    screen only when it is shown; the ratchet of `/app` stays at 339,228 B (335,500 B since D2.3, 23 December 2026,
+    [ADR 0127](0127-design-system-v3.md)).
 14. **D14. Scrubbed three times:** in the browser, again on the server, and refused by the table's checks. One row per
     kind of failure and Berlin day with a counter, 200 kinds a day, 10,000 of a kind, 30 days, 20 reports a minute and
     address. Never an account, an address, a browser string or a cookie.

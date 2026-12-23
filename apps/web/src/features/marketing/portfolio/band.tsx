@@ -56,6 +56,7 @@ export function PortfolioBand() {
                   aria-label={tTemplates("open", { name })}
                   className="group block rounded-xl focus-visible:focus-ring"
                 >
+                  {/* eslint-disable-next-line linkyo/no-hand-built-card -- a picture's frame: its fill shows until the picture is there */}
                   <span className="relative block aspect-short overflow-hidden rounded-xl border border-line bg-surface transition-[translate] duration-standard ease-standard group-hover:-translate-y-1 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0">
                     {/* The phone's own colour shows until its picture is there (no blurred preview in the page). */}
                     <Picture src={source(EXAMPLE_SHOTS[slug])} alt="" fill sizes={phoneSizes.side} className="object-cover object-top" />

@@ -11,7 +11,7 @@ import { refusalWord } from "../mfa/route-refusal";
 import { withStepUp, type AskOptions, type StepUpCancelled } from "../mfa/step-up";
 import { adminStore } from "../store";
 import type { ActivityEvent } from "../types";
-import { askTeam, bookingsChanged, fetchAccount, fetchBooking, loadDemo, refreshSummary, type DatabaseError } from "./read";
+import { askTeam, bookingsChanged, fetchAccount, fetchBooking, loadDemo, refreshSummary, TIMEOUT_MS, type DatabaseError } from "./read";
 import { readContact, readFound, type BookingRecord, type Contact, type Found, type Reason, type TeamMail } from "./types";
 
 /*
@@ -93,9 +93,6 @@ async function ask<T>(name: string, args: Record<string, unknown>, read: (value:
   if (error.code === "55P03" || error.code === "40P01") return no("busy");
   return no(mfaRefusal(error) ?? refusalOf(/^linkyo:(\w+)$/.exec(error.message ?? "")?.[1] ?? "", error.details));
 }
-
-/** Longer than the route may take: after it, the answer counts as lost. */
-const TIMEOUT_MS = 30_000;
 
 /** One POST to the route that also sends the e-mails. "lost": whether the database did it is not known. */
 async function post(body: Record<string, unknown>): Promise<Answer<{ body: Record<string, unknown> }> | "lost"> {

@@ -166,7 +166,7 @@ test.describe("team area fixes", () => {
     await page.getByRole("navigation", { name: "Team area" }).locator("visible=true").getByRole("link", { name: "Creators" }).click();
     await page.getByRole("link", { name: /Nizar/ }).click();
     await page.getByRole("button", { name: "Edit" }).click();
-    await expect(page.getByRole("radio", { name: "Page" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Page" })).toBeVisible();
     await page.getByRole("button", { name: /^Edit .+ \(.+\)$/ }).first().click();
     const sheet = page.getByRole("dialog");
     await expect(sheet).toBeVisible();

@@ -206,7 +206,7 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   service-role functions with the account's id first). `read.ts` reads the database's answers field by field; a
   search travels in the RPC body only. Files (the CSV, a booking's `.ics`) leave through `saveFile` (`ui.ts`), which
   hands them to the iPhone app's bridge first (ADR 0087; `app-mode-guard.test.ts` fails on a download without it).
-- **E-mails in the detail** (`ui.ts` `mailWord`, `MAIL_LOOK`, `canResend`): each row of `my_booking_notifications`
+- **E-mails in the detail** (`ui.ts` `mailWord` and `canResend`, `look-icons.ts` `MAIL_LOOK`): each row of `my_booking_notifications`
   reads Wartet, Unterwegs (sent and taken by the mail service), Zugestellt, Nicht zustellbar, Fehlgeschlagen,
   "Nicht gesendet (zu spät)", Ersetzt or Unklar; `read.ts` keeps `unknown` (before, it fell back to `queued`). An
   unclear row says it cannot be told whether it went and asks the owner to check with the person (or their own inbox),
@@ -454,9 +454,9 @@ The whole feature is in skill `linkyo-event-feeds`; what the dashboard owns:
   smaller chunks, and that costs more than the code (about 1.3 KB for one import, ADR 0104 "The lane gate"). So the
   panel gets the page's blocks, the feeds and the client loader as props from `FeedPanelLazy`, its placeholder is
   `panel-skeleton.tsx`, the engine gets the account store and the session's token as arguments (`startFeedEngine`,
-  `loadFeedClient`), and the panel takes its disconnect icon straight from `lucide-react` (a new meaning in
-  `@linkyo/ui`'s icon registry would ride on every first load). Measure with `check-route-budgets.mjs`, not by
-  estimate.
+  `loadFeedClient`), and the panel takes its disconnect icon as a single export of `packages/ui/src/glyphs.ts`
+  (`disconnectIcon`; a new meaning in `icons` would ride on every first load, and a direct `lucide-react` import is a
+  lint error). Measure with `check-route-budgets.mjs`, not by estimate.
 - **Words** are `app.feeds.*` (de, en, ar). The provider's name is always `{provider}` inside `<bdi>`
   (`feedLabel` in `feed-messages.ts`); never write "Ticketmaster" into a sentence. With a feed the shows list is titled
   `ownTitle` with `ownHint`, and its minimum is 0 (a connected block may have no own show).
@@ -480,7 +480,7 @@ The whole feature is in skill `linkyo-event-feeds`; what the dashboard owns:
 
 ## A new block type: the silent places
 
-`blockIcon` (`features/directions/editor/ui.tsx`), `blockTitle` (`features/directions/editor/use-editor.ts`),
+`blockIcon` (`features/directions/shared/block-icons.ts`), `blockTitle` (`features/directions/editor/use-editor.ts`),
 `mapSources` (`features/account/media-migrate.ts`), the Add sheet's groups (`ADD_GROUPS` in
 `features/app/blocks.ts`), its `desc.*` line and its search words (`app.add.keywords.*`), `dashboard.types.*` in three languages, the editor
 row's `Thumb` and `blockSummary`.

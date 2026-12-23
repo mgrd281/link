@@ -4,8 +4,12 @@
  *
  * Direct imports stay possible in a pictogram table: content keys (a page kind, a block type, a link's icon) mapped to
  * glyphs in a file of its own whose name ends in `-icons.ts` or `-icons.tsx`. The type `LucideIcon` is free everywhere.
+ * Every way in counts: an import, a glyph passed on (`export … from`), one fetched later (`import()`), one glyph's own file
+ * (`lucide-react/dist/…`).
  */
 const TABLE = /-icons\.tsx?$/;
+const ALL = "the glyphs";
+const fromLucide = (source) => typeof source?.value === "string" && /^lucide-react(\/|$)/.test(source.value);
 
 export default {
   meta: {
@@ -18,14 +22,25 @@ export default {
   },
   create(context) {
     if (TABLE.test(context.filename)) return {};
+    const report = (node, name) => context.report({ node, messageId: "direct", data: { name } });
+    const named = (item, name) => {
+      if (item.importKind === "type" || item.exportKind === "type" || name === "LucideIcon") return;
+      report(item, name);
+    };
     return {
       ImportDeclaration(node) {
-        if (node.source.value !== "lucide-react" || node.importKind === "type") return;
-        for (const item of node.specifiers) {
-          const name = item.type === "ImportSpecifier" ? (item.imported.name ?? item.imported.value) : "the glyphs";
-          if (item.importKind === "type" || name === "LucideIcon") continue;
-          context.report({ node: item, messageId: "direct", data: { name } });
-        }
+        if (!fromLucide(node.source) || node.importKind === "type") return;
+        for (const item of node.specifiers) named(item, item.type === "ImportSpecifier" ? (item.imported.name ?? item.imported.value) : ALL);
+      },
+      ExportNamedDeclaration(node) {
+        if (!fromLucide(node.source) || node.exportKind === "type") return;
+        for (const item of node.specifiers) named(item, item.local.name ?? item.local.value);
+      },
+      ExportAllDeclaration(node) {
+        if (fromLucide(node.source) && node.exportKind !== "type") report(node, ALL);
+      },
+      ImportExpression(node) {
+        if (fromLucide(node.source)) report(node, ALL);
       },
     };
   },

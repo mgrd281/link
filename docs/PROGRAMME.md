@@ -244,7 +244,8 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       *Check:* the last line begins with "waiting" (only texts are missing) or is "ready".
 - [ ] **O.7g The lawyer's part.** The booking texts are approved (O.2) and published: the AVV page, the Datenschutz
       section, the AGB paragraph, the marked words, `LEGAL_REVIEWED=1`. What exactly, and where each goes: ADR 0110
-      "Merge notes", plan B8, "Not built: item 3 (legal)".
+      "Merge notes", plan B8, "Not built: item 3 (legal)". The texts are live before the flag: the check reads them on the
+      site.
       *Check:* the launch check's last line is "ready". The flag waits for this line.
 - [ ] **O.7h** Set `NEXT_PUBLIC_BOOKINGS=1` for Production and redeploy **without the build cache** (the website's pages
       are built once, and a cached build keeps them without the booking lines). Book, move and cancel one appointment on
@@ -1381,9 +1382,10 @@ gates and the risks are in [ADR 0128](DECISIONS/0128-before-the-bookings-flag.md
 
 **Owner.** O.2 (lawyer), O.6b (real accounts) and all of O.7.
 
-**Status (2026-12-23).** Items 1, 1a, 2, 4 and 5 are built behind `NEXT_PUBLIC_BOOKINGS` on `work/b8` (from `d6a9e984`),
-before the review and the last gates; numbers in ADR 0110 "Verified", "Plan B8". Nothing shows on the live site, and
-nothing of it was run against the hosted project. What is left is the owner's: item 3 and O.7.
+**Status (2026-12-23).** Items 1, 1a, 2, 4 and 5 are built, reviewed, through the full gates and published dark behind
+`NEXT_PUBLIC_BOOKINGS`; numbers in ADR 0110 "Verified", "Release of plan B8". Nothing shows on the live site, and
+nothing of it was run against the hosted project. What is left is the owner's: item 3 and O.7. Before the flag goes on,
+`dashboard-fixes-app.spec.ts` ("exactly one next step") learns that Home counts seven tasks with bookings on.
 
 **Differs from the text above** (contract of 2026-12-23): item 3 is not built. Legal texts are the owner's alone, so the
 phase changes nothing under `features/legal` and adds no AVV page; ADR 0110 "Merge notes" lists what is missing and where

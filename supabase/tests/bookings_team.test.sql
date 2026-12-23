@@ -521,15 +521,28 @@ select pg_temp.act('alma', pg_temp.at('alma2'), 'aal2', 1);
 select pg_temp.book('mira', 'LY-END010', '2027-03-08 10:00', 'Nia Nord', 'nia@example.net');
 select pg_temp.book('mira', 'LY-END011', '2027-03-09 10:00', 'Ole Ost', 'ole@example.net');
 select is(public.admin_booking_cancel('LY-END010', 'abuse') -> 'mailed', 'true'::jsonb, '14 one is cancelled, its e-mail waits');
+-- Two requests nobody will confirm any more: one lapsed, one the creator declined. Their e-mails wait for the job as well.
+select pg_temp.book('mira', 'LY-END015', '2027-03-15 10:00', 'Lina Lapp', 'lina@example.net');
+select pg_temp.book('mira', 'LY-END016', '2027-03-16 10:00', 'Dora Dorn', 'dora@example.net');
+update public.bookings set status = 'requested', confirmed_at = null, expires_at = public.booking_clock() - interval '1 minute' where id = pg_temp.at('LY-END015');
+update public.bookings set status = 'requested', confirmed_at = null, expires_at = public.booking_clock() + interval '1 day' where id = pg_temp.at('LY-END016');
+select is(public.booking_expire_due(pg_temp.who('mira'), public.booking_clock()), 1, '14 one lapsed');
+select ok(public.booking_owner_decide(pg_temp.who('mira'), pg_temp.at('LY-END016'), false, 'Leider ausgebucht') is not null, '14 the other was declined');
 delete from auth.users where id = pg_temp.who('mira');
 select is((select count(*)::int from public.bookings b where b.profile_id = pg_temp.who('mira')), 0, '14 her bookings went with the account');
 select is((select jsonb_agg(jsonb_build_array(n.snapshot #>> '{booking,reference}', n.sequence, n.snapshot ->> 'reason', n.snapshot #>> '{visitor,email}' is not null)
       order by n.snapshot #>> '{booking,reference}') from public.booking_notifications n
-    where n.profile_id = pg_temp.who('mira') and n.recipient = 'visitor' and n.state = 'queued'),
+    where n.profile_id = pg_temp.who('mira') and n.recipient = 'visitor' and n.state = 'queued' and n.kind = 'cancelled'),
   '[["LY-ANNA02", 1, "account_deleted", true], ["LY-END010", 1, "account_deleted", true], ["LY-END011", 1, "account_deleted", true],
     ["LY-NEW008", 1, "account_deleted", true]]'::jsonb, '14 every visitor still hears of it, once, with no link to a booking that is gone');
-select is((select count(*)::int from public.booking_notifications n where n.profile_id = pg_temp.who('mira') and n.state = 'queued' and n.kind <> 'cancelled'), 0,
-  '14 every other e-mail of the account is superseded');
+select is((select count(*)::int from public.booking_notifications n where n.profile_id = pg_temp.who('mira') and n.state = 'queued'
+    and not (n.recipient = 'visitor' and n.kind in ('cancelled', 'declined'))), 0, '14 every other e-mail of the account is superseded');
+-- A request that is over keeps its own words (lapsed, or declined with the creator's message), and offers no link either.
+select is((select jsonb_agg(jsonb_build_array(n.snapshot #>> '{booking,reference}', n.snapshot ->> 'reason', n.snapshot ->> 'message', n.snapshot -> 'accountDeleted', n.snapshot #>> '{visitor,email}')
+      order by n.snapshot #>> '{booking,reference}') from public.booking_notifications n
+    where n.profile_id = pg_temp.who('mira') and n.state = 'queued' and n.kind = 'declined'),
+  '[["LY-END015", "lapsed", null, true, "lina@example.net"], ["LY-END016", "owner", "Leider ausgebucht", true, "dora@example.net"]]'::jsonb,
+  '14 and whoever only asked still hears that nothing comes of it');
 
 -- The e-mails are written in one statement, the account's part read once. What each row must be is what the loop of
 -- 20261220100000_bookings.sql made: booking_notify()'s values with booking_snapshot() of that booking. This trigger fires
@@ -541,6 +554,8 @@ create function pg_temp.expect_cancellations() returns trigger language plpgsql 
 declare
   b public.bookings;
   moment timestamptz := public.booking_clock();
+  -- The one thing the loop did not do: the soonest appointment is written, and so sent, first.
+  place integer := 0;
 begin
   for b in select * from public.bookings x where x.profile_id = old.id and x.status in ('requested', 'confirmed') and x.starts_at > moment
       and x.visitor_email is not null order by x.starts_at loop
@@ -550,7 +565,9 @@ begin
       b.cancelled_at := moment;
       insert into expected values (current_setting('test.path'), b.id, jsonb_build_object('profile_id', b.profile_id, 'kind', 'cancelled', 'recipient', 'visitor',
         'sequence', b.sequence, 'nth', 0, 'due_at', moment, 'expires_at', b.ends_at, 'state', 'queued', 'delivery', null, 'attempts', 0, 'claim', null,
-        'claimed_until', null, 'snapshot', public.booking_snapshot(b, 'cancelled', 'visitor') || '{"reason": "account_deleted"}', 'created_at', moment));
+        'claimed_until', null, 'snapshot', public.booking_snapshot(b, 'cancelled', 'visitor') || '{"reason": "account_deleted"}',
+        'created_at', moment + place * interval '1 microsecond'));
+      place := place + 1;
     end if;
   end loop;
   return old;
@@ -616,6 +633,26 @@ select is((select jsonb_agg(jsonb_build_array(n.id, n.state, n.delivery, n.attem
     where n.booking_id = pg_temp.at('LY-ACC012') and n.kind = 'cancelled'),
   (select jsonb_build_array(jsonb_build_array(f.id, 'queued', null, 0, null, null, null, null, f.snapshot)) from first_time f), '14 written twice, it is one row, queued again');
 select lives_ok($$ select public.booking_notify_cancelled('{}', now(), 'moderation') $$, '14 and for no booking nothing is written');
+-- The job sends them one at a time, a few hundred over several runs: whoever's appointment is soonest hears of it first.
+delete from public.booking_notifications;
+insert into public.bookings (reference, profile_id, service_title, minutes, price_mode, currency, place_kind, place_label, starts_at, ends_at,
+    status, source, visitor_name, visitor_email, idempotency_key, request_hash, confirmed_at)
+  select 'LY-QRE' || lpad(g::text, 3, '0'), pg_temp.who('ben'), 'Direkt', 30, 'free', 'EUR', 'studio', 'Studio', pg_temp.berlin('2027-04-01 08:00') + g * interval '1 hour',
+    pg_temp.berlin('2027-04-01 08:30') + g * interval '1 hour', 'confirmed', 'visitor', 'Gast', 'gast' || g || '@example.net', gen_random_uuid(), repeat('0', 64), now()
+  from generate_series(1, 60) g order by md5(g::text);
+insert into public.booking_notifications (booking_id, profile_id, kind, recipient, sequence, nth, due_at, expires_at, snapshot, state, sent_at, finished_at)
+  select b.id, b.profile_id, 'confirmation', 'visitor', 0, 0, now(), b.starts_at, '{}', 'sent', now(), now() from public.bookings b where b.profile_id = pg_temp.who('ben');
+select is(public.booking_cancel_all_future(pg_temp.who('ben'), 'moderation'), 60, '14 sixty at once');
+create temporary table told (nth serial, reference text);
+do $$
+begin
+  for round in 1..12 loop
+    insert into told (reference) select min(c.snapshot #>> '{booking,reference}') from public.booking_notifications_claim(5, 60, false) c;
+  end loop;
+end;
+$$;
+select is((select array_agg(t.reference order by t.nth) from told t), array(select 'LY-QRE' || lpad(g::text, 3, '0') from generate_series(1, 56, 5) g),
+  '14 the job takes them five at a time, the soonest appointments first');
 
 -- ── 15 The activity log, read by every role ─────────────────────────────────────────────────
 select is_empty($$ select 1 from public.audit_log l where l.target || l.details::text ~* 'gmail|weber|555000|hinter|lea|mia|mond|lang|nia|nord|ole|ost@|uwe|vera' $$, '15 no visitor is in the log');

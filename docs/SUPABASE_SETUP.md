@@ -321,7 +321,7 @@ until those accounts have other names. Projects above zero: nothing to decide, t
 ### The launch check (O.7f)
 
 `apps/web/scripts/check-bookings-live.mjs` checks everything the bookings need before the flag, and once more after it.
-It only reads: four public pages of the live site (six once bookings are on, one on a demo build), and SELECTs on the
+It only reads: five public pages of the live site (seven once bookings are on, one on a demo build), and SELECTs on the
 hosted project as Supabase's read-only user. Run it from an up-to-date checkout of the default branch, since it compares
 the project with that checkout's migrations. It can run after any step from O.7b on: each step has its line, and the
 lines of later steps still say "FIX". One run names every cause it can see, not only the first; a line without a mark says
@@ -354,7 +354,8 @@ takes from the live site itself.
 
 It cannot see an emptied Vault entry (it reads names only) or a wrong worker secret: the heartbeats prove those. Of the
 team it reads whether a registered second step still exists at Supabase Auth (its kind and state, never a secret). It
-checks the time zones for 400 days, so it takes about half a minute. Locally: `--local`, with the stack and a build
+checks the time zones for 400 days, so it takes about half a minute. Of the legal texts it reads both sides, this checkout
+and the live pages: approved words that are merged but not deployed are a FIX line, never "ready". Locally: `--local`, with the stack and a build
 running (`e2e/launch-bookings-real.spec.ts` and `e2e/launch-check.spec.ts` do it in CI).
 
 **Recorded before the flag.** Three things no script can see, or that happen once:

@@ -96,7 +96,8 @@ reports unknown classes.
   taps on "move down" when it was tried. Lists glide with `useFlip`, pushes use `motion-safe:animate-page-in`. Do not add either
   without new measurements and, in the dashboard, the owner's answer to ADR 0061.
 - **Light, dark, Automatic (ADR 0127, D2.5):** `ThemeSwitch` always offers the three (`words` shows them beside the
-  icons). Nothing stored means Automatic. `lib/theme-script.ts` keeps `<html data-theme>` and the browser's bars in
+  icons). No choice means Automatic; the switch reads what the page wears (`data-theme`), so it is right where the
+  browser stores nothing. `lib/theme-script.ts` keeps `<html data-theme>` and the browser's bars in
   step: it flips the `media` of the `theme-color` pair, never the `content`. A page that sets its own colour gives a
   `theme-color` without a `prefers-color-scheme` query (creator pages) and is left alone; a client screen that shows
   another ground uses `useBrowserColor` (`features/app/use-browser-color.ts`), never a write into the first meta.
@@ -126,7 +127,8 @@ reports unknown classes.
 - **No direct `lucide-react` import** outside `packages/ui` (`linkyo/icons-from-kit`). The one exception is a
   table of pictograms for content (a page kind, a block type, a link's icon): a file of its own whose name
   ends in `-icons.ts`. The type `LucideIcon` is free everywhere. A new glyph that points along the line of
-  text goes into `DIRECTIONAL`, or `packages/ui/test/directional.test.ts` fails.
+  text goes into `DIRECTIONAL`, or `packages/ui/test/directional.test.ts` fails; so does one with a direction in its name
+  that the test's two lists (mirrors, stays) do not place yet.
 - **Deprecated aliases are banned** (`no-restricted-imports` in `packages/config/eslint`):
   `AlertTriangle` → `icons.warning`, `MoreHorizontal` → `icons.more`, `BarChart3`/`ChartColumn` →
   `icons.analytics` (`ChartNoAxesColumn`), `Music2` → `icons.music`, `Briefcase` → `workIcon`.
@@ -279,7 +281,7 @@ wrapping, so the fluid website roles never move a creator's name.
 Reach for these before writing a one-off: `Select` (the system's own select, framed like a text
 field; never an unstyled `<select>`), `Segmented` (one line, scrolls sideways, optional counts),
 `FilterSheet` + `FilterGroup` + `FilterChip` + `ActiveFilters` (a long list's filters behind one
-button), `DataList` (card rows on phones, aligned columns from md), `KpiTile` (inside a `<dl>`;
+button), `DataList` (card rows on phones, whose titles wrap; aligned columns from md), `KpiTile` (inside a `<dl>`;
 change as arrow + signed text + words, optional sparkline), `ChartTable` (the numbers behind a
 chart; replaces `<details>`), `CommandPalette` (⌘K; `useCommandPaletteShortcut`). Kit v3 (ADR 0127
 D2.2): `FieldShell` (label, hint, error with a glyph, one polite live region; `TextField`, `Select` and

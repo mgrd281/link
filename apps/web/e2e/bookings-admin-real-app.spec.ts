@@ -318,7 +318,7 @@ test.describe("Buchungen in the team console with real accounts @real", () => {
 
     await customerTab(page, "bookings").click();
     await page.locator("[data-cancel-future]").getByRole("button", { name: W.future.label }).click();
-    await button(question(page), W.cancel.confirm).click();
+    await button(question(page), say("future.confirm", { count: 1 })).click();
     await typeCode(page, admin);
     await expect(toasts(page).filter({ hasText: say("future.done", { count: 1 }) })).toBeVisible();
     await expect(page.locator("[data-cancel-future]")).toHaveCount(0);
@@ -357,7 +357,40 @@ test.describe("Buchungen in the team console with real accounts @real", () => {
     await expect(toasts(page).filter({ hasText: W.errors.state })).toBeVisible();
     await expect(record(page).locator("[data-status=cancelled_owner]")).toBeVisible();
     await expect(button(page, W.cancel.open)).toHaveCount(0);
+    // The button that had the focus is gone; how the booking stands has it now.
+    await expect(heading(page, 2, W.record.facts)).toBeFocused();
     expect(await logged(admin)).toEqual([]);
+  });
+
+  test("R13b: what could not be read is read again, and the focus stays with it @real", async ({ page, request, baseURL }) => {
+    const host = await creator();
+    const visit = await book(request, baseURL, host);
+    const admin = await createTeamMember("bk-admin", "admin");
+    let fails = true;
+    await page.route(/\/rest\/v1\/rpc\/(admin_booking|admin_bookings_account)$/, (route) => (fails ? route.abort() : route.continue()));
+    await signInTeam(page, admin, recordAt(visit.reference));
+    const notice = page.locator("#main [data-load-failed]");
+    const again = notice.getByRole("button");
+    const inVain = () => Promise.all([page.waitForEvent("requestfailed"), again.press("Enter")]);
+    const title = page.locator("#main h1", { hasText: visit.reference });
+    await inVain();
+    await expect(title).toBeFocused();
+    await expect(notice).toBeVisible();
+    fails = false;
+    await again.press("Enter");
+    await expect(bookingPanel(page, visit.reference)).toBeVisible();
+    await expect(title).toBeFocused();
+
+    // The same where an account's bookings stand.
+    fails = true;
+    await page.goto(`/de/admin/customers/${host.id}`);
+    await customerTab(page, "bookings").click();
+    await inVain();
+    await expect(heading(page, 2, W.title)).toBeFocused();
+    fails = false;
+    await again.press("Enter");
+    await expect(page.locator("[data-account-bookings=ready]")).toBeVisible();
+    await expect(heading(page, 2, W.title)).toBeFocused();
   });
 
   test("R14: an answer lost on its way is looked up, never sent again: one cancellation for each visitor @real", async ({ page, request, baseURL }) => {
@@ -424,6 +457,78 @@ commit;`);
       expect(`${off?.text ?? ""}${off?.html ?? ""}`).not.toMatch(/termin#/);
     }
     await removeBookingAccount(host);
+  });
+
+  test("R16: one action at a time: while the contact details are on their way nothing else opens a question, and then it does @real", async ({ page, request, baseURL }) => {
+    const host = await creator();
+    const visit = await book(request, baseURL, host);
+    await mailsTo(visit.email, "booking-confirmation", 1);
+    const admin = await createTeamMember("bk-admin", "admin");
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route("**/rest/v1/rpc/admin_booking_contact", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await signInTeam(page, admin, recordAt(visit.reference));
+    await button(page, W.contact.open).click();
+    await giveReason(page, "creator_asked", W.contact.confirm);
+    const waiting = button(page, W.contact.open);
+    await expect(waiting).toHaveAttribute("aria-busy", "true");
+    // The others stand back where everybody sees it: a question that opened now would close on a call nobody makes.
+    await expect(button(page, W.cancel.open)).toBeDisabled();
+    await expect(button(page, say("mails.resendLabel", { kind: W.mails.kinds.confirmation }))).toBeDisabled();
+    await waiting.press("Enter");
+    await expect(question(page)).toHaveCount(0);
+
+    answer();
+    await expect(contact(page).locator("[data-contact=email]")).toContainText(visit.email);
+    await button(page, W.cancel.open).click();
+    await giveReason(page, "visitor_asked", W.cancel.confirm);
+    await expect(toasts(page).filter({ hasText: W.cancel.done })).toBeVisible();
+    expect(await statusOf(visit.reference)).toBe("cancelled_owner");
+  });
+
+  test("R17: a page is looked up once the list of customers is read, and a list that failed never reads as a page that is not there @real", async ({ page }) => {
+    const host = await creator();
+    const admin = await createTeamMember("bk-admin", "admin");
+    let answer: () => void = () => undefined;
+    let fails = false;
+    let held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route("**/rest/v1/rpc/admin_customers", async (route) => {
+      await held;
+      if (fails) await route.abort();
+      else await route.continue();
+    });
+    await signInTeam(page, admin, "/de/admin/bookings");
+    const search = button(lookup(page), W.lookup.submit);
+    await lookUp(page, "page", host.username);
+    await expect(search).toHaveAttribute("aria-busy", "true");
+    await expect(lookup(page).getByRole("status").filter({ hasText: W.lookup.searching })).toHaveCount(1);
+    await expect(lookup(page).getByRole("alert")).toHaveCount(0);
+    answer();
+    await expect(page.locator("[data-account-bookings]")).toBeVisible();
+    await expect(heading(page, 2, say("lookup.page.title", { page: host.username }))).toBeFocused();
+
+    // Not readable: the field says that, and the next search reads it again.
+    held = Promise.resolve();
+    fails = true;
+    await page.reload();
+    await lookUp(page, "page", host.username);
+    await expect(lookup(page)).toContainText(W.lookup.page.failed);
+    await expect(lookupField(page)).toBeFocused();
+    fails = false;
+    await search.click();
+    await expect(page.locator("[data-account-bookings]")).toBeVisible();
+    await expect(lookup(page)).not.toContainText(W.lookup.page.failed);
+
+    // The list is here now, so a page that is not on it does not exist.
+    await lookUp(page, "page", "gibt-es-hier-nicht");
+    await expect(lookup(page)).toContainText(say("lookup.page.unknown", { page: "gibt-es-hier-nicht" }));
   });
 
   test("two at once: a stop lifted while the cancellation waits cancels nothing @real", async ({ request, baseURL }) => {

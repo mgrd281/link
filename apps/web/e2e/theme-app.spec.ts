@@ -81,6 +81,61 @@ test("a choice made in another tab, or while this page waited in the browser's m
   await expect(other.locator("footer").getByRole("radio", { name: "Hell", exact: true })).toBeChecked();
 });
 
+for (const [blocked, block] of [
+  ["cannot be read", () => Object.defineProperty(window, "localStorage", { get: () => { throw new DOMException("blocked", "SecurityError"); } })],
+  ["takes nothing new", () => { Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; }],
+] as const) {
+  test(`the switch shows what the page wears where the browser's storage ${blocked}, and hands it back`, async ({ page }) => {
+    await page.addInitScript(block);
+    await page.goto("/de");
+    const html = page.locator("html");
+    const choice = (name: string) => page.locator("footer").getByRole("radio", { name, exact: true });
+    await expect(choice("Automatisch")).toBeChecked();
+    for (const [name, look] of [["Dunkel", "dark"], ["Hell", "light"], ["Dunkel", "dark"]] as const) {
+      await choice(name).click();
+      await expect(html).toHaveAttribute("data-theme", look);
+      await expect(choice(name)).toBeChecked();
+    }
+    await choice("Automatisch").click();
+    await expect(html).not.toHaveAttribute("data-theme");
+    await expect(choice("Automatisch")).toBeChecked();
+    await expect.poll(() => barColour(page)).toBe(s.canvas.light.toUpperCase());
+  });
+}
+
+// Next.js answers these with an empty document that React fills in the browser, and React does not run the scripts it
+// creates there: an unknown example, a missing project or media kit of an example (pages of their own), a team address
+// without payments.
+for (const path of ["/de/p/unbekannt", "/de/p/ronja-feldkamp/unbekannt", "/de/p/ronja-feldkamp/media-kit", "/de/admin/orders"]) {
+  test(`${path} wears the chosen look although the server sent no page, and hands it on`, async ({ page, context }) => {
+    test.skip(path === "/de/admin/orders" && (Boolean(process.env.E2E_SUPABASE) || process.env.E2E_STUB === "1"), "With payments on, the order list exists.");
+    await page.goto("/de");
+    await page.evaluate((key) => localStorage.setItem(key, "dark"), KEY);
+    expect((await page.goto(path))?.status()).toBe(404);
+    const html = page.locator("html");
+    await expect(page.locator("main h1")).toBeVisible();
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    await expect.poll(() => barColour(page)).toBe(s.canvas.dark.toUpperCase());
+
+    // Another tab's choice reaches it as any other page.
+    const other = await context.newPage();
+    await other.goto("/de");
+    await other.locator("footer").getByRole("radio", { name: "Automatisch", exact: true }).click();
+    await expect(html).not.toHaveAttribute("data-theme");
+    await other.locator("footer").getByRole("radio", { name: "Dunkel", exact: true }).click();
+    await expect(html).toHaveAttribute("data-theme", "dark");
+
+    // The way home stays in this document: the website keeps the look and its switch says so.
+    const home = page.getByRole("main").getByRole("link", { name: "Zur Startseite", exact: true });
+    if ((await home.count()) === 0) return;
+    await home.click();
+    await page.waitForURL(/\/de$/);
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    await expect(page.locator("footer").getByRole("radio", { name: "Dunkel", exact: true })).toBeChecked();
+    await expect.poll(() => barColour(page)).toBe(s.canvas.dark.toUpperCase());
+  });
+}
+
 test("a creator page keeps its own colour in the bars, whatever the visitor chose for the website", async ({ page }) => {
   await page.goto("/de/p/ronja-feldkamp");
   const own = await barColour(page);
@@ -106,8 +161,10 @@ test("the dashboard's bars follow the choice, and its view of the page takes the
   await expect.poll(() => barColour(page)).toBe(shell);
 
   await page.goto("/en/app/preview");
-  // The document arrives with the website's pair; the screen adds its own colour in front once it is there.
+  // The document arrives with the website's pair; the screen adds its own colour in front once it is there, and paints
+  // the page's own ground.
   await expect.poll(() => pairSize(page)).toBe(3);
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.backgroundColor)).not.toBe("");
   expect(await barColour(page)).not.toBe(shell);
   const [bar, ground] = await page.evaluate(() => {
     const probe = document.createElement("i");

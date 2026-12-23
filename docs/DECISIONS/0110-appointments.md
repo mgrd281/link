@@ -1367,7 +1367,8 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
     a fresh code; it refuses while the account's bookings are not stopped. A stop never waits for a code.
   - The log's lines about bookings are hidden from members without `bookings.view` (editors), in SQL and in the demo.
   - `calendar.disconnect` has no function and no entry: no team function touches a calendar.
-  - Deleting an account no longer drops a cancellation that waits for its visitor (`booking_profile_deleted()`).
+  - Deleting an account no longer drops what waits to tell a visitor that nothing comes of their booking: a cancellation,
+    and the word that a request lapsed or was declined (`booking_profile_deleted()`). Neither offers a link any more.
 
 ### 16. Demo, examples, flag and missing configuration
 
@@ -1580,7 +1581,7 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
 | Creator page code (`/u/[username]`, `/[locale]/p/[slug]`) | +0 B (block, merge and derived action are server modules); checked by a ratchet, `PAGE_CODE_RATCHETS` in `scripts/check-route-budgets.mjs` (32,100 B and 33,900 B) |
 | `/b/[key]` and `/[locale]/p/[slug]/termin` page code | ≤ 35 KB (ADR 0008's creator budget); each step's island (the entry and that step's chunk) ≤ 12 KB gzip; no `zod`, no `@linkyo/blocks` root value import, no date library (an import-graph test that follows dynamic `import()`, and the budget script for every chunk after the first load) |
 | `/[locale]/termin` (manage) first load | ≤ the checkout pages' budget; a new entry in `scripts/check-route-budgets.mjs` |
-| `/app` first load | ≤ +0.6 KB (a ratchet, `FIRST_LOAD_RATCHETS`: 339,228 B; see the note under this table) |
+| `/app` first load | ≤ +0.6 KB (a ratchet, `FIRST_LOAD_RATCHETS`: 335,500 B since 23 December 2026, 339,228 B before; see the notes under this table) |
 | `/app/bookings` first load | ≤ 420 KB gzip, a new entry in `scripts/check-route-budgets.mjs` |
 | Slot API | p95 ≤ 300 ms in fra1 for 7 days |
 | `/termin` LCP | ≤ 1.8 s on Lighthouse mobile; CLS 0 |
@@ -1615,6 +1616,10 @@ the team console's customers no longer come with every dashboard screen: Home is
 338,649 B with real accounts (at `9c79091c`; the production shape was not measured there). Creator pages:
 `/u/[username]` 32,095 B of page code, `/[locale]/p/[slug]` 34,972 B, over its 33,900 B before this phase as well
 (Chili Massage).
+
+It came down on 23 December 2026 ([ADR 0127](0127-design-system-v3.md), D2.3 to D2.7). The adoption of the kit took
+3.7 KB out of Home, which the 600 B were never meant to cover, so the ratchet went down with it: 334,865 B on that demo
+build plus the same 600 B, rounded up to 335,500 B. The figures above are measured against the 339,228 B of their time.
 
 ### 25. Tests
 
@@ -3010,7 +3015,9 @@ and the feed answer 404, and Buchungen with its Optionen is a 404 as before.
   a plain `rpc()`, never with `{ get: true }`.
 - **Many e-mails in one statement.** An account that goes, and a mass cancellation, write their visitors' e-mails
   together (`booking_notify_cancelled()`, internal): deleting an account with 500 future bookings took 560 ms in the
-  database and takes 150 to 270 ms.
+  database and takes 150 to 270 ms. The job then sends one e-mail at a time, some hundred in a run of 46 s every five
+  minutes, and takes the soonest appointments first (`created_at` counts on by a microsecond a row). So no screen
+  promises a number of minutes for them.
 - **One route** (`POST /api/admin/bookings`): the member's own session does the write, the server's key only sends what it
   left. An answer that got lost is never repeated by the console: it reads the booking again and says what stands. A
   second tap on "Noch einmal senden" while the e-mail is on its way answers 200 and sends nothing more; a lock held for
@@ -3043,8 +3050,8 @@ and the feed answer 404, and Buchungen with its Optionen is a 404 as before.
 
   | What | Where | How the launch check sees it |
   |---|---|---|
-  | The contract for data processing (AVV) as a page | `apps/web/src/app/[locale]/(legal)/avv/page.tsx`, its text in `features/legal/texts.ts` beside the others, with a link from Datenschutz and AGB | the file exists |
-  | Datenschutz: section "Terminbuchung auf Creator-Seiten" (roles, data, purposes, legal bases, recipients, retention, rights, no cookies) and its line in "Speicherdauer" | `datenschutz()` in `features/legal/texts.ts`, shown by a new option `bookings` | the word "Terminbuchung" stands in that function |
+  | The contract for data processing (AVV) as a page | `apps/web/src/app/[locale]/(legal)/avv/page.tsx`, its text in `features/legal/texts.ts` beside the others, with a link from Datenschutz and AGB | the file exists, and `/de/avv` answers on the live site |
+  | Datenschutz: section "Terminbuchung auf Creator-Seiten" (roles, data, purposes, legal bases, recipients, retention, rights, no cookies) and its line in "Speicherdauer" | `datenschutz()` in `features/legal/texts.ts`, shown by a new option `bookings` that is on before the flag: the text comes first (O.7g) | the word "Terminbuchung" stands in that function, and in the live page's main part |
   | AGB: the paragraph on appointment booking (Linkyo is not a party to the appointment; what the creator owes the visitor) | `agb()` in `features/legal/texts.ts` | the same, in `agb()` |
   | The booking notice in the creator's name, and the 34 marked words | the messages `booking.*` listed in `features/bookings/visitor/legal-words.ts`; an approved key leaves that list | the list is empty |
   | The approval as a whole | Vercel: `LEGAL_REVIEWED=1` | the live pages show no draft banner |
@@ -3820,3 +3827,27 @@ branch.
 - **Not run:** the launch check against the hosted project or the live site (the owner's key, O.7f; only a stand-in for
   Supabase's read-only address); the client matrix and TEM's real send (O.3); a screen reader; text at 200 % below
   360 px; iOS.
+
+**Release of plan B8 (team, the site's lines, the launch check), 2026-12-23**, published with `NEXT_PUBLIC_BOOKINGS`
+unset. These are the runs after the reviews (one blocker, 16 smaller findings, all fixed) on `05e28ce8`; after it come
+only a repaired guard test for the Chili Massage page's foot and these lines:
+
+- **Code:** lint, types and token drift clean. Units: blocks 635, config 95, tokens 102, ui 134, web 6,568 passed and 6
+  skipped. Seven of them ran past a time limit on the busy machine and passed alone.
+- **Database:** `db:test` 22 files and 3,072 tests, PASS; `db:lint` clean; `db:types` without a difference.
+- **Browser, bookings off** (demo build, desktop and mobile, 12 parts): 3,388 passed and 1,347 skipped; one failed under
+  load and passed alone (`try-phone.spec.ts`, W6).
+- **Real accounts:** sign-up 14 passed; the `@real` suite 272 passed and 227 skipped; the `@global` tests 20 passed.
+- **Real accounts, bookings on:** CI's booking list 141 passed on desktop and 57 on a phone; reminders on 1; the System
+  card, the launch check and the team's bookings behind the second step 13. Deleting an account with 500 future bookings
+  took 406, 505 and 450 ms (limit 1,000); in the two phases before 1,005 to 1,473 ms on the same kind of machine.
+- **Demo, bookings on:** CI's two steps, 453 passed and 83 skipped on desktop and mobile, and the dashboard at 320 px, 4
+  passed; the booking block and the example flows 142 passed and 8 skipped.
+- **Zones and slots:** 119 time zones agree between Node and Postgres for 400 days; 10,900 slot cases, none differs.
+- **The stand-in for a database without the migration:** `stub-app.spec.ts` 54 passed.
+- **Not one byte a visitor sees:** builds without the flag of `e58f452b` and of this phase send the same HTML on all 44
+  addresses.
+- **Production shape:** 106 rows passed; with the flags forced on, 105 of 106 fail as they must.
+- **Secrets:** none of the server's keys is in a browser file, with bookings off and on.
+- **Budgets:** all kept but the page code of `/[locale]/p/[slug]`, 35.0 KB of 33.9 KB, as before the phase.
+- **Not run:** as in the entry above.

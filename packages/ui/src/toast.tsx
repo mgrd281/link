@@ -16,6 +16,8 @@ export interface ToastInput {
   tone?: "neutral" | "success" | "danger";
   /** e.g. { label: "Undo", onAction: restore } — verb first. */
   action?: { label: string; onAction: () => void; altText?: string };
+  /** Something still runs: the toast stays until the caller dismisses it (or the reader closes it). */
+  lasting?: boolean;
   /**
    * The toast is about one change in an undo history ("Link added · Edit", "Removed · Undo"):
    * `before` is the document the change was made from (compared by identity). Once that change is
@@ -207,6 +209,7 @@ export function Toaster({ closeLabel, regionLabel, console: consoleOn = false }:
         <T.Root
           key={item.id}
           open={item.open}
+          {...(item.lasting ? { duration: Infinity } : {})}
           onOpenChange={(open) => {
             if (!open) dismiss(item.id);
           }}

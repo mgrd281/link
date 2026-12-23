@@ -17,6 +17,8 @@ import { mfaPassed } from "./mfa/answers";
 
 export interface LiveCustomers {
   ready: boolean;
+  /** The list could not be read, so `customers` is empty without saying that there are none. */
+  failed: boolean;
   now: number;
   customers: Customer[];
   blockedIps: BlockedIp[];
@@ -33,7 +35,7 @@ export interface LiveCustomers {
   pageViews: ConsoleStats | null;
 }
 
-const NO_CUSTOMERS: LiveCustomers = { ready: false, now: 0, customers: [], blockedIps: [], access: { legacy: false, withheld: false }, viewsMeasured: false, pageViews: null };
+const NO_CUSTOMERS: LiveCustomers = { ready: false, failed: false, now: 0, customers: [], blockedIps: [], access: { legacy: false, withheld: false }, viewsMeasured: false, pageViews: null };
 
 const customers = withTeam(liveStore<LiveCustomers>(NO_CUSTOMERS, async () => {
   const supabase = browserSupabase();
@@ -43,7 +45,7 @@ const customers = withTeam(liveStore<LiveCustomers>(NO_CUSTOMERS, async () => {
   // Without the second step the permissions are empty, which would read as an old database below; the gate is up.
   if (!me.error && !mfaPassed(me.data)) return { ...NO_CUSTOMERS, ready: true, now: Date.now() };
   const access = customerAccess(me.error ? null : me.data);
-  if (access.withheld) return { ...NO_CUSTOMERS, ready: true, now: Date.now(), access };
+  if (access.withheld) return { ...NO_CUSTOMERS, ready: true, failed: me.error !== null, now: Date.now(), access };
   const [list, blocked, stats] = await Promise.all([
     supabase.rpc("admin_customers"),
     supabase.rpc("admin_blocked_ips"),
@@ -56,6 +58,7 @@ const customers = withTeam(liveStore<LiveCustomers>(NO_CUSTOMERS, async () => {
   const counted = measured(pageViews);
   return {
     ready: true,
+    failed: list.error !== null,
     now: Date.now(),
     customers: counted ? withPageStats(rows, pageViews) : rows,
     // Without "security.view" the database refuses; the console then shows no blocked addresses.
@@ -72,3 +75,32 @@ export function useLiveCustomers(): LiveCustomers {
 
 /** The store outside React. */
 export const liveCustomers = (): LiveCustomers => customers.get();
+
+/** How long somebody waits for the list before it counts as not readable. */
+const LIST_WAIT = 30_000;
+
+/**
+ * Every customer, for a member who looks one up by hand: waits for the list that is on its way and reads again after a
+ * failed one. Null when it could not be read: nobody can say then that somebody does not exist.
+ */
+export async function askCustomers(): Promise<readonly Customer[] | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, LIST_WAIT);
+  });
+  let stop: () => void = () => undefined;
+  const read = customers.get().failed
+    ? customers.refresh()
+    : new Promise<void>((resolve) => {
+        const look = () => {
+          if (customers.get().ready) resolve();
+        };
+        stop = customers.subscribe(look);
+        look();
+      });
+  await Promise.race([read, late]);
+  clearTimeout(timer);
+  stop();
+  const { ready, failed, customers: list } = customers.get();
+  return ready && !failed ? list : null;
+}

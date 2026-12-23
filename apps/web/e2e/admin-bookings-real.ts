@@ -102,8 +102,12 @@ export async function suspendsAndCancels({ page, request, baseURL }: Stage): Pro
   expect(await accountStatus(host)).toBe("suspended");
   expect(await Promise.all(visits.map(({ reference }) => statusOf(reference)))).toEqual(["confirmed", "confirmed"]);
 
+  // From the stop until the answer the page says what is still running; then the result stands in its place.
+  const running = toasts(page).filter({ hasText: W.future.running });
+  await expect(running).toBeVisible();
   await typeCode(page, admin);
   await expect(toasts(page).filter({ hasText: say("future.done", { count: 2 }) })).toBeVisible();
+  await expect(running).toHaveCount(0);
   for (const { reference } of visits) {
     const { id, status } = await bookingByReference(reference);
     expect(status).toBe("cancelled_owner");
@@ -116,6 +120,7 @@ export async function suspendsAndCancels({ page, request, baseURL }: Stage): Pro
   for (const visit of visits) await mailsTo(visit.email, "booking-cancelled", 1);
   await customerTab(page, "bookings").click();
   await expect(fact(accountPanel(page), "upcoming")).toContainText("0");
+  await expect(fact(accountPanel(page), "state")).toContainText(W.tab.stopped);
   await customerTab(page, "notes").click();
   await expect(page.locator("#main")).toContainText("die künftigen Buchungen abgesagt");
 }
