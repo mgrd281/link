@@ -1,5 +1,8 @@
 # 0039 — Sign-up like the pages people know: the logo, one field, one button
 
+**Note (2026-12-23).** The home page's form says while typing whether an address is free, and an empty field goes on to sign-up
+([0130](0130-address-check.md)).
+
 **Context.** The founder put our sign-up page next to a competitor's and asked for the same calm page. Ours had more
 on it:
 - a language switch and a light/dark switch at the top ("only on the homepage");

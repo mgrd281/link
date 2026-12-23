@@ -22,6 +22,7 @@ labelled "Example · {category}" and is `noindex`. See ADR 0019, 0021, 0022 and 
 | Categories | `CATEGORIES` in `looks.ts` plus `examples.categories.*` in `src/messages/{de,en,ar}.json` |
 | Category icon | `CATEGORY_ICONS` in `features/examples/gallery-card.tsx` (one lucide icon per category; TypeScript fails without it) |
 | "Terminbuchung" | not in `CATEGORIES`: the prop `bookable` of `ExampleGallery`, given only while bookings are live; its pages are `EXAMPLE_FLOW_SLUGS` in `features/bookings/examples.ts` |
+| The home page's strip | `STRIP[locale]` in `marketing/examples.ts`: 16 pages per language, **the first six in the visitor's language** (`examples.test.ts`), neighbours different in kind and colour. A page exists in one language, so its card leads there. A new page joins only with a capture (`EXAMPLE_SHOTS`, `node scripts/capture-example-shots.mjs`). On wide screens the row starts at its first card and slides on as the page scrolls (`mk-drift`; `home.spec.ts`). ADR 0132 §8 |
 | Gallery UI | `gallery.tsx` (search, chips, grid, preview: a pull-to-close sheet on phones), `gallery-card.tsx` (card face, tilt). The hero shows `marketing/page-wall.tsx`, the sign-in screen's tilted wall of page captures, standing still (ADR 0057; the pages are `WALL` in `marketing/examples.ts`). See ADR 0029 |
 
 ## Rules

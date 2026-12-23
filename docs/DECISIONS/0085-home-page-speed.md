@@ -4,6 +4,9 @@
 revision for the home page: its HTML is under the 60 KB budget again, and 0008's consequence "`/de` is over its
 budget at this revision" no longer holds.
 
+**Amended (2026-12-23).** The hero's words settle in without fading too, and `/de/preise` has the same 60 KB for its HTML:
+[0132](0132-prices-and-promises.md).
+
 **Context.** After WP4.3 and WP4.2 (`614fab6`), `/de` was 72.2 KB of HTML (gzip) in the demo build and 73.4 KB
 in the build with real accounts, against 60 KB; Lighthouse mobile gave it 0.75 on WP4.3's run (LCP 5.8 s). About
 half of the HTML was markup and half the React Server Components payload, and both carried the same heavy parts: a

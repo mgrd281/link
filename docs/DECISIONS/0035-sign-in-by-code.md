@@ -1,5 +1,8 @@
 # 0035 — Sign-in by email code, a new sign-up screen, and moving over from Linktree & co.
 
+**Note (2026-12-23).** The public sign-in no longer offers a password: the button shows only at `/login?next=/<locale>/admin…`, where the
+team's gate sends people ([0130](0130-address-check.md)). The route stays, for the team and the iPhone app.
+
 **Context.** The founder shared the sign-up flow of another link-in-bio product (screenshots and a recording):
 - email only, then a 6-digit code (with a one-click link in the email);
 - the page name, then the profiles, plus a field to switch over from Linktree;

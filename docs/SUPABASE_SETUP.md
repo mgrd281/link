@@ -8,7 +8,7 @@ can be done by Claude with an access token given through the secure form, never 
 | Step | State |
 |---|---|
 | 1. Project | **Done.** The real project exists in **Central EU (Frankfurt)**, on Supabase's Free plan for now. |
-| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown`, `event_feeds`, the seven booking migrations ([ADR 0110](DECISIONS/0110-appointments.md)), `team_mfa`, `client_errors` and `system_state` ([ADR 0128](DECISIONS/0128-before-the-bookings-flag.md)) and `booking_team` are local only: they wait for the founder's go-ahead, in the go-live order below. The first booking migration also waits for the read-only counts of O.7a (below). |
+| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown`, `event_feeds`, the seven booking migrations ([ADR 0110](DECISIONS/0110-appointments.md)), `team_mfa`, `client_errors` and `system_state` ([ADR 0128](DECISIONS/0128-before-the-bookings-flag.md)), `booking_team` and `reserved_preise` ([ADR 0132](DECISIONS/0132-prices-and-promises.md)) are local only: they wait for the founder's go-ahead, in the go-live order below. The first booking migration also waits for the read-only counts of O.7a (below). |
 | 4. Auth e-mails | **Open (owner, O.6b).** Whether custom SMTP is set up is not visible from outside. Sign-in needs our code e-mails, and those need **custom SMTP**: on the Free plan the e-mail templates cannot be edited while the default mailer is used, and the default mailer only reaches the project's team. Custom SMTP needs a sending **domain** (O.3). |
 | 2. Keys into Vercel | **Done**, seen from outside on 2026-12-21 and 2026-12-22: the live pages name the hosted project in their `connect-src`, and `/app` asks for a real sign-in. So production runs with real accounts; whether the server key is set too is seen in Vercel only. |
 | 5–6. First owner, deploy | **Open (owner, O.6b).** |
@@ -176,6 +176,10 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     a deleted account's visitors still get the team's cancellation; an account with 500 future bookings is deleted in a
     third of the time) — local only. Needs 14, 17 and 20 to 27; its guard names what is missing. Rollback: the block in
     the file's header.
+31. `20261226100000_reserved_preise.sql` ([ADR 0132](DECISIONS/0132-prices-and-promises.md): the reserved name `preise`, the
+    word of the page with the prices) — local only. Needs only the first migration's table and adds one name, so it may come before or
+    after any other. Until it is applied the page works, but a sign-up that goes around the website's own check could take the name.
+    Rollback: `delete from public.reserved_usernames where username = 'preise';`.
 
 #### The Vault entries of the bookings job (O.7d)
 
@@ -260,6 +264,7 @@ check fails stops the order.
 | 17 | `20261224110000_client_errors.sql` (ADR 0128, programme H3.1), right after step 16 in the same O.7b window. Nothing is sent before O.7e2 | `select to_regclass('public.client_errors') is not null and not has_table_privilege('authenticated', 'public.client_errors', 'select');`, `select not has_function_privilege('authenticated', 'public.client_error_record(jsonb)', 'execute');` and `select count(*) = 1 from cron.job where jobname = 'linkyo-purge-client-errors';` |
 | 18 | `20261224120000_system_state.sql` (ADR 0128, programme H3.3), right after step 17 in the same O.7b window | `select has_function_privilege('authenticated', 'public.admin_system_state()', 'execute') and not has_function_privilege('anon', 'public.admin_system_state()', 'execute');`; then the owner's Übersicht shows the System card without "Der Datenbank fehlt die Migration für diese Karte" |
 | 19 | `20261225100000_booking_team.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §15, programme B8 item 1), right after step 18 in the same O.7b window | `select count(*) = 5 from public.role_permissions where permission in ('bookings.view', 'bookings.manage');`, `select has_function_privilege('authenticated', 'public.admin_booking(text)', 'execute') and not has_function_privilege('anon', 'public.admin_booking(text)', 'execute');`, `select not has_function_privilege('service_role', 'public.admin_booking_contact(text, text)', 'execute');` and `select to_regclass('public.bookings_visitor_address') is not null;` |
+| 20 | `20261226100000_reserved_preise.sql` ([ADR 0132](DECISIONS/0132-prices-and-promises.md)); it adds one reserved name and waits for nothing. First: `select count(*) = 0 from public.profiles where username = 'preise';` | `select count(*) = 1 from public.reserved_usernames where username = 'preise';` |
 
 Steps 13 to 15 come before `NEXT_PUBLIC_BOOKINGS=1` on production. Without 13 and 14 no booking e-mail leaves, not even
 a hold's code: `siteState().bookings` probes `booking_job_fresh()` (step 13) besides `booking_offer()` and keeps every
