@@ -647,3 +647,30 @@ The other way round: D5 names `e2e/ui-fixes-app.spec.ts` as "must stay green unc
 - **Merge order:** frame, lists and team each touch the three message files; small, but expect conflicts. `shell.tsx`, `session.tsx` and `live.ts` have one owner at a time. With D4 and D5: section 12; the tightest shared thing is the 560 B left on `/[locale]/app`.
 - **Stub specs run by hand:** no CI job builds the stub, so `admin-failures-app` and `admin-team-failures-app` prove something only when somebody runs them; the unit tests of the same cases run in CI.
 - Nobody sees the console on production without a team account: the real-mode suite and the pictures are the only proof.
+
+## 13. Seen by a stranger on the joined build (c22b5eb2, demo, bookings on, light, de and ar, 390/820/1440), 23 Dec 15:13 UTC
+
+Not in the contract when it was written. Reviewers: check them on the newest commit. The closer: settle each one in the smallest way (a column less, a wrap, a card row
+at tablet width, a cue), or say why not. Nothing here needs a migration.
+
+Cut or unreadable
+1. `/admin/customers` at 820: the table is crushed. Names, e-mails, dates, "last active" and the headers end in "…"; countries break inside a word ("Vereinigt-e", "Deutschl-and"); the status shows "Dieses Ge".
+2. `/admin/subscriptions` at 820: names, dates and headers end in "…", badges are clipped ("Team (ko", "Stripe (b"); "Team (kostenlo" is still clipped at 1440. In Arabic Latin names lose their START ("…ra Hoffmann"): a cut name needs its own direction.
+3. `/admin/security` at 1440: place and device are cut although a wide margin is empty beside them; at 390 names and countries are cut.
+4. Filter and tab strips at 390 end inside a word and nothing says that they scroll: creators, activity, a customer's tabs, subscriptions, security. In Arabic "16" reads as "6".
+5. `/admin/creators` at 390: addresses and a name cut; `/admin/creators/<slug>` at 390 (de): "Füg ein Foto und eine kurze Bi…".
+6. `/admin/analytics` at 390: weekly retention shows only W0 and W1 without a cue.
+7. `/admin/customers/<id>` at 1440: the customer id is cut (in Arabic at its start), so nobody can read it or copy it by eye.
+8. `/admin` at 1440 (de): "Vereinigte Arabische Em…". `/admin/templates`: descriptions cut after two lines at every width.
+9. `/admin/team` (de), `/admin` and `/admin/creators` at 390: the button in the header squeezes the intro into a narrow column.
+
+Said twice
+10. `/admin/reports`: "Über dem Ziel … · Ziel 72 Std." and "Ziel: Entscheidung … · Ziel 72 Std."
+11. `/admin/creators`: every row below "Veröffentlichte Seiten" also carries "Veröffentlicht".
+12. `/admin/creators/<slug>` with an empty page: "Ersten Link hinzufügen" and right below "Hinzufügen".
+
+Hard to understand
+13. `/admin` says "Kunden 240" while `/admin/customers` says 241 and Analysen "Angemeldet 241" (ar: 240 at 390, 241 at 820 and 1440). Two numbers for one thing: find the reason; if it is this browser's own demo account, count it in both or in neither.
+14. `/admin`: "MRR" and "Pp. ggü. den 30 Tagen davor" are not plain words.
+15. In Arabic `/admin/bookings/LY-4K7QX2`: the sample's service and place are German (sample data of the demo: leave it if it is a visitor's own words, else translate).
+16. `/admin/orders` answers "Diese Seite gibt es nicht" in the demo although the team's role table names orders: right if orders are off there, but then the role table should not name them.
