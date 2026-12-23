@@ -241,11 +241,11 @@ function usePreviewLabel(): string {
 }
 
 /** The page beside the screen (`Screen`'s `preview`): the live page in a phone frame. */
-export function PreviewAside({ from }: { from?: AsideFrom }) {
+export function PreviewAside({ from }: { from: AsideFrom }) {
   const label = usePreviewLabel();
   const { previewHref } = useSite();
   return (
-    <PreviewColumn label={label} openHref={previewHref} {...(from ? { from } : {})}>
+    <PreviewColumn label={label} openHref={previewHref} from={from}>
       <PhonePreview hint className="min-h-0 flex-1 max-w-preview-compact xl:max-w-preview" />
     </PreviewColumn>
   );

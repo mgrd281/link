@@ -10,7 +10,7 @@ import { bookingsEnabled } from "@/lib/flags";
 
 import { intentReturnPath } from "./install/intents";
 import { sectionPanelShown } from "./nav";
-import { isGrownPath, routeInfo, TAB_HREF, WORK_HREF } from "./routes";
+import { isGrownPath, routeInfo } from "./routes";
 import { SiteProvider } from "./site-context";
 
 /** The admin console's loading screen: the Linkyo symbol and a spinner (its layout is not the dashboard's). */
@@ -38,9 +38,6 @@ const SPLASH_NAV = [
   { key: "invite", icon: icons.invite },
 ] as const;
 
-/** The screens with the live page beside them already on tablets (`Screen`'s preview="tablet"). */
-const TABLET_PREVIEW: readonly string[] = [TAB_HREF.page, WORK_HREF, TAB_HREF.design];
-
 /** A 44 px slot of the rail with its icon, where the shell's control will be. */
 const railSlot = "grid size-touch-target place-items-center text-fg-secondary";
 
@@ -63,7 +60,8 @@ export function AppSplash() {
   const pathname = usePathname();
   const section = routeInfo(pathname).section;
   const panel = sectionPanelShown(section);
-  const tablet = TABLET_PREVIEW.includes(pathname);
+  // Page, Arbeiten and Design have the live page beside them already on tablets (`Screen`'s preview="tablet").
+  const tablet = section === "page" || section === "design";
   const wide = section === "home" || section === "invite" || (section === "analytics" && !panel);
   // The screens that `grow` take the content width from laptops on (Screen), the forms stop at column-wide.
   const column = cn("mx-auto", wide ? "max-w-content" : cn("max-w-prose", isGrownPath(pathname) ? "lg:max-w-content" : "lg:max-w-column-wide"), panel && "lg:mx-0");
