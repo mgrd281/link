@@ -64,8 +64,8 @@ for (const locale of ["de", "ar"] as const) {
       await page.keyboard.press(locale === "ar" ? "ArrowLeft" : "ArrowRight");
       await expect(tabs.nth(1), path).toBeFocused();
       await expect(tabs.nth(1), path).toHaveAttribute("aria-selected", "true");
-      // A panel may hold tabs of its own (a prepared page's design editor): the strip's is the outermost one.
-      const panel = page.locator("[role=tabpanel]:not([role=tabpanel] [role=tabpanel])");
+      // A panel may hold tabs of its own (a prepared page's design editor): the strip's is the outermost one shown.
+      const panel = page.locator("[role=tabpanel]:not([hidden]):not([role=tabpanel] [role=tabpanel])");
       await expect(panel, path).toHaveCount(1);
       await expect(panel, path).toHaveAttribute("aria-labelledby", (await tabs.nth(1).getAttribute("id")) ?? "");
       expect(await panel.evaluate((element) => element.getAnimations().length), `${path} moves with reduced motion`).toBe(0);
