@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { deviceBody, fail, isBlocked, json, recordSignIn, sessionIdOf } from "@/features/account/server/auth";
 import { ensureFirstSite } from "@/features/account/server/first-site";

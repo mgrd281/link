@@ -1,12 +1,19 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import {
   AGE_BANDS,
+  AI_PROFILE_FIELDS,
+  APP_PRICING,
+  APP_STORES,
   BAR_ACTION_MAX,
   BAR_LABEL_MAX,
+  BLOCK_ORIGINS,
   BOOKING_SERVICES_MAX,
   BOOKING_TITLE_MAX,
+  CODE_LANGS,
+  CONTACT_KINDS,
   CURRENCIES,
+  DISPLAY_NAME_MAX,
   EVENT_FEED_HIDDEN_MAX,
   EVENT_FEED_ID,
   EVENT_FEED_NAME_MAX,
@@ -15,6 +22,7 @@ import {
   KIT_EMAIL_MAX,
   LINK_CODE,
   LINK_CODE_MAX,
+  LINK_ICONS,
   MAX_EVENT_DATES,
   MAX_GALLERY_IMAGES,
   MAX_PROJECTS,
@@ -22,16 +30,19 @@ import {
   MEDIA_KIT_LIMITS,
   MEDIA_KIT_METRICS,
   MEDIA_KIT_PLATFORMS,
-  SECTION_ACTION_LABEL_MAX,
   PLATFORMS,
   PROJECT_SLUG,
   PROJECT_SLUG_MAX,
   PROJECT_SLUG_MIN,
   RESERVED_PROJECT_SLUGS,
+  SEARCH_DESCRIPTION_MAX,
+  SEARCH_TITLE_MAX,
+  SECTION_ACTION_LABEL_MAX,
   USERNAME_MAX,
   USERNAME_MIN,
   USERNAME_PATTERN,
   VAT_NOTES,
+  VIDEO_PLAYBACK,
 } from "./rules";
 
 /**
@@ -41,58 +52,6 @@ import {
 
 /** The platform list itself is in ./rules (`PLATFORMS`), so the browser can read it without Zod. */
 export const platformSchema = z.enum(PLATFORMS);
-
-/**
- * Icons a creator can put in front of a link (a curated set, so every page stays consistent). Without
- * one, the page picks an icon from the address (a phone number, WhatsApp, a PDF, a map, a platform).
- */
-export const LINK_ICONS = [
-  "link",
-  "globe",
-  "shop",
-  "cart",
-  "tag",
-  "percent",
-  "gift",
-  "truck",
-  "calendar",
-  "clock",
-  "phone",
-  "mail",
-  "chat",
-  "map",
-  "file",
-  "download",
-  "play",
-  "mic",
-  "music",
-  "book",
-  "newspaper",
-  "briefcase",
-  "code",
-  "palette",
-  "chart",
-  "users",
-  "star",
-  "heart",
-  "sparkles",
-  "graduation",
-  "ticket",
-  "rocket",
-] as const;
-export type LinkIcon = (typeof LINK_ICONS)[number];
-
-/** Where an app can be got: Apple's App Store, Google Play, or the web. */
-export const APP_STORES = ["appstore", "googleplay", "web"] as const;
-export type AppStore = (typeof APP_STORES)[number];
-
-/** How an app is paid for, as the stores say it (no prices: they differ by country). */
-export const APP_PRICING = ["free", "freemium", "paid"] as const;
-export type AppPricing = (typeof APP_PRICING)[number];
-
-/** How a video plays after the tap (see the video block). */
-export const VIDEO_PLAYBACK = ["inline", "preview", "external"] as const;
-export type VideoPlayback = (typeof VIDEO_PLAYBACK)[number];
 export type Platform = z.infer<typeof platformSchema>;
 
 const url = z.url({ protocol: /^(https?|mailto|tel)$/ });
@@ -133,47 +92,8 @@ const years = z.object({ from: year, to: z.union([year, z.literal("now")]).optio
 /** A result in the owner's words: "9 → 3", "weeks to wait". */
 const figure = z.object({ value: z.string().min(1).max(12), label: z.string().min(1).max(24) });
 
-/** Languages a project's code sample can name (they decide how comments and strings are toned). */
-export const CODE_LANGS = [
-  "ts",
-  "js",
-  "go",
-  "rust",
-  "swift",
-  "kotlin",
-  "java",
-  "csharp",
-  "cpp",
-  "php",
-  "dart",
-  "python",
-  "ruby",
-  "shell",
-  "yaml",
-  "toml",
-  "sql",
-  "lua",
-  "html",
-  "css",
-  "json",
-  "text",
-] as const;
-export type CodeLang = (typeof CODE_LANGS)[number];
-
-/** Ways to reach someone besides the page's one primary action (the contact block's links). */
-export const CONTACT_KINDS = ["email", "phone", "whatsapp", "calendar", "cv", "link"] as const;
-export type ContactKind = (typeof CONTACT_KINDS)[number];
-
 /** Paid or commission links must be labelled as advertising (DE: UWG § 5a, MStV § 22). */
 const affiliate = z.boolean().optional();
-
-/**
- * Where a block came from: written by the AI ("ai"), written by the AI and then changed by the owner
- * ("ai-edited"), or made by a person ("human"). Absent means human, so every older page stays valid.
- * Feeds the machine-readable marking of AI content on public pages (AI Act Art. 50(2)).
- */
-export const BLOCK_ORIGINS = ["ai", "ai-edited", "human"] as const;
-export type BlockOrigin = (typeof BLOCK_ORIGINS)[number];
 
 const base = z.object({
   id: z.string().min(1),
@@ -572,18 +492,6 @@ export type BlockOf<T extends BlockType> = Extract<Block, { type: T }>;
 export type EventFeedRef = NonNullable<BlockOf<"events">["feed"]>;
 
 /**
- * Profile texts an applied AI draft or proposal wrote. A field stays listed after the owner edits it
- * (the text started as AI output, like "ai-edited" blocks); only the next applied AI draft or
- * proposal replaces the list. Absent means a person wrote them.
- */
-export const AI_PROFILE_FIELDS = ["displayName", "tagline", "bio"] as const;
-export type AiProfileField = (typeof AI_PROFILE_FIELDS)[number];
-
-/** What a search engine shows in full of a page's title and description (Settings › Sichtbarkeit). */
-export const SEARCH_TITLE_MAX = 60;
-export const SEARCH_DESCRIPTION_MAX = 160;
-
-/**
  * Who sees the page and how search engines and link cards name it (Settings › Sichtbarkeit, D-09).
  * Every field is optional, and absent is today's default: the page is on, search engines may show it,
  * and the name and the creator's own line are its title and description. These are settings, not
@@ -774,7 +682,7 @@ export type MediaKit = z.infer<typeof mediaKitSchema>;
 
 export const profileSchema = z.object({
   username: z.string().min(USERNAME_MIN).max(USERNAME_MAX).regex(USERNAME_PATTERN, "lowercase letters, numbers and dashes"),
-  displayName: z.string().min(1).max(60),
+  displayName: z.string().min(1).max(DISPLAY_NAME_MAX),
   bio: z.string().max(160),
   location: z.string().max(60).optional(),
   avatar: image,
@@ -858,19 +766,3 @@ export const pageSchema = z.object({ profile: profileSchema, blocks: z.array(blo
 });
 
 export type Page = z.infer<typeof pageSchema>;
-
-/** Blocks that should render now (visible + inside schedule). */
-export function isBlockActive(block: Block, now: Date = new Date()): boolean {
-  if (!block.visible) return false;
-  const from = block.schedule?.from ? new Date(block.schedule.from) : null;
-  const until = block.schedule?.until ? new Date(block.schedule.until) : null;
-  return (!from || from <= now) && (!until || until > now);
-}
-
-/**
- * True when the page carries AI-written content: a block from an AI draft (edited or not) or profile
- * text an AI draft wrote. Used for the public page's marking and for how a proposal names its maker.
- */
-export function hasAiContent(page: Page): boolean {
-  return (page.profile.aiFields?.length ?? 0) > 0 || page.blocks.some((block) => block.origin === "ai" || block.origin === "ai-edited");
-}

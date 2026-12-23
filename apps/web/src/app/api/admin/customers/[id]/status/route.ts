@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { mfaRefusal } from "@/features/admin/mfa/answers";
 import { revalidateCreatorPages } from "@/features/creator/revalidate";

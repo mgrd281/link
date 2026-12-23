@@ -64,7 +64,7 @@ export interface DocumentInput {
   target: Fact | null;
 }
 
-/** The same test as `isBlockActive` in @linkyo/blocks' schema file, without its Zod (this file ships to the page). */
+/** The same test as `isBlockActive` (@linkyo/blocks/project); this file ships to the page and keeps its own. */
 export function isActive(block: Block, now: Date): boolean {
   if (!block.visible) return false;
   const from = block.schedule?.from ? new Date(block.schedule.from) : null;

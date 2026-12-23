@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { deliveryPlan } from "@/features/payments/delivery";
 import { json, paymentsOff, readJson, serviceBooking } from "@/features/payments/server/get-payments";

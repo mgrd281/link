@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { detectLink, detectMany, normalizeUrl, TICKETMASTER_HOST } from "../src/detect";
 import { ticketmasterArtist } from "../src/event-feeds";
-import { blockSchema, isBlockActive, profileSchema } from "../src/schema";
+import { isBlockActive } from "../src/project";
+import { blockSchema, profileSchema } from "../src/schema";
 
 describe("detectLink", () => {
   it.each([

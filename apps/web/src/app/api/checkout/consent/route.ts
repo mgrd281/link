@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { deliveryPlan, type DeliveryPlan } from "@/features/payments/delivery";
 import { loadEmailTranslator } from "@/features/payments/server/contracts";

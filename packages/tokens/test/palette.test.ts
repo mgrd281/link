@@ -5,8 +5,10 @@ import { describe, expect, it } from "vitest";
 
 import { contrastRatio, hexToOklch, oklchToHex, parseHex, toHex } from "../src/creator/color";
 import { auditPalette, generatePalette, type ThemeMode } from "../src/creator/palette";
-import { DEFAULT_LAYOUT, drawnLayout, isLinksStyle, LAYOUT_FALLBACK, LINKS_STYLES, PRESET_IDS, PROJECTS_STYLES, resolveCreatorTheme, shuffleCreatorTheme, TEMPLATE_IDS, type CreatorLayout } from "../src/creator/theme";
-import { creatorTokens, tokens } from "../src/generated/tokens";
+import { TEMPLATE_IDS } from "../src/creator/templates";
+import { DEFAULT_LAYOUT, drawnLayout, isLinksStyle, LAYOUT_FALLBACK, LINKS_STYLES, PRESET_IDS, PROJECTS_STYLES, resolveCreatorTheme, shuffleCreatorTheme, type CreatorLayout } from "../src/creator/theme";
+import { creatorTokens } from "../src/generated/creator-tokens";
+import { tokens } from "../src/generated/tokens";
 
 /** The two portfolio templates (v8); every other template is "old" and must keep its layout. */
 const PORTFOLIO_TEMPLATES = ["werkbogen", "tiefdruck"] as const;

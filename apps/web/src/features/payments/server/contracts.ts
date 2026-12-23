@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { cancellationCombined, cancellationConfirmation } from "@/features/email/templates/cancellation-confirmation";
 import { cancellationReceipt } from "@/features/email/templates/cancellation-receipt";

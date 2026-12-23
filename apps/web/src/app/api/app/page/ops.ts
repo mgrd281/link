@@ -1,5 +1,5 @@
 import { blockSchema, detectLink, pageSchema, type Block } from "@linkyo/blocks";
-import { z } from "zod";
+import * as z from "zod";
 
 import { blockFromLink, insertAt } from "@/features/app/blocks";
 import { metadataPatch, metadataUrl, type LinkMetadata } from "@/features/app/metadata";

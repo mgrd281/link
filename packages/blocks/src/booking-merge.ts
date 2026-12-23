@@ -1,7 +1,7 @@
 import type { BookingContext, BookingHours, BookingOffer, BookingRow, BookingView, BookingWeek, HoursGroup, OfferService, RowPrice } from "./booking";
 import { blockActive, selfTitle } from "./project";
-import { BOOKING_ACTION_ID, BOOKING_PATH, HERO_LINKS } from "./rules";
-import type { Block, BlockOf, ContactKind, LinkIcon, Page } from "./schema";
+import { BOOKING_ACTION_ID, BOOKING_PATH, HERO_LINKS, type ContactKind, type LinkIcon } from "./rules";
+import type { Block, BlockOf, Page } from "./schema";
 
 /**
  * The merge of ADR 0110 §7, `withBookingOffer`, with what only it needs (the rows, the week, the booking addresses):

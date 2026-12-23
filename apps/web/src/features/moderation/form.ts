@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { BARE_ADDRESS, pageFromInput } from "./page-input";
 import { ANONYMOUS_CATEGORIES, LIMITS, REPORT_CATEGORIES, type ReportCategory } from "./types";

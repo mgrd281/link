@@ -10,6 +10,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./creator": "./src/creator/index.ts",
+    "./creator/templates": "./src/creator/templates.ts",
     "./tokens.css": "./dist/css/tokens.css",
     "./tailwind.css": "./dist/tailwind/theme.css",
     "./tokens.json": "./tokens.json"
