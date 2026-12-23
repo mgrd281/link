@@ -2851,6 +2851,7 @@ export type Database = {
       admin_customers_exported: { Args: { row_count: number }; Returns: undefined };
       admin_customers_page: {
         Args: {
+          after?: string;
           page?: number;
           place?: string;
           plans?: string[];
@@ -3393,18 +3394,22 @@ export type Database = {
         Returns: undefined;
       };
       customer_base: {
-        Args: Record<PropertyKey, never>;
+        Args: { ids?: string[] };
         Returns: {
           blocks: number;
           canceled_at: string;
           country: string;
           created_at: string;
           device: Json;
+          email: string;
           id: string;
           kind: string;
           last_seen_at: string;
           locale: string;
+          name: string;
           onboarded: boolean;
+          pays_from: string;
+          pays_until: string;
           plan: string;
           renews_at: string;
           started_at: string;
@@ -3418,17 +3423,27 @@ export type Database = {
         }[];
       };
       customer_label: { Args: { customer: string }; Returns: string };
-      customer_pays: {
+      customer_name: { Args: { page: Json; username: string }; Returns: string };
+      customer_rows: { Args: { billing: boolean; ids: string[]; measured: boolean }; Returns: Json };
+      customers_found: {
         Args: {
-          canceled_at: string;
-          created_at: string;
-          moment: string;
-          plan: string;
-          started_at: string;
-          status: string;
-          stripe: boolean;
+          billing: boolean;
+          needle: string;
+          place: string;
+          plans: string[];
+          security: boolean;
+          statuses: string[];
         };
-        Returns: boolean;
+        Returns: {
+          country: string;
+          created_at: string;
+          fits: boolean;
+          id: string;
+          last_seen_at: string;
+          pays_from: string;
+          pays_until: string;
+          started_at: string;
+        }[];
       };
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
       email_identity: { Args: { address: string }; Returns: string };
@@ -3716,7 +3731,7 @@ export type Database = {
       settle_withdrawal: { Args: { target: string }; Returns: undefined };
       shown_page: { Args: { release: Json; working: Json }; Returns: Json };
       sign_in_flags: {
-        Args: Record<PropertyKey, never>;
+        Args: { since?: string };
         Returns: {
           at: string;
           flags: string[];

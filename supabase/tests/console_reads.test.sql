@@ -63,15 +63,16 @@ insert into public.sign_ins (profile_id, at, result, ip, country, city, device, 
   (pg_temp.id(21), now() - interval '20 minutes', 'success', '198.51.100.21', 'DE', null, '{"type": "desktop"}', 'dev_c');
 
 -- ── 1–2 Rights and shape ────────────────────────────────────────────────────────────────────
-create temporary table f as select unnest(array['public.admin_customers_page(text, text[], text[], text, text, integer, integer)', 'public.admin_customer(uuid)',
+create temporary table f as select unnest(array['public.admin_customers_page(text, text[], text[], text, text, integer, integer, uuid)', 'public.admin_customer(uuid)',
   'public.admin_customer_lookup(uuid, text)', 'public.admin_overview(integer, integer)', 'public.admin_analytics()', 'public.admin_sign_ins_page(text, integer, integer)']) as name;
 select ok(has_function_privilege('authenticated', f.name, 'execute') and not has_function_privilege('anon', f.name, 'execute')
   and not has_function_privilege('service_role', f.name, 'execute'), '1 for signed-in accounts only: ' || f.name) from f;
 select ok(p.prosecdef and p.provolatile = 's' and 'search_path=""' = any (p.proconfig), '1 stable, security definer, empty search_path: ' || p.proname)
   from f join pg_proc p on p.oid = f.name::regprocedure;
 select ok(not has_function_privilege(r, i, 'execute'), '1 nobody calls ' || i || ': ' || r)
-  from unnest(array['public.customer_base()', 'public.sign_in_flags()', 'public.page_views30()',
-    'public.customer_pays(text, text, boolean, timestamptz, timestamptz, timestamptz, timestamptz)']) i, unnest(array['anon', 'authenticated', 'service_role']) r;
+  from unnest(array['public.customer_name(jsonb, text)', 'public.page_views30()', 'public.customer_base(uuid[])',
+    'public.customers_found(text, text[], text[], text, boolean, boolean)', 'public.sign_in_flags(timestamptz)',
+    'public.customer_rows(uuid[], boolean, boolean)']) i, unnest(array['anon', 'authenticated', 'service_role']) r;
 
 -- ── 2 Who gets an answer ────────────────────────────────────────────────────────────────────
 create temporary table c as select * from (values
@@ -158,6 +159,34 @@ select ok((s #>> '{counts,failed}')::integer >= 3 and (s #>> '{counts,risky}')::
 select ok((s ->> 'page')::integer = greatest(ceil((s ->> 'total')::numeric / 2)::integer - 1, 0) and jsonb_array_length(s -> 'rows') between 1 and 2, '6 a page past the end is the last one')
   from (select public.admin_sign_ins_page('all', 9999, 2) as s) x;
 
+-- The rule in plain words, every sign-in beside all earlier ones of its account, on 1500 made-up ones: at the same minute,
+-- with and without a signature or a country, from a blocked address, over a day.
+create function pg_temp.plain_flags() returns table (id uuid, at timestamptz, flags text[]) language sql as $$
+  select l.id, l.at, array_remove(array[
+    case when exists (select 1 from public.blocked_ips b where b.ip = l.ip) then 'blocked-ip' end,
+    case when l.result = 'success' and e.any_success and not e.same_device then 'new-device' end,
+    case when l.result = 'success' and e.any_success and l.country is not null and not e.same_country then 'new-country' end,
+    case when e.failed_hour >= 3 or (l.result = 'failed' and e.failed_hour >= 2) then 'failed-burst' end], null)
+  from public.sign_ins l cross join lateral (
+    select coalesce(bool_or(o.result = 'success'), false) as any_success,
+      coalesce(bool_or(o.result = 'success' and (o.device_id = l.device_id or (l.signature is not null and o.signature = l.signature))), false) as same_device,
+      coalesce(bool_or(o.result = 'success' and o.country = l.country), false) as same_country,
+      count(*) filter (where o.result = 'failed' and o.at >= l.at - interval '1 hour') as failed_hour
+    from public.sign_ins o where o.profile_id = l.profile_id and o.at < l.at) e;
+$$;
+savepoint made_up;
+select setseed(0.5);
+insert into public.sign_ins (profile_id, at, result, ip, country, device_id, signature)
+  select pg_temp.id(22 + n % 5), date_trunc('minute', now() - random() * interval '1500 minutes'), case when random() < 0.4 then 'failed' else 'success' end,
+    ('203.0.113.' || (20 + floor(random() * 9)::integer))::inet, (array['DE', 'AT', 'FR', 'CH', 'EG', null])[1 + floor(random() * 6)::integer],
+    'dev_' || floor(random() * 12)::integer, case when random() < 0.6 then 'sig_' || floor(random() * 12)::integer end
+  from generate_series(1, 1500) n;
+select is((select count(*)::integer from pg_temp.plain_flags() a full join public.sign_in_flags() b using (id) where a.flags is distinct from b.flags or a.at is distinct from b.at), 0, '6 every flag as the rule says');
+select is((select count(*)::integer from (select * from pg_temp.plain_flags() where at >= now() - interval '24 hours') a full join public.sign_in_flags(now() - interval '24 hours') b using (id) where a.flags is distinct from b.flags), 0,
+  '6 and the same for the last day alone, seen from all before it');
+select is((select array_agg(distinct f order by f) from public.sign_in_flags(), unnest(flags) f), array['blocked-ip', 'failed-burst', 'new-country', 'new-device'], '6 all four of them occur');
+rollback to made_up;
+
 -- ── 7 Views ─────────────────────────────────────────────────────────────────────────────────
 -- Nothing counted anywhere: not measured, and an order by views is the newest first.
 delete from public.page_stats;
@@ -180,6 +209,105 @@ create temporary table u as select public.admin_overview(90, 12) - 'now' - 'newe
 select set_config('timezone', 'America/Los_Angeles', true);
 select is(public.admin_overview(90, 12) - 'now' - 'newest', u.overview, '8 the overview') from u;
 select is(public.admin_analytics() - 'now', u.analytics, '8 the analytics') from u;
+
+-- ── 9 What a creator writes past the app ────────────────────────────────────────────────────
+-- The ordinary API takes any object as `sites.page` and `sites.theme`. One odd page must not stop the console for everybody.
+create function pg_temp.writes(n integer, change text) returns void language plpgsql as $$
+begin
+  perform pg_temp.act(n);
+  set local role authenticated;
+  execute 'update public.sites set ' || change || ' where profile_id = auth.uid()';
+  reset role;
+  perform pg_temp.act(1);
+end;
+$$;
+create temporary table whole as select * from (values ('select public.admin_customers_page(search_text => ''cr-7@'')'), ('select public.admin_customer(pg_temp.id(12))'), ('select public.admin_overview()'),
+  ('select public.admin_analytics()'), ('select public.admin_customers()')) x(call);
+create function pg_temp.with_blocks(blocks text) returns text[] language plpgsql as $$
+begin
+  perform pg_temp.writes(12, format('page = %L', jsonb_build_object('profile', '{}'::jsonb, 'blocks', blocks::jsonb)));
+  return (select array_agg(pg_temp.error_of(w.call)) from whole w);
+end;
+$$;
+select is(pg_temp.with_blocks(b), array['none', 'none', 'none', 'none', 'none'], '9 every read answers with blocks that are ' || b) from unnest(array['{"a": 1}', '"x"', 'null', '7']) b;
+select is(array[public.admin_customers_page(search_text => 'cr-12@') #> '{rows,0,usage,blocks}', public.admin_customer(pg_temp.id(12)) #> '{customer,usage,blocks}'], array['0', '0']::jsonb[], '9 and such a page has no blocks');
+
+select pg_temp.writes(12, $$kind = 'Mira Okafor, 0170 1234567', theme = jsonb_build_object('template', repeat('mira@example.com ', 5000)), page = jsonb_build_object('profile', jsonb_build_object('displayName', repeat('Mira', 25000)), 'blocks', '[]'::jsonb)$$);
+insert into public.sign_ins (profile_id, at, result, ip, device_id) values (pg_temp.id(12), now(), 'success', '198.51.100.12', 'dev_m');
+select ok(a::text !~* 'mira' and jsonb_path_exists(a, '$.kinds[*] ? (@.key == "other")') and jsonb_path_exists(a, '$.templates[*] ? (@.key == "other")'), '9 no free text of a creator among the figures') from (select public.admin_analytics() as a) x;
+select is(x.name, repeat('Mira', 30), '9 a name is cut: ' || x.what) from (values
+  ('the list', public.admin_customers_page(search_text => 'cr-12@') #>> '{rows,0,name}'), ('one customer', public.admin_customer(pg_temp.id(12)) #>> '{customer,name}'),
+  ('the look-up', public.admin_customer_lookup(target => pg_temp.id(12)) ->> 'name'), ('the log', public.admin_sign_ins_page(size => 1) #>> '{rows,0,customer,name}')) x(what, name);
+select ok(length(x.answer::text) < 5000, '9 no answer grows with it: ' || x.what) from (values
+  ('the list', public.admin_customers_page(search_text => 'cr-12@')), ('one customer', public.admin_customer(pg_temp.id(12)))) x(what, answer);
+
+-- ── 10 All of them, by id (the CSV file) ────────────────────────────────────────────────────
+-- Reads seven at a time until a page is short; `change` happens after the first of them.
+create function pg_temp.read_all(change text default null, search text default 'cr-', states text[] default null) returns integer[] language plpgsql as $$
+declare
+  last uuid := '00000000-0000-0000-0000-000000000000';
+  rows jsonb;
+  got integer[] := '{}';
+begin
+  loop
+    rows := public.admin_customers_page(search_text => search, statuses => states, sort => 'lastSeen', size => 7, after => last) -> 'rows';
+    got := got || pg_temp.ns(rows);
+    exit when jsonb_array_length(rows) < 7;
+    last := (rows #>> '{6,id}')::uuid;
+    if change is not null then
+      execute change;
+      change := null;
+    end if;
+  end loop;
+  return got;
+end;
+$$;
+select is(pg_temp.read_all(), array(select generate_series(1, 30)), '10 everybody once, in the order of the ids');
+select is(pg_temp.read_all(search => 'nobody at all'), '{}'::integer[], '10 nobody');
+select is(pg_temp.read_all(states => '{suspended,past_due}'), array[12, 15], '10 the filters count');
+select is(pg_temp.read_all($$update public.profiles set last_seen_at = now() where id = pg_temp.id(28)$$), array(select generate_series(1, 30)), '10 somebody signs in meanwhile, and nobody is missing');
+savepoint deleted;
+select is(pg_temp.read_all($$delete from auth.users where id = pg_temp.id(5)$$) @> array(select n from generate_series(1, 30) n where n <> 5), true, '10 an account goes meanwhile, and nobody else is missing');
+rollback to deleted;
+select is((select array_agg(k order by k) from jsonb_object_keys(public.admin_customers_page(after => pg_temp.id(1), size => 1)) k), array['now', 'rows', 'viewsMeasured'], '10 the answer has the rows and no page');
+select is(public.admin_customers_page(search_text => 'cr-12@', after => pg_temp.id(1)) -> 'rows', public.admin_customers_page(search_text => 'cr-12@') -> 'rows', '10 a row is the row of the list');
+
+-- ── 11 What an answer reads ─────────────────────────────────────────────────────────────────
+/** How many rows of a table a statement reads. */
+create function pg_temp.rows_read(statement text, name text) returns bigint language plpgsql as $$
+declare
+  before bigint := (select t.seq_tup_read + coalesce(t.idx_tup_fetch, 0) from pg_stat_xact_user_tables t where t.relid = name::regclass);
+begin
+  execute statement;
+  return (select t.seq_tup_read + coalesce(t.idx_tup_fetch, 0) from pg_stat_xact_user_tables t where t.relid = name::regclass) - before;
+end;
+$$;
+-- Somebody types wrong codes for one account all month. Each answer reads the log a few times, never once per sign-in.
+insert into public.sign_ins (profile_id, at, result, ip, device_id) select pg_temp.id(23), now() - n * interval '10 minutes', 'failed', '198.51.100.23', 'dev_x' from generate_series(1, 3000) n;
+analyze public.sign_ins;
+select ok(pg_temp.rows_read(q, 'public.sign_ins') < 5 * (select count(*) from public.sign_ins), '11 the log is read a few times at most: ' || q)
+  from unnest(array['select public.admin_sign_ins_page()', 'select public.admin_overview()']) q;
+insert into public.page_stats (profile_id, day, dimension, key, views, visitors, clicks)
+  select pg_temp.id(n), public.berlin_today() - d, 'page', '', 1, 1, 1 from generate_series(20, 30) n, generate_series(0, 89) d;
+analyze public.page_stats;
+select ok(pg_temp.rows_read('select public.admin_customer(pg_temp.id(20))', 'public.page_stats') <= 60 + 1, '11 one customer reads their own days');
+-- What nobody asks for is not worked out: a status needs no page, no sign-in of all, one row.
+create function pg_temp.plan(question text) returns text language plpgsql as $$
+declare
+  line text;
+  lines text := '';
+begin
+  for line in execute 'explain ' || question loop
+    lines := lines || line || chr(10);
+  end loop;
+  return lines;
+end;
+$$;
+select unalike(pg_temp.plan(q), '%Function Scan%', '11 written into the question, as a view is: ' || q) from unnest(array['select b.status from public.customer_base() b', 'select v.views from public.page_views30() v',
+  'select f.id from public.customers_found('''', null, null, null, true, true) f where f.fits', 'select f.flags from public.sign_in_flags() f']) q;
+select unalike(pg_temp.plan('select b.status from public.customer_base() b'), '% sites %', '11 a status opens no page');
+set local enable_seqscan = off;
+select is(pg_temp.rows_read('select public.admin_customer_lookup(page_name => ''cr-15'')', 'public.profiles'), 1::bigint, '11 a page is looked up by its index');
 
 select * from finish();
 rollback;
