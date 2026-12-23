@@ -2151,3 +2151,4 @@ Built and closed: 686a4526; b1dc4d72; a0905b16; a2b8baa1; 993c7c0e; 8e983aae; 44
 - By my reading, older migrations also compare `username` with ::citext under an empty search_path, which would not use the name's index. Not measured, not changed.
 - prettier --check warns about sample.ts; it did so before this work too, and I did not reformat it.
 
+- (20:15) `console_reads.test.sql` "11 a page is looked up by its index" can fail in the full run (statistics of an empty table from an earlier file). Repaired in 3655050e on work/h2-base (`analyze public.profiles;` before `set local enable_seqscan = off;`): do not repair it again; it comes with the merge. If it is red in your full run, that is the only reason.
