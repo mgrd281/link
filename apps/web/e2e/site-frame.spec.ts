@@ -54,7 +54,7 @@ test("phone menu: a full screen with the places, the language, sign-up, and logg
   // One action; logging in is there for people who already have an account.
   await expect(menu.getByRole("link", { name: "Sign up for free" })).toHaveAttribute("href", "/en/signup");
   await expect(menu.getByText("Already have an account?")).toBeVisible();
-  await expect(menu.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/en/login");
+  await expect(menu.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/en/login");
   // Choosing a place opens its page, with the menu closed and the place marked.
   await menu.getByRole("link", { name: /^Pricing/ }).click();
   await page.waitForURL("**/en/pricing");
