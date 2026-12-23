@@ -77,6 +77,11 @@ and motion as layout options).
   `100svh − 2 × spacing-24` and the words read name, role, sentence, actions, then profiles and numbers; the hero stands
   in `<main>`. A new hero treatment either joins that set (and is measured at 360 × 640 to 768 × 1024 in three languages,
   `e2e/hero-first-view-app.spec.ts`) or keeps its own order.
+- **Laptops (programme D4.1):** on a wide, low screen (`@prose:lg:landscape:`) the picture of a column page whose hero has
+  something to tap (`acts` in `poster/hero.tsx`) gives way, so the first button begins at 700 px or higher at 1366 × 768 and
+  1440 × 900: a photo is at most 448 px high, the other heroes give way in their own shape. A new hero treatment decides what gives
+  way there and joins the column designs of `e2e/first-view-desktop.spec.ts` (de and ar). Without a focal point a photo is cut at
+  35 % from the top there; a face that fills its photo takes `fade: "short"` and a focal point (skill `linkyo-example-page`).
 - Every hero carries Share: a photo hero in its top end corner (the header's last child, `top-16` under a label laid
   over it), except a hero that opens with actions, which carries none (the founder's choice: the compact bar has
   Share once the hero has gone by); a hero whose words open the page after its action as `HeroShare` (a hairline,
@@ -108,6 +113,16 @@ and motion as layout options).
   changes `desktopQrFit` and its row in `desktop-qr.test.ts` in the same change; anything floating goes to the foot,
   with the bars. On `work` and `full` pages the page's end after the footer holds the QR band, so a route-level sibling
   after the renderer goes after it.
+
+## Dark mode and typefaces (programme D4, ADR 0133, 0134)
+
+- An owner can switch a light page to be dark for visitors in dark mode (`theme.mode: "auto"`): one CSS rule beside the page
+  puts the dark palette on every box that carries `--creator-bg` inline (`features/creator/auto-mode.ts`). So a new root on a creator
+  page takes its colours from `themeStyle()` and never holds a colour of its own. A template whose head is drawn for one mode
+  (toned photo, ink) goes into `autoFits`, as Pulse and Laufbahn are; every other one is audited in both modes by itself
+  (`palette.test.ts`) and opened in both by `e2e/auto-mode.spec.ts`. Look at one: `/directions/poster?template=<id>&mode=auto`.
+- A creator page hints its look's display face and nothing else. `font-mono` is for code only (`shared/code-box.tsx`); figures
+  that should line up take `tabular-nums` in the page's own face (`src/app/mono-latin-only.test.ts`).
 
 ## Laufbahn: server components and four islands (programme phase L, ADR 0069)
 

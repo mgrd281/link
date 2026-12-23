@@ -78,7 +78,6 @@ function watch(bar: HTMLElement, holder: HTMLElement, { end, hero, target }: Par
   const height = Math.round(bar.getBoundingClientRect().height);
   // The band under the bar, at the top of the box the bar sticks in (the window's root is `null`).
   const below = { root: scrollRoot(bar), rootMargin: `-${String(height)}px 0% 0% 0%` };
-  const watchers: IntersectionObserver[] = [];
   // Gone above the bar's foot (not merely below the screen, as it is at the top of a long hero).
   const decide = () => bar.toggleAttribute("data-bar-shown", end.getBoundingClientRect().top < holder.getBoundingClientRect().top + height);
   let frame = 0;
@@ -92,17 +91,15 @@ function watch(bar: HTMLElement, holder: HTMLElement, { end, hero, target }: Par
   }, below);
   reveal.observe(end);
   if (hero) reveal.observe(hero);
-  watchers.push(reveal);
-  if (action && target) {
-    const seen = new IntersectionObserver(([entry]) => {
-      action.toggleAttribute("data-twin", entry?.isIntersecting === true);
-    }, below);
-    seen.observe(target);
-    watchers.push(seen);
-  }
+  const seen = new IntersectionObserver((entries) => {
+    // On a busy page one call can carry several entries, oldest first: the last one is where the link is now.
+    for (const entry of entries) action?.toggleAttribute("data-twin", entry.isIntersecting);
+  }, below);
+  if (action && target) seen.observe(target);
   return () => {
     cancelAnimationFrame(frame);
-    for (const watcher of watchers) watcher.disconnect();
+    reveal.disconnect();
+    seen.disconnect();
   };
 }
 

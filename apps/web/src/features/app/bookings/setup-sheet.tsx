@@ -27,6 +27,7 @@ import { SwitchRow } from "../switch-row";
 import { BookingsProvider, useBookings } from "./context";
 import { refreshBookings } from "./live";
 import { takeBookingNotice } from "./notice";
+import { OpeningNote } from "./opening-note";
 import { bookingsPaneHref } from "./panes";
 import { centsOf } from "./services-pane";
 import { PLACE_KINDS, type CalendarData, type GateReason, type Offer, type PlaceInput, type PlaceKind, type PriceMode, type ServiceInput } from "./types";
@@ -629,6 +630,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
                 ]}
                 className={touchSegmented}
               />
+              {draft.opening === "yes" ? <OpeningNote zone={draft.zone} region={isGerman ? draft.region : null} /> : null}
             </ChoiceGroup>
             {draft.opening === "yes" && hoursBlock ? (
               <SwitchRow label={t("hours.replace", { title: hoursBlock.header })} description={t("hours.replaceHint")} checked={draft.replaceHours} onChecked={(replaceHours) => set({ replaceHours })} />

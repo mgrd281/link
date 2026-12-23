@@ -1,4 +1,5 @@
 import type { Block, BlockOf, Page } from "@linkyo/blocks";
+import { bookingView } from "@linkyo/blocks/booking";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FEED_STALE_DAYS } from "@/features/event-feeds/limits";
@@ -679,6 +680,23 @@ describe("appointments on the page (ADR 0110 §7)", () => {
   it("keeps a block's hours while the offer is null", () => {
     const found = toPublicPage({ page: page([booking({ hours: true })]) }, NOW, [], { offer: null, hours: HOURS }, context);
     expect(ids(found)).toEqual(["book"]);
+  });
+
+  it("marks the week as opening hours where the answer lists the next real days, and only there (programme D4 item 3)", () => {
+    const opening = [{ day: "2027-01-04", ranges: [[540, 1020]] }];
+    const week = (hours: Record<string, unknown> | null, extra: Partial<BlockOf<"booking">> = { hours: true }) => {
+      const found = toPublicPage({ page: page([booking(extra)]) }, NOW, [], { offer: OFFER, hours }, context);
+      const block = found?.page.blocks.find((candidate) => candidate.id === "book");
+      return block ? bookingView(block)?.hours : undefined;
+    };
+    expect(week({ ...HOURS, opening })).toMatchObject({ zone: "Europe/Berlin", opening: true });
+    // Hours the owner did not call opening hours, or an answer of the wrong shape: the week without the line.
+    expect(week(HOURS)).toMatchObject({ zone: "Europe/Berlin" });
+    expect(week(HOURS)).not.toHaveProperty("opening");
+    expect(week({ ...HOURS, opening: true })).not.toHaveProperty("opening");
+    // A block that does not list its hours has no line either.
+    expect(week({ ...HOURS, opening }, {})).toBeNull();
+    expect(week(null)).toBeNull();
   });
 
   it("never touches a paused page", () => {

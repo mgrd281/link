@@ -1,6 +1,7 @@
 "use client";
 
 import type { AvailabilityRows } from "@/features/bookings/slots";
+import { refreshPublicPage } from "@/features/creator/refresh";
 import { accessToken } from "@/lib/supabase/access-token";
 import { loadBrowserSupabase } from "@/lib/supabase/browser";
 import { missingInDatabase } from "@/lib/supabase/missing";
@@ -166,6 +167,20 @@ const idsOf = (answer: unknown): string[] => {
   return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
 };
 
+/** The settings the page's opening line goes by (`booking_hours_for`). */
+const OPENING_SETTINGS = ["timeZone", "holidayRegion", "hoursAreOpening"] as const;
+
+/**
+ * A save of what the page says about its opening hours (ADR 0110 §7). The page's copy in the cache carries the next days,
+ * and the visit after a quiet night would still get the old ones: "Jetzt geöffnet" on a day the owner has just taken off.
+ * So the copies are dropped with the save; a refused save drops nothing.
+ */
+async function saveOpening<T>(save: Promise<T>): Promise<T> {
+  const answer = await save;
+  void refreshPublicPage("");
+  return answer;
+}
+
 export const realClient: BookingsClient = {
   mode: "real",
 
@@ -315,7 +330,8 @@ export const realClient: BookingsClient = {
   },
 
   async saveSettings(patch, revision) {
-    return revisionOf(await rpc("booking_settings_save", { patch: settingsPatch(patch), expected_revision: revision }));
+    const save = rpc("booking_settings_save", { patch: settingsPatch(patch), expected_revision: revision });
+    return revisionOf(await (OPENING_SETTINGS.some((key) => key in patch) ? saveOpening(save) : save));
   },
 
   async savePlaces(places, revision) {
@@ -328,7 +344,7 @@ export const realClient: BookingsClient = {
       travel_after: place.travelAfter,
       approval: place.approval,
     }));
-    const answer = await rpc("booking_places_save", { places: rows, expected_revision: revision });
+    const answer = await saveOpening(rpc("booking_places_save", { places: rows, expected_revision: revision }));
     return { revision: revisionOf(answer), ids: idsOf(answer) };
   },
 
@@ -357,11 +373,11 @@ export const realClient: BookingsClient = {
   },
 
   async saveHours(week, revision) {
-    return revisionOf(await rpc("booking_hours_save", { week, expected_revision: revision }));
+    return revisionOf(await saveOpening(rpc("booking_hours_save", { week, expected_revision: revision })));
   },
 
   async saveOverride(day, ranges, revision) {
-    return revisionOf(await rpc("booking_overrides_save", { override_day: day, ranges, expected_revision: revision }));
+    return revisionOf(await saveOpening(rpc("booking_overrides_save", { override_day: day, ranges, expected_revision: revision })));
   },
 
   async saveTimeOff(entry, label, revision) {
@@ -369,16 +385,16 @@ export const realClient: BookingsClient = {
       "fromDay" in entry
         ? { ...(entry.id ? { id: entry.id } : {}), from_day: entry.fromDay, to_day: entry.toDay, label }
         : { ...(entry.id ? { id: entry.id } : {}), starts_at: entry.from, ends_at: entry.to, label };
-    const answer = await rpc<{ id?: unknown; revision?: unknown }>("booking_time_off_save", { entry: body, expected_revision: revision });
+    const answer = await saveOpening(rpc<{ id?: unknown; revision?: unknown }>("booking_time_off_save", { entry: body, expected_revision: revision }));
     return { id: typeof answer.id === "string" ? answer.id : "", revision: revisionOf(answer) };
   },
 
   async deleteTimeOff(id, revision) {
-    return revisionOf(await rpc("booking_time_off_delete", { time_off_id: id, expected_revision: revision }));
+    return revisionOf(await saveOpening(rpc("booking_time_off_delete", { time_off_id: id, expected_revision: revision })));
   },
 
   async saveHolidayOverride(day, open, revision) {
-    return revisionOf(await rpc("booking_holiday_override_save", { override_day: day, is_open: open, expected_revision: revision }));
+    return revisionOf(await saveOpening(rpc("booking_holiday_override_save", { override_day: day, is_open: open, expected_revision: revision })));
   },
 
   async acceptDpa(version) {

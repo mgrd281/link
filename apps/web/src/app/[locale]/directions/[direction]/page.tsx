@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
-import { withSampleBooking } from "@/features/bookings/sample-offer";
+import { openingScript, sampleOpening } from "@/features/bookings/opening";
+import { SAMPLE_HOURS, withSampleBooking } from "@/features/bookings/sample-offer";
 import { autoDark, schemeColor, schemeOf, schemeStyle } from "@/features/creator/auto-mode";
 import { DirectionRenderer } from "@/features/directions/direction-renderer";
 import { defaultTheme, loadSamplePage } from "@/features/directions/load";
@@ -56,7 +57,7 @@ interface RouteProps {
  * sample's show dates, the long lists' too, roll forward by whole months (ADR 0097); the portfolio and application
  * samples hold no shows. `?page=booking` (any direction, only while bookings are switched on; 404 otherwise) shows the
  * music sample with a booking block and the derived "Termin buchen" from a fictional offer
- * (features/bookings/sample-offer.ts).
+ * (features/bookings/sample-offer.ts), and the line that says whether the studio is open right now (./opening.ts there).
  */
 async function resolveRoute({ params, searchParams }: RouteProps) {
   const { locale, direction } = await params;
@@ -103,7 +104,7 @@ async function resolveRoute({ params, searchParams }: RouteProps) {
   const suffix = query.size > 0 ? `?${query.toString()}` : "";
   // The applicant's PDFs live at his example page's address (/<locale>/p/jonas-brandt/cv …).
   const documents = application ? { base: `/${language}/p/${APPLICATION_SLUGS[language]}` } : null;
-  return { locale, direction, page, theme, dark, portfolio: portfolio ? { base: `/${locale}/directions/poster/work`, suffix } : null, documents, now };
+  return { locale, direction, page, theme, dark, portfolio: portfolio ? { base: `/${locale}/directions/poster/work`, suffix } : null, documents, booking, now };
 }
 
 /**
@@ -116,11 +117,13 @@ export async function generateViewport(props: RouteProps): Promise<Viewport> {
 }
 
 export default async function CreatorPageRoute(props: RouteProps) {
-  const { locale, direction, page, theme, dark, portfolio, documents, now } = await resolveRoute(props);
+  const { locale, direction, page, theme, dark, portfolio, documents, booking, now } = await resolveRoute(props);
   setRequestLocale(locale);
   // Without the review toolbar (?chrome=0) the sample shows exactly what visitors get, Linkyo bar included.
   const bare = (await props.searchParams).chrome === "0";
   const t = await getTranslations("preview");
+  // As on a creator's page (app/u/[username]/page.tsx), with the sample's weekly hours on the next fourteen days.
+  const opening = booking ? await openingScript(sampleOpening(SAMPLE_HOURS, now), locale) : null;
   const dock = bare ? <LinkyoDock title={t("sampleDockTitle")} cta={t("sampleDockCta")} href="/signup" closeLabel={t("dockClose")} /> : undefined;
 
   return (
@@ -140,6 +143,7 @@ export default async function CreatorPageRoute(props: RouteProps) {
       ) : (
         <DirectionRenderer direction={direction} page={page} theme={theme} dock={dock} now={now} />
       )}
+      {opening ? <script data-opening-script="" dangerouslySetInnerHTML={{ __html: opening }} /> : null}
       <Suspense>
         <DirectionToolbar direction={direction} view="page" activeTemplate={theme.template} />
       </Suspense>

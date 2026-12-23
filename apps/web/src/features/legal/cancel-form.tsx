@@ -2,11 +2,12 @@
 
 import { Button, cn, printIcon, TextArea, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref, type SyntheticEvent } from "react";
 import { z } from "zod";
 
 import { useAccount } from "@/features/account/store";
 import { calendarDay, clockTime, shortDate, type EmailLocale } from "@/features/email/templates/render";
+import { useEarlyInput } from "@/lib/early-input";
 
 const isEmail = (value: string) => z.email().safeParse(value.trim()).success;
 
@@ -22,7 +23,7 @@ interface Done {
 }
 
 /** A radio choice as a full-width row (44 px and up), the native radio drawn in the brand colour. */
-function Choice({ name, value, checked, onChange, children }: { name: string; value: string; checked: boolean; onChange: () => void; children: ReactNode }) {
+function Choice({ ref, name, value, checked, onChange, children }: { ref?: Ref<HTMLInputElement>; name: string; value: string; checked: boolean; onChange: () => void; children: ReactNode }) {
   return (
     <label
       className={cn(
@@ -30,7 +31,7 @@ function Choice({ name, value, checked, onChange, children }: { name: string; va
         checked ? "border-focus bg-selected" : "border-line-strong bg-surface",
       )}
     >
-      <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className="size-icon-md shrink-0 cursor-pointer accent-primary" />
+      <input ref={ref} type="radio" name={name} value={value} checked={checked} onChange={onChange} className="size-icon-md shrink-0 cursor-pointer accent-primary" />
       {children}
     </label>
   );
@@ -48,6 +49,7 @@ export function CancelForm() {
   const tForm = useTranslations("app.form");
   const locale = useLocale() as EmailLocale;
   const snapshot = useAccount();
+  const early = useEarlyInput();
   const [kind, setKind] = useState<Kind>("ordinary");
   const [reason, setReason] = useState("");
   const [name, setName] = useState("");
@@ -144,21 +146,22 @@ export function CancelForm() {
   }
 
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} className="grid gap-6">
+    <form method="dialog" noValidate onSubmit={(event) => void submit(event)} className="grid gap-6">
       <fieldset className="grid min-w-0 gap-2">
         <legend className="mb-2 text-small text-fg">{t("cancel.kind")}</legend>
         <Choice name="cancel-kind" value="ordinary" checked={kind === "ordinary"} onChange={() => setKind("ordinary")}>
           {t("cancel.kindOrdinary")}
         </Choice>
-        <Choice name="cancel-kind" value="extraordinary" checked={kind === "extraordinary"} onChange={() => setKind("extraordinary")}>
+        <Choice ref={early(() => setKind("extraordinary"))} name="cancel-kind" value="extraordinary" checked={kind === "extraordinary"} onChange={() => setKind("extraordinary")}>
           {t("cancel.kindExtraordinary")}
         </Choice>
       </fieldset>
       {kind === "extraordinary" ? (
         <TextArea name="cancel-reason" label={t("cancel.reason")} value={reason} onValueChange={setReason} maxLength={2000} rows={3} error={errors.reason} live count={{ limitLabel: tForm("limit") }} />
       ) : null}
-      <TextField id="cancel-name" label={t("cancel.name")} value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" maxLength={120} size="auto" error={errors.name} live />
+      <TextField ref={early(setName)} id="cancel-name" label={t("cancel.name")} value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" maxLength={120} size="auto" error={errors.name} live />
       <TextField
+        ref={early(setAccountEmail)}
         id="cancel-accountEmail"
         type="email"
         label={t("cancel.accountEmail")}
@@ -186,7 +189,7 @@ export function CancelForm() {
           <Choice name="cancel-when" value="next" checked={when === "next"} onChange={() => setWhen("next")}>
             {t("cancel.whenNext")}
           </Choice>
-          <Choice name="cancel-when" value="date" checked={when === "date"} onChange={() => setWhen("date")}>
+          <Choice ref={early(() => setWhen("date"))} name="cancel-when" value="date" checked={when === "date"} onChange={() => setWhen("date")}>
             {t("cancel.whenDate")}
           </Choice>
           {when === "date" ? (
@@ -205,6 +208,7 @@ export function CancelForm() {
         </fieldset>
       ) : null}
       <TextField
+        ref={early(setConfirmationEmail)}
         id="cancel-confirmationEmail"
         type="email"
         label={t("cancel.confirmationEmail")}

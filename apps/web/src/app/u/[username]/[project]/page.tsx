@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound, redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
+import { preloadArabicFace, preloadLinkyoFace } from "@/arabic-font-preload";
 import { preloadCreatorFaces } from "@/creator-font-preload";
 import { autoDark, schemeColor, schemeOf, schemeStyle } from "@/features/creator/auto-mode";
 import { hasCreatorLegal } from "@/features/creator/creator-legal";
@@ -81,7 +82,11 @@ export async function generateViewport({ params }: Props): Promise<Viewport> {
  */
 export default async function CreatorProjectRoute({ params }: Props) {
   const loaded = await load(params);
-  if (!loaded) notFound();
+  if (!loaded) {
+    // "Not found" is Linkyo's own page, set in Linkyo's face; no other page here hints it (src/arabic-font-preload.ts).
+    preloadLinkyoFace();
+    notFound();
+  }
   const { username, found, lookup } = loaded;
   if (lookup.kind === "moved") redirect(`/${username}/${lookup.slug}`);
   const { page } = found;
@@ -89,6 +94,7 @@ export default async function CreatorProjectRoute({ params }: Props) {
   setRequestLocale(locale);
   const theme = resolveCreatorTheme(found.theme, { rtlScript: locale === "ar" });
   preloadCreatorFaces(theme, { only: "display" });
+  if (locale === "ar") preloadArabicFace();
   const dark = autoDark(found.theme, { rtlScript: locale === "ar" });
   const site = siteUrl().origin;
   // The page's media kit, as in the page's own footer (ADR 0095).

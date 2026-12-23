@@ -170,6 +170,11 @@ reports unknown classes.
   `packages/tokens/test/arabic-companions.test.ts`; `apps/web/src/fonts.test.ts` reads the file's
   cmap and fails when the stack misses common Arabic, Persian or Gulf letters.
 
+- **No face is preloaded where it is declared (ADR 0134).** `src/fonts.ts` says `preload: false` for every face, because next/font
+  would put the hint into every page. Linkyo's own layouts call `preloadLinkyoFace()` (and `preloadArabicFace()`), a creator's
+  pages `preloadCreatorFaces(theme, { only: "display" })`, the booking flow both of its faces.
+- **`font-mono` on creator pages is for code** (`shared/code-box.tsx`) or a pairing that names it. A duration, a price or a code
+  takes `tabular-nums` in the page's own face.
 
 ## When a general design or motion skill says otherwise
 
@@ -237,6 +242,8 @@ to the console palette. Its greys come from the cool `graphite` scale, never the
 - Creator pages are themed by `resolveCreatorTheme(config)` from `@linkyo/tokens/creator`. The config
   holds a template, accent, neutral, tint, mode, pairing, button style and button shape.
 - The engine guarantees WCAG AA. It adjusts lightness, never hue, so any accent is safe.
+- `mode: "auto"` (ADR 0133) is drawn as light; the pages add the dark palette of the same look as a CSS rule for visitors
+  in dark mode (`features/creator/auto-mode.ts`). It works because every colour of a creator page is a `--creator-*` variable.
 - **The spot** (`spot`, ADR 0094) is an optional second colour: a fill under its label, never text, a
   heading, an icon or a large background. The engine never moves it; its label is the accent, a
   near-black in the neutral hue or white (4.5:1), else the spot is dropped and `bg-creator-spot` /
@@ -291,6 +298,10 @@ D2.2): `FieldShell` (label, hint, error with a glyph, one polite live region; `T
 surface built from `rounded-lg border bg-surface` by hand is a lint error, `linkyo/no-hand-built-card`, and what is
 no card is listed with its reason in `packages/config/eslint/kit-exceptions.js`), `RadioCard` (the whole card is the
 target; unavailable said in words), `Banner` (info/success/warning/danger, `announce`), `EmptyState`.
+A field that is in the server's HTML and controlled by React takes `ref={early(setValue)}` from `useEarlyInput()`
+(`apps/web/src/lib/early-input.ts`): without it, what was typed before the scripts arrived is wiped. Its form has
+`method="dialog"` (sent early it does nothing) unless its words may stand in an address bar (ADR 0130, item 10). A list that can
+differ from one load to the next also needs `autoComplete="off"` on its form: a browser puts a tick back by its place.
 The pickers (D2.2, second half): `TimeSlotGroup` (radio group per period, 44 px, tabular figures; the
 caller formats the times with `lib/time/zoned.ts`), `Calendar` (a `<table>` of links from `hrefFor(day)`
 on the server and without JavaScript; the APG grid with a roving tab stop after hydration; arrows
