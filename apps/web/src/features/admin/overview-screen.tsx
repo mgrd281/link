@@ -471,7 +471,7 @@ export function OverviewScreen() {
                     <Link href={`/admin/customers/${customer.id}`} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-2 hover:bg-hover focus-visible:focus-ring">
                       <Avatar name={customer.name} size="sm" />
                       <span className="grid min-w-0 grow basis-24">
-                        <bdi className="text-left text-small font-medium break-words [[dir=rtl]_&]:text-right">{customer.name}</bdi>
+                        <bdi className="text-left text-small font-medium wrap-anywhere [[dir=rtl]_&]:text-right">{customer.name}</bdi>
                         <span className="text-caption text-pretty text-fg-tertiary">
                           {country(customer.country, locale, unknown)} · {timeAgo(customer.createdAt, now, locale)}
                         </span>
