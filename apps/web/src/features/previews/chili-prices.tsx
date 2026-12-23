@@ -4,18 +4,17 @@ import { CalendarHeart } from "lucide-react";
 
 import { pressable } from "@/features/directions/poster/styles";
 
-import { CHILI_OFFER, CHILI_PHONE, chiliMonthlyPlan, chiliRates, chiliServiceUrl, type ChiliPlace, type ChiliTreatmentId } from "./chili";
+import { CHILI_OFFER, CHILI_PHONE, CHILI_VISIT_KM, chiliMonthlyPlan, chiliRates, chiliServiceUrl, type ChiliPlace, type ChiliTreatmentId } from "./chili";
 import styles from "./chili-prices.module.css";
 
 type Locale = Profile["locale"];
 const labels = {
   de: {
     place: "Behandlungsort",
-    all: "Alle",
     studio: "Studio",
     visit: "Hausbesuch",
-    duration: "Dauer",
-    price: "Preis",
+    studioNote: "Preis antippen, Termin auf yipi wählen.",
+    visitNote: `Bis ${String(CHILI_VISIT_KM)}\u00A0km. Drei weitere Massagen gibt es nur im Studio.`,
     book: "Buchen",
     plan: "Monatsabo",
     session: "1 Massage pro Monat",
@@ -28,11 +27,10 @@ const labels = {
   },
   en: {
     place: "Massage location",
-    all: "All",
     studio: "Studio",
     visit: "Home visit",
-    duration: "Duration",
-    price: "Price",
+    studioNote: "Tap a price to choose a time on yipi.",
+    visitNote: `Up to ${String(CHILI_VISIT_KM)}\u00A0km. Three more massages are available only in the studio.`,
     book: "Book",
     plan: "Monthly plan",
     session: "1 massage per month",
@@ -45,11 +43,10 @@ const labels = {
   },
   ar: {
     place: "مكان المساج",
-    all: "الكل",
     studio: "الاستوديو",
     visit: "زيارة منزلية",
-    duration: "المدة",
-    price: "السعر",
+    studioNote: "اضغط على السعر لاختيار موعد على yipi.",
+    visitNote: `حتى ${String(CHILI_VISIT_KM)}\u00A0كم. تتوفر ثلاثة أنواع أخرى من المساج في الاستوديو فقط.`,
     book: "احجز",
     plan: "اشتراك شهري",
     session: "جلسة مساج واحدة شهريًا",
@@ -67,75 +64,43 @@ function Treatment({ link, id, locale }: { link: BlockOf<"link">; id: ChiliTreat
   const rates = chiliRates(locale, id);
   const { visits } = rates;
   const lead = visits ? undefined : link.subtitle?.split("\n")[0];
-  const priceLink = (
-    place: ChiliPlace,
-    price: string | undefined,
-    row?: { minutes: number; duration: string },
-  ) => {
-    if (!price) return null;
-    const label = [words.book, link.title, row?.duration, words[place], price].filter(Boolean).join(" · ");
+  const choices = (place: ChiliPlace) => {
+    const option = (price: string | undefined, row?: { minutes: number; duration: string }) => {
+      if (!price) return null;
+      // Match the visible duration and price first for voice control, then identify the service and venue.
+      const label = [row ? `${row.duration} ${price}` : price, link.title, words[place], words.book].join(" · ");
+      return (
+        <a
+          key={row?.minutes ?? "standard"}
+          data-place={place}
+          className={cn(styles.price, pressable, "motion-reduce:transition-none motion-reduce:after:transition-none")}
+          aria-label={label}
+          href={chiliServiceUrl(id, place, row?.minutes)}
+        >
+          {row && <><span>{row.duration}</span>{" "}</>}
+          <strong dir="ltr">{price}</strong>
+        </a>
+      );
+    };
     return (
-      <a
-        className={cn(
-          styles.price,
-          pressable,
-          "motion-reduce:transition-none motion-reduce:after:transition-none",
-        )}
-        aria-label={label}
-        href={chiliServiceUrl(id, place, row?.minutes)}
-      >
-        {price}
-        <Icon icon={icons.external} size="sm" className="shrink-0 rtl:-scale-x-100" />
-      </a>
+      <div className={styles.rates} data-place={place}>
+        <span className={styles.venue}>{words[place]}</span>
+        {option(rates[place])}
+        {rates.rows.map((row) => option(row[place], row))}
+      </div>
     );
   };
   return (
     <li className={styles.treatment} data-block={link.id} data-studio-only={!visits || undefined}>
-      <h3 className={styles.title}>
+      <div className={styles.heading}>
         <i className={styles.drawing} aria-hidden="true" />
-        <span dir="auto">{link.title}</span>
-      </h3>
-      {lead ? (
-        <span data-link-lead className={styles.lead}>
-          <span>{lead}</span>
-        </span>
-      ) : null}
-      <table className={styles.rates} aria-label={link.title}>
-        {visits && rates.rows.length > 0 ? (
-          <thead>
-            <tr>
-              <th scope="col">{words.duration}</th>
-              <th scope="col" data-place="studio">
-                {words.studio}
-              </th>
-              <th scope="col" data-place="visit">
-                {words.visit}
-              </th>
-            </tr>
-          </thead>
-        ) : null}
-        <tbody>
-          {rates.studio ? (
-            <tr data-place="studio">
-              <th scope="row">{visits ? words.studio : words.price}</th>
-              <td>{priceLink("studio", rates.studio)}</td>
-            </tr>
-          ) : null}
-          {rates.visit ? (
-            <tr data-place="visit">
-              <th scope="row">{words.visit}</th>
-              <td>{priceLink("visit", rates.visit)}</td>
-            </tr>
-          ) : null}
-          {rates.rows.map((rate) => (
-            <tr key={rate.duration}>
-              <th scope="row">{rate.duration}</th>
-              <td data-place="studio">{priceLink("studio", rate.studio, rate)}</td>
-              {visits ? <td data-place="visit">{priceLink("visit", rate.visit, rate)}</td> : null}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+        <div>
+          <h3 className={styles.title} dir="auto">{link.title}</h3>
+          {lead && <p data-link-lead className={styles.lead}>{lead}</p>}
+        </div>
+      </div>
+      {choices("studio")}
+      {visits && choices("visit")}
     </li>
   );
 }
@@ -190,14 +155,18 @@ export function renderChiliList(section: string, links: readonly BlockOf<"link">
     <div key={section} id="studio-prices" className={styles.menu} data-treatment-menu>
       <fieldset className={styles.places}>
         <legend className="sr-only">{words.place}</legend>
-        {(["all", "studio", "visit"] as const).map((place) => (
+        {(["studio", "visit"] as const).map((place) => (
           <label key={place}>
-            <input type="radio" name="chili-place" value={place} defaultChecked={place === "all"} />
-            {place !== "all" ? <Icon icon={place === "studio" ? icons.place : icons.home} size="sm" /> : null}
+            <input type="radio" name="chili-place" value={place} defaultChecked={place === "studio"} />
+            <Icon icon={place === "studio" ? icons.place : icons.home} size="sm" />
             {words[place]}
           </label>
         ))}
       </fieldset>
+      <p className={styles.note} data-price-note aria-live="polite">
+        <span data-place="studio">{words.studioNote}</span>
+        <span data-place="visit">{words.visitNote}</span>
+      </p>
       <ul className={styles.list}>{cards}</ul>
       {links.some((link) => link.id === "treatment-classic") && <MonthlyPlan locale={locale} />}
     </div>

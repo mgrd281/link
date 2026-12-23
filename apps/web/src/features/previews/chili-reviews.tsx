@@ -10,23 +10,56 @@ import { chiliGoogleReviews } from "./server/chili-google-reviews";
 const copy = {
   de: {
     title: "Gästestimmen", scale: "von 5", count: "Rezensionen", more: "Über die Bewertungen", close: "Schließen",
+    onMaps: "auf Google Maps",
     snapshot: "Die Bewertung ist eine Momentaufnahme. Den aktuellen Stand und alle Rezensionen finden Sie auf Google Maps.",
     places: "Bewertung von Google Maps. Die Auswahl folgt der Relevanzsortierung von Google.",
     read: "Auf Google Maps lesen",
   },
   en: {
     title: "Guest reviews", scale: "out of 5", count: "reviews", more: "About the reviews", close: "Close",
+    onMaps: "on Google Maps",
     snapshot: "This rating is a snapshot. See Google Maps for the latest rating and all reviews.",
     places: "Rating from Google Maps. Google orders the reviews by relevance.",
     read: "Read on Google Maps",
   },
   ar: {
     title: "آراء الزوّار", scale: "من 5", count: "تقييمًا", more: "عن التقييمات", close: "إغلاق",
+    onMaps: "على خرائط Google",
     snapshot: "التقييم المعروض لا يتحدّث تلقائيًا. يمكنك الاطّلاع على أحدث تقييم وجميع التعليقات في خرائط Google.",
     places: "التقييم من خرائط Google. تظهر التعليقات حسب ترتيب Google للأكثر صلة.",
     read: "اقرأ على خرائط Google",
   },
 } as const;
+
+const star = "m9 0 2.64 5.64L18 6.7l-4.57 4.46L14.56 18 9 14.76 3.44 18l1.13-6.84L0 6.7l6.36-1.06Z";
+
+function averageOf(score: number, locale: Profile["locale"]) {
+  return score.toLocaleString(locale === "de" ? "de" : "en", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
+/** Reuse the reviews' source note and leave the booking as the hero's first link. */
+export async function ChiliRating({ locale }: { locale: Profile["locale"] }) {
+  const words = copy[locale];
+  const { score, count } = await chiliGoogleReviews(locale);
+  return (
+    <button
+      type="button"
+      data-chili-rating
+      className={styles.heroRating}
+      popoverTarget="chili-review-source"
+    >
+      <svg aria-hidden="true" viewBox="0 0 18 18" className={styles.star}>
+        <path fill="currentColor" d={star} />
+      </svg>
+      <bdi dir="ltr">{averageOf(score, locale)}</bdi>
+      <span className="sr-only">{words.scale}</span>
+      <span aria-hidden="true">·</span>
+      <span>{count} {words.count} {words.onMaps}</span>
+      <Icon icon={icons.info} size="xs" />
+      <span className="sr-only">{words.more}</span>
+    </button>
+  );
+}
 
 function Stars({ value, summary = false }: { value: number; summary?: boolean }) {
   // A single fractional aggregate per page. Individual ratings are whole stars.
@@ -46,7 +79,7 @@ function Stars({ value, summary = false }: { value: number; summary?: boolean })
           key={index}
           transform={`translate(${String(index * 20)})`}
           fill={value >= index + 1 ? "currentColor" : value > index ? "url(#chili-fraction)" : "var(--creator-line)"}
-          d="m9 0 2.64 5.64L18 6.7l-4.57 4.46L14.56 18 9 14.76 3.44 18l1.13-6.84L0 6.7l6.36-1.06Z"
+          d={star}
         />
       ))}
     </svg>
@@ -56,7 +89,7 @@ function Stars({ value, summary = false }: { value: number; summary?: boolean })
 export async function ChiliReviews({ locale }: { locale: Profile["locale"] }) {
   const words = copy[locale];
   const { score, count, source, reviews, attributions } = await chiliGoogleReviews(locale);
-  const average = score.toLocaleString(locale === "de" ? "de" : "en", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const average = averageOf(score, locale);
   return (
     <section className={styles.panel} id="studio-reviews" aria-labelledby="guest-reviews-title" data-rail-group>
       <div className={styles.overview}>

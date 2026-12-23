@@ -23,7 +23,7 @@ import { PREVIEWS, previewPage } from "./registry";
 const LOCALES = ["de", "en", "ar"] as const;
 const pages = Object.fromEntries(LOCALES.map((locale) => [locale, previewPage("chilimassage", locale)?.page])) as Record<(typeof LOCALES)[number], Page | undefined>;
 const BOOKING = "https://yipi.life/p/vitaliiquandt";
-/** The three clips that open Massagen & Preise, in the price list's order: each one's still (frame 0) and its loop. */
+/** Stills (frame 0) and loops in the order shown at the end of Massagen & Preise. */
 const CLIPS = ["chili-clip-oil", "chili-clip-stones", "chili-clip-calm"].map((key) => ({ key, still: `sample:ex-clip-${key}`, motion: `sample:motion-${key}` }));
 /** The candlelit film that stood there before them: gone from the page and from the repository. */
 const FILM = { still: "ex-film-chili", motion: "chili-film" } as const;
@@ -243,7 +243,7 @@ describe("Chili Massage's preview", () => {
     ]);
   });
 
-  it("opens Massagen & Preise with three own clips, each a link to his booking that names no treatment, and labels them as stock footage right under them, before the six treatments", () => {
+  it("closes Massagen & Preise with three clips after all six treatments, each with a general booking link and a shared stock footage caption below", () => {
     // Each clip's link is his booking in the page's own words for it (the compact bar's and the band's), never a
     // treatment: stock footage of strangers' hands, a massage candle and a still life stands for none of his (§ 5 UWG).
     const titles = { de: "Online buchen", en: "Book online", ar: "احجز موعدًا" };
@@ -260,17 +260,17 @@ describe("Chili Massage's preview", () => {
     for (const locale of LOCALES) {
       const blocks = pages[locale]?.blocks ?? [];
       const ids = blocks.map((block) => block.id);
-      // Right under the section's title: the clips, their line and the six treatments.
+      // Visitors reach the prices before the gallery.
       expect(ids.slice(ids.indexOf("treatments"), ids.indexOf("about")), locale).toEqual([
         "treatments",
-        "clips",
-        "clips-caption",
         "treatment-classic",
         "treatment-back",
         "treatment-hot-stone",
         "treatment-lomi-lomi",
         "treatment-brazilian-lymph",
         "treatment-lymph",
+        "clips",
+        "clips-caption",
       ]);
       const row = blocks.find((block) => block.id === "clips");
       if (row?.type !== "shorts") throw new Error(locale);
@@ -306,7 +306,7 @@ describe("Chili Massage's preview", () => {
       expect(caption.text.length, locale).toBeLessThan(80);
       expect(caption.text, locale).not.toMatch(notHis);
       const section = groupSections(blocks).find((candidate) => candidate.id === "treatments");
-      expect(section?.items.flatMap((item) => (item.kind === "block" ? [item.block.id] : [])).slice(0, 2), locale).toEqual(["clips", "clips-caption"]);
+      expect(section?.items.slice(-2).map((item) => item.kind === "block" && item.block.id), locale).toEqual(["clips", "clips-caption"]);
       // The film and the drawn card are gone: one row of clips, no other moving picture, no card but the map.
       expect(blocks.filter((block) => block.type === "shorts").map((block) => block.id), locale).toEqual(["clips"]);
       expect(blocks.some((block) => block.type === "image" && block.motion), locale).toBe(false);

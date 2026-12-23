@@ -14,6 +14,7 @@ import { kitFooterLink } from "@/features/media-kit/entry";
 import { renderChiliSection } from "@/features/previews/chili-sections";
 import { ChiliHeader, studioPrefix } from "@/features/previews/chili-header";
 import { renderChiliList } from "@/features/previews/chili-prices";
+import { ChiliRating } from "@/features/previews/chili-reviews";
 import { resolvePreviewTheme } from "@/features/previews/chili-theme";
 import studio from "@/features/previews/chili.module.css";
 import { previewFooterLinks } from "@/features/previews/credit";
@@ -146,6 +147,7 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
         now={now}
         className={chili ? studio.page : undefined}
         sectionAnchorPrefix={chili ? studioPrefix : undefined}
+        heroAfterTagline={chili ? <ChiliRating locale={page.profile.locale} /> : null}
         renderSection={chili ? renderChiliSection : undefined}
         renderLinkList={chili ? renderChiliList : undefined}
         overlay={chili ? <ChiliHeader page={page}>{chrome.overlay}</ChiliHeader> : chrome.overlay}
