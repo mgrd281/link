@@ -638,7 +638,7 @@ function HolidaysSection({ calendar }: { calendar: CalendarData }) {
   }
 
   return (
-    <Section id={id} title={t("holidays.title")} lead={t("holidays.lead")}>
+    <Section id={id} title={t("holidays.title")} lead={region ? t("holidays.lead") : undefined}>
       <Select
         label={t("holidays.region")}
         value={region ?? ""}

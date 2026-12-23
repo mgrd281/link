@@ -1,6 +1,7 @@
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 
+import { holidaysBetween } from "@/features/bookings/holidays";
 import { BOOKING_LIMITS } from "@/features/bookings/limits";
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
@@ -168,6 +169,23 @@ describe("Buchungen's words", () => {
 
   it("say what really happens to the person: told by e-mail, or to be told by you, by name (ADR 0110 §14)", () => {
     for (const locale of LOCALES) for (const key of ["toast.mailed", "toast.noMail", "toast.mailCapped", "add.capped", "dialogs.cancel.mailed", "dialogs.cancel.noMail"]) expect(words[locale].get(`app.bookings.${key}`), `${locale} ${key}`).toContain("{name}");
+  });
+
+  it("never promise a closed holiday to somebody without a Bundesland: nothing is closed then, not even at Christmas", () => {
+    expect(holidaysBetween(null, "2026-12-25", "2026-12-26")).toEqual([]);
+    const key = (name: string) => `app.bookings.hours.holidays.${name}`;
+    const said = { de: ["offen", "jedem Feiertag"], en: ["open", "every public holiday"], ar: ["مفتوح", "كل العطلات الرسمية"] } as const;
+    for (const locale of LOCALES) {
+      expect(words[locale].get(key("noRegion")), locale).toContain(said[locale][0]);
+      expect(words[locale].get(key("noRegionHint")), locale).toContain(said[locale][1]);
+    }
+  });
+
+  it("call the legal notice in the setup what Einstellungen calls it", () => {
+    for (const locale of LOCALES) {
+      const { settings } = FILES[locale].app as { settings: { panes: { legal: string } } };
+      expect(words[locale].get("app.bookings.setup.legal.notice"), locale).toBe(settings.panes.legal);
+    }
   });
 
   it("name every way a calendar's read can fail", () => {
