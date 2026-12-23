@@ -296,7 +296,8 @@ export function DesignScreen() {
       actions={
         <>
           <UndoRedo />
-          {/* In the shell the page is under the bar on phones and beside the screen from md; only a low window from lg needs this button. */}
+          {/* In the shell the page is under the bar on phones and beside the screen from md: only a low window from
+              lg needs this button. */}
           {inShell && beside ? null : <PreviewButton className={inShell ? "hidden lg:inline-grid desk:hidden" : "xl:hidden"} />}
         </>
       }

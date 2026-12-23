@@ -28,10 +28,11 @@
  * Template previews (the pickers in the dashboard, the welcome flow and the team area) go to
  * src/assets/templates/<id>.webp (German) and <id>.<locale>.webp (English, Arabic): the top of a phone's
  * first screen (9:16, the cards' ratio) of the Poster prototype in that template and language, always with
- * the fictional sample creator (Mila Aurel), never a real person's page. Templates made for portfolios (tokens: `use`) show the portfolio sample, the
- * others the link-in-bio sample. The list comes from tokens.json, so a new template is captured
- * without changing this script; `templates` is never part of the default run (no argument). Atelier is
- * left out: another tool takes its picture, and every language shows that one.
+ * the fictional sample creator (Mila Aurel, in Arabic Nour Haddad), never a real person's page. Templates
+ * made for portfolios (tokens: `use`) show the portfolio sample, the others the link-in-bio sample. The list
+ * comes from tokens.json, so a new template is captured without changing this script; `templates` is never
+ * part of the default run (no argument). Atelier is left out: another tool takes its picture, and every
+ * language shows that one.
  *
  * A new picture also needs its line in src/features/marketing/examples.ts (or, for the Portfolio
  * page's pictures, in src/features/marketing/portfolio/shots.ts). A new template preview needs its

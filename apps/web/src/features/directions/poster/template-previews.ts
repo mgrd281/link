@@ -54,11 +54,13 @@ import werkbogen from "@/assets/templates/werkbogen.webp";
 /**
  * The real look of each template: the top of a phone's first screen (9:16) of the Poster prototype
  * with the fictional sample creator, taken by `node scripts/capture-example-shots.mjs templates`
- * (portfolio templates show the portfolio sample). These are the German pictures. The template pickers (Design, the welcome flow,
- * the prototype's dashboard) and the team's Vorlagen show these instead of drawn skeletons.
+ * (portfolio templates show the portfolio sample). These are the German pictures. The template pickers
+ * (Design, the welcome flow, the prototype's dashboard) and the team's Vorlagen show these instead of
+ * drawn skeletons.
  *
- * A new template needs its captures (`template:<id>`, `template:<id>:en`, `template:<id>:ar`) and their imports here; until then its picker card falls back to its
- * colours, and template-previews.test.ts fails so the gap is never shipped unnoticed.
+ * A new template needs its captures (`template:<id>`, `template:<id>:en`, `template:<id>:ar`) and their
+ * imports here; until then its picker card falls back to its colours, and template-previews.test.ts fails
+ * so the gap is never shipped unnoticed.
  */
 export const TEMPLATE_PREVIEWS: Partial<Record<CreatorTemplateId, StaticImageData>> = {
   nocturne,
