@@ -8,7 +8,7 @@ import { legalReady } from "./src/features/legal/company";
 import { assertLiveReady } from "./src/features/legal/live-guard";
 import { routing } from "./src/i18n/routing";
 import { CSP_HEADER, CSP_REPORT_GROUP, CSP_REPORT_PATH, contentSecurityPolicy, cspHeaderName } from "./src/lib/csp";
-import { supabaseEnabled } from "./src/lib/supabase/config";
+import { SUPABASE_URL, supabaseEnabled } from "./src/lib/supabase/config";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
@@ -57,7 +57,8 @@ for (const guard of BUILD_GUARDS) guard();
 // The Content-Security-Policy, report-only for now (src/lib/csp.ts says why each source is there).
 // The same key on a later, more specific rule wins: example pages may be framed by our own gallery,
 // and only checkout pages name Stripe's hosts.
-const cspOptions = { supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL };
+// The project is named only with real accounts: a build with its address but no key is the demo and never talks to it.
+const cspOptions = supabaseEnabled ? { supabaseUrl: SUPABASE_URL } : {};
 const languages = `:locale(${routing.locales.join("|")})`;
 
 const securityHeaders = [
