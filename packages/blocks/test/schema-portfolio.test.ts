@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { BOOKING_SEGMENTS, DOCUMENT_SEGMENTS, isMediaKitSegment, MAX_PROJECTS, MEDIA_KIT_ALIASES, MEDIA_KIT_SEGMENT, PROJECT_SLUG_MAX, RESERVED_PROJECT_SLUGS, isProjectSlug } from "../src/rules";
-import { blockSchema, CODE_LANGS, pageSchema } from "../src/schema";
+import { BOOKING_SEGMENTS, CODE_LANGS, DOCUMENT_SEGMENTS, isMediaKitSegment, MAX_PROJECTS, MEDIA_KIT_ALIASES, MEDIA_KIT_SEGMENT, PROJECT_SLUG_MAX, RESERVED_PROJECT_SLUGS, isProjectSlug } from "../src/rules";
+import { blockSchema, pageSchema } from "../src/schema";
 
 const profile = { username: "mats", displayName: "Mats Brandt", bio: "", avatar: { src: "none:", alt: "" }, locale: "de" as const };
 const base = { visible: true, highlight: false };

@@ -4,6 +4,7 @@
   "private": true,
   "description": "Block schemas (Zod) and smart link detection shared by editor, renderer and API.",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
     "./ai-plan": "./src/ai-plan.ts",
