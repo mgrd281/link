@@ -768,7 +768,7 @@ test.describe("in a browser", () => {
     if (isMobile) await expect(page.locator("[data-grouped] header[data-app-hide]")).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { linkyoApp?: unknown }).linkyoApp)).toBeUndefined();
 
-    // The plan still says Pro comes with the launch; the AGB are a link; the export is a real download.
+    // The plan still says Pro is coming later; the AGB are a link; the export is a real download.
     await page.goto("/de/app/settings/plan");
     await expect(page.getByText(m.app.settings.plan.soon)).toBeVisible();
     await page.goto("/de/app/settings");

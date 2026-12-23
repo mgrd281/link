@@ -17,8 +17,8 @@ import { createRealAccount, realEnabled, service, signIn as realSignIn, test as 
 /**
  * Plan and billing (D-03) and the share tools (D-16), in the three modes a creator can meet:
  *
- * - the demo (default suite): Settings opens with the plan, the demo is Free and says Pro comes with
- *   the launch, no payment button; the QR code downloads as SVG in the page's accent colour; the
+ * - the demo (default suite): Settings opens with the plan, the demo is Free and says Pro is
+ *   coming later, no payment button; the QR code downloads as SVG in the page's accent colour; the
  *   delete dialog exports first; a pasted instagram.com/mila can go to the Social icons row;
  * - payments in test mode without the database (E2E_STUB=1, the build of stub-app.spec.ts with
  *   NEXT_PUBLIC_PAYMENTS=test): Free offers "Pro holen", Pro through Stripe shows renewal, invoices,
