@@ -126,6 +126,10 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   into view (the first button for colour and buttons, the top for fonts and a new look; the edit
   sheet's block does the same by itself). It carries `data-toast-avoid`: a toast never stands over it.
 
+- **"Im Dunkelmodus dunkel zeigen"** (`design-screen.tsx`, ADR 0133): a `SwitchRow` under "Hintergrund", only beside "Hell" and
+  only for a design it fits (`autoFits`). It stores `theme.mode: "auto"`; "Hell" stays pressed and the preview stays light, and
+  another background or another look ends it. `e2e/auto-mode.spec.ts` opens it at 390 and 1440 px in de and ar.
+
 ## Arbeiten (`/app/work`)
 
 - For portfolio kinds (`PORTFOLIO_KINDS`) and any page with a project (`showsWork`). "Inhalte |

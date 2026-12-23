@@ -1531,6 +1531,40 @@ SA-3, SA-8 with the named changes; an extra screenshot review of all 95 examples
 
 **Owner.** Items 1 (default), 5 and 9.
 
+**Status (2026-12-23).** Items 1 to 4 and 6 to 8 are built and reviewed; items 1 (the canvas as default), 5 and 9 wait for the
+owner and change nothing until then.
+
+1. A lower picture on laptops ([0094](DECISIONS/0094-creator-page-conversion.md), "A lower picture on laptops").
+2. The hour of a show on its own line ([0096](DECISIONS/0096-bigger-galleries-and-date-lists.md), "The hour of a show").
+3. The opening line in the booking block and a white status dot ([0110](DECISIONS/0110-appointments.md) §7). It shows only once bookings
+   are on and `20261227100000_booking_opening.sql` has run on the hosted project (`docs/SUPABASE_SETUP.md` entry 32, go-live step 21); until
+   it has, `scripts/check-bookings-live.mjs` says "FIX".
+4. Typefaces ([0134](DECISIONS/0134-a-creator-page-loads-its-own-typefaces.md)).
+6. The tab of an example names the person: "Lou Ferreira · Beispielseite für … · Linkyo".
+7. The gallery by design ([0029](DECISIONS/0029-gallery-redesign.md), note).
+8. Automatic light and dark ([0133](DECISIONS/0133-automatic-light-and-dark.md)).
+
+**Differs from the plan.**
+
+- The opening line stands in the booking block, not in Laufbahn's head, whose status is the owner's own words.
+- Pulse and Laufbahn have no auto mode: their heads are drawn for one.
+- The hour of a show is a `<span>`, not a second `<time>`: one `<time>` stands for one show.
+- Lou is measured on her page at its own address (85,024 B); the example page carries Linkyo's label in Geist and has 154,512 B.
+- `/ar/templates` stays above 200 KB of fonts, because an Arabic page needs its four Arabic weights.
+- Until the visitor's first move the names on the gallery's cards stand in Linkyo's typeface.
+- A page whose hero has nothing to tap keeps its tall photo on a laptop.
+- Four pages whose face fills the photo (Lina, Salma, Trump, Merz) needed a short fade besides a focal point.
+- The opening days leave the database only for a page that shows them, and every save that changes them drops the page's cached copy.
+  Neither was in the plan; without the second a day off still read "Jetzt geöffnet" for the first visitor.
+- The answer "not found" below a creator's address hints Geist itself, because no page there does any more.
+- An Arabic page hints its text face too, and an Arabic example the face its name is drawn in: those faces have no fallback of the
+  same width, and the name re-wrapped when its own face came late (CLS 0.126 on /ar/p/elena-novak).
+
+**Verified.** Unit and SQL tests, the phase's browser specs on desktop and phone, the specs of the pages it touches, the demo build within
+its budgets and the production shape, on this branch (numbers in the commits). The full gate on the merged tree is still to come: root
+lint, all unit tests, the whole browser suite, Lighthouse and the picture baselines have not run for this phase, and their numbers
+belong here once they have.
+
 ---
 
 ## Phase D5 — Creator dashboard

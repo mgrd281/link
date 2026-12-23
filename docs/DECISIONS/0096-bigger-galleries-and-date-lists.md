@@ -374,3 +374,11 @@ merged nothing. The gate ran on the final tree, a demo build without any Supabas
   - The project form shows a batch failure only in its Pictures panel.
   - A description typed into a gallery photo while its replacement uploads is replaced by the description the photo
     had when **Foto ersetzen** was pressed (`ImageInput` hands back the picture it was drawn with).
+
+## The hour of a show (programme D4.2, 2026-12-23)
+
+The hour hung on the end of the venue ("Uber Arena · 20:00"), on a line that is cut with "…", so a long venue swallowed it. A row
+now reads: the title, the venue on its line, "Sa · 20:00" on a line of its own that wraps and is never cut, then the status
+(`poster/events.tsx`, `data-event-time`). The weekday comes from the show's date, in the page's language. It is a `<span>`: the row's
+`<time datetime>` stays the one element machines read, and the specs count shows by it. A row with an hour is one line taller.
+`e2e/event-time.spec.ts` holds it at 390 and 320 px, at 320 px with letters twice as large too.

@@ -192,6 +192,13 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   is a 404. On 2026-12-21 CLS was 0.0025 mobile and 0.0009 desktop, so that assertion fails until the fonts stop
   swapping there); `lighthouserc.desktop.json` measures `/de` with the desktop preset (a warning until H1; 0.94–1.0): `CHROME_PATH=/opt/pw-browsers/chromium pnpm exec lhci autorun
   --config=lighthouserc.desktop.json --collect.settings.chromeFlags="--headless=new --no-sandbox"`.
+- **Creator pages and the gallery (phase D4).** `e2e/first-view-desktop.spec.ts` (the first button at 700 px or higher at
+  1366 × 768 and 1440 × 900), `e2e/event-time.spec.ts` (a show's hour is never cut), `e2e/auto-mode.spec.ts` (light and dark with axe;
+  `e2e/creator-ground.ts` compares every themed box with the palette), `e2e/creator-fonts.spec.ts` (Lou's example at most 160,000 B of
+  fonts, no Geist Mono), `e2e/templates.spec.ts` (`/de/templates` at most 200,000 B before the first move),
+  `e2e/booking-block.spec.ts` (the opening line; a build with bookings) and `e2e/creator-live-real.spec.ts` (`@real`: the opening line,
+  a day off that closes the page at once, dark mode on a real page and its flow, at most 120,000 B of fonts). All run in the
+  desktop project; the last one is in CI's booking job.
 - **Lanes.** The rules for parallel lanes (integration branch, `flock` for the local stack, ports) are in
   `docs/LANES.md`.
 
