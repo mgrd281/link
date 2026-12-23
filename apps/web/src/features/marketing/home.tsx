@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { Bookings } from "./bookings-section";
 import { Faq } from "./faq";
 import { FinalCta } from "./final-cta";
 import { MarketingFooter } from "./footer";
@@ -32,6 +33,7 @@ export function MarketingHome({ state, structuredData }: { state: SiteState; str
         {/* Portfolios: two real pages, and the way to the Portfolio page. */}
         <PortfolioBand />
         <TryIt />
+        <Bookings state={state} />
         <Features state={state} />
         <Pricing state={state} />
         <Faq state={state} />

@@ -1672,6 +1672,13 @@
       "cta": "Portfolios ansehen",
       "label": "Portfolio-Beispiele",
       "template": "Vorlage <bdi>{name}</bdi>"
+    },
+    "bookings": {
+      "title": "Buchungen direkt über deine Seite",
+      "free": "In Free enthalten",
+      "cta": "Beispiel ausprobieren",
+      "note": "Nur ein Beispiel: Es wird nichts gebucht und nichts gesendet.",
+      "more": "Alles zur Terminbuchung"
     }
   },
   "auth": {
@@ -8116,6 +8123,11 @@
           "caption": "Eine Creator-Seite beim Öffnen",
           "action": "Sicherheit & Datenschutz"
         }
+      },
+      "later": {
+        "title": "Geplant",
+        "lead": "Das gibt es noch nicht. Ein Datum nennen wir erst, wenn etwas fertig ist.",
+        "pro": "Teil von Pro"
       }
     },
     "about": {

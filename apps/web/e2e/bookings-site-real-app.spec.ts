@@ -28,6 +28,7 @@ const group = (locale: Locale) => MESSAGES[locale].sitePages.features.groups.boo
 /** What only a booking line says, as the pages show it. */
 const words = (locale: Locale) => [
   MESSAGES[locale].marketing.pricing.free.lines.bookings,
+  MESSAGES[locale].marketing.bookings.title,
   group(locale).lead,
   ...group(locale).points,
   ...ARTICLES.map((slug) => MESSAGES[locale].help.articles[slug].summary),
@@ -51,7 +52,7 @@ test.describe("the website's booking lines @real", () => {
     test(`${locale}: ${bookingsOn ? "each is there with bookings live" : "none is there with the flag off"} @real`, async ({ page }) => {
       test.setTimeout(120_000);
       const seen = new Map<string, string>();
-      for (const path of ["", "/funktionen", "/hilfe", "/templates"]) {
+      for (const path of ["", "/preise", "/funktionen", "/hilfe", "/templates"]) {
         const { text, data } = await read(page, `/${locale}${sitePath(locale, path)}`);
         seen.set(path, text);
         // Search engines are told nothing of it, on or off (features/marketing/structured-data.ts).
@@ -68,6 +69,12 @@ test.describe("the website's booking lines @real", () => {
       for (const slug of [...ARTICLES, "erinnerungen"]) await expect(page.locator(`[data-help-article="${slug}"]`), slug).toHaveCount(bookingsOn && slug !== "erinnerungen" ? 1 : 0);
       await page.goto(`/${locale}${sitePath(locale, "/funktionen")}`);
       await expect(page.locator('#terminbuchung, a[href="#terminbuchung"]')).toHaveCount(bookingsOn ? 2 : 0);
+      // The home page's section opens the real flow of an example; /preise has the line as a row for both plans.
+      await page.goto(`/${locale}`);
+      await expect(page.locator("#bookings")).toHaveCount(bookingsOn ? 1 : 0);
+      if (bookingsOn) await expect(page.locator('#bookings a[href$="/termin"]')).toHaveAttribute("href", `/${locale}/p/${locale === "de" ? "moritz-albrecht" : "coach-yara"}/termin`);
+      await page.goto(`/${locale}${sitePath(locale, "/preise")}`);
+      await expect(page.locator('[data-row="bookings"]')).toHaveCount(bookingsOn ? 1 : 0);
     });
   }
 
@@ -114,7 +121,7 @@ test.describe("the website's booking lines @real", () => {
       test.setTimeout(180_000);
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
-        for (const path of ["/de/funktionen", "/ar/features", "/de/hilfe#termin-buchen", "/ar/help#termin-buchen", "/ar/templates?category=bookings"]) {
+        for (const path of ["/de", "/ar", "/de/funktionen", "/ar/features", "/de/hilfe#termin-buchen", "/ar/help#termin-buchen", "/ar/templates?category=bookings"]) {
           await page.goto(path);
           await page.waitForLoadState("load");
           const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
@@ -122,7 +129,7 @@ test.describe("the website's booking lines @real", () => {
         }
       }
       await page.setViewportSize({ width: 320, height: 720 });
-      for (const path of ["/de/funktionen", "/ar/features", "/de/hilfe#buchungen-einrichten", "/ar/help#buchungen-einrichten"]) {
+      for (const path of ["/de", "/ar", "/de/preise", "/ar/pricing", "/de/funktionen", "/ar/features", "/de/hilfe#buchungen-einrichten", "/ar/help#buchungen-einrichten"]) {
         await page.goto(path);
         expect(await sideways(page), path).toBeLessThanOrEqual(0);
       }

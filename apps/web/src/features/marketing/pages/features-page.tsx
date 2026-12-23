@@ -13,10 +13,11 @@ import { AnalyticsCard, Languages, ReadableColors } from "../features";
 import { SECTION_TITLE } from "../headings";
 import { PROJECT_SHOTS } from "../portfolio/shots";
 import { FinalCta } from "../final-cta";
+import { plannedLines, pricingValues } from "../pricing";
 import { siteState } from "../site-state";
 import { FEATURE_GROUP_IDS, featureGroups, featurePoints, type FeatureGroup } from "./feature-points";
 import { SITE_NUMBERS } from "./numbers";
-import { SitePage, standaloneLink } from "./site-page";
+import { SitePage, SiteSection, standaloneLink } from "./site-page";
 import { bdi } from "./text";
 
 /** Each group's glyph and where it leads (its place and its anchor: feature-points.ts). */
@@ -33,6 +34,11 @@ const GROUPS: Record<FeatureGroup, { icon: LucideIcon; href: string; points: boo
 
 /** The privacy group's facts, as a creator page shows them when it opens (asserted by e2e/creator-privacy-app.spec.ts). */
 const FACTS = ["cookies", "trackers", "embeds", "hosting"] as const;
+
+/** The list of what is not there yet: /preise links to it, so its anchor is never renamed. The one place that has it. */
+const PLANNED_ID = "geplant";
+const ANCHOR_CLASS =
+  "inline-flex min-h-touch-target items-center gap-2 rounded-full bg-canvas-muted px-4 text-small font-semibold text-fg transition-colors duration-micro hover:bg-hover focus-visible:focus-ring active:bg-pressed";
 
 /** A phone around a capture of a real page: an ink bezel and a rounded screen (as on /portfolio). */
 function Phone({ shot, alt }: { shot: StaticImageData; alt: string }) {
@@ -58,6 +64,8 @@ export async function FeaturesPage({ locale }: { locale: string }) {
   const state = await siteState();
   const groups = featureGroups(state).map((key) => ({ key, id: FEATURE_GROUP_IDS[key], ...GROUPS[key] }));
   const project = PROJECT_SHOTS["ronja-feldkamp"];
+  const later = plannedLines(state).flatMap(({ plan, lines }) => lines.map((line) => ({ key: line.key, pro: plan === "pro" })));
+  const m = await getTranslations({ locale, namespace: "marketing" });
   const pictures: Record<FeatureGroup, ReactNode> = {
     page: <Phone shot={EXAMPLE_SHOTS["juno-kade"]} alt={t("groups.page.picture")} />,
     bookings: <Phone shot={EXAMPLE_SHOTS["moritz-albrecht"]} alt={t("groups.bookings.picture")} />,
@@ -91,13 +99,21 @@ export async function FeaturesPage({ locale }: { locale: string }) {
             <li key={group.key}>
               <a
                 href={`#${group.id}`}
-                className="inline-flex min-h-touch-target items-center gap-2 rounded-full bg-canvas-muted px-4 text-small font-semibold text-fg transition-colors duration-micro hover:bg-hover focus-visible:focus-ring active:bg-pressed"
+                className={ANCHOR_CLASS}
               >
                 <Icon icon={group.icon} size="sm" className="text-link" />
                 {t(`groups.${group.key}.title`)}
               </a>
             </li>
           ))}
+          {later.length > 0 ? (
+            <li>
+              <a href={`#${PLANNED_ID}`} className={ANCHOR_CLASS}>
+                <Icon icon={icons.event} size="sm" className="text-link" />
+                {t("later.title")}
+              </a>
+            </li>
+          ) : null}
         </ul>
       </nav>
       <div className="mx-auto grid w-full max-w-content gap-4 px-5 pt-8 md:px-10 md:pt-12">
@@ -147,6 +163,18 @@ export async function FeaturesPage({ locale }: { locale: string }) {
           );
         })}
       </div>
+      {later.length > 0 ? (
+        <SiteSection id={PLANNED_ID} title={t("later.title")} lead={t("later.lead")} className="pt-12 md:pt-24">
+          <ul className="grid max-w-prose divide-y divide-line border-y border-line">
+            {later.map((line) => (
+              <li key={line.key} data-planned={line.key.split(".").at(-1)} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-4 text-body">
+                <span className="min-w-0">{m.rich(line.key, { ...pricingValues(locale as "de" | "en" | "ar"), bdi })}</span>
+                {line.pro ? <span className="text-small text-fg-secondary">{t.rich("later.pro", { bdi })}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </SiteSection>
+      ) : null}
       <div className="pt-12 md:pt-24">
         <FinalCta />
       </div>

@@ -1672,6 +1672,13 @@
       "cta": "See portfolios",
       "label": "Portfolio examples",
       "template": "<bdi>{name}</bdi> template"
+    },
+    "bookings": {
+      "title": "Bookings right on your page",
+      "free": "Included in Free",
+      "cta": "Try an example",
+      "note": "Only an example: nothing is booked and nothing is sent.",
+      "more": "Everything about appointment booking"
     }
   },
   "auth": {
@@ -8116,6 +8123,11 @@
           "caption": "A creator page as it opens",
           "action": "Security & privacy"
         }
+      },
+      "later": {
+        "title": "Planned",
+        "lead": "This is not there yet. We name a date only once something is finished.",
+        "pro": "Part of Pro"
       }
     },
     "about": {

@@ -119,12 +119,13 @@ function shown(locale: Locale, key: string): string {
 }
 
 /**
- * What the pages below show only while payments are on (sections.tsx `Pricing`, pricing.ts `billingQuestions`), and
+ * What the pages below show only while payments are on (pricing-summary.tsx, pages/pricing-page.tsx, pricing.ts), and
  * the test-mode note of a payments test build (`legal.testMode`, TestBanner).
  */
 const PAYMENTS_WORDS = [
   "legal.testMode",
   "marketing.pricing.leadPaid",
+  "sitePages.pricing.leadPaid",
   "marketing.pricing.proLive.cta",
   "marketing.pricing.proLive.terms",
   "marketing.pricing.service.cta",
@@ -140,6 +141,7 @@ const PAYMENTS_WORDS = [
  */
 const BOOKING_WORDS = [
   "marketing.pricing.free.lines.bookings",
+  "marketing.bookings.title",
   "sitePages.features.groups.bookings.lead",
   "help.articles.buchungen-einrichten.summary",
   "help.articles.termin-buchen.summary",
@@ -149,7 +151,7 @@ const LINKS = [/\/checkout\//, /\/termin$/, /\/service$/, /\/kuendigen$/, /\/wid
 
 /** Pages that must show none of these words and link to none of these addresses. */
 const MUST_NOT_SHOW: readonly { path: string; words: readonly string[]; links: readonly RegExp[] }[] = (["de", "en", "ar"] as const).flatMap((locale) => [
-  ...["", "/funktionen", "/hilfe", "/sicherheit", "/agb", "/datenschutz", "/impressum"].map((page) => ({
+  ...["", "/preise", "/funktionen", "/hilfe", "/sicherheit", "/agb", "/datenschutz", "/impressum"].map((page) => ({
     path: `/${locale}${sitePath(locale, page)}`,
     words: [...PAYMENTS_WORDS, ...BOOKING_WORDS].map((key) => shown(locale, key)),
     links: LINKS,
@@ -218,6 +220,16 @@ for (const [job, path] of [
     expect(await response.text()).toBe("");
   });
 }
+
+test("the home page has one plan, and what is planned stands on /funktionen alone (SA-7, D3.4)", async ({ page }) => {
+  await page.goto("/de");
+  await expect(page.locator("#pricing [data-plan]")).toHaveCount(1);
+  // Pages are counted there, manual publishing and Ticketmaster are not there yet: five lines, none of them planned.
+  await expect(page.locator('#pricing [data-plan="free"] li')).toHaveCount(5);
+  await expect(page.locator("#bookings")).toHaveCount(0);
+  await page.goto("/de/funktionen#geplant");
+  await expect(page.locator("[data-planned]")).toHaveCount(5);
+});
 
 for (const row of MUST_NOT_SHOW) {
   test(`nothing of it on ${row.path || "/"}`, async ({ page }) => {
