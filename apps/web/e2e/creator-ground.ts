@@ -20,7 +20,7 @@ export const grounds = (page: Page) =>
         probe.style.backgroundColor = "var(--creator-bg)";
         const palette = colour(probe);
         probe.remove();
-        return { palette, painted: colour(root) };
+        return { tag: root.localName, palette, painted: colour(root) };
       }),
       html: colour(document.documentElement),
       body: colour(document.body),

@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import de from "../src/messages/de.json" with { type: "json" };
 
 import { bookingsOn, removeBookingAccount, seedBookingAccount, type BookingAccount } from "./bookings";
-import { fromMore, ready, toasts, visibleButton } from "./bookings-dashboard";
+import { fromMore, toasts, visibleButton } from "./bookings-dashboard";
 import { groundOf, grounds } from "./creator-ground";
 import { literal, session } from "./db";
 import { axe, settle } from "./matrix";
@@ -100,7 +100,9 @@ test.describe("a creator's own page @real", () => {
     await expect(line(visitor)).toHaveText(WORDS.always);
 
     await signIn(page, account.email, "/de/app/bookings");
-    await ready(page, "overview");
+    // Not ready(page, "overview"): this account has no booking, so there is no agenda to wait for.
+    await expect(page.locator("[data-bookings-overview]")).toBeVisible();
+    await expect(page.locator("[data-bookings-place] [aria-busy]")).toHaveCount(0);
     await fromMore(page, "Abwesenheit eintragen");
     const sheet = page.getByRole("dialog", { name: "Abwesenheit eintragen" });
     const day = (ahead: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date(Date.now() + ahead * 86_400_000));
@@ -127,9 +129,12 @@ test.describe("a creator's own page @real", () => {
         expect((await page.goto(address))?.status()).toBe(200);
         const expected = groundOf({ template: "daylight" }, scheme);
         const state = await grounds(page);
-        expect(state.roots.length, address).toBeGreaterThan(0);
-        expect(state.roots.map((root) => root.palette), `${address} ${scheme}`).toEqual(state.roots.map(() => expected));
-        expect(state.html, `${address} ${scheme}`).toBe(expected);
+        // The booking flow's document has Linkyo's quiet ground of its own (app/b/[key]/layout.tsx) behind the creator's frame:
+        // seen only where the page is pulled past its end. What the visitor reads stands on the creator's.
+        const roots = state.roots.filter((root) => root.tag !== "body");
+        expect(roots.length, address).toBeGreaterThan(0);
+        expect(roots.map((root) => root.palette), `${address} ${scheme}`).toEqual(roots.map(() => expected));
+        if (!address.endsWith("/termin")) expect(state.html, `${address} ${scheme}`).toBe(expected);
         await settle(page);
         expect(await axe(page), `${address} ${scheme}`).toEqual([]);
       }
