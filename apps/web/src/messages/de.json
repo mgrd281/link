@@ -7149,7 +7149,9 @@
         "done": "{count, plural, =0 {Keine künftige Buchung abgesagt} one {# künftige Buchung abgesagt} other {# künftige Buchungen abgesagt}}",
         "notDone": "Die künftigen Buchungen stehen noch. Absagen geht beim Kundenkonto unter „Buchungen“.",
         "unclear": "Ob die künftigen Buchungen abgesagt sind, ist unklar. Sieh beim Kundenkonto unter „Buchungen“ nach.",
-        "askTitle": "Künftige Buchungen auf {page} absagen?"
+        "askTitle": "Künftige Buchungen auf {page} absagen?",
+        "confirm": "{count, plural, one {# Buchung absagen} other {# Buchungen absagen}}",
+        "keep": "{count, plural, one {Nicht absagen} other {Nicht absagen}}"
       },
       "tab": {
         "never": "Buchungen sind hier noch nicht eingerichtet.",

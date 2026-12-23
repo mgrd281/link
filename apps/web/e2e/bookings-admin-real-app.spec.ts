@@ -318,7 +318,7 @@ test.describe("Buchungen in the team console with real accounts @real", () => {
 
     await customerTab(page, "bookings").click();
     await page.locator("[data-cancel-future]").getByRole("button", { name: W.future.label }).click();
-    await button(question(page), W.cancel.confirm).click();
+    await button(question(page), say("future.confirm", { count: 1 })).click();
     await typeCode(page, admin);
     await expect(toasts(page).filter({ hasText: say("future.done", { count: 1 }) })).toBeVisible();
     await expect(page.locator("[data-cancel-future]")).toHaveCount(0);

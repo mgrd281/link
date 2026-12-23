@@ -126,8 +126,8 @@ function CancelFuture({ customer, upcoming, onDone }: { customer: Pick<Customer,
         onOpenChange={setOpen}
         title={t.markup("future.askTitle", { page: customer.username, bdi: isolate })}
         description={t("future.hint", { count: upcoming })}
-        confirmLabel={t("cancel.confirm")}
-        cancelLabel={t("cancel.keep")}
+        confirmLabel={t("future.confirm", { count: upcoming })}
+        cancelLabel={t("future.keep", { count: upcoming })}
         onConfirm={() => void cancel()}
       />
     </div>

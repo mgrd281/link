@@ -465,7 +465,8 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
 
     await page.locator("[data-cancel-future]").getByRole("button", { name: W.future.label }).click();
     await expect(question(page)).toContainText("Es sind 3 Buchungen.");
-    await button(question(page), W.cancel.confirm).click();
+    await expect(button(question(page), say("future.keep", { count: 3 }))).toBeVisible();
+    await button(question(page), say("future.confirm", { count: 3 })).click();
     await expect(toasts(page).filter({ hasText: say("future.done", { count: 3 }) })).toBeVisible();
     await expect(fact(account(page), "upcoming")).toContainText("0");
     await expect(page.locator("[data-cancel-future]")).toHaveCount(0);
