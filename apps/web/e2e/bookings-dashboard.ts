@@ -137,10 +137,13 @@ export const CSV_COLUMNS = [
   "Abgesagt am",
 ] as const;
 
-/** Every visible control in the place and its open sheet: at least 24 × 24 px, or a hidden input inside its label (WCAG 2.5.8). */
-export async function smallTargets(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const scopes = [document.querySelector("[data-bookings-place]"), ...document.querySelectorAll("[role=dialog], [role=alertdialog]")].filter((scope): scope is Element => scope !== null);
+/**
+ * Every visible control in the place (or another part of the page) and its open sheet: at least 24 × 24 px, or a hidden
+ * input inside its label (WCAG 2.5.8).
+ */
+export async function smallTargets(page: Page, place = "[data-bookings-place]"): Promise<string[]> {
+  return page.evaluate((selector) => {
+    const scopes = [document.querySelector(selector), ...document.querySelectorAll("[role=dialog], [role=alertdialog]")].filter((scope): scope is Element => scope !== null);
     const found: string[] = [];
     for (const scope of scopes) {
       for (const element of scope.querySelectorAll<HTMLElement>("a[href], button, input:not([type=hidden]), select, textarea, [role=tab], [role=radio], [role=switch]")) {
@@ -163,7 +166,7 @@ export async function smallTargets(page: Page): Promise<string[]> {
       }
     }
     return found;
-  });
+  }, place);
 }
 
 /** Wider than the window: a reader at 320 px would scroll sideways (WCAG 1.4.10). */
