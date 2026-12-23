@@ -2,7 +2,7 @@
 
 import { Banner, Button, Card, Combobox, IconButton, icons, Segmented, Select, Sheet, Skeleton, Switch } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode, type RefObject } from "react";
 
 import { listComma, zoneLabel } from "@/features/bookings/format";
 import { HOLIDAY_REGIONS, holidayClosed, holidaysBetween, isHolidayRegion, type Holiday } from "@/features/bookings/holidays";
@@ -12,10 +12,14 @@ import { haptic } from "@/lib/haptics";
 import { addDays, dayIn, formatRangeIn, formatterIn, type Day, type IsoWeekday } from "@/lib/time/zoned";
 import { touchSegmented } from "@/lib/touch";
 
+import { useRowFocus } from "../row-focus";
 import { useBookings } from "./context";
+import { toFirstInvalid } from "./first-invalid";
+import { useKeptDraft } from "./kept-draft";
 import { OpeningNote } from "./opening-note";
 import type { CalendarData, HoursRange } from "./types";
 import { dayWords, minutesOf, weekdayWords } from "./ui";
+import { useDiscard } from "./use-discard";
 import { useSave } from "./use-save";
 import { useBookingWords } from "./words";
 
@@ -107,7 +111,7 @@ function presetOf(rows: readonly HoursRange[]): WeekPreset | "own" {
 export function HoursPane() {
   const t = useTranslations("app.bookings.hours");
   const words = useBookingWords();
-  const { client, state, zone, version, refresh, failure } = useBookings();
+  const { client, state, version, refresh, failure } = useBookings();
   const [calendar, setCalendar] = useState<CalendarData | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -161,8 +165,7 @@ export function HoursPane() {
   return (
     <div className="grid min-w-0 grid-cols-1 gap-10" data-bookings-hours>
       <ZoneSection />
-      {/* Keyed by the saved week: a save elsewhere (another tab) starts the draft over. */}
-      <WeekSection key={`${zone}:${JSON.stringify(calendar.hours)}`} hours={calendar.hours} />
+      <WeekSection hours={calendar.hours} />
       <OpeningSection />
       <OverridesSection calendar={calendar} />
       <TimeOffSection calendar={calendar} />
@@ -171,9 +174,10 @@ export function HoursPane() {
   );
 }
 
-function Section({ id, title, lead, children, action }: { id: string; title: string; lead?: ReactNode; children: ReactNode; action?: ReactNode }) {
+/** `list`: the section, for `useRowFocus` (rows that remove themselves). */
+function Section({ id, title, lead, children, action, list }: { id: string; title: string; lead?: ReactNode; children: ReactNode; action?: ReactNode; list?: RefObject<HTMLDivElement | null> }) {
   return (
-    <section aria-labelledby={id} className="grid min-w-0 gap-3">
+    <section ref={list} aria-labelledby={id} className="grid min-w-0 gap-3">
       <div className="grid gap-1 px-1">
         <h2 id={id} className="text-body font-semibold">
           {title}
@@ -217,16 +221,17 @@ function ZoneSection() {
 function WeekSection({ hours }: { hours: readonly HoursRange[] }) {
   const t = useTranslations("app.bookings.hours");
   const id = useId();
-  const { client, locale } = useBookings();
+  const { client, locale, zone } = useBookings();
   const { busy, run } = useSave();
-  const [week, setWeek] = useState(() => weekDraft(hours));
+  const stored = JSON.stringify(weekRows(weekDraft(hours)));
+  // Kept while another pane or place is open; what is saved, here or in another tab, starts it over.
+  const [week, setWeek] = useKeptDraft("week", `${zone}:${stored}`, () => weekDraft(hours));
   const [parked, setParked] = useState<Partial<WeekDraft>>({});
-  const [initial] = useState(() => JSON.stringify(weekRows(weekDraft(hours))));
   const [error, setError] = useState<{ weekday: IsoWeekday; key: string; text: string } | null>(null);
   const names = weekdayWords(locale).long;
   const order = orderedWeekdays(weekStart(locale));
   const rows = weekRows(week);
-  const dirty = JSON.stringify(rows) !== initial;
+  const dirty = JSON.stringify(rows) !== stored;
   const preset = presetOf(rows);
 
   const setDay = (weekday: IsoWeekday, ranges: RangeDraft[]) => {
@@ -235,11 +240,12 @@ function WeekSection({ hours }: { hours: readonly HoursRange[] }) {
   };
 
   async function save() {
-    if (!client) return;
+    if (!client || !dirty) return;
     for (const weekday of order) {
       const found = rangeProblem(week[weekday]);
       if (found) {
         setError({ weekday, key: found.key, text: t(`errors.${found.problem}`) });
+        toFirstInvalid("[data-week-editor]");
         return;
       }
     }
@@ -295,13 +301,16 @@ function WeekSection({ hours }: { hours: readonly HoursRange[] }) {
       </Card>
       {rows.length === 0 ? <Banner status="warning" title={t("week.none")} /> : null}
       <div className="flex flex-wrap gap-3">
-        <Button variant="primary" loading={busy} disabled={!dirty} onClick={() => void save()}>
+        {/* `aria-disabled`, not `disabled`: after a save the focus stays where the hand is. */}
+        <Button variant="primary" loading={busy} aria-disabled={dirty ? undefined : true} onClick={() => void save()}>
           {t("week.save")}
         </Button>
         {dirty ? (
           <Button
             variant="ghost"
-            onClick={() => {
+            onClick={(event) => {
+              // This button goes with the draft: the focus moves to the one beside it.
+              (event.currentTarget.previousElementSibling as HTMLElement | null)?.focus();
               setError(null);
               setWeek(weekDraft(hours));
             }}
@@ -318,11 +327,12 @@ function WeekSection({ hours }: { hours: readonly HoursRange[] }) {
 /** A day's ranges: from and to (time fields), remove, and "Zeitraum hinzufügen" up to six. */
 function RangeRows({ day, ranges, onChange, error }: { day: string; ranges: RangeDraft[]; onChange: (ranges: RangeDraft[]) => void; error: { key: string; text: string } | null }) {
   const t = useTranslations("app.bookings.hours");
+  const [rowsRef, leaving] = useRowFocus(ranges.length);
   const set = (key: string, patch: Partial<RangeDraft>) => onChange(ranges.map((range) => (range.key === key ? { ...range, ...patch } : range)));
   // On a touch screen "Zeitraum hinzufügen" is reached 8 px above itself and a range's remove button 2 px below
   // itself: 12 px apart, neither takes the other's (8 px left the last remove button 42 px high).
   return (
-    <div className="grid min-w-0 gap-2 pointer-coarse:gap-3">
+    <div ref={rowsRef} className="grid min-w-0 gap-2 pointer-coarse:gap-3">
       {ranges.map((range, index) => {
         const wrong = error?.key === range.key;
         const messageId = `${range.key}-message`;
@@ -334,7 +344,17 @@ function RangeRows({ day, ranges, onChange, error }: { day: string; ranges: Rang
                 –
               </span>
               <TimeField label={t("week.to", { day, number: index + 1 })} value={range.end} onValue={(end) => set(range.key, { end })} invalid={wrong} describedBy={wrong ? messageId : undefined} />
-              {ranges.length > 1 ? <IconButton icon={icons.delete} label={t("week.removeRange", { day, number: index + 1 })} onClick={() => onChange(ranges.filter((other) => other.key !== range.key))} /> : null}
+              {ranges.length > 1 ? (
+                <IconButton
+                  icon={icons.delete}
+                  label={t("week.removeRange", { day, number: index + 1 })}
+                  data-row-remove
+                  onClick={() => {
+                    leaving(index);
+                    onChange(ranges.filter((other) => other.key !== range.key));
+                  }}
+                />
+              ) : null}
             </div>
             {wrong ? (
               <p id={messageId} role="alert" className="text-small text-danger-strong">
@@ -350,6 +370,7 @@ function RangeRows({ day, ranges, onChange, error }: { day: string; ranges: Rang
           variant="ghost"
           icon={icons.add}
           className="justify-self-start"
+          data-row-add
           onClick={() => {
             const last = toRanges(ranges).at(-1);
             const start = Math.min(last ? last.end + 60 : 540, 1380);
@@ -418,14 +439,16 @@ function OverridesSection({ calendar }: { calendar: CalendarData }) {
   const [editing, setEditing] = useState<{ day: Day | null } | null>(null);
   const today = dayIn(zone, new Date());
   const days = [...new Set(calendar.overrides.map((entry) => entry.day))].filter((day) => day >= today).sort();
+  const [rowsRef, leaving] = useRowFocus(days.length);
   const rangesOf = (day: Day) => calendar.overrides.filter((entry) => entry.day === day).sort((a, b) => a.start - b.start);
   return (
     <Section
       id={id}
       title={t("overrides.title")}
       lead={t("overrides.lead")}
+      list={rowsRef}
       action={
-        <Button variant="secondary" icon={icons.add} className="justify-self-start" onClick={() => setEditing({ day: null })}>
+        <Button variant="secondary" icon={icons.add} className="justify-self-start" data-row-add onClick={() => setEditing({ day: null })}>
           {t("overrides.add")}
         </Button>
       }
@@ -433,7 +456,7 @@ function OverridesSection({ calendar }: { calendar: CalendarData }) {
       {days.length > 0 ? (
         // role="list": Safari (VoiceOver) drops the list semantics without it
         <Card as="ul" size="none" role="list" className="overflow-hidden" data-overrides>
-          {days.map((day) => (
+          {days.map((day, index) => (
             <li key={day} className="flex min-w-0 items-center gap-2 border-line ps-4 pe-2 py-2 not-first:border-t" data-override={day}>
               <span className="grid min-w-0 flex-1 gap-0.5">
                 <span className="text-body">{dayWords(locale, day, true)}</span>
@@ -443,7 +466,9 @@ function OverridesSection({ calendar }: { calendar: CalendarData }) {
               <IconButton
                 icon={icons.delete}
                 label={t("overrides.remove", { day: dayWords(locale, day) })}
+                data-row-remove
                 onClick={() => {
+                  leaving(index);
                   if (client) void run((revision) => client.saveOverride(day, [], revision), t("overrides.removed"));
                 }}
               />
@@ -468,17 +493,22 @@ function OverrideSheet({ day, ranges, onClose }: { day: Day | null; ranges: read
   const [draft, setDraft] = useState<RangeDraft[]>(() => draftOf(ranges.length > 0 ? ranges : [{ start: 540, end: 1020 }]));
   const [error, setError] = useState<{ key: string; text: string } | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
+  const dateErrorId = useId();
+  const [initial] = useState(() => JSON.stringify({ date, draft }));
+  const { close, question } = useDiscard(JSON.stringify({ date, draft }) !== initial, onClose);
 
   async function save() {
     if (!client) return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today) {
       setDateError(t("errors.date"));
+      toFirstInvalid();
       return;
     }
     setDateError(null);
     const found = rangeProblem(draft);
     if (found) {
       setError({ key: found.key, text: t(`errors.${found.problem}`) });
+      toFirstInvalid();
       return;
     }
     // A date moved in the sheet: the old date's hours go back to the weekday's.
@@ -487,75 +517,83 @@ function OverrideSheet({ day, ranges, onClose }: { day: Day | null; ranges: read
   }
 
   return (
-    <Sheet
-      open
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-      onDragClose={haptic}
-      title={day ? t("overrides.editTitle", { day: dayWords(locale, day) }) : t("overrides.add")}
-      description={t("overrides.sheetLead")}
-      closeLabel={tEdit("close")}
-      confirm={{ label: tEdit("save"), onConfirm: () => void save(), busy }}
-      cancel={{ label: tEdit("cancel"), onCancel: onClose }}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            {tEdit("cancel")}
-          </Button>
-          <Button variant="primary" loading={busy} onClick={() => void save()}>
-            {tEdit("save")}
-          </Button>
-        </>
-      }
-    >
-      <form
-        noValidate
-        className="grid min-w-0 gap-5"
-        data-override-form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
+    <>
+      <Sheet
+        open
+        onOpenChange={(next) => {
+          if (!next) close();
         }}
+        onDragClose={haptic}
+        title={day ? t("overrides.editTitle", { day: dayWords(locale, day) }) : t("overrides.add")}
+        description={t("overrides.sheetLead")}
+        closeLabel={tEdit("close")}
+        confirm={{ label: tEdit("save"), onConfirm: () => void save(), busy }}
+        cancel={{ label: tEdit("cancel"), onCancel: close }}
+        footer={
+          <>
+            <Button variant="ghost" onClick={close}>
+              {tEdit("cancel")}
+            </Button>
+            <Button variant="primary" loading={busy} onClick={() => void save()}>
+              {tEdit("save")}
+            </Button>
+          </>
+        }
       >
-        <label className="grid gap-2">
-          <span className="text-small font-medium">{t("overrides.date")}</span>
-          <input
-            type="date"
-            value={date}
-            min={today}
-            onChange={(event) => setDate(event.target.value)}
-            aria-invalid={dateError ? true : undefined}
-            className="h-control-lg min-w-0 rounded-md border border-line-input bg-surface-elevated px-3 text-body text-fg outline-none hover:border-fg-tertiary focus-visible:border-focus focus-visible:focus-field lg:pointer-fine:h-control-md"
-          />
-          {dateError ? <span className="text-small text-danger-strong">{dateError}</span> : null}
-        </label>
-        <RangeRows
-          day={/^\d{4}-\d{2}-\d{2}$/.test(date) ? dayWords(locale, date) : ""}
-          ranges={draft}
-          onChange={(next) => {
-            setError(null);
-            setDraft(next);
+        <form
+          noValidate
+          className="grid min-w-0 gap-5"
+          data-override-form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
           }}
-          error={error}
-        />
-        {/* A whole day off is time off, not other hours: the way there, below the sentence, never inside it. */}
-        <div className="grid justify-items-start gap-2">
-          <p className="text-small text-fg-secondary">{t("overrides.closedHint")}</p>
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={icons.holiday}
-            onClick={() => {
-              onClose();
-              open({ kind: "timeOff" });
+        >
+          <label className="grid gap-2">
+            <span className="text-small font-medium">{t("overrides.date")}</span>
+            <input
+              type="date"
+              value={date}
+              min={today}
+              onChange={(event) => setDate(event.target.value)}
+              aria-invalid={dateError ? true : undefined}
+              aria-describedby={dateError ? dateErrorId : undefined}
+              className="h-control-lg min-w-0 rounded-md border border-line-input bg-surface-elevated px-3 text-body text-fg outline-none hover:border-fg-tertiary focus-visible:border-focus focus-visible:focus-field lg:pointer-fine:h-control-md"
+            />
+            {dateError ? (
+              <span id={dateErrorId} className="text-small text-danger-strong">
+                {dateError}
+              </span>
+            ) : null}
+          </label>
+          <RangeRows
+            day={/^\d{4}-\d{2}-\d{2}$/.test(date) ? dayWords(locale, date) : ""}
+            ranges={draft}
+            onChange={(next) => {
+              setError(null);
+              setDraft(next);
             }}
-          >
-            {t("timeOff.add")}
-          </Button>
-        </div>
-      </form>
-    </Sheet>
+            error={error}
+          />
+          {/* A whole day off is time off, not other hours: the way there, below the sentence, never inside it. */}
+          <div className="grid justify-items-start gap-2">
+            <p className="text-small text-fg-secondary">{t("overrides.closedHint")}</p>
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={icons.holiday}
+              onClick={() => {
+                onClose();
+                open({ kind: "timeOff" });
+              }}
+            >
+              {t("timeOff.add")}
+            </Button>
+          </div>
+        </form>
+      </Sheet>
+      {question}
+    </>
   );
 }
 
@@ -568,6 +606,7 @@ function TimeOffSection({ calendar }: { calendar: CalendarData }) {
   const entries = calendar.timeOff
     .filter((entry) => ("toDay" in entry ? entry.toDay >= today : Date.parse(entry.to) > now))
     .sort((a, b) => ("fromDay" in a ? a.fromDay : dayIn(zone, new Date(a.from))).localeCompare("fromDay" in b ? b.fromDay : dayIn(zone, new Date(b.from))));
+  const [rowsRef, leaving] = useRowFocus(entries.length);
   const when = (entry: CalendarData["timeOff"][number]) =>
     "fromDay" in entry
       ? entry.fromDay === entry.toDay
@@ -579,8 +618,9 @@ function TimeOffSection({ calendar }: { calendar: CalendarData }) {
       id={id}
       title={t("timeOff.title")}
       lead={t("timeOff.lead")}
+      list={rowsRef}
       action={
-        <Button variant="secondary" icon={icons.holiday} className="justify-self-start" onClick={() => open({ kind: "timeOff" })}>
+        <Button variant="secondary" icon={icons.holiday} className="justify-self-start" data-row-add onClick={() => open({ kind: "timeOff" })}>
           {t("timeOff.add")}
         </Button>
       }
@@ -588,7 +628,7 @@ function TimeOffSection({ calendar }: { calendar: CalendarData }) {
       {entries.length > 0 ? (
         // role="list": Safari (VoiceOver) drops the list semantics without it
         <Card as="ul" size="none" role="list" className="overflow-hidden" data-time-off-list>
-          {entries.map((entry) => (
+          {entries.map((entry, index) => (
             <li key={entry.id} className="flex min-w-0 items-center gap-2 border-line ps-4 pe-2 py-2 not-first:border-t" data-time-off={entry.id}>
               <span className="grid min-w-0 flex-1 gap-0.5">
                 <span className="text-body wrap-anywhere">{entry.label ?? t("timeOff.unnamed")}</span>
@@ -597,7 +637,9 @@ function TimeOffSection({ calendar }: { calendar: CalendarData }) {
               <IconButton
                 icon={icons.delete}
                 label={t("timeOff.remove", { name: entry.label ?? when(entry) })}
+                data-row-remove
                 onClick={() => {
+                  leaving(index);
                   if (client) void run((revision) => client.deleteTimeOff(entry.id, revision), t("timeOff.removed"));
                 }}
               />
@@ -677,10 +719,10 @@ function HolidaysSection({ calendar }: { calendar: CalendarData }) {
                   </span>
                   <Switch
                     checked={holiday.partial ? choice === false : choice === true}
-                    disabled={busy}
+                    aria-disabled={busy ? true : undefined}
                     label={`${switchLabel} ${name}, ${dayWords(locale, holiday.day)}`}
                     onCheckedChange={(next) => {
-                      if (!client) return;
+                      if (!client || busy) return;
                       haptic();
                       // Statewide: true opens it, no row closes it again. Partial: false closes it, no row opens it again.
                       const value = next ? !holiday.partial : null;

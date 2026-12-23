@@ -105,7 +105,7 @@ export function WeekView({ anchor, onAnchor }: { anchor: Day; onAnchor: (day: Da
         <h2 id={titleId} className="me-auto text-body font-semibold">
           {t("title")} <span className="font-regular text-fg-secondary">{range}</span>
         </h2>
-        <Button size="sm" variant="secondary" onClick={() => onAnchor(today)} disabled={days.includes(today)}>
+        <Button size="sm" variant="secondary" onClick={() => onAnchor(today)} aria-disabled={days.includes(today) ? true : undefined}>
           {t("thisWeek")}
         </Button>
         <IconButton icon={icons.previous} label={t("previous")} onClick={() => onAnchor(addDays(first, -7))} />

@@ -74,7 +74,11 @@ function Place({ children }: { children: ReactNode }) {
           label={t("panes.label")}
           value={pane}
           onValueChange={(next) => {
-            if (next !== pane) router.push(bookingsPaneHref(next));
+            if (next === pane) return;
+            // The arrow keys show each pane they pass: those are not steps "Zurück" should take one by one. A press is.
+            const byKey = document.activeElement?.matches(`[data-tab="${next}"]:focus-visible`);
+            if (byKey) router.replace(bookingsPaneHref(next));
+            else router.push(bookingsPaneHref(next));
           }}
           tabs={BOOKINGS_PANES.map((value) => ({ value, label: t(`panes.${value}`) }))}
         >
