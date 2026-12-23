@@ -139,8 +139,11 @@ function useShownSave(): ShownSave {
  * element always holds the text it shows, so quick saves change nothing and nothing is read out.
  *
  * - `panel` (the section panel's foot): an inline glyph and text that wraps, never truncated.
- * - `compact` (the phone top bar, and the rail while the panel is folded): a glyph only when there is
- *   something to see; a lone green tick beside the avatar read as a "verified" badge.
+ * - `compact` (the rail while the panel is folded, 64 px wide): a glyph only when there is something to
+ *   see; a lone green tick beside the avatar read as a "verified" badge.
+ * - `bar` (the phone's top bar): the same, but as a pill with a short word beside the glyph, because touch
+ *   has no tooltip. Under 360 px the word is for screen readers only. What the short word leaves out (which
+ *   form is unsaved, why a save fails for good) is read out in full, once.
  *
  * Only one of them is visible at any width (phone bar `lg:hidden`, panel `nav-folded:hidden`, rail
  * `hidden nav-folded:contents`), so only one live region speaks.
@@ -149,7 +152,7 @@ function useShownSave(): ShownSave {
  * as the unsaved legal notice is a link to its pane. `quiet`: only the status text, for screen readers, where
  * the phone bar's slot shows the publish button instead (one live region still speaks).
  */
-export function SaveStatus({ layout, quiet = false }: { layout: "compact" | "panel"; quiet?: boolean }) {
+export function SaveStatus({ layout, quiet = false }: { layout: "compact" | "bar" | "panel"; quiet?: boolean }) {
   const t = useTranslations("app.save");
   const shown = useShownSave();
   const publishing = usePublishing();
@@ -178,7 +181,32 @@ export function SaveStatus({ layout, quiet = false }: { layout: "compact" | "pan
     );
   }
 
-  if (compact) {
+  if (layout === "bar" && shown !== "saved") {
+    const word = shown === "saving" ? text : t("short.failed");
+    // A failure stands on the danger fill: danger text on the grey one is 4.45:1, under AA.
+    const pill = (
+      <span className={cn("inline-flex h-control-sm items-center gap-1 rounded-full px-2 text-caption font-semibold transition-colors duration-micro", failed ? "bg-danger-subtle text-danger-strong" : "bg-tinted text-tinted-fg group-hover:bg-tinted-hover group-active:bg-tinted-hover")}>
+        {glyph}
+        <span aria-hidden={shown === "tooLarge" ? true : undefined} className="max-xs:sr-only">
+          {word}
+        </span>
+        {shown === "tooLarge" || shown === "unsavedLegal" ? <span className="sr-only">{text}</span> : null}
+      </span>
+    );
+    return (
+      <p role="status" className="grid h-touch-target place-items-center">
+        {shown === "unsavedLegal" ? (
+          <Link href={LEGAL_HREF} className="group grid h-touch-target min-w-touch-target place-items-center rounded-full focus-visible:focus-ring">
+            {pill}
+          </Link>
+        ) : (
+          pill
+        )}
+      </p>
+    );
+  }
+
+  if (layout !== "panel") {
     return (
       // The glyph sits in a 44 px slot, so it lines up with the buttons beside it (or the rail's icons).
       <p role="status" className={shown === "saved" ? "sr-only" : "grid size-touch-target place-items-center"}>
@@ -243,19 +271,19 @@ export function SaveStatus({ layout, quiet = false }: { layout: "compact" | "pan
 }
 
 /**
- * The phone top bar's one 44 px slot beside search and "View my page" (ADR 0098). A save error or an unsaved legal
- * notice comes first: the save status as always (nothing can be published then). Otherwise, while manual
- * publishing has saved changes that visitors do not see, the publish button, with the save status reduced to its
- * words for screen readers. Otherwise the save status.
+ * The phone top bar's one slot beside search and "View my page" (ADR 0098), 44 px high. A save error or an unsaved
+ * legal notice comes first: the save status, a pill with a short word (nothing can be published then). Otherwise,
+ * while manual publishing has saved changes that visitors do not see, the publish button, with the save status
+ * reduced to its words for screen readers. Otherwise the save status.
  */
 function BarSlot() {
   const blocked = usePublishBlock() !== null;
   const publishing = usePublishing();
-  if (blocked || !publishing?.manual || !publishing.unpublished) return <SaveStatus layout="compact" />;
+  if (blocked || !publishing?.manual || !publishing.unpublished) return <SaveStatus layout="bar" />;
   return (
     <>
       <PublishButton placement="bar" />
-      <SaveStatus layout="compact" quiet />
+      <SaveStatus layout="bar" quiet />
     </>
   );
 }

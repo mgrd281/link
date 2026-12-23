@@ -1858,7 +1858,10 @@
       "error": "Not saved",
       "unsavedLegal": "Legal notice not saved",
       "tooLarge": "Not saved: your page is too large. Remove a few large pictures.",
-      "unpublished": "Saved, not published"
+      "unpublished": "Saved, not published",
+      "short": {
+        "failed": "Not saved"
+      }
     },
     "form": {
       "upload": "Upload",

@@ -1858,7 +1858,10 @@
       "error": "Nicht gespeichert",
       "unsavedLegal": "Impressum nicht gespeichert",
       "tooLarge": "Nicht gespeichert: Deine Seite ist zu groß. Entferne ein paar große Bilder.",
-      "unpublished": "Gespeichert, nicht veröffentlicht"
+      "unpublished": "Gespeichert, nicht veröffentlicht",
+      "short": {
+        "failed": "Ungespeichert"
+      }
     },
     "form": {
       "upload": "Hochladen",
