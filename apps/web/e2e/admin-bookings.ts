@@ -111,3 +111,16 @@ export const largeText = (page: Page): Promise<void> =>
     for (const sheet of document.styleSheets) read(sheet.cssRules);
     for (const [name, size] of sizes) document.documentElement.style.setProperty(name, `calc(2 * (${size}))`);
   });
+
+/**
+ * How much of an element is out of the free part of a phone's screen: under the console's header, under its tab bar or
+ * past an edge. 0: all of it can be seen. In pixels, of its height.
+ */
+export const covered = (target: Locator): Promise<number> =>
+  target.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const [header, tabs] = [document.querySelector("header"), document.querySelector("[data-team-tabbar]")].map((bar) => bar?.getBoundingClientRect());
+    const top = header && header.height > 0 ? header.bottom : 0;
+    const bottom = tabs && tabs.height > 0 ? tabs.top : window.innerHeight;
+    return Math.round(Math.max(0, top - box.top) + Math.max(0, box.bottom - bottom));
+  });

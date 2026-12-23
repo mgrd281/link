@@ -20,7 +20,7 @@ import type { Level } from "../system/state";
 import { bookingsTeam, errorWord } from "./actions";
 import { useAccountBookings } from "./read";
 import type { AccountBookings as Account } from "./types";
-import { Facts, SecondStepButton, useBookingWords, useSecondStep } from "./ui";
+import { Facts, SecondStepButton, showPart, useBookingWords, useSecondStep } from "./ui";
 
 /** A creator's calendar on the console's scale: a paused or a new one is nobody's fault. */
 const CALENDAR_LEVEL: Record<Account["calendars"][number]["state"], Level> = { ok: "ok", new: "idle", stale: "look", broken: "act", paused: "idle" };
@@ -155,7 +155,7 @@ export function AccountBookings({
   const { state, reload } = useAccountBookings(customer.id);
   const ownId = useId();
   const id = headingId ?? ownId;
-  const focus = () => document.getElementById(id)?.focus();
+  const focus = () => showPart(id);
   // This database has no bookings for the team: the tab is not offered then.
   if (state.status === "off") return null;
 

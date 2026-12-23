@@ -21,6 +21,18 @@ import { REASONS, type Reason, type TeamMail } from "./types";
 export const useBookingWords = () => useTranslations("admin.bookings");
 type Words = ReturnType<typeof useBookingWords>;
 
+/**
+ * Moves the focus to the heading of a part that just came or was read again, and brings the part into sight with it,
+ * clear of the phone's bars (globals.css). At once: a focus that travels is lost on the way.
+ */
+export function showPart(headingId: string): void {
+  const heading = document.getElementById(headingId);
+  if (heading === null) return;
+  heading.closest("section")?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  heading.scrollIntoView({ block: "nearest", behavior: "instant" });
+  heading.focus({ preventScroll: true });
+}
+
 /** An e-mail's kind; one from a newer database reads "E-Mail". */
 export const mailKind = (t: Words, kind: string): string => t(t.has(`mails.kinds.${kind}`) ? `mails.kinds.${kind}` : "mails.kinds.other");
 

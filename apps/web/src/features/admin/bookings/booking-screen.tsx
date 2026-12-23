@@ -25,7 +25,7 @@ import { onSignOut, watchContact } from "./contact-clock";
 import { lastLookup } from "./last-lookup";
 import { useBooking } from "./read";
 import { cancelText, mayResend, type BookingRecord, type Contact, type Reason, type TeamMail } from "./types";
-import { BookingsHidden, BookingsMissing, Facts, mailKind, MailState, ReasonFields, SecondStepNote, useBookingsGate, useBookingWords, useSecondStep } from "./ui";
+import { BookingsHidden, BookingsMissing, Facts, mailKind, MailState, ReasonFields, SecondStepNote, showPart, useBookingsGate, useBookingWords, useSecondStep } from "./ui";
 
 /** Every time on this screen is on the creator's clock, as the appointment is. */
 function useTimes(record: BookingRecord) {
@@ -297,7 +297,7 @@ function Booking({ record, refresh }: { record: BookingRecord; refresh: () => Pr
   });
   useEffect(() => {
     if (!showing) return undefined;
-    document.getElementById(`${ids}-contact`)?.focus();
+    showPart(`${ids}-contact`);
     return watchContact(() => latestHide.current(), { page: window, view: document, signedOut: onSignOut });
   }, [showing, ids]);
 
@@ -306,7 +306,7 @@ function Booking({ record, refresh }: { record: BookingRecord; refresh: () => Pr
   useEffect(() => {
     const part = lost.current;
     lost.current = null;
-    if (part !== null && (part === "facts" || document.activeElement === null || document.activeElement === document.body)) document.getElementById(`${ids}-${part}`)?.focus();
+    if (part !== null && (part === "facts" || document.activeElement === null || document.activeElement === document.body)) showPart(`${ids}-${part}`);
   }, [record, ids]);
 
   // One at a time: while an action runs, the others stand back where everybody sees it. A question that opened all the

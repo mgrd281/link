@@ -29,7 +29,7 @@ import { bookingsTeam, errorWord } from "./actions";
 import { lastLookup, type Lookup } from "./last-lookup";
 import { refreshSummary, useBookingsSummary } from "./read";
 import type { BookingsSummary, Found, FoundBooking } from "./types";
-import { BookingsHidden, BookingsMissing, mailKind, MailState, SecondStepNote, useBookingsGate, useBookingWords, useSecondStep } from "./ui";
+import { BookingsHidden, BookingsMissing, mailKind, MailState, SecondStepNote, showPart, useBookingsGate, useBookingWords, useSecondStep } from "./ui";
 
 const WAYS = ["reference", "page", "email"] as const;
 type Way = (typeof WAYS)[number];
@@ -229,7 +229,7 @@ function Result({ shown }: { shown: Shown }) {
   const id = useId();
   // Only the answer to a search takes the focus, not the list somebody comes back to.
   useEffect(() => {
-    if (search > 0) document.getElementById(id)?.focus();
+    if (search > 0) showPart(id);
   }, [search, id]);
   if (lookup.way === "email") return can("bookings.manage") ? <FoundList found={lookup.found} id={id} /> : null;
   const customer = customers.find((entry) => entry.id === lookup.customer);
@@ -346,7 +346,7 @@ function Health({ state }: { state: ReturnType<typeof useBookingsSummary> }) {
   const retry = async () => {
     await refresh();
     // The button goes with the notice it stands in.
-    document.getElementById(id)?.focus();
+    showPart(id);
   };
   const asOf = state.status === "ready" ? tSystem("asOf", { time: ownTime(state.data.at, locale) }) : null;
   return (

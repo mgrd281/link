@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { account, booking, button, contact, customerTab, events, fact, futureField, futureSwitch, giveReason, heading, largeText, lookup, lookUp, lookupField, mail, misfits, openSuspend, place, question, record, say, T, toasts, W, WORDS } from "./admin-bookings";
+import { account, booking, button, contact, covered, customerTab, events, fact, futureField, futureSwitch, giveReason, heading, largeText, lookup, lookUp, lookupField, mail, misfits, openSuspend, place, question, record, say, T, toasts, W, WORDS } from "./admin-bookings";
 import { enterDemoCode } from "./auth";
 import { smallTargets } from "./bookings-dashboard";
 import { applyCell, axe, capture, cellName, keyboardOpen, matrix, settle, type Cell, type MatrixLocale } from "./matrix";
@@ -558,6 +558,40 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     await page.keyboard.press("Enter");
     await expect(heading(page, 2, W.record.facts)).toBeFocused();
     await expect(record(page).locator("[data-status=cancelled_owner]")).toBeVisible();
+  });
+
+  test("B15c: on a phone nothing that takes the focus lies under the console's bars", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await ownerAt(page, PLACE);
+    await lookUp(page, "email", JONAS.email);
+    const found = heading(page, 2, say("lookup.email.title", { count: 2 }));
+    await expect(found).toBeFocused();
+    expect(await covered(found)).toBe(0);
+
+    // The contact, opened from the foot of the page: its heading and all three lines can be read.
+    await page.goto(`${PLACE}/LY-4K7QX2`);
+    await button(page, W.contact.open).click();
+    await giveReason(page, "legal", W.contact.confirm);
+    await expect(heading(page, 2, W.contact.title)).toBeFocused();
+    expect(await covered(heading(page, 2, W.contact.title))).toBe(0);
+    for (const line of ["name", "email", "phone"]) expect(await covered(contact(page).locator(`[data-contact=${line}]`)), line).toBe(0);
+
+    // By keyboard through the whole page, forward and back.
+    const hidden: string[] = [];
+    const seen = new Set<string>();
+    await page.locator("#main").focus();
+    for (const key of ["Tab", "Shift+Tab"]) {
+      for (let press = 0; press < 14; press += 1) {
+        await page.keyboard.press(key);
+        const active = page.locator("#main :focus");
+        if ((await active.count()) === 0) continue;
+        const name = await active.evaluate((element) => (element.getAttribute("aria-label") ?? element.textContent).trim());
+        seen.add(name);
+        if ((await covered(active)) > 0) hidden.push(`${key}: ${name}`);
+      }
+    }
+    expect(hidden).toEqual([]);
+    expect([...seen]).toContain(W.cancel.open);
   });
 
   test("B15b: room for a finger, and for letters at twice their size on a phone", async ({ page }) => {
