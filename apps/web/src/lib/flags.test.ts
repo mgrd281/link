@@ -72,7 +72,7 @@ describe("the bookings flag (ADR 0110 §16)", () => {
     }
     expect(job).toMatch(/SUPABASE_SECRET_KEY=\$\(value SECRET_KEY\)/);
     expect(job).toContain('grep -rlF -- "$BOOKING_TOKEN_SECRET" apps/web/.next/static');
-    expect(job).toMatch(/playwright test e2e\/bookings- e2e\/booking-flow-app e2e\/booking-manage-app e2e\/booking-action-real --grep @real --project desktop/);
+    expect(job).toMatch(/playwright test e2e\/bookings- e2e\/booking-flow-app e2e\/booking-manage-app e2e\/booking-action-real e2e\/creator-live-real --grep @real --project desktop/);
     // The visitor's flow, the manage page and the setup from the welcome flow once more on a phone (plan B4 items 1 and
     // 2, plan B6 items 3 and 7; review of B4 and B6, finding 19), Optionen › Kalender (plan B7) and the website's booking
     // lines (plan B8).
