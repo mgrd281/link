@@ -20,8 +20,10 @@ export function FilterSegments<T extends string>({ className, ...props }: Segmen
     // are right in Arabic too, where `scrollLeft` counts down from 0.
     const view = track.getBoundingClientRect();
     const segment = chosen.getBoundingClientRect();
-    if (segment.left < view.left) track.scrollLeft += segment.left - view.left;
-    else if (segment.right > view.right) track.scrollLeft += segment.right - view.right;
+    // With the strip's own padding: at its ends the round corners would cut into the chosen segment.
+    const edge = Number.parseFloat(getComputedStyle(track).paddingLeft) || 0;
+    if (segment.left - edge < view.left) track.scrollLeft += segment.left - edge - view.left;
+    else if (segment.right + edge > view.right) track.scrollLeft += segment.right + edge - view.right;
   }, [value]);
   return (
     <div ref={box} className="grid min-w-0 grid-cols-1">
