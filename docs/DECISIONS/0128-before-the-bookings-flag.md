@@ -124,7 +124,7 @@ First load and page code, gzip, with `check-route-budgets.mjs`, by the builders 
 |---|---|---|---|---|
 | `/[locale]/app`, demo | 339,191 B | 338,882 B | 338,662 B | 339,228 B |
 | `/[locale]/app`, real accounts | 339,181 B | not measured alone | 338,649 B | 339,228 B |
-| `/[locale]/app`, production shape | 339,231 B, 3 B over | not measured alone | not measured | 339,228 B |
+| `/[locale]/app`, production shape | 339,231 B, 3 B over | not measured alone | 338.7 KB at `022b349d` | 339,228 B |
 | `/u/[username]` (page code) | 32,100 B | 32,095 B | 32,095 B at `264a58b6` | 32,100 B |
 | `/[locale]/p/[slug]` (page code) | 34,978 B | 34,976 B | 34,972 B | 33,900 B, **over it before the phase too** (Chili Massage) |
 
