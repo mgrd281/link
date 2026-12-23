@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, Icon, Skeleton, toast } from "@linkyo/ui";
-import { ArrowRight, Check, Copy, KeyRound, LogOut, Mail, RotateCw, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Button, Card, Icon, icons, keyIcon, riskIcon, Skeleton, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import { useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from "react";
@@ -103,7 +102,7 @@ function OwnerHelp() {
   return <p>{t.rich("lostOwner", { bdi })}</p>;
 }
 
-const Arrow = () => <Icon icon={ArrowRight} size="md" />;
+const Arrow = () => <Icon icon={icons.forward} size="md" />;
 
 interface CodeFormProps {
   factor: string;
@@ -156,13 +155,13 @@ function CodeCard({ mfa, owner, onSkip }: CardProps) {
   const t = useTranslations("admin.mfa.code");
   const id = useId();
   return (
-    <GateCard id={id} icon={KeyRound} title={t("title")} lead={t.rich("lead", { bdi })}>
+    <GateCard id={id} icon={keyIcon} title={t("title")} lead={t.rich("lead", { bdi })}>
       <CodeForm factor={mfa.factor ?? ""} registers={false} submit={t("submit")} describedBy={`${id}-lead`} focused />
-      <div className="grid grid-cols-1 gap-2 rounded-lg bg-canvas-muted p-4 text-small text-fg-secondary">
+      <Card tone="muted" size="sm" className="grid grid-cols-1 gap-2 text-small text-fg-secondary">
         <h2 className="text-small font-semibold text-fg">{t("lostTitle")}</h2>
         <p>{t("lostBody")}</p>
         {owner ? <OwnerHelp /> : null}
-      </div>
+      </Card>
       <WaysOut skip={t("skip")} onSkip={onSkip} />
     </GateCard>
   );
@@ -175,7 +174,7 @@ function ForeignCard(props: CardProps) {
   const [mail, setMail] = useState(false);
   if (mail) return <MailCard {...props} />;
   return (
-    <GateCard id={id} icon={ShieldAlert} title={t("foreign.title")} lead={t("foreign.lead")}>
+    <GateCard id={id} icon={riskIcon} title={t("foreign.title")} lead={t("foreign.lead")}>
       <CodeForm
         factor={mfa.factor ?? ""}
         registers
@@ -186,10 +185,10 @@ function ForeignCard(props: CardProps) {
           setMail(true);
         }}
       />
-      <div className="grid grid-cols-1 gap-2 rounded-lg bg-canvas-muted p-4 text-small text-fg-secondary">
+      <Card tone="muted" size="sm" className="grid grid-cols-1 gap-2 text-small text-fg-secondary">
         <p>{t("foreign.notMine")}</p>
         {owner ? <OwnerHelp /> : null}
-      </div>
+      </Card>
       <WaysOut skip={t("setup.later")} onSkip={onSkip} />
     </GateCard>
   );
@@ -199,12 +198,12 @@ function MailCard({ onSkip }: CardProps) {
   const t = useTranslations("admin.mfa");
   const id = useCardFocus();
   return (
-    <GateCard id={id} icon={Mail} title={t("mail.title")} lead={t.rich("mail.lead", { bdi })}>
+    <GateCard id={id} icon={icons.email} title={t("mail.title")} lead={t.rich("mail.lead", { bdi })}>
       <Button
         variant="primary"
         size="lg"
         block
-        icon={LogOut}
+        icon={icons.signOut}
         onClick={() => {
           accountStore.logOut();
         }}
@@ -220,11 +219,11 @@ function LostCard({ owner, onSkip }: CardProps) {
   const t = useTranslations("admin.mfa");
   const id = useCardFocus();
   return (
-    <GateCard id={id} icon={ShieldAlert} title={t("lost.title")} lead={t("lost.lead")}>
+    <GateCard id={id} icon={riskIcon} title={t("lost.title")} lead={t("lost.lead")}>
       {owner ? (
-        <div className="rounded-lg bg-canvas-muted p-4 text-small text-fg-secondary">
+        <Card tone="muted" size="sm" className="text-small text-fg-secondary">
           <OwnerHelp />
-        </div>
+        </Card>
       ) : null}
       <WaysOut skip={t("setup.later")} onSkip={onSkip} />
     </GateCard>
@@ -277,7 +276,7 @@ function SetupCard(props: CardProps) {
 
   if (mail) return <MailCard {...props} />;
   return (
-    <GateCard id={id} icon={ShieldCheck} title={t("title")} lead={key ? t("scan") : t("lead")}>
+    <GateCard id={id} icon={icons.security} title={t("title")} lead={key ? t("scan") : t("lead")}>
       <FormError message={error ? words(error) : null} />
       {key ? (
         <KeyStep
@@ -332,7 +331,7 @@ function KeyStep({ setup, describedBy, renewing, onRenew, onMail }: { setup: Key
         <p role="status" id={`${againId}-why`} className="text-body">
           {t.rich("expired", { bdi })}
         </p>
-        <Button id={againId} aria-describedby={`${againId}-why`} variant="primary" size="lg" block icon={RotateCw} loading={renewing} onClick={onRenew}>
+        <Button id={againId} aria-describedby={`${againId}-why`} variant="primary" size="lg" block icon={icons.refresh} loading={renewing} onClick={onRenew}>
           {t("again")}
         </Button>
       </div>
@@ -376,17 +375,17 @@ function KeyText({ secret }: { secret: string }) {
   return (
     <div className="grid grid-cols-1 gap-2">
       <p className="text-small text-fg-secondary">{t("key")}</p>
-      <div className="grid grid-cols-1 gap-3 rounded-lg bg-canvas-muted p-4">
+      <Card tone="muted" size="sm" className="grid grid-cols-1 gap-3">
         <code dir="ltr" className="select-all font-mono text-body wrap-anywhere text-fg">
           {groups}
         </code>
-        <Button size="md" icon={copied ? Check : Copy} className="justify-self-start" onClick={() => void copy()}>
+        <Button size="md" icon={copied ? icons.confirm : icons.copy} className="justify-self-start" onClick={() => void copy()}>
           {copied ? t("copied") : t("copy")}
         </Button>
         <span role="status" className="sr-only">
           {copied ? t("copied") : ""}
         </span>
-      </div>
+      </Card>
     </div>
   );
 }

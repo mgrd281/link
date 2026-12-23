@@ -1,7 +1,6 @@
 "use client";
 
-import { Avatar, Badge, cn, DataList, Icon, icons, KpiTile, Segmented } from "@linkyo/ui";
-import { CreditCard, Gift, Repeat, TrendingDown } from "lucide-react";
+import { Avatar, Badge, cn, DataList, Icon, icons, KpiTile, recurringIcon, Segmented } from "@linkyo/ui";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
@@ -87,7 +86,7 @@ export function SubscriptionsScreen() {
             />
           </dl>
           <p className="-mt-2 flex items-center gap-2 text-small text-fg-secondary">
-            <Icon icon={Gift} size="sm" className="shrink-0" />
+            <Icon icon={icons.invite} size="sm" className="shrink-0" />
             <span>{t.rich("proForLife", { count: count(proForLife, locale), bdi })}</span>
           </p>
 
@@ -118,14 +117,14 @@ export function SubscriptionsScreen() {
               <dl className="grid grid-cols-2 gap-2">
                 <div className="grid gap-1 rounded-md bg-canvas-muted p-3">
                   <dt className="flex items-center gap-1 text-caption text-fg-secondary">
-                    <Icon icon={Repeat} size="sm" />
+                    <Icon icon={recurringIcon} size="sm" />
                     {t.rich("conversion", { bdi })}
                   </dt>
                   <dd className="text-h3 tabular-nums">{percent(numbers.conversion, locale)}</dd>
                 </div>
                 <div className="grid gap-1 rounded-md bg-canvas-muted p-3">
                   <dt className="flex items-center gap-1 text-caption text-fg-secondary">
-                    <Icon icon={TrendingDown} size="sm" />
+                    <Icon icon={icons.decrease} size="sm" />
                     {t.rich("churn", { bdi })}
                   </dt>
                   <dd className="text-h3 tabular-nums">{percent(trends.churn.value, locale)}</dd>
@@ -156,7 +155,7 @@ export function SubscriptionsScreen() {
             />
             {paid.length === 0 ? (
               <p className="flex items-center gap-2 text-small text-fg-secondary">
-                <Icon icon={CreditCard} size="sm" />
+                <Icon icon={icons.billing} size="sm" />
                 {t("empty")}
               </p>
             ) : (

@@ -286,7 +286,7 @@ test.describe("Buchungen in the team console with real accounts @real", () => {
     await expect(sheet.getByRole("radio", { name: "Buchungsablauf", exact: true })).toBeEnabled();
     await button(sheet, T.reports.dialog.cancel).click();
 
-    await page.getByRole("radio", { name: T.reports.tabs.decided }).click();
+    await page.getByRole("tab", { name: T.reports.tabs.decided }).click();
     await button(card, T.reports.inForce.lift).click();
     await question(page).getByRole("textbox").fill("Der Creator hat es geklärt.");
     await button(question(page), T.reports.inForce.liftConfirm).click();

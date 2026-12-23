@@ -1,7 +1,7 @@
 "use client";
 
-import { Badge, Button, cn, Icon, icons, Tooltip } from "@linkyo/ui";
-import { EyeOff, FlaskConical, Laptop, Smartphone, Tablet, type LucideIcon } from "lucide-react";
+import { Badge, Button, Card, cn, Icon, icons, laptopIcon, mobileIcon, tabletIcon, testIcon, Tooltip } from "@linkyo/ui";
+import { type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -80,9 +80,9 @@ export function RiskBadges({ flags }: { flags: readonly RiskFlag[] }) {
 }
 
 const DEVICE_ICONS: Record<DeviceInfo["type"], LucideIcon> = {
-  mobile: Smartphone,
-  tablet: Tablet,
-  desktop: Laptop,
+  mobile: mobileIcon,
+  tablet: tabletIcon,
+  desktop: laptopIcon,
 };
 
 /** The device as its glyph alone, named for screen readers ("Handy · iOS · Safari"): for a phone's compact rows. */
@@ -166,15 +166,15 @@ export function BlockButton({ ip, onBlock, compact = false, className }: { ip: s
 export function FiguresWithheld() {
   const t = useTranslations("admin.customers");
   return (
-    <section data-figures-withheld aria-labelledby="figures-withheld-title" className="border-line-strong grid justify-items-start gap-3 rounded-xl border border-dashed p-6">
+    <Card as="section" tone="empty" size="lg" data-figures-withheld aria-labelledby="figures-withheld-title" className="grid justify-items-start gap-3">
       <span className="bg-canvas-muted text-fg-secondary grid size-control-md place-items-center rounded-md">
-        <Icon icon={EyeOff} size="md" />
+        <Icon icon={icons.hide} size="md" />
       </span>
       <h2 id="figures-withheld-title" className="text-h3 text-balance">
         {t("figuresWithheldTitle")}
       </h2>
       <p className="text-small text-fg-secondary max-w-prose text-pretty">{t("figuresWithheldBody")}</p>
-    </section>
+    </Card>
   );
 }
 
@@ -185,7 +185,7 @@ export function DemoNote({ children }: { children?: ReactNode }) {
   if (supabaseEnabled) return null;
   return (
     <p className="bg-canvas-muted text-small text-fg-secondary flex items-start gap-2 rounded-md px-3 py-2">
-      <Icon icon={FlaskConical} size="sm" className="mt-0.5 shrink-0" />
+      <Icon icon={testIcon} size="sm" className="mt-0.5 shrink-0" />
       <span>{children ?? t.rich("demoNote", { bdi })}</span>
     </p>
   );

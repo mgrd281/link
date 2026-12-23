@@ -1,7 +1,6 @@
 "use client";
 
-import { Icon, Switch, toast } from "@linkyo/ui";
-import { Sparkles } from "lucide-react";
+import { Icon, icons, Switch, toast } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useState } from "react";
 
@@ -63,7 +62,7 @@ export function AiSwitch() {
 
   return (
     <div data-ai-switch className="flex items-center gap-3 rounded-md border border-line bg-surface px-3 py-2">
-      <Icon icon={Sparkles} size="sm" className="shrink-0 text-fg-secondary" />
+      <Icon icon={icons.ai} size="sm" className="shrink-0 text-fg-secondary" />
       <span className="grid min-w-0">
         <label htmlFor={id} className="text-small font-semibold">
           {t("label")}

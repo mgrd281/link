@@ -1,5 +1,5 @@
 import { icons } from "@linkyo/ui";
-import { Ban, BadgeCheck, CalendarPlus, CircleCheck, CreditCard, Download, FilePen, FilePlus2, FileX2, Gift, KeyRound, Languages, LogOut, Mail, NotebookPen, Power, PowerOff, ReceiptText, Send, ShieldCheck, ShieldOff, Trash2, Undo2, UserCheck, UserMinus, UserPlus, UserX, type LucideIcon } from "lucide-react";
+import { Ban, BadgeCheck, CalendarPlus, CircleCheck, CreditCard, Download, FilePen, FilePlus2, FileX, Gift, KeyRound, Languages, LogOut, Mail, NotebookPen, Power, PowerOff, ReceiptText, Send, ShieldCheck, ShieldOff, Trash2, Undo2, UserCheck, UserMinus, UserPlus, UserX, type LucideIcon } from "lucide-react";
 
 import type { ActivityEvent } from "./types";
 
@@ -20,7 +20,7 @@ export const ACTIVITY_ICONS: Record<ActivityEvent["action"], LucideIcon> = {
   "page.ready": CircleCheck,
   "page.draft": FilePen,
   "page.export": Download,
-  "page.delete": FileX2,
+  "page.delete": FileX,
   "page.language": Languages,
   "invite.add": Mail,
   "invite.remove": Mail,
@@ -56,9 +56,9 @@ export const ACTIVITY_ICONS: Record<ActivityEvent["action"], LucideIcon> = {
   "withdrawal.accepted": Undo2,
   "withdrawal.rejected": Undo2,
   "withdrawal.handled": CircleCheck,
-  "cancellation.scheduled": FileX2,
-  "cancellation.ended": FileX2,
-  "cancellation.rejected": FileX2,
+  "cancellation.scheduled": FileX,
+  "cancellation.ended": FileX,
+  "cancellation.rejected": FileX,
   "cancellation.resumed": CircleCheck,
   "cancellation.handled": CircleCheck,
   "ai.enabled": Power,

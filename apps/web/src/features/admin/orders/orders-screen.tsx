@@ -1,7 +1,6 @@
 "use client";
 
-import { Badge, Icon, Segmented, Skeleton } from "@linkyo/ui";
-import { CircleAlert, Inbox, UserRound } from "lucide-react";
+import { Badge, Card, Icon, icons, Segmented, Skeleton, Tabs } from "@linkyo/ui";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
@@ -52,7 +51,7 @@ export function WithdrawalBadge() {
   const t = useTranslations("admin.orders");
   return (
     <Badge size="sm" tone="danger" data-withdrawal-pending>
-      <Icon icon={CircleAlert} size="sm" />
+      <Icon icon={icons.error} size="sm" />
       {t("withdrawalPending")}
     </Badge>
   );
@@ -97,10 +96,10 @@ function Queue({ scope, now }: { scope: OrderScope; now: Date }) {
   const orders = state.data;
   if (orders.length === 0) {
     return (
-      <p className="flex items-center gap-2 rounded-lg border border-line bg-surface p-4 text-small text-fg-secondary">
-        <Icon icon={Inbox} size="sm" />
+      <Card as="p" size="sm" className="flex items-center gap-2 text-small text-fg-secondary">
+        <Icon icon={icons.inbox} size="sm" />
         {t("empty")}
-      </p>
+      </Card>
     );
   }
   const assignee = (order: QueueOrder) =>
@@ -132,7 +131,7 @@ function Queue({ scope, now }: { scope: OrderScope; now: Date }) {
               <span className="flex flex-wrap items-center justify-between gap-2 text-small">
                 <DueCell order={order} now={now} />
                 <span className="inline-flex min-w-0 items-center gap-1 text-fg-secondary">
-                  <Icon icon={UserRound} size="sm" className="shrink-0" />
+                  <Icon icon={icons.account} size="sm" className="shrink-0" />
                   {assignee(order)}
                 </span>
               </span>
@@ -141,7 +140,7 @@ function Queue({ scope, now }: { scope: OrderScope; now: Date }) {
         ))}
       </ul>
       {/* From md: a table. */}
-      <div className="hidden overflow-x-auto rounded-lg border border-line bg-surface md:block" role="region" aria-label={t("title")} tabIndex={0}>
+      <Card size="none" className="hidden overflow-x-auto md:block" role="region" aria-label={t("title")} tabIndex={0}>
         <table data-orders-table className="w-full text-small">
           <thead className="text-caption text-fg-secondary">
             <tr>
@@ -190,7 +189,7 @@ function Queue({ scope, now }: { scope: OrderScope; now: Date }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </Card>
     </>
   );
 }
@@ -211,40 +210,46 @@ export function OrdersScreen() {
   const tab = params.get("tab") === "contracts" && contracts ? "contracts" : "orders";
   const [scope, setScope] = useState<OrderScope>(SCOPES.find((value) => value === params.get("scope")) ?? "open");
 
+  const orders = (
+    <div className="grid gap-4">
+      <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+        <Segmented
+          label={t("tabs.orders")}
+          size="sm"
+          value={scope}
+          onValueChange={setScope}
+          className="whitespace-nowrap"
+          options={SCOPES.map((value) => ({ value, label: t(`filters.${value}`) }))}
+        />
+      </div>
+      {/* A new filter is a new list (it starts from its skeleton). */}
+      <Queue key={scope} scope={scope} now={now} />
+    </div>
+  );
+
   return (
     <Screen title={t("title")} lead={t("lead")} wide>
       {/* Under the title (not beside it): on a phone the title keeps the full width. */}
       <div className="flex justify-start">
         <AiSwitch />
       </div>
+      {/* Who may not see contracts has one list, so no tabs. */}
       {contracts ? (
-        <Segmented
+        <Tabs
           label={t("title")}
           value={tab}
           onValueChange={(next) => router.replace(next === "contracts" ? `${pathname}?tab=contracts` : pathname)}
-          options={[
+          tabs={[
             { value: "orders", label: t("tabs.orders") },
             { value: "contracts", label: t("tabs.contracts") },
           ]}
-        />
-      ) : null}
-      {tab === "orders" ? (
-        <div className="grid gap-4">
-          <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-            <Segmented
-              label={t("tabs.orders")}
-              size="sm"
-              value={scope}
-              onValueChange={setScope}
-              className="whitespace-nowrap"
-              options={SCOPES.map((value) => ({ value, label: t(`filters.${value}`) }))}
-            />
-          </div>
-          {/* A new filter is a new list (it starts from its skeleton). */}
-          <Queue key={scope} scope={scope} now={now} />
-        </div>
+          scroll
+          className="gap-6"
+        >
+          {(shown) => (shown === "orders" ? orders : <ContractsPanel now={now} />)}
+        </Tabs>
       ) : (
-        <ContractsPanel now={now} />
+        orders
       )}
     </Screen>
   );

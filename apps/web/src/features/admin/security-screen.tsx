@@ -1,7 +1,21 @@
 "use client";
 
-import { Badge, Button, cn, ConfirmDialog, Icon, icons, KpiTile, Segmented, TextField, toast } from "@linkyo/ui";
-import { KeyRound, ShieldAlert, ShieldCheck, ShieldOff } from "lucide-react";
+import {
+  Badge,
+  Button,
+  Card,
+  cn,
+  ConfirmDialog,
+  Icon,
+  icons,
+  keyIcon,
+  KpiTile,
+  riskIcon,
+  Segmented,
+  TextField,
+  toast,
+  unprotectIcon,
+} from "@linkyo/ui";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useRef, useState } from "react";
@@ -256,36 +270,37 @@ export function SecurityScreen() {
             {pane === "blocked" ? (
               <div className="grid grid-cols-1 gap-4">
                 {can("security.manage") ? (
-                  <form
-                    aria-label={t("blockTitle")}
-                    className="grid gap-3 rounded-lg border border-line bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const address = ip.trim();
-                      if (!IP.test(address)) {
-                        setIpError(t.markup("ipInvalid", { bdi: isolate }));
-                        return;
-                      }
-                      setIpError(undefined);
-                      block(address, reason.trim() || t("manual"));
-                      setIp("");
-                      setReason("");
-                    }}
-                  >
-                    <TextField label={t.markup("ipLabel", { bdi: isolate })} value={ip} onChange={(event) => setIp(event.target.value)} error={ipError} ltr placeholder="203.0.113.7" />
-                    <TextField label={t("reasonLabel")} value={reason} onChange={(event) => setReason(event.target.value)} />
-                    <Button type="submit" variant="primary" icon={icons.block}>
-                      {t("block")}
-                    </Button>
-                  </form>
+                  <Card asChild size="sm" className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+                    <form
+                      aria-label={t("blockTitle")}
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const address = ip.trim();
+                        if (!IP.test(address)) {
+                          setIpError(t.markup("ipInvalid", { bdi: isolate }));
+                          return;
+                        }
+                        setIpError(undefined);
+                        block(address, reason.trim() || t("manual"));
+                        setIp("");
+                        setReason("");
+                      }}
+                    >
+                      <TextField label={t.markup("ipLabel", { bdi: isolate })} value={ip} onChange={(event) => setIp(event.target.value)} error={ipError} ltr placeholder="203.0.113.7" />
+                      <TextField label={t("reasonLabel")} value={reason} onChange={(event) => setReason(event.target.value)} />
+                      <Button type="submit" variant="primary" icon={icons.block}>
+                        {t("block")}
+                      </Button>
+                    </form>
+                  </Card>
                 ) : null}
                 {blockedIps.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-line-strong p-6 text-center text-small text-fg-secondary">{t("noBlocked")}</p>
+                  <Card as="p" tone="empty" size="none" className="p-6 text-center text-small text-fg-secondary">{t("noBlocked")}</Card>
                 ) : (
-                  <ul aria-label={t("blockedTitle")} className="grid divide-y divide-line rounded-lg border border-line bg-surface">
+                  <Card as="ul" size="none" aria-label={t("blockedTitle")} className="grid divide-y divide-line">
                     {blockedIps.map((entry) => (
                       <li key={entry.ip} className="flex items-center gap-3 px-4 py-3">
-                        <Icon icon={ShieldAlert} size="sm" className="shrink-0 text-danger-strong" />
+                        <Icon icon={riskIcon} size="sm" className="shrink-0 text-danger-strong" />
                         <span className="grid min-w-0 flex-1">
                           <span dir="ltr" className="truncate text-start font-mono text-small">
                             {entry.ip}
@@ -297,7 +312,7 @@ export function SecurityScreen() {
                         {can("security.manage") ? (
                           <Button
                             size="sm"
-                            icon={ShieldOff}
+                            icon={unprotectIcon}
                             onClick={() => {
                               void actions.unblockIp(entry.ip).then((done) => {
                                 if (done === STEP_UP_CANCELLED) return;
@@ -310,15 +325,15 @@ export function SecurityScreen() {
                         ) : null}
                       </li>
                     ))}
-                  </ul>
+                  </Card>
                 )}
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3">
                 {/* From xl one grid: the header and every row are subgrids of it, so the columns fit the values of the page. */}
-                <div className={cn("overflow-hidden rounded-lg border border-line bg-surface xl:grid xl:gap-x-3", COLUMNS)}>
+                <Card size="none" className={cn("overflow-hidden xl:grid xl:gap-x-3", COLUMNS)}>
                   {/* The column names on wide screens; on a phone every value says what it is by its place and glyph. */}
-                  <div aria-hidden className="hidden border-b border-line bg-canvas-muted py-2 text-caption font-medium text-fg-secondary xl:col-span-full xl:grid xl:grid-cols-subgrid xl:gap-x-3">
+                  <div aria-hidden className="hidden border-b border-line bg-canvas-muted py-2 text-caption text-fg-secondary xl:col-span-full xl:grid xl:grid-cols-subgrid xl:gap-x-3">
                     <span className="ps-4">{t("columns.customer")}</span>
                     <span>{t("columns.result")}</span>
                     <span>{t("columns.when")}</span>
@@ -337,7 +352,7 @@ export function SecurityScreen() {
                       ))}
                     </ul>
                   )}
-                </div>
+                </Card>
                 <nav aria-label={t("pagination")} className="flex items-center justify-between gap-3">
                   <Button icon={icons.previous} disabled={current === 0} onClick={() => setPage(current - 1)}>
                     {tc("previous")}
@@ -384,7 +399,7 @@ function PrivacyNote() {
   const t = useTranslations("admin.security");
   const [open, setOpen] = useState(false);
   return (
-    <section aria-labelledby="privacy-title" className="grid min-w-0 grid-cols-1 gap-3 rounded-lg border border-line bg-surface px-4 py-2 lg:gap-4 lg:p-6">
+    <Card as="section" size="none" aria-labelledby="privacy-title" className="grid min-w-0 grid-cols-1 gap-3 px-4 py-2 lg:gap-4 lg:p-6">
       <h2 id="privacy-title" className="text-title">
         <button
           type="button"
@@ -401,11 +416,11 @@ function PrivacyNote() {
       <ul id="security-privacy" className={cn("gap-3 pb-2 text-small lg:grid lg:pb-0", open ? "grid" : "hidden")}>
         {(["what", "why", "how", "visitors", "rights"] as const).map((key) => (
           <li key={key} className="flex items-start gap-3">
-            <Icon icon={key === "visitors" ? ShieldCheck : key === "rights" ? KeyRound : ShieldAlert} size="sm" className="mt-0.5 shrink-0 text-fg-tertiary" />
+            <Icon icon={key === "visitors" ? icons.security : key === "rights" ? keyIcon : riskIcon} size="sm" className="mt-0.5 shrink-0 text-fg-tertiary" />
             <span>{t.rich(`privacy.${key}`, { bdi })}</span>
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }

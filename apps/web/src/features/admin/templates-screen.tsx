@@ -1,7 +1,6 @@
 "use client";
 
-import { Icon, Segmented } from "@linkyo/ui";
-import { ExternalLink } from "lucide-react";
+import { Icon, icons, Segmented } from "@linkyo/ui";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useState, type CSSProperties } from "react";
@@ -99,7 +98,7 @@ export function TemplatesScreen({
                   <span className="grid gap-1">
                     <span className="text-body group-hover:text-link flex items-center gap-1 font-semibold">
                       {design.label}
-                      <Icon icon={ExternalLink} size="sm" className="text-fg-tertiary shrink-0" />
+                      <Icon icon={icons.external} size="sm" className="text-fg-tertiary shrink-0" />
                     </span>
                     <span className="text-small text-fg-secondary line-clamp-2">{design.description}</span>
                     <span className="sr-only">{t("newTab")}</span>

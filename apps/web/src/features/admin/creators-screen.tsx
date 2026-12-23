@@ -1,8 +1,7 @@
 "use client";
 
 import { hasImage, profileSchema, RESERVED_USERNAMES } from "@linkyo/blocks";
-import { Avatar, Badge, Button, Icon, icons, Segmented, Select, Sheet, Skeleton, TextField } from "@linkyo/ui";
-import { BadgeCheck, ChevronRight, Mail, Plus, Search } from "lucide-react";
+import { Avatar, Badge, Button, EmptyState, Icon, icons, Segmented, Select, Sheet, Skeleton, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type SubmitEvent } from "react";
 import { z } from "zod";
@@ -54,14 +53,14 @@ function Row({ row, now }: { row: CreatorRow; now: number | null }) {
         <span className="grid min-w-0 flex-1 gap-1">
           <span className="flex min-w-0 items-center gap-1">
             <span className="truncate text-body font-semibold">{name}</span>
-            {row.verified ? <Icon icon={BadgeCheck} size="sm" label={t("verified")} className="shrink-0 text-link" /> : null}
+            {row.verified ? <Icon icon={icons.verified} size="sm" label={t("verified")} className="shrink-0 text-link" /> : null}
           </span>
           <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small text-fg-secondary">
             <span dir="ltr" className="truncate">
               {pageAddress(row.username)}
             </span>
             <span className="inline-flex items-center gap-1">
-              <Icon icon={Mail} size="sm" />
+              <Icon icon={icons.email} size="sm" />
               {t("invites", { count: row.invites })}
             </span>
             {row.updatedAt && now !== null ? <span>{timeAgo(row.updatedAt, now, locale)}</span> : null}
@@ -75,7 +74,7 @@ function Row({ row, now }: { row: CreatorRow; now: number | null }) {
             </Badge>
           ) : null}
         </span>
-        <Icon icon={ChevronRight} size="md" className="shrink-0 text-fg-tertiary" />
+        <Icon icon={icons.next} size="md" className="shrink-0 text-fg-tertiary" />
       </Link>
     </li>
   );
@@ -112,7 +111,7 @@ export function CreatorsScreen() {
       wide
       actions={
         can("pages.create") ? (
-          <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>
+          <Button variant="primary" icon={icons.add} onClick={() => setCreating(true)}>
             {t("new")}
           </Button>
         ) : null
@@ -120,7 +119,7 @@ export function CreatorsScreen() {
     >
       {/* A finger gets 44 px: the field is 48 px tall on touch screens ("auto"), the segments 44 (touchSegmented). */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto] md:items-end">
-        <TextField id="creators-search" label={t("search")} icon={Search} value={query} onChange={(event) => setQuery(event.target.value)} type="search" autoComplete="off" size="auto" />
+        <TextField id="creators-search" label={t("search")} icon={icons.search} value={query} onChange={(event) => setQuery(event.target.value)} type="search" autoComplete="off" size="auto" />
         <Segmented
           label={t("filter")}
           value={filter}
@@ -144,20 +143,20 @@ export function CreatorsScreen() {
           <Skeleton className="h-control-xl rounded-lg" />
         </div>
       ) : visible.length === 0 ? (
-        <div className="grid justify-items-center gap-4 rounded-xl border border-dashed border-line-strong p-8 text-center">
-          <span className="grid size-control-xl place-items-center rounded-full bg-selected text-selected-fg">
-            <Icon icon={icons.creators} size="lg" />
-          </span>
-          <div className="grid grid-cols-1 gap-1">
-            <p className="text-body-lg font-semibold">{rows.length === 0 ? t("emptyTitle") : t("noMatch")}</p>
-            {rows.length === 0 ? <p className="max-w-prose text-small text-fg-secondary">{t("emptyBody")}</p> : null}
-          </div>
-          {rows.length === 0 && can("pages.create") ? (
-            <Button variant="primary" size="lg" icon={Plus} onClick={() => setCreating(true)}>
-              {t("new")}
-            </Button>
-          ) : null}
-        </div>
+        <EmptyState
+          framed
+          size="lg"
+          icon={icons.creators}
+          title={rows.length === 0 ? t("emptyTitle") : t("noMatch")}
+          description={rows.length === 0 ? t("emptyBody") : undefined}
+          action={
+            rows.length === 0 && can("pages.create") ? (
+              <Button variant="primary" size="lg" icon={icons.add} onClick={() => setCreating(true)}>
+                {t("new")}
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <ul className="grid grid-cols-1 gap-2" aria-label={t("listLabel")}>
           {visible.map((row) => (
@@ -287,7 +286,7 @@ function NewPageSheet({ open, onOpenChange, taken, defaultLocale }: { open: bool
           label={t("email")}
           type="email"
           ltr
-          icon={Mail}
+          icon={icons.email}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           autoComplete="off"

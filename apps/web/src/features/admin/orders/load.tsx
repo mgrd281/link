@@ -1,7 +1,6 @@
 "use client";
 
-import { Button, Icon } from "@linkyo/ui";
-import { CircleAlert, RotateCw } from "lucide-react";
+import { Button, Card, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -54,15 +53,15 @@ export function useLoad<T>(read: () => Promise<T>, key: string): { state: Loaded
 export function LoadFailed({ onRetry }: { onRetry: () => void }) {
   const t = useTranslations("app.crash");
   return (
-    <div role="alert" data-load-failed className="grid justify-items-start gap-3 rounded-lg border border-line bg-surface p-4">
+    <Card size="sm" role="alert" data-load-failed className="grid justify-items-start gap-3">
       <p className="flex items-center gap-2 text-small font-medium">
-        <Icon icon={CircleAlert} size="sm" className="shrink-0 text-danger-strong" />
+        <Icon icon={icons.error} size="sm" className="shrink-0 text-danger-strong" />
         {t("title")}
       </p>
       <Button variant="secondary" size="sm" onClick={onRetry}>
-        <Icon icon={RotateCw} size="sm" />
+        <Icon icon={icons.refresh} size="sm" />
         {t("retry")}
       </Button>
-    </div>
+    </Card>
   );
 }

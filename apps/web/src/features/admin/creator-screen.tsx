@@ -2,8 +2,25 @@
 
 import { profileSchema, RESERVED_USERNAMES, type Page } from "@linkyo/blocks";
 import { resolveCreatorTheme, type CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { Badge, Button, cn, ConfirmDialog, Icon, IconButton, Segmented, Select, Skeleton, TextField, toast } from "@linkyo/ui";
-import { ArrowLeft, BadgeCheck, Copy, Download, Languages, Mail, Pencil, Plus, ShieldAlert, Trash2, X } from "lucide-react";
+import {
+  Badge,
+  Button,
+  cn,
+  ConfirmDialog,
+  Icon,
+  IconButton,
+  icons,
+  languageIcon,
+  riskIcon,
+  Segmented,
+  Select,
+  Skeleton,
+  TabPanel,
+  TabsRoot,
+  TabStrip,
+  TextField,
+  toast,
+} from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useMemo, useState, type ReactNode, type SubmitEvent } from "react";
 import { z } from "zod";
@@ -83,7 +100,7 @@ function BackLink() {
   const t = useTranslations("admin.creator");
   return (
     <Link href="/admin/creators" className="inline-flex min-h-touch-target items-center gap-2 justify-self-start rounded-sm text-small font-semibold text-link focus-visible:focus-ring hover:text-fg transition-colors duration-micro">
-      <Icon icon={ArrowLeft} size="sm" />
+      <Icon icon={icons.back} size="sm" />
       {t("back")}
     </Link>
   );
@@ -100,7 +117,7 @@ function LinkRow({ label, href, note }: { label: string; href: string; note?: st
           {href}
         </span>
         <IconButton
-          icon={Copy}
+          icon={icons.copy}
           size="sm"
           label={t("copy", { label })}
           onClick={() => void copyText(href).then((ok) => toast({ title: ok ? t("copied") : t("copyFailed"), tone: ok ? "success" : "danger" }))}
@@ -155,7 +172,7 @@ function PublishedView({ page }: { page: PublishedPage }) {
       wide
       actions={
         can("pages.edit") ? (
-          <Button variant="primary" icon={Pencil} onClick={copy}>
+          <Button variant="primary" icon={icons.edit} onClick={copy}>
             {t("editCopy")}
           </Button>
         ) : null
@@ -169,12 +186,12 @@ function PublishedView({ page }: { page: PublishedPage }) {
               <StatusBadge status="published" />
               {page.verified ? (
                 <Badge size="sm" tone="primary">
-                  <Icon icon={BadgeCheck} size="sm" />
+                  <Icon icon={icons.verified} size="sm" />
                   {t("verified")}
                 </Badge>
               ) : null}
               <Badge size="sm">
-                <Icon icon={Mail} size="sm" />
+                <Icon icon={icons.email} size="sm" />
                 {t("invitesCount", { count: page.invites })}
               </Badge>
               {page.examples ? <Badge size="sm" tone="warning">{t("examples")}</Badge> : null}
@@ -243,52 +260,57 @@ function DraftEditor({ draft, server }: { draft: PreparedDraft; server: Publishe
 
   return (
     <EditorProvider key={`${slug}:${locale}`} account={account} site={site} write={write} previewHref={`/admin/preview/${slug}?lang=${locale}`}>
-      <div className="layer-sticky sticky top-16 border-b border-line bg-canvas lg:top-0">
-        {/* Phones: who and what on the first row, the tabs on a row of their own, so nothing covers the status (A-11). */}
-        <div data-editor-header className="mx-auto grid max-w-content grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 py-3 md:flex md:flex-wrap md:gap-x-4 md:px-8">
-          <Link
-            href="/admin/creators"
-            aria-label={t("back")}
-            className="grid size-touch-target shrink-0 place-items-center rounded-md text-fg hover:bg-hover focus-visible:focus-ring"
-          >
-            <Icon icon={ArrowLeft} size="md" />
-          </Link>
-          <div className="grid min-w-0 gap-0.5 md:flex-1">
-            <p className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-body-lg font-semibold">
-                <bdi>{name}</bdi>
-              </span>
-              {draft.verified ? <Icon icon={BadgeCheck} size="sm" label={t("verified")} className="shrink-0 text-link" /> : null}
-            </p>
-            <p data-editor-status className="flex min-w-0 flex-wrap items-center gap-2 text-caption text-fg-secondary">
-              <StatusBadge status={draft.status} />
-              {server ? (
-                <Badge size="sm" tone="outline">
-                  {t("liveVersion")}
-                </Badge>
+      {/* No box of its own: the bar stays stuck to the page, and its strip and the panels below are one set of tabs. */}
+      <TabsRoot value={tab} onValueChange={setTab} className="contents">
+        <div className="layer-sticky sticky top-16 border-b border-line bg-canvas lg:top-0">
+          {/* Phones: who and what on the first row, the tabs on a row of their own, so nothing covers the status (A-11). */}
+          <div data-editor-header className="mx-auto grid max-w-content grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 py-3 md:flex md:flex-wrap md:gap-x-4 md:px-8">
+            <Link
+              href="/admin/creators"
+              aria-label={t("back")}
+              className="grid size-touch-target shrink-0 place-items-center rounded-md text-fg hover:bg-hover focus-visible:focus-ring"
+            >
+              <Icon icon={icons.back} size="md" />
+            </Link>
+            <div className="grid min-w-0 gap-0.5 md:flex-1">
+              <p className="flex min-w-0 items-center gap-2">
+                <span className="truncate text-body-lg font-semibold">
+                  <bdi>{name}</bdi>
+                </span>
+                {draft.verified ? <Icon icon={icons.verified} size="sm" label={t("verified")} className="shrink-0 text-link" /> : null}
+              </p>
+              <p data-editor-status className="flex min-w-0 flex-wrap items-center gap-2 text-caption text-fg-secondary">
+                <StatusBadge status={draft.status} />
+                {server ? (
+                  <Badge size="sm" tone="outline">
+                    {t("liveVersion")}
+                  </Badge>
+                ) : null}
+                <span dir="ltr" className="min-w-0 truncate">
+                  {pageAddress(draft.username)}
+                </span>
+              </p>
+            </div>
+            <div className="col-span-full flex min-w-0 flex-wrap items-center gap-2 md:col-auto">
+              <TabStrip label={t("tabsLabel")} onValueChange={setTab} tabs={tabs} scroll className="max-md:flex-1 max-md:[&>*]:flex-1" />
+              {locales.length > 1 ? (
+                <Segmented size="sm" label={t("language")} value={locale} onValueChange={setChosen} options={locales.map((value) => ({ value, label: tLocales(value) }))} className={touchSegmented} />
               ) : null}
-              <span dir="ltr" className="min-w-0 truncate">
-                {pageAddress(draft.username)}
-              </span>
-            </p>
-          </div>
-          <div className="col-span-full flex min-w-0 flex-wrap items-center gap-2 md:col-auto">
-            <Segmented label={t("tabsLabel")} value={tab} onValueChange={setTab} options={tabs} className={cn("max-md:flex-1 max-md:[&>*]:flex-1", touchSegmented)} />
-            {locales.length > 1 ? (
-              <Segmented size="sm" label={t("language")} value={locale} onValueChange={setChosen} options={locales.map((value) => ({ value, label: tLocales(value) }))} className={touchSegmented} />
-            ) : null}
+            </div>
           </div>
         </div>
-      </div>
 
-      {tab === "page" && editable ? <EditorScreen title={t("pageTitle")} lead={t("pageLead", { name })} /> : null}
-      {tab === "page" && !editable ? (
-        <Screen title={t("tabs.preview")} lead={t("readOnly")}>
-          <PhonePreview className="aspect-short" />
-        </Screen>
-      ) : null}
-      {tab === "design" && editable ? <DesignScreen /> : null}
-      {tab === "settings" ? <SettingsTab draft={draft} locale={locale} server={server} onLanguage={setChosen} /> : null}
+        <TabPanel key={tab} value={tab}>
+          {tab === "page" && editable ? <EditorScreen title={t("pageTitle")} lead={t("pageLead", { name })} /> : null}
+          {tab === "page" && !editable ? (
+            <Screen title={t("tabs.preview")} lead={t("readOnly")}>
+              <PhonePreview className="aspect-short" />
+            </Screen>
+          ) : null}
+          {tab === "design" && editable ? <DesignScreen /> : null}
+          {tab === "settings" ? <SettingsTab draft={draft} locale={locale} server={server} onLanguage={setChosen} /> : null}
+        </TabPanel>
+      </TabsRoot>
       {editable ? (
         <>
           <AddSheet />
@@ -302,7 +324,7 @@ function DraftEditor({ draft, server }: { draft: PreparedDraft; server: Publishe
 function Locked({ children }: { children: ReactNode }) {
   return (
     <p className="flex items-start gap-2 rounded-md bg-canvas-muted px-3 py-2 text-small text-fg-secondary">
-      <Icon icon={ShieldAlert} size="sm" className="mt-0.5 shrink-0" />
+      <Icon icon={riskIcon} size="sm" className="mt-0.5 shrink-0" />
       <span>{children}</span>
     </p>
   );
@@ -382,7 +404,7 @@ function PublishPanel({ draft }: { draft: PreparedDraft }) {
         <ol className="grid grid-cols-1 gap-3">
           <li className="grid grid-cols-1 gap-2">
             <p className="text-small font-medium">{t.rich("step1", { bdi })}</p>
-            <Button icon={Download} disabled={draft.status !== "ready"} onClick={() => void download()} className="justify-self-start">
+            <Button icon={icons.download} disabled={draft.status !== "ready"} onClick={() => void download()} className="justify-self-start">
               {t("download")}
             </Button>
             {draft.status === "ready" ? null : <p className="text-caption text-fg-tertiary">{t("readyFirst")}</p>}
@@ -394,7 +416,7 @@ function PublishPanel({ draft }: { draft: PreparedDraft }) {
                 {command}
               </code>
               <IconButton
-                icon={Copy}
+                icon={icons.copy}
                 size="sm"
                 label={t("copyCommand")}
                 onClick={() => void copyText(command).then((ok) => toast({ title: ok ? t("copied") : t("copyFailed"), tone: ok ? "success" : "danger" }))}
@@ -437,13 +459,13 @@ function InvitesPanel({ draft }: { draft: PreparedDraft }) {
         <ul className="grid grid-cols-1 gap-2">
           {draft.invites.map((invite) => (
             <li key={invite} className="flex min-w-0 items-center gap-2 rounded-md border border-line ps-3 pe-1">
-              <Icon icon={Mail} size="sm" className="shrink-0 text-fg-tertiary" />
+              <Icon icon={icons.email} size="sm" className="shrink-0 text-fg-tertiary" />
               <span dir="ltr" className="min-w-0 flex-1 truncate py-2 text-start text-small">
                 {invite}
               </span>
               {allowed ? (
                 <IconButton
-                  icon={X}
+                  icon={icons.close}
                   size="sm"
                   label={t("remove", { email: invite })}
                   onClick={() => adminStore.updateDraft(me.email, draft.slug, (current) => ({ ...current, invites: current.invites.filter((item) => item !== invite) }), "invite.remove")}
@@ -463,7 +485,7 @@ function InvitesPanel({ draft }: { draft: PreparedDraft }) {
             label={t("add")}
             type="email"
             ltr
-            icon={Mail}
+            icon={icons.email}
             value={email}
             onChange={(event) => {
               setEmail(event.target.value);
@@ -473,7 +495,7 @@ function InvitesPanel({ draft }: { draft: PreparedDraft }) {
             inputMode="email"
             error={error ? t(`errors.${error}`) : undefined}
           />
-          <Button type="submit" icon={Plus} className="justify-self-start">
+          <Button type="submit" icon={icons.add} className="justify-self-start">
             {t("addButton")}
           </Button>
         </form>
@@ -595,16 +617,16 @@ function LanguagesPanel({ draft, locale, onLanguage }: { draft: PreparedDraft; l
       <ul className="flex flex-wrap gap-2">
         {present.map((code) => (
           <li key={code} className="inline-flex items-center gap-1 rounded-full border border-line bg-surface ps-3 pe-1 text-small">
-            <Icon icon={Languages} size="sm" className="text-fg-tertiary" />
+            <Icon icon={languageIcon} size="sm" className="text-fg-tertiary" />
             <span className="px-1 py-1">{tLocales(code)}</span>
-            {allowed && present.length > 1 ? <IconButton icon={X} size="sm" label={t("remove", { language: tLocales(code) })} onClick={() => remove(code)} /> : null}
+            {allowed && present.length > 1 ? <IconButton icon={icons.close} size="sm" label={t("remove", { language: tLocales(code) })} onClick={() => remove(code)} /> : null}
           </li>
         ))}
       </ul>
       {allowed && target ? (
         <div className="flex flex-wrap items-end gap-2">
           <Select size="auto" label={t("add")} value={target} onValueChange={setNext} options={missing.map((value) => ({ value, label: tLocales(value) }))} className="min-w-0 flex-1" />
-          <Button icon={Plus} onClick={add}>
+          <Button icon={icons.add} onClick={add}>
             {t("addButton")}
           </Button>
         </div>
@@ -623,7 +645,7 @@ function DeletePanel({ draft, live }: { draft: PreparedDraft; live: boolean }) {
   return (
     <Panel title={t("title")} id="delete-title">
       <p className="text-small text-fg-secondary">{live ? t("bodyLive") : t("body")}</p>
-      <Button variant="destructive" icon={Trash2} onClick={() => setOpen(true)} className="justify-self-start">
+      <Button variant="destructive" icon={icons.delete} onClick={() => setOpen(true)} className="justify-self-start">
         {live ? t("buttonLive") : t("button")}
       </Button>
       <ConfirmDialog

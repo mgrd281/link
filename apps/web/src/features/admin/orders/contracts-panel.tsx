@@ -1,7 +1,19 @@
 "use client";
 
-import { Badge, Button, ConfirmDialog, Icon, Skeleton, TextField, toast } from "@linkyo/ui";
-import { AlarmClock, CircleAlert, CircleCheck, FileX2, Inbox, ShieldAlert, UserRound } from "lucide-react";
+import {
+  Badge,
+  Button,
+  cancelContractIcon,
+  Card,
+  ConfirmDialog,
+  deadlineIcon,
+  Icon,
+  icons,
+  riskIcon,
+  Skeleton,
+  TextField,
+  toast,
+} from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -25,7 +37,7 @@ export function SlaBadge({ due, now }: { due: string; now: Date }) {
   const chip = slaChip(new Date(due), now, (key, values) => t(key, values));
   return (
     <Badge size="sm" tone={chip.tone} data-sla={chip.state}>
-      {chip.state === "ok" ? null : <Icon icon={chip.state === "overdue" ? CircleAlert : AlarmClock} size="sm" />}
+      {chip.state === "ok" ? null : <Icon icon={chip.state === "overdue" ? icons.error : deadlineIcon} size="sm" />}
       {chip.text}
     </Badge>
   );
@@ -130,10 +142,10 @@ function Item({ item, now, onChanged }: { item: ContractRequest; now: Date; onCh
   const ended = item.kind === "withdrawal" && !item.handledAt && item.decision === null && item.matched && contractEnded(item);
 
   return (
-    <li data-contract={item.kind} data-contract-id={item.id} className="grid gap-3 rounded-lg border border-line bg-surface p-4">
+    <Card as="li" size="sm" data-contract={item.kind} data-contract-id={item.id} className="grid gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <Badge size="sm" tone={item.kind === "withdrawal" ? "warning" : "primary"}>
-          <Icon icon={FileX2} size="sm" />
+          <Icon icon={cancelContractIcon} size="sm" />
           {t(`contracts.${item.kind}`)}
         </Badge>
         <Badge size="sm" tone={item.matched ? "success" : "outline"}>
@@ -141,13 +153,13 @@ function Item({ item, now, onChanged }: { item: ContractRequest; now: Date; onCh
         </Badge>
         {item.handledAt ? (
           <Badge size="sm" tone="neutral">
-            <Icon icon={CircleCheck} size="sm" />
+            <Icon icon={icons.success} size="sm" />
             {t("contracts.handled")}
           </Badge>
         ) : null}
         {open ? (
           <Badge size="sm" tone="danger" data-refund-open>
-            <Icon icon={CircleAlert} size="sm" />
+            <Icon icon={icons.error} size="sm" />
             {t("contracts.refundOpen")}
           </Badge>
         ) : null}
@@ -156,7 +168,7 @@ function Item({ item, now, onChanged }: { item: ContractRequest; now: Date; onCh
       <p className="text-small text-fg-secondary">{t("contracts.received", { date: shortDate(received, locale), time: clockTime(received, locale) })}</p>
       {item.suspect ? (
         <p className="flex items-start gap-2 rounded-md bg-warning-subtle px-3 py-2 text-small text-warning-strong">
-          <Icon icon={ShieldAlert} size="sm" className="mt-0.5 shrink-0" />
+          <Icon icon={riskIcon} size="sm" className="mt-0.5 shrink-0" />
           {t("contracts.suspect")}
         </p>
       ) : null}
@@ -181,7 +193,7 @@ function Item({ item, now, onChanged }: { item: ContractRequest; now: Date; onCh
         </dd>
         <dt className="text-fg-secondary">{t("cols.customer")}</dt>
         <dd className="flex min-w-0 items-center gap-1">
-          <Icon icon={UserRound} size="sm" className="shrink-0 text-fg-secondary" />
+          <Icon icon={icons.account} size="sm" className="shrink-0 text-fg-secondary" />
           <bdi className="truncate">{item.name}</bdi>
           <span dir="ltr" className="truncate text-fg-secondary">
             {item.kind === "withdrawal" ? item.email : item.accountEmail}
@@ -230,7 +242,7 @@ function Item({ item, now, onChanged }: { item: ContractRequest; now: Date; onCh
           }}
         />
       ) : null}
-    </li>
+    </Card>
   );
 }
 
@@ -256,10 +268,10 @@ export function ContractsPanel({ now }: { now: Date }) {
   const items = state.data;
   if (items.length === 0) {
     return (
-      <p className="flex items-center gap-2 rounded-lg border border-line bg-surface p-4 text-small text-fg-secondary">
-        <Icon icon={Inbox} size="sm" />
+      <Card as="p" size="sm" className="flex items-center gap-2 text-small text-fg-secondary">
+        <Icon icon={icons.inbox} size="sm" />
         {t("empty")}
-      </p>
+      </Card>
     );
   }
   return (

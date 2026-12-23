@@ -120,7 +120,7 @@ test.describe("team area", () => {
     await expect(sheet).toBeHidden();
     await expect(page.getByText("1 block")).toBeVisible();
 
-    await page.getByRole("radio", { name: "Invite & approval" }).click();
+    await page.getByRole("tab", { name: "Invite & approval" }).click();
     await expect(page.getByText("lina@example.com")).toBeVisible();
     await page.getByLabel("Verified (blue check)").click();
     await page.locator("#invite-email").fill("lina.management@example.com");
@@ -168,7 +168,7 @@ test.describe("team area", () => {
     await nav(page).getByRole("link", { name: "Creators" }).click();
     // The page just made (other pages may start with "Mo" too, like Mo Salah's concept page).
     await page.locator(`a[href$="/admin/creators/${username}"]`).click();
-    await page.getByRole("radio", { name: "Invite & approval" }).click();
+    await page.getByRole("tab", { name: "Invite & approval" }).click();
     await expect(page.getByText("Admins and owners can approve and publish.")).toBeVisible();
     await expect(page.getByLabel("Verified (blue check)")).toBeDisabled();
   });
@@ -179,9 +179,9 @@ test.describe("team area", () => {
     await page.getByRole("link", { name: /Nizar/ }).click();
     await expect(page.getByText("Published: the creator can take it over with their email.")).toBeVisible();
     await page.getByRole("button", { name: "Edit" }).click();
-    await expect(page.getByRole("radio", { name: "Page" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Page" })).toBeVisible();
     await expect(page.getByText("Live version exists")).toBeVisible();
-    await page.getByRole("radio", { name: "Invite & approval" }).click();
+    await page.getByRole("tab", { name: "Invite & approval" }).click();
     await expect(page.getByText("1 invite already published stays valid.")).toBeVisible();
   });
 
@@ -191,7 +191,7 @@ test.describe("team area", () => {
     const username = `axe-${unique()}`;
     await createPage(page, "Axe Test", username, "axe@example.com");
     expect(await axe(page)).toEqual([]);
-    await page.getByRole("radio", { name: "Invite & approval" }).click();
+    await page.getByRole("tab", { name: "Invite & approval" }).click();
     expect(await axe(page)).toEqual([]);
     for (const path of [
       "/en/admin/creators",
@@ -246,7 +246,7 @@ test.describe("customer console", () => {
     await page.getByRole("alertdialog").getByRole("button", { name: "Suspend account" }).click();
     await expect(page.getByText("Suspended", { exact: true }).first()).toBeVisible();
 
-    await page.getByRole("radio", { name: "Notes" }).click();
+    await page.getByRole("tab", { name: "Notes" }).click();
     await page.getByLabel("Add a note").fill("Called about the custom domain.");
     await page.getByRole("button", { name: "Save note" }).click();
     await expect(page.getByText("Called about the custom domain.")).toBeVisible();
@@ -346,7 +346,7 @@ test.describe("customer console", () => {
     await viewAs(page, "Viewer");
     await go(page, "Customers");
     await page.locator("main a[href*='/admin/customers/cus_']").locator("visible=true").first().click();
-    await expect(page.getByRole("radio", { name: "Subscription" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Subscription" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Change plan" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Actions" })).toHaveCount(0);
   });
@@ -509,7 +509,7 @@ test.describe("referrals", () => {
         await page.goto(`/${locale}/admin/referrals`);
         await expect(page.getByRole("article").filter({ hasText: `@${username}` })).toBeVisible();
         expect(await axe(page), `${locale} ${colorScheme}: requests`).toEqual([]);
-        await page.getByRole("radio", { name: locale === "ar" ? /^للتحقق/ : /^To check/ }).click();
+        await page.getByRole("tab", { name: locale === "ar" ? /^للتحقق/ : /^To check/ }).click();
         await expect(page.getByText(locale === "ar" ? "لا شيء للتحقق منه." : "Nothing to check.")).toBeVisible();
         expect(await axe(page), `${locale} ${colorScheme}: to check`).toEqual([]);
       }
@@ -544,7 +544,7 @@ test.describe("referrals", () => {
     const request = page.getByRole("article").filter({ hasText: `@${username}` });
     await expect(request.getByRole("button", { name: "Approve (blue check)" })).toBeVisible();
     await request.getByRole("link", { name: `@${username}` }).click();
-    await page.getByRole("radio", { name: "Invites" }).click();
+    await page.getByRole("tab", { name: "Invites" }).click();
     await expect(page.getByRole("button", { name: "Remove", exact: true })).toHaveCount(3);
     await expect(page.getByRole("button", { name: "Remove reward …" })).toHaveCount(1);
 
@@ -553,7 +553,7 @@ test.describe("referrals", () => {
     await expect(request.getByText("Admins and owners can verify.")).toBeVisible();
     await expect(request.getByRole("button")).toHaveCount(0);
     await request.getByRole("link", { name: `@${username}` }).click();
-    await page.getByRole("radio", { name: "Invites" }).click();
+    await page.getByRole("tab", { name: "Invites" }).click();
     await expect(page.locator("[data-invite-state='qualified']")).toHaveCount(3);
     await expect(page.getByRole("button", { name: "Remove", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /reward/ })).toHaveCount(0);

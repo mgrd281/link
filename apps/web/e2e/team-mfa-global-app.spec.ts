@@ -177,7 +177,7 @@ test.describe("the team's second step as a must @real @global", () => {
     const pro = await stripePro(paying);
     const admin = await createTeamMember("must-refunds", "admin");
     await signInTeam(page, admin, `/de/admin/customers/${paying.id}`, STALE);
-    await page.getByRole("radio", { name: "Abo" }).click();
+    await page.getByRole("tab", { name: "Abo" }).click();
     const invoice = page.getByRole("list", { name: "Rechnungen" }).getByRole("listitem").filter({ hasText: pro.invoice });
     await button(invoice, "Erstatten").click();
     await button(page.getByRole("alertdialog"), "Erstatten").click();
@@ -267,7 +267,7 @@ test.describe("the team's second step as a must @real @global", () => {
     const watched = await customer("must-note", "Nora Notiz");
     const member = await createTeamMember("must-gone", "admin");
     await signInTeam(page, member, `/de/admin/customers/${watched.id}`);
-    await page.getByRole("radio", { name: "Notizen" }).click();
+    await page.getByRole("tab", { name: "Notizen" }).click();
     await page.getByRole("textbox").fill("Bitte zurückrufen");
     expect((await service().auth.admin.mfa.deleteFactor({ id: member.factorId, userId: member.id })).error).toBeNull();
     await button(page, "Notiz speichern").click();

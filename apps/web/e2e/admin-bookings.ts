@@ -70,7 +70,7 @@ export async function openSuspend(page: Page, reason = "Verkauft Karten, die es 
 }
 
 /** A tab of a customer's page. */
-export const customerTab = (page: Page, tab: keyof typeof T.customer.tabs) => page.getByRole("radiogroup", { name: T.customer.tabs.label }).getByRole("radio", { name: T.customer.tabs[tab], exact: true });
+export const customerTab = (page: Page, tab: keyof typeof T.customer.tabs) => page.getByRole("tablist", { name: T.customer.tabs.label }).getByRole("tab", { name: T.customer.tabs[tab], exact: true });
 
 /** What is cut or leaves the screen: the page scrolled sideways, a box past an edge that no strip holds, a text its box hides. */
 export const misfits = (page: Page): Promise<string[]> =>

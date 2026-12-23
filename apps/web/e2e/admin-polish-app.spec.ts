@@ -395,7 +395,7 @@ test.describe("K4: the team console on a phone", () => {
         return out;
       });
       expect(crowded).toEqual([]);
-      await expect(page.getByRole("radiogroup", { name: MESSAGES[locale].admin.customer.tabs.label })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("tablist", { name: MESSAGES[locale].admin.customer.tabs.label })).toBeInViewport({ ratio: 1 });
       // Tile labels wrap to a second line instead of being cut ("Zahlung fehlgeschl…").
       for (const route of ["/admin", "/admin/subscriptions", "/admin/analytics", "/admin/security"]) {
         await page.goto(`/${locale}${route}`);

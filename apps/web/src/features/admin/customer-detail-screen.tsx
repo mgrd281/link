@@ -3,34 +3,25 @@
 import {
   Badge,
   Button,
-  cn,
+  Card,
   ConfirmDialog,
   DataList,
   Icon,
   icons,
   Menu,
-  Segmented,
-  Select,
-  toast,
   type MenuItem,
+  personOffIcon,
+  personOnIcon,
+  refundIcon,
+  removePersonIcon,
+  Select,
+  startOverIcon,
+  TabPanel,
+  TabsRoot,
+  TabStrip,
+  toast,
 } from "@linkyo/ui";
-import {
-  ArrowLeft,
-  ArrowRight,
-  BadgeCheck,
-  CalendarPlus,
-  CreditCard,
-  ExternalLink,
-  Gift,
-  LogOut,
-  ReceiptText,
-  RotateCcw,
-  Trash2,
-  UserCheck,
-  UserMinus,
-  UserX,
-  type LucideIcon,
-} from "lucide-react";
+import { type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import { useId, useMemo, useState, type ReactNode } from "react";
@@ -44,7 +35,6 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { paymentsEnabled } from "@/lib/flags";
 import { pageAddress } from "@/lib/page-url";
 import { supabaseEnabled } from "@/lib/supabase/config";
-import { touchSegmented } from "@/lib/touch";
 
 import { useConsoleActions, type Done } from "./actions";
 import { bdi, isolate } from "./bidi";
@@ -120,7 +110,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
   if (!customer) {
     return (
       <Screen title={t("notFound")} lead={t("notFoundLead")}>
-        <Button asChild icon={ArrowLeft} className="justify-self-start">
+        <Button asChild icon={icons.back} className="justify-self-start">
           <Link href="/admin/customers">{t("back")}</Link>
         </Button>
       </Screen>
@@ -236,38 +226,38 @@ export function CustomerDetailScreen({ id }: { id: string }) {
   };
 
   const menu: MenuItem[] = [
-    ...(money_.trial ? [{ label: t.markup("actions.trial", { bdi: isolate }), icon: CalendarPlus, onSelect: extendTrial }] : []),
+    ...(money_.trial ? [{ label: t.markup("actions.trial", { bdi: isolate }), icon: icons.addToCalendar, onSelect: extendTrial }] : []),
     ...(money_.resume === "stripe"
-      ? [{ label: t("actions.resumeStripe"), icon: CreditCard, onSelect: () => setPending({ kind: "stripeResume" }) }]
+      ? [{ label: t("actions.resumeStripe"), icon: icons.billing, onSelect: () => setPending({ kind: "stripeResume" }) }]
       : money_.resume
-        ? [{ label: t("actions.resume"), icon: CreditCard, onSelect: resume }]
+        ? [{ label: t("actions.resume"), icon: icons.billing, onSelect: resume }]
         : []),
     ...(money_.cancel === "stripe"
-      ? [{ label: t("actions.cancelStripe"), icon: CreditCard, destructive: true, onSelect: () => setPending({ kind: "stripeCancel" }) }]
+      ? [{ label: t("actions.cancelStripe"), icon: icons.billing, destructive: true, onSelect: () => setPending({ kind: "stripeCancel" }) }]
       : money_.cancel
-        ? [{ label: t("actions.cancel"), icon: CreditCard, destructive: true, onSelect: () => setPending({ kind: "cancel" }) }]
+        ? [{ label: t("actions.cancel"), icon: icons.billing, destructive: true, onSelect: () => setPending({ kind: "cancel" }) }]
         : []),
     ...(can("customers.manage")
       ? [
           {
             label: customer.verified ? t("actions.unverify") : t("actions.verify"),
-            icon: BadgeCheck,
+            icon: icons.verified,
             onSelect: toggleVerified,
           },
           {
             label: t("actions.signoutAll"),
-            icon: LogOut,
+            icon: icons.signOut,
             onSelect: () => setPending({ kind: "signoutAll" }),
           },
           customer.status === "suspended"
             ? {
                 label: t("actions.unsuspend"),
-                icon: UserCheck,
+                icon: personOnIcon,
                 onSelect: () => setPending({ kind: "suspend" }),
               }
             : {
                 label: t("actions.suspend"),
-                icon: UserX,
+                icon: personOffIcon,
                 destructive: true,
                 onSelect: () => setPending({ kind: "suspend" }),
               },
@@ -277,7 +267,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
       ? [
           {
             label: t("actions.delete"),
-            icon: Trash2,
+            icon: icons.delete,
             destructive: true,
             onSelect: () => setPending({ kind: "delete" }),
           },
@@ -379,7 +369,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
               <StatusBadges customer={customer} />
               {customer.verified ? (
                 <Badge size="sm" tone="primary">
-                  <Icon icon={BadgeCheck} size="sm" />
+                  <Icon icon={icons.verified} size="sm" />
                   {t("verified")}
                 </Badge>
               ) : null}
@@ -389,7 +379,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
               {money_.manualPlan ? (
                 <Menu
                   trigger={
-                    <Button variant="primary" icon={CreditCard}>
+                    <Button variant="primary" icon={icons.billing}>
                       {t("actions.plan")}
                     </Button>
                   }
@@ -415,15 +405,13 @@ export function CustomerDetailScreen({ id }: { id: string }) {
       }
       wide
     >
-      {/* The tabs are wider than a phone: the strip scrolls sideways from edge to edge (the page never
-          does), with room around it for the focus ring. 44 px segments to a finger (touchSegmented). */}
-      <div className="-mx-4 -my-1 overflow-x-auto px-4 py-1 md:mx-0 md:px-0">
-        <Segmented
+      {/* The tabs are wider than a phone: the strip scrolls sideways inside itself, the page never does. */}
+      <TabsRoot value={tab} onValueChange={setTab} className="grid min-w-0 grid-cols-1 gap-6">
+        <TabStrip
           label={t("tabs.label")}
-          value={tab}
           onValueChange={setTab}
-          className={cn("whitespace-nowrap", touchSegmented)}
-          options={(["overview", "billing", "security", "notes", "invites", "bookings"] as const)
+          scroll
+          tabs={(["overview", "billing", "security", "notes", "invites", "bookings"] as const)
             .filter((key) =>
               key === "billing"
                 ? can("billing.view")
@@ -437,307 +425,308 @@ export function CustomerDetailScreen({ id }: { id: string }) {
             )
             .map((value) => ({ value, label: t(`tabs.${value}`) }))}
         />
-      </div>
-
-      {tab === "overview" ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Panel title={t("account")} id="account-title">
-            <Facts
-              items={[
-                [t("facts.country"), <Place key="place" code={customer.country} city={customer.city} unknown={unknown} />],
-                [
-                  t("facts.language"),
-                  new Intl.DisplayNames([locale], { type: "language" }).of(customer.locale) ??
-                    customer.locale,
-                ],
-                [t("facts.since"), date(customer.createdAt, locale)],
-                [t("facts.lastSeen"), timeAgo(customer.lastSeenAt, now, locale)],
-                [
-                  t("facts.source"),
-                  <span key="origin" data-customer-source={customer.source}>
-                    {customer.source === "live" ? t("liveSource") : customer.source === "device" ? tc("thisDevice") : t("sample")}
-                  </span>,
-                ],
-                [
-                  t("facts.id"),
-                  <span key="id" dir="ltr" className="text-caption font-mono">
-                    {customer.id}
-                  </span>,
-                ],
-              ]}
-            />
-          </Panel>
-          <Panel
-            title={t("page")}
-            id="page-title"
-            action={
-              <Link
-                href={`/p/${customer.username}`}
-                // 20 px to see beside the panel's title, 44 px to a finger.
-                className="text-small text-link focus-visible:focus-ring relative inline-flex items-center gap-1 rounded-sm font-medium hover:text-fg transition-colors duration-micro before:absolute before:inset-x-0 before:-inset-y-3 pointer-fine:before:hidden"
-              >
-                {t("openPage")}
-                <Icon icon={ExternalLink} size="sm" />
-              </Link>
-            }
-          >
-            <Facts
-              items={[
-                [t("facts.kind"), kindLabel(customer.usage.kind)],
-                [
-                  t("facts.template"),
-                  customer.usage.template
-                    ? customer.usage.template.charAt(0).toUpperCase() + customer.usage.template.slice(1)
-                    : "–",
-                ],
-                [t("facts.blocks"), count(customer.usage.blocks, locale)],
-                [t("facts.onboarded"), customer.usage.onboarded ? t("yes") : t("no")],
-                [t.markup("facts.views", { bdi: isolate }), viewsMeasured ? count(customer.usage.views30, locale) : t("notMeasured")],
-                [t.markup("facts.clicks", { bdi: isolate }), viewsMeasured ? count(customer.usage.clicks30, locale) : t("notMeasured")],
-              ]}
-            />
-          </Panel>
-        </div>
-      ) : null}
-
-      {tab === "billing" ? (
-        <div className="grid grid-cols-1 gap-6">
-          <Panel title={t("subscription")} id="subscription-title">
-            <Facts
-              items={[
-                [t("facts.plan"), sub.plan === "pro" ? "Pro" : tc("plans.free")],
-                [
-                  t.markup("facts.planSource", { bdi: isolate }),
-                  <span key="source" data-plan-source={source ?? (hasProForLife(customer) ? "reward" : "none")}>
-                    {source ? t.rich(`sources.${source}`, { bdi }) : hasProForLife(customer) ? t.rich("sources.reward", { bdi }) : "–"}
-                  </span>,
-                ],
-                [t("facts.status"), sub.status ? tc(`subscription.${sub.status}`) : "–"],
-                [t("facts.mrr"), money(monthlyRevenue(customer, now), locale, true)],
-                [t("facts.started"), sub.startedAt ? date(sub.startedAt, locale) : "–"],
-                ends
-                  ? [t("facts.endsAt"), <span key="ends" data-ends-at>{date(ends, locale)}</span>]
-                  : [
-                      t("facts.renews"),
-                      sub.renewsAt && sub.status !== "canceled" ? date(sub.renewsAt, locale) : "–",
+        <TabPanel key={tab} value={tab}>
+          {tab === "overview" ? (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <Panel title={t("account")} id="account-title">
+                <Facts
+                  items={[
+                    [t("facts.country"), <Place key="place" code={customer.country} city={customer.city} unknown={unknown} />],
+                    [
+                      t("facts.language"),
+                      new Intl.DisplayNames([locale], { type: "language" }).of(customer.locale) ??
+                        customer.locale,
                     ],
-                [
-                  t("facts.trialEnds"),
-                  sub.trialEndsAt && sub.status === "trialing" ? date(sub.trialEndsAt, locale) : "–",
-                ],
-                [t("facts.canceled"), sub.canceledAt ? date(sub.canceledAt, locale) : "–"],
-              ]}
-            />
-            {/* "Demo: no money moves" is true only in the demo. */}
-            {supabaseEnabled ? null : <p className="text-caption text-fg-tertiary">{t.rich("billingNote", { bdi })}</p>}
-            {money_.waitingForPayments ? (
-              <p role="note" data-stripe-waiting className="text-small text-fg-secondary">
-                {t.rich("stripeWaiting", { bdi })}
-              </p>
-            ) : supabaseEnabled && source === "stripe" ? (
-              <p className="text-caption text-fg-tertiary">{t.rich("stripeNote", { bdi })}</p>
-            ) : null}
-          </Panel>
-          <Panel title={t("invoices")} id="invoices-title">
-            {sub.invoices.length === 0 ? (
-              <p className="text-small text-fg-secondary">{t("noInvoices")}</p>
-            ) : (
-              <DataList
-                label={t("invoices")}
-                items={[...sub.invoices].reverse().map((invoice) => ({
-                  id: invoice.id,
-                  title: date(invoice.at, locale),
-                  fields: [
-                    // The id reads left to right; the cell keeps the page's side (start in Arabic too).
-                    { label: t("invoice.number"), value: <span dir="ltr" className="font-mono text-caption">{invoice.id}</span> },
-                    {
-                      label: t("invoice.status"),
-                      value: (
-                        <Badge size="sm" tone={invoice.status === "paid" ? "success" : invoice.status === "failed" ? "danger" : "neutral"}>
-                          {t(`invoice.${invoice.status}`)}
-                        </Badge>
-                      ),
-                    },
-                    { label: t("invoice.amount"), value: money(invoice.amount, locale, true), numeric: true },
-                  ],
-                  trailing:
-                    money_.refund && invoice.status === "paid" ? (
-                      <Button size="sm" variant="ghost" icon={ReceiptText} onClick={() => setPending({ kind: "refund", invoice: invoice.id, amount: invoice.amount })}>
-                        {t("actions.refund")}
-                      </Button>
-                    ) : undefined,
-                }))}
-              />
-            )}
-          </Panel>
-        </div>
-      ) : null}
-
-      {tab === "security" ? (
-        <div className="grid grid-cols-1 gap-6">
-          <Panel title={t("devices")} id="devices-title">
-            {devices.length === 0 ? (
-              <p className="text-small text-fg-secondary">{t("noDevices")}</p>
-            ) : (
-              <ul className="grid grid-cols-1 gap-2">
-                {devices.map((device) => (
-                  <li
-                    key={device.deviceId}
-                    className="border-line grid gap-2 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
-                  >
-                    <div className="text-small grid min-w-0 gap-1">
-                      <span className="flex flex-wrap items-center gap-2 font-medium">
-                        <DeviceLabel device={device.device} />
-                        {device.signedOut ? (
-                          <Badge size="sm" tone="neutral">
-                            {t("signedOut")}
-                          </Badge>
-                        ) : null}
-                      </span>
-                      <span className="text-caption text-fg-secondary">
-                        <span dir="ltr" className="font-mono">
-                          {device.ip}
-                        </span>{" "}
-                        · <Place code={device.country ?? ""} city={device.city} unknown={unknown} /> ·{" "}
-                        {t("lastUsed", { when: timeAgo(device.lastAt, now, locale) })} ·{" "}
-                        {t("signIns", { count: device.signIns })}
-                      </span>
-                      <span className="text-caption text-fg-tertiary">
-                        {t("deviceId")}:{" "}
-                        <span dir="ltr" className="font-mono">
-                          {device.deviceId}
-                        </span>
-                      </span>
-                    </div>
-                    {can("customers.manage") && !device.signedOut ? (
-                      <Button
-                        size="sm"
-                        icon={LogOut}
-                        onClick={() => signOut(device.deviceId)}
-                        className="justify-self-start"
-                      >
-                        {t("actions.signout")}
-                      </Button>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-          <Panel title={t.markup("signInLog", { bdi: isolate })} id="signins-title">
-            <DataList
-              label={t.markup("signInLog", { bdi: isolate })}
-              // Laptops: place, device and signature as wide as their values (leftover 4), nothing cut.
-              sizing="content"
-              items={customer.logins.map((login) => ({
-                id: login.id,
-                // The date and time stay whole on a phone (leftover 3): the result sits under it, so
-                // only the compact block button shares its line.
-                title: <span className="whitespace-nowrap">{dateTime(login.at, locale)}</span>,
-                subtitle: (
-                  <Badge size="sm" tone={login.result === "success" ? "success" : "danger"}>
-                    {ts(`result.${login.result}`)}
-                  </Badge>
-                ),
-                trailing:
-                  // The glyph with its name and a tooltip.
-                  can("security.manage") && login.ip && !blocked.has(login.ip) ? <BlockButton compact ip={login.ip} onBlock={(ip) => setPending({ kind: "block", ip })} /> : null,
-                fields: [
-                  { label: ts.markup("columns.ip", { bdi: isolate }), value: <span dir="ltr" data-ip className="font-mono text-caption">{login.ip || "–"}</span> },
-                  { label: ts("columns.place"), value: <Place code={login.country ?? ""} city={login.city} unknown={unknown} /> },
-                  { label: ts("columns.device"), value: <DeviceLabel device={login.device} /> },
-                  { label: ts("columns.signature"), value: <span dir="ltr" className="font-mono text-caption text-fg-secondary">{login.signature ?? "–"}</span> },
-                  { label: ts("columns.flags"), value: riskFlags(login, customer.logins, blocked).length ? <RiskBadges flags={riskFlags(login, customer.logins, blocked)} /> : "–" },
-                ],
-              }))}
-            />
-            <p className="text-caption text-fg-tertiary">{ts.rich("retention", { bdi })}</p>
-          </Panel>
-        </div>
-      ) : null}
-
-      {tab === "notes" ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Panel title={t("notes")} id="notes-title">
-            {can("customers.manage") ? (
-              <form
-                className="grid gap-2"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (!note.trim()) return;
-                  void actions.note(customer, note.trim()).then((saved) => {
-                    if (saved === STEP_UP_CANCELLED) return;
-                    if (saved) setNote("");
-                    else toast({ title: t("toast.failed"), tone: "danger" });
-                  });
-                }}
-              >
-                <label htmlFor={noteId} className="text-small font-medium">
-                  {t("addNote")}
-                </label>
-                <textarea
-                  id={noteId}
-                  value={note}
-                  onChange={(event) => setNote(event.target.value)}
-                  rows={3}
-                  dir="auto"
-                  placeholder={t("notePlaceholder")}
-                  className="border-line-input bg-surface-elevated text-body sm:text-small text-fg hover:border-fg-tertiary focus-visible:border-focus focus-visible:focus-field rounded-md border p-3 outline-none"
+                    [t("facts.since"), date(customer.createdAt, locale)],
+                    [t("facts.lastSeen"), timeAgo(customer.lastSeenAt, now, locale)],
+                    [
+                      t("facts.source"),
+                      <span key="origin" data-customer-source={customer.source}>
+                        {customer.source === "live" ? t("liveSource") : customer.source === "device" ? tc("thisDevice") : t("sample")}
+                      </span>,
+                    ],
+                    [
+                      t("facts.id"),
+                      <span key="id" dir="ltr" className="text-caption font-mono">
+                        {customer.id}
+                      </span>,
+                    ],
+                  ]}
                 />
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={!note.trim()}
-                  className="justify-self-start"
-                >
-                  {t("saveNote")}
-                </Button>
-              </form>
-            ) : null}
-            {customer.notes.length === 0 ? (
-              <p className="text-small text-fg-secondary">{t("noNotes")}</p>
-            ) : (
-              <ul className="grid gap-2">
-                {customer.notes.map((entry) => (
-                  <li key={entry.id} className="bg-canvas-muted grid gap-1 rounded-md p-3">
-                    <p dir="auto" className="text-small whitespace-pre-line">
-                      {entry.text}
-                    </p>
-                    <p className="text-caption text-fg-tertiary">
-                      {entry.author} · {timeAgo(entry.at, now, locale)}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-          <Panel title={t("history")} id="history-title">
-            {history.length === 0 ? (
-              <p className="text-small text-fg-secondary">{t("noHistory")}</p>
-            ) : (
-              <ul className="grid gap-2">
-                {history.map((event) => (
-                  <li key={event.id} className="text-small">
-                    {t.rich(`historyLine.${event.action.replace(".", "_")}`, {
-                      actor: db.members.find((member) => member.email === event.actor)?.name ?? event.actor,
-                      bdi,
-                    })}
-                    <span className="text-caption text-fg-tertiary block">
-                      {timeAgo(event.at, now, locale)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
-        </div>
-      ) : null}
+              </Panel>
+              <Panel
+                title={t("page")}
+                id="page-title"
+                action={
+                  <Link
+                    href={`/p/${customer.username}`}
+                    // 20 px to see beside the panel's title, 44 px to a finger.
+                    className="text-small text-link focus-visible:focus-ring relative inline-flex items-center gap-1 rounded-sm font-medium hover:text-fg transition-colors duration-micro before:absolute before:inset-x-0 before:-inset-y-3 pointer-fine:before:hidden"
+                  >
+                    {t("openPage")}
+                    <Icon icon={icons.external} size="sm" />
+                  </Link>
+                }
+              >
+                <Facts
+                  items={[
+                    [t("facts.kind"), kindLabel(customer.usage.kind)],
+                    [
+                      t("facts.template"),
+                      customer.usage.template
+                        ? customer.usage.template.charAt(0).toUpperCase() + customer.usage.template.slice(1)
+                        : "–",
+                    ],
+                    [t("facts.blocks"), count(customer.usage.blocks, locale)],
+                    [t("facts.onboarded"), customer.usage.onboarded ? t("yes") : t("no")],
+                    [t.markup("facts.views", { bdi: isolate }), viewsMeasured ? count(customer.usage.views30, locale) : t("notMeasured")],
+                    [t.markup("facts.clicks", { bdi: isolate }), viewsMeasured ? count(customer.usage.clicks30, locale) : t("notMeasured")],
+                  ]}
+                />
+              </Panel>
+            </div>
+          ) : null}
 
-      {/* Mounted only while open: the invite program is loaded when someone looks at it. */}
-      {tab === "invites" ? <InvitesTab customer={customer} now={now} /> : null}
+          {tab === "billing" ? (
+            <div className="grid grid-cols-1 gap-6">
+              <Panel title={t("subscription")} id="subscription-title">
+                <Facts
+                  items={[
+                    [t("facts.plan"), sub.plan === "pro" ? "Pro" : tc("plans.free")],
+                    [
+                      t.markup("facts.planSource", { bdi: isolate }),
+                      <span key="source" data-plan-source={source ?? (hasProForLife(customer) ? "reward" : "none")}>
+                        {source ? t.rich(`sources.${source}`, { bdi }) : hasProForLife(customer) ? t.rich("sources.reward", { bdi }) : "–"}
+                      </span>,
+                    ],
+                    [t("facts.status"), sub.status ? tc(`subscription.${sub.status}`) : "–"],
+                    [t("facts.mrr"), money(monthlyRevenue(customer, now), locale, true)],
+                    [t("facts.started"), sub.startedAt ? date(sub.startedAt, locale) : "–"],
+                    ends
+                      ? [t("facts.endsAt"), <span key="ends" data-ends-at>{date(ends, locale)}</span>]
+                      : [
+                          t("facts.renews"),
+                          sub.renewsAt && sub.status !== "canceled" ? date(sub.renewsAt, locale) : "–",
+                        ],
+                    [
+                      t("facts.trialEnds"),
+                      sub.trialEndsAt && sub.status === "trialing" ? date(sub.trialEndsAt, locale) : "–",
+                    ],
+                    [t("facts.canceled"), sub.canceledAt ? date(sub.canceledAt, locale) : "–"],
+                  ]}
+                />
+                {/* "Demo: no money moves" is true only in the demo. */}
+                {supabaseEnabled ? null : <p className="text-caption text-fg-tertiary">{t.rich("billingNote", { bdi })}</p>}
+                {money_.waitingForPayments ? (
+                  <p role="note" data-stripe-waiting className="text-small text-fg-secondary">
+                    {t.rich("stripeWaiting", { bdi })}
+                  </p>
+                ) : supabaseEnabled && source === "stripe" ? (
+                  <p className="text-caption text-fg-tertiary">{t.rich("stripeNote", { bdi })}</p>
+                ) : null}
+              </Panel>
+              <Panel title={t("invoices")} id="invoices-title">
+                {sub.invoices.length === 0 ? (
+                  <p className="text-small text-fg-secondary">{t("noInvoices")}</p>
+                ) : (
+                  <DataList
+                    label={t("invoices")}
+                    items={[...sub.invoices].reverse().map((invoice) => ({
+                      id: invoice.id,
+                      title: date(invoice.at, locale),
+                      fields: [
+                        // The id reads left to right; the cell keeps the page's side (start in Arabic too).
+                        { label: t("invoice.number"), value: <span dir="ltr" className="font-mono text-caption">{invoice.id}</span> },
+                        {
+                          label: t("invoice.status"),
+                          value: (
+                            <Badge size="sm" tone={invoice.status === "paid" ? "success" : invoice.status === "failed" ? "danger" : "neutral"}>
+                              {t(`invoice.${invoice.status}`)}
+                            </Badge>
+                          ),
+                        },
+                        { label: t("invoice.amount"), value: money(invoice.amount, locale, true), numeric: true },
+                      ],
+                      trailing:
+                        money_.refund && invoice.status === "paid" ? (
+                          <Button size="sm" variant="ghost" icon={refundIcon} onClick={() => setPending({ kind: "refund", invoice: invoice.id, amount: invoice.amount })}>
+                            {t("actions.refund")}
+                          </Button>
+                        ) : undefined,
+                    }))}
+                  />
+                )}
+              </Panel>
+            </div>
+          ) : null}
 
-      {/* Read again once the account is stopped or back: only then may what still stands be cancelled here. */}
-      {tab === "bookings" && bookingsHere ? <AccountBookings key={customer.status} customer={customer} now={now} /> : null}
+          {tab === "security" ? (
+            <div className="grid grid-cols-1 gap-6">
+              <Panel title={t("devices")} id="devices-title">
+                {devices.length === 0 ? (
+                  <p className="text-small text-fg-secondary">{t("noDevices")}</p>
+                ) : (
+                  <ul className="grid grid-cols-1 gap-2">
+                    {devices.map((device) => (
+                      <li
+                        key={device.deviceId}
+                        className="border-line grid gap-2 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                      >
+                        <div className="text-small grid min-w-0 gap-1">
+                          <span className="flex flex-wrap items-center gap-2 font-medium">
+                            <DeviceLabel device={device.device} />
+                            {device.signedOut ? (
+                              <Badge size="sm" tone="neutral">
+                                {t("signedOut")}
+                              </Badge>
+                            ) : null}
+                          </span>
+                          <span className="text-caption text-fg-secondary">
+                            <span dir="ltr" className="font-mono">
+                              {device.ip}
+                            </span>{" "}
+                            · <Place code={device.country ?? ""} city={device.city} unknown={unknown} /> ·{" "}
+                            {t("lastUsed", { when: timeAgo(device.lastAt, now, locale) })} ·{" "}
+                            {t("signIns", { count: device.signIns })}
+                          </span>
+                          <span className="text-caption text-fg-tertiary">
+                            {t("deviceId")}:{" "}
+                            <span dir="ltr" className="font-mono">
+                              {device.deviceId}
+                            </span>
+                          </span>
+                        </div>
+                        {can("customers.manage") && !device.signedOut ? (
+                          <Button
+                            size="sm"
+                            icon={icons.signOut}
+                            onClick={() => signOut(device.deviceId)}
+                            className="justify-self-start"
+                          >
+                            {t("actions.signout")}
+                          </Button>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Panel>
+              <Panel title={t.markup("signInLog", { bdi: isolate })} id="signins-title">
+                <DataList
+                  label={t.markup("signInLog", { bdi: isolate })}
+                  // Laptops: place, device and signature as wide as their values (leftover 4), nothing cut.
+                  sizing="content"
+                  items={customer.logins.map((login) => ({
+                    id: login.id,
+                    // The date and time stay whole on a phone (leftover 3): the result sits under it, so
+                    // only the compact block button shares its line.
+                    title: <span className="whitespace-nowrap">{dateTime(login.at, locale)}</span>,
+                    subtitle: (
+                      <Badge size="sm" tone={login.result === "success" ? "success" : "danger"}>
+                        {ts(`result.${login.result}`)}
+                      </Badge>
+                    ),
+                    trailing:
+                      // The glyph with its name and a tooltip.
+                      can("security.manage") && login.ip && !blocked.has(login.ip) ? <BlockButton compact ip={login.ip} onBlock={(ip) => setPending({ kind: "block", ip })} /> : null,
+                    fields: [
+                      { label: ts.markup("columns.ip", { bdi: isolate }), value: <span dir="ltr" data-ip className="font-mono text-caption">{login.ip || "–"}</span> },
+                      { label: ts("columns.place"), value: <Place code={login.country ?? ""} city={login.city} unknown={unknown} /> },
+                      { label: ts("columns.device"), value: <DeviceLabel device={login.device} /> },
+                      { label: ts("columns.signature"), value: <span dir="ltr" className="font-mono text-caption text-fg-secondary">{login.signature ?? "–"}</span> },
+                      { label: ts("columns.flags"), value: riskFlags(login, customer.logins, blocked).length ? <RiskBadges flags={riskFlags(login, customer.logins, blocked)} /> : "–" },
+                    ],
+                  }))}
+                />
+                <p className="text-caption text-fg-tertiary">{ts.rich("retention", { bdi })}</p>
+              </Panel>
+            </div>
+          ) : null}
+
+          {tab === "notes" ? (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <Panel title={t("notes")} id="notes-title">
+                {can("customers.manage") ? (
+                  <form
+                    className="grid gap-2"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      if (!note.trim()) return;
+                      void actions.note(customer, note.trim()).then((saved) => {
+                        if (saved === STEP_UP_CANCELLED) return;
+                        if (saved) setNote("");
+                        else toast({ title: t("toast.failed"), tone: "danger" });
+                      });
+                    }}
+                  >
+                    <label htmlFor={noteId} className="text-small font-medium">
+                      {t("addNote")}
+                    </label>
+                    <textarea
+                      id={noteId}
+                      value={note}
+                      onChange={(event) => setNote(event.target.value)}
+                      rows={3}
+                      dir="auto"
+                      placeholder={t("notePlaceholder")}
+                      className="border-line-input bg-surface-elevated text-body sm:text-small text-fg hover:border-fg-tertiary focus-visible:border-focus focus-visible:focus-field rounded-md border p-3 outline-none"
+                    />
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      disabled={!note.trim()}
+                      className="justify-self-start"
+                    >
+                      {t("saveNote")}
+                    </Button>
+                  </form>
+                ) : null}
+                {customer.notes.length === 0 ? (
+                  <p className="text-small text-fg-secondary">{t("noNotes")}</p>
+                ) : (
+                  <ul className="grid gap-2">
+                    {customer.notes.map((entry) => (
+                      <li key={entry.id} className="bg-canvas-muted grid gap-1 rounded-md p-3">
+                        <p dir="auto" className="text-small whitespace-pre-line">
+                          {entry.text}
+                        </p>
+                        <p className="text-caption text-fg-tertiary">
+                          {entry.author} · {timeAgo(entry.at, now, locale)}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Panel>
+              <Panel title={t("history")} id="history-title">
+                {history.length === 0 ? (
+                  <p className="text-small text-fg-secondary">{t("noHistory")}</p>
+                ) : (
+                  <ul className="grid gap-2">
+                    {history.map((event) => (
+                      <li key={event.id} className="text-small">
+                        {t.rich(`historyLine.${event.action.replace(".", "_")}`, {
+                          actor: db.members.find((member) => member.email === event.actor)?.name ?? event.actor,
+                          bdi,
+                        })}
+                        <span className="text-caption text-fg-tertiary block">
+                          {timeAgo(event.at, now, locale)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Panel>
+            </div>
+          ) : null}
+
+          {/* Mounted only while open: the invite program is loaded when someone looks at it. */}
+          {tab === "invites" ? <InvitesTab customer={customer} now={now} /> : null}
+
+          {/* Read again once the account is stopped or back: only then may what still stands be cancelled here. */}
+          {tab === "bookings" && bookingsHere ? <AccountBookings key={customer.status} customer={customer} now={now} /> : null}
+        </TabPanel>
+      </TabsRoot>
 
       <DemoNote />
 
@@ -879,10 +868,10 @@ function InvitesTab({ customer, now }: { customer: Customer; now: number }) {
   if (status === "loading") return <TabLoading />;
   if (status === "error") {
     return (
-      <div role="alert" className="border-line bg-surface grid justify-items-start gap-3 rounded-xl border p-4">
+      <Card size="lg" role="alert" className="grid justify-items-start gap-3 p-4">
         <p className="text-body text-fg-secondary">{t("toast.failed")}</p>
         <Button onClick={() => program.reload()}>{tRetry("retry")}</Button>
-      </div>
+      </Card>
     );
   }
 
@@ -928,11 +917,11 @@ function InvitesTab({ customer, now }: { customer: Customer; now: number }) {
   const actionsFor = (invite: Invited): InviteAction[] => {
     if (invite.state === "held")
       return [
-        { next: "qualified", label: t("invites.release"), icon: UserCheck, destructive: false },
-        { next: "revoked", label: tr("held.reject"), icon: UserX, destructive: true },
+        { next: "qualified", label: t("invites.release"), icon: personOnIcon, destructive: false },
+        { next: "revoked", label: tr("held.reject"), icon: personOffIcon, destructive: true },
       ];
-    if (invite.state === "qualified") return [{ next: "revoked", label: t("invites.revokeInvite"), icon: UserMinus, destructive: true }];
-    if (invite.state === "rejected" || invite.state === "revoked") return [{ next: "qualified", label: t("invites.restore"), icon: RotateCcw, destructive: false }];
+    if (invite.state === "qualified") return [{ next: "revoked", label: t("invites.revokeInvite"), icon: removePersonIcon, destructive: true }];
+    if (invite.state === "rejected" || invite.state === "revoked") return [{ next: "qualified", label: t("invites.restore"), icon: startOverIcon, destructive: false }];
     return [];
   };
 
@@ -1009,7 +998,7 @@ function InvitesTab({ customer, now }: { customer: Customer; now: number }) {
                     <Button
                       size="sm"
                       variant={active ? "destructive" : "secondary"}
-                      icon={active ? Trash2 : Gift}
+                      icon={active ? icons.delete : icons.invite}
                       aria-describedby={labelId}
                       onClick={() => setPending({ kind: "reward", reward: kind, granted: !active })}
                     >
@@ -1078,7 +1067,7 @@ function InvitesTab({ customer, now }: { customer: Customer; now: number }) {
               className="text-small text-link focus-visible:focus-ring inline-flex items-center gap-1 rounded-sm font-semibold transition-colors duration-micro hover:text-fg"
             >
               {tNav("referrals")}
-              <Icon icon={ArrowRight} size="sm" />
+              <Icon icon={icons.forward} size="sm" />
             </Link>
           }
         >
@@ -1129,7 +1118,7 @@ function InvitesTab({ customer, now }: { customer: Customer; now: number }) {
             ) : (
               <span className="inline-flex flex-wrap items-center gap-1">
                 <span dir="ltr">@{customer.username}</span>
-                <Icon icon={ArrowRight} size="sm" />
+                <Icon icon={icons.forward} size="sm" />
                 <span dir="ltr">{pending.invite.username ? `@${pending.invite.username}` : none}</span>
               </span>
             )

@@ -490,7 +490,7 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     await expect(toasts(page)).toHaveCount(1);
     expect(await logged(page)).toEqual([]);
 
-    await page.getByRole("radio", { name: T.reports.tabs.decided }).click();
+    await page.getByRole("tab", { name: T.reports.tabs.decided }).click();
     const decided = page.locator(REPORT);
     await expect(decided).toContainText("Ausgeblendet: Buchungen");
     await button(decided, T.reports.inForce.lift).click();
@@ -638,7 +638,7 @@ async function look(page: Page, cell: Cell): Promise<void> {
   await expect(question(page)).toHaveCount(0);
 
   await page.goto(MORITZ.href.replace("/de/", `/${cell.locale}/`));
-  await page.getByRole("radiogroup", { name: admin.customer.tabs.label }).getByRole("radio", { name: admin.customer.tabs.bookings, exact: true }).click();
+  await page.getByRole("tablist", { name: admin.customer.tabs.label }).getByRole("tab", { name: admin.customer.tabs.bookings, exact: true }).click();
   await expect(account(page)).toBeVisible();
   await check("customer-tab");
   await button(page.locator("#main"), admin.customer.actions.more).click();

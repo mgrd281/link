@@ -126,7 +126,7 @@ base.describe("reports in a demo build", () => {
     await baseExpect(page.locator("[data-report]")).toHaveCount(open - 1);
 
     // Decided: the outcome, the ground and the reasons; lifting needs a reason too.
-    await page.getByRole("radio", { name: t.tabs.decided }).click();
+    await page.getByRole("tab", { name: t.tabs.decided }).click();
     const decided = page.locator("[data-report]").filter({ hasText: "linkyo.app/nora-keramik" });
     await baseExpect(decided.getByText("Hidden: Über mich")).toBeVisible();
     await baseExpect(decided.getByText(t.grounds.illegal)).toBeVisible();
@@ -138,7 +138,7 @@ base.describe("reports in a demo build", () => {
     await baseExpect(page.getByText(t.toast.lifted, { exact: true }).first()).toBeVisible();
 
     // A report about a page that does not exist can only be dismissed, with reasons for the reporter.
-    await page.getByRole("radio", { name: new RegExp(t.tabs.open) }).click();
+    await page.getByRole("tab", { name: new RegExp(t.tabs.open) }).click();
     await page.locator("[data-report]").filter({ hasText: "linkyo.app/gibt-es-nicht" }).getByRole("button", { name: t.decide }).click();
     await baseExpect(page.getByRole("dialog").getByRole("radio")).toHaveCount(1);
     await page.getByRole("dialog").getByLabel(t.dialog.reasonDismiss).fill("There is no such page on Linkyo; nothing to restrict.");
@@ -166,7 +166,7 @@ base.describe("reports in a demo build", () => {
     baseExpect(await axe(page)).toEqual([]);
     await sheet.getByRole("button", { name: t.dialog.confirm }).click();
     await baseExpect(page.getByText(t.toast.done, { exact: true }).first()).toBeVisible();
-    await page.getByRole("radio", { name: t.tabs.decided }).click();
+    await page.getByRole("tab", { name: t.tabs.decided }).click();
     const decided = page.locator("[data-report]").filter({ hasText: "linkyo.app/studio-wellen" });
     // The decision keeps the label the database stored, as it does for every block.
     await baseExpect(decided).toContainText(t.outcome.hide_block.replace("{block}", "Media-Kit"));

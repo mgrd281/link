@@ -1,7 +1,7 @@
 "use client";
 
-import { cn, Icon, Segmented } from "@linkyo/ui";
-import { History, type LucideIcon } from "lucide-react";
+import { Card, cn, EmptyState, Icon, icons, Segmented } from "@linkyo/ui";
+import { type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -16,7 +16,7 @@ import { useAdmin } from "./session";
 import { readableActivity, type ActivityEvent } from "./types";
 
 /** Real accounts read actions straight from the database, which may know names this build does not. */
-const iconFor = (action: string): LucideIcon => (ACTIVITY_ICONS as Partial<Record<string, LucideIcon>>)[action] ?? History;
+const iconFor = (action: string): LucideIcon => (ACTIVITY_ICONS as Partial<Record<string, LucideIcon>>)[action] ?? icons.activity;
 
 /** About one customer (their account, money, invite program or bookings), not a page the team prepares. */
 export const isCustomerEvent = (action: ActivityEvent["action"]) => /^(customer|ip|referral|reward|verification|order|withdrawal|cancellation|moderation|report|booking)\./.test(action);
@@ -86,16 +86,13 @@ export function ActivityScreen() {
         options={(["all", "customers", "pages", "team"] as const).map((value) => ({ value, label: t(`filters.${value}`) }))}
       />
       {groups.length === 0 ? (
-        <div className="grid justify-items-center gap-3 rounded-xl border border-dashed border-line-strong p-8 text-center">
-          <Icon icon={History} size="lg" className="text-fg-tertiary" />
-          <p className="text-body text-fg-secondary">{t("empty")}</p>
-        </div>
+        <EmptyState framed icon={icons.activity} title={t("empty")} />
       ) : (
         groups.map((group) => (
-          <section key={group.key} aria-label={group.label} className="grid grid-cols-1 gap-2 rounded-xl border border-line bg-surface p-4">
+          <Card as="section" size="lg" key={group.key} aria-label={group.label} className="grid grid-cols-1 gap-2 p-4">
             <h2 className="text-small font-semibold text-fg-secondary">{group.label}</h2>
             <ActivityList events={group.events} now={now} />
-          </section>
+          </Card>
         ))
       )}
       <p className="text-caption text-fg-tertiary">{t.rich("note", { bdi })}</p>

@@ -1,8 +1,7 @@
 "use client";
 
 import type { Page } from "@linkyo/blocks";
-import { Button, Icon, IconButton, Skeleton, TextField, toast } from "@linkyo/ui";
-import { ArrowLeft, ImagePlus, Lock, Send, ShieldAlert, X } from "lucide-react";
+import { addImageIcon, Button, Icon, IconButton, icons, riskIcon, Skeleton, TextField, toast } from "@linkyo/ui";
 import { NextIntlClientProvider, useLocale, useMessages, useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -120,7 +119,7 @@ function KitFields({ order, kit, stories, change }: { order: TeamOrder; kit: Kit
                   <img src={previews.get(path)} alt="" className="size-full object-cover" />
                 ) : null}
                 <IconButton
-                  icon={X}
+                  icon={icons.close}
                   size="sm"
                   variant="secondary"
                   label={t("removeStory", { n: index + 1 })}
@@ -133,7 +132,7 @@ function KitFields({ order, kit, stories, change }: { order: TeamOrder; kit: Kit
         ) : null}
         {stories.length < 3 ? (
           <Button variant="secondary" loading={uploading} onClick={() => void add()} className="justify-self-start">
-            <Icon icon={ImagePlus} size="sm" />
+            <Icon icon={addImageIcon} size="sm" />
             {t("addStory")}
           </Button>
         ) : null}
@@ -213,7 +212,7 @@ function ProposalTools({
           {premium ? <KitFields order={order} kit={meta.kit} stories={meta.stories} change={change} /> : null}
           <div data-proposal-deliver className="grid gap-2">
             <Button variant="primary" size="cta" disabled={!complete} loading={busy} onClick={() => void deliver()} aria-describedby={complete ? undefined : "kit-incomplete"}>
-              <Icon icon={Send} size="sm" />
+              <Icon icon={icons.send} size="sm" />
               {t("actions.deliver")}
             </Button>
             {complete ? null : (
@@ -324,7 +323,7 @@ export function ProposalEditorScreen({ orderId }: { orderId: string }) {
     return (
       <div className="mx-auto grid max-w-content gap-4 px-4 pt-6 md:px-8">
         <Link href="/admin/orders" className={consoleLink}>
-          <Icon icon={ArrowLeft} size="sm" />
+          <Icon icon={icons.back} size="sm" />
           {t("title")}
         </Link>
         {failed ? (
@@ -353,7 +352,7 @@ export function ProposalEditorScreen({ orderId }: { orderId: string }) {
       <div className="layer-sticky sticky top-16 border-b border-line bg-canvas lg:top-0">
         <div className="mx-auto flex max-w-content flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 md:px-8">
           <Link href={`/admin/orders/${order.id}`} aria-label={t("title")} className="grid size-touch-target shrink-0 place-items-center rounded-md text-fg hover:bg-hover focus-visible:focus-ring">
-            <Icon icon={ArrowLeft} size="md" />
+            <Icon icon={icons.back} size="md" />
           </Link>
           <p className="grid min-w-0 flex-1 gap-0.5">
             <span className="truncate text-body-lg font-semibold">{t("editor.title", { customer: `@${customer}` })}</span>
@@ -363,7 +362,7 @@ export function ProposalEditorScreen({ orderId }: { orderId: string }) {
       </div>
       <div className="mx-auto w-full max-w-content px-4 pt-4 md:px-8">
         <p role="note" className="flex items-start gap-2 rounded-md bg-canvas-muted px-3 py-2 text-small text-fg-secondary">
-          <Icon icon={readOnly ? Lock : ShieldAlert} size="sm" className="mt-0.5 shrink-0" />
+          <Icon icon={readOnly ? icons.locked : riskIcon} size="sm" className="mt-0.5 shrink-0" />
           <span data-proposal-banner>{delivered ? t("editor.locked") : order.withdrawalPending ? t("detail.withdrawalLock") : t("editor.note")}</span>
         </p>
       </div>
