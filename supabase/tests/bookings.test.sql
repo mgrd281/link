@@ -543,6 +543,15 @@ select is(public.booking_opening_days(pg_temp.uid('chili'), '2027-10-31', 1) -> 
   'hours off inside the repeated hour close it both times, never an error');
 delete from public.booking_time_off where profile_id = pg_temp.uid('chili') and span = '[2027-10-31 02:30+02,2027-10-31 02:15+01)';
 delete from public.booking_day_overrides where profile_id = pg_temp.uid('chili') and day = '2027-10-31';
+-- On 2027-10-31 the Azores go from 01:00 back to midnight: the day has two, and hours off after the first one count.
+insert into public.booking_day_overrides (profile_id, day, start_minute, end_minute) values (pg_temp.uid('chili'), '2027-10-31', 0, 120);
+insert into public.booking_time_off (profile_id, span) values (pg_temp.uid('chili'), '[2027-10-31 00:00+00,2027-10-31 00:30+00)');
+update public.booking_settings set time_zone = 'Atlantic/Azores' where profile_id = pg_temp.uid('chili');
+select is(public.booking_opening_days(pg_temp.uid('chili'), '2027-10-31', 1) -> 0 -> 'ranges', '[[30, 120]]'::jsonb,
+  'hours off after the first of two midnights close the page');
+update public.booking_settings set time_zone = 'Europe/Berlin' where profile_id = pg_temp.uid('chili');
+delete from public.booking_time_off where profile_id = pg_temp.uid('chili') and span = '[2027-10-31 00:00+00,2027-10-31 00:30+00)';
+delete from public.booking_day_overrides where profile_id = pg_temp.uid('chili') and day = '2027-10-31';
 -- Santiago's clocks go from midnight to 01:00 on 2027-09-05: a first half hour never comes.
 insert into public.booking_day_overrides (profile_id, day, start_minute, end_minute) values (pg_temp.uid('chili'), '2027-09-05', 0, 30);
 update public.booking_settings set time_zone = 'America/Santiago' where profile_id = pg_temp.uid('chili');
