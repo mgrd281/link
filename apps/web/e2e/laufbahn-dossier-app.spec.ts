@@ -249,7 +249,7 @@ test.describe("on a phone", () => {
     test(`${locale}: the first screen holds the status, the name, the role, the target line and both actions (390 × 844, 360 × 780)`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await open(page, application(locale));
-      for (const selector of ["[data-lb-head] p:has(.bg-success)", "h1", "[data-lb-role]", "[data-lb-target]", "[data-hero-actions]"]) {
+      for (const selector of ["[data-lb-head] p:has(> .size-dot)", "h1", "[data-lb-role]", "[data-lb-target]", "[data-hero-actions]"]) {
         expect(await bottom(page, selector), selector).toBeLessThanOrEqual(844);
       }
       await shot(page, `${locale}-390-fold`);
