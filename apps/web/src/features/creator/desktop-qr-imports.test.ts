@@ -62,14 +62,14 @@ interface Source {
 
 const parse = (file: string, text: string): ts.SourceFile => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 
-/** Every source file under src (tests aside) that mentions the encoder, the box or the share sheet, with its imports. */
+/** Every source file under src (tests aside) that mentions the encoder, the box, the share sheet or the second step's code, with its imports. */
 function sources(): Source[] {
   const found: Source[] = [];
   const files = readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) && !name.endsWith(".d.ts"));
   for (const name of files) {
     const file = name.split(path.sep).join("/");
     const text = readFileSync(path.join(SRC, file), "utf8");
-    if (!["uqr", "lib/qr", "desktop-qr", "share-qr"].some((needle) => text.includes(needle))) continue;
+    if (!["uqr", "lib/qr", "desktop-qr", "share-qr", "setup-qr"].some((needle) => text.includes(needle))) continue;
     const ast = parse(file, text);
     const resolve = (specifier: string) =>
       specifier.startsWith("@/") ? specifier.slice(2) : specifier.startsWith(".") ? path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier)) : specifier;
