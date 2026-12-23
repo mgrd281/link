@@ -316,13 +316,20 @@ describe("the desktop QR code's boundaries (ADR 0101)", () => {
     expect(elements(screen.ast).filter((node) => tagOf(node) === "OwnerDesktopQr")).toHaveLength(1);
   });
 
-  it("draws the view only from the box and the dashboard's inner module, and loads the encoder only with them and the share sheet", () => {
+  it("draws the view only from the box and the dashboard's inner module, and loads the encoder only with them, the share sheet and the team's second step", () => {
     expect([...new Set(importersOf("features/creator/desktop-qr-view").map(({ file }) => file))].sort()).toEqual(["features/app/desktop-qr-inner.tsx", "features/creator/desktop-qr-box.tsx"]);
-    expect([...new Set(importersOf("lib/qr").map(({ file }) => file))].sort()).toEqual(["features/app/desktop-qr-inner.tsx", "features/app/share-qr.tsx", "features/creator/desktop-qr-box.tsx"]);
-    // The share sheet is itself loaded lazily, in the browser only.
-    const shareImporters = importersOf("features/app/share-qr");
-    expect(shareImporters.length).toBeGreaterThan(0);
-    for (const entry of shareImporters) expect(entry.dynamic, entry.file).toBe(true);
+    expect([...new Set(importersOf("lib/qr").map(({ file }) => file))].sort()).toEqual([
+      "features/admin/mfa/setup-qr.tsx",
+      "features/app/desktop-qr-inner.tsx",
+      "features/app/share-qr.tsx",
+      "features/creator/desktop-qr-box.tsx",
+    ]);
+    // The share sheet and the set-up of the team's second step (ADR 0128) are themselves loaded lazily, in the browser only.
+    for (const lazy of ["features/app/share-qr", "features/admin/mfa/setup-qr"]) {
+      const importers = importersOf(lazy);
+      expect(importers.length, lazy).toBeGreaterThan(0);
+      for (const entry of importers) expect(entry.dynamic, entry.file).toBe(true);
+    }
   });
 
   it("finds the imports it guards (the probe would pass on nothing)", () => {

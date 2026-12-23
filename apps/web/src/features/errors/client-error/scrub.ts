@@ -59,7 +59,7 @@ export function scrubText(raw: string): string {
 
 /** Our own files in a stack, as `file.js:line:column`, at most five, one per line. Nothing else of a stack is read. */
 export function framesOf(stack: string): string {
-  return [...stack.slice(0, STACK_READ).matchAll(/\/_next\/static\/chunks\/([\w.~-]{1,80}\.js)(?:\?[^\s:)]*)?:(\d{1,6}):(\d{1,7})/g)]
+  return [...stack.slice(0, STACK_READ).matchAll(/\/_next\/static\/chunks\/([\w.~-]{1,80}\.js)(?:\?[^\s:)]{0,200})?:(\d{1,6}):(\d{1,7})/g)]
     .slice(0, FRAMES)
     .map(([, file, line, column]) => `${file}:${line}:${column}`)
     .join("\n");
