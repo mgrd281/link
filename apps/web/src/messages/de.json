@@ -8534,7 +8534,7 @@
           "Wer bucht, wählt eine Leistung, dann Tag und Uhrzeit, und gibt zuletzt Name und E-Mail-Adresse ein. Bei einem Hausbesuch kommt die Adresse dazu. Nach Telefonnummer und Notiz fragt die Seite nur, wenn du das unter „Optionen“ einschaltest. Die Schritte gibt es auf Deutsch, Englisch und Arabisch.",
           "Danach kommt eine E-Mail mit der Buchungsnummer und einem Link zum Verschieben und Absagen, bei einer bestätigten Buchung auch mit einem Eintrag für den Kalender. Kommen Buchungen bei dir erst als Anfrage an, steht dort, dass du noch antwortest.",
           "Kommt der Seite etwas ungewöhnlich vor, zum Beispiel viele Buchungen in kurzer Zeit, fragt sie erst nach einem Code aus einer E-Mail, bevor eine Zeit gebucht ist. Das macht es schwer, deine Zeiten mit erfundenen Adressen zu blockieren.",
-          "Zu deinen freien Zeiten führt „Termin buchen“ auf deiner Seite. Du kannst sie auch direkt teilen: Es ist die Adresse deiner Seite mit /termin am Ende."
+          "Zu deinen freien Zeiten führt „Termin buchen“ auf deiner Seite. Du kannst auch direkt dorthin verlinken: mit der Adresse deiner Seite und /termin am Ende."
         ]
       },
       "buchungen-aendern": {

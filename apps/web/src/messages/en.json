@@ -8534,7 +8534,7 @@
           "To book, people choose a service, then a day and a time, and finally enter their name and email address. For a home visit they add the address. The page asks for a phone number and a note only if you turn that on under “Options”. The steps are available in German, English and Arabic.",
           "Then an email arrives with the booking number and a link to reschedule or cancel; for a confirmed booking it also carries a calendar entry. If bookings come to you as a request first, it says that you still have to answer.",
           "If something looks unusual, for example many bookings in a short time, the page first asks for a code from an email before a time is booked. That makes it hard to block your times with made-up addresses.",
-          "“Book an appointment” on your page leads to your free times. You can also share them directly: it is your page’s address with /termin at the end."
+          "“Book an appointment” on your page leads to your free times. You can also link straight to them: use your page’s address with /termin at the end."
         ]
       },
       "buchungen-aendern": {
@@ -8551,7 +8551,7 @@
         "title": "Appointment reminders",
         "summary": "One or two emails before the appointment.",
         "body": [
-          "Under “Bookings” › “Options” you set when the person who booked gets an email reminder: from 30 minutes to 7 days before. A second reminder is possible. At first there is one, one day before.",
+          "Under “Bookings” › “Options” you set when the person who booked gets an email reminder: from 30 minutes to 7 days before. A second reminder is possible. At first there is one reminder, one day before.",
           "A new setting applies to bookings made or moved from then on. If you reschedule an appointment, the reminder moves with it; if you cancel it, the reminder is dropped.",
           "If the time for the reminder has already passed when someone books, none is sent."
         ]
