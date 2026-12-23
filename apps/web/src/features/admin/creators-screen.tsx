@@ -140,7 +140,7 @@ export function CreatorsScreen() {
       wide
       actions={
         <>
-          <Button asChild variant="ghost" icon={icons.templates}>
+          <Button asChild variant="ghost" icon={icons.templates} className="max-md:hidden">
             <Link href="/admin/templates">{t("templates")}</Link>
           </Button>
           {can("pages.create") ? (
@@ -152,6 +152,11 @@ export function CreatorsScreen() {
         </>
       }
     >
+      {/* Beside two buttons a phone's title breaks inside its words: there the templates have a line of their own. */}
+      <Button asChild variant="ghost" icon={icons.templates} className="justify-self-start md:hidden">
+        <Link href="/admin/templates">{t("templates")}</Link>
+      </Button>
+
       {/* A finger gets 44 px: the field is 48 px tall on touch screens ("auto"), the segments 44 (touchSegmented). */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto] md:items-end">
         <TextField id="creators-search" label={t("search")} icon={icons.search} value={query} onChange={(event) => setQuery(event.target.value)} type="search" autoComplete="off" size="auto" />

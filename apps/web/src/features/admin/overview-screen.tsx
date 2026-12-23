@@ -244,23 +244,26 @@ export function OverviewScreen() {
         </Link>
       }
     >
-      <dl className="grid grid-cols-3 gap-2">
-        {(
-          [
-            ["published", launchedIcon, live],
-            ["ready", icons.success, pagesCount("ready")],
-            ["drafts", draftIcon, pagesCount("draft")],
-          ] as const
-        ).map(([key, icon, value]) => (
-          <div key={key} className="grid gap-1 rounded-md bg-canvas-muted p-3">
-            <dt className="flex items-center gap-1 text-caption text-fg-secondary">
-              <Icon icon={icon} size="sm" />
-              {t(key)}
-            </dt>
-            <dd className="text-h3 tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      {/* Three beside each other only where "Veröffentlicht" fits its tile; before that, one line each. */}
+      <div className="@container">
+        <dl className="grid grid-cols-1 gap-2 @preview:grid-cols-3">
+          {(
+            [
+              ["published", launchedIcon, live],
+              ["ready", icons.success, pagesCount("ready")],
+              ["drafts", draftIcon, pagesCount("draft")],
+            ] as const
+          ).map(([key, icon, value]) => (
+            <div key={key} className="flex items-center justify-between gap-2 rounded-md bg-canvas-muted p-3 @preview:grid @preview:justify-stretch @preview:gap-1">
+              <dt className="flex items-center gap-1 text-caption text-fg-secondary">
+                <Icon icon={icon} size="sm" />
+                {t(key)}
+              </dt>
+              <dd className="text-h3 tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
       <p className="text-caption text-fg-secondary">{t("draftsHere")}</p>
       {log.status === "loading" ? (
         <div aria-busy className="grid grid-cols-1 gap-3">
