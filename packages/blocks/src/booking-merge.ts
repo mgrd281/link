@@ -134,7 +134,7 @@ export function withBookingOffer(page: Page, offer: BookingOffer | null, ctx: Bo
   const now = ctx.now ?? new Date();
   const leads = (url: string): boolean => isBookingAddress(url, ctx);
   const href = bookingHref(ctx.username);
-  const hours: BookingWeek | null = ctx.hours ? { zone: ctx.hours.timeZone, groups: hoursGroups(ctx.hours) } : null;
+  const hours: BookingWeek | null = ctx.hours ? { zone: ctx.hours.timeZone, groups: hoursGroups(ctx.hours), ...(ctx.hours.opening ? { opening: true as const } : {}) } : null;
   let changed = false;
   const dropped = new Set<string>();
   // The creator's own links into the flow (kept with an offer, dropped without).
