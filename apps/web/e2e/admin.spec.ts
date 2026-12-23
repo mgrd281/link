@@ -257,6 +257,33 @@ test.describe("customer console", () => {
     await expect(page.getByText(/suspended/).first()).toBeVisible();
   });
 
+  test("on a small phone the suspend dialog scrolls inside: both its buttons can be reached, and focus goes back to the menu", async ({ page }) => {
+    await owner(page);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await go(page, "Customers");
+    await page.locator("main a[href*='/admin/customers/cus_']").locator("visible=true").first().click();
+    const actions = page.getByRole("button", { name: "Actions" });
+    await actions.click();
+    await page.getByRole("menuitem", { name: "Suspend account" }).click();
+    const dialog = page.getByRole("alertdialog");
+    // It opens at its top: the question first, the first field under it.
+    await expect(dialog.getByRole("heading")).toBeInViewport({ ratio: 1 });
+    const box = await dialog.boundingBox();
+    expect(box?.y).toBeGreaterThanOrEqual(0);
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(568);
+    const reasons = dialog.getByLabel("Reasons for the customer");
+    await reasons.fill("Spam links on every block of the page.");
+    for (const name of ["Suspend account", "Keep as is"]) {
+      await page.keyboard.press("Tab");
+      const button = dialog.getByRole("button", { name });
+      await button.scrollIntoViewIfNeeded();
+      await expect(button).toBeInViewport({ ratio: 1 });
+    }
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(actions).toBeFocused();
+  });
+
   test("security shows this browser's sign-in with IP and device, and an address can be blocked", async ({ page }) => {
     const account = await owner(page);
     await go(page, "Security");

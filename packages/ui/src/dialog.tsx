@@ -30,6 +30,13 @@ export interface ConfirmDialogProps {
   console?: boolean | undefined;
 }
 
+/** The control that opened the dialog. A menu's item is gone when the dialog closes: then it is the menu's own button. */
+function openerOf(active: Element | null): HTMLElement | null {
+  const menu = active?.closest("[role=menu]");
+  const opener = menu ? document.getElementById(menu.getAttribute("aria-labelledby") ?? "") : active;
+  return opener instanceof HTMLElement ? opener : null;
+}
+
 /** Confirmation dialog. The only place where destructive buttons are filled (brand §7). */
 export function ConfirmDialog({
   open,
@@ -57,14 +64,19 @@ export function ConfirmDialog({
         <AlertDialog.Content
           {...consoleSurface(consoleOn)}
           ref={content}
-          // Radix focuses Cancel unless this handler prevents it; a dialog that asks for typing starts in its field.
+          // Radix focuses Cancel unless this handler prevents it; a dialog that asks for typing starts in its field. One
+          // taller than the window (a small phone, large text) starts at its top with the question in view, and focus on
+          // the dialog itself: Cancel would be below the fold, and the arrow keys scroll from here.
           onOpenAutoFocus={(event) => {
-            returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-            if (initialFocus !== "first-field") return;
-            const field = content.current?.querySelector<HTMLElement>("input:not([type=hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled)");
-            if (!field) return;
+            returnTo.current = openerOf(document.activeElement);
+            const box = content.current;
+            if (!box) return;
+            const tall = box.scrollHeight > box.clientHeight;
+            const field = initialFocus === "first-field" ? box.querySelector<HTMLElement>("input:not([type=hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled)") : null;
+            if (!field && !tall) return;
             event.preventDefault();
-            field.focus({ preventScroll: true });
+            if (field) field.focus({ preventScroll: !tall });
+            else box.focus({ preventScroll: true });
           }}
           // Back to the control that opened it, or to the field of a sheet that asked before discarding.
           // Not when that control is gone or sits in a dialog that is closing (the sheet was discarded):
@@ -76,7 +88,8 @@ export function ConfirmDialog({
             if (!element || !element.isConnected || element === document.body || element.closest("[role=dialog][data-state=closed]")) return;
             element.focus({ preventScroll: true });
           }}
-          className="layer-modal fixed inset-x-4 top-1/2 mx-auto w-auto max-w-prose -translate-y-1/2 rounded-xl border border-line-strong bg-surface-elevated p-6 text-fg motion-safe:animate-pop-in sm:inset-x-0 sm:w-full"
+          // Never taller than the window: the rest scrolls inside, so both buttons can always be reached.
+          className="layer-modal fixed inset-x-4 top-1/2 mx-auto max-h-[calc(100dvh-var(--spacing-8)-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-auto max-w-prose -translate-y-1/2 overflow-y-auto overscroll-contain rounded-xl outline-none border border-line-strong bg-surface-elevated p-6 text-fg motion-safe:animate-pop-in sm:inset-x-0 sm:w-full"
         >
           <AlertDialog.Title className="text-h3 wrap-anywhere">{title}</AlertDialog.Title>
           <AlertDialog.Description className="mt-2 text-body text-fg-secondary">{description}</AlertDialog.Description>
