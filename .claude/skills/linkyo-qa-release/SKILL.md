@@ -121,8 +121,9 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
 ## Programme gates (phase G of docs/PROGRAMME.md)
 
 - **Route budgets and ratchets.** `node scripts/check-route-budgets.mjs` also holds first-load ratchets for
-  `/[locale]/app/editor`, `/design`, `/settings`, `/media-kit` and `/[locale]/signup` (`FIRST_LOAD_RATCHETS`, the size
-  on 2026-12-19 plus 2 %) and prints, per route, its first load and the dynamic chunks that first load can still fetch
+  `/[locale]/app`, its `/editor`, `/design`, `/settings` and `/media-kit`, and `/[locale]/signup`
+  (`FIRST_LOAD_RATCHETS`, the size on 2026-12-19 plus 2 %; since D2 `/design` and `/signup` the size on 2026-12-23 plus
+  2 %, and Home that size plus 600 B) and prints, per route, its first load and the dynamic chunks that first load can still fetch
   through `import()`. Lower a ratchet when a route gets lighter; never raise one without an ADR. Since phase L it also
   reads the scripts `/de/p/jonas-brandt`'s prerendered HTML names (script tags, preloads, flight data; the `noModule`
   polyfills left out) and fails above 200 KB gzip or on a chunk carrying zod, the `@linkyo/blocks` barrel or the
