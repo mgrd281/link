@@ -10,7 +10,7 @@ import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
 import { KINDS, PORTFOLIO_KINDS } from "../kinds";
-import { ESSENTIALS, HOME_TASKS, homeProgress, homeTasks, homeTasksDone, linkHint, PORTFOLIO_ESSENTIALS, PORTFOLIO_TASKS } from "./progress";
+import { ESSENTIALS, HOME_TASKS, homeCounts, homeProgress, homeTasks, homeTasksDone, linkHint, PORTFOLIO_ESSENTIALS, PORTFOLIO_TASKS } from "./progress";
 
 type Doc = Pick<SiteDoc, "blocks" | "profile" | "theme">;
 type Blocks = SiteDoc["blocks"];
@@ -48,6 +48,11 @@ function doc({ blocks = [], avatar = "", hero = "", bio = "", theme = { template
 }
 
 describe("home progress", () => {
+  it("counts what the steps that ask for three have so far: titles and lines are not content", () => {
+    expect(homeCounts([] as Blocks)).toEqual({ links: 0, projects: 0 });
+    expect(homeCounts([link("a"), header("h"), divider("d"), { ...link("p"), type: "project" }] as unknown as Blocks)).toEqual({ links: 2, projects: 1 });
+  });
+
   it("a fresh page is neither ready nor complete", () => {
     expect(homeProgress(doc(), { legal: noLegal })).toEqual({ ready: false, complete: false, done: 0, total: 6 });
   });

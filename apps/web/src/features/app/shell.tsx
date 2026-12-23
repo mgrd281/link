@@ -2,7 +2,7 @@
 
 import { hasImage } from "@linkyo/blocks/rules";
 import { tokens } from "@linkyo/tokens";
-import { Avatar, cn, currentIcon, Icon, icons, initialsOf, Spinner } from "@linkyo/ui";
+import { Avatar, cn, currentIcon, Icon, icons, initialsOf, Spinner, toast } from "@linkyo/ui";
 import { type LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
@@ -88,6 +88,8 @@ function useOpenedOnce(open: boolean): boolean {
 
 /** Where the legal notice is edited (its unsaved draft links there). */
 const LEGAL_HREF = "/app/settings/legal";
+/** The phone bar's save pill where it can be pressed: 44 px around the 32 px one. */
+const PILL_TARGET = "group grid h-touch-target min-w-touch-target place-items-center rounded-full focus-visible:focus-ring";
 
 /**
  * Browsers keep about 50 history entries per tab (Chrome, Firefox). From there a new page no longer
@@ -143,7 +145,7 @@ function useShownSave(): ShownSave {
  *   see; a lone green tick beside the avatar read as a "verified" badge.
  * - `bar` (the phone's top bar): the same, but as a pill with a short word beside the glyph, because touch
  *   has no tooltip. Under 360 px the word is for screen readers only. What the short word leaves out (which
- *   form is unsaved, why a save fails for good) is read out in full, once.
+ *   form is unsaved, why a save fails for good) is read out in full, once, and a press leads to it.
  *
  * Only one of them is visible at any width (phone bar `lg:hidden`, panel `nav-folded:hidden`, rail
  * `hidden nav-folded:contents`), so only one live region speaks.
@@ -187,18 +189,21 @@ export function SaveStatus({ layout, quiet = false }: { layout: "compact" | "bar
     const pill = (
       <span className={cn("inline-flex h-control-sm items-center gap-1 rounded-full px-2 text-caption font-semibold transition-colors duration-micro", failed ? "bg-danger-subtle text-danger-strong" : "bg-tinted text-tinted-fg group-hover:bg-tinted-hover group-active:bg-tinted-hover")}>
         {glyph}
-        <span aria-hidden={shown === "tooLarge" ? true : undefined} className="max-xs:sr-only">
-          {word}
-        </span>
+        <span className="max-xs:sr-only">{word}</span>
         {shown === "tooLarge" || shown === "unsavedLegal" ? <span className="sr-only">{text}</span> : null}
       </span>
     );
     return (
       <p role="status" className="grid h-touch-target place-items-center">
         {shown === "unsavedLegal" ? (
-          <Link href={LEGAL_HREF} className="group grid h-touch-target min-w-touch-target place-items-center rounded-full focus-visible:focus-ring">
+          <Link href={LEGAL_HREF} className={PILL_TARGET}>
             {pill}
           </Link>
+        ) : shown === "tooLarge" ? (
+          // The word alone does not say what to do about it: a press says the whole sentence.
+          <button type="button" onClick={() => toast({ title: text, tone: "danger" })} className={PILL_TARGET}>
+            {pill}
+          </button>
         ) : (
           pill
         )}
@@ -595,7 +600,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               className="layer-sticky sticky top-0 grid h-16 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center border-b border-transparent bg-canvas-muted pr-[max(var(--spacing-2),env(safe-area-inset-right))] pl-[max(var(--spacing-2),env(safe-area-inset-left))] transition-colors duration-micro data-[scrolled]:border-line short:static lg:hidden"
             >
               {backTarget ? (
-                <BackLink href={backTarget.href} label={backTarget.label} className="justify-self-start" />
+                // Keyed: from one pushed screen to the next it is another link, so the focus goes to the new title
+                // (see above) instead of staying on a link that now leads somewhere else.
+                <BackLink key={backTarget.href} href={backTarget.href} label={backTarget.label} className="justify-self-start" />
               ) : (
                 <Link
                   href={SETTINGS_HREF}

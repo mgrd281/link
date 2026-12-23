@@ -1,6 +1,7 @@
 import type { BlockOf } from "@linkyo/blocks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { blockTitle } from "./block-title";
 import { blockSummary } from "./use-editor";
 
 const label = (platform: string) => platform;
@@ -39,9 +40,27 @@ describe("blockSummary of an events block", () => {
     expect(blockSummary({ ...tour, feed, items: [show("", "")] }, label, NOW)).toBe("Nachtfalter");
   });
 
+  it("lists with the comma it is given (an Arabic row's)", () => {
+    expect(blockSummary(tour, label, NOW, "، ")).toBe("Wien، Graz");
+  });
+
   it("reads the clock when no instant is given", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
     expect(blockSummary(tour, label)).toBe("Wien, Graz");
+  });
+});
+
+describe("a row's words", () => {
+  it("a text block is named by its first words, never by half of one", () => {
+    const text = (words: string): BlockOf<"text"> => ({ id: "t", type: "text", visible: true, highlight: false, text: words });
+    const name = blockTitle(text("Ich singe seit zehn Jahren in kleinen und großen Häusern überall in Europa."), () => "Text");
+    expect(name).toBe("Ich singe seit zehn Jahren in kleinen und…");
+    expect(blockTitle(text("Kurz und gut."), () => "Text")).toBe("Kurz und gut.");
+  });
+
+  it("a project's open years keep their order in a right-to-left row", () => {
+    const project = { id: "p", type: "project", visible: true, highlight: false, title: "Atlas", summary: "", role: "Design", year: { from: 2022, to: "now" } } as unknown as BlockOf<"project">;
+    expect(blockSummary(project, label)).toMatch(/^Design · \u2066\d{4}–\u2069$/);
   });
 });

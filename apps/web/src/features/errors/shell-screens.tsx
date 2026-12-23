@@ -7,6 +7,8 @@ import { useEffect, type ReactNode } from "react";
 
 import { Link } from "@/i18n/navigation";
 
+import { again } from "./again";
+
 /**
  * Inside the dashboard's or the team area's frame (their rail and bars stay): a screen that does not
  * exist or failed. Only the content column is replaced, so every other place is still one tap away.
@@ -47,7 +49,7 @@ export function ShellError({ error, retry }: { error: unknown; retry: () => void
   }, [error]);
   return (
     <ShellMessage icon={icons.error} title={t("error.title")} body={t("error.body")}>
-      <Button variant="primary" onClick={retry}>
+      <Button variant="primary" onClick={() => again(error, retry)}>
         {t("actions.retry")}
       </Button>
     </ShellMessage>

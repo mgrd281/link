@@ -6,7 +6,8 @@ import { useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import { jumpTo } from "../jump";
-import { ColumnGroups, Screen, UndoRedo } from "../screen";
+import { ColumnGroups, Screen } from "../screen";
+import { UndoRedo } from "../undo-redo";
 import { useSite } from "../site-context";
 
 import { AudiencePanel } from "./audience-panel";

@@ -50,7 +50,8 @@ export function usePublishActions(): PublishActions | null {
         case "published":
           toast({
             title: t("publishing.toast.published.title"),
-            description: t("publishing.toast.published.body"),
+            // Paused, nobody sees it yet: the sheet's own sentence.
+            description: t(latest().profile.visibility?.paused ? "publishing.sheet.descriptionPaused" : "publishing.toast.published.body"),
             tone: "success",
             action: { label: t("publishing.toast.published.view"), onAction: () => router.push(`/${locale}/app/preview?show=live`) },
           });
@@ -80,7 +81,7 @@ export function usePublishActions(): PublishActions | null {
           return;
       }
     },
-    [locale, router, t],
+    [latest, locale, router, t],
   );
 
   const publishRef = useRef<() => Promise<void>>(() => Promise.resolve());

@@ -188,7 +188,7 @@ export function OverviewPane() {
             setGoTo(null);
           }}
           options={BOOKING_FILTERS.map((value) => ({ value, label: t(`filter.${value}`), ...(value === "requests" && showRequestCount ? { count: requests } : {}) }))}
-          className={`h-auto min-h-control-md w-full min-w-0 *:min-w-0 *:flex-1 *:shrink max-sm:*:px-2 max-sm:*:whitespace-normal sm:w-auto sm:justify-self-start sm:*:flex-none ${touchSegmented}`}
+          className={`h-auto min-h-control-md w-full min-w-0 max-xs:grid max-xs:grid-cols-2 max-xs:*:min-h-control-sm *:min-w-0 *:flex-1 *:shrink max-sm:*:px-2 max-sm:*:whitespace-normal sm:w-auto sm:justify-self-start sm:*:flex-none ${touchSegmented}`}
         />
         <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_auto_auto]">
           <TextField

@@ -2122,7 +2122,8 @@
         "tools": "Twelve at most. Fewer reads stronger.",
         "timeline": "Your most important roles, six at most.",
         "quotes": "Real quotes only, with a name or initials, and with permission.",
-        "contact": "One way, one button. It appears at the top, in the bar and at the end."
+        "contact": "One way, one button. It appears at the top, in the bar and at the end.",
+        "booking": "Visitors choose a service and ask for an appointment."
       },
       "addShort": "Add",
       "back": "Back"
@@ -2333,6 +2334,7 @@
         "title": "Finish your page",
         "progress": "{done} of {total}",
         "isDone": "(done)",
+        "added": "{count} of 3 added so far.",
         "items": {
           "photo": {
             "title": "Add a photo",
@@ -2407,7 +2409,6 @@
       "preparedTitle": "Your page is ready",
       "preparedBody": "Our team prepared it for you. Have a look.",
       "preparedDismiss": "Dismiss",
-      "leadProgress": "{done} of {total} steps done.",
       "leadReady": "Your page is ready to share.",
       "leadComplete": "All done. Share your link where your people are.",
       "next": {
@@ -3282,7 +3283,6 @@
           "email": "Enter a valid email address.",
           "save": "Save to legal notice",
           "all": "Full legal notice",
-          "publish": "Saved. Visitors see the new legal notice once you publish.",
           "wait": "Saved. It takes a moment to show up here."
         },
         "dpa": {
@@ -3523,14 +3523,11 @@
           "lead": "What can people book with you? Add more services later under Services.",
           "import": "Take from your page",
           "importLead": "Found on your page. Choose what people can book:",
-          "importNone": "Your page lists no service with a length or a price yet.",
-          "importManual": "Enter it myself",
           "replace": "Replace the rows under “{header}” with the booking block",
           "replaceHint": "The booking block shows the same services, with free times.",
           "askMinutes": "How long does “{title}” take?",
           "places": "Where does it take place?",
           "placesHint": "Choose one or more.",
-          "defaultTitle": "Appointment",
           "errors": {
             "places": "Choose at least one place.",
             "none": "Choose at least one service."
@@ -3572,7 +3569,6 @@
         "waiting": {
           "title": "Bookings are on",
           "lead": "Visitors can book once this is done:",
-          "unconfirmed": "Email address not confirmed yet",
           "unconfirmedHint": "Confirm your email address with the link in our email."
         },
         "health": {
@@ -3652,7 +3648,9 @@
         "clicks": "Clicks on “Book an appointment”",
         "booked": "Booked or requested",
         "confirmed": "Confirmed",
-        "cancelled": "Cancelled or declined"
+        "cancelled": "Cancelled or declined",
+        "failed": "This period couldn't be loaded just now.",
+        "retry": "Try again"
       }
     },
     "invite": {
@@ -3690,7 +3688,7 @@
         "pro": {
           "title": "Pro for life",
           "locked": "At {count, plural, one {# friend} other {# friends}}: every Pro feature, free, for good.",
-          "yours": "Yours. Pro is coming soon, and you'll never pay for it.",
+          "yours": "Yours. Pro comes later, and you'll never pay for it.",
           "active": "Yours: every Pro feature, free, for good."
         }
       },
@@ -3877,7 +3875,7 @@
           "pro": "Linkyo Pro"
         },
         "source": {
-          "free": "No cost, no end date",
+          "free": "Doesn't expire",
           "stripe": "Subscription through Stripe, {price} a month",
           "team": "Turned on by the Linkyo team",
           "reward": "Pro for life, from the invite program"
@@ -3979,7 +3977,6 @@
           "lead": "Put the link in your Instagram and TikTok bio. You can keep adding anytime."
         }
       },
-      "lookLater": "You can fine-tune colors, fonts and buttons later in Design.",
       "socials": "Your profiles",
       "platforms": {
         "instagram": "Instagram",
@@ -4489,7 +4486,7 @@
         "title": "AI drafts are part of Pro",
         "body": "With Pro at {price} a month you get up to {count} AI drafts a month.",
         "get": "Get Pro",
-        "soon": "Pro is coming soon",
+        "soon": "Pro comes later",
         "later": "Not now"
       },
       "service": "Rather have our team design it? From {price}",
@@ -5194,7 +5191,8 @@
       "pause": "Pause page",
       "pauseHint": "Visitors see only your name, your photo and “This page is paused right now.”",
       "search": "Show in search engines",
-      "searchHint": "Off: search engines are asked not to list your page or follow its links.",
+      "searchHint": "Search engines may list your page and follow its links.",
+      "searchHintOff": "We ask search engines not to list your page or follow its links.",
       "searchPaused": "While your page is paused, search engines are always asked not to list it.",
       "pausedNote": "Paused: visitors now see only your name and photo. You still see your page in the preview.",
       "liveNote": "Visitors usually see changes right away, within a minute at most. Search engines pick them up on their next visit.",
@@ -5213,7 +5211,8 @@
       "previewCardManual": "Name and photo as they will look once published.",
       "state": {
         "paused": "Paused",
-        "hidden": "Not in search engines"
+        "hidden": "Not in search engines",
+        "public": "Public"
       },
       "offline": {
         "title": "This page is paused right now."
@@ -5262,6 +5261,7 @@
       "sheet": {
         "title": "Publish changes",
         "description": "Visitors will then see this version of your page.",
+        "descriptionPaused": "Your page is paused. Visitors see this version once you end the pause.",
         "what": "What changes",
         "added": "{count, plural, one {# new block} other {# new blocks}}",
         "changed": "{count, plural, one {# block changed} other {# blocks changed}}",
@@ -5316,11 +5316,14 @@
       "appliedNote": "Not public yet: publish when everything looks right.",
       "setting": {
         "label": "Publish manually",
+        "help": "How publishing works",
         "hint": "Your changes stay private until you publish them.",
         "on": "Visitors see the version from {date}.",
         "onPending": "Visitors see the version from {date}. Your newer changes are still private.",
+        "onPaused": "Your page is paused. After the pause, visitors see the version from {date}.",
         "off": "Saved changes are public within a minute.",
-        "demo": "Demo: there is no public page. “Live” in your page view shows what visitors would see.",
+        "demo": "Demo: there is no public page here. Open your page and choose “Live” to see it as a visitor would.",
+        "demoOff": "Demo: there is no public page here.",
         "always": "Always applied at once: pause, search engines, search texts, QR code on computers, legal notice, media kit, “Live now” and hidden blocks.",
         "alwaysBookings": "Always applied at once: pause, search engines, search texts, QR code on computers, legal notice, media kit, “Live now”, booking button and hidden blocks.",
         "offTitle": "Turn off manual publishing?",
@@ -5338,7 +5341,8 @@
         "liveNote": "This is what visitors see, published on {date}."
       },
       "notice": {
-        "title": "Changes still private"
+        "title": "Changes still private",
+        "paused": "Your page is paused. Visitors see no version right now."
       }
     },
     "release": {
@@ -7328,7 +7332,7 @@
     "galleryTitle": "Pick a template",
     "search": {
       "label": "Search templates",
-      "placeholder": "Name or profession, e.g. coach",
+      "placeholder": "Name or profession",
       "clear": "Clear search",
       "shortcut": "Press / to search"
     },

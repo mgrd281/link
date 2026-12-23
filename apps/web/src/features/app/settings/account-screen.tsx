@@ -12,6 +12,7 @@ import { normalizeEmail } from "@/features/account/username";
 import { Disclosure } from "../disclosure";
 import { TextInput } from "../form";
 import { FieldGroup, FormActions } from "../list";
+import { dashboardClock } from "../publishing/dates";
 import { HelpGroup } from "../help-link";
 import { ColumnGroups, Screen } from "../screen";
 import { useExportData } from "../settings-screen";
@@ -179,6 +180,8 @@ function SignInsGroup() {
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
+    numberingSystem: "latn",
+    ...dashboardClock(locale),
   });
   const row = (entry: LoginEvent) => (
     <li key={entry.id} className="flex items-start gap-4">

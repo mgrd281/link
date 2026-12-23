@@ -400,7 +400,7 @@ export function SettingsScreen() {
 
         {/* Help (W-04): the website's help page in the same tab; also inside the iPhone app, where help is one of the pages it opens. */}
         <ListGroup>
-          <ListRow icon={icons.help} title={t("rows.help")} subtitle={t("rows.helpSubtitle")} href={helpLink(locale)} />
+          <ListRow icon={icons.help} title={t("rows.help")} subtitle={t("rows.helpSubtitle")} subtitleWrap href={helpLink(locale)} />
         </ListGroup>
 
         <ContractsGroup />
