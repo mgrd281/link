@@ -55,6 +55,14 @@ export function isBookingReport(url: string | null): boolean {
   return /^\/[^/]+\/termin\/?$/.test(new URL(url).pathname);
 }
 
+/**
+ * What "Block ausblenden" has chosen before the member chooses: the bookings, for a report from the booking page, while
+ * the account has them and the team has not hidden them yet. Never a block of the creator's own called `bookings`.
+ */
+export function preselectedBlock(url: string | null, blocks: readonly TargetBlock[]): string {
+  return isBookingReport(url) && blocks.some((block) => block.id === BOOKINGS_TARGET && !block.hidden) ? BOOKINGS_TARGET : "";
+}
+
 /** Art. 17(3)(d)/(e): the content is illegal, or it breaks the terms. */
 export const GROUNDS = ["illegal", "terms"] as const;
 export type Ground = (typeof GROUNDS)[number];
@@ -143,10 +151,10 @@ export interface Report {
   decision: ReportDecision | null;
 }
 
-/** One block of the reported page (`admin_moderation_target`), or its media kit (MEDIA_KIT_TARGET). */
+/** One block of the reported page (`admin_moderation_target`), its media kit (MEDIA_KIT_TARGET) or its bookings (BOOKINGS_TARGET). */
 export interface TargetBlock {
   id: string;
-  /** The block's type; "mediaKit" for the kit. */
+  /** The block's type; "mediaKit" for the kit, "bookings" for the bookings. */
   type: string;
   label: string;
   /** The owner's own switch. */

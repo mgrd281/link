@@ -1,11 +1,15 @@
-import { MEDIA_KIT_LABEL, MEDIA_KIT_TARGET, type ModerationTarget, type Report } from "./types";
+import { bookingsEnabled } from "@/lib/flags";
+
+import { BOOKINGS_LABEL, BOOKINGS_TARGET, MEDIA_KIT_LABEL, MEDIA_KIT_TARGET, type ModerationTarget, type Report } from "./types";
 
 /**
  * Sample reports for the team console in demo mode: made-up pages, people and e-mail addresses on
  * example.com, so nothing here points to a real person or page. Times are relative to `now`, so the
  * queue shows one report past its target and others still inside it. One page has a media kit, listed
  * after its blocks as the database lists it (ADR 0095). The same page publishes manually and has a block
- * only in its working copy, listed after what visitors see and before the kit (ADR 0098).
+ * only in its working copy, listed after what visitors see and before the kit (ADR 0098). With bookings on, a fifth
+ * report came from a booking page (ADR 0110 §15): its account has a block of its own called `bookings` and, last, the
+ * bookings themselves.
  */
 
 const HOUR = 3_600_000;
@@ -17,6 +21,30 @@ interface Sample {
 }
 
 const page = (id: string, username: string, blocks: ModerationTarget["blocks"]): ModerationTarget => ({ id, username, status: "active", locale: "de", blocks, inForce: [] });
+
+/** A report from the booking page of `studio-ruhe`, whose bookings are in the team's bookings demo too. */
+const BOOKING_SAMPLE: Sample = {
+  report: (now) => ({
+    id: "5a3e1c00-0000-4000-8000-000000000005",
+    receivedAt: at(now, 1),
+    page: "studio-ruhe",
+    url: "https://linkyo.app/studio-ruhe/termin",
+    category: "fraud",
+    explanation: "Ich habe über die Buchungsseite einen Termin gebucht und vorab überwiesen. Unter der Adresse gibt es kein Studio.",
+    reporterName: "Mia Beispiel",
+    reporterEmail: "mia@example.com",
+    locale: "de",
+    state: "open",
+    decidedAt: null,
+    purged: false,
+    account: { id: "sample-ruhe", username: "studio-ruhe", status: "active", offline: false },
+    decision: null,
+  }),
+  target: page("sample-ruhe", "studio-ruhe", [
+    { id: "bookings", type: "text", label: "Buchungsablauf", visible: true, hidden: false },
+    { id: BOOKINGS_TARGET, type: "bookings", label: BOOKINGS_LABEL, visible: true, hidden: false },
+  ]),
+};
 
 export const SAMPLES: readonly Sample[] = [
   {
@@ -108,4 +136,5 @@ export const SAMPLES: readonly Sample[] = [
     }),
     target: null,
   },
+  ...(bookingsEnabled ? [BOOKING_SAMPLE] : []),
 ];
