@@ -361,7 +361,7 @@ export function SettingsScreen() {
           <ListGroup title={t("groups.app")} titleId="app" footer={t("footers.app")}>
             <SegmentedRow icon={SunMoon} label={t("theme")}>
               <ThemeSwitch
-                withSystem
+                words
                 size="md"
                 label={t("theme")}
                 className="pointer-coarse:h-control-lg w-full *:flex-1 sm:w-auto sm:*:flex-none"

@@ -27,6 +27,7 @@ import { previewSearch, previewViewFrom, type PreviewView } from "./publishing/p
 import { usePublishing } from "./publishing/publishing-context";
 import { isReturnPath, LAST_APP_PATH_KEY } from "./routes";
 import { useSite } from "./site-context";
+import { useBrowserColor } from "./use-browser-color";
 
 /** The dashboard screen the page was opened from (the shell remembers it), else Start. Also "Done" of the media kit's full view. */
 export function readReturnPath(): string {
@@ -109,17 +110,8 @@ export function OwnPageScreen({ qrMessages }: { qrMessages: DesktopQrMessages })
     };
   }, [barTop]);
 
-  // Match the browser's top bar and overscroll area to the page background.
-  useEffect(() => {
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]') ?? document.head.appendChild(Object.assign(document.createElement("meta"), { name: "theme-color" }));
-    const previous = meta.content;
-    meta.content = theme.palette.bg;
-    document.documentElement.style.backgroundColor = theme.palette.bg;
-    return () => {
-      meta.content = previous;
-      document.documentElement.style.backgroundColor = "";
-    };
-  }, [theme.palette.bg]);
+  // The browser's bars and the overscroll take the page's background.
+  useBrowserColor(theme.palette.bg);
 
   const paused = doc.profile.visibility?.paused === true;
   // The team's answer only matters while the box can show; until then nothing is asked (ADR 0101).

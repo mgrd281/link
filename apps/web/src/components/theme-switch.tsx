@@ -1,52 +1,37 @@
 "use client";
 
-import { cn, Segmented } from "@linkyo/ui";
-import { Moon, Sun, SunMoon } from "lucide-react";
+import { cn, Segmented, themeAutoIcon, themeDarkIcon, themeLightIcon } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useSyncExternalStore } from "react";
 
 import { THEME_STORAGE_KEY } from "@/lib/theme-script";
 import { touchSegmented } from "@/lib/touch";
 
-type Theme = "light" | "dark";
-type Choice = Theme | "system";
+/** Light, dark, or "system": nothing stored, so the page follows the device ("Automatic"). */
+type Choice = "light" | "dark" | "system";
 const EVENT = "ly-theme-change";
-const DARK = "(prefers-color-scheme: dark)";
 
-function stored(): Theme | null {
+function readChoice(): Choice {
   try {
     const value = localStorage.getItem(THEME_STORAGE_KEY);
     if (value === "light" || value === "dark") return value;
   } catch {
     /* storage unavailable: follow the device */
   }
-  return null;
-}
-
-/** The look in use: the stored choice, or the device's while nothing is stored. */
-function readTheme(): Theme {
-  return stored() ?? (window.matchMedia(DARK).matches ? "dark" : "light");
-}
-
-/** The choice itself: "system" while nothing is stored. */
-function readChoice(): Choice {
-  return stored() ?? "system";
+  return "system";
 }
 
 function subscribe(onChange: () => void) {
-  const media = window.matchMedia(DARK);
-  window.addEventListener("storage", onChange);
-  window.addEventListener(EVENT, onChange);
-  media.addEventListener("change", onChange);
+  // Another tab (storage), another switch on this page (EVENT), a page the browser brings back from memory (pageshow).
+  const events = ["storage", EVENT, "pageshow"];
+  for (const name of events) window.addEventListener(name, onChange);
   return () => {
-    window.removeEventListener("storage", onChange);
-    window.removeEventListener(EVENT, onChange);
-    media.removeEventListener("change", onChange);
+    for (const name of events) window.removeEventListener(name, onChange);
   };
 }
 
 function apply(choice: Choice) {
-  // "system": forget the choice, so the page follows the device again (the init script then sets nothing).
+  // The browser's bars follow `data-theme` by themselves (the observer in lib/theme-script.ts).
   if (choice === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = choice;
   try {
@@ -58,54 +43,41 @@ function apply(choice: Choice) {
   window.dispatchEvent(new Event(EVENT));
 }
 
+const CHOICES = [
+  { value: "light", icon: themeLightIcon },
+  { value: "dark", icon: themeDarkIcon },
+  { value: "system", icon: themeAutoIcon },
+] as const;
+
 /**
- * Light or dark. On the website, until someone picks one, the page follows the device and the switch
- * shows which of the two that is (no third button to explain). With `withSystem` (the dashboard's
- * Settings) a third, labelled choice, "Automatic", hands the look back to the device.
+ * Light, dark or Automatic, the same three choices everywhere (ADR 0127, D2.5): until somebody picks one, Automatic is
+ * chosen and the page follows the device. Icons alone where room is short (the website's footer and header; every
+ * segment keeps its name for screen readers), the words beside them with `words` (the dashboard's Settings).
  */
 export function ThemeSwitch({
   size = "sm",
-  withSystem = false,
+  words = false,
   label,
   className,
 }: {
   size?: "sm" | "md";
-  withSystem?: boolean;
+  /** Show each choice's word beside its icon. */
+  words?: boolean;
   /** The group's name when a visible label beside it says it differently (Settings: "Appearance"). */
   label?: string;
   className?: string;
 }) {
   const t = useTranslations("common.theme");
-  const theme = useSyncExternalStore(subscribe, readTheme, () => "light" as const);
   const choice = useSyncExternalStore(subscribe, readChoice, () => "system" as const);
-  if (!withSystem) {
-    return (
-      <Segmented<Theme>
-        size={size}
-        label={label ?? t("label")}
-        value={theme}
-        onValueChange={apply}
-        // Sun and moon are 44 px targets on a touch screen (they were 34 × 36).
-        className={cn(touchSegmented, className)}
-        options={[
-          { value: "light", label: t("light"), icon: Sun, iconOnly: true },
-          { value: "dark", label: t("dark"), icon: Moon, iconOnly: true },
-        ]}
-      />
-    );
-  }
   return (
     <Segmented<Choice>
       size={size}
       label={label ?? t("label")}
       value={choice}
       onValueChange={apply}
-      className={className}
-      options={[
-        { value: "light", label: t("light"), icon: Sun },
-        { value: "dark", label: t("dark"), icon: Moon },
-        { value: "system", label: t("system"), icon: SunMoon },
-      ]}
+      // The bare icons are 44 px targets on a touch screen (they were 34 × 36).
+      className={words ? className : cn(touchSegmented, className)}
+      options={CHOICES.map(({ value, icon }) => ({ value, icon, label: t(value), iconOnly: !words }))}
     />
   );
 }
