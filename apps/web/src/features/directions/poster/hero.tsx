@@ -610,6 +610,9 @@ export function PosterHero({
   // reads as a filter, not as a portrait.
   const treatment = !hasImage(photo) && !profile.logo ? "monogram" : layout === "logo" && !profile.logo ? "portrait" : layout === "duotone" && profile.motion ? "portrait" : layout;
   const start = treatment === "cinema" || treatment === "inset";
+  // Something to tap stands in this hero. On a wide, low screen the picture gives way, so it is in the first view
+  // (programme D4 item 1): landscape from 1024 px, the column only. A canvas page has its photo beside the words.
+  const acts = !desk && (opening || Boolean(contact && primary));
   // Folio has the wide canvas (C-06): from layout.work its words and its picture stand side by side.
   const wideInset = treatment === "inset" && theme.layout.canvas !== "column";
 
@@ -693,13 +696,19 @@ export function PosterHero({
   if (treatment === "cinema") {
     return (
       <header className="poster-hero-timeline relative grid">
-        <div className="relative grid aspect-short max-h-dvh w-full content-end overflow-hidden @prose:rounded-t-creator-card">
+        <div
+          className={cn(
+            "relative grid aspect-short max-h-dvh w-full content-end overflow-hidden @prose:rounded-t-creator-card",
+            // At least 672 px on a laptop; long words make the box taller, and it never cuts them.
+            acts && "@prose:lg:landscape:aspect-auto @prose:lg:landscape:max-h-none @prose:lg:landscape:min-h-[min(100dvh,calc(7*var(--spacing-24)))]",
+          )}
+        >
           {/* Only the still and its shade fade as the hero leaves; the name and lines over them keep full contrast. */}
           <div className="poster-hero-fade absolute inset-0">
             <Photo profile={profile} preview={preview} className="absolute! inset-0" imageClass="poster-settle" />
             <div aria-hidden className="absolute inset-0 bg-linear-to-t from-creator-bg from-10% to-transparent to-65%" />
           </div>
-          <div className="relative grid justify-items-start gap-3 px-creator-gutter pb-8 text-start">{lines}</div>
+          <div className={cn("relative grid justify-items-start gap-3 px-creator-gutter pb-8 text-start", acts && "@prose:lg:landscape:pt-24")}>{lines}</div>
         </div>
         {corner}
       </header>
@@ -713,6 +722,8 @@ export function PosterHero({
   const stripTop = treatment === "portrait" ? phoneTop(profile, theme) : null;
   // A photo whose lower part matters fades only in its last band (`fade: "short"`): the portrait, mono and duotone heroes.
   const short = (treatment === "portrait" || treatment === "mono" || treatment === "duotone") && photo.fade === "short";
+  // No focal point set: faces sit in the top third (as the media kit's clips), so the lower crop keeps that part.
+  const face = acts && !photo.focal ? "@prose:lg:landscape:object-[50%_35%]" : undefined;
   const media =
     treatment === "monogram" ? (
       // No photo yet: a large monogram on the accent color, so a new page still feels finished.
@@ -722,13 +733,13 @@ export function PosterHero({
         </span>
       </div>
     ) : treatment === "logo" && profile.logo ? (
-      <div className="relative grid aspect-square w-full place-items-center overflow-hidden mask-b-from-55% mask-b-to-100% @prose:rounded-t-creator-card">
+      <div className={cn("relative grid aspect-square w-full place-items-center overflow-hidden mask-b-from-55% mask-b-to-100% @prose:rounded-t-creator-card", acts && "@prose:lg:landscape:max-h-[calc(3*var(--spacing-24))]")}>
         {/* The blurred photo behind the logo fades as the hero leaves; the logo, the page's h1, stays whole. */}
         <div className="poster-hero-fade absolute inset-0">
           <MediaImage src={photo.src} focal={photo.focal} alt="" sizes={mediaSizes.column} priority={!preview} className="scale-lift blur-glass" />
           <div aria-hidden className="absolute inset-0 bg-creator-bg opacity-secondary" />
         </div>
-        <h1 className="relative w-3/5">
+        <h1 className={cn("relative w-3/5", acts && "@prose:lg:landscape:w-1/3")}>
           <span className="relative block aspect-square">
             <MediaImage src={profile.logo.src} alt={profile.displayName} sizes={mediaSizes.half} className="object-contain" />
           </span>
@@ -752,8 +763,8 @@ export function PosterHero({
       </div>
     ) : treatment === "frame" ? (
       // Signal: a square picture in four corner marks.
-      <div className="poster-hero-fade grid w-full justify-items-center pt-16 pb-2">
-        <div className="relative aspect-square w-3/5">
+      <div className={cn("poster-hero-fade grid w-full justify-items-center pt-16 pb-2", acts && "@prose:lg:landscape:pt-8")}>
+        <div className={cn("relative aspect-square w-3/5", acts && "@prose:lg:landscape:w-2/5")}>
           <span aria-hidden className="poster-corner poster-corner-ts" />
           <span aria-hidden className="poster-corner poster-corner-te" />
           <span aria-hidden className="poster-corner poster-corner-bs" />
@@ -763,8 +774,8 @@ export function PosterHero({
       </div>
     ) : treatment === "arch" ? (
       // Bloom: the portrait in an arch, an outline arch offset behind it.
-      <div className="poster-hero-fade grid w-full justify-items-center pt-12 pb-2">
-        <div className="poster-arch-in relative w-3/4">
+      <div className={cn("poster-hero-fade grid w-full justify-items-center pt-12 pb-2", acts && "@prose:lg:landscape:pt-6")}>
+        <div className={cn("poster-arch-in relative w-3/4", acts && "@prose:lg:landscape:w-1/3")}>
           <span aria-hidden className="poster-arch-line rounded-t-full rounded-b-creator-card" />
           <Photo profile={profile} preview={preview} className="aspect-portrait rounded-t-full rounded-b-creator-card" />
         </div>
@@ -789,6 +800,12 @@ export function PosterHero({
           // inside the first view from 320 × 568 to 1024 × 768 (chili-page-app.spec), and a tall phone, where the 4:5
           // photo is shorter than the cap, keeps it whole.
           opening && (short ? "max-h-[calc(100svh-3*var(--spacing-24))]" : "max-h-[calc(100svh-2*var(--spacing-24))]"),
+          // On a wide, low screen (programme D4 item 1) at most 448 px, so the first button is in the first view of a
+          // laptop; min() keeps the cap above where the window is lower still, so no photo is ever taller than before.
+          acts &&
+            (short
+              ? "@prose:lg:landscape:max-h-[min(calc(100svh-3*var(--spacing-24)),calc(4*var(--spacing-24)+var(--spacing-16)))]"
+              : "@prose:lg:landscape:max-h-[min(calc(100svh-2*var(--spacing-24)),calc(4*var(--spacing-24)+var(--spacing-16)))]"),
           // A canvas page (ADR 0093): the photo in the last six columns, whole (no fade into the page, and none as the
           // hero leaves: it stands beside the words, which do not fade either), and never taller than the screen less
           // the room above and below it (it crops around its focal point).
@@ -808,10 +825,10 @@ export function PosterHero({
           alt={photo.alt}
           sizes={desk ? deskSizes.heroPhoto : mediaSizes.column}
           priority={!preview}
-          className={heroTone(treatment, photo.tone)}
+          className={cn(heroTone(treatment, photo.tone), face)}
         />
         {/* A moving picture plays over the photo (the photo is its poster and its still version). */}
-        {profile.motion ? <HeroMotion src={profile.motion.src} className={treatment === "mono" ? "grayscale" : undefined} /> : null}
+        {profile.motion ? <HeroMotion src={profile.motion.src} className={cn(treatment === "mono" && "grayscale", face)} /> : null}
       </div>
     );
 
