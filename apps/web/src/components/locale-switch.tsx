@@ -11,10 +11,11 @@ const names: Record<string, string> = { de: "DE", en: "EN", ar: "AR" };
 const fullNames: Record<string, string> = { de: "Deutsch", en: "English", ar: "العربية" };
 
 /**
- * The language, as a segmented control. "compact" (the header): DE · EN · AR. "full" (the phone
- * menu): as wide as its place, each language in its own name.
+ * The language, as a segmented control. "compact" (the header): DE · EN · AR; "touch" (the footer): the same, 44 px for a
+ * finger (the header of /design has no room for that at 320 px). "full" (the phone menu): as wide as its place, each
+ * language in its own name.
  */
-export function LocaleSwitch({ variant = "compact" }: { variant?: "compact" | "full" }) {
+export function LocaleSwitch({ variant = "compact" }: { variant?: "compact" | "touch" | "full" }) {
   const locale = useLocale();
   // The page's name, whatever its address is in this language ("/help" and "/hilfe" are one page).
   const pathname = internalPath(locale, usePathname());
@@ -25,7 +26,7 @@ export function LocaleSwitch({ variant = "compact" }: { variant?: "compact" | "f
       aria-label={t("language")}
       className={cn(
         "items-stretch bg-canvas-muted",
-        full ? "grid h-control-lg grid-cols-3 gap-1 rounded-full p-1" : "inline-flex h-control-sm gap-0.5 rounded-md p-0.5",
+        full ? "grid h-control-lg grid-cols-3 gap-1 rounded-full p-1" : cn("inline-flex h-control-sm gap-0.5 rounded-md p-0.5", variant === "touch" && "pointer-coarse:h-control-lg"),
       )}
     >
       {routing.locales.map((code) => (
@@ -39,7 +40,7 @@ export function LocaleSwitch({ variant = "compact" }: { variant?: "compact" | "f
           className={cn(
             "inline-flex items-center justify-center border border-transparent font-medium text-fg-secondary",
             "transition-colors duration-micro hover:text-fg focus-visible:focus-ring",
-            full ? "rounded-full px-3 text-small" : "min-w-8 rounded-sm px-2 text-caption",
+            full ? "rounded-full px-3 text-small" : cn("min-w-8 rounded-sm px-2 text-caption", variant === "touch" && "pointer-coarse:min-w-touch-target"),
             code === locale && "border-line bg-surface-elevated text-fg",
             // Arabic's own name on a German or English page: the system's Arabic face, so the page downloads no Arabic file.
             full && code === "ar" && "font-arabic-island",

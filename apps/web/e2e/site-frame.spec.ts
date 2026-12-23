@@ -8,6 +8,10 @@ test("the footer's three groups lead to the real product", async ({ page }) => {
   await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link")).toHaveText(["Features", "Templates", "Portfolio", "Pricing", "Changelog"]);
   await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link", { name: "Portfolio" })).toHaveAttribute("href", "/en/portfolio");
   await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link", { name: "Features" })).toHaveAttribute("href", "/en/features");
+  await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link", { name: "Pricing" })).toHaveAttribute("href", "/en/pricing");
+  // The language and light, dark or Automatic stand in the last band.
+  await expect(footer.getByRole("navigation", { name: "Language" }).getByRole("link")).toHaveCount(3);
+  await expect(footer.getByRole("radio")).toHaveCount(3);
   // Help and contact lead to the real product only: the help pages, the questions, the editor to try, the contact.
   const resources = footer.getByRole("navigation", { name: "Help & contact" }).getByRole("link");
   await expect(resources).toHaveText(["Help", "FAQ", "Try the editor", "Contact"]);
@@ -38,12 +42,20 @@ test("phone menu: a full screen with the places, the language, sign-up, and logg
   // The language, written out; the current one is marked.
   await expect(menu.getByRole("link", { name: "English" })).toHaveAttribute("aria-current", "true");
   await expect(menu.getByRole("link", { name: "العربية" })).toHaveAttribute("href", "/ar");
+  // Light, dark or Automatic, each big enough for a finger.
+  const looks = menu.getByRole("radio");
+  await expect(looks).toHaveCount(3);
+  for (const size of await looks.evaluateAll((all) => all.map((look) => Math.min(look.getBoundingClientRect().width, look.getBoundingClientRect().height)))) expect(size).toBeGreaterThanOrEqual(44);
+  await menu.getByRole("radio", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(menu).toBeVisible();
   // One action; logging in is there for people who already have an account.
   await expect(menu.getByRole("link", { name: "Sign up for free" })).toHaveAttribute("href", "/en/signup");
   await expect(menu.getByText("Already have an account?")).toBeVisible();
   await expect(menu.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/en/login");
-  // Choosing a place closes the menu.
-  await menu.getByRole("link", { name: /Pricing/ }).click();
+  // Choosing a place opens its page, with the menu closed and the place marked.
+  await menu.getByRole("link", { name: /^Pricing/ }).click();
+  await page.waitForURL("**/en/pricing");
   await expect(menu).toBeHidden();
   // So does the close button, which gives the focus back to the menu button.
   await page.getByRole("button", { name: "Menu" }).click();

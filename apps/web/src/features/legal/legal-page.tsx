@@ -2,6 +2,7 @@ import { draftTextIcon, Icon, languageIcon } from "@linkyo/ui";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
+import { container } from "@/features/marketing/section";
 import { NOINDEX, localeAlternates } from "@/lib/seo";
 
 import { legalReady } from "./company";
@@ -66,7 +67,9 @@ export async function LegalPage({ locale, title, doc }: { locale: string; title:
   const t = await getTranslations({ locale, namespace: "legal" });
   const draft = legalIsDraft({ legalReady, reviewed: process.env.LEGAL_REVIEWED, markers: reviewMarkers([doc]) });
   return (
-    <main id="main" className="mx-auto grid w-full max-w-prose grid-cols-1 gap-6 px-4 pt-10 pb-16 md:pt-16">
+    // The text keeps its reading measure and starts on the logo's line, as every page of the website does.
+    <main id="main" className={container()}>
+      <div className="grid w-full max-w-prose grid-cols-1 gap-6 pt-10 pb-16 md:pt-16">
       <h1 className="text-h2 md:text-h1 text-fg font-semibold text-balance hyphens-auto wrap-anywhere">{t(`titles.${title}`)}</h1>
       <div className="grid gap-3">
         {draft ? (
@@ -86,6 +89,7 @@ export async function LegalPage({ locale, title, doc }: { locale: string; title:
         {doc.map((block, index) => (
           <Block key={`${block.kind}-${String(index)}`} block={block} />
         ))}
+      </div>
       </div>
     </main>
   );

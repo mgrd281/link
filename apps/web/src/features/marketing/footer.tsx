@@ -1,6 +1,7 @@
 import { cn, Logo } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 
+import { LocaleSwitch } from "@/components/locale-switch";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { LegalLinks } from "@/features/legal/legal-links";
 import { Link } from "@/i18n/navigation";
@@ -29,7 +30,7 @@ function groups(payments: boolean): { key: "product" | "support" | "company"; li
         { key: "features", href: "/funktionen" },
         { key: "templates", href: "/templates" },
         { key: "portfolio", href: "/portfolio" },
-        { key: "pricing", href: "/#pricing" },
+        { key: "pricing", href: "/preise" },
         ...(payments ? [{ key: "service" as const, href: "/service" }] : []),
         { key: "changelog", href: "/changelog" },
       ],
@@ -55,7 +56,7 @@ function groups(payments: boolean): { key: "product" | "support" | "company"; li
 
 /**
  * The footer: the logo and its line, three short groups (the product, help and contact, Linkyo
- * itself), then one quiet band with the rights, the legal pages and the light/dark switch. The legal
+ * itself), then one quiet band with the rights, the legal pages, the language and light, dark or Automatic. The legal
  * pages become links with the company details (or in a payments test build); until then they are
  * named only (LegalLinks). Not inside the iPhone app (`data-app-hide`, app mode), where help and legal
  * pages stand alone: the footer leads to the prices and the rest of the website.
@@ -92,7 +93,10 @@ export function MarketingFooter({ wide = false }: { /** The home page: its foote
           {/* The legal pages: named, or links once the company details are in. */}
           <LegalLinks />
         </div>
-        <ThemeSwitch size="md" />
+        <div className="flex flex-wrap items-center gap-3">
+          <LocaleSwitch variant="touch" />
+          <ThemeSwitch size="md" />
+        </div>
       </div>
     </footer>
   );
