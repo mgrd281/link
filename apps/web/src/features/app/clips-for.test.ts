@@ -10,8 +10,9 @@ import { clipsFor } from "./clips-for";
  */
 
 const keys = (clips: readonly MotionClip[]) => clips.map((clip) => clip.key);
-const topic: string = "warehouse";
-const own = MOTION_LIBRARY.filter((clip) => clip.topic === topic);
+/** The clips made for `kind` (every clip of today is a warehouse's: the type alone would make this always true). */
+const madeFor = (kind: string) => MOTION_LIBRARY.filter((clip) => clip.topic === kind);
+const own = madeFor("warehouse");
 const [first, second] = MOTION_LIBRARY;
 
 describe("clipsFor", () => {
@@ -22,7 +23,7 @@ describe("clipsFor", () => {
 
   it("offers a kind its own clips and nobody else's", () => {
     expect(own.length).toBeGreaterThan(0);
-    expect(clipsFor(topic)).toEqual(own);
+    expect(clipsFor("warehouse")).toEqual(own);
     expect(clipsFor("music")).toEqual([]);
     expect(clipsFor("other")).toEqual([]);
   });
@@ -32,6 +33,6 @@ describe("clipsFor", () => {
     // The one chosen now and the one there was when the picker opened: both stay, in the library's order.
     expect(keys(clipsFor("music", second, first))).toEqual([first?.key, second?.key]);
     expect(clipsFor("music", undefined, undefined)).toEqual([]);
-    expect(clipsFor(topic, first)).toEqual(own);
+    expect(clipsFor("warehouse", first)).toEqual(own);
   });
 });
