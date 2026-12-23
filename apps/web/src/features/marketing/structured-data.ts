@@ -26,7 +26,7 @@ export interface StructuredDataInput {
   description: string;
   /** Offer names, in the visitor's language. */
   names: { free: string; pro: string };
-  /** The FAQ as the page shows it (FAQ and the pricing questions). */
+  /** The questions the page itself shows, word for word. */
   faq: readonly QuestionAndAnswer[];
   state: SiteState;
 }
@@ -36,19 +36,9 @@ const CONTEXT = "https://schema.org";
 /** A price in schema.org's form: euros with a point and two decimals ("8.00"). */
 const euros = (cents: number) => (cents / 100).toFixed(2);
 
-export function homeStructuredData({ base, locale, description, names, faq, state }: StructuredDataInput): Record<string, unknown>[] {
+/** What can be had today, as schema.org Offers: the free plan always, Pro once payments are on. */
+function offersOf({ base, locale, names, state }: Pick<StructuredDataInput, "base" | "locale" | "names" | "state">): Record<string, unknown>[] {
   const at = (path: string) => new URL(path, base).toString();
-  const home = at(`/${locale}`);
-  const organization = { "@context": CONTEXT, "@type": "Organization", "@id": at("/#organization"), name: "Linkyo", url: at("/"), logo: at("/apple-icon.png") };
-  const website = {
-    "@context": CONTEXT,
-    "@type": "WebSite",
-    "@id": at("/#website"),
-    name: "Linkyo",
-    url: home,
-    inLanguage: locale,
-    publisher: { "@id": organization["@id"] },
-  };
   const offers: Record<string, unknown>[] = [{ "@type": "Offer", name: names.free, price: "0", priceCurrency: "EUR", url: at(`/${locale}/signup`) }];
   if (state.payments) {
     const pro = PRICES["pro-monthly"];
@@ -61,23 +51,56 @@ export function homeStructuredData({ base, locale, description, names, faq, stat
       priceSpecification: { "@type": "UnitPriceSpecification", price: euros(pro.amountCents), priceCurrency: pro.currency, valueAddedTaxIncluded: VAT_MODE === "standard19", unitCode: "MON" },
     });
   }
-  const application = {
+  return offers;
+}
+
+/** The product with its offers: the same block (`@id`) on the home page and on /preise. */
+function softwareApplication(input: Omit<StructuredDataInput, "faq">): Record<string, unknown> {
+  const at = (path: string) => new URL(path, input.base).toString();
+  return {
     "@context": CONTEXT,
     "@type": "SoftwareApplication",
+    "@id": at("/#software"),
     name: "Linkyo",
-    url: home,
-    description,
+    url: at(`/${input.locale}`),
+    description: input.description,
     applicationCategory: "DesignApplication",
     operatingSystem: "Web",
+    inLanguage: input.locale,
+    publisher: { "@id": at("/#organization") },
+    offers: offersOf(input),
+  };
+}
+
+/** Questions as the page shows them, word for word. */
+const faqPage = (locale: string, faq: readonly QuestionAndAnswer[]): Record<string, unknown> => ({
+  "@context": CONTEXT,
+  "@type": "FAQPage",
+  inLanguage: locale,
+  mainEntity: faq.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
+});
+
+/** Who runs the site: named by the other blocks (`publisher`), so it stands beside them on both pages. */
+const organizationOf = (at: (path: string) => string): Record<string, unknown> => ({ "@context": CONTEXT, "@type": "Organization", "@id": at("/#organization"), name: "Linkyo", url: at("/"), logo: at("/apple-icon.png") });
+
+/** /preise: the product with its offers, and the questions about paying and cancelling, which only this page answers. */
+export function pricingStructuredData(input: StructuredDataInput): Record<string, unknown>[] {
+  return [organizationOf((path) => new URL(path, input.base).toString()), softwareApplication(input), faqPage(input.locale, input.faq)];
+}
+
+export function homeStructuredData(input: StructuredDataInput): Record<string, unknown>[] {
+  const { base, locale, faq } = input;
+  const at = (path: string) => new URL(path, base).toString();
+  const home = at(`/${locale}`);
+  const organization = organizationOf(at);
+  const website = {
+    "@context": CONTEXT,
+    "@type": "WebSite",
+    "@id": at("/#website"),
+    name: "Linkyo",
+    url: home,
     inLanguage: locale,
     publisher: { "@id": organization["@id"] },
-    offers,
   };
-  const questions = {
-    "@context": CONTEXT,
-    "@type": "FAQPage",
-    inLanguage: locale,
-    mainEntity: faq.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
-  };
-  return [organization, website, application, questions];
+  return [organization, website, softwareApplication(input), faqPage(locale, faq)];
 }

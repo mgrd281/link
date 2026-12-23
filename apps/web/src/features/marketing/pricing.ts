@@ -132,6 +132,38 @@ export interface QuestionRef {
   a: MessageRef;
 }
 
+/**
+ * The lines the build does not have yet, plan by plan ("Geplant" on /funktionen, the one place that lists them; the
+ * home page and /preise show only what is there or sold). Empty groups are left out.
+ */
+export function plannedLines(state: SiteState): { plan: PlanId; lines: PlanLine[] }[] {
+  return pricingPlans(state)
+    .map((plan) => ({ plan: plan.id, lines: plan.lines.filter((line) => line.when === "planned") }))
+    .filter(({ lines }) => lines.length > 0);
+}
+
+/** One row of /preise's table: a feature, and whether Free and Pro include it ("once": the one AI draft an account gets for nothing). */
+export interface ComparisonRow {
+  key: string;
+  free: boolean | "once";
+  pro: boolean;
+}
+
+/**
+ * /preise's table: everything Free holds today (Pro holds it too: "Alles aus Free"), then what only Pro holds. Planned
+ * lines are no rows; the page service is no column (a service, paid once), it stands under the table. Where Pro is sold,
+ * its AI drafts run, and then every account has one of its own (`FREE_DRAFTS`): the row says so instead of "not included".
+ */
+export function comparisonRows(state: SiteState): ComparisonRow[] {
+  const lines = (id: PlanId) => (pricingPlans(state).find((plan) => plan.id === id)?.lines ?? []).filter((line) => line.when !== "planned");
+  return [
+    ...lines("free").map(({ key }) => ({ key, free: true, pro: true })),
+    ...lines("pro")
+      .filter(({ key }) => key !== "pricing.pro.lines.free")
+      .map(({ key }) => ({ key, free: key === "pricing.pro.lines.drafts" && state.payments ? ("once" as const) : false, pro: true })),
+  ];
+}
+
 /** The questions about paying and cancelling, while payments are off and once they are on. */
 const BILLING = {
   off: ["card", "when", "cancel", "service"],
@@ -156,15 +188,36 @@ export function billingQuestions(state: SiteState, locale: "de" | "en" | "ar"): 
   });
 }
 
+/** The home page's questions, in reading order (at most five; everything else is in /hilfe). */
+export const FAQ_KEYS = ["free", "move", "own", "banner", "data"] as const;
+export type FaqKey = (typeof FAQ_KEYS)[number];
+
 /**
- * The FAQ's questions, in order (`count`: how many `marketing.faq.items` there are). The first answer
- * ("Is Linkyo really free?") names the cookie-free statistics as free only where pages are counted
+ * Where an answer goes on: the full prices, or a help article (its anchor under /hilfe, its title as the link's words).
+ * Not /sicherheit: that page shows the lawyer's review marks until they are settled (`UNDER_REVIEW`, lib/seo.ts).
+ */
+export type FaqMore = { page: "/preise" } | { article: "willkommen" | "design" | "datenschutz-seite" };
+
+const FAQ_MORE: Record<FaqKey, FaqMore> = {
+  free: { page: "/preise" },
+  move: { article: "willkommen" },
+  own: { article: "design" },
+  banner: { article: "datenschutz-seite" },
+  data: { article: "datenschutz-seite" },
+};
+
+/**
+ * The home page's FAQ. The first answer ("Is Linkyo really free?") carries what used to be asked again under the prices
+ * (no payment details, when Pro comes and what it costs); it names the statistics as free only where pages are counted
  * (otherwise it says they are planned), and, where Pro can be bought, what Pro holds.
  */
-export function faqQuestions(state: SiteState, count: number): QuestionRef[] {
-  const first = state.payments ? "real.faqFreePaid" : state.statistics ? "faq.items.0.a" : "real.faqFree";
-  return Array.from({ length: count }, (_, index) => ({
-    q: { key: `faq.items.${String(index)}.q`, values: {} },
-    a: { key: index === 0 ? first : `faq.items.${String(index)}.a`, values: {} },
+export function faqQuestions(state: SiteState, locale: "de" | "en" | "ar"): (QuestionRef & { key: FaqKey; more: FaqMore })[] {
+  const values = pricingValues(locale);
+  const first = state.payments ? "real.faqFreePaid" : state.statistics ? "faq.items.free.a" : "real.faqFree";
+  return FAQ_KEYS.map((key) => ({
+    key,
+    more: FAQ_MORE[key],
+    q: { key: `faq.items.${key}.q`, values },
+    a: { key: key === "free" ? first : `faq.items.${key}.a`, values },
   }));
 }

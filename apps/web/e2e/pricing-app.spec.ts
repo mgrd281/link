@@ -1,45 +1,65 @@
-import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
 
+import { sitePath } from "../src/i18n/pathnames";
+import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
+import en from "../src/messages/en.json" with { type: "json" };
 
-/** Prices and what search engines are told of them. Runs on the laptop and the phone project. */
+/** /preise, and what search engines are told of prices. Runs on the laptop and the phone project; a demo build (payments off). */
+const MESSAGES = { de, en, ar } as const;
+const LOCALES = ["de", "en", "ar"] as const;
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
-test("the home page carries Organization, WebSite, SoftwareApplication (the free plan) and FAQPage as JSON-LD", async ({ page }) => {
+const jsonLd = (page: Page) => page.locator('script[type="application/ld+json"]').evaluateAll((scripts) => scripts.map((script) => JSON.parse(script.textContent) as Record<string, unknown>));
+const asked = (block: Record<string, unknown> | undefined) => (block as { mainEntity: { name: string }[] }).mainEntity.map(({ name }) => name);
+
+test("the home page tells search engines the free plan and exactly the five questions it shows", async ({ page }) => {
   await page.goto("/de");
-  const blocks = await page.locator('script[type="application/ld+json"]').evaluateAll((scripts) => scripts.map((script) => JSON.parse(script.textContent) as Record<string, unknown>));
+  const blocks = await jsonLd(page);
   expect(blocks.map((block) => block["@type"])).toEqual(["Organization", "WebSite", "SoftwareApplication", "FAQPage"]);
-  const application = blocks[2] as { offers: { price: string; name: string }[] };
-  expect(application.offers).toEqual([expect.objectContaining({ name: "Free", price: "0", priceCurrency: "EUR" })]);
-  const faq = blocks[3] as { mainEntity: { name: string }[] };
-  // The questions are the ones the page shows.
-  for (const { name } of faq.mainEntity) expect(await page.locator("#faq, #pricing").getByText(name, { exact: true }).count(), name).toBeGreaterThan(0);
+  expect((blocks[2] as { offers: unknown[] }).offers).toEqual([expect.objectContaining({ name: "Free", price: "0", priceCurrency: "EUR" })]);
+  expect(asked(blocks[3])).toHaveLength(5);
+  for (const name of asked(blocks[3])) await expect(page.locator("#faq").getByText(name, { exact: true })).toHaveCount(1);
 });
 
-test.describe("pricing", () => {
-  test("Free now, Pro and the page service with the start: prices from ADR 0066, nothing to buy, no feature 'in Arbeit' that is live", async ({ page }) => {
-    await page.goto("/de");
-    const pricing = page.locator("#pricing");
-    const card = (plan: string) => pricing.locator(`[data-plan="${plan}"]`);
-    await expect(card("free").locator("[data-when-badge]")).toHaveText(de.marketing.pricing.when.now);
-    await expect(card("pro").locator("[data-when-badge]")).toHaveText(de.marketing.pricing.when.launch);
-    await expect(card("service").locator("[data-when-badge]")).toHaveText(de.marketing.pricing.when.launch);
-    // Each card's price line: Free, Pro's month and the page service's first package (ADR 0066).
-    await expect(card("free").locator("[data-price]")).toContainText(/0\s€/);
-    await expect(card("pro").locator("[data-price]")).toContainText(/8,00\s€/);
-    await expect(card("service").locator("[data-price]")).toContainText(/ab 24,99\s€/);
-    await expect(card("service")).toContainText(/79,99\s€/);
-    await expect(card("pro")).toContainText(de.marketing.pricing.when.planned);
-    // Only Free leads somewhere: there is nothing to buy yet.
-    await expect(card("free").getByRole("link", { name: de.marketing.pricing.free.cta })).toHaveAttribute("href", "/de/signup");
-    await expect(card("pro").getByRole("link")).toHaveCount(0);
-    await expect(card("service").getByRole("link")).toHaveCount(0);
-    await expect(pricing).not.toContainText("in Arbeit");
-    await expect(card("free")).toContainText(de.marketing.pricing.free.lines.statistics);
-    // The questions about paying and cancelling, as the code answers them before the start.
-    await expect(pricing.getByRole("heading", { level: 3, name: de.marketing.pricing.billing.title })).toBeVisible();
-    await expect(pricing).toContainText(de.marketing.pricing.billing.items.when.q);
-  });
+test("the home page does not repeat itself: cookies twice at most, a credit card once", async ({ page }) => {
+  for (const locale of LOCALES) {
+    await page.goto(`/${locale}`);
+    const text = await page.locator("#main").innerText();
+    expect((text.match(/cookie|تعريف ارتباط|تعريف الارتباط/gi) ?? []).length, `${locale}: cookies`).toBeLessThanOrEqual(2);
+    expect((text.match(/Kreditkarte|credit card|بطاقة ائتمان/gi) ?? []).length, `${locale}: credit card`).toBeLessThanOrEqual(1);
+  }
 });
+
+for (const locale of LOCALES) {
+  test(`${locale}: /preise compares Free and Pro in a table, sells nothing yet, answers about paying, and is accessible at 320 px`, async ({ page }) => {
+    const words = MESSAGES[locale];
+    await page.setViewportSize({ width: 320, height: 720 });
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      const response = await page.goto(`/${locale}${sitePath(locale, "/preise")}`);
+      expect(response?.status()).toBe(200);
+      const found = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+      expect(found.violations.map((violation) => violation.id), colorScheme).toEqual([]);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    const table = page.getByRole("table");
+    await expect(table.getByRole("columnheader")).toHaveCount(3);
+    await expect(table.getByRole("row")).toHaveCount(9);
+    // Pro has what Free has, and the AI drafts; a state is a word for screen readers, not only a sign.
+    await expect(table.locator('[data-row="drafts"] td').nth(0)).toContainText(words.sitePages.pricing.compare.excluded);
+    await expect(table.locator('[data-row="drafts"] td').nth(1)).toContainText(words.sitePages.pricing.compare.included);
+    // Nothing to buy: no link to a checkout or to the page service's page.
+    await expect(page.locator('#main a[href*="/checkout/"], #main a[href$="/service"]')).toHaveCount(0);
+    await expect(page.locator("#fragen dt")).toHaveCount(4);
+    const blocks = await jsonLd(page);
+    expect(blocks.map((block) => block["@type"])).toEqual(["Organization", "SoftwareApplication", "FAQPage"]);
+    expect(asked(blocks[2])).toHaveLength(4);
+    await expect(page.locator(`a[href="/${locale}${sitePath(locale, "/funktionen#geplant")}"]`)).toHaveCount(1);
+  });
+}

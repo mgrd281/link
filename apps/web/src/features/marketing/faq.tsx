@@ -5,20 +5,32 @@ import { Link } from "@/i18n/navigation";
 import { sitePath } from "@/i18n/pathnames";
 
 import { SECTION_TITLE } from "./headings";
+import { standaloneLink } from "./pages/site-page";
 import { bdi } from "./pages/text";
-import { faqQuestions, type SiteState } from "./pricing";
+import { faqQuestions, type FaqMore, type SiteState } from "./pricing";
 import { Shell } from "./section";
 
+/** Where an answer goes on, in words that exist already: the prices, or a help article by its own title. */
+function MoreLink({ more }: { more: FaqMore }) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const to = "article" in more ? `/hilfe#${more.article}` : more.page;
+  return (
+    <Link href={sitePath(locale, to)} data-faq-more className={standaloneLink}>
+      {"article" in more ? t.rich(`help.articles.${more.article}.title`, { bdi }) : t("marketing.pricing.all")}
+      <Icon icon={icons.next} size="sm" />
+    </Link>
+  );
+}
+
 /**
- * Questions as a calm list: hairlines between them, a round button that turns into a cross, and the
- * answer that opens smoothly in place (where the browser can animate it; it simply opens elsewhere).
- * The first answer follows the build (`faqQuestions`): it names the cookie-free statistics only where
- * pages are counted, and what Pro holds once it can be bought. Under the title, the way to the help pages.
+ * Questions as a calm list: hairlines between them, a round button that turns into a cross, and the answer that opens
+ * smoothly in place (where the browser can animate it; it simply opens elsewhere). Five at most (`FAQ_KEYS`), each with
+ * the way on; the first answer follows the build. Under the title, the way to the help pages.
  */
 export function Faq({ state }: { state: SiteState }) {
   const t = useTranslations("marketing");
   const locale = useLocale();
-  const items = faqQuestions(state, (t.raw("faq.items") as unknown[]).length);
   return (
     <Shell wide id="faq" labelledBy="faq-title" className="grid grid-cols-1 gap-8 py-12 md:py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
       <header className="mk-reveal grid content-start justify-items-start gap-3 lg:sticky lg:top-24 lg:self-start">
@@ -26,25 +38,25 @@ export function Faq({ state }: { state: SiteState }) {
           {t("faq.title")}
         </h2>
         <p className="text-body-lg text-pretty text-fg-secondary">{t("faq.lead")}</p>
-        <Link
-          href={sitePath(locale, "/hilfe")}
-          className="-mx-2 inline-flex min-h-touch-target items-center gap-2 rounded-md px-2 text-body font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring active:bg-pressed"
-        >
+        <Link href={sitePath(locale, "/hilfe")} className={standaloneLink}>
           <Icon icon={icons.help} size="md" />
           {t("faq.more")}
           <Icon icon={icons.next} size="sm" />
         </Link>
       </header>
       <div className="divide-y divide-line border-y border-line">
-        {items.map(({ q, a }) => (
-          <details key={q.key} className="group mk-faq">
+        {faqQuestions(state, locale as "de" | "en" | "ar").map(({ key, q, a, more }) => (
+          <details key={key} data-faq={key} className="group mk-faq">
             <summary className="-mx-3 flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 rounded-md px-3 py-4 text-body-lg font-semibold text-balance outline-none transition-colors duration-micro focus-visible:focus-ring active:bg-pressed [&::-webkit-details-marker]:hidden">
-              {t.rich(q.key, { bdi })}
+              <span className="min-w-0">{t.rich(q.key, { ...q.values, bdi })}</span>
               <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-canvas-muted text-fg-secondary transition-[rotate,background-color,color] duration-standard ease-standard group-open:rotate-45 group-open:bg-primary group-open:text-primary-fg motion-reduce:transition-none">
                 <Icon icon={icons.add} size="sm" />
               </span>
             </summary>
-            <p className="pe-12 pb-5 text-body text-pretty text-fg-secondary">{t.rich(a.key, { bdi })}</p>
+            <div className="grid max-w-prose justify-items-start gap-1 pe-12 pb-4">
+              <p className="text-body text-pretty text-fg-secondary">{t.rich(a.key, { ...a.values, bdi })}</p>
+              <MoreLink more={more} />
+            </div>
           </details>
         ))}
       </div>

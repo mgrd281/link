@@ -4,141 +4,105 @@ import type { ReactNode } from "react";
 
 import { VAT_MODE } from "@/features/payments/prices";
 import { Link } from "@/i18n/navigation";
+import { sitePath } from "@/i18n/pathnames";
 
+import { standaloneLink } from "./pages/site-page";
 import { bdi } from "./pages/text";
-import { billingQuestions, pricingPlans, pricingValues, type Plan, type PlanLine, type SiteState } from "./pricing";
+import { pricingPlans, pricingValues, type Plan, type SiteState } from "./pricing";
 import { Shell } from "./section";
 import { SectionHeader } from "./section-header";
 
-/** The words a plan card shows above its lines (Pro's line is `ProLive`). */
-const PLAN_TEXT = {
-  free: { name: "pricing.free.name", lead: "pricing.free.lead" },
-  pro: { name: "pricing.pro.name", lead: null },
-  service: { name: "pricing.service.name", lead: "pricing.service.lead" },
-} as const;
+type Language = "de" | "en" | "ar";
+const ARROW = "transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5";
 
-/**
- * Pro's line under its name: what Pro holds when it is sold (AI drafts), in both states. Never the old
- * coming-soon promise to sell and grow: selling is planned, and listed as planned below it.
- */
-function ProLive() {
-  const t = useTranslations("marketing.pricing");
-  return <p className="text-body text-pretty text-fg-secondary">{t("proLive.lead")}</p>;
-}
-
-/** One line of a plan: a check where it is part of the plan, a calendar where it is planned. */
-function PlanLineItem({ line, children }: { line: PlanLine; children: ReactNode }) {
-  const planned = line.when === "planned";
+/** What the plan holds today, a check each. Planned lines are listed on /funktionen, nowhere else (`plannedLines`). */
+function PlanLines({ plan, className }: { plan: Plan; className?: string }) {
+  const t = useTranslations("marketing");
+  const values = pricingValues(useLocale() as Language);
   return (
-    <li data-when={line.when} className="flex items-start gap-3 text-body">
-      <span aria-hidden className={cn("mt-0.5 grid size-6 shrink-0 place-items-center rounded-full", planned ? "bg-canvas-muted text-fg-secondary" : "bg-selected text-selected-fg")}>
-        <Icon icon={planned ? icons.event : icons.confirm} size="sm" />
-      </span>
-      <span className={cn("min-w-0", planned && "text-fg-secondary")}>{children}</span>
-    </li>
+    <ul className={cn("grid content-start gap-3", className)}>
+      {plan.lines
+        .filter((line) => line.when !== "planned")
+        .map((line) => (
+          <li key={line.key} data-when={line.when} className="flex items-start gap-3 text-body">
+            <span aria-hidden className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-selected text-selected-fg">
+              <Icon icon={icons.confirm} size="sm" />
+            </span>
+            <span className="min-w-0">{t.rich(line.key, { ...values, bdi })}</span>
+          </li>
+        ))}
+    </ul>
   );
 }
 
-/**
- * A plan as a card: its name and whether it is there now or comes with the start, its price, what it
- * holds, and what is planned for it under its own heading. Only a plan that can be had today leads
- * somewhere: Free to sign-up; Pro to its checkout and the page service to its page once payments are on.
- */
-function PlanCard({ plan, state }: { plan: Plan; state: SiteState }) {
-  const t = useTranslations("marketing");
-  const locale = useLocale() as "de" | "en" | "ar";
-  const values = pricingValues(locale);
-  const text = (key: string) => t.rich(key, { ...values, bdi });
-  const current = plan.lines.filter((line) => line.when !== "planned");
-  const planned = plan.lines.filter((line) => line.when === "planned");
-  const vat = VAT_MODE === "standard19" ? t("pricing.proLive.vat") : null;
-  const titleId = `plan-${plan.id}`;
-  const free = plan.id === "free";
-  const lead = PLAN_TEXT[plan.id].lead;
+function PlanAction({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Card
-      as="article"
-      tone={free ? "elevated" : "muted"}
-      size="lg"
-      aria-labelledby={titleId}
-      data-plan={plan.id}
-      data-when={plan.when}
-      className={cn("mk-reveal grid content-start gap-6 md:p-8", free && "md:col-span-2 lg:col-span-1")}
-    >
-      <header className="grid gap-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h3 id={titleId} className="text-h3">
-            {t(PLAN_TEXT[plan.id].name)}
-          </h3>
-          <Badge tone={plan.when === "now" ? "primary" : "outline"} dot={plan.when === "now"} data-when-badge>
-            {t(`pricing.when.${plan.when}`)}
-          </Badge>
+    <Button asChild variant="primary" size="cta" className="group w-full text-center whitespace-normal">
+      <Link href={href}>
+        {children}
+        <Icon icon={icons.forward} size="md" className={ARROW} />
+      </Link>
+    </Button>
+  );
+}
+
+/** Free, the one plan that can be had while payments are off: price and button on one side, what it holds on the other. */
+export function FreeCard({ state, heading: Heading = "h3", className }: { state: SiteState; heading?: "h2" | "h3"; className?: string }) {
+  const t = useTranslations("marketing.pricing.free");
+  const free = pricingPlans(state).find((plan) => plan.id === "free");
+  if (!free) return null;
+  return (
+    <Card as="article" tone="elevated" size="lg" aria-labelledby="plan-free" data-plan="free" data-when="now" className={cn("mk-reveal mx-auto grid w-full max-w-column-wide gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] md:gap-10 md:p-8", className)}>
+      <div className="grid content-start gap-6">
+        <div className="grid gap-2">
+          <Heading id="plan-free" className="text-h3">
+            {t("name")}
+          </Heading>
+          <p className="text-body text-pretty text-fg-secondary">{t("lead")}</p>
         </div>
-        {lead === null ? <ProLive /> : <p className="text-body text-pretty text-fg-secondary">{t(lead)}</p>}
+        <p data-price className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <span className="text-display-sm tabular-nums">{t("price")}</span>
+          <span className="text-body font-medium text-fg-secondary">{t("per")}</span>
+        </p>
+        <PlanAction href="/signup">{t("cta")}</PlanAction>
+      </div>
+      <PlanLines plan={free} className="max-md:border-t max-md:border-line max-md:pt-6" />
+    </Card>
+  );
+}
+
+/** A plan as one of three cards, once payments are on: every one of them can be bought, so none carries a badge. */
+function PlanCard({ plan }: { plan: Plan }) {
+  const t = useTranslations("marketing.pricing");
+  const values = pricingValues(useLocale() as Language);
+  const vat = VAT_MODE === "standard19" ? <span className="text-small text-fg-secondary">{t("proLive.vat")}</span> : null;
+  const titleId = `plan-${plan.id}`;
+  return (
+    <Card as="article" tone={plan.id === "free" ? "elevated" : "muted"} size="lg" aria-labelledby={titleId} data-plan={plan.id} data-when={plan.when} className={cn("mk-reveal grid content-start gap-6 md:p-8", plan.id === "free" && "md:col-span-2 lg:col-span-1")}>
+      <header className="grid gap-2">
+        <h3 id={titleId} className="text-h3">
+          {t(`${plan.id}.name`)}
+        </h3>
+        <p className="text-body text-pretty text-fg-secondary">{plan.id === "pro" ? t("proLive.lead") : t(`${plan.id}.lead`)}</p>
       </header>
       <p data-price className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        {free ? (
-          <>
-            <span className="text-display-sm tabular-nums">{t("pricing.free.price")}</span>
-            <span className="text-body font-medium text-fg-secondary">{t("pricing.free.per")}</span>
-          </>
-        ) : plan.id === "pro" ? (
-          <>
-            <bdi className="text-display-sm tabular-nums">{values.price}</bdi>
-            <span className="text-body font-medium text-fg-secondary">{t("pricing.proLive.per")}</span>
-            {vat ? <span className="text-small text-fg-secondary">{vat}</span> : null}
-          </>
-        ) : (
-          <>
-            <span className="text-display-sm tabular-nums">{text("pricing.service.from")}</span>
-            <span className="text-body font-medium text-fg-secondary">{t("pricing.service.once")}</span>
-            {vat ? <span className="text-small text-fg-secondary">{vat}</span> : null}
-          </>
-        )}
+        <span className="text-display-sm tabular-nums">{plan.id === "free" ? t("free.price") : plan.id === "pro" ? <bdi>{values.price}</bdi> : t.rich("service.from", { ...values, bdi })}</span>
+        <span className="text-body font-medium text-fg-secondary">{plan.id === "free" ? t("free.per") : plan.id === "pro" ? t("proLive.per") : t("service.once")}</span>
+        {plan.id === "free" ? null : vat}
       </p>
-      <ul className="grid gap-3 border-t border-line pt-6">
-        {current.map((line) => (
-          <PlanLineItem key={line.key} line={line}>
-            {text(line.key)}
-          </PlanLineItem>
-        ))}
-      </ul>
-      {planned.length > 0 ? (
+      <PlanLines plan={plan} className="border-t border-line pt-6" />
+      {plan.id === "free" ? <PlanAction href="/signup">{t("free.cta")}</PlanAction> : null}
+      {plan.id === "pro" ? (
         <div className="grid gap-3">
-          <p className="text-caption font-semibold text-fg-secondary">{t("pricing.when.planned")}</p>
-          <ul className="grid gap-3">
-            {planned.map((line) => (
-              <PlanLineItem key={line.key} line={line}>
-                {text(line.key)}
-              </PlanLineItem>
-            ))}
-          </ul>
+          <p className="text-small text-fg-secondary">{t("proLive.terms")}</p>
+          <PlanAction href="/checkout/pro">{t("proLive.cta")}</PlanAction>
         </div>
       ) : null}
-      {free ? (
-        <Button asChild variant="primary" size="cta" className="group text-center whitespace-normal">
-          <Link href="/signup">
-            {t("pricing.free.cta")}
-            <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
-          </Link>
-        </Button>
-      ) : null}
-      {plan.id === "pro" && state.payments ? (
-        <div className="grid gap-3">
-          <p className="text-small text-fg-secondary">{t("pricing.proLive.terms")}</p>
-          <Button asChild variant="primary" size="cta" className="group text-center whitespace-normal">
-            <Link href="/checkout/pro">
-              {t("pricing.proLive.cta")}
-              <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
-            </Link>
-          </Button>
-        </div>
-      ) : null}
-      {plan.id === "service" && state.payments ? (
+      {plan.id === "service" ? (
         <Button asChild variant="tinted" size="lg" className="group justify-self-start">
           <Link href="/service">
-            {t("pricing.service.cta")}
-            <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
+            {t("service.cta")}
+            <Icon icon={icons.forward} size="md" className={ARROW} />
           </Link>
         </Button>
       ) : null}
@@ -147,38 +111,48 @@ function PlanCard({ plan, state }: { plan: Plan; state: SiteState }) {
 }
 
 /**
- * Free, Pro and the page service in one comparison that keeps "now" apart from "with the start"
- * (W-06): each card says which it is, its price (ADR 0066), what it holds and what is planned for it.
- * Free is the offer today. While payments are off, Pro and the page service carry their prices as
- * "comes with the start" and lead nowhere: there is nothing to buy yet. Under the cards, the questions
- * about paying and cancelling, answered with what the code does.
+ * The home page's prices, in short; everything else is on /preise. While payments are off there is one thing to have, so
+ * there is one card, and one quiet line says what comes later and what it will cost (ADR 0066). Once payments are on, the
+ * three plans stand side by side with their buttons.
  */
 export function Pricing({ state }: { state: SiteState }) {
-  const t = useTranslations("marketing");
-  const locale = useLocale() as "de" | "en" | "ar";
-  const plans = pricingPlans(state);
-  const questions = billingQuestions(state, locale);
+  const t = useTranslations("marketing.pricing");
+  const locale = useLocale() as Language;
   return (
     <Shell wide id="pricing" labelledBy="pricing-title" className="grid grid-cols-1 gap-10 py-12 md:gap-12 md:py-24">
-      <SectionHeader id="pricing-title" title={t("pricing.title")} lead={state.payments ? t("pricing.leadPaid") : t("pricing.lead")} center />
-      <div role="group" aria-label={t("pricing.compare")} className="mx-auto grid w-full max-w-content gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {plans.map((plan) => (
-          <PlanCard key={plan.id} plan={plan} state={state} />
-        ))}
+      <SectionHeader id="pricing-title" title={t("title")} lead={state.payments ? t("leadPaid") : t("lead")} center />
+      <div className="grid gap-4">
+        {state.payments ? (
+          <div role="group" aria-label={t("compare")} className="mx-auto grid w-full max-w-content gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {pricingPlans(state).map((plan) => (
+              <PlanCard key={plan.id} plan={plan} />
+            ))}
+          </div>
+        ) : (
+          <FreeCard state={state} />
+        )}
+        <div className="mx-auto grid w-full max-w-column-wide justify-items-start gap-1 md:justify-items-center md:text-center">
+          {state.payments ? null : (
+            <p data-pricing-later className="text-small text-pretty text-fg-secondary">
+              {t.rich("later", { ...pricingValues(locale), bdi })}
+            </p>
+          )}
+          <Link href={sitePath(locale, "/preise")} className={standaloneLink}>
+            {t("all")}
+            <Icon icon={icons.next} size="sm" />
+          </Link>
+        </div>
       </div>
-      <section aria-labelledby="billing-title" className="mk-reveal mx-auto grid w-full max-w-content gap-6 border-t border-line pt-8 md:pt-10">
-        <h3 id="billing-title" className="text-h3">
-          {t("pricing.billing.title")}
-        </h3>
-        <dl className="grid gap-x-10 gap-y-6 md:grid-cols-2">
-          {questions.map(({ q, a }) => (
-            <div key={q.key} className="grid content-start gap-1">
-              <dt className="text-body font-semibold text-balance">{t.rich(q.key, { ...q.values, bdi })}</dt>
-              <dd className="text-body text-pretty text-fg-secondary">{t.rich(a.key, { ...a.values, bdi })}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
     </Shell>
+  );
+}
+
+/** "Kommt später" beside a plan that cannot be had yet. */
+export function LaterBadge({ className }: { className?: string }) {
+  const t = useTranslations("marketing.pricing.when");
+  return (
+    <Badge tone="outline" data-when-badge className={className}>
+      {t("launch")}
+    </Badge>
   );
 }

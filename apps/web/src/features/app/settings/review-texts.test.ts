@@ -62,7 +62,7 @@ describe("the sign-up consent sentence", () => {
 
 describe("the Pro card that can be bought", () => {
   it("leads with what Pro holds today, not with the coming-soon card's promise to sell and grow", () => {
-    const card = /function ProLive\(\)[\s\S]*?\n}\n/.exec(source("features/marketing/pricing-summary.tsx"))?.[0] ?? "";
+    const card = /function PlanCard\([\s\S]*?\n}\n/.exec(source("features/marketing/pricing-summary.tsx"))?.[0] ?? "";
     expect(card).toContain('t("proLive.lead")');
     expect(card).not.toContain('t("pro.lead")');
     for (const locale of LOCALES) {

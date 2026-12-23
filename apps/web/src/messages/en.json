@@ -1376,7 +1376,7 @@
     },
     "pricing": {
       "title": "Start free. Stay free.",
-      "lead": "Free costs nothing and needs no credit card. Pro and the page service come with the launch.",
+      "lead": "Your page costs nothing, and you don’t need a credit card.",
       "free": {
         "name": "Free",
         "price": "0 €",
@@ -1390,7 +1390,7 @@
           "tourDates": "Tour dates from <bdi>Ticketmaster</bdi>, kept current",
           "bookings": "Appointment booking on your page",
           "publishing": "Prepare changes and publish them when you choose",
-          "statistics": "Cookie-free analytics",
+          "statistics": "Stats: views, clicks and sources",
           "imprint": "An imprint for your page"
         }
       },
@@ -1415,7 +1415,7 @@
       "compare": "The plans side by side",
       "when": {
         "now": "Now",
-        "launch": "Comes with the launch",
+        "launch": "Coming later",
         "planned": "Planned"
       },
       "service": {
@@ -1438,7 +1438,7 @@
           },
           "when": {
             "q": "When can I get Pro?",
-            "a": "With the launch. Until then nothing can be bought on Linkyo, and everything there is is free. Pro will then cost {price} a month{vat, select, standard19 {, VAT included} other {}}."
+            "a": "There is no date yet. Right now nothing is for sale on Linkyo, and everything you can use today is free. Pro will cost {price} a month{vat, select, standard19 {, VAT included} other {}}."
           },
           "pay": {
             "q": "How do I pay for Pro?",
@@ -1455,40 +1455,38 @@
           },
           "service": {
             "q": "What does the page service cost?",
-            "aOff": "Start will cost {start} and Premium {premium}, each one-off{vat, select, standard19 { and VAT included} other {}}, no subscription. You can book it with the launch.",
+            "aOff": "Start will cost {start} and Premium {premium}, each one-off{vat, select, standard19 { and VAT included} other {}}, no subscription. It cannot be booked yet.",
             "aOn": "Start costs {start} and Premium {premium}, each one-off{vat, select, standard19 { and VAT included} other {}}, no subscription. Everything else is on the page service's page."
           }
         }
-      }
+      },
+      "later": "Coming later: Pro with AI drafts for {price} a month, and the page service, where we design your page for you, from {start}{vat, select, standard19 { (incl. VAT)} other {}}.",
+      "all": "See all prices"
     },
     "faq": {
       "title": "Questions, answered",
-      "items": [
-        {
+      "items": {
+        "free": {
           "q": "Is Linkyo really free?",
-          "a": "Yes. All templates, links, sections and cookie-free analytics cost nothing. Pro comes with the launch, with AI drafts for your page."
+          "a": "Yes. All templates, links, sections and the stats cost nothing. Your email address is enough to sign up, no payment details. Pro comes later, with AI drafts for {price} a month."
         },
-        {
-          "q": "Does my page show a cookie banner?",
-          "a": "No. Creator pages set no cookies and load no trackers, so they show no cookie banner. Pages with videos show a slim bar about external content; a YouTube video loads only once someone taps it."
+        "move": {
+          "q": "I already have a link page. Do I start over?",
+          "a": "No. While setting up, paste the address of your current page. From Beacons, bio.link, lnk.bio and Carrd we take over your profiles and links if the page allows reading it. Linktree doesn’t allow it: copy your links there and paste them all at once."
         },
-        {
-          "q": "Where is my data stored?",
-          "a": "Accounts, pages and pictures are stored at Supabase in Frankfurt, Germany. The privacy policy describes who processes data for us."
-        },
-        {
+        "own": {
           "q": "Can I use my own photos, colors and fonts?",
           "a": "Yes, your own photos and colors; fonts you pick from our font pairings. Start from a template, then change colors, fonts and buttons. Linkyo adjusts the shades so that text stays readable."
         },
-        {
-          "q": "Does it work in Arabic and other right-to-left languages?",
-          "a": "Yes. Every template supports Arabic with a proper Arabic typeface and a mirrored layout."
+        "banner": {
+          "q": "Does my page show a cookie banner?",
+          "a": "No. Creator pages set no cookies and load no trackers, so they show no cookie banner. Pages with videos show a slim bar about external content; a YouTube video loads only once someone taps it."
         },
-        {
-          "q": "Is there an app?",
-          "a": "A native iOS app is in the works: edit your page, add links from the share sheet and see your stats in a widget."
+        "data": {
+          "q": "Where is my data stored?",
+          "a": "Accounts, pages and pictures are stored at Supabase in Frankfurt, Germany. The privacy policy describes who processes data for us."
         }
-      ],
+      },
       "lead": "Short, honest answers.",
       "more": "More answers in the help center"
     },
@@ -1664,7 +1662,7 @@
     "real": {
       "metaDescription": "The creator page that looks premium in five minutes: designs with character, portfolios with project pages, music, shows and a shop. Free to start, data stored in Frankfurt.",
       "analyticsBadge": "In the works",
-      "faqFree": "Yes. All templates, links and sections cost nothing. Cookie-free analytics is planned.",
+      "faqFree": "Yes. All templates, links and sections cost nothing. Your email address is enough to sign up, no payment details. Cookie-free stats are planned.",
       "faqFreePaid": "Yes. All templates, links and sections cost nothing. Pro includes AI drafts; your own domain, selling and an email list are planned.",
       "trustFree": "Templates and links cost nothing. There is no trial that runs out."
     },
@@ -8355,6 +8353,31 @@
     },
     "og": {
       "site": "linkyo"
+    },
+    "pricing": {
+      "meta": {
+        "title": "Pricing · Linkyo",
+        "description": "What Linkyo costs: your page is free, with every template and no credit card. Plus Pro and the page service compared, and answers about cancelling."
+      },
+      "eyebrow": "Pricing",
+      "title": "What Linkyo costs.",
+      "lead": "Your page is free. Pro and the page service cannot be bought yet; here is what they will cost.",
+      "leadPaid": "Your page is free. You pay for Pro monthly and for the page service once.",
+      "compare": {
+        "title": "Free and Pro side by side",
+        "caption": "What Free and Pro include",
+        "feature": "Feature",
+        "price": "Price",
+        "included": "Included",
+        "excluded": "Not included",
+        "month": "{price} a month",
+        "plannedLink": "What is still planned",
+        "once": "{count, plural, one {# draft, once} other {# drafts, once}}"
+      },
+      "service": {
+        "title": "Page service: we design your page",
+        "lead": "Paid once, no subscription. You need a free account for it: that is where the finished page lands."
+      }
     }
   },
   "help": {

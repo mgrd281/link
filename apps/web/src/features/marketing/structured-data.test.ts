@@ -8,12 +8,12 @@ import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
 import { billingQuestions, faqQuestions, type MessageRef, type SiteState } from "./pricing";
-import { homeStructuredData } from "./structured-data";
+import { homeStructuredData, pricingStructuredData } from "./structured-data";
 
 /**
  * The home page's JSON-LD, built as app/[locale]/page.tsx builds it and parsed back from what the page
  * writes: Organization, WebSite, SoftwareApplication with an Offer for what can be had today, and
- * FAQPage from the FAQ the page shows (with the pricing questions).
+ * FAQPage from the FAQ the page shows. /preise writes the same product and the billing questions.
  */
 const FILES = { de, en, ar } as const;
 type Locale = keyof typeof FILES;
@@ -28,10 +28,14 @@ interface Loose {
 function build(locale: Locale, state: SiteState) {
   const t = createTranslator({ locale, messages: FILES[locale], namespace: "marketing" }) as unknown as Loose;
   const plain = ({ key, values }: MessageRef) => t.markup(key, { ...values, bdi: (chunks: string) => chunks });
-  const faq = [...faqQuestions(state, FILES[locale].marketing.faq.items.length), ...billingQuestions(state, locale)].map(({ q, a }) => ({ q: plain(q), a: plain(a) }));
-  const blocks = homeStructuredData({ base, locale, description: "Linkyo", names: { free: t("pricing.free.name"), pro: t("pricing.pro.name") }, faq, state });
+  const faq = faqQuestions(state, locale).map(({ q, a }) => ({ q: plain(q), a: plain(a) }));
+  const billing = billingQuestions(state, locale).map(({ q, a }) => ({ q: plain(q), a: plain(a) }));
+  const input = { base, locale, description: "Linkyo", names: { free: t("pricing.free.name"), pro: t("pricing.pro.name") }, state };
+  const blocks = homeStructuredData({ ...input, faq });
+  const prices = pricingStructuredData({ ...input, faq: billing });
   // What the page writes, read back as a search engine reads it.
-  return { faq, parsed: blocks.map((block) => JSON.parse(jsonLd(block)) as Record<string, unknown>) };
+  const read = (list: Record<string, unknown>[]) => list.map((block) => JSON.parse(jsonLd(block)) as Record<string, unknown>);
+  return { faq, billing, parsed: read(blocks), prices: read(prices) };
 }
 
 const byType = (blocks: Record<string, unknown>[], type: string) => blocks.find((block) => block["@type"] === type);
@@ -55,7 +59,7 @@ describe("home page structured data", () => {
       const { parsed, faq } = build(locale, { payments: false, statistics: true, publishing: true, tourDates: true, bookings: false });
       const page = byType(parsed, "FAQPage") as { mainEntity: { "@type": string; name: string; acceptedAnswer: { "@type": string; text: string } }[] };
       expect(page.mainEntity).toHaveLength(faq.length);
-      expect(page.mainEntity.length).toBeGreaterThanOrEqual(FILES[locale].marketing.faq.items.length + 4);
+      expect(page.mainEntity.length).toBeLessThanOrEqual(5);
       page.mainEntity.forEach((entry, index) => {
         expect(entry["@type"]).toBe("Question");
         expect(entry.name).toBe(faq[index]?.q);
@@ -64,6 +68,18 @@ describe("home page structured data", () => {
       });
     });
   }
+
+  it("/preise: the home page's product with its offers, and the billing questions, none of which the home page asks", () => {
+    for (const locale of ["de", "en", "ar"] as const)
+      for (const payments of [false, true]) {
+        const { parsed, prices, faq, billing } = build(locale, { payments, statistics: true, publishing: false, tourDates: false, bookings: false });
+        expect(prices.map((block) => block["@type"])).toEqual(["Organization", "SoftwareApplication", "FAQPage"]);
+        expect(prices[0]).toEqual(byType(parsed, "Organization"));
+        expect(prices[1]).toEqual(byType(parsed, "SoftwareApplication"));
+        expect((prices[2] as { mainEntity: { name: string }[] }).mainEntity.map(({ name }) => name)).toEqual(billing.map(({ q }) => q));
+        expect(billing.filter(({ q }) => faq.some((entry) => entry.q === q))).toEqual([]);
+      }
+  });
 
   it("offers only the free plan while nothing can be bought", () => {
     const { parsed } = build("de", { payments: false, statistics: true, publishing: true, tourDates: true, bookings: false });

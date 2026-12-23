@@ -27,7 +27,7 @@ export function localeAlternates(path: string, locale: string) {
  * The public pages, each in every language: the sitemap lists them (app/sitemap.ts), e2e/routes.ts
  * checks them, and each has a description of its own (`PAGE_DESCRIPTIONS`).
  */
-export const PUBLIC_PATHS = ["", "/templates", "/portfolio", "/funktionen", "/hilfe", "/kontakt", "/ueber-uns", "/changelog", "/sicherheit", "/signup"] as const;
+export const PUBLIC_PATHS = ["", "/templates", "/portfolio", "/funktionen", "/preise", "/hilfe", "/kontakt", "/ueber-uns", "/changelog", "/sicherheit", "/signup"] as const;
 
 /**
  * Public pages search engines leave out for now: open to every visitor and linked, but `noindex` and not in the sitemap.
@@ -56,6 +56,7 @@ export const PAGE_DESCRIPTIONS: Record<PublicPath, string> = {
   "/templates": "examples.meta.description",
   "/portfolio": "portfolioLanding.meta.description",
   "/funktionen": "sitePages.features.meta.description",
+  "/preise": "sitePages.pricing.meta.description",
   "/hilfe": "sitePages.help.meta.description",
   "/kontakt": "sitePages.contact.meta.description",
   "/ueber-uns": "sitePages.about.meta.description",

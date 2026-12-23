@@ -1376,7 +1376,7 @@
     },
     "pricing": {
       "title": "Kostenlos starten. Kostenlos bleiben.",
-      "lead": "Free kostet nichts und braucht keine Kreditkarte. Pro und der Seitenservice kommen mit dem Start.",
+      "lead": "Deine Seite kostet nichts, und eine Kreditkarte brauchst du nicht.",
       "free": {
         "name": "Free",
         "price": "0 €",
@@ -1390,7 +1390,7 @@
           "tourDates": "Tourdaten von <bdi>Ticketmaster</bdi>, automatisch aktuell",
           "bookings": "Terminbuchung auf deiner Seite",
           "publishing": "Änderungen in Ruhe vorbereiten und selbst veröffentlichen",
-          "statistics": "Analytics ohne Cookies",
+          "statistics": "Statistik: Aufrufe, Klicks und Herkunft",
           "imprint": "Impressum für deine Seite"
         }
       },
@@ -1415,7 +1415,7 @@
       "compare": "Die Pläne im Vergleich",
       "when": {
         "now": "Jetzt",
-        "launch": "Kommt mit dem Start",
+        "launch": "Kommt später",
         "planned": "Geplant"
       },
       "service": {
@@ -1438,7 +1438,7 @@
           },
           "when": {
             "q": "Ab wann kann ich Pro buchen?",
-            "a": "Mit dem Start. Bis dahin kann man bei Linkyo nichts kaufen, und alles, was es gibt, ist kostenlos. Pro wird dann {price} im Monat kosten{vat, select, standard19 {, inklusive Mehrwertsteuer} other {}}."
+            "a": "Ein Datum steht noch nicht fest. Im Moment kann man bei Linkyo nichts kaufen, und alles, was es gibt, ist kostenlos. Pro wird {price} im Monat kosten{vat, select, standard19 {, inklusive Mehrwertsteuer} other {}}."
           },
           "pay": {
             "q": "Wie bezahle ich Pro?",
@@ -1455,40 +1455,38 @@
           },
           "service": {
             "q": "Was kostet der Seitenservice?",
-            "aOff": "Start wird {start} kosten, Premium {premium}, jeweils einmalig{vat, select, standard19 { und inklusive Mehrwertsteuer} other {}}, ohne Abo. Buchen kannst du ihn mit dem Start.",
+            "aOff": "Start wird {start} kosten, Premium {premium}, jeweils einmalig{vat, select, standard19 { und inklusive Mehrwertsteuer} other {}}, ohne Abo. Noch kann man ihn nicht buchen.",
             "aOn": "Start kostet {start}, Premium {premium}, jeweils einmalig{vat, select, standard19 { und inklusive Mehrwertsteuer} other {}}, ohne Abo. Alles Weitere steht auf der Seite zum Seitenservice."
           }
         }
-      }
+      },
+      "later": "Später kommen Pro mit KI-Entwürfen für {price} im Monat und der Seitenservice, bei dem wir deine Seite gestalten, ab {start}{vat, select, standard19 { (inkl. MwSt.)} other {}}.",
+      "all": "Alle Preise ansehen"
     },
     "faq": {
       "title": "Fragen und Antworten",
-      "items": [
-        {
+      "items": {
+        "free": {
           "q": "Ist Linkyo wirklich kostenlos?",
-          "a": "Ja. Alle Vorlagen, Links, Abschnitte und Analytics ohne Cookies kosten nichts. Pro kommt mit dem Start, mit KI-Entwürfen für deine Seite."
+          "a": "Ja. Alle Vorlagen, Links, Abschnitte und die Statistik kosten nichts. Zum Registrieren reicht deine E-Mail-Adresse, ohne Zahlungsdaten. Pro kommt später, mit KI-Entwürfen für {price} im Monat."
         },
-        {
-          "q": "Zeigt meine Seite ein Cookie-Banner?",
-          "a": "Nein. Creator-Seiten setzen keine Cookies und laden keine Tracker, deshalb zeigen sie kein Cookie-Banner. Seiten mit Videos zeigen eine schmale Leiste zu externen Inhalten; ein YouTube-Video lädt erst, wenn jemand darauf tippt."
+        "move": {
+          "q": "Ich habe schon eine Link-Seite. Fange ich von vorn an?",
+          "a": "Nein. Füg beim Einrichten die Adresse deiner bisherigen Seite ein. Von Beacons, bio.link, lnk.bio und Carrd übernehmen wir deine Profile und Links, wenn die Seite das Auslesen erlaubt. Linktree erlaubt es nicht: Dort kopierst du deine Links und fügst sie auf einmal ein."
         },
-        {
-          "q": "Wo liegen meine Daten?",
-          "a": "Konten, Seiten und Bilder liegen bei Supabase in Frankfurt am Main. Die Datenschutzerklärung beschreibt, wer Daten für uns verarbeitet."
-        },
-        {
+        "own": {
           "q": "Kann ich eigene Fotos, Farben und Schriften nutzen?",
           "a": "Ja, eigene Fotos und Farben; Schriften wählst du aus unseren Schriftpaaren. Starte mit einer Vorlage und ändere danach Farben, Schriften und Buttons. Linkyo passt die Farbtöne an, damit Text lesbar bleibt."
         },
-        {
-          "q": "Funktioniert es auf Arabisch und in anderen Sprachen von rechts nach links?",
-          "a": "Ja. Jede Vorlage unterstützt Arabisch mit passender arabischer Schrift und gespiegeltem Layout."
+        "banner": {
+          "q": "Zeigt meine Seite ein Cookie-Banner?",
+          "a": "Nein. Creator-Seiten setzen keine Cookies und laden keine Tracker, deshalb zeigen sie kein Cookie-Banner. Seiten mit Videos zeigen eine schmale Leiste zu externen Inhalten; ein YouTube-Video lädt erst, wenn jemand darauf tippt."
         },
-        {
-          "q": "Gibt es eine App?",
-          "a": "Eine native iOS-App ist in Arbeit: Seite bearbeiten, Links über das Teilen-Menü hinzufügen und Zahlen im Widget sehen."
+        "data": {
+          "q": "Wo liegen meine Daten?",
+          "a": "Konten, Seiten und Bilder liegen bei Supabase in Frankfurt am Main. Die Datenschutzerklärung beschreibt, wer Daten für uns verarbeitet."
         }
-      ],
+      },
       "lead": "Kurz und ehrlich beantwortet.",
       "more": "Mehr Antworten in der Hilfe"
     },
@@ -1664,7 +1662,7 @@
     "real": {
       "metaDescription": "Die Creator-Seite, die in fünf Minuten nach Premium aussieht: Designs mit Charakter, Portfolios mit Projektseiten, Musik, Shows und Shop. Kostenlos starten, Daten in Frankfurt.",
       "analyticsBadge": "In Arbeit",
-      "faqFree": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Analytics ohne Cookies ist geplant.",
+      "faqFree": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Zum Registrieren reicht deine E-Mail-Adresse, ohne Zahlungsdaten. Eine Statistik ohne Cookies ist geplant.",
       "faqFreePaid": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Pro enthält KI-Entwürfe; eigene Domain, Verkauf und E-Mail-Liste sind geplant.",
       "trustFree": "Vorlagen und Links kosten nichts. Es gibt keine Testphase, die abläuft."
     },
@@ -8355,6 +8353,31 @@
     },
     "og": {
       "site": "linkyo"
+    },
+    "pricing": {
+      "meta": {
+        "title": "Preise · Linkyo",
+        "description": "Was Linkyo kostet: Deine Seite ist kostenlos, mit allen Vorlagen und ohne Kreditkarte. Dazu Pro und der Seitenservice im Vergleich und Antworten zum Kündigen."
+      },
+      "eyebrow": "Preise",
+      "title": "Was Linkyo kostet.",
+      "lead": "Deine Seite ist kostenlos. Pro und den Seitenservice gibt es noch nicht zu kaufen; hier steht, was sie kosten werden.",
+      "leadPaid": "Deine Seite ist kostenlos. Pro zahlst du monatlich, den Seitenservice einmalig.",
+      "compare": {
+        "title": "Free und Pro im Vergleich",
+        "caption": "Was in Free und Pro enthalten ist",
+        "feature": "Leistung",
+        "price": "Preis",
+        "included": "Enthalten",
+        "excluded": "Nicht enthalten",
+        "month": "{price} im Monat",
+        "plannedLink": "Was noch geplant ist",
+        "once": "{count, plural, one {# Entwurf, einmalig} other {# Entwürfe, einmalig}}"
+      },
+      "service": {
+        "title": "Seitenservice: Wir gestalten deine Seite",
+        "lead": "Einmalig bezahlt, ohne Abo. Dafür brauchst du ein kostenloses Konto: Dort landet die fertige Seite."
+      }
     }
   },
   "help": {

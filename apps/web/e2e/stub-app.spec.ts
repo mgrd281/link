@@ -721,9 +721,8 @@ test.describe("texts where contracts can be made (stub)", () => {
       await expect(pricing.getByText(old, { exact: true })).toHaveCount(0);
       // With payments on, Pro and the page service are there now and lead to their checkout and page.
       const plan = (id: string) => pricing.locator(`[data-plan="${id}"]`);
-      const now = locale === "de" ? "Jetzt" : "متاح الآن";
-      await expect(plan("pro").locator("[data-when-badge]")).toHaveText(now);
-      await expect(plan("service").locator("[data-when-badge]")).toHaveText(now);
+      await expect(plan("pro")).toHaveAttribute("data-when", "now");
+      await expect(pricing.locator("[data-when-badge]")).toHaveCount(0);
       await expect(plan("pro").getByRole("link", { name: locale === "de" ? "Pro bestellen" : "اطلب Pro" })).toHaveAttribute("href", `/${locale}/checkout/pro`);
       await expect(plan("service").getByRole("link", { name: locale === "de" ? "Zum Seitenservice" : "إلى خدمة الصفحة" })).toHaveAttribute("href", `/${locale}/service`);
       await expect(pricing).not.toContainText(locale === "de" ? "in Arbeit" : "قيد التطوير");

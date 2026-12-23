@@ -22,6 +22,7 @@ import { routing, type Locale } from "./routing";
  */
 export const SITE_PATHNAMES = {
   "/funktionen": { de: "/funktionen", en: "/features", ar: "/features" },
+  "/preise": { de: "/preise", en: "/pricing", ar: "/pricing" },
   "/hilfe": { de: "/hilfe", en: "/help", ar: "/help" },
   "/kontakt": { de: "/kontakt", en: "/contact", ar: "/contact" },
   "/ueber-uns": { de: "/ueber-uns", en: "/about", ar: "/about" },

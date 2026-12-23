@@ -23,6 +23,7 @@ const PAGES = [
   { key: "about", path: "/ueber-uns" },
   { key: "changelog", path: "/changelog" },
   { key: "security", path: "/sicherheit" },
+  { key: "pricing", path: "/preise" },
 ] as const;
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -37,7 +38,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const locale of LOCALES) {
-  test(`/${locale}: the six site pages answer 200, in their language and direction, each with a title and description of its own`, async ({ page, request }) => {
+  test(`/${locale}: the seven site pages answer 200, in their language and direction, each with a title and description of its own`, async ({ page, request }) => {
     test.setTimeout(120_000);
     const seen = new Map<string, string>();
     for (const { key, path } of PAGES) {
