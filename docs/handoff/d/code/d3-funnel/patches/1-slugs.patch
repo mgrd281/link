@@ -1,0 +1,1141 @@
+diff --git a/apps/web/e2e/a11y.spec.ts b/apps/web/e2e/a11y.spec.ts
+index 6b4dc6f..a281410 100644
+--- a/apps/web/e2e/a11y.spec.ts
++++ b/apps/web/e2e/a11y.spec.ts
+@@ -1,5 +1,7 @@
+ import { expect, test, type Page } from "@playwright/test";
+ 
++import { sitePath } from "../src/i18n/pathnames";
++
+ import { enterDemoCode } from "./auth";
+ import { applyCell, axe, cellName, matrix, runningAnimations, scrollAndSettle, type Cell } from "./matrix";
+ import { LOCALES, ROUTES } from "./routes";
+@@ -42,7 +44,7 @@ const EXAMPLES: readonly { address: string; locale: Cell["locale"] }[] = [
+ const APP_ROUTES = ["", "/editor", "/settings"] as const;
+ 
+ for (const cell of CELLS) {
+-  const addresses = [...ROUTES.map((route) => ({ route, address: `/${cell.locale}${route}` })), ...EXAMPLES.filter((example) => example.locale === cell.locale).map(({ address }) => ({ route: address, address }))];
++  const addresses = [...ROUTES.map((route) => ({ route, address: `/${cell.locale}${sitePath(cell.locale, route)}` })), ...EXAMPLES.filter((example) => example.locale === cell.locale).map(({ address }) => ({ route: address, address }))];
+   for (const { route, address } of addresses) {
+     if (cell.motion === "reduce") {
+       test(`axe: ${address} (${cell.scheme})`, async ({ page }) => {
+diff --git a/apps/web/e2e/app-mode-app.spec.ts b/apps/web/e2e/app-mode-app.spec.ts
+index 132798a..a3ec5e7 100644
+--- a/apps/web/e2e/app-mode-app.spec.ts
++++ b/apps/web/e2e/app-mode-app.spec.ts
+@@ -1,6 +1,7 @@
+ import AxeBuilder from "@axe-core/playwright";
+ import { chromium, expect, test, type Page } from "@playwright/test";
+ 
++import { sitePath } from "../src/i18n/pathnames";
+ import ar from "../src/messages/ar.json" with { type: "json" };
+ import de from "../src/messages/de.json" with { type: "json" };
+ import en from "../src/messages/en.json" with { type: "json" };
+@@ -188,7 +189,7 @@ async function expectAppScreen(page: Page, locale: Locale, where: string) {
+  * router's links never ask the app's navigation policy, so a link to the website would carry the web
+  * view on to the homepage and its prices.
+  */
+-const APP_PAGES = /^\/(?:de|en|ar)\/(?:app(?:\/.*)?|hilfe|kontakt|melden|impressum|datenschutz|sicherheit|login|signup)$/;
++const APP_PAGES = /^\/(?:de|en|ar)\/(?:app(?:\/.*)?|hilfe|help|kontakt|contact|melden|impressum|datenschutz|sicherheit|security|login|signup)$/;
+ const PURCHASE_PATH = /^\/(?:de|en|ar)\/(?:checkout|service|kuendigen|widerruf|admin)(?:\/|$)|\/app\/orders\//;
+ 
+ /**
+@@ -338,7 +339,7 @@ test.describe("in the app, on a phone", () => {
+ 
+       // Help and the legal pages the dashboard opens: without the website's header and footer.
+       for (const address of ["/hilfe", "/impressum", "/datenschutz"]) {
+-        await page.goto(`/${locale}${address}`);
++        await page.goto(`/${locale}${sitePath(locale, address)}`);
+         await expect(page.locator("h1").first()).toBeVisible();
+         await expect(page.locator("header[data-app-hide]").first(), address).toBeHidden();
+         await expect(page.locator("footer[data-app-hide]").first(), address).toBeHidden();
+@@ -354,7 +355,7 @@ test.describe("in the app, on a phone", () => {
+     test(`${locale}: every link from help, contact, the legal and sign-in pages stays on the app's pages, two levels deep, with no price`, async ({ page, baseURL }) => {
+       test.setTimeout(240_000);
+       const origin = new URL(baseURL ?? page.url()).origin;
+-      const starts = ["/hilfe", "/kontakt", "/impressum", "/datenschutz", "/sicherheit", "/login", "/signup"].map((address) => `/${locale}${address}`);
++      const starts = ["/hilfe", "/kontakt", "/impressum", "/datenschutz", "/sicherheit", "/login", "/signup"].map((address) => `/${locale}${sitePath(locale, address)}`);
+       const { problems, seen, checked } = await walk(page, origin, starts);
+       expect(problems).toEqual([]);
+       // It looked at something: every start page, and the links between them (help → contact → Impressum …).
+diff --git a/apps/web/e2e/bookings-calendars-real-app.spec.ts b/apps/web/e2e/bookings-calendars-real-app.spec.ts
+index 6b0ee7b..22787f3 100644
+--- a/apps/web/e2e/bookings-calendars-real-app.spec.ts
++++ b/apps/web/e2e/bookings-calendars-real-app.spec.ts
+@@ -1,5 +1,6 @@
+ import type { Locator, Page } from "@playwright/test";
+ 
++import { sitePath } from "../src/i18n/pathnames";
+ import ar from "../src/messages/ar.json" with { type: "json" };
+ import de from "../src/messages/de.json" with { type: "json" };
+ import en from "../src/messages/en.json" with { type: "json" };
+@@ -279,7 +280,7 @@ test.describe("Optionen › Kalender with a real account @real", () => {
+       ["en", en],
+       ["ar", ar],
+     ] as const) {
+-      await page.goto(`/${locale}/hilfe#kalender`);
++      await page.goto(`/${locale}${sitePath(locale, "/hilfe#kalender")}`);
+       const article = page.locator("#kalender");
+       const { title, body } = words.help.articles.kalender;
+       await expect(article, locale).toContainText(title);
+diff --git a/apps/web/e2e/bookings-site-real-app.spec.ts b/apps/web/e2e/bookings-site-real-app.spec.ts
+index a39802f..d1fb2fa 100644
+--- a/apps/web/e2e/bookings-site-real-app.spec.ts
++++ b/apps/web/e2e/bookings-site-real-app.spec.ts
+@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
+ import type { Page } from "@playwright/test";
+ 
+ import { EXAMPLE_FLOW_SLUGS } from "../src/features/bookings/examples";
++import { sitePath } from "../src/i18n/pathnames";
+ import ar from "../src/messages/ar.json" with { type: "json" };
+ import de from "../src/messages/de.json" with { type: "json" };
+ import en from "../src/messages/en.json" with { type: "json" };
+@@ -51,7 +52,7 @@ test.describe("the website's booking lines @real", () => {
+       test.setTimeout(120_000);
+       const seen = new Map<string, string>();
+       for (const path of ["", "/funktionen", "/hilfe", "/templates"]) {
+-        const { text, data } = await read(page, `/${locale}${path}`);
++        const { text, data } = await read(page, `/${locale}${sitePath(locale, path)}`);
+         seen.set(path, text);
+         // Search engines are told nothing of it, on or off (features/marketing/structured-data.ts).
+         for (const word of words(locale)) expect(data, `${path} JSON-LD`).not.toContain(word);
+@@ -62,10 +63,10 @@ test.describe("the website's booking lines @real", () => {
+ 
+       const chip = page.locator("#gallery").getByRole("button", { name: new RegExp(`^${MESSAGES[locale].booking.block.name}\\s*\\d+$`) });
+       await expect(chip).toHaveCount(bookingsOn ? 1 : 0);
+-      await page.goto(`/${locale}/hilfe`);
++      await page.goto(`/${locale}${sitePath(locale, "/hilfe")}`);
+       await expect(page.getByRole("heading", { level: 2, name: MESSAGES[locale].sitePages.help.groups.bookings, exact: true })).toHaveCount(bookingsOn ? 1 : 0);
+       for (const slug of [...ARTICLES, "erinnerungen"]) await expect(page.locator(`[data-help-article="${slug}"]`), slug).toHaveCount(bookingsOn && slug !== "erinnerungen" ? 1 : 0);
+-      await page.goto(`/${locale}/funktionen`);
++      await page.goto(`/${locale}${sitePath(locale, "/funktionen")}`);
+       await expect(page.locator('#terminbuchung, a[href="#terminbuchung"]')).toHaveCount(bookingsOn ? 2 : 0);
+     });
+   }
+@@ -102,7 +103,7 @@ test.describe("the website's booking lines @real", () => {
+     test("the help search finds the booking articles by their words, in three languages @real", async ({ page }) => {
+       const asked = { de: ["Bundesland", "buchungszeiten"], en: ["daylight", "zeitzonen"], ar: ["عدم الحضور", "buchungen-aendern"] } as const;
+       for (const locale of LOCALES) {
+-        await page.goto(`/${locale}/hilfe`);
++        await page.goto(`/${locale}${sitePath(locale, "/hilfe")}`);
+         await page.getByRole("searchbox", { name: MESSAGES[locale].help.search.label }).fill(asked[locale][0]);
+         await expect(page.locator("[data-help-article]"), locale).toHaveCount(1);
+         await expect(page.locator("[data-help-article]"), locale).toHaveAttribute("data-help-article", asked[locale][1]);
+@@ -113,7 +114,7 @@ test.describe("the website's booking lines @real", () => {
+       test.setTimeout(180_000);
+       for (const scheme of ["light", "dark"] as const) {
+         await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+-        for (const path of ["/de/funktionen", "/ar/funktionen", "/de/hilfe#termin-buchen", "/ar/hilfe#termin-buchen", "/ar/templates?category=bookings"]) {
++        for (const path of ["/de/funktionen", "/ar/features", "/de/hilfe#termin-buchen", "/ar/help#termin-buchen", "/ar/templates?category=bookings"]) {
+           await page.goto(path);
+           await page.waitForLoadState("load");
+           const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+@@ -121,7 +122,7 @@ test.describe("the website's booking lines @real", () => {
+         }
+       }
+       await page.setViewportSize({ width: 320, height: 720 });
+-      for (const path of ["/de/funktionen", "/ar/funktionen", "/de/hilfe#buchungen-einrichten", "/ar/hilfe#buchungen-einrichten"]) {
++      for (const path of ["/de/funktionen", "/ar/features", "/de/hilfe#buchungen-einrichten", "/ar/help#buchungen-einrichten"]) {
+         await page.goto(path);
+         expect(await sideways(page), path).toBeLessThanOrEqual(0);
+       }
+diff --git a/apps/web/e2e/header-alignment.spec.ts b/apps/web/e2e/header-alignment.spec.ts
+index 718feef..006ec58 100644
+--- a/apps/web/e2e/header-alignment.spec.ts
++++ b/apps/web/e2e/header-alignment.spec.ts
+@@ -1,5 +1,7 @@
+ import { expect, test } from "@playwright/test";
+ 
++import { sitePath } from "../src/i18n/pathnames";
++
+ /**
+  * Programme phase G.6: on the website at 1440 px, the header's logo starts where the page's first heading starts (the
+  * left edge in de and en, the right edge in ar), so the page reads from one start line. Measured to the pixel (±1 for
+@@ -42,7 +44,7 @@ for (const locale of ["de", "en", "ar"] as const) {
+     const off: string[] = [];
+     const measured: string[] = [];
+     for (const path of PAGES) {
+-      await page.goto(`/${locale}${path}`);
++      await page.goto(`/${locale}${sitePath(locale, path)}`);
+       await page.waitForLoadState("load");
+       const edges = await page.evaluate((rtl) => {
+         const logo = document.querySelector('header a[aria-label="Linkyo"] svg') ?? document.querySelector('header a[aria-label="Linkyo"]');
+diff --git a/apps/web/e2e/home.spec.ts b/apps/web/e2e/home.spec.ts
+index d8f747e..dea0f44 100644
+--- a/apps/web/e2e/home.spec.ts
++++ b/apps/web/e2e/home.spec.ts
+@@ -429,11 +429,11 @@ test.describe("marketing home", () => {
+     const footer = page.getByRole("contentinfo");
+     await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link")).toHaveText(["Features", "Templates", "Portfolio", "Pricing", "Changelog"]);
+     await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link", { name: "Portfolio" })).toHaveAttribute("href", "/en/portfolio");
+-    await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link", { name: "Features" })).toHaveAttribute("href", "/en/funktionen");
++    await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link", { name: "Features" })).toHaveAttribute("href", "/en/features");
+     // Help and contact lead to the real product only: the help pages, the questions, the editor to try, the contact.
+     const resources = footer.getByRole("navigation", { name: "Help & contact" }).getByRole("link");
+     await expect(resources).toHaveText(["Help", "FAQ", "Try the editor", "Contact"]);
+-    await expect(resources.first()).toHaveAttribute("href", "/en/hilfe");
++    await expect(resources.first()).toHaveAttribute("href", "/en/help");
+     await expect(resources.nth(2)).toHaveAttribute("href", "/en#try");
+     await expect(footer.getByRole("navigation", { name: "About Linkyo" }).getByRole("link")).toHaveText(["About", "Security & privacy"]);
+     // The design system and the prototypes stay reachable by address, but nothing here leads there.
+@@ -503,7 +503,7 @@ test("phone menu: a full screen with the places, the language, sign-up, and logg
+   // Every place says what is there; Portfolio sits between the templates and the prices.
+   await expect(menu.getByRole("link", { name: /Templates/ })).toContainText("Browse them and start with one");
+   await expect(menu.getByRole("navigation", { name: "Menu" }).getByRole("link")).toHaveText([/^Features/, /^Templates/, /^Portfolio/, /^Pricing/, /^Help/]);
+-  await expect(menu.getByRole("link", { name: /^Help/ })).toHaveAttribute("href", "/en/hilfe");
++  await expect(menu.getByRole("link", { name: /^Help/ })).toHaveAttribute("href", "/en/help");
+   await expect(menu.getByRole("link", { name: /Portfolio/ })).toHaveAttribute("href", "/en/portfolio");
+   // The language, written out; the current one is marked.
+   await expect(menu.getByRole("link", { name: "English" })).toHaveAttribute("aria-current", "true");
+diff --git a/apps/web/e2e/icons-rtl-app.spec.ts b/apps/web/e2e/icons-rtl-app.spec.ts
+index 799bfa2..5b71be2 100644
+--- a/apps/web/e2e/icons-rtl-app.spec.ts
++++ b/apps/web/e2e/icons-rtl-app.spec.ts
+@@ -238,12 +238,12 @@ test.describe("directional icons mirror exactly once in Arabic", () => {
+   test("the website's own pages: help, contact, features, about, changelog, security", async ({ page }, info) => {
+     test.setTimeout(150_000);
+     for (const [label, url] of [
+-      ["help", "/ar/hilfe"],
+-      ["contact", "/ar/kontakt"],
+-      ["features", "/ar/funktionen"],
+-      ["about", "/ar/ueber-uns"],
++      ["help", "/ar/help"],
++      ["contact", "/ar/contact"],
++      ["features", "/ar/features"],
++      ["about", "/ar/about"],
+       ["changelog", "/ar/changelog"],
+-      ["security", "/ar/sicherheit"],
++      ["security", "/ar/security"],
+     ] as const) {
+       await page.goto(url);
+       await expect(page.locator("h1").first()).toBeVisible();
+diff --git a/apps/web/e2e/localized-slugs-app.spec.ts b/apps/web/e2e/localized-slugs-app.spec.ts
+new file mode 100644
+index 0000000..3f31e78
+--- /dev/null
++++ b/apps/web/e2e/localized-slugs-app.spec.ts
+@@ -0,0 +1,85 @@
++import { expect, test } from "@playwright/test";
++
++import { sitePath, SITE_PATHNAMES } from "../src/i18n/pathnames";
++import en from "../src/messages/en.json" with { type: "json" };
++
++/**
++ * The website's addresses in each language (programme D3.10, ADR 0129; i18n/pathnames.ts): `/en/features`, `/ar/help`,
++ * `/de/hilfe`. Runs on both projects (desktop and phone).
++ */
++const LOCALES = ["de", "en", "ar"] as const;
++const PAGES = Object.entries(SITE_PATHNAMES);
++
++test.describe("another language's word", () => {
++  test("leads permanently to the page's own address, in one step, with its query", async ({ request }) => {
++    for (const locale of LOCALES) {
++      for (const [folder, names] of PAGES) {
++        const own = `/${locale}${sitePath(locale, folder)}`;
++        for (const word of new Set(Object.values(names))) {
++          const asked = `/${locale}${word}`;
++          const answer = await request.get(`${asked}?utm_source=a%26b&x=1`, { maxRedirects: 0 });
++          if (asked === own) {
++            expect(answer.status(), asked).toBe(200);
++            continue;
++          }
++          expect(answer.status(), asked).toBe(308);
++          const to = new URL(answer.headers().location ?? "", answer.url());
++          expect(`${to.pathname}${to.search}`, asked).toBe(`${own}?utm_source=a%26b&x=1`);
++        }
++      }
++    }
++  });
++
++  test("an old link to a help article opens it: the browser keeps the anchor over the redirect", async ({ page }) => {
++    await page.goto("/en/hilfe#konto-loeschen");
++    await page.waitForURL("**/en/help#konto-loeschen");
++    await expect(page.locator('[data-help-article="konto-loeschen"]')).toHaveAttribute("open", "");
++  });
++});
++
++test("every address of the sitemap answers 200 without a redirect, is its own canonical address and names its language versions", async ({ request }) => {
++  test.setTimeout(180_000);
++  const xml = await (await request.get("/sitemap.xml")).text();
++  const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => new URL(match[1] ?? "").pathname);
++  expect(paths.length).toBeGreaterThan(20);
++  expect(paths).toContain("/en/features");
++  const listed = new Set(paths);
++  for (const path of paths) {
++    const answer = await request.get(path, { maxRedirects: 0 });
++    expect(answer.status(), path).toBe(200);
++    const html = await answer.text();
++    const canonical = /<link rel="canonical" href="([^"]+)"/.exec(html)?.[1];
++    expect(new URL(canonical ?? "", answer.url()).pathname, path).toBe(path);
++    const alternates = [...html.matchAll(/<link rel="alternate" hrefLang="([^"]+)" href="([^"]+)"/gi)].map((match) => [match[1], new URL(match[2] ?? "", answer.url()).pathname] as const);
++    expect(alternates.map(([code]) => code).sort(), path).toEqual(["ar", "de", "en", "x-default"]);
++    for (const [code, to] of alternates) expect(listed.has(to), `${path} → ${String(code)}: ${to}`).toBe(true);
++  }
++});
++
++test("no page links to another language's word", async ({ page }) => {
++  test.setTimeout(120_000);
++  const foreign = new RegExp(`^/(?:en|ar)(?:${PAGES.map(([folder]) => folder).join("|")})$|^/de(?:${PAGES.map(([, names]) => names.en).join("|")})$`);
++  for (const locale of LOCALES) {
++    for (const path of ["", ...PAGES.map(([folder]) => folder), "/changelog", "/signup", "/login", "/portfolio", "/templates"]) {
++      await page.goto(`/${locale}${sitePath(locale, path)}`);
++      const links = await page.locator("a[href]").evaluateAll((all) => all.map((link) => new URL((link as HTMLAnchorElement).href)).filter((url) => url.origin === location.origin).map((url) => url.pathname));
++      expect(links.filter((link) => foreign.test(link)), `/${locale}${path}`).toEqual([]);
++    }
++  }
++});
++
++test("the footer opens a page without a reload, and the language switch keeps the page", async ({ page }) => {
++  await page.goto("/en");
++  await page.evaluate(() => {
++    (window as unknown as { __same: boolean }).__same = true;
++  });
++  await page.getByRole("contentinfo").getByRole("link", { name: en.marketing.footer.features, exact: true }).click();
++  await page.waitForURL("**/en/features");
++  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en.sitePages.features.title);
++  expect(await page.evaluate(() => (window as unknown as { __same?: boolean }).__same)).toBe(true);
++  // Desktop: the header's switch; phone: the menu's.
++  for (const [code, to] of [["de", "/de/funktionen"], ["ar", "/ar/features"]] as const) {
++    await page.goto("/en/features");
++    await expect(page.locator(`a[hreflang="${code}"][href="${to}"]`).first()).toBeAttached();
++  }
++});
+diff --git a/apps/web/e2e/production-shape.spec.ts b/apps/web/e2e/production-shape.spec.ts
+index a648771..b0dc693 100644
+--- a/apps/web/e2e/production-shape.spec.ts
++++ b/apps/web/e2e/production-shape.spec.ts
+@@ -3,6 +3,7 @@ import path from "node:path";
+ 
+ import { expect, test } from "@playwright/test";
+ 
++import { sitePath } from "../src/i18n/pathnames";
+ import ar from "../src/messages/ar.json" with { type: "json" };
+ import de from "../src/messages/de.json" with { type: "json" };
+ import en from "../src/messages/en.json" with { type: "json" };
+@@ -149,7 +150,7 @@ const LINKS = [/\/checkout\//, /\/termin$/, /\/service$/, /\/kuendigen$/, /\/wid
+ /** Pages that must show none of these words and link to none of these addresses. */
+ const MUST_NOT_SHOW: readonly { path: string; words: readonly string[]; links: readonly RegExp[] }[] = (["de", "en", "ar"] as const).flatMap((locale) => [
+   ...["", "/funktionen", "/hilfe", "/sicherheit", "/agb", "/datenschutz", "/impressum"].map((page) => ({
+-    path: `/${locale}${page}`,
++    path: `/${locale}${sitePath(locale, page)}`,
+     words: [...PAYMENTS_WORDS, ...BOOKING_WORDS].map((key) => shown(locale, key)),
+     links: LINKS,
+   })),
+diff --git a/apps/web/e2e/security-headers-app.spec.ts b/apps/web/e2e/security-headers-app.spec.ts
+index 4b8f707..59302e3 100644
+--- a/apps/web/e2e/security-headers-app.spec.ts
++++ b/apps/web/e2e/security-headers-app.spec.ts
+@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
+ 
+ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+ 
++import { sitePath } from "../src/i18n/pathnames";
++
+ import { enterDemoCode } from "./auth";
+ import { LOCALES, ROUTES } from "./routes";
+ 
+@@ -166,7 +168,7 @@ test.describe("no violation", () => {
+       test.setTimeout(600_000);
+       await collectViolations(page);
+       const found: Violation[] = [];
+-      for (const route of ROUTES) found.push(...(await sweep(page, `/${locale}${route}`)));
++      for (const route of ROUTES) found.push(...(await sweep(page, `/${locale}${sitePath(locale, route)}`)));
+       expectNone(`routes (${locale}, ${String(ROUTES.length)} pages)`, found);
+     });
+   }
+diff --git a/apps/web/e2e/site-pages-app.spec.ts b/apps/web/e2e/site-pages-app.spec.ts
+index 8fb563c..b368d83 100644
+--- a/apps/web/e2e/site-pages-app.spec.ts
++++ b/apps/web/e2e/site-pages-app.spec.ts
+@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
+ 
+ import { COMPANY, legalLinksVisible } from "../src/features/legal/company";
+ import { LEGAL_PROMISES } from "../src/features/marketing/pages/review";
++import { sitePath } from "../src/i18n/pathnames";
+ import ar from "../src/messages/ar.json" with { type: "json" };
+ import de from "../src/messages/de.json" with { type: "json" };
+ import en from "../src/messages/en.json" with { type: "json" };
+@@ -41,12 +42,14 @@ for (const locale of LOCALES) {
+     test.setTimeout(120_000);
+     const seen = new Map<string, string>();
+     for (const { key, path } of PAGES) {
+-      const response = await page.goto(`/${locale}${path}`);
++      const response = await page.goto(`/${locale}${sitePath(locale, path)}`);
+       expect(response?.status(), path).toBe(200);
++      // The address the site links to is the page's own: no redirect on the way.
++      expect(response?.request().redirectedFrom(), path).toBeNull();
+       await expect(page.locator("html")).toHaveAttribute("lang", locale);
+       await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+       await expect(page.getByRole("heading", { level: 1 })).toHaveText(site(locale)[key].title);
+-      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`/${locale}${path}$`));
++      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`/${locale}${sitePath(locale, path)}$`));
+       await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow");
+       // Nothing wider than the screen.
+       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBeLessThanOrEqual(0);
+@@ -108,7 +111,7 @@ test.describe("help", () => {
+ 
+   for (const locale of LOCALES) {
+     test(`/${locale}/hilfe: the search finds an article by a word in its body, and says when nothing matches`, async ({ page }) => {
+-      await page.goto(`/${locale}/hilfe`);
++      await page.goto(`/${locale}${sitePath(locale, "/hilfe")}`);
+       const search = page.getByRole("searchbox", { name: MESSAGES[locale].help.search.label });
+       const articles = page.locator("[data-help-article]");
+       // Fourteen: "Manuell veröffentlichen" (ADR 0098) is listed wherever the build has manual publishing, as the demo does.
+@@ -125,7 +128,7 @@ test.describe("help", () => {
+       await expect(articles).toHaveCount(0);
+       const empty = page.locator("[data-help-empty]");
+       await expect(empty).toBeVisible();
+-      await expect(empty.getByRole("link", { name: MESSAGES[locale].help.search.contact })).toHaveAttribute("href", `/${locale}/kontakt`);
++      await expect(empty.getByRole("link", { name: MESSAGES[locale].help.search.contact })).toHaveAttribute("href", `/${locale}${sitePath(locale, "/kontakt")}`);
+       await empty.getByRole("button", { name: MESSAGES[locale].help.search.clear }).click();
+       await expect(articles).toHaveCount(14);
+       await expect(search).toHaveValue("");
+@@ -157,7 +160,7 @@ test.describe("contact and security", () => {
+ 
+   for (const locale of LOCALES) {
+     test(`/${locale}/sicherheit: every legal promise carries the lawyer's review marker, in German`, async ({ page }) => {
+-      await page.goto(`/${locale}/sicherheit`);
++      await page.goto(`/${locale}${sitePath(locale, "/sicherheit")}`);
+       const markers = page.locator("[data-review-marker]");
+       await expect(markers).toHaveCount(LEGAL_PROMISES.security.length);
+       for (const marker of await markers.all()) {
+@@ -231,12 +234,12 @@ test.describe("the way there: header, menu and footer", () => {
+     await page.goto("/en");
+     const footer = page.getByRole("contentinfo");
+     for (const [name, href] of [
+-      [en.marketing.footer.help, "/en/hilfe"],
+-      [en.marketing.footer.contact, "/en/kontakt"],
+-      [en.marketing.footer.features, "/en/funktionen"],
+-      [en.marketing.footer.about, "/en/ueber-uns"],
++      [en.marketing.footer.help, "/en/help"],
++      [en.marketing.footer.contact, "/en/contact"],
++      [en.marketing.footer.features, "/en/features"],
++      [en.marketing.footer.about, "/en/about"],
+       [en.marketing.footer.changelog, "/en/changelog"],
+-      [en.marketing.footer.security, "/en/sicherheit"],
++      [en.marketing.footer.security, "/en/security"],
+     ] as const) {
+       await expect(footer.getByRole("link", { name, exact: true }), name).toHaveAttribute("href", href);
+     }
+diff --git a/apps/web/e2e/visibility-app.spec.ts b/apps/web/e2e/visibility-app.spec.ts
+index cd6b4b4..bdd0259 100644
+--- a/apps/web/e2e/visibility-app.spec.ts
++++ b/apps/web/e2e/visibility-app.spec.ts
+@@ -239,15 +239,15 @@ test.describe("help in the dashboard (W-04)", () => {
+     ] as const) {
+       await page.goto(screen);
+       await expect(heading(page)).toBeVisible();
+-      const link = page.locator(`#main a[href="/en/hilfe#${slug}"]`).first();
++      const link = page.locator(`#main a[href="/en/help#${slug}"]`).first();
+       await expect(link, screen).toBeVisible();
+       // Its name says it is help, and contains what it shows (WCAG 2.5.3).
+       const name = await link.evaluate((element) => element.textContent);
+       expect(name, screen).toContain(en.app.settings.helpLinks[slug]);
+     }
+     await page.goto("/en/app/settings/address");
+-    await page.locator('#main a[href="/en/hilfe#seitenadresse"]').click();
+-    await page.waitForURL("**/en/hilfe#seitenadresse");
++    await page.locator('#main a[href="/en/help#seitenadresse"]').click();
++    await page.waitForURL("**/en/help#seitenadresse");
+   });
+ });
+ 
+diff --git a/apps/web/next.config.ts b/apps/web/next.config.ts
+index 94b63f6..aa3aebb 100644
+--- a/apps/web/next.config.ts
++++ b/apps/web/next.config.ts
+@@ -6,6 +6,7 @@ import { assertBookingsReady } from "./src/features/bookings/build-guard";
+ import { renamedExampleRedirects } from "./src/features/examples/renamed";
+ import { legalReady } from "./src/features/legal/company";
+ import { assertLiveReady } from "./src/features/legal/live-guard";
++import { localizedSlugRedirects } from "./src/i18n/pathnames";
+ import { routing } from "./src/i18n/routing";
+ import { CSP_HEADER, CSP_REPORT_GROUP, CSP_REPORT_PATH, contentSecurityPolicy, cspHeaderName } from "./src/lib/csp";
+ import { supabaseEnabled } from "./src/lib/supabase/config";
+@@ -147,8 +148,9 @@ const config: NextConfig = {
+   },
+   headers: () => Promise.resolve(headers),
+   // The addresses of example people who gave way to others lead to the new pages (308), before any
+-  // route renders (features/examples/renamed.ts); so do the old password pages.
+-  redirects: () => Promise.resolve([...renamedExampleRedirects(routing.locales), ...passwordRedirects]),
++  // route renders (features/examples/renamed.ts); so do the old password pages, and a page's address with
++  // another language's word ("/en/funktionen" → "/en/features", i18n/pathnames.ts).
++  redirects: () => Promise.resolve([...renamedExampleRedirects(routing.locales), ...passwordRedirects, ...localizedSlugRedirects()]),
+   experimental: {
+     // app/global-not-found.tsx is Linkyo's page for an address no route matches at all (the app has
+     // several root layouts, [locale] and u/[username], so there is no single not-found). Today no
+diff --git a/apps/web/src/components/locale-switch.tsx b/apps/web/src/components/locale-switch.tsx
+index 66121d1..b192f71 100644
+--- a/apps/web/src/components/locale-switch.tsx
++++ b/apps/web/src/components/locale-switch.tsx
+@@ -4,6 +4,7 @@ import { cn } from "@linkyo/ui";
+ import { useLocale, useTranslations } from "next-intl";
+ 
+ import { Link, usePathname } from "@/i18n/navigation";
++import { internalPath, sitePath } from "@/i18n/pathnames";
+ import { routing } from "@/i18n/routing";
+ 
+ const names: Record<string, string> = { de: "DE", en: "EN", ar: "AR" };
+@@ -15,7 +16,8 @@ const fullNames: Record<string, string> = { de: "Deutsch", en: "English", ar: "
+  */
+ export function LocaleSwitch({ variant = "compact" }: { variant?: "compact" | "full" }) {
+   const locale = useLocale();
+-  const pathname = usePathname();
++  // The page's name, whatever its address is in this language ("/help" and "/hilfe" are one page).
++  const pathname = internalPath(locale, usePathname());
+   const t = useTranslations("common");
+   const full = variant === "full";
+   return (
+@@ -29,7 +31,7 @@ export function LocaleSwitch({ variant = "compact" }: { variant?: "compact" | "f
+       {routing.locales.map((code) => (
+         <Link
+           key={code}
+-          href={pathname}
++          href={sitePath(code, pathname)}
+           locale={code}
+           lang={code}
+           hrefLang={code}
+diff --git a/apps/web/src/features/app-mode/route.test.ts b/apps/web/src/features/app-mode/route.test.ts
+index 5d351e5..6ec96f9 100644
+--- a/apps/web/src/features/app-mode/route.test.ts
++++ b/apps/web/src/features/app-mode/route.test.ts
+@@ -43,7 +43,7 @@ describe("navigate(path)", () => {
+ 
+   it("refuses every page outside the dashboard: the app loads those itself, so its navigation policy sees them", () => {
+     // pushState never asks WKNavigationDelegate: a page reached this way would pass the app's policy by.
+-    for (const path of ["/de", "/", "/en/hilfe#statistik", "/de/checkout/pro", "/checkout/pro", "/de/service", "/de/kuendigen", "/de/datenschutz", "/de/admin", "/de/application", "/de/app/../checkout/pro", "/de/app/%2e%2e/checkout/pro"]) {
++    for (const path of ["/de", "/", "/en/help#statistik", "/de/checkout/pro", "/checkout/pro", "/de/service", "/de/kuendigen", "/de/datenschutz", "/de/admin", "/de/application", "/de/app/../checkout/pro", "/de/app/%2e%2e/checkout/pro"]) {
+       expect(navigationTarget(path, ORIGIN), path).toBeNull();
+     }
+   });
+diff --git a/apps/web/src/features/app/bookings/calendars-group.tsx b/apps/web/src/features/app/bookings/calendars-group.tsx
+index 85343bb..28401ed 100644
+--- a/apps/web/src/features/app/bookings/calendars-group.tsx
++++ b/apps/web/src/features/app/bookings/calendars-group.tsx
+@@ -1,7 +1,7 @@
+ "use client";
+ 
+ import { Banner, Button, ConfirmDialog, Icon, icons, RadioCard, Skeleton, toast } from "@linkyo/ui";
+-import { useTranslations } from "next-intl";
++import { useLocale, useTranslations } from "next-intl";
+ import dynamic from "next/dynamic";
+ import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
+ 
+@@ -10,6 +10,7 @@ import { copyText } from "@/lib/clipboard";
+ import { haptic } from "@/lib/haptics";
+ 
+ import { ListGroup } from "../list";
++import { helpLink } from "../routes";
+ import { SwitchListRow } from "../settings/switch-list-row";
+ 
+ import { feedAddresses } from "./calendar-address";
+@@ -96,6 +97,7 @@ export type Calendars = ReturnType<typeof useCalendars>;
+ 
+ export function CalendarsGroup({ settings, calendars }: { settings: BookingSettings; calendars: Calendars }) {
+   const t = useTranslations("app.bookings.options.calendars");
++  const locale = useLocale();
+   const { help } = useBookings();
+   const title = useRef<HTMLHeadingElement>(null);
+   useEffect(() => {
+@@ -115,7 +117,7 @@ export function CalendarsGroup({ settings, calendars }: { settings: BookingSetti
+       <BusyGroup settings={settings} {...calendars} />
+       {help ? (
+         <div className="px-4">
+-          <PlaceLink href={`/hilfe#${ANCHOR}`} icon={icons.help}>
++          <PlaceLink href={helpLink(locale, ANCHOR)} icon={icons.help}>
+             {t("helpLink")}
+           </PlaceLink>
+         </div>
+diff --git a/apps/web/src/features/app/routes.test.ts b/apps/web/src/features/app/routes.test.ts
+index 5fa7dcf..3ac7082 100644
+--- a/apps/web/src/features/app/routes.test.ts
++++ b/apps/web/src/features/app/routes.test.ts
+@@ -298,7 +298,7 @@ describe("help for a screen (W-04)", () => {
+ 
+   it("links to the help page in the same language, with the article as its anchor", () => {
+     expect(helpLink("de", "statistik")).toBe("/hilfe#statistik");
+-    expect(helpLink("ar")).toBe("/hilfe");
++    expect(helpLink("ar")).toBe("/help");
+     for (const locale of ["de", "en", "ar"]) expect(`/${locale}${helpLink(locale, "impressum")}`).toBe(helpHref(locale, "impressum"));
+   });
+ });
+diff --git a/apps/web/src/features/errors/global-error.test.ts b/apps/web/src/features/errors/global-error.test.ts
+index aa805f1..5d05343 100644
+--- a/apps/web/src/features/errors/global-error.test.ts
++++ b/apps/web/src/features/errors/global-error.test.ts
+@@ -53,7 +53,7 @@ const shownInApp = (markup: string) => links(markup).filter((link) => !link.hidd
+ describe("the root layout's error page (app/global-error.tsx)", () => {
+   it.each([
+     ["de", "/de/app/editor"],
+-    ["ar", "/ar/hilfe"],
++    ["ar", "/ar/help"],
+   ] as const)("in the app (%s): puts data-app back and leads only to the dashboard, with try again", (locale, pathname) => {
+     view.app = true;
+     view.pathname = pathname;
+diff --git a/apps/web/src/features/help/articles.ts b/apps/web/src/features/help/articles.ts
+index b3e8985..bf07ea6 100644
+--- a/apps/web/src/features/help/articles.ts
++++ b/apps/web/src/features/help/articles.ts
+@@ -4,7 +4,7 @@ import { helpAddress } from "./href";
+ 
+ /**
+  * The help articles of /hilfe, as data. Each has a stable slug: it is the article's anchor on the
+- * help page (`/de/hilfe#statistik`) and the name other places link to (the dashboard's help entry,
++ * help page (`/de/hilfe#statistik`, `/en/help#statistik`) and the name other places link to (the dashboard's help entry,
+  * WP4.5), so a slug is never renamed. The words live in the messages under `help.articles.<slug>`
+  * (`title`, `summary`, `body`: a list of paragraphs) in German, English and Arabic.
+  *
+diff --git a/apps/web/src/features/help/href.ts b/apps/web/src/features/help/href.ts
+index 2c2f037..c98bad2 100644
+--- a/apps/web/src/features/help/href.ts
++++ b/apps/web/src/features/help/href.ts
+@@ -2,6 +2,8 @@ import type { HelpSlug } from "./articles";
+ 
+ /**
+  * Where an article is read (articles.ts `helpHref`), in a file of its own: the dashboard's shell needs the address of an
+- * article and not the list of all of them (features/app/routes.ts; Home's first load, ADR 0110 §24).
++ * article and not the list of all of them (features/app/routes.ts; Home's first load, ADR 0110 §24). The page's word in
++ * each language stands here a second time, for the same reason: i18n/pathnames.ts has the table (13 B against 300 on
++ * Home); search.test.ts holds the two equal.
+  */
+-export const helpAddress = (locale: string, slug?: HelpSlug): string => `/${locale}/hilfe${slug ? `#${slug}` : ""}`;
++export const helpAddress = (locale: string, slug?: HelpSlug): string => `/${locale}/${locale === "de" ? "hilfe" : "help"}${slug ? `#${slug}` : ""}`;
+diff --git a/apps/web/src/features/help/search.test.ts b/apps/web/src/features/help/search.test.ts
+index df308b6..35dd467 100644
+--- a/apps/web/src/features/help/search.test.ts
++++ b/apps/web/src/features/help/search.test.ts
+@@ -7,6 +7,8 @@ import { holidaysBetween } from "@/features/bookings/holidays";
+ import { BOOKING_LIMITS } from "@/features/bookings/limits";
+ import { SITE_NUMBERS } from "@/features/marketing/pages/numbers";
+ import { plainTags } from "@/features/marketing/pages/text";
++import { sitePath } from "@/i18n/pathnames";
++import { routing } from "@/i18n/routing";
+ import ar from "@/messages/ar.json";
+ import de from "@/messages/de.json";
+ import en from "@/messages/en.json";
+@@ -72,8 +74,10 @@ describe("help articles", () => {
+     for (const slug of HELP_SLUGS) expect(slug).toMatch(/^[a-z][a-z-]*$/);
+     expect(isHelpSlug("statistik")).toBe(true);
+     expect(isHelpSlug("nope")).toBe(false);
+-    expect(helpHref("ar", "statistik")).toBe("/ar/hilfe#statistik");
++    expect(helpHref("ar", "statistik")).toBe("/ar/help#statistik");
+     expect(helpHref("de")).toBe("/de/hilfe");
++    // href.ts writes the page's word itself (Home's first load); the table is i18n/pathnames.ts.
++    for (const locale of routing.locales) expect(helpHref(locale, "impressum")).toBe(`/${locale}${sitePath(locale, "/hilfe#impressum")}`);
+   });
+ 
+   it("cover the topics the brief names, each in a known group", () => {
+diff --git a/apps/web/src/features/marketing/footer.tsx b/apps/web/src/features/marketing/footer.tsx
+index 3d058b8..5fb97c8 100644
+--- a/apps/web/src/features/marketing/footer.tsx
++++ b/apps/web/src/features/marketing/footer.tsx
+@@ -1,9 +1,10 @@
+ import { Logo } from "@linkyo/ui";
+-import { useTranslations } from "next-intl";
++import { useLocale, useTranslations } from "next-intl";
+ 
+ import { ThemeSwitch } from "@/components/theme-switch";
+ import { LegalLinks } from "@/features/legal/legal-links";
+ import { Link } from "@/i18n/navigation";
++import { sitePath } from "@/i18n/pathnames";
+ import { paymentsEnabled } from "@/lib/flags";
+ 
+ // Phones: each link is a 44 px row, as in an app's list, and gives way under the finger; wide screens: compact.
+@@ -59,6 +60,7 @@ function groups(payments: boolean): { key: "product" | "support" | "company"; li
+  */
+ export function MarketingFooter() {
+   const t = useTranslations("marketing.footer");
++  const locale = useLocale();
+   return (
+     <footer data-app-hide className="mx-auto grid max-w-content gap-10 px-5 pt-12 pb-10 md:px-10 md:pt-24">
+       <div className="grid gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-16">
+@@ -71,7 +73,7 @@ export function MarketingFooter() {
+             <nav key={group.key} aria-label={t(group.key)} className="grid content-start gap-1">
+               <p className={groupTitle}>{t(group.key)}</p>
+               {group.links.map((link) => (
+-                <Link key={link.key} href={link.href} className={linkClass}>
++                <Link key={link.key} href={sitePath(locale, link.href)} className={linkClass}>
+                   {t(link.key)}
+                 </Link>
+               ))}
+diff --git a/apps/web/src/features/marketing/header.tsx b/apps/web/src/features/marketing/header.tsx
+index a90ae8f..0dd03db 100644
+--- a/apps/web/src/features/marketing/header.tsx
++++ b/apps/web/src/features/marketing/header.tsx
+@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
+ import { LocaleSwitch } from "@/components/locale-switch";
+ import { PeopleSearch } from "@/features/search/people-search";
+ import { Link } from "@/i18n/navigation";
++import { sitePath } from "@/i18n/pathnames";
+ 
+ import { HeaderAuth, HeaderPhoneAction, MobileMenu, type MenuItem } from "./mobile-menu";
+ 
+@@ -36,11 +37,11 @@ export function MarketingHeader({
+   // between the gallery and the prices: it is a part of the product, not a section of the homepage.
+   // The features and the help have pages of their own; the homepage's questions stay in the footer.
+   const items: MenuItem[] = [
+-    { key: "features", href: `/${locale}/funktionen`, label: t("nav.features"), hint: t("nav.hints.features") },
++    { key: "features", href: `/${locale}${sitePath(locale, "/funktionen")}`, label: t("nav.features"), hint: t("nav.hints.features") },
+     { key: "templates", href: `/${locale}/templates`, label: t("nav.templates"), hint: t("nav.hints.templates") },
+     { key: "portfolio", href: `/${locale}/portfolio`, label: t("nav.portfolio"), hint: t("nav.hints.portfolio") },
+     { key: "pricing", href: `/${locale}#pricing`, label: t("nav.pricing"), hint: t("nav.hints.pricing") },
+-    { key: "help", href: `/${locale}/hilfe`, label: t("nav.help"), hint: t("nav.hints.help") },
++    { key: "help", href: `/${locale}${sitePath(locale, "/hilfe")}`, label: t("nav.help"), hint: t("nav.hints.help") },
+   ];
+   const cta = { href: `/${locale}/signup`, label: t("nav.start") };
+   const login = { href: `/${locale}/login`, label: t("nav.login") };
+diff --git a/apps/web/src/features/marketing/pages/about-page.tsx b/apps/web/src/features/marketing/pages/about-page.tsx
+index 2552028..69ebe82 100644
+--- a/apps/web/src/features/marketing/pages/about-page.tsx
++++ b/apps/web/src/features/marketing/pages/about-page.tsx
+@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
+ 
+ import { legalLinksVisible } from "@/features/legal/company";
+ import { Link } from "@/i18n/navigation";
++import { sitePath } from "@/i18n/pathnames";
+ 
+ import { FinalCta } from "../sections";
+ import { siteState } from "../site-state";
+@@ -69,7 +70,7 @@ export async function AboutPage({ locale }: { locale: string }) {
+                 {common("imprint")}
+               </a>
+             ) : null}
+-            <Link href="/kontakt" className={standaloneLink}>
++            <Link href={sitePath(locale, "/kontakt")} className={standaloneLink}>
+               <Icon icon={icons.email} size="md" />
+               {t("who.contact")}
+             </Link>
+diff --git a/apps/web/src/features/marketing/pages/changelog-page.tsx b/apps/web/src/features/marketing/pages/changelog-page.tsx
+index 4b6154e..325a913 100644
+--- a/apps/web/src/features/marketing/pages/changelog-page.tsx
++++ b/apps/web/src/features/marketing/pages/changelog-page.tsx
+@@ -2,6 +2,7 @@ import { Icon, icons } from "@linkyo/ui";
+ import { getTranslations } from "next-intl/server";
+ 
+ import { Link } from "@/i18n/navigation";
++import { sitePath } from "@/i18n/pathnames";
+ 
+ import { siteState } from "../site-state";
+ import { changelogEntries, formatDay } from "./changelog";
+@@ -40,7 +41,7 @@ export async function ChangelogPage({ locale }: { locale: string }) {
+                   ))}
+                 </ul>
+                 {entry.href ? (
+-                  <Link href={entry.href} aria-describedby={`changelog-${entry.key}`} className={standaloneLink}>
++                  <Link href={sitePath(locale, entry.href)} aria-describedby={`changelog-${entry.key}`} className={standaloneLink}>
+                     {t("more")}
+                     <Icon icon={icons.next} size="sm" />
+                   </Link>
+diff --git a/apps/web/src/features/marketing/pages/contact-page.tsx b/apps/web/src/features/marketing/pages/contact-page.tsx
+index 74afab1..3139832 100644
+--- a/apps/web/src/features/marketing/pages/contact-page.tsx
++++ b/apps/web/src/features/marketing/pages/contact-page.tsx
+@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
+ 
+ import { COMPANY, legalLinksVisible } from "@/features/legal/company";
+ import { Link } from "@/i18n/navigation";
++import { sitePath } from "@/i18n/pathnames";
+ 
+ import { SitePage, standaloneLink } from "./site-page";
+ import { bdi } from "./text";
+@@ -51,7 +52,7 @@ export async function ContactPage({ locale }: { locale: string }) {
+         </article>
+         <Card icon={icons.help} title={t("help.title")}>
+           <p className="text-body text-pretty text-fg-secondary">{t("help.body")}</p>
+-          <Link href="/hilfe" className={standaloneLink}>
++          <Link href={sitePath(locale, "/hilfe")} className={standaloneLink}>
+             {t("help.action")}
+             <Icon icon={icons.next} size="sm" />
+           </Link>
+diff --git a/apps/web/src/features/marketing/pages/features-page.tsx b/apps/web/src/features/marketing/pages/features-page.tsx
+index e15e1e6..0316395 100644
+--- a/apps/web/src/features/marketing/pages/features-page.tsx
++++ b/apps/web/src/features/marketing/pages/features-page.tsx
+@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
+ import type { ReactNode } from "react";
+ 
+ import { Link } from "@/i18n/navigation";
++import { sitePath } from "@/i18n/pathnames";
+ 
+ import { phoneSizes } from "../assets";
+ import { EXAMPLE_SHOTS } from "../examples";
+@@ -133,7 +134,7 @@ export async function FeaturesPage({ locale }: { locale: string }) {
+                     ))}
+                   </ul>
+                 ) : null}
+-                <Link href={group.href} className={standaloneLink}>
++                <Link href={sitePath(locale, group.href)} className={standaloneLink}>
+                   {t(`groups.${group.key}.action`)}
+                   <Icon icon={icons.next} size="sm" />
+                 </Link>
+diff --git a/apps/web/src/features/marketing/pages/help-page.tsx b/apps/web/src/features/marketing/pages/help-page.tsx
+index 32166c9..3754772 100644
+--- a/apps/web/src/features/marketing/pages/help-page.tsx
++++ b/apps/web/src/features/marketing/pages/help-page.tsx
+@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
+ import { articleKeys, articleListed, HELP_ARTICLES, type HelpRelated, listedGroups } from "@/features/help/articles";
+ import { HelpCenter, type HelpCenterArticle } from "@/features/help/help-center";
+ import { Link } from "@/i18n/navigation";
++import { sitePath } from "@/i18n/pathnames";
+ 
+ import { siteState } from "../site-state";
+ import { SITE_NUMBERS } from "./numbers";
+@@ -49,13 +50,13 @@ export async function HelpPage({ locale }: { locale: string }) {
+       summary: plain(summary),
+       body: body.map(plain),
+       view: { title: rich(`${base}.title`), summary: rich(summary), body: body.map(rich) },
+-      related: "related" in article ? { href: article.related, label: t(RELATED[article.related].label), inApp: RELATED[article.related].inApp } : undefined,
++      related: "related" in article ? { href: sitePath(locale, article.related), label: t(RELATED[article.related].label), inApp: RELATED[article.related].inApp } : undefined,
+     };
+   });
+   const groups = listedGroups(articles).map((key) => ({ key, label: t(`sitePages.help.groups.${key}`) }));
+   return (
+     <SitePage current="help" icon={icons.help} eyebrow={t("sitePages.help.eyebrow")} title={t("sitePages.help.title")} lead={rich("sitePages.help.lead")}>
+-      <HelpCenter articles={articles} groups={groups} contactHref="/kontakt" />
++      <HelpCenter articles={articles} groups={groups} contactHref={sitePath(locale, "/kontakt")} />
+       <section aria-labelledby="help-more-title" className="mx-auto mt-12 grid w-full max-w-content px-5 md:mt-16 md:px-10">
+         <div className="grid max-w-column-wide justify-items-start gap-3 rounded-xl bg-canvas-muted p-6 md:p-10">
+           <h2 id="help-more-title" className="text-h3 text-balance">
+@@ -63,7 +64,7 @@ export async function HelpPage({ locale }: { locale: string }) {
+           </h2>
+           <p className="max-w-prose text-body text-pretty text-fg-secondary">{t("sitePages.help.more.lead")}</p>
+           <div className="flex flex-wrap gap-x-6 gap-y-1">
+-            <Link href="/kontakt" className={standaloneLink}>
++            <Link href={sitePath(locale, "/kontakt")} className={standaloneLink}>
+               <Icon icon={icons.email} size="md" />
+               {t("sitePages.help.more.contact")}
+             </Link>
+diff --git a/apps/web/src/features/marketing/pages/security-page.tsx b/apps/web/src/features/marketing/pages/security-page.tsx
+index f76060e..9d4541f 100644
+--- a/apps/web/src/features/marketing/pages/security-page.tsx
++++ b/apps/web/src/features/marketing/pages/security-page.tsx
+@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
+ import { aiConfigured } from "@/features/ai/server/config";
+ import { legalLinksVisible } from "@/features/legal/company";
+ import { Link } from "@/i18n/navigation";
++import { sitePath } from "@/i18n/pathnames";
+ 
+ import { SECTION_TITLE } from "../headings";
+ import { siteState } from "../site-state";
+@@ -132,7 +133,7 @@ export async function SecurityPage({ locale }: { locale: string }) {
+             {t("sections.report.title")}
+           </h2>
+           <p className="max-w-prose text-body text-pretty text-fg-secondary">{t.rich("sections.report.body", { bdi })}</p>
+-          <Link href="/kontakt" className={standaloneLink}>
++          <Link href={sitePath(locale, "/kontakt")} className={standaloneLink}>
+             <Icon icon={icons.email} size="md" />
+             {t("sections.report.action")}
+           </Link>
+diff --git a/apps/web/src/features/marketing/sections.tsx b/apps/web/src/features/marketing/sections.tsx
+index e3fe67e..fd80bcf 100644
+--- a/apps/web/src/features/marketing/sections.tsx
++++ b/apps/web/src/features/marketing/sections.tsx
+@@ -7,6 +7,7 @@ import { EXAMPLES } from "@/features/examples/catalog";
+ import { LOOKS, PEOPLE_LOOKS } from "@/features/examples/looks";
+ import { VAT_MODE } from "@/features/payments/prices";
+ import { Link } from "@/i18n/navigation";
++import { sitePath } from "@/i18n/pathnames";
+ 
+ import { phoneSizes } from "./assets";
+ import { ClaimForm } from "./claim-form";
+@@ -307,6 +308,7 @@ export function Pricing({ state }: { state: SiteState }) {
+  */
+ export function Faq({ state }: { state: SiteState }) {
+   const t = useTranslations("marketing");
++  const locale = useLocale();
+   const items = faqQuestions(state, (t.raw("faq.items") as unknown[]).length);
+   return (
+     <Shell id="faq" labelledBy="faq-title" className="grid grid-cols-1 gap-8 py-12 md:py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
+@@ -316,7 +318,7 @@ export function Faq({ state }: { state: SiteState }) {
+         </h2>
+         <p className="text-body-lg text-pretty text-fg-secondary">{t("faq.lead")}</p>
+         <Link
+-          href="/hilfe"
++          href={sitePath(locale, "/hilfe")}
+           className="-mx-2 inline-flex min-h-touch-target items-center gap-2 rounded-md px-2 text-body font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring active:bg-pressed"
+         >
+           <Icon icon={icons.help} size="md" />
+diff --git a/apps/web/src/i18n/pathnames.test.ts b/apps/web/src/i18n/pathnames.test.ts
+new file mode 100644
+index 0000000..b2022dc
+--- /dev/null
++++ b/apps/web/src/i18n/pathnames.test.ts
+@@ -0,0 +1,103 @@
++import { existsSync, readdirSync, readFileSync } from "node:fs";
++import path from "node:path";
++
++import { RESERVED_USERNAMES } from "@linkyo/blocks/rules";
++import { describe, expect, it } from "vitest";
++
++import { internalPath, localizedSlugRedirects, SITE_PATHNAMES, sitePath } from "./pathnames";
++import { routing } from "./routing";
++
++const SRC = path.resolve(import.meta.dirname, "..");
++const NAMES = Object.entries(SITE_PATHNAMES);
++
++describe("the addresses of the website's pages", () => {
++  it("each has a folder of its German word, a word in every language, and no two pages share one", () => {
++    for (const [folder, names] of NAMES) {
++      expect(existsSync(path.join(SRC, "app/[locale]", folder, "page.tsx")), folder).toBe(true);
++      expect(names.de, folder).toBe(folder);
++      expect(Object.keys(names).sort()).toEqual([...routing.locales].sort());
++      for (const word of Object.values(names)) expect(word).toMatch(/^\/[a-z]+(?:-[a-z]+)*$/);
++    }
++    for (const locale of routing.locales) {
++      const words = NAMES.map(([, names]) => names[locale]);
++      expect(new Set(words).size, locale).toBe(words.length);
++    }
++  });
++
++  it("no word hides another route, and nobody can take one as a page name", () => {
++    const folders = new Set(readdirSync(path.join(SRC, "app/[locale]")));
++    for (const [folder, names] of NAMES) {
++      for (const word of Object.values(names)) {
++        if (word !== folder) expect(folders.has(word.slice(1)), `${word} is a folder too`).toBe(false);
++        expect(RESERVED_USERNAMES.has(word.slice(1)), `${word} is reserved`).toBe(true);
++      }
++    }
++  });
++
++  it("sitePath writes the address, with its query and anchor; every other path stays as it is", () => {
++    expect(sitePath("de", "/hilfe#statistik")).toBe("/hilfe#statistik");
++    expect(sitePath("en", "/hilfe#statistik")).toBe("/help#statistik");
++    expect(sitePath("ar", "/sicherheit?x=1#statistik")).toBe("/security?x=1#statistik");
++    for (const same of ["", "/", "/#faq", "/templates", "/hilfe/nope", "/app?shared=https%3A%2F%2Fx.example%2F", "mailto:a@b.c", "https://x.example/hilfe"]) expect(sitePath("en", same)).toBe(same);
++    expect(sitePath("fr", "/hilfe")).toBe("/hilfe");
++  });
++
++  it("internalPath reads it back, from the address and from the folder's name alike (prerender and browser)", () => {
++    for (const locale of routing.locales) {
++      for (const [folder, names] of NAMES) {
++        expect(internalPath(locale, names[locale])).toBe(folder);
++        expect(internalPath(locale, folder)).toBe(folder);
++      }
++      expect(internalPath(locale, "/templates")).toBe("/templates");
++    }
++  });
++});
++
++describe("the redirects to a language's own word", () => {
++  const redirects = localizedSlugRedirects();
++
++  it("are permanent, exact, and lead every other language's word to the page's own, in one step", () => {
++    const answer = (address: string): string | null => {
++      for (const { source, destination } of redirects) {
++        const match = new RegExp(`^${source.replace(/:locale\(([^)]+)\)/, "($1)")}$`).exec(address);
++        const locale = match?.[1];
++        if (locale) return destination.replace(":locale", locale);
++      }
++      return null;
++    };
++    expect(new Set(redirects.map(({ permanent }) => permanent))).toEqual(new Set([true]));
++    for (const locale of routing.locales) {
++      for (const [, names] of NAMES) {
++        for (const word of new Set(Object.values(names))) {
++          const own = `/${locale}${names[locale]}`;
++          expect(answer(`/${locale}${word}`), `/${locale}${word}`).toBe(word === names[locale] ? null : own);
++          // Never a chain: where a redirect leads, no redirect starts.
++          expect(answer(own)).toBeNull();
++          expect(answer(`/${locale}${word}/opengraph-image`)).toBeNull();
++        }
++      }
++    }
++  });
++});
++
++describe("the source writes these addresses with sitePath", () => {
++  /** Where a page's German word may stand in an address: the table itself. */
++  const ALLOWED = new Set(["i18n/pathnames.ts"]);
++  const files = (directory: string): string[] =>
++    readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
++      const file = path.join(directory, entry.name);
++      if (entry.isDirectory()) return files(file);
++      return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [file] : [];
++    });
++  const slugs = NAMES.map(([folder]) => folder.slice(1)).join("|");
++  // An address: href="/hilfe…", href={`/hilfe…`}, push("/hilfe…"), `/${locale}/hilfe…`. Not one: a comment, a table's
++  // `href: "/hilfe"` (the page's name; what draws the link writes it with sitePath).
++  const RAW = new RegExp(`(?:[hH]ref=\\{?|push\\(|replace\\()["'\`]/(?:${slugs})(?=["'\`#?])|\`/\\$\\{[^}]+\\}/(?:${slugs})(?=[\`#?$])`);
++
++  it("in every component and route", () => {
++    const raw = files(SRC)
++      .map((file) => path.relative(SRC, file).split(path.sep).join("/"))
++      .filter((file) => !ALLOWED.has(file) && RAW.test(readFileSync(path.join(SRC, file), "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "")));
++    expect(raw).toEqual([]);
++  });
++});
+diff --git a/apps/web/src/i18n/pathnames.ts b/apps/web/src/i18n/pathnames.ts
+new file mode 100644
+index 0000000..930c833
+--- /dev/null
++++ b/apps/web/src/i18n/pathnames.ts
+@@ -0,0 +1,80 @@
++import { routing, type Locale } from "./routing";
++
++/**
++ * The website's pages whose address is a word (programme D3.10, ADR 0129): the folder under `app/[locale]` keeps the
++ * German word, which is also the page's name everywhere in the code (`SITE_PAGES`, `PUBLIC_PATHS`, `HelpRelated`); the
++ * address in the browser is a word of its language. English and Arabic share the English word, so an address stays
++ * readable when it is typed or read out.
++ *
++ * Three things read this table, so an address is written in one place:
++ * - `src/proxy.ts` hands it to next-intl's middleware (`pathnames`): `/en/features` is rewritten to the page in
++ *   `app/[locale]/funktionen`, and its Link header names the addresses of all three languages;
++ * - `next.config.ts` answers the words of another language with a permanent redirect (`localizedSlugRedirects`), at the
++ *   edge, before the proxy (whose own redirect is a 307);
++ * - links, canonical addresses and the sitemap write an address with `sitePath`.
++ *
++ * It is not part of `routing` on purpose: every client component that reads `routing` (the dashboard's shell among
++ * them, 10 to 600 B under its ratchet) would carry the table.
++ *
++ * To add a page: its folder, a line here, and its words in `RESERVED_USERNAMES` (packages/blocks/src/rules.ts) with the
++ * migration that adds them; `pathnames.test.ts` fails until all are there. Relative imports only: next.config.ts loads
++ * this file.
++ */
++export const SITE_PATHNAMES = {
++  "/funktionen": { de: "/funktionen", en: "/features", ar: "/features" },
++  "/hilfe": { de: "/hilfe", en: "/help", ar: "/help" },
++  "/kontakt": { de: "/kontakt", en: "/contact", ar: "/contact" },
++  "/ueber-uns": { de: "/ueber-uns", en: "/about", ar: "/about" },
++  "/sicherheit": { de: "/sicherheit", en: "/security", ar: "/security" },
++} as const satisfies Record<`/${string}`, Record<Locale, `/${string}`>>;
++
++export type LocalizedPath = keyof typeof SITE_PATHNAMES;
++
++const isLocalized = (path: string): path is LocalizedPath => Object.hasOwn(SITE_PATHNAMES, path);
++const isLocale = (locale: string): locale is Locale => (routing.locales as readonly string[]).includes(locale);
++
++/**
++ * A path of the site as its address in a language, without the language prefix: "/hilfe#statistik" in English is
++ * "/help#statistik"; query and anchor stay, and every other path stays as it is. For `Link` (which puts the language in
++ * front) and for addresses written out (`/${locale}${sitePath(locale, path)}`).
++ */
++export function sitePath(locale: string, href: string): string {
++  const end = href.search(/[?#]/);
++  const path = end === -1 ? href : href.slice(0, end);
++  if (!isLocalized(path) || !isLocale(locale)) return href;
++  return `${SITE_PATHNAMES[path][locale]}${href.slice(path.length)}`;
++}
++
++/**
++ * The other way round, for `usePathname` (the language switch): "/help" on an English page is "/hilfe". A page is
++ * prerendered under its folder's name and opened under its address; both give the folder's name, so what the server
++ * wrote and what the browser writes are the same.
++ */
++export function internalPath(locale: string, pathname: string): string {
++  if (!isLocale(locale)) return pathname;
++  return Object.entries(SITE_PATHNAMES).find(([, names]) => names[locale] === pathname)?.[0] ?? pathname;
++}
++
++export interface SlugRedirect {
++  source: string;
++  destination: string;
++  permanent: true;
++}
++
++/**
++ * The permanent redirects (308) for next.config.ts: a page's address with another language's word leads to its own
++ * (`/en/funktionen` → `/en/features`, `/de/features` → `/de/funktionen`). Exact addresses only, so the page's link
++ * preview picture (`/en/funktionen/opengraph-image`) is not touched. The query goes along (Next), the anchor too (the
++ * browser keeps it).
++ */
++export function localizedSlugRedirects(): SlugRedirect[] {
++  return Object.values(SITE_PATHNAMES).flatMap((names) => {
++    const words = [...new Set(Object.values(names))];
++    return words.flatMap((own) => {
++      const locales = routing.locales.filter((locale) => names[locale] === own);
++      return words
++        .filter((word) => word !== own)
++        .map((word) => ({ source: `/:locale(${locales.join("|")})${word}`, destination: `/:locale${own}`, permanent: true as const }));
++    });
++  });
++}
+diff --git a/apps/web/src/lib/seo.test.ts b/apps/web/src/lib/seo.test.ts
+index 8fc9963..f6bed30 100644
+--- a/apps/web/src/lib/seo.test.ts
++++ b/apps/web/src/lib/seo.test.ts
+@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
+ import { SITE_COUNTS } from "@/features/examples/looks";
+ import { SITE_PAGES } from "@/features/marketing/pages/site-pages";
+ import { formatEuro, PRICES } from "@/features/payments/prices";
++import { sitePath } from "@/i18n/pathnames";
+ import { routing } from "@/i18n/routing";
+ import ar from "@/messages/ar.json";
+ import de from "@/messages/de.json";
+@@ -20,10 +21,10 @@ describe("the sitemap", () => {
+     expect(entries).toHaveLength(PUBLIC_PATHS.length * routing.locales.length);
+     for (const path of PUBLIC_PATHS) {
+       for (const locale of routing.locales) {
+-        const entry = entries.find((item) => item.url === new URL(`/${locale}${path}`, base).toString());
++        const entry = entries.find((item) => item.url === new URL(`/${locale}${sitePath(locale, path)}`, base).toString());
+         expect(entry, `${locale}${path}`).toBeDefined();
+         const languages = entry?.alternates?.languages ?? {};
+-        for (const code of routing.locales) expect(languages[code as keyof typeof languages], `${locale}${path} → ${code}`).toBe(new URL(`/${code}${path}`, base).toString());
++        for (const code of routing.locales) expect(languages[code as keyof typeof languages], `${locale}${path} → ${code}`).toBe(new URL(`/${code}${sitePath(code, path)}`, base).toString());
+         expect(languages["x-default" as keyof typeof languages]).toBe(new URL(`/de${path}`, base).toString());
+       }
+     }
+@@ -31,7 +32,9 @@ describe("the sitemap", () => {
+ 
+   it("holds the website's own pages (help, contact, features, about, changelog, security)", () => {
+     const urls = sitemapEntries({ base, payments: false }).map((entry) => entry.url);
+-    for (const path of Object.values(SITE_PAGES)) for (const locale of routing.locales) expect(urls).toContain(new URL(`/${locale}${path}`, base).toString());
++    for (const path of Object.values(SITE_PAGES)) for (const locale of routing.locales) expect(urls).toContain(new URL(`/${locale}${sitePath(locale, path)}`, base).toString());
++    expect(urls).toContain("https://linkyo.example/en/features");
++    expect(urls.filter((url) => /\/(?:en|ar)\/(?:funktionen|hilfe|kontakt|ueber-uns|sicherheit)$/.test(url))).toEqual([]);
+   });
+ 
+   it("lists the page service only where it can be booked (payments on)", () => {
+diff --git a/apps/web/src/lib/seo.ts b/apps/web/src/lib/seo.ts
+index 596cea5..ac66231 100644
+--- a/apps/web/src/lib/seo.ts
++++ b/apps/web/src/lib/seo.ts
+@@ -1,5 +1,6 @@
+ import type { MetadataRoute } from "next";
+ 
++import { sitePath } from "@/i18n/pathnames";
+ import { routing } from "@/i18n/routing";
+ 
+ /**
+@@ -11,10 +12,11 @@ export const NOINDEX = { index: false, follow: false } as const;
+ 
+ /**
+  * The same page in each language, for search engines (hreflang) and the canonical address of this
+- * one. German is the default ("x-default").
++ * one. German is the default ("x-default"). `path` is the page's name in the code (its folder); each language's
++ * address is its own word (i18n/pathnames.ts).
+  */
+ export function localeAlternates(path: string, locale: string) {
+-  const at = (code: string) => `/${code}${path}`;
++  const at = (code: string) => `/${code}${sitePath(code, path)}`;
+   return {
+     canonical: at(locale),
+     languages: { ...Object.fromEntries(routing.locales.map((code) => [code, at(code)])), "x-default": at(routing.defaultLocale) },
+@@ -79,7 +81,7 @@ export function pageDescription(path: PublicPath, { statistics }: { statistics:
+  * versions (and German as the default for other languages).
+  */
+ export function sitemapEntries({ base, payments }: { base: URL; payments: boolean }): MetadataRoute.Sitemap {
+-  const url = (locale: string, path: string) => new URL(`/${locale}${path}`, base).toString();
++  const url = (locale: string, path: string) => new URL(`/${locale}${sitePath(locale, path)}`, base).toString();
+   return publicPaths({ payments }).flatMap((path) =>
+     routing.locales.map((locale) => ({
+       url: url(locale, path),
+diff --git a/apps/web/src/proxy.ts b/apps/web/src/proxy.ts
+index 98ec212..1c6d457 100644
+--- a/apps/web/src/proxy.ts
++++ b/apps/web/src/proxy.ts
+@@ -2,11 +2,13 @@ import createMiddleware from "next-intl/middleware";
+ import { NextResponse, type NextRequest } from "next/server";
+ 
+ import { PREVIEW_ALIASES } from "./features/previews/aliases";
++import { SITE_PATHNAMES } from "./i18n/pathnames";
+ import { routing } from "./i18n/routing";
+ import { creatorRedirect, creatorRewrite, isPreparedDocument } from "./lib/creator-path";
+ import { supabaseEnabled } from "./lib/supabase/config";
+ 
+-const intl = createMiddleware(routing);
++// The website's addresses in each language (i18n/pathnames.ts): "/en/features" shows the page in app/[locale]/funktionen.
++const intl = createMiddleware({ ...routing, pathnames: SITE_PATHNAMES });
+ 
+ export default function proxy(request: NextRequest) {
+   const { pathname } = request.nextUrl;

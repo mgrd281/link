@@ -1,0 +1,68 @@
+diff --git a/apps/web/src/features/ai/pro-sheet.tsx b/apps/web/src/features/ai/pro-sheet.tsx
+index 8bb10fe..5091fa4 100644
+--- a/apps/web/src/features/ai/pro-sheet.tsx
++++ b/apps/web/src/features/ai/pro-sheet.tsx
+@@ -1,7 +1,6 @@
+ "use client";
+ 
+ import { Button, Icon, icons, Sheet } from "@linkyo/ui";
+-import { Sparkles } from "lucide-react";
+ import { useLocale, useTranslations } from "next-intl";
+ 
+ import { useAppMode } from "@/features/app-mode/use-app-mode";
+@@ -49,7 +48,7 @@ export function ProSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
+     >
+       <div className="grid grid-cols-1 gap-4">
+         <span className="grid size-control-xl place-items-center rounded-full bg-selected text-selected-fg">
+-          <Sparkles aria-hidden className="size-icon-lg" />
++          <Icon icon={icons.ai} size="lg" />
+         </span>
+         {app ? null : <p className="text-body">{t("body", { price: formatEuro(PRICES["pro-monthly"].amountCents, locale), count: PRO_DRAFTS })}</p>}
+         {paymentsEnabled || app ? null : <p className="text-body font-semibold">{t("soon")}</p>}
+diff --git a/apps/web/src/features/design-system/components-showcase.tsx b/apps/web/src/features/design-system/components-showcase.tsx
+index 1f9de47..f48aeec 100644
+--- a/apps/web/src/features/design-system/components-showcase.tsx
++++ b/apps/web/src/features/design-system/components-showcase.tsx
+@@ -22,13 +22,13 @@ import {
+   TextField,
+   toast,
+ } from "@linkyo/ui";
+-import { Bold, Italic } from "lucide-react";
+ import { useTranslations } from "next-intl";
+ import { useState } from "react";
+ 
+ import milaAvatar from "@/assets/samples/mila-avatar.jpg";
+ 
+ import { Section, Specimen, SubSection } from "./section";
++import { Bold, Italic } from "./specimen-icons";
+ import { DataKit, SelectionKit } from "./ui-kit";
+ 
+ const VARIANTS = ["primary", "secondary", "ghost", "destructive"] as const;
+diff --git a/apps/web/src/features/design-system/creator-playground.tsx b/apps/web/src/features/design-system/creator-playground.tsx
+index d8c364f..e717465 100644
+--- a/apps/web/src/features/design-system/creator-playground.tsx
++++ b/apps/web/src/features/design-system/creator-playground.tsx
+@@ -14,7 +14,6 @@ import {
+   type ResolvedCreatorTheme,
+ } from "@linkyo/tokens/creator";
+ import { Badge, Button, Card, cn, Icon, icons, PlatformIcon, Segmented, startOverIcon, themeDarkIcon, themeLightIcon } from "@linkyo/ui";
+-import { Shuffle } from "lucide-react";
+ import { useLocale, useTranslations } from "next-intl";
+ import Image from "next/image";
+ import { useId, useMemo, useState, type CSSProperties } from "react";
+@@ -25,6 +24,7 @@ import { themeStyle } from "@/features/creator/theme";
+ import milaAvatar from "@/assets/samples/mila-avatar.jpg";
+ 
+ import { Section, SubSection } from "./section";
++import { Shuffle } from "./specimen-icons";
+ 
+ const DEFAULT: CreatorThemeConfig = { preset: "paper" };
+ 
+diff --git a/apps/web/src/features/design-system/specimen-icons.ts b/apps/web/src/features/design-system/specimen-icons.ts
+new file mode 100644
+index 0000000..3974ba6
+--- /dev/null
++++ b/apps/web/src/features/design-system/specimen-icons.ts
+@@ -0,0 +1,2 @@
++/** Glyphs /design shows on its sample controls: a text editor's bold and italic, a die. The product has none of these controls. */
++export { Bold, Italic, Shuffle } from "lucide-react";

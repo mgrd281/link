@@ -1,0 +1,279 @@
+diff --git a/apps/web/e2e/bookings-site-real-app.spec.ts b/apps/web/e2e/bookings-site-real-app.spec.ts
+index d1fb2fa..2ba6a0f 100644
+--- a/apps/web/e2e/bookings-site-real-app.spec.ts
++++ b/apps/web/e2e/bookings-site-real-app.spec.ts
+@@ -28,6 +28,7 @@ const group = (locale: Locale) => MESSAGES[locale].sitePages.features.groups.boo
+ /** What only a booking line says, as the pages show it. */
+ const words = (locale: Locale) => [
+   MESSAGES[locale].marketing.pricing.free.lines.bookings,
++  MESSAGES[locale].marketing.bookings.title,
+   group(locale).lead,
+   ...group(locale).points,
+   ...ARTICLES.map((slug) => MESSAGES[locale].help.articles[slug].summary),
+@@ -51,7 +52,7 @@ test.describe("the website's booking lines @real", () => {
+     test(`${locale}: ${bookingsOn ? "each is there with bookings live" : "none is there with the flag off"} @real`, async ({ page }) => {
+       test.setTimeout(120_000);
+       const seen = new Map<string, string>();
+-      for (const path of ["", "/funktionen", "/hilfe", "/templates"]) {
++      for (const path of ["", "/preise", "/funktionen", "/hilfe", "/templates"]) {
+         const { text, data } = await read(page, `/${locale}${sitePath(locale, path)}`);
+         seen.set(path, text);
+         // Search engines are told nothing of it, on or off (features/marketing/structured-data.ts).
+@@ -68,6 +69,12 @@ test.describe("the website's booking lines @real", () => {
+       for (const slug of [...ARTICLES, "erinnerungen"]) await expect(page.locator(`[data-help-article="${slug}"]`), slug).toHaveCount(bookingsOn && slug !== "erinnerungen" ? 1 : 0);
+       await page.goto(`/${locale}${sitePath(locale, "/funktionen")}`);
+       await expect(page.locator('#terminbuchung, a[href="#terminbuchung"]')).toHaveCount(bookingsOn ? 2 : 0);
++      // The home page's section opens the real flow of an example; /preise has the line as a row for both plans.
++      await page.goto(`/${locale}`);
++      await expect(page.locator("#bookings")).toHaveCount(bookingsOn ? 1 : 0);
++      if (bookingsOn) await expect(page.locator('#bookings a[href$="/termin"]')).toHaveAttribute("href", `/${locale}/p/${locale === "de" ? "moritz-albrecht" : "coach-yara"}/termin`);
++      await page.goto(`/${locale}${sitePath(locale, "/preise")}`);
++      await expect(page.locator('[data-row="bookings"]')).toHaveCount(bookingsOn ? 1 : 0);
+     });
+   }
+ 
+@@ -114,7 +121,7 @@ test.describe("the website's booking lines @real", () => {
+       test.setTimeout(180_000);
+       for (const scheme of ["light", "dark"] as const) {
+         await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+-        for (const path of ["/de/funktionen", "/ar/features", "/de/hilfe#termin-buchen", "/ar/help#termin-buchen", "/ar/templates?category=bookings"]) {
++        for (const path of ["/de", "/ar", "/de/funktionen", "/ar/features", "/de/hilfe#termin-buchen", "/ar/help#termin-buchen", "/ar/templates?category=bookings"]) {
+           await page.goto(path);
+           await page.waitForLoadState("load");
+           const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+@@ -122,7 +129,7 @@ test.describe("the website's booking lines @real", () => {
+         }
+       }
+       await page.setViewportSize({ width: 320, height: 720 });
+-      for (const path of ["/de/funktionen", "/ar/features", "/de/hilfe#buchungen-einrichten", "/ar/help#buchungen-einrichten"]) {
++      for (const path of ["/de", "/ar", "/de/preise", "/ar/pricing", "/de/funktionen", "/ar/features", "/de/hilfe#buchungen-einrichten", "/ar/help#buchungen-einrichten"]) {
+         await page.goto(path);
+         expect(await sideways(page), path).toBeLessThanOrEqual(0);
+       }
+diff --git a/apps/web/e2e/production-shape.spec.ts b/apps/web/e2e/production-shape.spec.ts
+index b0dc693..3c23e26 100644
+--- a/apps/web/e2e/production-shape.spec.ts
++++ b/apps/web/e2e/production-shape.spec.ts
+@@ -119,12 +119,13 @@ function shown(locale: Locale, key: string): string {
+ }
+ 
+ /**
+- * What the pages below show only while payments are on (sections.tsx `Pricing`, pricing.ts `billingQuestions`), and
++ * What the pages below show only while payments are on (pricing-summary.tsx, pages/pricing-page.tsx, pricing.ts), and
+  * the test-mode note of a payments test build (`legal.testMode`, TestBanner).
+  */
+ const PAYMENTS_WORDS = [
+   "legal.testMode",
+   "marketing.pricing.leadPaid",
++  "sitePages.pricing.leadPaid",
+   "marketing.pricing.proLive.cta",
+   "marketing.pricing.proLive.terms",
+   "marketing.pricing.service.cta",
+@@ -140,6 +141,7 @@ const PAYMENTS_WORDS = [
+  */
+ const BOOKING_WORDS = [
+   "marketing.pricing.free.lines.bookings",
++  "marketing.bookings.title",
+   "sitePages.features.groups.bookings.lead",
+   "help.articles.buchungen-einrichten.summary",
+   "help.articles.termin-buchen.summary",
+@@ -149,7 +151,7 @@ const LINKS = [/\/checkout\//, /\/termin$/, /\/service$/, /\/kuendigen$/, /\/wid
+ 
+ /** Pages that must show none of these words and link to none of these addresses. */
+ const MUST_NOT_SHOW: readonly { path: string; words: readonly string[]; links: readonly RegExp[] }[] = (["de", "en", "ar"] as const).flatMap((locale) => [
+-  ...["", "/funktionen", "/hilfe", "/sicherheit", "/agb", "/datenschutz", "/impressum"].map((page) => ({
++  ...["", "/preise", "/funktionen", "/hilfe", "/sicherheit", "/agb", "/datenschutz", "/impressum"].map((page) => ({
+     path: `/${locale}${sitePath(locale, page)}`,
+     words: [...PAYMENTS_WORDS, ...BOOKING_WORDS].map((key) => shown(locale, key)),
+     links: LINKS,
+@@ -219,6 +221,16 @@ for (const [job, path] of [
+   });
+ }
+ 
++test("the home page has one plan, and what is planned stands on /funktionen alone (SA-7, D3.4)", async ({ page }) => {
++  await page.goto("/de");
++  await expect(page.locator("#pricing [data-plan]")).toHaveCount(1);
++  // Pages are counted there, manual publishing and Ticketmaster are not there yet: five lines, none of them planned.
++  await expect(page.locator('#pricing [data-plan="free"] li')).toHaveCount(5);
++  await expect(page.locator("#bookings")).toHaveCount(0);
++  await page.goto("/de/funktionen#geplant");
++  await expect(page.locator("[data-planned]")).toHaveCount(5);
++});
++
+ for (const row of MUST_NOT_SHOW) {
+   test(`nothing of it on ${row.path || "/"}`, async ({ page }) => {
+     const response = await page.goto(row.path);
+diff --git a/apps/web/src/features/marketing/bookings-section.tsx b/apps/web/src/features/marketing/bookings-section.tsx
+new file mode 100644
+index 0000000..878bdea
+--- /dev/null
++++ b/apps/web/src/features/marketing/bookings-section.tsx
+@@ -0,0 +1,69 @@
++import { Button, Icon, icons } from "@linkyo/ui";
++import { useLocale, useTranslations } from "next-intl";
++
++import { exampleFlowHref } from "@/features/bookings/examples";
++import { Link } from "@/i18n/navigation";
++import { sitePath } from "@/i18n/pathnames";
++
++import { phoneSizes } from "./assets";
++import { EXAMPLE_SHOTS } from "./examples";
++import { bdi } from "./pages/text";
++import { Picture } from "./picture";
++import { source } from "./picture-source";
++import type { SiteState } from "./pricing";
++import { standaloneLink } from "./pages/site-page";
++import { Shell } from "./section";
++import { SectionHeader } from "./section-header";
++
++/** The example whose booking flow the button opens: the page's own language where there is one (features/bookings/examples.ts). */
++const EXAMPLE = { de: "moritz-albrecht", en: "coach-yara", ar: "coach-yara" } as const;
++
++/**
++ * Bookings on the home page (programme D3.3): only while they are live (`siteState().bookings`), else nothing of it is in
++ * the page. The sentence and two points are /funktionen's own, so the two pages cannot say different things; the button
++ * opens the real flow of an example page, which books nothing. Open columns with a hairline above, no tinted panel.
++ */
++export function Bookings({ state }: { state: SiteState }) {
++  const t = useTranslations("marketing.bookings");
++  const group = useTranslations("sitePages.features.groups.bookings");
++  const locale = useLocale() as keyof typeof EXAMPLE;
++  if (!state.bookings) return null;
++  const slug = EXAMPLE[locale];
++  return (
++    <Shell wide id="bookings" labelledBy="bookings-title" className="py-12 md:py-24">
++      <div className="grid grid-cols-1 items-center gap-10 border-t border-line pt-10 md:pt-16 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-16">
++        <div className="mk-reveal grid justify-items-start gap-6">
++          <SectionHeader id="bookings-title" title={t("title")} lead={group.rich("lead", { bdi })} still />
++          <ul className="grid gap-3">
++            {[group.rich("points.0", { bdi }), group.rich("points.1", { bdi }), t.rich("free", { bdi })].map((point, index) => (
++              <li key={index} className="flex items-start gap-3 text-body">
++                <span aria-hidden className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-selected text-selected-fg">
++                  <Icon icon={icons.confirm} size="sm" />
++                </span>
++                <span className="min-w-0">{point}</span>
++              </li>
++            ))}
++          </ul>
++          <div className="grid w-full justify-items-start gap-2">
++            <Button asChild variant="primary" size="cta" className="w-full sm:w-auto">
++              {/* A plain link: the flow is a document of its own with its own language. */}
++              <a href={exampleFlowHref(slug, locale)}>
++                {t("cta")}
++                <Icon icon={icons.forward} size="md" />
++              </a>
++            </Button>
++            <p className="text-small text-fg-secondary">{t("note")}</p>
++            <Link href={sitePath(locale, "/funktionen#terminbuchung")} className={standaloneLink}>
++              {t("more")}
++              <Icon icon={icons.next} size="sm" />
++            </Link>
++          </div>
++        </div>
++        {/* From 1024 px, beside the words: on a phone the page has shown enough pages by now, and this one cost 400 px. */}
++        <span className="relative mx-auto hidden aspect-short w-3/5 max-w-preview-compact overflow-hidden rounded-xl border border-line bg-canvas-muted lg:block">
++          <Picture src={source(EXAMPLE_SHOTS[slug])} alt="" fill sizes={phoneSizes.side} className="object-cover object-top" />
++        </span>
++      </div>
++    </Shell>
++  );
++}
+diff --git a/apps/web/src/features/marketing/home.tsx b/apps/web/src/features/marketing/home.tsx
+index 9ef6420..90eb15f 100644
+--- a/apps/web/src/features/marketing/home.tsx
++++ b/apps/web/src/features/marketing/home.tsx
+@@ -1,5 +1,6 @@
+ import type { ReactNode } from "react";
+ 
++import { Bookings } from "./bookings-section";
+ import { Faq } from "./faq";
+ import { FinalCta } from "./final-cta";
+ import { MarketingFooter } from "./footer";
+@@ -32,6 +33,7 @@ export function MarketingHome({ state, structuredData }: { state: SiteState; str
+         {/* Portfolios: two real pages, and the way to the Portfolio page. */}
+         <PortfolioBand />
+         <TryIt />
++        <Bookings state={state} />
+         <Features state={state} />
+         <Pricing state={state} />
+         <Faq state={state} />
+diff --git a/apps/web/src/features/marketing/pages/features-page.tsx b/apps/web/src/features/marketing/pages/features-page.tsx
+index 03fc245..006a90f 100644
+--- a/apps/web/src/features/marketing/pages/features-page.tsx
++++ b/apps/web/src/features/marketing/pages/features-page.tsx
+@@ -13,10 +13,11 @@ import { AnalyticsCard, Languages, ReadableColors } from "../features";
+ import { SECTION_TITLE } from "../headings";
+ import { PROJECT_SHOTS } from "../portfolio/shots";
+ import { FinalCta } from "../final-cta";
++import { plannedLines, pricingValues } from "../pricing";
+ import { siteState } from "../site-state";
+ import { FEATURE_GROUP_IDS, featureGroups, featurePoints, type FeatureGroup } from "./feature-points";
+ import { SITE_NUMBERS } from "./numbers";
+-import { SitePage, standaloneLink } from "./site-page";
++import { SitePage, SiteSection, standaloneLink } from "./site-page";
+ import { bdi } from "./text";
+ 
+ /** Each group's glyph and where it leads (its place and its anchor: feature-points.ts). */
+@@ -34,6 +35,11 @@ const GROUPS: Record<FeatureGroup, { icon: LucideIcon; href: string; points: boo
+ /** The privacy group's facts, as a creator page shows them when it opens (asserted by e2e/creator-privacy-app.spec.ts). */
+ const FACTS = ["cookies", "trackers", "embeds", "hosting"] as const;
+ 
++/** The list of what is not there yet: /preise links to it, so its anchor is never renamed. The one place that has it. */
++const PLANNED_ID = "geplant";
++const ANCHOR_CLASS =
++  "inline-flex min-h-touch-target items-center gap-2 rounded-full bg-canvas-muted px-4 text-small font-semibold text-fg transition-colors duration-micro hover:bg-hover focus-visible:focus-ring active:bg-pressed";
++
+ /** A phone around a capture of a real page: an ink bezel and a rounded screen (as on /portfolio). */
+ function Phone({ shot, alt }: { shot: StaticImageData; alt: string }) {
+   return (
+@@ -58,6 +64,8 @@ export async function FeaturesPage({ locale }: { locale: string }) {
+   const state = await siteState();
+   const groups = featureGroups(state).map((key) => ({ key, id: FEATURE_GROUP_IDS[key], ...GROUPS[key] }));
+   const project = PROJECT_SHOTS["ronja-feldkamp"];
++  const later = plannedLines(state).flatMap(({ plan, lines }) => lines.map((line) => ({ key: line.key, pro: plan === "pro" })));
++  const m = await getTranslations({ locale, namespace: "marketing" });
+   const pictures: Record<FeatureGroup, ReactNode> = {
+     page: <Phone shot={EXAMPLE_SHOTS["juno-kade"]} alt={t("groups.page.picture")} />,
+     bookings: <Phone shot={EXAMPLE_SHOTS["moritz-albrecht"]} alt={t("groups.bookings.picture")} />,
+@@ -91,13 +99,21 @@ export async function FeaturesPage({ locale }: { locale: string }) {
+             <li key={group.key}>
+               <a
+                 href={`#${group.id}`}
+-                className="inline-flex min-h-touch-target items-center gap-2 rounded-full bg-canvas-muted px-4 text-small font-semibold text-fg transition-colors duration-micro hover:bg-hover focus-visible:focus-ring active:bg-pressed"
++                className={ANCHOR_CLASS}
+               >
+                 <Icon icon={group.icon} size="sm" className="text-link" />
+                 {t(`groups.${group.key}.title`)}
+               </a>
+             </li>
+           ))}
++          {later.length > 0 ? (
++            <li>
++              <a href={`#${PLANNED_ID}`} className={ANCHOR_CLASS}>
++                <Icon icon={icons.event} size="sm" className="text-link" />
++                {t("later.title")}
++              </a>
++            </li>
++          ) : null}
+         </ul>
+       </nav>
+       <div className="mx-auto grid w-full max-w-content gap-4 px-5 pt-8 md:px-10 md:pt-12">
+@@ -147,6 +163,18 @@ export async function FeaturesPage({ locale }: { locale: string }) {
+           );
+         })}
+       </div>
++      {later.length > 0 ? (
++        <SiteSection id={PLANNED_ID} title={t("later.title")} lead={t("later.lead")} className="pt-12 md:pt-24">
++          <ul className="grid max-w-prose divide-y divide-line border-y border-line">
++            {later.map((line) => (
++              <li key={line.key} data-planned={line.key.split(".").at(-1)} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-4 text-body">
++                <span className="min-w-0">{m.rich(line.key, { ...pricingValues(locale as "de" | "en" | "ar"), bdi })}</span>
++                {line.pro ? <span className="text-small text-fg-secondary">{t.rich("later.pro", { bdi })}</span> : null}
++              </li>
++            ))}
++          </ul>
++        </SiteSection>
++      ) : null}
+       <div className="pt-12 md:pt-24">
+         <FinalCta />
+       </div>

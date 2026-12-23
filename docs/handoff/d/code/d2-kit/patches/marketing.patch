@@ -1,0 +1,506 @@
+diff --git a/apps/web/src/features/help/help-center.tsx b/apps/web/src/features/help/help-center.tsx
+index 30fa741..41d5e6e 100644
+--- a/apps/web/src/features/help/help-center.tsx
++++ b/apps/web/src/features/help/help-center.tsx
+@@ -157,12 +157,12 @@ export function HelpCenter({
+               <ul className="grid gap-3">
+                 {inGroup.map((article) => (
+                   <li key={article.slug}>
+-                    <details
++                    <Card asChild size="none" className="group scroll-mt-24 rounded-panel">
++                      <details
+                       id={article.slug}
+                       data-help-article={article.slug}
+                       open={searching || target === article.slug ? true : undefined}
+-                      className="group border-line bg-surface scroll-mt-24 rounded-xl border"
+-                    >
++                      >
+                       {/* A summary holds headings and phrasing only: the title and its short answer are its
+                         own children, set in a grid with the glyph beside both. */}
+                       <summary className="duration-micro hover:bg-hover focus-visible:focus-ring active:bg-pressed grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 rounded-xl p-5 transition-colors outline-none md:p-6 [&::-webkit-details-marker]:hidden">
+@@ -199,6 +199,7 @@ export function HelpCenter({
+                         ) : null}
+                       </div>
+                     </details>
++                    </Card>
+                   </li>
+                 ))}
+               </ul>
+diff --git a/apps/web/src/features/marketing/features.tsx b/apps/web/src/features/marketing/features.tsx
+index fdf316b..263fd12 100644
+--- a/apps/web/src/features/marketing/features.tsx
++++ b/apps/web/src/features/marketing/features.tsx
+@@ -15,8 +15,8 @@ import { phoneSizes } from "./assets";
+ import { CountUp } from "./count-up";
+ import { Playground, TryEyebrow, type LookOption } from "./playground";
+ import type { SiteState } from "./pricing";
+-import { SECTION_TITLE } from "./headings";
+ import { Picture } from "./picture";
++import { SectionHeader } from "./section-header";
+ import { StoryPicture, type StoryArt } from "./story-picture";
+ import { CARD_VARS, FACE_VARS, pickVars } from "./theme-vars";
+ import { tryAiTab } from "./try-ai";
+@@ -305,14 +305,18 @@ export function TryIt() {
+   });
+   return (
+     <section id="try" aria-labelledby="try-title" className="mx-auto w-full max-w-content scroll-mt-16 px-5 py-12 md:px-10 md:py-24">
+-      <header className="mk-reveal grid max-w-prose gap-4 md:mx-auto md:justify-items-center md:text-center">
+-        <TryEyebrow ai={aiTab}>{aiTab ? t("try.ai.eyebrow") : t("try.eyebrow")}</TryEyebrow>
+-        <h2 id="try-title" className={SECTION_TITLE}>
+-          <span className="block">{t("try.title1")}</span>
+-          <span className="block text-link">{t("try.title2")}</span>
+-        </h2>
+-        <p className="text-body-lg text-pretty text-fg-secondary">{aiTab ? t("try.ai.lead") : t("try.lead")}</p>
+-      </header>
++      <SectionHeader
++        id="try-title"
++        center
++        above={<TryEyebrow ai={aiTab}>{aiTab ? t("try.ai.eyebrow") : t("try.eyebrow")}</TryEyebrow>}
++        title={
++          <>
++            <span className="block">{t("try.title1")}</span>
++            <span className="block text-link">{t("try.title2")}</span>
++          </>
++        }
++        lead={aiTab ? t("try.ai.lead") : t("try.lead")}
++      />
+       {head ? (
+         <div className="mt-10 md:mt-12">
+           <Playground looks={[head, ...tail]} rtl={rtl} ai={aiTab} />
+@@ -335,12 +339,16 @@ export function Features({ state }: { state: SiteState }) {
+   const points = t.raw("analytics.points") as string[];
+   return (
+     <section id="features" aria-labelledby="features-title" className="mx-auto w-full max-w-content scroll-mt-16 px-5 py-12 md:px-10 md:py-24">
+-      <header className="mk-reveal grid max-w-prose md:mx-auto md:justify-items-center md:text-center">
+-        <h2 id="features-title" className={SECTION_TITLE}>
+-          <span className="block text-fg-tertiary">{t("more.title1")}</span>
+-          <span className="block">{t("more.title2")}</span>
+-        </h2>
+-      </header>
++      <SectionHeader
++        id="features-title"
++        center
++        title={
++          <>
++            <span className="block text-fg-tertiary">{t("more.title1")}</span>
++            <span className="block">{t("more.title2")}</span>
++          </>
++        }
++      />
+       {/* Wide and narrow, then narrow and wide: a bento of two rows on wide screens. */}
+       <div className="mt-10 grid grid-cols-1 gap-4 md:mt-12 md:grid-cols-2 lg:grid-cols-3">
+         <Tile wide title={t("features.share.title")} body={t("features.share.body")}>
+diff --git a/apps/web/src/features/marketing/hero.tsx b/apps/web/src/features/marketing/hero.tsx
+index eaa41ad..6f7ea00 100644
+--- a/apps/web/src/features/marketing/hero.tsx
++++ b/apps/web/src/features/marketing/hero.tsx
+@@ -1,4 +1,4 @@
+-import { Icon, icons, PlatformIcon } from "@linkyo/ui";
++import { hostingIcon, Icon, icons, PlatformIcon } from "@linkyo/ui";
+ import { type LucideIcon } from "lucide-react";
+ import { siInstagram, siTiktok, siYoutube } from "simple-icons";
+ import { useLocale, useTranslations } from "next-intl";
+@@ -24,7 +24,7 @@ const STACK = Object.keys(CONCEPT_SHOTS) as ConceptShot[];
+ const LOCALES = ["de", "en", "ar"] as const;
+ 
+ /** The three promises under the address field, each with its own icon. */
+-const PROMISE_ICONS: LucideIcon[] = [icons.invite, icons.security, icons.place];
++const PROMISE_ICONS: LucideIcon[] = [icons.invite, icons.security, hostingIcon];
+ 
+ /** Where a Linkyo link lives: the bios people know. Shown small, in the text color. */
+ const BIO_PLATFORMS = [siInstagram, siTiktok, siYoutube];
+diff --git a/apps/web/src/features/marketing/pages/about-page.tsx b/apps/web/src/features/marketing/pages/about-page.tsx
+index f4eb536..4ac7d50 100644
+--- a/apps/web/src/features/marketing/pages/about-page.tsx
++++ b/apps/web/src/features/marketing/pages/about-page.tsx
+@@ -1,4 +1,4 @@
+-import { Card, Icon, icons } from "@linkyo/ui";
++import { Card, hostingIcon, Icon, icons, languageIcon } from "@linkyo/ui";
+ import type { LucideIcon } from "lucide-react";
+ import { getTranslations } from "next-intl/server";
+ 
+@@ -17,8 +17,8 @@ import { bdi } from "./text";
+ const VALUES: { key: "flat" | "privacy" | "languages" | "hosting" | "honest"; icon: LucideIcon; counting?: true }[] = [
+   { key: "flat", icon: icons.design },
+   { key: "privacy", icon: icons.security, counting: true },
+-  { key: "languages", icon: icons.website },
+-  { key: "hosting", icon: icons.place },
++  { key: "languages", icon: languageIcon },
++  { key: "hosting", icon: hostingIcon },
+   { key: "honest", icon: icons.success },
+ ];
+ 
+diff --git a/apps/web/src/features/marketing/pages/contact-page.tsx b/apps/web/src/features/marketing/pages/contact-page.tsx
+index 74afab1..d990321 100644
+--- a/apps/web/src/features/marketing/pages/contact-page.tsx
++++ b/apps/web/src/features/marketing/pages/contact-page.tsx
+@@ -1,4 +1,4 @@
+-import { cn, Icon, icons } from "@linkyo/ui";
++import { Card, cn, Icon, icons } from "@linkyo/ui";
+ import type { LucideIcon } from "lucide-react";
+ import { getTranslations } from "next-intl/server";
+ import type { ReactNode } from "react";
+@@ -9,15 +9,15 @@ import { Link } from "@/i18n/navigation";
+ import { SitePage, standaloneLink } from "./site-page";
+ import { bdi } from "./text";
+ 
+-function Card({ icon, title, children, className }: { icon: LucideIcon; title: string; children: ReactNode; className?: string }) {
++function ContactCard({ icon, title, children, className }: { icon: LucideIcon; title: string; children: ReactNode; className?: string }) {
+   return (
+-    <article className={cn("grid content-start justify-items-start gap-3 rounded-xl bg-canvas-muted p-6 md:p-8", className)}>
++    <Card as="article" tone="muted" size="lg" className={cn("grid content-start justify-items-start gap-3 md:p-8", className)}>
+       <span aria-hidden className="grid size-control-md place-items-center rounded-full bg-tinted text-tinted-fg">
+         <Icon icon={icon} size="md" />
+       </span>
+       <h2 className="text-h3 text-balance">{title}</h2>
+       {children}
+-    </article>
++    </Card>
+   );
+ }
+ 
+@@ -36,7 +36,7 @@ export async function ContactPage({ locale }: { locale: string }) {
+   return (
+     <SitePage icon={icons.email} eyebrow={t("eyebrow")} title={t("title")} lead={t("lead")}>
+       <div className="mx-auto grid w-full max-w-content gap-4 px-5 md:grid-cols-2 md:px-10">
+-        <article className="grid content-start justify-items-start gap-3 rounded-xl border border-line bg-surface-elevated p-6 md:col-span-2 md:p-10">
++        <Card as="article" tone="elevated" size="lg" className="grid content-start justify-items-start gap-3 md:col-span-2 md:p-10">
+           <h2 className="text-h3">{t("email.title")}</h2>
+           <p className="text-body text-pretty text-fg-secondary">{t.rich("email.lead", { bdi })}</p>
+           {email ? (
+@@ -48,31 +48,31 @@ export async function ContactPage({ locale }: { locale: string }) {
+           ) : (
+             <p className="text-body text-fg-secondary">{t("email.missing")}</p>
+           )}
+-        </article>
+-        <Card icon={icons.help} title={t("help.title")}>
++        </Card>
++        <ContactCard icon={icons.help} title={t("help.title")}>
+           <p className="text-body text-pretty text-fg-secondary">{t("help.body")}</p>
+           <Link href="/hilfe" className={standaloneLink}>
+             {t("help.action")}
+             <Icon icon={icons.next} size="sm" />
+           </Link>
+-        </Card>
++        </ContactCard>
+         {legalLinksVisible ? (
+-          <Card icon={icons.warning} title={t("report.title")}>
++          <ContactCard icon={icons.warning} title={t("report.title")}>
+             <p className="text-body text-pretty text-fg-secondary">{t("report.body")}</p>
+             <a href={`/${locale}/melden`} className={standaloneLink}>
+               {t("report.action")}
+               <Icon icon={icons.next} size="sm" />
+             </a>
+-          </Card>
++          </ContactCard>
+         ) : null}
+         {legalLinksVisible ? (
+-          <Card icon={icons.document} title={t("imprint.title")} className="md:col-span-2">
++          <ContactCard icon={icons.document} title={t("imprint.title")} className="md:col-span-2">
+             <p className="max-w-prose text-body text-pretty text-fg-secondary">{t.rich("imprint.body", { bdi })}</p>
+             <a href={`/${locale}/impressum`} className={standaloneLink}>
+               {common("imprint")}
+               <Icon icon={icons.next} size="sm" />
+             </a>
+-          </Card>
++          </ContactCard>
+         ) : null}
+       </div>
+     </SitePage>
+diff --git a/apps/web/src/features/marketing/pages/security-page.tsx b/apps/web/src/features/marketing/pages/security-page.tsx
+index 89ce47b..e55ce17 100644
+--- a/apps/web/src/features/marketing/pages/security-page.tsx
++++ b/apps/web/src/features/marketing/pages/security-page.tsx
+@@ -1,4 +1,4 @@
+-import { Card, Icon, icons } from "@linkyo/ui";
++import { Card, hostingIcon, Icon, icons } from "@linkyo/ui";
+ import type { LucideIcon } from "lucide-react";
+ import { getTranslations } from "next-intl/server";
+ 
+@@ -22,7 +22,7 @@ type SectionKey = "pages" | "hosting" | "statistics" | "ai" | "payments" | "acco
+ function sections({ ai, payments }: { ai: boolean; payments: boolean }): { key: SectionKey; id: string; icon: LucideIcon; items: string[] }[] {
+   return [
+     { key: "pages", id: "seiten", icon: icons.hide, items: ["cookies", "thirdParty", "embeds"] },
+-    { key: "hosting", id: "daten", icon: icons.place, items: ["vercel", "supabase", "noSale"] },
++    { key: "hosting", id: "daten", icon: hostingIcon, items: ["vercel", "supabase", "noSale"] },
+     { key: "statistics", id: "statistik", icon: icons.analytics, items: ["what", "script", "how", "access", "noBanner"] },
+     { key: "ai", id: "ki", icon: icons.ai, items: [ai ? "on" : "off", "photos", "publish"] },
+     { key: "payments", id: "zahlungen", icon: icons.billing, items: [...(payments ? [] : ["off"]), "stripe", "data"] },
+diff --git a/apps/web/src/features/marketing/pages/site-page.tsx b/apps/web/src/features/marketing/pages/site-page.tsx
+index 5741dbf..dbf024c 100644
+--- a/apps/web/src/features/marketing/pages/site-page.tsx
++++ b/apps/web/src/features/marketing/pages/site-page.tsx
+@@ -4,8 +4,9 @@ import type { ReactNode } from "react";
+ 
+ import { MarketingFooter } from "../footer";
+ import { MarketingHeader } from "../header";
+-import { PAGE_TITLE, SECTION_TITLE } from "../headings";
++import { PAGE_TITLE } from "../headings";
+ import type { MenuItem } from "../mobile-menu";
++import { SectionHeader } from "../section-header";
+ 
+ /**
+  * A page of the website (help, contact, features, about, changelog, security): the site's header and
+@@ -60,12 +61,7 @@ export function SitePage({
+ export function SiteSection({ id, title, lead, className, children }: { id: string; title: ReactNode; lead?: ReactNode; className?: string; children: ReactNode }) {
+   return (
+     <section id={id} aria-labelledby={`${id}-title`} className={cn("mx-auto grid w-full max-w-content scroll-mt-24 gap-6 px-5 py-10 md:gap-8 md:px-10 md:py-12", className)}>
+-      <header className="grid max-w-prose gap-3">
+-        <h2 id={`${id}-title`} className={SECTION_TITLE}>
+-          {title}
+-        </h2>
+-        {lead ? <p className="text-body-lg text-pretty text-fg-secondary">{lead}</p> : null}
+-      </header>
++      <SectionHeader id={`${id}-title`} title={title} lead={lead} still />
+       {children}
+     </section>
+   );
+diff --git a/apps/web/src/features/marketing/playground.tsx b/apps/web/src/features/marketing/playground.tsx
+index 5029ba6..fe93b0f 100644
+--- a/apps/web/src/features/marketing/playground.tsx
++++ b/apps/web/src/features/marketing/playground.tsx
+@@ -4,7 +4,7 @@ import type { Platform } from "@linkyo/blocks";
+ import { detectLink, type Detection } from "@linkyo/blocks/detect";
+ import type { CreatorButtonStyle } from "@linkyo/tokens";
+ import type { CreatorThemeConfig, HeroStyle } from "@linkyo/tokens/creator";
+-import { cn, Icon, icons, PlatformIcon, pointerIcon, startOverIcon, tryIcon } from "@linkyo/ui";
++import { Card, cn, Icon, icons, PlatformIcon, pointerIcon, startOverIcon, tryIcon } from "@linkyo/ui";
+ import dynamic from "next/dynamic";
+ import Image, { type StaticImageData } from "next/image";
+ import { useLocale, useTranslations } from "next-intl";
+@@ -249,7 +249,7 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
+   const tForm = useTranslations("app.form");
+   const locale = useLocale();
+   const id = useId();
+-  const root = useRef<HTMLDivElement>(null);
++  const root = useRef<HTMLElement>(null);
+   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+   const radios = useRef<(HTMLButtonElement | null)[]>([]);
+   const strip = useRef<HTMLDivElement>(null);
+@@ -768,7 +768,7 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
+   const demoLabel = demo === "running" ? t("demo.stop") : demo === "done" ? t("demo.replay") : t("demo.play");
+ 
+   return (
+-    <div
++    <Card
+       ref={root}
+       onPointerDownCapture={(event) => {
+         // A finger scrolling past the card is not taking over; a tap is (it ends in a click).
+@@ -777,7 +777,8 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
+       onClickCapture={takeOver}
+       onFocusCapture={takeOver}
+       onKeyDownCapture={takeOver}
+-      className="relative mx-auto grid w-full max-w-prose grid-cols-1 overflow-hidden rounded-xl border border-line bg-surface lg:mk-play lg:max-w-none lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-rows-1"
++      size="none"
++      className="relative mx-auto grid w-full max-w-prose grid-cols-1 overflow-hidden rounded-panel lg:mk-play lg:max-w-none lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-rows-1"
+     >
+       {/* The editor first in reading and Tab order: a segmented control, one panel of fixed height
+           (nothing jumps), and "Keep this page". */}
+@@ -1251,6 +1252,6 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
+       <p role="status" className="sr-only">
+         {announcement}
+       </p>
+-    </div>
++    </Card>
+   );
+ }
+diff --git a/apps/web/src/features/marketing/portfolio/landing.tsx b/apps/web/src/features/marketing/portfolio/landing.tsx
+index d4c494c..de8624d 100644
+--- a/apps/web/src/features/marketing/portfolio/landing.tsx
++++ b/apps/web/src/features/marketing/portfolio/landing.tsx
+@@ -13,6 +13,8 @@ import { Link } from "@/i18n/navigation";
+ 
+ import { phoneSizes } from "../assets";
+ import { EXAMPLE_SHOTS, type ExampleShot } from "../examples";
++import { SECTION_TITLE } from "../headings";
++import { SectionHeader } from "../section-header";
+ import { PortfolioFields, type FieldTab } from "./fields";
+ import { pageHref, portfolioExamples, portfolioTemplates, professions, templateStartHref } from "./model";
+ import { PROJECT_PARTS } from "./part-icons";
+@@ -42,17 +44,6 @@ function DeviceFrame({ children, className }: { children: ReactNode; className?:
+   );
+ }
+ 
+-function SectionHeader({ id, title, lead }: { id: string; title: string; lead: string }) {
+-  return (
+-    <header className="mk-reveal grid max-w-prose gap-4">
+-      <h2 id={id} className="text-h2 text-balance md:text-h1">
+-        {title}
+-      </h2>
+-      <p className="text-body-lg text-pretty text-fg-secondary">{lead}</p>
+-    </header>
+-  );
+-}
+-
+ /**
+  * /portfolio: the Portfolio section of the website (plan §4.1 a). Everything it lists comes from
+  * code: the pages of the gallery's Portfolio category, the templates they use (names from the
+@@ -288,7 +279,7 @@ export async function PortfolioLanding({ locale }: { locale: string }) {
+ 
+       {/* 5. Questions. */}
+       <section aria-labelledby="portfolio-faq-title" className="mx-auto grid w-full max-w-content grid-cols-1 gap-8 px-5 pb-12 md:px-10 md:pb-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
+-        <h2 id="portfolio-faq-title" className="mk-reveal text-h2 text-balance md:text-h1 lg:sticky lg:top-24 lg:self-start">
++        <h2 id="portfolio-faq-title" className={cn(SECTION_TITLE, "mk-reveal lg:sticky lg:top-24 lg:self-start")}>
+           {t("faq.title")}
+         </h2>
+         <div className="divide-y divide-line border-y border-line">
+diff --git a/apps/web/src/features/marketing/section-header.tsx b/apps/web/src/features/marketing/section-header.tsx
+new file mode 100644
+index 0000000..e9a6eb8
+--- /dev/null
++++ b/apps/web/src/features/marketing/section-header.tsx
+@@ -0,0 +1,37 @@
++import { cn } from "@linkyo/ui";
++import type { ReactNode } from "react";
++
++import { SECTION_TITLE } from "./headings";
++
++/**
++ * The head of a section of the website: its title (h2) at the one section size (`SECTION_TITLE`), a sentence under it and,
++ * above it, a short mark where a section has one. Home, /portfolio and the site pages share it. A card that carries an icon
++ * tile above its title (Sicherheit, Funktionen) and a head that stays beside its list (the questions) lay out their own.
++ */
++export function SectionHeader({
++  id,
++  title,
++  lead,
++  above,
++  center = false,
++  still = false,
++}: {
++  id: string;
++  title: ReactNode;
++  lead?: ReactNode;
++  above?: ReactNode;
++  /** Centred from tablets on; phones always read from the start edge. */
++  center?: boolean;
++  /** Without the reveal while scrolling (the site pages, which are read, not toured). */
++  still?: boolean;
++}) {
++  return (
++    <header className={cn("grid max-w-prose gap-4", !still && "mk-reveal", center && "md:mx-auto md:justify-items-center md:text-center")}>
++      {above}
++      <h2 id={id} className={SECTION_TITLE}>
++        {title}
++      </h2>
++      {lead ? <p className="text-body-lg text-pretty text-fg-secondary">{lead}</p> : null}
++    </header>
++  );
++}
+diff --git a/apps/web/src/features/marketing/sections.tsx b/apps/web/src/features/marketing/sections.tsx
+index 7cab99a..b87d573 100644
+--- a/apps/web/src/features/marketing/sections.tsx
++++ b/apps/web/src/features/marketing/sections.tsx
+@@ -1,4 +1,4 @@
+-import { Badge, Button, cn, hostingIcon, Icon, icons, LogoGlyph } from "@linkyo/ui";
++import { Badge, Button, Card, cn, hostingIcon, Icon, icons, LogoGlyph } from "@linkyo/ui";
+ import { useLocale, useTranslations } from "next-intl";
+ import type { ReactNode } from "react";
+ 
+@@ -17,17 +17,7 @@ import { bdi } from "./pages/text";
+ import { Picture } from "./picture";
+ import { source } from "./picture-source";
+ import { billingQuestions, faqQuestions, freeTrustBody, pricingPlans, pricingValues, type Plan, type PlanLine, type SiteState } from "./pricing";
+-
+-function SectionHeader({ id, title, lead, center = false }: { id: string; title: string; lead?: string; center?: boolean }) {
+-  return (
+-    <header className={cn("mk-reveal grid gap-4", center ? "max-w-prose md:mx-auto md:justify-items-center md:text-center" : "max-w-prose")}>
+-      <h2 id={id} className={SECTION_TITLE}>
+-        {title}
+-      </h2>
+-      {lead ? <p className="text-body-lg text-pretty text-fg-secondary">{lead}</p> : null}
+-    </header>
+-  );
+-}
++import { SectionHeader } from "./section-header";
+ 
+ function Shell({ id, labelledBy, className, children }: { id?: string; labelledBy: string; className?: string; children: ReactNode }) {
+   return (
+@@ -171,14 +161,14 @@ function PlanCard({ plan, state }: { plan: Plan; state: SiteState }) {
+   const free = plan.id === "free";
+   const lead = PLAN_TEXT[plan.id].lead;
+   return (
+-    <article
++    <Card
++      as="article"
++      tone={free ? "elevated" : "muted"}
++      size="lg"
+       aria-labelledby={titleId}
+       data-plan={plan.id}
+       data-when={plan.when}
+-      className={cn(
+-        "mk-reveal grid content-start gap-6 rounded-xl p-6 md:p-8",
+-        free ? "border border-line bg-surface-elevated md:col-span-2 lg:col-span-1" : "bg-canvas-muted",
+-      )}
++      className={cn("mk-reveal grid content-start gap-6 md:p-8", free && "md:col-span-2 lg:col-span-1")}
+     >
+       <header className="grid gap-2">
+         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+@@ -257,7 +247,7 @@ function PlanCard({ plan, state }: { plan: Plan; state: SiteState }) {
+           </Link>
+         </Button>
+       ) : null}
+-    </article>
++    </Card>
+   );
+ }
+ 
+diff --git a/apps/web/src/features/marketing/sparkles.test.ts b/apps/web/src/features/marketing/sparkles.test.ts
+index 39602a1..58000a7 100644
+--- a/apps/web/src/features/marketing/sparkles.test.ts
++++ b/apps/web/src/features/marketing/sparkles.test.ts
+@@ -16,22 +16,12 @@ const FILES = [
+   "features/admin/creators-screen.tsx",
+ ];
+ 
+-/** The names a file imports from lucide-react. */
+-function lucideImports(source: string): string[] {
+-  return [...source.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*["']lucide-react["']/g)].flatMap((match) =>
+-    (match[1] ?? "")
+-      .split(",")
+-      .map((name) => name.trim().replace(/^type\s+/, ""))
+-      .filter(Boolean),
+-  );
+-}
+-
+ describe("Sparkles only for AI", () => {
+-  it.each(FILES)("%s does not import Sparkles", (file) => {
++  it.each(FILES)("%s does not draw the AI mark", (file) => {
+     const source = readFileSync(path.join(SRC, file), "utf8");
+-    const names = lucideImports(source);
+-    expect(names.length).toBeGreaterThan(0);
+-    expect(names.filter((name) => /^Sparkles(?:Icon)?(?:\s+as\s+\w+)?$|^LucideSparkles/.test(name))).toEqual([]);
+-    expect(source).not.toMatch(/\bSparkles\b/);
++    // Glyphs come from the kit by meaning (D2.4); a direct import would be a lint error, and is looked for all the same.
++    expect(source).toMatch(/\bicons\.\w+/);
++    expect(source).not.toMatch(/\bicons\.ai\b/);
++    expect(source).not.toMatch(/\b(?:Lucide)?Sparkles(?:Icon)?\b/);
+   });
+ });
+diff --git a/apps/web/src/features/marketing/status-bar-icons.ts b/apps/web/src/features/marketing/status-bar-icons.ts
+new file mode 100644
+index 0000000..10b99b7
+--- /dev/null
++++ b/apps/web/src/features/marketing/status-bar-icons.ts
+@@ -0,0 +1,2 @@
++/** The three marks of a phone's status bar, drawn on the website's phones: pictures of a phone, no meanings of ours. */
++export { BatteryFull, SignalHigh, Wifi } from "lucide-react";
+diff --git a/apps/web/src/features/marketing/try-phone.tsx b/apps/web/src/features/marketing/try-phone.tsx
+index 5b84eae..dea4d63 100644
+--- a/apps/web/src/features/marketing/try-phone.tsx
++++ b/apps/web/src/features/marketing/try-phone.tsx
+@@ -2,13 +2,13 @@
+ 
+ import { resolveCreatorTheme, type CreatorThemeConfig } from "@linkyo/tokens/creator";
+ import { cn, Icon, icons } from "@linkyo/ui";
+-import { BatteryFull, SignalHigh, Wifi } from "lucide-react";
+ import { useEffect, useMemo, useRef, useState } from "react";
+ 
+ import { themeStyle } from "@/features/creator/theme";
+ import { PosterRenderer } from "@/features/directions/poster/renderer";
+ import { pageAddress } from "@/lib/page-url";
+ 
++import { BatteryFull, SignalHigh, Wifi } from "./status-bar-icons";
+ import { buildTryPage, type TryPageInput } from "./try-page";
+ 
+ /**

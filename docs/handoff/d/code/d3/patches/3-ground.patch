@@ -1,0 +1,1677 @@
+diff --git a/apps/web/e2e/home.spec.ts b/apps/web/e2e/home.spec.ts
+index dea0f44..9c04896 100644
+--- a/apps/web/e2e/home.spec.ts
++++ b/apps/web/e2e/home.spec.ts
+@@ -1,5 +1,7 @@
+ import { expect, test } from "@playwright/test";
+ 
++import en from "../src/messages/en.json" with { type: "json" };
++
+ import { enterDemoCode } from "./auth";
+ 
+ test.describe("marketing home", () => {
+@@ -346,7 +348,7 @@ test.describe("marketing home", () => {
+     const figures = page.locator("#analytics dd .sr-only");
+     await expect(figures).toHaveText(["12,480", "3,912", "31%"]);
+     await expect(page.locator("#analytics")).toContainText("Sample data");
+-    await expect(page.locator("#analytics").getByRole("listitem").filter({ hasText: "No cookies, no fingerprinting" })).toBeVisible();
++    await expect(page.locator("#analytics").getByRole("listitem").filter({ hasText: en.marketing.analytics.points[0] ?? "" })).toBeVisible();
+   });
+ 
+   /**
+@@ -408,40 +410,6 @@ test.describe("marketing home", () => {
+     }
+   });
+ 
+-  test("pricing, questions, the last word and the footer", async ({ page }) => {
+-    const pricing = page.locator("#pricing");
+-    await expect(pricing.locator("[data-plan]").getByRole("heading", { level: 3 })).toHaveText(["Free", "Pro", "Page service"]);
+-    // The Free plan lists what exists today: the app that is still being built is no included feature. Manual
+-    // publishing is a Free line since ADR 0098, there today in the demo (templates, links, media, publishing,
+-    // statistics, imprint). Tour dates from Ticketmaster (ADR 0104) need real accounts and the key: the demo lists
+-    // them under "Planned", never as there today.
+-    const free = pricing.locator('[data-plan="free"]');
+-    await expect(free.getByRole("listitem")).toHaveCount(7);
+-    await expect(free.locator('li[data-when="now"]')).toHaveCount(6);
+-    await expect(free.locator('li[data-when="planned"]')).toHaveText(["Tour dates from Ticketmaster, kept current"]);
+-    await expect(free).not.toContainText(/iOS|coming|soon|in the works/i);
+-    await expect(pricing.getByRole("link", { name: "Sign up for free" })).toHaveAttribute("href", "/en/signup");
+-    // Pro and the page service are not for sale yet: no button.
+-    await expect(pricing.locator('[data-plan="pro"]').getByRole("link")).toHaveCount(0);
+-    await expect(pricing.locator('[data-plan="service"]').getByRole("link")).toHaveCount(0);
+-    await expect(page.locator("#start").getByRole("textbox", { name: "Choose your page address" })).toBeVisible();
+-    // The site's footer (the page in the playground's phone has its own).
+-    const footer = page.getByRole("contentinfo");
+-    await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link")).toHaveText(["Features", "Templates", "Portfolio", "Pricing", "Changelog"]);
+-    await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link", { name: "Portfolio" })).toHaveAttribute("href", "/en/portfolio");
+-    await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link", { name: "Features" })).toHaveAttribute("href", "/en/features");
+-    // Help and contact lead to the real product only: the help pages, the questions, the editor to try, the contact.
+-    const resources = footer.getByRole("navigation", { name: "Help & contact" }).getByRole("link");
+-    await expect(resources).toHaveText(["Help", "FAQ", "Try the editor", "Contact"]);
+-    await expect(resources.first()).toHaveAttribute("href", "/en/help");
+-    await expect(resources.nth(2)).toHaveAttribute("href", "/en#try");
+-    await expect(footer.getByRole("navigation", { name: "About Linkyo" }).getByRole("link")).toHaveText(["About", "Security & privacy"]);
+-    // The design system and the prototypes stay reachable by address, but nothing here leads there.
+-    await expect(footer.locator('a[href*="/directions"], a[href$="/design"]')).toHaveCount(0);
+-    await expect(footer).not.toContainText(/prototype/i);
+-    await expect(footer).toContainText("Imprint");
+-  });
+-
+   test("the promise sits on two lines and the sentence under it on two at most", async ({ page }) => {
+     const lines = (selector: string) =>
+       page.locator(selector).evaluate((element) => Math.round(element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight)));
+@@ -449,13 +417,6 @@ test.describe("marketing home", () => {
+     expect(await lines("#hero-title + p")).toBeLessThanOrEqual(2);
+   });
+ 
+-  test("FAQ answers open in place", async ({ page }) => {
+-    const answer = page.getByText("Creator pages set no cookies and load no trackers, so they show no cookie banner.");
+-    await expect(answer).toBeHidden();
+-    await page.getByText("Does my page show a cookie banner?").click();
+-    await expect(answer).toBeVisible();
+-  });
+-
+   test("in-page navigation reaches every section", async ({ page }) => {
+     for (const id of ["features", "templates", "pricing", "faq", "start"]) {
+       await expect(page.locator(`#${id}`)).toHaveCount(1);
+@@ -490,54 +451,6 @@ test("no page sets a cookie, also for a visitor whose browser speaks another lan
+   await context.close();
+ });
+ 
+-test("phone menu: a full screen with the places, the language, sign-up, and logging in as a quiet line", async ({ browser }) => {
+-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+-  const page = await context.newPage();
+-  await page.goto("/en");
+-  await page.getByRole("button", { name: "Menu" }).click();
+-  const menu = page.locator("#mk-menu");
+-  await expect(menu).toBeVisible();
+-  // It covers the screen, like a screen in an app.
+-  const box = await menu.boundingBox();
+-  expect(box && [Math.round(box.width), Math.round(box.height)]).toEqual([390, 844]);
+-  // Every place says what is there; Portfolio sits between the templates and the prices.
+-  await expect(menu.getByRole("link", { name: /Templates/ })).toContainText("Browse them and start with one");
+-  await expect(menu.getByRole("navigation", { name: "Menu" }).getByRole("link")).toHaveText([/^Features/, /^Templates/, /^Portfolio/, /^Pricing/, /^Help/]);
+-  await expect(menu.getByRole("link", { name: /^Help/ })).toHaveAttribute("href", "/en/help");
+-  await expect(menu.getByRole("link", { name: /Portfolio/ })).toHaveAttribute("href", "/en/portfolio");
+-  // The language, written out; the current one is marked.
+-  await expect(menu.getByRole("link", { name: "English" })).toHaveAttribute("aria-current", "true");
+-  await expect(menu.getByRole("link", { name: "العربية" })).toHaveAttribute("href", "/ar");
+-  // One action; logging in is there for people who already have an account.
+-  await expect(menu.getByRole("link", { name: "Sign up for free" })).toHaveAttribute("href", "/en/signup");
+-  await expect(menu.getByText("Already have an account?")).toBeVisible();
+-  await expect(menu.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/en/login");
+-  // Choosing a place closes the menu.
+-  await menu.getByRole("link", { name: /Pricing/ }).click();
+-  await expect(menu).toBeHidden();
+-  // So does the close button, which gives the focus back to the menu button.
+-  await page.getByRole("button", { name: "Menu" }).click();
+-  await menu.getByRole("button", { name: "Close menu" }).click();
+-  await expect(menu).toBeHidden();
+-  await context.close();
+-});
+-
+-test("the header names Portfolio between the templates and the prices, in every language", async ({ page }) => {
+-  const names = {
+-    de: ["Funktionen", "Vorlagen", "Portfolio", "Preise", "Hilfe"],
+-    en: ["Features", "Templates", "Portfolio", "Pricing", "Help"],
+-    ar: ["المزايا", "القوالب", "معرض الأعمال", "الأسعار", "المساعدة"],
+-  } as const;
+-  for (const locale of ["de", "en", "ar"] as const) {
+-    await page.goto(`/${locale}/templates`);
+-    const nav = page.getByRole("banner").getByRole("navigation").first();
+-    await expect(nav.getByRole("link")).toHaveText([...names[locale]]);
+-    await expect(nav.getByRole("link", { name: names[locale][2] })).toHaveAttribute("href", `/${locale}/portfolio`);
+-    // The page you are on is marked.
+-    await expect(nav.getByRole("link", { name: names[locale][1] })).toHaveAttribute("aria-current", "page");
+-  }
+-});
+-
+ test("on phones a visitor first learns what Linkyo is and sees pages, then meets sign-up", async ({ browser }) => {
+   const context = await browser.newContext({ viewport: { width: 390, height: 750 }, hasTouch: true, isMobile: true });
+   const page = await context.newPage();
+@@ -717,3 +630,24 @@ test("the hero pages follow the reading direction in Arabic", async ({ page }) =
+   await page.keyboard.press("ArrowLeft");
+   await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+ });
++
++test("at 1440 px everything on the home page starts on one line: the logo, every section, the footer", async ({ page }) => {
++  await page.setViewportSize({ width: 1440, height: 900 });
++  await page.emulateMedia({ reducedMotion: "reduce" });
++  for (const locale of ["de", "en", "ar"] as const) {
++    await page.goto(`/${locale}`);
++    const starts = await page.evaluate((rtl) => {
++      // A container is what carries the page's side padding: its content edge is the line.
++      const line = (element: Element) => {
++        const box = element.getBoundingClientRect();
++        const style = getComputedStyle(element);
++        return Math.round(rtl ? window.innerWidth - box.right + parseFloat(style.paddingRight) : box.left + parseFloat(style.paddingLeft));
++      };
++      const holders = [document.querySelector("header > div"), ...document.querySelectorAll("#main > section"), document.querySelector("footer")];
++      // The hero and the strip run to the screen's edge; their container is the first child.
++      return holders.flatMap((holder) => (holder ? [[holder.id || holder.tagName, line(parseFloat(getComputedStyle(holder).paddingLeft) > 0 ? holder : (holder.firstElementChild ?? holder))] as const] : []));
++    }, locale === "ar");
++    expect(starts.length, locale).toBeGreaterThan(8);
++    expect(new Set(starts.map(([, start]) => start)).size, `${locale}: ${JSON.stringify(starts)}`).toBe(1);
++  }
++});
+diff --git a/apps/web/e2e/pricing-app.spec.ts b/apps/web/e2e/pricing-app.spec.ts
+new file mode 100644
+index 0000000..7c85dfb
+--- /dev/null
++++ b/apps/web/e2e/pricing-app.spec.ts
+@@ -0,0 +1,45 @@
++import { expect, test } from "@playwright/test";
++
++import de from "../src/messages/de.json" with { type: "json" };
++
++/** Prices and what search engines are told of them. Runs on the laptop and the phone project. */
++test.beforeEach(async ({ page }) => {
++  await page.emulateMedia({ reducedMotion: "reduce" });
++});
++
++test("the home page carries Organization, WebSite, SoftwareApplication (the free plan) and FAQPage as JSON-LD", async ({ page }) => {
++  await page.goto("/de");
++  const blocks = await page.locator('script[type="application/ld+json"]').evaluateAll((scripts) => scripts.map((script) => JSON.parse(script.textContent) as Record<string, unknown>));
++  expect(blocks.map((block) => block["@type"])).toEqual(["Organization", "WebSite", "SoftwareApplication", "FAQPage"]);
++  const application = blocks[2] as { offers: { price: string; name: string }[] };
++  expect(application.offers).toEqual([expect.objectContaining({ name: "Free", price: "0", priceCurrency: "EUR" })]);
++  const faq = blocks[3] as { mainEntity: { name: string }[] };
++  // The questions are the ones the page shows.
++  for (const { name } of faq.mainEntity) expect(await page.locator("#faq, #pricing").getByText(name, { exact: true }).count(), name).toBeGreaterThan(0);
++});
++
++test.describe("pricing", () => {
++  test("Free now, Pro and the page service with the start: prices from ADR 0066, nothing to buy, no feature 'in Arbeit' that is live", async ({ page }) => {
++    await page.goto("/de");
++    const pricing = page.locator("#pricing");
++    const card = (plan: string) => pricing.locator(`[data-plan="${plan}"]`);
++    await expect(card("free").locator("[data-when-badge]")).toHaveText(de.marketing.pricing.when.now);
++    await expect(card("pro").locator("[data-when-badge]")).toHaveText(de.marketing.pricing.when.launch);
++    await expect(card("service").locator("[data-when-badge]")).toHaveText(de.marketing.pricing.when.launch);
++    // Each card's price line: Free, Pro's month and the page service's first package (ADR 0066).
++    await expect(card("free").locator("[data-price]")).toContainText(/0\s€/);
++    await expect(card("pro").locator("[data-price]")).toContainText(/8,00\s€/);
++    await expect(card("service").locator("[data-price]")).toContainText(/ab 24,99\s€/);
++    await expect(card("service")).toContainText(/79,99\s€/);
++    await expect(card("pro")).toContainText(de.marketing.pricing.when.planned);
++    // Only Free leads somewhere: there is nothing to buy yet.
++    await expect(card("free").getByRole("link", { name: de.marketing.pricing.free.cta })).toHaveAttribute("href", "/de/signup");
++    await expect(card("pro").getByRole("link")).toHaveCount(0);
++    await expect(card("service").getByRole("link")).toHaveCount(0);
++    await expect(pricing).not.toContainText("in Arbeit");
++    await expect(card("free")).toContainText(de.marketing.pricing.free.lines.statistics);
++    // The questions about paying and cancelling, as the code answers them before the start.
++    await expect(pricing.getByRole("heading", { level: 3, name: de.marketing.pricing.billing.title })).toBeVisible();
++    await expect(pricing).toContainText(de.marketing.pricing.billing.items.when.q);
++  });
++});
+diff --git a/apps/web/e2e/pricing.spec.ts b/apps/web/e2e/pricing.spec.ts
+new file mode 100644
+index 0000000..747959d
+--- /dev/null
++++ b/apps/web/e2e/pricing.spec.ts
+@@ -0,0 +1,34 @@
++import { expect, test } from "@playwright/test";
++
++/** The home page's prices and questions (moved out of home.spec.ts, so that prices and frame are built side by side). */
++test.describe("the home page's prices and questions", () => {
++  test.beforeEach(async ({ page }) => {
++    await page.goto("/en");
++  });
++
++  test("pricing, questions, the last word and the footer", async ({ page }) => {
++    const pricing = page.locator("#pricing");
++    await expect(pricing.locator("[data-plan]").getByRole("heading", { level: 3 })).toHaveText(["Free", "Pro", "Page service"]);
++    // The Free plan lists what exists today: the app that is still being built is no included feature. Manual
++    // publishing is a Free line since ADR 0098, there today in the demo (templates, links, media, publishing,
++    // statistics, imprint). Tour dates from Ticketmaster (ADR 0104) need real accounts and the key: the demo lists
++    // them under "Planned", never as there today.
++    const free = pricing.locator('[data-plan="free"]');
++    await expect(free.getByRole("listitem")).toHaveCount(7);
++    await expect(free.locator('li[data-when="now"]')).toHaveCount(6);
++    await expect(free.locator('li[data-when="planned"]')).toHaveText(["Tour dates from Ticketmaster, kept current"]);
++    await expect(free).not.toContainText(/iOS|coming|soon|in the works/i);
++    await expect(pricing.getByRole("link", { name: "Sign up for free" })).toHaveAttribute("href", "/en/signup");
++    // Pro and the page service are not for sale yet: no button.
++    await expect(pricing.locator('[data-plan="pro"]').getByRole("link")).toHaveCount(0);
++    await expect(pricing.locator('[data-plan="service"]').getByRole("link")).toHaveCount(0);
++    await expect(page.locator("#start").getByRole("textbox", { name: "Choose your page address" })).toBeVisible();
++  });
++
++  test("FAQ answers open in place", async ({ page }) => {
++    const answer = page.getByText("Creator pages set no cookies and load no trackers, so they show no cookie banner.");
++    await expect(answer).toBeHidden();
++    await page.getByText("Does my page show a cookie banner?").click();
++    await expect(answer).toBeVisible();
++  });
++});
+diff --git a/apps/web/e2e/site-frame-app.spec.ts b/apps/web/e2e/site-frame-app.spec.ts
+new file mode 100644
+index 0000000..efa0514
+--- /dev/null
++++ b/apps/web/e2e/site-frame-app.spec.ts
+@@ -0,0 +1,40 @@
++import { expect, test } from "@playwright/test";
++
++import de from "../src/messages/de.json" with { type: "json" };
++import en from "../src/messages/en.json" with { type: "json" };
++
++/** Header, menu and footer lead to the website's pages. Runs on the laptop and the phone project. */
++test.beforeEach(async ({ page }) => {
++  await page.emulateMedia({ reducedMotion: "reduce" });
++});
++
++test.describe("the way there: header, menu and footer", () => {
++  test("the footer leads to the six site pages", async ({ page }) => {
++    await page.goto("/en");
++    const footer = page.getByRole("contentinfo");
++    for (const [name, href] of [
++      [en.marketing.footer.help, "/en/help"],
++      [en.marketing.footer.contact, "/en/contact"],
++      [en.marketing.footer.features, "/en/features"],
++      [en.marketing.footer.about, "/en/about"],
++      [en.marketing.footer.changelog, "/en/changelog"],
++      [en.marketing.footer.security, "/en/security"],
++    ] as const) {
++      await expect(footer.getByRole("link", { name, exact: true }), name).toHaveAttribute("href", href);
++    }
++  });
++
++  test("the phone menu leads to Features and Help, each glyph from the registry", async ({ browser }) => {
++    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
++    const page = await context.newPage();
++    await page.goto("/de");
++    await page.getByRole("button", { name: de.marketing.nav.menu }).click();
++    const menu = page.locator("#mk-menu");
++    await expect(menu.getByRole("link", { name: new RegExp(`^${de.marketing.nav.features}`) })).toHaveAttribute("href", "/de/funktionen");
++    await expect(menu.getByRole("link", { name: new RegExp(`^${de.marketing.nav.help}`) })).toHaveAttribute("href", "/de/hilfe");
++    // Lucide marks each glyph with its name: the registry's blocks, layout-template, folder-kanban, tag and circle-question-mark.
++    const glyphs = await menu.locator("nav svg").evaluateAll((svgs) => svgs.map((svg) => svg.getAttribute("class") ?? ""));
++    expect(glyphs.filter((name) => /lucide-(blocks|layout-template|folder-kanban|tag|circle-question-mark)\b/.test(name))).toHaveLength(5);
++    await context.close();
++  });
++});
+diff --git a/apps/web/e2e/site-frame.spec.ts b/apps/web/e2e/site-frame.spec.ts
+new file mode 100644
+index 0000000..cb827f2
+--- /dev/null
++++ b/apps/web/e2e/site-frame.spec.ts
+@@ -0,0 +1,69 @@
++import { expect, test } from "@playwright/test";
++
++/** The website's frame: the footer, the phone menu and the header's places. */
++test("the footer's three groups lead to the real product", async ({ page }) => {
++  await page.goto("/en");
++  // The site's footer (the page in the playground's phone has its own).
++  const footer = page.getByRole("contentinfo");
++  await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link")).toHaveText(["Features", "Templates", "Portfolio", "Pricing", "Changelog"]);
++  await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link", { name: "Portfolio" })).toHaveAttribute("href", "/en/portfolio");
++  await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link", { name: "Features" })).toHaveAttribute("href", "/en/features");
++  // Help and contact lead to the real product only: the help pages, the questions, the editor to try, the contact.
++  const resources = footer.getByRole("navigation", { name: "Help & contact" }).getByRole("link");
++  await expect(resources).toHaveText(["Help", "FAQ", "Try the editor", "Contact"]);
++  await expect(resources.first()).toHaveAttribute("href", "/en/help");
++  await expect(resources.nth(2)).toHaveAttribute("href", "/en#try");
++  await expect(footer.getByRole("navigation", { name: "About Linkyo" }).getByRole("link")).toHaveText(["About", "Security & privacy"]);
++  // The design system and the prototypes stay reachable by address, but nothing here leads there.
++  await expect(footer.locator('a[href*="/directions"], a[href$="/design"]')).toHaveCount(0);
++  await expect(footer).not.toContainText(/prototype/i);
++  await expect(footer).toContainText("Imprint");
++});
++
++test("phone menu: a full screen with the places, the language, sign-up, and logging in as a quiet line", async ({ browser }) => {
++  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
++  const page = await context.newPage();
++  await page.goto("/en");
++  await page.getByRole("button", { name: "Menu" }).click();
++  const menu = page.locator("#mk-menu");
++  await expect(menu).toBeVisible();
++  // It covers the screen, like a screen in an app.
++  const box = await menu.boundingBox();
++  expect(box && [Math.round(box.width), Math.round(box.height)]).toEqual([390, 844]);
++  // Every place says what is there; Portfolio sits between the templates and the prices.
++  await expect(menu.getByRole("link", { name: /Templates/ })).toContainText("Browse them and start with one");
++  await expect(menu.getByRole("navigation", { name: "Menu" }).getByRole("link")).toHaveText([/^Features/, /^Templates/, /^Portfolio/, /^Pricing/, /^Help/]);
++  await expect(menu.getByRole("link", { name: /^Help/ })).toHaveAttribute("href", "/en/help");
++  await expect(menu.getByRole("link", { name: /Portfolio/ })).toHaveAttribute("href", "/en/portfolio");
++  // The language, written out; the current one is marked.
++  await expect(menu.getByRole("link", { name: "English" })).toHaveAttribute("aria-current", "true");
++  await expect(menu.getByRole("link", { name: "العربية" })).toHaveAttribute("href", "/ar");
++  // One action; logging in is there for people who already have an account.
++  await expect(menu.getByRole("link", { name: "Sign up for free" })).toHaveAttribute("href", "/en/signup");
++  await expect(menu.getByText("Already have an account?")).toBeVisible();
++  await expect(menu.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/en/login");
++  // Choosing a place closes the menu.
++  await menu.getByRole("link", { name: /Pricing/ }).click();
++  await expect(menu).toBeHidden();
++  // So does the close button, which gives the focus back to the menu button.
++  await page.getByRole("button", { name: "Menu" }).click();
++  await menu.getByRole("button", { name: "Close menu" }).click();
++  await expect(menu).toBeHidden();
++  await context.close();
++});
++
++test("the header names Portfolio between the templates and the prices, in every language", async ({ page }) => {
++  const names = {
++    de: ["Funktionen", "Vorlagen", "Portfolio", "Preise", "Hilfe"],
++    en: ["Features", "Templates", "Portfolio", "Pricing", "Help"],
++    ar: ["المزايا", "القوالب", "معرض الأعمال", "الأسعار", "المساعدة"],
++  } as const;
++  for (const locale of ["de", "en", "ar"] as const) {
++    await page.goto(`/${locale}/templates`);
++    const nav = page.getByRole("banner").getByRole("navigation").first();
++    await expect(nav.getByRole("link")).toHaveText([...names[locale]]);
++    await expect(nav.getByRole("link", { name: names[locale][2] })).toHaveAttribute("href", `/${locale}/portfolio`);
++    // The page you are on is marked.
++    await expect(nav.getByRole("link", { name: names[locale][1] })).toHaveAttribute("aria-current", "page");
++  }
++});
+diff --git a/apps/web/e2e/site-pages-app.spec.ts b/apps/web/e2e/site-pages-app.spec.ts
+index 8fca2cd..63fcf6f 100644
+--- a/apps/web/e2e/site-pages-app.spec.ts
++++ b/apps/web/e2e/site-pages-app.spec.ts
+@@ -10,9 +10,8 @@ import en from "../src/messages/en.json" with { type: "json" };
+ 
+ /**
+  * The website's own pages (Stage 4, WP4.2): Hilfe, Kontakt, Funktionen, Über uns, Changelog and
+- * Sicherheit & Datenschutz in German, English and Arabic; their link previews; the help search; the
+- * header, menu and footer that lead there; the pricing comparison; the home page's structured data;
+- * and the laptop type of the hero. Runs on the laptop and the phone project.
++ * Sicherheit & Datenschutz in German, English and Arabic; their link previews; the help search; and the laptop type of
++ * the hero. Runs on the laptop and the phone project. Prices: pricing-app.spec.ts; header, menu, footer: site-frame-app.spec.ts.
+  */
+ const MESSAGES = { de, en, ar } as const;
+ type Locale = keyof typeof MESSAGES;
+@@ -192,74 +191,6 @@ test("search engines find the site pages in every language", async ({ request })
+   expect(sitemap).not.toContain("/service</loc>");
+ });
+ 
+-test("the home page carries Organization, WebSite, SoftwareApplication (the free plan) and FAQPage as JSON-LD", async ({ page }) => {
+-  await page.goto("/de");
+-  const blocks = await page.locator('script[type="application/ld+json"]').evaluateAll((scripts) => scripts.map((script) => JSON.parse(script.textContent) as Record<string, unknown>));
+-  expect(blocks.map((block) => block["@type"])).toEqual(["Organization", "WebSite", "SoftwareApplication", "FAQPage"]);
+-  const application = blocks[2] as { offers: { price: string; name: string }[] };
+-  expect(application.offers).toEqual([expect.objectContaining({ name: "Free", price: "0", priceCurrency: "EUR" })]);
+-  const faq = blocks[3] as { mainEntity: { name: string }[] };
+-  // The questions are the ones the page shows.
+-  for (const { name } of faq.mainEntity) expect(await page.locator("#faq, #pricing").getByText(name, { exact: true }).count(), name).toBeGreaterThan(0);
+-});
+-
+-test.describe("pricing", () => {
+-  test("Free now, Pro and the page service with the start: prices from ADR 0066, nothing to buy, no feature 'in Arbeit' that is live", async ({ page }) => {
+-    await page.goto("/de");
+-    const pricing = page.locator("#pricing");
+-    const card = (plan: string) => pricing.locator(`[data-plan="${plan}"]`);
+-    await expect(card("free").locator("[data-when-badge]")).toHaveText(de.marketing.pricing.when.now);
+-    await expect(card("pro").locator("[data-when-badge]")).toHaveText(de.marketing.pricing.when.launch);
+-    await expect(card("service").locator("[data-when-badge]")).toHaveText(de.marketing.pricing.when.launch);
+-    // Each card's price line: Free, Pro's month and the page service's first package (ADR 0066).
+-    await expect(card("free").locator("[data-price]")).toContainText(/0\s€/);
+-    await expect(card("pro").locator("[data-price]")).toContainText(/8,00\s€/);
+-    await expect(card("service").locator("[data-price]")).toContainText(/ab 24,99\s€/);
+-    await expect(card("service")).toContainText(/79,99\s€/);
+-    await expect(card("pro")).toContainText(de.marketing.pricing.when.planned);
+-    // Only Free leads somewhere: there is nothing to buy yet.
+-    await expect(card("free").getByRole("link", { name: de.marketing.pricing.free.cta })).toHaveAttribute("href", "/de/signup");
+-    await expect(card("pro").getByRole("link")).toHaveCount(0);
+-    await expect(card("service").getByRole("link")).toHaveCount(0);
+-    await expect(pricing).not.toContainText("in Arbeit");
+-    await expect(card("free")).toContainText(de.marketing.pricing.free.lines.statistics);
+-    // The questions about paying and cancelling, as the code answers them before the start.
+-    await expect(pricing.getByRole("heading", { level: 3, name: de.marketing.pricing.billing.title })).toBeVisible();
+-    await expect(pricing).toContainText(de.marketing.pricing.billing.items.when.q);
+-  });
+-});
+-
+-test.describe("the way there: header, menu and footer", () => {
+-  test("the footer leads to the six site pages", async ({ page }) => {
+-    await page.goto("/en");
+-    const footer = page.getByRole("contentinfo");
+-    for (const [name, href] of [
+-      [en.marketing.footer.help, "/en/help"],
+-      [en.marketing.footer.contact, "/en/contact"],
+-      [en.marketing.footer.features, "/en/features"],
+-      [en.marketing.footer.about, "/en/about"],
+-      [en.marketing.footer.changelog, "/en/changelog"],
+-      [en.marketing.footer.security, "/en/security"],
+-    ] as const) {
+-      await expect(footer.getByRole("link", { name, exact: true }), name).toHaveAttribute("href", href);
+-    }
+-  });
+-
+-  test("the phone menu leads to Features and Help, each glyph from the registry", async ({ browser }) => {
+-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+-    const page = await context.newPage();
+-    await page.goto("/de");
+-    await page.getByRole("button", { name: de.marketing.nav.menu }).click();
+-    const menu = page.locator("#mk-menu");
+-    await expect(menu.getByRole("link", { name: new RegExp(`^${de.marketing.nav.features}`) })).toHaveAttribute("href", "/de/funktionen");
+-    await expect(menu.getByRole("link", { name: new RegExp(`^${de.marketing.nav.help}`) })).toHaveAttribute("href", "/de/hilfe");
+-    // Lucide marks each glyph with its name: the registry's blocks, layout-template, folder-kanban, tag and circle-question-mark.
+-    const glyphs = await menu.locator("nav svg").evaluateAll((svgs) => svgs.map((svg) => svg.getAttribute("class") ?? ""));
+-    expect(glyphs.filter((name) => /lucide-(blocks|layout-template|folder-kanban|tag|circle-question-mark)\b/.test(name))).toHaveLength(5);
+-    await context.close();
+-  });
+-});
+-
+ test.describe("laptop type", () => {
+   test.use({ viewport: { width: 1440, height: 900 } });
+   test.skip(({ isMobile }) => isMobile, "laptop widths, measured once on the laptop project");
+diff --git a/apps/web/src/features/app/settings/review-texts.test.ts b/apps/web/src/features/app/settings/review-texts.test.ts
+index 3f5b3d6..c93584a 100644
+--- a/apps/web/src/features/app/settings/review-texts.test.ts
++++ b/apps/web/src/features/app/settings/review-texts.test.ts
+@@ -62,7 +62,7 @@ describe("the sign-up consent sentence", () => {
+ 
+ describe("the Pro card that can be bought", () => {
+   it("leads with what Pro holds today, not with the coming-soon card's promise to sell and grow", () => {
+-    const card = /function ProLive\(\)[\s\S]*?\n}\n/.exec(source("features/marketing/sections.tsx"))?.[0] ?? "";
++    const card = /function ProLive\(\)[\s\S]*?\n}\n/.exec(source("features/marketing/pricing-summary.tsx"))?.[0] ?? "";
+     expect(card).toContain('t("proLive.lead")');
+     expect(card).not.toContain('t("pro.lead")');
+     for (const locale of LOCALES) {
+diff --git a/apps/web/src/features/marketing/drift-scroller.tsx b/apps/web/src/features/marketing/drift-scroller.tsx
+index 452bc35..0a041c1 100644
+--- a/apps/web/src/features/marketing/drift-scroller.tsx
++++ b/apps/web/src/features/marketing/drift-scroller.tsx
+@@ -3,7 +3,7 @@
+ import { useEffect, useRef, type ReactNode } from "react";
+ 
+ /**
+- * The example strip's scroller (sections.tsx, `Templates`). From `md` the row inside slides with the page and the
++ * The example strip's scroller (strip.tsx, `Templates`). From `md` the row inside slides with the page and the
+  * scroller hides its overflow; keyboard focus inside lets it scroll (globals.css `mk-drift`, programme D1.7). The
+  * browser's own scroll to a focused card is not enough: it runs while the row still slides (the slide and the mask stop
+  * only once `:focus-visible` matches), so a card could land half outside the scroller (WCAG 2.4.11; live check of
+diff --git a/apps/web/src/features/marketing/faq.tsx b/apps/web/src/features/marketing/faq.tsx
+new file mode 100644
+index 0000000..0ee9bcf
+--- /dev/null
++++ b/apps/web/src/features/marketing/faq.tsx
+@@ -0,0 +1,53 @@
++import { Icon, icons } from "@linkyo/ui";
++import { useLocale, useTranslations } from "next-intl";
++
++import { Link } from "@/i18n/navigation";
++import { sitePath } from "@/i18n/pathnames";
++
++import { SECTION_TITLE } from "./headings";
++import { bdi } from "./pages/text";
++import { faqQuestions, type SiteState } from "./pricing";
++import { Shell } from "./section";
++
++/**
++ * Questions as a calm list: hairlines between them, a round button that turns into a cross, and the
++ * answer that opens smoothly in place (where the browser can animate it; it simply opens elsewhere).
++ * The first answer follows the build (`faqQuestions`): it names the cookie-free statistics only where
++ * pages are counted, and what Pro holds once it can be bought. Under the title, the way to the help pages.
++ */
++export function Faq({ state }: { state: SiteState }) {
++  const t = useTranslations("marketing");
++  const locale = useLocale();
++  const items = faqQuestions(state, (t.raw("faq.items") as unknown[]).length);
++  return (
++    <Shell wide id="faq" labelledBy="faq-title" className="grid grid-cols-1 gap-8 py-12 md:py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
++      <header className="mk-reveal grid content-start justify-items-start gap-3 lg:sticky lg:top-24 lg:self-start">
++        <h2 id="faq-title" className={SECTION_TITLE}>
++          {t("faq.title")}
++        </h2>
++        <p className="text-body-lg text-pretty text-fg-secondary">{t("faq.lead")}</p>
++        <Link
++          href={sitePath(locale, "/hilfe")}
++          className="-mx-2 inline-flex min-h-touch-target items-center gap-2 rounded-md px-2 text-body font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring active:bg-pressed"
++        >
++          <Icon icon={icons.help} size="md" />
++          {t("faq.more")}
++          <Icon icon={icons.next} size="sm" />
++        </Link>
++      </header>
++      <div className="divide-y divide-line border-y border-line">
++        {items.map(({ q, a }) => (
++          <details key={q.key} className="group mk-faq">
++            <summary className="-mx-3 flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 rounded-md px-3 py-4 text-body-lg font-semibold text-balance outline-none transition-colors duration-micro focus-visible:focus-ring active:bg-pressed [&::-webkit-details-marker]:hidden">
++              {t.rich(q.key, { bdi })}
++              <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-canvas-muted text-fg-secondary transition-[rotate,background-color,color] duration-standard ease-standard group-open:rotate-45 group-open:bg-primary group-open:text-primary-fg motion-reduce:transition-none">
++                <Icon icon={icons.add} size="sm" />
++              </span>
++            </summary>
++            <p className="pe-12 pb-5 text-body text-pretty text-fg-secondary">{t.rich(a.key, { bdi })}</p>
++          </details>
++        ))}
++      </div>
++    </Shell>
++  );
++}
+diff --git a/apps/web/src/features/marketing/features.tsx b/apps/web/src/features/marketing/features.tsx
+index 263fd12..99b806e 100644
+--- a/apps/web/src/features/marketing/features.tsx
++++ b/apps/web/src/features/marketing/features.tsx
+@@ -16,6 +16,7 @@ import { CountUp } from "./count-up";
+ import { Playground, TryEyebrow, type LookOption } from "./playground";
+ import type { SiteState } from "./pricing";
+ import { Picture } from "./picture";
++import { container } from "./section";
+ import { SectionHeader } from "./section-header";
+ import { StoryPicture, type StoryArt } from "./story-picture";
+ import { CARD_VARS, FACE_VARS, pickVars } from "./theme-vars";
+@@ -304,17 +305,13 @@ export function TryIt() {
+     };
+   });
+   return (
+-    <section id="try" aria-labelledby="try-title" className="mx-auto w-full max-w-content scroll-mt-16 px-5 py-12 md:px-10 md:py-24">
++    <section id="try" aria-labelledby="try-title" className={cn(container(true), "scroll-mt-16 py-12 md:py-24")}>
+       <SectionHeader
+         id="try-title"
+         center
+         above={<TryEyebrow ai={aiTab}>{aiTab ? t("try.ai.eyebrow") : t("try.eyebrow")}</TryEyebrow>}
+-        title={
+-          <>
+-            <span className="block">{t("try.title1")}</span>
+-            <span className="block text-link">{t("try.title2")}</span>
+-          </>
+-        }
++        title={t("try.title1")}
++        accent={t("try.title2")}
+         lead={aiTab ? t("try.ai.lead") : t("try.lead")}
+       />
+       {head ? (
+@@ -338,17 +335,8 @@ export function Features({ state }: { state: SiteState }) {
+   const swatches = READABLE.map((accent) => resolveCreatorTheme({ accent, mode: "vivid" }).cssVars);
+   const points = t.raw("analytics.points") as string[];
+   return (
+-    <section id="features" aria-labelledby="features-title" className="mx-auto w-full max-w-content scroll-mt-16 px-5 py-12 md:px-10 md:py-24">
+-      <SectionHeader
+-        id="features-title"
+-        center
+-        title={
+-          <>
+-            <span className="block text-fg-tertiary">{t("more.title1")}</span>
+-            <span className="block">{t("more.title2")}</span>
+-          </>
+-        }
+-      />
++    <section id="features" aria-labelledby="features-title" className={cn(container(true), "scroll-mt-16 py-12 md:py-24")}>
++      <SectionHeader id="features-title" center title={t("more.title1")} accent={t("more.title2")} />
+       {/* Wide and narrow, then narrow and wide: a bento of two rows on wide screens. */}
+       <div className="mt-10 grid grid-cols-1 gap-4 md:mt-12 md:grid-cols-2 lg:grid-cols-3">
+         <Tile wide title={t("features.share.title")} body={t("features.share.body")}>
+diff --git a/apps/web/src/features/marketing/final-cta.tsx b/apps/web/src/features/marketing/final-cta.tsx
+new file mode 100644
+index 0000000..76ad943
+--- /dev/null
++++ b/apps/web/src/features/marketing/final-cta.tsx
+@@ -0,0 +1,27 @@
++import { cn, LogoGlyph } from "@linkyo/ui";
++import { useTranslations } from "next-intl";
++
++import { ClaimForm } from "./claim-form";
++import { container } from "./section";
++
++/**
++ * The last word, in the brand color: a Linkyo Teal card with the Linkyo y as a large, quiet mark
++ * in its corner, the promise, and the address field. `wide` on the home page; the site pages keep their column.
++ */
++export function FinalCta({ wide = false }: { wide?: boolean }) {
++  const t = useTranslations("marketing");
++  return (
++    <section id="start" aria-labelledby="final-title" className={cn(container(wide), "scroll-mt-24")}>
++      <div className="mk-reveal relative isolate grid justify-items-center gap-6 overflow-hidden rounded-xl bg-primary px-5 py-16 text-center text-primary-fg md:px-10 md:py-24">
++        {/* The Linkyo y, large and tone on tone, leaning out of the top corner. Painted first and the words
++            positioned after it, so it stays behind them. */}
++        <LogoGlyph className="pointer-events-none absolute -end-12 -top-12 h-auto w-2/5 rotate-12 text-primary-hover md:-end-16 md:-top-20 md:w-1/4 rtl:-rotate-12" />
++        <h2 id="final-title" className="relative text-h1 tracking-tight text-balance md:text-display">
++          {t("final.title")}
++        </h2>
++        <p className="relative max-w-prose text-body-lg text-pretty">{t("final.lead")}</p>
++        <ClaimForm id="final-claim" tone="brand" className="relative w-full max-w-prose text-start" />
++      </div>
++    </section>
++  );
++}
+diff --git a/apps/web/src/features/marketing/footer.tsx b/apps/web/src/features/marketing/footer.tsx
+index 5fb97c8..44dd90e 100644
+--- a/apps/web/src/features/marketing/footer.tsx
++++ b/apps/web/src/features/marketing/footer.tsx
+@@ -1,4 +1,4 @@
+-import { Logo } from "@linkyo/ui";
++import { cn, Logo } from "@linkyo/ui";
+ import { useLocale, useTranslations } from "next-intl";
+ 
+ import { ThemeSwitch } from "@/components/theme-switch";
+@@ -7,6 +7,8 @@ import { Link } from "@/i18n/navigation";
+ import { sitePath } from "@/i18n/pathnames";
+ import { paymentsEnabled } from "@/lib/flags";
+ 
++import { container } from "./section";
++
+ // Phones: each link is a 44 px row, as in an app's list, and gives way under the finger; wide screens: compact.
+ const linkClass =
+   "-mx-3 inline-flex min-h-touch-target items-center self-start rounded-md px-3 text-body text-fg-secondary transition-colors duration-micro hover:text-fg focus-visible:focus-ring active:bg-pressed md:min-h-0 md:py-1 md:text-small";
+@@ -58,11 +60,11 @@ function groups(payments: boolean): { key: "product" | "support" | "company"; li
+  * named only (LegalLinks). Not inside the iPhone app (`data-app-hide`, app mode), where help and legal
+  * pages stand alone: the footer leads to the prices and the rest of the website.
+  */
+-export function MarketingFooter() {
++export function MarketingFooter({ wide = false }: { /** The home page: its footer starts on the hero's line. */ wide?: boolean }) {
+   const t = useTranslations("marketing.footer");
+   const locale = useLocale();
+   return (
+-    <footer data-app-hide className="mx-auto grid max-w-content gap-10 px-5 pt-12 pb-10 md:px-10 md:pt-24">
++    <footer data-app-hide className={cn(container(wide), "grid gap-10 pt-12 pb-10 md:pt-24")}>
+       <div className="grid gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-16">
+         <div className="grid content-start gap-3">
+           <Logo className="h-8" title="Linkyo" />
+diff --git a/apps/web/src/features/marketing/hero.tsx b/apps/web/src/features/marketing/hero.tsx
+index 6f7ea00..65e7b65 100644
+--- a/apps/web/src/features/marketing/hero.tsx
++++ b/apps/web/src/features/marketing/hero.tsx
+@@ -1,5 +1,4 @@
+-import { hostingIcon, Icon, icons, PlatformIcon } from "@linkyo/ui";
+-import { type LucideIcon } from "lucide-react";
++import { Icon, PlatformIcon } from "@linkyo/ui";
+ import { siInstagram, siTiktok, siYoutube } from "simple-icons";
+ import { useLocale, useTranslations } from "next-intl";
+ import type { CSSProperties } from "react";
+@@ -10,6 +9,8 @@ import { ClaimForm } from "./claim-form";
+ import { CONCEPT_FACES, CONCEPT_SHOTS, PREVIEW_SHOTS, type ConceptShot } from "./examples";
+ import { HeroDeck, type DeckPage } from "./hero-deck";
+ import { source } from "./picture-source";
++import { PROMISE_ICONS } from "./promise-icons";
++import { PROMISES } from "./promises";
+ 
+ export const order = (n: number) => ({ "--i": n }) as CSSProperties;
+ 
+@@ -23,9 +24,6 @@ const STACK = Object.keys(CONCEPT_SHOTS) as ConceptShot[];
+ 
+ const LOCALES = ["de", "en", "ar"] as const;
+ 
+-/** The three promises under the address field, each with its own icon. */
+-const PROMISE_ICONS: LucideIcon[] = [icons.invite, icons.security, hostingIcon];
+-
+ /** Where a Linkyo link lives: the bios people know. Shown small, in the text color. */
+ const BIO_PLATFORMS = [siInstagram, siTiktok, siYoutube];
+ 
+@@ -40,6 +38,9 @@ const BIO_PLATFORMS = [siInstagram, siTiktok, siYoutube];
+  * Phones and tablets read it top to bottom in exactly that order. Wide screens put the pages beside
+  * the words and the action, and the hero fills the first screen.
+  *
++ * Its words settle in without fading (`mk-settle`, as the pages beside them, ADR 0085): on a slow phone the header no longer
++ * stands over an empty screen first.
++ *
+  * The promise is two lines at every width (ADR 0038). Laptops (W-11): beside the pages it is 40 px
+  * from 1024 px (the words get 1.15 : 1 of the row, as ADR 0038 has it); from 1280 px the hero (and the
+  * header above it) takes the wide column, the words get 1.6 : 1, and the promise grows to 56 px, and to
+@@ -48,7 +49,6 @@ const BIO_PLATFORMS = [siInstagram, siTiktok, siYoutube];
+  */
+ export function Hero() {
+   const t = useTranslations("marketing");
+-  const promises = t.raw("hero.pills") as string[];
+   const current = useLocale();
+   const locale = LOCALES.find((code) => code === current) ?? "de";
+   // Concept pages exist in every language: link to, and show, the visitor's own. The deck gets each
+@@ -69,7 +69,7 @@ export function Hero() {
+       <div className="mx-auto grid w-full max-w-content grid-cols-1 items-center gap-10 px-5 pt-6 pb-12 md:px-10 md:pt-12 lg:mk-hero-fit lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:grid-rows-2 lg:gap-x-10 lg:gap-y-8 lg:py-8 xl:max-w-content-wide xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] xl:gap-x-16">
+         {/* 1. What it is. */}
+         <div className="grid min-w-0 grid-cols-1 justify-items-start gap-5 md:gap-6 lg:self-end">
+-          <p className="mk-rise inline-flex max-w-full items-center gap-2 rounded-full border border-line bg-surface py-1 ps-1 pe-3 text-small font-semibold text-fg-secondary" style={order(0)}>
++          <p className="mk-settle inline-flex max-w-full items-center gap-2 rounded-full border border-line bg-surface py-1 ps-1 pe-3 text-small font-semibold text-fg-secondary">
+             <span aria-hidden className="flex shrink-0 -space-x-2 rtl:space-x-reverse">
+               {BIO_PLATFORMS.map((platform) => (
+                 <span key={platform.slug} className="grid size-6 place-items-center rounded-full border border-line bg-canvas-muted text-fg">
+@@ -80,14 +80,14 @@ export function Hero() {
+             <span className="truncate">{t("hero.eyebrow")}</span>
+           </p>
+           <h1 id="hero-title" className="max-w-full text-h1 tracking-display text-balance md:text-display lg:text-display-sm xl:text-display 2xl:text-display-xl">
+-            <span className="mk-rise block" style={order(1)}>
++            <span className="mk-settle block">
+               {t("hero.title1")}
+             </span>
+-            <span className="mk-rise block text-link" style={order(2)}>
++            <span className="mk-settle block text-link">
+               {t("hero.title2")}
+             </span>
+           </h1>
+-          <p className="mk-rise max-w-prose text-body text-balance text-fg-secondary md:text-body-lg" style={order(3)}>
++          <p className="mk-settle max-w-prose text-body text-balance text-fg-secondary md:text-body-lg">
+             {t("hero.lead")}
+           </p>
+         </div>
+@@ -98,15 +98,15 @@ export function Hero() {
+         </div>
+ 
+         {/* 3. The action, once it is clear what Linkyo is. On phones the header's sign-up appears after this. */}
+-        <div id="hero-cta" className="mk-rise grid w-full min-w-0 max-w-prose gap-5 lg:col-start-1 lg:row-start-2 lg:self-start" style={order(4)}>
++        <div id="hero-cta" className="mk-settle grid w-full min-w-0 max-w-prose gap-5 lg:col-start-1 lg:row-start-2 lg:self-start">
+           <ClaimForm id="hero-claim" />
+           {/* Wide screens only: on phones and tablets the same three points follow right after the
+               hero as cards (Trust), and the button already says "free". Saying it twice in a row is noise. */}
+           <ul aria-label={t("hero.promises")} className="hidden flex-wrap gap-x-5 gap-y-2 ps-1 lg:flex">
+-            {promises.map((promise, index) => (
++            {PROMISES.map((promise) => (
+               <li key={promise} className="inline-flex items-center gap-2 text-small font-medium text-fg-secondary">
+-                <Icon icon={PROMISE_ICONS[index] ?? icons.security} size="sm" className="text-link" />
+-                {promise}
++                <Icon icon={PROMISE_ICONS[promise]} size="sm" className="text-link" />
++                {t(`trust.items.${promise}.short`)}
+               </li>
+             ))}
+           </ul>
+diff --git a/apps/web/src/features/marketing/home.tsx b/apps/web/src/features/marketing/home.tsx
+index 32a2094..9ef6420 100644
+--- a/apps/web/src/features/marketing/home.tsx
++++ b/apps/web/src/features/marketing/home.tsx
+@@ -1,12 +1,16 @@
+ import type { ReactNode } from "react";
+ 
++import { Faq } from "./faq";
++import { FinalCta } from "./final-cta";
+ import { MarketingFooter } from "./footer";
+ import { MarketingHeader } from "./header";
+ import { Hero } from "./hero";
+ import { Features, TryIt } from "./features";
+ import { PortfolioBand } from "./portfolio/band";
+ import type { SiteState } from "./pricing";
+-import { Faq, FinalCta, Pricing, Templates, Trust } from "./sections";
++import { Pricing } from "./pricing-summary";
++import { Templates } from "./strip";
++import { Trust } from "./trust";
+ 
+ /**
+  * linkyo.app — the marketing home (de/en/ar): light, calm, the product in motion.
+@@ -32,9 +36,9 @@ export function MarketingHome({ state, structuredData }: { state: SiteState; str
+         <Pricing state={state} />
+         <Faq state={state} />
+         {structuredData}
+-        <FinalCta />
++        <FinalCta wide />
+       </main>
+-      <MarketingFooter />
++      <MarketingFooter wide />
+     </>
+   );
+ }
+diff --git a/apps/web/src/features/marketing/pages/about-page.tsx b/apps/web/src/features/marketing/pages/about-page.tsx
+index 3334475..8d3a662 100644
+--- a/apps/web/src/features/marketing/pages/about-page.tsx
++++ b/apps/web/src/features/marketing/pages/about-page.tsx
+@@ -6,7 +6,7 @@ import { legalLinksVisible } from "@/features/legal/company";
+ import { Link } from "@/i18n/navigation";
+ import { sitePath } from "@/i18n/pathnames";
+ 
+-import { FinalCta } from "../sections";
++import { FinalCta } from "../final-cta";
+ import { siteState } from "../site-state";
+ import { SitePage, SiteSection, standaloneLink } from "./site-page";
+ import { bdi } from "./text";
+diff --git a/apps/web/src/features/marketing/pages/features-page.tsx b/apps/web/src/features/marketing/pages/features-page.tsx
+index cd1e97d..03fc245 100644
+--- a/apps/web/src/features/marketing/pages/features-page.tsx
++++ b/apps/web/src/features/marketing/pages/features-page.tsx
+@@ -12,7 +12,7 @@ import { EXAMPLE_SHOTS } from "../examples";
+ import { AnalyticsCard, Languages, ReadableColors } from "../features";
+ import { SECTION_TITLE } from "../headings";
+ import { PROJECT_SHOTS } from "../portfolio/shots";
+-import { FinalCta } from "../sections";
++import { FinalCta } from "../final-cta";
+ import { siteState } from "../site-state";
+ import { FEATURE_GROUP_IDS, featureGroups, featurePoints, type FeatureGroup } from "./feature-points";
+ import { SITE_NUMBERS } from "./numbers";
+diff --git a/apps/web/src/features/marketing/portfolio/band.tsx b/apps/web/src/features/marketing/portfolio/band.tsx
+index 09be7c1..f5f4b4f 100644
+--- a/apps/web/src/features/marketing/portfolio/band.tsx
++++ b/apps/web/src/features/marketing/portfolio/band.tsx
+@@ -11,6 +11,7 @@ import { EXAMPLE_SHOTS, type ExampleShot } from "../examples";
+ import { SECTION_TITLE } from "../headings";
+ import { Picture } from "../picture";
+ import { source } from "../picture-source";
++import { container } from "../section";
+ import { pageHref, portfolioExamples } from "./model";
+ 
+ const hasShot = (slug: LookId): slug is LookId & ExampleShot => slug in EXAMPLE_SHOTS;
+@@ -27,7 +28,7 @@ export function PortfolioBand() {
+   const t = useTranslations("marketing.portfolio");
+   const tTemplates = useTranslations("marketing.templates");
+   return (
+-    <section id="portfolio-band" aria-labelledby="portfolio-band-title" className="mx-auto w-full max-w-content scroll-mt-24 px-5 py-12 md:px-10 md:py-24">
++    <section id="portfolio-band" aria-labelledby="portfolio-band-title" className={cn(container(true), "scroll-mt-24 py-12 md:py-24")}>
+       <Card tone="muted" size="lg" className="grid items-center gap-10 overflow-hidden md:p-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:p-16">
+         <div className="mk-reveal grid justify-items-start gap-5">
+           <span aria-hidden className="grid size-control-md place-items-center rounded-full bg-tinted text-tinted-fg">
+diff --git a/apps/web/src/features/marketing/pricing-summary.tsx b/apps/web/src/features/marketing/pricing-summary.tsx
+new file mode 100644
+index 0000000..d4b5de4
+--- /dev/null
++++ b/apps/web/src/features/marketing/pricing-summary.tsx
+@@ -0,0 +1,184 @@
++import { Badge, Button, Card, cn, Icon, icons } from "@linkyo/ui";
++import { useLocale, useTranslations } from "next-intl";
++import type { ReactNode } from "react";
++
++import { VAT_MODE } from "@/features/payments/prices";
++import { Link } from "@/i18n/navigation";
++
++import { bdi } from "./pages/text";
++import { billingQuestions, pricingPlans, pricingValues, type Plan, type PlanLine, type SiteState } from "./pricing";
++import { Shell } from "./section";
++import { SectionHeader } from "./section-header";
++
++/** The words a plan card shows above its lines (Pro's line is `ProLive`). */
++const PLAN_TEXT = {
++  free: { name: "pricing.free.name", lead: "pricing.free.lead" },
++  pro: { name: "pricing.pro.name", lead: null },
++  service: { name: "pricing.service.name", lead: "pricing.service.lead" },
++} as const;
++
++/**
++ * Pro's line under its name: what Pro holds when it is sold (AI drafts), in both states. Never the old
++ * coming-soon promise to sell and grow: selling is planned, and listed as planned below it.
++ */
++function ProLive() {
++  const t = useTranslations("marketing.pricing");
++  return <p className="text-body text-pretty text-fg-secondary">{t("proLive.lead")}</p>;
++}
++
++/** One line of a plan: a check where it is part of the plan, a calendar where it is planned. */
++function PlanLineItem({ line, children }: { line: PlanLine; children: ReactNode }) {
++  const planned = line.when === "planned";
++  return (
++    <li data-when={line.when} className="flex items-start gap-3 text-body">
++      <span aria-hidden className={cn("mt-0.5 grid size-6 shrink-0 place-items-center rounded-full", planned ? "bg-canvas-muted text-fg-secondary" : "bg-selected text-selected-fg")}>
++        <Icon icon={planned ? icons.event : icons.confirm} size="sm" />
++      </span>
++      <span className={cn("min-w-0", planned && "text-fg-secondary")}>{children}</span>
++    </li>
++  );
++}
++
++/**
++ * A plan as a card: its name and whether it is there now or comes with the start, its price, what it
++ * holds, and what is planned for it under its own heading. Only a plan that can be had today leads
++ * somewhere: Free to sign-up; Pro to its checkout and the page service to its page once payments are on.
++ */
++function PlanCard({ plan, state }: { plan: Plan; state: SiteState }) {
++  const t = useTranslations("marketing");
++  const locale = useLocale() as "de" | "en" | "ar";
++  const values = pricingValues(locale);
++  const text = (key: string) => t.rich(key, { ...values, bdi });
++  const current = plan.lines.filter((line) => line.when !== "planned");
++  const planned = plan.lines.filter((line) => line.when === "planned");
++  const vat = VAT_MODE === "standard19" ? t("pricing.proLive.vat") : null;
++  const titleId = `plan-${plan.id}`;
++  const free = plan.id === "free";
++  const lead = PLAN_TEXT[plan.id].lead;
++  return (
++    <Card
++      as="article"
++      tone={free ? "elevated" : "muted"}
++      size="lg"
++      aria-labelledby={titleId}
++      data-plan={plan.id}
++      data-when={plan.when}
++      className={cn("mk-reveal grid content-start gap-6 md:p-8", free && "md:col-span-2 lg:col-span-1")}
++    >
++      <header className="grid gap-2">
++        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
++          <h3 id={titleId} className="text-h3">
++            {t(PLAN_TEXT[plan.id].name)}
++          </h3>
++          <Badge tone={plan.when === "now" ? "primary" : "outline"} dot={plan.when === "now"} data-when-badge>
++            {t(`pricing.when.${plan.when}`)}
++          </Badge>
++        </div>
++        {lead === null ? <ProLive /> : <p className="text-body text-pretty text-fg-secondary">{t(lead)}</p>}
++      </header>
++      <p data-price className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
++        {free ? (
++          <>
++            <span className="text-display-sm tabular-nums">{t("pricing.free.price")}</span>
++            <span className="text-body font-medium text-fg-secondary">{t("pricing.free.per")}</span>
++          </>
++        ) : plan.id === "pro" ? (
++          <>
++            <bdi className="text-display-sm tabular-nums">{values.price}</bdi>
++            <span className="text-body font-medium text-fg-secondary">{t("pricing.proLive.per")}</span>
++            {vat ? <span className="text-small text-fg-secondary">{vat}</span> : null}
++          </>
++        ) : (
++          <>
++            <span className="text-display-sm tabular-nums">{text("pricing.service.from")}</span>
++            <span className="text-body font-medium text-fg-secondary">{t("pricing.service.once")}</span>
++            {vat ? <span className="text-small text-fg-secondary">{vat}</span> : null}
++          </>
++        )}
++      </p>
++      <ul className="grid gap-3 border-t border-line pt-6">
++        {current.map((line) => (
++          <PlanLineItem key={line.key} line={line}>
++            {text(line.key)}
++          </PlanLineItem>
++        ))}
++      </ul>
++      {planned.length > 0 ? (
++        <div className="grid gap-3">
++          <p className="text-caption font-semibold text-fg-secondary">{t("pricing.when.planned")}</p>
++          <ul className="grid gap-3">
++            {planned.map((line) => (
++              <PlanLineItem key={line.key} line={line}>
++                {text(line.key)}
++              </PlanLineItem>
++            ))}
++          </ul>
++        </div>
++      ) : null}
++      {free ? (
++        <Button asChild variant="primary" size="cta" className="group text-center whitespace-normal">
++          <Link href="/signup">
++            {t("pricing.free.cta")}
++            <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
++          </Link>
++        </Button>
++      ) : null}
++      {plan.id === "pro" && state.payments ? (
++        <div className="grid gap-3">
++          <p className="text-small text-fg-secondary">{t("pricing.proLive.terms")}</p>
++          <Button asChild variant="primary" size="cta" className="group text-center whitespace-normal">
++            <Link href="/checkout/pro">
++              {t("pricing.proLive.cta")}
++              <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
++            </Link>
++          </Button>
++        </div>
++      ) : null}
++      {plan.id === "service" && state.payments ? (
++        <Button asChild variant="tinted" size="lg" className="group justify-self-start">
++          <Link href="/service">
++            {t("pricing.service.cta")}
++            <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
++          </Link>
++        </Button>
++      ) : null}
++    </Card>
++  );
++}
++
++/**
++ * Free, Pro and the page service in one comparison that keeps "now" apart from "with the start"
++ * (W-06): each card says which it is, its price (ADR 0066), what it holds and what is planned for it.
++ * Free is the offer today. While payments are off, Pro and the page service carry their prices as
++ * "comes with the start" and lead nowhere: there is nothing to buy yet. Under the cards, the questions
++ * about paying and cancelling, answered with what the code does.
++ */
++export function Pricing({ state }: { state: SiteState }) {
++  const t = useTranslations("marketing");
++  const locale = useLocale() as "de" | "en" | "ar";
++  const plans = pricingPlans(state);
++  const questions = billingQuestions(state, locale);
++  return (
++    <Shell wide id="pricing" labelledBy="pricing-title" className="grid grid-cols-1 gap-10 py-12 md:gap-12 md:py-24">
++      <SectionHeader id="pricing-title" title={t("pricing.title")} lead={state.payments ? t("pricing.leadPaid") : t("pricing.lead")} center />
++      <div role="group" aria-label={t("pricing.compare")} className="mx-auto grid w-full max-w-content gap-4 md:grid-cols-2 lg:grid-cols-3">
++        {plans.map((plan) => (
++          <PlanCard key={plan.id} plan={plan} state={state} />
++        ))}
++      </div>
++      <section aria-labelledby="billing-title" className="mk-reveal mx-auto grid w-full max-w-content gap-6 border-t border-line pt-8 md:pt-10">
++        <h3 id="billing-title" className="text-h3">
++          {t("pricing.billing.title")}
++        </h3>
++        <dl className="grid gap-x-10 gap-y-6 md:grid-cols-2">
++          {questions.map(({ q, a }) => (
++            <div key={q.key} className="grid content-start gap-1">
++              <dt className="text-body font-semibold text-balance">{t.rich(q.key, { ...q.values, bdi })}</dt>
++              <dd className="text-body text-pretty text-fg-secondary">{t.rich(a.key, { ...a.values, bdi })}</dd>
++            </div>
++          ))}
++        </dl>
++      </section>
++    </Shell>
++  );
++}
+diff --git a/apps/web/src/features/marketing/pricing.ts b/apps/web/src/features/marketing/pricing.ts
+index 1ec3cdd..d7863aa 100644
+--- a/apps/web/src/features/marketing/pricing.ts
++++ b/apps/web/src/features/marketing/pricing.ts
+@@ -168,8 +168,3 @@ export function faqQuestions(state: SiteState, count: number): QuestionRef[] {
+     a: { key: index === 0 ? first : `faq.items.${String(index)}.a`, values: {} },
+   }));
+ }
+-
+-/** The third trust card ("free for good"): it names the statistics only where pages are counted. */
+-export function freeTrustBody(state: SiteState): MessageRef {
+-  return { key: state.statistics ? "trust.items.2.body" : "real.trustFree", values: {} };
+-}
+diff --git a/apps/web/src/features/marketing/promise-icons.ts b/apps/web/src/features/marketing/promise-icons.ts
+new file mode 100644
+index 0000000..45fd4d2
+--- /dev/null
++++ b/apps/web/src/features/marketing/promise-icons.ts
+@@ -0,0 +1,7 @@
++import { hostingIcon, icons } from "@linkyo/ui";
++import type { LucideIcon } from "lucide-react";
++
++import type { PromiseKey } from "./promises";
++
++/** One glyph per promise, the same in the hero and on the cards. The gift means "invite someone" and stands for nothing here. */
++export const PROMISE_ICONS: Record<PromiseKey, LucideIcon> = { free: icons.plan, privacy: icons.security, data: hostingIcon };
+diff --git a/apps/web/src/features/marketing/promises.test.ts b/apps/web/src/features/marketing/promises.test.ts
+new file mode 100644
+index 0000000..c029d53
+--- /dev/null
++++ b/apps/web/src/features/marketing/promises.test.ts
+@@ -0,0 +1,19 @@
++import { describe, expect, it } from "vitest";
++
++import ar from "@/messages/ar.json";
++import de from "@/messages/de.json";
++import en from "@/messages/en.json";
++
++import type { SiteState } from "./pricing";
++import { PROMISES, promiseBody } from "./promises";
++
++const state = (change: Partial<SiteState> = {}): SiteState => ({ payments: false, statistics: true, publishing: false, tourDates: false, bookings: false, ...change });
++
++describe("the three promises", () => {
++  it("shows the three promises in one order, and names the statistics as free only where pages are counted", () => {
++    for (const messages of [de, en, ar]) expect(Object.keys(messages.marketing.trust.items)).toEqual([...PROMISES]);
++    expect(promiseBody("free", state()).key).toBe("trust.items.free.body");
++    expect(promiseBody("free", state({ statistics: false })).key).toBe("real.trustFree");
++    expect(promiseBody("data", state({ statistics: false })).key).toBe("trust.items.data.body");
++  });
++});
+diff --git a/apps/web/src/features/marketing/promises.ts b/apps/web/src/features/marketing/promises.ts
+new file mode 100644
+index 0000000..4af7122
+--- /dev/null
++++ b/apps/web/src/features/marketing/promises.ts
+@@ -0,0 +1,13 @@
++import type { MessageRef, SiteState } from "./pricing";
++
++/**
++ * The three promises, in the one order every place shows them: the hero's pills and the cards. Words:
++ * `marketing.trust.items.<key>` (`title`, `short` for the hero, `body`). Glyphs: ./promise-icons.ts.
++ */
++export const PROMISES = ["free", "privacy", "data"] as const;
++export type PromiseKey = (typeof PROMISES)[number];
++
++/** A promise's card text: "free for good" names the statistics only where pages are counted. */
++export function promiseBody(promise: PromiseKey, state: SiteState): MessageRef {
++  return { key: promise === "free" && !state.statistics ? "real.trustFree" : `trust.items.${promise}.body`, values: {} };
++}
+diff --git a/apps/web/src/features/marketing/section-header.tsx b/apps/web/src/features/marketing/section-header.tsx
+index e9a6eb8..6c9f61c 100644
+--- a/apps/web/src/features/marketing/section-header.tsx
++++ b/apps/web/src/features/marketing/section-header.tsx
+@@ -11,6 +11,7 @@ import { SECTION_TITLE } from "./headings";
+ export function SectionHeader({
+   id,
+   title,
++  accent,
+   lead,
+   above,
+   center = false,
+@@ -18,6 +19,8 @@ export function SectionHeader({
+ }: {
+   id: string;
+   title: ReactNode;
++  /** The second line of a title in two halves, in Linkyo Teal, as the hero's promise has it. */
++  accent?: ReactNode;
+   lead?: ReactNode;
+   above?: ReactNode;
+   /** Centred from tablets on; phones always read from the start edge. */
+@@ -29,7 +32,14 @@ export function SectionHeader({
+     <header className={cn("grid max-w-prose gap-4", !still && "mk-reveal", center && "md:mx-auto md:justify-items-center md:text-center")}>
+       {above}
+       <h2 id={id} className={SECTION_TITLE}>
+-        {title}
++        {accent === undefined ? (
++          title
++        ) : (
++          <>
++            <span className="block">{title}</span>
++            <span className="block text-link">{accent}</span>
++          </>
++        )}
+       </h2>
+       {lead ? <p className="text-body-lg text-pretty text-fg-secondary">{lead}</p> : null}
+     </header>
+diff --git a/apps/web/src/features/marketing/section.tsx b/apps/web/src/features/marketing/section.tsx
+new file mode 100644
+index 0000000..040e956
+--- /dev/null
++++ b/apps/web/src/features/marketing/section.tsx
+@@ -0,0 +1,19 @@
++import { cn } from "@linkyo/ui";
++import type { ReactNode } from "react";
++
++/**
++ * The website's one container: `max-w-content` (1120 px) with the page's side padding. `wide` is the home page, whose
++ * header and hero span `content-wide` (1600 px) from 1280 px (ADR 0084 §5): every section and the footer then share
++ * their start line. It always fills its place (`w-full`): in a grid, `mx-auto` alone shrinks a section to its words
++ * and centres it a few pixels off the line.
++ */
++export const container = (wide = false) => cn("mx-auto w-full max-w-content px-5 md:px-10", wide && "xl:max-w-content-wide");
++
++/** A section of the website: its anchor, its name for screen readers and the container. */
++export function Shell({ id, labelledBy, wide = false, className, children }: { id?: string; labelledBy: string; wide?: boolean; className?: string; children: ReactNode }) {
++  return (
++    <section id={id} aria-labelledby={labelledBy} className={cn(container(wide), "scroll-mt-24", className)}>
++      {children}
++    </section>
++  );
++}
+diff --git a/apps/web/src/features/marketing/sections.tsx b/apps/web/src/features/marketing/sections.tsx
+deleted file mode 100644
+index 802d338..0000000
+--- a/apps/web/src/features/marketing/sections.tsx
++++ /dev/null
+@@ -1,357 +0,0 @@
+-import { Badge, Button, Card, cn, hostingIcon, Icon, icons, LogoGlyph } from "@linkyo/ui";
+-import { useLocale, useTranslations } from "next-intl";
+-import type { ReactNode } from "react";
+-
+-import { EXAMPLES } from "@/features/examples/catalog";
+-import { LOOKS, PEOPLE_LOOKS } from "@/features/examples/looks";
+-import { VAT_MODE } from "@/features/payments/prices";
+-import { Link } from "@/i18n/navigation";
+-import { sitePath } from "@/i18n/pathnames";
+-
+-import { phoneSizes } from "./assets";
+-import { ClaimForm } from "./claim-form";
+-import { DriftScroller } from "./drift-scroller";
+-import { EXAMPLE_SHOTS, STRIP, type ExampleShot } from "./examples";
+-import { SECTION_TITLE } from "./headings";
+-import { order } from "./hero";
+-import { bdi } from "./pages/text";
+-import { Picture } from "./picture";
+-import { source } from "./picture-source";
+-import { billingQuestions, faqQuestions, freeTrustBody, pricingPlans, pricingValues, type Plan, type PlanLine, type SiteState } from "./pricing";
+-import { SectionHeader } from "./section-header";
+-
+-function Shell({ id, labelledBy, className, children }: { id?: string; labelledBy: string; className?: string; children: ReactNode }) {
+-  return (
+-    <section id={id} aria-labelledby={labelledBy} className={cn("mx-auto max-w-content scroll-mt-24 px-5 md:px-10", className)}>
+-      {children}
+-    </section>
+-  );
+-}
+-
+-const TRUST_ICONS = [hostingIcon, icons.security, icons.invite] as const;
+-
+-/** Three plain promises on soft cards, each with its icon in Linkyo Teal. */
+-export function Trust({ state }: { state: SiteState }) {
+-  const t = useTranslations("marketing.trust");
+-  const marketing = useTranslations("marketing");
+-  // Where pages are not counted, the "free for good" promise names no analytics.
+-  const third = freeTrustBody(state);
+-  const items = (t.raw("items") as { title: string; body: string }[]).map((item, index) => (index === 2 ? { ...item, body: marketing(third.key) } : item));
+-  return (
+-    <Shell labelledBy="trust-title" className="w-full pb-12 md:pb-24">
+-      <h2 id="trust-title" className="sr-only">
+-        {t("title")}
+-      </h2>
+-      {/* Phones: one grouped list (icon beside the words, hairlines between); wide screens: three cards. */}
+-      <ul className="grid grid-cols-1 overflow-clip rounded-xl bg-canvas-muted max-md:divide-y max-md:divide-line md:grid-cols-3 md:gap-4 md:overflow-visible md:rounded-none md:bg-transparent">
+-        {items.map((item, index) => (
+-          <li
+-            key={item.title}
+-            className="mk-reveal grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-1 p-5 md:grid-cols-1 md:content-start md:gap-4 md:rounded-xl md:bg-canvas-muted md:p-8"
+-            style={order(index)}
+-          >
+-            <span aria-hidden className="row-span-2 grid size-control-md place-items-center rounded-full bg-tinted text-tinted-fg md:row-span-1">
+-              <Icon icon={TRUST_ICONS[index] ?? icons.confirm} size="md" />
+-            </span>
+-            <h3 className="text-body-lg font-semibold text-balance md:text-h3">{item.title}</h3>
+-            <p className="text-small text-pretty text-fg-secondary md:text-body">{item.body}</p>
+-          </li>
+-        ))}
+-      </ul>
+-    </Shell>
+-  );
+-}
+-
+-const nameOf = (slug: ExampleShot) => EXAMPLES[slug]?.profile.displayName ?? slug;
+-const pageHref = (slug: ExampleShot) => `/${LOOKS[slug].locale}/p/${slug}`;
+-
+-/**
+- * Example pages in one row. On wide screens the row slides along as the page scrolls (it has no
+- * motion of its own, so there is nothing to pause); on phones it is a row to swipe, card by card.
+- * It grows to full size as it scrolls in; reduced motion keeps it still. With keyboard focus inside
+- * (`:focus-visible`, never a mouse press, which would move the card from under the pointer), the row stops sliding
+- * and scrolls instead (unmasked), so the focused card is always in view; once focus leaves, it scrolls back to its start.
+- */
+-export function Templates() {
+-  const t = useTranslations("marketing.templates");
+-  const tExamples = useTranslations("examples");
+-  return (
+-    <section id="templates" aria-labelledby="templates-title" className="scroll-mt-24 overflow-clip py-12 md:py-24">
+-      <div className="mx-auto max-w-content px-5 md:px-10">
+-        <SectionHeader id="templates-title" title={t("title")} lead={t("lead")} center />
+-      </div>
+-      <DriftScroller className="mk-zoom mk-no-scrollbar mt-10 snap-x snap-mandatory scroll-px-5 overflow-x-auto md:mt-12 md:snap-none md:overflow-x-hidden md:mask-x-from-90% md:mask-x-to-100% md:has-[:focus-visible]:overflow-x-auto md:has-[:focus-visible]:mask-none">
+-        <ul aria-label={t("label")} className="mk-drift flex w-max gap-4 px-5 py-4 md:px-10">
+-          {STRIP.map((slug) => (
+-            <li key={slug} className="w-[min(62vw,var(--container-menu))] shrink-0 snap-start">
+-              <a
+-                href={pageHref(slug)}
+-                aria-label={t("open", { name: nameOf(slug) })}
+-                className="group block overflow-hidden rounded-xl border border-line bg-surface transition-[translate,scale] duration-standard ease-standard hover:-translate-y-1 focus-visible:focus-ring active:scale-pressed active:duration-micro motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-none"
+-              >
+-                {/* The card's own colour shows until its picture is there (no blurred preview in the page). */}
+-                <span className="relative block aspect-short">
+-                  <Picture
+-                    src={source(EXAMPLE_SHOTS[slug])}
+-                    alt=""
+-                    fill
+-                    sizes={phoneSizes.rail}
+-                    className="object-cover object-top transition-transform duration-slow ease-standard group-hover:scale-lift motion-reduce:transition-none"
+-                  />
+-                </span>
+-              </a>
+-            </li>
+-          ))}
+-        </ul>
+-      </DriftScroller>
+-      <div className="mt-10 grid px-5 sm:flex sm:justify-center">
+-        <Button asChild variant="primary" size="cta" className="group">
+-          <Link href="/templates">
+-            {tExamples("seeAll", { count: Object.keys(LOOKS).length + Object.keys(PEOPLE_LOOKS).length })}
+-            <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
+-          </Link>
+-        </Button>
+-      </div>
+-    </section>
+-  );
+-}
+-
+-/** The words a plan card shows above its lines (Pro's line is `ProLive`). */
+-const PLAN_TEXT = {
+-  free: { name: "pricing.free.name", lead: "pricing.free.lead" },
+-  pro: { name: "pricing.pro.name", lead: null },
+-  service: { name: "pricing.service.name", lead: "pricing.service.lead" },
+-} as const;
+-
+-/**
+- * Pro's line under its name: what Pro holds when it is sold (AI drafts), in both states. Never the old
+- * coming-soon promise to sell and grow: selling is planned, and listed as planned below it.
+- */
+-function ProLive() {
+-  const t = useTranslations("marketing.pricing");
+-  return <p className="text-body text-pretty text-fg-secondary">{t("proLive.lead")}</p>;
+-}
+-
+-/** One line of a plan: a check where it is part of the plan, a calendar where it is planned. */
+-function PlanLineItem({ line, children }: { line: PlanLine; children: ReactNode }) {
+-  const planned = line.when === "planned";
+-  return (
+-    <li data-when={line.when} className="flex items-start gap-3 text-body">
+-      <span aria-hidden className={cn("mt-0.5 grid size-6 shrink-0 place-items-center rounded-full", planned ? "bg-canvas-muted text-fg-secondary" : "bg-selected text-selected-fg")}>
+-        <Icon icon={planned ? icons.event : icons.confirm} size="sm" />
+-      </span>
+-      <span className={cn("min-w-0", planned && "text-fg-secondary")}>{children}</span>
+-    </li>
+-  );
+-}
+-
+-/**
+- * A plan as a card: its name and whether it is there now or comes with the start, its price, what it
+- * holds, and what is planned for it under its own heading. Only a plan that can be had today leads
+- * somewhere: Free to sign-up; Pro to its checkout and the page service to its page once payments are on.
+- */
+-function PlanCard({ plan, state }: { plan: Plan; state: SiteState }) {
+-  const t = useTranslations("marketing");
+-  const locale = useLocale() as "de" | "en" | "ar";
+-  const values = pricingValues(locale);
+-  const text = (key: string) => t.rich(key, { ...values, bdi });
+-  const current = plan.lines.filter((line) => line.when !== "planned");
+-  const planned = plan.lines.filter((line) => line.when === "planned");
+-  const vat = VAT_MODE === "standard19" ? t("pricing.proLive.vat") : null;
+-  const titleId = `plan-${plan.id}`;
+-  const free = plan.id === "free";
+-  const lead = PLAN_TEXT[plan.id].lead;
+-  return (
+-    <Card
+-      as="article"
+-      tone={free ? "elevated" : "muted"}
+-      size="lg"
+-      aria-labelledby={titleId}
+-      data-plan={plan.id}
+-      data-when={plan.when}
+-      className={cn("mk-reveal grid content-start gap-6 md:p-8", free && "md:col-span-2 lg:col-span-1")}
+-    >
+-      <header className="grid gap-2">
+-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+-          <h3 id={titleId} className="text-h3">
+-            {t(PLAN_TEXT[plan.id].name)}
+-          </h3>
+-          <Badge tone={plan.when === "now" ? "primary" : "outline"} dot={plan.when === "now"} data-when-badge>
+-            {t(`pricing.when.${plan.when}`)}
+-          </Badge>
+-        </div>
+-        {lead === null ? <ProLive /> : <p className="text-body text-pretty text-fg-secondary">{t(lead)}</p>}
+-      </header>
+-      <p data-price className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+-        {free ? (
+-          <>
+-            <span className="text-display-sm tabular-nums">{t("pricing.free.price")}</span>
+-            <span className="text-body font-medium text-fg-secondary">{t("pricing.free.per")}</span>
+-          </>
+-        ) : plan.id === "pro" ? (
+-          <>
+-            <bdi className="text-display-sm tabular-nums">{values.price}</bdi>
+-            <span className="text-body font-medium text-fg-secondary">{t("pricing.proLive.per")}</span>
+-            {vat ? <span className="text-small text-fg-secondary">{vat}</span> : null}
+-          </>
+-        ) : (
+-          <>
+-            <span className="text-display-sm tabular-nums">{text("pricing.service.from")}</span>
+-            <span className="text-body font-medium text-fg-secondary">{t("pricing.service.once")}</span>
+-            {vat ? <span className="text-small text-fg-secondary">{vat}</span> : null}
+-          </>
+-        )}
+-      </p>
+-      <ul className="grid gap-3 border-t border-line pt-6">
+-        {current.map((line) => (
+-          <PlanLineItem key={line.key} line={line}>
+-            {text(line.key)}
+-          </PlanLineItem>
+-        ))}
+-      </ul>
+-      {planned.length > 0 ? (
+-        <div className="grid gap-3">
+-          <p className="text-caption font-semibold text-fg-secondary">{t("pricing.when.planned")}</p>
+-          <ul className="grid gap-3">
+-            {planned.map((line) => (
+-              <PlanLineItem key={line.key} line={line}>
+-                {text(line.key)}
+-              </PlanLineItem>
+-            ))}
+-          </ul>
+-        </div>
+-      ) : null}
+-      {free ? (
+-        <Button asChild variant="primary" size="cta" className="group text-center whitespace-normal">
+-          <Link href="/signup">
+-            {t("pricing.free.cta")}
+-            <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
+-          </Link>
+-        </Button>
+-      ) : null}
+-      {plan.id === "pro" && state.payments ? (
+-        <div className="grid gap-3">
+-          <p className="text-small text-fg-secondary">{t("pricing.proLive.terms")}</p>
+-          <Button asChild variant="primary" size="cta" className="group text-center whitespace-normal">
+-            <Link href="/checkout/pro">
+-              {t("pricing.proLive.cta")}
+-              <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
+-            </Link>
+-          </Button>
+-        </div>
+-      ) : null}
+-      {plan.id === "service" && state.payments ? (
+-        <Button asChild variant="tinted" size="lg" className="group justify-self-start">
+-          <Link href="/service">
+-            {t("pricing.service.cta")}
+-            <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
+-          </Link>
+-        </Button>
+-      ) : null}
+-    </Card>
+-  );
+-}
+-
+-/**
+- * Free, Pro and the page service in one comparison that keeps "now" apart from "with the start"
+- * (W-06): each card says which it is, its price (ADR 0066), what it holds and what is planned for it.
+- * Free is the offer today. While payments are off, Pro and the page service carry their prices as
+- * "comes with the start" and lead nowhere: there is nothing to buy yet. Under the cards, the questions
+- * about paying and cancelling, answered with what the code does.
+- */
+-export function Pricing({ state }: { state: SiteState }) {
+-  const t = useTranslations("marketing");
+-  const locale = useLocale() as "de" | "en" | "ar";
+-  const plans = pricingPlans(state);
+-  const questions = billingQuestions(state, locale);
+-  return (
+-    <Shell id="pricing" labelledBy="pricing-title" className="grid w-full grid-cols-1 gap-10 py-12 md:gap-12 md:py-24">
+-      <SectionHeader id="pricing-title" title={t("pricing.title")} lead={state.payments ? t("pricing.leadPaid") : t("pricing.lead")} center />
+-      <div role="group" aria-label={t("pricing.compare")} className="mx-auto grid w-full max-w-content gap-4 md:grid-cols-2 lg:grid-cols-3">
+-        {plans.map((plan) => (
+-          <PlanCard key={plan.id} plan={plan} state={state} />
+-        ))}
+-      </div>
+-      <section aria-labelledby="billing-title" className="mk-reveal mx-auto grid w-full max-w-content gap-6 border-t border-line pt-8 md:pt-10">
+-        <h3 id="billing-title" className="text-h3">
+-          {t("pricing.billing.title")}
+-        </h3>
+-        <dl className="grid gap-x-10 gap-y-6 md:grid-cols-2">
+-          {questions.map(({ q, a }) => (
+-            <div key={q.key} className="grid content-start gap-1">
+-              <dt className="text-body font-semibold text-balance">{t.rich(q.key, { ...q.values, bdi })}</dt>
+-              <dd className="text-body text-pretty text-fg-secondary">{t.rich(a.key, { ...a.values, bdi })}</dd>
+-            </div>
+-          ))}
+-        </dl>
+-      </section>
+-    </Shell>
+-  );
+-}
+-
+-/**
+- * Questions as a calm list: hairlines between them, a round button that turns into a cross, and the
+- * answer that opens smoothly in place (where the browser can animate it; it simply opens elsewhere).
+- * The first answer follows the build (`faqQuestions`): it names the cookie-free statistics only where
+- * pages are counted, and what Pro holds once it can be bought. Under the title, the way to the help pages.
+- */
+-export function Faq({ state }: { state: SiteState }) {
+-  const t = useTranslations("marketing");
+-  const locale = useLocale();
+-  const items = faqQuestions(state, (t.raw("faq.items") as unknown[]).length);
+-  return (
+-    <Shell id="faq" labelledBy="faq-title" className="grid grid-cols-1 gap-8 py-12 md:py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
+-      <header className="mk-reveal grid content-start justify-items-start gap-3 lg:sticky lg:top-24 lg:self-start">
+-        <h2 id="faq-title" className={SECTION_TITLE}>
+-          {t("faq.title")}
+-        </h2>
+-        <p className="text-body-lg text-pretty text-fg-secondary">{t("faq.lead")}</p>
+-        <Link
+-          href={sitePath(locale, "/hilfe")}
+-          className="-mx-2 inline-flex min-h-touch-target items-center gap-2 rounded-md px-2 text-body font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring active:bg-pressed"
+-        >
+-          <Icon icon={icons.help} size="md" />
+-          {t("faq.more")}
+-          <Icon icon={icons.next} size="sm" />
+-        </Link>
+-      </header>
+-      <div className="divide-y divide-line border-y border-line">
+-        {items.map(({ q, a }) => (
+-          <details key={q.key} className="group mk-faq">
+-            <summary className="-mx-3 flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 rounded-md px-3 py-4 text-body-lg font-semibold text-balance outline-none transition-colors duration-micro focus-visible:focus-ring active:bg-pressed [&::-webkit-details-marker]:hidden">
+-              {t.rich(q.key, { bdi })}
+-              <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-canvas-muted text-fg-secondary transition-[rotate,background-color,color] duration-standard ease-standard group-open:rotate-45 group-open:bg-primary group-open:text-primary-fg motion-reduce:transition-none">
+-                <Icon icon={icons.add} size="sm" />
+-              </span>
+-            </summary>
+-            <p className="pe-12 pb-5 text-body text-pretty text-fg-secondary">{t.rich(a.key, { bdi })}</p>
+-          </details>
+-        ))}
+-      </div>
+-    </Shell>
+-  );
+-}
+-
+-/**
+- * The last word, in the brand color: a Linkyo Teal card with the Linkyo y as a large, quiet mark
+- * in its corner, the promise, and the address field.
+- */
+-export function FinalCta() {
+-  const t = useTranslations("marketing");
+-  return (
+-    <section id="start" aria-labelledby="final-title" className="mx-auto w-full max-w-content scroll-mt-24 px-5 md:px-10">
+-      <div className="mk-reveal relative isolate grid justify-items-center gap-6 overflow-hidden rounded-xl bg-primary px-5 py-16 text-center text-primary-fg md:px-10 md:py-24">
+-        {/* The Linkyo y, large and tone on tone, leaning out of the top corner. Painted first and the words
+-            positioned after it, so it stays behind them. */}
+-        <LogoGlyph className="pointer-events-none absolute -end-12 -top-12 h-auto w-2/5 rotate-12 text-primary-hover md:-end-16 md:-top-20 md:w-1/4 rtl:-rotate-12" />
+-        <h2 id="final-title" className="relative text-h1 tracking-tight text-balance md:text-display">
+-          {t("final.title")}
+-        </h2>
+-        <p className="relative max-w-prose text-body-lg text-pretty">{t("final.lead")}</p>
+-        <ClaimForm id="final-claim" tone="brand" className="relative w-full max-w-prose text-start" />
+-      </div>
+-    </section>
+-  );
+-}
+-
+-export { order };
+diff --git a/apps/web/src/features/marketing/strip.tsx b/apps/web/src/features/marketing/strip.tsx
+new file mode 100644
+index 0000000..a1b61e4
+--- /dev/null
++++ b/apps/web/src/features/marketing/strip.tsx
+@@ -0,0 +1,68 @@
++import { Button, Icon, icons } from "@linkyo/ui";
++import { useTranslations } from "next-intl";
++
++import { EXAMPLES } from "@/features/examples/catalog";
++import { LOOKS, PEOPLE_LOOKS } from "@/features/examples/looks";
++import { Link } from "@/i18n/navigation";
++
++import { phoneSizes } from "./assets";
++import { DriftScroller } from "./drift-scroller";
++import { EXAMPLE_SHOTS, STRIP, type ExampleShot } from "./examples";
++import { Picture } from "./picture";
++import { source } from "./picture-source";
++import { container } from "./section";
++import { SectionHeader } from "./section-header";
++
++const nameOf = (slug: ExampleShot) => EXAMPLES[slug]?.profile.displayName ?? slug;
++const pageHref = (slug: ExampleShot) => `/${LOOKS[slug].locale}/p/${slug}`;
++
++/**
++ * Example pages in one row. On wide screens the row slides along as the page scrolls (it has no
++ * motion of its own, so there is nothing to pause); on phones it is a row to swipe, card by card.
++ * It grows to full size as it scrolls in; reduced motion keeps it still. With keyboard focus inside
++ * (`:focus-visible`, never a mouse press, which would move the card from under the pointer), the row stops sliding
++ * and scrolls instead (unmasked), so the focused card is always in view; once focus leaves, it scrolls back to its start.
++ */
++export function Templates() {
++  const t = useTranslations("marketing.templates");
++  const tExamples = useTranslations("examples");
++  return (
++    <section id="templates" aria-labelledby="templates-title" className="scroll-mt-24 overflow-clip py-12 md:py-24">
++      <div className={container(true)}>
++        <SectionHeader id="templates-title" title={t("title")} lead={t("lead")} center />
++      </div>
++      <DriftScroller className="mk-zoom mk-no-scrollbar mt-10 snap-x snap-mandatory scroll-px-5 overflow-x-auto md:mt-12 md:snap-none md:overflow-x-hidden md:mask-x-from-90% md:mask-x-to-100% md:has-[:focus-visible]:overflow-x-auto md:has-[:focus-visible]:mask-none">
++        <ul aria-label={t("label")} className="mk-drift flex w-max gap-4 px-5 py-4 md:px-10">
++          {STRIP.map((slug) => (
++            <li key={slug} className="w-[min(62vw,var(--container-menu))] shrink-0 snap-start">
++              <a
++                href={pageHref(slug)}
++                aria-label={t("open", { name: nameOf(slug) })}
++                className="group block overflow-hidden rounded-xl border border-line bg-surface transition-[translate,scale] duration-standard ease-standard hover:-translate-y-1 focus-visible:focus-ring active:scale-pressed active:duration-micro motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-none"
++              >
++                {/* The card's own colour shows until its picture is there (no blurred preview in the page). */}
++                <span className="relative block aspect-short">
++                  <Picture
++                    src={source(EXAMPLE_SHOTS[slug])}
++                    alt=""
++                    fill
++                    sizes={phoneSizes.rail}
++                    className="object-cover object-top transition-transform duration-slow ease-standard group-hover:scale-lift motion-reduce:transition-none"
++                  />
++                </span>
++              </a>
++            </li>
++          ))}
++        </ul>
++      </DriftScroller>
++      <div className="mt-10 grid px-5 sm:flex sm:justify-center">
++        <Button asChild variant="primary" size="cta" className="group">
++          <Link href="/templates">
++            {tExamples("seeAll", { count: Object.keys(LOOKS).length + Object.keys(PEOPLE_LOOKS).length })}
++            <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
++          </Link>
++        </Button>
++      </div>
++    </section>
++  );
++}
+diff --git a/apps/web/src/features/marketing/trust.tsx b/apps/web/src/features/marketing/trust.tsx
+new file mode 100644
+index 0000000..98a3ea5
+--- /dev/null
++++ b/apps/web/src/features/marketing/trust.tsx
+@@ -0,0 +1,37 @@
++import { Icon } from "@linkyo/ui";
++import { useTranslations } from "next-intl";
++
++import { order } from "./hero";
++import { bdi } from "./pages/text";
++import type { SiteState } from "./pricing";
++import { PROMISE_ICONS } from "./promise-icons";
++import { PROMISES, promiseBody } from "./promises";
++import { Shell } from "./section";
++
++/** The three promises on soft cards, each with its glyph in Linkyo Teal. */
++export function Trust({ state }: { state: SiteState }) {
++  const t = useTranslations("marketing");
++  return (
++    <Shell wide labelledBy="trust-title" className="pb-12 md:pb-24">
++      <h2 id="trust-title" className="sr-only">
++        {t("trust.title")}
++      </h2>
++      {/* Phones: one grouped list (icon beside the words, hairlines between); wide screens: three cards. */}
++      <ul className="grid grid-cols-1 overflow-clip rounded-xl bg-canvas-muted max-md:divide-y max-md:divide-line md:grid-cols-3 md:gap-4 md:overflow-visible md:rounded-none md:bg-transparent">
++        {PROMISES.map((promise, index) => (
++          <li
++            key={promise}
++            className="mk-reveal grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-1 p-5 md:grid-cols-1 md:content-start md:gap-4 md:rounded-xl md:bg-canvas-muted md:p-8"
++            style={order(index)}
++          >
++            <span aria-hidden className="row-span-2 grid size-control-md place-items-center rounded-full bg-tinted text-tinted-fg md:row-span-1">
++              <Icon icon={PROMISE_ICONS[promise]} size="md" />
++            </span>
++            <h3 className="text-body-lg font-semibold text-balance md:text-h3">{t(`trust.items.${promise}.title`)}</h3>
++            <p className="text-small text-pretty text-fg-secondary md:text-body">{t.rich(promiseBody(promise, state).key, { bdi })}</p>
++          </li>
++        ))}
++      </ul>
++    </Shell>
++  );
++}
+diff --git a/apps/web/src/i18n/client-messages.ts b/apps/web/src/i18n/client-messages.ts
+index 513376c..f46b18c 100644
+--- a/apps/web/src/i18n/client-messages.ts
++++ b/apps/web/src/i18n/client-messages.ts
+@@ -103,7 +103,7 @@ const SITE = [
+   // where it shows, TRY_AI).
+   "marketing.nav",
+   "marketing.claim",
+-  "marketing.hero",
++  "marketing.hero.deck",
+   "marketing.try",
+   "marketing.paste",
+   "marketing.features.look",
+diff --git a/apps/web/src/messages/pricing.test.ts b/apps/web/src/messages/pricing.test.ts
+index 4e5c491..e211303 100644
+--- a/apps/web/src/messages/pricing.test.ts
++++ b/apps/web/src/messages/pricing.test.ts
+@@ -1,7 +1,8 @@
+ import { createTranslator } from "next-intl";
+ import { describe, expect, it } from "vitest";
+ 
+-import { billingQuestions, faqQuestions, freeTrustBody, pricingPlans, pricingValues, type MessageRef, type SiteState } from "@/features/marketing/pricing";
++import { billingQuestions, faqQuestions, pricingPlans, pricingValues, type MessageRef, type SiteState } from "@/features/marketing/pricing";
++import { promiseBody } from "@/features/marketing/promises";
+ import { REVISIONS, VAT_MODE } from "@/features/payments/prices";
+ 
+ import ar from "./ar.json";
+@@ -57,7 +58,7 @@ function sentences(locale: Locale, state: SiteState): string[] {
+   const text = plain(locale);
+   const lines = pricingPlans(state).flatMap((plan) => plan.lines.map((line) => text({ key: line.key, values: pricingValues(locale) })));
+   const questions = [...faqQuestions(state, FILES[locale].marketing.faq.items.length), ...billingQuestions(state, locale)].flatMap(({ q, a }) => [text(q), text(a)]);
+-  return [...lines, ...questions, text(freeTrustBody(state))];
++  return [...lines, ...questions, text(promiseBody("free", state))];
+ }
+ 
+ describe("the pricing comparison", () => {

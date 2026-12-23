@@ -1,0 +1,344 @@
+diff --git a/apps/web/src/features/help/articles.ts b/apps/web/src/features/help/articles.ts
+index bf07ea6..26261d9 100644
+--- a/apps/web/src/features/help/articles.ts
++++ b/apps/web/src/features/help/articles.ts
+@@ -11,6 +11,8 @@ import { helpAddress } from "./href";
+  * Every article describes what the product does today. Something that is planned says so in its own
+  * words ("geplant", "planned", "مخطط له"). An article about a part that only some builds have names the
+  * switch it follows (`requires`), and shows only where that part is on.
++ *
++ * Questions the home page and /preise ask as well are named in ./questions.ts, never written a second time.
+  */
+ 
+ export const HELP_GROUPS = ["start", "page", "bookings", "share", "account"] as const;
+@@ -53,6 +55,7 @@ export const HELP_ARTICLES = [
+   { slug: "registrieren", group: "start" },
+   { slug: "willkommen", group: "start" },
+   { slug: "seitenadresse", group: "start" },
++  { slug: "app", group: "start" },
+   // Connecting Ticketmaster: after the paragraph on past dates (ADR 0097), only where tour dates run (ADR 0104).
+   { slug: "bloecke", group: "page", related: "/funktionen", tourDates: { after: 4 } },
+   { slug: "projekte", group: "page", related: "/portfolio" },
+@@ -76,6 +79,7 @@ export const HELP_ARTICLES = [
+   // shows on computers, ADR 0101), only while pages are counted.
+   { slug: "teilen", group: "share", counting: { after: 3 } },
+   { slug: "statistik", group: "share", related: "/sicherheit#statistik", counting: "explains" },
++  { slug: "kosten", group: "account" },
+   { slug: "datenschutz-seite", group: "account", related: "/sicherheit" },
+   { slug: "impressum", group: "account" },
+   { slug: "konto-loeschen", group: "account" },
+diff --git a/apps/web/src/features/help/help-center.tsx b/apps/web/src/features/help/help-center.tsx
+index ac3aa8f..5db17ba 100644
+--- a/apps/web/src/features/help/help-center.tsx
++++ b/apps/web/src/features/help/help-center.tsx
+@@ -4,6 +4,7 @@ import { Button, Icon, IconButton, icons, TextField, TooltipProvider } from "@li
+ import { useTranslations } from "next-intl";
+ import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+ 
++import { useAppMode } from "@/features/app-mode/use-app-mode";
+ import { Link } from "@/i18n/navigation";
+ 
+ import type { HelpGroup } from "./articles";
+@@ -15,7 +16,10 @@ import { matchArticles, type SearchableArticle } from "./search";
+  */
+ export interface HelpCenterArticle extends SearchableArticle {
+   group: HelpGroup;
+-  view: { title: ReactNode; summary: ReactNode; body: ReactNode[] };
++  /** `questions`: the home page's and /preise's own that the article answers (questions.ts); their plain words end `body`. */
++  view: { title: ReactNode; summary: ReactNode; body: ReactNode[]; questions: { id: string; q: ReactNode; a: ReactNode }[] };
++  /** false: not inside Linkyo's iPhone app (`BROWSER_ONLY`). */
++  inApp: boolean;
+   related?: { href: string; label: string; inApp: boolean } | undefined;
+ }
+ 
+@@ -37,7 +41,7 @@ function targetOf(hash: string, slugs: readonly string[]): string | null {
+  * with an article's slug opens that article.
+  */
+ export function HelpCenter({
+-  articles,
++  articles: every,
+   groups,
+   contactHref,
+ }: {
+@@ -47,6 +51,9 @@ export function HelpCenter({
+ }) {
+   const t = useTranslations("help.search");
+   const id = useId();
++  // CSS hides such an article from the first paint (`data-app-hide`); this keeps the search from counting it.
++  const app = useAppMode();
++  const articles = useMemo(() => (app ? every.filter((article) => article.inApp) : every), [app, every]);
+   const [query, setQuery] = useState("");
+   const [target, setTarget] = useState<string | null>(null);
+   const slugs = useMemo(() => articles.map((article) => article.slug), [articles]);
+@@ -154,7 +161,7 @@ export function HelpCenter({
+               </h2>
+               <ul className="grid gap-3">
+                 {inGroup.map((article) => (
+-                  <li key={article.slug}>
++                  <li key={article.slug} data-app-hide={article.inApp ? undefined : true}>
+                     <details
+                       id={article.slug}
+                       data-help-article={article.slug}
+@@ -185,6 +192,12 @@ export function HelpCenter({
+                             {paragraph}
+                           </p>
+                         ))}
++                        {article.view.questions.map((question) => (
++                          <div key={question.id} data-help-question className="grid max-w-prose gap-1 pt-1">
++                            <h4 className="text-body font-semibold text-pretty">{question.q}</h4>
++                            <p className="text-body text-fg-secondary text-pretty">{question.a}</p>
++                          </div>
++                        ))}
+                         {article.related ? (
+                           <Link
+                             href={article.related.href}
+diff --git a/apps/web/src/features/help/questions.test.ts b/apps/web/src/features/help/questions.test.ts
+new file mode 100644
+index 0000000..5b8b477
+--- /dev/null
++++ b/apps/web/src/features/help/questions.test.ts
+@@ -0,0 +1,51 @@
++import { createTranslator } from "next-intl";
++import { describe, expect, it } from "vitest";
++
++import { billingQuestions, FAQ_KEYS, faqQuestions, type SiteState } from "@/features/marketing/pricing";
++import { plainTags } from "@/features/marketing/pages/text";
++import ar from "@/messages/ar.json";
++import de from "@/messages/de.json";
++import en from "@/messages/en.json";
++
++import { HELP_SLUGS } from "./articles";
++import { BROWSER_ONLY, HELP_QUESTIONS, type HelpQuestion } from "./questions";
++
++/** Help is the one place that holds every answer (D3.9): the home page's and /preise's questions stand in it once, with the same words. */
++const FILES = { de, en, ar } as const;
++const BASE: SiteState = { payments: false, statistics: true, publishing: true, tourDates: true, bookings: true, bookingReminders: true };
++
++describe("the website's questions in the help articles", () => {
++  it("each is answered by exactly one article", () => {
++    const asked = HELP_SLUGS.flatMap((slug) => HELP_QUESTIONS[slug] ?? []);
++    expect([...asked].sort()).toEqual([...FAQ_KEYS, "billing" satisfies HelpQuestion].sort());
++  });
++
++  it("the home page points on to the article that answers the same question", () => {
++    for (const question of faqQuestions(BASE, "de")) {
++      const { more } = question;
++      if ("article" in more) expect(HELP_QUESTIONS[more.article], question.key).toContain(question.key);
++    }
++  });
++
++  it("format in every language and state, and an article that names a price is not in the iPhone app", () => {
++    for (const locale of ["de", "en", "ar"] as const) {
++      const t = createTranslator({
++        locale,
++        messages: FILES[locale],
++        onError: (error) => {
++          throw error;
++        },
++      });
++      const words = (ref: { key: string; values: Record<string, string | number> }) => t.markup(`marketing.${ref.key}` as never, { ...ref.values, ...plainTags } as never);
++      for (const payments of [false, true]) {
++        const state = { ...BASE, payments };
++        for (const slug of HELP_SLUGS) {
++          const refs = (HELP_QUESTIONS[slug] ?? []).flatMap((ask) => (ask === "billing" ? billingQuestions(state, locale) : faqQuestions(state, locale).filter((entry) => entry.key === ask)));
++          const text = refs.flatMap(({ q, a }) => [words(q), words(a)]).join("\n");
++          expect(text, `${locale}, ${slug}`).not.toMatch(/[{}<>]/);
++          if (/€|\bPro\b/.test(text)) expect(BROWSER_ONLY, `${locale}, ${slug}`).toContain(slug);
++        }
++      }
++    }
++  });
++});
+diff --git a/apps/web/src/features/help/questions.ts b/apps/web/src/features/help/questions.ts
+new file mode 100644
+index 0000000..21b1fe7
+--- /dev/null
++++ b/apps/web/src/features/help/questions.ts
+@@ -0,0 +1,25 @@
++import type { FaqKey } from "@/features/marketing/pricing";
++
++import type { HelpSlug } from "./articles";
++
++/** A question an article answers with the website's own words: one of the home page's, or all of those about paying (/preise). */
++export type HelpQuestion = FaqKey | "billing";
++
++/**
++ * Help is the one place that holds every answer (D3.9). What the home page or /preise already asks is not written a second
++ * time: the article shows the same two messages after its body, so two answers cannot drift apart. Every such question
++ * stands in exactly one article (questions.test.ts). Read by the help page on the server only: the dashboard loads the
++ * list of articles (articles.ts), not this.
++ */
++export const HELP_QUESTIONS: Partial<Record<HelpSlug, readonly HelpQuestion[]>> = {
++  willkommen: ["move"],
++  design: ["own"],
++  kosten: ["free", "billing"],
++  "datenschutz-seite": ["banner", "data"],
++};
++
++/**
++ * Not inside Linkyo's iPhone app (ADR 0087): what Linkyo costs (no price and no "Pro" there), and the website as an app on
++ * the phone, which only a browser can install.
++ */
++export const BROWSER_ONLY: readonly HelpSlug[] = ["kosten", "app"];
+diff --git a/apps/web/src/features/help/search.test.ts b/apps/web/src/features/help/search.test.ts
+index 35dd467..3672bf1 100644
+--- a/apps/web/src/features/help/search.test.ts
++++ b/apps/web/src/features/help/search.test.ts
+@@ -14,6 +14,7 @@ import de from "@/messages/de.json";
+ import en from "@/messages/en.json";
+ 
+ import { articleKeys, articleListed, HELP_ARTICLES, HELP_GROUPS, HELP_SLUGS, helpHref, isHelpSlug, listedGroups, type HelpArticle } from "./articles";
++import { HELP_QUESTIONS } from "./questions";
+ import { helpFold, matchArticles, queryWords, type SearchableArticle } from "./search";
+ 
+ /**
+@@ -51,6 +52,7 @@ describe("help articles", () => {
+       "registrieren",
+       "willkommen",
+       "seitenadresse",
++      "app",
+       "bloecke",
+       "projekte",
+       "vorlagen",
+@@ -67,6 +69,7 @@ describe("help articles", () => {
+       "buchungsdaten",
+       "teilen",
+       "statistik",
++      "kosten",
+       "datenschutz-seite",
+       "impressum",
+       "konto-loeschen",
+@@ -90,7 +93,8 @@ describe("help articles", () => {
+       for (const article of articlesIn(locale)) {
+         expect(article.title.length, article.slug).toBeGreaterThan(3);
+         expect(article.summary.length, article.slug).toBeGreaterThan(10);
+-        expect(article.body.length, article.slug).toBeGreaterThan(0);
++        // "kosten" is only the website's own answers.
++        expect(article.body.length + (article.slug in HELP_QUESTIONS ? 1 : 0), article.slug).toBeGreaterThan(0);
+         for (const paragraph of [article.title, article.summary, ...article.body]) expect(paragraph, article.slug).not.toMatch(/[{}<>]/);
+         // The same number of paragraphs in every language.
+         expect(article.body.length, article.slug).toBe(articlesIn("de").find((entry) => entry.slug === article.slug)?.body.length);
+@@ -138,10 +142,10 @@ describe("help articles", () => {
+     for (const entry of booking) expect(entry.requires, entry.slug).toBe(entry.slug === "erinnerungen" ? "bookingReminders" : "bookings");
+     const listed = (bookings: boolean, bookingReminders = bookings) => HELP_ARTICLES.filter((entry) => articleListed(entry, { statistics: true, publishing: true, bookings, bookingReminders }));
+     expect(listedGroups(listed(true))).toEqual([...HELP_GROUPS]);
+-    // Off: the four groups and fourteen articles of before, in the same order.
++    // Off: the four groups and sixteen articles of the page, in the same order.
+     expect(listedGroups(listed(false))).toEqual(["start", "page", "share", "account"]);
+     expect(listed(false)).toEqual(HELP_ARTICLES.filter((entry) => entry.group !== "bookings"));
+-    expect(listed(false)).toHaveLength(14);
++    expect(listed(false)).toHaveLength(16);
+     expect(listed(true).filter((entry) => !listed(true, false).includes(entry)).map((entry) => entry.slug)).toEqual(["erinnerungen"]);
+   });
+ 
+diff --git a/apps/web/src/features/marketing/pages/help-page.tsx b/apps/web/src/features/marketing/pages/help-page.tsx
+index 3754772..80d97e4 100644
+--- a/apps/web/src/features/marketing/pages/help-page.tsx
++++ b/apps/web/src/features/marketing/pages/help-page.tsx
+@@ -1,11 +1,13 @@
+ import { Icon, icons } from "@linkyo/ui";
+ import { getTranslations } from "next-intl/server";
+ 
+-import { articleKeys, articleListed, HELP_ARTICLES, type HelpRelated, listedGroups } from "@/features/help/articles";
++import { articleKeys, articleListed, HELP_ARTICLES, type HelpRelated, type HelpSlug, listedGroups } from "@/features/help/articles";
+ import { HelpCenter, type HelpCenterArticle } from "@/features/help/help-center";
++import { BROWSER_ONLY, HELP_QUESTIONS } from "@/features/help/questions";
+ import { Link } from "@/i18n/navigation";
+ import { sitePath } from "@/i18n/pathnames";
+ 
++import { billingQuestions, faqQuestions, type MessageRef } from "../pricing";
+ import { siteState } from "../site-state";
+ import { SITE_NUMBERS } from "./numbers";
+ import { SitePage, standaloneLink } from "./site-page";
+@@ -32,7 +34,7 @@ const RELATED: Record<HelpRelated, { label: string; inApp: boolean }> = {
+  * the statistics follow the counting switch (`siteState()`), a paragraph about tour dates from
+  * Ticketmaster shows only while they run (ADR 0104), and an article about a part that is off in this
+  * build (`requires`) is neither listed nor found. Under the list, where to turn when no
+- * article answers: the contact page and the homepage's questions.
++ * article answers: the contact page.
+  */
+ export async function HelpPage({ locale }: { locale: string }) {
+   const t = await getTranslations({ locale });
+@@ -40,16 +42,26 @@ export async function HelpPage({ locale }: { locale: string }) {
+   // The numbers the articles name come from the code that sets them (./numbers.ts).
+   const rich = (key: string) => t.rich(key, { ...SITE_NUMBERS, bdi });
+   const plain = (key: string) => t.markup(key, { ...SITE_NUMBERS, ...plainTags });
++  // The home page's questions and those about paying, with the numbers of pricing.ts: the same messages, never a copy.
++  const language = locale as "de" | "en" | "ar";
++  const home = faqQuestions(state, language);
++  const billing = billingQuestions(state, language);
++  const asked = (slug: HelpSlug) => (HELP_QUESTIONS[slug] ?? []).flatMap((ask) => (ask === "billing" ? billing : home.filter((question) => question.key === ask)));
++  const richRef = ({ key, values }: MessageRef) => t.rich(`marketing.${key}`, { ...values, bdi });
++  const plainRef = ({ key, values }: MessageRef) => t.markup(`marketing.${key}`, { ...values, ...plainTags });
+   const articles: HelpCenterArticle[] = HELP_ARTICLES.filter((article) => articleListed(article, state)).map((article) => {
+     const base = `help.articles.${article.slug}`;
++    const questions = asked(article.slug);
+     const { summary, body } = articleKeys(article, (t.raw(`${base}.body`) as string[]).length, state);
+     return {
+       slug: article.slug,
+       group: article.group,
+       title: plain(`${base}.title`),
+       summary: plain(summary),
+-      body: body.map(plain),
+-      view: { title: rich(`${base}.title`), summary: rich(summary), body: body.map(rich) },
++      // The questions after the paragraphs, so the search finds an article by them too.
++      body: [...body.map(plain), ...questions.flatMap(({ q, a }) => [plainRef(q), plainRef(a)])],
++      view: { title: rich(`${base}.title`), summary: rich(summary), body: body.map(rich), questions: questions.map(({ q, a }) => ({ id: q.key, q: richRef(q), a: richRef(a) })) },
++      inApp: !BROWSER_ONLY.includes(article.slug),
+       related: "related" in article ? { href: sitePath(locale, article.related), label: t(RELATED[article.related].label), inApp: RELATED[article.related].inApp } : undefined,
+     };
+   });
+@@ -68,11 +80,6 @@ export async function HelpPage({ locale }: { locale: string }) {
+               <Icon icon={icons.email} size="md" />
+               {t("sitePages.help.more.contact")}
+             </Link>
+-            {/* The homepage's questions sit beside its prices: not from inside the iPhone app (app mode). */}
+-            <Link href="/#faq" data-app-hide className={standaloneLink}>
+-              <Icon icon={icons.help} size="md" />
+-              {t("sitePages.help.more.faq")}
+-            </Link>
+           </div>
+         </div>
+       </section>
+diff --git a/apps/web/e2e/site-pages-app.spec.ts b/apps/web/e2e/site-pages-app.spec.ts
+index 8fca2cd..9f82581 100644
+--- a/apps/web/e2e/site-pages-app.spec.ts
++++ b/apps/web/e2e/site-pages-app.spec.ts
+@@ -114,8 +114,8 @@ test.describe("help", () => {
+       await page.goto(`/${locale}${sitePath(locale, "/hilfe")}`);
+       const search = page.getByRole("searchbox", { name: MESSAGES[locale].help.search.label });
+       const articles = page.locator("[data-help-article]");
+-      // Fourteen: "Manuell veröffentlichen" (ADR 0098) is listed wherever the build has manual publishing, as the demo does.
+-      await expect(articles).toHaveCount(14);
++      // Sixteen: "Manuell veröffentlichen" (ADR 0098) is listed wherever the build has manual publishing, as the demo does.
++      await expect(articles).toHaveCount(16);
+       await search.fill(BODY_WORDS[locale]);
+       await expect(articles).toHaveCount(1);
+       await expect(articles.first()).toHaveAttribute("data-help-article", "statistik");
+@@ -130,11 +130,25 @@ test.describe("help", () => {
+       await expect(empty).toBeVisible();
+       await expect(empty.getByRole("link", { name: MESSAGES[locale].help.search.contact })).toHaveAttribute("href", `/${locale}${sitePath(locale, "/kontakt")}`);
+       await empty.getByRole("button", { name: MESSAGES[locale].help.search.clear }).click();
+-      await expect(articles).toHaveCount(14);
++      await expect(articles).toHaveCount(16);
+       await expect(search).toHaveValue("");
+     });
+   }
+ 
++  test("what the home page asks as well stands in one article, with the same words, and inside the iPhone app no price does", async ({ page }) => {
++    await page.goto("/de/hilfe#kosten");
++    const article = page.locator('[data-help-article="kosten"]');
++    await expect(article).toHaveAttribute("open", "");
++    await expect(article.getByRole("heading", { level: 4 }).first()).toHaveText(de.marketing.faq.items.free.q);
++    await expect(article).toContainText("€");
++    await page.addInitScript(() => {
++      document.documentElement.dataset.app = "ios";
++    });
++    await page.goto("/de/hilfe");
++    await expect(page.locator('[data-help-article="kosten"]')).toBeHidden();
++    await expect(page.locator('[data-help-article="app"]')).toBeHidden();
++  });
++
+   test("an address with an article's slug opens that article", async ({ page }) => {
+     await page.goto("/de/hilfe#konto-loeschen");
+     const article = page.locator('[data-help-article="konto-loeschen"]');

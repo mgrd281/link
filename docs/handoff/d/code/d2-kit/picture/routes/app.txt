@@ -1,0 +1,15 @@
+/{l}/app
+/{l}/app/editor
+/{l}/app/design
+/{l}/app/media-kit
+/{l}/app/analytics
+/{l}/app/invite
+/{l}/app/work
+/{l}/app/settings
+/{l}/app/settings/account
+/{l}/app/settings/address
+/{l}/app/settings/legal
+/{l}/app/settings/plan
+/{l}/app/settings/visibility
+/{l}/app/welcome
+/{l}/app/build

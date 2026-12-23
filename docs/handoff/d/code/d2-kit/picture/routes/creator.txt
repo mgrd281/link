@@ -1,0 +1,4 @@
+/{l}/directions/poster?chrome=0
+/{l}/directions/gallery
+/{l}/directions/mosaic
+/{l}/directions/stage

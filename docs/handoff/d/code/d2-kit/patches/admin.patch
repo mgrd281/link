@@ -1,0 +1,1253 @@
+diff --git a/apps/web/src/features/admin/activity-screen.tsx b/apps/web/src/features/admin/activity-screen.tsx
+index c565f5e..6867967 100644
+--- a/apps/web/src/features/admin/activity-screen.tsx
++++ b/apps/web/src/features/admin/activity-screen.tsx
+@@ -1,6 +1,6 @@
+ "use client";
+ 
+-import { Card, cn, Icon, icons, Segmented } from "@linkyo/ui";
++import { Card, cn, EmptyState, Icon, icons, Segmented } from "@linkyo/ui";
+ import { type LucideIcon } from "lucide-react";
+ import { useLocale, useTranslations } from "next-intl";
+ import { useState } from "react";
+@@ -86,10 +86,7 @@ export function ActivityScreen() {
+         options={(["all", "customers", "pages", "team"] as const).map((value) => ({ value, label: t(`filters.${value}`) }))}
+       />
+       {groups.length === 0 ? (
+-        <Card tone="empty" size="lg" className="grid justify-items-center gap-3 p-8 text-center">
+-          <Icon icon={icons.activity} size="lg" className="text-fg-tertiary" />
+-          <p className="text-body text-fg-secondary">{t("empty")}</p>
+-        </Card>
++        <EmptyState framed icon={icons.activity} title={t("empty")} />
+       ) : (
+         groups.map((group) => (
+           <Card as="section" size="lg" key={group.key} aria-label={group.label} className="grid grid-cols-1 gap-2 p-4">
+diff --git a/apps/web/src/features/admin/creator-screen.tsx b/apps/web/src/features/admin/creator-screen.tsx
+index b57bf2c..ca87113 100644
+--- a/apps/web/src/features/admin/creator-screen.tsx
++++ b/apps/web/src/features/admin/creator-screen.tsx
+@@ -15,6 +15,9 @@ import {
+   Segmented,
+   Select,
+   Skeleton,
++  TabPanel,
++  TabsRoot,
++  TabStrip,
+   TextField,
+   toast,
+ } from "@linkyo/ui";
+@@ -257,52 +260,57 @@ function DraftEditor({ draft, server }: { draft: PreparedDraft; server: Publishe
+ 
+   return (
+     <EditorProvider key={`${slug}:${locale}`} account={account} site={site} write={write} previewHref={`/admin/preview/${slug}?lang=${locale}`}>
+-      <div className="layer-sticky sticky top-16 border-b border-line bg-canvas lg:top-0">
+-        {/* Phones: who and what on the first row, the tabs on a row of their own, so nothing covers the status (A-11). */}
+-        <div data-editor-header className="mx-auto grid max-w-content grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 py-3 md:flex md:flex-wrap md:gap-x-4 md:px-8">
+-          <Link
+-            href="/admin/creators"
+-            aria-label={t("back")}
+-            className="grid size-touch-target shrink-0 place-items-center rounded-md text-fg hover:bg-hover focus-visible:focus-ring"
+-          >
+-            <Icon icon={icons.back} size="md" />
+-          </Link>
+-          <div className="grid min-w-0 gap-0.5 md:flex-1">
+-            <p className="flex min-w-0 items-center gap-2">
+-              <span className="truncate text-body-lg font-semibold">
+-                <bdi>{name}</bdi>
+-              </span>
+-              {draft.verified ? <Icon icon={icons.verified} size="sm" label={t("verified")} className="shrink-0 text-link" /> : null}
+-            </p>
+-            <p data-editor-status className="flex min-w-0 flex-wrap items-center gap-2 text-caption text-fg-secondary">
+-              <StatusBadge status={draft.status} />
+-              {server ? (
+-                <Badge size="sm" tone="outline">
+-                  {t("liveVersion")}
+-                </Badge>
++      {/* No box of its own: the bar stays stuck to the page, and its strip and the panels below are one set of tabs. */}
++      <TabsRoot value={tab} onValueChange={setTab} className="contents">
++        <div className="layer-sticky sticky top-16 border-b border-line bg-canvas lg:top-0">
++          {/* Phones: who and what on the first row, the tabs on a row of their own, so nothing covers the status (A-11). */}
++          <div data-editor-header className="mx-auto grid max-w-content grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 py-3 md:flex md:flex-wrap md:gap-x-4 md:px-8">
++            <Link
++              href="/admin/creators"
++              aria-label={t("back")}
++              className="grid size-touch-target shrink-0 place-items-center rounded-md text-fg hover:bg-hover focus-visible:focus-ring"
++            >
++              <Icon icon={icons.back} size="md" />
++            </Link>
++            <div className="grid min-w-0 gap-0.5 md:flex-1">
++              <p className="flex min-w-0 items-center gap-2">
++                <span className="truncate text-body-lg font-semibold">
++                  <bdi>{name}</bdi>
++                </span>
++                {draft.verified ? <Icon icon={icons.verified} size="sm" label={t("verified")} className="shrink-0 text-link" /> : null}
++              </p>
++              <p data-editor-status className="flex min-w-0 flex-wrap items-center gap-2 text-caption text-fg-secondary">
++                <StatusBadge status={draft.status} />
++                {server ? (
++                  <Badge size="sm" tone="outline">
++                    {t("liveVersion")}
++                  </Badge>
++                ) : null}
++                <span dir="ltr" className="min-w-0 truncate">
++                  {pageAddress(draft.username)}
++                </span>
++              </p>
++            </div>
++            <div className="col-span-full flex min-w-0 flex-wrap items-center gap-2 md:col-auto">
++              <TabStrip label={t("tabsLabel")} onValueChange={setTab} tabs={tabs} scroll className="max-md:flex-1 max-md:[&>*]:flex-1" />
++              {locales.length > 1 ? (
++                <Segmented size="sm" label={t("language")} value={locale} onValueChange={setChosen} options={locales.map((value) => ({ value, label: tLocales(value) }))} className={touchSegmented} />
+               ) : null}
+-              <span dir="ltr" className="min-w-0 truncate">
+-                {pageAddress(draft.username)}
+-              </span>
+-            </p>
+-          </div>
+-          <div className="col-span-full flex min-w-0 flex-wrap items-center gap-2 md:col-auto">
+-            <Segmented label={t("tabsLabel")} value={tab} onValueChange={setTab} options={tabs} className={cn("max-md:flex-1 max-md:[&>*]:flex-1", touchSegmented)} />
+-            {locales.length > 1 ? (
+-              <Segmented size="sm" label={t("language")} value={locale} onValueChange={setChosen} options={locales.map((value) => ({ value, label: tLocales(value) }))} className={touchSegmented} />
+-            ) : null}
++            </div>
+           </div>
+         </div>
+-      </div>
+ 
+-      {tab === "page" && editable ? <EditorScreen title={t("pageTitle")} lead={t("pageLead", { name })} /> : null}
+-      {tab === "page" && !editable ? (
+-        <Screen title={t("tabs.preview")} lead={t("readOnly")}>
+-          <PhonePreview className="aspect-short" />
+-        </Screen>
+-      ) : null}
+-      {tab === "design" && editable ? <DesignScreen /> : null}
+-      {tab === "settings" ? <SettingsTab draft={draft} locale={locale} server={server} onLanguage={setChosen} /> : null}
++        <TabPanel key={tab} value={tab}>
++          {tab === "page" && editable ? <EditorScreen title={t("pageTitle")} lead={t("pageLead", { name })} /> : null}
++          {tab === "page" && !editable ? (
++            <Screen title={t("tabs.preview")} lead={t("readOnly")}>
++              <PhonePreview className="aspect-short" />
++            </Screen>
++          ) : null}
++          {tab === "design" && editable ? <DesignScreen /> : null}
++          {tab === "settings" ? <SettingsTab draft={draft} locale={locale} server={server} onLanguage={setChosen} /> : null}
++        </TabPanel>
++      </TabsRoot>
+       {editable ? (
+         <>
+           <AddSheet />
+diff --git a/apps/web/src/features/admin/creators-screen.tsx b/apps/web/src/features/admin/creators-screen.tsx
+index 0f3d8a9..4e1791a 100644
+--- a/apps/web/src/features/admin/creators-screen.tsx
++++ b/apps/web/src/features/admin/creators-screen.tsx
+@@ -1,7 +1,7 @@
+ "use client";
+ 
+ import { hasImage, profileSchema, RESERVED_USERNAMES } from "@linkyo/blocks";
+-import { Avatar, Badge, Button, Card, Icon, icons, Segmented, Select, Sheet, Skeleton, TextField } from "@linkyo/ui";
++import { Avatar, Badge, Button, EmptyState, Icon, icons, Segmented, Select, Sheet, Skeleton, TextField } from "@linkyo/ui";
+ import { useLocale, useTranslations } from "next-intl";
+ import { useState, type SubmitEvent } from "react";
+ import { z } from "zod";
+@@ -143,20 +143,20 @@ export function CreatorsScreen() {
+           <Skeleton className="h-control-xl rounded-lg" />
+         </div>
+       ) : visible.length === 0 ? (
+-        <Card tone="empty" size="lg" className="grid justify-items-center gap-4 p-8 text-center">
+-          <span className="grid size-control-xl place-items-center rounded-full bg-selected text-selected-fg">
+-            <Icon icon={icons.creators} size="lg" />
+-          </span>
+-          <div className="grid grid-cols-1 gap-1">
+-            <p className="text-body-lg font-semibold">{rows.length === 0 ? t("emptyTitle") : t("noMatch")}</p>
+-            {rows.length === 0 ? <p className="max-w-prose text-small text-fg-secondary">{t("emptyBody")}</p> : null}
+-          </div>
+-          {rows.length === 0 && can("pages.create") ? (
+-            <Button variant="primary" size="lg" icon={icons.add} onClick={() => setCreating(true)}>
+-              {t("new")}
+-            </Button>
+-          ) : null}
+-        </Card>
++        <EmptyState
++          framed
++          size="lg"
++          icon={icons.creators}
++          title={rows.length === 0 ? t("emptyTitle") : t("noMatch")}
++          description={rows.length === 0 ? t("emptyBody") : undefined}
++          action={
++            rows.length === 0 && can("pages.create") ? (
++              <Button variant="primary" size="lg" icon={icons.add} onClick={() => setCreating(true)}>
++                {t("new")}
++              </Button>
++            ) : undefined
++          }
++        />
+       ) : (
+         <ul className="grid grid-cols-1 gap-2" aria-label={t("listLabel")}>
+           {visible.map((row) => (
+diff --git a/apps/web/src/features/admin/customer-detail-screen.tsx b/apps/web/src/features/admin/customer-detail-screen.tsx
+index 062432e..4e43290 100644
+--- a/apps/web/src/features/admin/customer-detail-screen.tsx
++++ b/apps/web/src/features/admin/customer-detail-screen.tsx
+@@ -4,7 +4,6 @@ import {
+   Badge,
+   Button,
+   Card,
+-  cn,
+   ConfirmDialog,
+   DataList,
+   Icon,
+@@ -15,9 +14,11 @@ import {
+   personOnIcon,
+   refundIcon,
+   removePersonIcon,
+-  Segmented,
+   Select,
+   startOverIcon,
++  TabPanel,
++  TabsRoot,
++  TabStrip,
+   toast,
+ } from "@linkyo/ui";
+ import { type LucideIcon } from "lucide-react";
+@@ -34,7 +35,6 @@ import { Link, useRouter } from "@/i18n/navigation";
+ import { paymentsEnabled } from "@/lib/flags";
+ import { pageAddress } from "@/lib/page-url";
+ import { supabaseEnabled } from "@/lib/supabase/config";
+-import { touchSegmented } from "@/lib/touch";
+ 
+ import { useConsoleActions, type Done } from "./actions";
+ import { bdi, isolate } from "./bidi";
+@@ -405,15 +405,13 @@ export function CustomerDetailScreen({ id }: { id: string }) {
+       }
+       wide
+     >
+-      {/* The tabs are wider than a phone: the strip scrolls sideways from edge to edge (the page never
+-          does), with room around it for the focus ring. 44 px segments to a finger (touchSegmented). */}
+-      <div className="-mx-4 -my-1 overflow-x-auto px-4 py-1 md:mx-0 md:px-0">
+-        <Segmented
++      {/* The tabs are wider than a phone: the strip scrolls sideways inside itself, the page never does. */}
++      <TabsRoot value={tab} onValueChange={setTab} className="grid min-w-0 grid-cols-1 gap-6">
++        <TabStrip
+           label={t("tabs.label")}
+-          value={tab}
+           onValueChange={setTab}
+-          className={cn("whitespace-nowrap", touchSegmented)}
+-          options={(["overview", "billing", "security", "notes", "invites", "bookings"] as const)
++          scroll
++          tabs={(["overview", "billing", "security", "notes", "invites", "bookings"] as const)
+             .filter((key) =>
+               key === "billing"
+                 ? can("billing.view")
+@@ -427,307 +425,308 @@ export function CustomerDetailScreen({ id }: { id: string }) {
+             )
+             .map((value) => ({ value, label: t(`tabs.${value}`) }))}
+         />
+-      </div>
+-
+-      {tab === "overview" ? (
+-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+-          <Panel title={t("account")} id="account-title">
+-            <Facts
+-              items={[
+-                [t("facts.country"), <Place key="place" code={customer.country} city={customer.city} unknown={unknown} />],
+-                [
+-                  t("facts.language"),
+-                  new Intl.DisplayNames([locale], { type: "language" }).of(customer.locale) ??
+-                    customer.locale,
+-                ],
+-                [t("facts.since"), date(customer.createdAt, locale)],
+-                [t("facts.lastSeen"), timeAgo(customer.lastSeenAt, now, locale)],
+-                [
+-                  t("facts.source"),
+-                  <span key="origin" data-customer-source={customer.source}>
+-                    {customer.source === "live" ? t("liveSource") : customer.source === "device" ? tc("thisDevice") : t("sample")}
+-                  </span>,
+-                ],
+-                [
+-                  t("facts.id"),
+-                  <span key="id" dir="ltr" className="text-caption font-mono">
+-                    {customer.id}
+-                  </span>,
+-                ],
+-              ]}
+-            />
+-          </Panel>
+-          <Panel
+-            title={t("page")}
+-            id="page-title"
+-            action={
+-              <Link
+-                href={`/p/${customer.username}`}
+-                // 20 px to see beside the panel's title, 44 px to a finger.
+-                className="text-small text-link focus-visible:focus-ring relative inline-flex items-center gap-1 rounded-sm font-medium hover:text-fg transition-colors duration-micro before:absolute before:inset-x-0 before:-inset-y-3 pointer-fine:before:hidden"
++        <TabPanel key={tab} value={tab}>
++          {tab === "overview" ? (
++            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
++              <Panel title={t("account")} id="account-title">
++                <Facts
++                  items={[
++                    [t("facts.country"), <Place key="place" code={customer.country} city={customer.city} unknown={unknown} />],
++                    [
++                      t("facts.language"),
++                      new Intl.DisplayNames([locale], { type: "language" }).of(customer.locale) ??
++                        customer.locale,
++                    ],
++                    [t("facts.since"), date(customer.createdAt, locale)],
++                    [t("facts.lastSeen"), timeAgo(customer.lastSeenAt, now, locale)],
++                    [
++                      t("facts.source"),
++                      <span key="origin" data-customer-source={customer.source}>
++                        {customer.source === "live" ? t("liveSource") : customer.source === "device" ? tc("thisDevice") : t("sample")}
++                      </span>,
++                    ],
++                    [
++                      t("facts.id"),
++                      <span key="id" dir="ltr" className="text-caption font-mono">
++                        {customer.id}
++                      </span>,
++                    ],
++                  ]}
++                />
++              </Panel>
++              <Panel
++                title={t("page")}
++                id="page-title"
++                action={
++                  <Link
++                    href={`/p/${customer.username}`}
++                    // 20 px to see beside the panel's title, 44 px to a finger.
++                    className="text-small text-link focus-visible:focus-ring relative inline-flex items-center gap-1 rounded-sm font-medium hover:text-fg transition-colors duration-micro before:absolute before:inset-x-0 before:-inset-y-3 pointer-fine:before:hidden"
++                  >
++                    {t("openPage")}
++                    <Icon icon={icons.external} size="sm" />
++                  </Link>
++                }
+               >
+-                {t("openPage")}
+-                <Icon icon={icons.external} size="sm" />
+-              </Link>
+-            }
+-          >
+-            <Facts
+-              items={[
+-                [t("facts.kind"), kindLabel(customer.usage.kind)],
+-                [
+-                  t("facts.template"),
+-                  customer.usage.template
+-                    ? customer.usage.template.charAt(0).toUpperCase() + customer.usage.template.slice(1)
+-                    : "–",
+-                ],
+-                [t("facts.blocks"), count(customer.usage.blocks, locale)],
+-                [t("facts.onboarded"), customer.usage.onboarded ? t("yes") : t("no")],
+-                [t.markup("facts.views", { bdi: isolate }), viewsMeasured ? count(customer.usage.views30, locale) : t("notMeasured")],
+-                [t.markup("facts.clicks", { bdi: isolate }), viewsMeasured ? count(customer.usage.clicks30, locale) : t("notMeasured")],
+-              ]}
+-            />
+-          </Panel>
+-        </div>
+-      ) : null}
++                <Facts
++                  items={[
++                    [t("facts.kind"), kindLabel(customer.usage.kind)],
++                    [
++                      t("facts.template"),
++                      customer.usage.template
++                        ? customer.usage.template.charAt(0).toUpperCase() + customer.usage.template.slice(1)
++                        : "–",
++                    ],
++                    [t("facts.blocks"), count(customer.usage.blocks, locale)],
++                    [t("facts.onboarded"), customer.usage.onboarded ? t("yes") : t("no")],
++                    [t.markup("facts.views", { bdi: isolate }), viewsMeasured ? count(customer.usage.views30, locale) : t("notMeasured")],
++                    [t.markup("facts.clicks", { bdi: isolate }), viewsMeasured ? count(customer.usage.clicks30, locale) : t("notMeasured")],
++                  ]}
++                />
++              </Panel>
++            </div>
++          ) : null}
+ 
+-      {tab === "billing" ? (
+-        <div className="grid grid-cols-1 gap-6">
+-          <Panel title={t("subscription")} id="subscription-title">
+-            <Facts
+-              items={[
+-                [t("facts.plan"), sub.plan === "pro" ? "Pro" : tc("plans.free")],
+-                [
+-                  t.markup("facts.planSource", { bdi: isolate }),
+-                  <span key="source" data-plan-source={source ?? (hasProForLife(customer) ? "reward" : "none")}>
+-                    {source ? t.rich(`sources.${source}`, { bdi }) : hasProForLife(customer) ? t.rich("sources.reward", { bdi }) : "–"}
+-                  </span>,
+-                ],
+-                [t("facts.status"), sub.status ? tc(`subscription.${sub.status}`) : "–"],
+-                [t("facts.mrr"), money(monthlyRevenue(customer, now), locale, true)],
+-                [t("facts.started"), sub.startedAt ? date(sub.startedAt, locale) : "–"],
+-                ends
+-                  ? [t("facts.endsAt"), <span key="ends" data-ends-at>{date(ends, locale)}</span>]
+-                  : [
+-                      t("facts.renews"),
+-                      sub.renewsAt && sub.status !== "canceled" ? date(sub.renewsAt, locale) : "–",
++          {tab === "billing" ? (
++            <div className="grid grid-cols-1 gap-6">
++              <Panel title={t("subscription")} id="subscription-title">
++                <Facts
++                  items={[
++                    [t("facts.plan"), sub.plan === "pro" ? "Pro" : tc("plans.free")],
++                    [
++                      t.markup("facts.planSource", { bdi: isolate }),
++                      <span key="source" data-plan-source={source ?? (hasProForLife(customer) ? "reward" : "none")}>
++                        {source ? t.rich(`sources.${source}`, { bdi }) : hasProForLife(customer) ? t.rich("sources.reward", { bdi }) : "–"}
++                      </span>,
+                     ],
+-                [
+-                  t("facts.trialEnds"),
+-                  sub.trialEndsAt && sub.status === "trialing" ? date(sub.trialEndsAt, locale) : "–",
+-                ],
+-                [t("facts.canceled"), sub.canceledAt ? date(sub.canceledAt, locale) : "–"],
+-              ]}
+-            />
+-            {/* "Demo: no money moves" is true only in the demo. */}
+-            {supabaseEnabled ? null : <p className="text-caption text-fg-tertiary">{t.rich("billingNote", { bdi })}</p>}
+-            {money_.waitingForPayments ? (
+-              <p role="note" data-stripe-waiting className="text-small text-fg-secondary">
+-                {t.rich("stripeWaiting", { bdi })}
+-              </p>
+-            ) : supabaseEnabled && source === "stripe" ? (
+-              <p className="text-caption text-fg-tertiary">{t.rich("stripeNote", { bdi })}</p>
+-            ) : null}
+-          </Panel>
+-          <Panel title={t("invoices")} id="invoices-title">
+-            {sub.invoices.length === 0 ? (
+-              <p className="text-small text-fg-secondary">{t("noInvoices")}</p>
+-            ) : (
+-              <DataList
+-                label={t("invoices")}
+-                items={[...sub.invoices].reverse().map((invoice) => ({
+-                  id: invoice.id,
+-                  title: date(invoice.at, locale),
+-                  fields: [
+-                    // The id reads left to right; the cell keeps the page's side (start in Arabic too).
+-                    { label: t("invoice.number"), value: <span dir="ltr" className="font-mono text-caption">{invoice.id}</span> },
+-                    {
+-                      label: t("invoice.status"),
+-                      value: (
+-                        <Badge size="sm" tone={invoice.status === "paid" ? "success" : invoice.status === "failed" ? "danger" : "neutral"}>
+-                          {t(`invoice.${invoice.status}`)}
+-                        </Badge>
+-                      ),
+-                    },
+-                    { label: t("invoice.amount"), value: money(invoice.amount, locale, true), numeric: true },
+-                  ],
+-                  trailing:
+-                    money_.refund && invoice.status === "paid" ? (
+-                      <Button size="sm" variant="ghost" icon={refundIcon} onClick={() => setPending({ kind: "refund", invoice: invoice.id, amount: invoice.amount })}>
+-                        {t("actions.refund")}
+-                      </Button>
+-                    ) : undefined,
+-                }))}
+-              />
+-            )}
+-          </Panel>
+-        </div>
+-      ) : null}
++                    [t("facts.status"), sub.status ? tc(`subscription.${sub.status}`) : "–"],
++                    [t("facts.mrr"), money(monthlyRevenue(customer, now), locale, true)],
++                    [t("facts.started"), sub.startedAt ? date(sub.startedAt, locale) : "–"],
++                    ends
++                      ? [t("facts.endsAt"), <span key="ends" data-ends-at>{date(ends, locale)}</span>]
++                      : [
++                          t("facts.renews"),
++                          sub.renewsAt && sub.status !== "canceled" ? date(sub.renewsAt, locale) : "–",
++                        ],
++                    [
++                      t("facts.trialEnds"),
++                      sub.trialEndsAt && sub.status === "trialing" ? date(sub.trialEndsAt, locale) : "–",
++                    ],
++                    [t("facts.canceled"), sub.canceledAt ? date(sub.canceledAt, locale) : "–"],
++                  ]}
++                />
++                {/* "Demo: no money moves" is true only in the demo. */}
++                {supabaseEnabled ? null : <p className="text-caption text-fg-tertiary">{t.rich("billingNote", { bdi })}</p>}
++                {money_.waitingForPayments ? (
++                  <p role="note" data-stripe-waiting className="text-small text-fg-secondary">
++                    {t.rich("stripeWaiting", { bdi })}
++                  </p>
++                ) : supabaseEnabled && source === "stripe" ? (
++                  <p className="text-caption text-fg-tertiary">{t.rich("stripeNote", { bdi })}</p>
++                ) : null}
++              </Panel>
++              <Panel title={t("invoices")} id="invoices-title">
++                {sub.invoices.length === 0 ? (
++                  <p className="text-small text-fg-secondary">{t("noInvoices")}</p>
++                ) : (
++                  <DataList
++                    label={t("invoices")}
++                    items={[...sub.invoices].reverse().map((invoice) => ({
++                      id: invoice.id,
++                      title: date(invoice.at, locale),
++                      fields: [
++                        // The id reads left to right; the cell keeps the page's side (start in Arabic too).
++                        { label: t("invoice.number"), value: <span dir="ltr" className="font-mono text-caption">{invoice.id}</span> },
++                        {
++                          label: t("invoice.status"),
++                          value: (
++                            <Badge size="sm" tone={invoice.status === "paid" ? "success" : invoice.status === "failed" ? "danger" : "neutral"}>
++                              {t(`invoice.${invoice.status}`)}
++                            </Badge>
++                          ),
++                        },
++                        { label: t("invoice.amount"), value: money(invoice.amount, locale, true), numeric: true },
++                      ],
++                      trailing:
++                        money_.refund && invoice.status === "paid" ? (
++                          <Button size="sm" variant="ghost" icon={refundIcon} onClick={() => setPending({ kind: "refund", invoice: invoice.id, amount: invoice.amount })}>
++                            {t("actions.refund")}
++                          </Button>
++                        ) : undefined,
++                    }))}
++                  />
++                )}
++              </Panel>
++            </div>
++          ) : null}
+ 
+-      {tab === "security" ? (
+-        <div className="grid grid-cols-1 gap-6">
+-          <Panel title={t("devices")} id="devices-title">
+-            {devices.length === 0 ? (
+-              <p className="text-small text-fg-secondary">{t("noDevices")}</p>
+-            ) : (
+-              <ul className="grid grid-cols-1 gap-2">
+-                {devices.map((device) => (
+-                  <li
+-                    key={device.deviceId}
+-                    className="border-line grid gap-2 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+-                  >
+-                    <div className="text-small grid min-w-0 gap-1">
+-                      <span className="flex flex-wrap items-center gap-2 font-medium">
+-                        <DeviceLabel device={device.device} />
+-                        {device.signedOut ? (
+-                          <Badge size="sm" tone="neutral">
+-                            {t("signedOut")}
+-                          </Badge>
+-                        ) : null}
+-                      </span>
+-                      <span className="text-caption text-fg-secondary">
+-                        <span dir="ltr" className="font-mono">
+-                          {device.ip}
+-                        </span>{" "}
+-                        · <Place code={device.country ?? ""} city={device.city} unknown={unknown} /> ·{" "}
+-                        {t("lastUsed", { when: timeAgo(device.lastAt, now, locale) })} ·{" "}
+-                        {t("signIns", { count: device.signIns })}
+-                      </span>
+-                      <span className="text-caption text-fg-tertiary">
+-                        {t("deviceId")}:{" "}
+-                        <span dir="ltr" className="font-mono">
+-                          {device.deviceId}
+-                        </span>
+-                      </span>
+-                    </div>
+-                    {can("customers.manage") && !device.signedOut ? (
+-                      <Button
+-                        size="sm"
+-                        icon={icons.signOut}
+-                        onClick={() => signOut(device.deviceId)}
+-                        className="justify-self-start"
++          {tab === "security" ? (
++            <div className="grid grid-cols-1 gap-6">
++              <Panel title={t("devices")} id="devices-title">
++                {devices.length === 0 ? (
++                  <p className="text-small text-fg-secondary">{t("noDevices")}</p>
++                ) : (
++                  <ul className="grid grid-cols-1 gap-2">
++                    {devices.map((device) => (
++                      <li
++                        key={device.deviceId}
++                        className="border-line grid gap-2 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                       >
+-                        {t("actions.signout")}
+-                      </Button>
+-                    ) : null}
+-                  </li>
+-                ))}
+-              </ul>
+-            )}
+-          </Panel>
+-          <Panel title={t.markup("signInLog", { bdi: isolate })} id="signins-title">
+-            <DataList
+-              label={t.markup("signInLog", { bdi: isolate })}
+-              // Laptops: place, device and signature as wide as their values (leftover 4), nothing cut.
+-              sizing="content"
+-              items={customer.logins.map((login) => ({
+-                id: login.id,
+-                // The date and time stay whole on a phone (leftover 3): the result sits under it, so
+-                // only the compact block button shares its line.
+-                title: <span className="whitespace-nowrap">{dateTime(login.at, locale)}</span>,
+-                subtitle: (
+-                  <Badge size="sm" tone={login.result === "success" ? "success" : "danger"}>
+-                    {ts(`result.${login.result}`)}
+-                  </Badge>
+-                ),
+-                trailing:
+-                  // The glyph with its name and a tooltip.
+-                  can("security.manage") && login.ip && !blocked.has(login.ip) ? <BlockButton compact ip={login.ip} onBlock={(ip) => setPending({ kind: "block", ip })} /> : null,
+-                fields: [
+-                  { label: ts.markup("columns.ip", { bdi: isolate }), value: <span dir="ltr" data-ip className="font-mono text-caption">{login.ip || "–"}</span> },
+-                  { label: ts("columns.place"), value: <Place code={login.country ?? ""} city={login.city} unknown={unknown} /> },
+-                  { label: ts("columns.device"), value: <DeviceLabel device={login.device} /> },
+-                  { label: ts("columns.signature"), value: <span dir="ltr" className="font-mono text-caption text-fg-secondary">{login.signature ?? "–"}</span> },
+-                  { label: ts("columns.flags"), value: riskFlags(login, customer.logins, blocked).length ? <RiskBadges flags={riskFlags(login, customer.logins, blocked)} /> : "–" },
+-                ],
+-              }))}
+-            />
+-            <p className="text-caption text-fg-tertiary">{ts.rich("retention", { bdi })}</p>
+-          </Panel>
+-        </div>
+-      ) : null}
+-
+-      {tab === "notes" ? (
+-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+-          <Panel title={t("notes")} id="notes-title">
+-            {can("customers.manage") ? (
+-              <form
+-                className="grid gap-2"
+-                onSubmit={(event) => {
+-                  event.preventDefault();
+-                  if (!note.trim()) return;
+-                  void actions.note(customer, note.trim()).then((saved) => {
+-                    if (saved === STEP_UP_CANCELLED) return;
+-                    if (saved) setNote("");
+-                    else toast({ title: t("toast.failed"), tone: "danger" });
+-                  });
+-                }}
+-              >
+-                <label htmlFor={noteId} className="text-small font-medium">
+-                  {t("addNote")}
+-                </label>
+-                <textarea
+-                  id={noteId}
+-                  value={note}
+-                  onChange={(event) => setNote(event.target.value)}
+-                  rows={3}
+-                  dir="auto"
+-                  placeholder={t("notePlaceholder")}
+-                  className="border-line-input bg-surface-elevated text-body sm:text-small text-fg hover:border-fg-tertiary focus-visible:border-focus focus-visible:focus-field rounded-md border p-3 outline-none"
++                        <div className="text-small grid min-w-0 gap-1">
++                          <span className="flex flex-wrap items-center gap-2 font-medium">
++                            <DeviceLabel device={device.device} />
++                            {device.signedOut ? (
++                              <Badge size="sm" tone="neutral">
++                                {t("signedOut")}
++                              </Badge>
++                            ) : null}
++                          </span>
++                          <span className="text-caption text-fg-secondary">
++                            <span dir="ltr" className="font-mono">
++                              {device.ip}
++                            </span>{" "}
++                            · <Place code={device.country ?? ""} city={device.city} unknown={unknown} /> ·{" "}
++                            {t("lastUsed", { when: timeAgo(device.lastAt, now, locale) })} ·{" "}
++                            {t("signIns", { count: device.signIns })}
++                          </span>
++                          <span className="text-caption text-fg-tertiary">
++                            {t("deviceId")}:{" "}
++                            <span dir="ltr" className="font-mono">
++                              {device.deviceId}
++                            </span>
++                          </span>
++                        </div>
++                        {can("customers.manage") && !device.signedOut ? (
++                          <Button
++                            size="sm"
++                            icon={icons.signOut}
++                            onClick={() => signOut(device.deviceId)}
++                            className="justify-self-start"
++                          >
++                            {t("actions.signout")}
++                          </Button>
++                        ) : null}
++                      </li>
++                    ))}
++                  </ul>
++                )}
++              </Panel>
++              <Panel title={t.markup("signInLog", { bdi: isolate })} id="signins-title">
++                <DataList
++                  label={t.markup("signInLog", { bdi: isolate })}
++                  // Laptops: place, device and signature as wide as their values (leftover 4), nothing cut.
++                  sizing="content"
++                  items={customer.logins.map((login) => ({
++                    id: login.id,
++                    // The date and time stay whole on a phone (leftover 3): the result sits under it, so
++                    // only the compact block button shares its line.
++                    title: <span className="whitespace-nowrap">{dateTime(login.at, locale)}</span>,
++                    subtitle: (
++                      <Badge size="sm" tone={login.result === "success" ? "success" : "danger"}>
++                        {ts(`result.${login.result}`)}
++                      </Badge>
++                    ),
++                    trailing:
++                      // The glyph with its name and a tooltip.
++                      can("security.manage") && login.ip && !blocked.has(login.ip) ? <BlockButton compact ip={login.ip} onBlock={(ip) => setPending({ kind: "block", ip })} /> : null,
++                    fields: [
++                      { label: ts.markup("columns.ip", { bdi: isolate }), value: <span dir="ltr" data-ip className="font-mono text-caption">{login.ip || "–"}</span> },
++                      { label: ts("columns.place"), value: <Place code={login.country ?? ""} city={login.city} unknown={unknown} /> },
++                      { label: ts("columns.device"), value: <DeviceLabel device={login.device} /> },
++                      { label: ts("columns.signature"), value: <span dir="ltr" className="font-mono text-caption text-fg-secondary">{login.signature ?? "–"}</span> },
++                      { label: ts("columns.flags"), value: riskFlags(login, customer.logins, blocked).length ? <RiskBadges flags={riskFlags(login, customer.logins, blocked)} /> : "–" },
++                    ],
++                  }))}
+                 />
+-                <Button
+-                  type="submit"
+-                  variant="primary"
+-                  disabled={!note.trim()}
+-                  className="justify-self-start"
+-                >
+-                  {t("saveNote")}
+-                </Button>
+-              </form>
+-            ) : null}
+-            {customer.notes.length === 0 ? (
+-              <p className="text-small text-fg-secondary">{t("noNotes")}</p>
+-            ) : (
+-              <ul className="grid gap-2">
+-                {customer.notes.map((entry) => (
+-                  <li key={entry.id} className="bg-canvas-muted grid gap-1 rounded-md p-3">
+-                    <p dir="auto" className="text-small whitespace-pre-line">
+-                      {entry.text}
+-                    </p>
+-                    <p className="text-caption text-fg-tertiary">
+-                      {entry.author} · {timeAgo(entry.at, now, locale)}
+-                    </p>
+-                  </li>
+-                ))}
+-              </ul>
+-            )}
+-          </Panel>
+-          <Panel title={t("history")} id="history-title">
+-            {history.length === 0 ? (
+-              <p className="text-small text-fg-secondary">{t("noHistory")}</p>
+-            ) : (
+-              <ul className="grid gap-2">
+-                {history.map((event) => (
+-                  <li key={event.id} className="text-small">
+-                    {t.rich(`historyLine.${event.action.replace(".", "_")}`, {
+-                      actor: db.members.find((member) => member.email === event.actor)?.name ?? event.actor,
+-                      bdi,
+-                    })}
+-                    <span className="text-caption text-fg-tertiary block">
+-                      {timeAgo(event.at, now, locale)}
+-                    </span>
+-                  </li>
+-                ))}
+-              </ul>
+-            )}
+-          </Panel>
+-        </div>
+-      ) : null}
++                <p className="text-caption text-fg-tertiary">{ts.rich("retention", { bdi })}</p>
++              </Panel>
++            </div>
++          ) : null}
++
++          {tab === "notes" ? (
++            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
++              <Panel title={t("notes")} id="notes-title">
++                {can("customers.manage") ? (
++                  <form
++                    className="grid gap-2"
++                    onSubmit={(event) => {
++                      event.preventDefault();
++                      if (!note.trim()) return;
++                      void actions.note(customer, note.trim()).then((saved) => {
++                        if (saved === STEP_UP_CANCELLED) return;
++                        if (saved) setNote("");
++                        else toast({ title: t("toast.failed"), tone: "danger" });
++                      });
++                    }}
++                  >
++                    <label htmlFor={noteId} className="text-small font-medium">
++                      {t("addNote")}
++                    </label>
++                    <textarea
++                      id={noteId}
++                      value={note}
++                      onChange={(event) => setNote(event.target.value)}
++                      rows={3}
++                      dir="auto"
++                      placeholder={t("notePlaceholder")}
++                      className="border-line-input bg-surface-elevated text-body sm:text-small text-fg hover:border-fg-tertiary focus-visible:border-focus focus-visible:focus-field rounded-md border p-3 outline-none"
++                    />
++                    <Button
++                      type="submit"
++                      variant="primary"
++                      disabled={!note.trim()}
++                      className="justify-self-start"
++                    >
++                      {t("saveNote")}
++                    </Button>
++                  </form>
++                ) : null}
++                {customer.notes.length === 0 ? (
++                  <p className="text-small text-fg-secondary">{t("noNotes")}</p>
++                ) : (
++                  <ul className="grid gap-2">
++                    {customer.notes.map((entry) => (
++                      <li key={entry.id} className="bg-canvas-muted grid gap-1 rounded-md p-3">
++                        <p dir="auto" className="text-small whitespace-pre-line">
++                          {entry.text}
++                        </p>
++                        <p className="text-caption text-fg-tertiary">
++                          {entry.author} · {timeAgo(entry.at, now, locale)}
++                        </p>
++                      </li>
++                    ))}
++                  </ul>
++                )}
++              </Panel>
++              <Panel title={t("history")} id="history-title">
++                {history.length === 0 ? (
++                  <p className="text-small text-fg-secondary">{t("noHistory")}</p>
++                ) : (
++                  <ul className="grid gap-2">
++                    {history.map((event) => (
++                      <li key={event.id} className="text-small">
++                        {t.rich(`historyLine.${event.action.replace(".", "_")}`, {
++                          actor: db.members.find((member) => member.email === event.actor)?.name ?? event.actor,
++                          bdi,
++                        })}
++                        <span className="text-caption text-fg-tertiary block">
++                          {timeAgo(event.at, now, locale)}
++                        </span>
++                      </li>
++                    ))}
++                  </ul>
++                )}
++              </Panel>
++            </div>
++          ) : null}
+ 
+-      {/* Mounted only while open: the invite program is loaded when someone looks at it. */}
+-      {tab === "invites" ? <InvitesTab customer={customer} now={now} /> : null}
++          {/* Mounted only while open: the invite program is loaded when someone looks at it. */}
++          {tab === "invites" ? <InvitesTab customer={customer} now={now} /> : null}
+ 
+-      {/* Read again once the account is stopped or back: only then may what still stands be cancelled here. */}
+-      {tab === "bookings" && bookingsHere ? <AccountBookings key={customer.status} customer={customer} now={now} /> : null}
++          {/* Read again once the account is stopped or back: only then may what still stands be cancelled here. */}
++          {tab === "bookings" && bookingsHere ? <AccountBookings key={customer.status} customer={customer} now={now} /> : null}
++        </TabPanel>
++      </TabsRoot>
+ 
+       <DemoNote />
+ 
+diff --git a/apps/web/src/features/admin/customers-list-screen.tsx b/apps/web/src/features/admin/customers-list-screen.tsx
+index 127528c..766aba9 100644
+--- a/apps/web/src/features/admin/customers-list-screen.tsx
++++ b/apps/web/src/features/admin/customers-list-screen.tsx
+@@ -9,6 +9,7 @@ import {
+   Button,
+   Card,
+   DataList,
++  EmptyState,
+   FilterChip,
+   FilterGroup,
+   FilterSheet,
+@@ -257,10 +258,7 @@ function CustomersList() {
+       </p>
+ 
+       {ready && filtered.length === 0 ? (
+-        <Card tone="empty" size="lg" className="grid justify-items-center gap-3 p-8 text-center">
+-          <Icon icon={icons.team} size="lg" className="text-fg-tertiary" />
+-          <p className="text-body text-fg-secondary">{t("empty")}</p>
+-        </Card>
++        <EmptyState framed icon={icons.team} title={t("empty")} />
+       ) : null}
+ 
+       {shown.length > 0 ? (
+diff --git a/apps/web/src/features/admin/orders/orders-screen.tsx b/apps/web/src/features/admin/orders/orders-screen.tsx
+index 2929f12..ace3ff0 100644
+--- a/apps/web/src/features/admin/orders/orders-screen.tsx
++++ b/apps/web/src/features/admin/orders/orders-screen.tsx
+@@ -1,6 +1,6 @@
+ "use client";
+ 
+-import { Badge, Card, Icon, icons, Segmented, Skeleton } from "@linkyo/ui";
++import { Badge, Card, Icon, icons, Segmented, Skeleton, Tabs } from "@linkyo/ui";
+ import { useSearchParams } from "next/navigation";
+ import { useTranslations } from "next-intl";
+ import { useEffect, useState } from "react";
+@@ -210,40 +210,46 @@ export function OrdersScreen() {
+   const tab = params.get("tab") === "contracts" && contracts ? "contracts" : "orders";
+   const [scope, setScope] = useState<OrderScope>(SCOPES.find((value) => value === params.get("scope")) ?? "open");
+ 
++  const orders = (
++    <div className="grid gap-4">
++      <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
++        <Segmented
++          label={t("tabs.orders")}
++          size="sm"
++          value={scope}
++          onValueChange={setScope}
++          className="whitespace-nowrap"
++          options={SCOPES.map((value) => ({ value, label: t(`filters.${value}`) }))}
++        />
++      </div>
++      {/* A new filter is a new list (it starts from its skeleton). */}
++      <Queue key={scope} scope={scope} now={now} />
++    </div>
++  );
++
+   return (
+     <Screen title={t("title")} lead={t("lead")} wide>
+       {/* Under the title (not beside it): on a phone the title keeps the full width. */}
+       <div className="flex justify-start">
+         <AiSwitch />
+       </div>
++      {/* Who may not see contracts has one list, so no tabs. */}
+       {contracts ? (
+-        <Segmented
++        <Tabs
+           label={t("title")}
+           value={tab}
+           onValueChange={(next) => router.replace(next === "contracts" ? `${pathname}?tab=contracts` : pathname)}
+-          options={[
++          tabs={[
+             { value: "orders", label: t("tabs.orders") },
+             { value: "contracts", label: t("tabs.contracts") },
+           ]}
+-        />
+-      ) : null}
+-      {tab === "orders" ? (
+-        <div className="grid gap-4">
+-          <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+-            <Segmented
+-              label={t("tabs.orders")}
+-              size="sm"
+-              value={scope}
+-              onValueChange={setScope}
+-              className="whitespace-nowrap"
+-              options={SCOPES.map((value) => ({ value, label: t(`filters.${value}`) }))}
+-            />
+-          </div>
+-          {/* A new filter is a new list (it starts from its skeleton). */}
+-          <Queue key={scope} scope={scope} now={now} />
+-        </div>
++          scroll
++          className="gap-6"
++        >
++          {(shown) => (shown === "orders" ? orders : <ContractsPanel now={now} />)}
++        </Tabs>
+       ) : (
+-        <ContractsPanel now={now} />
++        orders
+       )}
+     </Screen>
+   );
+diff --git a/apps/web/src/features/admin/referrals-screen.tsx b/apps/web/src/features/admin/referrals-screen.tsx
+index 49ce487..b50e415 100644
+--- a/apps/web/src/features/admin/referrals-screen.tsx
++++ b/apps/web/src/features/admin/referrals-screen.tsx
+@@ -4,15 +4,15 @@ import {
+   Badge,
+   Button,
+   Card,
+-  cn,
+   ConfirmDialog,
++  EmptyState,
+   Icon,
+   icons,
+   personOffIcon,
+   personOnIcon,
+-  Segmented,
+   Select,
+   Spinner,
++  Tabs,
+   toast,
+   verificationIcon,
+ } from "@linkyo/ui";
+@@ -27,7 +27,6 @@ import { REFERRAL_RULES } from "@/features/referrals/rules";
+ import { referralTeam, useReferralQueue } from "@/features/referrals/team";
+ import type { DeclineReason, HeldInvite, QueueVerification, ReferralReason, ReferralSignals } from "@/features/referrals/types";
+ import { Link } from "@/i18n/navigation";
+-import { touchSegmented } from "@/lib/touch";
+ 
+ import { count, date } from "./format";
+ import { bdi, isolate } from "./bidi";
+@@ -117,10 +116,7 @@ export function ProfileLinks({ links }: { links: readonly string[] }) {
+ /** A calm, honest "nothing here" box, as elsewhere in the console. */
+ function Empty({ icon, text }: { icon: LucideIcon; text: string }) {
+   return (
+-    <Card tone="empty" size="lg" className="grid justify-items-center gap-3 p-8 text-center">
+-      <Icon icon={icon} size="lg" className="text-fg-tertiary" />
+-      <p className="text-body text-fg-secondary">{text}</p>
+-    </Card>
++    <EmptyState framed icon={icon} title={text} />
+   );
+ }
+ 
+@@ -373,56 +369,58 @@ export function ReferralsScreen() {
+ 
+   return (
+     <Screen title={t("title")} lead={t.rich("lead", { bdi })} wide>
+-      <Segmented
++      <Tabs
+         label={t("title")}
+         value={pane}
+         onValueChange={setPane}
+-        className={cn("justify-self-start", touchSegmented)}
+-        options={[
++        tabs={[
+           { value: "verifications", label: t("tabs.verifications", { count: open.length }) },
+           { value: "held", label: t("tabs.held", { count: held.length }) },
+         ]}
+-      />
+-
+-      {status === "loading" ? (
+-        <p role="status" className="flex items-center gap-2 text-small text-fg-secondary">
+-          <Spinner />
+-          {tCustomer("loading")}
+-        </p>
+-      ) : status === "error" ? (
+-        <Card size="lg" role="alert" className="grid justify-items-start gap-3 p-4">
+-          <p className="text-body text-fg-secondary">{tCustomer("toast.failed")}</p>
+-          <Button onClick={() => referrals.reload()}>{tRetry("retry")}</Button>
+-        </Card>
+-      ) : pane === "verifications" ? (
+-        <>
+-          {open.length === 0 ? (
+-            <Empty icon={icons.verified} text={t("verifications.empty")} />
++        className="gap-6"
++      >
++        {() =>
++          status === "loading" ? (
++            <p role="status" className="flex items-center gap-2 text-small text-fg-secondary">
++              <Spinner />
++              {tCustomer("loading")}
++            </p>
++          ) : status === "error" ? (
++            <Card size="lg" role="alert" className="grid justify-items-start gap-3 p-4">
++              <p className="text-body text-fg-secondary">{tCustomer("toast.failed")}</p>
++              <Button onClick={() => referrals.reload()}>{tRetry("retry")}</Button>
++            </Card>
++          ) : pane === "verifications" ? (
++            <div className="grid grid-cols-1 gap-6">
++              {open.length === 0 ? (
++                <Empty icon={icons.verified} text={t("verifications.empty")} />
++              ) : (
++                <div className="grid grid-cols-1 gap-4">
++                  {open.map((request) => (
++                    <VerificationCard
++                      key={request.id}
++                      request={request}
++                      canVerify={can("creators.verify")}
++                      own={selfId !== null && request.customerId === selfId}
++                      onApprove={() => setPending({ kind: "approve", request })}
++                      onDecline={() => setPending({ kind: "decline", request })}
++                    />
++                  ))}
++                </div>
++              )}
++              {decided.length ? <DecidedList requests={decided} /> : null}
++            </div>
++          ) : held.length === 0 ? (
++            <Empty icon={verificationIcon} text={t("held.empty")} />
+           ) : (
+-            <div className="grid grid-cols-1 gap-4">
+-              {open.map((request) => (
+-                <VerificationCard
+-                  key={request.id}
+-                  request={request}
+-                  canVerify={can("creators.verify")}
+-                  own={selfId !== null && request.customerId === selfId}
+-                  onApprove={() => setPending({ kind: "approve", request })}
+-                  onDecline={() => setPending({ kind: "decline", request })}
+-                />
++            <ul className="grid grid-cols-1 gap-2" aria-label={t("tabs.held", { count: held.length })}>
++              {held.map((invite) => (
++                <HeldRow key={invite.id} invite={invite} canManage={can("customers.manage")} onDecide={(next) => setPending({ kind: next, invite })} />
+               ))}
+-            </div>
+-          )}
+-          {decided.length ? <DecidedList requests={decided} /> : null}
+-        </>
+-      ) : held.length === 0 ? (
+-        <Empty icon={verificationIcon} text={t("held.empty")} />
+-      ) : (
+-        <ul className="grid grid-cols-1 gap-2" aria-label={t("tabs.held", { count: held.length })}>
+-          {held.map((invite) => (
+-            <HeldRow key={invite.id} invite={invite} canManage={can("customers.manage")} onDecide={(next) => setPending({ kind: next, invite })} />
+-          ))}
+-        </ul>
+-      )}
++            </ul>
++          )
++        }
++      </Tabs>
+ 
+       {dialog && pending ? (
+         <ConfirmDialog
+diff --git a/apps/web/src/features/admin/reports-screen.tsx b/apps/web/src/features/admin/reports-screen.tsx
+index 6845970..20c6b71 100644
+--- a/apps/web/src/features/admin/reports-screen.tsx
++++ b/apps/web/src/features/admin/reports-screen.tsx
+@@ -7,14 +7,15 @@ import {
+   cn,
+   ConfirmDialog,
+   decisionIcon,
++  EmptyState,
+   Icon,
+   icons,
+   personOffIcon,
+   RadioCard,
+-  Segmented,
+   Select,
+   Sheet,
+   Spinner,
++  Tabs,
+   toast,
+ } from "@linkyo/ui";
+ import { useLocale, useTranslations } from "next-intl";
+@@ -29,7 +30,6 @@ import { Link } from "@/i18n/navigation";
+ import { bookingsEnabled } from "@/lib/flags";
+ import { pageAddress, pageUrl } from "@/lib/page-url";
+ import { supabaseEnabled } from "@/lib/supabase/config";
+-import { touchSegmented } from "@/lib/touch";
+ import { haptic } from "@/lib/haptics";
+ 
+ import { bdi, isolate } from "./bidi";
+@@ -50,10 +50,7 @@ const DECISION_ICONS: Record<Decision, typeof icons.reports> = { hide_block: ico
+ /** A calm, honest "nothing here" box, as elsewhere in the console. */
+ function Empty({ text }: { text: string }) {
+   return (
+-    <Card tone="empty" size="lg" className="grid justify-items-center gap-3 p-8 text-center">
+-      <Icon icon={icons.reports} size="lg" className="text-fg-tertiary" />
+-      <p className="text-body text-fg-secondary">{text}</p>
+-    </Card>
++    <EmptyState framed icon={icons.reports} title={text} />
+   );
+ }
+ 
+@@ -472,37 +469,43 @@ export function ReportsScreen() {
+   const shown = tab === "open" ? open : decided;
+   return (
+     <Screen title={t("title")} lead={t.rich("lead", { bdi })} grow>
+-      <Segmented
++      <Tabs
+         label={t("title")}
+         value={tab}
+         onValueChange={setTab}
+-        className={cn("justify-self-start", touchSegmented)}
+         formatCount={(value) => count(value, locale)}
+-        options={[
++        tabs={[
+           { value: "open", label: t("tabs.open"), ...(open.status === "ready" ? { count: open.reports.length } : {}) },
+           { value: "decided", label: t("tabs.decided") },
+         ]}
+-      />
+-      {shown.status === "loading" ? (
+-        <div className="grid justify-items-center p-8">
+-          <Spinner />
+-        </div>
+-      ) : shown.status === "error" ? (
+-        <Card tone="empty" size="lg" className="grid justify-items-center gap-3 p-8 text-center">
+-          <p className="text-body text-fg-secondary">{t("loadFailed")}</p>
+-          <Button variant="secondary" icon={icons.refresh} onClick={() => shown.reload()}>
+-            {t("retry")}
+-          </Button>
+-        </Card>
+-      ) : shown.reports.length === 0 ? (
+-        <Empty text={t(`empty.${tab}`)} />
+-      ) : (
+-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+-          {shown.reports.map((report) => (
+-            <ReportCard key={report.id} report={report} now={now} onDecide={() => setDeciding(report)} onLift={() => setLifting(report)} />
+-          ))}
+-        </div>
+-      )}
++        className="gap-6"
++      >
++        {() =>
++          shown.status === "loading" ? (
++            <div className="grid justify-items-center p-8">
++              <Spinner />
++            </div>
++          ) : shown.status === "error" ? (
++            <EmptyState
++              framed
++              title={t("loadFailed")}
++              action={
++                <Button variant="secondary" icon={icons.refresh} onClick={() => shown.reload()}>
++                  {t("retry")}
++                </Button>
++              }
++            />
++          ) : shown.reports.length === 0 ? (
++            <Empty text={t(`empty.${tab}`)} />
++          ) : (
++            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
++              {shown.reports.map((report) => (
++                <ReportCard key={report.id} report={report} now={now} onDecide={() => setDeciding(report)} onLift={() => setLifting(report)} />
++              ))}
++            </div>
++          )
++        }
++      </Tabs>
+       <YearPanel />
+       {supabaseEnabled ? null : (
+         <p className="flex items-start gap-2 rounded-md bg-canvas-muted px-3 py-2 text-small text-fg-secondary">
+diff --git a/apps/web/src/features/admin/security-screen.tsx b/apps/web/src/features/admin/security-screen.tsx
+index e8f9e4e..3220a28 100644
+--- a/apps/web/src/features/admin/security-screen.tsx
++++ b/apps/web/src/features/admin/security-screen.tsx
+@@ -270,28 +270,29 @@ export function SecurityScreen() {
+             {pane === "blocked" ? (
+               <div className="grid grid-cols-1 gap-4">
+                 {can("security.manage") ? (
+-                  <form
+-                    aria-label={t("blockTitle")}
+-                    className="grid gap-3 rounded-lg border border-line bg-surface p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+-                    onSubmit={(event) => {
+-                      event.preventDefault();
+-                      const address = ip.trim();
+-                      if (!IP.test(address)) {
+-                        setIpError(t.markup("ipInvalid", { bdi: isolate }));
+-                        return;
+-                      }
+-                      setIpError(undefined);
+-                      block(address, reason.trim() || t("manual"));
+-                      setIp("");
+-                      setReason("");
+-                    }}
+-                  >
+-                    <TextField label={t.markup("ipLabel", { bdi: isolate })} value={ip} onChange={(event) => setIp(event.target.value)} error={ipError} ltr placeholder="203.0.113.7" />
+-                    <TextField label={t("reasonLabel")} value={reason} onChange={(event) => setReason(event.target.value)} />
+-                    <Button type="submit" variant="primary" icon={icons.block}>
+-                      {t("block")}
+-                    </Button>
+-                  </form>
++                  <Card asChild size="sm" className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
++                    <form
++                      aria-label={t("blockTitle")}
++                      onSubmit={(event) => {
++                        event.preventDefault();
++                        const address = ip.trim();
++                        if (!IP.test(address)) {
++                          setIpError(t.markup("ipInvalid", { bdi: isolate }));
++                          return;
++                        }
++                        setIpError(undefined);
++                        block(address, reason.trim() || t("manual"));
++                        setIp("");
++                        setReason("");
++                      }}
++                    >
++                      <TextField label={t.markup("ipLabel", { bdi: isolate })} value={ip} onChange={(event) => setIp(event.target.value)} error={ipError} ltr placeholder="203.0.113.7" />
++                      <TextField label={t("reasonLabel")} value={reason} onChange={(event) => setReason(event.target.value)} />
++                      <Button type="submit" variant="primary" icon={icons.block}>
++                        {t("block")}
++                      </Button>
++                    </form>
++                  </Card>
+                 ) : null}
+                 {blockedIps.length === 0 ? (
+                   <Card as="p" tone="empty" size="none" className="p-6 text-center text-small text-fg-secondary">{t("noBlocked")}</Card>

@@ -1,0 +1,779 @@
+diff --git a/apps/web/e2e/production-shape.spec.ts b/apps/web/e2e/production-shape.spec.ts
+index b0dc693..3aa3e63 100644
+--- a/apps/web/e2e/production-shape.spec.ts
++++ b/apps/web/e2e/production-shape.spec.ts
+@@ -219,6 +219,14 @@ for (const [job, path] of [
+   });
+ }
+ 
++test("/kontakt offers no form while no e-mail goes out (SA-7, D3.9)", async ({ page, request }) => {
++  await page.goto("/de/kontakt");
++  await expect(page.locator("[data-contact-email]")).toBeVisible();
++  await expect(page.locator("main form")).toHaveCount(0);
++  const answer = await request.post("/api/contact", { data: {} });
++  expect(answer.status()).toBe(409);
++});
++
+ for (const row of MUST_NOT_SHOW) {
+   test(`nothing of it on ${row.path || "/"}`, async ({ page }) => {
+     const response = await page.goto(row.path);
+diff --git a/apps/web/src/app/[locale]/kontakt/layout.tsx b/apps/web/src/app/[locale]/kontakt/layout.tsx
+new file mode 100644
+index 0000000..229395e
+--- /dev/null
++++ b/apps/web/src/app/[locale]/kontakt/layout.tsx
+@@ -0,0 +1,12 @@
++import { setRequestLocale } from "next-intl/server";
++import type { ReactNode } from "react";
++
++import { contactFormOpen } from "@/features/contact/open";
++import { ClientMessages } from "@/i18n/client-messages-provider";
++
++/** The contact form reads the `contact` words in the browser (`CLIENT_NAMESPACES.contact`); without it the page carries none. */
++export default async function ContactLayout({ children, params }: { children: ReactNode; params: Promise<{ locale: string }> }) {
++  const { locale } = await params;
++  setRequestLocale(locale);
++  return contactFormOpen() ? <ClientMessages group="contact">{children}</ClientMessages> : children;
++}
+diff --git a/apps/web/src/app/[locale]/kontakt/page.tsx b/apps/web/src/app/[locale]/kontakt/page.tsx
+index 9cb50e8..2667e61 100644
+--- a/apps/web/src/app/[locale]/kontakt/page.tsx
++++ b/apps/web/src/app/[locale]/kontakt/page.tsx
+@@ -9,7 +9,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
+   return sitePageMetadata(locale, "contact");
+ }
+ 
+-/** /kontakt: the existing contact (the e-mail address in COMPANY) and the way to the Impressum. No form. */
++/** /kontakt: the form while it can be sent (`contactFormOpen`), the e-mail address in COMPANY, and the way to the Impressum. Static. */
+ export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
+   const { locale } = await params;
+   setRequestLocale(locale);
+diff --git a/apps/web/src/app/api/contact/route.test.ts b/apps/web/src/app/api/contact/route.test.ts
+new file mode 100644
+index 0000000..bf31767
+--- /dev/null
++++ b/apps/web/src/app/api/contact/route.test.ts
+@@ -0,0 +1,69 @@
++import { beforeEach, describe, expect, it, vi } from "vitest";
++
++vi.mock("server-only", () => ({}));
++const state = vi.hoisted(() => ({ open: true, sent: true, built: [] as { to: string; replyTo?: string; text: string; subject: string }[] }));
++vi.mock("@/features/contact/open", () => ({ contactFormOpen: () => state.open }));
++vi.mock("@/features/admin/mail", () => ({
++  deliver: async (message: () => Promise<{ to: string; text: string; subject: string }>) => {
++    state.built.push(await message());
++    return state.sent;
++  },
++}));
++
++const { POST } = await import("./route");
++const good = { name: "Mila", email: "mila@example.com", message: "Eine Frage zu meinem Konto.", more: "", locale: "de" };
++const send = async (body: unknown, from: string, headers: Record<string, string> = {}) => {
++  const response = await POST(
++    new Request("http://localhost/api/contact", {
++      method: "POST",
++      headers: { "content-type": "application/json", "sec-fetch-site": "same-origin", "x-forwarded-for": from, ...headers },
++      body: typeof body === "string" ? body : JSON.stringify(body),
++    }),
++  );
++  return { status: response.status, body: (await response.json()) as Record<string, unknown>, headers: response.headers };
++};
++
++beforeEach(() => {
++  state.open = true;
++  state.sent = true;
++  state.built = [];
++});
++
++describe("POST /api/contact", () => {
++  it("sends one e-mail to Linkyo with the sender to reply to, and answers 201 uncached", async () => {
++    const sent = await send({ ...good, name: "Mila\r\nBcc: x@y.de", message: "Zeile eins\r\nZeile zwei" }, "203.0.113.1");
++    expect([sent.status, sent.body, sent.headers.get("cache-control")]).toEqual([201, { ok: true }, "no-store"]);
++    expect(state.built).toHaveLength(1);
++    expect(state.built[0]?.replyTo).toBe("mila@example.com");
++    expect(state.built[0]?.text).toContain("Name: Mila Bcc: x@y.de");
++    expect(state.built[0]?.text).toContain("Zeile eins\nZeile zwei");
++  });
++
++  it("is shut while the form is (409), and never says it sent what did not go out (502)", async () => {
++    state.open = false;
++    expect((await send(good, "203.0.113.2")).status).toBe(409);
++    expect(state.built).toHaveLength(0);
++    state.open = true;
++    state.sent = false;
++    expect((await send({ ...good, email: "zwei@example.com" }, "203.0.113.2")).status).toBe(502);
++  });
++
++  it("names the fields to correct, refuses a foreign page, a filled hidden field, a large body and unknown keys", async () => {
++    expect((await send({ ...good, email: "mila", message: "kurz" }, "203.0.113.3")).body).toEqual({ ok: false, error: "invalid", fields: ["email", "message"] });
++    expect((await send(good, "203.0.113.3", { "sec-fetch-site": "cross-site" })).status).toBe(403);
++    expect((await send({ ...good, more: "https://spam.example" }, "203.0.113.3")).status).toBe(403);
++    expect((await send(JSON.stringify({ ...good, message: "x".repeat(40_000) }), "203.0.113.3")).status).toBe(413);
++    expect((await send({ ...good, extra: 1 }, "203.0.113.3")).status).toBe(400);
++    expect(state.built).toHaveLength(0);
++  });
++
++  it("stops the 6th of one address and the 4th of one e-mail address in an hour with Retry-After", async () => {
++    const statuses: number[] = [];
++    for (let n = 0; n < 6; n++) statuses.push((await send({ ...good, email: `a${String(n)}@example.com` }, "203.0.113.4")).status);
++    expect(statuses).toEqual([201, 201, 201, 201, 201, 429]);
++    for (let n = 0; n < 3; n++) expect((await send({ ...good, email: "Vier@example.com" }, `203.0.113.${String(20 + n)}`)).status).toBe(201);
++    const refused = await send({ ...good, email: "vier@example.com" }, "203.0.113.30");
++    expect(refused.status).toBe(429);
++    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
++  });
++});
+diff --git a/apps/web/src/app/api/contact/route.ts b/apps/web/src/app/api/contact/route.ts
+new file mode 100644
+index 0000000..2d68b48
+--- /dev/null
++++ b/apps/web/src/app/api/contact/route.ts
+@@ -0,0 +1,93 @@
++import { randomInt } from "node:crypto";
++
++import { z } from "zod";
++
++import { deliver } from "@/features/admin/mail";
++import { fromOwnPage } from "@/features/analytics/filter";
++import { CONTACT_LIMITS, contactProblems } from "@/features/contact/form";
++import { contactFormOpen } from "@/features/contact/open";
++import { contactMessage } from "@/features/email/templates/contact-message";
++import { COMPANY } from "@/features/legal/company";
++import { loadTranslator } from "@/features/moderation/server/submit";
++import { addressKey, MINUTE, rateLimit, retryHeaders, valueKey, type Verdict } from "@/lib/rate-limit";
++import { requestPlace } from "@/lib/request-context";
++import { readBody } from "@/lib/server/read-body";
++
++export const runtime = "nodejs";
++export const dynamic = "force-dynamic";
++
++/**
++ * A question, maybe a second with what was forgotten: 5 per address and 3 per e-mail address an hour. The day's limit is
++ * for the whole instance: the sender's quota is shared with booking and contract e-mails, a flood must not use it up
++ * (ADR 0090's table).
++ */
++const ADDRESS_LIMIT = rateLimit({ name: "contact", max: 5, windowMs: 60 * MINUTE });
++const EMAIL_LIMIT = rateLimit({ name: "contact-email", max: 3, windowMs: 60 * MINUTE });
++const DAY_LIMIT = rateLimit({ name: "contact-day", max: 100, windowMs: 24 * 60 * MINUTE });
++
++/** 4,000 characters of Arabic are 8 KB, escaped in JSON up to 24 KB. */
++const MAX_BODY = 32 * 1024;
++
++const body = z
++  .object({
++    name: z.string().max(CONTACT_LIMITS.name.max * 2),
++    email: z.string().max(CONTACT_LIMITS.email.max * 2),
++    message: z.string().max(CONTACT_LIMITS.message.max * 2),
++    more: z.string().max(200),
++    locale: z.enum(["de", "en", "ar"]),
++  })
++  .strict();
++
++const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
++const newReference = () => Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join("");
++/** One line, no control characters: a name goes into the e-mail's text, never into a header. */
++// eslint-disable-next-line no-control-regex -- exactly the characters to drop.
++const oneLine = (text: string) => text.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim();
++
++const answer = (status: number, content: { ok: true } | { ok: false; error: string; fields?: string[] }, headers: Record<string, string> = {}) =>
++  Response.json(content, { status, headers: { "Cache-Control": "no-store", ...headers } });
++const tooMany = (verdict: Extract<Verdict, { ok: false }>) => answer(429, { ok: false, error: "tooManyRequests" }, retryHeaders(verdict));
++
++/**
++ * The contact form (/kontakt, ADR 0131): one e-mail to Linkyo (`COMPANY.email`), with the sender's address to reply to.
++ * Nothing is stored, nothing goes to the address that was typed, and a failure is logged without address or words
++ * (`deliver`). 201 once the transport took it; 400 with the fields to correct; 403 for a request from another site or with
++ * the hidden field filled in; 409 while the form is closed (`contactFormOpen`: no transport, as on production today);
++ * 413 over 32 KB; 429 past a limit; 502 when the e-mail did not go out. The form names the address in the last four, so
++ * nobody's words are lost without a way on.
++ */
++export async function POST(request: Request) {
++  if (!contactFormOpen()) return answer(409, { ok: false, error: "unavailable" });
++  const byAddress = ADDRESS_LIMIT.take(addressKey(requestPlace(request.headers).ip));
++  if (!byAddress.ok) return tooMany(byAddress);
++  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? new URL(request.url).host;
++  if (!fromOwnPage(request.headers, host)) return answer(403, { ok: false, error: "refused" });
++  const text = await readBody(request, MAX_BODY);
++  if (text === null) return answer(413, { ok: false, error: "tooLarge" });
++  let raw: unknown = null;
++  try {
++    raw = JSON.parse(text);
++  } catch {
++    raw = null;
++  }
++  const parsed = body.safeParse(raw);
++  if (!parsed.success) return answer(400, { ok: false, error: "invalid", fields: ["message"] });
++  const input = parsed.data;
++  const fields = contactProblems(input);
++  if (fields.length > 0) return answer(400, { ok: false, error: "invalid", fields });
++  if (input.more !== "") return answer(403, { ok: false, error: "refused" });
++  const email = input.email.trim();
++  const byEmail = EMAIL_LIMIT.take(valueKey("email", email.toLowerCase()));
++  if (!byEmail.ok) return tooMany(byEmail);
++  const byDay = DAY_LIMIT.take(valueKey("contact", "day"));
++  if (!byDay.ok) return tooMany(byDay);
++  const sent = await deliver(
++    async () =>
++      contactMessage(
++        { to: COMPANY.email, name: oneLine(input.name).slice(0, CONTACT_LIMITS.name.max) || null, email, message: input.message.trim().replace(/\r\n?/g, "\n"), language: input.locale, reference: newReference() },
++        await loadTranslator("de"),
++      ),
++    "contact_message_failed",
++  );
++  return sent ? answer(201, { ok: true }) : answer(502, { ok: false, error: "server" });
++}
+diff --git a/apps/web/src/app/api/limits.test.ts b/apps/web/src/app/api/limits.test.ts
+index 546d160..62db55f 100644
+--- a/apps/web/src/app/api/limits.test.ts
++++ b/apps/web/src/app/api/limits.test.ts
+@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
+ import { beforeEach, describe, expect, it, vi } from "vitest";
+ 
+ import type * as Auth from "@/features/account/server/auth";
++import type * as Mail from "@/features/admin/mail";
+ import type * as Flags from "@/lib/flags";
+ 
+ /**
+@@ -20,11 +21,15 @@ vi.mock("@/lib/link-metadata", () => ({
+   lookupLinkMetadata: () => Promise.resolve({ title: "A song" }),
+ }));
+ vi.mock("@/lib/supabase/config", () => ({ supabaseEnabled: true }));
++// The contact form is open and its e-mails go out (ADR 0131).
++vi.mock("@/features/contact/open", () => ({ contactFormOpen: () => true }));
++vi.mock("@/features/admin/mail", async (importOriginal) => ({ ...(await importOriginal<typeof Mail>()), deliver: () => Promise.resolve(true) }));
+ // The booking routes (ADR 0110 §10) exist only with the flag; their database is the stub below (it has no tables, so
+ // their work fails after the brake has counted: a 502, never a 429 of their own).
+ vi.mock("@/lib/flags", async (importOriginal) => ({ ...(await importOriginal<typeof Flags>()), bookingsEnabled: true }));
+ vi.mock("@/lib/supabase/server", () => ({
+   anonServerSupabase: () => ({
++    rpc: () => Promise.resolve({ data: "ok", error: null }),
+     auth: {
+       signInWithOtp: () => Promise.resolve({ error: null }),
+       signInWithPassword: () => Promise.resolve({ data: { user: null, session: null }, error: { status: 400, message: "Invalid login credentials" } }),
+@@ -49,6 +54,8 @@ const importLinks = await import("./import-links/route");
+ const linkMetadata = await import("./link-metadata/route");
+ const adminVerify = await import("./admin/verify/route");
+ const authCode = await import("./auth/code/route");
++const username = await import("./username/route");
++const contact = await import("./contact/route");
+ const authVerify = await import("./auth/verify/route");
+ const authPassword = await import("./auth/password/route");
+ const feedLookup = await import("./event-feeds/lookup/route");
+@@ -129,6 +136,29 @@ const CASES: Case[] = [
+     send: (from) => adminVerify.POST(post("/api/admin/verify", {}, from)),
+     refusal: { ok: false, error: "tooManyAttempts" },
+   },
++  {
++    name: "/api/username",
++    max: 60,
++    window: 600,
++    send: (from) => username.GET(new Request("http://localhost/api/username?name=mila", { headers: from === null ? {} : { "x-forwarded-for": from } })),
++    refusal: { error: "tooManyRequests" },
++  },
++  {
++    name: "/api/contact (per address)",
++    max: 5,
++    window: 3600,
++    // Incomplete on purpose (400): every try counts, and none uses the day's share.
++    send: (from) => contact.POST(ownPage("/api/contact", { name: "", email: "mira@example.com", message: "", more: "", locale: "de" }, from)),
++    refusal: { ok: false, error: "tooManyRequests" },
++  },
++  {
++    name: "/api/contact (per e-mail address)",
++    max: 3,
++    window: 3600,
++    send: (from, n) =>
++      contact.POST(ownPage("/api/contact", { name: "", email: "Mira@Example.com", message: "Eine Frage zu meinem Konto.", more: "", locale: "de" }, from === null ? null : `${from}-${String(n)}`)),
++    refusal: { ok: false, error: "tooManyRequests" },
++  },
+   {
+     name: "/api/auth/code (per address)",
+     max: 30,
+diff --git a/apps/web/src/features/contact/contact-form.tsx b/apps/web/src/features/contact/contact-form.tsx
+new file mode 100644
+index 0000000..4c54bed
+--- /dev/null
++++ b/apps/web/src/features/contact/contact-form.tsx
+@@ -0,0 +1,162 @@
++"use client";
++
++import { Button, Icon, icons, TextArea, TextField } from "@linkyo/ui";
++import { useLocale, useTranslations } from "next-intl";
++import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
++
++import { CONTACT_FIELDS, CONTACT_LIMITS, contactProblems, type ContactField, type ContactInput } from "./form";
++
++type Failure = "server" | "tooMany" | "unavailable";
++
++/**
++ * The contact form (/kontakt, ADR 0131): a name if one likes, the address to answer to, the message. Sent once, to
++ * Linkyo's own mailbox; nothing is kept in the browser and no cookie is set. When it cannot be sent, what was typed stays
++ * in the form and the line names the e-mail address, so there is always a way on.
++ */
++export function ContactForm({ contact, policy, marker }: { contact: string; policy: string | null; marker: string | null }) {
++  const t = useTranslations("contact");
++  const locale = useLocale() as ContactInput["locale"];
++  const id = useId();
++  const [name, setName] = useState("");
++  const [email, setEmail] = useState("");
++  const [message, setMessage] = useState("");
++  const [more, setMore] = useState("");
++  const [problems, setProblems] = useState<readonly ContactField[]>([]);
++  const [failure, setFailure] = useState<Failure | null>(null);
++  const [busy, setBusy] = useState(false);
++  const [done, setDone] = useState<string | null>(null);
++  const doneTitle = useRef<HTMLHeadingElement>(null);
++
++  useEffect(() => {
++    if (done !== null) doneTitle.current?.focus();
++  }, [done]);
++
++  const correct = (fields: readonly ContactField[]) => {
++    setProblems(fields);
++    document.getElementById(`${id}-${fields[0] ?? "message"}`)?.focus();
++  };
++  const change = (field: ContactField, set: (value: string) => void) => (event: { target: { value: string } }) => {
++    set(event.target.value);
++    setProblems((current) => current.filter((entry) => entry !== field));
++  };
++
++  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
++    event.preventDefault();
++    setFailure(null);
++    const found = contactProblems({ email, message });
++    if (found.length > 0) {
++      correct(found);
++      return;
++    }
++    setBusy(true);
++    try {
++      const response = await fetch("/api/contact", {
++        method: "POST",
++        headers: { "Content-Type": "application/json" },
++        body: JSON.stringify({ name, email, message, more, locale } satisfies ContactInput),
++      });
++      if (response.status === 201) {
++        setDone(email.trim());
++        setMessage("");
++        return;
++      }
++      if (response.status === 400) {
++        const { fields } = (await response.json().catch(() => ({}))) as { fields?: unknown };
++        correct(CONTACT_FIELDS.filter((field) => Array.isArray(fields) && fields.includes(field)));
++        return;
++      }
++      setFailure(response.status === 429 ? "tooMany" : response.status === 409 ? "unavailable" : "server");
++    } catch {
++      setFailure("server");
++    } finally {
++      setBusy(false);
++    }
++  };
++
++  if (done !== null) {
++    return (
++      <div className="grid justify-items-start gap-4" data-contact-done>
++        <h3 ref={doneTitle} tabIndex={-1} className="flex items-start gap-3 text-title outline-none">
++          <Icon icon={icons.success} size="lg" className="shrink-0 text-success-strong" />
++          {t("done.title")}
++        </h3>
++        <p className="max-w-prose text-body text-pretty text-fg-secondary">{t.rich("done.body", { email: () => <bdi className="wrap-anywhere">{done}</bdi> })}</p>
++        <Button type="button" variant="secondary" size="lg" onClick={() => setDone(null)}>
++          {t("done.another")}
++        </Button>
++      </div>
++    );
++  }
++
++  return (
++    <form noValidate onSubmit={(event) => void submit(event)} className="grid max-w-prose grid-cols-1 gap-6" data-contact-form>
++      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
++        <TextField id={`${id}-name`} label={t("form.name")} value={name} onChange={(event) => setName(event.target.value)} maxLength={CONTACT_LIMITS.name.max} autoComplete="name" size="auto" />
++        <TextField
++          id={`${id}-email`}
++          type="email"
++          label={t("form.email")}
++          value={email}
++          onChange={change("email", setEmail)}
++          maxLength={CONTACT_LIMITS.email.max}
++          autoComplete="email"
++          inputMode="email"
++          autoCapitalize="none"
++          spellCheck={false}
++          ltr
++          size="auto"
++          error={problems.includes("email") ? t("errors.email") : undefined}
++          required
++          live
++        />
++      </div>
++      <TextArea
++        id={`${id}-message`}
++        label={t("form.message")}
++        value={message}
++        onChange={change("message", setMessage)}
++        maxLength={CONTACT_LIMITS.message.max}
++        count={{ limitLabel: t("form.limit") }}
++        rows={5}
++        error={problems.includes("message") ? t.markup("errors.message", { min: CONTACT_LIMITS.message.min, bdi: (chunks) => chunks }) : undefined}
++        required
++        live
++      />
++      {/* For programs that fill in every field: out of sight, out of the tab order and out of the accessibility tree. */}
++      <div aria-hidden hidden>
++        <input type="text" name="more" tabIndex={-1} autoComplete="off" value={more} onChange={(event) => setMore(event.target.value)} />
++      </div>
++      <p className="text-small text-pretty text-fg-secondary">
++        {t.rich("form.privacy", {
++          policy: (chunks) =>
++            policy === null ? (
++              chunks
++            ) : (
++              <a href={policy} target="_blank" rel="noopener" className="rounded-xs font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring">
++                {chunks}
++              </a>
++            ),
++        })}
++        {marker ? (
++          <>
++            {" "}
++            <bdi lang="de" data-review-marker className="font-semibold text-fg">
++              {marker}
++            </bdi>
++          </>
++        ) : null}
++      </p>
++      <div aria-live="polite" className="empty:hidden">
++        {failure ? (
++          <p role="alert" className="flex items-start gap-2 text-body text-danger-strong">
++            <Icon icon={icons.error} size="md" className="mt-0.5 shrink-0" />
++            <span className="min-w-0">{t.rich(`errors.${failure}`, { email: () => <bdi className="wrap-anywhere">{contact}</bdi> })}</span>
++          </p>
++        ) : null}
++      </div>
++      <Button type="submit" variant="primary" size="cta" icon={icons.send} loading={busy} className="justify-self-stretch sm:justify-self-start">
++        {t("form.submit")}
++      </Button>
++    </form>
++  );
++}
+diff --git a/apps/web/src/features/contact/contact.test.ts b/apps/web/src/features/contact/contact.test.ts
+new file mode 100644
+index 0000000..299e20e
+--- /dev/null
++++ b/apps/web/src/features/contact/contact.test.ts
+@@ -0,0 +1,59 @@
++import { describe, expect, it, vi } from "vitest";
++
++vi.mock("server-only", () => ({}));
++
++import { contactMessage } from "@/features/email/templates/contact-message";
++import { emailTranslator } from "@/features/email/templates/render";
++import { datenschutz, type LegalDoc } from "@/features/legal/texts";
++import de from "@/messages/de.json";
++
++import { CONTACT_LIMITS, contactProblems } from "./form";
++import { contactFormOpen, policyCoversContact } from "./open";
++
++const COVERED: LegalDoc = [{ kind: "h2", text: "Kontaktformular und E-Mails an uns" }];
++
++describe("when /kontakt offers its form (D3.9)", () => {
++  it("stays shut without a transport, with the console stand-in and with a placeholder address", () => {
++    for (const transport of [undefined, "", "console"]) expect(contactFormOpen({ transport, policy: COVERED }), String(transport)).toBe(false);
++    expect(contactFormOpen({ transport: "tem", email: "[E-Mail]", policy: COVERED })).toBe(false);
++  });
++
++  it("opens with real e-mail only once the privacy policy says what happens with a message", () => {
++    expect(contactFormOpen({ transport: "tem", email: "hallo@linkyo.app", policy: COVERED })).toBe(true);
++    expect(contactFormOpen({ transport: "tem", email: "hallo@linkyo.app", policy: datenschutz() })).toBe(policyCoversContact());
++    expect(contactFormOpen({ transport: "capture", email: "hallo@linkyo.app", policy: [] })).toBe(true);
++  });
++
++  it("today's policy does not, so turning e-mail on for bookings does not turn the form on", () => {
++    expect(policyCoversContact()).toBe(false);
++  });
++});
++
++describe("the form's rules", () => {
++  it("wants one plain address and a message of 10 to 4,000 characters, in the form's order", () => {
++    const message = "Eine Frage zu meinem Konto.";
++    expect(contactProblems({ email: " mila@example.com ", message })).toEqual([]);
++    for (const email of ["", "mila", "mila@example", "a b@example.com", "mila@example.com, x@y.de", "Mila <mila@example.com>", "mila@example.com\r\nBcc: x@y.de", `${"a".repeat(250)}@example.com`])
++      expect(contactProblems({ email, message }), JSON.stringify(email)).toEqual(["email"]);
++    for (const words of ["", "   kurz   ", "x".repeat(CONTACT_LIMITS.message.max + 1)]) expect(contactProblems({ email: "mila@example.com", message: words })).toEqual(["message"]);
++    expect(contactProblems({ email: "", message: "" })).toEqual(["email", "message"]);
++  });
++});
++
++describe("the e-mail to Linkyo", () => {
++  const mail = contactMessage(
++    { to: "hallo@linkyo.app", name: "Mila <b>Aurel</b>", email: "mila@example.com", message: "Zeile eins\n\nZeile <script>drei</script>", language: "ar", reference: "K7M2PQ" },
++    emailTranslator("de", de),
++  );
++
++  it("answers to the sender, and puts nothing a visitor typed into the subject", () => {
++    expect([mail.to, mail.replyTo, mail.tag, mail.subject]).toEqual(["hallo@linkyo.app", "mila@example.com", "contact-message", "Nachricht über das Kontaktformular (K7M2PQ)"]);
++  });
++
++  it("carries the message line by line, escaped in the HTML part", () => {
++    expect(mail.text).toContain("Zeile eins\n\nZeile <script>drei</script>");
++    expect(mail.text).toContain("Sprache der Seite: Arabisch");
++    expect(mail.html).not.toContain("<script>");
++    expect(mail.html).not.toContain("<b>Aurel");
++  });
++});
+diff --git a/apps/web/src/features/contact/form.ts b/apps/web/src/features/contact/form.ts
+new file mode 100644
+index 0000000..ae14876
+--- /dev/null
++++ b/apps/web/src/features/contact/form.ts
+@@ -0,0 +1,31 @@
++/**
++ * The contact form's rules (/kontakt, ADR 0131), shared by the form in the browser and its route, so both refuse the same
++ * things. No zod here: the page loads no more than its own few checks.
++ */
++export const CONTACT_LIMITS = { name: { max: 80 }, email: { max: 254 }, message: { min: 10, max: 4000 } } as const;
++
++export type ContactField = "email" | "message";
++export const CONTACT_FIELDS: readonly ContactField[] = ["email", "message"];
++
++export interface ContactInput {
++  /** Optional: how to address the answer. */
++  name: string;
++  email: string;
++  message: string;
++  /** A field no person sees (`contact-form.tsx`): programs that fill in every field give themselves away with it. */
++  more: string;
++  locale: "de" | "en" | "ar";
++}
++
++/** One address with a dot in its domain and nothing that could break out of a mail header. */
++const EMAIL = /^[^\s@<>"(),:;\\[\]]+@[^\s@<>"(),:;\\[\]]+\.[^\s@<>"(),:;\\[\].]{2,}$/;
++
++/** The fields to correct, in the form's order (empty: it can be sent). */
++export function contactProblems({ email, message }: Pick<ContactInput, "email" | "message">): ContactField[] {
++  const address = email.trim();
++  const words = message.trim();
++  return [
++    ...(address.length > CONTACT_LIMITS.email.max || !EMAIL.test(address) ? (["email"] as const) : []),
++    ...(words.length < CONTACT_LIMITS.message.min || words.length > CONTACT_LIMITS.message.max ? (["message"] as const) : []),
++  ];
++}
+diff --git a/apps/web/src/features/contact/open.ts b/apps/web/src/features/contact/open.ts
+new file mode 100644
+index 0000000..ae57b1b
+--- /dev/null
++++ b/apps/web/src/features/contact/open.ts
+@@ -0,0 +1,20 @@
++import "server-only";
++
++import { readEmailTransport } from "@/features/email/send";
++import { COMPANY } from "@/features/legal/company";
++import { datenschutz, type LegalDoc } from "@/features/legal/texts";
++
++/** Whether the privacy policy has a section on messages people send us (its heading names it: "Kontakt…"). */
++export const policyCoversContact = (policy: LegalDoc = datenschutz()): boolean => policy.some((block) => block.kind === "h2" && block.text.startsWith("Kontakt"));
++
++/**
++ * Whether /kontakt offers the form (D3.9): only while an e-mail really goes out (a form that sends nothing would be a
++ * dummy), to a real address, and once the privacy policy says what happens with a message (Art. 13 GDPR). Until then the
++ * page shows the address, as before. The tests' mailbox ("capture") needs no policy: it never leaves the machine.
++ * Both facts are fixed when the site is built, so the page stays static; the route asks again.
++ */
++export function contactFormOpen({ transport = process.env.EMAIL_TRANSPORT, email = COMPANY.email, policy }: { transport?: string | undefined; email?: string; policy?: LegalDoc } = {}): boolean {
++  if (email.includes("[")) return false;
++  const by = readEmailTransport(transport);
++  return by === "capture" || (by === "tem" && policyCoversContact(policy));
++}
+diff --git a/apps/web/src/features/email/templates/contact-message.ts b/apps/web/src/features/email/templates/contact-message.ts
+new file mode 100644
+index 0000000..d8c75b8
+--- /dev/null
++++ b/apps/web/src/features/email/templates/contact-message.ts
+@@ -0,0 +1,36 @@
++import type { EmailMessage } from "../types";
++
++import { renderEmail, type EmailT } from "./render";
++
++export interface ContactMessageData {
++  /** Where Linkyo reads its mail (`COMPANY.email`). */
++  to: string;
++  name: string | null;
++  /** The sender's address: the reply goes there. */
++  email: string;
++  message: string;
++  /** The page's language the message came from: the language to answer in. */
++  language: "de" | "en" | "ar";
++  /** Six characters, only so that two messages are two conversations in a mail program. */
++  reference: string;
++}
++
++/**
++ * A message from the contact form (/kontakt), to Linkyo itself: German, plain, the message line by line as it was typed.
++ * Nothing goes to the address that was typed: anyone could type anyone's.
++ */
++export function contactMessage(data: ContactMessageData, t: EmailT): EmailMessage {
++  const message = renderEmail({
++    to: data.to,
++    subject: t("email.contact.subject", { reference: data.reference }),
++    locale: "de",
++    tag: "contact-message",
++    t,
++    signature: t("email.contact.reply"),
++    blocks: [
++      { kind: "lines", lines: [t("email.contact.name", { name: data.name ?? t("email.contact.noName") }), t("email.contact.email", { email: data.email }), t(`email.contact.languages.${data.language}`)] },
++      { kind: "lines", lines: data.message.split("\n") },
++    ],
++  });
++  return { ...message, replyTo: data.email };
++}
+diff --git a/apps/web/src/features/email/types.ts b/apps/web/src/features/email/types.ts
+index 59806b6..e5cde8f 100644
+--- a/apps/web/src/features/email/types.ts
++++ b/apps/web/src/features/email/types.ts
+@@ -19,6 +19,8 @@ export type EmailTag =
+   | "report-decision"
+   | "statement-of-reasons"
+   | "report-digest"
++  // The contact form (/kontakt), to Linkyo itself.
++  | "contact-message"
+   // Bookings (ADR 0110 §11; features/email/templates/booking-mail.ts).
+   | "booking-confirmation"
+   | "booking-request"
+diff --git a/apps/web/src/features/marketing/pages/contact-page.tsx b/apps/web/src/features/marketing/pages/contact-page.tsx
+index 3139832..4b9a0f4 100644
+--- a/apps/web/src/features/marketing/pages/contact-page.tsx
++++ b/apps/web/src/features/marketing/pages/contact-page.tsx
+@@ -3,10 +3,13 @@ import type { LucideIcon } from "lucide-react";
+ import { getTranslations } from "next-intl/server";
+ import type { ReactNode } from "react";
+ 
++import { ContactForm } from "@/features/contact/contact-form";
++import { contactFormOpen } from "@/features/contact/open";
+ import { COMPANY, legalLinksVisible } from "@/features/legal/company";
+ import { Link } from "@/i18n/navigation";
+ import { sitePath } from "@/i18n/pathnames";
+ 
++import { isLegalPromise, LEGAL_PROMISE_MARKER } from "./review";
+ import { SitePage, standaloneLink } from "./site-page";
+ import { bdi } from "./text";
+ 
+@@ -26,19 +29,29 @@ function Card({ icon, title, children, className }: { icon: LucideIcon; title: s
+  * /kontakt: the one contact there is, the e-mail address in COMPANY (the single place for it), as a
+  * mailto link; the help pages first; the report form (/melden) for content; and the Impressum for who
+  * runs Linkyo.
+- * No form (it would need the site's own e-mail sending, which is not set up), no phone number here,
+- * no hours or answer times. The Impressum is linked only where the footer links it too (company
++ * The form comes first while it can be sent (`contactFormOpen`, D3.9: e-mail really goes out and the privacy policy
++ * covers it), the address stays beside it; without it the page is the address, as before. No phone number here, no
++ * hours or answer times. The Impressum is linked only where the footer links it too (company
+  * data complete, `legalLinksVisible`).
+  */
+ export async function ContactPage({ locale }: { locale: string }) {
+   const t = await getTranslations({ locale, namespace: "sitePages.contact" });
+   const common = await getTranslations({ locale, namespace: "sitePages.common" });
+   const email = COMPANY.email.includes("[") ? null : COMPANY.email;
++  const open = contactFormOpen();
+   return (
+-    <SitePage icon={icons.email} eyebrow={t("eyebrow")} title={t("title")} lead={t("lead")}>
++    <SitePage icon={icons.email} eyebrow={t("eyebrow")} title={t("title")} lead={t(open ? "leadForm" : "lead")}>
+       <div className="mx-auto grid w-full max-w-content gap-4 px-5 md:grid-cols-2 md:px-10">
++        {open && email ? (
++          <section aria-labelledby="contact-form-title" className="grid content-start gap-6 rounded-xl border border-line bg-surface-elevated p-5 md:col-span-2 md:p-10">
++            <h2 id="contact-form-title" className="text-h3">
++              {t("form.title")}
++            </h2>
++            <ContactForm contact={email} policy={legalLinksVisible ? `/${locale}/datenschutz` : null} marker={isLegalPromise("contact", "form.privacy") ? LEGAL_PROMISE_MARKER : null} />
++          </section>
++        ) : null}
+         <article className="grid content-start justify-items-start gap-3 rounded-xl border border-line bg-surface-elevated p-6 md:col-span-2 md:p-10">
+-          <h2 className="text-h3">{t("email.title")}</h2>
++          <h2 className="text-h3">{t(open ? "email.titleBeside" : "email.title")}</h2>
+           <p className="text-body text-pretty text-fg-secondary">{t.rich("email.lead", { bdi })}</p>
+           {email ? (
+             <a href={`mailto:${email}`} data-contact-email className={cn(standaloneLink, "max-w-full text-h3")}>
+diff --git a/apps/web/src/i18n/client-messages.ts b/apps/web/src/i18n/client-messages.ts
+index 513376c..4ac13cc 100644
+--- a/apps/web/src/i18n/client-messages.ts
++++ b/apps/web/src/i18n/client-messages.ts
+@@ -127,10 +127,10 @@ const SITE = [
+ ] as const;
+ 
+ /**
+- * The information pages' words and the help articles: the website renders them on the server, and no screen of the
+- * dashboard, the team console or the prototypes reads them in the browser. Together about 11 KB gzip in every page's HTML.
++ * The information pages' words, the help articles and the contact form's words (/kontakt has a group of its own): no
++ * screen of the dashboard, the team console or the prototypes reads them in the browser. Together about 11 KB gzip in every page's HTML.
+  */
+-const SITE_ONLY = ["!sitePages", "!help.articles"] as const;
++const SITE_ONLY = ["!sitePages", "!help.articles", "!contact"] as const;
+ 
+ /**
+  * Which messages reach the browser, per route group (E-03, ADR 0008). A page's server components read
+@@ -160,6 +160,8 @@ export const CLIENT_NAMESPACES = {
+   help: [...SITE, "help.search"],
+   // The report form (/melden): its island reads the `report` words; the frame is the site's.
+   report: [...SITE, "report"],
++  // The contact form (/kontakt): its island reads the `contact` words; the page is rendered on the server.
++  contact: [...SITE, "contact"],
+   auth: [...SITE, "auth"],
+   legal: [...SITE, "legal", "orders.package"],
+   checkout: [...SITE, "checkout", "orders.package", "service"],
+diff --git a/apps/web/e2e/contact-real-app.spec.ts b/apps/web/e2e/contact-real-app.spec.ts
+new file mode 100644
+index 0000000..4cc55e2
+--- /dev/null
++++ b/apps/web/e2e/contact-real-app.spec.ts
+@@ -0,0 +1,52 @@
++import AxeBuilder from "@axe-core/playwright";
++
++import { sitePath } from "../src/i18n/pathnames";
++import ar from "../src/messages/ar.json" with { type: "json" };
++import de from "../src/messages/de.json" with { type: "json" };
++import en from "../src/messages/en.json" with { type: "json" };
++
++import { expect, readCapturedMail, realEnabled, test, uniqueName } from "./real";
++
++/**
++ * The contact form where e-mails go out (D3.9, ADR 0131). The form is part of the page when the site was built with a
++ * transport: the bookings job (EMAIL_TRANSPORT=capture for the build and the run); elsewhere these tests skip and
++ * site-pages-app.spec.ts and production-shape.spec.ts hold that there is no form.
++ */
++const MESSAGES = { de, en, ar } as const;
++const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
++/** The field no person sees (contact-form.tsx). */
++const HIDDEN = 'input[name="more"]';
++
++test.skip(!realEnabled, "Needs the local stack (E2E_SUPABASE=1).");
++
++for (const locale of ["de", "en", "ar"] as const) {
++  test(`${locale}: what is missing is said at the field, then the message goes out once, with the sender to reply to @real`, async ({ page }) => {
++    const words = MESSAGES[locale].contact;
++    await page.setViewportSize({ width: 320, height: 720 });
++    await page.goto(`/${locale}${sitePath(locale, "/kontakt")}`);
++    const form = page.locator("[data-contact-form]");
++    test.skip((await form.count()) === 0, "This build sends no e-mails, so the page has no form.");
++    await page.waitForLoadState("networkidle");
++    await expect(form.locator(HIDDEN)).toBeHidden();
++    await form.getByRole("button", { name: words.form.submit }).click();
++    const email = form.getByLabel(words.form.email);
++    await expect(email).toBeFocused();
++    await expect(form.getByText(words.errors.email)).toBeVisible();
++    const found = await new AxeBuilder({ page }).include("main").withTags(WCAG).analyze();
++    expect(found.violations.map((violation) => violation.id)).toEqual([]);
++    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
++    const sender = uniqueName(`contact-${locale}`).email;
++    await email.fill(sender);
++    await form.getByLabel(words.form.message).fill("Zeile eins mit <b>Zeichen</b>\nZeile zwei");
++    await form.getByRole("button", { name: words.form.submit }).click();
++    await expect(page.locator("[data-contact-done]")).toContainText(sender);
++    await expect(page.getByRole("heading", { name: words.done.title })).toBeFocused();
++    const mine = (await readCapturedMail({ tag: "contact-message" })).filter((mail) => mail.text.includes(sender));
++    expect(mine).toHaveLength(1);
++    expect(mine[0]?.text).toContain("Zeile eins mit <b>Zeichen</b>\nZeile zwei");
++    expect(mine[0]?.html).not.toContain("<b>Zeichen");
++    // Nobody can make Linkyo write to an address by typing it here.
++    expect(await readCapturedMail({ to: sender })).toEqual([]);
++    expect(await page.context().cookies()).toEqual([]);
++  });
++}

@@ -1,0 +1,5 @@
+/{l}/app/bookings
+/{l}/app/bookings/hours
+/{l}/app/bookings/options
+/{l}/app/bookings/services
+/{l}/admin/bookings

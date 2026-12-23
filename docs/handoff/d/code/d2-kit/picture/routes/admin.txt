@@ -1,0 +1,14 @@
+/{l}/admin
+/{l}/admin/activity
+/{l}/admin/analytics
+/{l}/admin/creators
+/{l}/admin/customers
+/{l}/admin/orders
+/{l}/admin/referrals
+/{l}/admin/reports
+/{l}/admin/security
+/{l}/admin/subscriptions
+/{l}/admin/team
+/{l}/admin/templates
+/{l}/admin/customers/cus_d4418284a2b5c1
+/{l}/admin/creators/bildprobe

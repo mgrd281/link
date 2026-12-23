@@ -1,0 +1,963 @@
+diff --git a/apps/web/e2e/app-sync-app.spec.ts b/apps/web/e2e/app-sync-app.spec.ts
+index c222ac6..db915f8 100644
+--- a/apps/web/e2e/app-sync-app.spec.ts
++++ b/apps/web/e2e/app-sync-app.spec.ts
+@@ -760,8 +760,13 @@ test.describe("the iPhone app's web side @real", () => {
+     // The network is back; A's retry timer (5 s after its last failure) would have fired meanwhile.
+     net.failAll = false;
+     await page.waitForTimeout(8_000);
+-    await page.getByRole("button", { name: de.auth.login.withPassword }).click();
++    // Only the way to the team area offers a password (D3.5). This document has to stay, so its address says so for a
++    // moment; the form reads it again with the first letter, and B still goes on to the dashboard.
++    const at = (address: string) => page.evaluate((to) => { window.history.replaceState(window.history.state, "", to); }, address);
++    await at("/de/login?next=/admin");
+     await page.locator("#login-email").fill(b.email);
++    await page.getByRole("button", { name: de.auth.login.withPassword }).click();
++    await at("/de/login");
+     await page.locator("#login-password").fill(password);
+     await page.getByRole("button", { name: de.auth.login.passwordSubmit, exact: true }).click();
+     await page.waitForURL((url) => url.pathname.startsWith("/de/app"), { timeout: 30_000 });
+diff --git a/apps/web/e2e/app.spec.ts b/apps/web/e2e/app.spec.ts
+index 5f0f453..1bb084f 100644
+--- a/apps/web/e2e/app.spec.ts
++++ b/apps/web/e2e/app.spec.ts
+@@ -52,7 +52,18 @@ test.describe("accounts", () => {
+     await page.waitForURL("**/en/signup?name=mila-aurel");
+     // The claimed address comes along as one line; only the email is asked.
+     await expect(page.locator("#signup-username")).toHaveCount(0);
+-    await expect(page.getByText("linkyo.app/mila-aurel is available")).toBeVisible();
++    const line = page.locator("[data-claimed-address]");
++    await expect(line).toContainText("linkyo.app/mila-aurel");
++    // The demo cannot know whether an address is free, so it says nothing about it (D3.5).
++    await expect(line.getByRole("status")).toBeEmpty();
++  });
++
++  test("the homepage button works with an empty field: sign-up asks for the address later", async ({ page }) => {
++    await page.goto("/en");
++    await page.locator("#hero-cta").getByRole("button", { name: "Sign up for free" }).click();
++    await page.waitForURL("**/en/signup");
++    await expect(page.locator("[data-claimed-address]")).toHaveCount(0);
++    await expect(page.locator("#signup-email")).toBeVisible();
+   });
+ 
+   test("sign-up asks only for the email; the page address follows the name in the welcome flow", async ({ page }) => {
+@@ -710,7 +721,7 @@ test.describe("prepared pages for creators", () => {
+     await page.waitForLoadState("networkidle");
+     await expect(page.getByRole("heading", { name: "Deine Seite ist fertig" })).toBeVisible();
+     // The invite reserves the address: it shows as a line, without "Change".
+-    await expect(page.getByText("linkyo.app/nizarals9 ist für dich reserviert")).toBeVisible();
++    await expect(page.locator("[data-claimed-address]")).toContainText(/linkyo\.app\/nizarals9\s*Für dich reserviert/);
+     await expect(page.getByRole("button", { name: "Ändern" })).toHaveCount(0);
+     await page.locator("#signup-email").fill("nezaralsweid4@gmail.com");
+     await page.locator("form button[type=submit]").click();
+diff --git a/apps/web/e2e/claim-stub-app.spec.ts b/apps/web/e2e/claim-stub-app.spec.ts
+new file mode 100644
+index 0000000..c052f58
+--- /dev/null
++++ b/apps/web/e2e/claim-stub-app.spec.ts
+@@ -0,0 +1,71 @@
++import AxeBuilder from "@axe-core/playwright";
++import { expect, test, type Page } from "@playwright/test";
++
++import ar from "../src/messages/ar.json" with { type: "json" };
++import de from "../src/messages/de.json" with { type: "json" };
++import en from "../src/messages/en.json" with { type: "json" };
++
++/**
++ * The claim form with real accounts (D3.5, ADR 0130): what it says while a name is typed, and that a missing answer holds
++ * nobody up. The answers of `/api/username` are given here; the route has its own tests. Needs the stub build
++ * (stub-app.spec.ts says how), because the demo never asks.
++ */
++const MESSAGES = { de, en, ar } as const;
++const LONG = "a-very-long-name-with-30-chars";
++const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
++
++test.skip(process.env.E2E_STUB !== "1", "Needs the stub build and the Supabase stand-in (E2E_STUB=1).");
++
++const field = (page: Page) => page.locator("main form input[inputmode=url]").first();
++const line = (page: Page) => page.locator("[data-claim-line]").first();
++const answers = (page: Page, status: number, body: unknown) => page.route("**/api/username?*", (route) => route.fulfill({ status, json: body }));
++
++for (const locale of ["de", "en", "ar"] as const) {
++  const words = MESSAGES[locale].marketing.claim;
++
++  test(`${locale}: free, taken and reserved, on a phone of 320 px, nothing moves and nothing overflows`, async ({ page }) => {
++    await page.setViewportSize({ width: 320, height: 700 });
++    await answers(page, 200, { status: "ok" });
++    await page.goto(`/${locale}`);
++    await field(page).focus();
++    const below = page.locator("[data-claim-line]").first().locator("xpath=ancestor::form/following::*[1]");
++    const before = (await below.boundingBox())?.y;
++    await field(page).fill(LONG);
++    await expect(line(page)).toContainText(words.free);
++    expect((await below.boundingBox())?.y).toBe(before);
++    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
++    await page.unroute("**/api/username?*");
++    await answers(page, 200, { status: "usernameTaken" });
++    await field(page).fill("mila");
++    await expect(line(page)).toContainText(words.taken);
++    await expect(field(page)).toHaveAttribute("aria-invalid", "true");
++    const found = await new AxeBuilder({ page }).include("form").withTags(WCAG).analyze();
++    expect(found.violations.map((violation) => violation.id)).toEqual([]);
++    // It stays here to be changed.
++    await field(page).press("Enter");
++    await expect(field(page)).toBeFocused();
++    expect(new URL(page.url()).pathname).toBe(`/${locale}`);
++    // Reserved is known in the browser: nobody is asked.
++    await field(page).fill("admin");
++    await expect(line(page)).toContainText(words.reserved);
++  });
++}
++
++test("no answer (past the limit, database away) shows nothing and goes on to sign-up", async ({ page }) => {
++  await answers(page, 429, { error: "tooManyRequests" });
++  await page.goto("/de");
++  await field(page).fill("mila-aurel");
++  await page.waitForResponse("**/api/username?*");
++  await expect(line(page)).toHaveAttribute("data-claim-line", "hint");
++  await field(page).press("Enter");
++  await page.waitForURL("**/de/signup?name=mila-aurel");
++  await expect(page.locator("[data-claimed-address]").getByRole("status")).toBeEmpty();
++});
++
++test("the public sign-in offers no password; the way to the team area does", async ({ page }) => {
++  await page.goto("/de/login");
++  await expect(page.locator("#login-email")).toBeVisible();
++  await expect(page.getByRole("button", { name: de.auth.login.withPassword })).toHaveCount(0);
++  await page.goto("/de/login?next=%2Fadmin%2Forders");
++  await expect(page.getByRole("button", { name: de.auth.login.withPassword })).toBeVisible();
++});
+diff --git a/apps/web/e2e/stub-app.spec.ts b/apps/web/e2e/stub-app.spec.ts
+index 1787c41..a98ad24 100644
+--- a/apps/web/e2e/stub-app.spec.ts
++++ b/apps/web/e2e/stub-app.spec.ts
+@@ -688,7 +688,7 @@ test.describe("texts where contracts can be made (stub)", () => {
+         expect(Number(await link.evaluate((element) => getComputedStyle(element).fontWeight))).toBeGreaterThanOrEqual(600);
+       }
+       if (locale === "de") {
+-        await expect(terms).toHaveText("Nutzungsbedingungen");
++        await expect(terms).toHaveText("AGB");
+         await expect(privacy).toHaveText("Datenschutzerklärung");
+       }
+       await page.mouse.move(0, 0);
+diff --git a/apps/web/e2e/supabase.spec.ts b/apps/web/e2e/supabase.spec.ts
+index 15c044e..ef5768f 100644
+--- a/apps/web/e2e/supabase.spec.ts
++++ b/apps/web/e2e/supabase.spec.ts
+@@ -40,7 +40,9 @@ test("sign up with the code from the email, build the page; it is saved on the s
+   await clearMail(page, email);
+   await page.goto(`/de/signup?name=${name}`);
+   await page.waitForLoadState("networkidle");
+-  await expect(page.getByText(`linkyo.app/${name} ist frei`)).toBeVisible();
++  const line = page.locator("[data-claimed-address]");
++  await expect(line).toContainText(`linkyo.app/${name}`);
++  await expect(line.getByRole("status")).toHaveText("Frei");
+   await page.locator("#signup-email").fill(email);
+   await page.locator("form button[type=submit]").click();
+   // No session yet: the code from the email comes first. No demo notes with real accounts.
+@@ -96,8 +98,12 @@ test("an account with a password (the team) signs in with it; a wrong one is ref
+   const secret = `pw-${Date.now()}-Linkyo`;
+   const { error } = await admin().auth.admin.createUser({ email: teamEmail, password: secret, email_confirm: true });
+   expect(error).toBeNull();
++  // The public page offers no password: creators have none (D3.5).
+   await page.goto("/de/login");
+   await page.waitForLoadState("networkidle");
++  await expect(page.getByRole("button", { name: "Mit Passwort anmelden" })).toHaveCount(0);
++  await page.goto("/de/login?next=/admin");
++  await page.waitForLoadState("networkidle");
+   await page.getByRole("button", { name: "Mit Passwort anmelden" }).click();
+   await page.locator("#login-email").fill(teamEmail);
+   await page.locator("#login-password").fill("not-the-password");
+diff --git a/apps/web/src/app/api/auth/code/route.ts b/apps/web/src/app/api/auth/code/route.ts
+index be3193f..5b3c235 100644
+--- a/apps/web/src/app/api/auth/code/route.ts
++++ b/apps/web/src/app/api/auth/code/route.ts
+@@ -66,7 +66,9 @@ export async function POST(request: Request) {
+     if (claim.kind === "match") username = claim.username;
+     const local = localUsernameStatus(username);
+     if (local !== "ok") return fail(local);
+-    const { data: status } = await service.rpc("username_status", { candidate: username });
++    const { data: status, error: unknown } = await service.rpc("username_status", { candidate: username });
++    // No answer is not "taken": nobody should give up their name because the database was busy.
++    if (unknown) return fail("serverError");
+     if (status !== "ok") return fail(status === "reservedUsername" || status === "invalidUsername" ? status : "usernameTaken");
+ 
+     // An invite link's code: a malformed one is dropped and never fails the sign-up. The database
+diff --git a/apps/web/src/app/api/username/route.test.ts b/apps/web/src/app/api/username/route.test.ts
+new file mode 100644
+index 0000000..a758c80
+--- /dev/null
++++ b/apps/web/src/app/api/username/route.test.ts
+@@ -0,0 +1,64 @@
++import { beforeEach, describe, expect, it, vi } from "vitest";
++
++const state = vi.hoisted(() => ({ enabled: true, rpc: vi.fn() }));
++vi.mock("@/lib/supabase/config", () => ({
++  get supabaseEnabled() {
++    return state.enabled;
++  },
++}));
++vi.mock("@/lib/supabase/server", () => ({ anonServerSupabase: () => ({ rpc: state.rpc }) }));
++vi.mock("@/features/previews/claim", () => ({ findPrepared: ({ username }: { username: string }) => ({ kind: username === "vorbereitet" ? "reserved" : "none" }) }));
++
++const { GET } = await import("./route");
++const ask = async (name: string, from = "") => {
++  const response = await GET(new Request(`http://localhost/api/username?name=${encodeURIComponent(name)}`, from ? { headers: { "x-forwarded-for": from } } : {}));
++  return { status: response.status, body: (await response.json()) as unknown, headers: response.headers };
++};
++
++beforeEach(() => {
++  state.enabled = true;
++  state.rpc.mockReset().mockResolvedValue({ data: "ok", error: null });
++});
++
++describe("GET /api/username", () => {
++  it("answers what the database says about a well-formed name, never from a cache", async () => {
++    const free = await ask(" Mila-Aurel ");
++    expect([free.status, free.body, free.headers.get("cache-control")]).toEqual([200, { status: "ok" }, "no-store"]);
++    expect(state.rpc).toHaveBeenCalledWith("username_status", { candidate: "mila-aurel" });
++    state.rpc.mockResolvedValue({ data: "usernameTaken", error: null });
++    expect((await ask("mila")).body).toEqual({ status: "usernameTaken" });
++  });
++
++  it("asks nobody for a malformed or a reserved name", async () => {
++    expect((await ask("a")).body).toEqual({ status: "invalidUsername" });
++    expect((await ask("ünicode")).body).toEqual({ status: "invalidUsername" });
++    expect((await ask("admin")).body).toEqual({ status: "reservedUsername" });
++    expect((await ask("x".repeat(5000))).body).toEqual({ status: "invalidUsername" });
++    expect(state.rpc).not.toHaveBeenCalled();
++  });
++
++  it("says of a prepared page's name only that it is taken, as of any other", async () => {
++    const prepared = await ask("vorbereitet");
++    state.rpc.mockResolvedValue({ data: "usernameTaken", error: null });
++    const taken = await ask("vergeben");
++    expect(prepared.body).toEqual(taken.body);
++    expect(prepared.status).toBe(taken.status);
++  });
++
++  it("is a 404 in the demo, a 502 when the database fails or answers something else", async () => {
++    state.rpc.mockResolvedValue({ data: null, error: { message: "timeout" } });
++    expect((await ask("mila")).status).toBe(502);
++    state.rpc.mockResolvedValue({ data: "maybe", error: null });
++    expect((await ask("mila")).status).toBe(502);
++    state.enabled = false;
++    expect((await ask("mila")).status).toBe(404);
++  });
++
++  it("refuses the 61st question of an address in ten minutes with Retry-After, and still answers another", async () => {
++    for (let n = 0; n < 60; n++) expect((await ask("mila", "203.0.113.9")).status).toBe(200);
++    const refused = await ask("mila", "203.0.113.9");
++    expect(refused.status).toBe(429);
++    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
++    expect((await ask("mila", "203.0.113.10")).status).toBe(200);
++  });
++});
+diff --git a/apps/web/src/app/api/username/route.ts b/apps/web/src/app/api/username/route.ts
+new file mode 100644
+index 0000000..d03b93c
+--- /dev/null
++++ b/apps/web/src/app/api/username/route.ts
+@@ -0,0 +1,42 @@
++import { localUsernameStatus, normalizeUsername } from "@/features/account/username";
++import type { UsernameStatus } from "@/features/account/types";
++import { findPrepared } from "@/features/previews/claim";
++import { addressKey, MINUTE, rateLimit, retryHeaders } from "@/lib/rate-limit";
++import { requestPlace } from "@/lib/request-context";
++import { supabaseEnabled } from "@/lib/supabase/config";
++import { anonServerSupabase } from "@/lib/supabase/server";
++
++export const runtime = "nodejs";
++export const dynamic = "force-dynamic";
++
++/**
++ * Typing asks once per pause (username-check.ts waits 400 ms), so a person who tries a dozen names stays far under
++ * this; 60 leaves room for an office behind one address. Past it the form shows no answer and goes on (ADR 0090's table).
++ */
++const ADDRESS_LIMIT = rateLimit({ name: "username", max: 60, windowMs: 10 * MINUTE });
++
++const answer = (status: number, body: { status: UsernameStatus } | { error: string }, headers: Record<string, string> = {}) =>
++  Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
++
++/**
++ * Whether a page address is free: `GET /api/username?name=mila` → `{ "status": "ok" | "usernameTaken" | "reservedUsername"
++ * | "invalidUsername" }`, for the claim forms and the sign-up (ADR 0130). An answer, never a reservation: the database
++ * decides when the account is made (`/api/auth/code`, `handle_new_user`).
++ *
++ * Page addresses are public (a taken one answers 200 at `linkyo.app/<name>`), so this tells nothing new; the limit keeps
++ * it from being a fast list. A page the team prepared for someone reads as taken, with no word that it is one; its
++ * owner signs up with their e-mail address, which the server knows it by. Without real accounts it does not exist (404):
++ * the demo cannot know. Nothing is stored or logged. 502 when the database does not answer.
++ */
++export async function GET(request: Request) {
++  if (!supabaseEnabled) return answer(404, { error: "notFound" });
++  const verdict = ADDRESS_LIMIT.take(addressKey(requestPlace(request.headers).ip));
++  if (!verdict.ok) return answer(429, { error: "tooManyRequests" }, retryHeaders(verdict));
++  const name = normalizeUsername((new URL(request.url).searchParams.get("name") ?? "").slice(0, 40));
++  const local = localUsernameStatus(name);
++  if (local !== "ok") return answer(200, { status: local });
++  if (findPrepared({ email: "", username: name, locale: "de" }).kind === "reserved") return answer(200, { status: "usernameTaken" });
++  const { data, error } = await anonServerSupabase().rpc("username_status", { candidate: name });
++  if (error || (data !== "ok" && data !== "usernameTaken" && data !== "reservedUsername" && data !== "invalidUsername")) return answer(502, { error: "unavailable" });
++  return answer(200, { status: data });
++}
+diff --git a/apps/web/src/features/account/auth/login-form.tsx b/apps/web/src/features/account/auth/login-form.tsx
+index 88323ca..ceb8cd9 100644
+--- a/apps/web/src/features/account/auth/login-form.tsx
++++ b/apps/web/src/features/account/auth/login-form.tsx
+@@ -13,13 +13,14 @@ import type { AuthError, CodeRequest } from "../types";
+ import { AuthHeading } from "./auth-shell";
+ import { CodeStep } from "./code-step";
+ import { FormError } from "./fields";
+-import { useLeaveWhenSignedIn, useSearchParam } from "./shared";
++import { safeNext, useLeaveWhenSignedIn, useSearchParam } from "./shared";
+ 
+ const locales = ["de", "en", "ar"] as const;
+ 
+ /**
+- * Sign in without a password: the email, then the 6-digit code we send to it. With real accounts an
+- * account that has a password (the team) can use it instead.
++ * Sign in without a password: the email, then the 6-digit code we send to it. Only the team has passwords, so only the
++ * way to the team area offers one (`/login?next=/admin…`, where the team gate sends people; real accounts only): on the
++ * public page it promised creators a password they do not have (D3.5).
+  */
+ export function LoginForm() {
+   const t = useTranslations("auth");
+@@ -32,6 +33,7 @@ export function LoginForm() {
+   const [withPassword, setWithPassword] = useState(false);
+   const [password, setPassword] = useState("");
+   const leaving = useLeaveWhenSignedIn();
++  const team = safeNext(useSearchParam("next"))?.startsWith("/admin") === true;
+   // Back from an email link that no longer works (expired or used), whose account is suspended, or
+   // whose sign-in could not finish (the account could not be read: /api/auth/confirm): say so, in the
+   // words the code sign-in uses, until the next try.
+@@ -155,7 +157,7 @@ export function LoginForm() {
+         <Button type="submit" variant="primary" size="cta" block loading={busy || leaving}>
+           {withPassword ? t("login.passwordSubmit") : t("login.submit")}
+         </Button>
+-        {supabaseEnabled && (
++        {supabaseEnabled && team && (
+           <button
+             type="button"
+             onClick={() => {
+diff --git a/apps/web/src/features/account/auth/shared.tsx b/apps/web/src/features/account/auth/shared.tsx
+index cb64f34..91476d6 100644
+--- a/apps/web/src/features/account/auth/shared.tsx
++++ b/apps/web/src/features/account/auth/shared.tsx
+@@ -6,8 +6,9 @@ import { INTENT_RETURN } from "@/features/app/install/intents";
+ import { useRouter } from "@/i18n/navigation";
+ 
+ import { accountStore, useAccount } from "../store";
+-import type { UsernameStatus } from "../types";
++import type { KnownUsername } from "../types";
+ import { localUsernameStatus, normalizeUsername } from "../username";
++import { CHECK_DELAY } from "../username-check";
+ 
+ const noop = () => () => undefined;
+ 
+@@ -45,13 +46,14 @@ export function useLeaveWhenSignedIn() {
+ 
+ /**
+  * Live check of a username while it is typed: format and reserved names at once, "taken" a moment
+- * later (real accounts ask the server). `checking` until the answer for this exact name is in.
++ * later (real accounts ask the server). `checking` until the answer for this exact name is in; `unknown` when
++ * nobody could say: show nothing then and let the form go on, the server decides.
+  */
+-export function useUsernameStatus(input: string, current?: string): UsernameStatus | "checking" | null {
++export function useUsernameStatus(input: string, current?: string): KnownUsername | "checking" | null {
+   const name = normalizeUsername(input);
+   const skip = !name || name === current;
+   const local = skip ? null : localUsernameStatus(name);
+-  const [answer, setAnswer] = useState<{ name: string; status: UsernameStatus } | null>(null);
++  const [answer, setAnswer] = useState<{ name: string; status: KnownUsername } | null>(null);
+   useEffect(() => {
+     if (local !== "ok") return;
+     let live = true;
+@@ -61,7 +63,7 @@ export function useUsernameStatus(input: string, current?: string): UsernameStat
+           if (live) setAnswer({ name, status });
+         });
+       },
+-      accountStore.demo ? 0 : 250,
++      accountStore.demo ? 0 : CHECK_DELAY,
+     );
+     return () => {
+       live = false;
+diff --git a/apps/web/src/features/account/auth/signup-form.tsx b/apps/web/src/features/account/auth/signup-form.tsx
+index ba94aaa..fd23ecb 100644
+--- a/apps/web/src/features/account/auth/signup-form.tsx
++++ b/apps/web/src/features/account/auth/signup-form.tsx
+@@ -1,7 +1,7 @@
+ "use client";
+ 
+ import { isTemplate } from "@linkyo/tokens/creator";
+-import { Button, Icon, icons, TextField } from "@linkyo/ui";
++import { Badge, Button, Icon, icons, TextField } from "@linkyo/ui";
+ import { useLocale, useTranslations } from "next-intl";
+ import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
+ import { z } from "zod";
+@@ -12,11 +12,12 @@ import { legalLinksVisible } from "@/features/legal/company";
+ import { isReferralCode } from "@/features/referrals/rules";
+ import { Link } from "@/i18n/navigation";
+ import { CREATOR_DOMAIN, pageAddress } from "@/lib/page-url";
++import { supabaseEnabled } from "@/lib/supabase/config";
+ 
+ import { accountStore } from "../store";
+ import { readTryDraft } from "../try-draft";
+ import type { AuthError, CodeRequest, SignUpInput } from "../types";
+-import { newProvisionalUsername } from "../username";
++import { localUsernameStatus, newProvisionalUsername } from "../username";
+ import { AuthHeading } from "./auth-shell";
+ import { CodeStep } from "./code-step";
+ import { DraftThumbnail } from "./draft-thumbnail";
+@@ -54,15 +55,6 @@ async function lookUpPrepared(input: { email: string; username: string; invite:
+   }
+ }
+ 
+-/** A free neutral address for people who did not claim one yet; they pick theirs in the welcome flow. */
+-async function freeProvisionalUsername(): Promise<string> {
+-  for (let attempt = 0; attempt < 5; attempt++) {
+-    const name = newProvisionalUsername();
+-    if ((await accountStore.usernameStatus(name)) === "ok") return name;
+-  }
+-  return newProvisionalUsername();
+-}
+-
+ const emailOk = (email: string) => z.email().safeParse(email.trim()).success;
+ /** An empty field says what is missing; only a typed address that is not one "looks incomplete". */
+ const emailError = (email: string): "required" | "invalidEmail" | undefined => (email.trim() === "" ? "required" : emailOk(email) ? undefined : "invalidEmail");
+@@ -167,7 +159,9 @@ export function SignupForm() {
+   const leaving = useLeaveWhenSignedIn();
+ 
+   const status = useUsernameStatus(username);
+-  const usernameError = errors.username ?? (username.length >= 3 && status && status !== "ok" && status !== "checking" ? status : undefined);
++  const usernameError = errors.username ?? (username.length >= 3 && status && status !== "ok" && status !== "checking" && status !== "unknown" ? status : undefined);
++  // "Free" is only said where it can be known: the demo has no other accounts to ask (D3.5).
++  const free = supabaseEnabled && status === "ok";
+   const locked = Boolean(invite && prefill);
+   // The address field only shows to change the claimed address or when it has a problem.
+   const showField = !locked && (editing || Boolean(usernameError));
+@@ -184,9 +178,11 @@ export function SignupForm() {
+   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
+     event.preventDefault();
+     const next: Errors = {};
++    // Only what can be said here; whether the address is free is the server's answer to this request (a page the team
++    // prepared belongs to its owner's e-mail address, whatever the check of the name said).
+     if (username) {
+-      const nameStatus = await accountStore.usernameStatus(username);
+-      if (nameStatus !== "ok") next.username = nameStatus;
++      const local = localUsernameStatus(username);
++      if (local !== "ok") next.username = local;
+     }
+     next.email = emailError(email);
+     setErrors(next);
+@@ -205,11 +201,11 @@ export function SignupForm() {
+       showError(prepared.kind === "mismatch" ? "inviteMismatch" : "reservedForCreator");
+       return;
+     }
+-    const codeRequest: CodeRequest = {
++    const ask = (address: string): CodeRequest => ({
+       email: email.trim(),
+       locale: signupLocale,
+       signUp: {
+-        username: prepared.kind === "match" ? prepared.username : username || (await freeProvisionalUsername()),
++        username: address,
+         prepared: prepared.kind === "match" ? { page: prepared.page, theme: prepared.theme } : undefined,
+         invite: invite || undefined,
+         // From the playground the whole look waits in the draft (page color, type, buttons); the address has its template and accent.
+@@ -218,8 +214,15 @@ export function SignupForm() {
+         // it only if it belongs to someone. The lookup only decides the "invited by" line.
+         ref: isReferralCode(ref) ? ref : undefined,
+       },
+-    };
+-    const result = await accountStore.requestCode(codeRequest);
++    });
++    const chosen = prepared.kind === "match" ? prepared.username : username;
++    let codeRequest = ask(chosen || newProvisionalUsername());
++    let result = await accountStore.requestCode(codeRequest);
++    // The random address was somebody's after all: another one, without a word (nobody typed it).
++    if (!chosen && !result.ok && result.error === "usernameTaken") {
++      codeRequest = ask(newProvisionalUsername());
++      result = await accountStore.requestCode(codeRequest);
++    }
+     setBusy(false);
+     if (result.ok) {
+       setDemoCode(result.demoCode);
+@@ -258,11 +261,22 @@ export function SignupForm() {
+         <FormError message={banner ? t(`errors.${banner}`) : null} />
+         {username && !showField ? (
+           // The address claimed on the homepage (or reserved by an invite), as one quiet line.
+-          <div className="flex min-h-control-lg items-center gap-3 rounded-lg border border-line px-4 text-small">
+-            <Icon icon={status === "ok" ? icons.success : icons.link} size="sm" className={status === "ok" ? "shrink-0 text-success-strong" : "shrink-0 text-fg-tertiary"} />
+-            <span className="min-w-0 flex-1 truncate text-start text-fg">
+-              {locked ? t("fields.usernameReserved", { name: username }) : status === "ok" ? t("fields.usernameOk", { name: username }) : pageAddress(username)}
+-            </span>
++          <div className="flex min-h-control-lg items-center gap-3 rounded-lg border border-line px-4 py-2 text-small" data-claimed-address>
++            <Icon icon={icons.link} size="sm" className="shrink-0 text-fg-tertiary" />
++            {/* The whole address, on as many lines as it needs (30 characters at 320 px); what is known of it beside or under it. */}
++            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
++              <bdi id="signup-address" dir="ltr" className="min-w-0 font-medium wrap-anywhere text-fg">
++                {pageAddress(username)}
++              </bdi>
++              <span role="status" className="empty:hidden">
++                {locked || free ? (
++                  <Badge tone="success">
++                    <Icon icon={icons.success} size="xs" />
++                    {t(locked ? "fields.addressReserved" : "fields.addressFree")}
++                  </Badge>
++                ) : null}
++              </span>
++            </div>
+             {locked ? null : (
+               <button
+                 type="button"
+@@ -270,7 +284,8 @@ export function SignupForm() {
+                   setEditing(true);
+                   focusLater("signup-username");
+                 }}
+-                className="shrink-0 rounded-xs font-semibold text-link focus-visible:focus-ring hover:text-fg transition-colors duration-micro"
++                aria-describedby="signup-address"
++                className="-me-2 inline-flex min-h-touch-target min-w-touch-target shrink-0 items-center justify-center rounded-full px-2 font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring active:bg-pressed"
+               >
+                 {t("fields.changeAddress")}
+               </button>
+@@ -296,10 +311,10 @@ export function SignupForm() {
+             maxLength={30}
+             error={usernameError ? t(`errors.${usernameError}`) : undefined}
+             hint={
+-              status === "ok" ? (
+-                <span className="flex items-center gap-2 text-success-strong">
+-                  <Icon icon={icons.success} size="sm" />
+-                  {t("fields.usernameOk", { name: username })}
++              free ? (
++                <span className="flex items-start gap-2 text-success-strong">
++                  <Icon icon={icons.success} size="sm" className="mt-0.5 shrink-0" />
++                  <span className="min-w-0 wrap-anywhere">{t("fields.usernameOk", { name: username })}</span>
+                 </span>
+               ) : (
+                 t("fields.usernameHint")
+diff --git a/apps/web/src/features/account/deferred-store.ts b/apps/web/src/features/account/deferred-store.ts
+index d16a47b..55eb14c 100644
+--- a/apps/web/src/features/account/deferred-store.ts
++++ b/apps/web/src/features/account/deferred-store.ts
+@@ -4,7 +4,7 @@ import type { ReferralOverview, VerificationResult } from "@/features/referrals/
+ import { browserSupabase, loadBrowserSupabase } from "@/lib/supabase/browser";
+ 
+ import { browserDevice } from "./login-context";
+-import type { AccountSnapshot, AccountStore, CodeRequest, LoginEvent, PublishResult, Result, Site, UsernameStatus } from "./types";
++import type { AccountSnapshot, AccountStore, CodeRequest, KnownUsername, LoginEvent, PublishResult, Result, Site } from "./types";
+ 
+ const LOADING: AccountSnapshot = { status: "loading" };
+ 
+@@ -60,7 +60,7 @@ export class DeferredAccountStore implements AccountStore {
+   };
+   changeEmail = async (email: string): Promise<Result> => (await this.load()).changeEmail(email);
+   changeUsername = async (username: string): Promise<Result> => (await this.load()).changeUsername(username);
+-  usernameStatus = async (username: string): Promise<UsernameStatus> => (await this.load()).usernameStatus(username);
++  usernameStatus = async (username: string): Promise<KnownUsername> => (await this.load()).usernameStatus(username);
+   // Only a signed-in account changes its page, and there is none before the real store is here.
+   updateSite = (update: (site: Site) => Site): Result => (this.real ? this.real.updateSite(update) : { ok: false, error: "notFound" });
+   flush = async (): Promise<{ updatedAt: string | null }> => (await this.load()).flush();
+diff --git a/apps/web/src/features/account/supabase-store.ts b/apps/web/src/features/account/supabase-store.ts
+index 687137d..cc9717f 100644
+--- a/apps/web/src/features/account/supabase-store.ts
++++ b/apps/web/src/features/account/supabase-store.ts
+@@ -25,6 +25,7 @@ import type {
+   AuthError,
+   CodeRequest,
+   DeviceInfo,
++  KnownUsername,
+   Legal,
+   LoginEvent,
+   PublishError,
+@@ -32,9 +33,9 @@ import type {
+   Release,
+   Result,
+   Site,
+-  UsernameStatus,
+ } from "./types";
+-import { localUsernameStatus, normalizeEmail, normalizeUsername } from "./username";
++import { normalizeEmail, normalizeUsername } from "./username";
++import { checkUsername } from "./username-check";
+ 
+ /**
+  * Real accounts (Supabase Auth + Postgres in Frankfurt, ADR 0030). Same contract as the demo store,
+@@ -509,13 +510,8 @@ export class SupabaseAccountStore implements AccountStore {
+     }
+   }
+ 
+-  usernameStatus = async (input: string): Promise<UsernameStatus> => {
+-    const local = localUsernameStatus(input);
+-    if (local !== "ok") return local;
+-    const { data, error } = await this.client().rpc("username_status", { candidate: normalizeUsername(input) });
+-    if (error) return "ok"; // The server checks again on submit.
+-    return data === "invalidUsername" || data === "reservedUsername" || data === "usernameTaken" ? data : "ok";
+-  };
++  /** "unknown" when nobody could say (no connection, past the limit): shown as nothing, decided on submit. */
++  usernameStatus = (input: string): Promise<KnownUsername> => checkUsername(input);
+ 
+   /** What our server needs to know about a new account (the page itself is built there). */
+   private static codeBody(input: CodeRequest) {
+diff --git a/apps/web/src/features/account/types.ts b/apps/web/src/features/account/types.ts
+index 515c47a..0e5269a 100644
+--- a/apps/web/src/features/account/types.ts
++++ b/apps/web/src/features/account/types.ts
+@@ -175,6 +175,9 @@ export type Result =
+ 
+ export type UsernameStatus = "ok" | Extract<AuthError, "invalidUsername" | "reservedUsername" | "usernameTaken">;
+ 
++/** What is known about an address: an answer, or "unknown" where nobody could say (no connection, past the limit; ADR 0130). */
++export type KnownUsername = UsernameStatus | "unknown";
++
+ /** A new account's page: the address they chose and how it starts. */
+ export interface SignUpInput {
+   username: string;
+@@ -221,7 +224,8 @@ export interface AccountStore {
+   /** Real accounts confirm the new address by email first (`pending: "confirmEmail"`). */
+   changeEmail(email: string): Promise<Result>;
+   changeUsername(username: string): Promise<Result>;
+-  usernameStatus(username: string): Promise<UsernameStatus>;
++  /** Whether an address is free, as far as can be known now; the server decides when it is taken into use. */
++  usernameStatus(username: string): Promise<KnownUsername>;
+ 
+   /** Applies at once; real accounts save in the background (see `syncState`). */
+   updateSite(update: (site: Site) => Site): Result;
+diff --git a/apps/web/src/features/account/username-check.test.ts b/apps/web/src/features/account/username-check.test.ts
+new file mode 100644
+index 0000000..2586ba5
+--- /dev/null
++++ b/apps/web/src/features/account/username-check.test.ts
+@@ -0,0 +1,49 @@
++import { afterEach, describe, expect, it, vi } from "vitest";
++
++const state = vi.hoisted(() => ({ enabled: true }));
++vi.mock("@/lib/supabase/config", () => ({
++  get supabaseEnabled() {
++    return state.enabled;
++  },
++}));
++
++const { checkUsername } = await import("./username-check");
++const answers = (status: number, body: unknown) => vi.fn(() => Promise.resolve(Response.json(body, { status })));
++
++afterEach(() => {
++  state.enabled = true;
++  vi.unstubAllGlobals();
++});
++
++describe("asking whether an address is free", () => {
++  it("passes the server's answer on, asked by the plain name", async () => {
++    const fetch = answers(200, { status: "usernameTaken" });
++    vi.stubGlobal("fetch", fetch);
++    expect(await checkUsername(" Mila-Aurel ")).toBe("usernameTaken");
++    expect(fetch).toHaveBeenCalledWith("/api/username?name=mila-aurel", {});
++  });
++
++  it("knows a malformed and a reserved name without asking, in the demo too", async () => {
++    const fetch = answers(200, { status: "ok" });
++    vi.stubGlobal("fetch", fetch);
++    for (const enabled of [true, false]) {
++      state.enabled = enabled;
++      expect(await checkUsername("a b")).toBe("invalidUsername");
++      expect(await checkUsername("admin")).toBe("reservedUsername");
++    }
++    expect(fetch).not.toHaveBeenCalled();
++  });
++
++  it("claims nothing where nobody can say: the demo, no connection, past the limit, a broken answer", async () => {
++    vi.stubGlobal("fetch", answers(200, { status: "ok" }));
++    state.enabled = false;
++    expect(await checkUsername("mila")).toBe("unknown");
++    state.enabled = true;
++    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("offline"))));
++    expect(await checkUsername("mila")).toBe("unknown");
++    for (const [status, body] of [[429, { error: "tooManyRequests" }], [502, { error: "unavailable" }], [200, { status: "maybe" }], [200, []]] as const) {
++      vi.stubGlobal("fetch", answers(status, body));
++      expect(await checkUsername("mila"), String(status)).toBe("unknown");
++    }
++  });
++});
+diff --git a/apps/web/src/features/account/username-check.ts b/apps/web/src/features/account/username-check.ts
+new file mode 100644
+index 0000000..c9fadd9
+--- /dev/null
++++ b/apps/web/src/features/account/username-check.ts
+@@ -0,0 +1,28 @@
++import { supabaseEnabled } from "@/lib/supabase/config";
++
++import type { KnownUsername, UsernameStatus } from "./types";
++import { localUsernameStatus, normalizeUsername } from "./username";
++
++/** How long typing rests before the server is asked. */
++export const CHECK_DELAY = 400;
++
++const ANSWERS: readonly unknown[] = ["ok", "usernameTaken", "reservedUsername", "invalidUsername"] satisfies UsernameStatus[];
++
++/**
++ * Asks whether an address is free (`GET /api/username`, ADR 0130). Format and reserved names are known here, without a
++ * question. "unknown" is no error: nothing is shown, the form goes on, and the server decides when it is sent. Loads no
++ * Supabase client, so the home page may use it.
++ */
++export async function checkUsername(input: string, signal?: AbortSignal): Promise<KnownUsername> {
++  const local = localUsernameStatus(input);
++  if (local !== "ok") return local;
++  if (!supabaseEnabled) return "unknown";
++  try {
++    const response = await fetch(`/api/username?name=${encodeURIComponent(normalizeUsername(input))}`, signal ? { signal } : {});
++    if (!response.ok) return "unknown";
++    const { status } = (await response.json()) as { status?: unknown };
++    return ANSWERS.includes(status) ? (status as UsernameStatus) : "unknown";
++  } catch {
++    return "unknown";
++  }
++}
+diff --git a/apps/web/src/features/app/settings/address-screen.tsx b/apps/web/src/features/app/settings/address-screen.tsx
+index 8259121..b03b6ef 100644
+--- a/apps/web/src/features/app/settings/address-screen.tsx
++++ b/apps/web/src/features/app/settings/address-screen.tsx
+@@ -42,6 +42,8 @@ export function AddressScreen() {
+   const next = value === account.username ? value : toSlug(value, true);
+   const status = useUsernameStatus(next, account.username);
+   const changed = next !== account.username;
++  // "unknown": the check did not get through; the change itself is decided on the server (`change_username`).
++  const ready = status === "ok" || status === "unknown";
+ 
+   // Reserved or taken: at once. Too short: once the field is left (not while the first letters are typed).
+   const problem = error
+@@ -70,7 +72,7 @@ export function AddressScreen() {
+   const submit = (event: SubmitEvent) => {
+     event.preventDefault();
+     setValue(next);
+-    if (changed && status === "ok") setConfirm(true);
++    if (changed && ready) setConfirm(true);
+   };
+   const change = async () => {
+     // "Change address" goes away with the change. Focus that came by keyboard (on the dialog's button)
+@@ -124,9 +126,9 @@ export function AddressScreen() {
+             error={problem}
+           />
+           {/* Shown while the new address is free (or being checked); the old one stops working, so a confirm comes first. */}
+-          {changed && (status === "ok" || status === "checking") ? (
++          {changed && (ready || status === "checking") ? (
+             <FormActions>
+-              <Button type="submit" variant="primary" size="md" disabled={status !== "ok"} loading={busy}>
++              <Button type="submit" variant="primary" size="md" disabled={!ready} loading={busy}>
+                 {t("addressSave")}
+               </Button>
+             </FormActions>
+diff --git a/apps/web/src/features/app/welcome-screen.tsx b/apps/web/src/features/app/welcome-screen.tsx
+index 892c3df..c721fd8 100644
+--- a/apps/web/src/features/app/welcome-screen.tsx
++++ b/apps/web/src/features/app/welcome-screen.tsx
+@@ -133,7 +133,7 @@ export function WelcomeScreen() {
+   const provisional = isProvisionalUsername(account.username);
+   const addressValue = (address ?? (provisional ? suggestUsername(profile.profile.displayName) : account.username)).trim().toLowerCase();
+   const addressStatus = useUsernameStatus(addressValue, account.username);
+-  const addressProblem = addressError ?? (addressValue.length >= 3 && addressStatus && addressStatus !== "ok" && addressStatus !== "checking" ? addressStatus : null);
++  const addressProblem = addressError ?? (addressValue.length >= 3 && addressStatus && addressStatus !== "ok" && addressStatus !== "checking" && addressStatus !== "unknown" ? addressStatus : null);
+   // A name that is still the address is only a placeholder: a neutral address leaves the field empty
+   // (the address then follows what they type), a chosen one becomes a name ("mila-aurel" → "Mila Aurel").
+   const named = useRef(false);
+diff --git a/apps/web/src/features/marketing/claim-form.tsx b/apps/web/src/features/marketing/claim-form.tsx
+index 82c0236..c5c5dbf 100644
+--- a/apps/web/src/features/marketing/claim-form.tsx
++++ b/apps/web/src/features/marketing/claim-form.tsx
+@@ -3,37 +3,80 @@
+ import { isUsernameFormat } from "@linkyo/blocks/rules";
+ import { Button, cn, Icon, icons } from "@linkyo/ui";
+ import { useTranslations } from "next-intl";
+-import { useState } from "react";
++import { useEffect, useRef, useState } from "react";
+ 
++import type { KnownUsername } from "@/features/account/types";
++import { CHECK_DELAY, checkUsername } from "@/features/account/username-check";
+ import { useRouter } from "@/i18n/navigation";
++import { CREATOR_DOMAIN } from "@/lib/page-url";
+ 
+-type State = { kind: "idle" } | { kind: "ok"; name: string } | { kind: "invalid" };
++/** What the line under the field says: the rules, that the address is free, taken, reserved or malformed, or that sign-up opens. */
++type Line = "hint" | "free" | "taken" | "reserved" | "invalid" | "going";
++
++const LINE: Record<KnownUsername, Line> = { ok: "free", usernameTaken: "taken", reservedUsername: "reserved", invalidUsername: "hint", unknown: "hint" };
++const REFUSED: readonly Line[] = ["taken", "reserved", "invalid"];
++
++/**
++ * What is known about the name in the field: asked once typing rests, and only for a well-formed one (the format itself is
++ * said when the form is sent, not while someone is still typing). "unknown" until then, in the demo and offline.
++ */
++function useKnownUsername(name: string): KnownUsername {
++  const [answer, setAnswer] = useState<{ name: string; status: KnownUsername } | null>(null);
++  useEffect(() => {
++    if (!isUsernameFormat(name)) return;
++    const stop = new AbortController();
++    const timer = window.setTimeout(() => {
++      void checkUsername(name, stop.signal).then((status) => {
++        if (!stop.signal.aborted) setAnswer({ name, status });
++      });
++    }, CHECK_DELAY);
++    return () => {
++      stop.abort();
++      window.clearTimeout(timer);
++    };
++  }, [name]);
++  return answer?.name === name ? answer.status : "unknown";
++}
+ 
+ /** The arrow leans forward when the button is hovered (mirrored in Arabic). */
+ const ARROW = "transition-transform duration-micro group-hover/button:translate-x-0.5 rtl:group-hover/button:-translate-x-0.5";
+ 
+ /**
+- * Claim your address. Validates exactly like sign-up (profile username rules), then continues to
+- * sign-up with the address already filled in, where availability is checked.
++ * Claim your address. While a name is typed, the line under the field says whether it is free (real accounts only,
++ * `/api/username`, ADR 0130; the demo cannot know and says nothing); a taken or reserved one stays here to be changed.
++ * Everything else goes on to sign-up with the address filled in, an empty field without one: a slow or missing answer
++ * never holds anyone up, the server decides when the account is made.
+  * `tone="brand"` is for a Linkyo Teal surface: white button with teal text, white messages.
+  */
+ export function ClaimForm({ id, className, tone = "default" }: { id: string; className?: string; tone?: "default" | "brand" }) {
+   const t = useTranslations("marketing.claim");
+   const [value, setValue] = useState("");
+-  const [state, setState] = useState<State>({ kind: "idle" });
++  const [sent, setSent] = useState<"invalid" | "going" | null>(null);
++  const field = useRef<HTMLInputElement>(null);
+   const router = useRouter();
+-  const messageId = `${id}-message`;
++  const name = value.trim().toLowerCase();
++  const known = useKnownUsername(name);
++  const line: Line = sent ?? LINE[known];
++  const refused = REFUSED.includes(line);
+ 
+   return (
+     <form
+       noValidate
+       onSubmit={(event) => {
+         event.preventDefault();
+-        const name = value.trim().toLowerCase();
+-        if (isUsernameFormat(name)) {
+-          setState({ kind: "ok", name });
+-          router.push(`/signup?name=${encodeURIComponent(name)}`);
+-        } else setState({ kind: "invalid" });
++        // Nothing typed is no mistake: sign-up needs no address (ADR 0039, the welcome flow asks for one).
++        if (name === "") {
++          setSent("going");
++          router.push("/signup");
++          return;
++        }
++        if (!isUsernameFormat(name) || refused) {
++          if (!refused) setSent("invalid");
++          field.current?.focus();
++          return;
++        }
++        setSent("going");
++        router.push(`/signup?name=${encodeURIComponent(name)}`);
+       }}
+       className={cn("group/claim grid min-w-0 grid-cols-1 gap-3", className)}
+     >
+@@ -49,21 +92,22 @@ export function ClaimForm({ id, className, tone = "default" }: { id: string; cla
+         )}
+       >
+         <div dir="ltr" className="flex min-w-0 flex-1 items-center ps-3">
+-          <span className="shrink-0 text-body-lg text-fg-tertiary">{t("prefix")}</span>
++          <span className="shrink-0 text-body-lg text-fg-tertiary">{`${CREATOR_DOMAIN}/`}</span>
+           <input
++            ref={field}
+             id={id}
+             value={value}
+             onChange={(event) => {
+               setValue(event.target.value);
+-              if (state.kind !== "idle") setState({ kind: "idle" });
++              setSent(null);
+             }}
+             placeholder={t("placeholder")}
+             autoComplete="off"
+             autoCapitalize="none"
+             spellCheck={false}
+             inputMode="url"
+-            aria-describedby={messageId}
+-            aria-invalid={state.kind === "invalid" || undefined}
++            aria-describedby={line === "hint" ? `${id}-hint` : `${id}-answer`}
++            aria-invalid={refused || undefined}
+             className="h-control-lg min-w-0 flex-1 bg-transparent text-body-lg font-medium text-fg outline-none placeholder:text-fg-tertiary"
+           />
+         </div>
+@@ -71,30 +115,22 @@ export function ClaimForm({ id, className, tone = "default" }: { id: string; cla
+           {t("cta")}
+         </Button>
+       </div>
+-      {/* The rules show while the field is in use; screen readers always get them with the field. */}
+-      <p
+-        id={messageId}
+-        role="status"
+-        className={cn(
+-          "flex items-start gap-2 ps-1 text-small",
+-          tone === "brand" ? "text-primary-fg" : state.kind === "invalid" ? "text-danger-strong" : "text-fg-secondary",
+-          state.kind === "idle" && "sr-only group-focus-within/claim:not-sr-only",
+-        )}
+-      >
+-        {state.kind === "ok" ? (
+-          <>
+-            <Icon icon={icons.success} size="sm" className={cn("mt-0.5 shrink-0", tone === "default" && "text-success-strong")} />
+-            <span>{t("ok", { name: state.name })}</span>
+-          </>
+-        ) : state.kind === "invalid" ? (
+-          <>
+-            <Icon icon={icons.error} size="sm" className="mt-0.5 shrink-0" />
+-            {t("invalid")}
+-          </>
+-        ) : (
+-          t("hint")
+-        )}
+-      </p>
++      {/* The rules show while the field is in use; screen readers always get them with the field. Two lines high, so an
++          answer that comes a moment later moves nothing (it is one or two lines long at 320 px). Only the answer is live:
++          the rules are not read out again on every change. */}
++      <div className={cn("grid min-h-10 content-start ps-1 text-small", tone === "brand" ? "text-primary-fg" : "text-fg-secondary", line === "hint" && "sr-only group-focus-within/claim:not-sr-only")}>
++        <p id={`${id}-hint`} hidden={line !== "hint"}>
++          {t("hint")}
++        </p>
++        <p id={`${id}-answer`} role="status" data-claim-line={line} className={cn("flex items-start gap-2 empty:hidden", tone === "default" && refused && "text-danger-strong")}>
++          {line === "hint" ? null : (
++            <>
++              <Icon icon={refused ? icons.error : icons.success} size="sm" className={cn("mt-0.5 shrink-0", tone === "default" && !refused && "text-success-strong")} />
++              <span className="min-w-0">{t(line)}</span>
++            </>
++          )}
++        </p>
++      </div>
+     </form>
+   );
+ }
+diff --git a/apps/web/src/features/marketing/pages/review.ts b/apps/web/src/features/marketing/pages/review.ts
+index 7fc97c0..41cc802 100644
+--- a/apps/web/src/features/marketing/pages/review.ts
++++ b/apps/web/src/features/marketing/pages/review.ts
+@@ -22,10 +22,13 @@ import { REVIEW } from "../../legal/texts";
+  * report is handled, by a person, with a decision sent to both sides (`form.process`); and the
+  * paragraphs of the e-mails that name the legal ground and the ways to object (`email.receipt`,
+  * `email.decision`, `email.statement`). The e-mails show the marker too while it is here.
++ *
++ * The contact form (/kontakt, features/contact): that the website does not store a message (`form.privacy`).
+  */
+ export const LEGAL_PROMISES = {
+   security: ["hosting.vercel", "hosting.noSale", "statistics.script", "statistics.how", "statistics.noBanner", "ai.photos", "account.signIns", "account.delete"],
+   report: ["form.privacy", "form.process", "email.receipt", "email.decision", "email.statement"],
++  contact: ["form.privacy"],
+ } as const satisfies Record<string, readonly string[]>;
+ 
+ export type InfoPage = keyof typeof LEGAL_PROMISES;
+@@ -35,7 +38,13 @@ export const isLegalPromise = (page: InfoPage, key: string): boolean => (LEGAL_P
+ /** The marker shown after a legal promise (German, like the legal drafts it belongs with). */
+ export const LEGAL_PROMISE_MARKER = REVIEW.check;
+ 
+-/** The review markers the informational pages still show: one per unreviewed legal promise. */
++/**
++ * Sentences a lawyer must see as well, whose page shows no marker: a bracketed note in the one sentence under the
++ * sign-up button would read as a broken form. The launch guard counts them the same; a key is the whole message key.
++ */
++export const UNMARKED_PROMISES: readonly string[] = ["auth.signup.terms"];
++
++/** The review markers still open: one per unreviewed legal promise, shown (`LEGAL_PROMISES`) or not (`UNMARKED_PROMISES`). */
+ export function infoPageMarkers(): string[] {
+-  return Object.values(LEGAL_PROMISES).flatMap((keys) => keys.map(() => LEGAL_PROMISE_MARKER));
++  return [...Object.values(LEGAL_PROMISES).flat(), ...UNMARKED_PROMISES].map(() => LEGAL_PROMISE_MARKER);
+ }

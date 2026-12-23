@@ -1,0 +1,7 @@
+/{l}/login
+/{l}/signup
+/{l}/kuendigen
+/{l}/melden
+/{l}/widerruf
+/{l}/service
+/{l}/design
