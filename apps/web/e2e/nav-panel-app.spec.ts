@@ -366,7 +366,7 @@ test.describe("the section panel", () => {
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
         // The rail's and the panel's links change colour over 120 ms; axe must not read them half way.
-        await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+        await page.waitForFunction(() => !document.getAnimations().some((animation) => animation instanceof CSSTransition && animation.playState === "running"));
         expect(await axe(page), `${scheme}, open`).toEqual([]);
         await toggle(page, name).click();
         await expect(panel(page)).toBeHidden();
