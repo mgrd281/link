@@ -4,6 +4,7 @@ import type { ReferralOverview, VerificationResult } from "@/features/referrals/
 import { browserSupabase, loadBrowserSupabase } from "@/lib/supabase/browser";
 
 import { browserDevice } from "./login-context";
+import type { SignedOutOthers } from "./sign-out-others";
 import type { AccountSnapshot, AccountStore, CodeRequest, KnownUsername, LoginEvent, PublishResult, Result, Site } from "./types";
 
 const LOADING: AccountSnapshot = { status: "loading" };
@@ -57,6 +58,14 @@ export class DeferredAccountStore implements AccountStore {
   signInWithPassword = async (input: { email: string; password: string }): Promise<Result> => (await this.load()).signInWithPassword(input);
   logOut = (): void => {
     void this.load().then((real) => real.logOut());
+  };
+  signOutOthers = async (): Promise<SignedOutOthers> => {
+    try {
+      return await (await this.load()).signOutOthers();
+    } catch {
+      // The library may not load on a bad line; the button must not stay busy for that.
+      return { ok: false, error: "serverError" };
+    }
   };
   changeEmail = async (email: string): Promise<Result> => (await this.load()).changeEmail(email);
   changeUsername = async (username: string): Promise<Result> => (await this.load()).changeUsername(username);

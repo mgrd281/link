@@ -39,6 +39,8 @@
  *   size on 2026-12-23 plus 2 %, with the browser's own message formatter (ADR 0137; before it: 0.6 KB over an earlier
  *   size, ADR 0110 §24); the public page (`/u/<name>`) at most its page code on that day plus 100 B (a ratchet too: ADR
  *   0110's +0 B). The example page (`/<locale>/p/<slug>`) has the 35 KB alone;
+ * - the report form (`/<locale>/melden`, programme H2.6): first load (framework and page code) at most 750 KB before
+ *   compression, what a phone has to read and compile: strangers open it, from any phone;
  * - the home page (`/de`) and the page of the prices (`/de/preise`, ADR 0132): the HTML of each at most 60 KB;
  * - a Laufbahn page (`/de/p/jonas-brandt`, programme phase L): every script its prerendered HTML names (the `<script>`
  *   tags but the polyfills' `nomodule` one, the preloads and the chunks the page's flight data names for its client
@@ -124,6 +126,13 @@ export const FIRST_LOAD_RATCHETS = Object.freeze({
  */
 export const PAGE_CODE_RATCHETS = Object.freeze({
   "/u/[username]": 23_400, // 23,261 B; until ADR 0137 it was 32,100 B
+});
+/**
+ * First-load budgets before compression, in bytes, by route (programme H2.6): the framework and the page code as a phone
+ * reads and compiles them. The report form was 1,090,852 B while its check of an e-mail address brought all of Zod.
+ */
+export const RAW_BUDGETS = Object.freeze({
+  "/[locale]/melden": 750_000,
 });
 /** The prerendered Laufbahn page whose scripts are budgeted (programme phase L), by its route and its HTML. */
 export const LAUFBAHN_PAGE = Object.freeze({ route: "/de/p/jonas-brandt", html: "server/app/de/p/jonas-brandt.html" });
@@ -516,22 +525,24 @@ export function readTraces(appDir) {
 
 /**
  * The ratchets' rows: each route's first load against `FIRST_LOAD_RATCHETS` and its page code against
- * `PAGE_CODE_RATCHETS` (gzip); a route the build lacks fails.
- * @param {Record<string, { total: { gzip: number }, page: { gzip: number } }>} routes
+ * `PAGE_CODE_RATCHETS` (gzip), and the first load before compression against `RAW_BUDGETS`; a route the build lacks fails.
+ * @param {Record<string, { total: { raw: number, gzip: number }, page: { gzip: number } }>} routes
  */
 export function ratchetResults(routes) {
   /** @type {{ name: string, value: number, budget: number, ok: boolean, detail?: string }[]} */
   const results = [];
-  /** @param {string} label @param {"total" | "page"} part @param {Readonly<Record<string, number>>} ratchets */
-  const check = (label, part, ratchets) => {
-    for (const [route, budget] of Object.entries(ratchets)) {
+  /** @param {Readonly<Record<string, number>>} budgets @param {(route: string) => string} nameOf @param {(stats: (typeof routes)[string]) => number} sizeOf */
+  const check = (budgets, nameOf, sizeOf) => {
+    for (const [route, budget] of Object.entries(budgets)) {
       const stats = routes[route];
-      const name = `${label} ${route} (ratchet)`;
-      results.push(stats ? { name, value: stats[part].gzip, budget, ok: stats[part].gzip <= budget } : { name, value: Number.NaN, budget, ok: false, detail: "route missing from the build" });
+      const name = nameOf(route);
+      const value = stats ? sizeOf(stats) : Number.NaN;
+      results.push(stats ? { name, value, budget, ok: value <= budget } : { name, value, budget, ok: false, detail: "route missing from the build" });
     }
   };
-  check("first load", "total", FIRST_LOAD_RATCHETS);
-  check("page code", "page", PAGE_CODE_RATCHETS);
+  check(FIRST_LOAD_RATCHETS, (route) => `first load ${route} (ratchet)`, (stats) => stats.total.gzip);
+  check(PAGE_CODE_RATCHETS, (route) => `page code ${route} (ratchet)`, (stats) => stats.page.gzip);
+  check(RAW_BUDGETS, (route) => `first load ${route} (uncompressed)`, (stats) => stats.total.raw);
   return results;
 }
 

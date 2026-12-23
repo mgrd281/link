@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { mayBeAnonymous, pageFromInput, reportInputSchema, reportProblems, urlFromInput } from "./form";
+import { firstLoad } from "@/lib/client-closure";
+
+import { mayBeAnonymous, pageFromInput, reportProblems, urlFromInput } from "./form";
+import { reportInputSchema } from "./server/input";
+import { LIMITS } from "./types";
 
 const filled = { page: "linkyo.app/mila", category: "fraud" as const, explanation: "The ticket link sells tickets that do not exist.", name: "Kai Example", email: "kai@example.com", goodFaith: true };
 
@@ -54,9 +58,24 @@ describe("the form's checks (as submit_report checks)", () => {
     expect(reportProblems({ ...filled, name: "", email: "" })).toEqual(["name", "email"]);
   });
 
+  it("takes an e-mail address as long as the database keeps one, spaces around it left out", () => {
+    const address = (length: number) => `${"a".repeat(length - "@example.com".length)}@example.com`;
+    expect(reportProblems({ ...filled, email: ` ${address(LIMITS.email.max)} ` })).toEqual([]);
+    expect(reportProblems({ ...filled, email: address(LIMITS.email.max + 1) })).toEqual(["email"]);
+  });
+
   it("parses exactly the fields the form sends", () => {
     expect(reportInputSchema.safeParse({ ...filled, locale: "ar" }).success).toBe(true);
     expect(reportInputSchema.safeParse({ ...filled, ip: "192.0.2.1" }).success).toBe(false);
     expect(reportInputSchema.safeParse({ ...filled, category: "spam" }).success).toBe(false);
+  });
+});
+
+describe("/melden without the schemas (programme H2.6)", () => {
+  it("its first load carries no Zod: the route's schema stays on the server", () => {
+    const reached = firstLoad("app/[locale]/melden/page.tsx");
+    expect(reached.has("features/moderation/form.ts")).toBe(true);
+    expect(reached.get("zod")).toBeUndefined();
+    expect([...reached.keys()].filter((file) => file.includes("moderation/server/"))).toEqual([]);
   });
 });

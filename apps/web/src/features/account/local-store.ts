@@ -14,6 +14,7 @@ import type {
 } from "@/features/referrals/types";
 
 import { handOverPendingEdits } from "./pending-edits";
+import type { SignedOutOthers } from "./sign-out-others";
 import { firstSite } from "./site-builders";
 import type {
   Account,
@@ -407,6 +408,11 @@ export class LocalAccountStore implements AccountStore {
     // The editor's change from the last moment (its autosave delay) is kept, as with real accounts.
     handOverPendingEdits();
     this.write({ ...this.db(), session: null });
+  }
+
+  /** The demo lives in this browser alone: there is no other device, and the settings never offer this there. */
+  signOutOthers(): Promise<SignedOutOthers> {
+    return Promise.resolve({ ok: true });
   }
 
   async changeEmail(input: string): Promise<Result> {

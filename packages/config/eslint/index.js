@@ -9,6 +9,7 @@ import tseslint from "typescript-eslint";
 import { DIRECT_GLYPHS, HAND_BUILT_SURFACES, KIT_SEVERITY } from "./kit-exceptions.js";
 import { LUCIDE_ALIAS_SEVERITY, lucideAliasOptions } from "./lucide-aliases.js";
 import linkyo from "./plugin.js";
+import { VISITOR_FOLDERS, visitorImportOptions } from "./visitor-imports.js";
 
 const TEST_FILES = ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "**/e2e/**", "**/test/**", "**/__tests__/**"];
 const CONFIG_FILES = ["**/*.config.{js,mjs,cjs,ts}", "**/eslint.config.*"];
@@ -62,6 +63,7 @@ export function createConfig({ react = false, next = false, tailwindEntry, tscon
       files: ["**/features/directions/poster/laufbahn*"],
       rules: { "no-restricted-imports": "off" },
     },
+    { files: VISITOR_FOLDERS, rules: { "no-restricted-imports": [LUCIDE_ALIAS_SEVERITY, visitorImportOptions] } },
     react
       ? [
           {
