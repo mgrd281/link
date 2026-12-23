@@ -88,7 +88,7 @@ export default async function TemplatesPage({ params }: { params: Promise<{ loca
                   asChild
                   variant="primary"
                   size="xl"
-                  className="group sm:h-control-lg rounded-full font-semibold sm:px-5"
+                  className="group tight:control-wrap sm:h-control-lg rounded-full font-semibold sm:px-5"
                 >
                   <Link href="/signup">
                     {t("ctaButton")}
@@ -103,7 +103,7 @@ export default async function TemplatesPage({ params }: { params: Promise<{ loca
                   asChild
                   variant="tinted"
                   size="xl"
-                  className="group sm:h-control-lg rounded-full font-semibold sm:px-5"
+                  className="group tight:control-wrap sm:h-control-lg rounded-full font-semibold sm:px-5"
                 >
                   <a href="#gallery">
                     {t("browse")}
@@ -145,7 +145,7 @@ export default async function TemplatesPage({ params }: { params: Promise<{ loca
           </div>
           <Link
             href="/signup"
-            className="h-control-xl bg-primary-fg text-body text-primary duration-micro focus-visible:focus-ring active:scale-pressed md:h-control-lg relative inline-flex w-full items-center justify-center gap-2 rounded-full px-6 font-semibold transition-transform hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 sm:w-auto sm:justify-self-start md:justify-self-end"
+            className="h-control-xl bg-primary-fg text-body text-primary duration-micro focus-visible:focus-ring active:scale-pressed tight:control-wrap md:h-control-lg relative inline-flex w-full items-center justify-center gap-2 rounded-full px-6 font-semibold transition-transform hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 sm:w-auto sm:justify-self-start md:justify-self-end"
           >
             {t("ctaButton")}
             <Icon icon={icons.forward} size="md" />

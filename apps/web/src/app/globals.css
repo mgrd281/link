@@ -7,6 +7,10 @@
 /* The dashboard's section panel is folded: <html data-nav-panel="folded">, set before paint (ADR 0063). */
 @custom-variant nav-folded (&:where([data-nav-panel="folded"] *));
 
+/* A window narrower than 320 px of normal text: a phone whose browser writes twice as large (WCAG 1.4.4). In rem on
+   purpose, since a media query's rem is the browser's own text size. */
+@custom-variant tight (@media (width < theme(--container-preview-compact)));
+
 @layer base {
   html {
     /* iOS Safari still needs the prefix to stop text inflation in landscape. */
@@ -17,6 +21,15 @@
 
     /* Touch feels native: no grey flash on tap (every control has its own pressed state). */
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /* With large text on a phone (`tight`) a long word breaks instead of making the page wider than the window. */
+  main,
+  footer {
+    @variant tight {
+      overflow-wrap: anywhere;
+      hyphens: auto;
+    }
   }
 
   /* Taps answer at once: no double-tap zoom on controls. */
@@ -747,6 +760,23 @@
    audience bars and its availability chip, whose fill is what they say (ADR 0095). Nothing else uses it. */
 @utility print-exact {
   print-color-adjust: exact;
+}
+
+/* A button whose words take a second line and grow it; its arrow gives them its room. With `tight:`, for the website's
+   large buttons: at twice the text size "Kostenlos registrieren" ran out of its button on both sides. */
+@utility control-wrap {
+  height: auto;
+  min-width: 0;
+  min-height: var(--spacing-control-xl);
+  padding-block: var(--spacing-2);
+  padding-inline: var(--spacing-3);
+  white-space: normal;
+  text-align: center;
+
+  /* stylelint-disable-next-line nesting-selector-no-missing-scoping-root -- Tailwind @utility bodies are the scoping root. */
+  & svg {
+    display: none;
+  }
 }
 
 /* The focus ring on ink: white (the page's accent ring is about 2.3 : 1 there). */

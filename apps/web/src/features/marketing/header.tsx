@@ -1,4 +1,4 @@
-import { cn, Logo } from "@linkyo/ui";
+import { cn, Logo, LogoSymbol } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 
 import { LocaleSwitch } from "@/components/locale-switch";
@@ -12,7 +12,8 @@ import { HeaderAuth, HeaderPhoneAction, MobileMenu, type MenuItem } from "./mobi
  * A flat bar: logo, the places on the site, the people search, language, a quiet "log in" and one
  * action in Linkyo Teal. On phones: logo, search and menu; sign-up joins them once the hero's own
  * sign-up has been passed (`signupAfter`, the id of that block). A visitor who is signed in gets
- * their avatar and "To the dashboard" instead of sign-up and log-in. Not inside the iPhone app
+ * their avatar and "To the dashboard" instead of sign-up and log-in. Where large text leaves no room for all of it
+ * (`tight`), the bar keeps the mark, the search and the menu, which holds the sign-up and the dashboard. Not inside the iPhone app
  * (`data-app-hide`, app mode): the app draws its own bar over help and legal pages, and this one leads
  * to the prices.
  */
@@ -56,7 +57,8 @@ export function MarketingHeader({
       <div className={cn("mx-auto flex h-16 max-w-content items-center gap-2 px-5 md:px-10", wide && "xl:max-w-content-wide")}>
         {/* The logo is 24 px tall: its link reaches 12 px above and below it (invisible), 48 px in all, inside the 64 px bar. */}
         <Link href="/" className="relative rounded-xs before:absolute before:inset-x-0 before:-inset-y-3 focus-visible:focus-ring" aria-label="Linkyo">
-          <Logo className="h-6" title="Linkyo" />
+          <Logo className="h-6 tight:hidden" title="Linkyo" />
+          <LogoSymbol className="hidden tight:block" />
         </Link>
         <nav aria-label={t("nav.label")} className="ms-6 hidden items-center gap-1 lg:flex">
           {items.map((item) => (

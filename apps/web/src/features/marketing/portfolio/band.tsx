@@ -38,7 +38,7 @@ export function PortfolioBand() {
             {t("title")}
           </h2>
           <p className="max-w-prose text-body-lg text-pretty text-fg-secondary">{t("lead")}</p>
-          <Button asChild variant="primary" size="cta" className="group mt-1 w-full sm:w-auto">
+          <Button asChild variant="primary" size="cta" className="group mt-1 w-full tight:control-wrap sm:w-auto">
             <Link href="/portfolio">
               {t("cta")}
               <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />

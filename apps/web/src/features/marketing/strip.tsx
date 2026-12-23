@@ -59,7 +59,7 @@ export function Templates() {
       </DriftScroller>
       <div className="mt-10 grid px-5 sm:flex sm:justify-center">
         {/* Narrow phones: less room at the sides, then a second line; the German words are wider than a 320 px window. */}
-        <Button asChild variant="primary" size="cta" className="group min-w-0 px-4 text-center whitespace-normal sm:px-6">
+        <Button asChild variant="primary" size="cta" className="group min-w-0 px-4 text-center whitespace-normal tight:control-wrap sm:px-6">
           <Link href="/templates">
             {tExamples("seeAll", { count: Object.keys(LOOKS).length + Object.keys(PEOPLE_LOOKS).length })}
             <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
