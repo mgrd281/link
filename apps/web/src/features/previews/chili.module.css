@@ -268,6 +268,79 @@
   content: none;
 }
 
+/* The menu and its booking link share a grid cell on phones. The plan reserves
+   the end of its action row for that link, keeping both original destinations
+   and their tab order. Home visits and the fallback menu keep a separate row. */
+@container (18rem <= width < 70rem) {
+  .page [id="studio-treatments"]:has([data-block="monthly-offer"]):has([value="studio"]:checked) {
+    --plan-inset: var(--spacing-5);
+    --plan-extra: 0%;
+
+    &:lang(en) {
+      --plan-extra: var(--spacing-4);
+    }
+
+    &:lang(ar) {
+      --plan-extra: var(--spacing-2);
+    }
+
+    & [data-column-item]:has(> [data-treatment-menu]),
+    & [data-section-action="foot"] {
+      grid-area: 1 / 1;
+    }
+
+    & [data-block="monthly-offer"] {
+      padding-inline: var(--plan-inset);
+    }
+
+    & [data-block="monthly-offer"] a,
+    & [data-section-action="foot"] {
+      min-height: var(--spacing-control-lg);
+      padding: var(--spacing-1);
+      gap: var(--spacing-1);
+      font-size: var(--text-small);
+      line-height: var(--leading-snug);
+      text-wrap: balance;
+    }
+
+    & [data-block="monthly-offer"] a {
+      width: calc(50% - var(--spacing-1) + var(--plan-extra));
+    }
+
+    & [data-section-action="foot"] {
+      --color-focus: var(--creator-bg);
+
+      place-self: end;
+      width: calc(50% - var(--plan-inset) - var(--spacing-1) - var(--plan-extra));
+      margin-inline-end: var(--plan-inset);
+
+      /* Match the bottom padding of the plan and the surrounding price menu. */
+      margin-block-end: calc(var(--spacing-5) + var(--spacing-1));
+      color: var(--creator-bg);
+      border-color: color-mix(in srgb, currentcolor 66%, transparent);
+      background-color: transparent;
+    }
+
+    & [data-section-action="foot"] > svg,
+    & [data-block="monthly-offer"] a > svg {
+      width: var(--spacing-icon-sm);
+      height: var(--spacing-icon-sm);
+      flex-shrink: 0;
+    }
+
+    @container (width < 24rem) {
+      --plan-inset: var(--spacing-3);
+    }
+
+    @container (width < 22.5rem) {
+      & [data-section-action="foot"] > svg,
+      & [data-block="monthly-offer"] a > svg {
+        display: none;
+      }
+    }
+  }
+}
+
 .page header dl {
   width: 100%;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr);
