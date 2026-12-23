@@ -1,8 +1,9 @@
 # 0128 — Before the bookings flag: the team's second step, failure reports, the System card
 
-**Status.** Proposed (2026-12-22) for H2.1, H3.1 and H3.3 of [the programme](../PROGRAMME.md): built with the defaults
-below, before the phase's reviews and full gates; the owner's questions O1 to O8 are open. Nothing is applied to the
-hosted project. Builds on [0016](0016-team-area.md) (the team area), [0030](0030-supabase-accounts.md) (real
+**Status.** Accepted (2026-12-23) for H2.1, H3.1 and H3.3 of [the programme](../PROGRAMME.md): built with the defaults
+below, reviewed and through the full gates; the owner's questions O1 to O8 are open. The migrations are not applied to
+the hosted project, the second step is no must and the failure reports' switch is off, so nobody meets any of it yet.
+Builds on [0016](0016-team-area.md) (the team area), [0030](0030-supabase-accounts.md) (real
 accounts), [0035](0035-sign-in-by-code.md) (the code from the mailbox), [0073](0073-team-money-through-stripe.md) (the
 team's money), [0088](0088-app-sync.md) (the iPhone app's hand-off), [0081](0081-cookie-free-analytics.md) (same
 origin, no cookie) and [0110](0110-appointments.md) §12, §15, §16, §26.
@@ -124,7 +125,7 @@ First load and page code, gzip, with `check-route-budgets.mjs`, by the builders 
 |---|---|---|---|---|
 | `/[locale]/app`, demo | 339,191 B | 338,882 B | 338,662 B | 339,228 B |
 | `/[locale]/app`, real accounts | 339,181 B | not measured alone | 338,649 B | 339,228 B |
-| `/[locale]/app`, production shape | 339,231 B, 3 B over | not measured alone | not measured | 339,228 B |
+| `/[locale]/app`, production shape | 339,231 B, 3 B over | not measured alone | 338.7 KB at `022b349d` | 339,228 B |
 | `/u/[username]` (page code) | 32,100 B | 32,095 B | 32,095 B at `264a58b6` | 32,100 B |
 | `/[locale]/p/[slug]` (page code) | 34,978 B | 34,976 B | 34,972 B | 33,900 B, **over it before the phase too** (Chili Massage) |
 
@@ -200,7 +201,35 @@ project):
 - **Failure reports:** the unit tests of the scrubbing, the shape, the listener, the route and the budgets; the
   bytes above.
 
-**Not run** when this was written: the end-to-end specs of the phase, the full gates of the `linkyo-qa-release` skill,
-the eight older `@real` specs with the switch on, the route against the real SQL function in one go, two parallel
-connections against the team functions' lock, a reading of the Arabic words by an Arabic speaker, and everything on
-the hosted project.
+**The phase's reviews** (2026-12-22, three readers who built none of it: SQL and access, the gate, the reports and the
+card). SQL and access: nothing found. The other two: eight points, one refuted, seven minor and fixed; the five in the
+code each have a test that fails without the fix:
+
+- the scrubbing let a text through when the value held a quote or an apostrophe, or was repeated without quotes;
+- the System card stayed green when every calendar became unreadable at once, and an old time zone mismatch kept it amber
+  for good with bookings off;
+- a team member whose session had expired was told they are not on the team; and after "Ohne Code weiter" the team area
+  no longer asked for the code that changing the e-mail address needs;
+- in the documents only: the reports' switch belongs to Production alone, and while the second step is no must, a reset
+  leaves an open browser signed in for up to an hour ([TEAM_MFA.md](../TEAM_MFA.md)).
+
+The Datenschutz passage a builder had put into the code, behind the switch, was taken out: it is a
+[draft](../drafts/datenschutz-fehlerberichte.md), and legal texts are the owner's.
+
+**The gates** (2026-12-23, `022b349d` and, for the few files changed after it, the commit before this record):
+
+- **Browser, bookings off, reports on:** 3,384 passed, 0 failed, 1,180 skipped (12 shards, desktop and mobile). With
+  bookings on: 539 passed; what failed were the 28 known ones of the Chili Massage preview (another link than its spec
+  expects, the same on the live branch alone). The stand-in database: 54 passed.
+- **Database:** 21 files, 2,834 tests, PASS; lint clean. **Real accounts on the local stack:** sign-up 14, all `@real`
+  261, `@global` 16, with bookings 114 on the desktop, 50 on the phone and 6 for the System card. One failed, over
+  its limit and alone as well: an account with 500 future bookings took 1.0 to 1.5 s to delete, where the test allows
+  1 s. The database part takes the same time with the live schema and with this one (824 and 834 ms at best), so it is
+  not this phase's. Plan B8 replaces the slow part: every cancellation read the account again.
+- **The eight older `@real` specs** with the second step as a must and without: 132 passed each.
+- **Production shape:** 96 of 96, and 95 of 96 fail with every switch forced on.
+- **Unit tests, lint and types** clean but for two known tests of the Chili Massage page. No secret in any build.
+- **At once from several connections:** four times 90 new kinds of failure in one day end at exactly 200 rows; two
+  owners who demote or remove each other in the same moment, 20 rounds, always leave one owner.
+
+**Not run:** a reading of the Arabic words by an Arabic speaker, and everything on the hosted project.

@@ -64,7 +64,7 @@ for (const locale of ["en", "ar"] as const) {
 }
 
 for (const address of ["/de/p/jonas-brandt", "/de/p/taylor-swift", "/de", "/de/login"]) {
-  test(`${address}: a failure there sends nothing and loads no script`, async ({ page }) => {
+  test(`${address}: a failure there sends nothing and loads no script that could`, async ({ page }) => {
     await staysSilent(page, address);
   });
 }
