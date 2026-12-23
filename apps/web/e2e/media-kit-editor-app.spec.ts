@@ -632,6 +632,8 @@ test.describe("the media kit's editor, part two (ADR 0095, P7)", () => {
   });
 
   test("the doors: Home and Settings lead to the kit on phones", async ({ page }) => {
+    // On a laptop the rail is the door: the row in Settings is not drawn beside it.
+    await page.setViewportSize({ width: 390, height: 844 });
     const m = await signedIn(page);
     await seed(page, { kit: { ...TWO_ACCOUNTS, on: true } });
     await page.goto("/en/app");

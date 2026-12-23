@@ -248,12 +248,13 @@ base.describe("manual publishing in a demo build (ADR 0098)", () => {
     await baseExpect(page.getByRole("heading", { name: p.panel.title })).toHaveCount(0);
     await baseExpect(page.getByRole("heading", { name: p.intro.title })).toHaveCount(0);
 
-    await page.goto("/de/app/settings/visibility");
+    // The switch has a pane of its own, whose title names it.
+    await page.goto("/de/app/settings/publishing");
+    await baseExpect(heading(page)).toHaveText(de.app.settings.panes.publishing);
     const manual = page.locator("#manual-publishing");
     await baseExpect(manual).toHaveAttribute("aria-checked", "true");
-    await baseExpect(page.locator("#visibility-publishing")).toHaveText(p.setting.group);
     // The demo has no public page: the footer says so, and nothing about what visitors see (spec §3.4).
-    const footer = page.locator("section[aria-labelledby='visibility-publishing'] [role=status]");
+    const footer = page.locator("section:has(#manual-publishing) [role=status]");
     await baseExpect(footer).toHaveText(p.setting.demo);
     const release = (await stored(page))?.release;
     baseExpect(release?.publishedAt).toBeTruthy();
@@ -305,7 +306,7 @@ base.describe("manual publishing in a demo build (ADR 0098)", () => {
     await page.goto("/en/app");
     await baseExpect(heading(page)).toBeVisible();
     await baseExpect(page.getByRole("heading", { name: words.publishing.intro.title })).toHaveCount(0);
-    await page.goto("/en/app/settings/visibility");
+    await page.goto("/en/app/settings/publishing");
     await baseExpect(page.locator("#manual-publishing")).toHaveAttribute("aria-checked", "true");
   });
 
@@ -523,7 +524,7 @@ base.describe("manual publishing in a demo build (ADR 0098)", () => {
   base("switching off with private changes asks, then publishes them and turns it off", async ({ page }) => {
     await signedIn(page);
     await seed(page, [link("l-tickets", "Tickets")], [link("l-new", "Neuer Link")]);
-    await page.goto("/de/app/settings/visibility");
+    await page.goto("/de/app/settings/publishing");
     const manual = page.locator("#manual-publishing");
     await baseExpect(manual).toHaveAttribute("aria-checked", "true");
     await manual.click();
@@ -546,7 +547,7 @@ base.describe("manual publishing in a demo build (ADR 0098)", () => {
       const t = m.app.publishing;
       await seed(page, [link("l-tickets", "Tickets")], [link("l-new", "New link")]);
 
-      await page.goto(`/${locale}/app/settings/visibility`);
+      await page.goto(`/${locale}/app/settings/publishing`);
       await baseExpect(page.locator("#manual-publishing")).toHaveAttribute("aria-checked", "true");
       await axeBoth(page, "settings, on");
 
@@ -578,7 +579,7 @@ base.describe("manual publishing in a demo build (ADR 0098)", () => {
       await segment(page, t.preview.live).click();
       await axeBoth(page, "View my page, Live");
 
-      await page.goto(`/${locale}/app/settings/visibility`);
+      await page.goto(`/${locale}/app/settings/publishing`);
       await page.locator("#manual-publishing").click();
       const off = page.getByRole("alertdialog", { name: t.setting.offTitle });
       await baseExpect(off).toBeVisible();
@@ -669,7 +670,7 @@ base.describe("manual publishing on a phone (ADR 0098)", () => {
 
       // A save that takes a while: the slot shows the spinner (aria-busy) and the bar still fits.
       await page.evaluate(() => {
-        const pause = [...document.querySelectorAll<HTMLElement>("#main [role=switch]")].find((element) => element.id !== "manual-publishing");
+        const pause = document.querySelector<HTMLElement>("#main [role=switch]");
         if (!pause) throw new Error("no switch");
         let left = 20;
         const timer = window.setInterval(() => {
@@ -730,7 +731,7 @@ base.describe("manual publishing on a phone (ADR 0098)", () => {
     const left = (name: string) => segment(page, name).evaluate((element) => element.getBoundingClientRect().left);
     baseExpect(await left(m.app.publishing.preview.changes)).toBeGreaterThan(await left(m.app.publishing.preview.live));
 
-    await page.goto("/ar/app/settings/visibility");
+    await page.goto("/ar/app/settings/publishing");
     const back = page.locator("header[data-app-hide] a").first();
     const view = page.locator("header[data-app-hide]").getByRole("link", { name: m.app.viewPage });
     await baseExpect(view).toBeVisible();
@@ -823,7 +824,7 @@ test.describe("manual publishing with real accounts @real", () => {
     const account = await publisher("pub-first", [realLink("old", "Old link")]);
     // A visitor first: the public page is cached now.
     expect(await visitor(request, account.username)).toContain("Old link");
-    await signIn(page, account.email, "/de/app/settings/visibility");
+    await signIn(page, account.email, "/de/app/settings/publishing");
     const manual = page.locator("#manual-publishing");
     await expect(manual).toHaveAttribute("aria-checked", "false");
     await manual.click();

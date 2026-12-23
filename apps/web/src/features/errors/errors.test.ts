@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { manualPublishingEnabled } from "@/lib/flags";
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
@@ -67,6 +68,27 @@ describe("addresses behind the dashboard and team gates that can never exist", (
       for (const reference of ["LY-4K7QX2", "ly4k7qx2"]) expect(gatedRouteMissing("admin", ["(shell)", "bookings", reference], payments, true), reference).toBe(false);
       for (const reference of ["x1", "LY-12", ID, "LY-4K7QX2-1"]) expect(gatedRouteMissing("admin", ["(shell)", "bookings", reference], payments, true), reference).toBe(true);
     }
+  });
+});
+
+describe("Settings › Veröffentlichen in a build without manual publishing (ADR 0098)", () => {
+  it("is missing, as its own address and with whatever Next puts around it", () => {
+    for (const segments of [["(shell)", "settings", "publishing"], ["(shell)", "settings", "publishing", "__PAGE__"], ["settings", "publishing"]]) {
+      expect(gatedRouteMissing("app", segments, true, true, false), segments.join("/")).toBe(true);
+      expect(gatedRouteMissing("app", segments, true, true, true), segments.join("/")).toBe(false);
+    }
+  });
+
+  it("touches no other pane and nothing of the team area", () => {
+    for (const publishing of [true, false]) {
+      expect(gatedRouteMissing("app", ["(shell)", "settings"], true, true, publishing)).toBe(false);
+      for (const pane of ["plan", "address", "legal", "visibility", "account"]) expect(gatedRouteMissing("app", ["(shell)", "settings", pane], true, true, publishing), pane).toBe(false);
+      expect(gatedRouteMissing("admin", ["(shell)", "settings", "publishing"], true, true, publishing)).toBe(false);
+    }
+  });
+
+  it("follows the build's own flag when nobody says otherwise", () => {
+    expect(gatedRouteMissing("app", ["(shell)", "settings", "publishing"])).toBe(!manualPublishingEnabled);
   });
 });
 

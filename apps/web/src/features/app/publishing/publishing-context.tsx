@@ -19,7 +19,7 @@ import { PublishSheetLazy } from "./publish-sheet-lazy";
 
 /*
  * Manual publishing in the dashboard (ADR 0098). One provider, inside the creator's own SiteProvider, holds what the
- * controls show and does what they ask: the shell's buttons, the publish sheet, Settings › Sichtbarkeit and "View my
+ * controls show and does what they ask: the shell's buttons, the publish sheet, Settings › Veröffentlichen and "View my
  * page" all read `usePublishing()`. The team area's EditorProvider for prepared pages has none, so no publishing
  * control can appear in /admin.
  *

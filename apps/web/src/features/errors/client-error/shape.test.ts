@@ -47,6 +47,7 @@ describe("routeOf", () => {
       ["/app", "/app"],
       ["/de/app/", "/app"],
       ["/ar/app/settings/account", "/app/settings/account"],
+      ["/de/app/settings/publishing", "/app/settings/publishing"],
       ["/app/orders/abc", "/app/orders/:id"],
       ["/en/app/orders/3f2a9c1e-7b4d-4e8a-9c2f-1a2b3c4d5e6f", "/app/orders/:id"],
       ["/de/admin/orders/3f2a9c1e/proposal", "/admin/orders/:id/proposal"],
