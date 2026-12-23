@@ -161,6 +161,9 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   - `e2e/home.spec.ts`: the strip starts at its first card and moves on; a typed name or a pasted Linkyo address claims the address
     it stands for. `src/app/motion-at-rest.test.ts` also fails on an `animation-range` that ends at 100 % (the build minifies the
     CSS twice and turns it into 0 %).
+  - `e2e/early-input-app.spec.ts` (ADR 0130, item 10): fields filled in and forms sent before the page's scripts arrive. On such a
+    busy page an IntersectionObserver call can carry several entries, oldest first: `([entry]) =>` reads the old one. Something that
+    starts once takes any entry (`entries.some`), something that follows a state takes the last; `e2e/home.spec.ts` replays it.
   - `e2e/claim-stub-app.spec.ts` (ADR 0130): what the form says while typing. **No CI job builds it:** by hand on the stub build
     (head of `stub-app.spec.ts`).
   - `e2e/contact-real-app.spec.ts` (ADR 0131): the bookings job, the only build with a transport (`EMAIL_TRANSPORT=capture` for the

@@ -291,6 +291,10 @@ D2.2): `FieldShell` (label, hint, error with a glyph, one polite live region; `T
 surface built from `rounded-lg border bg-surface` by hand is a lint error, `linkyo/no-hand-built-card`, and what is
 no card is listed with its reason in `packages/config/eslint/kit-exceptions.js`), `RadioCard` (the whole card is the
 target; unavailable said in words), `Banner` (info/success/warning/danger, `announce`), `EmptyState`.
+A field that is in the server's HTML and controlled by React takes `ref={early(setValue)}` from `useEarlyInput()`
+(`apps/web/src/lib/early-input.ts`): without it, what was typed before the scripts arrived is wiped. Its form has
+`method="dialog"` (sent early it does nothing) unless its words may stand in an address bar (ADR 0130, item 10). A list that can
+differ from one load to the next also needs `autoComplete="off"` on its form: a browser puts a tick back by its place.
 The pickers (D2.2, second half): `TimeSlotGroup` (radio group per period, 44 px, tabular figures; the
 caller formats the times with `lib/time/zoned.ts`), `Calendar` (a `<table>` of links from `hrefFor(day)`
 on the server and without JavaScript; the APG grid with a roving tab stop after hydration; arrows

@@ -6,6 +6,7 @@ import { useState, type SubmitEvent } from "react";
 import { z } from "zod";
 
 import { Link } from "@/i18n/navigation";
+import { useEarlyInput } from "@/lib/early-input";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { accountStore } from "../store";
@@ -27,6 +28,7 @@ export function LoginForm() {
   const t = useTranslations("auth");
   const locale = useLocale();
   const [email, setEmail] = useState("");
+  const early = useEarlyInput();
   const [error, setError] = useState<AuthError | "required" | "passwordRequired" | null>(null);
   const [busy, setBusy] = useState(false);
   const [request, setRequest] = useState<CodeRequest | null>(null);
@@ -108,7 +110,7 @@ export function LoginForm() {
   return (
     <>
       <AuthHeading title={team ? t("login.teamTitle") : t("login.title")} lead={team ? t("login.teamLead") : t("login.lead")} />
-      <form noValidate onSubmit={(event) => void submit(event)} className="grid grid-cols-1 gap-4">
+      <form method="dialog" noValidate onSubmit={(event) => void submit(event)} className="grid grid-cols-1 gap-4">
         <FormError
           message={
             error && error !== "invalidEmail" && error !== "required" && error !== "passwordRequired"
@@ -119,6 +121,7 @@ export function LoginForm() {
           }
         />
         <TextField
+          ref={early(setEmail)}
           id="login-email"
           label={t("fields.email")}
           hideLabel

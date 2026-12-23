@@ -268,6 +268,79 @@
   content: none;
 }
 
+/* The menu and its booking link share a grid cell on phones. The plan reserves
+   the end of its action row for that link, keeping both original destinations
+   and their tab order. Home visits and the fallback menu keep a separate row. */
+@container (18rem <= width < 70rem) {
+  .page [id="studio-treatments"]:has([data-block="monthly-offer"]):has([value="studio"]:checked) {
+    --plan-inset: var(--spacing-5);
+    --plan-extra: 0%;
+
+    &:lang(en) {
+      --plan-extra: var(--spacing-4);
+    }
+
+    &:lang(ar) {
+      --plan-extra: var(--spacing-2);
+    }
+
+    & [data-column-item]:has(> [data-treatment-menu]),
+    & [data-section-action="foot"] {
+      grid-area: 1 / 1;
+    }
+
+    & [data-block="monthly-offer"] {
+      padding-inline: var(--plan-inset);
+    }
+
+    & [data-block="monthly-offer"] a,
+    & [data-section-action="foot"] {
+      min-height: var(--spacing-control-lg);
+      padding: var(--spacing-1);
+      gap: var(--spacing-1);
+      font-size: var(--text-small);
+      line-height: var(--leading-snug);
+      text-wrap: balance;
+    }
+
+    & [data-block="monthly-offer"] a {
+      width: calc(50% - var(--spacing-1) + var(--plan-extra));
+    }
+
+    & [data-section-action="foot"] {
+      --color-focus: var(--creator-bg);
+
+      place-self: end;
+      width: calc(50% - var(--plan-inset) - var(--spacing-1) - var(--plan-extra));
+      margin-inline-end: var(--plan-inset);
+
+      /* Match the bottom padding of the plan and the surrounding price menu. */
+      margin-block-end: calc(var(--spacing-5) + var(--spacing-1));
+      color: var(--creator-bg);
+      border-color: color-mix(in srgb, currentcolor 66%, transparent);
+      background-color: transparent;
+    }
+
+    & [data-section-action="foot"] > svg,
+    & [data-block="monthly-offer"] a > svg {
+      width: var(--spacing-icon-sm);
+      height: var(--spacing-icon-sm);
+      flex-shrink: 0;
+    }
+
+    @container (width < 24rem) {
+      --plan-inset: var(--spacing-3);
+    }
+
+    @container (width < 22.5rem) {
+      & [data-section-action="foot"] > svg,
+      & [data-block="monthly-offer"] a > svg {
+        display: none;
+      }
+    }
+  }
+}
+
 .page header dl {
   width: 100%;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr);
@@ -379,70 +452,14 @@
   }
 }
 
-.priceShortcut {
-  display: none;
-}
-
 @container (width < 40rem) {
-  /* Phones link directly to the menu. Keep the figures in their respective sections. */
+  /* Phones show prices, travel radius and languages in their respective sections. */
   .page [data-hero-links] + div {
     display: none;
   }
 
   .page [data-hero-links] > div {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--spacing-5) var(--spacing-2);
-  }
-
-  .page [data-hero-pair] {
-    grid-column: 1 / -1;
-  }
-
-  .page [data-block="booking"] a {
-    min-height: calc(var(--spacing-16) + var(--spacing-1));
-    justify-content: center;
-    gap: var(--spacing-2);
-    padding: var(--spacing-2);
-  }
-
-  .page [data-block="booking"] a > span:first-child {
-    width: var(--spacing-8);
-    height: var(--spacing-8);
-  }
-
-  .page [data-block="booking"] a > span + span {
-    flex: 0 1 auto;
-  }
-
-  .page [data-block="booking"] a > span + span > span:first-child {
-    font-size: var(--text-body);
-  }
-
-  .page [data-block="booking"] a > span + span > span:last-child {
-    font-size: var(--text-caption);
-    text-wrap: balance;
-  }
-
-  .page [data-block="booking"] a > svg {
-    display: none;
-  }
-
-  .priceShortcut {
-    --color-focus: var(--pine);
-
-    display: flex;
-    gap: var(--spacing-1);
-    align-items: center;
-    justify-content: center;
-    min-width: clamp(var(--spacing-20), 22cqi, var(--spacing-24));
-    padding-inline: var(--spacing-2);
-    border: var(--border-width-hairline) solid color-mix(in srgb, var(--pine) 48%, transparent);
-    border-radius: var(--radius-full);
-    background-color: var(--creator-surface);
-    color: var(--pine);
-    font-size: var(--text-small);
-    font-weight: var(--font-weight-semibold);
-    line-height: var(--leading-snug);
+    row-gap: var(--spacing-5);
   }
 
   .page [data-desk-body] > section[id="studio-treatments"] {
@@ -462,18 +479,19 @@
   }
 }
 
+/* Let the short booking note stay on one line on compact phones. */
 @container (width < 24.375rem) {
   .page header > div:first-child {
     --booking-clearance: var(--spacing-6);
   }
 
-  .page [data-block="booking"] a > span:first-child {
-    display: none;
+  .page [data-block="booking"] a {
+    padding-inline-end: var(--spacing-4);
+    gap: var(--spacing-2);
   }
 
-  .page [data-block="booking"] a > span + span {
-    text-align: center;
-    justify-items: center;
+  .page [data-block="booking"] a > span + span > span:last-child {
+    font-size: var(--text-caption);
   }
 }
 
@@ -521,6 +539,19 @@
 
   .page [data-hero-pair] a {
     font-size: var(--text-small);
+  }
+
+  .page [data-block="booking"] a {
+    padding-inline: var(--spacing-4);
+  }
+
+  .page [data-block="booking"] a > span:first-child {
+    width: var(--spacing-8);
+    height: var(--spacing-8);
+  }
+
+  .page [data-block="booking"] a > svg {
+    display: none;
   }
 
   .page header p:first-of-type {

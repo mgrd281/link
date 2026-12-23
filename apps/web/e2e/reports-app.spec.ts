@@ -246,6 +246,8 @@ test.describe("notice and action with real accounts @real", () => {
     await page.goto(href.replace(/^https?:\/\/[^/]+/, ""));
     await expect(page.getByLabel(de.report.form.page)).toHaveValue(new RegExp(mona.username));
     expect(await axe(page)).toEqual([]);
+    // The declaration of good faith is the visitor's alone: nothing ticks it for them.
+    await expect(page.getByRole("checkbox", { name: de.report.form.goodFaith })).not.toBeChecked();
     // Sending it empty names every field and moves to the first one to correct.
     await page.getByLabel(de.report.form.page).fill("");
     await page.getByRole("button", { name: de.report.form.submit }).click();

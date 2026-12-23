@@ -31,6 +31,17 @@ the address pasted from the browser (`https://linkyo.app/nora`), was refused wit
    `/login?next=/<locale>/admin…`, where the team's gate sends people. The route stays, for the team and the iPhone app.
 9. **The form has no room of its own for a legal sentence.** The sign-up's sentence about the terms is a draft for the lawyer: it
    shows no mark on the page, but a `LAUNCH=1` build counts it (`features/marketing/pages/review.ts`).
+10. **A public form works before the page's scripts do.** What a visitor or a password manager puts into a field that early is handed
+    to React once it is awake (`useEarlyInput`, `src/lib/early-input.ts`): the address form, sign-up, sign-in, the help search, `/kontakt`,
+    `/melden`, `/kuendigen`, `/widerruf`, and the times and the code of the booking flow (the playground does the same in its own effect).
+    The address form sent that early is a plain GET form to `/signup?name=`, which reads the name with `addressFromTyped` too; its
+    `pattern` holds an e-mail address back. Sign-up, sign-in, `/kontakt`, `/melden`, `/kuendigen` and `/widerruf` have
+    `method="dialog"`: sent early they do nothing, so their words stay in the fields and out of the address bar. A box or radio button
+    counts as changed by its tick alone: the declaration of good faith on `/melden` is never ticked for anyone.
+    `e2e/early-input-app.spec.ts` holds the scripts back and tries it.
+    - Otherwise by design: the booking forms work without scripts (a GET with the day and the time, then a POST to the server).
+    - Still open: the search of `/templates` loses what was typed that early, and so does the newsletter example on creator pages, which
+      then reloads (nothing gets into the address bar; those pages have no bytes to spare).
 
 **Consequences.**
 

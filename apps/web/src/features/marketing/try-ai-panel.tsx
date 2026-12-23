@@ -100,8 +100,9 @@ export function useRecordingReplay(recording: Recording, target: RefObject<HTMLE
     const element = target.current;
     if (!element || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
+      (entries) => {
+        // Any entry of the call: on a busy page it can carry "not yet" and "here" together, and nothing comes after it.
+        if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
         if (!touched.current) startRef.current();
       },

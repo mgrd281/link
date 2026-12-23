@@ -266,12 +266,12 @@ test.describe("Chili Massage's prepared page", () => {
       expect(hero.src).toMatch(/chili-portrait/u);
       expect(hero.photo && hero.name && hero.photo.top < hero.name.top).toBe(true);
 
-      // The booking stays first. The phone's price shortcut precedes calling him and the way there.
+      // The booking is the page's first link under his words, filled, then calling him and the way there.
       const actions = page.locator("[data-hero-links] a");
+      await expect(actions).toHaveCount(3);
       await expect(actions.first()).toHaveAttribute("href", BOOKING);
-      await expect(actions.nth(1)).toHaveAttribute("href", "#studio-treatments");
-      await expect(actions.nth(2)).toHaveAttribute("href", /^tel:\+49/u);
-      await expect(actions.nth(3)).toHaveAttribute("href", /google\.com\/maps\/dir/u);
+      await expect(actions.nth(1)).toHaveAttribute("href", /^tel:\+49/u);
+      await expect(actions.nth(2)).toHaveAttribute("href", /google\.com\/maps\/dir/u);
       const booking = await actions.first().boundingBox();
       expect(booking && booking.y + booking.height).toBeLessThanOrEqual(844);
       // The closing band's action is the same booking, so the hero does not repeat it under the links.
@@ -310,8 +310,9 @@ test.describe("Chili Massage's prepared page", () => {
       expect(boxes.caption && boxes.caption.top - bottom).toBeLessThanOrEqual(24);
       if (!boxes.last || !boxes.plan || !boxes.foot || !boxes.caption || !boxes.about) throw new Error(locale);
       expect(boxes.plan.top).toBeGreaterThan(boxes.last.bottom);
-      expect(boxes.foot.top).toBeGreaterThan(boxes.plan.bottom);
-      expect(Math.min(...boxes.clips.map((clip) => clip.top))).toBeGreaterThan(boxes.foot.bottom);
+      expect(boxes.foot.top).toBeGreaterThan(boxes.plan.top);
+      expect(boxes.foot.bottom).toBeLessThan(boxes.plan.bottom);
+      expect(Math.min(...boxes.clips.map((clip) => clip.top))).toBeGreaterThan(boxes.plan.bottom);
       expect(boxes.about.top).toBeGreaterThan(boxes.caption.bottom);
       // 9:16, two fifths of the column each, so the third shows in part and says the row goes on; from the reading
       // start (the right in Arabic).
@@ -602,7 +603,7 @@ test.describe("Chili Massage's prepared page", () => {
         const enquiryBox = await enquiry.boundingBox();
         if (!enquiryBox) throw new Error(at);
         expect(Math.min(enquiryBox.width, enquiryBox.height), at).toBeGreaterThanOrEqual(44);
-        // One outlined booking link, by the heading on a computer or below the plan on a phone.
+        // One outlined booking link, by the heading on a computer or beside the phone enquiry on a phone.
         const book = page.locator('[data-section-action][data-block="treatments"]:visible');
         await expect(book, at).toHaveAttribute("data-section-action", size.width < 1120 ? "foot" : "head");
         await expect(book, at).toHaveAttribute("href", BOOKING);
@@ -619,10 +620,18 @@ test.describe("Chili Massage's prepared page", () => {
           const last = await rows.last().boundingBox();
           const monthly = await offer.boundingBox();
           if (!last || !monthly) throw new Error(at);
-          for (const gap of [monthly.y - last.y - last.height, action.y - monthly.y - monthly.height]) {
-            expect(gap, at).toBeGreaterThan(0);
-            expect(gap, at).toBeLessThanOrEqual(32);
+          const gap = monthly.y - last.y - last.height;
+          expect(gap, at).toBeGreaterThan(0);
+          expect(gap, at).toBeLessThanOrEqual(32);
+          for (const box of [enquiryBox, action]) {
+            expect(box.x, at).toBeGreaterThan(monthly.x);
+            expect(box.x + box.width, at).toBeLessThan(monthly.x + monthly.width);
+            expect(box.y, at).toBeGreaterThan(monthly.y);
+            expect(box.y + box.height, at).toBeLessThan(monthly.y + monthly.height);
           }
+          expect(Math.abs(action.y - enquiryBox.y), at).toBeLessThanOrEqual(1);
+          const [left, right] = locale === "ar" ? [action, enquiryBox] : [enquiryBox, action];
+          expect(right.x - left.x - left.width, at).toBeGreaterThanOrEqual(8);
         }
         await expect(rows.locator("table, a svg"), at).toHaveCount(0);
         await expect(rows.locator("a[data-place]"), at).toHaveCount(15);
@@ -659,6 +668,11 @@ test.describe("Chili Massage's prepared page", () => {
           expect(row.clamped, `${at} ${row.id}`).toBe(false);
           expect(row.cut, `${at} ${row.id}`).toEqual([]);
           if (row.id.includes("lymph")) expect(row.qualifier, `${at} ${row.id}`).toBe(true);
+        }
+        // Trial clicks can scroll the price headings out of view, so check the text first.
+        if (size.width < 1120) {
+          await enquiry.click({ trial: true });
+          await book.click({ trial: true });
         }
         // A price opens its own service. Every offered duration stays visible, with two options side by side.
         for (const venue of ["studio", "visit"] as const) {
@@ -742,6 +756,11 @@ test.describe("Chili Massage's prepared page", () => {
       expect(studio).toEqual(["treatment-classic", "treatment-back", "treatment-hot-stone", "treatment-lomi-lomi", "treatment-brazilian-lymph", "treatment-lymph"]);
       await menu.locator('[value="visit"]').check();
       await expect(offer).toBeHidden();
+      const visitBooking = page.locator('[data-block="treatments"][data-section-action="foot"]');
+      await expect(visitBooking).toBeVisible();
+      await expect(visitBooking).toHaveAttribute("href", BOOKING);
+      await expect(visitBooking).toHaveCSS("width", await menu.evaluate((el) => getComputedStyle(el).width));
+      await visitBooking.click({ trial: true });
       await expect(menu.getByRole("link")).toHaveCount(5);
       const visits = await cards.evaluateAll((items) => items.map((card) => card.getAttribute("data-block")));
       expect(visits).toEqual(["treatment-classic", "treatment-back", "treatment-brazilian-lymph"]);
@@ -1286,10 +1305,7 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
         expect(first.wide, `${at}: sideways at the top`).toBeLessThanOrEqual(0);
         expect(first.bottom, `${at}: the booking's end`).toBeLessThanOrEqual(size.height);
 
-        // Phones link to the menu. Wider screens keep all three figures (P8).
-        const shortcut = page.locator("[data-price-shortcut]");
-        if (size.width < 640) await expect(shortcut, at).toBeInViewport({ ratio: 1 });
-        else await expect(shortcut, at).toBeHidden();
+        // Wider screens keep all three figures (P8). Phones show the prices in the menu only.
         const figures = await page.locator("header dl dd:visible, [data-desk-hero] dl dd:visible").evaluateAll((values) =>
           values.map((value) => {
             const box = value.getBoundingClientRect();
@@ -1424,11 +1440,22 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
         await page.goto(`/${locale}/p/chilimassage`);
         await page.evaluate(() => document.fonts.ready);
         const first = await page.evaluate(() => {
-          const booking = document.querySelector("[data-hero-links] a")?.getBoundingClientRect();
-          return { bottom: booking?.bottom ?? Number.NaN, wide: document.documentElement.scrollWidth - window.innerWidth };
+          const actions = document.querySelector("[data-hero-links]");
+          const booking = actions?.querySelector("a")?.getBoundingClientRect();
+          return {
+            bottom: booking?.bottom ?? Number.NaN,
+            width: booking?.width ?? Number.NaN,
+            row: actions?.getBoundingClientRect().width ?? Number.NaN,
+            wide: document.documentElement.scrollWidth - window.innerWidth,
+          };
         });
         expect(first.wide, `${at}: sideways at the top`).toBeLessThanOrEqual(0);
         expect(first.bottom, `${at}: the booking's end`).toBeLessThanOrEqual(size.height);
+        await expect(page.locator('[data-price-shortcut], [data-hero-links] a[href="#studio-treatments"]'), at).toHaveCount(0);
+        if (size.width < 640) {
+          expect(Math.abs(first.width - first.row), `${at}: the booking spans its row`).toBeLessThanOrEqual(1);
+          await expect(page.locator("header dl dd:visible"), at).toHaveCount(0);
+        }
         await expect(page.locator("[data-chili-rating]"), at).toBeInViewport({ ratio: 1 });
         await page.context().close();
       }
@@ -1439,40 +1466,6 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
 const STUDIO_LINKS = ["#studio-treatments", "#studio-about", "#studio-directions"] as const;
 
 test.describe("Chili Massage's section navigation", () => {
-  for (const locale of LOCALES) {
-    test(`${locale}: one tap on the first-screen price shortcut reveals the menu and first price below the bar`, async ({ browser }) => {
-      const label = { de: "Preise", en: "Prices", ar: "الأسعار" }[locale];
-      for (const size of [{ width: 402, height: 658 }, { width: 320, height: 568 }]) {
-        const at = `${locale} ${String(size.width)} × ${String(size.height)}`;
-        const page = await bare(browser, size);
-        await page.goto(`/${locale}/p/chilimassage`);
-        await page.evaluate(() => document.fonts.ready);
-        const url = page.url();
-        const shortcut = page.locator("a[data-price-shortcut]");
-        await expect(shortcut, at).toHaveAttribute("href", "#studio-treatments");
-        await expect(shortcut, at).toHaveText(label, { useInnerText: true });
-        await expect(shortcut, at).toHaveAccessibleName(label);
-        await expect(shortcut, at).toBeInViewport({ ratio: 1 });
-        const box = await shortcut.boundingBox();
-        if (!box) throw new Error(at);
-        expect(Math.min(box.width, box.height), at).toBeGreaterThanOrEqual(44);
-
-        await shortcut.tap();
-        await expect(page, at).toHaveURL(url + "#studio-treatments");
-        const bar = page.locator("[data-poster-bar]");
-        await expect(bar, at).toHaveAttribute("data-bar-shown", "");
-        const bottom = await bar.evaluate((element) => element.getBoundingClientRect().bottom);
-        const heading = page.locator("#studio-treatments").getByRole("heading", { level: 2 });
-        await expect(heading, at).toHaveAccessibleName(WORDS[locale].section);
-        await expect(heading, at).toBeInViewport({ ratio: 1 });
-        expect(await heading.evaluate((element) => element.getBoundingClientRect().top), at).toBeGreaterThanOrEqual(bottom);
-        await expect(page.locator("#studio-prices fieldset"), at).toBeInViewport({ ratio: 1 });
-        await expect(page.locator('#studio-prices li a[data-place="studio"]').first(), at).toBeInViewport({ ratio: 1 });
-        await page.context().close();
-      }
-    });
-  }
-
   for (const locale of ["de", "ar"] as const) {
     test(`${locale}: desktop links land on their own headings clear of the bar and stay hidden below the canvas`, async ({ browser }) => {
       const page = await bare(browser, SIZES[4]);
@@ -1503,12 +1496,9 @@ test.describe("Chili Massage's section navigation", () => {
       await expect(nav).toBeVisible();
       await page.setViewportSize({ width: 1119, height: 900 });
       await expect(nav).toBeHidden();
-      const shortcut = page.locator("[data-price-shortcut]");
       await page.setViewportSize({ width: 640, height: 900 });
-      await expect(shortcut).toBeHidden();
       await expect(page.locator("header dl dd:visible")).toHaveCount(3);
       await page.setViewportSize({ width: 639, height: 900 });
-      await expect(shortcut).toBeVisible();
       await expect(page.locator("header dl dd:visible")).toHaveCount(0);
       await page.setViewportSize(PHONE.viewport);
       await expect(nav).toBeHidden();
@@ -1519,18 +1509,18 @@ test.describe("Chili Massage's section navigation", () => {
 
 /**
  * On the canvas Tab starts at the three section links. Both layouts then reach the preview's badge (language, about the preview), the
- * Google score, booking, the price shortcut on phones, calling him, directions, the venue selector and the ten visible studio rates. The three
+ * Google score, booking, calling him, directions, the venue selector and the ten visible studio rates. The three
  * playback buttons follow the monthly enquiry, with a scroll region on a phone. The section action sits beside
  * the heading on a computer or just before the clips on a phone. Without review text, focus goes straight
  * from the clips to the map. The link to all reviews is inside the closed rating popover.
  * No stop is covered by the compact bar.
  */
-const START = ["badge", "badge", "rating", "booking"];
+const START = ["badge", "badge", "rating", "booking", "call", "route"];
 const CLIP_STOPS = ["clips", "clips", "clips"];
 const PRICES = RATES.filter((rate) => rate.place === "studio").map((rate) => rate.block);
 const END = ["map", "map", "map-credit", "map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "credit", "footer", "footer"];
-const KEYBOARD_PHONE = [...START, "#studio-treatments", "call", "route", "input", ...PRICES, "monthly-offer", "treatments", "clips", ...CLIP_STOPS, ...END];
-const KEYBOARD_CANVAS = [...STUDIO_LINKS, ...START, "call", "route", "treatments", "input", ...PRICES, "monthly-offer", ...CLIP_STOPS, ...END];
+const KEYBOARD_PHONE = [...START, "input", ...PRICES, "monthly-offer", "treatments", "clips", ...CLIP_STOPS, ...END];
+const KEYBOARD_CANVAS = [...STUDIO_LINKS, ...START, "treatments", "input", ...PRICES, "monthly-offer", ...CLIP_STOPS, ...END];
 
 test.describe("Chili Massage's prepared page by keyboard", () => {
   for (const locale of LOCALES) {
@@ -1590,7 +1580,7 @@ test.describe("Chili Massage's prepared page by keyboard", () => {
               const by = hit.closest("[data-poster-bar]") ? "the bar" : `${hit.tagName.toLowerCase()}.${(hit.getAttribute("class") ?? "").split(" ").slice(0, 2).join(".")}`;
               return [`covered by ${by} at ${String(Math.round(x))},${String(Math.round(y))}`];
             });
-            const link = element.closest<HTMLAnchorElement>('nav a[href^="#studio-"], a[data-price-shortcut]');
+            const link = element.closest<HTMLAnchorElement>('nav a[href^="#studio-"]');
             return { where: link?.hash ?? where, name: (element.getAttribute("aria-label") ?? element.textContent).replace(/\s+/gu, " ").trim().slice(0, 40), covered };
           });
           expect(stop?.where, at).toBe(expected);

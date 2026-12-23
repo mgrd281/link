@@ -1,7 +1,7 @@
 import type { BlockOf } from "@linkyo/blocks";
 import type { CreatorButtonStyle } from "@linkyo/tokens";
 import { cn, Icon, icons } from "@linkyo/ui";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { LinkGlyph } from "../shared/creator-kit";
 import { linkGlyph } from "../shared/link-icons";
@@ -128,17 +128,7 @@ export function LinkList({
  * small button would drop what the visitor must read. The order of the links (and so the tab order) is the section's:
  * the booking stays first.
  */
-export function HeroLinkPair({
-  section,
-  linkStyle,
-  preview = false,
-  afterPrimary,
-}: {
-  section: PosterSection;
-  linkStyle: CreatorButtonStyle;
-  preview?: boolean | undefined;
-  afterPrimary?: ReactNode;
-}) {
+export function HeroLinkPair({ section, linkStyle, preview = false }: { section: PosterSection; linkStyle: CreatorButtonStyle; preview?: boolean | undefined }) {
   const parts: ReactNode[] = [];
   let quiet: BlockOf<"link">[] = [];
   const flush = () => {
@@ -179,7 +169,6 @@ export function HeroLinkPair({
           <TextLink block={block} style={linkStyle} />
         </div>,
       );
-      if (block.highlight && afterPrimary) parts.push(<Fragment key={`after-${block.id}`}>{afterPrimary}</Fragment>);
     } else quiet.push(block);
   }
   flush();
