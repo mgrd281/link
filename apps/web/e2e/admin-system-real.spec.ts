@@ -37,7 +37,7 @@ const database = () => ({
   has: { reports: true, statistics: true, publishing: true, tourDates: true, bookings: true, calendars: true, clientErrors: true },
   heartbeats: [beat("bookings", 2), beat("booking-calendars", 9), beat("bookings-parity", 400)],
   outbox: { queued: 2, due: 0, oldestDueAt: null, retrying: 0, maxAttempts: 0, day: { ...nothing, sent: 25, delivered: 25 }, week: { ...nothing, sent: 140, delivered: 140 } },
-  calendars: { connected: 6, stale: 0, broken: 0 },
+  calendars: { connected: 6, stale: 0, broken: 0, brokenLately: 0 },
   clientErrors: { sinceYesterday: 0, week: 1 },
   cron: [task("linkyo-booking-notify", "*/5 * * * *", 2), task("linkyo-booking-tick", "* * * * *", 0), task("linkyo-purge-sign-ins", "17 3 * * *", 600)],
 });
