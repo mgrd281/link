@@ -2504,6 +2504,10 @@
         "dark": "Dark stage, your photo stands out.",
         "vivid": "The whole page in your color."
       },
+      "auto": {
+        "label": "Show it dark in dark mode",
+        "hint": "For everyone whose device is set to dark. The preview stays light."
+      },
       "fonts": "Fonts",
       "arabicFonts": "Your page is in Arabic, so it uses a typeface made for Arabic script.",
       "buttons": "Buttons",
@@ -8506,7 +8510,7 @@
         "summary": "Pick a color, a light, dark or colored background, fonts and buttons.",
         "body": [
           "Under “Design” › “Color” you pick a color from the selection or your own. Linkyo adjusts the shades so that text and buttons stay readable, to the WCAG AA contrast standard.",
-          "The background is light, dark or all in your color. Under “Font” and “Buttons” you set the fonts, the button style and their corners.",
+          "The background is light, dark or all in your color. Under “Font” and “Buttons” you set the fonts, the button style and their corners. With a light background you can switch on “Show it dark in dark mode”: visitors then see your page dark when their device is set to dark. Pulse and Laufbahn don’t have this.",
           "“Reset to template” brings back the template’s look."
         ]
       },

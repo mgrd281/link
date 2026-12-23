@@ -2504,6 +2504,10 @@
         "dark": "Dunkle Bühne, dein Foto steht im Mittelpunkt.",
         "vivid": "Die ganze Seite in deiner Farbe."
       },
+      "auto": {
+        "label": "Im Dunkelmodus dunkel zeigen",
+        "hint": "Für alle, deren Gerät auf dunkel gestellt ist. Die Vorschau bleibt hell."
+      },
       "fonts": "Schriften",
       "arabicFonts": "Deine Seite ist auf Arabisch, deshalb nutzt sie eine Schrift für arabische Zeichen.",
       "buttons": "Buttons",
@@ -8506,7 +8510,7 @@
         "summary": "Wähl eine Farbe, einen hellen, dunklen oder farbigen Hintergrund, Schriften und Buttons.",
         "body": [
           "Unter „Design“ › „Farbe“ wählst du eine Farbe aus der Auswahl oder eine eigene. Linkyo passt die Töne an, damit Text und Buttons lesbar bleiben, nach dem Kontrast-Standard WCAG AA.",
-          "Der Hintergrund ist hell, dunkel oder ganz in deiner Farbe. Unter „Schrift“ und „Buttons“ stellst du die Schriften, den Stil der Buttons und ihre Ecken ein.",
+          "Der Hintergrund ist hell, dunkel oder ganz in deiner Farbe. Unter „Schrift“ und „Buttons“ stellst du die Schriften, den Stil der Buttons und ihre Ecken ein. Bei einem hellen Hintergrund kannst du „Im Dunkelmodus dunkel zeigen“ einschalten: Dann sehen Besucher deine Seite dunkel, wenn ihr Gerät auf dunkel gestellt ist. Pulse und Laufbahn haben das nicht.",
           "„Auf Vorlage zurücksetzen“ holt den Look der Vorlage zurück."
         ]
       },
