@@ -3,7 +3,9 @@
 **One link. Everything you create.** — Ein Link. Alles, was du erschaffst. — رابط واحد. لكل ما تصنعه.
 
 A creator home: link-in-bio page, media kit, content hub and analytics — on web and native iOS. Germany first,
-GDPR-native, no cookies on creator pages by default.
+GDPR-native, no cookies on creator pages by default. Visitors can book appointments on a creator's page
+([ADR 0110](docs/DECISIONS/0110-appointments.md)): built, and off until its go-live steps
+([`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md)) are done.
 
 > **Phase 0 (foundations)** is in review: brand → tokens → components → the living design system, and three coded
 > directions for the creator page and dashboard. Report: [`docs/reviews/phase-0/README.md`](docs/reviews/phase-0/README.md).

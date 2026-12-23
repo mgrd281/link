@@ -175,7 +175,10 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   manual publishing and bookings (`NEXT_PUBLIC_BOOKINGS=1`, with `EMAIL_TRANSPORT=tem` and dummy booking secrets so its
   build guard lets the build through) forced on and fails unless every row but the build check fails (21 Dec 2026,
   after plan B4 items 2, 3 and 6: 78 of 79; after plan B5's job route row: 79 of 80; after plan B7: 94 of 95; with ADR 0128's row, 23 Dec 2026: 95 of 96; the flow's pages add no row, they read the creator's page first, but the
-  manage page, the example flows, their slots route and the example pages' links into them do). The words
+  manage page, the example flows, their slots route and the example pages' links into them do; after plan B8, 23 Dec 2026:
+  105 of 106. Its ten: the team's two addresses and the gallery in three languages, and the team's route. The website's
+  booking lines add no row, they need the migration, which the forced run has not: they stand among the words of the
+  payments' rows, and `e2e/bookings-site-real-app.spec.ts` proves them on and off). The words
   column takes its words from the messages, per locale (what the pages render only with payments on). Every phase that
   ships something behind a flag adds its rows to the spec's tables and to the forced run's flags. ADR 0128 added a
   row (no failure reports: the route) and `NEXT_PUBLIC_ERROR_REPORTS=1` to the forced flags. The forced run

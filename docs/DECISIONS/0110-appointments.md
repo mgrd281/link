@@ -1,14 +1,15 @@
 # 0110 — Appointments ("Buchungen")
 
-**Status.** Proposed (2026-12-19) — waiting for the founder's and the build lead's review. This is the third draft: it
-replaces the first draft of the same day after an engineering review and a design review, and the second draft after
-both critics checked it again; every point is answered in the text itself, and the two "Change log" sections at the end
+**Status.** Accepted (2026-12-23): built in phases B1 to B8 and proven locally ("Verified"); on production it stays off
+until the owner's go-live steps (§26). Proposed on 2026-12-19. This is the third draft: it replaces the first draft of
+the same day after an engineering review and a design review, and the second draft after both critics checked it again;
+every point is answered in the text itself, and the two "Change log" sections at the end
 map each one to the place that answers it (or say, with evidence, why a point does not hold). The drafts and the reviews
 were working papers and are not in the repository. "Plan" below ("plan phase D1", "plan B1", "plan owner decision 18")
 means the programme that builds this ADR, [`docs/PROGRAMME.md`](../PROGRAMME.md) (phases B1–B9); "build plan I-20" is
 the wave-1 build plan that ADR 0098 cites.
 Number 0110 is the one ADR 0098's dated note on bookings and payments already points to
-(`docs/DECISIONS/0098-manual-publishing.md:306`, build plan I-20). Nothing of it is built. It is built in eight slices
+(`docs/DECISIONS/0098-manual-publishing.md:306`, build plan I-20). It is built in eight slices
 after five prerequisites ("Build slices"), each proven locally in demo mode and in real mode against the local Supabase
 stack with the capture mailbox, behind `NEXT_PUBLIC_BOOKINGS`, which is **off by default in every build** and set on
 production only by the owner's go-live steps (§26). Google and Microsoft two-way sync is designed here (§13, wave 2)
@@ -1358,6 +1359,15 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   visitor's appointment with a real business may still stand; the team decides). It calls `booking_cancel_all_future`
   with a neutral statement; its rows are unclaimed and leave with the next job run (at most 5 minutes), which the dialog
   says.
+- *Note of 2026-12-23 (plan B8, as built):*
+  - The reason is one of four words from a list, not typed: everybody with `activity.view` reads the log, and a typed
+    reason would carry names there. A contact is name, e-mail address and phone number; a home address and the note are
+    never shown to the team.
+  - "Künftige Buchungen absagen" is a call of its own, `admin_bookings_cancel_future(customer)`, after the stop and with
+    a fresh code; it refuses while the account's bookings are not stopped. A stop never waits for a code.
+  - The log's lines about bookings are hidden from members without `bookings.view` (editors), in SQL and in the demo.
+  - `calendar.disconnect` has no function and no entry: no team function touches a calendar.
+  - Deleting an account no longer drops a cancellation that waits for its visitor (`booking_profile_deleted()`).
 
 ### 16. Demo, examples, flag and missing configuration
 
@@ -1760,9 +1770,11 @@ the team console's customers no longer come with every dashboard screen: Home is
       ([TEAM_MFA.md](../TEAM_MFA.md); it sets `team_settings.mfa_required`); the failure reports (H3.1, once the owner
       has approved their Datenschutz section: `NEXT_PUBLIC_ERROR_REPORTS=1`) and the System card with the booking
       heartbeat (H3.3) live ([ADR 0128](0128-before-the-bookings-flag.md));
-  11. `node scripts/check-bookings-live.mjs` prints "ready": migrations, heartbeats, Vault, parity, legal markers, and a
-      production build with real accounts (it fails on a demo build);
-  12. `NEXT_PUBLIC_BOOKINGS=1`, a redeploy, and a smoke test on a test account (book, receive, move, cancel);
+  11. `node apps/web/scripts/check-bookings-live.mjs --site=https://<the live site>` prints "ready": migrations,
+      heartbeats, Vault, parity, team MFA, legal texts, and a production build with real accounts (it fails on a demo
+      build). It may run earlier: it says "waiting" while only step 9 is open;
+  12. `NEXT_PUBLIC_BOOKINGS=1`, a redeploy without the build cache (the site's pages are static), the launch check once
+      more, and a smoke test on a test account (book, receive, move, cancel);
   13. `LINKYO_BOOKING_REMINDERS=on` after a day of green heartbeats; until then the job supersedes every due reminder
       (§12).
 - **Switching off:** unset the flag and redeploy, or a creator's own switch. Bookings stay in the database; derived
@@ -2988,6 +3000,55 @@ and the feed answer 404, and Buchungen with its Optionen is a 404 as before.
   - more than about 50 calendars at once make the copies older than 15 minutes; the heartbeat and the counts in the log
     show it (H3.3).
 
+**Plan B8 items 1, 1a and 2 (the team's side), 2026-12-23**, branch `work/b8`.
+
+- **One database file** (`20261225100000_booking_team.sql`): two permissions, eight `admin_*` functions, an index for the
+  search by address, and five existing functions replaced whole: `admin_activity`, `booking_profile_deleted`,
+  `booking_cancel_all_future`, `admin_moderation_target` and `admin_moderate`. **Whoever replaces one of these next copies
+  the newest definition**; the file's guard sees an older version of the last two, not a newer one.
+- **The three reads are volatile, not stable**: they ask `booking_clock()`, as `my_bookings_state()` does. Call them with
+  a plain `rpc()`, never with `{ get: true }`.
+- **Many e-mails in one statement.** An account that goes, and a mass cancellation, write their visitors' e-mails
+  together (`booking_notify_cancelled()`, internal): deleting an account with 500 future bookings took 560 ms in the
+  database and takes 150 to 270 ms.
+- **One route** (`POST /api/admin/bookings`): the member's own session does the write, the server's key only sends what it
+  left. An answer that got lost is never repeated by the console: it reads the booking again and says what stands. A
+  second tap on "Noch einmal senden" while the e-mail is on its way answers 200 and sends nothing more; a lock held for
+  more than 3 seconds answers 503 `busy_retry`, and nothing is written.
+- **The console** (`features/admin/bookings/**`): the place, one booking, a customer's tab, and "Künftige Buchungen
+  absagen" after a stop. A contact in clear goes from the screen after ten minutes, on leaving the page and on sign-out.
+- **The words of the console's bookings are not in the browser while the flag is off** (`!admin.bookings` in
+  `client-messages.ts`), and the demo's made-up reports load only when somebody asks for a report.
+- **What the end-to-end tests found and changed:** a report on `linkyo.app/<name>/termin` typed without `https://` keeps
+  its address, so it counts as one about bookings; with letters at twice their size on a phone the figures, the found
+  bookings and a customer's addresses wrap instead of being cut.
+- **Holidays need a state.** Without a Bundesland neither the database nor the page closes any holiday (§6 computes them
+  from `holiday_region`). The dashboard said "Nur bundesweite Feiertage"; its words and the help article now say what
+  happens. Closing the nationwide ones by default would be a change of the engine on both sides, with new parity cases.
+
+**Plan B8 items 4 and 5 (the site's lines, the launch check and the documents), 2026-12-23**, branch `work/b8`.
+
+- **The gallery's category is a prop, not a category.** §16's "Terminbuchung" cuts across the seven categories (a lawyer
+  stays under "Selbstständige und Firmen"), so `CATEGORIES` is unchanged and `ExampleGallery` takes an optional
+  `bookable`. The page leaves it out while bookings are off: React writes even an undefined prop into the page.
+- **The reminders' help article has a switch of its own.** `/hilfe` is built once, so `LINKYO_BOOKING_REMINDERS` counts
+  while building: it is in `turbo.json`, and O.7i redeploys without the build cache.
+- **The launch check answers "waiting" (exit 3)** when only legal texts are missing. The plan's one word "ready" would
+  have made it useless until the lawyer has answered.
+- **The site's own project.** The check takes the project from the live page's `connect-src`, not from an argument.
+- **Migrations by what they leave behind.** The Management API records no version, so the check compares each function's
+  body (MD5), the tables, the jobs and the reserved names with `supabase/migrations`. A file replaced whole by later ones
+  (`media_kit`, `booking_engine`) cannot be seen on its own; its successors are.
+- **Not built: item 3 (legal).** The owner writes legal texts. What is missing, and where each would go:
+
+  | What | Where | How the launch check sees it |
+  |---|---|---|
+  | The contract for data processing (AVV) as a page | `apps/web/src/app/[locale]/(legal)/avv/page.tsx`, its text in `features/legal/texts.ts` beside the others, with a link from Datenschutz and AGB | the file exists |
+  | Datenschutz: section "Terminbuchung auf Creator-Seiten" (roles, data, purposes, legal bases, recipients, retention, rights, no cookies) and its line in "Speicherdauer" | `datenschutz()` in `features/legal/texts.ts`, shown by a new option `bookings` | the word "Terminbuchung" stands in that function |
+  | AGB: the paragraph on appointment booking (Linkyo is not a party to the appointment; what the creator owes the visitor) | `agb()` in `features/legal/texts.ts` | the same, in `agb()` |
+  | The booking notice in the creator's name, and the 34 marked words | the messages `booking.*` listed in `features/bookings/visitor/legal-words.ts`; an approved key leaves that list | the list is empty |
+  | The approval as a whole | Vercel: `LEGAL_REVIEWED=1` | the live pages show no draft banner |
+
 ## Verified
 
 **Plan B1 (booking foundations), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` from `eada1ac`. Items 1, 2, 3, 5
@@ -3719,3 +3780,43 @@ the production shape and the Chili page's own units and specs ran again:
 - **Live site:** 12 pages (home and Chili, three languages, desktop and phone) answer 200 with no third party, no cookie
   and axe at 0; the booking pages, both job routes, the feed and the help article `kalender` answer 404.
 - **Not run:** as in the entry above.
+
+**Plan B8 (team, the site's lines, the launch check and the documents), 2026-12-23**, branch `work/b8`. The build's own
+runs, before the review. A run names its commit where the branch moved on after it; the gates run again on the finished
+branch.
+
+- **Database:** `db:test` 22 files and 3,067 tests, PASS; `db:lint` clean; `database.types.ts` as the command writes it
+  (all three on `9c16d8a7`). On `4e8f524f`: the migration's five guard sentences seen; rolled back as its header says and
+  applied again, the schema is the same. With 40 rounds of team, creator and visitor cancelling one booking at once,
+  exactly one wins. Deleting an account with 500 future bookings: 560 ms before, 148 and 164 ms after (medians), one
+  busier run 268 ms; the snapshots of 200 varied bookings are the same as before.
+- **Units** of the folders the phase touches: 2,932 passed and 1 skipped; the kit's 133 passed.
+- **Team, demo, bookings on** (desktop and phone): `admin-bookings-app` 55 passed; with it `reports-app`,
+  `admin-system-app`, `client-errors-app`, `bookings-dashboard-app`, `dashboard-polish` and `launch-check`, 196 passed in
+  all, 66 skipped, none failed. The matrix `b8`: both pages, both questions, the customer's tab and the suspension at
+  seven widths in de, en and ar, light and dark, with motion and without, forced colours and a phone's keyboard; nothing
+  cut or sideways, axe at 0 (not asked under forced colours). A selection was looked at by eye.
+- **Team, demo, bookings off:** B16 on desktop and phone; with it the console's older specs, 125 passed, none failed.
+- **Team, real accounts:** `bookings-admin-real-app` 16 passed on desktop and 16 on a phone;
+  `admin-bookings-global-real` 3 passed. CI's booking list with `reports-app`, `team-mfa-app` and `admin-money-app`: 162
+  passed, 6 skipped, 1 failed. That one, the console's CSV export, was a race in the spec (another spec's first counted
+  page view); its cause was reproduced, the spec mended, and its file passed (7).
+- **A database without the migration, bookings on** (`admin-hosted-app`, the stand-in): no nav item, no tab, no switch,
+  one quiet panel, no question to the database; with `admin-orders-phone-app` 12 passed, and 10 without the flag.
+- **The specs can fail:** nine faults put into the database's functions one at a time, and eight into the console
+  together, were each caught by the case that guards it (an unmasked name, no fresh code, an address in the log or in the
+  browser's storage, a second call after a lost answer, a contact that stays, the wrong default of a switch).
+- **Site lines:** `bookings-site-real-app` with bookings on 14 passed and 2 skipped (`d1216bd2`), off 10 passed and 6
+  skipped. Builds without the flag before the phase (`e58f452b`) and on `d1216bd2`: the same HTML on all 44 addresses (42
+  pages, the sitemap, robots.txt).
+- **Launch check:** 40 causes, one at a time, on the local database as `supabase_read_only_user`: each named on its line,
+  "ready" before and after (`2c9cedc0`). `launch-bookings-real` 3 passed with the flag and 3 without; `launch-check` on a
+  demo build passed with the flag and without. A dump of 112 tables was the same before and after two runs.
+- **Budgets** (gzip, demo builds): `/[locale]/app` 338.5 KB with the flag on and off (before 338.7, limit 339.2);
+  `/[locale]/admin` 403.2 KB (before 403.4); `/admin/bookings` 414.4 KB and one booking 394.5 KB. `/[locale]/p/[slug]` is
+  over its budget as before the phase (35.0 KB of 33.9 KB).
+- **Production shape:** 106 rows passed (`33b6aef6`); with the flags forced on, 105 of 106 fail as they must
+  (`7d4e0b9e`).
+- **Not run:** the launch check against the hosted project or the live site (the owner's key, O.7f; only a stand-in for
+  Supabase's read-only address); the client matrix and TEM's real send (O.3); a screen reader; text at 200 % below
+  360 px; iOS.

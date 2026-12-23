@@ -27,6 +27,7 @@ the dashboard's black and grey. Never put `data-console` anywhere under
 | Customers (one shape for demo and real) | `features/admin/customers/{model,data,stats,sample,overrides,ui}.ts(x)` |
 | Money | `features/admin/billing.ts` (what may happen, the browser call, the server's orchestration) and `app/api/admin/customers/[id]/billing/{refund,cancel,resume}/route.ts` |
 | Orders, contracts, AI switch | `features/admin/orders/**`, `app/api/admin/orders/**`, `app/api/admin/contracts/**` |
+| Bookings (plan B8) | `features/admin/bookings/**` (`contract.ts` and `server.ts` for the route, `types.ts`, `read.ts`, `actions.ts`, `sample.ts`, the screens, `cancel-future.tsx`), `app/[locale]/admin/(shell)/bookings/**`, `POST /api/admin/bookings`; SQL `20261225100000_booking_team.sql`; the skill `linkyo-bookings` |
 | Reports (DSA notice and action) | `features/moderation/**` (contract, form, the queue's data, server logic), `features/admin/reports-screen.tsx`, `app/api/admin/moderation/**`, `app/api/reports`, `/melden`; draft ADR notice-and-action |
 | Messages | `admin.*` in `src/messages/{de,en,ar}.json`; Arabic Latin names and numbers in `<bdi>` (`bidi.tsx`, `arabic-bdi.test.ts`) |
 | Tests | `features/admin/**/*.test.ts`, `supabase/tests/{access,admin_money,billing,referrals,team_mfa,client_errors,system_state}.test.sql`, `e2e/admin.spec.ts` and `e2e/admin-phone-app.spec.ts` (demo; phone layout, axe on 15 routes in en and ar), `e2e/admin-orders-phone-app.spec.ts` (stub build, payments=test: the orders screens at 390 px), `e2e/admin-money-app.spec.ts`, `orders-app.spec.ts`, `team-fixes-app.spec.ts`, `contracts-app.spec.ts`, `team-mfa-app.spec.ts` (`@real`), `team-mfa-global-app.spec.ts` (`@global`: the second step as a must) |
@@ -46,7 +47,9 @@ the dashboard's black and grey. Never put `data-console` anywhere under
 
 Current permissions to keep in mind: `reports.manage` (owner, admin: reports with the reporters' names and
 addresses, and every moderation decision), `customers.view` (owner, admin, viewer: people and their e-mail addresses),
-`customers.export` (owner, admin), `orders.view` (every role: the page-service queue, one order, Referrals),
+`customers.export` (owner, admin), `bookings.view` (owner, admin, viewer: numbers, one booking with the visitor masked,
+the log's lines about bookings; editors see none of it), `bookings.manage` (owner, admin: send again, and with a fresh
+code contact, search, cancel), `orders.view` (every role: the page-service queue, one order, Referrals),
 `analytics.view` (every role: the numbers; for roles without `customers.view`, `admin_customers()` returns the rows
 without name, e-mail, city and notes).
 
@@ -78,12 +81,19 @@ without name, e-mail, city and notes).
   lives in memory only, so a full load asks again. On a database without the migration `mfa` is null and the gate open.
 - **A new function that moves money, deletes or changes rights** calls `perform public.require_step_up();` right after
   `require_permission()`, before it reads, locks or writes anything: the console runs the action a second time after the
-  code. It does nothing while the switch is off. The three of plan B8 that show, find or cancel a visitor's booking
-  pass `true`: always strict (ADR 0110 §15).
+  code. It does nothing while the switch is off. The four of plan B8 that show, find or cancel visitors' bookings
+  pass `true`: always strict (ADR 0110 §15). Sending an e-mail again asks for no code.
 - **In the console** such an action goes through `withStepUp(run, refused)`: refused with `stepUpRequired`, it opens the
   dialog and runs once more; with `mfaRequired` it goes back to the gate. A read that is refused calls `backToGate()`.
 - **`STEP_UP_CANCELLED` is a string, so it is truthy.** Test for it before anything else, or compare with `=== true`:
   `if (ok)` would say "done" after the member closed the dialog. Closed means no toast and no change.
+- **An answer that got lost** (no connection, 502, 503) after something that sends or cancels is never repeated by itself:
+  read first, then say what stands (`features/admin/bookings/actions.ts`; R14 in `e2e/bookings-admin-real-app.spec.ts`
+  cuts the answer off and counts the calls).
+- **A stop comes before the code.** Suspending, hiding or taking offline never waits for a fresh code; what follows it
+  (`useCancelFuture()`, `features/admin/bookings/cancel-future.tsx`) asks, and says when the bookings still stand.
+- **Something shown in clear** (a visitor's contact) leaves by itself: `watchContact()` in `contact-clock.ts` (10 minutes,
+  `pagehide`, a sign-out). Never keep it in a store, the address, a title or a message.
 - **A route** hands the two words on as 403 `{ error }` (`refusalWord`, `routeRefusal`); `mfaRefusal` reads them from a
   database error.
 - Never log, store or send a key, an `otpauth://` address or a code, nor an error object of Supabase Auth.
@@ -254,7 +264,9 @@ of it; reach for it before writing a one-off (`console-controls.test.ts` fails o
 ## Checklist before calling a console change done
 
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, the demo build, `e2e/admin.spec.ts` and `e2e/admin-phone-app.spec.ts` on
-  desktop and mobile with axe; orders screens: `e2e/admin-orders-phone-app.spec.ts` on the stub build (E2E_STUB=1).
+  desktop and mobile with axe; anything of the bookings also `e2e/admin-bookings-app.spec.ts` with
+  `NEXT_PUBLIC_BOOKINGS=1` in the build and the run; orders screens: `e2e/admin-orders-phone-app.spec.ts` on the stub
+  build (E2E_STUB=1).
 - Database changes: `pnpm db:reset && pnpm db:test && pnpm db:lint`, `pnpm db:types`, then the `@real` specs that touch
   the console (`admin-money-app`, `orders-app`, `team-fixes-app`, `contracts-app`, `team-mfa-app`, and
   `team-mfa-global-app` alone with one worker) as the `linkyo-qa-release` skill describes.

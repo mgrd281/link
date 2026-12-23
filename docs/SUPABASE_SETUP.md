@@ -3,18 +3,18 @@
 What has to happen once, in order. Steps that need payment or accounts are the founder's; the rest
 can be done by Claude with an access token given through the secure form, never in a chat.
 
-## Where we are (2026-12-03)
+## Where we are (2026-12-23)
 
 | Step | State |
 |---|---|
 | 1. Project | **Done.** The real project exists in **Central EU (Frankfurt)**, on Supabase's Free plan for now. |
-| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown`, `event_feeds`, the seven booking migrations ([ADR 0110](DECISIONS/0110-appointments.md)) and `team_mfa`, `client_errors` and `system_state` ([ADR 0128](DECISIONS/0128-before-the-bookings-flag.md)) are local only: they wait for the founder's go-ahead, in the go-live order below. The first booking migration also waits for the read-only counts of O.7a (below). |
-| 4. Auth e-mails | **Blocked.** Sign-in needs our code e-mails, and those need **custom SMTP**: on the Free plan the e-mail templates cannot be edited while the default mailer is used, and the default mailer only reaches the project's team. Custom SMTP needs a sending **domain**, which the founder has not chosen yet. |
-| 2. Keys into Vercel | **Not done, on purpose.** Connecting the project switches the live deployment from demo to real accounts; without working sign-in e-mails nobody could sign up. It waits for step 4. |
-| 5–6. First owner, deploy | Wait for step 2. |
+| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown`, `event_feeds`, the seven booking migrations ([ADR 0110](DECISIONS/0110-appointments.md)), `team_mfa`, `client_errors` and `system_state` ([ADR 0128](DECISIONS/0128-before-the-bookings-flag.md)) and `booking_team` are local only: they wait for the founder's go-ahead, in the go-live order below. The first booking migration also waits for the read-only counts of O.7a (below). |
+| 4. Auth e-mails | **Open (owner, O.6b).** Whether custom SMTP is set up is not visible from outside. Sign-in needs our code e-mails, and those need **custom SMTP**: on the Free plan the e-mail templates cannot be edited while the default mailer is used, and the default mailer only reaches the project's team. Custom SMTP needs a sending **domain** (O.3). |
+| 2. Keys into Vercel | **Done**, seen from outside on 2026-12-21 and 2026-12-22: the live pages name the hosted project in their `connect-src`, and `/app` asks for a real sign-in. So production runs with real accounts; whether the server key is set too is seen in Vercel only. |
+| 5–6. First owner, deploy | **Open (owner, O.6b).** |
 
-Until then the live deployment stays in demo mode (no Supabase keys), and v7 phase 1 is tested only
-against the local stack (`pnpm db:start`): AI and Stripe go to local mocks, no e-mail leaves the
+Everything that needs more than this (a waiting migration, a flag, a transport) shows nothing on the live site until its
+own step. It is tested against the local stack (`pnpm db:start`): AI and Stripe go to local mocks, no e-mail leaves the
 machine ([ADR 0067](DECISIONS/0067-going-live.md)).
 
 ## 1. The project (founder) — done
@@ -27,7 +27,7 @@ machine ([ADR 0067](DECISIONS/0067-going-live.md)).
    - region **Central EU (Frankfurt)**, which can't be changed later;
    - a strong database password, kept in a password manager.
 
-## 2. Keys into Vercel (founder) — after step 4
+## 2. Keys into Vercel (founder) — done
 
 Pick one:
 
@@ -170,6 +170,12 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     last run of every `linkyo-` job; counts and times only) — local only. Needs only `20261119100200_team.sql`: a part
     whose tables are missing is empty, so it may come before or after any other. Rollback: drop the function; the card
     then shows what the server knows by itself and says that the migration is missing.
+30. `20261225100000_booking_team.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §15, programme B8: the permissions
+    `bookings.view` and `bookings.manage`; what the team reads of bookings, with the visitor masked; opening a contact,
+    cancelling and searching by address with a code of the last 10 minutes; the bookings as something the team can hide;
+    a deleted account's visitors still get the team's cancellation; an account with 500 future bookings is deleted in a
+    third of the time) — local only. Needs 14, 17 and 20 to 27; its guard names what is missing. Rollback: the block in
+    the file's header.
 
 #### The Vault entries of the bookings job (O.7d)
 
@@ -253,6 +259,7 @@ check fails stops the order.
 | 16 | `20261224100000_team_mfa.sql` ([ADR 0128](DECISIONS/0128-before-the-bookings-flag.md), programme H2.1), right after step 15 in the same O.7b window. It changes nobody's access: the switch comes later, by hand ([TEAM_MFA.md](TEAM_MFA.md), O.7e). In the Auth settings TOTP is on (section 4) | `select mfa_required = false from public.team_settings;`, `select not has_table_privilege('authenticated', 'public.team_settings', 'select') and not has_table_privilege('service_role', 'public.team_mail_proofs', 'select');`, `select not has_function_privilege('service_role', 'public.team_mfa_require(boolean)', 'execute');`, `select prosrc like '%team_mfa_ok%' from pg_proc where oid = 'public.has_permission(text)'::regprocedure;` and, **before the switch may go on**, `select has_table_privilege('postgres', 'auth.mfa_factors', 'delete') and has_table_privilege('postgres', 'auth.sessions', 'delete');`. If only the last one is `false`, go on with step 17 and leave the switch off: a reset could not remove a lost phone |
 | 17 | `20261224110000_client_errors.sql` (ADR 0128, programme H3.1), right after step 16 in the same O.7b window. Nothing is sent before O.7e2 | `select to_regclass('public.client_errors') is not null and not has_table_privilege('authenticated', 'public.client_errors', 'select');`, `select not has_function_privilege('authenticated', 'public.client_error_record(jsonb)', 'execute');` and `select count(*) = 1 from cron.job where jobname = 'linkyo-purge-client-errors';` |
 | 18 | `20261224120000_system_state.sql` (ADR 0128, programme H3.3), right after step 17 in the same O.7b window | `select has_function_privilege('authenticated', 'public.admin_system_state()', 'execute') and not has_function_privilege('anon', 'public.admin_system_state()', 'execute');`; then the owner's Übersicht shows the System card without "Der Datenbank fehlt die Migration für diese Karte" |
+| 19 | `20261225100000_booking_team.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §15, programme B8 item 1), right after step 18 in the same O.7b window | `select count(*) = 5 from public.role_permissions where permission in ('bookings.view', 'bookings.manage');`, `select has_function_privilege('authenticated', 'public.admin_booking(text)', 'execute') and not has_function_privilege('anon', 'public.admin_booking(text)', 'execute');`, `select not has_function_privilege('service_role', 'public.admin_booking_contact(text, text)', 'execute');` and `select to_regclass('public.bookings_visitor_address') is not null;` |
 
 Steps 13 to 15 come before `NEXT_PUBLIC_BOOKINGS=1` on production. Without 13 and 14 no booking e-mail leaves, not even
 a hold's code: `siteState().bookings` probes `booking_job_fresh()` (step 13) besides `booking_offer()` and keeps every
@@ -261,10 +268,10 @@ every row untried, until step 14 is there. Without 15 bookings would work but Op
 calendar could be connected and no feed made, so a time already taken in a creator's own calendar would still be
 offered. Nothing probes step 15.
 
-Steps 16 to 18 come in the same O.7b window, in timestamp order like every other. The site and the console work without
-them: no card of the second step appears, a failure report is dropped, and the System card shows only what the server
-knows by itself. Bookings still wait for what they prepare: the second step as a must (O.7e) and the green heartbeat on
-the System card (O.7d).
+Steps 16 to 19 come in the same O.7b window, in timestamp order like every other. The site and the console work without
+them: no card of the second step appears, a failure report is dropped, the System card shows only what the server
+knows by itself, and the team has no "Buchungen". Bookings still wait for what they prepare: the second step as a must
+(O.7e) and the green heartbeat on the System card (O.7d).
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
 fallback), server readers treat the release as absent, the route answers `unavailable`, and only the website's claims
@@ -305,6 +312,53 @@ until those accounts have other names. Projects above zero: nothing to decide, t
 |---|---|
 | Local stack (2026-12-20, every migration applied) | `accounts` 0, `projects` 0, `published_projects` 0 |
 | Hosted project | **Pending (owner, O.7a).** Not run by the build team, which never queries the hosted project |
+
+### The launch check (O.7f)
+
+`apps/web/scripts/check-bookings-live.mjs` checks everything the bookings need before the flag, and once more after it.
+It only reads: four public pages of the live site (six once bookings are on, one on a demo build), and SELECTs on the
+hosted project as Supabase's read-only user. Run it from an up-to-date checkout of the default branch, since it compares
+the project with that checkout's migrations. It can run after any step from O.7b on: each step has its line, and the
+lines of later steps still say "FIX". One run names every cause it can see, not only the first; a line without a mark says
+what it could not judge yet, because something before it is missing.
+
+1. Make a key: https://supabase.com/dashboard/account/tokens, "Generate new token", **scoped** to the one project, every
+   permission "No access" except **Database**, which gets "Read" (never "Read-write"), with an expiry that just covers
+   your go-live days. The key can read every table, so treat it like a password and keep it in your password manager,
+   nowhere else.
+2. Type it into the shell without it being shown or kept in the history, run the check, and forget it:
+
+   ```bash
+   read -rs SUPABASE_ACCESS_TOKEN; export SUPABASE_ACCESS_TOKEN
+   node apps/web/scripts/check-bookings-live.mjs --site=https://<the live site>
+   unset SUPABASE_ACCESS_TOKEN
+   ```
+
+3. After O.7i, delete the key on the same page.
+
+Never paste the key into a chat, a ticket or the command itself: the script refuses a key on the command line. It prints
+no key, no Vault value and nothing about a person, so its output may be sent to the build team. Which project it reads it
+takes from the live site itself.
+
+| Last line | Exit | Means |
+|---|---|---|
+| `ready` | 0 | the flag may go on (O.7h) |
+| `waiting: everything technical is ready, …` | 3 | only the lines marked OWNER are left: what the owner and a lawyer supply (O.7g) |
+| `not ready: … to fix` | 1 | the lines marked FIX, each with the step that fixes it |
+| `not checked: …` | 2 | the check could not judge: a wrong address, no key or a refused one, no answer from Supabase, a page of the site that does not answer, a key whose user does not see every row, or an error nobody expected. It never means "not ready" |
+
+It cannot see an emptied Vault entry (it reads names only) or a wrong worker secret: the heartbeats prove those. Of the
+team it reads whether a registered second step still exists at Supabase Auth (its kind and state, never a secret). It
+checks the time zones for 400 days, so it takes about half a minute. Locally: `--local`, with the stack and a build
+running (`e2e/launch-bookings-real.spec.ts` and `e2e/launch-check.spec.ts` do it in CI).
+
+**Recorded before the flag.** Three things no script can see, or that happen once:
+
+| What | Where it is described | Result |
+|---|---|---|
+| The e-mails in real mail programs, light and dark, the invite accepted, moved and cancelled, one corporate link rewriter | B5's client matrix (`docs/PROGRAMME.md`, B5 "Owner"; ADR 0110 §25) | **Pending (O.3).** |
+| Scaleway passes `text/calendar; method=REQUEST` on unchanged | B1.4 (`docs/PROGRAMME.md`; ADR 0110 §11, "Pending (O.3)") | **Pending (O.3).** |
+| Time zones, Node against the hosted Postgres, 400 days | the line "Time zones" of the launch check | **Pending (O.7f).** |
 
 **Rolling manual publishing back.** Never by unsetting the flag alone: `public_page()` serves a published copy whenever
 `public.site_releases` has a row for the account, flag or not. With the flag gone, those creators keep a frozen page

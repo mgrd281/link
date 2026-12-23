@@ -174,18 +174,20 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
 - [ ] **O.6 Waiting migrations.** Follow `docs/SUPABASE_SETUP.md`: apply migrations 14–19 one at a time and in
       timestamp order (`20261128100000_reports.sql` … `20261207100000_event_feeds.sql`), run the read-only check written
       under each, and update the status table there. Name a second team owner account (the recovery path for team MFA).
-      *Check:* the status table matches the Supabase dashboard (`supabase_migrations.schema_migrations` lists 19 rows).
-      The report form at `/de/melden` is checked after O.6b, because production runs in demo mode until then.
+      *Check:* the checks of rows 1 to 4, 6 and 7 in the go-live table there answer `true`. (Not
+      `supabase_migrations.schema_migrations`: the Management API applies a file without recording it.)
 
 *When O.3 and O.4 are done (this switches production from the demo to real accounts; ADR 0110 owner decision 26)*
 
-- [ ] **O.6b Real accounts.** Follow `docs/SUPABASE_SETUP.md` in its own order: step 4 (custom SMTP in Supabase Auth with
-      the TEM key of O.3, so sign-in codes reach everyone), then step 2 (the keys into Vercel, today "Not done, on
-      purpose"), including the server-only `SUPABASE_SERVICE_ROLE_KEY`, then steps 5–6 (the first owner account and a
-      redeploy). Update the status table. Bookings cannot go live before this step: `siteState().bookings` needs real
-      accounts, and a production build with `NEXT_PUBLIC_BOOKINGS` on and no Supabase keys fails (ADR 0110 §16).
-      *Check:* signing up on production with a fresh address delivers the code e-mail; `/de/app` asks for sign-in;
-      `/de/melden` shows the report form.
+- [ ] **O.6b Real accounts.** The address and the public key of the project are in Vercel already (seen on the live site,
+      2026-12-21). What is left, in `docs/SUPABASE_SETUP.md`: step 4 (custom SMTP in Supabase Auth with the TEM key of
+      O.3, so sign-in codes reach everyone), the server-only `SUPABASE_SECRET_KEY` of step 2 if it is not set, then steps
+      5–6 (the first owner account and a redeploy). Update the status table. Bookings cannot go live before this step:
+      `siteState().bookings` needs real accounts, and a production build with `NEXT_PUBLIC_BOOKINGS` on and no Supabase
+      keys fails (ADR 0110 §16).
+      *Check:* `curl -sI https://<the live site>/de | grep -o "connect-src [^;]*"` names `https://<ref>.supabase.co`;
+      `select count(*) > 0 from public.team_members where role = 'owner';` answers `true`; and once, by hand: a sign-up
+      with a fresh address at another provider gets its code.
 
 *When the build team says phase B2 is merged*
 
@@ -204,11 +206,14 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       the skipped one, and a later migration may depend on it. H2.1's migration only adds the aal2 checks and the
       `team_settings.mfa_required` switch (off); it locks nobody out. Look at the last check of go-live row 16: O.7e
       waits for it.
-      *Check:* `schema_migrations` lists every file of `supabase/migrations/` on the default branch, in the same order.
+      *Check:* the launch check (`docs/SUPABASE_SETUP.md`, "The launch check": make its key now, it serves every step
+      below) prints "ok" for "Migrations: all …". The lines of the later steps still say "FIX".
 - [ ] **O.7c** In Vercel add `BOOKING_EMAIL_FROM` (`termine@mail.<domain>`), `BOOKING_TOKEN_SECRET` and
       `BOOKING_WORKER_SECRET` (each its own `openssl rand -base64 48`, never one of the secrets of O.5). Redeploy. To
       rotate the token secret later, move the old value to `BOOKING_TOKEN_SECRET_PREVIOUS` and set a new one; links
       already sent keep working (ADR 0110 §9).
+      *Check:* Vercel lists the three names for Production, and the newest production deployment is younger than them.
+      That their values work shows in O.7d.
 - [ ] **O.7d** In Supabase → SQL editor run the Vault snippet from `docs/SUPABASE_SETUP.md`, pasting the site address
       (`https://…`) and your `BOOKING_WORKER_SECRET` into it, **not** `MAINTENANCE_SECRET`: the database keeps every
       request it has not sent yet, secret included, in a table Supabase lets `anon` read, and `BOOKING_WORKER_SECRET`
@@ -217,13 +222,15 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       *Check:* bookings are still off, and the owner's Übersicht › System shows the tile "Termin-Job, letzter guter
       Lauf" as "In Ordnung", and a time for "Kalender lesen, letzter guter Lauf" under "Alle Einzelheiten zeigen"
       (and, with owner decision 24 on, for "storage-purge" and "report-digest"). While bookings are off the jobs only
-      rehearse: they write this heartbeat and send nothing.
+      rehearse: they write this heartbeat and send nothing. The launch check then prints "ok" for Vault, the bookings job
+      and the calendars job.
 - [ ] **O.7e** Every team member opens the console and sets up the authenticator app it asks for. Work through "Switch
       it on" in `docs/TEAM_MFA.md` (a second owner, two ways into Supabase, each member asked in person), then run
       `select public.team_mfa_require(true);` in the SQL editor. It refuses, and names who is missing, until everyone
       has it (a setting, not a migration, so it never holds up a later migration; ADR 0110 §26 step 10).
-      *Check:* signing in to the console asks for the 6-digit code, with no way past it; revealing a visitor address
-      without it is refused.
+      *Check:* the launch check prints "ok" for "The team's second step is a must" and for "The team can handle bookings"
+      (at least one member who may, with a second step that works); signing in to the console asks for the 6-digit code,
+      with no way past it.
 - [ ] **O.7e2 Failure reports.** The Datenschutz needs a section on them first. A draft is in
       `docs/drafts/datenschutz-fehlerberichte.md`; it is not in the code. Have the lawyer look at it with O.2 (legal basis
       Art. 6 Abs. 1 lit. f DSGVO; § 25 TDDDG for reading the error in the browser), then ask the build team to put the
@@ -231,13 +238,24 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       into the live list), and redeploy. Before that nothing is sent and the live page says nothing about it.
       *Check:* `/de/datenschutz` shows "Fehlerberichte aus dem Dashboard", and the owner's Übersicht says "In den
       letzten 7 Tagen hat kein Browser einen Fehler gemeldet." (or lists what was reported).
-- [ ] **O.7f** Run `node scripts/check-bookings-live.mjs` with the read-only key the docs name (or ask the build team to
-      run it with you). It must print "ready"; it fails on a demo build, without Vault, without the heartbeat or with
-      team MFA off.
-- [ ] **O.7g** Lawyer has approved the booking texts (O.2).
-- [ ] **O.7h** Set `NEXT_PUBLIC_BOOKINGS=1` and redeploy. Book, move and cancel one appointment on a test account.
-      *Check:* the e-mails arrive, the invite lands in your calendar, the move and the cancel update it.
-- [ ] **O.7i** One day later, if the heartbeat stayed green, set `LINKYO_BOOKING_REMINDERS=on` and redeploy.
+- [ ] **O.7f The launch check.** Run it as `docs/SUPABASE_SETUP.md` ("The launch check") says, or ask the build team to run
+      it with you. Fix each line marked "FIX"; each names its step. Copy its line "Time zones" into the table there
+      ("Recorded before the flag"), and record B5's client matrix and B1.4's TEM check in it.
+      *Check:* the last line begins with "waiting" (only texts are missing) or is "ready".
+- [ ] **O.7g The lawyer's part.** The booking texts are approved (O.2) and published: the AVV page, the Datenschutz
+      section, the AGB paragraph, the marked words, `LEGAL_REVIEWED=1`. What exactly, and where each goes: ADR 0110
+      "Merge notes", plan B8, "Not built: item 3 (legal)".
+      *Check:* the launch check's last line is "ready". The flag waits for this line.
+- [ ] **O.7h** Set `NEXT_PUBLIC_BOOKINGS=1` for Production and redeploy **without the build cache** (the website's pages
+      are built once, and a cached build keeps them without the booking lines). Book, move and cancel one appointment on
+      a test account.
+      *Check:* the launch check once more: "Bookings are on", "The site's booking lines are there", "ready". By hand: the
+      e-mails arrive, the invite lands in your calendar, the move and the cancel update it.
+      *Back:* remove the variable and redeploy; nothing is lost (ADR 0110 §26, "Switching off").
+- [ ] **O.7i** One day later, if the System card has stayed "In Ordnung" and the launch check still says "ready", set
+      `LINKYO_BOOKING_REMINDERS=on` for Production and redeploy without the build cache.
+      *Check:* `curl -s https://<the live site>/de/hilfe | grep -c 'data-help-article="erinnerungen"'` prints 1; a booking
+      for the day after tomorrow gets its reminder 24 hours before (± 10 minutes).
 
 *Later (wave 2, only if you want Google and Microsoft sync)*
 
@@ -1362,6 +1380,18 @@ gates and the risks are in [ADR 0128](DECISIONS/0128-before-the-bookings-flag.md
 **Risks.** Lawyer turnaround gates the flag, not the merge.
 
 **Owner.** O.2 (lawyer), O.6b (real accounts) and all of O.7.
+
+**Status (2026-12-23).** Items 1, 1a, 2, 4 and 5 are built behind `NEXT_PUBLIC_BOOKINGS` on `work/b8` (from `d6a9e984`),
+before the review and the last gates; numbers in ADR 0110 "Verified", "Plan B8". Nothing shows on the live site, and
+nothing of it was run against the hosted project. What is left is the owner's: item 3 and O.7.
+
+**Differs from the text above** (contract of 2026-12-23): item 3 is not built. Legal texts are the owner's alone, so the
+phase changes nothing under `features/legal` and adds no AVV page; ADR 0110 "Merge notes" lists what is missing and where
+it goes, and the launch check reports it. The gallery's category is a prop of the gallery, not of its items. The launch
+check answers "waiting" (exit 3) while only those texts are missing. "The last three" of item 1 that ask for a fresh
+code are contact, cancel and find (as the acceptance and ADR 0110 §15 say), and with them "cancel the future bookings";
+a resend asks for none. Five functions of earlier migrations are replaced whole, one more than planned
+(`booking_cancel_all_future`, for the time an account with many bookings takes to go).
 
 ---
 ## Phase D2 rest — Design system v3 adoption (D2.3–D2.7)

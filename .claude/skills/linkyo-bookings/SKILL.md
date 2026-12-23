@@ -8,9 +8,10 @@ description: How Linkyo's appointment bookings ("Buchungen", ADR 0110) work and 
 Visitors book a creator's time on `/<username>/termin` without an account; the creator runs it in the dashboard place
 Buchungen. The decision record is [ADR 0110](../../../docs/DECISIONS/0110-appointments.md) ("The fourteen the build
 rests on", then §1–§26); its **Merge notes** say where the build differs from the text, and its **Verified** entries
-hold the numbers. The plan is `docs/PROGRAMME.md`, phases B1–B9. On the production branch: B1 to B6. B7 (calendars
-without credentials) is built and not yet published. B8 (team, legal, launch) and B9 (Google and Microsoft accounts)
-are not built. **Production shows nothing of bookings** until the owner's go-live steps (ADR §26, phase O).
+hold the numbers. The plan is `docs/PROGRAMME.md`, phases B1–B9. On the production branch: B1 to B7. B8 (the team
+console's bookings, the site's lines, the launch check) is built and not yet published; its legal texts are the owner's
+and a lawyer's (Merge notes, plan B8). B9 (Google and Microsoft accounts) is not built. **Production shows nothing of
+bookings** until the owner's go-live steps (ADR §26, phase O).
 
 ## Rules that never bend
 
@@ -166,7 +167,8 @@ are not built. **Production shows nothing of bookings** until the owner's go-liv
 - **Zones are stored canonical.** `canonicalZone` maps ICU's legacy ids (`Europe/Kiev` → `Europe/Kyiv`, 18 aliases)
   before anything is saved; Postgres checks `pg_timezone_names`; compare offsets, never names.
 - **Holidays are computed, never inserted**, on both sides (`holidays.ts`, `booking_holidays(region, from, to)`, the
-  16 `DE-xx` states, Easter computus). Partial holidays are not closed by default.
+  16 `DE-xx` states, Easter computus). Partial holidays are not closed by default. **Without a state nothing closes**,
+  not even 25 December: the dashboard and the help article say so, and `features/help/search.test.ts` ties them to it.
 - **Fixtures drive both suites.** `__fixtures__/zones.json` (read by `slots.test.ts`, `zones.test.ts`,
   `zone-parity.test.ts`) and `__fixtures__/holidays.json` (2026–2035, written by `holidays.test.ts` with
   `UPDATE_BOOKING_FIXTURES=1`, else compared). `node apps/web/scripts/bookings-fixtures.mjs` writes them as pgTAP rows
@@ -398,6 +400,46 @@ are not built. **Production shows nothing of bookings** until the owner's go-liv
   check to fail. A phase that ships something behind the flag adds its rows and updates the count in skill
   `linkyo-qa-release`.
 
+## The website's lines and the launch check (plan B8)
+
+- **Lines of the site**, each only with `siteState().bookings`, none written as "coming": `pricing.free.lines.bookings`
+  (`features/marketing/pricing.ts`), the group `terminbuchung` on `/funktionen` (`featureGroups()` in
+  `features/marketing/pages/feature-points.ts`), the help group `bookings` (`features/help/articles.ts`; `erinnerungen`
+  follows `bookingReminders`), the gallery's category (`bookable`, `app/[locale]/templates/page.tsx`). Sitemap and
+  JSON-LD say nothing of bookings, on or off. These pages are **static**: a flag or a migration shows after a redeploy
+  without the build cache. Never show a group's heading, a prop or a word while the switch is off.
+- **A help article that says something new** names its screen's words exactly and its numbers from `limits.ts`
+  (`features/help/search.test.ts` compares both). A dashboard pane's "?" is `HELP_FOR` in `features/app/routes.ts`; an
+  article with a switch also goes into `HELP_REQUIRES` there.
+- **`scripts/check-bookings-live.mjs`** (O.7f; `docs/SUPABASE_SETUP.md`, "The launch check") only reads. It derives what
+  the project must have from `supabase/migrations`, so a new migration needs no change in it, with two conditions: a
+  function body is dollar-quoted, and a changed signature drops the old one. It reads Vault's names only, never prints a
+  key and never takes one as an argument. What the owner and a lawyer supply is `legalSupply()`: a text that arrives
+  clears its line by itself. Proof: `check-bookings-live.test.ts`,
+  `e2e/launch-bookings-real.spec.ts` (the local stack), `e2e/launch-check.spec.ts` (a demo build fails it).
+
+## The team's side (plan B8)
+
+- **Database:** `20261225100000_booking_team.sql`. Reads mask the visitor in SQL; `admin_booking_contact` is the only
+  function that gives name, address and number in clear. `admin_booking_contact`, `admin_booking_cancel`,
+  `admin_booking_find` and `admin_bookings_cancel_future` call `perform public.require_step_up(true);` right after
+  `require_permission('bookings.manage')`; `admin_booking_resend` asks for no code. Never add a field to an answer that
+  no screen shows.
+- **Locks** as everywhere here: the profile's key share, the settings, then the booking. A stop is judged only after
+  those locks are held.
+- **Many at once:** `booking_notify_cancelled()` writes the visitors' e-mails of an account that goes, or of a mass
+  cancellation, in one statement. Its rows must equal what `booking_snapshot()` makes for one booking (pgTAP compares
+  them byte for byte), so a new key goes into both.
+- **Route:** `POST /api/admin/bookings` (`features/admin/bookings/{contract,server}.ts`); after the answer it sends the
+  rows named by the function, and a failure there is one log line, never a failed answer. A resend while the e-mail
+  before is still on its way answers 200, sends nothing more and does not count against the 3 a day.
+- **Console:** `features/admin/bookings/**`; the skill `linkyo-team-console` has the place.
+- **Reports:** the pseudo-target `profile.bookings` (`BOOKINGS_TARGET` in `features/moderation/types.ts`); a report counts
+  as one about bookings when its address ends in `/termin` (`isBookingReport`), with or without `https://`.
+- **End to end:** `e2e/admin-bookings-app.spec.ts` (the demo, with bookings on; without them B16 says that nothing shows),
+  `e2e/bookings-admin-real-app.spec.ts` (`@real`), `e2e/admin-bookings-global-real.spec.ts` (`@global`, the second step a
+  must); their steps are in `e2e/admin-bookings.ts` and `e2e/admin-bookings-real.ts`.
+
 ## Local stack and tests
 
 ```bash
@@ -521,16 +563,17 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
    drawn 44 px high, the two rows had put Chili's first time 1.7 px below the screen. `booking-examples-app`'s rings
    test measures where a finger lands (after the pages' cross-fade).
 
-## Open items (22 Dec 2026)
+## Open items (B8)
 
-- `docs/SUPABASE_SETUP.md` lists the booking migrations as entries 20 to 26 and go-live steps 9 to 15 (O.7b's window,
-  pending); steps 13 to 15 come before `NEXT_PUBLIC_BOOKINGS=1`.
-- B8's `admin_booking_contact`, `admin_booking_cancel` and `admin_booking_find` are to call
-  `perform public.require_step_up(true);` right after `require_permission()`: always strict, whatever the team's switch
-  says (ADR 0110 §15, ADR 0128 D5, skill `linkyo-team-console`).
+- `docs/SUPABASE_SETUP.md` lists the booking migrations as entries 20 to 26 and 30, go-live steps 9 to 15 and 19 (O.7b's
+  window, pending); steps 13 to 15 come before `NEXT_PUBLIC_BOOKINGS=1`.
+- `booking_owner_resend` (`20261222100000_booking_send_review.sql`) sends a lapsed request's "declined" e-mail without the
+  reason, so it reads as a refusal by the creator; the team's resend gives it (plan B8). To fix with the next change there.
+- When the team cancels a creator's future bookings, the creator gets no e-mail (the owner's question D-O1); entries in the
+  creator's own calendar stay.
 - B7: real provider exports for the fixtures (plan B7 item 5); the feed has not been subscribed to from a real calendar
-  app; removed calendars leave emptied Vault entries (`calendar-removed:<id>`, for B8's purge); one run of the job reads
-  about 50 calendars at 2 s each.
+  app; removed calendars leave emptied Vault entries (`calendar-removed:<id>`; empty, harmless, no job removes them);
+  one run of the job reads about 50 calendars at 2 s each.
 - `manage`, `ics` and `owner` usernames unreserved (above); without JavaScript a failing flow render is a 500 with an
   empty page; step 3's island is 10.9 KB of 12 (step 2's 9.5, the manage page's 9.4).
 - `/[locale]/app`'s first load after the merge with the release (`rel-b5`, 22 Dec) is 339,160 B on the demo build with
@@ -538,7 +581,7 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
   against its 339,228 B ratchet (ADR 0110 §24 explains the ratchet; B5's own flag builds measured 339,139 B demo and
   339,143 B real against 339,198 B, before Chili's stills): a change that grows it needs a measured raise there first,
   and the production shape (`NEXT_DIST_DIR=.next-production node scripts/check-route-budgets.mjs`) is the tightest
-  build.
+  build. After B8 (23 Dec) it is 338.5 KB on the demo builds with bookings on and off.
 - The real-send check through TEM (`text/calendar; method=REQUEST`, From name, Reply-To) waits for O.3.
 
 ## Acceptance for a change here
