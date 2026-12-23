@@ -12,13 +12,31 @@ test.describe("marketing home", () => {
   test("hero states the promise and claims an address with real username rules", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/One link\.\s*Everything you create\./);
     const field = page.getByRole("textbox", { name: "Choose your page address" }).first();
-    await field.fill("-bad");
-    await field.press("Enter");
-    await expect(page.getByText("Use 3–30 lowercase letters").first()).toBeVisible();
-    await expect(field).toHaveAttribute("aria-invalid", "true");
+    // Too short, letters no address has, and an e-mail address (it stays private): said here, with what an address needs.
+    for (const typed of ["ab", "متجر سارة", "mila@example.com"]) {
+      await field.fill(typed);
+      await field.press("Enter");
+      await expect(page.getByText(en.marketing.claim.invalid).first(), typed).toBeVisible();
+      await expect(field, typed).toHaveAttribute("aria-invalid", "true");
+      expect(new URL(page.url()).pathname, typed).toBe("/en");
+    }
     await field.fill("mila-aurel");
     await field.press("Enter");
     await page.waitForURL("**/en/signup?name=mila-aurel");
+  });
+
+  test("a name or a pasted page address claims the address it stands for, and the line under the field names it", async ({ page }) => {
+    const field = page.getByRole("textbox", { name: "Choose your page address" }).first();
+    await field.fill("Nora Müller");
+    await expect(page.locator("[data-claim-line]").first()).toHaveText("Your address will be nora-muller.");
+    await expect(field).not.toHaveAttribute("aria-invalid");
+    await field.press("Enter");
+    await page.waitForURL("**/en/signup?name=nora-muller");
+    await page.goBack();
+    // Sent before the line has said it: it goes on all the same.
+    await field.fill("https://linkyo.app/nora");
+    await field.press("Enter");
+    await page.waitForURL("**/en/signup?name=nora");
   });
 
   test("try it: an App Store link becomes an app card, a GitHub skill a card with its install command", async ({ page }) => {
@@ -93,9 +111,49 @@ test.describe("marketing home", () => {
     await expect(strip.getByRole("link")).toHaveCount(16);
     // Driven by scrolling (a view timeline), never by a clock; so no pause button (WCAG 2.2.2).
     await expect(strip).toHaveCSS("animation-name", "mk-drift");
-    expect(await strip.evaluate((list) => getComputedStyle(list).getPropertyValue("animation-timeline"))).toContain("view");
+    expect(await strip.evaluate((list) => getComputedStyle(list).getPropertyValue("animation-timeline"))).toBe("--mk-drift");
     await expect(page.getByRole("button", { name: /^(Pause|Play) the template strip$/ })).toHaveCount(0);
   });
+
+  // The strip leads with six pages in the visitor's language (D3.8): on a laptop, where the mouse cannot scroll the row,
+  // they are what is there to see. It stands still while it comes in and moves on from the first card.
+  for (const locale of ["de", "en", "ar"] as const) {
+    test(`${locale}: the strip comes in with its first card, shows the visitor's language in the middle and slides on`, async ({ page }) => {
+      for (const [width, height] of [[1024, 768], [1440, 900], [1920, 1080]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto(`/${locale}`);
+        const scroller = page.locator("[data-drift-scroller]");
+        await scroller.scrollIntoViewIfNeeded();
+        /** Puts the row's middle at `share` of the window's height, and says where the row stands and which cards are whole. */
+        const at = (share: number) =>
+          scroller.evaluate(async (box, wanted) => {
+            const rect = box.getBoundingClientRect();
+            window.scrollTo({ top: window.scrollY + rect.top + rect.height / 2 - wanted * window.innerHeight, behavior: "instant" });
+            await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+            const row = box.querySelector("ul");
+            const whole = [...box.querySelectorAll("a")].flatMap((card, index) => {
+              const { left, right } = card.getBoundingClientRect();
+              return left >= 0 && right <= window.innerWidth ? [{ place: index + 1, language: card.pathname.split("/")[1] }] : [];
+            });
+            // In percent of the row ("-12.3% 0px"); "none" before it starts.
+            return { x: row ? parseFloat(getComputedStyle(row).translate) || 0 : NaN, whole };
+          }, share);
+        const where = `${width} x ${height}`;
+        const entering = await at(0.95);
+        expect(entering.x, `${where}: still while it comes in`).toBeCloseTo(0, 1);
+        expect(entering.whole[0]?.place, where).toBe(1);
+        const middle = await at(0.5);
+        expect(middle.whole[0]?.place, `${where}: the first whole card in the middle`).toBeLessThanOrEqual(2);
+        // Whatever of the leading six fits is there: every whole card up to the sixth is a page in this language.
+        const leading = middle.whole.filter((card) => card.place <= 6);
+        expect(leading.length, where).toBeGreaterThanOrEqual(Math.min(5, middle.whole.length));
+        expect([...new Set(leading.map((card) => card.language))], where).toEqual([locale]);
+        // It slides on in the reading direction as the page goes up.
+        const leaving = await at(0.15);
+        expect((leaving.x - middle.x) * (locale === "ar" ? 1 : -1), `${where}: percent of the row`).toBeGreaterThan(5);
+      }
+    });
+  }
 
   test("ten pages take turns, three in view; the one in front scrolls by itself; a face brings any page forward", async ({ page }) => {
     const deck = page.getByRole("region", { name: "Example pages" });
@@ -349,6 +407,30 @@ test.describe("marketing home", () => {
     await expect(figures).toHaveText(["12,480", "3,912", "31%"]);
     await expect(page.locator("#analytics")).toContainText("Sample data");
     await expect(page.locator("#analytics").getByRole("listitem").filter({ hasText: en.marketing.analytics.points[0] ?? "" })).toBeVisible();
+  });
+
+  test("step 4: the days under the sample bars never touch, in every language down to 320 px", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const width of [320, 340, 360, 390]) {
+      await page.setViewportSize({ width, height: 700 });
+      for (const locale of ["en", "de", "ar"] as const) {
+        await page.goto(`/${locale}`);
+        const days = await page.locator('#analytics figure [role="img"] span[aria-hidden]').evaluateAll((names) =>
+          names
+            .filter((name) => getComputedStyle(name).visibility === "visible")
+            .map((name) => {
+              const range = document.createRange();
+              range.selectNodeContents(name);
+              const { left, right } = range.getBoundingClientRect();
+              return { left, right };
+            })
+            .sort((one, other) => one.left - other.left),
+        );
+        expect(days.length, `${locale} at ${width} px`).toBeGreaterThanOrEqual(3);
+        const gaps = days.slice(1).map((day, index) => day.left - (days[index]?.right ?? 0));
+        expect(Math.min(...gaps), `${locale} at ${width} px`).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
 
   /**

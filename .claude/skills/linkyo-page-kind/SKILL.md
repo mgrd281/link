@@ -13,12 +13,12 @@ the first social profiles, and a few questions that turn into blocks. See ADR 00
 | What | Where |
 |---|---|
 | Kinds, order, starters, questions | `features/app/kinds.ts`: `KINDS`, `STARTERS`, `StarterField`, `SOCIAL_PREFIX`, `starterBlocks()` |
-| Icons | `features/app/welcome-screen.tsx`, `KIND_ICONS` (lucide) or a platform glyph |
+| Icons | `features/app/kind-icons.ts`, `KIND_ICONS` (one lucide outline per kind, no platform's own mark) |
 | Text fields vs switches | `TEXT_FIELDS` in `welcome-screen.tsx` (anything not listed there is a switch) |
 | Texts | `src/messages/{de,en,ar}.json`: `app.welcome.kinds.<kind>.{label,description,name,taglineHint,links,linksHint,extras}`, `app.welcome.fields.<field>.{label,hint}`, `app.welcome.platforms.<platform>` |
 | Gallery "Use this template" | `?kind=<kind>&look=<id>` is read by `features/account/auth/signup-form.tsx` |
 | Steps per kind | `welcomeSteps(kind)` in `kinds.ts`: `PORTFOLIO_KINDS` (designer, photographer, developer, engineer, freelancer) get kind, you, look, proof, action, done; every other kind gets kind, you, look, links, done |
-| Portfolio steps | `features/app/welcome-portfolio.tsx` (the work rows, the done list); the contact step is `reach-input.tsx` inside `welcome-screen.tsx` |
+| Portfolio steps | `features/app/welcome-portfolio.tsx` (the work rows, the done list); the contact step is `reach-input.tsx` inside `welcome-screen.tsx`, and it has the import box as the links step of every other kind has: the website promises it to whoever moves over (ADR 0132 §11) |
 | Tests | `features/app/kinds.test.ts`, `e2e/app.spec.ts`, `e2e/portfolio-welcome-app.spec.ts` |
 
 ## Steps

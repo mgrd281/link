@@ -394,6 +394,10 @@ describe("What D2.3 added to the pieces", () => {
     expect(strip()).toMatch(/Offen<span class="[^"]*tabular-nums[^"]*">1200<\/span>/);
     expect(strip({ formatCount: (value) => new Intl.NumberFormat("de").format(value) })).toContain(">1.200</span>");
     expect(strip()).toContain("flex-1");
+    // Shared out, a tab still keeps room for its words, and the strip scrolls once they are too wide together.
+    expect(strip()).toContain("min-w-fit");
+    expect(strip()).not.toContain("min-w-0 flex-1");
+    expect(strip()).toContain("overflow-x-auto");
     const scrolls = strip({ scroll: true });
     expect(scrolls).toContain("overflow-x-auto");
     expect(scrolls).toContain("shrink-0");

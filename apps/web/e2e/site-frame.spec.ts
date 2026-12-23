@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { sitePath } from "../src/i18n/pathnames";
+
 /** The website's frame: the footer, the phone menu and the header's places. */
 test("the footer's three groups lead to the real product", async ({ page }) => {
   await page.goto("/en");
@@ -52,7 +54,7 @@ test("phone menu: a full screen with the places, the language, sign-up, and logg
   // One action; logging in is there for people who already have an account.
   await expect(menu.getByRole("link", { name: "Sign up for free" })).toHaveAttribute("href", "/en/signup");
   await expect(menu.getByText("Already have an account?")).toBeVisible();
-  await expect(menu.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/en/login");
+  await expect(menu.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/en/login");
   // Choosing a place opens its page, with the menu closed and the place marked.
   await menu.getByRole("link", { name: /^Pricing/ }).click();
   await page.waitForURL("**/en/pricing");
@@ -77,5 +79,40 @@ test("the header names Portfolio between the templates and the prices, in every 
     await expect(nav.getByRole("link", { name: names[locale][2] })).toHaveAttribute("href", `/${locale}/portfolio`);
     // The page you are on is marked.
     await expect(nav.getByRole("link", { name: names[locale][1] })).toHaveAttribute("aria-current", "page");
+  }
+});
+
+// Twice the browser's text size (WCAG 1.4.4): sign-up, the search and the menu did not fit beside the logo, and every
+// page went 140 to 244 px sideways. The bar then keeps the mark, the search and the menu, which holds the sign-up.
+test("at twice the text size a phone shows the header's row and every page in its window, in every language", async ({ page }) => {
+  test.setTimeout(150_000);
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send("Page.enable");
+  const text = (standard: number) => devtools.send("Page.setFontSizes", { fontSizes: { standard } });
+  const signup = page.locator("[data-header-signup]");
+  const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const locale of ["de", "en", "ar"] as const) {
+    await text(32);
+    for (const path of ["", "/portfolio", "/funktionen", "/preise", "/hilfe", "/kontakt", "/ueber-uns", "/changelog", "/sicherheit", "/templates"]) {
+      await page.goto(`/${locale}${sitePath(locale, path)}`);
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe("32px");
+      const row = await page.getByRole("banner").evaluate((header) => {
+        const shown = [...header.querySelectorAll(":scope > div a, :scope > div button")].filter((control) => control.checkVisibility() && control.getBoundingClientRect().width > 1);
+        return { controls: shown.length, outside: shown.filter((control) => control.getBoundingClientRect().left < 0 || control.getBoundingClientRect().right > window.innerWidth).length };
+      });
+      expect(row, `${locale}${path}: the mark, the search and the menu, all in the window`).toEqual({ controls: 3, outside: 0 });
+      expect(await sideways(), `${locale}${path}`).toBe(0);
+      // A large button's words stay on the button.
+      const spilled = await page.locator("#main a.rounded-full, #main button.rounded-full").evaluateAll((buttons) => buttons.filter((button) => button.checkVisibility() && getComputedStyle(button).overflowX === "visible" && button.scrollWidth > button.clientWidth + 1).map((button) => button.textContent.trim()));
+      expect(spilled, `${locale}${path}`).toEqual([]);
+      await expect(signup).toBeHidden();
+    }
+    // At the usual size the smallest phone keeps the button.
+    await text(16);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(`/${locale}/portfolio`);
+    await expect(signup).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
   }
 });

@@ -353,6 +353,48 @@ test.describe("the contact step keeps what was typed", () => {
   });
 });
 
+// "Fange ich von vorn an? Nein.": the home page and the help promise it to everybody, so a portfolio is asked as well.
+test.describe("a portfolio brings its old link page along", () => {
+  test.skip(stubEnabled, "Runs on the demo build: it signs in with the demo code.");
+  test("de · photographer: the old page's profiles and links land in the contact step and on the page", async ({ page }) => {
+    // The old page is read by our server (its route has tests of its own); here its answer is given.
+    await page.route("**/api/import-links", (route) =>
+      route.fulfill({ json: { ok: true, links: [{ url: "https://www.instagram.com/ilka.brandt", title: "Instagram" }, { url: "https://example.com/ausstellung", title: "Ausstellung" }] } }),
+    );
+    const m = await signUp(page, "de");
+    const words = m.app.welcome.import;
+    await kindYouLook(page, m, "photographer", "Ilka Brandt", "werkbogen");
+    await fillWork(page, m, [{ title: "Hafenlicht", summary: "Nachtbilder vom Containerhafen." }]);
+    await continueButton(page, m).click();
+    await fillContact(page, m, "email", "ilka@example.com");
+    await page.getByLabel(words.label, { exact: true }).fill("beacons.ai/ilkabrandt");
+    await page.getByRole("button", { name: words.button, exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "1 Profil und 1 Link übernommen" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Instagram" })).toHaveValue("ilka.brandt");
+    await expect(page.locator("#welcome-links textarea")).toHaveValue("https://example.com/ausstellung");
+    await expectAccessible(page);
+    await finishButton(page, m).click();
+    await done(page, m, "de", "Ilka Brandt", 1, "Nachricht schreiben");
+    await page.locator("footer").getByRole("button", { name: m.app.welcome.toEditor }).click();
+    // A portfolio shows its links as cards (kinds.test.ts).
+    expect(await editorTypes(page, "de")).toEqual(["socials", "header", "project", "card", "contact"]);
+  });
+
+  test("ar · freelancer: a Linktree address leads to the field where the links are pasted", async ({ page }) => {
+    await page.route("**/api/import-links", (route) => route.fulfill({ json: { ok: false, error: "paste" } }));
+    const m = await signUp(page, "ar");
+    const words = m.app.welcome.import;
+    await kindYouLook(page, m, "freelancer", "Salma Rahhal", "werkbogen");
+    await continueButton(page, m).click();
+    await expect(stepTitle(page)).toHaveText(m.app.welcome.portfolio.actionTitle);
+    await page.getByLabel(words.label, { exact: true }).fill("linktr.ee/salma");
+    await page.getByLabel(words.label, { exact: true }).press("Enter");
+    await expect(page.getByRole("status").filter({ hasText: words.errors.paste })).toBeVisible();
+    await expect(page.locator("#welcome-links textarea")).toBeFocused();
+    await expectAccessible(page);
+  });
+});
+
 test.describe("everyone else keeps the five steps", () => {
   test.skip(stubEnabled, "Runs on the demo build: it signs in with the demo code.");
   test("de · coach: links step with booking, newsletter (demo) and e-mail; the done step speaks of the bio", async ({ page }) => {

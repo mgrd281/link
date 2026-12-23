@@ -64,6 +64,24 @@
   border-radius: var(--radius-full);
 }
 
+/* The sticky surface must fully cover the content below it on the very first frame.
+   Restore the hidden bar's photo colour immediately on return to the portrait. */
+.page [data-poster-bar] {
+  transition: none;
+  translate: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page [data-poster-bar] > div {
+    opacity: 0;
+    transition: opacity var(--duration-standard) var(--ease-standard);
+  }
+
+  .page [data-poster-bar]:is([data-bar-shown], :focus-within) > div {
+    opacity: 1;
+  }
+}
+
 /* Portrait, signature and booking */
 .page header {
   --creator-display-weight: var(--font-weight-regular);
@@ -75,7 +93,7 @@
   --portrait-light: radial-gradient(ellipse at 38% 30%, var(--creator-surface) 0%, var(--creator-portrait-bg) 40%,
     color-mix(in srgb, var(--hero-top) 85%, var(--portrait-brass)) 100%);
 
-  max-height: min(123cqi, 59svh, 100svh - 2 * var(--spacing-32));
+  max-height: min(123cqi, 59svh, 100svh - 2 * var(--spacing-32) - var(--booking-clearance, var(--spacing-3)));
   isolation: isolate;
   background-image: var(--portrait-light);
   animation: none;
@@ -157,10 +175,10 @@
   letter-spacing: calc(3 * var(--tracking-wide));
 }
 
-.page header p + p {
+.page header p ~ p {
   font-size: var(--text-body);
   max-width: 42ch;
-  margin-top: var(--spacing-2);
+  margin-top: 0;
 }
 
 .page [data-hero-links] {
@@ -361,15 +379,110 @@
   }
 }
 
-/* Let the short booking note stay on one line on compact phones. */
-@container (width < 24.375rem) {
+.priceShortcut {
+  display: none;
+}
+
+@container (width < 40rem) {
+  /* Put the starting price within thumb reach without displacing the first booking.
+     The radius and languages remain in the venue selector and the About section. */
+  .page [data-hero-links] + div {
+    display: none;
+  }
+
+  .page [data-hero-links] > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--spacing-5) var(--spacing-2);
+  }
+
+  .page [data-hero-pair] {
+    grid-column: 1 / -1;
+  }
+
   .page [data-block="booking"] a {
-    padding-inline-end: var(--spacing-4);
+    min-height: calc(var(--spacing-16) + var(--spacing-1));
+    justify-content: center;
     gap: var(--spacing-2);
+    padding: var(--spacing-2);
+  }
+
+  .page [data-block="booking"] a > span:first-child {
+    width: var(--spacing-8);
+    height: var(--spacing-8);
+  }
+
+  .page [data-block="booking"] a > span + span {
+    flex: 0 1 auto;
+  }
+
+  .page [data-block="booking"] a > span + span > span:first-child {
+    font-size: var(--text-body);
   }
 
   .page [data-block="booking"] a > span + span > span:last-child {
     font-size: var(--text-caption);
+    text-wrap: balance;
+  }
+
+  .page [data-block="booking"] a > svg {
+    display: none;
+  }
+
+  .priceShortcut {
+    --color-focus: var(--pine);
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: clamp(var(--spacing-20), 22cqi, var(--spacing-24));
+    padding-inline: var(--spacing-2);
+    border: var(--border-width-hairline) solid color-mix(in srgb, var(--pine) 48%, transparent);
+    border-radius: var(--radius-full);
+    background-color: var(--creator-surface);
+    color: var(--pine);
+    font-size: var(--text-body);
+    font-weight: var(--font-weight-semibold);
+    line-height: var(--leading-snug);
+  }
+
+  .priceShortcut > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-1);
+    font-weight: var(--font-weight-medium);
+    font-size: var(--text-small);
+  }
+
+  .page [data-desk-body] > section[id="studio-treatments"] {
+    scroll-margin-block-start: 0;
+  }
+
+  .page [data-poster-bar] [data-bar-action] {
+    height: var(--spacing-10);
+  }
+
+  .page [data-poster-bar] [data-bar-action]::before {
+    inset-block: calc(-1 * var(--spacing-1));
+  }
+
+  .page [data-block="treatments"][data-section-action] {
+    min-height: var(--spacing-12);
+  }
+}
+
+@container (width < 24.375rem) {
+  .page header > div:first-child {
+    --booking-clearance: var(--spacing-6);
+  }
+
+  .page [data-block="booking"] a > span:first-child {
+    display: none;
+  }
+
+  .page [data-block="booking"] a > span + span {
+    text-align: center;
+    justify-items: center;
   }
 }
 
@@ -417,23 +530,6 @@
 
   .page [data-hero-pair] a {
     font-size: var(--text-small);
-  }
-
-  .page header dl {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .page [data-block="booking"] a {
-    padding-inline: var(--spacing-4);
-  }
-
-  .page [data-block="booking"] a > span:first-child {
-    width: var(--spacing-8);
-    height: var(--spacing-8);
-  }
-
-  .page [data-block="booking"] a > svg {
-    display: none;
   }
 
   .page header p:first-of-type {
@@ -505,7 +601,7 @@
     width: 82%;
     max-width: none;
     place-self: center;
-    max-height: max(4 * var(--spacing-24), 100svh - 2 * var(--spacing-32));
+    max-height: max(4 * var(--spacing-24), 100svh - 2 * var(--spacing-32) - var(--spacing-3));
     border-radius: var(--radius-full) var(--radius-full) var(--radius-lg) var(--radius-lg);
     overflow: visible;
   }
@@ -553,9 +649,9 @@
     height: var(--border-width-hairline);
   }
 
-  .page header p + p {
+  .page header p ~ p {
     font-size: var(--text-body-lg);
-    margin-block-start: var(--spacing-5);
+    margin-block-start: var(--spacing-2);
     max-width: 82%;
   }
 

@@ -663,13 +663,13 @@ export function ExampleGallery({ items, intro, wall, bookable, design }: { items
       </div>
 
       <section ref={section} id="gallery" aria-labelledby="gallery-title" className="grid scroll-mt-24 grid-cols-1 gap-5">
-        <div className="relative grid gap-1">
+        <div className="relative grid grid-cols-1 gap-1">
           {/* Where "back to the top of the results" scrolls to: just above the search and filters. */}
           <div ref={anchor} aria-hidden className="absolute inset-x-0 bottom-0 scroll-mt-24" />
           <h2 id="gallery-title" className="text-h2">
             {t("galleryTitle")}
           </h2>
-          <div className="flex min-h-control-md items-center justify-between gap-3">
+          <div className="flex min-h-control-md items-center justify-between gap-3 tight:flex-wrap">
             <p aria-live="polite" className={cn("text-small text-fg-secondary", unfiltered && "max-sm:sr-only")}>
               {t("results", { count: shown.length })}
             </p>
@@ -749,7 +749,7 @@ export function ExampleGallery({ items, intro, wall, bookable, design }: { items
             {more > 0 ? (
               // One wide, quiet button, as in an app (full width on phones), with the count beneath it.
               <div className="grid justify-items-center gap-3 pt-6">
-                <Button variant="tinted" size="xl" onClick={showMore} className="group w-full min-w-0 rounded-full px-4 text-center font-semibold whitespace-normal sm:w-auto sm:min-w-(--container-sidebar) sm:px-6">
+                <Button variant="tinted" size="xl" onClick={showMore} className="group w-full min-w-0 rounded-full px-4 text-center font-semibold whitespace-normal tight:control-wrap sm:w-auto sm:min-w-(--container-sidebar) sm:px-6">
                   {t("more", { count: more })}
                   <Icon icon={icons.expand} size="md" className="transition-transform duration-micro group-hover:translate-y-0.5 motion-reduce:transition-none" />
                 </Button>

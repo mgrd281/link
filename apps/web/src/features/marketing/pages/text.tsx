@@ -12,7 +12,7 @@ export const bdi = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
  * hyphens, "44 × 44" at its spaces): isolated like `bdi`, without a line break. Only for short
  * terms; a phrase stays in `bdi`, so it may wrap.
  */
-export const term = (chunks: ReactNode) => <bdi className="whitespace-nowrap">{chunks}</bdi>;
+export const term = (chunks: ReactNode) => <bdi className="whitespace-nowrap tight:whitespace-normal">{chunks}</bdi>;
 
 /** The same tags for plain text (metadata, search, structured data): the words without the markup. */
 export const plainTags = { bdi: (chunks: string) => chunks, term: (chunks: string) => chunks };

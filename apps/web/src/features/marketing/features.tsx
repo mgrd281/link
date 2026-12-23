@@ -254,7 +254,8 @@ export function AnalyticsCard() {
             <span className="relative w-full flex-1">
               <span className={cn("mk-grow absolute inset-x-0 bottom-0 h-(--h) rounded-t-md", index === 5 ? "bg-primary" : "bg-selected")} style={{ "--h": `${value}%`, "--i": index } as CSSProperties} />
             </span>
-            <span aria-hidden className={cn("text-caption", index === 5 ? "font-semibold text-fg" : "text-fg-tertiary")}>
+            {/* The Arabic names are twice as wide as "Mo": on phones under 360 px every other one shows, so none touch. */}
+            <span aria-hidden className={cn("text-caption", index === 5 ? "font-semibold text-fg" : "text-fg-tertiary", index % 2 === 0 && "rtl:max-xs:invisible")}>
               {days[index]}
             </span>
           </div>

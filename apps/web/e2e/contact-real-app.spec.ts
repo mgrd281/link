@@ -73,6 +73,35 @@ for (const locale of ["de", "en", "ar"] as const) {
   });
 }
 
+// The tall form becomes a short box while the page keeps its scroll position: on a laptop its title would end up behind the header.
+for (const locale of ["de", "en", "ar"] as const) {
+  test(`${locale}: "Your message is sent" stands below the header when it takes the focus @real`, async ({ page }) => {
+    const words = MESSAGES[locale].contact;
+    // What the page does with the answer is looked at here, the route has tests of its own (and 5 messages an hour).
+    await page.route("**/api/contact", (route) => route.fulfill({ status: 201, json: { ok: true } }));
+    for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 800 }, { width: 1440, height: 900 }, { width: 360, height: 640 }, { width: 390, height: 664 }]) {
+      await page.setViewportSize(size);
+      await page.goto(`/${locale}${sitePath(locale, "/kontakt")}`);
+      const form = page.locator("[data-contact-form]");
+      test.skip((await form.count()) === 0, "This build sends no e-mails, so the page has no form.");
+      await page.waitForLoadState("networkidle");
+      await form.getByLabel(words.form.email).fill("nora@example.com");
+      await form.getByLabel(words.form.message).fill("Eine Frage zu meiner Seite.");
+      // As a mouse leaves it: the button at the window's lower edge.
+      const send = form.getByRole("button", { name: words.form.submit });
+      await send.evaluate((button) => button.scrollIntoView({ block: "end", behavior: "instant" }));
+      await send.click();
+      const title = page.getByRole("heading", { name: words.done.title });
+      await expect(title).toBeFocused();
+      const where = `${size.width} x ${size.height}`;
+      const header = await page.locator("header").first().evaluate((element) => element.getBoundingClientRect().bottom);
+      const box = await title.evaluate((element) => ({ top: element.getBoundingClientRect().top, bottom: element.getBoundingClientRect().bottom }));
+      expect(box.top, `${where}: the title's top edge, below the header`).toBeGreaterThanOrEqual(header);
+      expect(box.bottom, `${where}: in the window`).toBeLessThanOrEqual(size.height);
+    }
+  });
+}
+
 test("a second Enter while the message is on its way sends no second one @real", async ({ page }) => {
   await page.goto("/de/kontakt");
   const form = page.locator("[data-contact-form]");

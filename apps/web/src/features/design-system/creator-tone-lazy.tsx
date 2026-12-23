@@ -1,11 +1,12 @@
 "use client";
 
+import { Card } from "@linkyo/ui";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 
 /** The quiet block that keeps the gallery's place until it comes. */
 function Placeholder() {
-  return <div aria-hidden className="min-h-row-photo rounded-xl border border-line bg-canvas-muted" />;
+  return <Card aria-hidden tone="muted" size="none" className="min-h-row-photo rounded-panel" />;
 }
 
 /**

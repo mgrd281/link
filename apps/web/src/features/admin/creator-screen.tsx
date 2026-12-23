@@ -260,8 +260,9 @@ function DraftEditor({ draft, server }: { draft: PreparedDraft; server: Publishe
 
   return (
     <EditorProvider key={`${slug}:${locale}`} account={account} site={site} write={write} previewHref={`/admin/preview/${slug}?lang=${locale}`}>
-      {/* No box of its own: the bar stays stuck to the page, and its strip and the panels below are one set of tabs. */}
-      <TabsRoot value={tab} onValueChange={setTab} className="contents">
+      {/* The bar's strip and the panels below are one set of tabs. A real box, not `contents`: it holds the whole screen, so
+          the bar stays stuck to its end, and Next.js looks for the first box of a new page to open it at its top. */}
+      <TabsRoot value={tab} onValueChange={setTab}>
         <div className="layer-sticky sticky top-16 border-b border-line bg-canvas lg:top-0">
           {/* Phones: who and what on the first row, the tabs on a row of their own, so nothing covers the status (A-11). */}
           <div data-editor-header className="mx-auto grid max-w-content grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 py-3 md:flex md:flex-wrap md:gap-x-4 md:px-8">

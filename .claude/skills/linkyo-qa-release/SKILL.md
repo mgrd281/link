@@ -121,8 +121,9 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
 ## Programme gates (phase G of docs/PROGRAMME.md)
 
 - **Route budgets and ratchets.** `node scripts/check-route-budgets.mjs` also holds first-load ratchets for
-  `/[locale]/app/editor`, `/design`, `/settings`, `/media-kit` and `/[locale]/signup` (`FIRST_LOAD_RATCHETS`, the size
-  on 2026-12-19 plus 2 %) and prints, per route, its first load and the dynamic chunks that first load can still fetch
+  `/[locale]/app`, its `/editor`, `/design`, `/settings` and `/media-kit`, and `/[locale]/signup`
+  (`FIRST_LOAD_RATCHETS`, the size on 2026-12-19 plus 2 %; since D2 `/design` and `/signup` the size on 2026-12-23 plus
+  2 %, and Home that size plus 600 B) and prints, per route, its first load and the dynamic chunks that first load can still fetch
   through `import()`. Lower a ratchet when a route gets lighter; never raise one without an ADR. Since phase L it also
   reads the scripts `/de/p/jonas-brandt`'s prerendered HTML names (script tags, preloads, flight data; the `noModule`
   polyfills left out) and fails above 200 KB gzip or on a chunk carrying zod, the `@linkyo/blocks` barrel or the
@@ -137,8 +138,8 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   always meets the same state; what it finished is a "brought to rest" annotation, and one that was fading text fails
   the test). It also covers the Aura and Signal example pages and `/app`, `/app/editor`, `/app/settings` (de, ar), and
   with reduced motion asserts that no time-based animation runs once a page has loaded (`runningAnimations()`).
-- **KNOWN lists** name today's failures and the phase that empties them: the logo line in `header-alignment.spec.ts`
-  (D3). D1 emptied the motion pass of `a11y.spec.ts` and the 320 px reflow test in `dashboard-polish.spec.ts`; L
+- **KNOWN lists** name today's failures and the phase that empties them. D3 emptied the logo line in
+  `header-alignment.spec.ts`. D1 emptied the motion pass of `a11y.spec.ts` and the 320 px reflow test in `dashboard-polish.spec.ts`; L
   emptied the client-closure import guard `features/directions/poster/client-imports.test.ts` (Laufbahn is server
   components, its four islands behind `signposted-bar.tsx`). A KNOWN entry that starts
   passing fails its test (axe's motion pass excepted: a KNOWN page there would fail in some runs only, so it records
@@ -150,6 +151,21 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   within 400 ms. `e2e/field-contrast-app.spec.ts` measures every field frame (TextField outline and filled, Select,
   the claim form) at 3:1 or more in light and dark; `e2e/focus-in-view.spec.ts` tabs through `/de` and `/ar` at 1024
   and 1440 px with motion on and fails on a focused element outside the window or cut by a scroller.
+- **The website and its way in (phase D3).** Demo build, desktop and mobile unless said otherwise:
+  - `e2e/localized-slugs-app.spec.ts` (ADR 0129): the addresses per language, the 308 of the old words, canonical and language
+    links, the sitemap crawled. Specs write such an address with `sitePath(locale, "/hilfe")`, never by hand.
+  - `e2e/pricing.spec.ts` (desktop) and `e2e/pricing-app.spec.ts` (ADR 0132): one card while nothing can be bought, `/preise`, its
+    structured data. With payments on: `checkout-app`, `stub-app`.
+  - `e2e/site-frame.spec.ts` (desktop) and `e2e/site-frame-app.spec.ts`: footer, phone menu, language and look; the header and
+    every website page at twice the text size (`Page.setFontSizes`, which a rem in a media query follows and a larger root font does not).
+  - `e2e/home.spec.ts`: the strip starts at its first card and moves on; a typed name or a pasted Linkyo address claims the address
+    it stands for. `src/app/motion-at-rest.test.ts` also fails on an `animation-range` that ends at 100 % (the build minifies the
+    CSS twice and turns it into 0 %).
+  - `e2e/claim-stub-app.spec.ts` (ADR 0130): what the form says while typing. **No CI job builds it:** by hand on the stub build
+    (head of `stub-app.spec.ts`).
+  - `e2e/contact-real-app.spec.ts` (ADR 0131): the bookings job, the only build with a transport (`EMAIL_TRANSPORT=capture` for the
+    build and the run). It skips itself where the page has no form.
+  - `check-route-budgets.mjs` holds the HTML of `/de` and `/de/preise` at 60,000 B gzip each (`SITE_HTML`).
 - **Production shape (SA-7).** A build made the way production is made today (no `NEXT_PUBLIC_*` flag; Supabase
   variables as production has them, since production's client carries its hosted project's URL and publishable key
   (live check of 2026-12-20): dummies that point at nothing, `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:9` and
@@ -190,7 +206,10 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   before) and `/de/p/moritz-albrecht/termin` (the example flow, plan B4 item 6: errors at 0.9 performance, 1.0
   accessibility, LCP 1.8 s and CLS 0, on mobile and desktop; it needs a build with `NEXT_PUBLIC_BOOKINGS=1`, else it
   is a 404. On 2026-12-21 CLS was 0.0025 mobile and 0.0009 desktop, so that assertion fails until the fonts stop
-  swapping there); `lighthouserc.desktop.json` measures `/de` with the desktop preset (a warning until H1; 0.94–1.0): `CHROME_PATH=/opt/pw-browsers/chromium pnpm exec lhci autorun
+  swapping there); `/de` and `/de/preise` (phase D3): accessibility and best practices are errors at 1.0, speed at 0.9 is
+  an error on the prices and a warning on `/de` until H1. On a busy cloud machine `/de` scores 0.70 to 0.81 before and
+  after D3, on the live site 0.99 with 50 ms of blocking time (PageSpeed Insights, phone, 2026-12-23), so judge it there;
+  `lighthouserc.desktop.json` measures `/de` with the desktop preset (a warning until H1; 0.94–1.0): `CHROME_PATH=/opt/pw-browsers/chromium pnpm exec lhci autorun
   --config=lighthouserc.desktop.json --collect.settings.chromeFlags="--headless=new --no-sandbox"`.
 - **Lanes.** The rules for parallel lanes (integration branch, `flock` for the local stack, ports) are in
   `docs/LANES.md`.

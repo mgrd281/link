@@ -24,7 +24,8 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *   number +49 176 41412161 and his Instagram as the listing's website.
  * - Instagram: the two handles only. Instagram shows neither profile without signing in, so no follower counts.
  * - Guest feedback in the prepared view only (chili-reviews.tsx). Google Maps supplies the rating and reviews.
- *   Without a live response, show only the aggregate supplied in the studio's Google Maps screenshot.
+ *   The hero alone shows the aggregate, using the supplied Google Maps screenshot without a live response.
+ *   Below About, show up to five attributed text reviews in Google's order. Omit the section when none are available.
  *
  * - OpenStreetMap (© OpenStreetMap contributors, ODbL), read on 19 Dec 2026, for the map and the way there: the
  *   streets and buildings around Wexstraße 36; the walk to the S-Bahn station Stadthausbrücke's entrance on
@@ -38,15 +39,13 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *
  * Design: Atelier, set like Elijah Buchan's page (CHILI_THEME below; the founder on 19 Dec 2026: "Elijah Buchan's
  * design is much better", with Vitalii's photo at the top of the page). His portrait opens the page edge to edge on a
- * phone and fades into it below his watch; under it his studio's name, its line in capitals, his training, then the three
- * actions: the booking on yipi first (filled, and the compact bar's action once the photo has gone), calling him, the
- * way there; then three figures. Three numbered sections follow, as on Elijah's page, then the closing band:
- * - 01 Massagen & Preise opens with a row of three short clips (below), their "Symbolvideos" line right under it, then
- *   the six treatments and a phone enquiry for the monthly studio offer. The plan is separate from the
- *   single appointments booked through yipi. On a computer the section runs across the canvas under its title (the booking at
- *   the end of the title's row, as on Elijah's Shop): the three clips in thirds of the canvas (no products stand in the
- *   section to align with, so none of the products' four columns is left empty: `ShortsRail`'s `apart`), the line
- *   under them in the reading column, the six prices in two columns across the canvas.
+ * phone and fades into it below his watch. Under the studio's name and its line in capitals, the prepared view shows
+ * the Google Maps rating with a button for its source. His training comes next. The first link books on yipi, followed
+ * by the phone and directions links, then three figures. Three numbered sections and the closing band follow.
+ * - 01 Massagen & Preise opens with the six treatments. Studio prices are selected first. Visitors can switch to
+ *   home visits and tap a price to book through yipi. The monthly studio offer has a separate phone enquiry.
+ *   On phones the booking button follows the offer. On computers it sits beside the section title. The section
+ *   ends with three clips sharing the canvas in thirds (`ShortsRail`'s `apart`) and their "Symbolvideos" line.
  * - 02 Über Vitalii: his motto, set as a quotation, then how a massage begins and his six languages, after his
  *   listing's words, for him to approve; beside them two facts (his studies, his massage courses). The home visits
  *   stand in the figures and the prices.
@@ -57,14 +56,13 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * On a computer the words stand beside his photo (the canvas desktop layout, ADR 0093, asked for in the registry like
  * Elijah's). A business page, never an application: the page offers no generated Lebenslauf or Anschreiben (the
  * profile's `documents: false`, packages/blocks: it stays with the page when he claims it).
- * - The clips: stock footage, not his studio. The founder asked on 22 Dec 2026 for three videos in place of the one
- *   film that stood here, so the prices open with a row of three, as Elijah Buchan's shop opens with his clips: each a
- *   silent 9:16 loop at 360 × 640, 24 fps (public/media/motion/chili-clip-*.mp4), with its frame 0 beside it as its
- *   still (chili-clip-*.<hash>.jpg, 360 × 640, examples/clip-stills.ts: served by size alone, so no blurred preview
- *   travels in the dashboard's bundle, and named by its content, so it is kept a year). Each is cut from one Pexels
- *   clip under the Pexels License (each clip page read on 22 Dec 2026; credited in assets/examples/CREDITS.md; the
- *   recipe is the media-assets skill's scripts/clips_chili.py, which shares the old film's grade, so the three keep
- *   its warm, dark light):
+ * - The clips use licensed stock footage. On 22 Dec 2026 the founder asked for three videos to replace the one film
+ *   that stood here. Each is a silent 9:16 loop at 360 × 640, 24 fps (public/media/motion/chili-clip-*.mp4).
+ *   Its still is frame 0 (chili-clip-*.<hash>.jpg, 360 × 640, examples/clip-stills.ts). Each still is served by size
+ *   alone to keep its blur preview out of the dashboard bundle. A content hash in the name allows a year of caching.
+ *   Each video uses a single clip under the Pexels License (pages read on 22 Dec 2026, credits in
+ *   assets/examples/CREDITS.md). The media-assets skill's scripts/clips_chili.py applies the old film's warm,
+ *   dark grade to all three.
  *   - chili-clip-oil, Pexels 6629846 (kaboompics): warm oil poured from a massage candle into an open palm (tealights
  *     glow out of focus behind it later in the loop, not in its still); an 8 s loop, 173 KB;
  *   - chili-clip-stones, Pexels 6629947 (kaboompics): two hands press smooth black stones onto an oiled back; the
@@ -121,8 +119,10 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * 5. Photos: may the four photos with his client and the certificate photo be shown (her consent and theirs,
  *    KUG § 22)? Until then only his portrait is.
  * 6. Clips: does he approve the three stock clips, two of which show hands that read as a woman's, and does he use a
- *    massage candle (the oil clip)? Would he rather show clips of his own? Until he says, the clips stand for no
- *    treatment: their words book a session ("Online buchen"), never "Hot-Stone-Massage buchen".
+ *    massage candle (the oil clip)? The clips have no association with any specific treatment.
+ * 7. How long are Hot Stone, the Brazilian lymphatic massage and the €99 lymphatic drainage session?
+ * 8. Is the home visit price for the back, neck and shoulder massage €99 for both 30 and 60 minutes?
+ * 9. Does he have his own photos or clips of the room and hands with no identifiable clients?
  *
  * Isolates (U+2066 … U+2069) keep a price, an address or a number left to right inside Arabic text; a line that
  * opens with one starts with U+200F, because `dir="auto"` takes the first strong letter even inside an isolate.
@@ -445,7 +445,7 @@ interface Copy {
   /** The three sections' own titles (About brings its own with its block). */
   sections: { treatments: string; directions: string };
   /**
-   * The three clips that open Massagen & Preise, in CHILI_CLIPS' order: what each one's still shows (its description:
+   * The three clips that close Massagen & Preise, in CHILI_CLIPS' order: what each one's still shows (its description:
    * frame 0, all that a visitor with reduced motion or data saver sees), and the line under the row that says they are
    * stock footage ("Symbolvideos") and names only what is shown. Their links take the booking's own words
    * (`booking.short`): stock footage stands for no treatment of his.
@@ -653,7 +653,7 @@ const COPY: Record<Locale, Copy> = {
 const PORTRAIT = { src: "sample:pv-chili-portrait", focal: [0.45, 0.3], w: 960, h: 1200, top: "#EFE8E2" } as const;
 const AVATAR = { src: "sample:pv-chili-avatar", w: 512, h: 512 } as const;
 /**
- * The three clips that open Massagen & Preise (stock footage, see the header), in the row's order: each 9:16 at
+ * The three clips that close Massagen & Preise (stock footage, see the header), in the row's order: each 9:16 at
  * 360 × 640, its frame 0 the still (`sample:ex-clip-<key>`, examples/clip-stills.ts), the loop `sample:motion-<key>`,
  * dark like the studio. None stands for a treatment of his (header, handover question 6).
  */
@@ -689,11 +689,12 @@ function chiliPage(locale: Locale): Page {
     { id: "booking", type: "link", visible: true, highlight: true, title: copy.booking.title, subtitle: copy.booking.subtitle, url: CHILI_BOOKING_URL, icon: "calendar", barLabel: copy.booking.short },
     { id: "call", type: "link", visible: true, highlight: false, title: copy.call.title, subtitle: copy.call.subtitle, url: CHILI_PHONE, icon: "phone" },
     { id: "route", type: "link", visible: true, highlight: false, title: copy.route.title, subtitle: copy.route.subtitle, url: DIRECTIONS, icon: "map" },
-    // 01 Massagen & Preise: the row of three clips (the page's own, untitled, so it stays in this section and is named
-    // "Clips"), then their "Symbolvideos" line right under it, then each treatment as his booking profile lists it,
-    // each price opening its service in the prepared view. The default renderer still has the profile
-    // URL on each treatment and clip. The gallery shares one booking action in the prepared view.
+    // Prices lead to their own services on yipi. The three stock clips and their shared caption follow
+    // the whole menu, so no clip stands for a particular treatment.
     { id: "treatments", type: "header", visible: true, highlight: false, title: copy.sections.treatments, action: { label: copy.booking.short, url: CHILI_BOOKING_URL } },
+    ...copy.treatments.map(
+      (item): Block => ({ id: `treatment-${item.id}`, type: "link", visible: true, highlight: false, title: item.title, subtitle: item.subtitle, url: CHILI_BOOKING_URL, icon: "calendar" }),
+    ),
     {
       id: "clips",
       type: "shorts",
@@ -707,9 +708,6 @@ function chiliPage(locale: Locale): Page {
       })),
     },
     { id: "clips-caption", type: "text", visible: true, highlight: false, text: copy.clips.caption, size: "small" },
-    ...copy.treatments.map(
-      (item): Block => ({ id: `treatment-${item.id}`, type: "link", visible: true, highlight: false, title: item.title, subtitle: item.subtitle, url: CHILI_BOOKING_URL, icon: "calendar" }),
-    ),
     // 02 Über Vitalii. A standard fact holds at most 40 letters, so the language list stays in the text here.
     // The prepared page draws it as a third fact next to his studies and courses. The hero already shows his portrait.
     {

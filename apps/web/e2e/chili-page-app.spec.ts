@@ -8,12 +8,12 @@ import en from "../src/messages/en.json" with { type: "json" };
 
 /**
  * Chili Massage's prepared page (features/previews/chili.ts) on Atelier, like Elijah Buchan's: his portrait opens the
- * page edge to edge on a phone and the booking is its first action. On desktop the three section links precede
- * the preview badge. "Massagen & Preise" opens with three clips of licensed stock footage (ADR 0094).
- * One "Symbolvideos" caption follows the three playback buttons, then the six treatments. No generated documents
+ * page edge to edge on a phone and the booking is its first link. On desktop the three section links precede
+ * the preview badge. "Massagen & Preise" starts with the venue selector and the six treatments.
+ * Three clips close the section with a shared "Symbolvideos" caption (ADR 0094). No generated documents
  * are offered (a studio, not an application). On a computer the canvas desktop layout (ADR 0093) sets the words beside
  * his photo; Massagen & Preise runs across the canvas under its title, its booking at the end of the title's row, the
- * three clips in thirds of the canvas, their line under them and the prices in two columns under that.
+ * prices in two columns, then three clips in thirds of the canvas with their caption under them.
  * Every check opens its own context (a phone, or 1440 × 900), so the project's device does not matter; the file's
  * name ends in "-app.spec", so both the desktop and the mobile project run it.
  */
@@ -28,10 +28,11 @@ const BOOKING_LABELS = {
   en: { hero: "Book online", short: "Book online" },
   ar: { hero: "احجز موعدًا عبر الإنترنت", short: "احجز موعدًا" },
 };
-const REVIEWS = {
-  de: "4,9 58 Rezensionen Google Maps",
-  en: "4.9 58 reviews Google Maps",
-  ar: "4.9 58 تقييمًا Google Maps",
+const REVIEWS_URL = "https://www.google.com/maps/place//data=!4m4!3m3!1s0x47b18f4a4080cc39:0x57962bcd2d9e1bb8!9m1!1b1";
+const RATING_COUNT = {
+  de: "58 Rezensionen auf Google Maps",
+  en: "58 reviews on Google Maps",
+  ar: "58 تقييمًا على خرائط Google",
 };
 const MONTHLY = {
   de: { title: "Monatsabo", details: "1 Massage pro Monat · 60 Min. im Studio", price: "62,10 €", regular: "69 €", saving: "6,90 €", action: "Abo anfragen" },
@@ -138,6 +139,8 @@ const clipBoxes = (page: Page) =>
       first: rect('li[data-block="treatment-classic"]'),
       second: rect('li[data-block="treatment-back"]'),
       last: rect('li[data-block="treatment-lymph"]'),
+      plan: rect("#studio-abo"),
+      foot: rect('[data-section-action="foot"][data-block="treatments"]'),
       about: rect("#studio-about"),
       action: rect('[data-section-action="head"][data-block="treatments"]'),
     };
@@ -263,18 +266,19 @@ test.describe("Chili Massage's prepared page", () => {
       expect(hero.src).toMatch(/chili-portrait/u);
       expect(hero.photo && hero.name && hero.photo.top < hero.name.top).toBe(true);
 
-      // The booking is the page's first action under his words, filled, then calling him and the way there.
+      // The booking stays first. The phone's price shortcut precedes calling him and the way there.
       const actions = page.locator("[data-hero-links] a");
       await expect(actions.first()).toHaveAttribute("href", BOOKING);
-      await expect(actions.nth(1)).toHaveAttribute("href", /^tel:\+49/u);
-      await expect(actions.nth(2)).toHaveAttribute("href", /google\.com\/maps\/dir/u);
+      await expect(actions.nth(1)).toHaveAttribute("href", "#studio-treatments");
+      await expect(actions.nth(2)).toHaveAttribute("href", /^tel:\+49/u);
+      await expect(actions.nth(3)).toHaveAttribute("href", /google\.com\/maps\/dir/u);
       const booking = await actions.first().boundingBox();
       expect(booking && booking.y + booking.height).toBeLessThanOrEqual(844);
       // The closing band's action is the same booking, so the hero does not repeat it under the links.
       await expect(page.locator("[data-hero-actions]")).toHaveCount(0);
       await expect(page.locator('[data-block="contact"] a').first()).toHaveAttribute("href", BOOKING);
 
-      // Massagen & Preise opens with a row of three own clips, a scrollable row named in the page's language: each
+      // Massagen & Preise closes with a row of three own clips, a scrollable row named in the page's language: each
       // one's still described, its clip from our own server and never fetched before it plays, its button a control of
       // its own. Only playback controls belong in this row.
       const row = page.getByRole("region", { name: WORDS[locale].row, exact: true });
@@ -297,14 +301,18 @@ test.describe("Chili Massage's prepared page", () => {
       // The film and the drawn card are gone.
       await expect(page.locator('[data-block="film"], [data-block="hot-stone-feature"], [data-picture-clip]')).toHaveCount(0);
 
-      // Their line right under the row, labelled as stock footage, before the first price row.
+      // A single stock-footage line follows the clips, below the monthly plan and the booking action.
       const caption = page.locator('[data-block="clips-caption"] p');
       await expect(caption).toHaveText(WORDS[locale].caption);
       const boxes = await clipBoxes(page);
       const bottom = Math.max(...boxes.clips.map((clip) => clip.bottom));
       expect(boxes.caption && boxes.caption.top - bottom).toBeGreaterThanOrEqual(0);
       expect(boxes.caption && boxes.caption.top - bottom).toBeLessThanOrEqual(24);
-      expect(boxes.caption && boxes.first && boxes.first.top > boxes.caption.bottom).toBe(true);
+      if (!boxes.last || !boxes.plan || !boxes.foot || !boxes.caption || !boxes.about) throw new Error(locale);
+      expect(boxes.plan.top).toBeGreaterThan(boxes.last.bottom);
+      expect(boxes.foot.top).toBeGreaterThan(boxes.plan.bottom);
+      expect(Math.min(...boxes.clips.map((clip) => clip.top))).toBeGreaterThan(boxes.foot.bottom);
+      expect(boxes.about.top).toBeGreaterThan(boxes.caption.bottom);
       // 9:16, two fifths of the column each, so the third shows in part and says the row goes on; from the reading
       // start (the right in Arabic).
       for (const clip of boxes.clips) expect(Math.round((clip.height / clip.width) * 100)).toBe(178);
@@ -390,7 +398,7 @@ test.describe("Chili Massage's prepared page", () => {
     });
   }
 
-  test("the canvas on a computer (de and ar): his photo beside the words, the booking among them, the three clips in thirds of the canvas, their line under them, the prices in two columns under that, axe finds nothing", async ({ browser }) => {
+  test("the canvas on a computer (de and ar): his photo beside the words, the booking among them, two columns of prices followed by three clips in thirds of the canvas and their shared caption, axe finds nothing", async ({ browser }) => {
     for (const locale of ["de", "ar"] as const) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
       await context.addInitScript(() => window.localStorage.setItem("linkyo.privacy.v1", "essential"));
@@ -408,20 +416,20 @@ test.describe("Chili Massage's prepared page", () => {
       expect(booking && booking.y + booking.height).toBeLessThanOrEqual(900);
 
       // Massagen & Preise runs across the canvas under its title (1120 px, x 160-1280), its booking at the end of the
-      // title's row; under them the three clips in thirds of the canvas, edge to edge with no column left empty (from
-      // the reading start, mirrored in Arabic), their shared caption in the reading column,
-      // then the six prices in two columns across the canvas.
+      // title's row. The three clips fill the canvas after the six treatments and the monthly plan.
       const title = await page.getByRole("heading", { level: 2, name: WORDS[locale].section }).boundingBox();
       const boxes = await clipBoxes(page);
       const [one, two, three] = boxes.clips;
-      if (!title || !one || !two || !three || !boxes.caption || !boxes.first || !boxes.second || !boxes.last || !boxes.about || !boxes.action) throw new Error(locale);
+      if (!title || !one || !two || !three || !boxes.caption || !boxes.first || !boxes.second || !boxes.last || !boxes.plan || !boxes.about || !boxes.action) throw new Error(locale);
       const [start, end] = locale === "ar" ? [1280, 160] : [160, 1280];
       const near = (value: number, target: number) => Math.abs(value - target) <= 1;
       expect(Math.abs(boxes.action.top + boxes.action.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(8);
       expect(near(locale === "ar" ? boxes.action.left : boxes.action.right, end)).toBe(true);
       await expect(page.locator('[data-section-action="foot"][data-block="treatments"]')).toBeHidden();
+      expect(boxes.first.top).toBeGreaterThan(title.y + title.height);
+      expect(boxes.plan.top).toBeGreaterThan(boxes.last.bottom);
       for (const clip of boxes.clips) {
-        expect(clip.top, locale).toBeGreaterThan(title.y + title.height);
+        expect(clip.top, locale).toBeGreaterThan(boxes.plan.bottom);
         expect(near(clip.top, one.top), locale).toBe(true);
         expect(Math.round(clip.width), locale).toBe(357);
         expect(Math.round((clip.height / clip.width) * 100), locale).toBe(178);
@@ -433,19 +441,18 @@ test.describe("Chili Massage's prepared page", () => {
         expect(near(one.left, start) && near(three.right, end)).toBe(true);
         expect(near(two.left - one.right, 24) && near(three.left - two.right, 24)).toBe(true);
       }
-      // One shared line immediately below the clips, then the prices.
+      // One shared line immediately below the clips, before About.
       await expect(page.locator('[data-block="clips"] a')).toHaveCount(0);
       await expect(page.locator('[data-block="clips"] [data-own-clip] button')).toHaveCount(3);
       const bottom = Math.max(...boxes.clips.map((clip) => clip.bottom));
       expect(boxes.caption.top).toBeGreaterThan(bottom);
       expect(boxes.caption.top - bottom).toBeLessThanOrEqual(40);
       expect(near(locale === "ar" ? boxes.caption.right : boxes.caption.left, start)).toBe(true);
-      expect(boxes.first.top).toBeGreaterThan(boxes.caption.bottom);
+      expect(boxes.about.top).toBeGreaterThan(boxes.caption.bottom);
       // Two columns across the canvas, level with each other, from the reading start to the end.
       expect(near(boxes.first.top, boxes.second.top)).toBe(true);
       expect(near(locale === "ar" ? boxes.first.right : boxes.first.left, start)).toBe(true);
       expect(near(locale === "ar" ? boxes.second.left : boxes.second.right, end)).toBe(true);
-      expect(boxes.about.top).toBeGreaterThan(boxes.last.bottom);
       await expect(page.locator('[data-block="clips-caption"] p')).toHaveText(WORDS[locale].caption);
       // Three clips stand whole across the canvas: the row is no scroll region once the page has measured it.
       await page.waitForFunction(() => {
@@ -461,7 +468,7 @@ test.describe("Chili Massage's prepared page", () => {
     }
   });
 
-  test("the canvas's first widths (1120 and 1024 px, de and ar): the clips fill their row whole or show they go on, and the prices follow with no hole", async ({ browser }) => {
+  test("the canvas's first widths (1120 and 1024 px, de and ar): after the prices the clips fill their row whole or show they go on", async ({ browser }) => {
     for (const locale of ["de", "ar"] as const) {
       for (const size of [
         { width: 1120, height: 800 },
@@ -473,7 +480,7 @@ test.describe("Chili Massage's prepared page", () => {
         await page.evaluate(() => document.fonts.ready);
         const boxes = await clipBoxes(page);
         const [one, two, three] = boxes.clips;
-        if (!one || !two || !three || !boxes.caption || !boxes.first || !boxes.second) throw new Error(at);
+        if (!one || !two || !three || !boxes.caption || !boxes.first || !boxes.second || !boxes.plan) throw new Error(at);
         const column = await page.locator('[data-block="clips-caption"] p').evaluate((element) => element.closest("section")?.getBoundingClientRect().toJSON() as DOMRect);
         if (size.width >= 1120) {
           // The canvas from its first width: thirds, edge to edge, the prices in two columns.
@@ -491,7 +498,7 @@ test.describe("Chili Massage's prepared page", () => {
           expect(boxes.second.top, at).toBeGreaterThan(boxes.first.bottom - 1);
         }
         expect(boxes.caption.top, at).toBeGreaterThan(Math.max(...boxes.clips.map((clip) => clip.bottom)));
-        expect(boxes.first.top, at).toBeGreaterThan(boxes.caption.bottom);
+        expect(one.top, at).toBeGreaterThan(boxes.plan.bottom);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), at).toBe(0);
         await page.context().close();
       }
@@ -524,11 +531,24 @@ test.describe("Chili Massage's prepared page", () => {
         const inset = await image.evaluate((img) => Number.parseFloat(getComputedStyle(img.parentElement ?? img, "::after").bottom));
         expect(inset, at).toBeGreaterThan(photo.height * 0.33);
         const booking = await page.locator("[data-hero-links] a").first().boundingBox();
-        expect(booking && booking.y + booking.height, at).toBeLessThanOrEqual(viewport.height);
+        const rating = await page.locator("[data-chili-rating]").boundingBox();
+        if (!booking || !rating) throw new Error(at);
+        expect(rating.y, at).toBeGreaterThanOrEqual(name.bottom);
+        expect(rating.y + rating.height, at).toBeLessThanOrEqual(booking.y);
+        expect(booking.y + booking.height, at).toBeLessThanOrEqual(viewport.height);
       }
       await page.evaluate(() => window.scrollTo(0, 75));
       await expect(page.locator("[data-desk-hero] header > div").first()).toHaveCSS("animation-name", "none");
       await expect(page.locator("[data-desk-hero] header > div").first()).toHaveCSS("opacity", "1");
+      // While scrolling, the bar covers the page immediately. Only its contents transition.
+      const bar = page.locator("[data-poster-bar]");
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+      await expect(bar).toHaveAttribute("data-bar-shown", "");
+      await expect(bar).toHaveCSS("transition-duration", "0s");
+      await expect(bar).toHaveCSS("opacity", "1");
+      await expect(bar.locator(":scope > div")).toHaveCSS("transition-property", "opacity");
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(bar).toBeHidden();
       await page.context().close();
     }
     // On a computer the photo stands beside the words and does not fade as the page scrolls.
@@ -539,6 +559,21 @@ test.describe("Chili Massage's prepared page", () => {
     await page.waitForTimeout(600);
     expect(await page.locator("[data-desk-hero] header > div").first().evaluate((element) => getComputedStyle(element).opacity)).toBe("1");
     await context.close();
+  });
+
+  test("the first studio price and the full list fit the reading distances on a 402 × 658 phone", async ({ browser }) => {
+    const page = await sized(browser, { width: 402, height: 658 });
+    await page.goto("/de/p/chilimassage");
+    await page.evaluate(() => document.fonts.ready);
+    const menu = page.locator("#studio-prices");
+    const selector = await menu.locator("fieldset").boundingBox();
+    const first = await menu.locator('li a[data-place="studio"]').first().boundingBox();
+    const last = await menu.locator("li").last().boundingBox();
+    if (!selector || !first || !last) throw new Error("Missing studio prices");
+    expect(first.y).toBeGreaterThan(selector.y);
+    expect(first.y).toBeLessThanOrEqual(1120);
+    expect(last.y + last.height - selector.y).toBeLessThanOrEqual(1100);
+    await page.context().close();
   });
 
   test("the price list at 320, 360, 375, 390 and 1440 px (de, en, ar): six cards, every line whole, the wellness words visible, 15 direct booking links and one monthly plan enquiry", async ({ browser }) => {
@@ -589,23 +624,13 @@ test.describe("Chili Massage's prepared page", () => {
             expect(gap, at).toBeLessThanOrEqual(32);
           }
         }
-        const links = rows.locator("td a");
-        await expect(links, at).toHaveCount(15);
-        const targets = await links.evaluateAll((anchors) =>
-          anchors.map((link) => ({
-            block: link.closest("li")?.getAttribute("data-block") ?? "",
-            href: link.getAttribute("href"),
-            height: link.getBoundingClientRect().height,
-            width: link.getBoundingClientRect().width,
-          })),
-        );
-        expect(targets.map(({ block, href }) => ({ block, href })), at).toEqual(RATES.map(({ block, href }) => ({ block, href })));
-        for (const target of targets) expect(Math.min(target.width, target.height), `${at} ${target.block}`).toBeGreaterThanOrEqual(44);
+        await expect(rows.locator("table, a svg"), at).toHaveCount(0);
+        await expect(rows.locator("a[data-place]"), at).toHaveCount(15);
         const read = await page.evaluate((wellness) => {
           const inside = (inner: DOMRect, outer: DOMRect) =>
             inner.width > 0 && inner.left >= outer.left - 1 && inner.right <= outer.right + 1 && inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1;
           return [...document.querySelectorAll<HTMLLIElement>('li[data-block^="treatment-"]')].map((row) => {
-            const spans = [...row.querySelectorAll("h3, span, td a")];
+            const spans = [...row.querySelectorAll("h3, span, a, strong, [data-link-lead]")];
             // The wellness words: drawn whole, inside the row, the screen and every box on the way that clips.
             let qualifier: boolean | null = null;
             const walker = document.createTreeWalker(row.querySelector("h3") ?? row, NodeFilter.SHOW_TEXT);
@@ -635,117 +660,140 @@ test.describe("Chili Massage's prepared page", () => {
           expect(row.cut, `${at} ${row.id}`).toEqual([]);
           if (row.id.includes("lymph")) expect(row.qualifier, `${at} ${row.id}`).toBe(true);
         }
-        // Nothing runs sideways out of the page.
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), at).toBe(true);
-        if (size.width === 390) {
-          // A screen reader can tell the treatment, place, duration (when stated) and price from the link alone.
-          for (const [index, rate] of RATES.entries()) {
-            const link = links.nth(index);
-            const title = await page.locator(`li[data-block="${rate.block}"] h3`).textContent();
-            const place = await page.locator(`[data-treatment-menu] label:has(input[value="${rate.place}"])`).textContent();
-            if (!title || !place) throw new Error(at);
-            const book = { de: "Buchen", en: "Book", ar: "احجز" }[locale];
+        // A price opens its own service. Every offered duration stays visible, with two options side by side.
+        for (const venue of ["studio", "visit"] as const) {
+          const menu = page.locator("[data-treatment-menu]");
+          const filter = menu.locator(`input[value="${venue}"]`);
+          if (venue === "visit") await filter.check();
+          await expect(filter, at).toBeChecked();
+          const expected = RATES.filter((rate) => rate.place === venue);
+          const links = rows.getByRole("link");
+          const targets = await links.evaluateAll((anchors) =>
+            anchors.map((link) => {
+              if (!(link instanceof HTMLAnchorElement)) throw new Error("Missing price link");
+              const { height, width, top, left, right } = link.getBoundingClientRect();
+              return {
+                block: link.closest("li")?.getAttribute("data-block"),
+                place: link.getAttribute("data-place"),
+                href: link.getAttribute("href"),
+                text: link.innerText,
+                height,
+                width,
+                top,
+                left,
+                right,
+                clipped: link.scrollHeight > link.clientHeight + 1 || link.scrollWidth > link.clientWidth + 1,
+              };
+            }),
+          );
+          expect(targets.map(({ block, place, href }) => ({ block, place, href })), at).toEqual(expected.map(({ block, place, href }) => ({ block, place, href })));
+          const place = await menu.locator(`label:has(input[value="${venue}"])`).textContent();
+          if (!place) throw new Error(at);
+          for (const [index, rate] of expected.entries()) {
+            const target = targets[index];
+            if (!target) throw new Error(at);
+            const context = `${at} ${rate.block} ${venue}`;
+            expect(Math.min(target.width, target.height), context).toBeGreaterThanOrEqual(48);
+            expect(target.clipped, context).toBe(false);
+            const previous = targets[index - 1];
+            if (previous?.block === rate.block) {
+              expect(Math.abs(target.top - previous.top), context).toBeLessThanOrEqual(1);
+              expect(locale === "ar" ? previous.left - target.right : target.left - previous.right, context).toBeGreaterThan(0);
+            }
             const unit = { de: "Min.", en: "min", ar: "دقيقة" }[locale];
             const duration = rate.minutes === null ? undefined : `${String(rate.minutes)}\u00A0${unit}`;
-            const price = await link.textContent();
-            if (!price) throw new Error(at);
-            expect(Number(price.replace(/\D/gu, "")), at).toBe(rate.euros);
-            expect(price, at).toContain("€");
-            const label = [book, title, duration, place, price].filter(Boolean).join(" · ");
-            await expect(link, `${at} ${rate.block} ${rate.place}`).toHaveAccessibleName(label);
+            const amount = locale === "en" ? `€${String(rate.euros)}` : `${String(rate.euros)}\u00A0€`;
+            const price = locale === "ar" ? `\u2066${amount}\u2069` : amount;
+            expect(plain(target.text).replaceAll(" ", ""), context).toBe(plain((duration ?? "") + price).replaceAll(" ", ""));
+            if (size.width === 390) {
+              // A screen reader can tell the treatment, place, duration (when stated) and price from the link alone.
+              const title = await page.locator(`li[data-block="${rate.block}"] h3`).textContent();
+              if (!title) throw new Error(at);
+              const verb = { de: "Buchen", en: "Book", ar: "احجز" }[locale];
+              const label = [duration ? `${duration} ${price}` : price, title, place, verb].join(" · ");
+              await expect(links.nth(index), context).toHaveAccessibleName(label);
+            }
           }
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), at).toBe(true);
         }
         await page.context().close();
       }
     }
   });
 
-  test("the venue selector keeps each price with its treatment and offers only available home visits", async ({
-    browser,
-  }) => {
+  test("the venue selector defaults to the studio and explains which treatments are available on a home visit", async ({ browser }) => {
     for (const locale of LOCALES) {
       const page = await phone(browser);
       await page.goto(`/${locale}/p/chilimassage#studio-prices`);
       const menu = page.locator("[data-treatment-menu]");
       const cards = menu.getByRole("listitem");
-      const links = cards.getByRole("link");
       const offer = menu.locator("#studio-abo");
-      const prices = () =>
-        cards.evaluateAll((items) =>
-          items.map((card) => [
-            card.getAttribute("data-block"),
-            ...[...card.querySelectorAll("td a")]
-              .filter((cell) => cell.getClientRects().length > 0)
-              .map((cell) => Number(cell.textContent.replace(/\D/gu, ""))),
-          ]),
-        );
-      await expect(menu.getByRole("radio")).toHaveCount(3);
-      await expect(menu.locator('[value="all"]')).toBeChecked();
+      const note = menu.locator("[data-price-note]");
+      const amounts = async () => (await cards.locator("a:visible strong").allInnerTexts()).map((label) => Number(label.replace(/\D/gu, "")));
+      await expect(menu.getByRole("radio")).toHaveCount(2);
+      await expect(menu.locator('[value="studio"]')).toBeChecked();
       await expect(offer).toBeVisible();
-      const all = await prices();
-      expect(all).toEqual([
-        ["treatment-classic", 69, 99, 89, 119],
-        ["treatment-back", 39, 99, 69, 99],
-        ["treatment-hot-stone", 99],
-        ["treatment-lomi-lomi", 79, 109],
-        ["treatment-brazilian-lymph", 99, 120],
-        ["treatment-lymph", 99, 109],
-      ]);
+      await expect(menu.getByRole("link")).toHaveCount(11);
+      await expect(note).toBeVisible();
+      const studioNote = plain(await note.innerText());
+      expect(studioNote).toContain("yipi");
+      expect(await amounts()).toEqual([69, 89, 39, 69, 99, 79, 109, 99, 99, 109]);
+      const studio = await cards.evaluateAll((items) => items.map((card) => card.getAttribute("data-block")));
+      expect(studio).toEqual(["treatment-classic", "treatment-back", "treatment-hot-stone", "treatment-lomi-lomi", "treatment-brazilian-lymph", "treatment-lymph"]);
       await menu.locator('[value="visit"]').check();
       await expect(offer).toBeHidden();
       await expect(menu.getByRole("link")).toHaveCount(5);
-      expect(await prices()).toEqual([
-        ["treatment-classic", 99, 119],
-        ["treatment-back", 99, 99],
-        ["treatment-brazilian-lymph", 120],
-      ]);
-      await expect(links).toHaveCount(5);
-      expect(await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")))).toEqual(RATES.filter((rate) => rate.place === "visit").map((rate) => rate.href));
-      await expect(links.first()).not.toHaveAccessibleName(/69|89/u);
+      const visits = await cards.evaluateAll((items) => items.map((card) => card.getAttribute("data-block")));
+      expect(visits).toEqual(["treatment-classic", "treatment-back", "treatment-brazilian-lymph"]);
+      await expect(note).toBeVisible();
+      const visitNote = plain(await note.innerText());
+      expect(visitNote).toContain("20");
+      expect(await amounts()).toEqual([99, 119, 99, 99, 120]);
+      expect(visitNote).not.toContain("yipi");
+      if (locale === "de") {
+        expect(studioNote).toBe("Preis antippen, Termin auf yipi wählen.");
+        expect(visitNote).toBe("Bis 20 km. Drei weitere Massagen gibt es nur im Studio.");
+      }
       await menu.locator('[value="studio"]').check();
       await expect(offer).toBeVisible();
+      expect(plain(await note.innerText())).toBe(studioNote);
       await expect(menu.getByRole("link")).toHaveCount(11);
-      await expect(links).toHaveCount(10);
-      expect(await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")))).toEqual(RATES.filter((rate) => rate.place === "studio").map((rate) => rate.href));
-      expect(await prices()).toEqual([
-        ["treatment-classic", 69, 89],
-        ["treatment-back", 39, 69],
-        ["treatment-hot-stone", 99],
-        ["treatment-lomi-lomi", 79, 109],
-        ["treatment-brazilian-lymph", 99],
-        ["treatment-lymph", 99, 109],
-      ]);
-      await menu.locator('[value="all"]').check();
-      await expect(offer).toBeVisible();
-      await expect(menu.getByRole("link")).toHaveCount(16);
-      await expect(links).toHaveCount(15);
-      expect(await prices()).toEqual(all);
+      expect(await cards.evaluateAll((items) => items.map((card) => card.getAttribute("data-block")))).toEqual(studio);
       await page.context().close();
     }
   });
 
-  test("Google Maps supplies the guest rating and reviews link, booking stays on yipi", async ({ browser }) => {
+  test("Google Maps supplies one hero rating and a reviews link in its source note, booking stays on yipi", async ({ browser }) => {
     for (const locale of LOCALES) {
       const page = await phone(browser, "reduce");
-      await page.goto(`/${locale}/p/chilimassage#studio-reviews`);
+      await page.goto(`/${locale}/p/chilimassage`);
       await page.evaluate(() => document.fonts.ready);
-      const panel = page.locator("#studio-reviews");
-      await expect(panel).toBeInViewport();
-      const reviews = panel.getByRole("link", { name: REVIEWS[locale], exact: true });
-      await expect(reviews).toHaveAttribute("id", "studio-google-reviews");
-      await expect(reviews).toHaveAccessibleDescription(/Google.*4[.,]9.*5/u);
-      await expect(reviews).toHaveAttribute("href", "https://www.google.com/maps/place//data=!4m4!3m3!1s0x47b18f4a4080cc39:0x57962bcd2d9e1bb8!9m1!1b1");
-      await expect(reviews.locator("bdi")).toHaveText(locale === "de" ? "4,9" : "4.9");
-      await expect(reviews.locator("#chili-count")).toContainText("58");
-      await expect(reviews).toContainText("Google Maps");
-      await expect(panel).not.toContainText(/yipi|4[.,]8/iu);
-      await expect(panel.locator("[data-review], [data-reviews-track], [data-rail-buttons], a[href*='yipi.life']")).toHaveCount(0);
+      // The supplied snapshot has no individual reviews. It must not produce a second rating or an empty rail.
+      await expect(page.locator("#studio-reviews, #guest-reviews-title, [data-review], [data-reviews-track]")).toHaveCount(0);
+      await expect(page.locator('[data-block="about"] [data-rail-buttons]')).toHaveCount(0);
+      await expect(page.locator(`a[href="${REVIEWS_URL}"]`)).toHaveCount(1);
       await expect(page.locator('[data-block="booking"] a').first()).toHaveAttribute("href", BOOKING);
-      await panel.locator('button[popovertarget="chili-review-source"]').first().click();
-      const note = panel.locator("[popover]");
+      const rating = page.locator("header button[data-chili-rating]");
+      await expect(rating).toBeInViewport({ ratio: 1 });
+      await expect(rating).toHaveAttribute("popovertarget", "chili-review-source");
+      await expect(rating.locator("bdi")).toHaveText(locale === "de" ? "4,9" : "4.9");
+      await expect(rating).toContainText(RATING_COUNT[locale]);
+      await expect(rating).toHaveAccessibleName(/4[.,]9.*5.*58.*Google/u);
+      const note = page.locator("#chili-review-source[popover]");
+      await expect(note).toBeHidden();
+      await rating.tap();
       await expect(note).toBeVisible();
-      await expect(note).toContainText(/Momentaufnahme|snapshot|لا يتحدّث تلقائيًا/u);
+      await expect(note).toContainText(/Momentaufnahme|snapshot|محفوظ من لقطة شاشة/u);
+      await expect(note).not.toContainText(/yipi|4[.,]8/iu);
+      const reviews = note.getByRole("link", { name: chiliAbout(locale).reviews, exact: true });
+      await expect(reviews).toHaveAttribute("id", "studio-google-reviews");
+      await expect(reviews).toHaveAttribute("href", REVIEWS_URL);
+      await expect(reviews).toBeInViewport({ ratio: 1 });
       await page.keyboard.press("Escape");
+      await expect(note).toBeHidden();
+      await rating.press("Enter");
+      await expect(note).toBeVisible();
+      await note.getByRole("button").tap();
       await expect(note).toBeHidden();
       await page.context().close();
     }
@@ -845,43 +893,23 @@ test.describe("Chili Massage's prepared page", () => {
     }
   });
 
-  test("the price column on the canvas (1440): the prices end at the row's end, its right edge in German and its left in Arabic; what a row says without a figure stands under its name", async ({ browser }) => {
+  test("the price cards keep the studio descriptions under their names and beside the drawing in both reading directions", async ({ browser }) => {
     for (const locale of ["de", "ar"] as const) {
       const page = await sized(browser, { width: 1440, height: 900 });
       await page.goto(`/${locale}/p/chilimassage`);
       await page.evaluate(() => document.fonts.ready);
-      const rows = await page.evaluate(() =>
-        [...document.querySelectorAll<HTMLLIElement>('li[data-block^="treatment-"]')].map((row) => {
-          // The title and price table share the full inner width of each card.
-          const words = row.querySelector(":scope > h3")?.getBoundingClientRect();
-          const box = (line: Element) => {
-            const range = document.createRange();
-            range.selectNodeContents(line);
-            const { left, right } = range.getBoundingClientRect();
-            return { left, right, text: line.textContent };
-          };
-          // Check the final amount of every rate and the introductory text below the title.
-          const lines = [...row.querySelectorAll(":scope > table > tbody > tr > td:last-child")].map(box);
-          const lead = [...row.querySelectorAll("[data-link-lead] > span")].map(box);
-          return { id: row.dataset.block ?? "", left: words?.left ?? Number.NaN, right: words?.right ?? Number.NaN, lines, lead };
-        }),
-      );
-      expect(rows, locale).toHaveLength(6);
-      for (const row of rows) {
-        expect(row.lines.length, `${locale} ${row.id}`).toBeGreaterThan(0);
-        for (const line of row.lines) {
-          expect(line.text, `${locale} ${row.id}: only lines with figures at the end`).toMatch(/\d/u);
-          const gap = locale === "ar" ? line.left - row.left : row.right - line.right;
-          expect(Math.abs(gap), `${locale} ${row.id}`).toBeLessThanOrEqual(2);
-        }
-        // "Mit warmen Basaltsteinen · nur im Studio", "Nur im Studio": at the reading start, under the name.
-        for (const line of row.lead) {
-          const gap = locale === "ar" ? row.right - line.right : line.left - row.left;
-          expect(Math.abs(gap), `${locale} ${row.id}: ${line.text}`).toBeLessThanOrEqual(2);
-        }
+      const rows = page.locator('li[data-block^="treatment-"]:has([data-link-lead])');
+      expect(await rows.evaluateAll((items) => items.map((row) => row.getAttribute("data-block"))), locale).toEqual(["treatment-hot-stone", "treatment-lomi-lomi", "treatment-lymph"]);
+      for (const row of await rows.all()) {
+        const title = await row.locator("h3").boundingBox();
+        const lead = await row.locator("[data-link-lead]").boundingBox();
+        const price = await row.getByRole("link").first().boundingBox();
+        if (!title || !lead || !price) throw new Error(locale);
+        expect(lead.y, locale).toBeGreaterThanOrEqual(title.y + title.height - 1);
+        expect(lead.y + lead.height, locale).toBeLessThanOrEqual(price.y);
+        const gap = locale === "ar" ? title.x + title.width - lead.x - lead.width : title.x - lead.x;
+        expect(Math.abs(gap), locale).toBeLessThanOrEqual(2);
       }
-      // Hot stone, Lomi Lomi and the lymphatic drainage say "nur im Studio" in the line that opens them, never among the prices.
-      expect(rows.filter((row) => row.lead.length > 0).map((row) => row.id).sort(), locale).toEqual(["treatment-hot-stone", "treatment-lomi-lomi", "treatment-lymph"]);
       await page.context().close();
     }
   });
@@ -1258,14 +1286,17 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
         expect(first.wide, `${at}: sideways at the top`).toBeLessThanOrEqual(0);
         expect(first.bottom, `${at}: the booking's end`).toBeLessThanOrEqual(size.height);
 
-        // His three figures (P8): their values on one line, each value on one line of its own.
-        const figures = await page.evaluate(() =>
-          [...document.querySelectorAll("header dl dd, [data-desk-hero] dl dd")].map((value) => {
+        // Phones show the starting price in the shortcut. Wider screens keep all three figures (P8).
+        const shortcut = page.locator("[data-price-shortcut]");
+        if (size.width < 640) await expect(shortcut, at).toBeInViewport({ ratio: 1 });
+        else await expect(shortcut, at).toBeHidden();
+        const figures = await page.locator("header dl dd:visible, [data-desk-hero] dl dd:visible").evaluateAll((values) =>
+          values.map((value) => {
             const box = value.getBoundingClientRect();
             return { top: box.top, height: box.height, size: parseFloat(getComputedStyle(value).fontSize), text: value.textContent };
           }),
         );
-        expect(figures, at).toHaveLength(3);
+        expect(figures, at).toHaveLength(size.width < 640 ? 0 : 3);
         for (const figure of figures) {
           expect(Math.abs(figure.top - (figures[0]?.top ?? Number.NaN)), `${at} ${figure.text}`).toBeLessThanOrEqual(1);
           expect(figure.height, `${at} ${figure.text} on one line`).toBeLessThan(figure.size * 1.5);
@@ -1288,10 +1319,16 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
         await expect(about.locator("blockquote svg")).toHaveAttribute("aria-hidden", "true");
         await expect(about.locator("dl dt")).toHaveText([...bio.facts.map(([label]) => label), bio.languages.label]);
         await expect(about.locator("dl dd")).toHaveText([...bio.facts.map(([, value]) => value), bio.languages.value]);
-        const reviews = about.getByRole("link", { name: REVIEWS[locale], exact: true });
-        await expect(reviews).toBeVisible();
-        await expect(reviews).toHaveAttribute("href", "https://www.google.com/maps/place//data=!4m4!3m3!1s0x47b18f4a4080cc39:0x57962bcd2d9e1bb8!9m1!1b1");
+        await expect(about.locator("#studio-reviews, [data-reviews-track]"), at).toHaveCount(0);
+        await expect(about.getByRole("link", { name: bio.reviews, exact: true }), at).toHaveCount(0);
+        const rating = page.locator("[data-chili-rating]");
+        await rating.click();
+        const reviews = page.locator("#chili-review-source").getByRole("link", { name: bio.reviews, exact: true });
+        await expect(reviews, at).toBeInViewport({ ratio: 1 });
+        await expect(reviews, at).toHaveAttribute("href", REVIEWS_URL);
         expect(await reviews.evaluate((link) => link.getBoundingClientRect().height), at).toBeGreaterThanOrEqual(44);
+        await page.keyboard.press("Escape");
+        await expect(reviews, at).toBeHidden();
         const quotation = await about.locator("blockquote").boundingBox();
         const facts = await about.locator("dl").boundingBox();
         if (!quotation || !facts) throw new Error(at);
@@ -1392,6 +1429,7 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
         });
         expect(first.wide, `${at}: sideways at the top`).toBeLessThanOrEqual(0);
         expect(first.bottom, `${at}: the booking's end`).toBeLessThanOrEqual(size.height);
+        await expect(page.locator("[data-chili-rating]"), at).toBeInViewport({ ratio: 1 });
         await page.context().close();
       }
     });
@@ -1401,6 +1439,42 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
 const STUDIO_LINKS = ["#studio-treatments", "#studio-about", "#studio-directions"] as const;
 
 test.describe("Chili Massage's section navigation", () => {
+  for (const locale of LOCALES) {
+    test(`${locale}: one tap on the first-screen price shortcut reveals the menu and first price below the bar`, async ({ browser }) => {
+      const startingPrice = { de: chiliDe, en: chiliEn, ar: chiliAr }[locale].profile.stats?.[0]?.value;
+      if (!startingPrice) throw new Error(`Missing starting price for ${locale}`);
+      const label = { de: "Preise", en: "Prices", ar: "الأسعار" }[locale];
+      for (const size of [{ width: 402, height: 658 }, { width: 320, height: 568 }]) {
+        const at = `${locale} ${String(size.width)} × ${String(size.height)}`;
+        const page = await bare(browser, size);
+        await page.goto(`/${locale}/p/chilimassage`);
+        await page.evaluate(() => document.fonts.ready);
+        const url = page.url();
+        const shortcut = page.locator("a[data-price-shortcut]");
+        await expect(shortcut, at).toHaveAttribute("href", "#studio-treatments");
+        await expect(shortcut, at).toContainText(label, { useInnerText: true });
+        await expect(shortcut, at).toContainText(startingPrice, { useInnerText: true });
+        await expect(shortcut, at).toBeInViewport({ ratio: 1 });
+        const box = await shortcut.boundingBox();
+        if (!box) throw new Error(at);
+        expect(Math.min(box.width, box.height), at).toBeGreaterThanOrEqual(44);
+
+        await shortcut.tap();
+        await expect(page, at).toHaveURL(url + "#studio-treatments");
+        const bar = page.locator("[data-poster-bar]");
+        await expect(bar, at).toHaveAttribute("data-bar-shown", "");
+        const bottom = await bar.evaluate((element) => element.getBoundingClientRect().bottom);
+        const heading = page.locator("#studio-treatments").getByRole("heading", { level: 2 });
+        await expect(heading, at).toHaveAccessibleName(WORDS[locale].section);
+        await expect(heading, at).toBeInViewport({ ratio: 1 });
+        expect(await heading.evaluate((element) => element.getBoundingClientRect().top), at).toBeGreaterThanOrEqual(bottom);
+        await expect(page.locator("#studio-prices fieldset"), at).toBeInViewport({ ratio: 1 });
+        await expect(page.locator('#studio-prices li a[data-place="studio"]').first(), at).toBeInViewport({ ratio: 1 });
+        await page.context().close();
+      }
+    });
+  }
+
   for (const locale of ["de", "ar"] as const) {
     test(`${locale}: desktop links land on their own headings clear of the bar and stay hidden below the canvas`, async ({ browser }) => {
       const page = await bare(browser, SIZES[4]);
@@ -1431,6 +1505,13 @@ test.describe("Chili Massage's section navigation", () => {
       await expect(nav).toBeVisible();
       await page.setViewportSize({ width: 1119, height: 900 });
       await expect(nav).toBeHidden();
+      const shortcut = page.locator("[data-price-shortcut]");
+      await page.setViewportSize({ width: 640, height: 900 });
+      await expect(shortcut).toBeHidden();
+      await expect(page.locator("header dl dd:visible")).toHaveCount(3);
+      await page.setViewportSize({ width: 639, height: 900 });
+      await expect(shortcut).toBeVisible();
+      await expect(page.locator("header dl dd:visible")).toHaveCount(0);
       await page.setViewportSize(PHONE.viewport);
       await expect(nav).toBeHidden();
       await page.context().close();
@@ -1440,18 +1521,18 @@ test.describe("Chili Massage's section navigation", () => {
 
 /**
  * On the canvas Tab starts at the three section links. Both layouts then reach the preview's badge (language, about the preview), the
- * booking, calling him, directions and the three playback buttons (with a scroll region on a phone), the location
- * selector, all 15 rate links, the monthly plan enquiry, the section's action, the Google rating source note and reviews link, the map, zoom,
- * map credit, copy button, the two map apps, the band's
- * four links, then the credit, privacy and report links. On the canvas the treatment action comes before the clips.
+ * Google score, booking, the price shortcut on phones, calling him, directions, the venue selector and the ten visible studio rates. The three
+ * playback buttons follow the monthly enquiry, with a scroll region on a phone. The section action sits beside
+ * the heading on a computer or just before the clips on a phone. Without review text, focus goes straight
+ * from the clips to the map. The link to all reviews is inside the closed rating popover.
  * No stop is covered by the compact bar.
  */
-const START = ["badge", "badge", "booking", "call", "route"];
+const START = ["badge", "badge", "rating", "booking"];
 const CLIP_STOPS = ["clips", "clips", "clips"];
-const PRICES = RATES.map((rate) => rate.block);
-const END = ["about", "about", "map", "map", "map-credit", "map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "credit", "footer", "footer"];
-const KEYBOARD_PHONE = [...START, "clips", ...CLIP_STOPS, "input", ...PRICES, "monthly-offer", "treatments", ...END];
-const KEYBOARD_CANVAS = [...STUDIO_LINKS, ...START, "treatments", ...CLIP_STOPS, "input", ...PRICES, "monthly-offer", ...END];
+const PRICES = RATES.filter((rate) => rate.place === "studio").map((rate) => rate.block);
+const END = ["map", "map", "map-credit", "map", "google-maps", "apple-maps", "contact", "contact", "contact", "contact", "credit", "footer", "footer"];
+const KEYBOARD_PHONE = [...START, "#studio-treatments", "call", "route", "input", ...PRICES, "monthly-offer", "treatments", "clips", ...CLIP_STOPS, ...END];
+const KEYBOARD_CANVAS = [...STUDIO_LINKS, ...START, "call", "route", "treatments", "input", ...PRICES, "monthly-offer", ...CLIP_STOPS, ...END];
 
 test.describe("Chili Massage's prepared page by keyboard", () => {
   for (const locale of LOCALES) {
@@ -1482,13 +1563,15 @@ test.describe("Chili Massage's prepared page by keyboard", () => {
           const stop = await page.evaluate(() => {
             const element = document.activeElement;
             if (!element || element === document.body) return null;
-            const where = element.closest("[data-preview-badge]")
-              ? "badge"
-              : element.closest("a[data-credit]")
-                ? "credit"
-                : element.closest("footer")
-                  ? "footer"
-                  : (element.closest("[data-block]")?.getAttribute("data-block") ?? element.tagName.toLowerCase());
+            const where = element.matches("[data-chili-rating]")
+              ? "rating"
+              : element.closest("[data-preview-badge]")
+                ? "badge"
+                : element.closest("a[data-credit]")
+                  ? "credit"
+                  : element.closest("footer")
+                    ? "footer"
+                    : (element.closest("[data-block]")?.getAttribute("data-block") ?? element.tagName.toLowerCase());
             // What is painted at the stop's middle and inside its four corners: the stop itself, or what covers it. A
             // rounded stop's corners are measured inside its curve (a clip's round button: its box's corners lie outside
             // the disc, over the clip it stands on).
@@ -1509,7 +1592,7 @@ test.describe("Chili Massage's prepared page by keyboard", () => {
               const by = hit.closest("[data-poster-bar]") ? "the bar" : `${hit.tagName.toLowerCase()}.${(hit.getAttribute("class") ?? "").split(" ").slice(0, 2).join(".")}`;
               return [`covered by ${by} at ${String(Math.round(x))},${String(Math.round(y))}`];
             });
-            const link = element.closest<HTMLAnchorElement>('nav a[href^="#studio-"]');
+            const link = element.closest<HTMLAnchorElement>('nav a[href^="#studio-"], a[data-price-shortcut]');
             return { where: link?.hash ?? where, name: (element.getAttribute("aria-label") ?? element.textContent).replace(/\s+/gu, " ").trim().slice(0, 40), covered };
           });
           expect(stop?.where, at).toBe(expected);

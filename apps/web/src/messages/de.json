@@ -1313,12 +1313,17 @@
       "label": "Wähl deine Seitenadresse",
       "placeholder": "deinname",
       "cta": "Kostenlos registrieren",
-      "hint": "Kleinbuchstaben, Zahlen und Bindestriche, 3–30 Zeichen.",
-      "invalid": "Nutze 3–30 Kleinbuchstaben, Zahlen oder Bindestriche – kein Bindestrich am Anfang oder Ende.",
+      "hint": "Kleinbuchstaben, Zahlen und Bindestriche, 3 bis 30 Zeichen.",
+      "invalid": "Mindestens 3 Zeichen: Buchstaben von a bis z, Zahlen oder Bindestriche.",
       "free": "Diese Adresse ist frei.",
       "taken": "Diese Adresse ist vergeben. Probier eine andere.",
       "reserved": "Diese Adresse ist reserviert. Probier eine andere.",
-      "going": "Weiter zur Registrierung …"
+      "going": "Weiter zur Registrierung …",
+      "made": {
+        "becomes": "Deine Adresse wird {name}.",
+        "free": "{name} ist frei.",
+        "taken": "{name} ist vergeben. Probier eine andere Adresse."
+      }
     },
     "templates": {
       "title": "Seiten mit Charakter",
@@ -1409,7 +1414,7 @@
           "free": "Alles aus Free",
           "domain": "Eigene Domain",
           "selling": "Produkte und Downloads verkaufen",
-          "list": "E-Mail-Liste"
+          "list": "E-⁠Mail-Liste"
         }
       },
       "leadPaid": "Free kostet nichts. Ohne Kreditkarte, ohne Kündigungsfrist.",
@@ -1433,7 +1438,7 @@
         "once": "einmalig",
         "lines": {
           "start": "Start, {start}: Unsere KI entwirft, ein Mensch aus unserem Team prüft und verfeinert. {startRounds, plural, one {# Änderungsrunde} other {# Änderungsrunden}}.",
-          "premium": "Premium, {premium}: Ein Mensch aus unserem Team gestaltet deine Seite, mit Marketing-Paket. {premiumRounds, plural, one {# Änderungsrunde} other {# Änderungsrunden}}."
+          "premium": "Premium, {premium}: Ein Mensch aus unserem Team gestaltet deine Seite, mit zwei Bio-Texten, drei Story-Bildern und einem Posting-Plan für vier Wochen. {premiumRounds, plural, one {# Änderungsrunde} other {# Änderungsrunden}}."
         },
         "cta": "Zum Seitenservice"
       },
@@ -1442,7 +1447,7 @@
         "items": {
           "card": {
             "q": "Brauche ich eine Kreditkarte?",
-            "a": "Nein. Zum Registrieren brauchst du nur deine E-Mail-Adresse, keine Zahlungsdaten."
+            "a": "Nein. Zum Registrieren brauchst du nur deine E-⁠Mail-Adresse, keine Zahlungsdaten."
           },
           "when": {
             "q": "Ab wann kann ich Pro buchen?",
@@ -1476,10 +1481,10 @@
       "items": {
         "free": {
           "q": "Ist Linkyo wirklich kostenlos?",
-          "a": "Ja. Alle Vorlagen, Links, Abschnitte und die Statistik kosten nichts. Zum Registrieren reicht deine E-Mail-Adresse, ohne Zahlungsdaten. Pro kommt später, mit KI-Entwürfen für {price} im Monat."
+          "a": "Ja. Alle Vorlagen, Links, Abschnitte und die Statistik kosten nichts. Zum Registrieren reicht deine E-⁠Mail-Adresse, ohne Zahlungsdaten. Pro kommt später, mit KI-Entwürfen für {price} im Monat."
         },
         "move": {
-          "q": "Ich habe schon eine Link-Seite. Fange ich von vorn an?",
+          "q": "Ich habe schon eine Link-⁠Seite. Fange ich von vorn an?",
           "a": "Nein. Füg beim Einrichten die Adresse deiner bisherigen Seite ein. Von Beacons, bio.link, lnk.bio und Carrd übernehmen wir deine Profile und Links, wenn die Seite das Auslesen erlaubt. Linktree erlaubt es nicht: Dort kopierst du deine Links und fügst sie auf einmal ein."
         },
         "own": {
@@ -1649,7 +1654,7 @@
         "field": "Dein Link",
         "placeholder": "Website oder Link-Seite …",
         "cta": "Mit KI bauen – kostenlos",
-        "hint": "Erster Entwurf kostenlos · nur deine E-Mail",
+        "hint": "Erster Entwurf kostenlos · nur deine E-⁠Mail",
         "empty": "Füge zuerst einen Link ein.",
         "slot": "Aufzeichnung · Schritt {current} von {total}: {name}",
         "all": "Alle Schritte"
@@ -1670,8 +1675,8 @@
     "real": {
       "metaDescription": "Die Creator-Seite, die in fünf Minuten nach Premium aussieht: Designs mit Charakter, Portfolios mit Projektseiten, Musik, Shows und Shop. Kostenlos starten, Daten in Frankfurt.",
       "analyticsBadge": "In Arbeit",
-      "faqFree": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Zum Registrieren reicht deine E-Mail-Adresse, ohne Zahlungsdaten. Eine Statistik ohne Cookies ist geplant.",
-      "faqFreePaid": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Pro enthält KI-Entwürfe; eigene Domain, Verkauf und E-Mail-Liste sind geplant.",
+      "faqFree": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Zum Registrieren reicht deine E-⁠Mail-Adresse, ohne Zahlungsdaten. Eine Statistik ohne Cookies ist geplant.",
+      "faqFreePaid": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Pro enthält KI-Entwürfe; eigene Domain, Verkauf und E-⁠Mail-Liste sind geplant.",
       "trustFree": "Vorlagen und Links kosten nichts. Es gibt keine Testphase, die abläuft."
     },
     "portfolio": {
@@ -1702,7 +1707,7 @@
     },
     "fields": {
       "username": "Deine Adresse",
-      "usernameHint": "Kleinbuchstaben, Zahlen und Bindestriche, 3–30 Zeichen.",
+      "usernameHint": "Kleinbuchstaben, Zahlen und Bindestriche, 3 bis 30 Zeichen.",
       "usernameOk": "linkyo.app/{name} ist frei",
       "email": "E-Mail",
       "password": "Passwort",
@@ -1714,7 +1719,7 @@
     "errors": {
       "required": "Bitte gib deine E-Mail ein.",
       "invalidEmail": "Diese E-Mail-Adresse sieht unvollständig aus, z. B. name@beispiel.de.",
-      "invalidUsername": "Nur Kleinbuchstaben, Zahlen und Bindestriche, 3–30 Zeichen.",
+      "invalidUsername": "Nur Kleinbuchstaben, Zahlen und Bindestriche, 3 bis 30 Zeichen.",
       "reservedUsername": "Diese Adresse ist für Linkyo reserviert. Probier eine andere.",
       "usernameTaken": "Diese Adresse ist schon vergeben. Probier eine Variante, z. B. mit Bindestrich.",
       "emailTaken": "Mit dieser E-Mail gibt es schon ein Konto.",
@@ -8046,12 +8051,12 @@
       },
       "eyebrow": "Kontakt",
       "title": "Schreib uns.",
-      "lead": "Eine Frage zu deinem Konto, ein Fehler oder eine Idee: Schreib uns eine E-Mail.",
+      "lead": "Eine Frage zu deinem Konto, ein Fehler oder eine Idee: Schreib uns eine E-⁠Mail.",
       "email": {
-        "title": "E-Mail",
+        "title": "E-⁠Mail",
         "lead": "Für alles rund um Linkyo.",
         "missing": "Die Kontaktadresse wird gerade eingerichtet.",
-        "titleBeside": "Lieber per E-Mail?"
+        "titleBeside": "Lieber per E-⁠Mail?"
       },
       "help": {
         "title": "Erst nachlesen?",
@@ -8067,7 +8072,7 @@
         "title": "Anbieter",
         "body": "Wer Linkyo betreibt, mit Name, Anschrift und allen Angaben zum Anbieter, steht im Impressum."
       },
-      "leadForm": "Eine Frage zu deinem Konto, ein Fehler oder eine Idee: Schreib uns hier oder per E-Mail.",
+      "leadForm": "Eine Frage zu deinem Konto, ein Fehler oder eine Idee: Schreib uns hier oder per E-⁠Mail.",
       "form": {
         "title": "Nachricht schreiben"
       }
@@ -8101,7 +8106,7 @@
           "lead": "Leute wählen Leistung, Tag und Uhrzeit direkt auf deiner Seite, ohne eigenes Konto. Jede Buchung steht in deinem Dashboard.",
           "points": [
             "Deine Zeiten, Pausen, Abwesenheiten und deutsche Feiertage, in deiner Zeitzone",
-            "Bestätigung per E-Mail mit Kalendereintrag und einem Link zum Verschieben und Absagen",
+            "Bestätigung per E-⁠Mail mit Kalendereintrag und einem Link zum Verschieben und Absagen",
             "Belegte Zeiten aus bis zu drei eigenen Kalendern bietet deine Seite nicht an"
           ],
           "action": "Beispiele ansehen",
@@ -8212,7 +8217,7 @@
       },
       "who": {
         "title": "Wer dahintersteht",
-        "body": "Wer Linkyo betreibt, steht mit Name und Anschrift im Impressum. Erreichen kannst du uns per E-Mail.",
+        "body": "Wer Linkyo betreibt, steht mit Name und Anschrift im Impressum. Erreichen kannst du uns per E-⁠Mail.",
         "contact": "Kontakt"
       }
     },
@@ -8375,7 +8380,7 @@
           "items": {
             "off": "Der KI-Assistent, der aus deinen Links einen Entwurf für deine Seite macht, ist im Moment ausgeschaltet.",
             "on": "Der KI-Assistent macht aus deinen Links einen Entwurf für deine Seite.",
-            "photos": "Der KI-Anbieter bekommt keine Fotos. E-Mail-Adressen und Telefonnummern entfernen wir aus jedem Text, bevor er gesendet wird.",
+            "photos": "Der KI-Anbieter bekommt keine Fotos. E-⁠Mail-Adressen und Telefonnummern entfernen wir aus jedem Text, bevor er gesendet wird.",
             "publish": "Die KI veröffentlicht nichts: Was auf deine Seite kommt, entscheidest du."
           }
         },
@@ -8390,7 +8395,7 @@
         "account": {
           "title": "Dein Konto",
           "items": {
-            "code": "Du meldest dich mit einem 6-stelligen Code an, den wir an deine E-Mail-Adresse schicken.",
+            "code": "Du meldest dich mit einem 6-stelligen Code an, den wir an deine E-⁠Mail-Adresse schicken.",
             "signIns": "Unter „Einstellungen“ › „Konto“ siehst du deine letzten Anmeldungen mit IP-Adresse, ungefährem Ort und Gerät. Wir speichern sie 30 Tage.",
             "delete": "Löschst du dein Konto, löschen wir Konto, Seite, hochgeladene Bilder und Statistik."
           }
@@ -8408,7 +8413,7 @@
     "pricing": {
       "meta": {
         "title": "Preise · Linkyo",
-        "description": "Was Linkyo kostet: Deine Seite ist kostenlos, mit allen Vorlagen und ohne Kreditkarte. Dazu Pro und der Seitenservice im Vergleich und Antworten zum Kündigen."
+        "description": "Was Linkyo kostet: Deine Seite ist kostenlos, mit allen Vorlagen und ohne Kreditkarte. Dazu Free und Pro im Vergleich, der Seitenservice und Antworten zum Kündigen."
       },
       "eyebrow": "Preise",
       "title": "Was Linkyo kostet.",
@@ -8444,12 +8449,13 @@
     "articles": {
       "registrieren": {
         "title": "Registrieren und anmelden",
-        "summary": "Mit deiner E-Mail-Adresse und einem 6-stelligen Code, ohne Passwort.",
+        "summary": "Mit deiner E-⁠Mail-Adresse und einem 6-stelligen Code, ohne Passwort.",
         "body": [
-          "Tipp auf „Kostenlos registrieren“ und gib deine E-Mail-Adresse ein. Wir schicken dir einen 6-stelligen Code. Gib ihn ein oder tipp auf den Link in der E-Mail, dann ist dein Konto da.",
+          "Tipp auf „Kostenlos registrieren“ und gib deine E-⁠Mail-Adresse ein. Wir schicken dir einen 6-stelligen Code. Gib ihn ein oder tipp auf den Link in der E-⁠Mail, dann ist dein Konto da.",
           "Kommt nichts an, schau in deinen Spam-Ordner. Nach einer kurzen Wartezeit kannst du einen neuen Code anfordern; es gilt immer nur der neueste.",
-          "Zum Anmelden gehst du genauso vor: E-Mail-Adresse eingeben, Code eingeben."
-        ]
+          "Zum Anmelden gehst du genauso vor: E-⁠Mail-Adresse eingeben, Code eingeben."
+        ],
+        "words": "Account Konto erstellen anlegen Login einloggen Passwort vergessen"
       },
       "willkommen": {
         "title": "Die ersten Schritte",
@@ -8457,9 +8463,9 @@
         "body": [
           "Zuerst wählst du, was dich am besten beschreibt, zum Beispiel TikToker, Musik, Ladengeschäft oder Fotografie. Dazu wählen wir eine passende Vorlage und fragen nur, was du wirklich brauchst.",
           "Dann folgen dein Name, ein Foto und deine Adresse, der Look und deine Links. Die Vorschau zeigt deine Seite bei jedem Schritt. Jeden Schritt kannst du überspringen und alles später ändern.",
-          "Für Fotografie, Design, Entwicklung und ähnliche Berufe sind es {portfolioSteps} Schritte: Statt nach Links fragen wir nach bis zu drei Arbeiten und einem Weg, dich zu erreichen.",
-          "Hast du schon eine Link-Seite bei Beacons, bio.link, lnk.bio oder Carrd? Füg ihre Adresse ein, dann übernehmen wir deine Profile und Links, wenn die Seite das Auslesen erlaubt."
-        ]
+          "Für Fotografie, Design, Entwicklung und ähnliche Berufe sind es {portfolioSteps} Schritte: Statt nach Links fragen wir nach bis zu drei Arbeiten und einem Weg, dich zu erreichen."
+        ],
+        "words": "umziehen Umzug wechseln importieren übernehmen Linktree"
       },
       "seitenadresse": {
         "title": "Deine Seitenadresse",
@@ -8469,7 +8475,8 @@
           "Ändern kannst du die Adresse unter „Einstellungen“ › „Seitenadresse“. Danach funktioniert die alte Adresse nicht mehr; aktualisiere also den Link in deinen Profilen.",
           "Projekte mit eigener Seite liegen unter deiner Adresse, zum Beispiel {domain}/deinname/projekt.",
           "Eine eigene Domain ist geplant."
-        ]
+        ],
+        "words": "Domain URL Benutzername Nutzername umbenennen"
       },
       "bloecke": {
         "title": "Inhalte hinzufügen",
@@ -8483,7 +8490,8 @@
           "Hat ein Release ein Erscheinungsdatum in der Zukunft, zeigt deine Seite bis dahin das Datum und die Tage bis zum Erscheinen, danach „Jetzt erhältlich“. Führen seine Links bis dahin zu Pre-Save-Seiten, schalte „Links führen zu Pre-Save-Seiten“ ein: Dann bietet deine Seite sie zum Vorab-Speichern an.",
           "Unter „Seite“ ordnest, bearbeitest und löschst du deine Blöcke. Eine Änderung nimmst du mit „Rückgängig“ zurück."
         ],
-        "tourDates": "Bist du bei <bdi>Ticketmaster</bdi> gelistet, verbindest du im Block „Events“ deinen Künstlernamen. Deine Termine kommen dann von selbst und bleiben aktuell; eigene Termine kannst du daneben weiter eintragen, und einzelne Termine von <bdi>Ticketmaster</bdi> blendest du aus."
+        "tourDates": "Bist du bei <bdi>Ticketmaster</bdi> gelistet, verbindest du im Block „Events“ deinen Künstlernamen. Deine Termine kommen dann von selbst und bleiben aktuell; eigene Termine kannst du daneben weiter eintragen, und einzelne Termine von <bdi>Ticketmaster</bdi> blendest du aus.",
+        "words": "WhatsApp Facebook Shop Bilder"
       },
       "projekte": {
         "title": "Portfolio: Projekte mit eigener Seite",
@@ -8503,16 +8511,18 @@
           "Unter „Design“ wählst du zuerst die Vorlage. Deine Blöcke, dein Foto und deine Texte bleiben dabei; nur das Aussehen ändert sich. Mit „Rückgängig“ kommst du zur vorigen Vorlage zurück.",
           "In der Galerie siehst du die Designs an Beispielseiten. „Diese Vorlage nutzen“ nimmt den Look mit in die Registrierung.",
           "Für Portfolios gibt es eigene Vorlagen; unter „Design“ zeigt der Filter „Portfolio“ nur diese."
-        ]
+        ],
+        "words": "Template Theme Layout"
       },
       "design": {
         "title": "Farben, Schriften und Buttons",
         "summary": "Wähl eine Farbe, einen hellen, dunklen oder farbigen Hintergrund, Schriften und Buttons.",
         "body": [
-          "Unter „Design“ › „Farbe“ wählst du eine Farbe aus der Auswahl oder eine eigene. Linkyo passt die Töne an, damit Text und Buttons lesbar bleiben, nach dem Kontrast-Standard WCAG AA.",
+          "Unter „Design“ › „Farbe“ wählst du eine Farbe aus der Auswahl oder eine eigene. Der Kontrast von Text und Buttons folgt dabei dem Standard WCAG AA.",
           "Der Hintergrund ist hell, dunkel oder ganz in deiner Farbe. Unter „Schrift“ und „Buttons“ stellst du die Schriften, den Stil der Buttons und ihre Ecken ein. Bei einem hellen Hintergrund kannst du „Im Dunkelmodus dunkel zeigen“ einschalten: Dann sehen Besucher deine Seite dunkel, wenn ihr Gerät auf dunkel gestellt ist. Pulse und Laufbahn haben das nicht.",
           "„Auf Vorlage zurücksetzen“ holt den Look der Vorlage zurück."
-        ]
+        ],
+        "words": "Theme Hintergrundfarbe Schriftart Font"
       },
       "veroeffentlichen": {
         "title": "Manuell veröffentlichen",
@@ -8530,14 +8540,15 @@
           "„Sprache der Seite“ in den Einstellungen bestimmt, in welcher Sprache Knöpfe, Daten und Hinweise auf deiner Seite erscheinen. Deine eigenen Texte schreibst du in der Sprache, die du willst.",
           "Auf Arabisch liest sich die Seite von rechts nach links, mit einer arabischen Schrift, die zu ihrer Vorlage passt.",
           "„Sprache der App“ gilt nur für dich, in diesem Browser."
-        ]
+        ],
+        "words": "übersetzen Übersetzung"
       },
       "buchungen-einrichten": {
         "title": "Buchungen einrichten",
         "summary": "Leistung, Ort, Zeiten und Rechtliches: Dann kann man auf deiner Seite buchen.",
         "body": [
           "Unter „Buchungen“ in deinem Dashboard tippst du auf „Buchungen einrichten“ und gehst durch vier Schritte: Leistung, Ort, Zeiten, Rechtliches. Leistungen, die schon auf deiner Seite stehen, kannst du übernehmen. Am Ende tippst du auf „Buchungen einschalten“.",
-          "Eine Leistung hat eine Dauer von 5 bis 480 Minuten, einen Ort (Studio, Hausbesuch, Video oder Telefon) und einen Preis: Festpreis, Ab-Preis, kostenlos oder auf Anfrage. Mehrere Dauern oder Orte gehen auch. Bezahlt wird direkt bei dir, nicht über Linkyo. Einen Videolink zeigt deine Seite nie: Er kommt erst mit der Bestätigung per E-Mail, oder du schickst ihn selbst.",
+          "Eine Leistung hat eine Dauer von 5 bis 480 Minuten, einen Ort (Studio, Hausbesuch, Video oder Telefon) und einen Preis: Festpreis, Ab-Preis, kostenlos oder auf Anfrage. Mehrere Dauern oder Orte gehen auch. Bezahlt wird direkt bei dir, nicht über Linkyo. Einen Videolink zeigt deine Seite nie: Er kommt erst mit der Bestätigung per E-⁠Mail, oder du schickst ihn selbst.",
           "Buchen kann man, sobald deine Seite öffentlich ist, dein Impressum vollständig ist und du die Vereinbarung zur Auftragsverarbeitung (AVV) akzeptiert und die Frage nach Gesundheitsleistungen beantwortet hast. Was noch fehlt, steht unter „Buchungen“ › „Optionen“. Für Gesundheitsleistungen ist die Buchung über Linkyo noch nicht verfügbar.",
           "Unter „Optionen“ legst du auch fest, wie kurzfristig und wie weit im Voraus man buchen kann, wie viele Buchungen ein Tag höchstens hat und ob neue Buchungen sofort bestätigt sind oder erst als Anfrage kommen. Hausbesuche kommen am Anfang immer als Anfrage; das änderst du unter „Leistungen“ beim Ort. Eine Anfrage beantwortest du bis zu der Zeit, die dabeisteht, spätestens nach 24 Stunden. Sonst läuft sie ab."
         ]
@@ -8563,11 +8574,11 @@
       },
       "termin-buchen": {
         "title": "Was Leute beim Buchen sehen",
-        "summary": "Drei Schritte, kein Konto, eine Bestätigung per E-Mail.",
+        "summary": "Drei Schritte, kein Konto, eine Bestätigung per E-⁠Mail.",
         "body": [
-          "Wer bucht, wählt eine Leistung, dann Tag und Uhrzeit, und gibt zuletzt Name und E-Mail-Adresse ein. Bei einem Hausbesuch kommt die Adresse dazu. Nach Telefonnummer und Notiz fragt die Seite nur, wenn du das unter „Optionen“ einschaltest. Die Schritte gibt es auf Deutsch, Englisch und Arabisch.",
-          "Danach kommt eine E-Mail mit der Buchungsnummer und einem Link zum Verschieben und Absagen, bei einer bestätigten Buchung auch mit einem Eintrag für den Kalender. Kommen Buchungen bei dir erst als Anfrage an, steht dort, dass du noch antwortest.",
-          "Kommt der Seite etwas ungewöhnlich vor, zum Beispiel viele Buchungen in kurzer Zeit, fragt sie erst nach einem Code aus einer E-Mail, bevor eine Zeit gebucht ist. Das macht es schwer, deine Zeiten mit erfundenen Adressen zu blockieren.",
+          "Wer bucht, wählt eine Leistung, dann Tag und Uhrzeit, und gibt zuletzt Name und E-⁠Mail-Adresse ein. Bei einem Hausbesuch kommt die Adresse dazu. Nach Telefonnummer und Notiz fragt die Seite nur, wenn du das unter „Optionen“ einschaltest. Die Schritte gibt es auf Deutsch, Englisch und Arabisch.",
+          "Danach kommt eine E-⁠Mail mit der Buchungsnummer und einem Link zum Verschieben und Absagen, bei einer bestätigten Buchung auch mit einem Eintrag für den Kalender. Kommen Buchungen bei dir erst als Anfrage an, steht dort, dass du noch antwortest.",
+          "Kommt der Seite etwas ungewöhnlich vor, zum Beispiel viele Buchungen in kurzer Zeit, fragt sie erst nach einem Code aus einer E-⁠Mail, bevor eine Zeit gebucht ist. Das macht es schwer, deine Zeiten mit erfundenen Adressen zu blockieren.",
           "Zu deinen freien Zeiten führt „Termin buchen“ auf deiner Seite. Du kannst auch direkt dorthin verlinken: mit der Adresse deiner Seite und /termin am Ende."
         ]
       },
@@ -8575,17 +8586,17 @@
         "title": "Buchungen verschieben und absagen",
         "summary": "Was du ändern kannst und was die Person, die gebucht hat, selbst ändert.",
         "body": [
-          "Öffne die Buchung unter „Buchungen“. Dort verschiebst du sie, sagst sie ab oder beantwortest eine Anfrage. Hat die Person eine E-Mail-Adresse angegeben, bekommt sie darüber eine E-Mail.",
-          "Wer gebucht hat, öffnet den Termin über den Link in der E-Mail und kann ihn dort selbst verschieben oder absagen. Bis wann und wie oft, legst du unter „Optionen“ fest: „Absagen möglich bis“ und „Selbst verschieben“. Danach geht es nur noch über dich.",
-          "Ist der Link verloren, schickt ihn „Link erneut senden“ ganz unten auf der Buchungsseite noch einmal. Ohne Link geht es auch mit der Buchungsnummer, die mit LY- beginnt, und dem Code aus der E-Mail. Die Adresse dafür steht in derselben E-Mail.",
+          "Öffne die Buchung unter „Buchungen“. Dort verschiebst du sie, sagst sie ab oder beantwortest eine Anfrage. Hat die Person eine E-⁠Mail-Adresse angegeben, bekommt sie darüber eine E-⁠Mail.",
+          "Wer gebucht hat, öffnet den Termin über den Link in der E-⁠Mail und kann ihn dort selbst verschieben oder absagen. Bis wann und wie oft, legst du unter „Optionen“ fest: „Absagen möglich bis“ und „Selbst verschieben“. Danach geht es nur noch über dich.",
+          "Ist der Link verloren, schickt ihn „Link erneut senden“ ganz unten auf der Buchungsseite noch einmal. Ohne Link geht es auch mit der Buchungsnummer, die mit LY- beginnt, und dem Code aus der E-⁠Mail. Die Adresse dafür steht in derselben E-⁠Mail.",
           "Termine, die am Telefon oder vor Ort entstehen, trägst du mit „Buchung eintragen“ selbst ein. Ist jemand nicht gekommen, wählst du „Nicht erschienen“; dazu geht keine Nachricht raus."
         ]
       },
       "erinnerungen": {
         "title": "Erinnerungen an Termine",
-        "summary": "Eine oder zwei E-Mails vor dem Termin.",
+        "summary": "Eine oder zwei E-⁠Mails vor dem Termin.",
         "body": [
-          "Unter „Buchungen“ › „Optionen“ stellst du ein, wann die Person, die gebucht hat, eine Erinnerung per E-Mail bekommt: von 30 Minuten bis 7 Tage vorher. Eine zweite Erinnerung ist möglich. Am Anfang ist es eine, einen Tag vorher.",
+          "Unter „Buchungen“ › „Optionen“ stellst du ein, wann die Person, die gebucht hat, eine Erinnerung per E-⁠Mail bekommt: von 30 Minuten bis 7 Tage vorher. Eine zweite Erinnerung ist möglich. Am Anfang ist es eine, einen Tag vorher.",
           "Eine neue Einstellung gilt für Buchungen, die danach eingehen oder verschoben werden. Verschiebst du einen Termin, wandert die Erinnerung mit; sagst du ihn ab, entfällt sie.",
           "Liegt die Zeit der Erinnerung beim Buchen schon zurück, geht keine raus."
         ]
@@ -8594,10 +8605,10 @@
         "title": "Buchungen und dein Kalender",
         "summary": "Buchungen im eigenen Kalender sehen und belegte Zeiten sperren.",
         "body": [
-          "Unter Buchungen › Optionen › Kalender erstellst du eine Adresse für dein Kalender-Abo. Dein Kalender zeigt dann deine Buchungen, ohne E-Mail-Adressen, Telefonnummern oder Anschriften. Leistung und Vorname zeigt er nur, wenn du das einschaltest.",
+          "Unter Buchungen › Optionen › Kalender erstellst du eine Adresse für dein Kalender-Abo. Dein Kalender zeigt dann deine Buchungen, ohne E-⁠Mail-Adressen, Telefonnummern oder Anschriften. Leistung und Vorname zeigt er nur, wenn du das einschaltest.",
           "Google Kalender liest Abos nur alle paar Stunden. Ob eine Zeit frei ist, prüft Linkyo deshalb immer mit seinen eigenen Daten.",
           "Belegte Zeiten: Füg die geheime iCal-Adresse von bis zu drei Kalendern hinzu, zum Beispiel aus Google Kalender, Outlook oder iCloud. Solange du Buchungen annimmst, liest Linkyo sie alle 15 Minuten. Es merkt sich nur Beginn und Ende, keine Titel. Zu diesen Zeiten bietet deine Seite nichts an, mit deinen Puffern und Wegzeiten davor und danach. Termine, die in deinem Kalender als „Frei“ stehen, zählen nicht.",
-          "Kann ein Kalender länger als 30 Minuten nicht gelesen werden, siehst du einen Hinweis. Du entscheidest, ob deine Seite dann weiter Zeiten anbietet. Nach 6 Stunden bekommst du eine E-Mail, höchstens eine am Tag je Kalender. Nach 30 Tagen ohne Lesen löscht Linkyo die gemerkten Zeiten.",
+          "Kann ein Kalender länger als 30 Minuten nicht gelesen werden, siehst du einen Hinweis. Du entscheidest, ob deine Seite dann weiter Zeiten anbietet. Nach 6 Stunden bekommst du eine E-⁠Mail, höchstens eine am Tag je Kalender. Nach 30 Tagen ohne Lesen löscht Linkyo die gemerkten Zeiten.",
           "Die Adresse wird verschlüsselt gespeichert und nie wieder angezeigt. Ein iCloud-Link ist öffentlich: Wer ihn kennt, sieht deine Termine."
         ]
       },
@@ -8605,10 +8616,10 @@
         "title": "Angaben der Leute, die buchen",
         "summary": "Wo die Angaben stehen, wann sie gelöscht werden und wie du sie früher löschst.",
         "body": [
-          "Name, E-Mail-Adresse und alles, was du sonst abfragst, stehen bei der Buchung in deinem Dashboard, nie auf deiner Seite. Frag nur, was du brauchst, und bitte nicht nach der Gesundheit.",
+          "Name, E-⁠Mail-Adresse und alles, was du sonst abfragst, stehen bei der Buchung in deinem Dashboard, nie auf deiner Seite. Frag nur, was du brauchst, und bitte nicht nach der Gesundheit.",
           "Linkyo löscht diese Angaben nach einer Frist, die du unter „Buchungen“ › „Optionen“ wählst: 30, 90 oder 365 Tage nach dem Termin, am Anfang 90. Der Termin bleibt ohne Namen in deiner Liste. Bei abgesagten Terminen und abgelehnten Anfragen sind die Angaben nach spätestens 30 Tagen gelöscht; danach verschwindet auch der Eintrag.",
-          "Ist der Termin vorbei oder abgesagt, geht es auch sofort: mit „Angaben löschen“ bei der Buchung. Wer gebucht hat, kann die eigenen Angaben dann ebenfalls löschen, über den Link in der E-Mail.",
-          "In der „Übersicht“ findest du unter den drei Punkten („Mehr“) auch „Als CSV exportieren“: So lädst du deine Buchungen als Datei herunter. Löschst du dein Konto, sagt Linkyo alle künftigen Termine ab und schreibt allen, deren E-Mail-Adresse bei der Buchung steht."
+          "Ist der Termin vorbei oder abgesagt, geht es auch sofort: mit „Angaben löschen“ bei der Buchung. Wer gebucht hat, kann die eigenen Angaben dann ebenfalls löschen, über den Link in der E-⁠Mail.",
+          "In der „Übersicht“ findest du unter den drei Punkten („Mehr“) auch „Als CSV exportieren“: So lädst du deine Buchungen als Datei herunter. Löschst du dein Konto, sagt Linkyo alle künftigen Termine ab und schreibt allen, deren E-⁠Mail-Adresse bei der Buchung steht."
         ]
       },
       "teilen": {
@@ -8621,7 +8632,8 @@
           "Auf Computern zeigt deine Seite einen QR-Code, oben neben ihr, wo Platz ist, sonst an ihrem Ende. So lesen Besucher auf dem Handy weiter. Ausschalten kannst du ihn unter „Einstellungen“ › „Sichtbarkeit“.",
           "Das Bild für Story und Beitrag zeigt Foto, Name und Adresse in deinem Look, im Format 9:16 oder 4:5."
         ],
-        "counting": "Scans zählt die Statistik als eigene Herkunft „QR-Code“, auch die des Codes, den deine Seite auf Computern zeigt. Wer erst am Computer und dann auf dem Handy liest, zählt an dem Tag zweimal."
+        "counting": "Scans zählt die Statistik als eigene Herkunft „QR-Code“, auch die des Codes, den deine Seite auf Computern zeigt. Wer erst am Computer und dann auf dem Handy liest, zählt an dem Tag zweimal.",
+        "words": "Bio Profil weiterleiten senden"
       },
       "statistik": {
         "title": "Statistik: wie Linkyo zählt",
@@ -8633,24 +8645,27 @@
           "Im Editor zeigt jeder Block, den man antippen kann, wie oft er in den letzten 30 Tagen angetippt wurde. Alle Zahlen deiner Seite siehst du; unser Team sieht je Seite nur die Summe der Aufrufe und Tipps der letzten 30 Tage, nie Herkunft, Land oder Gerät."
         ],
         "summaryOff": "Wie Linkyo Aufrufe, Besucher und Tipps ohne Cookies zählt. Im Moment ist die Zählung ausgeschaltet.",
-        "off": "Auf dieser Website ist die Zählung im Moment ausgeschaltet: Creator-Seiten tragen dann kein Zählskript, und es wird nichts gezählt. So zählt Linkyo, wenn sie eingeschaltet ist:"
+        "off": "Auf dieser Website ist die Zählung im Moment ausgeschaltet: Creator-Seiten tragen dann kein Zählskript, und es wird nichts gezählt. So zählt Linkyo, wenn sie eingeschaltet ist:",
+        "words": "Analytics Auswertung Reichweite"
       },
       "datenschutz-seite": {
         "title": "Datenschutz auf deiner Seite",
         "summary": "Deine Seite setzt keine Cookies und lädt von sich aus nichts von anderen Anbietern.",
         "body": [
-          "Creator-Seiten setzen keine Cookies und laden keine Tracker. Auf dem Gerät eines Besuchers gespeichert wird nur, ob er externe Inhalte erlaubt hat. Bilder, auch die Cover von Spotify oder YouTube, liefern wir selbst aus.",
-          "Ein YouTube-Video spielt auf deiner Seite erst, wenn ein Besucher darauf tippt, und dann im erweiterten Datenschutzmodus. Videos von TikTok, Instagram und Vimeo lädt deine Seite nicht, und Musik-Blöcke sind Links zu den Diensten.",
+          "Auf dem Gerät eines Besuchers wird nur gespeichert, ob er externe Inhalte erlaubt hat. Bilder, auch die Cover von Spotify oder YouTube, liefern wir selbst aus.",
+          "YouTube-Videos spielen im erweiterten Datenschutzmodus. Videos von TikTok, Instagram und Vimeo lädt deine Seite nicht, und Musik-Blöcke sind Links zu den Diensten.",
           "Unten verlinkt deine Seite den Datenschutzhinweis von Linkyo und, sobald du es ausgefüllt hast, dein Impressum."
-        ]
+        ],
+        "words": "DSGVO Datenschutzerklärung Einwilligung"
       },
       "impressum": {
         "title": "Impressum für deine Seite",
-        "summary": "Unter „Einstellungen“ › „Impressum deiner Seite“ trägst du Name, Anschrift, E-Mail-Adresse und Telefon ein.",
+        "summary": "Unter „Einstellungen“ › „Impressum deiner Seite“ trägst du Name, Anschrift, E-⁠Mail-Adresse und Telefon ein.",
         "body": [
-          "Vollständig ist es mit Name, Anschrift und einer gültigen E-Mail-Adresse; die Telefonnummer ist freiwillig.",
+          "Vollständig ist es mit Name, Anschrift und einer gültigen E-⁠Mail-Adresse; die Telefonnummer ist freiwillig.",
           "Sobald du es ausgefüllt hast, verlinkt deine Seite es unten als „Impressum“."
-        ]
+        ],
+        "words": "Anbieterkennzeichnung Pflichtangaben"
       },
       "konto-loeschen": {
         "title": "Daten exportieren und Konto löschen",
@@ -8659,12 +8674,14 @@
           "„Meine Daten exportieren“ lädt eine JSON-Datei mit deinem Konto, deiner Seite und deinen letzten Anmeldungen, dazu, falls vorhanden, Abo, Rechnungen und Einladungen.",
           "„Konto löschen“ findest du unter „Einstellungen“ › „Konto“. Zur Bestätigung gibst du den Namen aus deiner Seitenadresse ein. Gelöscht werden dein Konto, deine Seite, deine hochgeladenen Bilder und deine Statistik; das lässt sich nicht rückgängig machen.",
           "Danach ist deine Adresse nicht mehr erreichbar."
-        ]
+        ],
+        "words": "kündigen Kündigung Account löschen entfernen DSGVO"
       },
       "kosten": {
         "title": "Was Linkyo kostet",
         "summary": "Deine Seite ist kostenlos, mit allen Vorlagen, Links und Abschnitten.",
-        "body": []
+        "body": [],
+        "words": "Preis Preise Tarif Gebühr Geld zahlen bezahlen Bezahlung kündigen Kündigung Abo Rechnung"
       },
       "app": {
         "title": "Linkyo auf dem Handy",
@@ -8673,7 +8690,8 @@
           "Öffne in den Einstellungen „Linkyo als App“. Dort steht, wie es auf deinem Gerät geht; manche Browser installieren Linkyo direkt, auf dem iPhone geht es über „Teilen“ und „Zum Home-Bildschirm“.",
           "Es ist dasselbe Dashboard wie im Browser: Was du änderst, siehst du in beiden. Deine Besucher brauchen keine App.",
           "Eine eigene iPhone-App ist geplant."
-        ]
+        ],
+        "words": "iPhone Android installieren herunterladen App Store"
       }
     }
   },
@@ -9116,7 +9134,7 @@
       "email": "Deine E-Mail-Adresse",
       "message": "Deine Nachricht",
       "limit": "Limit erreicht",
-      "privacy": "Deine Nachricht geht als E-Mail an uns; auf der Website speichern wir sie nicht. Wie wir mit deinen Daten umgehen, steht in der <policy>Datenschutzerklärung</policy>.",
+      "privacy": "Deine Nachricht geht als E-⁠Mail an uns; auf der Website speichern wir sie nicht. Wie wir mit deinen Daten umgehen, steht in der <policy>Datenschutzerklärung</policy>.",
       "submit": "Nachricht senden"
     },
     "errors": {

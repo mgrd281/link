@@ -443,6 +443,7 @@ export function PosterHero({
   desk = false,
   verifiedExample = false,
   opening = false,
+  afterTagline,
   links,
   banner = false,
 }: {
@@ -476,6 +477,7 @@ export function PosterHero({
    * work, the contact action and the opening links (`links`), then the profiles and the numbers.
    */
   opening?: boolean | undefined;
+  afterTagline?: ReactNode;
   /** The page's opening links, drawn under the words of a hero that opens with actions. */
   links?: ReactNode;
   /** A label lies over the top of the hero (a preview's or an example's): the Share button stands below it. */
@@ -632,6 +634,7 @@ export function PosterHero({
           {ltrIslands(profile.tagline)}
         </p>
       ) : null}
+      {afterTagline}
       {profile.bio ? (
         <p dir="auto" className={cn(pageSide, "mt-3 max-w-prose text-body-lg text-balance text-creator-fg-muted", rise(2).className)} style={rise(2).style} {...aiText(profile, "bio")}>
           {ltrIslands(profile.bio)}

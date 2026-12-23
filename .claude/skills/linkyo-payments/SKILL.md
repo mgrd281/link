@@ -15,6 +15,7 @@ For legal questions also read the `gdpr-dsgvo` skill; for anything statutory, th
 | What | Where |
 |---|---|
 | Prices, VAT, revisions | `features/payments/prices.ts` (`PRICES`, `PRICE_CHANGELOG`, `VAT_MODE`, `vatCents`, `formatEuro`) |
+| What a plan says on the website | `features/marketing/pricing.ts`, the one model (ADR 0084 §4, 0132): a line is there today, for sale once payments are on, or planned. The home page's cards, `/preise` (`marketing/pages/pricing-page.tsx`, the table Free and Pro, the page service, the questions about paying), the FAQ, the help's article `kosten` and the structured data all read it; words in `marketing.pricing.*`. Payments off: one Free card, one quiet line for what comes later, no badge and no planned line. A question about paying belongs to `/preise` (`billingQuestions`), any other to the home page (`faqQuestions`), none to both. Specs: `e2e/pricing.spec.ts`, `e2e/pricing-app.spec.ts`; with payments on: `checkout-app`, `stub-app` |
 | Delivery dates (pure, Berlin) | `features/payments/delivery.ts` (`deliveryPlan`, `dueOnBriefing`, `revisionDue`, `billingDay`, `periodEndContaining`) |
 | Payments interface | `features/payments/types.ts` |
 | Stripe (the only `stripe` import) | `features/payments/server/stripe-payments.ts`; `get-payments.ts` |

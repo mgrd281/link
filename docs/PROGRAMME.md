@@ -1382,9 +1382,10 @@ gates and the risks are in [ADR 0128](DECISIONS/0128-before-the-bookings-flag.md
 
 **Owner.** O.2 (lawyer), O.6b (real accounts) and all of O.7.
 
-**Status (2026-12-23).** Items 1, 1a, 2, 4 and 5 are built behind `NEXT_PUBLIC_BOOKINGS` on `work/b8` (from `d6a9e984`),
-before the review and the last gates; numbers in ADR 0110 "Verified", "Plan B8". Nothing shows on the live site, and
-nothing of it was run against the hosted project. What is left is the owner's: item 3 and O.7.
+**Status (2026-12-23).** Items 1, 1a, 2, 4 and 5 are built, reviewed, through the full gates and published dark behind
+`NEXT_PUBLIC_BOOKINGS`; numbers in ADR 0110 "Verified", "Release of plan B8". Nothing shows on the live site, and
+nothing of it was run against the hosted project. What is left is the owner's: item 3 and O.7. Before the flag goes on,
+`dashboard-fixes-app.spec.ts` ("exactly one next step") learns that Home counts seven tasks with bookings on.
 
 **Differs from the text above** (contract of 2026-12-23): item 3 is not built. Legal texts are the owner's alone, so the
 phase changes nothing under `features/legal` and adds no AVV page; ADR 0110 "Merge notes" lists what is missing and where
@@ -1431,6 +1432,14 @@ only where named.
 **Risks.** Wide codemods: one package per commit with screenshot diffs; fluid type changes Arabic line breaks.
 
 **Owner.** D2.6's tab motion [owner: ADR 0061]; the dark primary [owner: ADR 0032, 0007].
+
+**Status (2026-12-23).** Items 1 to 3 and 5 are built and reviewed on `work/d2` (`98cb9a67` to `807be317`, the review's
+fixes after it), through the gates and published. Item 4 was measured and left out: neither the website nor the
+dashboard uses view transitions. Item 6 waits for the owner's answer on the dark primary, and motion on tab changes for the one on ADR 0061.
+Numbers in ADR 0127 "Verified (D2.3–D2.7)".
+
+**Differs from the text above:** the booking screens went through the same codemods; only the visitor's manage page still
+draws the kit's look by hand (ADR 0127, D2.3 point 2).
 
 ---
 
@@ -1487,6 +1496,22 @@ light/dark), SA-3, SA-8.
 **Risks.** An SEO dip from slug changes (301s and hreflang); removing celebrity proof needs the owner's answer.
 
 **Owner.** Items 1, 2, 3 (partly) and 6; item 9's address waits on O.3, `/sicherheit`'s index on O.2.
+
+**Status (2026-12-23).** Items 4, 5 and 7 to 10 are built, reviewed, through the full gates and published: the page of
+the prices ([0132](DECISIONS/0132-prices-and-promises.md)), the checked address
+([0130](DECISIONS/0130-address-check.md)), the promises told once, the example strip in the visitor's language, the
+contact form ([0131](DECISIONS/0131-contact-form.md), closed until its e-mail goes out and the privacy policy names it)
+and the addresses in English and Arabic ([0129](DECISIONS/0129-localized-slugs.md)). Of item 3 the one line of edges, the
+prices' summary and the booking section (hidden while bookings are); of item 6 the prices, the language and the look in
+the frame.
+
+**Waits for the owner's answer** (built defaults change nothing): the real people out of the hero, the search and the
+gallery (item 1, ADR 0043); the sign-up form under the first sentence on phones (item 2, ADR 0049); the bento, the
+portfolio band and the promise cards out of the home page, which brings it from about 11 to 7 phone screens (item 3, ADR
+0051); the people search out of the header (item 6, ADR 0047); a visible "E-Mail" label (ADR 0039). Before more people
+are sent to the sign-up: one sign-up with a private address, to see that the code arrives (`docs/SUPABASE_SETUP.md`
+step 4). Not reached: Lighthouse 0.9 for `/de` on a busy cloud machine (0.70 to 0.81 before and after; 0.99 on the live
+site), a warning until H1.
 
 ---
 

@@ -227,6 +227,22 @@ describe("readable at rest", () => {
     expect(fading).toEqual([]);
   });
 
+  it("no range ends at 100 %, which the build's second minifying pass turns into 0 %", () => {
+    // lightningcss 1.33 writes "entry 0% exit 100%" as "entry exit", reads that as "exit 0%" the next time and writes so:
+    // the example strip then stood at its far end before it was in view (review of D3, S1). A whole range of one name
+    // ("contain 0% contain 100%") keeps its meaning in two passes.
+    const ranges = [...code(css).matchAll(/animation-range(?:-end)?\s*:\s*([^;]+);/g)].map((match) => match[1]?.trim() ?? "");
+    expect(ranges.length).toBeGreaterThan(10);
+    expect(ranges.filter((range) => /(entry|exit|cover|contain)\s+100%$/.test(range) && !/^(\w+) 0% \1 100%$/.test(range))).toEqual([]);
+  });
+
+  it("the example strip follows its own place in the page, not the scroller around its row", () => {
+    // `view()` takes the nearest scroller, and the strip's hides its overflow: it never scrolls.
+    expect(code(utilities.get("mk-drift") ?? "")).toContain("animation-timeline: --mk-drift;");
+    expect(code(utilities.get("mk-drift-view") ?? "")).toContain("view-timeline: --mk-drift block;");
+    expect(readFileSync(path.join(ROOT, "features/marketing/strip.tsx"), "utf8")).toMatch(/<DriftScroller className="[^"]*\bmk-drift-view\b/);
+  });
+
   it("the reveals keep their movement: a short rise, done once the first 160 px are in view", () => {
     expect(code(keyframes.get("mk-reveal") ?? "")).toMatch(/translate:\s*0 var\(--spacing-6\)/);
     expect(code(keyframes.get("poster-reveal") ?? "")).toMatch(/translate:\s*0 var\(--spacing-6\)/);

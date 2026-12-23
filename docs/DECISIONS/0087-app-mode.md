@@ -6,6 +6,11 @@ decisions on the second review's open points (decision 8) and on the last review
 bridge). Builds on [0086](0086-installable-app.md) (the installable web app) and
 [0062](0062-black-and-grey-dashboard.md) (the black-and-grey dashboard).
 
+**Note (2026-12-23), for the app's side.** Help and contact have an address per language since [0129](0129-localized-slugs.md):
+`/en/help`, `/ar/help`, `/en/contact` and `/ar/contact` besides `/de/hilfe` and `/de/kontakt`. The old ones answer 308 to them. The app
+must allow both, or the redirect leaves its list of addresses. The help's articles about the prices (`kosten`) and about installing the
+web app (`app`) are hidden in the app from the first paint and left out of its search.
+
 **Context.** The iPhone app is a native SwiftUI shell with one WKWebView for the deep web screens (block forms,
 Design, Arbeiten, the welcome flow, the Settings panes, "View my page"). The same deployment serves browsers and
 the app, and payments are a build-time switch shared by both (`lib/flags.ts`). Inside the app the web must not

@@ -233,7 +233,10 @@ of it; reach for it before writing a one-off (`console-controls.test.ts` fails o
   that belong together are segments (Security: Alle, Fehlgeschlagen, Auffällig, Gesperrt).
 - **What switches the whole content below it is the kit's `Tabs`** (one customer, orders, reports, referrals, a prepared
   page), so a screen reader hears tabs with their panels; what filters a list stays a `Segmented`. `scroll` where the
-  words may not fit 320 px in shares of one width.
+  words may not fit 320 px in shares of one width. Either way a tab never gets narrower than its words: what does not
+  fit scrolls inside the strip (`e2e/console-tabs-app.spec.ts`, letters at twice their size).
+- **`TabsRoot` around a screen is a real box,** never `contents`: Next.js opens a new page at the top of its first box,
+  and without one it scrolls the page to its end.
 - **The editor's header**: who and the status on the first row, the tabs on a row of their own below `md`.
 - **"View as" is in the account menu** (a radio group under the account's name), on phones and laptops alike; the
   warning strip under the header says which role is in view.

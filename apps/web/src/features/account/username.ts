@@ -1,5 +1,7 @@
 import { isUsernameFormat, RESERVED_USERNAMES } from "@linkyo/blocks/rules";
 
+import { CREATOR_DOMAIN } from "@/lib/page-url";
+
 import type { UsernameStatus } from "./types";
 
 export const normalizeUsername = (username: string) => username.trim().toLowerCase();
@@ -36,16 +38,39 @@ export function nameFromUsername(username: string): string {
     .join(" ");
 }
 
-/** An address suggested from a name: "Mila Aurel" becomes "mila-aurel" ("" when nothing usable is left). */
-export function suggestUsername(name: string): string {
-  const slug = name
+/** Letters that stay one letter when accents are taken off, written as people write them without a keyboard for them. */
+const SPELLED: Readonly<Record<string, string>> = { ß: "ss", ø: "o", æ: "ae", œ: "oe", ł: "l", đ: "d", ð: "d", þ: "th", ı: "i" };
+
+/** A name as an address writes it, 30 characters at most: "Nora Müller" is "nora-muller" ("" when no letter from a to z and no digit is left). */
+const addressWord = (name: string): string =>
+  name
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/ß/g, "ss")
+    .replace(/[ßøæœłđðþı]/g, (letter) => SPELLED[letter] ?? "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 30)
     .replace(/-+$/, "");
+
+/** An address suggested from a name: "Mila Aurel" becomes "mila-aurel" ("" when nothing usable is left). */
+export function suggestUsername(name: string): string {
+  const slug = addressWord(name);
   return localUsernameStatus(slug) === "ok" ? slug : "";
+}
+
+/** One of our own page addresses, as people paste it: its first part is the name. */
+const OUR_PAGE = new RegExp(`^(?:https?://)?(?:www\\.)?${CREATOR_DOMAIN.replaceAll(".", "\\.")}/([^/?#]*)`, "i");
+/** Another site's address, or an e-mail address (it stays private: a public address is never made from one). */
+const ELSEWHERE = /:\/\/|\S@\S|\S\.\S+\//;
+
+/**
+ * The address meant by what someone typed where the website asks for one (claim-form.tsx): a well-formed one stays as it
+ * is, "https://linkyo.app/nora" and "@nora" lose what stands in front, and a name becomes an address ("Nora Müller":
+ * "nora-muller"). "" when nothing can be made of it. The result can still be too short or reserved.
+ */
+export function addressFromTyped(typed: string): string {
+  const text = (OUR_PAGE.exec(typed.trim())?.[1] ?? typed.trim()).replace(/^@/, "");
+  if (isUsernameFormat(text.toLowerCase())) return text.toLowerCase();
+  return ELSEWHERE.test(text) ? "" : addressWord(text);
 }
