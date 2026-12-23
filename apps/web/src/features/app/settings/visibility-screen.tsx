@@ -203,7 +203,7 @@ export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages
           <SwitchRow
             icon={icons.search}
             label={t("search")}
-            description={paused ? t("searchPaused") : t("searchHint")}
+            description={t(paused ? "searchPaused" : visibility.search === false ? "searchHintOff" : "searchHint")}
             checked={visibility.search !== false}
             onChecked={(next) => set({ search: next })}
           />
@@ -324,13 +324,12 @@ export function VisibilityValue() {
   const t = useTranslations("app.visibility.state");
   const { doc } = useSite();
   const state = visibilityState(doc.profile.visibility);
-  if (state === "public") return null;
   return state === "paused" ? (
     <span className="inline-flex items-center gap-1">
       <Icon icon={onHoldIcon} size="sm" />
       {t("paused")}
     </span>
   ) : (
-    t("hidden")
+    t(state)
   );
 }

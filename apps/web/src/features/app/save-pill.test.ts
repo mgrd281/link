@@ -70,7 +70,9 @@ describe.each(["de", "en", "ar"] as const)("the save pill in the phone's bar (%s
     now.block = "tooLarge";
     const html = render(locale);
     expect(seen(html)).toEqual([words.short.failed]);
-    expect(read(html)).toBe(words.tooLarge);
+    // A press says the whole sentence; its name holds the visible word (WCAG 2.5.3).
+    expect(html).toContain('<button type="button"');
+    expect(read(html)).toBe(`${words.short.failed} ${words.tooLarge}`);
   });
 
   it("an unsaved legal notice: a link whose name holds the visible word and the whole sentence (WCAG 2.5.3)", () => {

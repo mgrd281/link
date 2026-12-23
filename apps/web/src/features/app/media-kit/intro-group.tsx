@@ -6,7 +6,6 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { languageName } from "@/features/media-kit/format";
-import { LANGUAGE_CODES } from "@/features/media-kit/languages";
 import type { Locale } from "@/i18n/routing";
 import { haptic } from "@/lib/haptics";
 
@@ -17,6 +16,7 @@ import { NAV_ANCHORS } from "../routes";
 import { useSite } from "../site-context";
 
 import type { KitFocus } from "./kit-preview";
+import { languageOptions } from "./language-options";
 import { useKitChange } from "./status-panel";
 
 /**
@@ -42,10 +42,7 @@ function LanguagesField({ values, onValues, onFocus }: { values: readonly string
     if (index === null) return;
     (list.current?.children[index]?.querySelector<HTMLElement>("button") ?? select.current)?.focus();
   }, [values]);
-  const options = useMemo(() => {
-    const collator = new Intl.Collator(locale);
-    return LANGUAGE_CODES.map((code) => ({ code, name: languageName(code, locale) })).sort((a, b) => collator.compare(a.name, b.name));
-  }, [locale]);
+  const options = useMemo(() => languageOptions(locale), [locale]);
   const full = values.length >= MEDIA_KIT_LIMITS.languages;
   const add = () => {
     if (picked === "" || values.includes(picked)) return;

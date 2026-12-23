@@ -35,9 +35,10 @@ import { PreviewButton } from "./preview";
 import { projectFromPictures, startedBlock } from "./project-form";
 import { projectRuns } from "./project-runs";
 import { TAB_HREF, WORK_HREF } from "./routes";
-import { Panel, Screen, UndoRedo, useShellChrome } from "./screen";
+import { Panel, Screen, useShellChrome } from "./screen";
 import { OpenAddContext } from "./shell";
 import { useSite } from "./site-context";
+import { UndoRedo } from "./undo-redo";
 import { SIDE_PREVIEW_QUERY, useMediaQuery } from "./use-media-query";
 import { inPage } from "./validate";
 
@@ -382,8 +383,9 @@ function WorkCard({ project, position, count }: { project: Project; position: nu
           "after:absolute after:inset-0 after:rounded-lg after:transition-colors after:duration-micro group-hover:after:bg-hover active:after:bg-pressed focus-visible:after:focus-field",
         )}
       >
-        <span dir="auto" className="line-clamp-2 text-small font-semibold break-words text-start">
-          {title}
+        {/* The title keeps its own direction, the line starts at the card's side (a Latin title on an Arabic card). */}
+        <span className="line-clamp-2 text-small font-semibold break-words text-start">
+          <bdi>{title}</bdi>
         </span>
       </button>
       <span id={metaId} className="pointer-events-none grid min-w-0 gap-1 px-1 text-caption text-fg-secondary">
@@ -412,8 +414,8 @@ function WorkCard({ project, position, count }: { project: Project; position: nu
         // 44 px target each on touch screens; the 4 px between them keeps the two hit areas side by side.
         // At the card's foot (mt-auto), so a row of cards shows its arrows on one line.
         <span className="layer-raised relative mt-auto flex justify-end gap-1">
-          <IconButton icon={icons.previous} label={t("moveEarlier", { title })} disabled={position === 0} onClick={() => move(-1)} />
-          <IconButton icon={icons.next} label={t("moveLater", { title })} disabled={position === count - 1} onClick={() => move(1)} />
+          <IconButton icon={icons.previous} label={t("moveEarlier", { title })} aria-disabled={position === 0} onClick={() => move(-1)} />
+          <IconButton icon={icons.next} label={t("moveLater", { title })} aria-disabled={position === count - 1} onClick={() => move(1)} />
         </span>
       ) : null}
     </li>

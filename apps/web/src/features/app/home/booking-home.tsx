@@ -4,7 +4,7 @@ import type { Block, CreatorKind } from "@linkyo/blocks";
 import { Badge, Icon, icons } from "@linkyo/ui";
 import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useId, useSyncExternalStore, type ComponentType } from "react";
+import { useEffect, useId, useLayoutEffect, useSyncExternalStore, type ComponentType } from "react";
 
 import { bookingLocale } from "@/features/bookings/format";
 import { Link } from "@/i18n/navigation";
@@ -65,11 +65,15 @@ function useBookingTask(state: BookingsState | null, kind: CreatorKind | undefin
   // bookings back on. The sheet opens on what still keeps visitors from booking. Switched off on purpose (nothing else
   // missing, e.g. for a holiday): done, Home does not ask again.
   if (!state.reasons.includes("services")) {
-    const switchedOff = state.reasons.length > 0 && state.reasons.every((reason) => reason === "disabled");
-    return { key: "bookings", icon: icons.booking, done: state.open || switchedOff, run: () => ask("waiting"), title: t("waitingTask.title"), hint: t("waitingTask.hint"), action: t("waitingTask.action") };
+    const done = state.open || (state.reasons.length > 0 && state.reasons.every((reason) => reason === "disabled"));
+    // A finished step says what was done, never "noch nicht offen" with a tick.
+    return { key: "bookings", icon: icons.booking, done, run: () => ask("waiting"), title: t(done ? "task.title" : "waitingTask.title"), hint: t("waitingTask.hint"), action: t("waitingTask.action") };
   }
   return { key: "bookings", icon: icons.booking, done: state.open, run: () => ask("setup"), title: t("task.title"), hint: t("task.hint"), action: t("task.action") };
 }
+
+/** The open requests by the state they were read for: Home, opened again, has its notice in the first picture. */
+const requestsOf = new WeakMap<BookingsState, readonly BookingRow[]>();
 
 /**
  * Tells Home the open request that lapses within two hours, null for none and undefined while nobody knows yet. It
@@ -80,7 +84,8 @@ function useBookingTask(state: BookingsState | null, kind: CreatorKind | undefin
 function useLapsingRequest({ client, state, failed }: BookingsLive, lang: OwnerLocale, onRequest: (request: HomeRequest | null | undefined) => void) {
   // A read that fails later keeps the state it had, and with it the answer.
   const unreadable = failed && state === null;
-  useEffect(() => {
+  // Before the browser paints: coming back to Home, nothing moves under the reader's finger.
+  useLayoutEffect(() => {
     if (!client || !state || state.counts.requested === 0) {
       onRequest(state || unreadable ? null : undefined);
       return;
@@ -100,15 +105,32 @@ function useLapsingRequest({ client, state, failed }: BookingsLive, lang: OwnerL
         void refreshBookings();
       }, next - now);
     };
-    client.list({ filter: "requests" }).then(
-      ({ items }) => show(items),
-      () => show([]),
-    );
+    const known = requestsOf.get(state);
+    if (known) {
+      show(known);
+    } else {
+      client.list({ filter: "requests" }).then(
+        ({ items }) => {
+          requestsOf.set(state, items);
+          show(items);
+        },
+        () => show([]),
+      );
+    }
     return () => {
       left = true;
       window.clearTimeout(timer);
     };
   }, [client, state, unreadable, lang, onRequest]);
+}
+
+export interface BookingHomeProps {
+  tasks: readonly HomeTask[];
+  ready: boolean;
+  NextStep: ComponentType<{ tasks: readonly HomeTask[] }>;
+  kind: CreatorKind | undefined;
+  blocks: readonly Block[];
+  onRequest: (request: HomeRequest | null | undefined) => void;
 }
 
 /**
@@ -118,21 +140,7 @@ function useLapsingRequest({ client, state, failed }: BookingsLive, lang: OwnerL
  * NextStep, the page's kind and blocks: this chunk importing NextStep or the site context would make the bundler cut
  * Home's first load into more, smaller chunks (ADR 0104, Budgets), which costs more than the code itself.
  */
-export function BookingHome({
-  tasks,
-  ready,
-  NextStep,
-  kind,
-  blocks,
-  onRequest,
-}: {
-  tasks: readonly HomeTask[];
-  ready: boolean;
-  NextStep: ComponentType<{ tasks: readonly HomeTask[] }>;
-  kind: CreatorKind | undefined;
-  blocks: readonly Block[];
-  onRequest: (request: HomeRequest | null | undefined) => void;
-}) {
+export function BookingHome({ tasks, ready, NextStep, kind, blocks, onRequest }: BookingHomeProps) {
   const lang = useLocale() as OwnerLocale;
   const live = useBookingsLive(lang);
   const task = useBookingTask(live.state, kind, blocks);
@@ -176,7 +184,8 @@ function NextBookings({ state, lang }: { state: BookingsState; lang: OwnerLocale
   // 44 px high (the header drops its top padding for it); a mouse keeps the 32 px link.
   return (
     <section aria-labelledby={titleId} className="grid grid-cols-1 overflow-hidden rounded-lg bg-group lg:border lg:border-line" data-home-bookings>
-      <div className="flex items-center justify-between gap-3 px-4 pt-2 pointer-coarse:pt-0">
+      {/* On a narrow phone the link takes a line of its own instead of running into the badge. */}
+      <div className="flex items-center justify-between gap-x-3 px-4 max-xs:flex-wrap pt-2 pointer-coarse:pt-0">
         <h2 id={titleId} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption font-semibold text-fg-secondary pointer-coarse:py-2">
           {t("title")}
           {state.counts.requested > 0 ? <Badge tone="neutral">{t("requests", { count: state.counts.requested })}</Badge> : null}

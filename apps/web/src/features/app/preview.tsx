@@ -79,7 +79,7 @@ function showInPreview(box: HTMLElement, element: HTMLElement | null) {
  * it), screen readers are told the frame is view only and "Open" shows the real page.
  *
  * The preview follows the block open in the edit sheet. A screen that is not editing a block can ask
- * for a part with `focus` (Design: the buttons while you change their style, the top for the fonts).
+ * for a part with `focus` (Design: the buttons while you change their style, the name for the fonts).
  */
 export function PhonePreview({ className, hint = false, frame, focus }: { className?: string; hint?: boolean; frame?: "bezel" | "hairline"; focus?: PreviewFocus | undefined }) {
   const t = useTranslations("app.preview");
@@ -119,7 +119,8 @@ export function PhonePreview({ className, hint = false, frame, focus }: { classN
   useEffect(() => {
     const box = scroller.current;
     if (!box || !focus) return;
-    showInPreview(box, focus.block ? box.querySelector<HTMLElement>(`[data-block-ids~="${CSS.escape(focus.block)}"]`) : null);
+    // Without a block, the page's name: under a photo a small copy would show the photo alone.
+    showInPreview(box, box.querySelector<HTMLElement>(focus.block ? `[data-block-ids~="${CSS.escape(focus.block)}"]` : "h1"));
   }, [focus]);
   // A project page starts at its top, and so does the portfolio it returns to.
   useEffect(() => {
@@ -161,7 +162,7 @@ export function PhonePreview({ className, hint = false, frame, focus }: { classN
         // overscroll. The edited block gets an outline (never a shadow) in the page's own accent, which
         // the theme engine keeps readable on the page's background, dark or light.
         style={themeStyle(theme)}
-        className="absolute inset-0 overflow-y-auto overscroll-contain bg-creator-bg [&_[data-editing]]:rounded-creator-card [&_[data-editing]]:[--color-focus:var(--creator-accent-text)] [&_[data-editing]]:focus-ring"
+        className="absolute inset-0 overflow-y-auto overscroll-contain bg-creator-bg [--color-focus:var(--creator-accent-text)] focus-visible:focus-field [&_[data-editing]]:rounded-creator-card [&_[data-editing]]:[--color-focus:var(--creator-accent-text)] [&_[data-editing]]:focus-ring"
         tabIndex={0}
         role="region"
         aria-label={t("region", { name: previewPage.profile.displayName })}
@@ -219,7 +220,7 @@ export function PreviewColumn({ label, openHref, from = "desk", children }: { la
         <p className="text-small font-medium">{label}</p>
         <Link
           href={openHref}
-          className="inline-flex h-control-sm items-center gap-2 rounded-sm px-2 text-small font-semibold text-link transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring"
+          className="relative inline-flex h-control-sm items-center gap-2 rounded-sm px-2 text-small font-semibold text-link transition-colors before:absolute before:inset-x-0 before:-inset-y-2 pointer-fine:before:hidden duration-micro hover:text-link-hover focus-visible:focus-ring"
         >
           {t("open")}
           {/* The page opens inside the dashboard: an eye, not the "leave the app" arrow. */}

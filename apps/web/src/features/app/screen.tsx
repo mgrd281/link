@@ -1,6 +1,6 @@
 "use client";
 
-import { cn, Icon, IconButton, icons } from "@linkyo/ui";
+import { cn, Icon, icons } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
@@ -13,7 +13,6 @@ import { PublishButton } from "./publishing/publish-button";
 import { PublishPanel } from "./publishing/publish-panel";
 import { usePublishing } from "./publishing/publishing-context";
 import { TAB_HREF, WORK_HREF } from "./routes";
-import { useSite } from "./site-context";
 import { useScrolled } from "./use-scrolled";
 
 /**
@@ -69,21 +68,6 @@ export function BackLink({ href, label, variant = "bar", className }: { href: st
       <span className="sr-only">{t("back")}: </span>
       <span className="truncate">{label}</span>
     </Link>
-  );
-}
-
-/**
- * Undo / redo for everything on the page (also ⌘Z / ⇧⌘Z). In Arabic "back" points right, so the
- * arrows are mirrored there, like the chevrons elsewhere in the dashboard.
- */
-export function UndoRedo() {
-  const t = useTranslations("app");
-  const { dispatch, canUndo, canRedo } = useSite();
-  return (
-    <div className="flex items-center gap-1">
-      <IconButton icon={icons.undo} label={t("undo")} shortcut="⌘Z" disabled={!canUndo} onClick={() => dispatch({ type: "undo" })} />
-      <IconButton icon={icons.redo} label={t("redo")} shortcut="⇧⌘Z" disabled={!canRedo} onClick={() => dispatch({ type: "redo" })} />
-    </div>
   );
 }
 
@@ -183,13 +167,14 @@ function ShellScreen({ title, lead, actions, children, preview = false, wide = f
           )}
         >
           <div className={cn("mx-auto flex items-end gap-3 lg:h-full lg:items-center", align, column)}>
-            {back ? <BackLink href={back.href} label={back.label} variant="toolbar" className="max-lg:hidden" /> : null}
+            {/* Beside the open section panel the way back is there already (the rail, the panel's name): the title takes the room. */}
+            {back ? <BackLink href={back.href} label={back.label} variant="toolbar" className={cn("max-lg:hidden", chrome.panel && "lg:hidden lg:nav-folded:inline-flex")} /> : null}
             <h1
               ref={heading}
               tabIndex={-1}
               // wrap-anywhere: a long unbroken name in a greeting ("Hallo {name}") breaks into the second line
               // instead of being cut at the edge without its ellipsis.
-              className="min-w-0 flex-1 text-h2 tracking-tight text-balance wrap-anywhere outline-none max-lg:line-clamp-2 lg:truncate lg:text-h3"
+              className="min-w-0 flex-1 text-h2 tracking-tight text-balance wrap-anywhere outline-none max-lg:line-clamp-2 lg:truncate lg:py-1 lg:text-h3"
             >
               {title}
             </h1>

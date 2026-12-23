@@ -31,7 +31,8 @@ const helpListed = HELP_SWITCHES.publishing === true;
  *   changes still private it asks first, since switching off publishes them.
  * - The switch moves at once and returns if the server says no (the toast says why). While anything of
  *   publishing is on its way it is `aria-disabled`. It is a setting, not a change of the page: no undo.
- * - The footer says what visitors see now, what always applies at once, and links to the help article.
+ * - The row says what the position means: private until published, or public within a minute. The footer says which
+ *   version visitors see and what always applies at once (both only while on), and links to the help article.
  */
 export function ManualSwitch() {
   const t = useTranslations("app.publishing");
@@ -63,8 +64,13 @@ export function ManualSwitch() {
     else void apply(on);
   };
 
+  const paused = site.page.profile.visibility?.paused === true;
   // In the demo there is no public page, so no sentence about what visitors see: the demo line alone (spec §3.4).
-  const status = accountStore.demo ? t("setting.demo") : manual ? (unpublished ? t("setting.onPending", { date }) : t("setting.on", { date })) : t("setting.off");
+  const status = accountStore.demo
+    ? t(manual ? "setting.demo" : "setting.demoOff")
+    : manual
+      ? t(paused ? "setting.onPaused" : unpublished ? "setting.onPending" : "setting.on", { date })
+      : null;
 
   return (
     <>
@@ -73,12 +79,12 @@ export function ManualSwitch() {
           <span className="grid gap-2">
             {/* Read out when the mode changes: the owner hears what visitors now see. */}
             <span role="status">{status}</span>
-            <span>{t(bookingsEnabled ? "setting.alwaysBookings" : "setting.always")}</span>
-            {helpListed ? <HelpLink slug="veroeffentlichen" label={t("setting.label")} /> : null}
+            {manual ? <span>{t(bookingsEnabled ? "setting.alwaysBookings" : "setting.always")}</span> : null}
+            {helpListed ? <HelpLink slug="veroeffentlichen" label={t("setting.help")} /> : null}
           </span>
         }
       >
-        <SwitchRow id="manual-publishing" icon={icons.live} label={t("setting.label")} description={t("setting.hint")} checked={wanted ?? manual} busy={busy} onChecked={change} />
+        <SwitchRow id="manual-publishing" icon={icons.live} label={t("setting.label")} description={t(manual ? "setting.hint" : "setting.off")} checked={wanted ?? manual} busy={busy} onChecked={change} />
       </ListGroup>
       <ConfirmDialog
         console

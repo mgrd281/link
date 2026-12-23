@@ -31,7 +31,7 @@ function useSlowSave(): boolean {
  * "Änderungen veröffentlichen" (ADR 0098), shown only while manual publishing is on and the saved page differs from
  * what visitors see. It opens the publish sheet.
  *
- * - `bar`: the phone's top bar, an icon button in its one 44 px slot (the label is its name and tooltip). While a
+ * - `bar`: the phone's top bar, an icon button in its slot, 44 px high (the label is its name and tooltip). While a
  *   save runs its glyph is the spinner; it stays usable, because publishing saves first.
  * - `toolbar`: the screen's toolbar from `lg`, after the screen's own actions (the phone has the bar).
  * - `strip`: "View my page"'s strip, beside its status line.

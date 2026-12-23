@@ -3,7 +3,7 @@
 import type { Page } from "@linkyo/blocks";
 import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { usePathname } from "next/navigation";
-import { useFormatter } from "next-intl";
+import { useFormatter, useLocale } from "next-intl";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { accountStore, useAccount, useSignedIn } from "@/features/account/store";
@@ -92,7 +92,8 @@ export function useDiscardQuestion(): DiscardQuestion | null {
 /** "2. Dez. 2026, 09:05" in the browser's own time zone, with Latin digits in Arabic; "" while off. */
 export function usePublishedDate(publishedAt: string | null): string {
   const format = useFormatter();
-  return publishedAt ? format.dateTime(new Date(publishedAt), publishedDateOptions(browserTimeZone())) : "";
+  const locale = useLocale();
+  return publishedAt ? format.dateTime(new Date(publishedAt), publishedDateOptions(browserTimeZone(), locale)) : "";
 }
 
 /**

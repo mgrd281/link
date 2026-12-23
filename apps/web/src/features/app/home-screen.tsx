@@ -4,7 +4,7 @@ import type { CreatorKind } from "@linkyo/blocks";
 import { addImageIcon, Badge, bioIcon, handleIcon, Icon, icons, legalIcon, Skeleton } from "@linkyo/ui";
 import { type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { lazy, Suspense, useMemo, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useMemo, useState, type ComponentType, type CSSProperties } from "react";
 
 import { AiHomeCard } from "@/features/ai/home-card";
 import { useAppMode } from "@/features/app-mode/use-app-mode";
@@ -15,12 +15,13 @@ import { bookingsEnabled } from "@/lib/flags";
 import { blankBlock } from "./blocks";
 import type { HomeRequest } from "./bookings/lapsing";
 import { clickedLabel } from "./clicked-label";
+import type { BookingHomeProps } from "./home/booking-home";
 import { ChangesNotice, PreparedNotice, ProposalNotice, RequestNotice } from "./home/home-notices";
 import { LinkCard } from "./home/link-card";
 import { NextStep, TaskRow, type HomeTask } from "./home/next-step";
 import { homeNotice } from "./home/notice-order";
 import { HomeOffers } from "./home/offers";
-import { homeProgress, homeTasks, homeTasksDone, linkHint, type HomeTaskKey } from "./home/progress";
+import { homeCounts, homeProgress, homeTasks, homeTasksDone, linkHint, type HomeTaskKey } from "./home/progress";
 import { useWaitingProposal } from "./home/use-waiting-proposal";
 import { HomeIntents } from "./install/home-intents";
 import { ListGroup, ListRow } from "./list";
@@ -35,8 +36,18 @@ import { useSite } from "./site-context";
 import { statsSource, useLiveStats, type StatsDay } from "./stats";
 import { weekdayLong, weekdayName } from "./weekday";
 
-// Buchungen on Home (plan B6 item 4): the booking step and the card, in their own chunk and only with the flag on.
-const BookingHome = bookingsEnabled ? lazy(() => import("./home/booking-home").then((module) => ({ default: module.BookingHome }))) : null;
+const PlainHome = ({ tasks, ready }: { tasks: readonly HomeTask[]; ready: boolean }) => (ready ? null : <NextStep tasks={tasks} />);
+
+// Buchungen on Home (plan B6 item 4): the booking step and the card, in their own chunk and only with the flag on. If
+// that file does not load, Home is what it is without bookings, never an error page.
+const BookingHome = bookingsEnabled
+  ? lazy<ComponentType<BookingHomeProps>>(() =>
+      import("./home/booking-home").then(
+        (module) => ({ default: module.BookingHome }),
+        () => ({ default: PlainHome }),
+      ),
+    )
+  : null;
 
 /**
  * Home answers one question: what is my next step to get visitors? While the page is being built,
@@ -77,11 +88,14 @@ export function HomeScreen() {
   const kind = site.kind as CreatorKind | undefined;
 
   const isDone = homeTasksDone(doc, site);
-  const steps: Record<HomeTaskKey, { icon: LucideIcon; run: () => void; hint?: string }> = {
+  // Started already: the step says how many of the three are there instead of what they could be.
+  const counts = homeCounts(doc.blocks);
+  const added = (count: number) => (count ? t("checklist.added", { count }) : undefined);
+  const steps: Record<HomeTaskKey, { icon: LucideIcon; run: () => void; hint?: string | undefined }> = {
     // Content first: a page without links has nothing to tap. What "3 things" suggests depends on the kind.
-    links: { icon: icons.add, run: () => setAddOpen(true), hint: t(`checklist.linkHints.${linkHint(kind)}`) },
+    links: { icon: icons.add, run: () => setAddOpen(true), hint: added(counts.links) ?? t(`checklist.linkHints.${linkHint(kind)}`) },
     // Work first on a portfolio: the Add sheet offers a project from photos, a link or a blank form.
-    projects: { icon: icons.portfolio, run: () => setAddOpen(true) },
+    projects: { icon: icons.portfolio, run: () => setAddOpen(true), hint: added(counts.projects) },
     contact: {
       icon: icons.send,
       run: () => {
@@ -127,11 +141,11 @@ export function HomeScreen() {
       <div className="@container">
         <div className="-mb-6 *:mb-6 *:break-inside-avoid @prose:columns-2 @prose:gap-6">
       {BookingHome ? (
-        <Suspense fallback={ready ? null : <NextStep tasks={tasks} />}>
+        <Suspense fallback={<PlainHome tasks={tasks} ready={ready} />}>
           <BookingHome tasks={tasks} ready={ready} NextStep={NextStep} kind={kind} blocks={doc.blocks} onRequest={setRequest} />
         </Suspense>
-      ) : ready ? null : (
-        <NextStep tasks={tasks} />
+      ) : (
+        <PlainHome tasks={tasks} ready={ready} />
       )}
       {/* `undefined`: an answer that could still bring a notice. */}
       <HomeOffers quiet={notice !== null} pending={proposal === undefined || request === undefined} />

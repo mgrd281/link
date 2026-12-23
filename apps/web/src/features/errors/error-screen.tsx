@@ -10,6 +10,7 @@ import { errorReportsEnabled } from "@/lib/flags";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { useHeadScript } from "@/lib/use-head-script";
 
+import { again } from "./again";
 import { AREA_HOME, areaOf, isOrderPath, type ErrorArea } from "./area";
 
 /**
@@ -160,7 +161,7 @@ export function ErrorScreen({ error, retry }: { error: unknown; retry: () => voi
         ) : null}
       </Message>
       <div className={actionsRow}>
-        <Button variant="primary" size={sizeFor(area)} className={actionWidth} onClick={retry}>
+        <Button variant="primary" size={sizeFor(area)} className={actionWidth} onClick={() => again(error, retry)}>
           {t("actions.retry")}
         </Button>
         <HomeLink area={area} frame={area} variant="tinted" />

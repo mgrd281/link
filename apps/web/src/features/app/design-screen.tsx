@@ -18,7 +18,7 @@ import {
 } from "@linkyo/ui";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { startTransition, useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { startTransition, useId, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 
 import { autoFits } from "@/features/creator/auto-mode";
 import { themeStyle } from "@/features/creator/theme";
@@ -29,8 +29,9 @@ import { TemplatePicker } from "@/features/directions/poster/template-picker";
 import { setDesignTabUrl } from "./jump";
 import { PhonePreview, PreviewButton, type PreviewFocus } from "./preview";
 import { DESIGN_TABS, designTabFrom, NAV_ANCHORS, type DesignTab } from "./routes";
-import { Panel, Screen, UndoRedo, useShellChrome } from "./screen";
+import { Panel, Screen, useShellChrome } from "./screen";
 import { useSite } from "./site-context";
+import { UndoRedo } from "./undo-redo";
 import { SwitchRow } from "./switch-row";
 import { SIDE_PREVIEW_QUERY, useMediaQuery } from "./use-media-query";
 import { WorkLayoutControl } from "./work-screen";
@@ -113,7 +114,7 @@ export function DesignScreen() {
   const setGroup = inShell ? setDesignTabUrl : setLocalGroup;
   const theme = doc.theme;
   // The small page pinned under the bar of a phone shows only a slice of the page, so it moves to the
-  // part being changed: the first button (its style, shape and colour) or the top (the fonts and a
+  // part being changed: the first button (its style, shape and colour) or the name (the fonts and a
   // new look). Nothing is asked at first: the page starts at its top, as everywhere.
   const [follow, setFollow] = useState<PreviewFocus>();
   const firstButton = doc.blocks.find((block) => block.type === "link" && block.visible)?.id ?? null;
@@ -198,7 +199,16 @@ export function DesignScreen() {
         <div className="flex min-h-control-sm flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <p className="text-small text-fg-secondary">{t("colorSelected", { name: colorName })}</p>
           {theme.accent ? (
-            <Button size="sm" variant="ghost" icon={startOverIcon} onClick={templateColor}>
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={startOverIcon}
+              onClick={(event) => {
+                // Pressed with a key, this button goes with the focus: it moves to the colour that is chosen now.
+                if (event.detail === 0) event.currentTarget.closest("fieldset")?.querySelector("input")?.focus();
+                templateColor();
+              }}
+            >
               {t("reset")}
             </Button>
           ) : null}
@@ -281,8 +291,10 @@ export function DesignScreen() {
   );
 
   // Back to the template's own look: every tab, not only the open one.
-  const resetAll = () => {
+  const resetAll = (event: MouseEvent<HTMLButtonElement>) => {
     const before = doc;
+    // Pressed with a key, this button goes with the focus: it moves to the open tab beside it.
+    if (event.detail === 0) event.currentTarget.closest("section")?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
     dispatch({ type: "theme", theme: { template: theme.template, ...kept } });
     bring("look");
     toast({ title: t("resetDone"), undoable: { before, latestOnly: true }, action: { label: t("undo"), onAction: () => dispatch({ type: "undo" }) } });

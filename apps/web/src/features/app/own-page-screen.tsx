@@ -63,7 +63,7 @@ export function OwnPageScreen({ qrMessages }: { qrMessages: DesktopQrMessages })
   const t = useTranslations("app.ownPage");
   const tVisibility = useTranslations("app.visibility");
   const app = useAppMode();
-  const { previewPage, doc, account } = useSite();
+  const { previewPage, doc, account, site } = useSite();
   const publishing = usePublishing();
   const params = useSearchParams();
   const view = previewViewFrom(params.toString());
@@ -74,6 +74,11 @@ export function OwnPageScreen({ qrMessages }: { qrMessages: DesktopQrMessages })
   const shownTheme = live?.theme ?? doc.theme;
   const theme = useMemo(() => resolveCreatorTheme(shownTheme, { rtlScript: page.profile.locale === "ar" }), [shownTheme, page.profile.locale]);
   const noticeOpen = usePrivacyNoticeOpen(externalProviders(page.blocks.filter((block) => isBlockActive(block))).length > 0);
+  // A page our team prepared is looked at now, whichever way its owner came: Home's notice has done its work.
+  const prepared = site.prepared;
+  useEffect(() => {
+    if (prepared && !prepared.seen) accountStore.updateSite((current) => ({ ...current, prepared: { at: prepared.at, seen: true } }));
+  }, [prepared]);
   // The bar waits at the top while the privacy notice is open: it is measured then, so the notes above the page
   // and a control reached by Tab stay clear of it (WCAG 2.4.11).
   const barTop = noticeOpen && !app;

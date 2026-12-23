@@ -9,6 +9,7 @@ import { accountStore } from "@/features/account/store";
 import type { HomeRequest } from "../bookings/lapsing";
 import { handOffFocus, usePublishedDate, usePublishing } from "../publishing/publishing-context";
 import { usePublishBlock } from "../publishing/save-block";
+import { useSite } from "../site-context";
 import { Notice } from "./notice";
 import type { WaitingProposal } from "./use-waiting-proposal";
 
@@ -63,7 +64,8 @@ export function PreparedNotice() {
 
 /**
  * Changes visitors do not see yet (manual publishing, ADR 0098): opens the publish sheet, which has the preview and
- * "Veröffentlichen". While nothing can be published (`usePublishBlock`) it says why in place of the date.
+ * "Veröffentlichen". While nothing can be published (`usePublishBlock`) it says why in place of the date, and on a
+ * paused page that visitors see none.
  */
 export function ChangesNotice() {
   const t = useTranslations("app.publishing");
@@ -71,12 +73,13 @@ export function ChangesNotice() {
   const publishing = usePublishing();
   const block = usePublishBlock();
   const date = usePublishedDate(publishing?.publishedAt ?? null);
+  const paused = useSite().doc.profile.visibility?.paused;
   return (
     <Notice
       kind="changes"
       icon={icons.upload}
       title={t("notice.title")}
-      text={block ? <span className={block === "unsavedLegal" ? undefined : "text-danger-strong"}>{tSave(block)}</span> : t("panel.body", { date })}
+      text={block ? <span className={block === "unsavedLegal" ? undefined : "text-danger-strong"}>{tSave(block)}</span> : paused ? t("notice.paused") : t("panel.body", { date })}
       onOpen={publishing?.openSheet}
       buttonRef={handOffFocus}
       busy={publishing?.busy ? t("busy") : undefined}

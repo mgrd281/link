@@ -19,7 +19,15 @@ import { reloadLiveStats, STATS_RANGES, statsSource, useLiveStats, type LiveStat
 import { statsCsv } from "./stats-csv";
 
 // "Buchungen" (ADR 0110 §21), in its own chunk and only with bookings on.
-const BookingStats = bookingsEnabled ? lazy(() => import("./bookings/stats-panel").then((module) => ({ default: module.BookingStatsPanel }))) : null;
+const BookingStats = bookingsEnabled
+  ? lazy(() =>
+      import("./bookings/stats-panel").then(
+        (module) => ({ default: module.BookingStatsPanel }),
+        // A file that does not load is a card less, never an error page in place of the numbers.
+        () => ({ default: () => null }),
+      ),
+    )
+  : null;
 
 const niceMax = (value: number) => {
   if (value <= 0) return 10;
@@ -272,6 +280,7 @@ function LiveAnalytics() {
   const { account, doc, label } = useSite();
   const [range, setRange] = useState<StatsRange>(30);
   const state = useLiveStats(account.id, range);
+  const [retrying, setRetrying] = useState(false);
   // While another range loads, the last numbers stay on screen (marked busy) instead of a skeleton.
   const [last, setLast] = useState<LiveStats | null>(null);
   if (state.status === "ready" && state.stats !== last) setLast(state.stats);
@@ -306,7 +315,15 @@ function LiveAnalytics() {
     return (
       <Screen title={t("title")} wide lead={t("leadLive")}>
         <Notice icon={icons.warning} title={t("error.title")} body={t("error.body")}>
-          <Button onClick={() => reloadLiveStats(account.id, range)}>{t("retry")}</Button>
+          <Button
+            loading={retrying}
+            onClick={() => {
+              setRetrying(true);
+              void reloadLiveStats(account.id, range).then(() => setRetrying(false));
+            }}
+          >
+            {t("retry")}
+          </Button>
         </Notice>
       </Screen>
     );

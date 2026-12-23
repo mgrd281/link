@@ -7,8 +7,9 @@ import { useCallback, useState } from "react";
 
 import { pageAddress } from "@/lib/page-url";
 
+import { blockTitle } from "./block-title";
 import type { EditorDoc } from "./state";
-import { blockTitle, useAddBar, useEditor, useFileDrop } from "./use-editor";
+import { useAddBar, useEditor, useFileDrop } from "./use-editor";
 
 /** `sizes` hint for 48 px thumbnails in editor rows. */
 export const thumbSizes = `${tokens.size.controlLg}px`;
