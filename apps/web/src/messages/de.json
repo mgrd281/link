@@ -7157,6 +7157,7 @@
         "on": "An",
         "off": "Aus",
         "hidden": "Vom Team ausgeblendet",
+        "stopped": "Gestoppt: Konto gesperrt oder Seite offline",
         "zone": "Zeitzone",
         "upcoming": "Künftige Buchungen",
         "requests": "Davon offene Anfragen",

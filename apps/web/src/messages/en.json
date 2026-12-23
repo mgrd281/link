@@ -7157,6 +7157,7 @@
         "on": "On",
         "off": "Off",
         "hidden": "Hidden by the team",
+        "stopped": "Stopped: account suspended or page offline",
         "zone": "Time zone",
         "upcoming": "Future bookings",
         "requests": "Of these, open requests",

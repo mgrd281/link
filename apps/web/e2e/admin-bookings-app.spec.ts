@@ -459,6 +459,8 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     await expect(toasts(page).filter({ hasText: T.customer.toast.suspended })).toBeVisible();
     await customerTab(page, "bookings").click();
     await expect(fact(account(page), "upcoming")).toContainText("3");
+    // Her own switch is still on, and nobody can book on a suspended account.
+    await expect(fact(account(page), "state")).toHaveText(new RegExp(`${W.tab.stopped}$`));
     expect(await logged(page)).toEqual([]);
 
     await page.locator("[data-cancel-future]").getByRole("button", { name: W.future.label }).click();

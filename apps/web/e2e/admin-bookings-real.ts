@@ -116,6 +116,7 @@ export async function suspendsAndCancels({ page, request, baseURL }: Stage): Pro
   for (const visit of visits) await mailsTo(visit.email, "booking-cancelled", 1);
   await customerTab(page, "bookings").click();
   await expect(fact(accountPanel(page), "upcoming")).toContainText("0");
+  await expect(fact(accountPanel(page), "state")).toContainText(W.tab.stopped);
   await customerTab(page, "notes").click();
   await expect(page.locator("#main")).toContainText("die künftigen Buchungen abgesagt");
 }

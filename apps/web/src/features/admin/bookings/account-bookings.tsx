@@ -19,11 +19,14 @@ import { LevelWord } from "../system/look";
 import type { Level } from "../system/state";
 import { bookingsTeam, errorWord } from "./actions";
 import { useAccountBookings } from "./read";
-import type { AccountBookings as Account } from "./types";
+import { intakeOf, type AccountBookings as Account } from "./types";
 import { Facts, SecondStepButton, showPart, useBookingWords, useSecondStep } from "./ui";
 
 /** A creator's calendar on the console's scale: a paused or a new one is nobody's fault. */
 const CALENDAR_LEVEL: Record<Account["calendars"][number]["state"], Level> = { ok: "ok", new: "idle", stale: "look", broken: "act", paused: "idle" };
+
+/** What the team stopped asks for a look; what the creator switched off is hers to decide. */
+const INTAKE_LEVEL: Record<ReturnType<typeof intakeOf>, Level> = { on: "ok", off: "idle", hidden: "look", stopped: "look" };
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -162,6 +165,7 @@ export function AccountBookings({
   const data = state.status === "ready" ? state.data : null;
   // The demo's accounts are stopped in this browser (customers/overrides.ts), which its sample cannot know.
   const stopped = data !== null && (data.stopped || (!supabaseEnabled && customer.status === "suspended"));
+  const intake = data === null ? "off" : intakeOf({ ...data, stopped });
   const figure = (value: number) => <span className="tabular-nums">{count(value, locale)}</span>;
   return (
     <Panel
@@ -183,11 +187,7 @@ export function AccountBookings({
                 {
                   key: "state",
                   label: t("tab.state"),
-                  value: data.hidden ? (
-                    <LevelWord level="look">{t("tab.hidden")}</LevelWord>
-                  ) : (
-                    <LevelWord level={data.enabled ? "ok" : "idle"}>{t(data.enabled ? "tab.on" : "tab.off")}</LevelWord>
-                  ),
+                  value: <LevelWord level={INTAKE_LEVEL[intake]}>{t(`tab.${intake}`)}</LevelWord>,
                 },
                 { key: "zone", label: t("tab.zone"), value: data.timeZone === null ? "–" : <bdi>{zoneLabel(locale, data.timeZone, new Date(now))}</bdi> },
                 { key: "upcoming", label: t("tab.upcoming"), value: figure(data.upcoming) },
