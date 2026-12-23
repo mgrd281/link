@@ -63,7 +63,7 @@ async function go(page: Page, name: string) {
 }
 
 async function createPage(page: Page, name: string, username: string, email?: string) {
-  await nav(page).getByRole("link", { name: "Creators" }).click();
+  await nav(page).getByRole("link", { name: "Prepared pages" }).click();
   await page.getByRole("button", { name: "New page" }).first().click();
   await page.locator("#new-name").fill(name);
   await page.locator("#new-username").fill(username);
@@ -165,7 +165,7 @@ test.describe("team area", () => {
     await viewAs(page, "Editor");
     await expect(page.getByText("You're viewing the team area as Editor.")).toBeVisible();
     // Editors build pages; approval, verification and invites are for admins.
-    await nav(page).getByRole("link", { name: "Creators" }).click();
+    await nav(page).getByRole("link", { name: "Prepared pages" }).click();
     // The page just made (other pages may start with "Mo" too, like Mo Salah's concept page).
     await page.locator(`a[href$="/admin/creators/${username}"]`).click();
     await page.getByRole("tab", { name: "Invite & approval" }).click();
@@ -175,7 +175,7 @@ test.describe("team area", () => {
 
   test("a page that is already live can be edited as a draft", async ({ page }) => {
     await owner(page);
-    await nav(page).getByRole("link", { name: "Creators" }).click();
+    await nav(page).getByRole("link", { name: "Prepared pages" }).click();
     await page.getByRole("link", { name: /Nizar/ }).click();
     await expect(page.getByText("Published: the creator can take it over with their email.")).toBeVisible();
     await page.getByRole("button", { name: "Edit" }).click();

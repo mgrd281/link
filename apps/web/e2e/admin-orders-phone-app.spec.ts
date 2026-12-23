@@ -280,7 +280,8 @@ test.describe("orders on a phone (stub build, payments=test)", () => {
       await page.goto(`/${locale}/admin`);
       const look = page.locator("[data-needs-look]");
       await expect(look.getByRole("link", { name: new RegExp(messages.admin.overview.contractsWaiting) })).toContainText("1");
-      await expect(look.getByRole("link", { name: new RegExp(messages.admin.overview.verificationsWaiting) })).toContainText("0");
+      // Nobody waits to be verified: no row, instead of one that says 0.
+      await expect(look.getByRole("link", { name: new RegExp(messages.admin.overview.verificationsWaiting) })).toHaveCount(0);
       await expect(page.getByRole("navigation", { name: messages.admin.nav.label }).locator("visible=true").locator("[data-waiting]")).toHaveText("3");
       // Revenue this month counts the page service: the orders were read.
       await expect(page.locator("[data-revenue-orders=ready]")).toBeVisible();
