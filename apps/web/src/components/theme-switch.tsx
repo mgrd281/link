@@ -7,22 +7,23 @@ import { useSyncExternalStore } from "react";
 import { THEME_STORAGE_KEY } from "@/lib/theme-script";
 import { touchSegmented } from "@/lib/touch";
 
-/** Light, dark, or "system": nothing stored, so the page follows the device ("Automatic"). */
+/** Light, dark, or "system": nothing chosen, so the page follows the device ("Automatic"). */
 type Choice = "light" | "dark" | "system";
 const EVENT = "ly-theme-change";
 
+/**
+ * The choice is what the page wears (`<html data-theme>`), not what is stored: the script in the head has put the stored
+ * one there before the first paint and follows it afterwards (lib/theme-script.ts), and where the browser stores
+ * nothing (blocked, full) the attribute is the only place that knows.
+ */
 function readChoice(): Choice {
-  try {
-    const value = localStorage.getItem(THEME_STORAGE_KEY);
-    if (value === "light" || value === "dark") return value;
-  } catch {
-    /* storage unavailable: follow the device */
-  }
-  return "system";
+  const worn = document.documentElement.dataset.theme;
+  return worn === "light" || worn === "dark" ? worn : "system";
 }
 
 function subscribe(onChange: () => void) {
   // Another tab (storage), another switch on this page (EVENT), a page the browser brings back from memory (pageshow).
+  // The head's script listens to the first and the last as well, and first: the attribute is right by the time this runs.
   const events = ["storage", EVENT, "pageshow"];
   for (const name of events) window.addEventListener(name, onChange);
   return () => {

@@ -81,6 +81,28 @@ test("a choice made in another tab, or while this page waited in the browser's m
   await expect(other.locator("footer").getByRole("radio", { name: "Hell", exact: true })).toBeChecked();
 });
 
+for (const [blocked, block] of [
+  ["cannot be read", () => Object.defineProperty(window, "localStorage", { get: () => { throw new DOMException("blocked", "SecurityError"); } })],
+  ["takes nothing new", () => { Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; }],
+] as const) {
+  test(`the switch shows what the page wears where the browser's storage ${blocked}, and hands it back`, async ({ page }) => {
+    await page.addInitScript(block);
+    await page.goto("/de");
+    const html = page.locator("html");
+    const choice = (name: string) => page.locator("footer").getByRole("radio", { name, exact: true });
+    await expect(choice("Automatisch")).toBeChecked();
+    for (const [name, look] of [["Dunkel", "dark"], ["Hell", "light"], ["Dunkel", "dark"]] as const) {
+      await choice(name).click();
+      await expect(html).toHaveAttribute("data-theme", look);
+      await expect(choice(name)).toBeChecked();
+    }
+    await choice("Automatisch").click();
+    await expect(html).not.toHaveAttribute("data-theme");
+    await expect(choice("Automatisch")).toBeChecked();
+    await expect.poll(() => barColour(page)).toBe(s.canvas.light.toUpperCase());
+  });
+}
+
 test("a creator page keeps its own colour in the bars, whatever the visitor chose for the website", async ({ page }) => {
   await page.goto("/de/p/ronja-feldkamp");
   const own = await barColour(page);
