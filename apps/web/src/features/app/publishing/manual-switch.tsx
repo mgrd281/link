@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { accountStore } from "@/features/account/store";
-import { articleListed, HELP_ARTICLES } from "@/features/help/articles";
 import { bookingsEnabled } from "@/lib/flags";
 
 import { HelpLink } from "../help-link";
@@ -17,9 +16,12 @@ import { usePublishActions } from "./actions";
 import { rememberIntroDone } from "./intro-done";
 import { usePublishedDate, usePublishing } from "./publishing-context";
 
-/** The help article's own switch (`requires: "publishing"`): linked only where the help page lists it. */
-const ARTICLE = HELP_ARTICLES.find((article) => article.slug === "veroeffentlichen");
-const helpListed = ARTICLE !== undefined && articleListed(ARTICLE, HELP_SWITCHES);
+/**
+ * The help article's own switch (`requires: "publishing"`): linked only where the help page lists it. Read from the
+ * switches alone, not from the list of articles, which would travel with three settings screens (routes.test.ts holds
+ * the two together).
+ */
+const helpListed = HELP_SWITCHES.publishing === true;
 
 /**
  * Settings › Sichtbarkeit › "Veröffentlichen" (ADR 0098): the switch for manual publishing, after "Deine Seite".

@@ -13,7 +13,6 @@ import { browserSupabase } from "@/lib/supabase/browser";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { fromJson } from "@/lib/supabase/json";
 
-import { SAMPLES } from "./sample";
 import type { DecideAnswer, DecideError, Decision, Ground, InForce, ModerationTarget, Report, YearCounts } from "./types";
 
 /*
@@ -23,7 +22,8 @@ import type { DecideAnswer, DecideError, Decision, Ground, InForce, ModerationTa
  *   member, drops the cached page and sends the e-mails. A database without the functions reads as
  *   `unavailable`: the screen and the badge say so or stay hidden, never a 0.
  * - Demo: made-up reports (sample.ts) in this browser's memory; decisions change them and the demo
- *   activity log, and nothing is sent.
+ *   activity log, and nothing is sent. Loaded when somebody asks for a report: the shell counts the
+ *   queue on every page of the console, and with real accounts nobody ever needs them.
  */
 
 export type LoadStatus = "loading" | "ready" | "error" | "unavailable";
@@ -51,17 +51,21 @@ interface DemoState {
   reports: Report[];
   targets: Map<string, ModerationTarget>;
 }
-let demo: DemoState | null = null;
-function demoState(): DemoState {
-  if (!demo) {
-    const now = Date.now();
-    demo = {
-      reports: SAMPLES.map((sample) => sample.report(now)),
-      targets: new Map(SAMPLES.flatMap((sample) => (sample.target ? [[sample.target.id, structuredClone(sample.target)] as const] : []))),
-    };
-  }
-  return demo;
+let demo: Promise<DemoState> | null = null;
+async function loadDemo(): Promise<DemoState> {
+  const { SAMPLES } = await import("./sample");
+  const now = Date.now();
+  return {
+    reports: SAMPLES.map((sample) => sample.report(now)),
+    targets: new Map(SAMPLES.flatMap((sample) => (sample.target ? [[sample.target.id, structuredClone(sample.target)] as const] : []))),
+  };
 }
+/** One state for every reader; a load that failed is tried again by the next one. */
+const demoState = (): Promise<DemoState> =>
+  (demo ??= loadDemo().catch((error: unknown) => {
+    demo = null;
+    throw error;
+  }));
 
 // ── Reading ─────────────────────────────────────────────────────────────────────────────────────
 function useLoad<T>(load: (() => Promise<{ status: LoadStatus; data: T | null }>) | null, key: string): { status: LoadStatus; data: T | null; reload: () => void } {
@@ -106,7 +110,7 @@ interface Loaded<T> {
 
 const liveReports = (state: "open" | "decided") => async () => (await rpc(browserSupabase().rpc("admin_reports", { state, max_rows: 200 }))) as Loaded<Report[]>;
 const LIVE = { open: liveReports("open"), decided: liveReports("decided") } as const;
-const demoReports = (state: "open" | "decided") => () => Promise.resolve({ status: "ready" as const, data: demoState().reports.filter((report) => report.state === state) });
+const demoReports = (state: "open" | "decided") => async () => ({ status: "ready" as const, data: (await demoState()).reports.filter((report) => report.state === state) });
 const DEMO = { open: demoReports("open"), decided: demoReports("decided") } as const;
 
 /** The queue (`open`, oldest first) or the decided reports (newest first). `enabled` false asks nothing. */
@@ -121,15 +125,15 @@ export function useModerationTarget(customerId: string | null): { status: LoadSt
   const load = useMemo(() => {
     if (!customerId) return null;
     if (supabaseEnabled) return async () => (await rpc(browserSupabase().rpc("admin_moderation_target", { customer: customerId }))) as Loaded<ModerationTarget>;
-    return () => Promise.resolve({ status: "ready" as const, data: demoState().targets.get(customerId) ?? null });
+    return async () => ({ status: "ready" as const, data: (await demoState()).targets.get(customerId) ?? null });
   }, [customerId]);
   const { status, data } = useLoad(load, customerId ?? "");
   return { status, target: data };
 }
 
 const liveCounts = async () => (await rpc(browserSupabase().rpc("admin_moderation_counts", {}))) as Loaded<YearCounts>;
-function demoCounts(): Promise<{ status: LoadStatus; data: YearCounts }> {
-  const { reports } = demoState();
+async function demoCounts(): Promise<{ status: LoadStatus; data: YearCounts }> {
+  const { reports } = await demoState();
   const byAction: YearCounts["byAction"] = {};
   const byCategory: YearCounts["byCategory"] = {};
   for (const report of reports) byCategory[report.category] = (byCategory[report.category] ?? 0) + 1;
@@ -137,7 +141,7 @@ function demoCounts(): Promise<{ status: LoadStatus; data: YearCounts }> {
   const decided = reports.filter((report) => report.decidedAt);
   const hours = decided.map((report) => (Date.parse(report.decidedAt ?? "") - Date.parse(report.receivedAt)) / 3_600_000).sort((a, b) => a - b);
   const middle = hours.length ? (hours.length % 2 ? (hours[(hours.length - 1) / 2] ?? 0) : ((hours[hours.length / 2 - 1] ?? 0) + (hours[hours.length / 2] ?? 0)) / 2) : null;
-  return Promise.resolve({
+  return {
     status: "ready",
     data: {
       year: new Date().getFullYear(),
@@ -150,7 +154,7 @@ function demoCounts(): Promise<{ status: LoadStatus; data: YearCounts }> {
       medianHours: middle === null ? null : Math.round(middle * 10) / 10,
       openNow: reports.length - decided.length,
     },
-  });
+  };
 }
 
 /** This year's figures (the transparency count). */
@@ -193,8 +197,8 @@ const AUDIT: Record<Decision, ActivityEvent["action"]> = {
   dismiss: "report.dismiss",
 };
 
-function decideInDemo(request: DecideRequest): DecideAnswer {
-  const state = demoState();
+async function decideInDemo(request: DecideRequest): Promise<DecideAnswer> {
+  const state = await demoState();
   const report = request.report ? state.reports.find((item) => item.id === request.report?.id) : undefined;
   if (request.report && report?.state !== "open") return { ok: false, error: "alreadyDecided" };
   const target = request.customer ? state.targets.get(request.customer) : undefined;
@@ -283,7 +287,7 @@ export const moderationTeam = {
    */
   async lift(input: { customer: string; decision: string; action: Exclude<Decision, "dismiss">; reason: string; actor: string; username: string }): Promise<boolean | StepUpCancelled> {
     if (!supabaseEnabled) {
-      const state = demoState();
+      const state = await demoState();
       const target = state.targets.get(input.customer);
       const entry = target?.inForce.find((item) => item.id === input.decision);
       if (!target || !entry) return false;
