@@ -34,13 +34,13 @@ describe("Chili Massage on Google Maps", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  it("uses the current aggregate and up to three attributed reviews in Google's order", async () => {
+  it("uses the current aggregate and up to five attributed reviews in Google's order", async () => {
     const request = setup();
-    const entries = [1, 2, 3, 4].map((id) => ({ ...review, name: String(id) }));
+    const entries = [1, 2, 3, 4, 5, 6].map((id) => ({ ...review, name: String(id) }));
     const reviews = [{ ...review, authorAttribution: {} }, { ...review, googleMapsUri: "https://unknown.example/" }, ...entries];
     request.mockResolvedValue(Response.json({ ...place, reviews }));
     expect(await chiliGoogleReviews("ar")).toEqual({
-      source: "places", score: 4.7, count: 63, reviews: entries.slice(0, 3), attributions: [],
+      source: "places", score: 4.7, count: 63, reviews: entries.slice(0, 5), attributions: [],
     });
     const [url, options] = request.mock.calls[0] ?? [];
     expect(url).toBe(`https://places.googleapis.com/v1/places/${place.id}?languageCode=ar`);
@@ -49,7 +49,7 @@ describe("Chili Massage on Google Maps", () => {
   });
 
   it("keeps a valid new score even if no review contains text", async () => {
-    setup().mockResolvedValue(Response.json({ ...place, reviews: [{ rating: 4 }] }));
+    setup().mockResolvedValue(Response.json({ ...place, reviews: [{ rating: 4 }, { ...review, originalText: { text: "  " } }] }));
     expect(await chiliGoogleReviews("en")).toMatchObject({ source: "places", score: 4.7, count: 63, reviews: [] });
   });
 
