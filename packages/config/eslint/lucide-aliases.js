@@ -9,7 +9,7 @@ export const LUCIDE_ALIASES = {
   BarChart3: "ChartNoAxesColumn (icons.analytics)",
   ChartColumn: "ChartNoAxesColumn (icons.analytics)",
   Music2: "Music (icons.music)",
-  Briefcase: "BriefcaseBusiness (icons.work)",
+  Briefcase: "BriefcaseBusiness (workIcon)",
 };
 
 /**

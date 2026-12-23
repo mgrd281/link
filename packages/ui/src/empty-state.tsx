@@ -17,6 +17,8 @@ export interface EmptyStateProps {
   headingLevel?: 2 | 3 | 4 | undefined;
   /** A dashed frame around it, where it stands in for a list or a section (the editor's "Deine Seite wartet"). */
   framed?: boolean | undefined;
+  /** "lg": a screen's first step (the editor's empty page): the glyph in a larger, chosen tile, the title a step up. */
+  size?: "md" | "lg" | undefined;
   /** "creator": on a creator's page, in the creator's roles (ADR 0127). */
   tone?: "default" | "creator" | undefined;
   className?: string | undefined;
@@ -27,28 +29,36 @@ export interface EmptyStateProps {
  * in its column; framed with a dashed line where it stands in for a list. It takes all its words as props and never
  * moves (no animation).
  */
-export function EmptyState({ icon, title, description, action, headingLevel, framed = false, tone = "default", className }: EmptyStateProps) {
+export function EmptyState({ icon, title, description, action, headingLevel, framed = false, size = "md", tone = "default", className }: EmptyStateProps) {
   const creator = tone === "creator";
+  const large = size === "lg";
   const Title = headingLevel ? (`h${String(headingLevel)}` as "h2" | "h3" | "h4") : "p";
   return (
     <div
       className={cn(
-        "grid justify-items-center gap-3 text-center",
+        "grid justify-items-center text-center",
+        large ? "gap-4" : "gap-3",
         framed && "border border-dashed p-8",
         framed && (creator ? "rounded-creator-card border-creator-line-strong" : "rounded-panel border-line-strong"),
         className,
       )}
     >
       {icon ? (
-        <span className={cn("grid size-avatar-md place-items-center rounded-full", creator ? "bg-creator-surface-2 text-creator-fg-muted" : "bg-canvas-muted text-fg-secondary")}>
-          <Icon icon={icon} size="md" />
+        <span
+          className={cn(
+            "grid place-items-center rounded-full",
+            large ? "size-control-xl" : "size-avatar-md",
+            creator ? "bg-creator-surface-2 text-creator-fg-muted" : large ? "bg-selected text-selected-fg" : "bg-canvas-muted text-fg-secondary",
+          )}
+        >
+          <Icon icon={icon} size={large ? "lg" : "md"} />
         </span>
       ) : null}
       <div className="grid max-w-prose gap-1">
-        <Title className={cn("text-body font-semibold", creator ? "text-creator-fg" : "text-fg")}>{title}</Title>
+        <Title className={cn(large ? "text-title" : "text-body font-semibold", creator ? "text-creator-fg" : "text-fg")}>{title}</Title>
         {description ? <div className={cn("text-small", creator ? "text-creator-fg-muted" : "text-fg-secondary")}>{description}</div> : null}
       </div>
-      {action ? <div className="mt-1">{action}</div> : null}
+      {action ? <div className={large ? undefined : "mt-1"}>{action}</div> : null}
     </div>
   );
 }

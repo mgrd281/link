@@ -7,6 +7,7 @@ import {
   BadgeCheck,
   Ban,
   Blocks,
+  BriefcaseBusiness,
   CalendarCheck2,
   CalendarClock,
   CalendarDays,
@@ -46,7 +47,8 @@ import {
 } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
-import { DIRECTIONAL, ICON_GROUPS, ICON_MEANINGS, icons, MEDIA_TRANSPORT } from "../src/icons";
+import * as glyphs from "../src/glyphs";
+import { DIRECTIONAL, ICON_GROUPS, ICON_MEANINGS, icons } from "../src/icons";
 
 describe("icon registry (S-01)", () => {
   it("covers every meaning plan §5 names, with the glyph it names", () => {
@@ -68,9 +70,9 @@ describe("icon registry (S-01)", () => {
       customers: Contact,
       features: Blocks,
       portfolio: FolderKanban,
-      // §5 row 4: the streamer kind is a game pad, not a platform's logo.
-      gaming: Gamepad2,
     });
+    // Used on a few screens, so single names (./glyphs.ts); §5 row 4: the streamer kind is a game pad, not a platform's logo.
+    expect(glyphs).toMatchObject({ gamingIcon: Gamepad2, workIcon: BriefcaseBusiness });
   });
 
   it("says what it means: the page is a sheet, a plan is a price tag, a section is a split box (polish pass)", () => {
@@ -100,12 +102,10 @@ describe("icon registry (S-01)", () => {
       booking: CalendarClock,
       time: Clock,
       duration: Timer,
-      timezone: Earth,
       addToCalendar: CalendarPlus,
       reschedule: CalendarSync,
       cancelBooking: CalendarX2,
       holiday: CalendarOff,
-      availability: CalendarCheck2,
       place: MapPin,
       video: Video,
       phone: Phone,
@@ -114,9 +114,9 @@ describe("icon registry (S-01)", () => {
     for (const meaning of ICON_GROUPS.booking) {
       expect(icons[meaning], meaning).not.toBe(icons.event);
       expect(DIRECTIONAL.has(icons[meaning]), meaning).toBe(false);
-      expect(MEDIA_TRANSPORT.has(icons[meaning]), meaning).toBe(false);
     }
-    expect(ICON_GROUPS.booking).toEqual(["booking", "time", "duration", "timezone", "addToCalendar", "reschedule", "cancelBooking", "holiday", "availability"]);
+    expect(glyphs).toMatchObject({ timezoneIcon: Earth, availabilityIcon: CalendarCheck2 });
+    expect(ICON_GROUPS.booking).toEqual(["booking", "time", "duration", "addToCalendar", "reschedule", "cancelBooking", "holiday"]);
   });
 
   it("gives every meaning its own glyph: no glyph means two things", () => {
@@ -125,6 +125,10 @@ describe("icon registry (S-01)", () => {
       const glyph = icons[meaning];
       expect(seen.get(glyph), `${meaning} reuses the glyph of ${seen.get(glyph) ?? ""}`).toBeUndefined();
       seen.set(glyph, meaning);
+    }
+    for (const [name, glyph] of Object.entries(glyphs)) {
+      expect(seen.get(glyph), `${name} reuses the glyph of ${seen.get(glyph) ?? ""}`).toBeUndefined();
+      seen.set(glyph, name);
     }
   });
 
@@ -139,7 +143,6 @@ describe("icon registry (S-01)", () => {
       expect(DIRECTIONAL.has(icons[meaning]), meaning).toBe(true);
     }
     for (const meaning of ICON_GROUPS.media) {
-      expect(MEDIA_TRANSPORT.has(icons[meaning]), meaning).toBe(true);
       expect(DIRECTIONAL.has(icons[meaning]), meaning).toBe(false);
     }
     for (const meaning of ["add", "close", "search", "more", "analytics", "warning", "share", "delete"] as const) {
