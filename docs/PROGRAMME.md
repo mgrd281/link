@@ -1497,6 +1497,22 @@ light/dark), SA-3, SA-8.
 
 **Owner.** Items 1, 2, 3 (partly) and 6; item 9's address waits on O.3, `/sicherheit`'s index on O.2.
 
+**Status (2026-12-23).** Items 4, 5 and 7 to 10 are built, reviewed, through the full gates and published: the page of
+the prices ([0132](DECISIONS/0132-prices-and-promises.md)), the checked address
+([0130](DECISIONS/0130-address-check.md)), the promises told once, the example strip in the visitor's language, the
+contact form ([0131](DECISIONS/0131-contact-form.md), closed until its e-mail goes out and the privacy policy names it)
+and the addresses in English and Arabic ([0129](DECISIONS/0129-localized-slugs.md)). Of item 3 the one line of edges, the
+prices' summary and the booking section (hidden while bookings are); of item 6 the prices, the language and the look in
+the frame.
+
+**Waits for the owner's answer** (built defaults change nothing): the real people out of the hero, the search and the
+gallery (item 1, ADR 0043); the sign-up form under the first sentence on phones (item 2, ADR 0049); the bento, the
+portfolio band and the promise cards out of the home page, which brings it from about 11 to 7 phone screens (item 3, ADR
+0051); the people search out of the header (item 6, ADR 0047); a visible "E-Mail" label (ADR 0039). Before more people
+are sent to the sign-up: one sign-up with a private address, to see that the code arrives (`docs/SUPABASE_SETUP.md`
+step 4). Not reached: Lighthouse 0.9 for `/de` on a busy cloud machine (0.70 to 0.81 before and after; 0.99 on the live
+site), a warning until H1.
+
 ---
 
 ## Phase D4 — Creator pages and the templates gallery

@@ -12,7 +12,7 @@ import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { documentsView } from "@/features/documents/view";
 import { kitFooterLink } from "@/features/media-kit/entry";
 import { renderChiliSection } from "@/features/previews/chili-sections";
-import { ChiliHeader, studioPrefix } from "@/features/previews/chili-header";
+import { ChiliHeader, ChiliPriceShortcut, studioPrefix } from "@/features/previews/chili-header";
 import { renderChiliList } from "@/features/previews/chili-prices";
 import { ChiliRating } from "@/features/previews/chili-reviews";
 import { resolvePreviewTheme } from "@/features/previews/chili-theme";
@@ -83,7 +83,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const images = [creatorCardImage(`/${locale}/p/${slug}/opengraph-image`, profile)];
   return {
     title: {
-      absolute: own ?? (sample ? t("sampleTitle", { kind: label }) : found.preview.concept ? t("conceptTitle", { name }) : t("title", { name })),
+      absolute: own ?? (sample ? t("sampleTitle", { name, kind: label }) : found.preview.concept ? t("conceptTitle", { name }) : t("title", { name })),
     },
     ...said,
     openGraph: { title: ogTitle, ...said, type: "profile", siteName: "Linkyo", locale: OG_LOCALES[locale] ?? "en_US", images },
@@ -148,6 +148,7 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
         className={chili ? studio.page : undefined}
         sectionAnchorPrefix={chili ? studioPrefix : undefined}
         heroAfterTagline={chili ? <ChiliRating locale={page.profile.locale} /> : null}
+        heroAfterPrimary={chili ? <ChiliPriceShortcut page={page} /> : null}
         renderSection={chili ? renderChiliSection : undefined}
         renderLinkList={chili ? renderChiliList : undefined}
         overlay={chili ? <ChiliHeader page={page}>{chrome.overlay}</ChiliHeader> : chrome.overlay}

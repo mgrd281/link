@@ -58,6 +58,9 @@ export default async function TemplatesPage({ params }: { params: Promise<{ loca
         <ExampleGallery
           items={items}
           {...bookable}
+          // The design filter's words, as props: the gallery is a client component, and the website's words in the
+          // browser have a size limit (SITE_EXCLUDES in i18n/client-messages.ts).
+          design={{ filter: t("design.filter"), all: t("design.all"), name: t("design.name") }}
           // The same tilted wall of pages as beside the sign-in form, standing still: a full-bleed band
           // on phones, a framed panel as tall as the intro beside it on wide screens. Rendered here, on
           // the server: it ships no script.
@@ -82,7 +85,7 @@ export default async function TemplatesPage({ params }: { params: Promise<{ loca
               <p className="text-body text-fg-secondary md:text-body-lg max-w-prose text-pretty">
                 {t("lead")}
               </p>
-              {/* Phones: two equal, full-width buttons, as in an app; wider screens: side by side. */}
+              {/* Phones: one full-width button, as in an app (the gallery starts right below); wider screens: two side by side. */}
               <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap">
                 <Button
                   asChild
@@ -103,7 +106,7 @@ export default async function TemplatesPage({ params }: { params: Promise<{ loca
                   asChild
                   variant="tinted"
                   size="xl"
-                  className="group tight:control-wrap sm:h-control-lg rounded-full font-semibold sm:px-5"
+                  className="group tight:control-wrap sm:h-control-lg rounded-full font-semibold max-sm:hidden sm:px-5"
                 >
                   <a href="#gallery">
                     {t("browse")}
@@ -115,8 +118,8 @@ export default async function TemplatesPage({ params }: { params: Promise<{ loca
                   </a>
                 </Button>
               </div>
-              {/* Three figures: on a narrow phone the last one wraps instead of running off the screen. */}
-              <ul aria-label={t("stats.label")} className="border-line flex flex-wrap gap-x-6 gap-y-2 border-t pt-5 sm:gap-x-8 sm:pt-6">
+              {/* Three figures, from tablets up: on a phone the title has named the number of pages already. */}
+              <ul aria-label={t("stats.label")} className="border-line hidden flex-wrap gap-x-8 gap-y-2 border-t pt-6 sm:flex">
                 {stats.map((stat) => (
                   <li key={stat.label} className="flex items-baseline gap-2">
                     <span className="text-h2 tabular-nums">{stat.value}</span>

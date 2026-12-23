@@ -69,6 +69,9 @@ describe("what visitors see", () => {
   it("keeps only theme values the engine knows", () => {
     expect(parseTheme({ accent: "#00454c", tint: 0.4, background: "gradient" })).toEqual({ accent: "#00454c", tint: 0.4, background: "gradient" });
     expect(parseTheme({ tint: 7, background: "lava", preset: "nope" })).toEqual({});
+    // "Dark in dark mode" is a stored mode like the others (D4 item 8); an unknown one leaves the design its own.
+    expect(parseTheme({ template: "daylight", mode: "auto" })).toEqual({ template: "daylight", mode: "auto" });
+    expect(parseTheme({ template: "daylight", mode: "system" })).toEqual({ template: "daylight" });
     expect(parseTheme("nope")).toEqual({});
     expect(parseLegal(undefined)).toEqual({ name: "", address: "", email: "", phone: "" });
   });

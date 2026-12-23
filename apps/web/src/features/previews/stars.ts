@@ -47,6 +47,11 @@ export interface Star {
   articles: { title: string; url: string; source: string; language: StarLocale }[];
   /** A sample media key ("sample:star-…"), the person's own video thumbnail, or NO_IMAGE. */
   photo: string;
+  /**
+   * Where the photo stays in view when it is cropped (0–1, 0–1): on laptops the hero is lower than it is wide
+   * (poster/hero.tsx). Without one a face in the top third is kept.
+   */
+  focal?: [number, number] | undefined;
   credit?: string | undefined;
   theme: CreatorThemeConfig;
 }
@@ -79,7 +84,7 @@ const pick = (text: Localized, locale: StarLocale) => (typeof text === "string" 
 export function starPage(star: Star, locale: StarLocale): Page {
   let count = 0;
   const base = (type: string) => ({ id: `${type}-${++count}`, visible: true, highlight: false });
-  const image = { src: star.photo, alt: star.name[locale] };
+  const image = { src: star.photo, alt: star.name[locale], ...(star.focal ? { focal: star.focal } : {}) };
   const thumb = (id: string) => ({ src: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, alt: "" });
   const header = (title: string): BlockOf<"header"> => ({ ...base("header"), type: "header", title });
   const link = (title: string, url: string, extra: Partial<BlockOf<"link">> = {}): BlockOf<"link"> => ({ ...base("link"), type: "link", title: clip(title, 120), url, ...extra });

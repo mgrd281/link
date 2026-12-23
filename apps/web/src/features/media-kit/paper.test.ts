@@ -2,6 +2,8 @@ import { tokens } from "@linkyo/tokens";
 import { resolveCreatorTheme, TEMPLATE_IDS } from "@linkyo/tokens/creator";
 import { describe, expect, it } from "vitest";
 
+import { autoDark, schemeStyle } from "@/features/creator/auto-mode";
+
 import { paperStyle } from "./paper";
 
 const ADDRESS = "linkyo.app/mila/media-kit";
@@ -66,6 +68,17 @@ describe("paperStyle", () => {
     }
     // The page's own mode counts, not only its template's.
     expect(paperStyle({ template: "daylight", mode: "dark" }, "en")).toContain("!important");
+  });
+
+  it("prints a page that is dark in dark mode (auto) exactly as the light one: its rule is for screens (D4 item 8)", () => {
+    for (const template of TEMPLATE_IDS) {
+      for (const locale of ["de", "ar"] as const) {
+        expect(paperStyle({ template, mode: "auto" }, locale, ADDRESS), template).toBe(paperStyle({ template, mode: "light" }, locale, ADDRESS));
+      }
+      const auto = { template, mode: "auto" } as const;
+      const rule = schemeStyle(resolveCreatorTheme(auto), autoDark(auto, { rtlScript: false }));
+      if (rule) expect(rule.startsWith("@media screen and "), template).toBe(true);
+    }
   });
 
   it("swaps the margin boxes in Arabic, which are physical", () => {

@@ -1,9 +1,11 @@
 import { isKitOn } from "@linkyo/blocks/media-kit";
-import { colorSchemeOf, resolveCreatorTheme } from "@linkyo/tokens/creator";
+import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
+import { preloadCreatorFaces } from "@/creator-font-preload";
+import { autoDark, schemeColor, schemeOf, schemeStyle } from "@/features/creator/auto-mode";
 import { hasCreatorLegal } from "@/features/creator/creator-legal";
 import { loadPublicPage } from "@/features/creator/public-page";
 import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
@@ -67,8 +69,10 @@ export async function generateViewport({ params }: Props): Promise<Viewport> {
   const found = await load(params);
   const base: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
   if (!found) return base;
-  const theme = resolveCreatorTheme(found.theme, { rtlScript: found.page.profile.locale === "ar" });
-  return { ...base, themeColor: theme.palette.bg, colorScheme: colorSchemeOf(theme.palette.mode) };
+  const options = { rtlScript: found.page.profile.locale === "ar" };
+  const theme = resolveCreatorTheme(found.theme, options);
+  const dark = autoDark(found.theme, options);
+  return { ...base, themeColor: schemeColor(theme, dark), colorScheme: schemeOf(theme, dark) };
 }
 
 /**
@@ -84,11 +88,14 @@ export default async function CreatorKitRoute({ params }: Props) {
   const { locale, username } = page.profile;
   setRequestLocale(locale);
   const theme = resolveCreatorTheme(found.theme, { rtlScript: locale === "ar" });
+  preloadCreatorFaces(theme, { only: "display" });
+  // On a screen in dark mode only: paper stays light (paper.ts).
+  const dark = autoDark(found.theme, { rtlScript: locale === "ar" });
   const site = siteUrl().origin;
   const printAddress = kitAddress(username);
   return (
     <>
-      <style>{`html,body{background-color:${theme.palette.bg}}`}</style>
+      <style>{`html,body{background-color:${theme.palette.bg}}${schemeStyle(theme, dark)}`}</style>
       <MediaKitPage
         page={page}
         theme={theme}

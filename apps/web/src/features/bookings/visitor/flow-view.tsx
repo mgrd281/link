@@ -16,6 +16,7 @@ import type { UnstatedPrice } from "@/features/bookings/previews";
 import { readReceipt } from "@/features/bookings/server/receipt";
 import { bookingSecrets, formStart } from "@/features/bookings/server/tokens";
 import { weekOf } from "@/features/bookings/week";
+import { autoDark, schemeStyle } from "@/features/creator/auto-mode";
 import { hasCreatorLegal } from "@/features/creator/creator-legal";
 import type { PublicPage } from "@/features/creator/public-page";
 import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
@@ -118,6 +119,8 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
   const profile = found.page.profile;
   const name = profile.displayName;
   const theme = resolveCreatorTheme(found.theme, { rtlScript: lang === "ar" });
+  // Dark in dark mode when the creator's page is (features/creator/auto-mode.ts): one rule beside the light flow.
+  const dark = autoDark(found.theme, { rtlScript: lang === "ar" });
   // The pairing's faces come next to the CSS, so they are in before the first paint: no swap, no shift (§19).
   preloadCreatorFaces(theme);
   const locale = bookingLocale(lang);
@@ -168,6 +171,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
 
   const frame = (kind: string, title: ReactNode, body: ReactNode, form: string | null = null, hrefs?: Record<FlowLang, string>) => (
     <div data-booking-frame="" style={theme.cssVars} className="flex min-h-dvh flex-col bg-creator-bg font-creator-body text-creator-fg">
+      {dark ? <style>{schemeStyle(theme, dark)}</style> : null}
       <FlowHeader
         name={name}
         avatar={hasImage(profile.avatar) ? { src: profile.avatar.src, alt: profile.avatar.alt } : null}

@@ -1958,9 +1958,10 @@
 /* stylelint-enable no-invalid-position-declaration, nesting-selector-no-missing-scoping-root */
 
 /*
- * The cards below the fold show each page's own typeface. Those faces (eleven files) load only once
- * the first screen is done (ExampleGallery sets data-fonts when the page has loaded): until then the
- * names stand in the site's own face. The cards are pictures in fixed boxes, so nothing moves.
+ * The gallery's cards show each page's own typeface. Those faces (eleven files, 360 KB) load only once the
+ * visitor has scrolled, tapped or pressed a key, and only for cards near the view: ExampleGallery takes
+ * data-fonts off such a card. Until then its words stand in the site's own face. The cards are pictures in
+ * fixed boxes, so nothing moves.
  */
 [data-fonts="later"] :is(.font-creator-display, .font-creator-body) {
   font-family: var(--font-sans);

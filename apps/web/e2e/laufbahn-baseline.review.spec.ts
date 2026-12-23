@@ -60,7 +60,7 @@ const VIEWPORTS = [
 const STATES = ["top", "past-name"] as const;
 type State = (typeof STATES)[number];
 
-const MASKS = ["[data-events] time", "[data-events] div:has(> [role=tablist])"];
+const MASKS = ["[data-events] time", "[data-event-time]", "[data-events] div:has(> [role=tablist])"];
 
 test.skip(!DIR, "Set V8_BASELINE_DIR to compare with (or, with V8_BASELINE=write, to store) the Laufbahn baseline.");
 test.describe.configure({ mode: "parallel" });

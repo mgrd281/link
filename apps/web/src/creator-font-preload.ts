@@ -4,7 +4,9 @@ import { preload } from "react-dom";
 import { nextFontAddress } from "@/arabic-font-preload";
 
 /**
- * A creator theme's own Latin faces, preloaded on the booking flow (review of B4 and B6: Lighthouse measured CLS 0.0025
+ * A creator theme's own Latin faces, preloaded by the pages set in them. A creator's page, a project's page and the
+ * media kit hint the display face alone (`only: "display"`, D4): their first view is the name and a picture, and the
+ * running text further down may swap. The booking flow hints both (review of B4 and B6: Lighthouse measured CLS 0.0025
  * on its phone and 0.0009 on its desktop on /de/p/moritz-albrecht/termin, where ADR 0110 §19 asks for 0). fonts.ts
  * declares these faces without a preload (a page fetches only the faces its theme sets), so the browser found the
  * pairing's display and body faces only once the CSS was in and the text laid out, drew the fallback first and swapped
@@ -14,10 +16,12 @@ import { nextFontAddress } from "@/arabic-font-preload";
  *
  * Each address must be the very file of fonts.ts's `@font-face` rules, or the page would fetch the face twice:
  * the same source files (src/creator-font-preload.test.ts compares them with fonts.ts), under next/font's name for a
- * face with a metric fallback. Geist needs no hint (fonts.ts preloads it on every page); an Arabic page's pairing is
- * the Arabic one, whose faces are not here (the `[locale]` layout preloads Plex there).
+ * face with a metric fallback. Geist is a face like the others: no page of a creator hints it unless its pairing sets
+ * it (a hint for the same file from a layout is the same one: React keeps one per address). An Arabic page's pairing
+ * is the Arabic one, whose faces are not here (the `[locale]` layout preloads Plex there).
  */
 const FACE_FILES: Readonly<Record<string, readonly string[]>> = {
+  geist: [new URL("../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2", import.meta.url).href],
   inter: [new URL("../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2", import.meta.url).href],
   anton: [new URL("../node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2", import.meta.url).href],
   "instrument-serif": [new URL("../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2", import.meta.url).href],
@@ -35,13 +39,19 @@ const FACE_FILES: Readonly<Record<string, readonly string[]>> = {
 /** The faces each pairing face id names, for the tests: the bundler's addresses of fonts.ts's source files. */
 export const CREATOR_FACE_FILES = FACE_FILES;
 
+/** `display`: only the pairing's display face, what a creator page's first view sets its name in. */
+interface Faces {
+  only?: "display" | undefined;
+}
+
 /** The addresses of the theme's display and body faces as next/font serves them, each once. */
-export function creatorFaceAddresses(theme: Pick<ResolvedCreatorTheme, "pairing">): string[] {
-  const faces = new Set<string>([theme.pairing.display.face, theme.pairing.body.face]);
+export function creatorFaceAddresses(theme: Pick<ResolvedCreatorTheme, "pairing">, { only }: Faces = {}): string[] {
+  const { display, body } = theme.pairing;
+  const faces = new Set<string>(only === "display" ? [display.face] : [display.face, body.face]);
   return [...faces].flatMap((face) => FACE_FILES[face] ?? []).map((href) => nextFontAddress(href, { metricFallback: true }));
 }
 
 /** Puts the preload hints for the theme's display and body faces into the page's head (React hoists them). */
-export function preloadCreatorFaces(theme: Pick<ResolvedCreatorTheme, "pairing">): void {
-  for (const href of creatorFaceAddresses(theme)) preload(href, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+export function preloadCreatorFaces(theme: Pick<ResolvedCreatorTheme, "pairing">, faces: Faces = {}): void {
+  for (const href of creatorFaceAddresses(theme, faces)) preload(href, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
 }

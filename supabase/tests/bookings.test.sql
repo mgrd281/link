@@ -270,7 +270,7 @@ select is(
       'booking_time_problems', 'booking_notify', 'booking_snapshot', 'booking_forget', 'booking_settings_lock',
       'booking_expire_due', 'bookings_tick', 'booking_purge', 'booking_profile_deleted', 'booking_rename_project_slugs',
       'booking_owner_of', 'booking_mail_take', 'booking_owner_contact', 'booking_calendar_secret_clear',
-      'booking_calendars_outdated', 'booking_service_reads_further')
+      'booking_calendars_outdated', 'booking_service_reads_further', 'booking_opening_days')
     and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))),
   0, 'the internal functions and the jobs run for nobody from outside');
 select is(
@@ -446,6 +446,55 @@ update public.sites set legal = legal - 'address' where profile_id = pg_temp.uid
 select is(public.booking_offer('chili-b2') -> 'offer', 'null'::jsonb, 'an incomplete legal notice closes it');
 update public.sites set legal = legal || '{"address": "Musterstraße 1, 10115 Berlin"}' where profile_id = pg_temp.uid('chili');
 select isnt(public.booking_offer('chili-b2') -> 'offer', 'null'::jsonb, 'and everything back in place opens it again');
+
+-- Opening hours for the page (programme D4 item 3): only after the owner's yes, with a studio, and on real days.
+-- The dates below are used by no other test, and every row is taken back.
+select ok(not (public.booking_offer('chili-b2') -> 'hours' ? 'opening'), 'without the owner''s yes the hours are not called opening hours');
+update public.booking_settings set hours_are_opening = true where profile_id = pg_temp.uid('chili');
+select is(jsonb_array_length(public.booking_offer('chili-b2') -> 'hours' -> 'opening'), 14, 'with it the answer has the next 14 days');
+select is(public.booking_offer('chili-b2') -> 'hours' -> 'opening' -> 0 ->> 'day', (now() at time zone 'Europe/Berlin')::date::text,
+  'the first is today in the studio''s zone');
+select is(public.public_page_extras('chili-b2') -> 'hours', public.booking_offer('chili-b2') -> 'hours', 'the page gets the same');
+update public.booking_places set kind = 'visit' where id = pg_temp.place('chili', 'Studio');
+select ok(not (public.booking_offer('chili-b2') -> 'hours' ? 'opening'), 'without a studio there are no opening hours');
+update public.booking_places set kind = 'studio' where id = pg_temp.place('chili', 'Studio');
+update public.booking_settings set health_answer = 'yes' where profile_id = pg_temp.uid('chili');
+select ok(public.booking_offer('chili-b2') -> 'hours' ? 'opening', 'they stay while nobody can book');
+update public.booking_settings set health_answer = 'no', hours_are_opening = false where profile_id = pg_temp.uid('chili');
+
+select is(public.booking_opening_days(pg_temp.uid('chili'), '2027-06-07', 7) -> 0,
+  '{"day": "2027-06-07", "ranges": [[540, 780], [840, 1200]]}'::jsonb, 'a Monday has the weekday''s hours');
+select is(public.booking_opening_days(pg_temp.uid('chili'), '2027-06-07', 7) -> 6,
+  '{"day": "2027-06-13", "ranges": []}'::jsonb, 'a Sunday without hours has none');
+select is(public.booking_opening_days(pg_temp.uid('chili'), '2027-05-17', 1) -> 0 -> 'ranges', '[]'::jsonb, 'a statewide holiday is closed');
+insert into public.booking_holiday_overrides (profile_id, day, open) values (pg_temp.uid('chili'), '2027-05-17', true);
+select is(public.booking_opening_days(pg_temp.uid('chili'), '2027-05-17', 1) -> 0 -> 'ranges', '[[540, 780], [840, 1200]]'::jsonb, 'unless the owner opens it');
+delete from public.booking_holiday_overrides where profile_id = pg_temp.uid('chili') and day = '2027-05-17';
+insert into public.booking_day_overrides (profile_id, day, start_minute, end_minute) values (pg_temp.uid('chili'), '2027-06-08', 600, 720);
+select is(public.booking_opening_days(pg_temp.uid('chili'), '2027-06-08', 1) -> 0 -> 'ranges', '[[600, 720]]'::jsonb, 'a day with other hours has only those');
+delete from public.booking_day_overrides where profile_id = pg_temp.uid('chili') and day = '2027-06-08';
+insert into public.booking_time_off (profile_id, days) values (pg_temp.uid('chili'), '[2027-06-14,2027-06-15)');
+select is(public.booking_opening_days(pg_temp.uid('chili'), '2027-06-14', 1) -> 0 -> 'ranges', '[]'::jsonb, 'a day off is closed');
+select is(public.booking_opening_days(pg_temp.uid('chili'), '2027-06-21', 1) -> 0 -> 'ranges', '[[540, 780], [840, 1200]]'::jsonb, 'and the Monday after it is not');
+insert into public.booking_time_off (profile_id, span) values (pg_temp.uid('chili'), '[2027-06-07 12:00+02,2027-06-07 15:00+02)');
+select is(public.booking_opening_days(pg_temp.uid('chili'), '2027-06-07', 1) -> 0 -> 'ranges', '[[540, 720], [900, 1200]]'::jsonb, 'a few hours off are cut out');
+delete from public.booking_time_off where profile_id = pg_temp.uid('chili')
+  and (days = '[2027-06-14,2027-06-15)' or span = '[2027-06-07 12:00+02,2027-06-07 15:00+02)');
+insert into public.booking_day_overrides (profile_id, day, start_minute, end_minute) values (pg_temp.uid('chili'), '2027-03-28', 135, 190);
+select is(public.booking_opening_days(pg_temp.uid('chili'), '2027-03-28', 1) -> 0 -> 'ranges', '[]'::jsonb,
+  'a range the change of clocks turns around is empty, never an error');
+delete from public.booking_day_overrides where profile_id = pg_temp.uid('chili') and day = '2027-03-28';
+insert into public.booking_day_overrides (profile_id, day, start_minute, end_minute)
+  values (pg_temp.uid('chili'), '2027-03-28', 90, 150), (pg_temp.uid('chili'), '2027-03-28', 190, 240);
+select is(public.booking_opening_days(pg_temp.uid('chili'), '2027-03-28', 1) -> 0 -> 'ranges', '[[90, 240]]'::jsonb,
+  'and two it pushes into each other are one');
+delete from public.booking_day_overrides where profile_id = pg_temp.uid('chili') and day = '2027-03-28';
+insert into public.booking_day_overrides (profile_id, day, start_minute, end_minute) values (pg_temp.uid('chili'), '2027-04-29', 1080, 1440);
+update public.booking_settings set time_zone = 'Africa/Cairo' where profile_id = pg_temp.uid('chili');
+select is(public.booking_opening_days(pg_temp.uid('chili'), '2027-04-29', 1) -> 0 -> 'ranges', '[[1080, 1440]]'::jsonb,
+  'an evening until midnight ends at 24:00 where the clocks go forward at midnight');
+update public.booking_settings set time_zone = 'Europe/Berlin' where profile_id = pg_temp.uid('chili');
+delete from public.booking_day_overrides where profile_id = pg_temp.uid('chili') and day = '2027-04-29';
 
 -- The AVV grace (EG18d): a newer version published 29 d 23 h ago keeps the previous acceptance; 30 d 1 min drops it.
 insert into public.booking_dpa_versions (version, published_at) values ('2027-02-01', '2027-02-01 00:00:00+00');

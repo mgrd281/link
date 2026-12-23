@@ -49,7 +49,8 @@ function offerOf(lang: Lang): BookingOffer {
   };
 }
 
-const HOURS: BookingHours = {
+/** The sample's weekly hours, which are its opening hours too (`sampleOpening` in ./opening.ts gives them dates). */
+export const SAMPLE_HOURS: BookingHours = {
   timeZone: "Europe/Berlin",
   days: [
     ...[1, 2, 3, 4, 5].map((weekday) => ({ weekday, ranges: [[540, 780], [840, 1080]] as [number, number][] })),
@@ -69,5 +70,5 @@ export async function withSampleBooking(page: Page, locale: string, now: Date): 
   const block: Block = { id: SAMPLE_BOOKING_ID, type: "booking", visible: true, highlight: false, title: TITLES[lang].block, hours: true };
   const at = page.blocks.findIndex((candidate) => candidate.type === "header" || selfTitle(candidate) !== null);
   const blocks = at < 0 ? [...page.blocks, block] : [...page.blocks.slice(0, at), block, ...page.blocks.slice(at)];
-  return withBookingOffer({ ...page, blocks }, offerOf(lang), { username: page.profile.username, hosts: [], hours: HOURS, now, words: await bookingWords(lang) });
+  return withBookingOffer({ ...page, blocks }, offerOf(lang), { username: page.profile.username, hosts: [], hours: { ...SAMPLE_HOURS, opening: true }, now, words: await bookingWords(lang) });
 }

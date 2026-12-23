@@ -77,6 +77,32 @@ function offenders(file: string, base: string): string[] {
   return out;
 }
 
+/**
+ * What draws a creator page: the four renderers with their parts, the parts they share, the pages around them (imprint,
+ * QR code, pause) and the media kit and the booking flow. The mock dashboards of the comparison pages are no creator pages.
+ */
+const CREATOR_DIRS = ["features/directions/poster", "features/directions/shared", "features/directions/gallery", "features/directions/stage", "features/directions/mosaic", "features/creator", "features/media-kit", "features/bookings/visitor"];
+const NOT_CREATOR = /\/(?:dashboard|template-picker)\.tsx$/;
+
+describe("creator pages load Geist Mono for code only (71 KB; D4 item 4)", () => {
+  it("only the code sample names the face", () => {
+    const found = CREATOR_DIRS.flatMap((dir) => files(path.join(WEB, dir)))
+      .filter((file) => !NOT_CREATOR.test(file) && readFileSync(file, "utf8").includes("font-mono"))
+      .map((file) => path.relative(WEB, file));
+    expect(found).toEqual(["features/directions/poster/code-box.tsx"]);
+  });
+
+  it("a <code> outside the sample names the page's own face: Tailwind's base styles would set it in Geist Mono", () => {
+    const tags = CREATOR_DIRS.flatMap((dir) => files(path.join(WEB, dir))).flatMap((file) => {
+      const source = readFileSync(file, "utf8");
+      if (file.endsWith("/code-box.tsx")) return [];
+      return [...source.matchAll(/<(?:code|kbd|samp|pre)\s/g)].map((match) => `${path.relative(WEB, file)}: ${source.slice(match.index, tagEnd(source, match.index + 1) + 1)}`);
+    });
+    expect(tags).toHaveLength(2);
+    for (const tag of tags) expect(tag).toContain("font-creator-body");
+  });
+});
+
 describe("the monospace face holds no translated words", () => {
   it("in apps/web and packages/ui", () => {
     const found = [...files(WEB).flatMap((file) => offenders(file, WEB)), ...files(UI).flatMap((file) => offenders(file, UI))];

@@ -247,7 +247,7 @@ function GalleryBlock({ block, theme, now }: { block: Block; theme: ResolvedCrea
             poster={<MediaImage src={block.poster.src} focal={block.poster.focal} alt="" sizes={mediaSizes.column} />}
           >
             {block.duration ? (
-              <span className="rounded-full bg-creator-glass px-2 py-1 font-mono text-creator-fg backdrop-blur-glass">
+              <span className="rounded-full bg-creator-glass px-2 py-1 text-creator-fg tabular-nums backdrop-blur-glass">
                 {f.duration(block.duration)}
               </span>
             ) : null}

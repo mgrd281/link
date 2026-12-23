@@ -75,6 +75,11 @@ export interface BookingOffer {
 export interface BookingHours {
   timeZone: string;
   days: { weekday: number; ranges: [number, number][] }[];
+  /**
+   * These hours are the studio's opening hours as well, and the page knows the next real days (SQL's `opening`): the
+   * week says whether it is open right now (apps/web features/bookings/opening.ts).
+   */
+  opening?: true | undefined;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -152,6 +157,8 @@ export interface BookingRow {
 export interface BookingWeek {
   zone: string;
   groups: HoursGroup[];
+  /** The week has the line that says whether the studio is open right now (`BookingHours.opening`). */
+  opening?: true | undefined;
 }
 
 /** What a booking block draws: its rows, the hours (merged) and the foot action's address (null: not drawn). */

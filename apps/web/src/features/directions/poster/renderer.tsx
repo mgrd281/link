@@ -110,6 +110,7 @@ export function PosterRenderer({
   className,
   sectionAnchorPrefix,
   heroAfterTagline,
+  heroAfterPrimary,
   renderLinkList,
   renderSection,
   showClipLinks = true,
@@ -132,6 +133,8 @@ export function PosterRenderer({
   sectionAnchorPrefix?: string | undefined;
   /** Prepared pages may show a source alongside the introduction without putting it in the profile. */
   heroAfterTagline?: ReactNode;
+  /** A prepared page's shortcut sits after the main link in both visual and keyboard order. */
+  heroAfterPrimary?: ReactNode;
   /** Prepared pages may give a section's links a specialised layout. Other lists keep the standard rows. */
   renderLinkList?: ((section: string, links: readonly BlockOf<"link">[], locale: Profile["locale"]) => ReactNode) | undefined;
   /** Prepared layouts can replace the body of a section. Its heading, navigation and place on the page stay shared. */
@@ -544,7 +547,7 @@ export function PosterRenderer({
         {...heroProps}
         afterTagline={heroAfterTagline}
         {...(desk ? { desk: true } : {})}
-        {...(opening ? { opening, links: lifted ? (listLook ? <HeroLinkPair section={lifted} linkStyle={linkStyle} preview={preview} /> : sectionView(lifted, false)) : undefined } : {})}
+        {...(opening ? { opening, links: lifted ? (listLook ? <HeroLinkPair section={lifted} linkStyle={linkStyle} preview={preview} afterPrimary={heroAfterPrimary} /> : sectionView(lifted, false)) : undefined } : {})}
         {...(banner ? { banner } : {})}
         plate={
           lead && firstRun ? (

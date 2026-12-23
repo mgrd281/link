@@ -1,4 +1,5 @@
-import { resolveCreatorTheme } from "@linkyo/tokens/creator";
+import { creatorTokens } from "@linkyo/tokens";
+import { isTemplate, resolveCreatorTheme, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { getTranslations } from "next-intl/server";
 
 import { PREVIEWS } from "@/features/previews/registry";
@@ -26,6 +27,15 @@ function keywords(kind: string, category: string, kinds: Translate[], categories
   ].join(" ");
 }
 
+/**
+ * The design a page is made with, by its name in the design picker. The browser gets the name, never the token file. A
+ * page without one (none today) is drawn as Mono's plain column, as the AI builder's words say too (features/ai/timeline.tsx).
+ */
+function designOf({ template }: CreatorThemeConfig): GalleryItem["design"] {
+  const id = isTemplate(template) ? template : "mono";
+  return { id, label: creatorTokens.templates[id].label };
+}
+
 /** Prepares one card: the example's look resolved to CSS variables, its picture and first buttons. */
 function item(slug: LookId, kinds: Translate[], categories: Translate[]): GalleryItem | null {
   const look = LOOKS[slug];
@@ -45,6 +55,7 @@ function item(slug: LookId, kinds: Translate[], categories: Translate[]): Galler
     focal: photo.focal,
     logo: page.profile.logo?.src ?? null,
     hero: theme.layout.hero,
+    design: designOf(look.theme),
     links,
     keywords: keywords(look.kind, look.category, kinds, categories),
     signup: `/signup?kind=${look.kind}&look=${slug}`,
@@ -81,6 +92,7 @@ function personItem(
     focal: photo.focal,
     logo: page.profile.logo?.src ?? null,
     hero: theme.layout.hero,
+    design: designOf(preview.theme),
     links: page.blocks.flatMap((block) => (block.type === "link" ? [block.title] : [])),
     keywords: keywords(look.kind, "people", kinds, categories),
     signup: `/signup?kind=${look.kind}&look=${slug}`,
