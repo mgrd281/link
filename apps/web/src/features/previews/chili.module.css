@@ -64,6 +64,24 @@
   border-radius: var(--radius-full);
 }
 
+/* The sticky surface must fully cover the content below it on the very first frame.
+   Restore the hidden bar's photo colour immediately on return to the portrait. */
+.page [data-poster-bar] {
+  transition: none;
+  translate: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page [data-poster-bar] > div {
+    opacity: 0;
+    transition: opacity var(--duration-standard) var(--ease-standard);
+  }
+
+  .page [data-poster-bar]:is([data-bar-shown], :focus-within) > div {
+    opacity: 1;
+  }
+}
+
 /* Portrait, signature and booking */
 .page header {
   --creator-display-weight: var(--font-weight-regular);
@@ -75,7 +93,7 @@
   --portrait-light: radial-gradient(ellipse at 38% 30%, var(--creator-surface) 0%, var(--creator-portrait-bg) 40%,
     color-mix(in srgb, var(--hero-top) 85%, var(--portrait-brass)) 100%);
 
-  max-height: min(123cqi, 59svh, 100svh - 2 * var(--spacing-32));
+  max-height: min(123cqi, 59svh, 100svh - 2 * var(--spacing-32) - var(--booking-clearance, var(--spacing-3)));
   isolation: isolate;
   background-image: var(--portrait-light);
   animation: none;
@@ -157,10 +175,10 @@
   letter-spacing: calc(3 * var(--tracking-wide));
 }
 
-.page header p + p {
+.page header p ~ p {
   font-size: var(--text-body);
   max-width: 42ch;
-  margin-top: var(--spacing-2);
+  margin-top: 0;
 }
 
 .page [data-hero-links] {
@@ -363,6 +381,10 @@
 
 /* Let the short booking note stay on one line on compact phones. */
 @container (width < 24.375rem) {
+  .page header > div:first-child {
+    --booking-clearance: var(--spacing-6);
+  }
+
   .page [data-block="booking"] a {
     padding-inline-end: var(--spacing-4);
     gap: var(--spacing-2);
@@ -505,7 +527,7 @@
     width: 82%;
     max-width: none;
     place-self: center;
-    max-height: max(4 * var(--spacing-24), 100svh - 2 * var(--spacing-32));
+    max-height: max(4 * var(--spacing-24), 100svh - 2 * var(--spacing-32) - var(--spacing-3));
     border-radius: var(--radius-full) var(--radius-full) var(--radius-lg) var(--radius-lg);
     overflow: visible;
   }
@@ -553,9 +575,9 @@
     height: var(--border-width-hairline);
   }
 
-  .page header p + p {
+  .page header p ~ p {
     font-size: var(--text-body-lg);
-    margin-block-start: var(--spacing-5);
+    margin-block-start: var(--spacing-2);
     max-width: 82%;
   }
 

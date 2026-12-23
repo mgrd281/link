@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Profile } from "@linkyo/blocks";
 import { connection } from "next/server";
+import { cache } from "react";
 import { z } from "zod";
 
 // The Google Maps listing for chilimassage, Wexstraße 36, Hamburg (see CHILI_REVIEWS_URL).
@@ -35,7 +36,8 @@ interface GoogleRating {
 // The supplied Maps screenshot contains the aggregate only. Never fill gaps with booking-site reviews.
 const snapshot: GoogleRating = { source: "snapshot", score: 4.9, count: 58, reviews: [], attributions: [] };
 
-export async function chiliGoogleReviews(locale: Profile["locale"]): Promise<GoogleRating> {
+// The hero and the reviews share the same result and make at most one Places request per page render.
+export const chiliGoogleReviews = cache(async (locale: Profile["locale"]): Promise<GoogleRating> => {
   const key = process.env.CHILI_GOOGLE_PLACES_API_KEY?.trim();
   if (!key) return snapshot;
 
@@ -63,4 +65,4 @@ export async function chiliGoogleReviews(locale: Profile["locale"]): Promise<Goo
   } catch {
     return snapshot;
   }
-}
+});
