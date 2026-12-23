@@ -15,7 +15,7 @@ import formatInBrowser from "./format-message-browser";
  * The browser formats the messages with Linkyo's own small formatter, the server with next-intl's (next.config.ts,
  * ADR 0137). Both must say the same, or a page changes its words the moment its scripts run. So this reads the whole
  * catalogue, every string in de, en and ar, through both, with every value a page really hands over and with the ones
- * it should not. A message the small formatter cannot read fails here by its key.
+ * it should not. A message one of the two cannot read fails here by its key.
  */
 
 type Values = Record<string, unknown>;
@@ -162,31 +162,53 @@ function* valuesOf(needs: Needs): Generator<Values | undefined> {
   for (const name of Object.keys(whole)) yield Object.fromEntries(Object.entries(whole).filter(([key]) => key !== name));
 }
 
+/** Every message under `node` through both formatters: one line for each that differs, its key first. */
+function compare(locale: string, node: unknown) {
+  const options = optionsFor(locale);
+  const different: string[] = [];
+  let messages = 0;
+  let runs = 0;
+  for (const [key, message] of strings(node)) {
+    messages += 1;
+    let parts: Part[];
+    try {
+      parts = new IntlMessageFormat(message, locale).getAst();
+    } catch (error) {
+      // Broken for the server as well (a brace that never closes): the page would show the key, whoever formats it.
+      different.push(`${key}: next-intl cannot read it (${String(error)})`);
+      continue;
+    }
+    for (const values of valuesOf(needsOf(parts))) {
+      runs += 1;
+      const server = outcome(formatOnServer, key, message, values, options);
+      const browser = outcome(formatInBrowser, key, message, values, options);
+      if (same(server, browser)) continue;
+      different.push(`${key}: ${String(server)} | ${String(browser)} | ${Object.entries(values ?? {}).map(([name, value]) => `${name}=${String(value)}`).join(", ")}`);
+      break; // once per message is enough to find it
+    }
+  }
+  return { different, messages, runs };
+}
+
 describe("the browser's message formatter says what next-intl's says (ADR 0137)", () => {
   for (const locale of LOCALES) {
     it(`for every message of ${locale}.json and every value`, { timeout: 120_000 }, () => {
-      const options = optionsFor(locale);
-      const different: string[] = [];
-      let messages = 0;
-      let runs = 0;
-      for (const [key, message] of strings(CATALOGUE[locale])) {
-        messages += 1;
-        let ok = true;
-        for (const values of valuesOf(needsOf(new IntlMessageFormat(message, locale).getAst()))) {
-          runs += 1;
-          const server = outcome(formatOnServer, key, message, values, options);
-          const browser = outcome(formatInBrowser, key, message, values, options);
-          if (!same(server, browser) && ok) {
-            ok = false; // once per message is enough to find it
-            different.push(`${key}: ${String(server)} | ${String(browser)} | ${Object.entries(values ?? {}).map(([name, value]) => `${name}=${String(value)}`).join(", ")}`);
-          }
-        }
-      }
+      const { different, messages, runs } = compare(locale, CATALOGUE[locale]);
       expect(different).toEqual([]);
       expect(messages).toBeGreaterThan(6000);
       expect(runs).toBeGreaterThan(messages * 2);
     });
   }
+
+  it("names the key of every message one of the two cannot read, and reads on after it", () => {
+    const { different, messages } = compare("de", {
+      dialog: { close: "Schließen {name", hello: "Hallo {name}!", brace: "{a-b} fehlt", tag: "<b>{name}</i>" },
+      prices: ["{price, number, ::currency/EUR}", "{price} im Monat"],
+      quote: "zwei '' Striche, {name}",
+    });
+    expect(messages).toBe(7);
+    expect(different.map((line) => line.slice(0, line.indexOf(":")))).toEqual(["dialog.close", "dialog.brace", "dialog.tag", "prices.0", "quote"]);
+  });
 
   /** Each message with good values, so both really format it. */
   const both = (message: string, values: Values | undefined, locale = "de") => {
