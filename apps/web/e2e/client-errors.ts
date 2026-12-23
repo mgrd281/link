@@ -56,9 +56,16 @@ export async function failTwice(page: Page, word: string): Promise<void> {
   }, crashMessage(word));
 }
 
+/** The scripts among these that could send a report: they hold the route's address (as check-route-budgets.mjs looks for it). */
+async function scriptsThatReport(page: Page, urls: readonly string[]): Promise<string[]> {
+  const texts = await Promise.all(urls.map(async (url) => ({ url, text: await (await page.request.get(url)).text() })));
+  return texts.filter(({ text }) => text.includes("/api/client-error")).map(({ url }) => url);
+}
+
 /**
- * A page of the website or a creator: an error in a timer and a rejected promise send nothing and load no script (the
- * listeners are the dashboard's and the team area's alone).
+ * A page of the website or a creator: an error in a timer and a rejected promise send nothing and load no script that
+ * could (the listeners are the dashboard's and the team area's alone). Other scripts may still arrive: the links in view
+ * fetch their pages' code by themselves, on a busy machine after the failures.
  */
 export async function staysSilent(page: Page, address: string, { anyStatus = false } = {}): Promise<void> {
   const errors: string[] = [];
@@ -74,7 +81,7 @@ export async function staysSilent(page: Page, address: string, { anyStatus = fal
   await failTwice(page, crashWord());
   await expect.poll(() => errors.length, { message: `${address}: both failures reached the page` }).toBeGreaterThanOrEqual(2);
   await page.waitForTimeout(1000);
-  expect(scripts, `${address}: no new script`).toEqual([]);
+  expect(await scriptsThatReport(page, scripts), `${address}: no script that reports`).toEqual([]);
   expect(reports, `${address}: no report`).toHaveLength(0);
   page.removeAllListeners("pageerror");
   page.removeAllListeners("request");
