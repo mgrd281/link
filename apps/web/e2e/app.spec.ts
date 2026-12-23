@@ -186,7 +186,7 @@ test.describe("accounts", () => {
     await page.getByLabel("Your artist name").fill("Mila Aurel");
     await page.getByRole("button", { name: "Continue" }).click();
     await page.getByRole("button", { name: "Continue" }).click();
-    const box = page.getByRole("region", { name: "Coming from Linktree, Beacons & co.?" });
+    const box = page.getByRole("region", { name: "Already have a link page?" });
     await expect(box).toBeVisible();
     // Only link-in-bio services are read; anything else is explained (no request leaves for it).
     await box.getByLabel("Your current link page").fill("example.com/mila");

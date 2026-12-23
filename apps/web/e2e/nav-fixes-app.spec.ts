@@ -35,6 +35,8 @@ const back = (page: Page, to: string) => page.getByRole("link", { name: `Back: $
 const heading = (page: Page) => page.locator("#main h1").first();
 const settingsEntry = (page: Page, isMobile: boolean) =>
   isMobile ? page.getByRole("link", { name: /^Settings and account/ }) : place(page, "Settings");
+/** The section panel folded, as somebody chose it before: Settings' list then shows every pane's row on a laptop too. */
+const foldPanel = (page: Page) => page.addInitScript(() => window.localStorage.setItem("linkyo.navPanel", "folded"));
 const unsavedLegal = (page: Page) => page.getByRole("link", { name: "Legal notice not saved" }).locator("visible=true").first();
 
 const at = (page: Page, path: string) => page.waitForURL(new RegExp(`/en${path.replaceAll("/", "\\/")}$`));
@@ -42,6 +44,7 @@ const historyLength = (page: Page) => page.evaluate(() => window.history.length)
 
 test.describe("dashboard navigation", () => {
   test("after a Back, the next back link still steps back through history", async ({ page, isMobile }) => {
+    await foldPanel(page);
     await signedIn(page);
     await settingsEntry(page, isMobile).click();
     await at(page, "/app/settings");
@@ -112,6 +115,7 @@ test.describe("dashboard navigation", () => {
   });
 
   test("a Back right after a tap is a move through history: the pane does not slide in or take focus again", async ({ page, isMobile }) => {
+    await foldPanel(page);
     await signedIn(page);
     await settingsEntry(page, isMobile).click();
     await page.locator("#main").getByRole("link", { name: /^Account/ }).click();

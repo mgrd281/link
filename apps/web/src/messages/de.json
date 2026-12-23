@@ -3820,7 +3820,8 @@
         "address": "Seitenadresse",
         "legal": "Impressum",
         "plan": "Plan",
-        "visibility": "Sichtbarkeit"
+        "visibility": "Sichtbarkeit",
+        "publishing": "Veröffentlichen"
       },
       "emailConfirmTitle": "E-Mail ändern?",
       "emailConfirmBody": "Wir schicken einen Bestätigungslink an {new}. Bis du ihn öffnest, meldest du dich weiter mit {old} an.",
@@ -3868,8 +3869,8 @@
         "ends": "Endet am {date}",
         "trial": "Testphase bis {date}",
         "pastDue": "Die letzte Zahlung ging nicht durch. Stripe versucht es noch einmal. Prüf deine Zahlungsart unter „Zahlungen und Rechnungen“.",
-        "soon": "Pro kommt mit dem Start.",
-        "rewardSoon": "Pro für immer gehört dir. Pro kommt bald, und du zahlst nie dafür.",
+        "soon": "Pro kommt später.",
+        "rewardSoon": "Pro für immer gehört dir. Pro kommt später, und du zahlst nie dafür.",
         "includes": {
           "page": "Deine Seite mit allen Designs",
           "blocks": "Links, Videos, Musik, Termine und Projekte",
@@ -4264,7 +4265,7 @@
         "cv": "Mein Lebenslauf"
       },
       "import": {
-        "title": "Du kommst von Linktree, Beacons & Co.?",
+        "title": "Hast du schon eine Linkseite?",
         "lead": "Füge deine bisherige Seite ein. Wir übernehmen deine Profile und Links, du prüfst sie unten.",
         "label": "Deine bisherige Link-Seite",
         "placeholder": "beacons.ai/deinname",
@@ -5137,7 +5138,8 @@
         "legal": "Impressum Anschrift",
         "visibility": "pausieren Suchmaschinen SEO offline verstecken QR-Code Computer Handy",
         "help": "Anleitung Fragen FAQ",
-        "bookings": "Buchung Buchungen Termin buchen Terminbuchung Anfrage Anfragen Kalender booking bookings appointment"
+        "bookings": "Buchung Buchungen Termin buchen Terminbuchung Anfrage Anfragen Kalender booking bookings appointment",
+        "publishing": "manuell automatisch privat live Änderungen"
       }
     },
     "shortcuts": {
@@ -5286,7 +5288,6 @@
       },
       "appliedNote": "Noch nicht öffentlich: Veröffentliche, wenn alles passt.",
       "setting": {
-        "group": "Veröffentlichen",
         "label": "Manuell veröffentlichen",
         "hint": "Änderungen bleiben privat, bis du sie veröffentlichst.",
         "on": "Besucher sehen die Version vom {date}.",
@@ -5297,7 +5298,10 @@
         "alwaysBookings": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“, Buchungsbutton und ausgeblendete Blöcke.",
         "offTitle": "Manuell veröffentlichen ausschalten?",
         "offBody": "Deine Änderungen, die noch privat sind, werden dabei veröffentlicht. Möchtest du sie nicht, verwirf sie vorher.",
-        "offConfirm": "Veröffentlichen und ausschalten"
+        "offConfirm": "Veröffentlichen und ausschalten",
+        "stateOn": "Manuell",
+        "stateOff": "Automatisch",
+        "unavailable": "Manuell veröffentlichen geht gerade nicht. Deine Änderungen sind nach spätestens einer Minute öffentlich."
       },
       "preview": {
         "choose": "Welche Version",
@@ -8530,7 +8534,7 @@
         "title": "Manuell veröffentlichen",
         "summary": "Änderungen erst zeigen, wenn sie fertig sind.",
         "body": [
-          "Unter „Einstellungen“ › „Sichtbarkeit“ schaltest du „Manuell veröffentlichen“ ein oder aus. Ist es aus, ist jede gespeicherte Änderung nach spätestens einer Minute öffentlich. Ist es an, wird alles, was du änderst, gespeichert, bleibt aber privat.",
+          "Unter „Einstellungen“ › „Veröffentlichen“ schaltest du „Manuell veröffentlichen“ ein oder aus. Ist es aus, ist jede gespeicherte Änderung nach spätestens einer Minute öffentlich. Ist es an, wird alles, was du änderst, gespeichert, bleibt aber privat.",
           "Unter „Meine Seite ansehen“ wechselst du zwischen „Mit Änderungen“ und „Live“. „Änderungen veröffentlichen“ zeigt Besuchern die neue Version sofort; „Änderungen verwerfen“ holt die veröffentlichte zurück.",
           "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, der QR-Code auf Computern, Impressum, dein Media-Kit, „Gerade live“ und Blöcke, die du ausblendest. Das Veröffentlichen ist in jedem Plan enthalten."
         ]

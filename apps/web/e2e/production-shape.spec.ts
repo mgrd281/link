@@ -62,6 +62,7 @@ const MUST_404: readonly { path: string; why: string }[] = [
     { path: `/${locale}/widerruf`, why: "the withdrawal form needs payments" },
     { path: `/${locale}/widerrufsbelehrung`, why: "the withdrawal notice needs payments" },
     { path: `/${locale}/directions/poster?page=booking`, why: "the booking block's sample needs bookings (ADR 0110 §7)" },
+    { path: `/${locale}/app/settings/publishing`, why: "the switch for manual publishing needs its flag (ADR 0098)" },
     { path: `/${locale}/termin`, why: "the visitor's manage page and its code form need bookings (plan B4 item 2)" },
     { path: `/${locale}/p/moritz-albrecht/termin`, why: "the examples' flows need bookings (plan B4 item 3)" },
     ...["", "/LY-4K7QX2"].map((booking) => ({ path: `/${locale}/admin/bookings${booking}`, why: "the team's bookings need bookings (plan B8 item 2)" })),

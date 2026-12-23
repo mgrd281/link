@@ -501,7 +501,8 @@ test.describe("D5: dead areas on laptops", () => {
         await page.waitForLoadState("networkidle");
         const info = await page.evaluate(() => {
           const area = document.querySelector("#main [data-screen-column]");
-          const groups = [...(area?.querySelectorAll(":scope > .\\@container > div > *") ?? [])].map((group) => group.getBoundingClientRect());
+          // Only the groups that are drawn: one that phones alone show (`lg:hidden`) has no box and no column.
+          const groups = [...(area?.querySelectorAll(":scope > .\\@container > div > *") ?? [])].map((group) => group.getBoundingClientRect()).filter((box) => box.width > 0);
           const aside = document.querySelector("[data-preview-aside]")?.getBoundingClientRect();
           const box = area?.getBoundingClientRect();
           return {
@@ -736,6 +737,7 @@ const APP_ROUTES = [
   "/settings/legal",
   "/settings/plan",
   "/settings/visibility",
+  "/settings/publishing",
   "/welcome",
   "/build",
   "/preview",

@@ -13,10 +13,18 @@ import { haptic } from "@/lib/haptics";
 import { addMenu, entryKey, searchText, type AddEntry } from "./add-search";
 import { shortcutKeys, SHORTCUTS, useApplePlatform, type ShortcutId } from "./keys";
 import { isPortfolioKind, type CreatorKind } from "./kinds";
-import { BOOKINGS_HREF, helpLink, INVITE_HREF, MEDIA_KIT_HREF, SETTINGS_HREF, SETTINGS_PANES, TAB_HREF, WORK_HREF, type SettingsPane } from "./routes";
+import { usePublishing } from "./publishing/publishing-context";
+import { BOOKINGS_HREF, helpLink, INVITE_HREF, MEDIA_KIT_HREF, SETTINGS_HREF, settingsPanes, TAB_HREF, WORK_HREF, type SettingsPane } from "./routes";
 import { useSite } from "./site-context";
 
-const PANE_ICONS: Record<SettingsPane, typeof icons.settings> = { plan: icons.billing, account: icons.account, address: icons.link, legal: legalIcon, visibility: visibilityIcon };
+const PANE_ICONS: Record<SettingsPane, typeof icons.settings> = {
+  plan: icons.billing,
+  address: icons.link,
+  legal: legalIcon,
+  visibility: visibilityIcon,
+  publishing: icons.live,
+  account: icons.account,
+};
 
 /** Whether this device has a fine pointer (a mouse or a trackpad): touch-only devices get no shortcut list. */
 const subscribeNever = () => () => undefined;
@@ -81,6 +89,7 @@ export function DashboardPalette({
   const locale = useLocale();
   const router = useRouter();
   const { doc, site, edit, label } = useSite();
+  const publishing = usePublishing()?.available === true;
   const fine = useFinePointer();
   useReturnFocus(open);
 
@@ -101,7 +110,7 @@ export function DashboardPalette({
       place("go-media-kit", tApp("nav.mediaKit"), MEDIA_KIT_HREF, mediaKitIcon, [t("words.mediaKit")]),
       place("go-invite", tApp("nav.invite"), INVITE_HREF, icons.invite),
       place("go-settings", tApp("nav.settings"), SETTINGS_HREF, icons.settings),
-      ...SETTINGS_PANES.map((pane) => place(`go-${pane}`, tApp(`settings.panes.${pane}`), `${SETTINGS_HREF}/${pane}`, PANE_ICONS[pane], [tApp("nav.settings"), t(`words.${pane}`)])),
+      ...settingsPanes(publishing).map((pane) => place(`go-${pane}`, tApp(`settings.panes.${pane}`), `${SETTINGS_HREF}/${pane}`, PANE_ICONS[pane], [tApp("nav.settings"), t(`words.${pane}`)])),
       place("go-preview", tApp("viewPage"), "/app/preview", icons.preview),
     ];
 
@@ -134,7 +143,7 @@ export function DashboardPalette({
     // Touch-only devices have no keyboard to press them with: no list there.
     if (fine) list.push({ id: "shortcuts", label: t("shortcuts"), group: help, icon: shortcutsIcon, hint: "?", onSelect: onShortcuts });
     return list;
-  }, [doc.blocks, edit, fine, label, locale, onAdd, onShortcuts, router, site.kind, t, tAdd, tApp, tTypes]);
+  }, [doc.blocks, edit, fine, label, locale, onAdd, onShortcuts, publishing, router, site.kind, t, tAdd, tApp, tTypes]);
 
   return (
     <CommandPalette
