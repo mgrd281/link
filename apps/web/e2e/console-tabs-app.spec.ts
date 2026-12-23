@@ -115,4 +115,35 @@ for (const locale of ["de", "ar"] as const) {
     const stuck = (page.viewportSize()?.width ?? 0) >= 1024 ? 0 : 64;
     await expect.poll(async () => Math.round(await top())).toBe(stuck);
   });
+
+  test(`letters at twice their size stay inside their tab (${locale})`, async ({ page }) => {
+    await team(page, locale);
+    const slug = await newPage(page, locale);
+    for (const path of [`/${locale}/admin/reports`, `/${locale}/admin/referrals`, `/${locale}/admin/creators/${slug}`]) {
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(path);
+        const strip = page.getByRole("tablist").first();
+        await expect(strip, path).toBeVisible();
+        await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+        const tabs = await strip.getByRole("tab").evaluateAll((all) =>
+          all.map((tab) => {
+            const words = document.createRange();
+            words.selectNodeContents(tab);
+            const [box, text] = [tab.getBoundingClientRect(), words.getBoundingClientRect()];
+            return { name: tab.textContent, over: Math.max(box.left - text.left, text.right - box.right) };
+          }),
+        );
+        expect(tabs.length, path).toBeGreaterThan(1);
+        for (const { name, over } of tabs) expect(over, `${path} at ${String(width)} px: "${name}" leaves its tab`).toBeLessThanOrEqual(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} at ${String(width)} px scrolls sideways`).toBeLessThanOrEqual(0);
+        // What does not fit is reached with the keyboard: the focused tab comes into view whole.
+        await strip.getByRole("tab").first().focus();
+        await page.keyboard.press("End");
+        const last = strip.getByRole("tab").last();
+        await expect(last, path).toBeFocused();
+        await expect(last, `${path} at ${String(width)} px`).toBeInViewport({ ratio: 0.99 });
+      }
+    }
+  });
 }
