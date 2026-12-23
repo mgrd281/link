@@ -60,7 +60,8 @@ export function Notice({ kind, icon, title, text, href, onOpen, buttonRef, busy,
             </button>
           )}
         </h2>
-        <p id={textId} className="line-clamp-2 text-small text-fg-secondary">
+        {/* The reason why nothing works is never cut. */}
+        <p id={textId} className={cn("text-small text-fg-secondary", !blocked && "line-clamp-2")}>
           {text}
           {busy ? <span className="sr-only"> {busy}</span> : null}
         </p>
