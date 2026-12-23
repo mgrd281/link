@@ -77,4 +77,27 @@ describe("POST /api/contact", () => {
     expect(refused.status).toBe(429);
     expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
   });
+
+  it("stops at 100 messages a day from everybody together, sends nothing more and says so once per message in the log", async () => {
+    // A server of its own: the messages of the cases above are not in its count.
+    vi.resetModules();
+    const { POST: fresh } = await import("./route");
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const message = (n: number) =>
+      fresh(
+        new Request("http://localhost/api/contact", {
+          method: "POST",
+          headers: { "content-type": "application/json", "sec-fetch-site": "same-origin", "x-forwarded-for": `198.51.100.${String(n)}` },
+          body: JSON.stringify({ ...good, email: `tag${String(n)}@example.com` }),
+        }),
+      );
+    for (let n = 1; n <= 100; n += 1) expect((await message(n)).status, String(n)).toBe(201);
+    expect([state.built.length, warned.mock.calls.length]).toEqual([100, 0]);
+    const refused = await message(101);
+    expect([refused.status, await refused.json()]).toEqual([429, { ok: false, error: "tooManyRequests" }]);
+    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(86_000);
+    expect(state.built).toHaveLength(100);
+    expect(warned.mock.calls).toEqual([["contact form: the day's messages are used up"]]);
+    warned.mockRestore();
+  });
 });

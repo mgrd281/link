@@ -1,9 +1,10 @@
 import * as z from "zod";
 
 import { DEVICE_ID, isBlocked, safePath } from "@/features/account/server/auth";
-import { addressKey, MINUTE, rateLimit, retryHeaders, valueKey, type Verdict } from "@/lib/rate-limit";
+import { addressKey, MINUTE, rateLimit, retryHeaders, type Verdict } from "@/lib/rate-limit";
 import { requestPlace } from "@/lib/request-context";
 import { readBody } from "@/lib/server/read-body";
+import { sharedLimit } from "@/lib/server/shared-limit";
 import { requireUser } from "@/lib/server/user";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { serviceSupabase } from "@/lib/supabase/server";
@@ -20,9 +21,10 @@ const MAX_BODY = 4 * 1024;
 /**
  * Each call mints a sign-in token. The app hands off once per landing on the login page, and stops
  * after two failures in a row (ADR 0088): 10 per account and 60 per client address (room for a shared
- * address) in 10 minutes. The address limit comes first, before Auth is asked.
+ * address) in 10 minutes. The address limit comes first, before Auth is asked. The account counts once for
+ * the whole site (lib/server/shared-limit.ts), the address in this server's memory.
  */
-const ACCOUNT_LIMIT = rateLimit({ name: "handoff-account", max: 10, windowMs: 10 * MINUTE });
+const ACCOUNT_LIMIT = sharedLimit({ name: "handoff-account", max: 10, windowMs: 10 * MINUTE });
 const ADDRESS_LIMIT = rateLimit({ name: "handoff-address", max: 60, windowMs: 10 * MINUTE });
 /** 429 `tooManyRequests`: the app waits `Retry-After` seconds, then tries once more (ADR 0088). */
 const tooMany = (verdict: Extract<Verdict, { ok: false }>) =>
@@ -82,7 +84,7 @@ export async function POST(request: Request) {
   if (!byAddress.ok) return tooMany(byAddress);
   const signedIn = await requireUser(request, { outage: "unavailable" });
   if (signedIn instanceof Response) return signedIn;
-  const byAccount = ACCOUNT_LIMIT.take(valueKey("account", signedIn.user.id));
+  const byAccount = await ACCOUNT_LIMIT.take("account", signedIn.user.id);
   if (!byAccount.ok) return tooMany(byAccount);
   const input = await readJson(request);
   if (input === undefined) return answer({ ok: false, error: "tooLarge", max: MAX_BODY }, 413);

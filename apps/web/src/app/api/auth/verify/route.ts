@@ -6,8 +6,9 @@ import { cleanRef, settleReferral } from "@/features/account/server/referrals";
 import { normalizeEmail } from "@/features/account/username";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { anonServerSupabase, serviceSupabase } from "@/lib/supabase/server";
-import { addressKey, MINUTE, rateLimit, retryHeaders, valueKey, type Verdict } from "@/lib/rate-limit";
+import { MINUTE, rateLimit, retryHeaders, valueKey, type Verdict } from "@/lib/rate-limit";
 import { requestPlace } from "@/lib/request-context";
+import { sharedLimit } from "@/lib/server/shared-limit";
 
 const body = z
   .object({
@@ -26,8 +27,11 @@ const MAX_FAILURES = 8;
  * address in 15 minutes, and 40 per client address (room for many people behind one shared address),
  * every try counted. On top of MAX_FAILURES, which counts only logged failures (an address with an
  * account), these also hold for addresses without one.
+ *
+ * The client address counts once for the whole site (lib/server/shared-limit.ts). The e-mail address counts in this
+ * server's memory alone: for the whole site it would let a stranger who types somebody's address keep them out.
  */
-const ADDRESS_LIMIT = rateLimit({ name: "auth-verify-address", max: 40, windowMs: 15 * MINUTE });
+const ADDRESS_LIMIT = sharedLimit({ name: "auth-verify-address", max: 40, windowMs: 15 * MINUTE });
 const EMAIL_LIMIT = rateLimit({ name: "auth-verify-email", max: 10, windowMs: 15 * MINUTE });
 
 /** The code step already says "too many attempts, wait a few minutes" for this error. */
@@ -42,7 +46,7 @@ const tooMany = (verdict: Extract<Verdict, { ok: false }>) =>
 export async function POST(request: Request) {
   if (!supabaseEnabled) return fail("serverError", 404);
   const place = requestPlace(request.headers);
-  const byAddress = ADDRESS_LIMIT.take(addressKey(place.ip));
+  const byAddress = await ADDRESS_LIMIT.take("address", place.ip);
   if (!byAddress.ok) return tooMany(byAddress);
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail("serverError", 400);

@@ -8,6 +8,8 @@ import { enterDemoCode } from "./auth";
 /**
  * The in-route limits on the running server (lib/rate-limit.ts, ADR 0090-csp-and-limits): after its
  * share, an address gets 429 with `Retry-After` and `no-store`, while another address is still served.
+ * What the limits that count for the whole site keep in the database: e2e/rate-limit-real.spec.ts. Here the
+ * stand-in has no such function, so they hold with the server's own memory, as on a project without it.
  * Each test sends its own client address (`x-forwarded-for`, as Vercel sets it), from the documentation
  * range, so no other spec's requests count (they come from the machine itself, which is never counted).
  * Nothing leaves the machine: every request is one the route refuses or answers without fetching.
@@ -102,16 +104,20 @@ test.describe("rate limits", () => {
   test.describe("auth (real accounts, stub build)", () => {
     test.skip(!STUB, "Needs the stub build and the Supabase stand-in (E2E_STUB=1).");
 
-    test("/api/auth/code: 30 codes per address and 10 per e-mail address in 15 minutes", async ({ request }) => {
+    test("/api/auth/code: 30 codes per address and 10 for one e-mail address from it in 15 minutes", async ({ request }) => {
       const stamp = Date.now().toString(36);
       await limitHolds(30, 900, (from, n) =>
         request.post("/api/auth/code", { headers: { "x-forwarded-for": from }, data: { email: `limit-${stamp}-${String(n)}@example.com`, locale: "de" } }),
       );
       const refused = { ok: false, error: "tooManyAttempts" };
-      let last: APIResponse | null = null;
-      for (let n = 0; n < 11; n++) last = await request.post("/api/auth/code", { headers: { "x-forwarded-for": address() }, data: { email: `one-${stamp}@example.com`, locale: "de" } });
-      expectRefused(last!, 900);
-      expect(await last!.json()).toEqual(refused);
+      const ask = (from: string) => request.post("/api/auth/code", { headers: { "x-forwarded-for": from }, data: { email: `one-${stamp}@example.com`, locale: "de" } });
+      const stranger = address();
+      for (let n = 0; n < 10; n++) expect((await ask(stranger)).status(), `request ${String(n + 1)}`).not.toBe(429);
+      const last = await ask(stranger);
+      expectRefused(last, 900);
+      expect(await last.json()).toEqual(refused);
+      // Programme H2.7: typing somebody's e-mail address does not lock that person out.
+      expect((await ask(`198.51.100.${String(randomInt(1, 255))}`)).status()).not.toBe(429);
     });
 
     test("/api/auth/verify: 40 tries per address in 15 minutes", async ({ request }) => {

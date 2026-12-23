@@ -10,9 +10,35 @@ import type * as Flags from "@/lib/flags";
  * something (a fetch to another host, a platform request, a code guess, an e-mail) answers 429 with
  * `Retry-After` once an address used its share, while another address and the machine itself (local
  * development, the e2e run) go on. The routes' own work is stubbed: only the limits are under test.
+ * Six routes count for the whole site as well (lib/server/shared-limit.ts, programme H2.7): their
+ * table is the stand-in below, on only in the tests that give the server its key.
  * The tour-date routes (ADR 0104) count per signed-in account too; their sign-in is stubbed (the
  * bearer token is the account id) and the provider is off, so they never call Ticketmaster.
  */
+
+interface Take {
+  limit_name: string;
+  limit_key: string;
+  max_count: number;
+  window_seconds: number;
+}
+/** What the stand-ins below were asked: the codes sent, and the table of the limits with what it was asked. */
+const state = vi.hoisted(() => ({
+  codes: [] as string[],
+  asked: [] as Take[],
+  counts: new Map<string, { count: number; endsAt: number }>(),
+}));
+/** `rate_limit_take` as the migration has it (supabase/tests/rate_limits.test.sql). */
+function rateLimitTake(args: Take) {
+  state.asked.push(args);
+  const id = `${args.limit_name} ${args.limit_key}`;
+  const known = state.counts.get(id);
+  const row = known && known.endsAt > Date.now() ? known : { count: 0, endsAt: Date.now() + args.window_seconds * 1000 };
+  state.counts.set(id, row);
+  if (row.count >= args.max_count) return { ok: false, retryAfter: Math.ceil((row.endsAt - Date.now()) / 1000) };
+  row.count += 1;
+  return { ok: true, retryAfter: 0 };
+}
 
 vi.mock("@/features/ai/server/safe-fetch", () => ({ safeFetch: () => Promise.resolve({ ok: false, reason: "failed" }) }));
 vi.mock("@/lib/link-metadata", () => ({
@@ -32,12 +58,20 @@ vi.mock("@/lib/supabase/server", () => ({
     // /api/username gives a silent database up (`abortSignal`); this one answers at once.
     rpc: () => ({ abortSignal: () => Promise.resolve({ data: "ok", error: null }) }),
     auth: {
-      signInWithOtp: () => Promise.resolve({ error: null }),
+      signInWithOtp: ({ email }: { email: string }) => {
+        state.codes.push(email);
+        return Promise.resolve({ error: null });
+      },
       signInWithPassword: () => Promise.resolve({ data: { user: null, session: null }, error: { status: 400, message: "Invalid login credentials" } }),
       verifyOtp: () => Promise.resolve({ data: { user: null, session: null }, error: { status: 400, message: "Token has expired or is invalid" } }),
     },
   }),
-  serviceSupabase: () => ({ rpc: () => Promise.resolve({ data: 0, error: null }) }),
+  serviceSupabase: () => ({
+    rpc: (name: string, args: Take) => {
+      if (name === "rate_limit_take") return { abortSignal: () => Promise.resolve({ data: rateLimitTake(args), error: null }) };
+      return Promise.resolve({ data: name === "username_status" ? "ok" : 0, error: null });
+    },
+  }),
 }));
 vi.mock("@/lib/server/user", () => ({
   requireUser: (request: Request) => {
@@ -169,11 +203,11 @@ const CASES: Case[] = [
     refusal: { ok: false, error: "tooManyAttempts" },
   },
   {
-    name: "/api/auth/code (per e-mail address)",
+    // Counted together, so another client is still answered for the same mailbox.
+    name: "/api/auth/code (per client and e-mail)",
     max: 10,
     window: 900,
-    // A new client address each time, so only the e-mail limit is reached.
-    send: (from, n) => authCode.POST(post("/api/auth/code", { email: "Mira@Example.com ", locale: "de" }, from === null ? null : `${from}-${String(n)}`)),
+    send: (from) => authCode.POST(post("/api/auth/code", { email: "Mira@Example.com ", locale: "de" }, from)),
     refusal: { ok: false, error: "tooManyAttempts" },
   },
   {
@@ -317,6 +351,13 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(Date.parse("2026-11-28T00:00:00Z") + run * 3_600_000);
   vi.spyOn(console, "error").mockImplementation(() => undefined);
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  state.codes = [];
+  state.asked = [];
+  state.counts.clear();
+  // Without the server's key only its memory counts; the tests of the whole site's limits set one.
+  vi.stubEnv("SUPABASE_SECRET_KEY", "");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
   // The tour-date routes answer 503 after counting: no key, so no provider and no request to Ticketmaster.
   vi.stubEnv("TICKETMASTER_API_KEY", "");
   // The booking routes answer 503 without their secret before the brake would count; a dummy of the right length.
@@ -358,5 +399,145 @@ describe.each(CASES.map((item, index) => ({ ...item, index })))("$name", ({ name
     for (let n = 0; n < max + 2; n++) expect((await send(null, n)).status).not.toBe(429);
     for (let n = 0; n < max + 2; n++) expect((await send("127.0.0.1", n)).status).not.toBe(429);
     for (let n = 0; n < max + 2; n++) expect((await send("::1", n)).status).not.toBe(429);
+  });
+});
+
+describe("a stranger who types somebody else's e-mail address (programme H2.7)", () => {
+  const code = (email: string, from: string, more: object = {}) => authCode.POST(post("/api/auth/code", { email, locale: "de", ...more }, from));
+
+  it("cannot stop their code: after ten requests from one address, the owner of the mailbox still gets one", async () => {
+    const email = "victim-one@example.com";
+    for (let n = 0; n < 10; n += 1) expect((await code(email, "192.0.2.1")).status).toBe(200);
+    expect((await code(email, "192.0.2.1")).status).toBe(429);
+    expect((await code(email, "192.0.2.2")).status).toBe(200);
+    expect(state.codes).toHaveLength(11);
+  });
+
+  it.each([
+    ["a sign-in", {}],
+    ["a sign-up", { signUp: { username: "victimtwo" } }],
+  ])("cannot fill the mailbox either (%s): 20 e-mails in ten minutes, then the usual answer and none", async (name, more) => {
+    const email = `victim-${name.replaceAll(" ", "-")}@example.com`;
+    for (let n = 0; n < 25; n += 1) {
+      const response = await code(email, `192.0.2.${String(n + 10)}`, more);
+      // The last e-mail's code is still good, so nobody is told to wait, and a stranger learns nothing.
+      expect([response.status, await response.json()]).toEqual([200, { ok: true, pending: "code" }]);
+    }
+    expect(state.codes).toEqual(Array.from({ length: 20 }, () => email));
+    const lines = vi.mocked(console.warn).mock.calls.map((words) => words.join(" "));
+    expect(lines).toHaveLength(5);
+    expect(lines.join()).not.toContain(email);
+    vi.setSystemTime(Date.now() + 600_000);
+    await code(email, "192.0.2.99", more);
+    expect(state.codes).toHaveLength(21);
+  });
+
+  it("cannot stop a sign-up by asking for sign-in codes, which send nothing to an address without an account", async () => {
+    const email = "victim-three@example.com";
+    for (let n = 0; n < 25; n += 1) await code(email, `192.0.2.${String(n + 10)}`);
+    expect(state.codes).toHaveLength(20);
+    expect((await code(email, "192.0.2.99", { signUp: { username: "victimthree" } })).status).toBe(200);
+    expect(state.codes).toHaveLength(21);
+  });
+
+  it("counts only what would send an e-mail: a refused sign-up leaves the mailbox its 20", async () => {
+    const email = "victim-four@example.com";
+    for (let n = 0; n < 25; n += 1) expect((await (await code(email, `192.0.2.${String(n + 40)}`, { signUp: { username: "x" } })).json()) as object).toMatchObject({ ok: false });
+    expect((await code(email, "192.0.2.70")).status).toBe(200);
+    expect(state.codes).toEqual([email]);
+  });
+});
+
+describe("the limits of the whole site: which counts reach the table (programme H2.7, the table of 9.1)", () => {
+  beforeEach(() => {
+    vi.stubEnv("SUPABASE_SECRET_KEY", "sb_secret_limits_test");
+  });
+  const from = "192.0.2.200";
+  const report = { page: "linkyo.app/mila", category: "fraud", explanation: "The ticket link sells tickets that do not exist.", name: "Kai Example", email: "Kai@Example.com", goodFaith: true, locale: "de" };
+  const message = { name: "", email: "Mira@Example.com", message: "Eine Frage zu meinem Konto.", more: "", locale: "de" };
+  const SITE: { route: string; load: () => Promise<{ POST: (request: Request) => Promise<Response> }>; request: () => Request; counts: [string, number, number][] }[] = [
+    {
+      route: "/api/auth/code",
+      load: () => import("./auth/code/route"),
+      request: () => post("/api/auth/code", { email: "Mira@Example.com", locale: "de" }, from),
+      counts: [
+        ["auth-code-address", 30, 900],
+        ["auth-code-pair", 10, 900],
+        ["auth-code-email", 20, 600],
+      ],
+    },
+    // Per e-mail address in memory alone: for the whole site it would let a stranger stop somebody's sign-in.
+    { route: "/api/auth/verify", load: () => import("./auth/verify/route"), request: () => post("/api/auth/verify", { email: "mira@example.com", code: "123456" }, from), counts: [["auth-verify-address", 40, 900]] },
+    {
+      route: "/api/auth/password",
+      load: () => import("./auth/password/route"),
+      request: () => post("/api/auth/password", { email: "mira@example.com", password: "not-it" }, from),
+      counts: [["auth-password-address", 40, 900]],
+    },
+    {
+      route: "/api/auth/handoff",
+      load: () => import("./auth/handoff/route"),
+      request: () => signedIn("POST", "/api/auth/handoff", "member-seven", from),
+      counts: [["handoff-account", 10, 600]],
+    },
+    {
+      route: "/api/reports",
+      load: () => import("./reports/route"),
+      request: () => post("/api/reports", report, from),
+      counts: [
+        ["reports", 10, 3600],
+        ["reports-email", 5, 3600],
+      ],
+    },
+    {
+      route: "/api/contact",
+      load: () => import("./contact/route"),
+      request: () => ownPage("/api/contact", message, from),
+      counts: [
+        ["contact", 5, 3600],
+        ["contact-email", 3, 3600],
+        ["contact-day", 100, 86_400],
+      ],
+    },
+  ];
+
+  it.each(SITE)("$route", async ({ load, request, counts }) => {
+    const { POST } = await load();
+    // The hand-off's own work needs tables this stand-in has not: what it counted before stands.
+    await POST(request()).catch(() => undefined);
+    expect(state.asked.map((item) => [item.limit_name, item.max_count, item.window_seconds])).toEqual(counts);
+    for (const { limit_key: key } of state.asked) expect(key).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(JSON.stringify(state.asked)).not.toMatch(/example\.com|192\.0\.2|member-seven/i);
+  });
+
+  it.each(SITE)("$route: a server that has counted nothing yet refuses what another one has let through, as today's 429", async ({ route, load, request, counts }) => {
+    // One after the other each count is the first to be used up, whatever its number is.
+    for (const [name, , window] of counts) {
+      state.counts.clear();
+      state.asked = [];
+      vi.resetModules();
+      const first = await load();
+      const response = await first.POST(request()).catch(() => null);
+      expect(response?.status, name).not.toBe(429);
+      for (const { limit_name: asked, limit_key: key } of state.asked) if (asked === name) state.counts.set(`${asked} ${key}`, { count: 1_000, endsAt: Date.now() + window * 1000 });
+      // Another server: the same code, its memory empty.
+      vi.resetModules();
+      const second = await load();
+      const refused = await second.POST(request());
+      if (name === "auth-code-email") {
+        expect([refused.status, await refused.json()]).toEqual([200, { ok: true, pending: "code" }]);
+        continue;
+      }
+      expect(refused.status, name).toBe(429);
+      expect(await refused.json(), name).toEqual({ ok: false, error: /auth\/(?:code|verify|password)/.test(route) ? "tooManyAttempts" : "tooManyRequests" });
+      expect(refused.headers.get("retry-after"), name).toBe(String(window));
+      expect(refused.headers.get("cache-control"), name).toBe("no-store");
+    }
+  });
+
+  it("every other route here asks nothing: a counter in the database would cost more than the request", async () => {
+    const six = SITE.map((item) => item.route);
+    for (const item of CASES) if (!six.some((route) => item.name.startsWith(route))) await item.send(from, 0);
+    expect(state.asked).toEqual([]);
   });
 });
