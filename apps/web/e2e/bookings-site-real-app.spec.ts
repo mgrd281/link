@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
 import { EXAMPLE_FLOW_SLUGS } from "../src/features/bookings/examples";
+import { sitePath } from "../src/i18n/pathnames";
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
@@ -51,7 +52,7 @@ test.describe("the website's booking lines @real", () => {
       test.setTimeout(120_000);
       const seen = new Map<string, string>();
       for (const path of ["", "/funktionen", "/hilfe", "/templates"]) {
-        const { text, data } = await read(page, `/${locale}${path}`);
+        const { text, data } = await read(page, `/${locale}${sitePath(locale, path)}`);
         seen.set(path, text);
         // Search engines are told nothing of it, on or off (features/marketing/structured-data.ts).
         for (const word of words(locale)) expect(data, `${path} JSON-LD`).not.toContain(word);
@@ -62,10 +63,10 @@ test.describe("the website's booking lines @real", () => {
 
       const chip = page.locator("#gallery").getByRole("button", { name: new RegExp(`^${MESSAGES[locale].booking.block.name}\\s*\\d+$`) });
       await expect(chip).toHaveCount(bookingsOn ? 1 : 0);
-      await page.goto(`/${locale}/hilfe`);
+      await page.goto(`/${locale}${sitePath(locale, "/hilfe")}`);
       await expect(page.getByRole("heading", { level: 2, name: MESSAGES[locale].sitePages.help.groups.bookings, exact: true })).toHaveCount(bookingsOn ? 1 : 0);
       for (const slug of [...ARTICLES, "erinnerungen"]) await expect(page.locator(`[data-help-article="${slug}"]`), slug).toHaveCount(bookingsOn && slug !== "erinnerungen" ? 1 : 0);
-      await page.goto(`/${locale}/funktionen`);
+      await page.goto(`/${locale}${sitePath(locale, "/funktionen")}`);
       await expect(page.locator('#terminbuchung, a[href="#terminbuchung"]')).toHaveCount(bookingsOn ? 2 : 0);
     });
   }
@@ -102,7 +103,7 @@ test.describe("the website's booking lines @real", () => {
     test("the help search finds the booking articles by their words, in three languages @real", async ({ page }) => {
       const asked = { de: ["Bundesland", "buchungszeiten"], en: ["daylight", "zeitzonen"], ar: ["عدم الحضور", "buchungen-aendern"] } as const;
       for (const locale of LOCALES) {
-        await page.goto(`/${locale}/hilfe`);
+        await page.goto(`/${locale}${sitePath(locale, "/hilfe")}`);
         await page.getByRole("searchbox", { name: MESSAGES[locale].help.search.label }).fill(asked[locale][0]);
         await expect(page.locator("[data-help-article]"), locale).toHaveCount(1);
         await expect(page.locator("[data-help-article]"), locale).toHaveAttribute("data-help-article", asked[locale][1]);
@@ -113,7 +114,7 @@ test.describe("the website's booking lines @real", () => {
       test.setTimeout(180_000);
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
-        for (const path of ["/de/funktionen", "/ar/funktionen", "/de/hilfe#termin-buchen", "/ar/hilfe#termin-buchen", "/ar/templates?category=bookings"]) {
+        for (const path of ["/de/funktionen", "/ar/features", "/de/hilfe#termin-buchen", "/ar/help#termin-buchen", "/ar/templates?category=bookings"]) {
           await page.goto(path);
           await page.waitForLoadState("load");
           const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
@@ -121,7 +122,7 @@ test.describe("the website's booking lines @real", () => {
         }
       }
       await page.setViewportSize({ width: 320, height: 720 });
-      for (const path of ["/de/funktionen", "/ar/funktionen", "/de/hilfe#buchungen-einrichten", "/ar/hilfe#buchungen-einrichten"]) {
+      for (const path of ["/de/funktionen", "/ar/features", "/de/hilfe#buchungen-einrichten", "/ar/help#buchungen-einrichten"]) {
         await page.goto(path);
         expect(await sideways(page), path).toBeLessThanOrEqual(0);
       }

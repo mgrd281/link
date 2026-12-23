@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { COMPANY, legalLinksVisible } from "@/features/legal/company";
 import { Link } from "@/i18n/navigation";
+import { sitePath } from "@/i18n/pathnames";
 
 import { SitePage, standaloneLink } from "./site-page";
 import { bdi } from "./text";
@@ -51,7 +52,7 @@ export async function ContactPage({ locale }: { locale: string }) {
         </Card>
         <ContactCard icon={icons.help} title={t("help.title")}>
           <p className="text-body text-pretty text-fg-secondary">{t("help.body")}</p>
-          <Link href="/hilfe" className={standaloneLink}>
+          <Link href={sitePath(locale, "/hilfe")} className={standaloneLink}>
             {t("help.action")}
             <Icon icon={icons.next} size="sm" />
           </Link>

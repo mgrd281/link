@@ -2,11 +2,13 @@ import createMiddleware from "next-intl/middleware";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { PREVIEW_ALIASES } from "./features/previews/aliases";
+import { SITE_PATHNAMES } from "./i18n/pathnames";
 import { routing } from "./i18n/routing";
 import { creatorRedirect, creatorRewrite, isPreparedDocument } from "./lib/creator-path";
 import { supabaseEnabled } from "./lib/supabase/config";
 
-const intl = createMiddleware(routing);
+// The website's addresses in each language (i18n/pathnames.ts): "/en/features" shows the page in app/[locale]/funktionen.
+const intl = createMiddleware({ ...routing, pathnames: SITE_PATHNAMES });
 
 export default function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

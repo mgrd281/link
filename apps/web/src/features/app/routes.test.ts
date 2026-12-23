@@ -298,7 +298,7 @@ describe("help for a screen (W-04)", () => {
 
   it("links to the help page in the same language, with the article as its anchor", () => {
     expect(helpLink("de", "statistik")).toBe("/hilfe#statistik");
-    expect(helpLink("ar")).toBe("/hilfe");
+    expect(helpLink("ar")).toBe("/help");
     for (const locale of ["de", "en", "ar"]) expect(`/${locale}${helpLink(locale, "impressum")}`).toBe(helpHref(locale, "impressum"));
   });
 });

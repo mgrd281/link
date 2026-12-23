@@ -239,15 +239,15 @@ test.describe("help in the dashboard (W-04)", () => {
     ] as const) {
       await page.goto(screen);
       await expect(heading(page)).toBeVisible();
-      const link = page.locator(`#main a[href="/en/hilfe#${slug}"]`).first();
+      const link = page.locator(`#main a[href="/en/help#${slug}"]`).first();
       await expect(link, screen).toBeVisible();
       // Its name says it is help, and contains what it shows (WCAG 2.5.3).
       const name = await link.evaluate((element) => element.textContent);
       expect(name, screen).toContain(en.app.settings.helpLinks[slug]);
     }
     await page.goto("/en/app/settings/address");
-    await page.locator('#main a[href="/en/hilfe#seitenadresse"]').click();
-    await page.waitForURL("**/en/hilfe#seitenadresse");
+    await page.locator('#main a[href="/en/help#seitenadresse"]').click();
+    await page.waitForURL("**/en/help#seitenadresse");
   });
 });
 

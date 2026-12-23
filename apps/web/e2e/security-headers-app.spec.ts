@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
+import { sitePath } from "../src/i18n/pathnames";
+
 import { enterDemoCode } from "./auth";
 import { LOCALES, ROUTES } from "./routes";
 
@@ -166,7 +168,7 @@ test.describe("no violation", () => {
       test.setTimeout(600_000);
       await collectViolations(page);
       const found: Violation[] = [];
-      for (const route of ROUTES) found.push(...(await sweep(page, `/${locale}${route}`)));
+      for (const route of ROUTES) found.push(...(await sweep(page, `/${locale}${sitePath(locale, route)}`)));
       expectNone(`routes (${locale}, ${String(ROUTES.length)} pages)`, found);
     });
   }

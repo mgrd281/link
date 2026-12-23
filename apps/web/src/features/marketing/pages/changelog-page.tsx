@@ -2,6 +2,7 @@ import { Card, Icon, icons } from "@linkyo/ui";
 import { getTranslations } from "next-intl/server";
 
 import { Link } from "@/i18n/navigation";
+import { sitePath } from "@/i18n/pathnames";
 
 import { siteState } from "../site-state";
 import { changelogEntries, formatDay } from "./changelog";
@@ -40,7 +41,7 @@ export async function ChangelogPage({ locale }: { locale: string }) {
                   ))}
                 </ul>
                 {entry.href ? (
-                  <Link href={entry.href} aria-describedby={`changelog-${entry.key}`} className={standaloneLink}>
+                  <Link href={sitePath(locale, entry.href)} aria-describedby={`changelog-${entry.key}`} className={standaloneLink}>
                     {t("more")}
                     <Icon icon={icons.next} size="sm" />
                   </Link>

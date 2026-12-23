@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { sitePath } from "../src/i18n/pathnames";
+
 import { enterDemoCode } from "./auth";
 import { applyCell, axe, cellName, matrix, runningAnimations, scrollAndSettle, type Cell } from "./matrix";
 import { LOCALES, ROUTES } from "./routes";
@@ -42,7 +44,7 @@ const EXAMPLES: readonly { address: string; locale: Cell["locale"] }[] = [
 const APP_ROUTES = ["", "/editor", "/settings"] as const;
 
 for (const cell of CELLS) {
-  const addresses = [...ROUTES.map((route) => ({ route, address: `/${cell.locale}${route}` })), ...EXAMPLES.filter((example) => example.locale === cell.locale).map(({ address }) => ({ route: address, address }))];
+  const addresses = [...ROUTES.map((route) => ({ route, address: `/${cell.locale}${sitePath(cell.locale, route)}` })), ...EXAMPLES.filter((example) => example.locale === cell.locale).map(({ address }) => ({ route: address, address }))];
   for (const { route, address } of addresses) {
     if (cell.motion === "reduce") {
       test(`axe: ${address} (${cell.scheme})`, async ({ page }) => {

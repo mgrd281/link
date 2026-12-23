@@ -6,6 +6,7 @@ import { EXAMPLES } from "@/features/examples/catalog";
 import { LOOKS, PEOPLE_LOOKS } from "@/features/examples/looks";
 import { VAT_MODE } from "@/features/payments/prices";
 import { Link } from "@/i18n/navigation";
+import { sitePath } from "@/i18n/pathnames";
 
 import { phoneSizes } from "./assets";
 import { ClaimForm } from "./claim-form";
@@ -296,6 +297,7 @@ export function Pricing({ state }: { state: SiteState }) {
  */
 export function Faq({ state }: { state: SiteState }) {
   const t = useTranslations("marketing");
+  const locale = useLocale();
   const items = faqQuestions(state, (t.raw("faq.items") as unknown[]).length);
   return (
     <Shell id="faq" labelledBy="faq-title" className="grid grid-cols-1 gap-8 py-12 md:py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
@@ -305,7 +307,7 @@ export function Faq({ state }: { state: SiteState }) {
         </h2>
         <p className="text-body-lg text-pretty text-fg-secondary">{t("faq.lead")}</p>
         <Link
-          href="/hilfe"
+          href={sitePath(locale, "/hilfe")}
           className="-mx-2 inline-flex min-h-touch-target items-center gap-2 rounded-md px-2 text-body font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring active:bg-pressed"
         >
           <Icon icon={icons.help} size="md" />

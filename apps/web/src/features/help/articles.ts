@@ -4,7 +4,7 @@ import { helpAddress } from "./href";
 
 /**
  * The help articles of /hilfe, as data. Each has a stable slug: it is the article's anchor on the
- * help page (`/de/hilfe#statistik`) and the name other places link to (the dashboard's help entry,
+ * help page (`/de/hilfe#statistik`, `/en/help#statistik`) and the name other places link to (the dashboard's help entry,
  * WP4.5), so a slug is never renamed. The words live in the messages under `help.articles.<slug>`
  * (`title`, `summary`, `body`: a list of paragraphs) in German, English and Arabic.
  *

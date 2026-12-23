@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { aiConfigured } from "@/features/ai/server/config";
 import { legalLinksVisible } from "@/features/legal/company";
 import { Link } from "@/i18n/navigation";
+import { sitePath } from "@/i18n/pathnames";
 
 import { SECTION_TITLE } from "../headings";
 import { siteState } from "../site-state";
@@ -135,7 +136,7 @@ export async function SecurityPage({ locale }: { locale: string }) {
             {t("sections.report.title")}
           </h2>
           <p className="max-w-prose text-body text-pretty text-fg-secondary">{t.rich("sections.report.body", { bdi })}</p>
-          <Link href="/kontakt" className={standaloneLink}>
+          <Link href={sitePath(locale, "/kontakt")} className={standaloneLink}>
             <Icon icon={icons.email} size="md" />
             {t("sections.report.action")}
           </Link>

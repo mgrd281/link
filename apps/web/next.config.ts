@@ -6,6 +6,7 @@ import { assertBookingsReady } from "./src/features/bookings/build-guard";
 import { renamedExampleRedirects } from "./src/features/examples/renamed";
 import { legalReady } from "./src/features/legal/company";
 import { assertLiveReady } from "./src/features/legal/live-guard";
+import { localizedSlugRedirects } from "./src/i18n/pathnames";
 import { routing } from "./src/i18n/routing";
 import { CSP_HEADER, CSP_REPORT_GROUP, CSP_REPORT_PATH, contentSecurityPolicy, cspHeaderName } from "./src/lib/csp";
 import { supabaseEnabled } from "./src/lib/supabase/config";
@@ -147,8 +148,9 @@ const config: NextConfig = {
   },
   headers: () => Promise.resolve(headers),
   // The addresses of example people who gave way to others lead to the new pages (308), before any
-  // route renders (features/examples/renamed.ts); so do the old password pages.
-  redirects: () => Promise.resolve([...renamedExampleRedirects(routing.locales), ...passwordRedirects]),
+  // route renders (features/examples/renamed.ts); so do the old password pages, and a page's address with
+  // another language's word ("/en/funktionen" → "/en/features", i18n/pathnames.ts).
+  redirects: () => Promise.resolve([...renamedExampleRedirects(routing.locales), ...passwordRedirects, ...localizedSlugRedirects()]),
   experimental: {
     // app/global-not-found.tsx is Linkyo's page for an address no route matches at all (the app has
     // several root layouts, [locale] and u/[username], so there is no single not-found). Today no

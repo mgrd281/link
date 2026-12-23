@@ -429,11 +429,11 @@ test.describe("marketing home", () => {
     const footer = page.getByRole("contentinfo");
     await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link")).toHaveText(["Features", "Templates", "Portfolio", "Pricing", "Changelog"]);
     await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link", { name: "Portfolio" })).toHaveAttribute("href", "/en/portfolio");
-    await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link", { name: "Features" })).toHaveAttribute("href", "/en/funktionen");
+    await expect(footer.getByRole("navigation", { name: "Product" }).getByRole("link", { name: "Features" })).toHaveAttribute("href", "/en/features");
     // Help and contact lead to the real product only: the help pages, the questions, the editor to try, the contact.
     const resources = footer.getByRole("navigation", { name: "Help & contact" }).getByRole("link");
     await expect(resources).toHaveText(["Help", "FAQ", "Try the editor", "Contact"]);
-    await expect(resources.first()).toHaveAttribute("href", "/en/hilfe");
+    await expect(resources.first()).toHaveAttribute("href", "/en/help");
     await expect(resources.nth(2)).toHaveAttribute("href", "/en#try");
     await expect(footer.getByRole("navigation", { name: "About Linkyo" }).getByRole("link")).toHaveText(["About", "Security & privacy"]);
     // The design system and the prototypes stay reachable by address, but nothing here leads there.
@@ -503,7 +503,7 @@ test("phone menu: a full screen with the places, the language, sign-up, and logg
   // Every place says what is there; Portfolio sits between the templates and the prices.
   await expect(menu.getByRole("link", { name: /Templates/ })).toContainText("Browse them and start with one");
   await expect(menu.getByRole("navigation", { name: "Menu" }).getByRole("link")).toHaveText([/^Features/, /^Templates/, /^Portfolio/, /^Pricing/, /^Help/]);
-  await expect(menu.getByRole("link", { name: /^Help/ })).toHaveAttribute("href", "/en/hilfe");
+  await expect(menu.getByRole("link", { name: /^Help/ })).toHaveAttribute("href", "/en/help");
   await expect(menu.getByRole("link", { name: /Portfolio/ })).toHaveAttribute("href", "/en/portfolio");
   // The language, written out; the current one is marked.
   await expect(menu.getByRole("link", { name: "English" })).toHaveAttribute("aria-current", "true");

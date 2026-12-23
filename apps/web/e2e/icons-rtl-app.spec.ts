@@ -236,12 +236,12 @@ test.describe("directional icons mirror exactly once in Arabic", () => {
   test("the website's own pages: help, contact, features, about, changelog, security", async ({ page }, info) => {
     test.setTimeout(150_000);
     for (const [label, url] of [
-      ["help", "/ar/hilfe"],
-      ["contact", "/ar/kontakt"],
-      ["features", "/ar/funktionen"],
-      ["about", "/ar/ueber-uns"],
+      ["help", "/ar/help"],
+      ["contact", "/ar/contact"],
+      ["features", "/ar/features"],
+      ["about", "/ar/about"],
       ["changelog", "/ar/changelog"],
-      ["security", "/ar/sicherheit"],
+      ["security", "/ar/security"],
     ] as const) {
       await page.goto(url);
       await expect(page.locator("h1").first()).toBeVisible();

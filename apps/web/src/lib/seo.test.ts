@@ -4,34 +4,40 @@ import { describe, expect, it } from "vitest";
 import { SITE_COUNTS } from "@/features/examples/looks";
 import { SITE_PAGES } from "@/features/marketing/pages/site-pages";
 import { formatEuro, PRICES } from "@/features/payments/prices";
+import { sitePath } from "@/i18n/pathnames";
 import { routing } from "@/i18n/routing";
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
-import { PAGE_DESCRIPTIONS, PAGE_DESCRIPTIONS_UNCOUNTED, pageDescription, PAID_PATHS, PUBLIC_PATHS, publicPaths, sitemapEntries, type PublicPath } from "./seo";
+import { PAGE_DESCRIPTIONS, PAGE_DESCRIPTIONS_UNCOUNTED, pageDescription, PAID_PATHS, PUBLIC_PATHS, publicPaths, sitemapEntries, UNDER_REVIEW, type PublicPath } from "./seo";
 
 const FILES = { de, en, ar } as const;
 const base = new URL("https://linkyo.example");
 
 describe("the sitemap", () => {
+  const listed = PUBLIC_PATHS.filter((path) => !UNDER_REVIEW.includes(path));
+
   it("lists every public page in German, English and Arabic, each with its language versions", () => {
     const entries = sitemapEntries({ base, payments: false });
-    expect(entries).toHaveLength(PUBLIC_PATHS.length * routing.locales.length);
-    for (const path of PUBLIC_PATHS) {
+    expect(entries).toHaveLength(listed.length * routing.locales.length);
+    for (const path of listed) {
       for (const locale of routing.locales) {
-        const entry = entries.find((item) => item.url === new URL(`/${locale}${path}`, base).toString());
+        const entry = entries.find((item) => item.url === new URL(`/${locale}${sitePath(locale, path)}`, base).toString());
         expect(entry, `${locale}${path}`).toBeDefined();
         const languages = entry?.alternates?.languages ?? {};
-        for (const code of routing.locales) expect(languages[code as keyof typeof languages], `${locale}${path} → ${code}`).toBe(new URL(`/${code}${path}`, base).toString());
+        for (const code of routing.locales) expect(languages[code as keyof typeof languages], `${locale}${path} → ${code}`).toBe(new URL(`/${code}${sitePath(code, path)}`, base).toString());
         expect(languages["x-default" as keyof typeof languages]).toBe(new URL(`/de${path}`, base).toString());
       }
     }
   });
 
-  it("holds the website's own pages (help, contact, features, about, changelog, security)", () => {
+  it("holds the website's own pages (help, contact, features, about, changelog), without the one under review", () => {
     const urls = sitemapEntries({ base, payments: false }).map((entry) => entry.url);
-    for (const path of Object.values(SITE_PAGES)) for (const locale of routing.locales) expect(urls).toContain(new URL(`/${locale}${path}`, base).toString());
+    for (const path of Object.values(SITE_PAGES).filter((page) => !UNDER_REVIEW.includes(page))) for (const locale of routing.locales) expect(urls).toContain(new URL(`/${locale}${sitePath(locale, path)}`, base).toString());
+    expect(urls).toContain("https://linkyo.example/en/features");
+    for (const locale of routing.locales) for (const path of UNDER_REVIEW) expect(urls).not.toContain(new URL(`/${locale}${sitePath(locale, path)}`, base).toString());
+    expect(urls.filter((url) => /\/(?:en|ar)\/(?:funktionen|hilfe|kontakt|ueber-uns|sicherheit)$/.test(url))).toEqual([]);
   });
 
   it("lists the page service only where it can be booked (payments on)", () => {

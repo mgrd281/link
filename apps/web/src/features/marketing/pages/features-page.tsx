@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { Link } from "@/i18n/navigation";
+import { sitePath } from "@/i18n/pathnames";
 
 import { phoneSizes } from "../assets";
 import { EXAMPLE_SHOTS } from "../examples";
@@ -136,7 +137,7 @@ export async function FeaturesPage({ locale }: { locale: string }) {
                     ))}
                   </ul>
                 ) : null}
-                <Link href={group.href} className={standaloneLink}>
+                <Link href={sitePath(locale, group.href)} className={standaloneLink}>
                   {t(`groups.${group.key}.action`)}
                   <Icon icon={icons.next} size="sm" />
                 </Link>

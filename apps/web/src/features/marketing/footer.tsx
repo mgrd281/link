@@ -1,9 +1,10 @@
 import { Logo } from "@linkyo/ui";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import { ThemeSwitch } from "@/components/theme-switch";
 import { LegalLinks } from "@/features/legal/legal-links";
 import { Link } from "@/i18n/navigation";
+import { sitePath } from "@/i18n/pathnames";
 import { paymentsEnabled } from "@/lib/flags";
 
 // Phones: each link is a 44 px row, as in an app's list, and gives way under the finger; wide screens: compact.
@@ -59,6 +60,7 @@ function groups(payments: boolean): { key: "product" | "support" | "company"; li
  */
 export function MarketingFooter() {
   const t = useTranslations("marketing.footer");
+  const locale = useLocale();
   return (
     <footer data-app-hide className="mx-auto grid max-w-content gap-10 px-5 pt-12 pb-10 md:px-10 md:pt-24">
       <div className="grid gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-16">
@@ -71,7 +73,7 @@ export function MarketingFooter() {
             <nav key={group.key} aria-label={t(group.key)} className="grid content-start gap-1">
               <p className={groupTitle}>{t(group.key)}</p>
               {group.links.map((link) => (
-                <Link key={link.key} href={link.href} className={linkClass}>
+                <Link key={link.key} href={sitePath(locale, link.href)} className={linkClass}>
                   {t(link.key)}
                 </Link>
               ))}

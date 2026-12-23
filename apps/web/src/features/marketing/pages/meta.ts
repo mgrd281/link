@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 
 import { SITE_COUNTS } from "@/features/examples/looks";
 import { pageCard } from "@/features/share/page-card";
-import { localeAlternates, pageDescription } from "@/lib/seo";
+import { localeAlternates, pageDescription, UNDER_REVIEW } from "@/lib/seo";
 
 import { siteState } from "../site-state";
 import { SITE_PAGES, type SitePageKey } from "./site-pages";
@@ -20,6 +20,7 @@ export async function sitePageMetadata(locale: string, page: SitePageKey): Promi
     title: { absolute: t(`sitePages.${page}.meta.title`) },
     description: t(pageDescription(path, await siteState()), SITE_COUNTS),
     alternates: localeAlternates(path, locale),
+    ...(UNDER_REVIEW.includes(path) ? { robots: { index: false, follow: true } } : {}),
   };
 }
 

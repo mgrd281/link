@@ -4,6 +4,7 @@ import { cn } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 
 import { Link, usePathname } from "@/i18n/navigation";
+import { internalPath, sitePath } from "@/i18n/pathnames";
 import { routing } from "@/i18n/routing";
 
 const names: Record<string, string> = { de: "DE", en: "EN", ar: "AR" };
@@ -15,7 +16,8 @@ const fullNames: Record<string, string> = { de: "Deutsch", en: "English", ar: "Ø
  */
 export function LocaleSwitch({ variant = "compact" }: { variant?: "compact" | "full" }) {
   const locale = useLocale();
-  const pathname = usePathname();
+  // The page's name, whatever its address is in this language ("/help" and "/hilfe" are one page).
+  const pathname = internalPath(locale, usePathname());
   const t = useTranslations("common");
   const full = variant === "full";
   return (
@@ -29,7 +31,7 @@ export function LocaleSwitch({ variant = "compact" }: { variant?: "compact" | "f
       {routing.locales.map((code) => (
         <Link
           key={code}
-          href={pathname}
+          href={sitePath(code, pathname)}
           locale={code}
           lang={code}
           hrefLang={code}

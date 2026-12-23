@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { COMPANY, legalLinksVisible } from "../src/features/legal/company";
 import { LEGAL_PROMISES } from "../src/features/marketing/pages/review";
+import { sitePath } from "../src/i18n/pathnames";
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
@@ -41,13 +42,15 @@ for (const locale of LOCALES) {
     test.setTimeout(120_000);
     const seen = new Map<string, string>();
     for (const { key, path } of PAGES) {
-      const response = await page.goto(`/${locale}${path}`);
+      const response = await page.goto(`/${locale}${sitePath(locale, path)}`);
       expect(response?.status(), path).toBe(200);
+      // The address the site links to is the page's own: no redirect on the way.
+      expect(response?.request().redirectedFrom(), path).toBeNull();
       await expect(page.locator("html")).toHaveAttribute("lang", locale);
       await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(site(locale)[key].title);
-      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`/${locale}${path}$`));
-      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow");
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`/${locale}${sitePath(locale, path)}$`));
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", key === "security" ? "noindex, follow" : "index, follow");
       // Nothing wider than the screen.
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBeLessThanOrEqual(0);
       const { title, description } = await meta(page);
@@ -108,7 +111,7 @@ test.describe("help", () => {
 
   for (const locale of LOCALES) {
     test(`/${locale}/hilfe: the search finds an article by a word in its body, and says when nothing matches`, async ({ page }) => {
-      await page.goto(`/${locale}/hilfe`);
+      await page.goto(`/${locale}${sitePath(locale, "/hilfe")}`);
       const search = page.getByRole("searchbox", { name: MESSAGES[locale].help.search.label });
       const articles = page.locator("[data-help-article]");
       // Fourteen: "Manuell veröffentlichen" (ADR 0098) is listed wherever the build has manual publishing, as the demo does.
@@ -125,7 +128,7 @@ test.describe("help", () => {
       await expect(articles).toHaveCount(0);
       const empty = page.locator("[data-help-empty]");
       await expect(empty).toBeVisible();
-      await expect(empty.getByRole("link", { name: MESSAGES[locale].help.search.contact })).toHaveAttribute("href", `/${locale}/kontakt`);
+      await expect(empty.getByRole("link", { name: MESSAGES[locale].help.search.contact })).toHaveAttribute("href", `/${locale}${sitePath(locale, "/kontakt")}`);
       await empty.getByRole("button", { name: MESSAGES[locale].help.search.clear }).click();
       await expect(articles).toHaveCount(14);
       await expect(search).toHaveValue("");
@@ -157,7 +160,7 @@ test.describe("contact and security", () => {
 
   for (const locale of LOCALES) {
     test(`/${locale}/sicherheit: every legal promise carries the lawyer's review marker, in German`, async ({ page }) => {
-      await page.goto(`/${locale}/sicherheit`);
+      await page.goto(`/${locale}${sitePath(locale, "/sicherheit")}`);
       const markers = page.locator("[data-review-marker]");
       await expect(markers).toHaveCount(LEGAL_PROMISES.security.length);
       for (const marker of await markers.all()) {
@@ -231,12 +234,12 @@ test.describe("the way there: header, menu and footer", () => {
     await page.goto("/en");
     const footer = page.getByRole("contentinfo");
     for (const [name, href] of [
-      [en.marketing.footer.help, "/en/hilfe"],
-      [en.marketing.footer.contact, "/en/kontakt"],
-      [en.marketing.footer.features, "/en/funktionen"],
-      [en.marketing.footer.about, "/en/ueber-uns"],
+      [en.marketing.footer.help, "/en/help"],
+      [en.marketing.footer.contact, "/en/contact"],
+      [en.marketing.footer.features, "/en/features"],
+      [en.marketing.footer.about, "/en/about"],
       [en.marketing.footer.changelog, "/en/changelog"],
-      [en.marketing.footer.security, "/en/sicherheit"],
+      [en.marketing.footer.security, "/en/security"],
     ] as const) {
       await expect(footer.getByRole("link", { name, exact: true }), name).toHaveAttribute("href", href);
     }

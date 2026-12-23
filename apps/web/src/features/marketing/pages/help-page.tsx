@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { articleKeys, articleListed, HELP_ARTICLES, type HelpRelated, listedGroups } from "@/features/help/articles";
 import { HelpCenter, type HelpCenterArticle } from "@/features/help/help-center";
 import { Link } from "@/i18n/navigation";
+import { sitePath } from "@/i18n/pathnames";
 
 import { siteState } from "../site-state";
 import { SITE_NUMBERS } from "./numbers";
@@ -49,13 +50,13 @@ export async function HelpPage({ locale }: { locale: string }) {
       summary: plain(summary),
       body: body.map(plain),
       view: { title: rich(`${base}.title`), summary: rich(summary), body: body.map(rich) },
-      related: "related" in article ? { href: article.related, label: t(RELATED[article.related].label), inApp: RELATED[article.related].inApp } : undefined,
+      related: "related" in article ? { href: sitePath(locale, article.related), label: t(RELATED[article.related].label), inApp: RELATED[article.related].inApp } : undefined,
     };
   });
   const groups = listedGroups(articles).map((key) => ({ key, label: t(`sitePages.help.groups.${key}`) }));
   return (
     <SitePage current="help" icon={icons.help} eyebrow={t("sitePages.help.eyebrow")} title={t("sitePages.help.title")} lead={rich("sitePages.help.lead")}>
-      <HelpCenter articles={articles} groups={groups} contactHref="/kontakt" />
+      <HelpCenter articles={articles} groups={groups} contactHref={sitePath(locale, "/kontakt")} />
       <section aria-labelledby="help-more-title" className="mx-auto mt-12 grid w-full max-w-content px-5 md:mt-16 md:px-10">
         <Card tone="muted" size="lg" className="grid max-w-column-wide justify-items-start gap-3 md:p-10">
           <h2 id="help-more-title" className="text-h3 text-balance">
@@ -63,7 +64,7 @@ export async function HelpPage({ locale }: { locale: string }) {
           </h2>
           <p className="max-w-prose text-body text-pretty text-fg-secondary">{t("sitePages.help.more.lead")}</p>
           <div className="flex flex-wrap gap-x-6 gap-y-1">
-            <Link href="/kontakt" className={standaloneLink}>
+            <Link href={sitePath(locale, "/kontakt")} className={standaloneLink}>
               <Icon icon={icons.email} size="md" />
               {t("sitePages.help.more.contact")}
             </Link>

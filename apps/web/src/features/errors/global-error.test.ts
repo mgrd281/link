@@ -53,7 +53,7 @@ const shownInApp = (markup: string) => links(markup).filter((link) => !link.hidd
 describe("the root layout's error page (app/global-error.tsx)", () => {
   it.each([
     ["de", "/de/app/editor"],
-    ["ar", "/ar/hilfe"],
+    ["ar", "/ar/help"],
   ] as const)("in the app (%s): puts data-app back and leads only to the dashboard, with try again", (locale, pathname) => {
     view.app = true;
     view.pathname = pathname;

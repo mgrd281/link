@@ -7,6 +7,8 @@ import { holidaysBetween } from "@/features/bookings/holidays";
 import { BOOKING_LIMITS } from "@/features/bookings/limits";
 import { SITE_NUMBERS } from "@/features/marketing/pages/numbers";
 import { plainTags } from "@/features/marketing/pages/text";
+import { sitePath } from "@/i18n/pathnames";
+import { routing } from "@/i18n/routing";
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
@@ -72,8 +74,10 @@ describe("help articles", () => {
     for (const slug of HELP_SLUGS) expect(slug).toMatch(/^[a-z][a-z-]*$/);
     expect(isHelpSlug("statistik")).toBe(true);
     expect(isHelpSlug("nope")).toBe(false);
-    expect(helpHref("ar", "statistik")).toBe("/ar/hilfe#statistik");
+    expect(helpHref("ar", "statistik")).toBe("/ar/help#statistik");
     expect(helpHref("de")).toBe("/de/hilfe");
+    // href.ts writes the page's word itself (Home's first load); the table is i18n/pathnames.ts.
+    for (const locale of routing.locales) expect(helpHref(locale, "impressum")).toBe(`/${locale}${sitePath(locale, "/hilfe#impressum")}`);
   });
 
   it("cover the topics the brief names, each in a known group", () => {

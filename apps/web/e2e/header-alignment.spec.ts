@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { sitePath } from "../src/i18n/pathnames";
+
 /**
  * Programme phase G.6: on the website at 1440 px, the header's logo starts where the page's first heading starts (the
  * left edge in de and en, the right edge in ar), so the page reads from one start line. Measured to the pixel (±1 for
@@ -42,7 +44,7 @@ for (const locale of ["de", "en", "ar"] as const) {
     const off: string[] = [];
     const measured: string[] = [];
     for (const path of PAGES) {
-      await page.goto(`/${locale}${path}`);
+      await page.goto(`/${locale}${sitePath(locale, path)}`);
       await page.waitForLoadState("load");
       const edges = await page.evaluate((rtl) => {
         const logo = document.querySelector('header a[aria-label="Linkyo"] svg') ?? document.querySelector('header a[aria-label="Linkyo"]');

@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { sitePath } from "../src/i18n/pathnames";
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
@@ -279,7 +280,7 @@ test.describe("Optionen › Kalender with a real account @real", () => {
       ["en", en],
       ["ar", ar],
     ] as const) {
-      await page.goto(`/${locale}/hilfe#kalender`);
+      await page.goto(`/${locale}${sitePath(locale, "/hilfe#kalender")}`);
       const article = page.locator("#kalender");
       const { title, body } = words.help.articles.kalender;
       await expect(article, locale).toContainText(title);
