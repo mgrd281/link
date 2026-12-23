@@ -659,13 +659,13 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
 
   // A visitor can be faster than the page's scripts. What they typed before React was awake stands in the fields, but React
   // never heard it and would empty them on its next render; a field already in use would have the demo type into it. Both
-  // count as taking over, as if it happened now. The persona's words, whole or half typed, are never the visitor's in a
-  // field nobody is in: a browser may put them back after a reload.
+  // count as taking over, as if it happened now. The persona's own words are nobody's: a browser may put them back after a
+  // reload, half typed too when the demo was cut short. While someone is in here, half of them is theirs (another "Lou").
   useEffect(() => {
     const focused = document.activeElement;
-    const theirs = (field: HTMLInputElement | null, persona: string) => field !== null && field.value !== "" && (field === focused || !persona.startsWith(field.value));
-    const ownTyped = { name: theirs(nameTarget.current, PERSONA.name), tagline: theirs(taglineTarget.current, personaTagline) };
     const inUse = root.current?.contains(focused) && !focused?.closest("[data-demo-button]");
+    const theirs = (typed = "", persona: string) => typed !== "" && (inUse ? typed !== persona : !persona.startsWith(typed));
+    const ownTyped = { name: theirs(nameTarget.current?.value, PERSONA.name), tagline: theirs(taglineTarget.current?.value, personaTagline) };
     if (!ownTyped.name && !ownTyped.tagline && !inUse) return;
     interacted.current = true;
     setSample(false);
