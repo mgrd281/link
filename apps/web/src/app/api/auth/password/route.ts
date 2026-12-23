@@ -5,8 +5,9 @@ import { ensureFirstSite } from "@/features/account/server/first-site";
 import { normalizeEmail } from "@/features/account/username";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { anonServerSupabase, serviceSupabase } from "@/lib/supabase/server";
-import { addressKey, MINUTE, rateLimit, retryHeaders, valueKey, type Verdict } from "@/lib/rate-limit";
+import { MINUTE, rateLimit, retryHeaders, valueKey, type Verdict } from "@/lib/rate-limit";
 import { requestPlace } from "@/lib/request-context";
+import { sharedLimit } from "@/lib/server/shared-limit";
 
 const body = z.object({ email: z.string().max(254), password: z.string().min(1).max(200) }).and(deviceBody);
 
@@ -15,9 +16,10 @@ const MAX_FAILURES = 8;
 
 /**
  * As for codes (/api/auth/verify): 10 tries per e-mail address and 40 per client address in 15
- * minutes, every try counted, also for addresses without an account.
+ * minutes, every try counted, also for addresses without an account; the client address for the whole
+ * site, the e-mail address in this server's memory alone.
  */
-const ADDRESS_LIMIT = rateLimit({ name: "auth-password-address", max: 40, windowMs: 15 * MINUTE });
+const ADDRESS_LIMIT = sharedLimit({ name: "auth-password-address", max: 40, windowMs: 15 * MINUTE });
 const EMAIL_LIMIT = rateLimit({ name: "auth-password-email", max: 10, windowMs: 15 * MINUTE });
 
 /** The sign-in screen already says "too many attempts, wait a few minutes" for this error. */
@@ -33,7 +35,7 @@ const tooMany = (verdict: Extract<Verdict, { ok: false }>) =>
 export async function POST(request: Request) {
   if (!supabaseEnabled) return fail("serverError", 404);
   const place = requestPlace(request.headers);
-  const byAddress = ADDRESS_LIMIT.take(addressKey(place.ip));
+  const byAddress = await ADDRESS_LIMIT.take("address", place.ip);
   if (!byAddress.ok) return tooMany(byAddress);
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail("serverError", 400);

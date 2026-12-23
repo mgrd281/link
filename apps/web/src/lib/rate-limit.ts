@@ -8,11 +8,13 @@ import { createHmac, randomBytes } from "node:crypto";
  *
  * It is a FIRST layer only. Every instance (each Vercel function instance, each `next start`) counts
  * on its own and forgets on a restart, so a client spread over many instances gets more than the
- * limit. The second layer is a firewall rule in front of the app (the Vercel Firewall rules in the ADR).
+ * limit. Two more stand behind it: `lib/server/shared-limit.ts` counts once for the whole site, for the
+ * routes that send e-mails or let somebody guess (sign-in codes, passwords, the app's hand-off, reports,
+ * the contact form), and a firewall rule in front of the app (the Vercel Firewall rules in the ADR).
  *
  * Keys are never raw values: `addressKey` and `valueKey` turn a client address, an account id or an
  * e-mail address into an HMAC with a secret made at start and held only in memory, so a key cannot be
- * turned back into an address and means nothing outside this process. Nothing is written anywhere.
+ * turned back into an address and means nothing outside this process. Nothing is written by this file.
  *
  * Usage (a route handler):
  *
