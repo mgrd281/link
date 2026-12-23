@@ -135,12 +135,12 @@ test.describe("team orders and the customer's proposal review @real", () => {
     await expect(page.locator("[data-proposal-banner]")).toHaveText("Dieser Vorschlag ist übergeben. Bearbeiten geht erst wieder, wenn das Konto Änderungen anfragt.");
     await expect(page.getByRole("button", { name: "Vorschlag übergeben" })).toHaveCount(0);
 
-    // The customer: Home card, then the review with the AI wording, Before/Draft and the refund line.
+    // The customer: Home's notice (all of it is the link), then the review with the AI wording, Before/Draft and the refund line.
     await signIn(page, owner.email, "/de/app");
     const card = page.locator("[data-proposal-card]");
     await expect(card.getByRole("heading", { name: "Dein Seitenvorschlag ist da" })).toBeVisible();
-    await expect(card).toContainText("Unsere KI hat deine Seite entworfen");
-    await card.getByRole("link", { name: "Vorschlag ansehen" }).click();
+    await expect(card).toContainText("Von unserer KI entworfen, von unserem Team geprüft.");
+    await card.getByRole("link", { name: "Dein Seitenvorschlag ist da" }).click();
     await page.waitForURL(new RegExp(`/de/app/proposals/${first?.id ?? ""}$`));
     await expect(page.locator("[data-proposal-chip]")).toHaveText("Vorschlag · KI-Entwurf, von unserem Team geprüft und verfeinert");
     await expect(page.getByText("Mit KI erstellt. Prüf alles, bevor du veröffentlichst.")).toBeVisible();

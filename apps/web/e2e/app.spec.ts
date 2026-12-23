@@ -729,7 +729,7 @@ test.describe("prepared pages for creators", () => {
     await enterDemoCode(page);
     // No welcome steps: straight to Home, with the page already there.
     await page.waitForURL("**/de/app");
-    await expect(page.getByRole("heading", { name: "Willkommen, Nizar Alkrizma! Deine Seite ist fertig." })).toBeVisible();
+    await expect(page.locator("[data-home-notice=prepared]").getByRole("heading", { name: "Deine Seite ist fertig" })).toBeVisible();
     await expect(page.getByText("linkyo.app/nizarals9").filter({ visible: true }).first()).toBeVisible();
     await page.goto("/de/app/editor");
     await expect(page.getByRole("button", { name: /^Wyli Karizma bearbeiten/ })).toBeVisible();
