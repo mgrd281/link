@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { logMoneyDone, NotRecorded, refundInvoice, refusal } from "@/features/admin/billing";
 import { deliver } from "@/features/admin/mail";

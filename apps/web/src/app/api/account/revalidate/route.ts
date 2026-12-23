@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { projectSlugsOf, revalidateCreatorPages, usernameOf } from "@/features/creator/revalidate";
 import { requireUser } from "@/lib/server/user";

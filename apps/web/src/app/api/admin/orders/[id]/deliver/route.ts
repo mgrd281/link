@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { deliver } from "@/features/admin/mail";
 import { mfaPassed, mfaRefusal } from "@/features/admin/mfa/answers";

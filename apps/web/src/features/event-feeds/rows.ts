@@ -1,7 +1,7 @@
 import { feedShowSchema } from "@linkyo/blocks";
 import type { EventFeed, FeedShow } from "@linkyo/blocks/event-feeds";
 import { EVENT_FEED_ID, EVENT_FEED_NAME_MAX, EVENT_FEED_PROVIDERS, MAX_EVENT_DATES } from "@linkyo/blocks/rules";
-import { z } from "zod";
+import * as z from "zod";
 
 import type { FeedErrorCode, FeedState } from "./types";
 

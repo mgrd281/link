@@ -4,7 +4,7 @@ import { isTemplate } from "@linkyo/tokens/creator";
 import { Badge, Button, Icon, icons, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
-import { z } from "zod";
+import * as z from "zod";
 
 import { isKind, STARTERS } from "@/features/app/kinds";
 import { findLook } from "@/features/examples/looks";

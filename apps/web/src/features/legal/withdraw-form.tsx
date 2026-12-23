@@ -3,7 +3,7 @@
 import { Button, Icon, icons, printIcon, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useEffectEvent, useId, useRef, useState, type SyntheticEvent } from "react";
-import { z } from "zod";
+import * as z from "zod";
 
 import { useAccount } from "@/features/account/store";
 import { clockTime, shortDate, type EmailLocale } from "@/features/email/templates/render";
