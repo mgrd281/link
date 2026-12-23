@@ -9,6 +9,7 @@ import { mailWord } from "@/features/app/bookings/ui";
 import { Screen } from "@/features/app/screen";
 import { Link } from "@/i18n/navigation";
 
+import { WRAPS } from "../fits";
 import { backToGate } from "../mfa/step-up";
 import { useAdmin } from "../session";
 import { useBookingsHere, useRealTeam } from "./here";
@@ -51,12 +52,6 @@ export function askTitle(t: Words, key: "contact.askTitle" | "cancel.askTitle", 
     </>
   );
 }
-
-/** A button whose words wrap where large text leaves them no room on one line, by its size. */
-export const WRAPS = {
-  sm: "h-auto min-h-control-sm max-w-full py-1 whitespace-normal",
-  md: "h-auto min-h-control-md max-w-full py-1 whitespace-normal",
-} as const;
 
 /** An e-mail's kind; one from a newer database reads "E-Mail". */
 export const mailKind = (t: Words, kind: string): string => t(t.has(`mails.kinds.${kind}`) ? `mails.kinds.${kind}` : "mails.kinds.other");

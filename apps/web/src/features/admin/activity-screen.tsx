@@ -12,7 +12,8 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 import { ACTIVITY_GROUPS, groupsFor, type ActivityGroup } from "./activity/groups";
 import { useActivity, type Activity } from "./activity/use-activity";
 import { ACTIVITY_ICONS } from "./activity-icons";
-import { bdi } from "./bidi";
+import { bdi, ltr } from "./bidi";
+import { useRefresh } from "./customers/gate";
 import { FilterSegments } from "./filter-segments";
 import { timeAgo } from "./format";
 import { LoadFailed } from "./orders/load";
@@ -32,7 +33,7 @@ export function ActivityList({ events, now }: { events: ActivityEvent[]; now: nu
   // The database may write an action this build has no sentence for yet: show its raw name, never crash.
   const describe = (event: ActivityEvent) => {
     const key = `actions.${event.action.replace(".", "_")}`;
-    return t.has(key) ? t.rich(key, { actor: who(event.actor), target: event.target, bdi }) : `${who(event.actor)} · ${event.action} · ${event.target}`;
+    return t.has(key) ? t.rich(key, { actor: who(event.actor), target: event.target, bdi: event.action.startsWith("ip.") ? ltr : bdi }) : `${who(event.actor)} · ${event.action} · ${event.target}`;
   };
   return (
     <ol className="grid grid-cols-1 gap-1">
@@ -63,14 +64,15 @@ const FIELDS = { kind: oneOf(Object.keys(ACTIVITY_GROUPS) as ActivityGroup[], "a
  */
 export function ActivityScreen() {
   const t = useTranslations("admin.activity");
-  const { can } = useAdmin();
+  const { can, membersFailed } = useAdmin();
+  const { busy, refresh } = useRefresh();
   const now = useNow();
   const [address, setAddress] = useUrlState(FIELDS);
   const [search, setSearch] = useSearchText();
   const groups = groupsFor(can);
   // The address of the bookings, opened by a role that sees none of them.
   const kind = groups.includes(address.kind) ? address.kind : "all";
-  const { status, events, more, partial, loadMore, reload } = useActivity({ kinds: ACTIVITY_GROUPS[kind], search });
+  const { status, events, more, partial, old, loadMore, reload } = useActivity({ kinds: ACTIVITY_GROUPS[kind], search });
   const chosen = kind !== "all" || search.trim() !== "";
 
   return (
@@ -80,6 +82,9 @@ export function ActivityScreen() {
         <TextField id="activity-search" label={t("search")} icon={icons.search} value={search} onChange={(event) => setSearch(event.target.value)} type="search" autoComplete="off" size="auto" />
         <FilterSegments label={t("filter")} value={kind} onValueChange={(next) => setAddress({ kind: next })} options={groups.map((value) => ({ value, label: t(`filters.${value}`) }))} />
       </div>
+      {/* A name is found through the team's list; without it the log is only searched for what stands in its entries. */}
+      {membersFailed && search.trim() !== "" ? <LoadFailed title={t("namesFailed")} busy={busy} onRetry={refresh} /> : null}
+      {old ? <LoadFailed title={t("stale")} onRetry={reload} /> : null}
       {status === "loading" ? (
         <div className="grid grid-cols-1 gap-2" aria-busy>
           {[0, 1, 2, 3].map((line) => (

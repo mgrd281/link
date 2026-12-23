@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { refreshLive } from "@/features/admin/live";
 import { mfaRefusal } from "@/features/admin/mfa/answers";
 import { routeRefusal } from "@/features/admin/mfa/route-refusal";
 import { backToGate, STEP_UP_CANCELLED, type StepUpCancelled } from "@/features/admin/mfa/step-up";
+import { changed, useRevision } from "@/features/admin/revision";
 import { adminStore } from "@/features/admin/store";
 import type { ActivityEvent } from "@/features/admin/types";
 import { accessToken } from "@/lib/supabase/access-token";
@@ -30,21 +31,6 @@ export type LoadStatus = "loading" | "ready" | "error" | "unavailable";
 
 const missingFunction = (error: { code?: string | undefined; message?: string | undefined }) =>
   error.code === "PGRST202" || error.code === "42883" || /could not find the function/i.test(error.message ?? "");
-
-// ── What changed: every hook here reloads after an action ──────────────────────────────────────
-let revision = 0;
-const listeners = new Set<() => void>();
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-};
-const getRevision = () => revision;
-function changed() {
-  revision += 1;
-  for (const listener of listeners) listener();
-}
 
 // ── Demo ────────────────────────────────────────────────────────────────────────────────────────
 interface DemoState {
@@ -73,9 +59,12 @@ interface Loaded<T> {
   data: T | null;
 }
 
-/** Loads on mount, after every decision and on `reload()`: a failure then gives way to "loading" at once, so that the press is seen. */
+/**
+ * Loads on mount, with every reload of the console (revision.ts: also after each decision) and on `reload()`: a failure
+ * then gives way to "loading" at once, so that the press is seen.
+ */
 function useLoad<T>(load: (() => Promise<{ status: LoadStatus; data: T | null }>) | null, key: string): { status: LoadStatus; data: T | null; reload: () => void } {
-  const shared = useSyncExternalStore(subscribe, getRevision, getRevision);
+  const shared = useRevision();
   const [own, setOwn] = useState(0);
   const [state, setState] = useState<{ key: string; status: LoadStatus; data: T | null }>({ key, status: "loading", data: null });
   useEffect(() => {
@@ -113,7 +102,9 @@ async function rpc(call: PromiseLike<{ data: unknown; error: { code?: string; me
   return { status: "ready", data: fromJson(data as never) };
 }
 
-const liveReports = (state: "open" | "decided") => async () => (await rpc(browserSupabase().rpc("admin_reports", { state, max_rows: 200 }))) as Loaded<Report[]>;
+/** One read brings this many reports at most: of the open ones the oldest, of the decided ones the newest (`admin_reports`). */
+export const REPORTS_READ = 200;
+const liveReports = (state: "open" | "decided") => async () => (await rpc(browserSupabase().rpc("admin_reports", { state, max_rows: REPORTS_READ }))) as Loaded<Report[]>;
 const LIVE = { open: liveReports("open"), decided: liveReports("decided") } as const;
 const demoReports = (state: "open" | "decided") => async () => ({ status: "ready" as const, data: (await demoState()).reports.filter((report) => report.state === state) });
 const DEMO = { open: demoReports("open"), decided: demoReports("decided") } as const;
@@ -166,6 +157,29 @@ async function demoCounts(): Promise<{ status: LoadStatus; data: YearCounts }> {
 export function useYearCounts(enabled = true): { status: LoadStatus; counts: YearCounts | null; reload: () => void } {
   const { status, data, reload } = useLoad(enabled ? (supabaseEnabled ? liveCounts : demoCounts) : null, "year");
   return { status, counts: data, reload };
+}
+
+/**
+ * How many open reports there are when one read brought this many: where the queue is longer than one read
+ * (`REPORTS_READ`), the database's own number. `open` is null while nobody knows it, `openFailed` says that it could not
+ * be read. Both were read apart: one more that came in between is no reason to say fewer than are on the screen.
+ */
+export function openOf(read: number, year: { status: LoadStatus; counts: Pick<YearCounts, "openNow"> | null }): { open: number | null; openFailed: boolean } {
+  if (read < REPORTS_READ) return { open: read, openFailed: false };
+  return { open: year.status === "ready" && year.counts ? Math.max(read, year.counts.openNow) : null, openFailed: year.status === "error" };
+}
+
+/** The open reports, and how many there are (`openOf`). */
+export function useOpenReports(enabled = true): { status: LoadStatus; reports: Report[]; open: number | null; openFailed: boolean; reload: () => void } {
+  const queue = useReports("open", enabled);
+  const read = queue.reports.length;
+  const year = useYearCounts(enabled && read >= REPORTS_READ);
+  if (queue.status !== "ready") return { ...queue, open: null, openFailed: false };
+  const reload = () => {
+    queue.reload();
+    if (read >= REPORTS_READ) year.reload();
+  };
+  return { ...queue, ...openOf(read, year), reload };
 }
 
 // ── Writing ─────────────────────────────────────────────────────────────────────────────────────
@@ -281,7 +295,6 @@ export const moderationTeam = {
     );
     if (answer.ok) {
       await refreshLive();
-      changed();
     } else if (answer.error === "mfaRequired") await backToGate();
     return answer;
   },
@@ -316,7 +329,6 @@ export const moderationTeam = {
       return STEP_UP_CANCELLED;
     }
     await refreshLive();
-    changed();
     return true;
   },
 };

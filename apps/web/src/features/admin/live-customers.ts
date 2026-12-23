@@ -11,7 +11,7 @@ import { missingFunction } from "./billing";
 import { customerAccess, type CustomerAccess } from "./customers/access";
 import type { Customer } from "./customers/model";
 import type { BlockedIp } from "./customers/overrides";
-import { liveStore, withTeam } from "./live";
+import { FORBIDDEN, liveStore, withTeam } from "./live";
 import { mfaPassed } from "./mfa/answers";
 
 /** The console's customers on real data. Kept apart from the team (live.ts), which every dashboard screen loads. */
@@ -57,9 +57,6 @@ const NO_CUSTOMERS: LiveCustomers = {
   viewsFailed: false,
   pageViews: null,
 };
-
-/** The database's word for "not for your role": an answer, not a failure. */
-const FORBIDDEN = "42501";
 
 const customers = withTeam(liveStore<LiveCustomers>(NO_CUSTOMERS, async (shown) => {
   let account: string | null | undefined;

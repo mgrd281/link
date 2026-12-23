@@ -26,7 +26,7 @@ import { useId, useState } from "react";
 import { TextAreaInput } from "@/features/app/form";
 import { Panel, Screen } from "@/features/app/screen";
 import { useNow } from "@/features/directions/poster/live";
-import { moderationTeam, useModerationTarget, useReports, useYearCounts } from "@/features/moderation/team";
+import { moderationTeam, REPORTS_READ, useModerationTarget, useOpenReports, useReports, useYearCounts } from "@/features/moderation/team";
 import { BOOKINGS_TARGET, DECISIONS, dueAt, GROUNDS, isBookingReport, LIMITS, MEDIA_KIT_TARGET, overdue, preselectedBlock, PURGE_DAYS, REPORT_SLA_HOURS, type DecideError, type Decision, type Ground, type Report } from "@/features/moderation/types";
 import { Link } from "@/i18n/navigation";
 import { bookingsEnabled } from "@/lib/flags";
@@ -40,8 +40,9 @@ import { count, dateTime, timeAgo } from "./format";
 import { HiddenScreen } from "./hidden-screen";
 import { STEP_UP_CANCELLED } from "./mfa/step-up";
 import { LoadFailed } from "./orders/load";
+import { Pager, stepped } from "./pager";
 import { useAdmin } from "./session";
-import { oneOf, useUrlState } from "./url-state";
+import { oneOf, pageNumber, useUrlState } from "./url-state";
 
 /*
  * The team's queue for reports from the public form (DSA Art. 16 and 17; features/moderation): what was
@@ -50,8 +51,11 @@ import { oneOf, useUrlState } from "./url-state";
  * and the decision to the reporter. The screen says plainly when those e-mails did not go out.
  */
 
-/** `/admin/reports?tab=decided`. */
-const FIELDS = { tab: oneOf(["open", "decided"], "open") };
+/** `/admin/reports?tab=decided&page=2`. */
+const FIELDS = { tab: oneOf(["open", "decided"], "open"), page: pageNumber };
+const PAGE_SIZE = 20;
+/** The line above the cards: how many, or that there are more than one read brings. */
+const LIST_ID = "reports-list";
 
 const DECISION_ICONS: Record<Decision, typeof icons.reports> = { hide_block: icons.hide, unpublish: icons.page, suspend: personOffIcon, dismiss: icons.success };
 
@@ -335,7 +339,7 @@ function ReportCard({ report, now, onDecide, onLift }: { report: Report; now: nu
           {report.url ? (
             <div className="grid grid-cols-1 gap-1">
               <dt className="text-caption text-fg-tertiary">{t("link")}</dt>
-              <dd dir="ltr" className="break-all text-start text-small">
+              <dd dir="ltr" className="break-all text-start text-small rtl:text-end">
                 {report.url}
               </dd>
             </div>
@@ -457,10 +461,11 @@ function YearPanel() {
   return (
     <Panel title={title} id="reports-year">
       <p className="text-small text-fg-secondary">{t("year.note")}</p>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
+      {/* As many beside each other as have room for their longest word, one on a phone with large text. */}
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--spacing-24)),1fr))] gap-x-4 gap-y-3">
         {figures.map(([term, value]) => (
           <div key={term} className="grid min-w-0 content-start gap-0.5">
-            <dt className="text-caption text-fg-tertiary">{term}</dt>
+            <dt className="text-caption wrap-anywhere text-fg-tertiary">{term}</dt>
             <dd className="text-title tabular-nums">{value}</dd>
           </div>
         ))}
@@ -475,8 +480,8 @@ export function ReportsScreen() {
   const { can } = useAdmin();
   const now = useNow();
   const allowed = can("reports.manage");
-  const [{ tab }, set] = useUrlState(FIELDS);
-  const open = useReports("open", allowed);
+  const [{ tab, page }, set] = useUrlState(FIELDS);
+  const open = useOpenReports(allowed);
   const decided = useReports("decided", allowed && tab === "decided");
   const [deciding, setDeciding] = useState<Report | null>(null);
   const [lifting, setLifting] = useState<Report | null>(null);
@@ -490,15 +495,17 @@ export function ReportsScreen() {
     );
   }
   const shown = tab === "open" ? open : decided;
+  const pages = Math.max(1, Math.ceil(shown.reports.length / PAGE_SIZE));
+  const current = Math.min(page, pages - 1);
   return (
-    <Screen title={t("title")} lead={t.rich("lead", { bdi })} grow>
+    <Screen title={t("title")} lead={t.rich("lead", { bdi })} wide>
       <Tabs
         label={t("title")}
         value={tab}
-        onValueChange={(next) => set({ tab: next })}
+        onValueChange={(next) => set({ tab: next, page: 0 })}
         formatCount={(value) => count(value, locale)}
         tabs={[
-          { value: "open", label: t("tabs.open"), ...(open.status === "ready" ? { count: open.reports.length } : {}) },
+          { value: "open", label: t("tabs.open"), ...(open.open === null ? {} : { count: open.open }) },
           { value: "decided", label: t("tabs.decided") },
         ]}
         className="gap-6"
@@ -513,10 +520,17 @@ export function ReportsScreen() {
           ) : shown.reports.length === 0 ? (
             <Empty text={t(`empty.${tab}`)} />
           ) : (
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-              {shown.reports.map((report) => (
-                <ReportCard key={report.id} report={report} now={now} onDecide={() => setDeciding(report)} onLift={() => setLifting(report)} />
-              ))}
+            <div className="grid grid-cols-1 gap-4">
+              {/* The way to the page's first card takes the focus here: a line that stays while the cards change. */}
+              <p id={LIST_ID} tabIndex={-1} className={cn("scroll-mt-20 text-small text-fg-secondary outline-none lg:scroll-mt-4", shown.reports.length < REPORTS_READ && "sr-only")}>
+                {shown.reports.length < REPORTS_READ ? t(`tabs.${tab}`) : t.rich(`capped.${tab}`, { count: count(REPORTS_READ, locale), bdi })}
+              </p>
+              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                {shown.reports.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE).map((report) => (
+                  <ReportCard key={report.id} report={report} now={now} onDecide={() => setDeciding(report)} onLift={() => setLifting(report)} />
+                ))}
+              </div>
+              {pages > 1 ? <Pager label={t("pagination")} page={current} pages={pages} top={LIST_ID} onStep={(step) => set((place) => ({ page: stepped(place.page, step, pages) }))} /> : null}
             </div>
           )
         }

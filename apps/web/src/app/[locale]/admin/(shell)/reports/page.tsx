@@ -15,7 +15,7 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
   const { locale } = await params;
   setRequestLocale(locale);
   return (
-    // Filters can start from the address (?status=…); the screen reads it on the client.
+    // The tab can start from the address (?tab=…); the screen reads it on the client.
     <Suspense>
       <ReportsScreen />
     </Suspense>

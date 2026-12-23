@@ -25,8 +25,9 @@ interface World {
   role: Role;
   accounts: boolean;
   bookings: boolean;
+  membersFailed: boolean;
 }
-const world = vi.hoisted((): World => ({ log: {}, wishes: [], query: "", text: "", role: "owner", accounts: true, bookings: false }));
+const world = vi.hoisted((): World => ({ log: {}, wishes: [], query: "", text: "", role: "owner", accounts: true, bookings: false, membersFailed: false }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(world.query) }));
 vi.mock("@/i18n/navigation", () => ({ Link: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>, usePathname: () => "/admin/activity", useRouter: () => ({}) }));
 vi.mock("@/features/directions/poster/live", () => ({ useNow: () => NOW }));
@@ -51,7 +52,7 @@ vi.mock("./activity/use-activity", () => ({
 }));
 vi.mock("./session", async () => {
   const { can } = await import("./types");
-  return { useAdmin: () => ({ db: { members: [{ email: "mara@example.com", name: "Mara" }] }, can: (permission: Permission) => can(world.role, permission) }) };
+  return { useAdmin: () => ({ db: { members: [{ email: "mara@example.com", name: "Mara" }] }, membersFailed: world.membersFailed, can: (permission: Permission) => can(world.role, permission) }) };
 });
 
 const { ActivityScreen } = await import("./activity-screen");
@@ -80,7 +81,7 @@ const plain = (text: string) => text.replace(/<\/?bdi>/g, "");
 const status = (markup: string) => /<p role="status"[^>]*>(.*?)<\/p>/.exec(markup)?.[1];
 
 beforeEach(() => {
-  Object.assign(world, { log: log({}), wishes: [], query: "", text: "", role: "owner", accounts: true, bookings: false });
+  Object.assign(world, { log: log({}), wishes: [], query: "", text: "", role: "owner", accounts: true, bookings: false, membersFailed: false });
 });
 
 describe("the activity log on its screen", () => {
@@ -161,6 +162,30 @@ describe("the activity log on its screen", () => {
     expect(drawn).toContain(words.notePartial.replace("{count}", "300"));
     expect(drawn).toContain(words.noteReal);
     expect(drawn).not.toContain(words.end);
+  });
+
+  it.each(LANGS)("entries from before stay on the screen and are said to be from before (%s)", (lang) => {
+    expect(draw(lang)).not.toContain(FILES[lang].admin.activity.stale);
+    world.log = log({ old: true });
+    const drawn = draw(lang);
+    expect(drawn).toContain(FILES[lang].admin.activity.stale);
+    expect(drawn).toContain("data-load-failed");
+    expect(drawn).toContain("cust-1");
+  });
+
+  it.each(LANGS)("a search while the team's list is missing: says that no name is found, only then (%s)", (lang) => {
+    const words = FILES[lang].admin.activity;
+    world.membersFailed = true;
+    expect(draw(lang)).not.toContain(words.namesFailed);
+    Object.assign(world, { query: "q=1", text: "mara", log: log({ events: [] }) });
+    expect(draw(lang)).toContain(words.namesFailed);
+    world.membersFailed = false;
+    expect(draw(lang)).not.toContain(words.namesFailed);
+  });
+
+  it("an address in an Arabic log is read from left to right", () => {
+    world.log = log({ events: [event("9", "2026-12-24T10:00:00Z", { action: "ip.block", target: "2001:db8::17" })] });
+    expect(draw("ar")).toContain('<bdi dir="ltr">2001:db8::17</bdi>');
   });
 
   it("the demo keeps the note that is true there", () => {

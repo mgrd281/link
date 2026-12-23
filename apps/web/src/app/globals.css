@@ -55,9 +55,9 @@
     background-color: var(--color-selected);
   }
 
-  /* Toasts clear the home indicator, and sit above the dashboard's bottom tab bar on phones. On wide
-     screens they are centred over the dashboard's content column: --toast-start skips the icon rail
-     and the section panel (only the rail while the panel is folded), --toast-end the live preview
+  /* Toasts clear the home indicator, and sit above the bottom tab bar of the dashboard and of the team area
+     on phones. On wide screens they are centred over the dashboard's content column: --toast-start skips the
+     icon rail and the section panel (only the rail while the panel is folded), --toast-end the live preview
      (--preview-column, also used by side panels opened beside it). */
   :root {
     --toast-offset: 0;
@@ -70,7 +70,7 @@
     --work-tile-max: calc(var(--spacing-32) * 2.75);
   }
 
-  :root:has([data-tabbar]) {
+  :root:has([data-tabbar], [data-team-tabbar]) {
     @variant max-lg {
       --toast-offset: calc(var(--spacing-16) + env(safe-area-inset-bottom));
 
@@ -82,7 +82,9 @@
          that was just pressed, or more controls than the top. */
       --toast-top: var(--spacing-16);
     }
+  }
 
+  :root:has([data-tabbar]) {
     @variant lg {
       --toast-start: calc(var(--container-nav-rail) + var(--container-nav-panel));
     }

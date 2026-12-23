@@ -28,10 +28,12 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 import { useConsoleActions } from "./actions";
 import { bdi, isolate } from "./bidi";
 import { useRefresh } from "./customers/gate";
+import { WRAPS } from "./fits";
 import { date, useOrigin } from "./format";
 import type { LiveMember } from "./live";
 import { STEP_UP_CANCELLED } from "./mfa/step-up";
 import { LoadFailed } from "./orders/load";
+import { focusIfLost } from "./pager";
 import { roleChange, SHOWN_PERMISSIONS } from "./role-change";
 import { useAdmin } from "./session";
 import { RoleBadge } from "./shell";
@@ -59,7 +61,7 @@ export function TeamScreen() {
       wide
       actions={
         can("team.manage") && !membersFailed ? (
-          <Button variant="primary" icon={addPersonIcon} onClick={() => setAdding(true)}>
+          <Button variant="primary" icon={addPersonIcon} className={WRAPS.md} onClick={() => setAdding(true)}>
             {t("add")}
           </Button>
         ) : null
@@ -108,12 +110,12 @@ function MemberRow({ member, lastOwner }: { member: Member; lastOwner: boolean }
       {/* Phone: the role and its buttons stand under the name, so neither runs into the other. */}
       <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:flex-nowrap">
         <span className={editable ? "grid min-w-0 basis-full gap-0.5 sm:flex-1 sm:basis-0" : "grid min-w-0 flex-1 gap-0.5"}>
-          {/* Each in its own direction, at the row's start: in Arabic a long Latin name loses its end, not its beginning. */}
-          <span className="flex min-w-0 gap-1 text-body font-semibold">
-            <bdi className="truncate">{member.name}</bdi>
+          {/* Each in its own direction, at the row's start, and whole: an address cut on a phone tells nobody who it is. */}
+          <span className="flex min-w-0 flex-wrap gap-x-1 text-body font-semibold">
+            <bdi className="min-w-0 wrap-anywhere">{member.name}</bdi>
             {isMe ? <span className="shrink-0 font-regular text-fg-tertiary"> · {t("you")}</span> : null}
           </span>
-          <span dir="ltr" className="w-fit max-w-full truncate text-small text-fg-secondary">
+          <span dir="ltr" className="w-fit max-w-full text-small wrap-anywhere text-fg-secondary rtl:text-end">
             {member.email}
           </span>
           <SecondStep member={member} />
@@ -141,6 +143,8 @@ function MemberRow({ member, lastOwner }: { member: Member; lastOwner: boolean }
               onConfirm={() => {
                 void actions.removeMember(member.email).then((removed) => {
                   if (!removed) toast({ title: t("failed"), tone: "danger" });
+                  // The row is gone, and its button with it.
+                  else focusIfLost("members-title");
                 });
                 setRemoving(false);
               }}

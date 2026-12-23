@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * browser's client; and the way without the migration: the last 300 entries, filtered here.
  */
 interface Answer { data: unknown; error: { code?: string; message: string } | null }
-const db = vi.hoisted(() => ({ calls: [] as [string, Record<string, unknown>][], answer: (_name: string, _args: Record<string, unknown>): unknown => null, gate: 0 }));
+const db = vi.hoisted(() => ({ calls: [] as [string, Record<string, unknown>][], answer: (_name: string, _args: Record<string, unknown>): unknown => null, gate: 0, refreshed: 0 }));
 vi.mock("@/lib/supabase/browser", () => ({
   browserSupabase: () => ({
     rpc: (name: string, args: Record<string, unknown>) => {
@@ -13,6 +13,13 @@ vi.mock("@/lib/supabase/browser", () => ({
       return Promise.resolve(db.answer(name, args) as Answer);
     },
   }),
+}));
+vi.mock("../live", () => ({
+  FORBIDDEN: "42501",
+  refreshLive: () => {
+    db.refreshed += 1;
+    return Promise.resolve(true);
+  },
 }));
 vi.mock("../mfa/step-up", () => ({
   backToGate: () => {
@@ -43,6 +50,7 @@ async function fresh() {
 beforeEach(() => {
   db.calls = [];
   db.gate = 0;
+  db.refreshed = 0;
 });
 
 describe("a database with the function", () => {
@@ -105,7 +113,25 @@ describe("a read that fails", () => {
     db.answer = () => ({ data: null, error: { code: "42501", message: "linkyo:mfaRequired" } });
     const readActivity = await fresh();
     await expect(readActivity({})).rejects.toThrow();
-    expect(db.gate).toBe(1);
+    expect([db.gate, db.refreshed]).toEqual([1, 0]);
+  });
+
+  it("asks once who this is by now when a member is refused, and again only after an answer", async () => {
+    const REFUSED: Answer = { data: null, error: { code: "42501", message: "linkyo:forbidden" } };
+    db.answer = () => REFUSED;
+    const readActivity = await fresh();
+    // The log is read again with the team: without the "once" the two would go on asking each other.
+    for (const _again of [1, 2, 3]) await expect(readActivity({})).rejects.toThrow();
+    expect([db.gate, db.refreshed]).toEqual([0, 1]);
+    db.answer = () => fine({ rows: [], next: null });
+    await readActivity({});
+    db.answer = () => REFUSED;
+    await expect(readActivity({})).rejects.toThrow();
+    expect(db.refreshed).toBe(2);
+    // A server that is down says nothing about the member.
+    db.answer = () => ({ data: null, error: { message: "fetch failed" } });
+    await expect(readActivity({})).rejects.toThrow();
+    expect(db.refreshed).toBe(2);
   });
 });
 

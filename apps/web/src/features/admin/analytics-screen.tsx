@@ -13,11 +13,12 @@ import { CustomersGate, KpiSkeleton } from "./customers/gate";
 import { DAY } from "./customers/model";
 import { cohorts, funnel, lastDevice, REST, shares, signupsPerDay, visitedCount } from "./customers/stats";
 import { DemoNote, FiguresWithheld } from "./customers/ui";
+import { tileGrid } from "./fits";
 import { count, country, percent } from "./format";
 import { HiddenScreen } from "./hidden-screen";
 import { useAdmin } from "./session";
 
-const TILES = "grid grid-cols-2 gap-3 lg:grid-cols-4";
+const TILES = tileGrid(4);
 
 /** Growth, activation, retention and who the customers are: the numbers behind product decisions. */
 export function AdminAnalyticsScreen() {
@@ -80,13 +81,13 @@ function Analytics() {
                   <ColumnChart points={weekly} label={t("weekly")} format={(value) => count(value, locale)} />
                 </Panel>
                 <Panel title={t.markup("funnel", { bdi: isolate })} id="funnel-title">
-                  <ol className="grid gap-3">
+                  <ol className="grid grid-cols-1 gap-3">
                     {steps.map((step, index) => {
                       const first = Math.max(1, steps[0]?.value ?? 0);
                       const before = steps[index - 1]?.value;
                       return (
-                        <li key={step.key} className="grid gap-1">
-                          <div className="flex items-baseline justify-between gap-3 text-small">
+                        <li key={step.key} className="grid grid-cols-1 gap-1">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-small">
                             <span>{t.rich(`steps.${step.key}`, { bdi, count: 3 })}</span>
                             <span className="text-fg-secondary tabular-nums">
                               {count(step.value, locale)} · {percent(step.value / first, locale)}
@@ -94,7 +95,7 @@ function Analytics() {
                             </span>
                           </div>
                           <span aria-hidden className="block h-3 overflow-hidden rounded-full bg-canvas-muted">
-                            <span className="block h-full w-(--w) rounded-full bg-primary" style={{ "--w": `${(step.value / first) * 100}%` } as CSSProperties} />
+                            <span className="block h-full w-(--w) rounded-full bg-link" style={{ "--w": `${(step.value / first) * 100}%` } as CSSProperties} />
                           </span>
                         </li>
                       );

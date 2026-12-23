@@ -9,7 +9,9 @@ import type { DeviceInfo } from "@/features/account/types";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import type { Customer, RiskFlag } from "./model";
-import { bdi } from "../bidi";
+import { bdi, isolate, isolateLtr } from "../bidi";
+import { LoadFailed } from "../orders/load";
+import { useRefresh } from "./gate";
 
 export function PlanBadge({ customer }: { customer: Customer }) {
   const t = useTranslations("admin.customers");
@@ -22,6 +24,14 @@ export function PlanBadge({ customer }: { customer: Customer }) {
       {t("plans.free")}
     </Badge>
   );
+}
+
+/**
+ * A name in a list whose rows are cards until xl (`DataList columnsFrom="xl"`): there it wraps, whole. In a column it is
+ * cut at its own end, on the row's side: a Latin name in an Arabic row keeps its start ("Mila Ber…").
+ */
+export function RowName({ children }: { children: string }) {
+  return <bdi className="block text-left break-words xl:truncate [[dir=rtl]_&]:text-right">{children}</bdi>;
 }
 
 /** Subscription state, plus "suspended" and "this device" where they apply. */
@@ -108,7 +118,7 @@ export function DeviceLabel({ device }: { device: DeviceInfo }) {
         label={t(device.type)}
         className="text-fg-tertiary shrink-0"
       />
-      <bdi className="min-w-0 truncate">{name}</bdi>
+      <bdi className="min-w-0 break-words xl:truncate">{name}</bdi>
     </span>
   );
 }
@@ -124,13 +134,14 @@ export function DeviceLabel({ device }: { device: DeviceInfo }) {
  */
 export function BlockButton({ ip, onBlock, compact = false, className }: { ip: string; onBlock: (ip: string) => void; compact?: boolean; className?: string | undefined }) {
   const t = useTranslations("admin.security");
+  const name = t.markup("blockIp", { ip, bdi: isolateLtr });
   if (compact) {
     return (
-      <Tooltip content={t("blockIp", { ip })}>
+      <Tooltip content={name}>
         <button
           type="button"
           onClick={() => onBlock(ip)}
-          aria-label={t("blockIp", { ip })}
+          aria-label={name}
           className={cn(
             "relative layer-raised grid size-control-sm place-items-center rounded-sm text-fg-tertiary transition-colors duration-micro hover:bg-hover hover:text-danger-strong focus-visible:focus-ring before:absolute before:-inset-2 pointer-fine:before:hidden",
             className,
@@ -147,7 +158,7 @@ export function BlockButton({ ip, onBlock, compact = false, className }: { ip: s
       variant="ghost"
       icon={icons.block}
       onClick={() => onBlock(ip)}
-      aria-label={t("blockIp", { ip })}
+      aria-label={name}
       className={cn(
         "layer-raised text-danger-strong",
         "max-xl:h-auto max-xl:min-h-touch-target max-xl:min-w-touch-target max-xl:flex-col max-xl:gap-0.5 max-xl:px-1 max-xl:py-1 max-xl:text-caption max-xl:before:hidden",
@@ -176,6 +187,13 @@ export function FiguresWithheld() {
       <p className="text-small text-fg-secondary max-w-prose text-pretty">{t("figuresWithheldBody")}</p>
     </Card>
   );
+}
+
+/** The rewards of the invite program could not be read: a missing "Pro für immer" then says nothing. */
+export function RewardsFailed() {
+  const t = useTranslations("admin.customers");
+  const { busy, refresh } = useRefresh();
+  return <LoadFailed title={t.markup("rewardsFailed", { bdi: isolate })} busy={busy} onRetry={refresh} />;
 }
 
 /** Says which numbers are sample data, in every screen that shows them. `children`: a screen's own sentence. */

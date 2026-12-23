@@ -9,7 +9,7 @@ import { fromJson } from "@/lib/supabase/json";
 
 import { readMfa, type MfaState, type MfaStep } from "./mfa/answers";
 import { useAdminDb } from "./store";
-import type { ActivityEvent, Member, Permission, Role } from "./types";
+import type { Member, Permission, Role } from "./types";
 
 /**
  * The team console on real data (Supabase): every read goes through a team-only database function
@@ -35,9 +35,10 @@ export type LiveTeam =
   | { status: "failed" }
   /**
    * `mfa`: the member's second step, null on a database without it. While this session lacks it (`ok` false) the team
-   * and its log are not read and stay empty: the gate asks for the code first (session.tsx). `account`: whose session
-   * this was read with, so nobody ever sees the console as the account before them left it. `membersFailed`: the team's
-   * list could not be read; `members` are those shown before, or none, and must not be taken for the team.
+   * is not read and stays empty: the gate asks for the code first (session.tsx). `account`: whose session this was read
+   * with, so nobody ever sees the console as the account before them left it. `membersFailed`: the team's list could not
+   * be read; `members` are those shown before, or none, and must not be taken for the team. `old`: not even who this is
+   * could be read again; all of it is from before.
    */
   | {
       status: "ready";
@@ -47,10 +48,13 @@ export type LiveTeam =
       mfa: MfaState | null;
       members: LiveMember[];
       membersFailed: boolean;
-      activity: ActivityEvent[];
+      old?: true;
     };
 
-/** One object, so that a second failure changes nothing and `refreshLive()` answers false. */
+/** The database's word for "not for your role": an answer, not a failure. */
+export const FORBIDDEN = "42501";
+
+/** One object, so that a second failure changes nothing on the screen. */
 const FAILED: LiveTeam = { status: "failed" };
 
 export function liveStore<T>(initial: T, load: (shown: T) => Promise<T>) {
@@ -125,9 +129,12 @@ const team = withTeam(liveStore<LiveTeam>({ status: "loading" }, async (shown) =
   forgetOnSignOut();
   let account: string | null | undefined;
   // The network was away for a moment, or the server failed: that says nothing about who is on the team. A member keeps
-  // the screen they had (`refreshLive()` answers false); whoever saw nothing yet is told that it failed. While the
-  // session itself cannot be read (`account` undefined) it is still there: nobody signed out.
-  const kept = () => (shown.status === "ready" && (account === undefined || shown.account === account) ? shown : FAILED);
+  // the screen they had, marked as old; whoever saw nothing yet is told that it failed. While the session itself cannot
+  // be read (`account` undefined) it is still there: nobody signed out.
+  const kept = (): LiveTeam => {
+    if (shown.status !== "ready" || (account !== undefined && shown.account !== account)) return FAILED;
+    return shown.old ? shown : { ...shown, membersFailed: true, old: true };
+  };
   try {
     const supabase = browserSupabase();
     const { data: session, error: unread } = await supabase.auth.getSession();
@@ -141,13 +148,10 @@ const team = withTeam(liveStore<LiveTeam>({ status: "loading" }, async (shown) =
     if (mfa && !mfa.ok) {
       // Every team function but admin_me() refuses this session: ask nothing that could only fail.
       const self = { id: "", email: me.email, name: me.email, role: me.role, addedAt: "" };
-      return { status: "ready", account, me: self, permissions: me.permissions, mfa, members: [], membersFailed: false, activity: [] };
+      return { status: "ready", account, me: self, permissions: me.permissions, mfa, members: [], membersFailed: false };
     }
-    const [teamResult, activityResult] = await Promise.all([
-      supabase.rpc("admin_team"),
-      me.permissions.includes("activity.view") ? supabase.rpc("admin_activity", { max_rows: 300 }) : Promise.resolve({ data: null }),
-    ]);
-    const rows = teamResult.error ? null : fromJson<TeamRow[] | null>(teamResult.data ?? null);
+    const list = await supabase.rpc("admin_team");
+    const rows = list.error ? null : fromJson<TeamRow[] | null>(list.data ?? null);
     const members: LiveMember[] =
       rows?.map((member) => ({
         id: member.id,
@@ -157,7 +161,6 @@ const team = withTeam(liveStore<LiveTeam>({ status: "loading" }, async (shown) =
         addedAt: member.addedAt,
         ...(member.mfa === undefined ? {} : { mfa: member.mfa, mfaSince: member.mfaSince ?? null }),
       })) ?? (shown.status === "ready" && shown.account === account ? shown.members : []);
-    const activity = fromJson<ActivityEvent[] | null>(activityResult.data ?? null) ?? [];
     const self = members.find((member) => member.email === me.email);
     return {
       status: "ready",
@@ -167,7 +170,6 @@ const team = withTeam(liveStore<LiveTeam>({ status: "loading" }, async (shown) =
       mfa,
       members,
       membersFailed: rows === null,
-      activity,
     };
   } catch {
     return kept();
@@ -182,13 +184,13 @@ export function useLiveTeam(): LiveTeam {
 export const liveTeam = (): LiveTeam => team.get();
 
 /**
- * Reload what the console shows after a change (the activity log is written by the database). False when the team could
- * not be read and what was shown stays.
+ * Reload what the console shows, after a change or by hand. False when nobody could say who this is: what was shown
+ * stays then, marked as old.
  */
 export async function refreshLive(): Promise<boolean> {
-  const shown = team.get();
   await Promise.all(together.map((store) => store.refresh()));
-  return team.get() !== shown;
+  const now = team.get();
+  return now.status === "ready" ? !now.old : now.status !== "failed";
 }
 
 /** Back to nothing read: team, customers and second step of the session that ended. */

@@ -3,6 +3,7 @@
 import {
   Badge,
   Button,
+  cn,
   ConfirmDialog,
   DataList,
   Icon,
@@ -24,7 +25,7 @@ import {
 import { type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { TextAreaInput } from "@/features/app/form";
 import { Panel, Screen } from "@/features/app/screen";
@@ -38,7 +39,7 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { useConsoleActions, type Done } from "./actions";
 import { useActivity } from "./activity/use-activity";
-import { bdi, isolate } from "./bidi";
+import { bdi, isolate, isolateLtr } from "./bidi";
 import { billingActions, scheduledEnd, type BillingAnswer } from "./billing";
 import { useCancelFuture } from "./bookings/cancel-future";
 import { useBookingsHere } from "./bookings/here";
@@ -47,11 +48,14 @@ import { CustomersHidden } from "./customers-list-screen";
 import { sessionsOf, useCustomers } from "./customers/data";
 import { CustomersGate } from "./customers/gate";
 import { DAY, hasProForLife, isPaying, monthlyRevenue, riskFlags, subscriptionSource, type Customer } from "./customers/model";
+import type { CustomerPatch } from "./customers/overrides";
 import { BlockButton, DemoNote, DeviceLabel, PlanBadge, RiskBadges, StatusBadges } from "./customers/ui";
+import { WRAPS } from "./fits";
 import { count, date, dateTime, money, timeAgo } from "./format";
 import { STEP_UP_CANCELLED, type StepUpCancelled } from "./mfa/step-up";
 import { moneyShown } from "./money-shown";
 import { LoadFailed } from "./orders/load";
+import { focusIfLost } from "./pager";
 import { bare, CustomerLink, ProfileLinks, SignalChips, useReasonLabel, WHY_MAX } from "./referrals-screen";
 import { Place } from "./security-screen";
 import { useAdmin } from "./session";
@@ -87,28 +91,27 @@ function Facts({ items }: { items: [string, ReactNode][] }) {
       {items.map(([term, value]) => (
         <div key={term} className="grid min-w-0 gap-0.5">
           <dt className="text-caption text-fg-tertiary">{term}</dt>
-          <dd className="text-small min-w-0 truncate">{value}</dd>
+          <dd className="text-small min-w-0 wrap-anywhere">{value}</dd>
         </div>
       ))}
     </dl>
   );
 }
 
-/** One customer, everything the team may see and do: page, subscription, devices and sign-ins, notes. */
 /** What the log holds about one customer; the blocked addresses belong to nobody. */
 const ABOUT_CUSTOMERS = ["customer.%", "referral.%", "reward.%", "verification.%", "moderation.%", "report.%", "booking.%"] as const;
 
 /**
  * The newest of what the team did with one customer, out of the whole log; the older entries stand in Activity. Mounted
- * only on the notes' tab: nobody else asks the log. `version` is when the customers were read: after an action both are
- * read again.
+ * only on the notes' tab: nobody else asks the log.
  */
 function CustomerHistory({ customer, now }: { customer: Customer; now: number }) {
   const t = useTranslations("admin.customer");
+  const tActivity = useTranslations("admin.activity");
   const tLog = useTranslations("admin.activity.actions");
   const locale = useLocale();
   const { db } = useAdmin();
-  const { status, events, more, partial, reload } = useActivity({ about: { id: customer.id, username: customer.username }, kinds: ABOUT_CUSTOMERS, rows: 50, version: now });
+  const { status, events, more, partial, old, reload } = useActivity({ about: { id: customer.id, username: customer.username }, kinds: ABOUT_CUSTOMERS, rows: 50 });
   /** This page's own short line; else the log's sentence; an action newer than this build by its name. */
   const describe = (event: ActivityEvent) => {
     const actor = db.members.find((member) => member.email === event.actor)?.name ?? event.actor;
@@ -118,6 +121,7 @@ function CustomerHistory({ customer, now }: { customer: Customer; now: number })
   };
   return (
     <Panel title={t("history")} id="history-title">
+      {old ? <LoadFailed title={tActivity("stale")} onRetry={reload} /> : null}
       {status === "loading" ? (
         <div aria-busy className="grid grid-cols-1 gap-3">
           <Skeleton className="h-4 w-3/4" />
@@ -153,6 +157,19 @@ function CustomerHistory({ customer, now }: { customer: Customer; now: number })
   );
 }
 
+/** 14 more days of trial from its end, or from this moment: what is written down never rests on when the customers were last read. */
+function longerTrial({ trialEndsAt, startedAt }: Customer["subscription"]): CustomerPatch {
+  const today = Date.now();
+  const base = Math.max(today, trialEndsAt ? Date.parse(trialEndsAt) : today);
+  return {
+    plan: "pro",
+    subscriptionStatus: "trialing",
+    trialEndsAt: new Date(base + 14 * DAY).toISOString(),
+    ...(startedAt ? {} : { startedAt: new Date(today).toISOString() }),
+  };
+}
+
+/** One customer, everything the team may see and do: page, subscription, devices and sign-ins, notes. */
 export function CustomerDetailScreen({ id }: { id: string }) {
   const t = useTranslations("admin.customer");
   const tc = useTranslations("admin.customers");
@@ -163,7 +180,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
   const { can } = useAdmin();
   const bookingsHere = useBookingsHere();
   const actions = useConsoleActions();
-  const { customers, now, ready, failed, blockedIps, signedOut, viewsMeasured, viewsFailed } = useCustomers();
+  const { customers, now, ready, failed, blockedIps, signedOut, viewsMeasured, viewsFailed, rewards } = useCustomers();
   const customer = customers.find((candidate) => candidate.id === id);
   const [address, set] = useUrlState(FIELDS);
   const [pending, setPending] = useState<Pending>(null);
@@ -171,19 +188,28 @@ export function CustomerDetailScreen({ id }: { id: string }) {
   const [note, setNote] = useState("");
   const noteId = useId();
   const blocked = useMemo(() => new Set(blockedIps.map((entry) => entry.ip)), [blockedIps]);
+  /** Deleted here, and on the way back to the list: this page is no longer about anybody, which is not "not found". */
+  const [gone, setGone] = useState(false);
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
 
   // Editors see no customers (and no e-mail addresses), also when the address is typed in.
   if (!can("customers.view")) return <CustomersHidden />;
   // The rows, the filters and the search somebody came from.
   const back = { href: lastAddress(LIST), label: t("back") };
   // Not read, or read before and this one was not there then: that says nothing about whether they exist.
-  if (!ready || (failed && !customer)) {
+  if (!ready || gone || (failed && !customer)) {
     return (
       // As wide as the page that takes its place, so that nothing moves sideways.
-      <Screen title={failed ? t("loadFailedTitle") : t("loading")} back={back} wide>
+      <Screen title={failed && !gone ? t("loadFailedTitle") : t("loading")} back={back} wide>
         <CustomersGate
           ready={false}
-          failed={failed}
+          failed={failed && !gone}
           skeleton={
             <div aria-busy className="grid grid-cols-1 gap-3">
               <Skeleton className="h-control-xl rounded-lg" />
@@ -250,27 +276,16 @@ export function CustomerDetailScreen({ id }: { id: string }) {
         customer,
         "plan",
         plan === "pro"
-          ? { plan, subscriptionStatus: "active", startedAt: new Date(now).toISOString(), canceledAt: null }
+          ? { plan, subscriptionStatus: "active", startedAt: new Date().toISOString(), canceledAt: null }
           : { plan, subscriptionStatus: null, canceledAt: null },
       ),
       t("toast.plan", { plan: plan === "pro" ? "Pro" : tc("plans.free") }),
     );
-  const extendTrial = () => {
-    const base = Math.max(now, sub.trialEndsAt ? Date.parse(sub.trialEndsAt) : now);
-    void run(
-      actions.subscription(customer, "trial", {
-        plan: "pro",
-        subscriptionStatus: "trialing",
-        trialEndsAt: new Date(base + 14 * DAY).toISOString(),
-        ...(sub.startedAt ? {} : { startedAt: new Date(now).toISOString() }),
-      }),
-      t.markup("toast.trial", { bdi: isolate }),
-    );
-  };
+  const extendTrial = () => void run(actions.subscription(customer, "trial", longerTrial(sub)), t.markup("toast.trial", { bdi: isolate }));
   const resume = () => void run(actions.subscription(customer, "resume", { subscriptionStatus: "active", canceledAt: null }), t("toast.resumed"));
   const toggleVerified = () =>
     void run(actions.verified(customer, !customer.verified), customer.verified ? t("toast.unverified") : t("toast.verified"));
-  const signOut = (deviceId: string) => void run(actions.signOut(customer, [deviceId], signedOut(customer.id)), t("toast.signedOut"));
+  const signOut = (deviceId: string) => void run(actions.signOut(customer, [deviceId], signedOut(customer.id)), t("toast.signedOut")).then(() => focusIfLost("devices-title"));
 
   /** Suspends or lets back in. `after`: what becomes of the future bookings, once the suspension is in force. */
   const setStatus = async (statement: Statement | null, after?: () => Promise<void>) => {
@@ -293,7 +308,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
     if (pending.kind === "suspend") void setStatus(null);
     else if (pending.kind === "cancel") {
       void run(
-        actions.subscription(customer, "cancel", { subscriptionStatus: "canceled", canceledAt: new Date(now).toISOString() }),
+        actions.subscription(customer, "cancel", { subscriptionStatus: "canceled", canceledAt: new Date().toISOString() }),
         t("toast.canceled"),
       );
     } else if (pending.kind === "stripeCancel") {
@@ -312,12 +327,17 @@ export function CustomerDetailScreen({ id }: { id: string }) {
     } else if (pending.kind === "refund") {
       void runBilling(actions.refund(customer, pending.invoice), () => t("toast.refunded"), money_.refund === "stripe");
     } else if (pending.kind === "block") {
-      void run(actions.blockIp(pending.ip, customer.username), t("toast.blocked", { ip: pending.ip }));
+      void run(actions.blockIp(pending.ip, customer.username), t.markup("toast.blocked", { ip: pending.ip, bdi: isolateLtr })).then(() => focusIfLost("signins-title"));
     } else {
-      void actions.remove(customer).then((removed) => {
+      // Before the console reads the customers again, back to the rows somebody came from; who left meanwhile stays there.
+      const leave = () => {
+        if (!here.current) return;
+        setGone(true);
+        router.push(lastAddress(LIST));
+      };
+      void actions.remove(customer, leave).then((removed) => {
         if (removed === STEP_UP_CANCELLED) return;
         toast(removed ? { title: t("toast.deleted"), tone: "success" } : { title: t("toast.failed"), tone: "danger" });
-        if (removed) router.push(LIST);
       });
     }
     setPending(null);
@@ -423,7 +443,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
                 destructive: true,
               },
         block: {
-          title: t("confirm.blockTitle", { ip: pending.kind === "block" ? pending.ip : "" }),
+          title: t.markup("confirm.blockTitle", { ip: pending.kind === "block" ? pending.ip : "", bdi: isolateLtr }),
           body: t("confirm.blockBody"),
           label: t("actions.block"),
           destructive: true,
@@ -581,8 +601,8 @@ export function CustomerDetailScreen({ id }: { id: string }) {
                           [t("facts.plan"), sub.plan === "pro" ? "Pro" : tc("plans.free")],
                           [
                             t.markup("facts.planSource", { bdi: isolate }),
-                            <span key="source" data-plan-source={source ?? (hasProForLife(customer) ? "reward" : "none")}>
-                              {source ? t.rich(`sources.${source}`, { bdi }) : hasProForLife(customer) ? t.rich("sources.reward", { bdi }) : "–"}
+                            <span key="source" data-plan-source={source ?? (hasProForLife(customer) ? "reward" : rewards === "error" ? "unread" : "none")}>
+                              {source ? t.rich(`sources.${source}`, { bdi }) : hasProForLife(customer) ? t.rich("sources.reward", { bdi }) : rewards === "error" ? t("sources.unread") : "–"}
                             </span>,
                           ],
                           [t("facts.status"), sub.status ? tc(`subscription.${sub.status}`) : "–"],
@@ -657,9 +677,9 @@ export function CustomerDetailScreen({ id }: { id: string }) {
                           {devices.map((device) => (
                             <li
                               key={device.deviceId}
-                              className="border-line grid gap-2 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                              className="border-line grid grid-cols-1 gap-2 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
                             >
-                              <div className="text-small grid min-w-0 gap-1">
+                              <div className="text-small grid min-w-0 grid-cols-1 gap-1 wrap-anywhere">
                                 <span className="flex flex-wrap items-center gap-2 font-medium">
                                   <DeviceLabel device={device.device} />
                                   {device.signedOut ? (
@@ -688,7 +708,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
                                   size="sm"
                                   icon={icons.signOut}
                                   onClick={() => signOut(device.deviceId)}
-                                  className="justify-self-start"
+                                  className={cn(WRAPS.sm, "justify-self-start")}
                                 >
                                   {t("actions.signout")}
                                 </Button>
@@ -703,6 +723,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
                         label={t.markup("signInLog", { bdi: isolate })}
                         // Laptops: place, device and signature as wide as their values (leftover 4), nothing cut.
                         sizing="content"
+                        columnsFrom="xl"
                         items={customer.logins.map((login) => ({
                           id: login.id,
                           // The date and time stay whole (leftover 3): the result sits under it, so only the compact
@@ -735,7 +756,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
                     <Panel title={t("notes")} id="notes-title">
                       {can("customers.manage") ? (
                         <form
-                          className="grid gap-2"
+                          className="grid grid-cols-1 gap-2"
                           onSubmit={(event) => {
                             event.preventDefault();
                             if (!note.trim()) return;
@@ -754,7 +775,8 @@ export function CustomerDetailScreen({ id }: { id: string }) {
                             value={note}
                             onChange={(event) => setNote(event.target.value)}
                             rows={3}
-                            dir="auto"
+                            // Empty it is the page's own direction, so that the hint stands where the writing starts.
+                            dir={note ? "auto" : undefined}
                             placeholder={t("notePlaceholder")}
                             className="border-line-input bg-surface-elevated text-body sm:text-small text-fg hover:border-fg-tertiary focus-visible:border-focus focus-visible:focus-field rounded-md border p-3 outline-none"
                           />
@@ -762,7 +784,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
                             type="submit"
                             variant="primary"
                             disabled={!note.trim()}
-                            className="justify-self-start"
+                            className={cn(WRAPS.md, "justify-self-start")}
                           >
                             {t("saveNote")}
                           </Button>

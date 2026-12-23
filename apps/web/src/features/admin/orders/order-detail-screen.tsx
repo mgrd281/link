@@ -58,13 +58,17 @@ function Briefing({ order }: { order: TeamOrder }) {
         <div className="grid gap-1">
           <dt className="font-semibold">{t("links")}</dt>
           <dd>
-            <ul className="grid gap-1">
-              {briefing.links.map((link) => (
-                <li key={link} className="min-w-0 break-all">
-                  <bdi dir="ltr">{link}</bdi>
-                </li>
-              ))}
-            </ul>
+            {briefing.links.length > 0 ? (
+              <ul className="grid gap-1">
+                {briefing.links.map((link) => (
+                  <li key={link} className="min-w-0 break-all">
+                    <bdi dir="ltr">{link}</bdi>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <span className="text-fg-secondary">–</span>
+            )}
           </dd>
         </div>
         <div className="grid gap-1">
@@ -142,6 +146,7 @@ function Proposals({ order }: { order: TeamOrder }) {
 
 function Timeline({ order }: { order: TeamOrder }) {
   const t = useTranslations("admin.orders");
+  const tOverview = useTranslations("admin.overview");
   const locale = useLocale() as EmailLocale;
   const label = (event: OrderEvent) => {
     const partial = partialRefund(event);
@@ -150,6 +155,7 @@ function Timeline({ order }: { order: TeamOrder }) {
   };
   return (
     <Panel title={t("detail.timeline")}>
+      {order.events.length === 0 ? <p className="text-small text-fg-secondary">{tOverview("noActivity")}</p> : null}
       <ol className="grid gap-3">
         {order.events.map((event) => (
           <li key={event.id} data-event={event.kind} className="grid gap-0.5 border-s border-line-strong ps-3 text-small">

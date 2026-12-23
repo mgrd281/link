@@ -267,11 +267,27 @@ describe("what needs a look", () => {
   it("marks what is late, and a queue that could not be read, without a colour of its own", async () => {
     world.queues = { ...none(), reports: ready({ open: 2, overdue: 1 }), referrals: FAILED };
     const page = await html();
-    expect(rows(page)).toEqual(["Offene Meldungen 2 > /admin/reports", "Verifizierungen warten nicht geladen – > /admin/referrals"]);
+    expect(rows(page)).toEqual(["Offene Meldungen 2 > /admin/reports", "Verifizierungen und Einladungen zu prüfen nicht geladen – > /admin/referrals"]);
     const [late, failed] = panel(page, "attention-title").split("<li>").slice(1);
     expect(late).toContain("bg-danger-subtle");
     expect(failed).not.toMatch(/bg-(danger|warning)-subtle/);
     expect(text(page)).not.toContain(NOTHING);
+  });
+
+  it("counts what the badges of the navigation count: held invites too, and orders that are not due yet", async () => {
+    world.payments = true;
+    world.queues = { ...none(), orders: ready([order(200), order(300)]), contracts: ready([]), referrals: ready({ verifications: 1, held: 2 }) };
+    expect(rows(await html())).toEqual(["Offene Aufträge 2 > /admin/orders", "Verifizierungen und Einladungen zu prüfen 3 > /admin/referrals"]);
+    // Only invites: straight to their tab, the first one would be empty.
+    world.queues = { ...none(), referrals: ready({ verifications: 0, held: 2 }) };
+    expect(rows(await html())).toEqual(["Verifizierungen und Einladungen zu prüfen 2 > /admin/referrals?tab=held"]);
+  });
+
+  it("offers to read again what failed, only then", async () => {
+    const again = (page: string) => text(panel(page, "attention-title")).includes(de.app.crash.retry);
+    expect(again(await html())).toBe(false);
+    world.queues = { ...none(), reports: FAILED };
+    expect(again(await html())).toBe(true);
   });
 
   it("is no panel for a role nothing can wait for, and sign-ups take the row", async () => {
@@ -305,7 +321,7 @@ describe("where Linkyo takes no payments", () => {
     expect(text(/<p data-lead.*?<\/p>/.exec(page)?.[0] ?? "")).toBe(de.admin.overview.leadPlain);
     expect(rows(page)).toEqual(["Testphasen enden in 3 Tagen 1 > /admin/customers?status=trialing"]);
     // Three tiles fill their row on a laptop, and countries and devices theirs.
-    expect(page).toMatch(/<dl data-kpis="true" class="[^"]*lg:grid-cols-3/);
+    expect(page).toMatch(/<dl data-kpis="true" class="[^"]*lg:[^"]*,30%/);
     expect(page.match(/<dt/g)?.length).toBe(3 + 3);
     expect(panel(page, "mrr-title")).toBe("");
   });
@@ -314,7 +330,7 @@ describe("where Linkyo takes no payments", () => {
     world.customers = read({ viewsMeasured: true });
     const counted = await html();
     expect(text(counted)).toContain(`${de.admin.overview.kpi.views} 5 `);
-    expect(counted).toMatch(/<dl data-kpis="true" class="[^"]*lg:grid-cols-4/);
+    expect(counted).toMatch(/<dl data-kpis="true" class="[^"]*lg:[^"]*,22%/);
     world.customers = read({ viewsFailed: true });
     expect(text(await html())).toContain(`${de.admin.overview.kpi.views} – ${de.admin.customers.viewsFailed}`);
   });
@@ -326,7 +342,7 @@ describe("where Linkyo takes no payments", () => {
     for (const tile of ["revenue", "paying"] as const) expect(text(page)).toContain(de.admin.overview.kpi[tile]);
     expect(page).toContain('data-revenue-orders="loading"');
     expect(page.match(/<dt/g)?.length).toBe(8 + 3);
-    expect(page).toMatch(/<dl data-kpis="true" class="[^"]*lg:grid-cols-4/);
+    expect(page).toMatch(/<dl data-kpis="true" class="[^"]*lg:[^"]*,22%/);
     expect(panel(page, "mrr-title")).not.toBe("");
     expect(rows(page)).toEqual(["Testphasen enden in 3 Tagen 1 > /admin/subscriptions?status=trialing"]);
   });
@@ -338,7 +354,7 @@ describe("the demo", () => {
     world.customers = read({ viewsMeasured: true });
     const page = await html();
     expect(page.match(/<dt/g)?.length).toBe(9 + 3);
-    expect(page).toMatch(/<dl data-kpis="true" class="[^"]*lg:grid-cols-3/);
+    expect(page).toMatch(/<dl data-kpis="true" class="[^"]*lg:[^"]*,30%/);
     expect(text(/<p data-lead.*?<\/p>/.exec(page)?.[0] ?? "")).toBe(de.admin.overview.lead);
   });
 });

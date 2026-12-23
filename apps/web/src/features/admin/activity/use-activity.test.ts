@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { can, type ActivityEvent, type Permission, type Role } from "../types";
 import type { ActivityPage, ActivityRequest } from "./read";
-import { activityLog, actorsNamed, ordered, useActivity, withOwn, type Activity, type ActivityState, type ActivityWish } from "./use-activity";
+import { activityLog, actorsNamed, ordered, shownEvents, useActivity, withOwn, type Activity, type ActivityState, type ActivityWish } from "./use-activity";
 
 /** The log as a screen reads it, without a screen: activityLog() holds the logic, the hook only draws it. */
 const world = vi.hoisted(() => ({ role: "owner", activity: [] as unknown[], members: [] as unknown[] }));
@@ -136,8 +136,28 @@ describe("activityLog()", () => {
     expect(ids(log.get())).toEqual(["2", "1"]);
     log.refresh();
     await settle(2, new Error("offline"));
-    // An old log without a word would say that the change was not made.
-    expect(log.get().status).toBe("failed");
+    // They stay, and it is said that they are from before: without a word the change would seem not to be made.
+    expect(log.get()).toMatchObject({ status: "ready", old: true, more: "none" });
+    expect(ids(log.get())).toEqual(["2", "1"]);
+    log.refresh();
+    await settle(3, page([event("3", 3)]));
+    expect(log.get().old).toBeUndefined();
+    expect(ids(log.get())).toEqual(["3"]);
+  });
+
+  it("still has its next page after reading again failed, whatever was on its way", async () => {
+    const { asked, read, settle } = byHand();
+    const log = activityLog(read, {});
+    log.subscribe(() => undefined);
+    await settle(0, page([event("4", 4)], "4"));
+    log.loadMore();
+    log.refresh();
+    await settle(2, new Error("offline"));
+    expect(log.get()).toMatchObject({ old: true, more: "yes" });
+    log.loadMore();
+    await settle(3, page([event("1", 1)]));
+    expect(ids(log.get())).toEqual(["4", "1"]);
+    expect(asked.map((request) => request.before)).toEqual([undefined, "4", undefined, "4"]);
   });
 });
 
@@ -164,6 +184,21 @@ describe("this browser's own entries", () => {
 
   it("reach no further back than what was loaded, while there is more", () => {
     expect(ids({ events: withOwn(read, own, {}, true) })).toEqual(["a", "12", "b", "11"]);
+  });
+
+  it("nor where the database gives only its newest entries: what others did before that is missing", () => {
+    const owner = (permission: Permission) => can("owner", permission);
+    const answer: ActivityState = { status: "ready", events: read, more: "none", partial: null };
+    expect(ids({ events: shownEvents(answer, own, {}, owner) })).toEqual(["a", "12", "b", "11", "c"]);
+    expect(ids({ events: shownEvents({ ...answer, more: "yes" }, own, {}, owner) })).toEqual(["a", "12", "b", "11"]);
+    expect(ids({ events: shownEvents({ ...answer, partial: 300 }, own, {}, owner) })).toEqual(["a", "12", "b", "11"]);
+    for (const status of ["loading", "failed"] as const) expect(shownEvents({ ...answer, status }, own, {}, owner)).toEqual([]);
+  });
+
+  it("with the bookings only for a role that may see them, also while an owner looks as an editor", () => {
+    const answer: ActivityState = { status: "ready", events: [event("9", 9, { action: "booking.cancel" }), event("8", 8)], more: "none", partial: null };
+    expect(ids({ events: shownEvents(answer, [], {}, (permission) => can("owner", permission)) })).toEqual(["9", "8"]);
+    expect(ids({ events: shownEvents(answer, [], {}, (permission) => can("editor", permission)) })).toEqual(["8"]);
   });
 
   it("follow the same filter and search", () => {

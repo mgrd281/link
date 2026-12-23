@@ -13,7 +13,7 @@ import type { LiveTeam } from "./live";
  * The gate in front of the console on real accounts: what it shows for each answer to "is this account on the team",
  * and that a failure to ask is never "Kein Zugang". A static render runs no effect, so nothing here is asked again.
  */
-const world = vi.hoisted((): { team: unknown } => ({ team: { status: "loading" } }));
+const world = vi.hoisted((): { team: unknown; account: unknown } => ({ team: { status: "loading" }, account: null }));
 vi.mock("@/lib/supabase/config", () => ({ supabaseEnabled: true, SUPABASE_URL: "http://127.0.0.1:9", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" }));
 vi.mock("@/i18n/navigation", () => ({
   Link: ({ href, className, children }: { href: string; className?: string; children: ReactElement }) => (
@@ -25,19 +25,21 @@ vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ replace: () => undefined }),
 }));
 vi.mock("@/features/account/store", () => ({
-  accountStore: { logOut: () => undefined },
-  useAccount: () => ({ status: "signedIn", account: { id: "u1", email: "elke@example.com", username: "elke" } }),
+  accountStore: { logOut: () => undefined, reload: () => Promise.resolve() },
+  useAccount: () => world.account,
 }));
 vi.mock("@/features/app/gate", () => ({ BrandSplash: () => <i>splash</i> }));
-vi.mock("./live", () => ({ refreshLive: () => Promise.resolve(true), liveTeam: () => world.team, useLiveTeam: () => world.team }));
+vi.mock("./live", () => ({ refreshLive: () => Promise.resolve(true), liveTeam: () => world.team, useLiveTeam: () => world.team, withTeam: (store: object) => store }));
 vi.mock("./store", () => ({ adminStore: {}, useAdminDb: () => ({ version: 1, members: [], drafts: [], activity: [] }) }));
 
-const { AdminGate, useAdmin } = await import("./session");
+const { AdminGate, answerFor, useAdmin } = await import("./session");
 
 const FILES = { de, en, ar } as const;
 const LANGS = ["de", "en", "ar"] as const;
 const ELKE = { id: "u1", email: "elke@example.com", name: "Elke", role: "owner", addedAt: "2026-11-01T00:00:00Z" } as const;
-const READY: LiveTeam = { status: "ready", account: "u1", me: ELKE, permissions: [], mfa: null, members: [ELKE], membersFailed: false, activity: [] };
+const READY: LiveTeam = { status: "ready", account: "u1", me: ELKE, permissions: [], mfa: null, members: [ELKE], membersFailed: false };
+
+const SIGNED_IN = { status: "signedIn", account: { id: "u1", email: "elke@example.com", username: "elke" } };
 
 function Console() {
   const { me, membersFailed } = useAdmin();
@@ -60,6 +62,7 @@ const draw = (team: LiveTeam, lang: (typeof LANGS)[number] = "de") => {
 
 beforeEach(() => {
   world.team = { status: "loading" };
+  world.account = SIGNED_IN;
 });
 
 describe("the gate of the console with real accounts", () => {
@@ -85,6 +88,23 @@ describe("the gate of the console with real accounts", () => {
   it("shows the splash while it asks, and while the answer is still another account's", () => {
     expect(draw({ status: "loading" })).toBe("<i>splash</i>");
     expect(draw({ ...READY, account: "u9" })).toBe("<i>splash</i>");
+  });
+
+  it("does not stay on the splash for ever when the new account's answer never came", () => {
+    const other: LiveTeam = { ...READY, account: "u9" };
+    expect([answerFor(other, "u1", null), answerFor(other, "u1", "u9"), answerFor(other, "u1", "u1")]).toEqual(["loading", "loading", "failed"]);
+    // Everything else is said as it was answered.
+    for (const team of [READY, { status: "none" }, { status: "failed" }, { status: "loading" }] as const satisfies LiveTeam[]) expect(answerFor(team, "u1", "u1")).toBe(team.status);
+  });
+
+  it.each(LANGS)("an account that could not be read: the way to read it again, and nobody is sent to the sign-in (%s)", (lang) => {
+    world.account = { status: "loading", failed: true };
+    const html = draw({ status: "loading" }, lang);
+    const { crash } = FILES[lang].app;
+    expect(html).toContain("data-load-failed");
+    for (const words of [crash.title, crash.body, crash.retry]) expect(html).toContain(words);
+    world.account = { status: "loading" };
+    expect(draw({ status: "loading" }, lang)).toBe("<i>splash</i>");
   });
 
   it("opens the console, which hears whether the team's list is whole", () => {

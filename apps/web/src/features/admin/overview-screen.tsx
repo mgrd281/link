@@ -18,12 +18,13 @@ import { bdi, isolate } from "./bidi";
 import { ColumnChart, RankedBars } from "./charts";
 import { ClientErrors } from "./client-errors";
 import { useCustomers } from "./customers/data";
-import { CustomersGate, KpiSkeleton } from "./customers/gate";
+import { CustomersGate, KpiSkeleton, useRefresh } from "./customers/gate";
 import { daysAgo, riskFlags } from "./customers/model";
 import { kpis, lastDevice, mrrByMonth, REST, shares, signupsPerDay } from "./customers/stats";
 import { kpiTrends, revenueThisMonth } from "./customers/trends";
 import { DemoNote, FiguresWithheld, PlanBadge, StatusBadges } from "./customers/ui";
 import { useCreatorRows, usePublished } from "./data";
+import { tileGrid } from "./fits";
 import { count, country, money, percent, signed, signedMoney, signedPoints, timeAgo } from "./format";
 import { moneyShown } from "./money-shown";
 import { LoadFailed } from "./orders/load";
@@ -64,8 +65,12 @@ const TILE = {
  */
 function Attention({ looks, reading, className }: { looks: readonly Look[]; reading: boolean; className: string }) {
   const t = useTranslations("admin.overview");
+  const tCrash = useTranslations("app.crash");
+  const { busy: again, refresh } = useRefresh();
   const rows = looks.filter(({ value }) => value === "failed" || (typeof value === "number" && value > 0));
   const busy = reading || looks.some(({ value }) => value === "loading");
+  /** What could not be read is asked for again from here, not only with the next move. */
+  const failed = again || looks.some(({ value }) => value === "failed");
   return (
     <Panel title={t("attention")} id="attention-title" className={className}>
       {rows.length === 0 && !busy ? (
@@ -81,7 +86,7 @@ function Attention({ looks, reading, className }: { looks: readonly Look[]; read
                 <span className={cn("grid size-control-sm shrink-0 place-items-center rounded-md", TILE[value === "failed" ? "neutral" : tone])}>
                   <Icon icon={icon} size="sm" />
                 </span>
-                <span className="min-w-0 flex-1 text-small">{label}</span>
+                <span className="min-w-0 flex-1 text-small wrap-anywhere">{label}</span>
                 {value === "failed" ? <span className="text-caption text-fg-secondary">{t("queueFailed")}</span> : null}
                 <span className="text-body font-semibold tabular-nums">{value === "failed" ? "–" : value}</span>
                 <Icon icon={icons.forward} size="sm" className="text-fg-tertiary" />
@@ -97,12 +102,14 @@ function Attention({ looks, reading, className }: { looks: readonly Look[]; read
             : null}
         </ul>
       )}
+      {failed ? (
+        <Button size="sm" icon={icons.refresh} loading={again} onClick={() => void refresh()} className="justify-self-start">
+          {tCrash("retry")}
+        </Button>
+      ) : null}
     </Panel>
   );
 }
-
-/** Tiles without a hole in the last row: three or four beside each other on a laptop, on a phone the odd last one over both columns. */
-const tileGrid = (tiles: number) => cn("grid grid-cols-2 gap-3 max-lg:*:last:odd:col-span-2", tiles % 3 === 0 ? "lg:grid-cols-3" : "lg:grid-cols-4");
 
 /** The whole business at a glance: customers, revenue, growth, where people are, what needs a look. */
 export function OverviewScreen() {
@@ -180,6 +187,9 @@ export function OverviewScreen() {
           ? t("kpi.revenueOrdersLoading")
           : t.markup("kpi.revenueOrdersFailed", { bdi: isolate });
 
+  // As many as the badge of the navigation counts. What is due nobody can say before this browser's clock is known.
+  const openOrders = waitingIn(queues.orders, (list) => list.length);
+  const due = clock === null && queues.orders.status === "ready" ? "loading" : waitingIn(queues.orders, (list) => dueOrders(list, new Date(clock ?? 0)).length);
   // What waits for the team (A-17). Orders, withdrawals and reports have deadlines and are read apart from the customers,
   // so they stand here whatever happened to those; a row counted from customers only with the figures.
   const looks: Look[] = [
@@ -195,13 +205,19 @@ export function OverviewScreen() {
     {
       key: "orders",
       icon: icons.orders,
-      label: t("ordersDue", { hours: DUE_HOURS }),
-      // What is due nobody can say before this browser's clock is known.
-      value: clock === null && queues.orders.status === "ready" ? "loading" : waitingIn(queues.orders, (list) => dueOrders(list, new Date(clock ?? 0)).length),
+      // Where nothing is due yet, what is open still waits, more quietly.
+      ...(due === 0 ? { label: t("ordersOpen"), value: openOrders, tone: "neutral" } : { label: t("ordersDue", { hours: DUE_HOURS }), value: due, tone: "warning" }),
       href: "/admin/orders",
+    },
+    {
+      key: "verifications",
+      icon: icons.verified,
+      label: t("verificationsWaiting"),
+      value: waitingIn(queues.referrals, (data) => data.verifications + data.held),
+      // To the tab where something stands.
+      href: countOf(queues.referrals, (data) => data.verifications) === 0 && countOf(queues.referrals, (data) => data.held) ? "/admin/referrals?tab=held" : "/admin/referrals",
       tone: "warning",
     },
-    { key: "verifications", icon: icons.verified, label: t("verificationsWaiting"), value: waitingIn(queues.referrals, (data) => data.verifications), href: "/admin/referrals", tone: "warning" },
     // Also with the figures from before above: who waits by now is not known.
     { key: "customers", icon: icons.customers, label: tNav("customers"), value: failed && can("customers.view") ? "failed" : null, href: "/admin/customers", tone: "neutral" },
     { key: "pastDue", icon: icons.warning, label: t("pastDue"), value: sells && figures ? numbers.pastDue : null, href: "/admin/subscriptions?status=past_due", tone: "danger" },
@@ -255,9 +271,9 @@ export function OverviewScreen() {
             ] as const
           ).map(([key, icon, value]) => (
             <div key={key} className="flex items-center justify-between gap-2 rounded-md bg-canvas-muted p-3 @preview:grid @preview:justify-stretch @preview:gap-1">
-              <dt className="flex items-center gap-1 text-caption text-fg-secondary">
-                <Icon icon={icon} size="sm" />
-                {t(key)}
+              <dt className="flex min-w-0 items-center gap-1 text-caption text-fg-secondary">
+                <Icon icon={icon} size="sm" className="shrink-0" />
+                <span className="min-w-0 wrap-anywhere">{t(key)}</span>
               </dt>
               <dd className="text-h3 tabular-nums">{value}</dd>
             </div>
@@ -467,13 +483,11 @@ export function OverviewScreen() {
               <ul className="grid grid-cols-1 gap-1">
                 {newest.map((customer) => (
                   <li key={customer.id}>
-                    <Link href={`/admin/customers/${customer.id}`} className="flex min-w-0 items-center gap-3 rounded-md px-2 py-2 hover:bg-hover focus-visible:focus-ring">
+                    <Link href={`/admin/customers/${customer.id}`} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-2 hover:bg-hover focus-visible:focus-ring">
                       <Avatar name={customer.name} size="sm" />
-                      <span className="grid min-w-0 flex-1">
-                        <span className="truncate text-small font-medium">
-                          <bdi>{customer.name}</bdi>
-                        </span>
-                        <span className="truncate text-caption text-fg-tertiary">
+                      <span className="grid min-w-0 grow basis-24">
+                        <bdi className="text-left text-small font-medium break-words [[dir=rtl]_&]:text-right">{customer.name}</bdi>
+                        <span className="text-caption text-pretty text-fg-tertiary">
                           {country(customer.country, locale, unknown)} · {timeAgo(customer.createdAt, now, locale)}
                         </span>
                       </span>

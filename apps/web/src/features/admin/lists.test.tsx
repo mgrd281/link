@@ -42,7 +42,7 @@ vi.mock("./session", () => ({
 }));
 vi.mock("./actions", () => ({ useConsoleActions: () => ({}) }));
 vi.mock("./customers/data", () => ({
-  useCustomers: () => ({ ...world.data, now: world.data.ready ? NOW : 0, blockedIps: [], signedOut: () => [], withheld: () => false, pageViews: null }),
+  useCustomers: () => ({ ...world.data, now: world.data.ready ? NOW : 0, blockedIps: [], signedOut: () => [], withheld: () => false, pageViews: null, rewards: world.referrals.status }),
 }));
 vi.mock("@/features/account/store", () => ({ useAccount: () => ({ status: "signedOut" }) }));
 vi.mock("@/features/referrals/team", () => ({ referralTeam: {}, useReferralQueue: () => ({ ...world.referrals, reload: () => undefined }) }));
@@ -236,6 +236,22 @@ describe("subscriptions", () => {
     expect(words(drawn).replace(/ ([.،])/g, "$1")).toContain(FILES[lang].admin.subscriptions.noPayments.replace(/<\/?bdi>/g, "").split(".")[0] ?? "");
     expect(drawn).not.toContain("€");
     expect(drawn).not.toContain("data-kpis=");
+  });
+
+  it("say that the rewards could not be read, and count nobody without them", () => {
+    world.referrals.status = "error";
+    for (const name of ["subscriptions", "customers"] as const) {
+      const drawn = draw(name);
+      expect(times(words(drawn), words(de.admin.customers.rewardsFailed)), name).toBe(1);
+      expect(times(drawn, "data-load-failed"), name).toBe(1);
+    }
+    const line = (count: string) => de.admin.subscriptions.proForLife.replace("{count}", count);
+    expect(words(draw("subscriptions"))).toContain(line("–"));
+    world.referrals.status = "loading";
+    expect(words(draw("subscriptions"))).toContain(line("–"));
+    expect(draw("subscriptions")).not.toContain("data-load-failed");
+    world.referrals.status = "ready";
+    expect(words(draw("subscriptions"))).toContain(line("0"));
   });
 
   it("stand 25 on a page, all of them within reach", () => {
