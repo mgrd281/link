@@ -24,8 +24,9 @@ export function CountUp({ value, percent = false }: { value: number; percent?: b
       setShown(0);
     });
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
+      (entries) => {
+        // On a busy page one call can carry two entries, "not yet" and "here", and nothing comes after it. Any counts.
+        if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
         const start = performance.now();
         const duration = tokens.motion.duration.reveal;

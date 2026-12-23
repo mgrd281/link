@@ -590,6 +590,33 @@ test("try it: the demo starts although a busy page reports \"not yet\" and \"her
   await expect(playground.locator("[data-try-preview]")).toBeVisible();
 });
 
+test("the sample figures count up although a busy page reports \"not yet\" and \"here\" in one call", async ({ page }) => {
+  // As above, for the three figures of the analytics card (count-up.tsx): "not yet" waits until "here" comes with it.
+  await page.addInitScript(() => {
+    const Native = window.IntersectionObserver;
+    window.IntersectionObserver = class extends Native {
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        const held: IntersectionObserverEntry[] = [];
+        super((entries, observer) => {
+          held.push(...entries);
+          const waits = entries.some(({ target, isIntersecting }) => !isIntersecting && target.matches("dd > span"));
+          if (waits) document.documentElement.dataset.waiting = String(Number(document.documentElement.dataset.waiting ?? 0) + 1);
+          else callback(held.splice(0), observer);
+        }, options);
+      }
+    };
+  });
+  await page.goto("/en");
+  await expect(page.locator("html")).toHaveAttribute("data-waiting", "3");
+  const figure = page.locator("dd", { has: page.locator(".sr-only", { hasText: "12,480" }) });
+  const digits = figure.locator("[aria-hidden]");
+  await expect(digits).toHaveText("0");
+  await figure.evaluate((element) => {
+    element.scrollIntoView({ block: "center", behavior: "instant" });
+  });
+  await expect(digits).toHaveText("12,480");
+});
+
 test("try it: what a visitor does before the page's scripts arrive counts: a typed name stays, a field in use is theirs", async ({ page }) => {
   let arrive: () => void = () => undefined;
   let scripts = Promise.resolve();

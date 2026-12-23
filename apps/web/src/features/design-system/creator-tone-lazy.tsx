@@ -29,8 +29,9 @@ export function CreatorToneLazy() {
     const element = place.current;
     if (!element || near) return;
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
+      (entries) => {
+        // Any entry of the call: on a busy page it can carry "not yet" and "here" together, and nothing comes after it.
+        if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
         setNear(true);
       },
