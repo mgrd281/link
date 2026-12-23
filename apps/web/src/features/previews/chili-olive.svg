@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 480" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <!-- Let light through the sunward edge of each olive. -->
+    <radialGradient id="wash" cx=".28" cy=".29" r=".72">
+      <stop stop-color="currentColor" stop-opacity=".05"/>
+      <stop offset=".54" stop-color="currentColor" stop-opacity=".44"/>
+      <stop offset="1" stop-color="currentColor" stop-opacity=".86"/>
+    </radialGradient>
+    <g id="olive">
+      <path d="M0 0C11 1 11 23 0 26C-13 25-11 0 0 0Z" fill="url(#wash)"/>
+      <path d="M-5 8Q-4 4-1 3M0 26V27" stroke-width="1"/>
+    </g>
+    <linearGradient id="stem" x2="0" y2="1">
+      <stop offset=".73" stop-color="currentColor"/>
+      <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="scale(1 1.09)">
+    <path d="M10 436C46 394 103 358 124 274C146 194 147 150 134 88C149 150 149 194 128 275C107 360 52 395 10 436Z" fill="url(#stem)" stroke="none"/>
+    <path d="M141 131L129 112M143 157L153 137M139 112Q149 92 162 89M136 230C124 199 103 189 93 161M119 201L116 186M105 183Q77 167 72 176M139 212Q152 186 181 174M172 178Q170 188 164 192M178 175Q186 179 189 189M103 331Q94 289 75 265M96 305L91 298M109 320Q129 294 164 274M107 318Q115 293 103 257M88 355Q109 340 145 342M120 343L134 334" stroke-width="2"/>
+
+    <!-- Separate outlines and folds keep the alternating pale undersides visible at phone size. -->
+    <g fill="currentColor" fill-opacity=".09">
+      <path d="M134 91C112 59 142 30 134 4C153 33 158 57 134 91Z"/>
+      <path d="M130 114C78 89 104 67 59 36C104 51 128 65 130 114Z"/>
+      <path d="M152 139C165 97 202 103 225 55C218 107 191 131 152 139Z"/>
+      <path d="M93 163C63 136 84 127 48 94C79 113 99 111 93 163Z"/>
+      <path d="M116 187C101 162 116 147 106 122C123 137 132 154 116 187Z"/>
+      <path d="M179 175C192 134 226 152 252 106C246 140 228 174 179 175Z"/>
+      <path d="M76 266C42 250 64 224 31 200C70 215 78 235 76 266Z"/>
+      <path d="M92 299C56 303 42 277 23 246C45 268 64 256 92 299Z"/>
+      <path d="M103 259C76 229 102 198 86 171C111 202 127 222 103 259Z"/>
+      <path d="M163 275C184 230 220 243 247 185C240 238 202 274 163 275Z"/>
+      <path d="M133 335C157 295 165 321 213 286C187 316 184 338 133 335Z"/>
+      <path d="M144 342C193 321 218 354 252 335C229 358 183 374 144 342Z"/>
+    </g>
+
+    <g fill="currentColor" stroke-width="1.15">
+      <path d="M134 91C133 61 147 40 134 4C153 33 158 57 134 91Z" fill-opacity=".45"/>
+      <path d="M130 114C103 85 117 67 59 36C104 51 128 65 130 114Z" fill-opacity=".28"/>
+      <path d="M152 139C189 114 210 106 225 55C218 107 191 131 152 139Z" fill-opacity=".48"/>
+      <path d="M93 163C87 130 73 122 48 94C79 113 99 111 93 163Z" fill-opacity=".4"/>
+      <path d="M116 187Q117 148 106 122C123 137 132 154 116 187Z" fill-opacity=".22"/>
+      <path d="M179 175C202 156 238 151 252 106C246 140 228 174 179 175Z" fill-opacity=".3"/>
+      <path d="M76 266C61 246 65 225 31 200C70 215 78 235 76 266Z" fill-opacity=".45"/>
+      <path d="M92 299C56 303 42 277 23 246C48 279 55 272 92 299Z" fill-opacity=".25"/>
+      <path d="M103 259C110 225 101 201 86 171C111 202 127 222 103 259Z" fill-opacity=".36"/>
+      <path d="M163 275C193 253 226 239 247 185C240 238 202 274 163 275Z" fill-opacity=".47"/>
+      <path d="M133 335C164 311 187 319 213 286C187 316 184 338 133 335Z" fill-opacity=".21"/>
+      <path d="M144 342C168 347 212 354 252 335C229 358 183 374 144 342Z" fill-opacity=".42"/>
+    </g>
+    <path d="M139 82Q147 67 148 53M123 101Q110 90 107 83M118 91Q106 80 101 68M157 133Q170 119 188 112M171 129Q183 120 195 113M87 150Q80 139 78 132M193 168Q208 164 222 153M72 253Q73 246 63 231M70 251Q64 245 59 233M80 292Q64 289 53 283M99 243Q98 229 102 214M176 263Q186 253 201 244M183 265Q207 252 216 242M159 348Q172 354 188 356M179 344Q192 343 206 346" stroke-width=".93" opacity=".8"/>
+    <use href="#olive" transform="translate(162 89) rotate(-144) scale(.65)"/>
+    <use href="#olive" transform="translate(72 176) rotate(42) scale(.8)"/>
+    <use href="#olive" transform="translate(164 192) rotate(15) scale(1.05)"/>
+    <use href="#olive" transform="translate(189 189) rotate(-11) scale(.82)"/>
+  </g>
+</svg>

@@ -8,7 +8,6 @@
   --forest: linear-gradient(115deg, color-mix(in srgb, var(--pine) 87%, var(--sage)), var(--pine) 65%);
   --display: var(--font-face-instrument-serif), var(--font-face-arabic-amiri), var(--creator-font-body);
   --seal: url("./chili-seal.svg");
-  --sprig: url("./chili-sprig.svg");
   --rule: var(--border-width-hairline) solid color-mix(in srgb, var(--pine) 16%, var(--creator-bg));
 }
 
@@ -125,17 +124,27 @@
   content: "";
   position: absolute;
   pointer-events: none;
-  mask: var(--sprig) center / contain no-repeat;
 }
 
+/* Use the height of the contained photo to place the stem at his shoulder, even with wide gutters.
+   The portrait multiplies over the leaves. Keep the seal above it. */
 .page header > div:first-child::before {
-  background-color: var(--creator-portrait-ink);
-  inset-block-start: 12%;
-  inset-inline-end: -4%;
-  width: 26%;
-  aspect-ratio: 23 / 44;
-  z-index: var(--z-raised);
-  opacity: 0.45;
+  --olive-offset: 24%;
+  --olive-ink: color-mix(in srgb, var(--creator-portrait-ink) 70%, var(--brass));
+
+  background: linear-gradient(160deg, var(--olive-ink), var(--pine));
+  mask: url("./chili-olive.svg") center / contain no-repeat;
+  inset-block-start: 13%;
+  inset-inline-start: 63%;
+  height: 43%;
+  aspect-ratio: 13 / 24;
+  translate: var(--olive-offset) 0;
+  transform-origin: center bottom;
+  opacity: 0.53;
+}
+
+.page:dir(rtl) header > div:first-child::before {
+  translate: calc(-1 * var(--olive-offset)) 0;
 }
 
 .page:dir(rtl) header > div:first-child::before,
@@ -338,6 +347,7 @@
 }
 
 .page [data-block="contact"] section::before {
+  mask: url("./chili-sprig.svg") center / contain no-repeat;
   inset-inline-end: 0;
   top: 0;
   height: 100%;
@@ -495,6 +505,12 @@
     border-start-end-radius: 50%;
   }
 
+  /* Keep the crown inside the round arch on tablets. */
+  .page header > div:first-child::before {
+    inset-block-start: 17%;
+    height: 38%;
+  }
+
   .page h2 {
     font-size: var(--text-display-sm);
   }
@@ -562,11 +578,11 @@
   }
 
   .page header > div:first-child::before {
-    width: 43%;
-    inset-inline-end: -30%;
-    inset-block-start: 20%;
-    z-index: auto;
-    opacity: 0.65;
+    --olive-offset: 79%;
+
+    inset-inline-start: 50%;
+    height: 49%;
+    opacity: 0.59;
   }
 
   .page header > div:first-child::after {
@@ -646,15 +662,33 @@
   }
 }
 
-/* The stem starts at (18, 435) in the sprig's 230 × 440 drawing. Its RTL mirror also mirrors the reveal. */
+/* With space beside the arch, the leaves can extend beyond the frame. */
+@container (width >= 82rem) {
+  .page header > div:first-child::before {
+    inset-block-start: 13%;
+    height: 63%;
+  }
+}
+
+/* Reveal from the foot of the stem, then let one breeze pass. */
 @keyframes sprig {
   from {
-    clip-path: circle(0% at 8% 99%);
+    clip-path: circle(0% at 4% 99%);
     opacity: 0;
   }
 
   to {
-    clip-path: circle(140% at 8% 99%);
+    clip-path: circle(140% at 4% 99%);
+  }
+}
+
+@keyframes breeze {
+  38% {
+    rotate: 1.6deg;
+  }
+
+  76% {
+    rotate: -0.55deg;
   }
 }
 
@@ -702,7 +736,8 @@
   }
 
   .page header > div:first-child::before {
-    animation: sprig var(--duration-reveal) var(--ease-glide);
+    animation: sprig var(--duration-reveal) var(--ease-glide),
+      breeze calc(6 * var(--duration-reveal)) var(--ease-glide) var(--duration-reveal);
   }
 
   .page header > div:first-child::after {
