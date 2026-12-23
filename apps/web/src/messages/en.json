@@ -7029,7 +7029,7 @@
         "askBody": "You then see name, email address and phone number. The team's activity log says that you looked.",
         "confirm": "Show",
         "title": "Contact details",
-        "note": "Visible until you leave this page or hide them, for ten minutes at most.",
+        "note": "Visible until you leave this page or hide the details, for ten minutes at most.",
         "hide": "Hide",
         "hiddenNews": "Contact details are hidden.",
         "name": "Name",

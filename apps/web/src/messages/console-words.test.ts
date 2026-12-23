@@ -101,6 +101,16 @@ describe("the words of the second step, the error panel and the System card", ()
     ]);
   });
 
+  it("call an e-mail whose fate nobody knows by one word, on its chip and in the figure", () => {
+    for (const locale of LOCALES) expect(word(locale, "admin.bookings.health.unknown").toLowerCase(), locale).toContain(word(locale, "admin.bookings.mails.states.unknown").toLowerCase());
+  });
+
+  it("name what one hides: 'bis du diese Seite … ausblendest' reads as if it were the page", () => {
+    expect(word("de", "admin.bookings.contact.note")).toContain(`oder die ${word("de", "admin.bookings.contact.title")} ausblendest`);
+    expect(word("en", "admin.bookings.contact.note")).toContain("or hide the details");
+    expect(word("ar", "admin.bookings.contact.note")).toContain(`أو تخفي ${word("ar", "admin.bookings.contact.title")}`);
+  });
+
   it("count one waiting e-mail as one in German", () => {
     expect([1, 2].map((count) => say("de", "admin.overview.system.tiles.mailsQueued", { count }))).toEqual(["1 wartet", "2 warten"]);
   });

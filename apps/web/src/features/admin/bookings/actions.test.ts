@@ -391,15 +391,15 @@ describe("the demo", () => {
     expect(await bookingsTeam.contact("LY-4K7QX2", "visitor_asked")).toMatchObject({ ok: true, contact: { name: "Jonas Weber" } });
     expect(await bookingsTeam.resend(before, mail)).toEqual({ ok: true });
     expect(await bookingsTeam.cancel("LY-4K7QX2", "abuse")).toEqual({ ok: true, mailed: true });
-    expect(await bookingsTeam.cancelFuture({ id: "sample-ruhe", username: "studio-ruhe" }, 3)).toEqual({ ok: true, cancelled: 3 });
-    expect(await bookingsTeam.cancelFuture({ id: "sample-ruhe", username: "studio-ruhe" }, 0)).toEqual({ ok: true, cancelled: 0 });
+    expect(await bookingsTeam.cancelFuture({ id: "cus_e1c0de82372f2e", username: "leawagner" }, 3)).toEqual({ ok: true, cancelled: 3 });
+    expect(await bookingsTeam.cancelFuture({ id: "cus_e1c0de82372f2e", username: "leawagner" }, 0)).toEqual({ ok: true, cancelled: 0 });
     // As the database logs them: no address, and no line for a cancellation of nothing.
     expect(log.record.mock.calls).toEqual([
       ["elke@example.com", "booking.find", ""],
       ["elke@example.com", "booking.contact_viewed", "LY-4K7QX2"],
       ["elke@example.com", "booking.resend", "LY-4K7QX2"],
       ["elke@example.com", "booking.cancel", "LY-4K7QX2"],
-      ["elke@example.com", "booking.cancel_future", "studio-ruhe"],
+      ["elke@example.com", "booking.cancel_future", "leawagner"],
     ]);
     await vi.waitFor(() => expect(seen.mock.calls.length).toBeGreaterThanOrEqual(6));
     expect(posts).toEqual([]);
