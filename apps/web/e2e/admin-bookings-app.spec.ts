@@ -8,11 +8,11 @@ import { smallTargets } from "./bookings-dashboard";
 import { applyCell, axe, capture, cellName, keyboardOpen, matrix, settle, type Cell, type MatrixLocale } from "./matrix";
 
 /**
- * "Buchungen" in the team console, in the demo (ADR 0110 §15; docs/BUCHUNGEN.md section 13; programme B8): looking a
- * booking up by its number, by a page and by an address, the person masked until a member asks for them, cancelling,
- * sending an e-mail again, the customer's tab and the switch in the dialogs that stop an account. Runs in a build with
- * bookings and one without: without them the console says nothing of them (B16). With real accounts:
- * bookings-admin-real-app.spec.ts.
+ * "Buchungen" in the team console, in the demo (ADR 0110 §15; programme B8): looking a booking up by its number, by a
+ * page and by an address, the person masked until a member asks for them, cancelling, sending an e-mail again, the
+ * customer's tab and the switch in the dialogs that stop an account. Runs in a build with bookings and one without:
+ * without them the console says nothing of them (B16). With real accounts: bookings-admin-real-app.spec.ts; on a
+ * database without the migration: admin-hosted-app.spec.ts.
  */
 
 const bookingsOn = process.env.NEXT_PUBLIC_BOOKINGS === "1";

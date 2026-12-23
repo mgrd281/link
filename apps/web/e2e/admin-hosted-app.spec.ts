@@ -20,6 +20,8 @@ import de from "../src/messages/de.json" with { type: "json" };
  * - S1-R-04: Arabic Latin names and numbers sit in <bdi>.
  * - H2.1 and H3.3 (ADR 0128): admin_me() without `mfa` shows no card of the second step, and without admin_system_state()
  *   an owner's System card says that the database is older, while a viewer has no card.
+ * - B8 (ADR 0110 §15), in a stub build with NEXT_PUBLIC_BOOKINGS=1 (and what its build guard asks for): a database without
+ *   the team's functions shows no "Buchungen", and is asked nothing about them.
  *
  * The Supabase stand-in (e2e/stub/supabase-stub.mjs) answers the session; the team functions the
  * browser calls are answered here with what the hosted database returns. Opt-in, with the stub build of
@@ -234,6 +236,41 @@ test.describe("team console on the hosted database", () => {
     const byHand = await page.request.get("/api/admin/system", { headers: { authorization: `Bearer ${viewer.token}` } });
     expect(byHand.status()).toBe(403);
     expect(await byHand.json()).toEqual({ ok: false, error: "forbidden" });
+  });
+
+  test("bookings on, and a database without the team's side of them: no nav item, no tab, no switch, and nothing asked", async ({ page, context, baseURL, isMobile }) => {
+    test.skip(process.env.NEXT_PUBLIC_BOOKINGS !== "1", "Needs the stub build with NEXT_PUBLIC_BOOKINGS=1.");
+    const words = de.admin;
+    const who = await member("de");
+    await signIn(context, baseURL, who);
+    const paying = customer("Lina Brandt", `lina-${randomUUID().slice(0, 6)}@example.com`, true);
+    const calls = await hostedDatabase(page, who, "owner", [paying]);
+
+    await page.goto("/de/admin");
+    await expect(page.locator("main [data-kpis]")).toBeVisible();
+    if (isMobile) await page.getByRole("button", { name: new RegExp(`^${words.nav.more}`) }).last().click();
+    await expect(page.locator("nav, [role=menu]").getByText(words.nav.reports, { exact: true }).filter({ visible: true })).toHaveCount(1);
+    await expect(page.locator("nav, [role=menu]").getByText(words.nav.bookings, { exact: true })).toHaveCount(0);
+
+    await page.goto(`/de/admin/customers/${paying.id}`);
+    const tabs = page.getByRole("radiogroup", { name: words.customer.tabs.label });
+    await expect(tabs.getByRole("radio", { name: words.customer.tabs.notes, exact: true })).toBeVisible();
+    await expect(tabs.getByRole("radio", { name: words.customer.tabs.bookings, exact: true })).toHaveCount(0);
+    await page.locator("#main").getByRole("button", { name: words.customer.actions.more, exact: true }).click();
+    await page.getByRole("menuitem", { name: words.customer.actions.suspend, exact: true }).click();
+    await expect(page.getByRole("alertdialog").getByRole("textbox")).toBeVisible();
+    await expect(page.locator("[data-future-field]")).toHaveCount(0);
+
+    // An address typed by hand: one quiet panel and the way back, on both pages.
+    for (const address of ["/de/admin/bookings", "/de/admin/bookings/LY-4K7QX2"]) {
+      await page.goto(address);
+      await expect(page.getByRole("heading", { level: 1, name: words.bookings.missing.title, exact: true })).toBeVisible();
+      await expect(page.locator("#main")).toContainText(words.bookings.missing.body);
+      await expect(page.locator("#main").getByRole("link", { name: words.customers.toOverview, exact: true })).toBeVisible();
+      await expectAccessible(page);
+    }
+    expect(calls).toContain("admin_me");
+    expect(calls.filter((name) => name.startsWith("admin_booking"))).toEqual([]);
   });
 
   test("Arabic: Latin names and numbers in the console are isolated", async ({ page, context, baseURL }) => {
