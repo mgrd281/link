@@ -5577,7 +5577,7 @@
         "pointsContext": "نقطة {context}",
         "trend": "الاتجاه خلال آخر {days, plural, one {يوم} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}",
         "trendMonths": "الاتجاه خلال آخر {months} أشهر",
-        "mrrShort": "الإيراد المتكرر"
+        "mrrShort": "إيراد الاشتراكات الشهري"
       },
       "signupsTitle": "عملاء جدد يوميًا",
       "mrrTitle": "الإيراد الشهري المتكرر",
@@ -5596,7 +5596,8 @@
       "rest": "البقية",
       "contractsWaiting": "طلبات انسحاب وإلغاء تنتظر",
       "ordersDue": "طلبات متأخرة أو مستحقة خلال {hours} ساعة",
-      "verificationsWaiting": "طلبات توثيق تنتظر",
+      "ordersOpen": "طلبات مفتوحة",
+      "verificationsWaiting": "طلبات توثيق ودعوات للتحقق",
       "reportsWaiting": "بلاغات مفتوحة",
       "system": {
         "title": "النظام",
@@ -6120,9 +6121,11 @@
       "shown": "{count, plural, zero {لا إدخالات} one {إدخال واحد معروض} two {إدخالان معروضان} few {# إدخالات معروضة} many {# إدخالًا معروضًا} other {# إدخال معروض}}",
       "end": "هذا هو السجل كاملًا.",
       "endFiltered": "لا شيء آخر يطابق اختيارك.",
-      "note": "آخر <bdi>500</bdi> إدخال. بريد صنّاع المحتوى لا يظهر هنا أبدًا.",
+      "note": "بريد صنّاع المحتوى لا يظهر هنا أبدًا.",
       "noteReal": "لا يظهر بريد صنّاع المحتوى هنا أبدًا. تغييرات الصفحات المجهّزة تظهر فقط في المتصفح الذي أُجريت فيه.",
       "notePartial": "تظهر آخر {count} إدخال. ستظهر الإدخالات الأقدم بعد تحديث قاعدة البيانات.",
+      "stale": "هذا سجل سابق، ولم تنجح إعادة التحميل.",
+      "namesFailed": "تعذّر تحميل الفريق. لا يجد البحث أسماء الفريق الآن، لكنه يجد عناوين البريد والصفحات.",
       "actions": {
         "team_setup": "{actor} أعدّ لوحة الفريق",
         "member_add": "{actor} أضاف {target} إلى الفريق",
@@ -6153,8 +6156,8 @@
         "customer_note": "أضاف {actor} ملاحظة إلى {target}",
         "customer_delete": "حذف {actor} العميل {target}",
         "customer_export": "صدّر {actor} قائمة العملاء ({target} صفًا)",
-        "ip_block": "حظر {actor} العنوان {target}",
-        "ip_unblock": "رفع {actor} الحظر عن {target}",
+        "ip_block": "حظر {actor} العنوان <bdi>{target}</bdi>",
+        "ip_unblock": "رفع {actor} الحظر عن <bdi>{target}</bdi>",
         "referral_release": "احتسب {actor} دعوة لـ {target}",
         "referral_revoke": "أزال {actor} دعوة من {target}",
         "referral_restore": "استعاد {actor} دعوة لـ {target}",
@@ -6205,6 +6208,7 @@
       "keys": "{label}: استخدم مفاتيح الأسهم لقراءة كل نقطة",
       "table": "عرض كجدول",
       "date": "التاريخ",
+      "none": "لا بيانات بعد.",
       "cohort": "تاريخ التسجيل",
       "size": "العملاء",
       "week": "{week, plural, other {أ #}}"
@@ -6229,6 +6233,7 @@
       "export": "تصدير <bdi>CSV</bdi>",
       "search": "بحث",
       "searchHint": "الاسم، البريد، الصفحة، <bdi>IP</bdi>",
+      "searchShort": "الاسم، البريد …",
       "plan": "الخطة",
       "all": "الكل",
       "status": "الحالة",
@@ -6269,6 +6274,7 @@
       "noAccessLead": "يبني دورك الصفحات ويعالج الطلبات دون بيانات العملاء مثل عناوين البريد الإلكتروني. إن احتجت إلى الوصول فاطلبه من المالك.",
       "stale": "هذه أرقام سابقة، ولم تنجح إعادة التحميل.",
       "viewsFailed": "تعذّر تحميل المشاهدات",
+      "rewardsFailed": "تعذّر تحميل مكافآت برنامج الدعوات. لا يظهر الآن من لديه خطة <bdi>Pro</bdi> مدى الحياة.",
       "exportFailed": "تعذّر تسجيل التصدير في السجل، فلم يُنشأ أي ملف.",
       "exportUnread": "تعذّرت قراءة بيانات العملاء كاملة، فلم يُنشأ أي ملف.",
       "toOverview": "الانتقال إلى النظرة العامة",
@@ -6295,7 +6301,7 @@
         "unsuspended": "عاد الحساب نشطًا",
         "canceled": "أُلغي الاشتراك",
         "refunded": "استُردّت الفاتورة",
-        "blocked": "حُظر {ip}",
+        "blocked": "حُظر <bdi>{ip}</bdi>",
         "deleted": "حُذف العميل",
         "failed": "لم ينجح ذلك. يرجى المحاولة مرة أخرى.",
         "cancelScheduled": "تنتهي <bdi>Pro</bdi> في <bdi>{date}</bdi>",
@@ -6316,7 +6322,7 @@
         "delete": "حذف العميل",
         "refund": "استرداد",
         "signout": "تسجيل الخروج",
-        "blockIp": "حظر {ip}",
+        "blockIp": "حظر <bdi>{ip}</bdi>",
         "block": "حظر العنوان",
         "givePro": "منح <bdi>Pro</bdi> (من الفريق)",
         "cancelStripe": "إلغاء في نهاية الشهر المدفوع",
@@ -6333,7 +6339,7 @@
         "signoutBody": "{count, plural, one {سيحتاج الجهاز} two {سيحتاج الجهازان} few {ستحتاج الأجهزة الـ#} many {ستحتاج الأجهزة الـ#} other {ستحتاج الأجهزة الـ#}} إلى تسجيل الدخول من جديد.",
         "refundTitle": "استرداد هذه الفاتورة؟",
         "refundBody": "يعود {amount} إلى العميل، ويستمر الاشتراك.",
-        "blockTitle": "حظر {ip}؟",
+        "blockTitle": "حظر <bdi>{ip}</bdi>؟",
         "blockBody": "تُرفض تسجيلات الدخول من هذا العنوان لكل الحسابات. يمكنك رفع الحظر من صفحة الأمان.",
         "deleteTitle": "حذف {name} نهائيًا؟",
         "deleteBody": "يُحذف الحساب والصفحة والسجل ولا يمكن استعادتها. اكتب {username} للتأكيد.",
@@ -6478,7 +6484,8 @@
       "sources": {
         "stripe": "<bdi>Stripe</bdi> (مدفوع)",
         "team": "الفريق (مجانًا)",
-        "reward": "مكافأة (<bdi>Pro</bdi> مدى الحياة)"
+        "reward": "مكافأة (<bdi>Pro</bdi> مدى الحياة)",
+        "unread": "لم يُحمَّل"
       },
       "notMeasured": "لم يُقَس بعد",
       "billingErrors": {
@@ -6585,7 +6592,7 @@
         "risky": "غير المعتادة",
         "blocked": "المحظورة"
       },
-      "blockIp": "حظر {ip}",
+      "blockIp": "حظر <bdi>{ip}</bdi>",
       "blockedTitle": "العناوين المحظورة",
       "ipLabel": "عنوان <bdi>IP</bdi>",
       "reasonLabel": "السبب (اختياري)",
@@ -6595,9 +6602,9 @@
       "fromLog": "من سجل تسجيلات الدخول",
       "noBlocked": "لا يوجد عنوان محظور.",
       "unblock": "رفع الحظر",
-      "blockedToast": "حُظر {ip}",
-      "unblockedToast": "رُفع الحظر عن {ip}",
-      "confirmTitle": "حظر {ip}؟",
+      "blockedToast": "حُظر <bdi>{ip}</bdi>",
+      "unblockedToast": "رُفع الحظر عن <bdi>{ip}</bdi>",
+      "confirmTitle": "حظر <bdi>{ip}</bdi>؟",
       "confirmBody": "تُرفض تسجيلات الدخول من هذا العنوان لكل الحسابات حتى ترفع الحظر.",
       "keep": "عدم الحظر",
       "retention": "يُحفظ <bdi>30</bdi> يومًا لحماية الحسابات ثم يُحذف.",
@@ -6684,6 +6691,7 @@
         }
       },
       "empty": "لا توجد طلبات في هذا العرض.",
+      "pagination": "صفحات قائمة الطلبات",
       "withdrawalPending": "وصل طلب انسحاب",
       "detail": {
         "briefing": "تفاصيل الطلب",
@@ -6799,6 +6807,11 @@
         "open": "لا يوجد بلاغ مفتوح.",
         "decided": "لم يُبتّ في شيء بعد."
       },
+      "capped": {
+        "open": "أقدم <bdi>{count}</bdi> بلاغ. يظهر المزيد بعد البتّ في بعضها.",
+        "decided": "أحدث <bdi>{count}</bdi> قرار."
+      },
+      "pagination": "صفحات البلاغات",
       "loadFailed": "تعذّر تحميل البلاغات.",
       "received": "ورد {when}",
       "due": "المهلة المستهدفة: القرار {when}",
@@ -6904,7 +6917,7 @@
         "hours": "<bdi>{hours}</bdi> ساعة",
         "none": "–"
       },
-      "sla": "المهلة <bdi>{hours}</bdi> ساعة",
+      "sla": "بعد <bdi>{hours}</bdi> ساعة من وصوله",
       "demo": "بيانات نموذجية: هذه البلاغات مختلَقة. تبقى القرارات في هذا المتصفح، ولا يُرسَل شيء.",
       "bookings": "الحجوزات"
     },

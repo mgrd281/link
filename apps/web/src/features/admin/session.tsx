@@ -2,24 +2,26 @@
 
 import { Button, Icon, icons, keyIcon, noAccessIcon, TextField } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
-import { createContext, useContext, useEffect, useId, useState, type ReactNode, type SubmitEvent } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 
 import { accountStore, useAccount } from "@/features/account/store";
 import type { Account } from "@/features/account/types";
+import { AccountUnread } from "@/features/account/unread";
 import { BrandSplash } from "@/features/app/gate";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { bdi } from "./bidi";
 import { useRefresh } from "./customers/gate";
-import { GateCard } from "./gate-card";
-import { refreshLive, useLiveTeam } from "./live";
+import { GateCard, UnreadCard } from "./gate-card";
+import { refreshLive, useLiveTeam, type LiveTeam } from "./live";
 import { MfaGate } from "./mfa/gate";
 import { gateStep } from "./mfa/gate-step";
 import { useSkipped } from "./mfa/skip";
 import { StepUpHost } from "./mfa/step-up-host";
 import { adminStore, useAdminDb } from "./store";
 import { can, type AdminDb, type Member, type Permission, type Role } from "./types";
+import { returnPath } from "./url-state";
 
 interface AdminValue {
   account: Account;
@@ -59,10 +61,21 @@ function LiveGate({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   useEffect(() => {
-    if (snapshot.status === "signedOut") router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    if (snapshot.status === "signedOut") router.replace(`/login?next=${encodeURIComponent(returnPath(pathname, window.location.search))}`);
   }, [snapshot.status, pathname, router]);
+  if (snapshot.status === "loading" && snapshot.failed) return <AccountUnread />;
   if (snapshot.status !== "signedIn") return <BrandSplash />;
   return <LiveTeamGate account={snapshot.account}>{children}</LiveTeamGate>;
+}
+
+/**
+ * What the team's answer says about this account. One read for the account before it (another tab signed in as somebody
+ * else) says nothing yet: its own is on the way. Once it was asked for (`tried`) and the other one's is still there, it
+ * could not be read, and the splash would stay for ever.
+ */
+export function answerFor(team: LiveTeam, account: string, tried: string | null): LiveTeam["status"] {
+  if (team.status !== "ready" || team.account === account) return team.status;
+  return tried === account ? "failed" : "loading";
 }
 
 function LiveTeamGate({ account, children }: { account: Account; children: ReactNode }) {
@@ -82,23 +95,21 @@ function LiveTeamGate({ account, children }: { account: Account; children: React
       current = false;
     };
   }, [account.id]);
-  if (team.status === "loading" || local === null) return <BrandSplash />;
-  if (team.status === "failed") return <TeamFailed />;
-  // Read for the account before this one (another tab signed in as somebody else): its answer is on the way. Once it was
-  // asked for and is still the other one's, it could not be read, and the splash would stay for ever.
-  if (team.status === "ready" && team.account !== account.id) return tried === account.id ? <TeamFailed /> : <BrandSplash />;
-  if (team.status === "none") return <NoAccess account={account} />;
+  const answer = answerFor(team, account.id, tried);
+  if (answer === "loading" || local === null) return <BrandSplash />;
+  if (answer === "failed") return <TeamFailed />;
+  if (answer === "none" || team.status !== "ready") return <NoAccess account={account} />;
   // The second step (H2.1): a card in front of the console until this session has it, or "later" while it is no must.
   const step = gateStep(team.mfa, skipped);
   if (team.mfa && step !== "open") return <MfaGate step={step} mfa={team.mfa} owner={team.me.role === "owner"} accountId={account.id} />;
   const role = team.me.role === "owner" && viewAs ? viewAs : team.me.role;
-  // Prepared pages are still kept in this browser and published by script; their history with them.
-  const pageActivity = local.activity.filter((event) => event.action.startsWith("page.") || event.action.startsWith("invite."));
   const db: AdminDb = {
     version: 1,
     members: team.members,
     drafts: local.drafts,
-    activity: [...team.activity, ...pageActivity].sort((a, b) => b.at.localeCompare(a.at)),
+    // Prepared pages are still kept in this browser and published by script; their history with them. The database's log
+    // is read a page at a time by the screens that show it (activity/use-activity.ts).
+    activity: local.activity.filter((event) => event.action.startsWith("page.") || event.action.startsWith("invite.")),
   };
   const value: AdminValue = {
     account,
@@ -127,7 +138,7 @@ function DemoGate({ children }: { children: ReactNode }) {
   const [viewAs, setViewAs] = useState<Role | null>(null);
 
   useEffect(() => {
-    if (snapshot.status === "signedOut") router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    if (snapshot.status === "signedOut") router.replace(`/login?next=${encodeURIComponent(returnPath(pathname, window.location.search))}`);
   }, [snapshot.status, pathname, router]);
 
   if (snapshot.status !== "signedIn" || db === null) return <BrandSplash />;
@@ -228,29 +239,16 @@ function TeamSetup({ account }: { account: Account }) {
   );
 }
 
-/**
- * Nobody could say whether this account is on the team: that is no "no access". The heading takes the focus as on every
- * card in front of the console, so it needs no alert; a second failure leaves card and focus as they are.
- */
+/** Nobody could say whether this account is on the team: that is no "no access". */
 function TeamFailed() {
   const t = useTranslations("admin.gate");
-  const tCrash = useTranslations("app.crash");
   const { busy, refresh } = useRefresh();
-  const id = useId();
-  useEffect(() => {
-    document.getElementById(id)?.focus();
-  }, [id]);
   return (
-    <GateCard id={id} icon={icons.error} title={tCrash("title")} lead={tCrash("body")}>
-      <div data-load-failed className="flex flex-wrap gap-2">
-        <Button variant="primary" size="lg" icon={icons.refresh} loading={busy} onClick={() => void refresh()}>
-          {tCrash("retry")}
-        </Button>
-        <Button asChild variant="ghost" size="lg">
-          <Link href="/app">{t("backToApp")}</Link>
-        </Button>
-      </div>
-    </GateCard>
+    <UnreadCard busy={busy} onRetry={() => void refresh()}>
+      <Button asChild variant="ghost" size="lg">
+        <Link href="/app">{t("backToApp")}</Link>
+      </Button>
+    </UnreadCard>
   );
 }
 

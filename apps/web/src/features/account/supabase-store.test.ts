@@ -64,6 +64,13 @@ class FakeDb {
    * query asked `.retry(false)`.
    */
   failReads: boolean | (() => boolean) = false;
+  /** The account's own row cannot be read: the status of that answer (0: none came at all). */
+  failProfile: number | null = null;
+  /** The account has no page row yet; what is then inserted, and whether the database turns it down. */
+  noRow = false;
+  refuseInsert = false;
+  inserts: Record<string, unknown>[] = [];
+  signOuts = 0;
   /** Reads never answer (a connection that hangs, also for a retried attempt) until the query's abort signal ends them. */
   hangReads = false;
   /** Reads answer this many ms late, with the row as it is then (a slow connection). */
@@ -139,6 +146,7 @@ class FakeDb {
 
   /** A read of the row as PostgREST answers `columns`: the published copy embedded when asked for (PGRST200 without the table). */
   readAnswer(columns: string) {
+    if (this.noRow) return { data: null, error: null };
     if (!columns.includes("site_releases")) return { data: clone(this.row), error: null };
     if (!this.releaseTable) {
       return { data: null, error: { code: "PGRST200", message: "Could not find a relationship between 'sites' and 'site_releases' in the schema cache" }, status: 400 };
@@ -170,6 +178,7 @@ class FakeDb {
     const query = (table: string) => {
       const filters: Record<string, unknown> = {};
       let values: Record<string, unknown> | null = null;
+      let inserted: Record<string, unknown> | null = null;
       let columns = "*";
       let retry = true;
       let signal: AbortSignal | null = null;
@@ -177,7 +186,14 @@ class FakeDb {
       const hangingNow = () => this.hangReads;
       /** `failing`: whether this read attempt fails (asked once per attempt by `read`). */
       const run = (failing = !values && failingNow()) => {
-        if (table === "profiles") return { data: this.profile, error: null };
+        if (table === "profiles") return this.failProfile === null ? { data: this.profile, error: null } : { data: null, error: { message: "TypeError: fetch failed" }, status: this.failProfile };
+        if (inserted) {
+          this.inserts.push(inserted);
+          if (this.refuseInsert) return { data: null, error: { message: "TypeError: fetch failed" }, status: 0 };
+          this.noRow = false;
+          this.write(inserted);
+          return { data: clone(this.row), error: null };
+        }
         if (values) {
           if (this.failWrites) return { data: null, error: { message: "TypeError: fetch failed" }, status: this.failStatus };
           this.writes.push({ filters: { ...filters }, values });
@@ -229,6 +245,10 @@ class FakeDb {
           if (!values) columns = asked ?? "*";
           return chain;
         },
+        insert: (row: Record<string, unknown>) => {
+          inserted = row;
+          return chain;
+        },
         update: (next: Record<string, unknown>) => {
           values = next;
           return chain;
@@ -275,11 +295,12 @@ class FakeDb {
           return { data: { subscription: { unsubscribe: () => undefined } } };
         },
         signOut: () => {
+          this.signOuts += 1;
           this.signedOut = true;
           this.authListener?.("SIGNED_OUT", null);
           return Promise.resolve({ error: null });
         },
-        getSession: () => Promise.resolve({ data: { session: this.signedOut ? null : { access_token: "token" } } }),
+        getSession: () => Promise.resolve({ data: { session: this.signedOut ? null : { access_token: "token", user: { id: ID, email: "mira@example.com" } } } }),
       },
     };
   }
@@ -329,6 +350,68 @@ const snapshotOf = (store: InstanceType<typeof SupabaseAccountStore>) => {
   if (snapshot.status !== "signedIn") throw new Error("not signed in");
   return snapshot;
 };
+
+describe("an account that cannot be read", () => {
+  /** A tab that opens with a session, whatever its first reads bring. */
+  async function opened(db: FakeDb) {
+    const store = new SupabaseAccountStore(() => db.client() as never, () => Promise.resolve({ device: { type: "desktop", os: "", browser: "" }, deviceId: "dev_000000000000" }));
+    store.subscribe(() => undefined);
+    db.authListener?.("SIGNED_IN", { user: { id: ID, email: "mira@example.com" }, access_token: "token" });
+    // The site's read tries again for 7 s before it gives up.
+    await vi.advanceTimersByTimeAsync(8_000);
+    return store;
+  }
+  const UNREAD = { status: "loading", failed: true };
+
+  it.each([0, 500, 503])("its own row (status %i): stays signed in, says so, and is there after reading again", async (status) => {
+    const db = new FakeDb();
+    db.failProfile = status;
+    const store = await opened(db);
+    expect(store.getSnapshot()).toEqual(UNREAD);
+    expect([db.signOuts, db.inserts]).toEqual([0, []]);
+    // Still not there: the same answer, and nothing is drawn anew.
+    const before = store.getSnapshot();
+    await store.reload();
+    expect(store.getSnapshot()).toBe(before);
+    db.failProfile = null;
+    await store.reload();
+    expect(ids(store)).toEqual(["a", "b"]);
+    expect(db.signOuts).toBe(0);
+  });
+
+  it("its page: says so, and never writes a blank page over the one it could not see", async () => {
+    const db = new FakeDb();
+    db.failReads = true;
+    const store = await opened(db);
+    expect(store.getSnapshot()).toEqual(UNREAD);
+    expect([db.signOuts, db.inserts]).toEqual([0, []]);
+    db.failReads = false;
+    await store.reload();
+    expect(ids(store)).toEqual(["a", "b"]);
+  });
+
+  it("a session the database does not accept is over, and so is that of an account that is gone or suspended", async () => {
+    for (const end of [(db: FakeDb) => (db.failProfile = 401), (db: FakeDb) => (db.profile.status = "suspended"), (db: FakeDb) => (db.profile = null as never)]) {
+      const db = new FakeDb();
+      end(db);
+      const store = await opened(db);
+      expect(db.signOuts).toBe(1);
+      expect(store.getSnapshot()).toEqual({ status: "signedOut" });
+      expect(db.inserts).toEqual([]);
+    }
+  });
+
+  it("an account without a page still gets its first one; when that fails, it is asked for again", async () => {
+    const db = new FakeDb();
+    Object.assign(db, { noRow: true, refuseInsert: true });
+    const store = await opened(db);
+    expect(store.getSnapshot()).toEqual(UNREAD);
+    db.refuseInsert = false;
+    await store.reload();
+    expect(store.getSnapshot()).toMatchObject({ status: "signedIn", account: { username: "mira" } });
+    expect(db.inserts).toHaveLength(2);
+  });
+});
 
 describe("the save guard", () => {
   it("writes only over the version it read, and builds the next save on the version it saved", async () => {

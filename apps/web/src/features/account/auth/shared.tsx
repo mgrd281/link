@@ -26,7 +26,7 @@ export function useSearchParam(name: string): string {
  * a shortcut or a share asked for (`INTENT_RETURN`: `/app?add=1`, `/app?shared=<encoded link>`).
  */
 export const safeNext = (value: string): string | null =>
-  /^\/(?:app|admin)(?:\/[\w/-]*)?$/.test(value) || /^\/checkout\/(?:pro|service\?package=(?:start|premium))$/.test(value) || INTENT_RETURN.test(value) ? value : null;
+  /^\/(?:app|admin)(?:\/[\w/-]*)?$/.test(value) || /^\/admin(?:\/[\w/-]*)?\?[\w=&,-]+$/.test(value) || /^\/checkout\/(?:pro|service\?package=(?:start|premium))$/.test(value) || INTENT_RETURN.test(value) ? value : null;
 
 /**
  * Auth pages are for signed-out people. As soon as there is a session (after sign-up, log-in, or
@@ -38,6 +38,8 @@ export function useLeaveWhenSignedIn() {
   const router = useRouter();
   const next = useSearchParam("next");
   useEffect(() => {
+    // Signed in, but the account could not be read: the gate behind this page says so and reads again.
+    if (snapshot.status === "loading" && snapshot.failed) router.replace(safeNext(next) ?? "/app");
     if (snapshot.status !== "signedIn") return;
     router.replace(snapshot.site.onboarded ? (safeNext(next) ?? "/app") : "/app/welcome");
   }, [snapshot, router, next]);

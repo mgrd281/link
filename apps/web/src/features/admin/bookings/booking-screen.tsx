@@ -18,6 +18,7 @@ import { dayIn, formatterIn } from "@/lib/time/zoned";
 import { bdi, isolate, ltr } from "../bidi";
 import { useCustomers } from "../customers/data";
 import { DemoNote } from "../customers/ui";
+import { WRAPS } from "../fits";
 import { STEP_UP_CANCELLED } from "../mfa/step-up";
 import { LoadFailed } from "../orders/load";
 import { useAdmin } from "../session";
@@ -26,7 +27,7 @@ import { onSignOut, watchContact } from "./contact-clock";
 import { lastLookup } from "./last-lookup";
 import { useBooking } from "./read";
 import { cancelText, mayResend, type BookingRecord, type Contact, type Reason, type TeamMail } from "./types";
-import { askTitle, BookingsHidden, BookingsMissing, Facts, mailKind, MailState, ReasonFields, SecondStepNote, showPart, useBookingsGate, useBookingWords, useSecondStep, WRAPS } from "./ui";
+import { askTitle, BookingsHidden, BookingsMissing, Facts, mailKind, MailState, ReasonFields, SecondStepNote, showPart, useBookingsGate, useBookingWords, useSecondStep } from "./ui";
 
 /**
  * Every time on this screen is on the creator's clock, as the appointment is. `elsewhere`: that clock by name where the
@@ -246,10 +247,12 @@ function Mails({ record, id, busy, onResend }: { record: BookingRecord; id: stri
 
 function History({ record }: { record: BookingRecord }) {
   const t = useBookingWords();
+  const tOverview = useTranslations("admin.overview");
   const times = useTimes(record);
   return (
     <Panel title={t("history.title")}>
       <Clock zone={times.elsewhere} />
+      {record.events.length === 0 ? <p className="text-small text-fg-secondary">{tOverview("noActivity")}</p> : null}
       <ol data-history className="grid min-w-0 grid-cols-1 gap-4">
         {record.events.map((event, index) => (
           <li key={`${event.at}-${String(index)}`} data-event={event.action} className="grid min-w-0 gap-0.5 border-s border-line-strong ps-3">

@@ -2,6 +2,7 @@
 
 import { cn, Icon, icons, LogoSymbol, mediaKitIcon, Skeleton, Spinner } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
+import dynamic from "next/dynamic";
 import { useEffect, type ReactNode } from "react";
 
 import { useAccount } from "@/features/account/store";
@@ -12,6 +13,9 @@ import { intentReturnPath } from "./install/intents";
 import { sectionPanelShown } from "./nav";
 import { isGrownPath, routeInfo } from "./routes";
 import { SiteProvider } from "./site-context";
+
+/** A chunk of its own: next to nobody ever sees it. */
+const AccountUnread = dynamic(() => import("@/features/account/unread").then((card) => card.AccountUnread), { loading: () => <AppSplash /> });
 
 /** The admin console's loading screen: the Linkyo symbol and a spinner (its layout is not the dashboard's). */
 export function BrandSplash() {
@@ -190,6 +194,12 @@ export function AppGate({ children }: { children: ReactNode }) {
     else if (needsWelcome) router.replace("/app/welcome");
   }, [snapshot.status, needsWelcome, pathname, router]);
 
+  if (snapshot.status === "loading" && snapshot.failed)
+    return (
+      <div data-console="frame">
+        <AccountUnread />
+      </div>
+    );
   if (snapshot.status !== "signedIn" || needsWelcome) return <AppSplash />;
   // Keyed by account: a different login starts from that account's page, never from stale state.
   return <SiteProvider key={snapshot.account.id}>{children}</SiteProvider>;

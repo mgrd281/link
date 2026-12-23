@@ -81,7 +81,7 @@ export function CreatorScreen({ slug }: { slug: string }) {
   const draft = db.drafts[slug];
   const server = published.status === "ready" ? published.pages.find((page) => page.slug === slug) : undefined;
 
-  if (draft) return <DraftEditor key={slug} draft={draft} server={server} />;
+  if (draft) return <DraftEditor key={slug} draft={draft} server={server} published={published} />;
   if (server) return <PublishedView page={server} />;
   if (published.status === "loading") {
     return (
@@ -139,7 +139,7 @@ function LinkRow({ label, href, note }: { label: string; href: string; note?: st
   );
 }
 
-function CreatorLinks({ slug, username, locales, live }: { slug: string; username: string; locales: Locale[]; live: boolean }) {
+function CreatorLinks({ slug, username, locales, live }: { slug: string; username: string; locales: Locale[]; live: Live }) {
   const t = useTranslations("admin.creator.links");
   const tLocales = useTranslations("admin.locales");
   const origin = useOrigin();
@@ -152,7 +152,9 @@ function CreatorLinks({ slug, username, locales, live }: { slug: string; usernam
           <LinkRow label={t("invite")} href={`${origin}/${locale}/signup?name=${username}&invite=${slug}`} />
         </div>
       ))}
-      <p className={cn("rounded-md px-3 py-2 text-small", live ? "bg-success-subtle text-success-strong" : "bg-canvas-muted text-fg-secondary")}>{live ? t("live") : t("notLive")}</p>
+      {live === null ? null : (
+        <p className={cn("rounded-md px-3 py-2 text-small", live ? "bg-success-subtle text-success-strong" : "bg-canvas-muted text-fg-secondary")}>{live ? t("live") : t("notLive")}</p>
+      )}
     </Panel>
   );
 }
@@ -222,7 +224,11 @@ function PublishedView({ page }: { page: PublishedPage }) {
 
 type Tab = "page" | "design" | "settings";
 
-function DraftEditor({ draft, server }: { draft: PreparedDraft; server: PublishedPage | undefined }) {
+/** Whether the page is published; null while the list of those is on its way or could not be read: then nobody says "not yet". */
+type Live = boolean | null;
+type PublishedList = ReturnType<typeof usePublished>;
+
+function DraftEditor({ draft, server, published }: { draft: PreparedDraft; server: PublishedPage | undefined; published: PublishedList }) {
   const t = useTranslations("admin.creator");
   const tLocales = useTranslations("admin.locales");
   const uiLocale = useLocale();
@@ -320,7 +326,7 @@ function DraftEditor({ draft, server }: { draft: PreparedDraft; server: Publishe
             </Screen>
           ) : null}
           {tab === "design" && editable ? <DesignScreen /> : null}
-          {tab === "settings" ? <SettingsTab draft={draft} locale={locale} server={server} onLanguage={setChosen} /> : null}
+          {tab === "settings" ? <SettingsTab draft={draft} locale={locale} server={server} published={published} onLanguage={setChosen} /> : null}
         </TabPanel>
       </TabsRoot>
       {editable ? (
@@ -343,13 +349,16 @@ function Locked({ children }: { children: ReactNode }) {
 }
 
 /** Everything that is not the page itself: who it is for, who may take it over, and getting it live. */
-function SettingsTab({ draft, locale, server, onLanguage }: { draft: PreparedDraft; locale: Locale; server: PublishedPage | undefined; onLanguage: (locale: Locale) => void }) {
+export function SettingsTab({ draft, locale, server, published, onLanguage }: { draft: PreparedDraft; locale: Locale; server: PublishedPage | undefined; published: PublishedList; onLanguage: (locale: Locale) => void }) {
   const t = useTranslations("admin.creator");
+  const tCreators = useTranslations("admin.creators");
+  const live: Live = published.status === "ready" ? Boolean(server) : null;
   const { me, can } = useAdmin();
   const locales = LOCALES.filter((code) => draft.pages[code]);
 
   return (
     <Screen title={t("settingsTitle")} lead={t("settingsLead")} wide>
+      {published.status === "error" ? <LoadFailed title={tCreators("publishedError")} onRetry={published.reload} /> : null}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="grid min-w-0 grid-cols-1 content-start gap-6">
           <PublishPanel draft={draft} />
@@ -368,8 +377,8 @@ function SettingsTab({ draft, locale, server, onLanguage }: { draft: PreparedDra
         <div className="grid min-w-0 grid-cols-1 content-start gap-6">
           <IdentityPanel key={`${draft.slug}:${locale}`} draft={draft} locale={locale} />
           <LanguagesPanel draft={draft} locale={locale} onLanguage={onLanguage} />
-          <CreatorLinks slug={draft.slug} username={draft.username} locales={locales} live={Boolean(server)} />
-          <DeletePanel draft={draft} live={Boolean(server)} />
+          <CreatorLinks slug={draft.slug} username={draft.username} locales={locales} live={live} />
+          <DeletePanel draft={draft} live={live} />
         </div>
       </div>
     </Screen>
@@ -648,24 +657,26 @@ function LanguagesPanel({ draft, locale, onLanguage }: { draft: PreparedDraft; l
   );
 }
 
-function DeletePanel({ draft, live }: { draft: PreparedDraft; live: boolean }) {
+function DeletePanel({ draft, live }: { draft: PreparedDraft; live: Live }) {
   const t = useTranslations("admin.creator.delete");
   const { me, can } = useAdmin();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  // Only the draft goes, whatever is published: the button calls it the page's end only where that is known.
+  const button = live === false ? t("button") : t("buttonLive");
   if (!can("pages.delete")) return null;
   return (
     <Panel title={t("title")} id="delete-title">
       <p className="text-small text-fg-secondary">{live ? t("bodyLive") : t("body")}</p>
       <Button variant="destructive" icon={icons.delete} onClick={() => setOpen(true)} className="justify-self-start">
-        {live ? t("buttonLive") : t("button")}
+        {button}
       </Button>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
         title={t("confirmTitle")}
         description={t.rich("confirmBody", { name: draft.username, bdi })}
-        confirmLabel={live ? t("buttonLive") : t("button")}
+        confirmLabel={button}
         cancelLabel={t("cancel")}
         onConfirm={() => {
           router.replace("/admin/creators");

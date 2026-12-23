@@ -27,7 +27,7 @@ interface World {
   accounts: boolean;
   /** The address behind the "?". */
   search: string;
-  data: { ready: boolean; failed: boolean; customers: Customer[]; viewsMeasured: boolean; viewsFailed: boolean };
+  data: { ready: boolean; failed: boolean; customers: Customer[]; viewsMeasured: boolean; viewsFailed: boolean; rewards: Data.Rewards };
   log: Pick<Activity, "status" | "events" | "more" | "partial">;
   asked: ActivityWish[];
 }
@@ -137,7 +137,7 @@ beforeEach(() => {
     payments: false,
     accounts: true,
     search: "",
-    data: { ready: true, failed: false, customers: [LINA], viewsMeasured: false, viewsFailed: false },
+    data: { ready: true, failed: false, customers: [LINA], viewsMeasured: false, viewsFailed: false, rewards: "ready" },
     log: { status: "ready", events: [], more: "none", partial: null },
     asked: [],
   } satisfies World);
@@ -214,6 +214,19 @@ describe("money and views", () => {
     expect(words(draw())).toContain(de.admin.customer.facts.mrr);
   });
 
+  it("does not say that nobody gave Pro while the rewards could not be read", () => {
+    world.search = "tab=billing";
+    const source = (html: string) => /data-plan-source="(\w+)">([^<]*)/.exec(html)?.slice(1);
+    const given: Customer = { ...LINA, subscription: { plan: "free", status: null, invoices: [] } };
+    world.data = { ...world.data, customers: [given], rewards: "error" };
+    expect(source(draw())).toEqual(["unread", de.admin.customer.sources.unread]);
+    world.data = { ...world.data, rewards: "ready" };
+    expect(source(draw())).toEqual(["none", "–"]);
+    // Where the database says it itself, the rewards change nothing.
+    world.data = { ...world.data, customers: [LINA], rewards: "error" };
+    expect(source(draw())?.[0]).toBe("team");
+  });
+
   it("tells views that could not be read from views nobody counts", () => {
     expect(words(draw())).toContain(de.admin.customer.notMeasured);
     world.data = { ...world.data, viewsFailed: true };
@@ -231,7 +244,7 @@ describe("the history on the notes", () => {
   it("asks the log about this customer, and only while the tab is open", () => {
     draw();
     expect(world.asked).toHaveLength(1);
-    expect(world.asked[0]).toMatchObject({ about: { id: "cus_1", username: "lina" }, rows: 50, version: NOW });
+    expect(world.asked[0]).toMatchObject({ about: { id: "cus_1", username: "lina" }, rows: 50 });
     expect(world.asked[0]?.kinds).toEqual(["customer.%", "referral.%", "reward.%", "verification.%", "moderation.%", "report.%", "booking.%"]);
     world.search = "";
     world.asked = [];

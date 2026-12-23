@@ -160,17 +160,23 @@ function useDemoCustomers() {
     viewsMeasured: true,
     viewsFailed: false,
     pageViews: null,
+    rewards: "ready" as Rewards,
   };
 }
+
+/** Whether the rewards of the invite program are known: they are read apart from the customers and may fail alone. */
+export type Rewards = "loading" | "ready" | "error";
 
 /** Real accounts: the team-only database view; a device counts as signed out once none of its sessions is open. */
 function useLiveCustomerData() {
   const live = useLiveCustomers();
-  const { queue } = useReferralQueue();
+  const { queue, status: rewards } = useReferralQueue();
   const customers = useMemo(() => withRewards(live.customers, queue.rewards), [live.customers, queue.rewards]);
   return {
     ...live,
     customers,
+    /** Until "ready" nobody is said to have, or not to have, Pro for life. */
+    rewards,
     /** For a member who looks one up by hand: the list once it is read, null when it could not be (live-customers.ts). */
     ask: askCustomers,
     /** Customer figures are not available for this role on this database (customers/access.ts). */

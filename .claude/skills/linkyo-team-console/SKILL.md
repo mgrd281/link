@@ -6,7 +6,8 @@ description: How Linkyo's team console (/[locale]/admin/*) works and how to chan
 # Linkyo team console
 
 Decision records: ADR 0016 (team area), 0028 (console v2), 0030 (real accounts), 0073 (team money through
-Stripe), 0128 (second step, failure reports, System card; the owner's steps: `docs/TEAM_MFA.md`). Data layer: the
+Stripe), 0128 (second step, failure reports, System card; the owner's steps: `docs/TEAM_MFA.md`), 0136 (failed reads, the place in the
+address, the whole log). Data layer: the
 `linkyo-supabase` skill. Selling flows: the `linkyo-payments` skill. The console is part of the team area: **teal**, not
 the dashboard's black and grey. Never put `data-console` anywhere under
 `features/admin/**` or `app/[locale]/admin/**` (it would switch the screen to the dashboard's palette); the guard
@@ -18,9 +19,11 @@ the dashboard's black and grey. Never put `data-console` anywhere under
 |---|---|
 | Roles → permissions | `features/admin/types.ts` (`PERMISSIONS`, `ROLE_PERMISSIONS`, `can`) ↔ `public.role_permissions` |
 | Who is signed in, "view as" | `features/admin/session.tsx` (`useAdmin().can` reads `ROLE_PERMISSIONS` of the role in view) |
-| Navigation | `features/admin/shell.tsx` (`GROUPS`: one `permission` per item) |
+| Navigation | `features/admin/shell.tsx` (`GROUPS`: one `permission` per item; subscriptions only with `moneyShown`, `money-shown.ts`), ⌘K in `palette.tsx` (the same items, the templates and the dashboard; no customers) |
 | Every action | `features/admin/actions.ts` (`useConsoleActions()`); screens never write overrides or call RPCs directly |
-| Real-account reads | `features/admin/live.ts` (`admin_me`, `admin_team`, `admin_activity`); `live-customers.ts` (`admin_customers`, `admin_blocked_ips`), apart because every dashboard screen loads `live.ts` for `useOnTeam` and `/app`'s first load has no room |
+| Real-account reads | `features/admin/live.ts` (`admin_me`, `admin_team`); `live-customers.ts` (`admin_customers`, `admin_blocked_ips`), apart because every dashboard screen loads `live.ts` for `useOnTeam` and `/app`'s first load has no room; `activity/{read,use-activity}.ts` (`admin_activity_page`, or `admin_activity` where that is missing); `revision.ts` (every refresh reads the other hooks again) |
+| A read that can fail | `customers/gate.tsx` (`CustomersGate`), `orders/load.tsx` (`useLoad`, `LoadFailed`), `gate-card.tsx` (`UnreadCard`, a whole page) |
+| The place in the address | `url-state.ts` (`useUrlState`, `useSearchText`, `lastAddress`, `returnPath`), `pager.tsx` (`Pager`, `focusLine`, `focusIfLost`) |
 | Second step (H2.1) | `features/admin/mfa/**`: `gate-step.ts` (which card), `gate.tsx` (the cards), `skip.ts`, `client.ts` (Supabase Auth), `step-up.tsx` (`withStepUp`), `step-up-host.tsx` (the dialog, once in `session.tsx`), `answers.ts`, `route-refusal.ts`; SQL `20261224100000_team_mfa.sql` |
 | Failure list (H3.1) | `features/admin/client-errors.tsx`, `client-errors-answer.ts`; what writes it: `features/errors/client-error/**`, `POST /api/client-error` |
 | System card (H3.3) | `features/admin/system/{state,sample,read,card,server}`, `GET /api/admin/system`, `admin_system_state()` |
@@ -30,7 +33,7 @@ the dashboard's black and grey. Never put `data-console` anywhere under
 | Bookings (plan B8) | `features/admin/bookings/**` (`contract.ts` and `server.ts` for the route, `types.ts`, `read.ts`, `actions.ts`, `sample.ts`, the screens, `cancel-future.tsx`), `app/[locale]/admin/(shell)/bookings/**`, `POST /api/admin/bookings`; SQL `20261225100000_booking_team.sql`; the skill `linkyo-bookings` |
 | Reports (DSA notice and action) | `features/moderation/**` (contract, form, the queue's data, server logic), `features/admin/reports-screen.tsx`, `app/api/admin/moderation/**`, `app/api/reports`, `/melden`; draft ADR notice-and-action |
 | Messages | `admin.*` in `src/messages/{de,en,ar}.json`; Arabic Latin names and numbers in `<bdi>` (`bidi.tsx`, `arabic-bdi.test.ts`) |
-| Tests | `features/admin/**/*.test.ts`, `supabase/tests/{access,admin_money,billing,referrals,team_mfa,client_errors,system_state}.test.sql`, `e2e/admin.spec.ts` and `e2e/admin-phone-app.spec.ts` (demo; phone layout, axe on 15 routes in en and ar), `e2e/admin-orders-phone-app.spec.ts` (stub build, payments=test: the orders screens at 390 px), `e2e/admin-money-app.spec.ts`, `orders-app.spec.ts`, `team-fixes-app.spec.ts`, `contracts-app.spec.ts`, `team-mfa-app.spec.ts` (`@real`), `team-mfa-global-app.spec.ts` (`@global`: the second step as a must) |
+| Tests | `features/admin/**/*.test.ts`, `supabase/tests/{access,admin_money,billing,referrals,team_mfa,client_errors,system_state}.test.sql`, `e2e/admin.spec.ts` and `e2e/admin-phone-app.spec.ts` (demo; phone layout, axe on 15 routes in en and ar), `e2e/admin-orders-phone-app.spec.ts` (stub build, payments=test: the orders screens at 390 px), `e2e/admin-money-app.spec.ts`, `orders-app.spec.ts`, `team-fixes-app.spec.ts`, `contracts-app.spec.ts`, `team-mfa-app.spec.ts` (`@real`), `team-mfa-global-app.spec.ts` (`@global`: the second step as a must), `admin-place-app.spec.ts` (the address), `admin-team-app.spec.ts` (role dialog, log), `admin-fit-app.spec.ts` (large text, nothing cut, focus after a press), `admin-failures-app.spec.ts` and `admin-team-failures-app.spec.ts` (stub build, by hand: every read once broken) |
 
 ## Adding a permission or a screen
 
@@ -52,6 +55,33 @@ the log's lines about bookings; editors see none of it), `bookings.manage` (owne
 code contact, search, cancel), `orders.view` (every role: the page-service queue, one order, Referrals),
 `analytics.view` (every role: the numbers; for roles without `customers.view`, `admin_customers()` returns the rows
 without name, e-mail, city and notes).
+
+## Reads that can fail (ADR 0136)
+
+- **Failed is a state, never a fact.** A read that can fail uses `CustomersGate` or `useLoad` + `LoadFailed`; no number without
+  `ready`; no time from `useCustomers()` outside its gate (`now` is 0 until the customers are there: take `useNow()`). A figure alone is
+  "–" with its reason. Never "none", 0 or "kein Zugang" for an error.
+- **`42501` (`FORBIDDEN` in `live.ts`) is an answer:** ask who is signed in (`refreshLive()`), do not offer "Neu laden" for ever.
+  `PGRST202` means that the database does not have the function yet: the way of before, asked for once a visit.
+- **What was read stays** under a note (`admin.customers.stale`, `admin.team.stale`); what a change rests on is switched off meanwhile.
+- **A hook that reads by itself** puts `useRevision()` among its dependencies, or "Neu laden" and a change leave it old. A new store
+  registers with `withTeam({ refresh, forget })`. `refreshLive()` answers false when nobody could say who this is; after a change that
+  succeeded, a failed refresh is a note, never "not saved".
+- **The account's own row or page** that could not be read is `AccountUnread` (`features/account/unread.tsx`), in the console and in the
+  dashboard; never sign out for it and never write a starter page.
+- **A list the database cuts** (`admin_reports`: 200) is never its own number: `openOf` in `features/moderation/team.ts` takes the count
+  of `admin_moderation_counts`, or none while that is unknown, and the screen says that these are the oldest.
+
+## The place in the address
+
+- `const FIELDS = { status: oneOf(...), page: pageNumber }` as a constant of the module, `const [place, set] = useUrlState(FIELDS)`. `set`
+  takes a patch or a function of the values in the address: a step (`page + 1`, a chip more) is always the function, or two quick presses
+  lose one. A filter sets `page: 0` with it. The page needs `<Suspense>` in its `page.tsx`.
+- **Typed text never goes into the address** (names, e-mail and IP addresses): `useSearchText()` keeps it in the tab, the address says `q=1`.
+- The new value is on the screen a moment later (Next hands it on in a transition): focus and scrolling wait in an effect on the value.
+- **A link back to a list** is `lastAddress("/admin/customers")`, so it brings its filters and page.
+- **`Pager`** for every long list: the next page starts at the line `top` names (`tabIndex={-1}`), which takes the focus. A press
+  that takes its own button away (a chip, "Entsperren", a removed member) ends with `focusIfLost(id)`.
 
 ## Demo vs real accounts
 
@@ -148,7 +178,8 @@ without name, e-mail, city and notes).
 ## The activity log
 
 - Every team function writes `audit(action, target_id, target, details)`. A new action also needs:
-  `ActivityEvent["action"]` in `types.ts`, an icon in `activity-icons.ts` (`ACTIVITY_ICONS`), a sentence
+  `ActivityEvent["action"]` in `types.ts`, a pattern in a group (`ACTIVITY_GROUPS`, `activity/groups.ts`; its test names an action
+  no group has), an icon in `activity-icons.ts` (`ACTIVITY_ICONS`), a sentence
   `admin.activity.actions.<action_with_underscore>` and, for customer actions, `admin.customer.historyLine.*`, in de,
   en and ar. An unknown action renders as its raw name (never a crash), but ship the sentence with it.
 - A money action is logged **after** Stripe did it and it is on record, never before: the log says what happened.
@@ -180,6 +211,8 @@ without name, e-mail, city and notes).
   `viewsMeasured` from `useCustomers()` (true for the demo's samples, `live.viewsMeasured` on real accounts, never a
   build-time constant); while it is false show "not measured yet", hide the views column and sort, leave views out
   of the CSV. A funnel step never depends on an unmeasured number.
+- **Money is shown only with `moneyShown`** (payments on this deployment; always in the demo) and `billing.view`: no tile, chart, column or
+  tab with euros without it. Trials stay, because the team gives them without payments too.
 - Folds use the key `REST` (`__rest`, "All others"), never a word a value can be.
 - Prices come from `features/payments/prices.ts` (`PLAN_PRICE`).
 
@@ -206,22 +239,25 @@ of it; reach for it before writing a one-off (`console-controls.test.ts` fails o
 
 - **Lists are `DataList`** (customers, subscriptions, a customer's invoices, sign-ins and invited accounts): a card per
   record below `md`, aligned columns from `md`, no table that scrolls sideways or cuts a column off. Pass `linkAs={Link}`
-  for rows that open something; actions go in `trailing` (it sits above the row's link). On a phone give a card only
+  for rows that open something; actions go in `trailing` (it sits above the row's link). `columnsFrom="xl"` where the columns would cut
+  names on a tablet (customers, subscriptions): cards up to there, whose words wrap. On a phone give a card only
   the fields that tell records apart (`useMediaQuery` with `tokens.breakpoint.md`, as the customer list does).
 - **Letters at twice their size** (WCAG 1.4.4) must fit at 320 px: a `DataList` wraps its title on a phone and moves a
-  badge or a value to the next line, a `Panel` its action; a button with a long label takes `WRAPS`
-  (`bookings/ui.tsx`). `misfits()` in `e2e/admin-bookings.ts` finds a word that is cut or runs out of its box.
+  badge or a value to the next line, a `Panel` its action. `features/admin/fits.ts` has the rest: `tileGrid(n)` for key
+  figures (as many columns as keep a word whole, never a fixed `grid-cols-2` around figures or cards), `WRAPS` for a
+  button with a long label. `admin-fit-app.spec.ts` measures every screen at 320, 390 and 1440 px, and names each word
+  that is cut from 320 to 1024 px; `misfits()` in `e2e/admin-bookings.ts` does it for the bookings.
 - **Very long logs get their own compact row** when a card per row would be too tall: Security's sign-ins are two lines
-  below xl (who, result, when; address, place, device glyph, warnings, which wrap to a third line rather than run under
-  the block button; the name's link covers the row) and the same elements become cells from `xl` through
+  below xl (who, result, when; device glyph, address, place, warnings: whole, so a long place or a warning takes a third
+  line rather than run under the block button; the name's link covers the row) and the same elements become cells from `xl` through
   `xl:contents` (one DOM, one link per row). From xl the log is one grid whose header and rows are subgrids: result,
   time, address, notes and action are as wide as their values, customer, place and device share the rest (at least
   `spacing-16`) and end in an ellipsis with a title; Latin names truncate inside their own `<bdi>`
-  (`admin-polish-app.spec.ts` measures it). Security must stay under about 2,500 px at 390 px
-  (`admin-phone-app.spec.ts`).
+  (`admin-polish-app.spec.ts` measures it). Security must stay under about 2,500 px at 390 px, the demo's note not
+  counted (`admin-phone-app.spec.ts`).
 - **Wide screens grow at 2xl** to `layout.content-wide` (`PlainScreen`), and the customers list sizes its columns to
   its values from xl (`DataList sizing="content"`; the country is a `wrap` field), so nothing is cut at 1440 or 1920.
-- **Paging at 25** (`PAGE_SIZE` in `format.ts`), with a `nav` of Zurück/Weiter and "1–25 von 312".
+- **Paging at 25** (`PAGE_SIZE` in `format.ts`) with `Pager`, also for the orders; reports by 20, their cards are high; the log has "Mehr laden".
 - **Filters in a `FilterSheet`** behind one button next to the search, with `FilterChip`s for few choices (plan,
   status) and the kit's `Select` for many (country, order); the filters that are on show above the list as
   `ActiveFilters`. The search band is `sticky top-16` (flush under the phone header, `lg:top-0`) on `bg-canvas`, and a
@@ -244,8 +280,8 @@ of it; reach for it before writing a one-off (`console-controls.test.ts` fails o
   the "More" menu and the sidebar, as in the dashboard.
 - **Navigation glyphs come from the registry** (`icons.overview` LayoutDashboard, `icons.customers` Contact,
   `icons.creators` UserStar (a person in a square was the contact card's twin at 16 px), `icons.team` UsersRound,
-  `icons.invite` Gift, `icons.orders`, `icons.billing`, `icons.security`, `icons.analytics`, `icons.activity`,
-  `icons.templates`; `icons.switchArea` for the way to the dashboard, `icons.block` for blocking an address).
+  `icons.invite` Gift, `icons.orders`, `icons.billing`, `icons.security`, `icons.analytics`, `icons.activity`; the templates are not in
+  the navigation, their `icons.templates` stands on the prepared pages' button and in ⌘K; `icons.switchArea` for the way to the dashboard, `icons.block` for blocking an address).
   `shell.tsx` imports no lucide glyph (`console-controls.test.ts`).
 - **Blocking from a sign-in row** is `BlockButton` (`customers/ui.tsx`): on the Security log it shows its word
   (glyph over word, 44 × 44 px below xl); on a customer's sign-in cards it is `compact` (glyph, name and tooltip).
@@ -275,12 +311,15 @@ of it; reach for it before writing a one-off (`console-controls.test.ts` fails o
 - **Arabic**: every Latin name and figure in an `admin.*` message sits in `<bdi>` (the whole namespace except
   `admin.gate` is in `arabic-bdi.test.ts`), rendered with `t.rich(…, { bdi })` or, where only text fits (a label, a
   toast, a placeholder), `t.markup(…, { bdi: isolate })`. Names in the greeting, city names (`Place` in
-  `security-screen.tsx`) and customer names are isolated too. Back links are `min-h-touch-target`.
+  `security-screen.tsx`) and customer names are isolated too. Back links are `min-h-touch-target`. An address with colons (IPv6) in a
+  sentence goes through `isolateLtr` (`bidi.tsx`): isolation alone turns its groups around. A Latin value with a line of its own is
+  `dir="ltr"` with `rtl:text-end`.
 
 ## Checklist before calling a console change done
 
-- `pnpm lint`, `pnpm typecheck`, `pnpm test`, the demo build, `e2e/admin.spec.ts` and `e2e/admin-phone-app.spec.ts` on
-  desktop and mobile with axe; anything of the bookings also `e2e/admin-bookings-app.spec.ts` with
+- `pnpm lint`, `pnpm typecheck`, `pnpm test`, the demo build, `e2e/admin.spec.ts`, `admin-phone-app`, `admin-place-app`,
+  `admin-team-app` and `admin-fit-app` on desktop and mobile with axe; a new or changed read: `admin-failures-app` and
+  `admin-team-failures-app` on the stub build (`E2E_STUB=1`; no CI job runs them); anything of the bookings also `e2e/admin-bookings-app.spec.ts` with
   `NEXT_PUBLIC_BOOKINGS=1` in the build and the run; orders screens: `e2e/admin-orders-phone-app.spec.ts` on the stub
   build (E2E_STUB=1).
 - Database changes: `pnpm db:reset && pnpm db:test && pnpm db:lint`, `pnpm db:types`, then the `@real` specs that touch

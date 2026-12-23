@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { STEP_UP_CANCELLED } from "@/features/admin/mfa/step-up";
 
-import { moderationTeam } from "./team";
+import { moderationTeam, openOf, REPORTS_READ } from "./team";
 
 /* The team's decisions on reports and the second step (H2.1), with real accounts. */
 const mocks = vi.hoisted(() => ({ fetch: vi.fn(), refreshLive: vi.fn(() => Promise.resolve(true)) }));
 vi.mock("@/lib/supabase/config", () => ({ supabaseEnabled: true }));
 vi.mock("@/lib/supabase/browser", () => ({ browserSupabase: () => ({}) }));
 vi.mock("@/lib/supabase/access-token", () => ({ accessToken: () => Promise.resolve("token") }));
-vi.mock("@/features/admin/live", () => ({ refreshLive: mocks.refreshLive }));
+vi.mock("@/features/admin/live", () => ({ refreshLive: mocks.refreshLive, withTeam: (store: object) => store }));
 
 const answer = (body: unknown, status = 200) => ({ ok: status < 400, status, json: () => Promise.resolve(body) });
 const decide = () => moderationTeam.decide({ decision: "dismiss", report: null, customer: "c", reason: "Kein Verstoß.", ground: null, block: null, actor: "elke@example.com" });
@@ -43,5 +43,19 @@ describe("a decision without the second step", () => {
     mocks.fetch.mockResolvedValue(answer({ ok: true, creatorMailed: true, reporterMailed: false }));
     expect(await decide()).toEqual({ ok: true, creatorMailed: true, reporterMailed: false });
     expect(await lift()).toBe(true);
+  });
+});
+
+describe("how many reports are open", () => {
+  it("is what was read, while one read brings them all", () => {
+    expect(openOf(0, { status: "loading", counts: null })).toEqual({ open: 0, openFailed: false });
+    expect(openOf(REPORTS_READ - 1, { status: "error", counts: null })).toEqual({ open: REPORTS_READ - 1, openFailed: false });
+  });
+
+  it("is the database's own number where the queue is longer, and none while nobody knows it", () => {
+    expect(openOf(REPORTS_READ, { status: "ready", counts: { openNow: 212 } })).toEqual({ open: 212, openFailed: false });
+    expect(openOf(REPORTS_READ, { status: "ready", counts: { openNow: 199 } })).toEqual({ open: REPORTS_READ, openFailed: false });
+    expect(openOf(REPORTS_READ, { status: "loading", counts: null })).toEqual({ open: null, openFailed: false });
+    expect(openOf(REPORTS_READ, { status: "error", counts: null })).toEqual({ open: null, openFailed: true });
   });
 });

@@ -67,7 +67,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const ALL = ["admin_activity", "admin_blocked_ips", "admin_customers", "admin_me", "admin_me", "admin_page_stats", "admin_team"];
+/** Not the log: its panels ask for their own page of it (activity/use-activity.ts). */
+const ALL = ["admin_blocked_ips", "admin_customers", "admin_me", "admin_me", "admin_page_stats", "admin_team"];
 
 describe("the console's reads and the second step", () => {
   it("reads as before on a database without it", async () => {
@@ -104,7 +105,7 @@ describe("the console's reads and the second step", () => {
     expect([...db.calls].sort()).toEqual(["admin_me", "admin_me"]);
     const team = live.liveTeam();
     // Still a member: the account menu keeps the way into the team area, and the gate knows the role.
-    expect(team).toMatchObject({ status: "ready", account: "u1", me: { email: "elke@example.com", role: "owner" }, members: [], activity: [], mfa: { ok: false, step: "registered", factor: "f1" } });
+    expect(team).toMatchObject({ status: "ready", account: "u1", me: { email: "elke@example.com", role: "owner" }, members: [], mfa: { ok: false, step: "registered", factor: "f1" } });
     // Not an old database: empty permissions there would read as one (customers/access.ts).
     expect(live.liveCustomers()).toMatchObject({ ready: true, customers: [], access: { legacy: false, withheld: false } });
   });
@@ -137,8 +138,17 @@ describe("a read that fails", () => {
     const before = live.liveTeam();
     db.answer = answers({ admin_me: offline });
     expect(await live.refreshLive()).toBe(false);
-    // Never "no access to the team area" because the network was away for a moment.
-    expect(live.liveTeam()).toBe(before);
+    // Never "no access to the team area" because the network was away for a moment. The Team screen says that what it
+    // shows is from before: a role just changed is not on it.
+    const after = live.liveTeam();
+    expect(after).toEqual({ ...before, membersFailed: true, old: true });
+    // A second failure is no news: nothing is drawn again.
+    await live.refreshLive();
+    expect(live.liveTeam()).toBe(after);
+    db.answer = answers({ admin_me: fine(me()), admin_team: fine(TEAM) });
+    expect(await live.refreshLive()).toBe(true);
+    expect(live.liveTeam()).toMatchObject({ status: "ready", membersFailed: false });
+    expect(live.liveTeam()).not.toHaveProperty("old");
   });
 
   it("keeps it too when the session is over and cannot be renewed", async () => {
@@ -151,7 +161,7 @@ describe("a read that fails", () => {
     // Without a session the database would answer nobody, which reads as "not on the team".
     db.answer = answers({ admin_me: fine(null) });
     expect(await live.refreshLive()).toBe(false);
-    expect(live.liveTeam()).toBe(before);
+    expect(live.liveTeam()).toEqual({ ...before, membersFailed: true, old: true });
     expect(db.calls).not.toContain("admin_team");
   });
 
@@ -296,10 +306,10 @@ describe("no network at all, and an answer that throws", () => {
   const FULL = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM), admin_customers: fine([MILA]) });
   const cut = { offline: () => (db.answer = () => offline), throwing: () => (db.broken = true) };
 
-  it.each(["offline", "throwing"] as const)("is a failure on the first look, in both stores (%s)", async (how) => {
+  it.each(["offline", "throwing"] as const)("is a failure on the first look, in both stores, and said to whoever asked (%s)", async (how) => {
     cut[how]();
     const live = await fresh();
-    await expect(live.refreshLive()).resolves.toBe(true);
+    await expect(live.refreshLive()).resolves.toBe(false);
     expect(live.liveTeam()).toEqual({ status: "failed" });
     expect(live.liveCustomers()).toMatchObject({ ready: false, failed: true });
   });
@@ -311,7 +321,7 @@ describe("no network at all, and an answer that throws", () => {
     const team = live.liveTeam();
     cut[how]();
     await expect(live.refreshLive()).resolves.toBe(false);
-    expect(live.liveTeam()).toBe(team);
+    expect(live.liveTeam()).toEqual({ ...team, membersFailed: true, old: true });
     expect(live.liveCustomers()).toMatchObject({ ready: true, failed: true, customers: [{ username: "mila" }] });
   });
 });

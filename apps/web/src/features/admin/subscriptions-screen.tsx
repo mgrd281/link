@@ -1,6 +1,6 @@
 "use client";
 
-import { Avatar, Badge, Button, DataList, Icon, icons, KpiTile, recurringIcon } from "@linkyo/ui";
+import { Avatar, Badge, DataList, Icon, icons, KpiTile, recurringIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo } from "react";
 
@@ -14,18 +14,20 @@ import { CustomersGate, KpiSkeleton } from "./customers/gate";
 import { hasProForLife, monthlyRevenue, PLAN_PRICE, SUBSCRIPTION_STATUSES, subscriptionSource, type Customer } from "./customers/model";
 import { kpis, mrrByMonth } from "./customers/stats";
 import { kpiTrends } from "./customers/trends";
-import { DemoNote, StatusBadges } from "./customers/ui";
+import { DemoNote, RewardsFailed, RowName, StatusBadges } from "./customers/ui";
 import { FilterSegments } from "./filter-segments";
+import { tileGrid } from "./fits";
 import { count, date, money, PAGE_SIZE, percent, signed, signedMoney } from "./format";
 import { HiddenScreen } from "./hidden-screen";
 import { moneyShown } from "./money-shown";
+import { Pager, stepped } from "./pager";
 import { useAdmin } from "./session";
 import { oneOf, pageNumber, useUrlState } from "./url-state";
 
 const FILTERS = ["all", ...SUBSCRIPTION_STATUSES] as const;
 /** `/admin/subscriptions?status=past_due&page=2`. */
 const FIELDS = { status: oneOf(FILTERS, "all"), page: pageNumber };
-const TILES = "grid grid-cols-2 gap-3 lg:grid-cols-4";
+const TILES = tileGrid(4);
 /** The trends of this screen compare with 30 days ago. */
 const RANGE = 30;
 
@@ -57,7 +59,7 @@ function Subscriptions() {
   const tc = useTranslations("admin.customers");
   const ui = useTranslations("ui");
   const locale = useLocale();
-  const { customers, now, ready, failed } = useCustomers();
+  const { customers, now, ready, failed, rewards } = useCustomers();
   const [{ status: filter, page }, set] = useUrlState(FIELDS);
   const numbers = useMemo(() => kpis(customers, now, RANGE), [customers, now]);
   const trends = useMemo(() => kpiTrends(customers, now, RANGE), [customers, now]);
@@ -81,7 +83,7 @@ function Subscriptions() {
         skeleton={
           <>
             <KpiSkeleton labels={[to.markup("kpi.mrrShort", { bdi: isolate }), t("paying"), t("trialing"), t("pastDue")]} className={TILES} />
-            <DataList label={t.markup("list", { bdi: isolate })} items={[]} loading loadingRows={5} />
+            <DataList label={t.markup("list", { bdi: isolate })} items={[]} columnsFrom="xl" loading loadingRows={5} />
           </>
         }
       >
@@ -114,24 +116,25 @@ function Subscriptions() {
             </dl>
             <p className="-mt-2 flex items-center gap-2 text-small text-fg-secondary">
               <Icon icon={icons.invite} size="sm" className="shrink-0" />
-              <span>{t.rich("proForLife", { count: count(proForLife, locale), bdi })}</span>
+              <span>{t.rich("proForLife", { count: rewards === "ready" ? count(proForLife, locale) : "–", bdi })}</span>
             </p>
+            {rewards === "error" ? <RewardsFailed /> : null}
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
               <Panel title={t("mrrTitle")} id="mrr-months-title">
                 <ColumnChart points={months} label={t("mrrTitle")} format={(value) => money(value, locale)} dateStyle="month" />
               </Panel>
               <Panel title={t("plans")} id="plans-title">
-                <ul className="grid gap-2">
-                  <li className="flex items-center justify-between gap-3 rounded-md border border-line p-3">
-                    <span className="grid">
+                <ul className="grid grid-cols-1 gap-2">
+                  <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border border-line p-3">
+                    <span className="grid min-w-0 grow basis-32">
                       <span className="text-small font-semibold">{tc("plans.free")}</span>
                       <span className="text-caption text-fg-secondary">{t("freeHint")}</span>
                     </span>
                     <span className="text-body font-semibold tabular-nums">{money(PLAN_PRICE.free, locale)}</span>
                   </li>
-                  <li className="flex items-center justify-between gap-3 rounded-md border border-line p-3">
-                    <span className="grid">
+                  <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border border-line p-3">
+                    <span className="grid min-w-0 grow basis-32">
                       <span className="text-small font-semibold">Pro</span>
                       <span className="text-caption text-fg-secondary">{t("proHint")}</span>
                     </span>
@@ -141,18 +144,18 @@ function Subscriptions() {
                     </span>
                   </li>
                 </ul>
-                <dl className="grid grid-cols-2 gap-2">
-                  <div className="grid gap-1 rounded-md bg-canvas-muted p-3">
+                <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--spacing-24)),1fr))] gap-2">
+                  <div className="grid grid-cols-1 gap-1 rounded-md bg-canvas-muted p-3">
                     <dt className="flex items-center gap-1 text-caption text-fg-secondary">
-                      <Icon icon={recurringIcon} size="sm" />
-                      {t.rich("conversion", { bdi })}
+                      <Icon icon={recurringIcon} size="sm" className="shrink-0" />
+                      <span className="min-w-0 wrap-anywhere">{t.rich("conversion", { bdi })}</span>
                     </dt>
                     <dd className="text-h3 tabular-nums">{percent(numbers.conversion, locale)}</dd>
                   </div>
-                  <div className="grid gap-1 rounded-md bg-canvas-muted p-3">
+                  <div className="grid grid-cols-1 gap-1 rounded-md bg-canvas-muted p-3">
                     <dt className="flex items-center gap-1 text-caption text-fg-secondary">
-                      <Icon icon={icons.decrease} size="sm" />
-                      {t.rich("churn", { bdi })}
+                      <Icon icon={icons.decrease} size="sm" className="shrink-0" />
+                      <span className="min-w-0 wrap-anywhere">{t.rich("churn", { bdi })}</span>
                     </dt>
                     <dd className="text-h3 tabular-nums">{percent(trends.churn.value, locale)}</dd>
                   </div>
@@ -162,7 +165,7 @@ function Subscriptions() {
 
             <section aria-labelledby="list-title" className="grid grid-cols-1 gap-4">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <h2 id="list-title" className="text-title">
+                <h2 id="list-title" tabIndex={-1} className="text-title outline-none">
                   {t.markup("list", { bdi: isolate })}
                 </h2>
                 <span className="text-small text-fg-secondary">{t("count", { count: paid.length })}</span>
@@ -188,13 +191,16 @@ function Subscriptions() {
                 <DataList
                   label={t.markup("list", { bdi: isolate })}
                   linkAs={Link}
+                  // Six values beside a name: as columns only on a laptop, each as wide as its widest value.
+                  sizing="content"
+                  columnsFrom="xl"
                   items={shown.map((customer) => {
                     const sub = customer.subscription;
                     const next = sub.status === "trialing" ? sub.trialEndsAt : sub.status === "canceled" ? undefined : sub.renewsAt;
                     return {
                       id: customer.id,
                       href: `/admin/customers/${customer.id}`,
-                      title: <bdi>{customer.name}</bdi>,
+                      title: <RowName>{customer.name}</RowName>,
                       leading: <Avatar name={customer.name} size="sm" />,
                       trailing: <StatusBadges customer={customer} />,
                       fields: [
@@ -208,15 +214,7 @@ function Subscriptions() {
                   })}
                   footer={
                     pages > 1 ? (
-                      <nav aria-label={tc("pagination")} className="flex w-full items-center justify-between gap-3">
-                        <Button icon={icons.previous} disabled={current === 0} onClick={() => set({ page: current - 1 })}>
-                          {tc("previous")}
-                        </Button>
-                        <span className="text-small text-fg-secondary tabular-nums">{tc("page", { page: current + 1, pages })}</span>
-                        <Button disabled={current >= pages - 1} onClick={() => set({ page: current + 1 })} trailing={<Icon icon={icons.next} size="sm" />}>
-                          {tc("next")}
-                        </Button>
-                      </nav>
+                      <Pager label={tc("pagination")} page={current} pages={pages} top="list-title" onStep={(step) => set((now) => ({ page: stepped(now.page, step, pages) }))} />
                     ) : null
                   }
                 />

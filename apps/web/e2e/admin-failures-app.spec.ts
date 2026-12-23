@@ -13,6 +13,7 @@ import de from "../src/messages/de.json" with { type: "json" };
  * - `admin_me` fails: the gate in front of every section, and later the figures behind it.
  * - `admin_customers` fails: the customers and one customer; `admin_page_stats` fails: their views.
  * - `admin_referral_queue` and `admin_moderation_counts` fail: the referrals, the year's figures of the reports.
+ * - the account's own row, or its page, cannot be read: nobody is signed out for that and no page is written.
  *
  * Each with a status 500 and with a request that gets no answer, from the start and after the list was shown once; then
  * the answer comes back and "Neu laden" shows it. The stand-in answers the session (e2e/stub/supabase-stub.mjs), this
@@ -247,6 +248,81 @@ test.describe("the console when the database does not answer", () => {
         await expect(people(page, "de").getByRole("listitem")).toHaveCount(2);
         await expect(page.getByRole("button", { name: /CSV/ })).toBeEnabled();
       });
+
+  for (const table of ["profiles", "sites"] as const)
+    for (const way of WAYS)
+      test(`${table}, ${way}: nobody is signed out for it, and "Neu laden" leads to the place asked for`, async ({ page, context, baseURL }, info) => {
+        await openTeam(page, context, baseURL, "de");
+        let away = true;
+        const written: string[] = [];
+        await page.route(`${STUB}/rest/v1/${table}?**`, (route) => {
+          if (!["GET", "HEAD", "OPTIONS"].includes(route.request().method())) written.push(route.request().method());
+          if (!away || route.request().method() === "OPTIONS") return route.continue();
+          return way === "none" ? route.abort() : route.fulfill({ status: 500, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ code: "XX000", message: "internal error" }) });
+        });
+        for (const [path, heading] of [["/de/admin/reports?tab=decided", de.admin.reports.title], ["/de/app", null]] as const) {
+          away = true;
+          await page.goto(path);
+          // The browser asks four times, within seven seconds, before it gives up.
+          await expect(page.getByRole("heading", { level: 1, name: de.app.crash.title })).toBeVisible({ timeout: 20_000 });
+          await expect(page.getByRole("heading", { level: 1, name: de.app.crash.title })).toBeFocused();
+          expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(path);
+          await expectAccessible(page);
+          await shot(page, `account-${table}-${way}-${heading ? "team" : "app"}`, info.project.name);
+          away = false;
+          await page.getByRole("button", { name: de.app.crash.retry }).click();
+          await expect(page.getByRole("heading", { level: 1, name: de.app.crash.title })).toHaveCount(0);
+          expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(path);
+          if (heading) {
+            await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+            await expect(page.getByRole("tab", { name: de.admin.reports.tabs.decided })).toHaveAttribute("aria-selected", "true");
+          } else await expect(page.locator("#main, main").first()).toBeVisible();
+        }
+        // No page was written over the one that could not be seen.
+        expect(written).toEqual([]);
+      });
+
+  test("signed out for real: the sign-in keeps the place, its filters too", async ({ page }) => {
+    await page.goto("/de/admin/customers?plan=pro&page=2");
+    await page.waitForURL("**/de/login?**");
+    expect(new URL(page.url()).searchParams.get("next")).toBe("/admin/customers?plan=pro&page=2");
+  });
+
+  test("a queue that failed: the overview says so, and its own button reads it again", async ({ page, context, baseURL }) => {
+    const team = await openTeam(page, context, baseURL, "de");
+    team.set("admin_reports", "500");
+    team.set("admin_referral_queue", "500");
+    await page.goto("/de/admin");
+    const attention = page.getByRole("region", { name: de.admin.overview.attention });
+    await expect(attention.getByText(de.admin.overview.queueFailed)).toHaveCount(2);
+    team.set("admin_reports", "ok");
+    team.set("admin_referral_queue", "ok");
+    await attention.getByRole("button", { name: de.app.crash.retry }).click();
+    await expect(attention.getByText(de.admin.overview.nothingWaiting)).toBeVisible();
+    await expect(attention.getByRole("button")).toHaveCount(0);
+  });
+
+  test("the rewards that could not be read are said, and the history is read again after a change", async ({ page, context, baseURL }) => {
+    const team = await openTeam(page, context, baseURL, "de");
+    team.set("admin_referral_queue", "500");
+    await page.goto("/de/admin/customers");
+    await expect(failure(page)).toContainText(de.admin.customers.rewardsFailed);
+    await expect(people(page, "de").getByRole("listitem")).toHaveCount(2);
+    team.set("admin_referral_queue", "ok");
+    await failure(page).getByRole("button", { name: de.app.crash.retry }).click();
+    await expect(failure(page)).toHaveCount(0);
+
+    let asked = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url().endsWith("/rpc/admin_activity_page")) asked += 1;
+    });
+    await people(page, "de").getByRole("link", { name: "Lina" }).click();
+    await page.getByRole("tab", { name: de.admin.customer.tabs.notes }).click();
+    await expect.poll(() => asked).toBe(1);
+    await page.getByLabel(de.admin.customer.addNote).fill("Will ihre Domain mitnehmen.");
+    await page.getByRole("button", { name: de.admin.customer.saveNote }).click();
+    await expect.poll(() => asked).toBe(2);
+  });
 
   test("views that could not be read are said once, and never as 0", async ({ page, context, baseURL }) => {
     const team = await openTeam(page, context, baseURL, "de");

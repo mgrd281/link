@@ -170,6 +170,14 @@ const PLACES: { name: string; path: string; change: (page: Page) => Promise<void
     state: null,
   },
   {
+    name: "prepared pages: published ones",
+    path: "/de/admin/creators",
+    change: (page) => page.getByRole("radio", { name: new RegExp(`^${t.status.published}`) }).click(),
+    query: "?status=published",
+    shows: (page) => page.getByRole("radio", { name: new RegExp(`^${t.status.published}`) }),
+    state: ["aria-checked", "true"],
+  },
+  {
     name: "subscriptions: running ones",
     path: "/de/admin/subscriptions",
     change: (page) => page.getByRole("radio", { name: new RegExp(`^${t.customers.subscription.active}`) }).click(),

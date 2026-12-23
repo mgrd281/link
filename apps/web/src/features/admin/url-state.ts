@@ -73,6 +73,20 @@ export function nextQuery<F extends Fields>(search: string, fields: F, patch: Pa
   return written(params);
 }
 
+const valuesOf = <F extends Fields>(fields: F, params: { get: (name: string) => string | null }) =>
+  Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.read(params.get(name))])) as Values<F>;
+
+/**
+ * What changes: the new values, or how they follow from those in the address. What depends on the value before (the next
+ * page, one more status) has to be the second: the address is there at once, the screen is drawn a moment later, and a
+ * second quick press on "Weiter" would ask for the same page again.
+ */
+export type Change<F extends Fields> = Partial<Values<F>> | ((now: Values<F>) => Partial<Values<F>>);
+
+/** The query after a change. */
+export const changedQuery = <F extends Fields>(search: string, fields: F, change: Change<F>): string =>
+  nextQuery(search, fields, typeof change === "function" ? change(valuesOf(fields, new URLSearchParams(search))) : change);
+
 /** The query after somebody typed: that they searched, never for what, from the first page. */
 export function searchQuery(search: string, text: string): string {
   const params = new URLSearchParams(search);
@@ -125,8 +139,17 @@ export function keepAddress(path: string, search: string): void {
 export const lastAddress = (path: string): string => `${path}${addresses.get(path) ?? ""}`;
 
 /**
+ * Where the way back from the sign-in leads: the screen, and its filters as this module writes them (`safeNext` in
+ * account/auth/shared.tsx lets exactly those through). A query with anything else in it is left out, not the screen.
+ */
+export const returnPath = (path: string, search: string): string => (/^\?[\w=&,-]+$/.test(search) ? `${path}${search}` : path);
+
+/**
  * Load-bearing: the state is `null`, and it is not `router.replace` (features/app/jump.ts says why). The same query is
  * not written again: Safari refuses more than 100 replaces in half a minute, and a text is typed letter by letter.
+ *
+ * Known limit: a link that was pressed and whose screen is still on its way is dropped by a replace, as by any newer
+ * navigation. Whoever presses "Kunden" and then goes on typing into this screen's search stays on this screen.
  */
 function replaceQuery(path: string, query: string): void {
   const search = query ? `?${query}` : "";
@@ -137,17 +160,17 @@ function replaceQuery(path: string, query: string): void {
 // ── The hooks ────────────────────────────────────────────────────────────────────────────────────
 
 /** A screen's filters, order, tab and page. `fields` is a constant of the module. */
-export function useUrlState<F extends Fields>(fields: F): [Values<F>, (patch: Partial<Values<F>>) => void] {
+export function useUrlState<F extends Fields>(fields: F): [Values<F>, (change: Change<F>) => void] {
   const path = usePathname();
   const params = useSearchParams();
-  const values = useMemo(() => Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.read(params.get(name))])) as Values<F>, [fields, params]);
+  const values = useMemo(() => valuesOf(fields, params), [fields, params]);
   useEffect(() => {
     keepAddress(path, window.location.search);
   }, [path, params]);
   // Onto the address as it stands now, not as it was drawn: two changes in one moment both stay.
   const set = useCallback(
-    (patch: Partial<Values<F>>) => {
-      replaceQuery(path, nextQuery(window.location.search, fields, patch));
+    (change: Change<F>) => {
+      replaceQuery(path, changedQuery(window.location.search, fields, change));
     },
     [fields, path],
   );

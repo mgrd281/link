@@ -60,7 +60,8 @@ describe("KpiTile (A-19)", () => {
     );
     expect(html).toContain('role="img"');
     expect(html).toContain('aria-label="Letzte 4 Wochen"');
-    expect(html).toContain("text-primary");
+    // Not the primary fill: in the dark that teal has 2.2:1 on a tile.
+    expect(html).toContain("text-link");
     expect(html).toContain(MIRROR_IN_RTL.replaceAll("&", "&amp;"));
     expect(sparklinePoints([1, 2, 3])).toBe("0,30 50,16 100,2");
     expect(sparklinePoints([5, 5])).toBe("0,16 100,16");
@@ -172,6 +173,15 @@ describe("DataList (A-11, A-19)", () => {
       expect(list).not.toContain("truncate");
       expect(list).toContain("md:truncate");
     }
+  });
+
+  it("may keep its cards up to xl: then nothing is a column, and nothing is cut, before that", () => {
+    const html = renderToStaticMarkup(<DataList label="Kunden" items={items} columnsFrom="xl" sizing="content" />);
+    // The only rule from md: more pairs beside each other on a card.
+    expect([...new Set(html.match(/(?<![\w-])md:[\w():/-]+/g))]).toEqual(["md:max-xl:basis-1/6"]);
+    expect(html).toContain("xl:grid-cols-subgrid");
+    expect(html).toContain("max-xl:break-words xl:truncate");
+    expect(renderToStaticMarkup(<DataList label="Kunden" items={items} />)).not.toContain("max-xl:");
   });
 
   it('"content" sizing: from xl each column is as wide as its values, a wrap field wraps (K2)', () => {

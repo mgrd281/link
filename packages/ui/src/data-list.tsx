@@ -52,20 +52,26 @@ export interface DataListProps {
    * column (a date, an amount) gives its room to the long ones. Below xl the shares apply.
    */
   sizing?: "share" | "content" | undefined;
+  /**
+   * From which width the rows line up in columns. "md" (default) suits a few short values; "xl" a list of names and
+   * addresses beside five or six columns, which a tablet and a small laptop would only cut: until then a row is a card.
+   */
+  columnsFrom?: "md" | "xl" | undefined;
   className?: string | undefined;
 }
 
 /**
  * A list of records that reads on a phone and lines up on a laptop (A-11, A-19). Below md each row is
  * a card: title, subtitle and its fields as label and value pairs, two beside each other where their
- * words fit and otherwise (large text) below each other; nothing in its title is cut. From md the fields line up in
- * columns under one header, like a table, without a table's sideways scrolling. Every value keeps its
+ * words fit and otherwise (large text) below each other; no word on a card is cut. From md the fields line up in
+ * columns under one header, like a table, without a table's sideways scrolling (`columnsFrom` moves that to xl). Every value keeps its
  * label for screen readers in both layouts. A row that opens something is one big tap target.
  */
-export function DataList({ label, items, columns, empty, loading = false, loadingRows = 3, footer, linkAs: Link = "a", sizing = "share", className }: DataListProps) {
+export function DataList({ label, items, columns, empty, loading = false, loadingRows = 3, footer, linkAs: Link = "a", sizing = "share", columnsFrom = "md", className }: DataListProps) {
   const headers = columns ?? items[0]?.fields?.map((field) => field.label) ?? [];
   const numeric = items[0]?.fields?.map((field) => Boolean(field.numeric)) ?? [];
   const content = sizing === "content";
+  const from = FROM[columnsFrom];
   const grid = {
     // Title, one column per field, the trailing slot: the rows share these columns (subgrid).
     "--data-list-columns": `minmax(0, 2fr) repeat(${String(headers.length)}, minmax(0, 1fr)) auto`,
@@ -78,7 +84,8 @@ export function DataList({ label, items, columns, empty, loading = false, loadin
     <div className={cn("grid gap-3", className)}>
       <div
         className={cn(
-          "overflow-hidden rounded-lg border border-line bg-surface md:grid md:grid-cols-(--data-list-columns)",
+          "overflow-hidden rounded-lg border border-line bg-surface",
+          from.frame,
           // Values longer than any laptop (a 60-letter address) scroll the list sideways rather than being cut off.
           content && "xl:grid-cols-(--data-list-content) xl:overflow-x-auto",
         )}
@@ -86,7 +93,7 @@ export function DataList({ label, items, columns, empty, loading = false, loadin
       >
         {showHeader ? (
           // The header repeats what every row says to screen readers already; it is only for the eye.
-          <div aria-hidden className="hidden border-b border-line bg-canvas-muted md:col-span-full md:grid md:grid-cols-subgrid">
+          <div aria-hidden className={cn("hidden border-b border-line bg-canvas-muted", from.lines)}>
             <span className="px-4 py-2" />
             {headers.map((header, index) => (
               <span
@@ -104,10 +111,10 @@ export function DataList({ label, items, columns, empty, loading = false, loadin
             <span className="px-4 py-2" />
           </div>
         ) : null}
-        <ul aria-label={label} aria-busy={loading || undefined} className="divide-y divide-line md:col-span-full md:grid md:grid-cols-subgrid">
+        <ul aria-label={label} aria-busy={loading || undefined} className={cn("divide-y divide-line", from.lines)}>
           {loading
             ? Array.from({ length: loadingRows }, (_, index) => (
-                <li key={index} className="flex items-center gap-3 px-4 py-3 md:col-span-full">
+                <li key={index} className={cn("flex items-center gap-3 px-4 py-3", from.whole)}>
                   <Skeleton className="size-avatar-sm rounded-full" />
                   <span className="grid flex-1 gap-2">
                     <Skeleton className="h-4 w-1/2" />
@@ -115,19 +122,51 @@ export function DataList({ label, items, columns, empty, loading = false, loadin
                   </span>
                 </li>
               ))
-            : items.map((item) => <Row key={item.id} item={item} Link={Link} content={content} />)}
+            : items.map((item) => <Row key={item.id} item={item} Link={Link} content={content} from={from} />)}
         </ul>
-        {!loading && items.length === 0 && empty ? <div className="px-4 py-8 text-center text-small text-fg-secondary md:col-span-full">{empty}</div> : null}
+        {!loading && items.length === 0 && empty ? <div className={cn("px-4 py-8 text-center text-small text-fg-secondary", from.whole)}>{empty}</div> : null}
       </div>
       {footer ? <div className="flex flex-wrap items-center justify-between gap-3">{footer}</div> : null}
     </div>
   );
 }
 
-/** The words of a title: whole on a phone, one line in a column. */
-const PHONE_WRAPS = "max-md:text-pretty max-md:break-words md:truncate";
+/** What turns the cards into columns, written out per width: Tailwind finds classes only as whole words in the source. */
+const FROM = {
+  md: {
+    frame: "md:grid md:grid-cols-(--data-list-columns)",
+    lines: "md:col-span-full md:grid md:grid-cols-subgrid",
+    whole: "md:col-span-full",
+    row: "md:col-span-full md:grid md:grid-cols-subgrid md:gap-x-0 md:px-0",
+    title: "md:min-w-0 md:ps-4 md:pe-3",
+    // The words of a title and a label: whole on a card, one line in a column.
+    words: "max-md:text-pretty max-md:break-words md:truncate",
+    // A value of a card: whole too, also one without a blank to break at.
+    value: "max-md:wrap-anywhere md:truncate",
+    trailing: "md:order-last md:ms-0 md:pe-4",
+    fields: "md:col-span-(--data-list-fields) md:grid md:w-auto md:grid-cols-subgrid md:items-center md:gap-x-0",
+    field: "md:grid md:min-w-0 md:px-3",
+    label: "md:sr-only",
+    numeric: "md:text-end",
+  },
+  xl: {
+    frame: "xl:grid xl:grid-cols-(--data-list-columns)",
+    lines: "xl:col-span-full xl:grid xl:grid-cols-subgrid",
+    whole: "xl:col-span-full",
+    row: "xl:col-span-full xl:grid xl:grid-cols-subgrid xl:gap-x-0 xl:px-0",
+    title: "xl:min-w-0 xl:ps-4 xl:pe-3",
+    words: "max-xl:text-pretty max-xl:break-words xl:truncate",
+    value: "max-xl:wrap-anywhere xl:truncate",
+    trailing: "xl:order-last xl:ms-0 xl:pe-4",
+    fields: "xl:col-span-(--data-list-fields) xl:grid xl:w-auto xl:grid-cols-subgrid xl:items-center xl:gap-x-0",
+    // On a tablet's card four or five values stand beside each other.
+    field: "md:max-xl:basis-1/6 xl:grid xl:min-w-0 xl:px-3",
+    label: "xl:sr-only",
+    numeric: "xl:text-end",
+  },
+} as const;
 
-function Row({ item, Link, content }: { item: DataListItem; Link: ElementType; content: boolean }) {
+function Row({ item, Link, content, from }: { item: DataListItem; Link: ElementType; content: boolean; from: (typeof FROM)["md" | "xl"] }) {
   // "content" sizing: from xl a cell's whole value is its column's least width (`min-w-auto`), so a
   // column is cut only where the values cannot fit; below that and with "share", a cell may shrink.
   // A value that truncates clips, and a grid counts a clipping item as 0 wide in its least width:
@@ -152,30 +191,30 @@ function Row({ item, Link, content }: { item: DataListItem; Link: ElementType; c
     <li
       className={cn(
         "relative flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3",
-        "md:col-span-full md:grid md:grid-cols-subgrid md:gap-x-0 md:px-0",
+        from.row,
         interactive && "transition-colors duration-micro hover:bg-hover",
       )}
     >
       {/* On a phone the title keeps its longest word; a badge without room beside it takes the next line. */}
-      <div className={cn("flex min-w-min max-w-full flex-1 items-center gap-3 md:min-w-0 md:ps-4 md:pe-3", whole)}>
+      <div className={cn("flex min-w-min max-w-full flex-1 items-center gap-3", from.title, whole)}>
         {item.leading ? <span className="shrink-0">{item.leading}</span> : null}
         <span className={cn("grid min-w-0", wholeText)}>
-          <span className={PHONE_WRAPS}>{title}</span>
-          {item.subtitle ? <span className={cn(PHONE_WRAPS, "text-small text-fg-secondary")}>{item.subtitle}</span> : null}
+          <span className={from.words}>{title}</span>
+          {item.subtitle ? <span className={cn(from.words, "text-small text-fg-secondary")}>{item.subtitle}</span> : null}
         </span>
       </div>
-      <div className="relative layer-raised ms-auto flex items-center justify-end gap-2 md:order-last md:ms-0 md:pe-4">
+      <div className={cn("relative layer-raised ms-auto flex items-center justify-end gap-2", from.trailing)}>
         {item.trailing}
         {interactive ? <Icon icon={icons.next} size="sm" className="text-fg-tertiary" /> : null}
       </div>
       {item.fields?.length ? (
         // From md the pairs take the field columns (a subgrid), so they line up under the header.
         // Centred in the row like the title, also beside a value that takes two lines.
-        <dl className="flex w-full flex-wrap gap-x-3 gap-y-1 text-small md:col-span-(--data-list-fields) md:grid md:w-auto md:grid-cols-subgrid md:items-center md:gap-x-0">
+        <dl className={cn("flex w-full flex-wrap gap-x-3 gap-y-1 text-small", from.fields)}>
           {item.fields.map((field) => (
-            <div key={field.label} className={cn("max-w-full grow basis-2/5 md:grid md:min-w-0 md:px-3", field.wrap ? "min-w-min" : "min-w-0", field.numeric && "md:text-end", whole, wholeText)}>
-              <dt className={cn("text-caption text-fg-tertiary md:sr-only", field.wrap ? "text-pretty break-words" : "truncate")}>{field.label}</dt>
-              <dd className={cn("min-w-0 text-fg", field.wrap ? "text-pretty break-words" : "truncate", field.numeric && "tabular-nums")}>{field.value}</dd>
+            <div key={field.label} className={cn("max-w-full grow basis-2/5", from.field, field.wrap ? "min-w-min" : "min-w-0", field.numeric && from.numeric, whole, wholeText)}>
+              <dt className={cn("text-caption text-fg-tertiary", from.label, field.wrap ? "text-pretty break-words" : from.words)}>{field.label}</dt>
+              <dd className={cn("min-w-0 text-fg", field.wrap ? "text-pretty break-words" : from.value, field.numeric && "tabular-nums")}>{field.value}</dd>
             </div>
           ))}
         </dl>

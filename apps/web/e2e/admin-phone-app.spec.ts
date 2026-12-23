@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
@@ -125,8 +125,11 @@ test.describe("team console on a phone", () => {
     await owner(page);
     await page.goto("/de/admin/security");
     await expect(page.locator("[data-sign-ins] > li")).toHaveCount(25);
+    // Without the demo's own note, which real accounts never see: names and places stand whole on a phone now, so a sign-in
+    // from a long country name takes a third line.
+    const note = await page.locator("main p", { hasText: "example.com" }).boundingBox();
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
-    expect(height).toBeLessThanOrEqual(2500);
+    expect(height - (note?.height ?? 0)).toBeLessThanOrEqual(2500);
     // The blocked addresses are reachable from the first screen: the KPI tile opens their pane (its
     // segment may sit past the edge of the sideways strip on a phone).
     const manage = page.getByRole("button", { name: de.admin.security.kpi.manageBlocked });
@@ -329,7 +332,7 @@ test.describe("team console: icons, trends, Arabic", () => {
     await expect(page.locator("[data-revenue-orders=off]")).toBeVisible();
   });
 
-  test("Arabic: the greeting isolates the name, the layout is mirrored", async ({ page }) => {
+  test("Arabic: the greeting isolates the name, the layout is mirrored", async ({ page, isMobile }) => {
     await owner(page, "ar");
     const heading = await page.locator("main h1").textContent();
     expect(heading).toMatch(/⁨[^⁩]+⁩/);
@@ -338,19 +341,21 @@ test.describe("team console: icons, trends, Arabic", () => {
     await expect(page.locator("main a[href*='/admin/customers/cus_']").first()).toBeVisible();
     // The demo note's Latin words sit in <bdi>.
     await expect(page.locator("main bdi", { hasText: "example.com" })).toBeVisible();
-    // An e-mail address truncates by itself, left to right, so the ellipsis falls at its end.
+    // An e-mail address runs left to right by itself: whole on a phone, and in a column of a wide screen its ellipsis falls
+    // at its end.
     const email = page.locator("main li span[dir='ltr']", { hasText: "@" }).first();
-    await expect(email).toHaveCSS("direction", "ltr");
-    await expect(email).toHaveCSS("text-overflow", "ellipsis");
+    const whole = async (line: Locator) => {
+      await expect(line).toHaveCSS("direction", "ltr");
+      if (isMobile) await expect.poll(() => line.evaluate((element) => element.scrollWidth <= element.clientWidth || getComputedStyle(element).overflowX === "visible")).toBe(true);
+      else await expect(line).toHaveCSS("text-overflow", "ellipsis");
+    };
+    await whole(email);
     // The sign-in log's pager reads "1–25 من …": the range is isolated left to right, so its first
     // figure stands on the left of the dash, not "25–1".
     await page.goto("/ar/admin/security");
-    // A Latin city on a sign-in row truncates by itself too (its start stays).
+    // So does a Latin city on a sign-in row (cut on a laptop, its start stays).
     const city = page.locator("main [data-sign-ins] bdi[data-city]").first();
-    if ((await city.count()) > 0) {
-      await expect(city).toHaveCSS("direction", "ltr");
-      await expect(city).toHaveCSS("text-overflow", "ellipsis");
-    }
+    if ((await city.count()) > 0) await whole(city);
     const range = page.locator("main nav bdi[dir='ltr']").first();
     await expect(range).toHaveText(/^1–\d+$/);
     const [one, dash] = await range.evaluate((element) => {

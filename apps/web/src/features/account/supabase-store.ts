@@ -59,6 +59,8 @@ type ServerResult = Result & { session?: { access_token: string; refresh_token: 
 type DeviceContext = () => Promise<{ device: DeviceInfo; deviceId: string; signature?: string }>;
 
 const LOADING: AccountSnapshot = { status: "loading" };
+/** One object, so that a second failure is no change. */
+const UNREAD: AccountSnapshot = { status: "loading", failed: true };
 const SIGNED_OUT: AccountSnapshot = { status: "signedOut" };
 const SAVE_DELAY = 400;
 /** Requests with `keepalive` (the only kind that survives closing the tab) may carry at most 64 KB. */
@@ -413,9 +415,20 @@ export class SupabaseAccountStore implements AccountStore {
       supabase.from("profiles").select("id, username, locale, status, created_at").eq("id", id).maybeSingle(),
       this.readSite((columns) => siteQuery(supabase, id, columns).maybeSingle()),
     ]);
+    // A failed read says nothing about the account, so nobody is signed out for it; only a session the database does not
+    // accept (401) is over.
+    if (profileResult.error && profileResult.status !== 401) {
+      this.unread(id);
+      return;
+    }
     const profile = profileResult.data;
     if (profile?.status !== "active") {
       await supabase.auth.signOut({ scope: "local" });
+      return;
+    }
+    // Nor does it say that there is no page: only an answer without a row makes a new one.
+    if (siteResult.error) {
+      this.unread(id);
       return;
     }
     let row: SiteRead | null = siteResult.data;
@@ -428,9 +441,13 @@ export class SupabaseAccountStore implements AccountStore {
         .insert({ profile_id: id, ...toRow(starter) })
         .select("*")
         .single();
+      if (created.error) {
+        this.unread(id);
+        return;
+      }
       row = created.data;
     }
-    if (!row || this.loadedFor !== id) return;
+    if (this.loadedFor !== id) return;
     // Late answers to the last account's writes may have run while this one loaded.
     if (switching) this.resetSaves();
     const account: Account = { id, email: session.user.email ?? "", username: profile.username, createdAt: profile.created_at };
@@ -450,6 +467,13 @@ export class SupabaseAccountStore implements AccountStore {
       conflicts: this.conflicts,
       ...(this.releaseUnavailable ? { publishing: "unavailable" as const } : {}),
     });
+  }
+
+  /** The account could not be read: the gates say so, and `reload()` or the next word from the session asks again. */
+  private unread(id: string) {
+    if (this.loadedFor !== id) return;
+    this.loadedFor = null;
+    this.set(UNREAD);
   }
 
   /**
@@ -942,11 +966,17 @@ export class SupabaseAccountStore implements AccountStore {
 
   /**
    * After the iPhone app changed the page (`window.linkyoApp.reload`): saves what is waiting, reads the
-   * row again and starts the editor over from it. When nothing changed, nothing happens.
+   * row again and starts the editor over from it. When nothing changed, nothing happens. An account that could not be
+   * read is read once more.
    */
   reload = async (): Promise<void> => {
     await this.flush();
     const snapshot = this.snapshot;
+    if (snapshot.status === "loading" && snapshot.failed) {
+      const { data } = await this.client().auth.getSession();
+      if (data.session) await this.load(data.session);
+      return;
+    }
     if (snapshot.status !== "signedIn") return;
     const { data: row, error } = await this.readSite((columns) => siteQuery(this.client(), snapshot.account.id, columns).maybeSingle());
     if (error || !row) throw new Error("reloadFailed");

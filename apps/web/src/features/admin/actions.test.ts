@@ -97,6 +97,9 @@ describe.each(CALLS)("%s", (name, act, args) => {
   it("answers false on any other error", async () => {
     mocks.rpc.mockResolvedValue(refused("forbidden"));
     expect(await act(useConsoleActions())).toBe(false);
+    // It may have been made all the same (the answer was lost), or be refused for what changed meanwhile: read again. An
+    // export changes nothing.
+    expect(mocks.refreshLive).toHaveBeenCalledTimes(name === "admin_customers_exported" ? 0 : 1);
   });
 });
 

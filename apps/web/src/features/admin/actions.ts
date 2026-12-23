@@ -36,11 +36,17 @@ export type Done = boolean | StepUpCancelled;
 
 type DbError = { message: string; code?: string } | null;
 
+/** What did not work: refused, or the answer was lost after the change was made. Either way the screen may be old; not awaited, the member hears at once. */
+const refusedOrLost = (): false => {
+  void refreshLive();
+  return false;
+};
+
 /** Runs one team function (or several), asks for a code when the database wants one, and reloads the console. */
 const ok = async (run: () => PromiseLike<{ error: DbError }>): Promise<Done> => {
   const answer = await withStepUp(async () => (await run()).error, mfaRefusal);
   if (answer === STEP_UP_CANCELLED) return answer;
-  if (answer) return false;
+  if (answer) return refusedOrLost();
   await refreshLive();
   return true;
 };
@@ -192,8 +198,10 @@ export function useConsoleActions() {
       return ok(() => supabase().rpc("admin_unblock_ip", { address: ip }));
     },
 
-    async remove(customer: Customer): Promise<Done> {
+    /** Deletes a customer. `gone` is called as soon as they are, before the console reads the customers without them. */
+    async remove(customer: Customer, gone?: () => void): Promise<Done> {
       if (!supabaseEnabled) {
+        gone?.();
         overrides.patch(customer.id, { deleted: true });
         record("customer.delete", customer.username);
         return true;
@@ -204,7 +212,10 @@ export function useConsoleActions() {
         () => sendDeletion(customer.id),
         (sent) => (sent === true || sent === false ? null : sent),
       );
-      if (answer === true) await refreshLive();
+      if (answer === true) {
+        gone?.();
+        await refreshLive();
+      }
       return answer === true || answer === STEP_UP_CANCELLED ? answer : false;
     },
 
@@ -213,7 +224,7 @@ export function useConsoleActions() {
       if (!supabaseEnabled) return adminStore.addMember(me.email, member);
       const answer = await withStepUp(async () => (await supabase().rpc("admin_add_member", { member_email: member.email, member_role: member.role })).error, mfaRefusal);
       if (answer === STEP_UP_CANCELLED) return answer;
-      if (answer) return answer.message.includes("notFound") ? "notFound" : false;
+      if (answer) return answer.message.includes("notFound") ? "notFound" : refusedOrLost();
       await refreshLive();
       return true;
     },
@@ -239,7 +250,7 @@ export function useConsoleActions() {
       if (!member) return false;
       const answer = await withStepUp(async () => (await supabase().rpc("admin_reset_member_mfa", { member })).error, mfaRefusal);
       if (answer === STEP_UP_CANCELLED) return answer;
-      if (answer) return false;
+      if (answer) return refusedOrLost();
       if (email === me.email) accountStore.logOut();
       else await refreshLive();
       return true;

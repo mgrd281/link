@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 
 import { supabaseEnabled } from "@/lib/supabase/config";
 
+import { useRevision } from "../revision";
 import { useAdmin } from "../session";
 import { useAdminDb } from "../store";
-import { readableActivity, type ActivityEvent, type Member } from "../types";
+import { readableActivity, type ActivityEvent, type Member, type Permission } from "../types";
 import { ACTIVITY_GROUPS, matches, picks, searchText, type ActivityQuery } from "./groups";
 import { PAGE_ROWS, readActivity, type ActivityPage, type ActivityRequest } from "./read";
 
@@ -18,6 +19,8 @@ export interface ActivityState {
   more: "none" | "yes" | "loading" | "failed";
   /** Only this many of the newest entries were looked at: the database cannot give the older ones yet. */
   partial: number | null;
+  /** Reading them again failed: these are the entries from before. */
+  old?: boolean | undefined;
 }
 
 const LOADING: ActivityState = { status: "loading", events: [], more: "none", partial: null };
@@ -52,7 +55,11 @@ export function activityLog(read: (request: ActivityRequest) => Promise<Activity
   };
   const more = (page: ActivityPage) => (page.next === null ? "none" : "yes");
   const refresh = (): void => {
-    void ask(null, (page) => ({ status: "ready", events: page.events, more: more(page), partial: page.partial }), () => FAILED);
+    void ask(
+      null,
+      (page) => ({ status: "ready", events: page.events, more: more(page), partial: page.partial }),
+      () => (state.status === "ready" ? { ...state, more: next === null ? "none" : "yes", old: true } : FAILED),
+    );
   };
   return {
     subscribe: (listener: () => void): (() => void) => {
@@ -94,12 +101,22 @@ export const ordered = (events: readonly ActivityEvent[]): ActivityEvent[] =>
 
 /**
  * The database's entries with those of the prepared pages, which are kept in this browser (session.tsx). While the
- * database has older ones, only down to the oldest that is shown: below it, entries of others are still missing.
+ * database has older ones, here or where it cannot give them (`partial`), only down to the oldest that is shown: below
+ * it, entries of others are missing.
  */
 export function withOwn(read: readonly ActivityEvent[], own: readonly ActivityEvent[], query: ActivityQuery, moreToCome: boolean): ActivityEvent[] {
   const oldest = moreToCome ? Math.min(...read.map((event) => Date.parse(event.at))) : -Infinity;
   const shown = own.filter((event) => matches(event, ACTIVITY_GROUPS.pages) && picks(event, query) && Date.parse(event.at) >= oldest);
   return ordered([...read, ...shown]);
+}
+
+/**
+ * What a screen shows of an answer: the database's entries with this browser's own, as far as the role looked at may read
+ * them. An owner who looks at the console as an editor gets the owner's answer, so the bookings are left out here.
+ */
+export function shownEvents(state: ActivityState, own: readonly ActivityEvent[], query: ActivityQuery, allowed: (permission: Permission) => boolean): ActivityEvent[] {
+  if (state.status !== "ready") return [];
+  return readableActivity(withOwn(state.events, own, query, state.more !== "none" || state.partial !== null), allowed);
 }
 
 export interface Activity extends ActivityState {
@@ -110,8 +127,6 @@ export interface Activity extends ActivityState {
 export interface ActivityWish extends Omit<ActivityQuery, "actors"> {
   /** Entries on a page. With `partial`, or with entries of this browser between them, more may be shown. */
   rows?: number;
-  /** Something that changes when the log may have grown (`now` of the customers): it is then read again, in place. */
-  version?: number;
 }
 
 /** How long after the last key the database is asked. */
@@ -131,7 +146,7 @@ function useSettled(value: string): string {
   return settled;
 }
 
-function useLiveActivity({ kinds, search, about, rows = PAGE_ROWS, version }: ActivityWish): Activity {
+function useLiveActivity({ kinds, search, about, rows = PAGE_ROWS }: ActivityWish): Activity {
   const { db, can } = useAdmin();
   const own = useAdminDb()?.activity ?? [];
   const settled = useSettled(searchText(search));
@@ -139,14 +154,15 @@ function useLiveActivity({ kinds, search, about, rows = PAGE_ROWS, version }: Ac
   const key = JSON.stringify({ kinds, search: settled, actors: actorsNamed(db.members, settled), about, rows } satisfies ActivityRequest);
   const log = useMemo(() => activityLog(readActivity, JSON.parse(key) as ActivityRequest), [key]);
   const state = useSyncExternalStore(log.subscribe, log.get, log.get);
+  // Every change and every "Neu laden" in the console: the log may have grown, so it is read again, in place.
+  const version = useRevision();
   const read = useRef(version);
   useEffect(() => {
     if (read.current === version) return;
     read.current = version;
     log.refresh();
   }, [version, log]);
-  const events = state.status === "ready" ? withOwn(state.events, own, JSON.parse(key) as ActivityRequest, state.more !== "none") : [];
-  return { ...state, events: readableActivity(events, can), loadMore: log.loadMore, reload: log.reload };
+  return { ...state, events: shownEvents(state, own, JSON.parse(key) as ActivityRequest, can), loadMore: log.loadMore, reload: log.reload };
 }
 
 /** The demo's log is in this browser: always there, and it follows every change by itself. */

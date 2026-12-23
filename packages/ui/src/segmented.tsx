@@ -5,6 +5,7 @@ import { ToggleGroup } from "radix-ui";
 
 import { Icon } from "./icon";
 import { cn } from "./lib/cn";
+import { showWhole } from "./lib/show-whole";
 import { TRACK, TRACK_ITEM, TRACK_ITEM_ON } from "./lib/track";
 
 export interface SegmentedOption<T extends string> {
@@ -55,6 +56,7 @@ export function Segmented<T extends string>({ value, onValueChange, options, lab
         <ToggleGroup.Item
           key={option.value}
           value={option.value}
+          onFocus={showWhole}
           aria-label={option.ariaLabel ?? (option.iconOnly ? (option.count === undefined ? option.label : `${option.label} ${formatCount(option.count)}`) : undefined)}
           className={cn(
             "inline-flex shrink-0 gap-2",

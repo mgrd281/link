@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LoadStatus } from "@/features/moderation/team";
-import type { YearCounts } from "@/features/moderation/types";
+import type { Report, YearCounts } from "@/features/moderation/types";
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
@@ -19,6 +19,9 @@ interface World {
   role: Role;
   search: string;
   open: LoadStatus;
+  /** The open reports one read brought, and how many there are. */
+  queue: Report[];
+  count: number | null;
   decided: LoadStatus;
   year: { status: LoadStatus; counts: YearCounts | null };
 }
@@ -34,7 +37,9 @@ vi.mock("./session", () => ({
 vi.mock("./bookings/cancel-future", () => ({ useCancelFuture: () => ({ field: null, counting: false }) }));
 vi.mock("@/features/moderation/team", () => ({
   moderationTeam: {},
+  REPORTS_READ: 200,
   useReports: (state: "open" | "decided") => ({ status: world[state], reports: [], reload: () => undefined }),
+  useOpenReports: () => ({ status: world.open, reports: world.queue, open: world.open === "ready" ? world.count : null, openFailed: false, reload: () => undefined }),
   useYearCounts: () => ({ ...world.year, reload: () => undefined }),
   useModerationTarget: () => ({ status: "unavailable", target: null, reload: () => undefined }),
 }));
@@ -65,8 +70,26 @@ const yearPanel = (html: string) => /<section aria-labelledby="reports-year"[\s\
 const title = (lang: (typeof LANGS)[number], year: number) => FILES[lang].admin.reports.year.title.replace("{year}", String(year)).replace(/<\/?bdi>/g, "");
 const COUNTS: YearCounts = { year: 2025, received: 7, byCategory: {}, byAction: { dismiss: 3 }, byGround: {}, fromReports: 3, lifted: 0, medianHours: null, openNow: 4 };
 
+const reports = (count: number): Report[] =>
+  Array.from({ length: count }, (_, id) => ({
+    id: `r${String(id)}`,
+    receivedAt: "2026-12-20T10:00:00Z",
+    page: `page-${String(id)}`,
+    url: null,
+    category: "other",
+    explanation: "…",
+    reporterName: null,
+    reporterEmail: null,
+    locale: "de",
+    state: "open",
+    decidedAt: null,
+    purged: false,
+    account: null,
+    decision: null,
+  }));
+
 beforeEach(() => {
-  Object.assign(world, { role: "owner", search: "", open: "ready", decided: "ready", year: { status: "ready", counts: COUNTS } } satisfies World);
+  Object.assign(world, { role: "owner", search: "", open: "ready", queue: [], count: 0, decided: "ready", year: { status: "ready", counts: COUNTS } } satisfies World);
 });
 
 describe("the year's figures", () => {
@@ -108,6 +131,32 @@ describe("the queue", () => {
     expect(html).toContain(de.app.crash.retry);
     expect(html).not.toContain(de.admin.reports.empty.open);
     expect(html).not.toMatch(/tabular-nums[^>]*>0</);
+  });
+
+  it("comes in pages of 20, and the one in the address is drawn; past the end it is the last one", () => {
+    Object.assign(world, { queue: reports(45), count: 45 });
+    const shown = () => draw().split("<article").length - 1;
+    const line = (page: number) => de.admin.customers.page.replace("{page}", String(page)).replace("{pages}", "3");
+    expect([shown(), draw().includes(line(1))]).toEqual([20, true]);
+    world.search = "page=3";
+    expect([shown(), draw().includes(line(3))]).toEqual([5, true]);
+    world.search = "page=99";
+    expect([shown(), draw().includes(line(3))]).toEqual([5, true]);
+    Object.assign(world, { search: "", queue: reports(20), count: 20 });
+    expect([shown(), draw().includes(`aria-label="${de.admin.reports.pagination}"`)]).toEqual([20, false]);
+  });
+
+  it.each(LANGS)("longer than one read: the whole number on the tab, and that these are the oldest 200 (%s)", (lang) => {
+    const words = (html: string) => html.replace(/<\/?bdi[^>]*>/g, "");
+    const capped = words(FILES[lang].admin.reports.capped.open).replace("{count}", "200");
+    Object.assign(world, { queue: reports(200), count: 212 });
+    expect(words(draw(lang))).toContain(capped);
+    expect(draw(lang)).toMatch(/tabular-nums[^>]*>212</);
+    // Their number is on its way: none, and never 200.
+    world.count = null;
+    expect(draw(lang)).not.toMatch(/tabular-nums[^>]*>200</);
+    Object.assign(world, { queue: reports(199), count: 199 });
+    expect(words(draw(lang))).not.toContain(capped);
   });
 
   it("opens the tab the address names", () => {

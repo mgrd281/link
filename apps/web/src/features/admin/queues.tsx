@@ -1,9 +1,9 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
 
 import { useNow } from "@/features/directions/poster/live";
-import { useReports } from "@/features/moderation/team";
+import { useOpenReports } from "@/features/moderation/team";
 import { overdue } from "@/features/moderation/types";
 import { useReferralQueue } from "@/features/referrals/team";
 import { usePathname } from "@/i18n/navigation";
@@ -12,6 +12,7 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { settle, type Loaded } from "./orders/load";
 import { loadContracts, loadQueue, type ContractRequest, type QueueOrder } from "./orders/orders-data";
+import { useRevision } from "./revision";
 import { useAdmin } from "./session";
 
 /**
@@ -51,11 +52,12 @@ export const countOf = <T,>(queue: Queue<T>, count: (data: T) => number): number
 const LOADING = { status: "loading" } as const;
 
 /**
- * The real-mode order queues (payments on, real accounts): read again on every move inside the team area. Until the
- * first answer they load, they are not `off`: something with a deadline may be waiting.
+ * The real-mode order queues (payments on, real accounts): read again on every move inside the team area, and with every
+ * reload of the console. Until the first answer they load, they are not `off`: something with a deadline may be waiting.
  */
 function useOrderQueues(enabled: boolean, contractsAllowed: boolean): Pick<Queues, "orders" | "contracts"> {
   const pathname = usePathname();
+  const revision = useRevision();
   const [state, setState] = useState<Pick<Queues, "orders" | "contracts">>({ orders: LOADING, contracts: LOADING });
   useEffect(() => {
     if (!enabled) return;
@@ -66,16 +68,30 @@ function useOrderQueues(enabled: boolean, contractsAllowed: boolean): Pick<Queue
     return () => {
       live = false;
     };
-  }, [enabled, contractsAllowed, pathname]);
+    // `pathname` and `revision` are the reasons to read again.
+  }, [enabled, contractsAllowed, pathname, revision]);
   return useMemo(() => ({ orders: enabled ? state.orders : OFF, contracts: enabled && contractsAllowed ? state.contracts : OFF }), [enabled, contractsAllowed, state]);
+}
+
+/** A queue that could not be read is asked for again with the next move inside the team area, as the orders are. */
+function useAgainOnMove(status: string, reload: () => void) {
+  const pathname = usePathname();
+  const again = useEffectEvent(() => {
+    if (status === "error") reload();
+  });
+  useEffect(() => {
+    again();
+  }, [pathname]);
 }
 
 export function QueuesProvider({ children }: { children: ReactNode }) {
   const { can } = useAdmin();
   const orderQueues = useOrderQueues(paymentsEnabled && supabaseEnabled && can("orders.view"), can("billing.view"));
-  // The queue's function needs customers.view on the database: a role without it asks nothing.
+  // Whom it waits for: somebody who sees the customers. An editor may open the queue (the database asks for orders.view
+  // only) but decides nothing there, so nothing waits for them.
   const referralsAllowed = can("orders.view") && can("customers.view");
   const referral = useReferralQueue(referralsAllowed);
+  useAgainOnMove(referral.status, referral.reload);
   const referrals = useMemo<Queues["referrals"]>(() => {
     if (!referralsAllowed) return OFF;
     if (referral.status === "loading") return { status: "loading" };
@@ -86,16 +102,19 @@ export function QueuesProvider({ children }: { children: ReactNode }) {
     };
   }, [referralsAllowed, referral.status, referral.queue]);
   const reportsAllowed = can("reports.manage");
-  const openReports = useReports("open", reportsAllowed);
+  const openReports = useOpenReports(reportsAllowed);
+  useAgainOnMove(openReports.openFailed ? "error" : openReports.status, openReports.reload);
   // The visitor's clock, per minute (null while rendering on the server: nothing counts as late yet).
   const now = useNow();
   const reports = useMemo<Queues["reports"]>(() => {
     if (!reportsAllowed || openReports.status === "unavailable") return OFF;
     if (openReports.status === "loading") return { status: "loading" };
-    if (openReports.status === "error") return { status: "failed" };
+    if (openReports.status === "error" || openReports.openFailed) return { status: "failed" };
+    // More than one read brings, and their number is on its way.
+    if (openReports.open === null) return { status: "loading" };
     const late = now === null ? 0 : openReports.reports.filter((report) => overdue(report, now)).length;
-    return { status: "ready", data: { open: openReports.reports.length, overdue: late } };
-  }, [reportsAllowed, openReports.status, openReports.reports, now]);
+    return { status: "ready", data: { open: openReports.open, overdue: late } };
+  }, [reportsAllowed, openReports.status, openReports.reports, openReports.open, openReports.openFailed, now]);
   const value = useMemo(() => ({ ...orderQueues, referrals, reports }), [orderQueues, referrals, reports]);
   return <QueuesContext.Provider value={value}>{children}</QueuesContext.Provider>;
 }
