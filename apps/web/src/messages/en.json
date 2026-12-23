@@ -5930,8 +5930,8 @@
       "title": "Referrals",
       "lead": "Verification requests and invites to check. Pro for life from invites is never revenue.",
       "tabs": {
-        "verifications": "Verification ({count})",
-        "held": "To check ({count})"
+        "verifications": "Verification",
+        "held": "To check"
       },
       "verifications": {
         "ownRequest": "Someone else on the team reviews your own request.",
@@ -6232,6 +6232,7 @@
     },
     "customer": {
       "loading": "Loading …",
+      "loadFailedTitle": "Customer",
       "notFound": "Customer not found",
       "notFoundLead": "This account was deleted or the address is wrong.",
       "back": "All customers",
@@ -6396,6 +6397,8 @@
       },
       "history": "What the team changed",
       "noHistory": "Nothing changed by the team yet.",
+      "noHistoryRecent": "The last {count} entries of the activity log say nothing about this customer.",
+      "historyMore": "Older entries in the activity log",
       "historyLine": {
         "customer_plan": "{actor} changed the plan",
         "customer_trial": "{actor} extended the trial",
@@ -6457,6 +6460,7 @@
     "subscriptions": {
       "title": "Subscriptions",
       "lead": "Recurring revenue and every Pro plan: what comes in, what's at risk.",
+      "noPayments": "There are no subscriptions until Linkyo takes payments.",
       "mrr": "Monthly recurring revenue",
       "arr": "{arr} a year",
       "paying": "Paying customers",

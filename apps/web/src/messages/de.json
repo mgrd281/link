@@ -5930,8 +5930,8 @@
       "title": "Empfehlungen",
       "lead": "Verifizierungsanfragen und Einladungen zur Prüfung. Pro für immer aus Einladungen ist nie Umsatz.",
       "tabs": {
-        "verifications": "Verifizierung ({count})",
-        "held": "Zu prüfen ({count})"
+        "verifications": "Verifizierung",
+        "held": "Zu prüfen"
       },
       "verifications": {
         "ownRequest": "Eine andere Person im Team prüft deine eigene Anfrage.",
@@ -6232,6 +6232,7 @@
     },
     "customer": {
       "loading": "Lädt …",
+      "loadFailedTitle": "Kunde",
       "notFound": "Kunde nicht gefunden",
       "notFoundLead": "Dieses Konto wurde gelöscht oder die Adresse stimmt nicht.",
       "back": "Alle Kunden",
@@ -6396,6 +6397,8 @@
       },
       "history": "Was das Team geändert hat",
       "noHistory": "Das Team hat noch nichts geändert.",
+      "noHistoryRecent": "In den letzten {count} Einträgen des Verlaufs steht nichts zu diesem Kunden.",
+      "historyMore": "Ältere Einträge im Verlauf",
       "historyLine": {
         "customer_plan": "{actor} hat den Plan geändert",
         "customer_trial": "{actor} hat die Testphase verlängert",
@@ -6457,6 +6460,7 @@
     "subscriptions": {
       "title": "Abos",
       "lead": "Wiederkehrender Umsatz und alle Pro-Pläne: was reinkommt, was gefährdet ist.",
+      "noPayments": "Abos gibt es erst, wenn Linkyo Zahlungen annimmt.",
       "mrr": "Monatlicher Umsatz (MRR)",
       "arr": "{arr} im Jahr",
       "paying": "Zahlende Kunden",
