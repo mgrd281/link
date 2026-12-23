@@ -71,6 +71,13 @@ The largest cuts are where a page took one name from `@linkyo/blocks` and Zod ca
 (`/login`, `/admin/creators`, one creator, `/admin/team`) lost 3 to 7 KB only; a later package takes them off Zod. The Laufbahn example's
 scripts went from 173.9 to 165.1 KB.
 
+**What got heavier: the home page's first 5 s on a laptop.** The home page fetches sign-up and login ahead. Before, both shared one
+script with the whole of Zod. Now sign-up has the small Zod and login still the whole one, so a laptop, which shows both links,
+fetches both: 573,912 → 586,806 B, over the 579,700 B of `HOME_JS_5S` (`e2e/home-speed-app.spec.ts`, desktop). A phone, which shows
+sign-up alone, went from 556,014 to 505,103 B. The number stays where it is: `import * as z` (or `isEmail`) in
+`features/account/auth/login-form.tsx` ends it, which this package left out because the team console's branch changes that file.
+Tried in a build of its own: 531,133 B on a laptop, and `/login` 245,921 B instead of 301,594.
+
 **Dropped.** Compiling the messages at build time (next-intl's `experimental.messages.precompile`): it fails on the lists in our
 catalogue and has no `t.raw`, and we use both. `zod/mini`: another way to write every schema, for less than what item 3 gives.
 
