@@ -6,6 +6,9 @@
 /** A page address in the database's shape: lower-case letters, digits and dashes. */
 const PAGE = /^[a-z0-9][a-z0-9-]{0,59}$/;
 
+/** An address typed without https:// ("linkyo.app/mila"). */
+export const BARE_ADDRESS = /^[^\s/]+\.[^\s/]+\//;
+
 /** Paths of the website that are no creator page (a report form never names them as the page). */
 const NOT_A_PAGE = new Set(["de", "en", "ar", "u", "p"]);
 
@@ -18,7 +21,7 @@ export function pageFromInput(input: string): string | null {
   const text = input.trim().replace(/^@/, "");
   if (text === "") return null;
   let path = text;
-  if (/^https?:\/\//i.test(text) || /^[^\s/]+\.[^\s/]+\//.test(text)) {
+  if (/^https?:\/\//i.test(text) || BARE_ADDRESS.test(text)) {
     try {
       path = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`).pathname;
     } catch {

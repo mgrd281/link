@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { pageFromInput } from "./page-input";
+import { BARE_ADDRESS, pageFromInput } from "./page-input";
 import { ANONYMOUS_CATEGORIES, LIMITS, REPORT_CATEGORIES, type ReportCategory } from "./types";
 
 export { pageFromInput } from "./page-input";
@@ -10,9 +10,10 @@ export { pageFromInput } from "./page-input";
  * both refuse the same things the database refuses (`submit_report`).
  */
 
-/** The exact address, when what was typed is a web address (kept with the report), else null. */
+/** The exact address, when what was typed is a web address, with https:// or without (kept with the report), else null. */
 export function urlFromInput(input: string): string | null {
-  const text = input.trim();
+  const typed = input.trim();
+  const text = typed.replace(BARE_ADDRESS, "https://$&");
   if (!/^https?:\/\//i.test(text) || text.length > LIMITS.url.max) return null;
   try {
     const url = new URL(text);

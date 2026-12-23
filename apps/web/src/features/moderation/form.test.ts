@@ -24,7 +24,12 @@ describe("the page a visitor means", () => {
 
   it("keeps the exact address only when one was given", () => {
     expect(urlFromInput("https://linkyo.app/mila/hafenlicht")).toBe("https://linkyo.app/mila/hafenlicht");
-    expect(urlFromInput("mila")).toBeNull();
+    // Typed without https://, as people write one: "linkyo.app/mila/termin" says that the report is about her bookings.
+    expect(urlFromInput(" linkyo.app/mila/termin ")).toBe("https://linkyo.app/mila/termin");
+    for (const name of ["mila", "@mila", "/u/mila", "linkyo.app", "not a page", "a.b c/d"]) expect(urlFromInput(name), name).toBeNull();
+    // 500 characters with the https:// it gets: as many as the database keeps.
+    expect(urlFromInput(`linkyo.app/${"a".repeat(481)}`)).toHaveLength(500);
+    expect(urlFromInput(`linkyo.app/${"a".repeat(482)}`)).toBeNull();
     expect(urlFromInput("javascript:alert(1)")).toBeNull();
     expect(urlFromInput(`https://linkyo.app/${"a".repeat(600)}`)).toBeNull();
   });
