@@ -28,16 +28,20 @@ for (const locale of ["de", "en", "ar"] as const) {
     await answers(page, 200, { status: "ok" });
     await page.goto(`/${locale}`);
     await field(page).focus();
-    const below = page.locator("[data-claim-line]").first().locator("xpath=ancestor::form/following::*[1]");
-    const before = (await below.boundingBox())?.y;
+    // What stands under the form moves exactly when the form grows or shrinks.
+    const form = page.locator("main form").filter({ has: page.locator("input[inputmode=url]") }).first();
+    const height = async () => (await form.boundingBox())?.height;
+    const before = await height();
+    expect(before).toBeGreaterThan(0);
     await field(page).fill(LONG);
     await expect(line(page)).toContainText(words.free);
-    expect((await below.boundingBox())?.y).toBe(before);
+    expect(await height()).toBe(before);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     await page.unroute("**/api/username?*");
     await answers(page, 200, { status: "usernameTaken" });
     await field(page).fill("mila");
     await expect(line(page)).toContainText(words.taken);
+    expect(await height()).toBe(before);
     await expect(field(page)).toHaveAttribute("aria-invalid", "true");
     const found = await new AxeBuilder({ page }).include("form").withTags(WCAG).analyze();
     expect(found.violations.map((violation) => violation.id)).toEqual([]);
@@ -48,6 +52,7 @@ for (const locale of ["de", "en", "ar"] as const) {
     // Reserved is known in the browser: nobody is asked.
     await field(page).fill("admin");
     await expect(line(page)).toContainText(words.reserved);
+    expect(await height()).toBe(before);
   });
 }
 
@@ -60,6 +65,27 @@ test("no answer (past the limit, database away) shows nothing and goes on to sig
   await field(page).press("Enter");
   await page.waitForURL("**/de/signup?name=mila-aurel");
   await expect(page.locator("[data-claimed-address]").getByRole("status")).toBeEmpty();
+});
+
+test("a second Enter while the code is on its way asks for no second one, on sign-up and on sign-in", async ({ page }) => {
+  let asked = 0;
+  await page.route("**/api/auth/code", async (route) => {
+    asked += 1;
+    await page.waitForTimeout(800);
+    await route.fulfill({ json: { ok: true, pending: "code" } });
+  });
+  for (const [path, id] of [["/de/signup", "#signup-email"], ["/de/login", "#login-email"]] as const) {
+    asked = 0;
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    await page.locator(id).fill("mila@example.com");
+    const first = page.waitForRequest("**/api/auth/code");
+    await page.locator(id).press("Enter");
+    await first;
+    await page.locator(id).press("Enter");
+    await expect(page.locator(id)).toHaveCount(0);
+    expect(asked, path).toBe(1);
+  }
 });
 
 test("the public sign-in offers no password; the way to the team area does", async ({ page }) => {

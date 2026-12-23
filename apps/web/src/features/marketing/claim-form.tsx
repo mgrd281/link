@@ -115,14 +115,15 @@ export function ClaimForm({ id, className, tone = "default" }: { id: string; cla
           {t("cta")}
         </Button>
       </div>
-      {/* The rules show while the field is in use; screen readers always get them with the field. Two lines high, so an
-          answer that comes a moment later moves nothing (it is one or two lines long at 320 px). Only the answer is live:
-          the rules are not read out again on every change. */}
-      <div className={cn("grid min-h-10 content-start ps-1 text-small", tone === "brand" ? "text-primary-fg" : "text-fg-secondary", line === "hint" && "sr-only group-focus-within/claim:not-sr-only")}>
+      {/* The rules show while the field is in use; screen readers always get them with the field. Room for two lines
+          (2 × 20.3 px), so an answer that comes a moment later moves nothing (it is one or two lines long at 320 px). Only the answer is live:
+          the rules are not read out again on every change. Its line stays in the accessibility tree while it is empty: a
+          live region that appears together with its words is not read out everywhere. */}
+      <div className={cn("grid min-h-12 content-start ps-1 text-small", tone === "brand" ? "text-primary-fg" : "text-fg-secondary", line === "hint" && "sr-only group-focus-within/claim:not-sr-only")}>
         <p id={`${id}-hint`} hidden={line !== "hint"}>
           {t("hint")}
         </p>
-        <p id={`${id}-answer`} role="status" data-claim-line={line} className={cn("flex items-start gap-2 empty:hidden", tone === "default" && refused && "text-danger-strong")}>
+        <p id={`${id}-answer`} role="status" data-claim-line={line} className={cn("flex items-start gap-2", tone === "default" && refused && "text-danger-strong")}>
           {line === "hint" ? null : (
             <>
               <Icon icon={refused ? icons.error : icons.success} size="sm" className={cn("mt-0.5 shrink-0", tone === "default" && !refused && "text-success-strong")} />

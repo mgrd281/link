@@ -177,6 +177,8 @@ export function SignupForm() {
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // The button only looks busy (`Button loading`): a second Enter in the field would ask for a second code.
+    if (busy) return;
     const next: Errors = {};
     // Only what can be said here; whether the address is free is the server's answer to this request (a page the team
     // prepared belongs to its owner's e-mail address, whatever the check of the name said).
@@ -268,7 +270,8 @@ export function SignupForm() {
               <bdi id="signup-address" dir="ltr" className="min-w-0 font-medium wrap-anywhere text-fg">
                 {pageAddress(username)}
               </bdi>
-              <span role="status" className="empty:hidden">
+              {/* There before its words are, so they are read out; out of the row while it is empty. */}
+              <span role="status" className="empty:sr-only">
                 {locked || free ? (
                   <Badge tone="success">
                     <Icon icon={icons.success} size="xs" />

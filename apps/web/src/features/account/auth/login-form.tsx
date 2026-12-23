@@ -42,6 +42,8 @@ export function LoginForm() {
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // The button only looks busy (`Button loading`): a second Enter in the field would ask for a second code.
+    if (busy) return;
     if (!z.email().safeParse(email.trim()).success) {
       // An empty field says what is missing; only a typed address that is not one "looks incomplete".
       setError(email.trim() === "" ? "required" : "invalidEmail");
