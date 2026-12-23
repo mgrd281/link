@@ -5337,9 +5337,9 @@
   "admin": {
     "meta": {
       "overview": "Team · Overview",
-      "creators": "Team · Creator pages",
+      "creators": "Team · Prepared pages",
       "templates": "Team · Templates",
-      "creator": "Team · Creator page",
+      "creator": "Team · Prepared page",
       "referrals": "Team · Referrals",
       "team": "Team · Members & roles",
       "activity": "Team · Activity",
@@ -5378,6 +5378,14 @@
       "logout": "Log out",
       "account": "Account",
       "accountMenu": "Account menu",
+      "findPlaceholder": "Find a section …",
+      "words": {
+        "customers": "name email account user",
+        "security": "sign-ins IP address block",
+        "creators": "creators drafts invite",
+        "team": "members roles permissions",
+        "activity": "log changes who"
+      },
       "hiddenLead": "This section isn't open to your role. If you need access, ask an owner."
     },
     "templates": {
@@ -5392,7 +5400,8 @@
     "nav": {
       "label": "Team area",
       "overview": "Overview",
-      "creators": "Creators",
+      "creators": "Prepared pages",
+      "creatorsShort": "Pages",
       "templates": "Templates",
       "referrals": "Referrals",
       "team": "Team",
@@ -5472,10 +5481,12 @@
     "overview": {
       "title": "Hi {name}",
       "lead": "Customers, revenue, growth and what needs a look, at a glance.",
+      "leadPlain": "Customers, growth and what needs a look, at a glance.",
       "newPage": "New page",
       "published": "Published",
       "ready": "Ready to approve",
       "drafts": "Drafts",
+      "draftsHere": "Drafts and pages to approve: only those on this device.",
       "team": "On the team",
       "recent": "Recently",
       "allActivity": "All activity",
@@ -5524,6 +5535,8 @@
       "signupsTitle": "New customers per day",
       "mrrTitle": "Monthly recurring revenue",
       "attention": "Needs a look",
+      "nothingWaiting": "Nothing is waiting for you right now.",
+      "queueFailed": "not loaded",
       "pastDue": "Payments failed",
       "risky": "Unusual sign-ins today",
       "trialsEnding": "Trials ending in {days} days",
@@ -5759,17 +5772,21 @@
       }
     },
     "creators": {
-      "title": "Creator pages",
+      "title": "Prepared pages",
       "lead": "Pages we prepare for creators: build, add the invite, approve, publish.",
       "new": "New page",
+      "templates": "See the templates",
       "search": "Search (name, address)",
       "filter": "Filter by status",
       "all": "All",
+      "draftsTitle": "Drafts on this device",
+      "draftsLead": "They are only in this browser. Nobody else on the team sees them.",
+      "publishedTitle": "Published pages",
       "listLabel": "Creator pages",
       "verified": "Verified",
       "invites": "{count, plural, =0 {no invite} one {# invite} other {# invites}}",
       "live": "Live version",
-      "publishedError": "Published pages couldn't be loaded. Drafts are still here.",
+      "publishedError": "The published pages couldn't be loaded.",
       "emptyTitle": "No prepared pages yet",
       "emptyBody": "Create the first page for a creator. They get it ready the moment they sign up with their email.",
       "noMatch": "Nothing found.",
@@ -5801,7 +5818,7 @@
       }
     },
     "creator": {
-      "back": "Back to creator pages",
+      "back": "Back to prepared pages",
       "notFoundTitle": "Page not found",
       "notFoundLead": "This page doesn't exist (anymore), or it lives in another browser.",
       "copy": "Copy {label}",
