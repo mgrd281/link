@@ -1,4 +1,5 @@
 import { hasAiContent } from "@linkyo/blocks";
+import { bookingView } from "@linkyo/blocks/booking";
 import { hasImage } from "@linkyo/blocks/rules";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import type { Metadata, Viewport } from "next";
@@ -6,6 +7,7 @@ import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
 import { preloadCreatorFaces } from "@/creator-font-preload";
+import { openingScript } from "@/features/bookings/opening";
 import { autoDark, schemeOf } from "@/features/creator/auto-mode";
 import { CreatorLegal, hasCreatorLegal } from "@/features/creator/creator-legal";
 import { desktopQrFit, desktopQrShown } from "@/features/creator/desktop-qr";
@@ -122,6 +124,10 @@ export default async function CreatorRoute({ params }: Props) {
   });
   // "Media kit for brands" in the footer while the kit is public (ADR 0095): server HTML, no script.
   const kit = await kitFooterLink({ page, base: `/${name}`, locale });
+  // Whether the studio is open right now (ADR 0110 §7): the page is cached, so a few lines of its own script work it out
+  // in the visitor's browser. Only a page whose booking block lists opening hours has them.
+  const showsOpening = page.blocks.some((block) => bookingView(block)?.hours?.opening);
+  const opening = showsOpening ? await openingScript(found.booking?.hours, locale) : null;
   return (
     <>
       <style>{rootBackground(page.profile, theme, dark)}</style>
@@ -149,6 +155,7 @@ export default async function CreatorRoute({ params }: Props) {
         />
       ) : null}
       <CreatorLegal legal={legal} theme={theme} locale={locale} />
+      {opening ? <script data-opening-script="" dangerouslySetInnerHTML={{ __html: opening }} /> : null}
     </>
   );
 }

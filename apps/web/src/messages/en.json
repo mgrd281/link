@@ -3183,7 +3183,9 @@
           "lead": "Only with “Yes” can your page show them as opening hours. Bookable hours aren't always opening hours. If you have a studio and show the times on your page, it also says whether you are open right now.",
           "no": "No",
           "yes": "Yes",
-          "saved": "Saved"
+          "saved": "Saved",
+          "noRegion": "Until you choose your state, your page shows you as open on public holidays too.",
+          "elsewhere": "Your page doesn't know the public holidays in your country and shows you as open then. Add days off under Time off."
         },
         "overrides": {
           "title": "Other hours on single days",

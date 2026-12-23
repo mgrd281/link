@@ -304,12 +304,21 @@ test.describe("the setup sheet's steps and finishes", () => {
     await next(page).click();
     await next(page).click();
     const hours = setupStep(page, "hours");
-    await expect(hours.getByLabel(de.app.bookings.hours.holidays.region)).toBeVisible();
+    const region = hours.getByLabel(de.app.bookings.hours.holidays.region);
+    await expect(region).toBeVisible();
+    // "Ja" without a Bundesland says that the page is open on public holidays, until one is chosen.
+    const opening = hours.locator("[data-opening-note]");
+    await expect(opening).toHaveCount(0);
+    await hours.getByRole("radio", { name: de.app.bookings.hours.opening.yes }).click();
+    await expect(opening).toHaveText(de.app.bookings.hours.opening.noRegion);
+    await region.selectOption("DE-BE");
+    await expect(opening).toHaveCount(0);
     const zone = hours.getByRole("combobox", { name: de.app.bookings.hours.zone.title });
     await zone.fill("Wien");
     await page.getByRole("option", { name: /Wien/ }).first().click();
     await expect(hours.getByLabel(de.app.bookings.hours.holidays.region)).toHaveCount(0);
     await expect(hours.getByText(de.app.bookings.hours.holidays.elsewhereUnknown)).toBeVisible();
+    await expect(opening).toHaveText(de.app.bookings.hours.opening.elsewhere);
   });
 
   test("health \"Ja\" ends on its own screen with the outside link; Home's task becomes \"Buchungslink eintragen\"", async ({ page }) => {

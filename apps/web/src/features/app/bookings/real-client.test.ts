@@ -127,6 +127,45 @@ describe("the calendars of a real account", () => {
   });
 });
 
+describe("the page's copy in the cache after a save (ADR 0110 §7)", () => {
+  const send = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>();
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const DAY = "2027-01-05";
+  beforeEach(() => {
+    send.mockReset();
+    send.mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ ok: true }))));
+    vi.stubGlobal("fetch", send);
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ["the weekly hours", () => realClient.saveHours([{ weekday: 1, start: 540, end: 1020 }], 3)],
+    ["a day with other hours", () => realClient.saveOverride(DAY, [{ start: 600, end: 720 }], 3)],
+    ["a day off", () => realClient.saveTimeOff({ fromDay: DAY, toDay: DAY }, "", 3)],
+    ["a day off taken back", () => realClient.deleteTimeOff(ID, 3)],
+    ["an opened holiday", () => realClient.saveHolidayOverride(DAY, true, 3)],
+    ["the places", () => realClient.savePlaces([], 3)],
+    ["the owner's yes", () => realClient.saveSettings({ hoursAreOpening: true }, 3)],
+    ["the state", () => realClient.saveSettings({ holidayRegion: "DE-BY" }, 3)],
+    ["the time zone", () => realClient.saveSettings({ timeZone: "Europe/Vienna" }, 3)],
+  ])("is dropped with %s, so nobody reads the old opening hours", async (_what, save) => {
+    answer({ id: ID, revision: 4, ids: [] });
+    await save();
+    await settled();
+    expect(send).toHaveBeenCalledOnce();
+    expect(send.mock.calls[0]?.[0]).toBe("/api/account/revalidate");
+    expect(JSON.parse(send.mock.calls[0]?.[1]?.body as string)).toEqual({ previous: "" });
+  });
+
+  it("stays after a refused save and after a setting the opening hours do not read", async () => {
+    refuse({ code: "P0001", message: "linkyo:conflict" });
+    expect(await refusal(realClient.saveHours([], 3))).toEqual(["conflict", null]);
+    answer({ revision: 4 });
+    await realClient.saveSettings({ dailyCap: 4 }, 3);
+    await settled();
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
 describe("reading a calendar now", () => {
   const route = (status: number, body: unknown) => {
     const call = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>(() =>
