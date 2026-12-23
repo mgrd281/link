@@ -29,7 +29,8 @@ vi.mock("@/features/admin/mail", async (importOriginal) => ({ ...(await importOr
 vi.mock("@/lib/flags", async (importOriginal) => ({ ...(await importOriginal<typeof Flags>()), bookingsEnabled: true }));
 vi.mock("@/lib/supabase/server", () => ({
   anonServerSupabase: () => ({
-    rpc: () => Promise.resolve({ data: "ok", error: null }),
+    // /api/username gives a silent database up (`abortSignal`); this one answers at once.
+    rpc: () => ({ abortSignal: () => Promise.resolve({ data: "ok", error: null }) }),
     auth: {
       signInWithOtp: () => Promise.resolve({ error: null }),
       signInWithPassword: () => Promise.resolve({ data: { user: null, session: null }, error: { status: 400, message: "Invalid login credentials" } }),

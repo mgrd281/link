@@ -6,7 +6,10 @@ vi.mock("@/lib/supabase/config", () => ({
     return state.enabled;
   },
 }));
-vi.mock("@/lib/supabase/server", () => ({ anonServerSupabase: () => ({ rpc: state.rpc }) }));
+/** The client's request can be given up (`abortSignal`), as the route does when the database is silent. */
+vi.mock("@/lib/supabase/server", () => ({
+  anonServerSupabase: () => ({ rpc: (name: string, args: unknown) => ({ abortSignal: (signal: AbortSignal) => state.rpc(name, args, signal) as unknown }) }),
+}));
 vi.mock("@/features/previews/claim", () => ({ findPrepared: ({ username }: { username: string }) => ({ kind: username === "vorbereitet" ? "reserved" : "none" }) }));
 
 const { GET } = await import("./route");
@@ -24,9 +27,14 @@ describe("GET /api/username", () => {
   it("answers what the database says about a well-formed name, never from a cache", async () => {
     const free = await ask(" Mila-Aurel ");
     expect([free.status, free.body, free.headers.get("cache-control")]).toEqual([200, { status: "ok" }, "no-store"]);
-    expect(state.rpc).toHaveBeenCalledWith("username_status", { candidate: "mila-aurel" });
+    expect(state.rpc).toHaveBeenCalledWith("username_status", { candidate: "mila-aurel" }, expect.any(AbortSignal));
     state.rpc.mockResolvedValue({ data: "usernameTaken", error: null });
     expect((await ask("mila")).body).toEqual({ status: "usernameTaken" });
+  });
+
+  it("asks about the whole name, never about a part of it", async () => {
+    await ask(`${" ".repeat(36)}mila-long`);
+    expect(state.rpc).toHaveBeenCalledWith("username_status", { candidate: "mila-long" }, expect.any(AbortSignal));
   });
 
   it("asks nobody for a malformed or a reserved name", async () => {
@@ -37,8 +45,10 @@ describe("GET /api/username", () => {
     expect(state.rpc).not.toHaveBeenCalled();
   });
 
-  it("says of a prepared page's name only that it is taken, as of any other", async () => {
+  it("says of a prepared page's name only that it is taken, as of any other, and takes the same way to it", async () => {
     const prepared = await ask("vorbereitet");
+    // Without the question to the database its answer came four times as fast, and so told on it.
+    expect(state.rpc).toHaveBeenCalledTimes(1);
     state.rpc.mockResolvedValue({ data: "usernameTaken", error: null });
     const taken = await ask("vergeben");
     expect(prepared.body).toEqual(taken.body);
@@ -52,6 +62,22 @@ describe("GET /api/username", () => {
     expect((await ask("mila")).status).toBe(502);
     state.enabled = false;
     expect((await ask("mila")).status).toBe(404);
+  });
+
+  it("gives a silent database up after four seconds", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const stop = new AbortController();
+      setTimeout(() => stop.abort(new DOMException("timed out", "TimeoutError")), ms);
+      return stop.signal;
+    });
+    // As postgrest-js does: a request that is given up resolves with an error, it does not throw.
+    state.rpc.mockImplementation((_name, _args, signal: AbortSignal) => new Promise((resolve) => signal.addEventListener("abort", () => resolve({ data: null, error: { message: "TimeoutError" } }))));
+    const answered = ask("mila");
+    await vi.advanceTimersByTimeAsync(4000);
+    expect((await answered).status).toBe(502);
+    timeout.mockRestore();
+    vi.useRealTimers();
   });
 
   it("refuses the 61st question of an address in ten minutes with Retry-After, and still answers another", async () => {
