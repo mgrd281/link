@@ -3,6 +3,8 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
 
 import type { ReferralOverview, VerificationResult } from "@/features/referrals/types";
 
+import type { SignedOutOthers } from "./sign-out-others";
+
 /**
  * The account contract the whole app talks to. Today it is backed by the browser (demo mode,
  * `local-store.ts`); in Phase 1 a Supabase implementation (Auth + Postgres, EU region) replaces it
@@ -225,6 +227,8 @@ export interface AccountStore {
   /** Real accounts only: signs in an account that has a password (the team). The demo has none. */
   signInWithPassword(input: { email: string; password: string }): Promise<Result>;
   logOut(): void;
+  /** Ends every other session of this account; this device stays signed in. Real accounts only. */
+  signOutOthers(): Promise<SignedOutOthers>;
   /** Real accounts confirm the new address by email first (`pending: "confirmEmail"`). */
   changeEmail(email: string): Promise<Result>;
   changeUsername(username: string): Promise<Result>;

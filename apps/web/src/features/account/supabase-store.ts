@@ -17,6 +17,7 @@ import { fromJson, toJson } from "@/lib/supabase/json";
 
 import { hasDataUrls, migrateDataUrls, replaceSources } from "./media-migrate";
 import { handOverPendingEdits } from "./pending-edits";
+import { endOtherSessions, type SignedOutOthers } from "./sign-out-others";
 import { starterSite } from "./site-builders";
 import type {
   Account,
@@ -565,6 +566,10 @@ export class SupabaseAccountStore implements AccountStore {
     void this.settleSaves()
       .catch(() => undefined)
       .finally(() => void this.client().auth.signOut({ scope: "local" }));
+  }
+
+  signOutOthers(): Promise<SignedOutOthers> {
+    return endOtherSessions(this.client().auth);
   }
 
   async changeEmail(input: string): Promise<Result> {
