@@ -3827,3 +3827,27 @@ branch.
 - **Not run:** the launch check against the hosted project or the live site (the owner's key, O.7f; only a stand-in for
   Supabase's read-only address); the client matrix and TEM's real send (O.3); a screen reader; text at 200 % below
   360 px; iOS.
+
+**Release of plan B8 (team, the site's lines, the launch check), 2026-12-23**, published with `NEXT_PUBLIC_BOOKINGS`
+unset. These are the runs after the reviews (one blocker, 16 smaller findings, all fixed) on `05e28ce8`; after it come
+only a repaired guard test for the Chili Massage page's foot and these lines:
+
+- **Code:** lint, types and token drift clean. Units: blocks 635, config 95, tokens 102, ui 134, web 6,568 passed and 6
+  skipped. Seven of them ran past a time limit on the busy machine and passed alone.
+- **Database:** `db:test` 22 files and 3,072 tests, PASS; `db:lint` clean; `db:types` without a difference.
+- **Browser, bookings off** (demo build, desktop and mobile, 12 parts): 3,388 passed and 1,347 skipped; one failed under
+  load and passed alone (`try-phone.spec.ts`, W6).
+- **Real accounts:** sign-up 14 passed; the `@real` suite 272 passed and 227 skipped; the `@global` tests 20 passed.
+- **Real accounts, bookings on:** CI's booking list 141 passed on desktop and 57 on a phone; reminders on 1; the System
+  card, the launch check and the team's bookings behind the second step 13. Deleting an account with 500 future bookings
+  took 406, 505 and 450 ms (limit 1,000); in the two phases before 1,005 to 1,473 ms on the same kind of machine.
+- **Demo, bookings on:** CI's two steps, 453 passed and 83 skipped on desktop and mobile, and the dashboard at 320 px, 4
+  passed; the booking block and the example flows 142 passed and 8 skipped.
+- **Zones and slots:** 119 time zones agree between Node and Postgres for 400 days; 10,900 slot cases, none differs.
+- **The stand-in for a database without the migration:** `stub-app.spec.ts` 54 passed.
+- **Not one byte a visitor sees:** builds without the flag of `e58f452b` and of this phase send the same HTML on all 44
+  addresses.
+- **Production shape:** 106 rows passed; with the flags forced on, 105 of 106 fail as they must.
+- **Secrets:** none of the server's keys is in a browser file, with bookings off and on.
+- **Budgets:** all kept but the page code of `/[locale]/p/[slug]`, 35.0 KB of 33.9 KB, as before the phase.
+- **Not run:** as in the entry above.
