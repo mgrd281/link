@@ -40,9 +40,9 @@ async function seedAccount(): Promise<Account> {
   const seeded = await session(`
 begin;
 insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, raw_app_meta_data, created_at, updated_at,
-    email_confirmed_at)
+    email_confirmed_at, confirmation_token, recovery_token, email_change, email_change_token_new)
   values (${user}, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', ${literal(`${username}@example.com`)},
-    jsonb_build_object('username', ${literal(username)}, 'locale', 'de'), '{}', now(), now(), now());
+    jsonb_build_object('username', ${literal(username)}, 'locale', 'de'), '{}', now(), now(), now(), '', '', '', '');
 insert into public.sites (profile_id, onboarded, theme, page, legal)
   values (${user}, true, '{}', jsonb_build_object(
       'profile', jsonb_build_object('displayName', 'EG7 Studio', 'visibility', jsonb_build_object('paused', false)),

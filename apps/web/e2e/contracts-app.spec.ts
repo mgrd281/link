@@ -2,11 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext, Page } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
 
-import type { Database } from "../src/lib/supabase/database.types";
-
-import { createRealAccount, expect, readCapturedMail, realEnabled, service, signIn, test, uniqueName } from "./real";
+import { createRealAccount, createTeamMember, expect, readCapturedMail, realEnabled, service, signIn, teamClientAs, test, uniqueName } from "./real";
 
 /**
  * The statutory contract functions (plan §0.3 #7, §1.6, §3.2 WP6): "Vertrag widerrufen" in two steps
@@ -16,24 +13,11 @@ import { createRealAccount, expect, readCapturedMail, realEnabled, service, sign
  */
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
-// The local stack's publishable key (public by design) unless the run names another.
-const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
 const MOCK_STRIPE = `http://127.0.0.1:${process.env.MOCK_STRIPE_PORT ?? "54398"}`;
 const BERLIN = "Europe/Berlin";
 
 const day = (at: Date) => new Intl.DateTimeFormat("de", { timeZone: BERLIN, day: "2-digit", month: "2-digit", year: "numeric" }).format(at);
 const longDate = (at: Date) => new Intl.DateTimeFormat("de", { timeZone: BERLIN, weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(at);
-
-/** A database client acting as this account (team functions check the caller's permissions). */
-async function clientAs(email: string) {
-  const { data, error } = await service().auth.admin.generateLink({ type: "magiclink", email });
-  if (error) throw new Error(error.message);
-  const client = createClient<Database>(SUPABASE_URL, PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-  const verified = await client.auth.verifyOtp({ token_hash: data.properties.hashed_token, type: "magiclink" });
-  if (verified.error) throw new Error(verified.error.message);
-  return client;
-}
 
 /** A Pro subscriber: a Stripe entitlement in the database and the same subscription at the mock. */
 async function subscriber(prefix: string) {
@@ -145,10 +129,8 @@ test.describe("withdrawal and cancellation @real", () => {
     const { data } = await service().from("orders").select("withdrawal_pending, status").eq("id", order.id).single();
     expect(data?.withdrawal_pending).toBe(true);
     // The team's queue lists it first (a viewer reads the queue).
-    const { username: teamName, email: teamEmail } = uniqueName("wd-team");
-    const member = await createRealAccount({ email: teamEmail, username: teamName, locale: "de", onboarded: true });
-    await service().from("team_members").upsert({ user_id: member.id, role: "viewer" });
-    const queue = (await (await clientAs(teamEmail)).rpc("admin_orders", { scope: "open" })).data as { id: string; withdrawalPending: boolean }[];
+    const viewer = await createTeamMember("wd-team", "viewer");
+    const queue = (await (await teamClientAs(viewer)).rpc("admin_orders", { scope: "open" })).data as { id: string; withdrawalPending: boolean }[];
     const at = queue.findIndex((row) => row.id === order.id);
     expect(at).toBeGreaterThanOrEqual(0);
     expect(queue[at]?.withdrawalPending).toBe(true);
