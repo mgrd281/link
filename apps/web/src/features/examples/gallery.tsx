@@ -347,6 +347,8 @@ export function ExampleGallery({ items, intro, wall, bookable, design }: { items
   const anchor = useRef<HTMLDivElement>(null);
   const searchWide = useRef<HTMLInputElement>(null);
   const searchPhone = useRef<HTMLInputElement>(null);
+  const designWide = useRef<HTMLSelectElement>(null);
+  const designPhone = useRef<HTMLSelectElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const lastShown = useRef<string | null>(null);
@@ -359,6 +361,23 @@ export function ExampleGallery({ items, intro, wall, bookable, design }: { items
     const id = window.setTimeout(() => setSettled(query), tokens.motion.duration.standard);
     return () => window.clearTimeout(id);
   }, [query]);
+
+  // Words typed or a design picked before this script ran, or put back by the browser when the visitor returns: React
+  // leaves them in the fields and hears nothing of them, so the list would not follow. Taken over once at the start and
+  // once more when the page has loaded (a browser may fill the fields only then); the field on screen counts.
+  useEffect(() => {
+    const onScreen = <T extends HTMLElement>(...fields: (T | null)[]) => fields.find((field) => field?.offsetParent);
+    const takeOver = () => {
+      const typed = onScreen(searchWide.current, searchPhone.current)?.value;
+      const design = onScreen(designWide.current, designPhone.current)?.value;
+      if (typed) setQuery(typed);
+      if (design) setDesign(design);
+    };
+    takeOver();
+    if (document.readyState === "complete") return;
+    window.addEventListener("load", takeOver, { once: true });
+    return () => window.removeEventListener("load", takeOver);
+  }, []);
 
   useEffect(() => {
     if (open) lastShown.current = open.slug;
@@ -618,8 +637,9 @@ export function ExampleGallery({ items, intro, wall, bookable, design }: { items
       className={cn("shrink-0", touchSegmented, className)}
     />
   );
-  const designFilter = (id: string, className: string) => (
+  const designFilter = (id: string, ref: RefObject<HTMLSelectElement | null>, className: string) => (
     <Select
+      ref={ref}
       id={id}
       label={design.filter}
       hideLabel
@@ -674,12 +694,12 @@ export function ExampleGallery({ items, intro, wall, bookable, design }: { items
               {t("results", { count: shown.length })}
             </p>
             {languageFilter("ms-auto md:hidden")}
-            {designFilter("examples-design", "max-md:hidden md:w-(--container-sidebar)")}
+            {designFilter("examples-design", designWide, "max-md:hidden md:w-(--container-sidebar)")}
           </div>
         </div>
 
         <SearchField id="examples-search-phone" ref={searchPhone} className="md:hidden" {...searchProps} />
-        {designFilter("examples-design-phone", "md:hidden")}
+        {designFilter("examples-design-phone", designPhone, "md:hidden")}
 
         {/* Sticks right under the header (no gap for cards to show through) on a solid band: on phones
             a full-width strip with a hairline, on larger screens search, language and categories in one
