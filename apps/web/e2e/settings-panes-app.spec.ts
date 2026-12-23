@@ -36,14 +36,16 @@ let counter = 0;
 const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
 const heading = (page: Page) => page.locator("#main h1").first();
 const panel = (page: Page) => page.locator("#nav-panel");
+/** The screen's own links: the live page beside it has some too. */
+const links = (page: Page) => page.locator("#main [data-screen-column] a[href]");
 
 /** The pane a Settings address names ("/de/app/settings/plan" → "plan"). */
 const paneOf = (href: string | null) => /\/app\/settings\/([a-z]+)$/.exec(href ?? "")?.[1] ?? null;
 /** The addresses of the links that are drawn, in the order they stand in. */
-const hrefs = (links: Locator) =>
-  links.evaluateAll((all) => all.filter((link) => link.checkVisibility({ visibilityProperty: true })).map((link) => new URL((link as HTMLAnchorElement).href).pathname));
-const panesIn = async (links: Locator) => (await hrefs(links)).map(paneOf).filter((pane) => pane !== null);
-const listed = (page: Page) => panesIn(page.locator("#main a[href]"));
+const hrefs = (some: Locator) =>
+  some.evaluateAll((all) => all.filter((link) => link.checkVisibility({ visibilityProperty: true })).map((link) => new URL((link as HTMLAnchorElement).href).pathname));
+const panesIn = async (some: Locator) => (await hrefs(some)).map(paneOf).filter((pane) => pane !== null);
+const listed = (page: Page) => panesIn(links(page));
 
 async function signedIn(page: Page, locale: Locale = "de") {
   const name = `sp-${unique()}`;
@@ -99,7 +101,7 @@ async function axe(page: Page) {
  * (it would stand alone at the group's top edge).
  */
 const groupsDrawn = (page: Page) =>
-  page.locator("#main ul[role=list]").evaluateAll((lists) =>
+  page.locator("#main [data-screen-column] ul[role=list]").evaluateAll((lists) =>
     lists
       .filter((list) => list.checkVisibility())
       .map((list) => {
@@ -137,7 +139,7 @@ base.describe("Settings' panes: one order, no row twice (demo)", () => {
     await settingsWith(page, "de", { legal: true });
     // Help is the one address both have: the rail's "?" is a glyph, the row says what it is.
     const beside = async () => [...(await hrefs(panel(page).getByRole("link"))), ...(await hrefs(page.locator("[data-nav] a[href]")))].filter((href) => href !== "/de/hilfe");
-    const rows = async () => await hrefs(page.locator("#main a[href]"));
+    const rows = () => hrefs(links(page));
     baseExpect(await beside()).toEqual(baseExpect.arrayContaining(["/de/app/settings/plan", "/de/app/settings/account", "/de/app/media-kit", "/de/app/invite"]));
     const twice = new Set(await beside());
     baseExpect((await rows()).filter((href) => twice.has(href))).toEqual([]);
@@ -184,7 +186,7 @@ base.describe("Settings' panes: one order, no row twice (demo)", () => {
       await settingsWith(page, "de", { legal: true });
       await baseExpect(panel(page)).toBeHidden();
       baseExpect(await listed(page), String(size.width)).toEqual([...PANES]);
-      const all = await hrefs(page.locator("#main a[href]"));
+      const all = await hrefs(links(page));
       baseExpect(all, String(size.width)).toEqual(baseExpect.arrayContaining(["/de/app/media-kit", "/de/app/invite"]));
     }
   });
