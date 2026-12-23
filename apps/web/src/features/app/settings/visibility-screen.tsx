@@ -270,7 +270,7 @@ export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages
                     <bdi>{texts.description}</bdi>
                   </span>
                 ) : null}
-                <bdi dir="ltr" className="truncate text-caption text-creator-fg-muted">
+                <bdi dir="ltr" className="justify-self-start truncate text-caption text-creator-fg-muted">
                   {address}
                 </bdi>
               </span>
@@ -284,7 +284,7 @@ export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages
                   <bdi>{texts.description}</bdi>
                 </span>
               ) : null}
-              <bdi dir="ltr" className="text-caption text-fg-tertiary">
+              <bdi dir="ltr" className="justify-self-start text-caption text-fg-tertiary">
                 {CREATOR_DOMAIN}
               </bdi>
             </div>
