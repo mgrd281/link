@@ -9,14 +9,16 @@ import { TextArea } from "@/features/app/form";
 import { Panel, Screen } from "@/features/app/screen";
 import { useNow } from "@/features/directions/poster/live";
 import { moderationTeam, useModerationTarget, useReports, useYearCounts } from "@/features/moderation/team";
-import { DECISIONS, dueAt, GROUNDS, LIMITS, MEDIA_KIT_TARGET, overdue, PURGE_DAYS, REPORT_SLA_HOURS, type DecideError, type Decision, type Ground, type Report } from "@/features/moderation/types";
+import { BOOKINGS_TARGET, DECISIONS, dueAt, GROUNDS, isBookingReport, LIMITS, MEDIA_KIT_TARGET, overdue, preselectedBlock, PURGE_DAYS, REPORT_SLA_HOURS, type DecideError, type Decision, type Ground, type Report } from "@/features/moderation/types";
 import { Link } from "@/i18n/navigation";
+import { bookingsEnabled } from "@/lib/flags";
 import { pageAddress, pageUrl } from "@/lib/page-url";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { touchSegmented } from "@/lib/touch";
 import { haptic } from "@/lib/haptics";
 
 import { bdi, isolate } from "./bidi";
+import { useCancelFuture } from "./bookings/cancel-future";
 import { count, dateTime, timeAgo } from "./format";
 import { STEP_UP_CANCELLED } from "./mfa/step-up";
 import { useAdmin } from "./session";
@@ -40,7 +42,7 @@ function Empty({ text }: { text: string }) {
   );
 }
 
-/** The decision on one report, in a dialog: what happens, which block, the ground and the reasons. */
+/** The decision on one report, in a dialog: what happens, which block, the future bookings, the ground and the reasons. */
 function DecisionDialog({ report, onClose }: { report: Report; onClose: () => void }) {
   const t = useTranslations("admin.reports");
   const { can, me } = useAdmin();
@@ -53,7 +55,7 @@ function DecisionDialog({ report, onClose }: { report: Report; onClose: () => vo
     return true;
   });
   const [decision, setDecision] = useState<Decision | "">(options.length === 1 ? (options[0] ?? "") : "");
-  const [block, setBlock] = useState("");
+  const [picked, setPicked] = useState("");
   const [ground, setGround] = useState<Ground>("illegal");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -61,11 +63,20 @@ function DecisionDialog({ report, onClose }: { report: Report; onClose: () => vo
   const blockName = useId();
   const target = useModerationTarget(decision === "hide_block" && account ? account.id : null);
   const blocks = target.target?.blocks ?? [];
+  // A report from the booking page has the bookings chosen already; another choice stays.
+  const block = picked || preselectedBlock(report.url, blocks);
+  // What becomes of the future bookings: only where the decision stops them.
+  const stop = decision === "" || decision === "dismiss" ? null : decision;
+  const future = useCancelFuture(stop === null || (stop === "hide_block" && block !== BOOKINGS_TARGET) ? null : account, stop, busy);
   const valid = (decision as string) !== "" && reason.trim().length >= LIMITS.reason.min && (decision !== "hide_block" || block !== "");
   const page = pageAddress(report.page);
+  // On its way there is nothing left to call off, and what follows it (the bookings) is already decided.
+  const close = () => {
+    if (!busy) onClose();
+  };
 
   const submit = async () => {
-    if (!valid || decision === "") return;
+    if (!valid || decision === "" || future.counting) return;
     setBusy(true);
     const answer = await moderationTeam.decide({
       decision,
@@ -82,29 +93,32 @@ function DecisionDialog({ report, onClose }: { report: Report; onClose: () => vo
       if (answer.error === "mfaRequired") return;
       const known: DecideError[] = ["alreadyDecided", "alreadyDone", "blockNotFound", "mismatch", "notYourself", "forbidden", "unavailable"];
       toast({ title: known.includes(answer.error) ? t(`toast.${answer.error}`) : t("toast.failed"), tone: "danger" });
+      // "That is already the case" is said of the stop, not of the bookings.
+      if (answer.error === "alreadyDone") future.stand();
       return;
     }
     toast({ title: t("toast.done"), tone: "success" });
     // The e-mails go out only where a transport delivers (F1); the demo sends nothing and says so in its note.
     if (supabaseEnabled && !answer.creatorMailed && !answer.reporterMailed) toast({ title: t("toast.notMailed"), tone: "neutral" });
     onClose();
+    await future.after();
   };
 
   return (
     <Sheet onDragClose={haptic}
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) close();
       }}
       title={t.markup("dialog.title", { page, bdi: isolate })}
       description={t("dialog.statement")}
       closeLabel={t("dialog.close")}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" disabled={busy} onClick={close}>
             {t("dialog.cancel")}
           </Button>
-          <Button variant="primary" icon={Gavel} loading={busy} disabled={!valid} onClick={() => void submit()}>
+          <Button variant="primary" icon={Gavel} loading={busy} disabled={!valid || future.counting} onClick={() => void submit()}>
             {t("dialog.confirm")}
           </Button>
         </>
@@ -137,8 +151,8 @@ function DecisionDialog({ report, onClose }: { report: Report; onClose: () => vo
               <p className="text-small text-fg-secondary">{t("dialog.blockNone")}</p>
             ) : (
               blocks.map((item) => {
-                // The media kit is not a block: the console names it in its own words (ADR 0095).
-                const label = item.id === MEDIA_KIT_TARGET ? t("dialog.mediaKit") : item.label;
+                // The media kit and the bookings are no blocks: the console names them in its own words (ADR 0095, ADR 0110).
+                const label = item.id === MEDIA_KIT_TARGET ? t("dialog.mediaKit") : item.id === BOOKINGS_TARGET ? t("dialog.bookings") : item.label;
                 // A block only in the creator's working copy (manual publishing, ADR 0098): visitors do not see it yet,
                 // and the database lists it after what they see.
                 const named = item.hidden
@@ -154,7 +168,7 @@ function DecisionDialog({ report, onClose }: { report: Report; onClose: () => vo
                     name={blockName}
                     value={item.id}
                     checked={block === item.id}
-                    onChange={() => setBlock(item.id)}
+                    onChange={() => setPicked(item.id)}
                     disabled={item.hidden}
                     label={named}
                   />
@@ -163,6 +177,8 @@ function DecisionDialog({ report, onClose }: { report: Report; onClose: () => vo
             )}
           </fieldset>
         ) : null}
+        {/* Under the choice that sets it, above the reasons: nobody confirms without having passed it. */}
+        {future.field}
         {decision !== "" && decision !== "dismiss" ? (
           <Select label={t("dialog.ground")} size="auto" value={ground} onValueChange={setGround} options={GROUNDS.map((value) => ({ value, label: t(`grounds.${value}`) }))} />
         ) : null}
@@ -242,6 +258,11 @@ function ReportCard({ report, now, onDecide, onLift }: { report: Report; now: nu
             <Badge size="sm" tone="outline">
               {t(`categories.${report.category}`)}
             </Badge>
+            {bookingsEnabled && isBookingReport(report.url) ? (
+              <Badge size="sm" tone="outline">
+                {t("bookings")}
+              </Badge>
+            ) : null}
             <span>{t.rich("received", { when: now === null ? dateTime(report.receivedAt, locale) : timeAgo(report.receivedAt, now, locale), bdi })}</span>
           </p>
         </div>

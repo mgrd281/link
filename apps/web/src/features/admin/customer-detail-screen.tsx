@@ -32,6 +32,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import dynamic from "next/dynamic";
 import { useId, useMemo, useState, type ReactNode } from "react";
 
 import { TextArea } from "@/features/app/form";
@@ -48,6 +49,9 @@ import { touchSegmented } from "@/lib/touch";
 import { useConsoleActions, type Done } from "./actions";
 import { bdi, isolate } from "./bidi";
 import { billingActions, scheduledEnd, type BillingAnswer } from "./billing";
+import { useCancelFuture } from "./bookings/cancel-future";
+import { useBookingsHere } from "./bookings/here";
+import type { Statement } from "./customer-status";
 import { CustomersHidden } from "./customers-list-screen";
 import { sessionsOf, useCustomers } from "./customers/data";
 import { DAY, hasProForLife, isPaying, monthlyRevenue, riskFlags, subscriptionSource, type Customer } from "./customers/model";
@@ -58,12 +62,24 @@ import { bare, CustomerLink, ProfileLinks, SignalChips, useReasonLabel, WHY_MAX 
 import { Place } from "./security-screen";
 import { useAdmin } from "./session";
 
-type Tab = "overview" | "billing" | "security" | "notes" | "invites";
+type Tab = "overview" | "billing" | "security" | "notes" | "invites" | "bookings";
 type Pending =
   | { kind: "suspend" | "cancel" | "stripeCancel" | "stripeResume" | "signoutAll" | "delete" }
   | { kind: "refund"; invoice: string; amount: number }
   | { kind: "block"; ip: string }
   | null;
+
+function TabLoading() {
+  const t = useTranslations("admin.customer");
+  return (
+    <p role="status" className="text-small text-fg-secondary">
+      {t("loading")}
+    </p>
+  );
+}
+
+/** The bookings' tab is loaded when someone opens it: most customers have none. */
+const AccountBookings = dynamic(() => import("./bookings/account-bookings").then((tab) => tab.AccountBookings), { loading: () => <TabLoading /> });
 
 function Facts({ items }: { items: [string, ReactNode][] }) {
   return (
@@ -83,20 +99,17 @@ export function CustomerDetailScreen({ id }: { id: string }) {
   const t = useTranslations("admin.customer");
   const tc = useTranslations("admin.customers");
   const ts = useTranslations("admin.security");
-  const tReports = useTranslations("admin.reports");
   const tk = useTranslations("app.welcome.kinds");
   const locale = useLocale();
   const router = useRouter();
   const { can, db } = useAdmin();
+  const bookingsHere = useBookingsHere();
   const actions = useConsoleActions();
   const { customers, now, ready, blockedIps, signedOut, viewsMeasured } = useCustomers();
   const customer = customers.find((candidate) => candidate.id === id);
   const [tab, setTab] = useState<Tab>("overview");
   const [pending, setPending] = useState<Pending>(null);
   const [confirmText, setConfirmText] = useState("");
-  // A suspension's statement of reasons (Art. 17 DSA): what the customer reads, and the ground.
-  const [suspendWhy, setSuspendWhy] = useState("");
-  const [suspendGround, setSuspendGround] = useState<Ground>("terms");
   const [note, setNote] = useState("");
   const noteId = useId();
   const blocked = useMemo(() => new Set(blockedIps.map((entry) => entry.ip)), [blockedIps]);
@@ -170,24 +183,26 @@ export function CustomerDetailScreen({ id }: { id: string }) {
     void run(actions.verified(customer, !customer.verified), customer.verified ? t("toast.unverified") : t("toast.verified"));
   const signOut = (deviceId: string) => void run(actions.signOut(customer, [deviceId], signedOut(customer.id)), t("toast.signedOut"));
 
+  /** Suspends or lets back in. `after`: what becomes of the future bookings, once the suspension is in force. */
+  const setStatus = async (statement: Statement | null, after?: () => Promise<void>) => {
+    const answer = await actions.status(customer, statement ? "suspended" : "active", statement);
+    if (answer === STEP_UP_CANCELLED) return;
+    if (!answer.ok) {
+      toast({ title: t("toast.failed"), tone: "danger" });
+      return;
+    }
+    toast({ title: statement ? t("toast.suspended") : t("toast.unsuspended"), tone: "success" });
+    if (!statement) return;
+    // Said only where it is true: real accounts send the statement, the demo sends nothing.
+    if (!answer.recorded) toast({ title: t("toast.suspendNotRecorded"), tone: "neutral" });
+    else if (supabaseEnabled && !answer.mailed) toast({ title: t("toast.notMailed"), tone: "neutral" });
+    await after?.();
+  };
+
   const confirm = () => {
     if (!pending) return;
-    if (pending.kind === "suspend") {
-      const next = customer.status === "suspended" ? "active" : "suspended";
-      void actions.status(customer, next, next === "suspended" ? { reason: suspendWhy.trim(), ground: suspendGround } : null).then((answer) => {
-        if (answer === STEP_UP_CANCELLED) return;
-        if (!answer.ok) {
-          toast({ title: t("toast.failed"), tone: "danger" });
-          return;
-        }
-        toast({ title: next === "suspended" ? t("toast.suspended") : t("toast.unsuspended"), tone: "success" });
-        if (next !== "suspended") return;
-        // Said only where it is true: real accounts send the statement, the demo sends nothing.
-        if (!answer.recorded) toast({ title: t("toast.suspendNotRecorded"), tone: "neutral" });
-        else if (supabaseEnabled && !answer.mailed) toast({ title: t("toast.notMailed"), tone: "neutral" });
-      });
-      setSuspendWhy("");
-    } else if (pending.kind === "cancel") {
+    if (pending.kind === "suspend") void setStatus(null);
+    else if (pending.kind === "cancel") {
       void run(
         actions.subscription(customer, "cancel", { subscriptionStatus: "canceled", canceledAt: new Date(now).toISOString() }),
         t("toast.canceled"),
@@ -273,18 +288,17 @@ export function CustomerDetailScreen({ id }: { id: string }) {
   const history = db.activity.filter(
     (event) =>
       event.target === customer.username &&
-      (/^(customer|referral|reward|verification|moderation|report)\./.test(event.action) || event.action === "ip.block"),
+      (/^(customer|referral|reward|verification|moderation|report|booking)\./.test(event.action) || event.action === "ip.block"),
   );
-  const dialog = pending
+  // Suspending asks for reasons and has a dialog of its own (SuspendDialog); letting back in only asks.
+  const suspending = pending?.kind === "suspend" && customer.status !== "suspended";
+  const dialog = pending && !suspending
     ? {
         suspend: {
-          title:
-            customer.status === "suspended"
-              ? t("confirm.unsuspendTitle")
-              : t("confirm.suspendTitle", { name: customer.name }),
-          body: customer.status === "suspended" ? t("confirm.unsuspendBody") : t("confirm.suspendBody"),
-          label: customer.status === "suspended" ? t("actions.unsuspend") : t("actions.suspend"),
-          destructive: customer.status !== "suspended",
+          title: t("confirm.unsuspendTitle"),
+          body: t("confirm.unsuspendBody"),
+          label: t("actions.unsuspend"),
+          destructive: false,
         },
         cancel: {
           title: t("confirm.cancelTitle"),
@@ -400,7 +414,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
       }
       wide
     >
-      {/* Five tabs are wider than a phone: the strip scrolls sideways from edge to edge (the page never
+      {/* The tabs are wider than a phone: the strip scrolls sideways from edge to edge (the page never
           does), with room around it for the focus ring. 44 px segments to a finger (touchSegmented). */}
       <div className="-mx-4 -my-1 overflow-x-auto px-4 py-1 md:mx-0 md:px-0">
         <Segmented
@@ -408,7 +422,7 @@ export function CustomerDetailScreen({ id }: { id: string }) {
           value={tab}
           onValueChange={setTab}
           className={cn("whitespace-nowrap", touchSegmented)}
-          options={(["overview", "billing", "security", "notes", "invites"] as const)
+          options={(["overview", "billing", "security", "notes", "invites", "bookings"] as const)
             .filter((key) =>
               key === "billing"
                 ? can("billing.view")
@@ -416,7 +430,9 @@ export function CustomerDetailScreen({ id }: { id: string }) {
                   ? can("security.view")
                   : key === "invites"
                     ? can("customers.view")
-                    : true,
+                    : key === "bookings"
+                      ? bookingsHere
+                      : true,
             )
             .map((value) => ({ value, label: t(`tabs.${value}`) }))}
         />
@@ -719,8 +735,12 @@ export function CustomerDetailScreen({ id }: { id: string }) {
       {/* Mounted only while open: the invite program is loaded when someone looks at it. */}
       {tab === "invites" ? <InvitesTab customer={customer} now={now} /> : null}
 
+      {/* Read again once the account is stopped or back: only then may what still stands be cancelled here. */}
+      {tab === "bookings" && bookingsHere ? <AccountBookings key={customer.status} customer={customer} now={now} /> : null}
+
       <DemoNote />
 
+      {suspending ? <SuspendDialog customer={customer} onClose={() => setPending(null)} onSuspend={(statement, after) => void setStatus(statement, after)} /> : null}
       {dialog ? (
         <ConfirmDialog
           open
@@ -728,7 +748,6 @@ export function CustomerDetailScreen({ id }: { id: string }) {
             if (!open) {
               setPending(null);
               setConfirmText("");
-              setSuspendWhy("");
             }
           }}
           title={dialog.title}
@@ -751,36 +770,58 @@ export function CustomerDetailScreen({ id }: { id: string }) {
           confirmLabel={dialog.label}
           cancelLabel={t("confirm.keep")}
           destructive={dialog.destructive}
-          confirmDisabled={
-            (pending?.kind === "delete" && confirmText.trim() !== customer.username) ||
-            (pending?.kind === "suspend" && customer.status !== "suspended" && suspendWhy.trim().length < LIMITS.reason.min)
-          }
-          {...(pending?.kind === "suspend" && customer.status !== "suspended" ? { initialFocus: "first-field" as const } : {})}
+          confirmDisabled={pending?.kind === "delete" && confirmText.trim() !== customer.username}
           onConfirm={confirm}
-        >
-          {pending?.kind === "suspend" && customer.status !== "suspended" ? (
-            <div className="grid grid-cols-1 gap-4">
-              <Select
-                label={t("confirm.suspendGround")}
-                size="auto"
-                value={suspendGround}
-                onValueChange={setSuspendGround}
-                options={GROUNDS.map((ground) => ({ value: ground, label: tReports(`grounds.${ground}`) }))}
-              />
-              <TextArea
-                label={t("confirm.suspendReason")}
-                hint={t.markup("confirm.suspendReasonHint", { bdi: isolate })}
-                value={suspendWhy}
-                onValue={setSuspendWhy}
-                max={LIMITS.reason.max}
-                rows={4}
-                required
-              />
-            </div>
-          ) : null}
-        </ConfirmDialog>
+        />
       ) : null}
     </Screen>
+  );
+}
+
+/**
+ * "Konto sperren": the ground and the reasons the customer reads (Art. 17 DSA), and what becomes of the future
+ * bookings. Mounted while it is open, so every opening starts with nothing typed and the switch where it belongs.
+ */
+function SuspendDialog({ customer, onClose, onSuspend }: { customer: Customer; onClose: () => void; onSuspend: (statement: Statement, after: () => Promise<void>) => void }) {
+  const t = useTranslations("admin.customer");
+  const tReports = useTranslations("admin.reports");
+  const [why, setWhy] = useState("");
+  const [ground, setGround] = useState<Ground>("terms");
+  const future = useCancelFuture(customer, "suspend");
+  return (
+    <ConfirmDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={t("confirm.suspendTitle", { name: customer.name })}
+      description={t("confirm.suspendBody")}
+      confirmLabel={t("actions.suspend")}
+      cancelLabel={t("confirm.keep")}
+      confirmDisabled={why.trim().length < LIMITS.reason.min || future.counting}
+      initialFocus="first-field"
+      onConfirm={() => onSuspend({ reason: why.trim(), ground }, future.after)}
+    >
+      <div className="grid grid-cols-1 gap-4">
+        <Select
+          label={t("confirm.suspendGround")}
+          size="auto"
+          value={ground}
+          onValueChange={setGround}
+          options={GROUNDS.map((value) => ({ value, label: tReports(`grounds.${value}`) }))}
+        />
+        <TextArea
+          label={t("confirm.suspendReason")}
+          hint={t.markup("confirm.suspendReasonHint", { bdi: isolate })}
+          value={why}
+          onValue={setWhy}
+          max={LIMITS.reason.max}
+          rows={4}
+          required
+        />
+        {future.field}
+      </div>
+    </ConfirmDialog>
   );
 }
 
@@ -834,13 +875,7 @@ function InvitesTab({ customer, now }: { customer: Customer; now: number }) {
   const [why, setWhy] = useState("");
   const rewardIds = useId();
 
-  if (status === "loading") {
-    return (
-      <p role="status" className="text-small text-fg-secondary">
-        {t("loading")}
-      </p>
-    );
-  }
+  if (status === "loading") return <TabLoading />;
   if (status === "error") {
     return (
       <div role="alert" className="border-line bg-surface grid justify-items-start gap-3 rounded-xl border p-4">
