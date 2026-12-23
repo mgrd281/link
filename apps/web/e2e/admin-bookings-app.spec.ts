@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { account, booking, button, contact, customerTab, events, fact, futureField, futureSwitch, giveReason, heading, largeText, lookup, lookUp, lookupField, mail, misfits, openSuspend, place, question, record, say, T, toasts, W, WORDS } from "./admin-bookings";
+import { account, booking, button, contact, covered, customerTab, events, fact, futureField, futureSwitch, giveReason, heading, largeText, lookup, lookUp, lookupField, mail, misfits, openSuspend, place, question, record, say, T, toasts, W, WORDS } from "./admin-bookings";
 import { enterDemoCode } from "./auth";
 import { smallTargets } from "./bookings-dashboard";
 import { applyCell, axe, capture, cellName, keyboardOpen, matrix, settle, type Cell, type MatrixLocale } from "./matrix";
@@ -152,6 +152,19 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     expect(await page.content()).not.toMatch(NOBODY);
   });
 
+  test("B2b: a member on another clock reads whose clock the e-mails and the history are on", async ({ browser }) => {
+    for (const [timezoneId, names] of [["Asia/Dubai", 2], ["Europe/Berlin", 0]] as const) {
+      const context = await browser.newContext({ timezoneId });
+      const page = await context.newPage();
+      await ownerAt(page, `${PLACE}/LY-4K7QX2`);
+      await expect(record(page)).toBeVisible();
+      const clocks = record(page).locator("[data-clock]");
+      await expect(clocks, timezoneId).toHaveCount(names);
+      for (const clock of await clocks.all()) await expect(clock).toHaveText(/Uhr des Creators: Mitteleuropäische \S+ \(UTC\+[12]\)/);
+      await context.close();
+    }
+  });
+
   test("B3: a wrong number is said at the field; one nobody has leads back to the search", async ({ page }) => {
     await ownerAt(page, PLACE);
     await lookUp(page, "reference", "LY-12");
@@ -167,6 +180,35 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     await expect(page.locator("#main")).toContainText(say("record.missing.lead", { reference: "LY-000000" }));
     await page.getByRole("link", { name: W.record.missing.action, exact: true }).click();
     await expect(place(page)).toBeVisible();
+  });
+
+  test("B3b: without a network the typed number stays, and the field says that it did not work", async ({ page, context }) => {
+    await ownerAt(page, PLACE);
+    await context.setOffline(true);
+    await lookUp(page, "reference", "LY-4K7QX2");
+    await expect(lookup(page)).toContainText(W.errors.failed);
+    await expect(lookupField(page)).toBeFocused();
+    await expect(lookupField(page)).toHaveValue("LY-4K7QX2");
+    await context.setOffline(false);
+    await button(lookup(page), W.lookup.submit).click();
+    await expect(booking(page, "LY-4K7QX2")).toBeVisible();
+  });
+
+  test("B3c: the search says that it runs until the booking is there", async ({ page }) => {
+    await ownerAt(page, PLACE);
+    let arrive: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    await page.route(/\/admin\/bookings\/LY-/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await lookUp(page, "reference", "LY-4K7QX2");
+    await expect(button(lookup(page), W.lookup.submit)).toHaveAttribute("aria-busy", "true");
+    await expect(lookup(page).getByRole("status").filter({ hasText: W.lookup.searching })).toHaveCount(1);
+    arrive();
+    await expect(booking(page, "LY-4K7QX2")).toBeVisible();
   });
 
   test("B4: a page's name or its whole address shows how its bookings stand, never who booked", async ({ page }) => {
@@ -278,6 +320,20 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     await expect(contact(page)).toHaveCount(0);
     await expect(record(page).getByRole("status")).toHaveText(W.contact.hiddenNews);
     expect(await logged(page)).toEqual(Array.from({ length: 3 }, () => "booking.contact_viewed LY-4K7QX2"));
+  });
+
+  test("B6b: details that leave because the member sent an e-mail again are said to be hidden", async ({ page }) => {
+    await ownerAt(page, `${PLACE}/LY-4K7QX2`);
+    await button(page, W.contact.open).click();
+    await giveReason(page, "visitor_asked", W.contact.confirm);
+    await expect(contact(page).locator("[data-contact=email]")).toContainText(JONAS.email);
+    await button(page, say("mails.resendLabel", { kind: W.mails.kinds.confirmation })).click();
+    await expect(toasts(page).filter({ hasText: W.mails.resentDemo })).toBeVisible();
+    await expect(contact(page)).toHaveCount(0);
+    await expect(record(page).getByRole("status")).toHaveText(W.contact.hiddenNews);
+    await expect(heading(page, 2, W.mails.title)).toBeFocused();
+    expect(await page.content()).not.toContain(JONAS.email);
+    await expect(button(page, W.contact.open)).toBeEnabled();
   });
 
   test("B7: a cancelled booking says so, its buttons go, and the log names it", async ({ page, isMobile }) => {
@@ -430,11 +486,14 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     await expect(toasts(page).filter({ hasText: T.customer.toast.suspended })).toBeVisible();
     await customerTab(page, "bookings").click();
     await expect(fact(account(page), "upcoming")).toContainText("3");
+    // Her own switch is still on, and nobody can book on a suspended account.
+    await expect(fact(account(page), "state")).toHaveText(new RegExp(`${W.tab.stopped}$`));
     expect(await logged(page)).toEqual([]);
 
     await page.locator("[data-cancel-future]").getByRole("button", { name: W.future.label }).click();
     await expect(question(page)).toContainText("Es sind 3 Buchungen.");
-    await button(question(page), W.cancel.confirm).click();
+    await expect(button(question(page), say("future.keep", { count: 3 }))).toBeVisible();
+    await button(question(page), say("future.confirm", { count: 3 })).click();
     await expect(toasts(page).filter({ hasText: say("future.done", { count: 3 }) })).toBeVisible();
     await expect(fact(account(page), "upcoming")).toContainText("0");
     await expect(page.locator("[data-cancel-future]")).toHaveCount(0);
@@ -560,35 +619,136 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     await expect(record(page).locator("[data-status=cancelled_owner]")).toBeVisible();
   });
 
-  test("B15b: room for a finger, and for letters at twice their size on a phone", async ({ page }) => {
+  test("B15c: on a phone nothing that takes the focus lies under the console's bars", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await ownerAt(page, PLACE);
+    await lookUp(page, "email", JONAS.email);
+    const found = heading(page, 2, say("lookup.email.title", { count: 2 }));
+    await expect(found).toBeFocused();
+    expect(await covered(found)).toBe(0);
+
+    // The contact, opened from the foot of the page: its heading and all three lines can be read.
+    await page.goto(`${PLACE}/LY-4K7QX2`);
+    await button(page, W.contact.open).click();
+    await giveReason(page, "legal", W.contact.confirm);
+    await expect(heading(page, 2, W.contact.title)).toBeFocused();
+    expect(await covered(heading(page, 2, W.contact.title))).toBe(0);
+    for (const line of ["name", "email", "phone"]) expect(await covered(contact(page).locator(`[data-contact=${line}]`)), line).toBe(0);
+
+    // By keyboard through the whole page, forward and back.
+    const hidden: string[] = [];
+    const seen = new Set<string>();
+    await page.locator("#main").focus();
+    for (const key of ["Tab", "Shift+Tab"]) {
+      for (let press = 0; press < 14; press += 1) {
+        await page.keyboard.press(key);
+        const active = page.locator("#main :focus");
+        if ((await active.count()) === 0) continue;
+        const name = await active.evaluate((element) => (element.getAttribute("aria-label") ?? element.textContent).trim());
+        seen.add(name);
+        if ((await covered(active)) > 0) hidden.push(`${key}: ${name}`);
+      }
+    }
+    expect(hidden).toEqual([]);
+    expect([...seen]).toContain(W.cancel.open);
+  });
+
+  test("B15b: room for a finger", async ({ page }) => {
     await ownerAt(page, PLACE);
     await expect(place(page)).toHaveAttribute("data-bookings", "ready");
     expect(await smallTargets(page, "#main")).toEqual([]);
-    await page.setViewportSize({ width: 360, height: 740 });
-    const check = async (what: string) => {
-      await settle(page);
-      expect(await misfits(page), what).toEqual([]);
-      expect(await smallTargets(page, "#main"), what).toEqual([]);
-    };
-    await largeText(page);
-    await check("the place");
-    await lookUp(page, "email", JONAS.email);
-    await expect(page.locator("[data-found]")).toBeVisible();
-    await check("the bookings of an address");
-    await page.locator("[data-found]").getByRole("link", { name: /LY-4K7QX2/ }).click();
-    await expect(record(page)).toBeVisible();
-    await check("one booking");
-    await button(page, W.contact.open).click();
-    await check("the question");
-    await giveReason(page, "legal", W.contact.confirm);
-    await expect(contact(page)).toBeVisible();
-    await check("the contact");
-    await page.goto(MORITZ.href);
-    await customerTab(page, "bookings").click();
-    await expect(account(page)).toBeVisible();
-    await largeText(page);
-    await check("the customer's tab");
   });
+
+  test("B15e: on a phone a row's values start under their labels, and a number never breaks at its hyphen", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "the cards of a phone");
+    test.setTimeout(120_000);
+    await owner(page);
+    for (const [locale, width] of [["de", 320], ["de", 390], ["en", 320], ["en", 390], ["ar", 320], ["ar", 390]] as const) {
+      const at = `${locale} ${String(width)}`;
+      await page.setViewportSize({ width, height: 740 });
+      await page.goto(`/${locale}/admin/bookings`);
+      await expect(place(page)).toHaveAttribute("data-bookings", "ready");
+      await lookUp(page, "email", JONAS.email, locale);
+      await expect(page.locator("[data-found]")).toBeVisible();
+      // Each value directly under its label, also beside a neighbour that takes three lines.
+      const gaps = await page.locator("#main li dl > div").evaluateAll((pairs) =>
+        pairs.map((pair) => {
+          // The letters, not their boxes: a box stretches with its row.
+          const [label, value] = ["dt", "dd"].map((part) => {
+            const range = document.createRange();
+            range.selectNodeContents(pair.querySelector(part) ?? pair);
+            return [...range.getClientRects()].filter((line) => line.width > 0);
+          });
+          return Math.round((value?.[0]?.top ?? Number.NaN) - (label?.at(-1)?.bottom ?? Number.NaN));
+        }),
+      );
+      expect(gaps.length, at).toBeGreaterThan(3);
+      // The room of a line's own height, never a neighbour's second line.
+      expect.soft(gaps.filter((gap) => !(gap <= 8)), at).toEqual([]);
+
+      await page.goto(`/${locale}${PLACE.replace("/de", "")}/LY-4K7QX2`);
+      for (const ask of ["contact", "cancel"] as const) {
+        await button(page, WORDS[locale].admin.bookings[ask].open).click();
+        const title = question(page).getByRole("heading");
+        await expect(title).toContainText("LY-4K7QX2");
+        const lines = await title.evaluate((heading) => {
+          const walk = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+          for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+            const start = node.textContent?.indexOf("LY-4K7QX2") ?? -1;
+            if (start < 0) continue;
+            const range = document.createRange();
+            range.setStart(node, start);
+            range.setEnd(node, start + "LY-4K7QX2".length);
+            return new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size;
+          }
+          return 0;
+        });
+        expect.soft(lines, `${at} ${ask}`).toBe(1);
+        await button(question(page), ask === "contact" ? WORDS[locale].admin.bookings.back : WORDS[locale].admin.bookings.cancel.keep).click();
+        await expect(question(page)).toHaveCount(0);
+      }
+    }
+  });
+
+  // "Text size 200 %" on a phone, small and usual, in the longest words, the shortest and right to left.
+  for (const locale of ["de", "en", "ar"] as const) {
+    for (const width of [320, 390]) {
+      test(`B15d: letters at twice their size in ${locale} at ${String(width)} px`, async ({ page, isMobile }) => {
+        test.skip(isMobile, "sets its own sizes; the desktop project runs it once");
+        test.setTimeout(120_000);
+        const words = WORDS[locale].admin.bookings;
+        const wrong: string[] = [];
+        const check = async (what: string, where = "#main") => {
+          await settle(page);
+          wrong.push(...(await misfits(page)).map((line) => `${what}: ${line}`), ...(await smallTargets(page, where)).map((line) => `${what}: ${line}`));
+        };
+        await owner(page, locale);
+        await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+        await page.goto(`/${locale}/admin/bookings`);
+        await expect(place(page)).toHaveAttribute("data-bookings", "ready");
+        await largeText(page);
+        await check("the place");
+        await lookUp(page, "email", JONAS.email, locale);
+        await expect(page.locator("[data-found]")).toBeVisible();
+        await check("the bookings of an address");
+        await page.locator("[data-found]").getByRole("link", { name: /LY-4K7QX2/ }).click();
+        await expect(record(page)).toBeVisible();
+        await check("one booking");
+        await button(page, words.contact.open).click();
+        await check("the question", "[role=alertdialog]");
+        await question(page).getByRole("radio", { name: words.reason.legal, exact: true }).click();
+        await button(question(page), words.contact.confirm).click();
+        await expect(contact(page)).toBeVisible();
+        await check("the contact");
+        await page.goto(MORITZ.href.replace("/de/", `/${locale}/`));
+        await page.getByRole("tablist", { name: WORDS[locale].admin.customer.tabs.label }).getByRole("tab", { name: WORDS[locale].admin.customer.tabs.bookings, exact: true }).click();
+        await expect(account(page)).toBeVisible();
+        await largeText(page);
+        await check("the customer's tab", "[data-account-bookings]");
+        expect(wrong).toEqual([]);
+      });
+    }
+  }
 });
 
 // ── The matrix ──────────────────────────────────────────────────────────────────────────────────

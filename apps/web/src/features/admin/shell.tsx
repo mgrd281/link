@@ -375,7 +375,8 @@ function Frame({ children }: { children: ReactNode }) {
         </main>
       </div>
 
-      <nav aria-label={tNav("label")} className="layer-sticky fixed inset-x-0 bottom-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
+      {/* data-team-tabbar: a focused control scrolls clear of this bar and of the header (globals.css). */}
+      <nav data-team-tabbar aria-label={tNav("label")} className="layer-sticky fixed inset-x-0 bottom-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
         <ul className="mx-auto grid h-16 max-w-prose grid-cols-4">
           {tabs.map((item) => {
             const active = isActive(pathname, item.href);

@@ -14,6 +14,8 @@ import {
   CALENDARS_JOB_MINUTES,
   CATALOG_SQL,
   EXIT,
+  LEGAL_TEXTS,
+  PARITY_HOURS,
   SITE_LINES,
   TEAM_FUNCTIONS,
   TEAM_ROWS,
@@ -94,13 +96,24 @@ const withoutTeam =
   };
 
 const page = (html: string, status = 200, supabaseUrl?: string): Page => ({ status, headers: new Headers({ [CSP_HEADER]: contentSecurityPolicy({ supabaseUrl }) }), html });
+/** `texts`: the pages that carry their legal text on bookings; the menu names bookings on every page. */
 const site =
-  ({ project = HOSTED, bookings = false, lines = true, draft = false }: { project?: string | null; bookings?: boolean; lines?: boolean; draft?: boolean } = {}) =>
+  ({
+    project = HOSTED,
+    bookings = false,
+    lines = true,
+    draft = false,
+    texts = LEGAL_TEXTS.map((entry) => entry.page),
+  }: { project?: string | null; bookings?: boolean; lines?: boolean; draft?: boolean; texts?: string[] } = {}) =>
   (address: string) => {
     const origin = project ?? undefined;
     if (address === "/de/termin") return Promise.resolve(page("", bookings ? 200 : 404, origin));
     const line = SITE_LINES.find((entry) => entry.page === address);
-    return Promise.resolve(page(`<main>${draft ? de.legal.draft : ""}${lines && line ? `<p ${line.mark}>` : ""}</main><script>${de.legal.draft}</script>`, 200, origin));
+    const legal = LEGAL_TEXTS.some((entry) => entry.page === address);
+    const there = texts.includes(address);
+    if (address === "/de/avv" && !there) return Promise.resolve(page("<main>404</main>", 404, origin));
+    const main = `${draft && legal ? de.legal.draft : ""}${lines && line ? `<p ${line.mark}>` : ""}${legal && there ? "<h2>Terminbuchung auf Creator-Seiten</h2>" : ""}`;
+    return Promise.resolve(page(`<header>Terminbuchung</header><main id="main">${main}</main><footer>Terminbuchung</footer><script>${de.legal.draft} Terminbuchung</script>`, 200, origin));
   };
 
 async function check(ports: Ports = {}, argv = ["--site=https://linkyo.example"], env: Record<string, string> = { SUPABASE_ACCESS_TOKEN: TOKEN }) {
@@ -151,6 +164,7 @@ describe("the verdict", () => {
     const { code, last, out } = await check();
     expect({ code, last }).toEqual({ code: EXIT.ready, last: "ready" });
     expect(out).not.toContain("FIX");
+    expect(out).toMatch(/^ok +The legal texts are on the live site and reviewed$/m);
   });
 
   it("waits (exit 3) while only the owner's and the lawyer's part is missing, and names it", async () => {
@@ -158,6 +172,27 @@ describe("the verdict", () => {
     expect(code).toBe(EXIT.waiting);
     expect(last).toBe("waiting: everything technical is ready, 2 things only the owner and a lawyer supply");
     expect(out).toContain("OWNER   The AVV has no page (/avv)");
+  });
+
+  it("is never ready for texts that are written but not on the live site (O.7g)", async () => {
+    const seen = async (texts: string[], legal: string[] = []) => {
+      const answer = await check({ get: site({ texts }), legal: () => legal });
+      expect(answer.out).not.toMatch(/^ok +The legal texts/m);
+      return answer;
+    };
+    // The checkout has all of them, the site none: that is a deployment, not the lawyer's work.
+    const none = await seen([]);
+    expect(none.code).toBe(EXIT.notReady);
+    expect(none.out).toMatch(/^FIX +This checkout has legal texts the live site does not show \(\/de\/avv, \/de\/datenschutz, \/de\/agb\): .*redeploy.*O\.7g/m);
+    expect((await seen(["/de/avv", "/de/datenschutz"])).out).toMatch(/live site does not show \(\/de\/agb\)/);
+    // Not written yet: one line for the owner, and no second one about the site.
+    const early = await seen([], LEGAL_TEXTS.map((entry) => entry.missing));
+    expect(early.code).toBe(EXIT.waiting);
+    expect(early.last).toContain("3 things only the owner and a lawyer supply");
+    // Some written and not deployed, some not written.
+    const half = await seen(["/de/datenschutz"], ["the AVV has no page (/avv)"]);
+    expect(half.code).toBe(EXIT.notReady);
+    expect(half.out).toMatch(/live site does not show \(\/de\/agb\)/);
   });
 
   it("fails on a demo build (exit 1), without a key and without one question to a database", async () => {
@@ -190,7 +225,9 @@ describe("the verdict", () => {
     ["an unknown time zone", { query: query({ zones: ["Mars/Base"] }) }, /1 zone differs: Mars\/Base/],
     ["an older function", { query: query({}, { booking_create: ["0".repeat(32)] }) }, /Migration .*: function booking_create is an older version\. Out of order: \d+ later files are there already/],
     ["bookings on, the site silent", { get: site({ bookings: true, lines: false }) }, /redeploy without the build cache/],
-    ["the daily zone check red", { get: site({ bookings: true }), query: query({ heartbeats: { ...state().heartbeats, "bookings-parity": { run: 60, ok: 1500 } } }) }, /daily time zone check/],
+    ["the daily zone check red", { get: site({ bookings: true }), query: query({ heartbeats: { ...state().heartbeats, "bookings-parity": { run: 60, ok: 1500 } } }) }, /daily time zone check found a difference/],
+    ["the daily zone check standing still", { get: site({ bookings: true }), query: query({ heartbeats: { ...state().heartbeats, "bookings-parity": { run: 49 * 60, ok: 49 * 60 } } }) }, /daily time zone check last ran 49 h ago \(at most 48\)/],
+    ["texts the live site does not have", { get: site({ texts: [] }) }, /legal texts the live site does not show/],
   ])("is not ready (exit 1): %s", async (_name, ports, line) => {
     const { code, out, last } = await check(ports);
     expect(code).toBe(EXIT.notReady);
@@ -231,7 +268,16 @@ describe("the verdict", () => {
     expect(young.out).toMatch(/^ {8}The daily time zone check has not run yet/m);
   });
 
-  it.each(["/de", "/de/termin", "/de/hilfe", "/de/funktionen", "/de/datenschutz", "/de/agb"])("says not checked (exit 2) when %s does not answer as a page", async (address) => {
+  it("leaves a late daily zone check to the job it runs in, while that one stands still", async () => {
+    const late = { "bookings-parity": { run: 49 * 60, ok: 49 * 60 } };
+    const { out, last } = await check({ get: site({ bookings: true }), query: query({ heartbeats: { ...late, bookings: { run: 49 * 60, ok: 49 * 60 }, "booking-calendars": { run: 2, ok: 2 } } }) });
+    expect(out).toMatch(/^ {8}Whether the daily time zone check runs was not judged/m);
+    expect(last).toBe("not ready: 1 thing to fix");
+    // Before the flag only a rehearsal wrote it, and it does not run daily.
+    expect((await check({ query: query({ heartbeats: { ...state().heartbeats, ...late } }) })).last).toBe("ready");
+  });
+
+  it.each(["/de", "/de/termin", "/de/hilfe", "/de/funktionen", "/de/datenschutz", "/de/agb", "/de/avv"])("says not checked (exit 2) when %s does not answer as a page", async (address) => {
     const answer = site({ bookings: true });
     const { code, out, last } = await check({ get: async (path) => (path === address ? { ...(await answer(path)), status: 500, html: "" } : answer(path)) });
     expect({ code, last }).toEqual({ code: EXIT.unchecked, last: `not checked: the site answered 500 for ${address}` });
@@ -339,7 +385,7 @@ describe("what it reads", () => {
   });
 
   it("judges the jobs by the System card's limits and looks for lines the site really has", () => {
-    expect([BOOKINGS_JOB_MINUTES, CALENDARS_JOB_MINUTES]).toEqual([LIMITS.bookingsJobMinutes, LIMITS.calendarsActMinutes]);
+    expect([BOOKINGS_JOB_MINUTES, CALENDARS_JOB_MINUTES, PARITY_HOURS]).toEqual([LIMITS.bookingsJobMinutes, LIMITS.calendarsActMinutes, LIMITS.parityHours]);
     expect(HELP_ARTICLES.find((article) => article.slug === "buchungszeiten")).toMatchObject({ requires: "bookings" });
     expect(FEATURE_GROUP_IDS.bookings).toBe("terminbuchung");
     expect(SITE_LINES.map((line) => line.mark)).toEqual(['data-help-article="buchungszeiten"', 'id="terminbuchung"']);
@@ -377,6 +423,10 @@ describe("what only the owner and a lawyer supply", () => {
     const count = Object.keys(REVIEWED_WORDS).length;
     const missing = legalSupply((file) => (file.endsWith("legal-words.ts") ? source : (supplied[file] ?? null)));
     expect(missing).toEqual(count === 0 ? [] : [`${String(count)} booking texts are still marked for the lawyer (features/bookings/visitor/legal-words.ts)`]);
+  });
+
+  it("names a missing text in the same words as the live site's judge, or it would be told twice", () => {
+    expect(legalSupply((file) => (file.endsWith("legal-words.ts") ? "" : null))).toEqual(LEGAL_TEXTS.map((entry) => entry.missing));
   });
 
   it("reads the draft banner's real words", async () => {

@@ -251,6 +251,16 @@ export function mayResend(mail: TeamMail, mails: readonly TeamMail[]): boolean {
   });
 }
 
+/**
+ * Whether a page takes bookings, as the team reads it: what the team did comes before what the creator chose. She may
+ * have them on, and still nobody can book on a suspended account.
+ */
+export function intakeOf({ hidden, stopped, enabled }: Pick<AccountBookings, "hidden" | "stopped" | "enabled">): "hidden" | "stopped" | "on" | "off" {
+  if (hidden) return "hidden";
+  if (stopped) return "stopped";
+  return enabled ? "on" : "off";
+}
+
 /** Which of the three texts the cancel dialog shows: a hold's person never typed the code, so nobody is written to. */
 export function cancelText(record: Pick<BookingRecord, "status" | "visitorHears">): "askHold" | "askMail" | "askNoMail" {
   if (record.status === "pending_code") return "askHold";

@@ -19,9 +19,9 @@
 -- booking_hidden() and booking_offer_for() (20261220100000_bookings.sql) already read that target.
 -- Changed as well:
 -- - booking_profile_deleted(), copied whole from 20261220100000_bookings.sql: a cancellation already waiting for its
---   visitor is sent instead of superseded when the account goes. The team cancels everything and deletes the account in
---   one go; until now its visitors would have heard nothing. Its rows are written in one statement: deleting an account
---   with 500 future bookings took 0.6 to 1.5 seconds, now 0.15 to 0.3;
+--   visitor, and the word that a request lapsed or was declined, is sent instead of superseded when the account goes. The
+--   team cancels everything and deletes the account in one go; until now its visitors would have heard nothing. Its rows
+--   are written in one statement: deleting an account with 500 future bookings took 0.6 to 1.5 seconds, now 0.15 to 0.3;
 -- - booking_cancel_all_future(uuid, text), copied whole from 20261220120000_booking_review.sql: its e-mails too;
 -- - admin_activity(integer), copied whole from 20261119100200_team.sql, and the policy "team reads the activity log" of the
 --   same file: entries whose action starts with 'booking.' only for members with bookings.view (an editor has
@@ -612,6 +612,10 @@ $$;
  * booking_notify(b, 'cancelled', 'visitor', moment, null, 0, reason) would write one by one, with the same conflict rule.
  * The bookings come as they are after the cancellation (status, sequence + 1).
  *
+ * The soonest appointment first: the job sends one e-mail at a time, some hundred in a run, and takes the rows by due_at,
+ * then created_at (booking_notifications_claim). So created_at counts on by a microsecond a row; with one moment for all
+ * the order was that of random ids, and somebody due in an hour could hear of it after the appointment.
+ *
  * booking_snapshot() reads the account's settings, both page copies, the legal notice and the address for the part
  * 'owner', which is the same in every row: 500 bookings took it 0.5 to 1 second. Here it reads them once; each booking's
  * own part still comes from booking_snapshot(), asked without the account, so nothing of a snapshot is written twice.
@@ -628,7 +632,8 @@ begin
   insert into public.booking_notifications as n (booking_id, profile_id, kind, recipient, sequence, nth, due_at, expires_at,
       snapshot, created_at)
     select b.id, b.profile_id, 'cancelled', 'visitor', b.sequence, 0, moment, b.ends_at,
-      public.booking_snapshot(jsonb_populate_record(b, '{"profile_id": null}'), 'cancelled', 'visitor') || shared, moment
+      public.booking_snapshot(jsonb_populate_record(b, '{"profile_id": null}'), 'cancelled', 'visitor') || shared,
+      moment + (row_number() over (order by b.starts_at, b.id) - 1) * interval '1 microsecond'
     from unnest(ended) b
     where b.visitor_email is not null and public.booking_mailed(b.id)
   on conflict on constraint booking_notifications_once do update set
@@ -645,21 +650,24 @@ $$;
  * and the booking itself is about to go). The rows outlive the account (no foreign key on profile_id) and leave with
  * the job; auth.users may already be gone in a cascade, so the snapshot reads it with a left join.
  *
- * As in 20261220100000_bookings.sql, and a visitor's cancellation that is already waiting (the team cancelled the bookings
- * a moment before, or the creator one of them) stays in the queue. Its booking is over, so nothing below would write it
- * again. The reason becomes 'account_deleted': its e-mail then offers no link to a booking that is gone
- * (features/bookings/server/outbox.ts, renderRow). The new rows are written in one statement (booking_notify_cancelled).
+ * As in 20261220100000_bookings.sql, and what already waits to tell a visitor that nothing comes of the booking stays in
+ * the queue: a cancellation (the team cancelled the bookings a moment before, or the creator one of them), and the word
+ * that a request lapsed or was declined. Such a booking is over, so nothing below would write it again. A cancellation's
+ * reason becomes 'account_deleted'; a request's e-mail keeps its own words and gets the mark 'accountDeleted'. Either way
+ * it offers no link to a booking that is gone (features/bookings/server/outbox.ts, renderRow). The new rows are written in
+ * one statement (booking_notify_cancelled).
  */
 create or replace function public.booking_profile_deleted() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   moment timestamptz := public.booking_clock();
 begin
-  update public.booking_notifications n set snapshot = n.snapshot || '{"reason": "account_deleted"}'::jsonb
-    where n.profile_id = old.id and n.state = 'queued' and n.recipient = 'visitor' and n.kind = 'cancelled';
+  update public.booking_notifications n set snapshot = n.snapshot
+      || case n.kind when 'cancelled' then '{"reason": "account_deleted"}'::jsonb else '{"accountDeleted": true}'::jsonb end
+    where n.profile_id = old.id and n.state = 'queued' and n.recipient = 'visitor' and n.kind in ('cancelled', 'declined');
   update public.booking_notifications n set state = 'superseded', last_error = 'account_deleted', snapshot = '{}'::jsonb,
       finished_at = moment
-    where n.profile_id = old.id and n.state = 'queued' and not (n.recipient = 'visitor' and n.kind = 'cancelled');
+    where n.profile_id = old.id and n.state = 'queued' and not (n.recipient = 'visitor' and n.kind in ('cancelled', 'declined'));
   perform public.booking_notify_cancelled(array(
       select jsonb_populate_record(x, jsonb_build_object('status', 'cancelled_owner', 'sequence', x.sequence + 1, 'cancelled_at', moment))
       from public.bookings x

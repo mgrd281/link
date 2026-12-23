@@ -106,8 +106,10 @@ test("the dashboard's bars follow the choice, and its view of the page takes the
   await expect.poll(() => barColour(page)).toBe(shell);
 
   await page.goto("/en/app/preview");
-  // The document arrives with the website's pair; the screen adds its own colour in front once it is there.
+  // The document arrives with the website's pair; the screen adds its own colour in front once it is there, and paints
+  // the page's own ground.
   await expect.poll(() => pairSize(page)).toBe(3);
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.backgroundColor)).not.toBe("");
   expect(await barColour(page)).not.toBe(shell);
   const [bar, ground] = await page.evaluate(() => {
     const probe = document.createElement("i");

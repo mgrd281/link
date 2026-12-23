@@ -31,17 +31,17 @@ describe("the demo's reports (features/moderation/sample.ts)", () => {
     const sample = list.at(-1);
     const report = sample?.report(NOW);
     expect(report).toMatchObject({
-      page: "studio-ruhe",
-      url: "https://linkyo.app/studio-ruhe/termin",
+      page: "leawagner",
+      url: "https://linkyo.app/leawagner/termin",
       category: "fraud",
       receivedAt: "2026-12-23T11:00:00.000Z",
       reporterEmail: "mia@example.com",
       state: "open",
-      account: { id: "sample-ruhe", username: "studio-ruhe", status: "active", offline: false },
+      account: { id: "cus_e1c0de82372f2e", username: "leawagner", status: "active", offline: false },
       decision: null,
     });
     expect(isBookingReport(report?.url ?? null)).toBe(true);
-    expect(sample?.target).toMatchObject({ id: "sample-ruhe", username: "studio-ruhe", status: "active", inForce: [] });
+    expect(sample?.target).toMatchObject({ id: "cus_e1c0de82372f2e", username: "leawagner", status: "active", inForce: [] });
   });
 
   it("list the creator's own block `bookings` first and the bookings themselves last, as the database does", async () => {
@@ -62,7 +62,7 @@ describe("the demo's reports (features/moderation/sample.ts)", () => {
 describe("what \"Block ausblenden\" has chosen for a report (preselectedBlock)", () => {
   const own: TargetBlock = { id: "bookings", type: "text", label: "Buchungsablauf", visible: true, hidden: false };
   const row: TargetBlock = { id: BOOKINGS_TARGET, type: "bookings", label: BOOKINGS_LABEL, visible: true, hidden: false };
-  const from = "https://linkyo.app/studio-ruhe/termin";
+  const from = "https://linkyo.app/leawagner/termin";
 
   it("is the bookings for a report from the booking page", () => {
     expect(preselectedBlock(from, [own, row])).toBe(BOOKINGS_TARGET);
@@ -82,6 +82,6 @@ describe("what \"Block ausblenden\" has chosen for a report (preselectedBlock)",
   });
 
   it("is nothing for any other report", () => {
-    for (const url of ["https://linkyo.app/studio-ruhe", "https://linkyo.app/studio-ruhe/termine", null]) expect(preselectedBlock(url, [own, row]), String(url)).toBe("");
+    for (const url of ["https://linkyo.app/leawagner", "https://linkyo.app/leawagner/termine", null]) expect(preselectedBlock(url, [own, row]), String(url)).toBe("");
   });
 });

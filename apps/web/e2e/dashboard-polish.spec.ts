@@ -849,7 +849,7 @@ for (const locale of ["de", "en", "ar"] as const) {
             });
             return { extra: document.documentElement.scrollWidth - width, out, overlaps, controls: controls.length };
           });
-          expect(measured, `${locale}${route}`).toEqual({ extra: 0, out: [], overlaps: [], controls: 6 });
+          expect(measured, `${locale}${route}`).toEqual({ extra: 0, out: [], overlaps: [], controls: 7 });
         }
       } finally {
         await context.close();

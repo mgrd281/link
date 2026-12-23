@@ -2,7 +2,7 @@
 
 import { Button, cn, DataList, IconButton, icons, KpiTile, Segmented, Skeleton } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type ReactNode, type SyntheticEvent } from "react";
 
 import { StatusChip } from "@/features/app/bookings/status";
 import { TextInput } from "@/features/app/form";
@@ -29,7 +29,7 @@ import { bookingsTeam, errorWord } from "./actions";
 import { lastLookup, type Lookup } from "./last-lookup";
 import { refreshSummary, useBookingsSummary } from "./read";
 import type { BookingsSummary, Found, FoundBooking } from "./types";
-import { BookingsHidden, BookingsMissing, mailKind, MailState, SecondStepNote, useBookingsGate, useBookingWords, useSecondStep } from "./ui";
+import { BookingsHidden, BookingsMissing, mailKind, MailState, Reference, SecondStepNote, showPart, useBookingsGate, useBookingWords, useSecondStep } from "./ui";
 
 const WAYS = ["reference", "page", "email"] as const;
 type Way = (typeof WAYS)[number];
@@ -53,13 +53,16 @@ function LookupPanel({ onSearch, onFound }: { onSearch: () => void; onFound: (lo
   const t = useBookingWords();
   const router = useRouter();
   const { can } = useAdmin();
-  const { customers } = useCustomers();
+  const { ask } = useCustomers();
   const step = useSecondStep();
   const id = useId();
   const [chosen, setChosen] = useState<Way>("reference");
   const [typed, setTyped] = useState<Record<Way, string>>({ reference: "", page: "", email: "" });
   const [error, setError] = useState<string | undefined>(undefined);
-  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  /** On the way to the booking of a number: until its page is there, this one says that it is searching. */
+  const [opening, startOpening] = useTransition();
+  const busy = asking || opening;
   /** The search whose answer still counts: another way, or leaving, drops it. */
   const search = useRef(0);
   useEffect(
@@ -77,13 +80,26 @@ function LookupPanel({ onSearch, onFound }: { onSearch: () => void; onFound: (lo
     document.getElementById(id)?.focus();
   };
 
+  /** A page is known by the list of customers: until that is read, nobody can say that a page does not exist. */
+  const lookAt = async (page: string) => {
+    const mine = (search.current += 1);
+    onSearch();
+    setAsking(true);
+    const customers = await ask();
+    if (mine !== search.current) return;
+    setAsking(false);
+    const customer = customers?.find((entry) => entry.username === page);
+    if (customer) onFound({ way: "page", customer: customer.id });
+    else fail(customers === null ? t("lookup.page.failed") : t.markup("lookup.page.unknown", { page, bdi: isolate }));
+  };
+
   const find = async (email: string) => {
     const mine = (search.current += 1);
     onSearch();
-    setBusy(true);
+    setAsking(true);
     const answer = await bookingsTeam.find(email);
     if (mine !== search.current) return;
-    setBusy(false);
+    setAsking(false);
     // The closed code dialog says so itself; the address stays for another try.
     if (answer === STEP_UP_CANCELLED) return;
     if (answer.ok) onFound({ way: "email", found: answer.found });
@@ -98,17 +114,13 @@ function LookupPanel({ onSearch, onFound }: { onSearch: () => void; onFound: (lo
     if (way === "reference") {
       const reference = normaliseReference(text);
       if (reference === null) fail(t.markup("lookup.reference.error", { bdi: isolate }));
-      else router.push(bookingHref(reference));
+      // Without a network the browser would put its own page here, and the typed number would be gone.
+      else if (!navigator.onLine) fail(t("errors.failed"));
+      else startOpening(() => router.push(bookingHref(reference)));
     } else if (way === "page") {
       const page = pageFromInput(text);
-      if (page === null) {
-        fail(t("lookup.page.error"));
-        return;
-      }
-      onSearch();
-      const customer = customers.find((entry) => entry.username === page);
-      if (customer) onFound({ way: "page", customer: customer.id });
-      else fail(t.markup("lookup.page.unknown", { page, bdi: isolate }));
+      if (page === null) fail(t("lookup.page.error"));
+      else void lookAt(page);
     } else if (isEmail(text)) void find(text);
     else fail(t("lookup.email.error"));
   };
@@ -133,7 +145,7 @@ function LookupPanel({ onSearch, onFound }: { onSearch: () => void; onFound: (lo
           value={way}
           onValueChange={(next) => {
             search.current += 1;
-            setBusy(false);
+            setAsking(false);
             setError(undefined);
             setChosen(next);
           }}
@@ -206,7 +218,7 @@ function FoundList({ found, id }: { found: Found; id: string }) {
           items={bookings.map((booking) => ({
             id: booking.reference,
             href: bookingHref(booking.reference),
-            title: <bdi dir="ltr">{booking.reference}</bdi>,
+            title: <Reference>{booking.reference}</Reference>,
             subtitle: <bdi>{booking.service}</bdi>,
             fields: [
               { label: t("record.when"), value: startOf(booking, locale), wrap: true },
@@ -229,7 +241,7 @@ function Result({ shown }: { shown: Shown }) {
   const id = useId();
   // Only the answer to a search takes the focus, not the list somebody comes back to.
   useEffect(() => {
-    if (search > 0) document.getElementById(id)?.focus();
+    if (search > 0) showPart(id);
   }, [search, id]);
   if (lookup.way === "email") return can("bookings.manage") ? <FoundList found={lookup.found} id={id} /> : null;
   const customer = customers.find((entry) => entry.id === lookup.customer);
@@ -346,7 +358,7 @@ function Health({ state }: { state: ReturnType<typeof useBookingsSummary> }) {
   const retry = async () => {
     await refresh();
     // The button goes with the notice it stands in.
-    document.getElementById(id)?.focus();
+    showPart(id);
   };
   const asOf = state.status === "ready" ? tSystem("asOf", { time: ownTime(state.data.at, locale) }) : null;
   return (
@@ -400,7 +412,7 @@ function Problems({ summary }: { summary: BookingsSummary | null }) {
           // One booking may have several.
           id: `${problem.reference}-${String(index)}`,
           href: bookingHref(problem.reference),
-          title: <bdi dir="ltr">{problem.reference}</bdi>,
+          title: <Reference>{problem.reference}</Reference>,
           fields: [
             {
               label: t("problems.mail"),

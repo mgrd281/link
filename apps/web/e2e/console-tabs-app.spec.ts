@@ -64,9 +64,11 @@ for (const locale of ["de", "ar"] as const) {
       await page.keyboard.press(locale === "ar" ? "ArrowLeft" : "ArrowRight");
       await expect(tabs.nth(1), path).toBeFocused();
       await expect(tabs.nth(1), path).toHaveAttribute("aria-selected", "true");
-      await expect(page.getByRole("tabpanel"), path).toHaveCount(1);
-      await expect(page.getByRole("tabpanel"), path).toHaveAttribute("aria-labelledby", (await tabs.nth(1).getAttribute("id")) ?? "");
-      expect(await page.getByRole("tabpanel").evaluate((panel) => panel.getAnimations().length), `${path} moves with reduced motion`).toBe(0);
+      // A panel may hold tabs of its own (a prepared page's design editor): the strip's is the outermost one.
+      const panel = page.locator("[role=tabpanel]:not([role=tabpanel] [role=tabpanel])");
+      await expect(panel, path).toHaveCount(1);
+      await expect(panel, path).toHaveAttribute("aria-labelledby", (await tabs.nth(1).getAttribute("id")) ?? "");
+      expect(await panel.evaluate((element) => element.getAnimations().length), `${path} moves with reduced motion`).toBe(0);
       const { violations } = await new AxeBuilder({ page }).withTags(WCAG).include("main").analyze();
       expect(violations.map((v) => `${path} ${v.id}: ${v.nodes[0]?.target.join(" ") ?? ""}`)).toEqual([]);
 

@@ -6913,7 +6913,8 @@
           "hint": "Name or full address, for example {example}.",
           "error": "That is not the name of a page.",
           "title": "Bookings on {page}",
-          "unknown": "There is no page {page}."
+          "unknown": "There is no page {page}.",
+          "failed": "The list of pages could not be loaded. Please search again."
         },
         "email": {
           "label": "Email address used for the booking",
@@ -6968,6 +6969,7 @@
         "page": "Page",
         "person": "Booked by",
         "created": "Received",
+        "clock": "Times on the creator's clock: {zone}",
         "source": "Source",
         "sources": {
           "visitor": "Booked on the page",
@@ -6993,7 +6995,7 @@
         "askBody": "You then see name, email address and phone number. The team's activity log says that you looked.",
         "confirm": "Show",
         "title": "Contact details",
-        "note": "Visible until you leave this page or hide them, for ten minutes at most.",
+        "note": "Visible until you leave this page or hide the details, for ten minutes at most.",
         "hide": "Hide",
         "hiddenNews": "Contact details are hidden.",
         "name": "Name",
@@ -7105,15 +7107,18 @@
       },
       "future": {
         "label": "Cancel future bookings",
-        "hint": "{count, plural, one {There is # booking.} other {There are # bookings.}} Whoever already got an email about their booking gets the cancellation too, within five minutes. We ask for a fresh code first. This can't be undone.",
+        "hint": "{count, plural, one {There is # booking.} other {There are # bookings.}} Whoever already got an email about their booking gets the cancellation too, within the next few minutes. With many bookings it takes longer, and the soonest appointments come first. We ask for a fresh code first. This can't be undone.",
         "counting": "Counting future bookings …",
         "unknown": "The future bookings could not be counted. If you decide now, they stay.",
         "retry": "Count again",
         "needsStep": "Future bookings stay: cancelling them requires two-factor sign-in.",
+        "running": "Cancelling future bookings …",
         "done": "{count, plural, =0 {No future booking cancelled} one {# future booking cancelled} other {# future bookings cancelled}}",
         "notDone": "The future bookings still stand. Cancel them in the customer's account under “Bookings”.",
         "unclear": "It is unclear whether the future bookings were cancelled. Check the customer's account under “Bookings”.",
-        "askTitle": "Cancel the future bookings on {page}?"
+        "askTitle": "Cancel the future bookings on {page}?",
+        "confirm": "{count, plural, one {Cancel # booking} other {Cancel # bookings}}",
+        "keep": "{count, plural, one {Keep booking} other {Keep bookings}}"
       },
       "tab": {
         "never": "Bookings aren't set up here yet.",
@@ -7121,6 +7126,7 @@
         "on": "On",
         "off": "Off",
         "hidden": "Hidden by the team",
+        "stopped": "Stopped: account suspended or page offline",
         "zone": "Time zone",
         "upcoming": "Future bookings",
         "requests": "Of these, open requests",

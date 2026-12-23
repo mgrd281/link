@@ -107,11 +107,11 @@
     }
   }
 
-  /* WCAG 2.4.11 (focus not obscured): on phones the dashboard has a sticky top bar (h-16) and a
-     fixed tab bar, so a control reached with Tab or by a screen reader is scrolled clear of both,
-     with a small gap at the top. The bottom matches the padding <main> keeps for the tab bar.
+  /* WCAG 2.4.11 (focus not obscured): on phones the dashboard and the team console have a sticky top bar
+     (h-16) and a fixed tab bar, so a control reached with Tab or by a screen reader is scrolled clear of
+     both, with a small gap at the top. The bottom matches the padding <main> keeps for the tab bar.
      Wide screens have neither bar. */
-  html:has([data-tabbar]) {
+  html:has([data-tabbar], [data-team-tabbar]) {
     @variant max-lg {
       scroll-padding-block: calc(var(--spacing-16) + var(--spacing-2)) calc(var(--spacing-24) + env(safe-area-inset-bottom));
     }

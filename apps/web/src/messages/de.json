@@ -6913,7 +6913,8 @@
           "hint": "Name oder ganze Adresse, zum Beispiel {example}.",
           "error": "Das ist kein Name einer Seite.",
           "title": "Buchungen auf {page}",
-          "unknown": "Die Seite {page} gibt es nicht."
+          "unknown": "Die Seite {page} gibt es nicht.",
+          "failed": "Die Liste der Seiten ließ sich nicht laden. Bitte such noch einmal."
         },
         "email": {
           "label": "E-Mail-Adresse, mit der gebucht wurde",
@@ -6968,6 +6969,7 @@
         "page": "Seite",
         "person": "Gebucht von",
         "created": "Eingegangen",
+        "clock": "Zeiten auf der Uhr des Creators: {zone}",
         "source": "Quelle",
         "sources": {
           "visitor": "Über die Seite gebucht",
@@ -6993,7 +6995,7 @@
         "askBody": "Du siehst dann Name, E-Mail-Adresse und Telefonnummer. Im Verlauf des Teams steht, dass du sie angesehen hast.",
         "confirm": "Zeigen",
         "title": "Kontaktdaten",
-        "note": "Zu sehen, bis du diese Seite verlässt oder sie ausblendest, höchstens zehn Minuten.",
+        "note": "Zu sehen, bis du die Seite verlässt oder die Kontaktdaten ausblendest, höchstens zehn Minuten.",
         "hide": "Ausblenden",
         "hiddenNews": "Kontaktdaten sind ausgeblendet.",
         "name": "Name",
@@ -7105,15 +7107,18 @@
       },
       "future": {
         "label": "Künftige Buchungen absagen",
-        "hint": "{count, plural, one {Es ist # Buchung.} other {Es sind # Buchungen.}} Wer schon eine E-Mail zur Buchung bekommen hat, bekommt in höchstens fünf Minuten auch die Absage. Vorher fragen wir nach einem frischen Code. Das lässt sich nicht zurücknehmen.",
+        "hint": "{count, plural, one {Es ist # Buchung.} other {Es sind # Buchungen.}} Wer schon eine E-Mail zur Buchung bekommen hat, bekommt in den nächsten Minuten auch die Absage. Bei vielen Buchungen dauert es länger, die frühesten Termine kommen zuerst. Vorher fragen wir nach einem frischen Code. Das lässt sich nicht zurücknehmen.",
         "counting": "Künftige Buchungen werden gezählt …",
         "unknown": "Die künftigen Buchungen ließen sich nicht zählen. Entscheidest du jetzt, bleiben sie bestehen.",
         "retry": "Noch einmal zählen",
         "needsStep": "Künftige Buchungen bleiben bestehen: Sie abzusagen erfordert die Zwei-Faktor-Anmeldung.",
+        "running": "Künftige Buchungen werden abgesagt …",
         "done": "{count, plural, =0 {Keine künftige Buchung abgesagt} one {# künftige Buchung abgesagt} other {# künftige Buchungen abgesagt}}",
         "notDone": "Die künftigen Buchungen stehen noch. Absagen geht beim Kundenkonto unter „Buchungen“.",
         "unclear": "Ob die künftigen Buchungen abgesagt sind, ist unklar. Sieh beim Kundenkonto unter „Buchungen“ nach.",
-        "askTitle": "Künftige Buchungen auf {page} absagen?"
+        "askTitle": "Künftige Buchungen auf {page} absagen?",
+        "confirm": "{count, plural, one {# Buchung absagen} other {# Buchungen absagen}}",
+        "keep": "{count, plural, one {Nicht absagen} other {Nicht absagen}}"
       },
       "tab": {
         "never": "Buchungen sind hier noch nicht eingerichtet.",
@@ -7121,6 +7126,7 @@
         "on": "An",
         "off": "Aus",
         "hidden": "Vom Team ausgeblendet",
+        "stopped": "Gestoppt: Konto gesperrt oder Seite offline",
         "zone": "Zeitzone",
         "upcoming": "Künftige Buchungen",
         "requests": "Davon offene Anfragen",

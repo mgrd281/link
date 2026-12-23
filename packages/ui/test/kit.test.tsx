@@ -164,6 +164,16 @@ describe("DataList (A-11, A-19)", () => {
     expect(loading.match(/<li/g)).toHaveLength(2);
   });
 
+  it("cuts a row's title and subtitle in a column only, never on a phone", () => {
+    const html = renderToStaticMarkup(<DataList label="Kunden" items={items} />);
+    const classes = [...html.matchAll(/<span class="([^"]*)">(?:<a|<span[^>]*>Jonas|mila)/g)].map((match) => (match[1] ?? "").split(" "));
+    expect(classes.length).toBeGreaterThanOrEqual(3);
+    for (const list of classes) {
+      expect(list).not.toContain("truncate");
+      expect(list).toContain("md:truncate");
+    }
+  });
+
   it('"content" sizing: from xl each column is as wide as its values, a wrap field wraps (K2)', () => {
     const place = [{ id: "1", title: "Omar Haddad", fields: [{ label: "Land", value: "Vereinigte Arabische Emirate", wrap: true }, { label: "Seit", value: "24. Nov. 2026" }] }];
     const fitted = renderToStaticMarkup(<DataList label="Kunden" items={place} sizing="content" />);

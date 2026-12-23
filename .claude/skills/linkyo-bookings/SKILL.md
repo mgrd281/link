@@ -113,7 +113,8 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
   `ai.test.sql`'s list in the same change. `linkyo-booking-notify` and `linkyo-booking-calendars` wake a route through
   `worker_call`; `linkyo-cron-history` deletes `cron.job_run_details` rows older than 7 days.
 - **Account deletion.** The trigger `bookings_cancel_on_account_delete` (`booking_profile_deleted`) queues one
-  cancellation per future booking with `sequence + 1`; `/api/account/delete` sends nothing itself.
+  cancellation per future booking with `sequence + 1`; `/api/account/delete` sends nothing itself. A visitor's
+  cancellation or decline that already waits is kept; `renderRow` leaves out its manage link (`accountDeleted`).
 
 ## No double booking
 
@@ -415,7 +416,8 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
   the project must have from `supabase/migrations`, so a new migration needs no change in it, with two conditions: a
   function body is dollar-quoted, and a changed signature drops the old one. It reads Vault's names only, never prints a
   key and never takes one as an argument. What the owner and a lawyer supply is `legalSupply()`: a text that arrives
-  clears its line by itself. Proof: `check-bookings-live.test.ts`,
+  clears its line by itself. Written is not published: `LEGAL_TEXTS` are read on the live pages too (inside `<main>`, not
+  the menu), and "ready" needs both. Proof: `check-bookings-live.test.ts`,
   `e2e/launch-bookings-real.spec.ts` (the local stack), `e2e/launch-check.spec.ts` (a demo build fails it).
 
 ## The team's side (plan B8)
@@ -429,11 +431,14 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
   those locks are held.
 - **Many at once:** `booking_notify_cancelled()` writes the visitors' e-mails of an account that goes, or of a mass
   cancellation, in one statement. Its rows must equal what `booking_snapshot()` makes for one booking (pgTAP compares
-  them byte for byte), so a new key goes into both.
+  them byte for byte), so a new key goes into both. The job claims by `due_at`, then `created_at`: they are written
+  soonest appointment first, a microsecond apart. Some hundred go out in a run, so promise nobody a number of minutes.
 - **Route:** `POST /api/admin/bookings` (`features/admin/bookings/{contract,server}.ts`); after the answer it sends the
   rows named by the function, and a failure there is one log line, never a failed answer. A resend while the e-mail
   before is still on its way answers 200, sends nothing more and does not count against the 3 a day.
-- **Console:** `features/admin/bookings/**`; the skill `linkyo-team-console` has the place.
+- **Console:** `features/admin/bookings/**`; the skill `linkyo-team-console` has the place. Whether a page takes bookings
+  is `intakeOf()` (`types.ts`): switched on is not enough, a stopped account takes none. A booking's screen is on the
+  creator's clock and names it where the member's differs; the lists of the place are on the member's.
 - **Reports:** the pseudo-target `profile.bookings` (`BOOKINGS_TARGET` in `features/moderation/types.ts`); a report counts
   as one about bookings when its address ends in `/termin` (`isBookingReport`), with or without `https://`.
 - **End to end:** `e2e/admin-bookings-app.spec.ts` (the demo, with bookings on; without them B16 says that nothing shows),

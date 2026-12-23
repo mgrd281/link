@@ -102,16 +102,18 @@ export const BOOKINGS_ROUTES = Object.freeze(["/[locale]/app/bookings", "/[local
  * 2026-12-19 on the demo build at `db37c9a`, plus 2 %, rounded up to 100 B. Home (`/[locale]/app`) has the allowance of
  * ADR 0110 instead: at most 0.6 KB over its first load before bookings (338,308 B on the demo build at `296bba2`, plus
  * the 290 B Chili Massage's page work added without bookings: its two maps in the sample pictures and the links' list
- * look in the creator theme, ADR 0110 §24; and the 30 B of Chili's clip stills named by their content, ADR 0094). Lower
+ * look in the creator theme, ADR 0110 §24; and the 30 B of Chili's clip stills named by their content, ADR 0094). The
+ * adoption of the kit (ADR 0127, D2.3 to D2.7) took 3.7 KB out of it on 2026-12-23: its limit is now that build plus the
+ * same 600 B, and `/app/design` and `/signup` have their 2 % over that build. Lower
  * a number when a change makes the route lighter; never raise one without an ADR that says why.
  */
 export const FIRST_LOAD_RATCHETS = Object.freeze({
-  "/[locale]/app": 339_228, // 338,308 B + 290 B (Chili, not bookings) + 30 B (Chili's clip stills by hash) + 600 B
+  "/[locale]/app": 335_500, // 334,865 B + 600 B; until D2.3 it was 339,228 B (338,308 B + 320 B of Chili's + 600 B)
   "/[locale]/app/editor": 526_200, // 515,862 B
-  "/[locale]/app/design": 497_200, // 487,392 B
+  "/[locale]/app/design": 476_500, // 467,100 B
   "/[locale]/app/settings": 488_700, // 479,039 B
   "/[locale]/app/media-kit": 499_600, // 489,706 B
-  "/[locale]/signup": 346_800, // 339,951 B
+  "/[locale]/signup": 345_700, // 338,900 B
 });
 /**
  * Page-code ratchets (ADR 0110: the creator page's code +0 B with bookings, plan B4 item 6): the page code (gzip) of the

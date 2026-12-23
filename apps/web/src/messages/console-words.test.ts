@@ -78,6 +78,39 @@ describe("the words of the second step, the error panel and the System card", ()
     expect([1, 2, 5, 12].map(act)).toEqual(["عطل واحد", "عطلان", "5 أعطال", "12 عطلًا"]);
   });
 
+  it("promise no number of minutes for the e-mails of a mass cancellation: the job sends some hundred in five", () => {
+    for (const locale of LOCALES) {
+      for (const count of [1, 2, 400]) {
+        const hint = say(locale, "admin.bookings.future.hint", { count });
+        expect(hint, locale).not.toMatch(/fünf Minuten|five minutes|خمس دقائق|\d+ (Minuten|minutes|دقائق|دقيقة)/);
+        expect(hint, locale).toMatch(/Bei vielen Buchungen dauert es länger|With many bookings it takes longer|إذا كانت الحجوزات كثيرة/);
+      }
+    }
+  });
+
+  it("name how many bookings a mass cancellation takes on its button, never one", () => {
+    const buttons = (locale: (typeof LOCALES)[number], count: number) => [say(locale, "admin.bookings.future.confirm", { count }), say(locale, "admin.bookings.future.keep", { count })];
+    expect([1, 3].map((count) => buttons("de", count))).toEqual([["1 Buchung absagen", "Nicht absagen"], ["3 Buchungen absagen", "Nicht absagen"]]);
+    expect([1, 3].map((count) => buttons("en", count))).toEqual([["Cancel 1 booking", "Keep booking"], ["Cancel 3 bookings", "Keep bookings"]]);
+    expect([1, 2, 3, 11, 100].map((count) => buttons("ar", count))).toEqual([
+      ["إلغاء حجز واحد", "الإبقاء على الحجز"],
+      ["إلغاء الحجزين", "الإبقاء على الحجزين"],
+      ["إلغاء 3 حجوزات", "الإبقاء على الحجوزات"],
+      ["إلغاء 11 حجزًا", "الإبقاء على الحجوزات"],
+      ["إلغاء 100 حجز", "الإبقاء على الحجوزات"],
+    ]);
+  });
+
+  it("call an e-mail whose fate nobody knows by one word, on its chip and in the figure", () => {
+    for (const locale of LOCALES) expect(word(locale, "admin.bookings.health.unknown").toLowerCase(), locale).toContain(word(locale, "admin.bookings.mails.states.unknown").toLowerCase());
+  });
+
+  it("name what one hides: 'bis du diese Seite … ausblendest' reads as if it were the page", () => {
+    expect(word("de", "admin.bookings.contact.note")).toContain(`oder die ${word("de", "admin.bookings.contact.title")} ausblendest`);
+    expect(word("en", "admin.bookings.contact.note")).toContain("or hide the details");
+    expect(word("ar", "admin.bookings.contact.note")).toContain(`أو تخفي ${word("ar", "admin.bookings.contact.title")}`);
+  });
+
   it("count one waiting e-mail as one in German", () => {
     expect([1, 2].map((count) => say("de", "admin.overview.system.tiles.mailsQueued", { count }))).toEqual(["1 wartet", "2 warten"]);
   });
