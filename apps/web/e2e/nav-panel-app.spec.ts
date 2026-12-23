@@ -365,6 +365,8 @@ test.describe("the section panel", () => {
       const name = locale === "ar" ? "الشريط الجانبي" : "Sidebar";
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+        // The rail's and the panel's links change colour over 120 ms; axe must not read them half way.
+        await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
         expect(await axe(page), `${scheme}, open`).toEqual([]);
         await toggle(page, name).click();
         await expect(panel(page)).toBeHidden();
