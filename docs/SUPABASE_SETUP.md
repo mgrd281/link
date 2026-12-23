@@ -196,12 +196,15 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     `drop function public.admin_activity_page(bigint, text[], text, text[], uuid, integer);`.
 34. `20261230100000_console_reads.sql` (programme H2.4: the console's lists page by page and its figures counted by the
     database: `admin_customers_page()`, `admin_customer()`, `admin_customer_lookup()`, `admin_overview()`,
-    `admin_analytics()` and `admin_sign_ins_page()`, each with its own right, and four internal functions nobody may call) —
+    `admin_analytics()` and `admin_sign_ins_page()`, each with its own right, and six internal functions nobody may call) —
     local only. Needs `20261119100200_team.sql` and what its guard names (`20261123100200_billing.sql`,
     `20261124100100_admin_money.sql`, `20261125100000_page_stats.sql`: the hosted project has all of them), so it may come
-    before or after any other. It only adds functions that read; no table, no right and no other function changes. Until it is
+    before or after any other. It adds functions that read and replaces one, `admin_customers()` (the whole list the console
+    reads today), copied from `admin_money` with one line changed: a page whose `blocks` is no list, which a creator can
+    write past the app, counts as a page without blocks. Until this file has run, one such page makes the console's
+    Übersicht, Kunden, Abos, Analysen and Sicherheit fail for the whole team. No table and no right changes. Until it is
     applied the console reads the whole list of customers, as before. Rollback: the two statements in the file's header, no
-    web release.
+    web release; `admin_customers()` keeps its new line.
 35. `20261230110000_rate_limits.sql` (programme H2.7: the limits on codes, passwords, reports and messages counted once for
     the whole site. The table `rate_limits` (a limit's name, a key, a number and when its window ends), which nobody reads,
     `rate_limit_take()` and `rate_limits_purge()` for the server, and the pg_cron job `linkyo-purge-rate-limits`) — local
@@ -297,8 +300,8 @@ check fails stops the order.
 | 20 | `20261226100000_reserved_preise.sql` ([ADR 0132](DECISIONS/0132-prices-and-promises.md)); it adds one reserved name and waits for nothing. First: `select count(*) = 0 from public.profiles where username = 'preise';` | `select count(*) = 1 from public.reserved_usernames where username = 'preise';` |
 | 21 | `20261227100000_booking_opening.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §7, programme D4 item 3), right after step 20 in the same O.7b window; it refuses to run before step 9 | `select to_regprocedure('public.booking_opening_days(uuid,date,integer)') is not null;`, `select not has_function_privilege('anon', 'public.booking_opening_days(uuid,date,integer)', 'execute') and not has_function_privilege('authenticated', 'public.booking_opening_days(uuid,date,integer)', 'execute');` and `select prosrc like '%''opening''%' from pg_proc where oid = 'public.booking_hours_for(uuid,jsonb)'::regprocedure;`. Until it has been run the launch check of the bookings ("The launch check") says FIX, because it compares the database with the files here |
 | 22 | `20261228100000_activity_pages.sql` (programme D6.7); it adds one function that reads and waits for nothing but the team's first migration. Until it has been run, the launch check of the bookings (below) names it as missing, because it compares the project with the files here | `select has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute') from (select 'public.admin_activity_page(bigint, text[], text, text[], uuid, integer)'::regprocedure as f) x;`; then the console's Aktivität offers "Mehr laden" and no longer says that only the last entries are shown |
-| 23 | `20261230100000_console_reads.sql` (programme H2.4), with a backup first. It only adds functions, so it may run while the site is in use, and it needs nothing from the steps above. Before it, note how many customers the console's Kunden shows | `select bool_and(has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute')) from unnest(array['public.admin_customers_page(text, text[], text[], text, text, integer, integer)', 'public.admin_customer(uuid)', 'public.admin_customer_lookup(uuid, text)', 'public.admin_overview(integer, integer)', 'public.admin_analytics()', 'public.admin_sign_ins_page(text, integer, integer)']) f;`; then the console's Kunden shows the same number of customers as before |
-| 24 | `20261230110000_rate_limits.sql` (programme H2.7), **only when `/datenschutz` on the live site names the check values against abuse** (the text is the owner's); until then leave it out, no later step waits for it. It too only adds, so it may run while the site is in use | `select has_function_privilege('service_role', 'public.rate_limit_take(text, text, integer, integer)', 'execute') and not has_function_privilege('anon', 'public.rate_limit_take(text, text, integer, integer)', 'execute');`, `select not has_table_privilege('service_role', 'public.rate_limits', 'select') and not has_table_privilege('authenticated', 'public.rate_limits', 'select');` and `select count(*) = 1 from cron.job where jobname = 'linkyo-purge-rate-limits';` |
+| 23 | `20261230100000_console_reads.sql` (programme H2.4), with a backup first. It adds functions that read and mends one line of `admin_customers()`, so it may run while the site is in use, and it needs nothing from the steps above. Before it, note how many customers the console's Kunden shows | `select bool_and(has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute')) from unnest(array['public.admin_customers_page(text, text[], text[], text, text, integer, integer, uuid)', 'public.admin_customer(uuid)', 'public.admin_customer_lookup(uuid, text)', 'public.admin_overview(integer, integer)', 'public.admin_analytics()', 'public.admin_sign_ins_page(text, integer, integer)']) f;` and `select prosrc like '%jsonb_typeof(s.page -> ''blocks'')%' from pg_proc where oid = 'public.admin_customers()'::regprocedure;`; then the console's Kunden shows the same number of customers as before |
+| 24 | `20261230110000_rate_limits.sql` (programme H2.7), **only when `/datenschutz` on the live site names the check values against abuse** (the text is the owner's); until then leave it out, no later step waits for it. It only adds, so it may run while the site is in use | `select has_function_privilege('service_role', 'public.rate_limit_take(text, text, integer, integer)', 'execute') and not has_function_privilege('anon', 'public.rate_limit_take(text, text, integer, integer)', 'execute');`, `select not has_table_privilege('service_role', 'public.rate_limits', 'select') and not has_table_privilege('authenticated', 'public.rate_limits', 'select');` and `select count(*) = 1 from cron.job where jobname = 'linkyo-purge-rate-limits';` |
 
 Steps 13 to 15 come before `NEXT_PUBLIC_BOOKINGS=1` on production. Without 13 and 14 no booking e-mail leaves, not even
 a hold's code: `siteState().bookings` probes `booking_job_fresh()` (step 13) besides `booking_offer()` and keeps every
@@ -318,8 +321,8 @@ file. Until both have run, the launch check of the bookings (below) marks what i
 because it compares the project with the files here, as at step 22: so the sentence is needed before O.7h too.
 
 The check also calls the first missing file "out of order" once a later one is there, and says not to run it, because an old
-file could put its old functions back. So take step 23 in its turn, although it needs none of the steps above. Step 24
-replaces nothing: if later steps came first while the sentence was missing, run it all the same.
+file could put its old functions back. So take step 23 in its turn, although it needs none of the steps above: it replaces
+`admin_customers()`. Step 24 replaces nothing: if later steps came first while the sentence was missing, run it all the same.
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
 fallback), server readers treat the release as absent, the route answers `unavailable`, and only the website's claims
@@ -443,7 +446,7 @@ Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
 | `linkyo-cron-history` (migration 24) | daily 04:13 | deletes `cron.job_run_details` rows older than 7 days (the tick alone writes 1,440 a day) |
 | `linkyo-booking-calendars` (migration 26) | every 15 minutes | busy calendars (ADR 0110 §13): `worker_call('booking-calendars')` posts to `/api/maintenance/booking-calendars` with the same worker secret (5 s timeout; the route answers 202, reads the due calendars of accounts with bookings on, stores their busy times and writes the heartbeat `booking-calendars`); posts nothing until the Vault entries above exist |
 | `linkyo-purge-client-errors` (migration 28) | daily 04:07 | failure reports (ADR 0128): deletes the rows of 30 days ago and older, by Berlin days |
-| `linkyo-purge-rate-limits` (migration 35) | hourly at :23 | the limits of the whole site (programme H2.7): deletes the counters whose window has ended |
+| `linkyo-purge-rate-limits` (migration 35) | every 5 minutes | the limits of the whole site (programme H2.7): deletes the counters whose window has ended |
 
 The System card on the console's Übersicht (owners only, migration 29) shows the last run of each and says when one is
 late, switched off or failed last time.
