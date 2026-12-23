@@ -4,7 +4,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
-import { preloadLinkyoFace } from "@/arabic-font-preload";
+import { preloadArabicFace, preloadLinkyoFace } from "@/arabic-font-preload";
 import { preloadCreatorFaces } from "@/creator-font-preload";
 import { autoDark, schemeColor, schemeOf, schemeStyle } from "@/features/creator/auto-mode";
 import { hasCreatorLegal } from "@/features/creator/creator-legal";
@@ -94,6 +94,7 @@ export default async function CreatorKitRoute({ params }: Props) {
   setRequestLocale(locale);
   const theme = resolveCreatorTheme(found.theme, { rtlScript: locale === "ar" });
   preloadCreatorFaces(theme, { only: "display" });
+  if (locale === "ar") preloadArabicFace();
   // On a screen in dark mode only: paper stays light (paper.ts).
   const dark = autoDark(found.theme, { rtlScript: locale === "ar" });
   const site = siteUrl().origin;

@@ -17,8 +17,7 @@ import { nextFontAddress } from "@/arabic-font-preload";
  * Each address must be the very file of fonts.ts's `@font-face` rules, or the page would fetch the face twice:
  * the same source files (src/creator-font-preload.test.ts compares them with fonts.ts), under next/font's name for a
  * face with a metric fallback. Geist is a face like the others: no page of a creator hints it unless its pairing sets
- * it (a hint for the same file from a layout is the same one: React keeps one per address). An Arabic page's pairing
- * is the Arabic one, whose faces are not here (the `[locale]` layout preloads Plex there).
+ * it (a hint for the same file from a layout is the same one: React keeps one per address).
  */
 const FACE_FILES: Readonly<Record<string, readonly string[]>> = {
   geist: [new URL("../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2", import.meta.url).href],
@@ -36,22 +35,67 @@ const FACE_FILES: Readonly<Record<string, readonly string[]>> = {
   "geist-mono": [new URL("../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2", import.meta.url).href],
 };
 
+/**
+ * The Arabic companions, by weight. An Arabic page's pairing is the Arabic one, but it is set in the companions its own
+ * pairing or template names first in its stacks (theme.ts, arabicStacks). They have no metric fallback (fonts.ts says
+ * why), so a name drawn in the system's face first re-wraps when its own arrives, and everything below it moves: CLS
+ * 0.126 on /ar/p/elena-novak (Amiri) and 0.120 on /ar/p/freya-nilsen (Readex Pro), measured on 2026-12-23.
+ */
+const ARABIC_FILES: Readonly<Record<string, Readonly<Record<number, string>>>> = {
+  "arabic-plex": {
+    400: new URL("../node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-400-normal.woff2", import.meta.url).href,
+    500: new URL("../node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-500-normal.woff2", import.meta.url).href,
+    600: new URL("../node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-600-normal.woff2", import.meta.url).href,
+    700: new URL("../node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-700-normal.woff2", import.meta.url).href,
+  },
+  "arabic-lalezar": { 400: new URL("./assets/fonts/lalezar/lalezar-arabic-400-normal.woff2", import.meta.url).href },
+  "arabic-rakkas": { 400: new URL("./assets/fonts/rakkas/rakkas-arabic-400-normal.woff2", import.meta.url).href },
+  "arabic-amiri": {
+    400: new URL("./assets/fonts/amiri/amiri-arabic-400-normal.woff2", import.meta.url).href,
+    700: new URL("./assets/fonts/amiri/amiri-arabic-700-normal.woff2", import.meta.url).href,
+  },
+  "arabic-readex": {
+    400: new URL("./assets/fonts/readex-pro/readex-pro-arabic-400-normal.woff2", import.meta.url).href,
+    700: new URL("./assets/fonts/readex-pro/readex-pro-arabic-700-normal.woff2", import.meta.url).href,
+  },
+  "arabic-changa": { 700: new URL("./assets/fonts/changa/changa-arabic-700-normal.woff2", import.meta.url).href },
+};
+
 /** The faces each pairing face id names, for the tests: the bundler's addresses of fonts.ts's source files. */
 export const CREATOR_FACE_FILES = FACE_FILES;
+export const ARABIC_FACE_FILES = ARABIC_FILES;
 
 /** `display`: only the pairing's display face, what a creator page's first view sets its name in. */
 interface Faces {
   only?: "display" | undefined;
 }
 
+type FacesOf = Pick<ResolvedCreatorTheme, "pairing"> & { cssVars?: Readonly<Record<string, string>> | undefined };
+
+/** The files of the Arabic faces a stack names, first to last: "var(--font-face-arabic-readex), var(--font-face-arabic-plex), …". */
+const arabicFacesIn = (stack = ""): Readonly<Record<number, string>>[] =>
+  [...stack.matchAll(/--font-face-(arabic-[a-z]+)/g)].flatMap(([, face = ""]) => {
+    const files = ARABIC_FILES[face];
+    return files ? [files] : [];
+  });
+
+/** The name's face in the weight it is drawn in, and with the running text's faces every weight of them. */
+function arabicAddresses(vars: Readonly<Record<string, string>>, { only }: Faces): string[] {
+  const [name = {}] = arabicFacesIn(vars["--creator-font-display"]);
+  const drawn = name[Number(vars["--creator-display-weight"])] ?? Object.values(name)[0];
+  const text = only === "display" ? [] : arabicFacesIn(vars["--creator-font-body"]).flatMap((files) => Object.values(files));
+  return [...new Set([...(drawn ? [drawn] : []), ...text])].map((href) => nextFontAddress(href));
+}
+
 /** The addresses of the theme's display and body faces as next/font serves them, each once. */
-export function creatorFaceAddresses(theme: Pick<ResolvedCreatorTheme, "pairing">, { only }: Faces = {}): string[] {
-  const { display, body } = theme.pairing;
+export function creatorFaceAddresses({ pairing, cssVars = {} }: FacesOf, { only }: Faces = {}): string[] {
+  const { display, body } = pairing;
+  if (display.face.startsWith("arabic")) return arabicAddresses(cssVars, { only });
   const faces = new Set<string>(only === "display" ? [display.face] : [display.face, body.face]);
   return [...faces].flatMap((face) => FACE_FILES[face] ?? []).map((href) => nextFontAddress(href, { metricFallback: true }));
 }
 
 /** Puts the preload hints for the theme's display and body faces into the page's head (React hoists them). */
-export function preloadCreatorFaces(theme: Pick<ResolvedCreatorTheme, "pairing">, faces: Faces = {}): void {
+export function preloadCreatorFaces(theme: FacesOf, faces: Faces = {}): void {
   for (const href of creatorFaceAddresses(theme, faces)) preload(href, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
 }

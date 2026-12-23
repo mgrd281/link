@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { creatorTokens } from "@linkyo/tokens";
-import { PAIRING_IDS } from "@linkyo/tokens/creator";
+import { PAIRING_IDS, resolveCreatorTheme, TEMPLATE_IDS, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { describe, expect, it } from "vitest";
 
-import { CREATOR_FACE_FILES, creatorFaceAddresses } from "./creator-font-preload";
+import { ARABIC_FACE_FILES, CREATOR_FACE_FILES, creatorFaceAddresses } from "./creator-font-preload";
 
 /** fonts.ts as text: the source files its `@font-face` rules are made of. */
 const FONTS = readFileSync(path.join(import.meta.dirname, "fonts.ts"), "utf8");
@@ -41,8 +41,6 @@ describe("the creator faces a creator page and the booking flow preload", () => 
     // Geist is a pairing's face like any other: nothing else hints it on a creator page (D4).
     expect(creatorFaceAddresses({ pairing: creatorTokens.pairings.tech }).map(fileOf)).toEqual(["Geist_Variable-s.woff2", "GeistMono_Variable-s.woff2"]);
     expect(creatorFaceAddresses({ pairing: creatorTokens.pairings.grotesk }).map(fileOf)).toEqual(["Geist_Variable-s.woff2"]);
-    // An Arabic page's pairing is the Arabic one: its faces are preloaded by the [locale] layout, not here.
-    expect(creatorFaceAddresses({ pairing: creatorTokens.pairings.arabic })).toEqual([]);
   });
 
   it("with only the display face: what a creator page's first view is set in, the name", () => {
@@ -50,21 +48,42 @@ describe("the creator faces a creator page and the booking flow preload", () => 
     expect(display("elegant")).toEqual(["playfair_display_latin_wght_normal-s.woff2"]);
     expect(display("tech")).toEqual(["Geist_Variable-s.woff2"]);
     expect(display("stage")).toEqual(["anton_latin_400_normal-s.woff2"]);
-    expect(display("arabic")).toEqual([]);
   });
 
-  it("each of a creator's three pages hints its theme's display face and nothing else (their shared layout knows no theme)", () => {
+  it("on an Arabic page the name's Arabic face in the weight it is drawn in, and with the text all of the text's", () => {
+    const arabic = (config: CreatorThemeConfig, only?: "display") => creatorFaceAddresses(resolveCreatorTheme(config, { rtlScript: true }), { only }).map(fileOf);
+    expect(arabic({ pairing: "elegant" }, "display")).toEqual(["amiri_arabic_700_normal.woff2"]);
+    expect(arabic({ pairing: "editorial" }, "display")).toEqual(["amiri_arabic_400_normal.woff2"]);
+    expect(arabic({ pairing: "modern" }, "display")).toEqual(["readex_pro_arabic_700_normal.woff2"]);
+    expect(arabic({ template: "nocturne" }, "display")).toEqual(["rakkas_arabic_400_normal.woff2"]);
+    expect(arabic({ pairing: "tech" }, "display")).toEqual(["ibm_plex_sans_arabic_arabic_700_normal.woff2"]);
+    // The booking flow hints both: its first view is text.
+    expect(arabic({ pairing: "stage" })).toEqual(["lalezar_arabic_400_normal.woff2", ...[400, 500, 600, 700].map((weight) => `ibm_plex_sans_arabic_arabic_${String(weight)}_normal.woff2`)]);
+    // Every design has one, so a new template's Arabic face is hinted by itself or fails here.
+    for (const template of TEMPLATE_IDS) expect(arabic({ template }, "display"), template).toHaveLength(1);
+  });
+
+  it("each of a creator's three pages hints its theme's display face, an Arabic one its text face too, and nothing else (their shared layout knows no theme)", () => {
     const pages = path.join(import.meta.dirname, "app/u/[username]");
     for (const file of ["page.tsx", "[project]/page.tsx", "media-kit/page.tsx"]) {
       const source = readFileSync(path.join(pages, file), "utf8");
       const calls = [...source.matchAll(/preload\w+\(/g)].map((match) => source.slice(match.index, source.indexOf(";", match.index)));
       // The first stands in the answer "not found", which is Linkyo's own page (below).
-      expect(calls, file).toEqual(["preloadLinkyoFace()", 'preloadCreatorFaces(theme, { only: "display" })']);
+      expect(calls, file).toEqual(["preloadLinkyoFace()", 'preloadCreatorFaces(theme, { only: "display" })', "preloadArabicFace()"]);
+      expect(source, file).toContain('if (locale === "ar") preloadArabicFace();');
       // Before a paused page returns: its name is set in the display face too.
       const paused = source.indexOf("if (found.paused)");
       if (paused > 0) expect(source.indexOf(calls[1] ?? "?"), file).toBeLessThan(paused);
     }
     expect(readFileSync(path.join(pages, "layout.tsx"), "utf8")).not.toContain("preload");
+  });
+});
+
+describe("the Arabic companions", () => {
+  it("are the very source files of fonts.ts, every one of them", () => {
+    const files = Object.values(ARABIC_FACE_FILES).flatMap((weights) => Object.values(weights));
+    for (const href of files) expect(FONTS, href).toContain(fileOf(href));
+    expect([...FONTS.matchAll(/-arabic-\d00-normal\.woff2/g)]).toHaveLength(files.length);
   });
 });
 

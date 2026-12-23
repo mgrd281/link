@@ -9,6 +9,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
  * - A German or English page preloads nothing Arabic and fetches no Arabic file (no cost to them). Linkyo's own pages
  *   there preload one face, Geist, by the very file of its `@font-face` rule, and fetch it once (D4 item 4: the layouts
  *   ask for it themselves, so a creator's page does not carry it; e2e/creator-fonts.spec.ts).
+ * - A look with an Arabic display face of its own hints that one file too, in the weight the name is drawn in.
  * - The Arabic example page loads without a layout shift (CLS 0) on a fast connection, the case Lighthouse measures
  *   (it loads unthrottled and simulates the slow network afterwards). The same load with the preload links taken out
  *   shifts, so the test would see the fix go. Measured on 2026-12-21 against `next start`, 5 loads each: 0 with the
@@ -83,6 +84,24 @@ for (const path of ["/ar", "/ar/p/elijahbuchan"]) {
     }
     // No second copy under the bundler's own name of the same file.
     expect(requested.filter((url) => url.includes("ibm-plex-sans-arabic"))).toEqual([]);
+  });
+}
+
+// A look whose Arabic name has a face of its own (creator-font-preload.ts, ARABIC_FILES): asked for with Plex, or the
+// name re-wraps when it arrives (CLS 0.126 and 0.120 on 2026-12-23).
+for (const [path, face] of [
+  ["/ar/p/elena-novak", "amiri_arabic_700_normal"],
+  ["/ar/p/freya-nilsen", "readex_pro_arabic_700_normal"],
+] as const) {
+  test(`${path} preloads the face its name is drawn in, the file its @font-face rule names, and fetches it once`, async ({ page }) => {
+    const requested = watchFonts(page);
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    const [href = "", ...others] = (await fontPreloads(page)).filter((address) => address.includes("_arabic_") && !address.includes("ibm_plex_sans_arabic"));
+    expect(href).toContain(face);
+    expect(others).toEqual([]);
+    expect(await arabicFaceFiles(page)).toContain(href);
+    expect(requested.filter((url) => url === href)).toHaveLength(1);
   });
 }
 
