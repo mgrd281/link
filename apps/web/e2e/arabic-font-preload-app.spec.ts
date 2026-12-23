@@ -90,7 +90,7 @@ for (const path of ["/ar", "/ar/p/elijahbuchan"]) {
 // A look whose Arabic name has a face of its own (creator-font-preload.ts, ARABIC_FILES): asked for with Plex, or the
 // name re-wraps when it arrives (CLS 0.126 and 0.120 on 2026-12-23).
 for (const [path, face] of [
-  ["/ar/p/elena-novak", "amiri_arabic_700_normal"],
+  ["/ar/p/elena-novak", "amiri_arabic_400_normal"],
   ["/ar/p/freya-nilsen", "readex_pro_arabic_700_normal"],
 ] as const) {
   test(`${path} preloads the face its name is drawn in, the file its @font-face rule names, and fetches it once`, async ({ page }) => {
