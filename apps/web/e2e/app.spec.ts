@@ -454,7 +454,8 @@ test.describe("dashboard", () => {
     await expect(page.getByText("Legal notice saved").first()).toBeVisible();
     await page.reload();
     await expect(page.getByLabel("Full name or company")).toHaveValue("Mila Aurel");
-    // The list shows each setting's current value.
+    // The list shows each setting's current value; on a laptop only with the section panel folded, which else has the row.
+    await page.addInitScript(() => window.localStorage.setItem("linkyo.navPanel", "folded"));
     await page.goto("/en/app/settings");
     await expect(page.getByText(`linkyo.app/${name}-studio`).filter({ visible: true }).first()).toBeVisible();
   });
