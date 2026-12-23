@@ -375,7 +375,7 @@ describe("first sends and the job (EW2)", () => {
     ["a request the creator declined", "declined", { reason: "owner", accountDeleted: true }, "hat deine Anfrage abgelehnt"],
   ])("%s that outlived the account says why and offers no link to a booking that is gone", (_what, kind, extra, words) => {
     const render = (snapshotExtra: Record<string, unknown>) =>
-      renderRow(env(), addRow(kind, "visitor", { extra: snapshotExtra }), "termine@mail.linkyo.test", emailTranslator("de", de as unknown as Record<string, unknown>));
+      renderRow(env(), addRow(kind, "visitor", { extra: snapshotExtra }), "termine@mail.linkyo.test", emailTranslator("de", de));
     const mail = render(extra);
     expect(mail.text).toContain(words);
     expect(mail.text).toContain("LY-7K2M9Q");
