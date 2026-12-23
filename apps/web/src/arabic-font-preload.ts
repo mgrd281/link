@@ -46,8 +46,9 @@ export function preloadArabicFace(): void {
 
 /**
  * Geist, the face of Linkyo's own pages, hinted in every language by the layouts they stand in (`[locale]`, the booking
- * flow's, the page for an unknown address). Not by fonts.ts: a hint there reaches every page of the app, and a
- * creator's page fetched 69 KB of a face it never sets (D4).
+ * flow's, the page for an unknown address), and under /u only by a page that answers "not found", which is Linkyo's own.
+ * Not by fonts.ts: a hint there reaches every page of the app, and a creator's page fetched 69 KB of a face it never
+ * sets (D4).
  */
 export function preloadLinkyoFace(): void {
   const geist = new URL("../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2", import.meta.url).href;

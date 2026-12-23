@@ -6,6 +6,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
+import { preloadLinkyoFace } from "@/arabic-font-preload";
 import { preloadCreatorFaces } from "@/creator-font-preload";
 import { openingScript } from "@/features/bookings/opening";
 import { autoDark, schemeOf } from "@/features/creator/auto-mode";
@@ -89,7 +90,11 @@ export async function generateViewport({ params }: Props): Promise<Viewport> {
 export default async function CreatorRoute({ params }: Props) {
   const { username } = await params;
   const found = await loadPublicPage(username);
-  if (!found) notFound();
+  if (!found) {
+    // "Not found" is Linkyo's own page, set in Linkyo's face; no other page here hints it (src/arabic-font-preload.ts).
+    preloadLinkyoFace();
+    notFound();
+  }
   const { page, legal } = found;
   const locale = page.profile.locale;
   setRequestLocale(locale);

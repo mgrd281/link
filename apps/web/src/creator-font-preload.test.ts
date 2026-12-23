@@ -58,10 +58,11 @@ describe("the creator faces a creator page and the booking flow preload", () => 
     for (const file of ["page.tsx", "[project]/page.tsx", "media-kit/page.tsx"]) {
       const source = readFileSync(path.join(pages, file), "utf8");
       const calls = [...source.matchAll(/preload\w+\(/g)].map((match) => source.slice(match.index, source.indexOf(";", match.index)));
-      expect(calls, file).toEqual(['preloadCreatorFaces(theme, { only: "display" })']);
+      // The first stands in the answer "not found", which is Linkyo's own page (below).
+      expect(calls, file).toEqual(["preloadLinkyoFace()", 'preloadCreatorFaces(theme, { only: "display" })']);
       // Before a paused page returns: its name is set in the display face too.
       const paused = source.indexOf("if (found.paused)");
-      if (paused > 0) expect(source.indexOf(calls[0] ?? "?"), file).toBeLessThan(paused);
+      if (paused > 0) expect(source.indexOf(calls[1] ?? "?"), file).toBeLessThan(paused);
     }
     expect(readFileSync(path.join(pages, "layout.tsx"), "utf8")).not.toContain("preload");
   });
@@ -76,5 +77,18 @@ describe("Linkyo's own face (D4: fonts.ts hints none, because next/font puts suc
     const app = (file: string) => readFileSync(path.join(import.meta.dirname, "app", file), "utf8");
     for (const file of ["[locale]/layout.tsx", "b/[key]/layout.tsx", "global-not-found.tsx"]) expect(app(file), file).toMatch(/^ {2}preloadLinkyoFace\(\);$/m);
     for (const file of ["u/[username]/layout.tsx", "global-error.tsx"]) expect(app(file), file).not.toContain("preloadLinkyoFace");
+  });
+
+  // "Not found" below a creator's address is Linkyo's own page, set in Geist. The browser draws it, so its hint travels in
+  // the data of the one answer that says so: in a not-found file (part of every page's data) or the layout it would reach
+  // every creator page.
+  it("is hinted under /u only by an answer that says not found", () => {
+    const pages = path.join(import.meta.dirname, "app/u/[username]");
+    for (const file of ["page.tsx", "[project]/page.tsx", "media-kit/page.tsx"]) {
+      const source = readFileSync(path.join(pages, file), "utf8");
+      expect(source, file).toMatch(/^ {4}preloadLinkyoFace\(\);\n {4}notFound\(\);$/m);
+      expect(source.match(/preloadLinkyoFace\(\)/g), file).toHaveLength(1);
+    }
+    for (const file of ["not-found.tsx", "[project]/not-found.tsx", "media-kit/not-found.tsx"]) expect(readFileSync(path.join(pages, file), "utf8"), file).not.toContain("preload");
   });
 });
