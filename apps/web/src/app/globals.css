@@ -1464,30 +1464,36 @@
 /*
  * The example strip moves with the page: scrolling down slides it along. It has no motion of its
  * own, so there is nothing to pause. Wide screens only; phones get a plain swipeable row.
- * Keyboard focus inside it stops the slide, and its scroller (sections.tsx) becomes a row that
+ * Its first cards are pages in the visitor's language, so the row stands still while it comes in and
+ * starts from there: when it is in the middle of the window, the second to the sixth card are whole.
+ * The timeline is the strip's own box in the page (`mk-drift-view`, on the scroller), by name: the row's
+ * `view()` would take that scroller itself, which hides its overflow and never scrolls, and the row stood
+ * at its far end for good. No `exit 100%` here: the build minifies this file twice, and the second time it
+ * makes `exit 0%` of it (motion-at-rest.test.ts).
+ * Keyboard focus inside it stops the slide, and its scroller (strip.tsx) becomes a row that
  * scrolls, so the focused card is always in view (programme D1.7, WCAG 2.4.7 and 2.4.11).
  */
 @keyframes mk-drift {
-  from {
-    translate: var(--drift-from, 0) 0;
-  }
-
   to {
-    translate: var(--drift-to, -36%) 0;
+    translate: var(--drift-to, -28%) 0;
   }
+}
+
+@utility mk-drift-view {
+  view-timeline: --mk-drift block;
 }
 
 @utility mk-drift {
   @variant md {
     @supports (animation-timeline: view()) {
       animation: mk-drift linear both;
-      animation-timeline: view();
-      animation-range: entry 0% exit 100%;
+      animation-timeline: --mk-drift;
+      animation-range: cover 40% exit 90%;
     }
   }
 
   &:is([dir="rtl"] *) {
-    --drift-to: 36%;
+    --drift-to: 28%;
   }
 
   /* Keyboard focus only (ADR 0036's walls hold for `:focus-visible` too): a mouse press focuses a link on mousedown,

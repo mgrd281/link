@@ -17,8 +17,9 @@ const nameOf = (slug: ExampleShot) => EXAMPLES[slug]?.profile.displayName ?? slu
 const pageHref = (slug: ExampleShot) => `/${LOOKS[slug].locale}/p/${slug}`;
 
 /**
- * Example pages in one row. On wide screens the row slides along as the page scrolls (it has no
- * motion of its own, so there is nothing to pause); on phones it is a row to swipe, card by card.
+ * Example pages in one row, the first six in the visitor's language. On wide screens the row slides along as the page
+ * scrolls, from the first card on (it has no motion of its own, so there is nothing to pause); on phones it is a row to
+ * swipe, card by card.
  * It grows to full size as it scrolls in; reduced motion keeps it still. With keyboard focus inside
  * (`:focus-visible`, never a mouse press, which would move the card from under the pointer), the row stops sliding
  * and scrolls instead (unmasked), so the focused card is always in view; once focus leaves, it scrolls back to its start.
@@ -32,7 +33,7 @@ export function Templates() {
       <div className={container(true)}>
         <SectionHeader id="templates-title" title={t("title")} lead={t("lead")} center />
       </div>
-      <DriftScroller className="mk-zoom mk-no-scrollbar mt-10 snap-x snap-mandatory scroll-px-5 overflow-x-auto md:mt-12 md:snap-none md:overflow-x-hidden md:mask-x-from-90% md:mask-x-to-100% md:has-[:focus-visible]:overflow-x-auto md:has-[:focus-visible]:mask-none">
+      <DriftScroller className="mk-zoom mk-drift-view mk-no-scrollbar mt-10 snap-x snap-mandatory scroll-px-5 overflow-x-auto md:mt-12 md:snap-none md:overflow-x-hidden md:mask-x-from-90% md:mask-x-to-100% md:has-[:focus-visible]:overflow-x-auto md:has-[:focus-visible]:mask-none">
         <ul aria-label={t("label")} className="mk-drift flex w-max gap-4 px-5 py-4 md:px-10">
           {STRIP[locale].map((slug) => (
             <li key={slug} className="w-[min(62vw,var(--container-menu))] shrink-0 snap-start">
