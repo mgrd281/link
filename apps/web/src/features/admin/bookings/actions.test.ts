@@ -24,15 +24,21 @@ const log = vi.hoisted(() => ({ record: vi.fn() }));
 vi.mock("../store", () => ({ adminStore: log, useAdminDb: () => null }));
 
 interface DbError { code?: string; message: string; details?: string }
-type DbAnswer = { data: unknown; error: DbError | null } | "throws";
+/** "hangs": no answer until the call is given up, then the word the library makes of that. */
+type DbAnswer = { data: unknown; error: DbError | null } | "throws" | "hangs";
 const db = vi.hoisted((): { calls: [string, unknown][]; answers: Record<string, unknown[]> } => ({ calls: [], answers: {} }));
 vi.mock("@/lib/supabase/browser", () => ({
   browserSupabase: () => ({
     rpc: (name: string, args?: unknown) => {
       db.calls.push([name, args]);
       const answer = (db.answers[name]?.length ?? 0) > 1 ? db.answers[name]?.shift() : db.answers[name]?.[0];
-      if (answer === "throws") return Promise.reject(new Error("offline"));
-      return Promise.resolve(answer ?? { data: null, error: { code: "XX000", message: "not prepared" } });
+      const given = new Promise<unknown>((resolve, reject) => {
+        if (answer === "throws") reject(new Error("offline"));
+        else if (answer !== "hangs") resolve(answer ?? { data: null, error: { code: "XX000", message: "not prepared" } });
+      });
+      const abortSignal = (signal: AbortSignal) =>
+        Promise.race([given, new Promise((resolve) => signal.addEventListener("abort", () => resolve({ data: null, error: { code: "", message: "TimeoutError: signal timed out" } })))]);
+      return Object.assign(given, { abortSignal });
     },
   }),
 }));
@@ -201,6 +207,25 @@ describe("what a refusal becomes", () => {
     expect(db.calls).toHaveLength(1);
   });
 
+  it("the database never answers: given up like the route, so no other action waits for it for good", async () => {
+    const limits: { milliseconds: number; end: AbortController }[] = [];
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((milliseconds) => {
+      const end = new AbortController();
+      limits.push({ milliseconds, end });
+      return end.signal;
+    });
+    db.answers = { admin_booking_contact: ["hangs"], admin_booking_find: ["hangs"] };
+    for (const act of [() => bookingsTeam.contact("LY-4K7QX2", "legal"), () => bookingsTeam.find("jonas@example.com")]) {
+      const answer = act();
+      await vi.waitFor(() => expect(limits).toHaveLength(1));
+      const [limit] = limits.splice(0);
+      expect(limit?.milliseconds).toBe(30_000);
+      limit?.end.abort();
+      expect(await answer).toEqual({ ok: false, error: "failed" });
+    }
+    timeout.mockRestore();
+  });
+
   it("has a word for each of them, but for the one that says nothing", () => {
     expect(errorWord("unread")).toBeNull();
     expect(errorWord("stepUpRequired")).toBe("failed");
@@ -366,15 +391,15 @@ describe("the demo", () => {
     expect(await bookingsTeam.contact("LY-4K7QX2", "visitor_asked")).toMatchObject({ ok: true, contact: { name: "Jonas Weber" } });
     expect(await bookingsTeam.resend(before, mail)).toEqual({ ok: true });
     expect(await bookingsTeam.cancel("LY-4K7QX2", "abuse")).toEqual({ ok: true, mailed: true });
-    expect(await bookingsTeam.cancelFuture({ id: "sample-ruhe", username: "studio-ruhe" }, 3)).toEqual({ ok: true, cancelled: 3 });
-    expect(await bookingsTeam.cancelFuture({ id: "sample-ruhe", username: "studio-ruhe" }, 0)).toEqual({ ok: true, cancelled: 0 });
+    expect(await bookingsTeam.cancelFuture({ id: "cus_e1c0de82372f2e", username: "leawagner" }, 3)).toEqual({ ok: true, cancelled: 3 });
+    expect(await bookingsTeam.cancelFuture({ id: "cus_e1c0de82372f2e", username: "leawagner" }, 0)).toEqual({ ok: true, cancelled: 0 });
     // As the database logs them: no address, and no line for a cancellation of nothing.
     expect(log.record.mock.calls).toEqual([
       ["elke@example.com", "booking.find", ""],
       ["elke@example.com", "booking.contact_viewed", "LY-4K7QX2"],
       ["elke@example.com", "booking.resend", "LY-4K7QX2"],
       ["elke@example.com", "booking.cancel", "LY-4K7QX2"],
-      ["elke@example.com", "booking.cancel_future", "studio-ruhe"],
+      ["elke@example.com", "booking.cancel_future", "leawagner"],
     ]);
     await vi.waitFor(() => expect(seen.mock.calls.length).toBeGreaterThanOrEqual(6));
     expect(posts).toEqual([]);

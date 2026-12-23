@@ -7,7 +7,7 @@ import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
 import type { BookingTransport } from "./mail-transport";
-import { JOB_CLAIM_BUDGET_MS, processRow, runOutboxJob, sendClaimed, sendHeld, type OutboxEnv, type OutboxRow } from "./outbox";
+import { JOB_CLAIM_BUDGET_MS, processRow, renderRow, runOutboxJob, sendClaimed, sendHeld, type OutboxEnv, type OutboxRow } from "./outbox";
 import type { BookingSecrets } from "./tokens";
 
 vi.mock("next/server", () => ({ after: () => undefined }));
@@ -367,6 +367,22 @@ describe("first sends and the job (EW2)", () => {
     const [held] = claim(5, 60, true).filter((entry) => entry.id === row.id);
     expect(await sendClaimed(env(), [held ?? { id: "", claim: "" }])).toEqual({ sent: 1 });
     expect(accepted[0]?.subject).toBeTruthy();
+  });
+
+  it.each([
+    ["a cancellation", "cancelled", { reason: "account_deleted" }, "bietet keine Termine mehr über Linkyo an"],
+    ["a request that lapsed", "declined", { reason: "lapsed", accountDeleted: true }, "nicht rechtzeitig angenommen"],
+    ["a request the creator declined", "declined", { reason: "owner", accountDeleted: true }, "hat deine Anfrage abgelehnt"],
+  ])("%s that outlived the account says why and offers no link to a booking that is gone", (_what, kind, extra, words) => {
+    const render = (snapshotExtra: Record<string, unknown>) =>
+      renderRow(env(), addRow(kind, "visitor", { extra: snapshotExtra }), "termine@mail.linkyo.test", emailTranslator("de", de));
+    const mail = render(extra);
+    expect(mail.text).toContain(words);
+    expect(mail.text).toContain("LY-7K2M9Q");
+    expect(mail.text).not.toContain("/termin");
+    expect(mail.html).not.toContain("/termin");
+    // With the account still there the same e-mail leads to the booking.
+    expect(render({ reason: "owner" }).text).toContain("/termin");
   });
 
   it("a send that would start with less than 15 s left on its lease is released untried, and the job sends it without settling (B5-R4)", async () => {

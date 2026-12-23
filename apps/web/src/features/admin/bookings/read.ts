@@ -23,9 +23,18 @@ export interface DatabaseError {
   message?: string | undefined;
   details?: string | undefined;
 }
-/** One of the team's functions; its answer is read field by field (types.ts). */
-export const askTeam = (name: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: DatabaseError | null }> =>
-  (browserSupabase().rpc as unknown as (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: DatabaseError | null }>)(name, args);
+type Asked = PromiseLike<{ data: unknown; error: DatabaseError | null }>;
+type AskDatabase = (name: string, args: Record<string, unknown>) => Asked & { abortSignal: (signal: AbortSignal) => Asked };
+
+/** As long as the route may take (/api/admin/bookings): after it, an answer counts as lost. */
+export const TIMEOUT_MS = 30_000;
+
+/**
+ * One of the team's functions; its answer is read field by field (types.ts). Given up after a while, as an error: the
+ * screens hold their buttons until the answer is in, and a line that went dead would hold them for minutes.
+ */
+export const askTeam = (name: string, args: Record<string, unknown>): Asked =>
+  (browserSupabase().rpc as unknown as AskDatabase)(name, args).abortSignal(AbortSignal.timeout(TIMEOUT_MS));
 
 /** The demo, loaded only where it is asked: a build with real accounts never fetches it. */
 export const loadDemo = async () => (await import("./sample")).bookingsDemo();

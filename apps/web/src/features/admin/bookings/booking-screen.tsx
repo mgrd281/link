@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, ConfirmDialog, EmptyState, Icon, IconButton, icons, Skeleton, toast } from "@linkyo/ui";
+import { Button, cn, ConfirmDialog, EmptyState, Icon, IconButton, icons, Skeleton, toast } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -25,14 +25,19 @@ import { onSignOut, watchContact } from "./contact-clock";
 import { lastLookup } from "./last-lookup";
 import { useBooking } from "./read";
 import { cancelText, mayResend, type BookingRecord, type Contact, type Reason, type TeamMail } from "./types";
-import { BookingsHidden, BookingsMissing, Facts, mailKind, MailState, ReasonFields, SecondStepNote, useBookingsGate, useBookingWords, useSecondStep } from "./ui";
+import { askTitle, BookingsHidden, BookingsMissing, Facts, mailKind, MailState, ReasonFields, SecondStepNote, showPart, useBookingsGate, useBookingWords, useSecondStep, WRAPS } from "./ui";
 
-/** Every time on this screen is on the creator's clock, as the appointment is. */
+/**
+ * Every time on this screen is on the creator's clock, as the appointment is. `elsewhere`: that clock by name where the
+ * member's own shows another time; the list of e-mails with problems they come from is on theirs.
+ */
 function useTimes(record: BookingRecord) {
   const locale = useLocale();
   const zone = record.creator.timeZone ?? "UTC";
   const start = new Date(record.startsAt);
-  const thisYear = dayIn(zone, new Date()).slice(0, 4);
+  const today = new Date();
+  const thisYear = dayIn(zone, today).slice(0, 4);
+  const clockName = zoneLabel(locale, zone, today);
   /** The year only where it is another one. */
   const stamp = (at: string) => {
     const date = new Date(at);
@@ -44,6 +49,7 @@ function useTimes(record: BookingRecord) {
     clock: formatterIn(locale, zone, clockOptions(locale, zone)).formatRange(start, new Date(record.endsAt)),
     length: formatMinutes(locale, record.minutes),
     zone: zoneLabel(locale, zone, start),
+    elsewhere: clockName === zoneLabel(locale, new Intl.DateTimeFormat().resolvedOptions().timeZone, today) ? null : clockName,
     stamp,
   };
 }
@@ -171,7 +177,7 @@ function ContactPanel({ contact, id, onHide }: { contact: Contact; id: string; o
       <div data-contact-panel className="grid min-w-0 grid-cols-1 gap-4">
         <dl className="grid min-w-0 grid-cols-1">{(["name", "email", "phone"] as const).map(row)}</dl>
         <p className="text-small text-pretty text-fg-secondary">{t("contact.note")}</p>
-        <Button icon={icons.hide} className="justify-self-start max-sm:w-full" onClick={onHide}>
+        <Button icon={icons.hide} className={cn(WRAPS.md, "justify-self-start max-sm:w-full")} onClick={onHide}>
           {t("contact.hide")}
         </Button>
       </div>
@@ -181,6 +187,15 @@ function ContactPanel({ contact, id, onHide }: { contact: Contact; id: string; o
 
 // ── Its e-mails and its history ─────────────────────────────────────────────────────────────────
 
+function Clock({ zone }: { zone: string | null }) {
+  const t = useBookingWords();
+  return zone === null ? null : (
+    <p data-clock className="text-caption text-pretty text-fg-secondary">
+      {t.rich("record.clock", { zone, bdi })}
+    </p>
+  );
+}
+
 function Mails({ record, id, busy, onResend }: { record: BookingRecord; id: string; busy: string | null; onResend: ((mail: TeamMail) => void) | null }) {
   const t = useBookingWords();
   const times = useTimes(record);
@@ -189,6 +204,7 @@ function Mails({ record, id, busy, onResend }: { record: BookingRecord; id: stri
   const again = onResend === null ? [] : mails.filter((mail) => mayResend(mail, mails));
   return (
     <Panel id={id} title={t("mails.title")}>
+      <Clock zone={mails.length === 0 ? null : times.elsewhere} />
       {mails.length === 0 ? (
         <p className="text-small text-fg-secondary">{t("mails.none")}</p>
       ) : (
@@ -207,7 +223,7 @@ function Mails({ record, id, busy, onResend }: { record: BookingRecord; id: stri
                 </span>
                 {mailWord(mail, now) === "unknown" ? <p className="text-caption text-pretty">{t("mails.unknownHint")}</p> : null}
                 {onResend !== null && resendsLeft > 0 && again.includes(mail) ? (
-                  <Button size="sm" icon={icons.send} aria-label={t("mails.resendLabel", { kind })} loading={busy === mail.id} className="mt-1 justify-self-start" onClick={() => onResend(mail)}>
+                  <Button size="sm" icon={icons.send} aria-label={t("mails.resendLabel", { kind })} loading={busy === mail.id} disabled={busy !== null && busy !== mail.id} className={cn(WRAPS.sm, "mt-1 justify-self-start")} onClick={() => onResend(mail)}>
                     {t("mails.resend")}
                   </Button>
                 ) : null}
@@ -231,6 +247,7 @@ function History({ record }: { record: BookingRecord }) {
   const times = useTimes(record);
   return (
     <Panel title={t("history.title")}>
+      <Clock zone={times.elsewhere} />
       <ol data-history className="grid min-w-0 grid-cols-1 gap-4">
         {record.events.map((event, index) => (
           <li key={`${event.at}-${String(index)}`} data-event={event.action} className="grid min-w-0 gap-0.5 border-s border-line-strong ps-3">
@@ -279,6 +296,11 @@ function Booking({ record, refresh }: { record: BookingRecord; refresh: () => Pr
   const [opened, setOpened] = useState<{ contact: Contact; on: BookingRecord } | null>(null);
   const [hidden, setHidden] = useState(false);
   const { reference } = record;
+  // The booking was read again (after an action of the member): the details leave with it, and the page says so.
+  if (opened !== null && opened.on !== record) {
+    setOpened(null);
+    setHidden(true);
+  }
   const contact = manage && opened?.on === record ? opened.contact : null;
   const showing = contact !== null;
 
@@ -297,18 +319,24 @@ function Booking({ record, refresh }: { record: BookingRecord; refresh: () => Pr
   });
   useEffect(() => {
     if (!showing) return undefined;
-    document.getElementById(`${ids}-contact`)?.focus();
+    showPart(`${ids}-contact`);
     return watchContact(() => latestHide.current(), { page: window, view: document, signedOut: onSignOut });
   }, [showing, ids]);
 
-  // An action may take its own button away; the focus then goes to the heading of the part it belonged to.
+  // An action may take its own button away, and so may a booking that changed meanwhile; the focus then goes to the
+  // heading of the part it belonged to.
   const lost = useRef<string | null>(null);
   useEffect(() => {
     const part = lost.current;
     lost.current = null;
-    if (part !== null && (part === "facts" || document.activeElement === null || document.activeElement === document.body)) document.getElementById(`${ids}-${part}`)?.focus();
+    if (part !== null && (part === "facts" || document.activeElement === null || document.activeElement === document.body)) showPart(`${ids}-${part}`);
   }, [record, ids]);
 
+  // One at a time: while an action runs, the others stand back where everybody sees it. A question that opened all the
+  // same would close on a call nobody makes.
+  const ask = (question: "contact" | "cancel") => {
+    if (busy === null) setAsking(question);
+  };
   /** Runs one action and says how it ended; what it did is read from the booking. */
   const run = async <T,>(name: string, work: () => Promise<Answer<T> | typeof STEP_UP_CANCELLED>, done: (answer: { ok: true } & T) => void | Promise<void>) => {
     if (busy !== null) return;
@@ -323,7 +351,10 @@ function Booking({ record, refresh }: { record: BookingRecord; refresh: () => Pr
       }
       const word = errorWord(answer.error);
       if (word !== null) toast({ title: t(`errors.${word}`), tone: "danger" });
-      if ((READ_AGAIN as readonly string[]).includes(answer.error)) await refresh();
+      if ((READ_AGAIN as readonly string[]).includes(answer.error)) {
+        lost.current = name === "contact" || name === "cancel" ? "facts" : "mails";
+        await refresh();
+      }
     } finally {
       setBusy(null);
     }
@@ -384,12 +415,12 @@ function Booking({ record, refresh }: { record: BookingRecord; refresh: () => Pr
                 ) : (
                   <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                     {mayOpen ? (
-                      <Button id={`${ids}-open`} icon={icons.preview} loading={busy === "contact"} onClick={() => setAsking("contact")}>
+                      <Button id={`${ids}-open`} icon={icons.preview} className={WRAPS.md} loading={busy === "contact"} disabled={busy !== null && busy !== "contact"} onClick={() => ask("contact")}>
                         {t("contact.open")}
                       </Button>
                     ) : null}
                     {record.cancellable ? (
-                      <Button variant="destructive" icon={icons.cancelBooking} className="border border-line-strong" loading={busy === "cancel"} onClick={() => setAsking("cancel")}>
+                      <Button variant="destructive" icon={icons.cancelBooking} className={cn(WRAPS.md, "border border-line-strong")} loading={busy === "cancel"} disabled={busy !== null && busy !== "cancel"} onClick={() => ask("cancel")}>
                         {t("cancel.open")}
                       </Button>
                     ) : null}
@@ -413,7 +444,7 @@ function Booking({ record, refresh }: { record: BookingRecord; refresh: () => Pr
         onOpenChange={(open) => {
           if (!open) setAsking(null);
         }}
-        title={t.markup("contact.askTitle", { reference, bdi: isolate })}
+        title={askTitle(t, "contact.askTitle", reference)}
         description={t("contact.askBody")}
         confirmLabel={t("contact.confirm")}
         cancelLabel={t("back")}
@@ -429,7 +460,7 @@ function Booking({ record, refresh }: { record: BookingRecord; refresh: () => Pr
         onOpenChange={(open) => {
           if (!open) setAsking(null);
         }}
-        title={t.markup("cancel.askTitle", { reference, bdi: isolate })}
+        title={askTitle(t, "cancel.askTitle", reference)}
         description={t(`cancel.${cancelText(record)}`)}
         confirmLabel={t("cancel.confirm")}
         cancelLabel={t("cancel.keep")}
@@ -452,6 +483,9 @@ function Frame({ reference, children }: { reference: string; children: ReactNode
   );
 }
 
+/** To the page's title, once what had the focus is gone with the rest of the page. */
+const focusTitle = () => document.querySelector<HTMLElement>("#main h1")?.focus();
+
 function Read({ reference }: { reference: string }) {
   const t = useBookingWords();
   const { state, reload, refresh } = useBooking(reference);
@@ -460,12 +494,25 @@ function Read({ reference }: { reference: string }) {
   useEffect(() => {
     if (record) lastLookup.seen(record);
   }, [record]);
+  // Reading it again after an action may fail: then the notice stands where the booking and its buttons stood.
+  const failed = state.status === "failed";
+  useEffect(() => {
+    if (failed && document.activeElement === document.body) focusTitle();
+  }, [failed]);
   if (state.status === "missing") return <BookingsMissing />;
   return (
     <Frame reference={reference}>
       <div className="grid min-w-0 grid-cols-1 gap-6">
         {state.status === "loading" ? <Loading /> : null}
-        {state.status === "failed" ? <LoadFailed onRetry={reload} /> : null}
+        {failed ? (
+          <LoadFailed
+            onRetry={() => {
+              // The button goes with its notice, at once.
+              focusTitle();
+              reload();
+            }}
+          />
+        ) : null}
         {state.status === "unknown" ? (
           <EmptyState
             framed

@@ -1,4 +1,4 @@
-import { legalSupply, run as check } from "../scripts/check-bookings-live.mjs";
+import { LEGAL_TEXTS, legalSupply, run as check } from "../scripts/check-bookings-live.mjs";
 import { bookingsOn, setHeartbeat } from "./bookings";
 import { field, literal, session } from "./db";
 import { launchCheck } from "./launch-check";
@@ -92,19 +92,39 @@ test.describe("the launch check on the local stack @real @global", () => {
     expect({ code, last: out.trim().split("\n").at(-1)?.split(":")[0] }).toEqual(waiting ? { code: 3, last: "waiting" } : { code: 0, last: "ready" });
   });
 
-  test("is ready once the texts are there too: stand-ins for the owner's part, everything else as it is", async ({ baseURL }) => {
-    await setMfaRequired(true);
+  /** The check with stand-ins for the owner's part: a checkout that has every text, on a site that shows them or not. */
+  const approved = async (baseURL: string | undefined, published: boolean) => {
     const out: string[] = [];
     const code = await check(["--local", `--site=${baseURL ?? ""}`], process.env, {
       print: (line) => out.push(line),
       legal: () => [],
-      // The live pages without their draft banner and marks, as after LEGAL_REVIEWED=1.
       get: async (path) => {
         const response = await fetch(`${baseURL ?? ""}${path}`, { redirect: "manual" });
-        return { status: response.status, headers: response.headers, html: (await response.text()).replace(/Entwurf: Dieser Text wird|\[vom Anwalt/g, "") };
+        const { status, headers } = response;
+        // The live pages without their draft banner and marks, as after LEGAL_REVIEWED=1.
+        const html = (await response.text()).replace(/Entwurf: Dieser Text wird|\[vom Anwalt/g, "");
+        if (!LEGAL_TEXTS.some((text) => text.page === path)) return { status, headers, html };
+        if (path === "/de/avv") return { status: published ? 200 : 404, headers, html: "" };
+        const main = html.indexOf("<main");
+        expect(main, path).toBeGreaterThan(0);
+        const own = published ? html.slice(main).replace("</main>", "<h2>Terminbuchung</h2></main>") : html.slice(main).replaceAll("Terminbuchung", "");
+        return { status, headers, html: `${html.slice(0, main)}${own}` };
       },
     });
-    expect({ code, last: out.at(-1) }, out.join("\n")).toEqual({ code: 0, last: "ready" });
-    expect(out.join("\n")).toContain("The legal texts are there and reviewed");
+    return { code, out: out.join("\n"), last: out.at(-1) };
+  };
+
+  test("is ready once the texts are live too: stand-ins for the owner's part, everything else as it is", async ({ baseURL }) => {
+    await setMfaRequired(true);
+    const { code, out, last } = await approved(baseURL, true);
+    expect({ code, last }, out).toEqual({ code: 0, last: "ready" });
+    expect(out).toContain("The legal texts are on the live site and reviewed");
+  });
+
+  test("is not ready while the approved texts are not on the live site, whatever its menu says", async ({ baseURL }) => {
+    await setMfaRequired(true);
+    const { code, out, last } = await approved(baseURL, false);
+    expect({ code, last }, out).toEqual({ code: 1, last: "not ready: 1 thing to fix" });
+    expect(out).toContain("legal texts the live site does not show (/de/avv, /de/datenschutz, /de/agb)");
   });
 });

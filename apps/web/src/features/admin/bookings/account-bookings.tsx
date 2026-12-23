@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, ConfirmDialog, Icon, icons, toast } from "@linkyo/ui";
+import { Badge, Button, cn, ConfirmDialog, Icon, icons, toast } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState, type ReactNode } from "react";
 
@@ -19,11 +19,14 @@ import { LevelWord } from "../system/look";
 import type { Level } from "../system/state";
 import { bookingsTeam, errorWord } from "./actions";
 import { useAccountBookings } from "./read";
-import type { AccountBookings as Account } from "./types";
-import { Facts, SecondStepButton, useBookingWords, useSecondStep } from "./ui";
+import { intakeOf, type AccountBookings as Account } from "./types";
+import { Facts, SecondStepButton, showPart, useBookingWords, useSecondStep, WRAPS } from "./ui";
 
 /** A creator's calendar on the console's scale: a paused or a new one is nobody's fault. */
 const CALENDAR_LEVEL: Record<Account["calendars"][number]["state"], Level> = { ok: "ok", new: "idle", stale: "look", broken: "act", paused: "idle" };
+
+/** What the team stopped asks for a look; what the creator switched off is hers to decide. */
+const INTAKE_LEVEL: Record<ReturnType<typeof intakeOf>, Level> = { on: "ok", off: "idle", hidden: "look", stopped: "look" };
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -114,7 +117,7 @@ function CancelFuture({ customer, upcoming, onDone }: { customer: Pick<Customer,
           <SecondStepButton />
         </>
       ) : (
-        <Button variant="destructive" icon={icons.cancelBooking} loading={busy} className="max-w-full border border-line-strong max-sm:w-full" onClick={() => setOpen(true)}>
+        <Button variant="destructive" icon={icons.cancelBooking} loading={busy} className={cn(WRAPS.md, "border border-line-strong max-sm:w-full")} onClick={() => setOpen(!busy)}>
           {t("future.label")}
         </Button>
       )}
@@ -123,8 +126,8 @@ function CancelFuture({ customer, upcoming, onDone }: { customer: Pick<Customer,
         onOpenChange={setOpen}
         title={t.markup("future.askTitle", { page: customer.username, bdi: isolate })}
         description={t("future.hint", { count: upcoming })}
-        confirmLabel={t("cancel.confirm")}
-        cancelLabel={t("cancel.keep")}
+        confirmLabel={t("future.confirm", { count: upcoming })}
+        cancelLabel={t("future.keep", { count: upcoming })}
         onConfirm={() => void cancel()}
       />
     </div>
@@ -155,13 +158,14 @@ export function AccountBookings({
   const { state, reload } = useAccountBookings(customer.id);
   const ownId = useId();
   const id = headingId ?? ownId;
-  const focus = () => document.getElementById(id)?.focus();
+  const focus = () => showPart(id);
   // This database has no bookings for the team: the tab is not offered then.
   if (state.status === "off") return null;
 
   const data = state.status === "ready" ? state.data : null;
   // The demo's accounts are stopped in this browser (customers/overrides.ts), which its sample cannot know.
   const stopped = data !== null && (data.stopped || (!supabaseEnabled && customer.status === "suspended"));
+  const intake = data === null ? "off" : intakeOf({ ...data, stopped });
   const figure = (value: number) => <span className="tabular-nums">{count(value, locale)}</span>;
   return (
     <Panel
@@ -174,7 +178,15 @@ export function AccountBookings({
             {tc("loading")}
           </p>
         ) : null}
-        {state.status === "failed" ? <LoadFailed onRetry={reload} /> : null}
+        {state.status === "failed" ? (
+          <LoadFailed
+            onRetry={() => {
+              // The button goes with its notice, at once.
+              focus();
+              reload();
+            }}
+          />
+        ) : null}
         {data?.configured === false ? <p className="text-small text-fg-secondary">{t("tab.never")}</p> : null}
         {data?.configured ? (
           <>
@@ -183,11 +195,7 @@ export function AccountBookings({
                 {
                   key: "state",
                   label: t("tab.state"),
-                  value: data.hidden ? (
-                    <LevelWord level="look">{t("tab.hidden")}</LevelWord>
-                  ) : (
-                    <LevelWord level={data.enabled ? "ok" : "idle"}>{t(data.enabled ? "tab.on" : "tab.off")}</LevelWord>
-                  ),
+                  value: <LevelWord level={INTAKE_LEVEL[intake]}>{t(`tab.${intake}`)}</LevelWord>,
                 },
                 { key: "zone", label: t("tab.zone"), value: data.timeZone === null ? "–" : <bdi>{zoneLabel(locale, data.timeZone, new Date(now))}</bdi> },
                 { key: "upcoming", label: t("tab.upcoming"), value: figure(data.upcoming) },
@@ -207,7 +215,7 @@ export function AccountBookings({
         ) : null}
         {data !== null && stopped && data.upcoming > 0 && can("bookings.manage") ? <CancelFuture customer={customer} upcoming={data.upcoming} onDone={focus} /> : null}
         {standalone ? (
-          <Button asChild icon={icons.customers} className="justify-self-start">
+          <Button asChild icon={icons.customers} className={cn(WRAPS.md, "justify-self-start")}>
             <Link href={`/admin/customers/${customer.id}`}>{t("tab.customer")}</Link>
           </Button>
         ) : null}

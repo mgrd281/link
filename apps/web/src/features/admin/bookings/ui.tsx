@@ -21,6 +21,43 @@ import { REASONS, type Reason, type TeamMail } from "./types";
 export const useBookingWords = () => useTranslations("admin.bookings");
 type Words = ReturnType<typeof useBookingWords>;
 
+/**
+ * Moves the focus to the heading of a part that just came or was read again, and brings the part into sight with it,
+ * clear of the phone's bars (globals.css). At once: a focus that travels is lost on the way.
+ */
+export function showPart(headingId: string): void {
+  const heading = document.getElementById(headingId);
+  if (heading === null) return;
+  heading.closest("section")?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  heading.scrollIntoView({ block: "nearest", behavior: "instant" });
+  heading.focus({ preventScroll: true });
+}
+
+/** A booking's number: LY-4K7QX2 stays on one line, it does not break at its hyphen. */
+export const Reference = ({ children }: { children: string }) => (
+  <bdi dir="ltr" className="whitespace-nowrap">
+    {children}
+  </bdi>
+);
+
+/** "Buchung LY-4K7QX2 absagen?", with the number whole. */
+export function askTitle(t: Words, key: "contact.askTitle" | "cancel.askTitle", reference: string): ReactNode {
+  const [before, after] = t.markup(key, { reference, bdi: (chunks) => chunks }).split(reference);
+  return (
+    <>
+      {before}
+      <Reference>{reference}</Reference>
+      {after}
+    </>
+  );
+}
+
+/** A button whose words wrap where large text leaves them no room on one line, by its size. */
+export const WRAPS = {
+  sm: "h-auto min-h-control-sm max-w-full py-1 whitespace-normal",
+  md: "h-auto min-h-control-md max-w-full py-1 whitespace-normal",
+} as const;
+
 /** An e-mail's kind; one from a newer database reads "E-Mail". */
 export const mailKind = (t: Words, kind: string): string => t(t.has(`mails.kinds.${kind}`) ? `mails.kinds.${kind}` : "mails.kinds.other");
 
@@ -79,7 +116,7 @@ export function useSecondStep(): "demo" | "here" | "missing" {
 export function SecondStepButton() {
   const t = useBookingWords();
   return (
-    <Button size="sm" className="h-auto min-h-control-sm max-w-full py-1 whitespace-normal" onClick={() => void backToGate()}>
+    <Button size="sm" className={WRAPS.sm} onClick={() => void backToGate()}>
       {t("secondStep.action")}
     </Button>
   );
