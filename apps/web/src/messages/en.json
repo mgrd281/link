@@ -5783,7 +5783,6 @@
       "draftsTitle": "Drafts on this device",
       "draftsLead": "They are only in this browser. Nobody else on the team sees them.",
       "publishedTitle": "Published pages",
-      "listLabel": "Creator pages",
       "verified": "Verified",
       "invites": "{count, plural, =0 {no invite} one {# invite} other {# invites}}",
       "live": "Live version",
