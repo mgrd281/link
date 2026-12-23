@@ -2,7 +2,7 @@
 
 import { Button, cn, DataList, IconButton, icons, KpiTile, Segmented, Skeleton } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type ReactNode, type SyntheticEvent } from "react";
 
 import { StatusChip } from "@/features/app/bookings/status";
 import { TextInput } from "@/features/app/form";
@@ -59,7 +59,10 @@ function LookupPanel({ onSearch, onFound }: { onSearch: () => void; onFound: (lo
   const [chosen, setChosen] = useState<Way>("reference");
   const [typed, setTyped] = useState<Record<Way, string>>({ reference: "", page: "", email: "" });
   const [error, setError] = useState<string | undefined>(undefined);
-  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  /** On the way to the booking of a number: until its page is there, this one says that it is searching. */
+  const [opening, startOpening] = useTransition();
+  const busy = asking || opening;
   /** The search whose answer still counts: another way, or leaving, drops it. */
   const search = useRef(0);
   useEffect(
@@ -81,10 +84,10 @@ function LookupPanel({ onSearch, onFound }: { onSearch: () => void; onFound: (lo
   const lookAt = async (page: string) => {
     const mine = (search.current += 1);
     onSearch();
-    setBusy(true);
+    setAsking(true);
     const customers = await ask();
     if (mine !== search.current) return;
-    setBusy(false);
+    setAsking(false);
     const customer = customers?.find((entry) => entry.username === page);
     if (customer) onFound({ way: "page", customer: customer.id });
     else fail(customers === null ? t("lookup.page.failed") : t.markup("lookup.page.unknown", { page, bdi: isolate }));
@@ -93,10 +96,10 @@ function LookupPanel({ onSearch, onFound }: { onSearch: () => void; onFound: (lo
   const find = async (email: string) => {
     const mine = (search.current += 1);
     onSearch();
-    setBusy(true);
+    setAsking(true);
     const answer = await bookingsTeam.find(email);
     if (mine !== search.current) return;
-    setBusy(false);
+    setAsking(false);
     // The closed code dialog says so itself; the address stays for another try.
     if (answer === STEP_UP_CANCELLED) return;
     if (answer.ok) onFound({ way: "email", found: answer.found });
@@ -111,7 +114,9 @@ function LookupPanel({ onSearch, onFound }: { onSearch: () => void; onFound: (lo
     if (way === "reference") {
       const reference = normaliseReference(text);
       if (reference === null) fail(t.markup("lookup.reference.error", { bdi: isolate }));
-      else router.push(bookingHref(reference));
+      // Without a network the browser would put its own page here, and the typed number would be gone.
+      else if (!navigator.onLine) fail(t("errors.failed"));
+      else startOpening(() => router.push(bookingHref(reference)));
     } else if (way === "page") {
       const page = pageFromInput(text);
       if (page === null) fail(t("lookup.page.error"));
@@ -140,7 +145,7 @@ function LookupPanel({ onSearch, onFound }: { onSearch: () => void; onFound: (lo
           value={way}
           onValueChange={(next) => {
             search.current += 1;
-            setBusy(false);
+            setAsking(false);
             setError(undefined);
             setChosen(next);
           }}

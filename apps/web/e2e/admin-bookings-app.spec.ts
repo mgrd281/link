@@ -169,6 +169,35 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     await expect(place(page)).toBeVisible();
   });
 
+  test("B3b: without a network the typed number stays, and the field says that it did not work", async ({ page, context }) => {
+    await ownerAt(page, PLACE);
+    await context.setOffline(true);
+    await lookUp(page, "reference", "LY-4K7QX2");
+    await expect(lookup(page)).toContainText(W.errors.failed);
+    await expect(lookupField(page)).toBeFocused();
+    await expect(lookupField(page)).toHaveValue("LY-4K7QX2");
+    await context.setOffline(false);
+    await button(lookup(page), W.lookup.submit).click();
+    await expect(booking(page, "LY-4K7QX2")).toBeVisible();
+  });
+
+  test("B3c: the search says that it runs until the booking is there", async ({ page }) => {
+    await ownerAt(page, PLACE);
+    let arrive: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    await page.route(/\/admin\/bookings\/LY-/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await lookUp(page, "reference", "LY-4K7QX2");
+    await expect(button(lookup(page), W.lookup.submit)).toHaveAttribute("aria-busy", "true");
+    await expect(lookup(page).getByRole("status").filter({ hasText: W.lookup.searching })).toHaveCount(1);
+    arrive();
+    await expect(booking(page, "LY-4K7QX2")).toBeVisible();
+  });
+
   test("B4: a page's name or its whole address shows how its bookings stand, never who booked", async ({ page }) => {
     await ownerAt(page, PLACE);
     for (const typed of [MORITZ.page, `linkyo.app/${MORITZ.page}`, `https://linkyo.app/${MORITZ.page}/termin`]) {
