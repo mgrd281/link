@@ -119,6 +119,19 @@ for (const locale of ["en", "de", "ar"] as const) {
   });
 }
 
+test("a laptop at 1366×768: Shop ends inside the first view, beside the photo of the canvas page", async ({ page }) => {
+  // Not one of SIZES: from layout.work the photo stands beside the words with a shape of its own (ADR 0093), and the
+  // lower picture of the column pages (programme D4 item 1) is not for it.
+  await page.setViewportSize({ width: 1366, height: 768 });
+  for (const locale of ["en", "de", "ar"] as const) {
+    await page.goto(`/${locale}/p/elijahbuchan`);
+    await page.evaluate(() => document.fonts.ready);
+    const box = await heroBoxes(page);
+    expect(box.shop?.bottom ?? Infinity, locale).toBeLessThanOrEqual(768);
+    expect(box.overflowX, locale).toBeLessThanOrEqual(0);
+  }
+});
+
 test("every page whose hero opens with links gets the rule: an example's first link in the first view at 390×664", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await page.goto("/de/p/lukas-weber");

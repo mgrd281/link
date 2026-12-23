@@ -79,6 +79,7 @@ const EXPECTED_CAPTURES = SET === "s3" ? 102 : SET === "s2" ? 78 : 50;
  */
 const MASKS: readonly { selector: string; reason: string }[] = [
   { selector: "[data-events] time", reason: "show dates roll forward with the calendar (ADR 0097)" },
+  { selector: "[data-event-time]", reason: "the weekday rolls with the show dates (ADR 0097)" },
   {
     selector: "[data-events] div:has(> [role=tablist])",
     reason:
