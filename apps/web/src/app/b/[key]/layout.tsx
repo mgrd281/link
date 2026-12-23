@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 
+import { preloadLinkyoFace } from "@/arabic-font-preload";
 import { readBookingKey } from "@/features/bookings/address";
 import { fontVariables } from "@/fonts";
 import { isRtl, routing } from "@/i18n/routing";
@@ -27,6 +28,7 @@ export default async function BookingLayout({ children, params }: { children: Re
   const read = readBookingKey(key);
   const language = read?.language ?? routing.defaultLocale;
   setRequestLocale(language);
+  preloadLinkyoFace();
   const t = await getTranslations({ locale: language, namespace: "booking.flow" });
   const theme = resolveCreatorTheme({}, { rtlScript: isRtl(language) });
   const words = { title: t("errorTitle"), body: t("errorBody"), retry: t("retry"), back: t("errorBack"), home: read ? `/${read.username}` : "/" };

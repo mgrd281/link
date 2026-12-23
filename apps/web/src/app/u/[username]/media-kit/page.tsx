@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
+import { preloadCreatorFaces } from "@/creator-font-preload";
 import { hasCreatorLegal } from "@/features/creator/creator-legal";
 import { loadPublicPage } from "@/features/creator/public-page";
 import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
@@ -84,6 +85,7 @@ export default async function CreatorKitRoute({ params }: Props) {
   const { locale, username } = page.profile;
   setRequestLocale(locale);
   const theme = resolveCreatorTheme(found.theme, { rtlScript: locale === "ar" });
+  preloadCreatorFaces(theme, { only: "display" });
   const site = siteUrl().origin;
   const printAddress = kitAddress(username);
   return (

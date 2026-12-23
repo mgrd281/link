@@ -57,7 +57,7 @@ function CodeChip({ code, app }: { code: string; app: string }) {
     >
       <span className="text-caption font-semibold tracking-wide text-creator-fg uppercase">{t("code")}</span>{" "}
       {/* The space keeps "Code NORA20" one phrase for screen readers and voice control (label in name). */}
-      <bdi dir="ltr" className="font-mono font-semibold tracking-wide">
+      <bdi dir="ltr" className="font-semibold tracking-wide">
         {code}
       </bdi>
     </CopyButton>
@@ -170,7 +170,7 @@ export function RepoCard({ block, surface, heading: Heading }: { block: BlockOf<
           <PlatformGlyph platform="github" size="md" />
         </span>
         <div className="grid min-w-0 flex-1 gap-0.5">
-          <p dir="ltr" className="truncate text-start font-mono text-caption text-creator-fg-muted">
+          <p dir="ltr" className="truncate text-start text-caption text-creator-fg-muted">
             {where}
           </p>
           <Heading dir="auto" className={cn(pageSide, "text-body-lg leading-snug font-semibold text-balance break-words")}>{block.title}</Heading>
@@ -205,8 +205,9 @@ export function RepoCard({ block, surface, heading: Heading }: { block: BlockOf<
       ) : null}
       {block.install ? (
         <div dir="ltr" className="flex min-w-0 items-center gap-2 rounded-md bg-creator-surface-2 py-1 ps-3 pe-1">
-          {/* Wraps instead of cutting off, so the skill's name stays readable on a phone. */}
-          <code className="line-clamp-3 min-w-0 flex-1 py-1 font-mono text-small wrap-anywhere">
+          {/* Wraps instead of cutting off, so the skill's name stays readable on a phone. In the page's own face: a bare
+              <code> takes Geist Mono from the base styles, 71 KB for one line (D4). */}
+          <code className="line-clamp-3 min-w-0 flex-1 py-1 font-creator-body text-small wrap-anywhere">
             <span aria-hidden className="text-creator-accent-text select-none">
               ${" "}
             </span>

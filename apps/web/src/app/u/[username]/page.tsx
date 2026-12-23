@@ -5,6 +5,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
+import { preloadCreatorFaces } from "@/creator-font-preload";
 import { CreatorLegal, hasCreatorLegal } from "@/features/creator/creator-legal";
 import { desktopQrFit, desktopQrShown } from "@/features/creator/desktop-qr";
 import { DesktopQrBox } from "@/features/creator/desktop-qr-box";
@@ -88,6 +89,8 @@ export default async function CreatorRoute({ params }: Props) {
   const locale = page.profile.locale;
   setRequestLocale(locale);
   const theme = resolveCreatorTheme(found.theme, { rtlScript: locale === "ar" });
+  // The name is set in the display face: it comes next to the CSS. No other face is hinted (creator-font-preload.ts).
+  preloadCreatorFaces(theme, { only: "display" });
   const site = siteUrl().origin;
   // Paused by its owner: the name, the photo and one calm sentence (no block, no counter, noindex above).
   if (found.paused) {

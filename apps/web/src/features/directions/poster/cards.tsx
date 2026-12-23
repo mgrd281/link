@@ -257,7 +257,7 @@ function Duration({ seconds, className }: { seconds: number; className?: string 
   const locale = useLocale();
   const f = useCreatorFormat(locale);
   return (
-    <span className={cn("rounded-full bg-creator-glass px-2 py-0.5 font-mono text-caption text-creator-fg backdrop-blur-glass", className)}>{f.duration(seconds)}</span>
+    <span className={cn("rounded-full bg-creator-glass px-2 py-0.5 text-caption text-creator-fg tabular-nums backdrop-blur-glass", className)}>{f.duration(seconds)}</span>
   );
 }
 
@@ -281,7 +281,7 @@ function SourceChip({ source, seconds, narrow = false }: { source: string; secon
       {seconds ? (
         <>
           <span className={narrow ? "@work:hidden" : undefined}>·</span>
-          <span className="font-mono">{f.duration(seconds)}</span>
+          <span className="tabular-nums">{f.duration(seconds)}</span>
         </>
       ) : null}
     </span>

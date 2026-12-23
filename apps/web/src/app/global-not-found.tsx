@@ -4,6 +4,7 @@ import { Button, Logo } from "@linkyo/ui";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
+import { preloadLinkyoFace } from "@/arabic-font-preload";
 import { fontVariables } from "@/fonts";
 import { isRtl, routing } from "@/i18n/routing";
 import { NOINDEX } from "@/lib/seo";
@@ -24,6 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function GlobalNotFound() {
   const t = await getTranslations({ locale, namespace: "errors" });
+  preloadLinkyoFace();
   return (
     <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} className={fontVariables} suppressHydrationWarning>
       <head>

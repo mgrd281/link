@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound, redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
+import { preloadCreatorFaces } from "@/creator-font-preload";
 import { hasCreatorLegal } from "@/features/creator/creator-legal";
 import { desktopQrFit, desktopQrShown } from "@/features/creator/desktop-qr";
 import { DesktopQrBox } from "@/features/creator/desktop-qr-box";
@@ -84,6 +85,7 @@ export default async function CreatorProjectRoute({ params }: Props) {
   const locale = page.profile.locale;
   setRequestLocale(locale);
   const theme = resolveCreatorTheme(found.theme, { rtlScript: locale === "ar" });
+  preloadCreatorFaces(theme, { only: "display" });
   const site = siteUrl().origin;
   // The page's media kit, as in the page's own footer (ADR 0095).
   const kit = await kitFooterLink({ page, base: `/${username}`, locale });

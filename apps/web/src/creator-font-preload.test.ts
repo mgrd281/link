@@ -12,12 +12,12 @@ const FONTS = readFileSync(path.join(import.meta.dirname, "fonts.ts"), "utf8");
 
 const fileOf = (href: string) => href.slice(href.lastIndexOf("/") + 1);
 
-describe("the creator faces the booking flow preloads", () => {
-  it("cover every Latin face a pairing sets; Geist needs none (fonts.ts preloads it on every page)", () => {
+describe("the creator faces a creator page and the booking flow preload", () => {
+  it("cover every Latin face a pairing sets, Geist too (fonts.ts preloads none, D4)", () => {
     for (const id of PAIRING_IDS) {
       if (id === "arabic") continue;
       const { display, body } = creatorTokens.pairings[id];
-      for (const face of [display.face, body.face]) if (face !== "geist") expect(CREATOR_FACE_FILES[face], `${id}: ${face}`).toBeDefined();
+      for (const face of [display.face, body.face]) expect(CREATOR_FACE_FILES[face], `${id}: ${face}`).toBeDefined();
     }
   });
 
@@ -36,11 +36,45 @@ describe("the creator faces the booking flow preloads", () => {
       "lato_latin_400_normal-s.woff2",
       "lato_latin_700_normal-s.woff2",
     ]);
-    // Inter sets both titles and text: one file. Geist and Geist Mono: only the mono one.
+    // Inter sets both titles and text: one file.
     expect(creatorFaceAddresses({ pairing: creatorTokens.pairings.classic }).map(fileOf)).toEqual(["inter_latin_wght_normal-s.woff2"]);
-    expect(creatorFaceAddresses({ pairing: creatorTokens.pairings.tech }).map(fileOf)).toEqual(["GeistMono_Variable-s.woff2"]);
-    expect(creatorFaceAddresses({ pairing: creatorTokens.pairings.grotesk })).toEqual([]);
+    // Geist is a pairing's face like any other: nothing else hints it on a creator page (D4).
+    expect(creatorFaceAddresses({ pairing: creatorTokens.pairings.tech }).map(fileOf)).toEqual(["Geist_Variable-s.woff2", "GeistMono_Variable-s.woff2"]);
+    expect(creatorFaceAddresses({ pairing: creatorTokens.pairings.grotesk }).map(fileOf)).toEqual(["Geist_Variable-s.woff2"]);
     // An Arabic page's pairing is the Arabic one: its faces are preloaded by the [locale] layout, not here.
     expect(creatorFaceAddresses({ pairing: creatorTokens.pairings.arabic })).toEqual([]);
+  });
+
+  it("with only the display face: what a creator page's first view is set in, the name", () => {
+    const display = (id: keyof typeof creatorTokens.pairings) => creatorFaceAddresses({ pairing: creatorTokens.pairings[id] }, { only: "display" }).map(fileOf);
+    expect(display("elegant")).toEqual(["playfair_display_latin_wght_normal-s.woff2"]);
+    expect(display("tech")).toEqual(["Geist_Variable-s.woff2"]);
+    expect(display("stage")).toEqual(["anton_latin_400_normal-s.woff2"]);
+    expect(display("arabic")).toEqual([]);
+  });
+
+  it("each of a creator's three pages hints its theme's display face and nothing else (their shared layout knows no theme)", () => {
+    const pages = path.join(import.meta.dirname, "app/u/[username]");
+    for (const file of ["page.tsx", "[project]/page.tsx", "media-kit/page.tsx"]) {
+      const source = readFileSync(path.join(pages, file), "utf8");
+      const calls = [...source.matchAll(/preload\w+\(/g)].map((match) => source.slice(match.index, source.indexOf(";", match.index)));
+      expect(calls, file).toEqual(['preloadCreatorFaces(theme, { only: "display" })']);
+      // Before a paused page returns: its name is set in the display face too.
+      const paused = source.indexOf("if (found.paused)");
+      if (paused > 0) expect(source.indexOf(calls[0] ?? "?"), file).toBeLessThan(paused);
+    }
+    expect(readFileSync(path.join(pages, "layout.tsx"), "utf8")).not.toContain("preload");
+  });
+});
+
+describe("Linkyo's own face (D4: fonts.ts hints none, because next/font puts such a hint into every page of the app)", () => {
+  it("no face in fonts.ts is preloaded", () => {
+    expect(FONTS.match(/localFont\(\{/g)?.length).toBe(FONTS.match(/^ {2}preload: false,$/gm)?.length);
+  });
+
+  it("is hinted by the layouts whose pages are set in it, in every language, and by nothing on a creator's page", () => {
+    const app = (file: string) => readFileSync(path.join(import.meta.dirname, "app", file), "utf8");
+    for (const file of ["[locale]/layout.tsx", "b/[key]/layout.tsx", "global-not-found.tsx"]) expect(app(file), file).toMatch(/^ {2}preloadLinkyoFace\(\);$/m);
+    for (const file of ["u/[username]/layout.tsx", "global-error.tsx"]) expect(app(file), file).not.toContain("preloadLinkyoFace");
   });
 });
