@@ -173,6 +173,7 @@ export function ChoiceRow({ label, items }: { label: string; items: { key: strin
           <li key={item.key} className="flex">
             <a
               href={item.href}
+              data-keeps-day
               aria-current={item.chosen ? "true" : undefined}
               className={[
                 // The ring sits inside the edge (as the kit Segmented draws it): the row scrolls, and would cut one outside.
@@ -227,7 +228,7 @@ export function MonthTable({ caption, heads, names, weeks, previous, next, legen
     <div className="grid gap-2">
       <div className="flex items-center justify-between gap-2">
         {previous ? (
-          <a href={previous.href} aria-label={previous.label} className={arrow}>
+          <a href={previous.href} data-keeps-day aria-label={previous.label} className={arrow}>
             {glyphs.previous}
           </a>
         ) : (
@@ -235,7 +236,7 @@ export function MonthTable({ caption, heads, names, weeks, previous, next, legen
         )}
         <p className="text-small font-semibold">{caption}</p>
         {next ? (
-          <a href={next.href} aria-label={next.label} className={arrow}>
+          <a href={next.href} data-keeps-day aria-label={next.label} className={arrow}>
             {glyphs.next}
           </a>
         ) : (

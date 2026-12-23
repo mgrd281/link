@@ -3,8 +3,9 @@
 -- New: booking_opening_days(uuid, date, integer), internal: the real opening times of the next days, in the account's zone:
 --   the weekday's hours or the date's own (booking_day_overrides), without holidays and time off.
 -- Changed: booking_hours_for(uuid, jsonb), copied whole from 20261220100000_bookings.sql: beside timeZone and days it answers
---   'opening' (14 days), only when the owner said the booking hours are the opening hours and the account has a studio.
---   Every other account's answer is the same as before.
+--   'opening' (14 days), only when the owner said the booking hours are the opening hours, the account has a studio and
+--   the public page has a booking block that shows its hours: the days leave out every hour off to the minute, so they go
+--   out only where the page draws them. Every other account's answer is the same as before.
 --
 -- Tests: supabase/tests/bookings.test.sql.
 -- Hosted: docs/SUPABASE_SETUP.md (entry and go-live row of this file). Never apply it to the hosted project without the
@@ -30,6 +31,16 @@ language sql stable set search_path = '' as $$
   cross join lateral (
     select first_day + g.n as day from generate_series(0, least(greatest(day_count, 1), 31) - 1) as g (n)
   ) d
+  -- From the day's first midnight to the next day's: where the clocks go back across midnight (the Azores) a day has two,
+  -- and `at time zone` names the second.
+  cross join lateral (
+    select min(m.at) filter (where m.n = 0) as starts, min(m.at) filter (where m.n = 1) as ends
+    from (
+      select g.n, ((d.day + g.n)::timestamp at time zone s.time_zone) - b.back as at
+      from generate_series(0, 1) as g (n), (values (interval '0'), (interval '1 hour')) as b (back)
+    ) m
+    where (m.at at time zone s.time_zone)::date = d.day + m.n
+  ) whole
   cross join lateral (
     select exists (
       select 1 from public.booking_holidays(s.holiday_region, d.day, d.day) hd
@@ -39,37 +50,34 @@ language sql stable set search_path = '' as $$
       select 1 from public.booking_time_off t where t.profile_id = s.profile_id and t.days @> d.day
     ) as closed
   ) c
+  -- Minutes of the studio's own clock, as booking_time_problems() reads them: the hours stay as they were entered, so a
+  -- minute the clock skips in spring simply never comes, and an hour it repeats in autumn counts both times.
   cross join lateral (
-    select jsonb_agg(jsonb_build_array(p.from_minute, p.to_minute) order by p.from_minute) as ranges
-    from (
-      -- Back to minutes of the local day. Where the clocks go forward at midnight (Egypt, Lebanon) the end of the evening
-      -- before reads 01:00: least() keeps it 24:00, the end of its own day.
-      select
-        (extract(epoch from ((lower(piece.span) at time zone s.time_zone) - d.day::timestamp)) / 60)::integer as from_minute,
-        least((extract(epoch from ((upper(piece.span) at time zone s.time_zone) - d.day::timestamp)) / 60)::integer, 1440) as to_minute
-      -- The day's ranges as one multirange, so ranges the change of clocks pushes into each other become one.
-      from unnest((
-        select coalesce(range_agg(tstzrange(edge.opens, greatest(edge.opens, edge.closes))), '{}'::tstzmultirange)
-        from (
-          select w.start_minute, w.end_minute from public.booking_hours w
-          where w.profile_id = s.profile_id and w.weekday = extract(isodow from d.day)::smallint
-            and not exists (select 1 from public.booking_day_overrides o where o.profile_id = s.profile_id and o.day = d.day)
-          union all
-          select o.start_minute, o.end_minute from public.booking_day_overrides o
-          where o.profile_id = s.profile_id and o.day = d.day
-        ) h
-        -- That change can also turn a short range around: greatest() keeps it a range (then empty), never an error.
-        cross join lateral (
-          select (d.day + make_interval(mins => h.start_minute)) at time zone s.time_zone as opens,
-            (d.day + make_interval(mins => h.end_minute)) at time zone s.time_zone as closes
-        ) edge
-      ) - (
-        select coalesce(range_agg(t.span), '{}'::tstzmultirange) from public.booking_time_off t
-        where t.profile_id = s.profile_id and t.span && tstzrange(
-          d.day::timestamp at time zone s.time_zone, (d.day + 1)::timestamp at time zone s.time_zone)
-      )) as piece (span)
-    ) p
-    where p.from_minute < p.to_minute
+    select jsonb_agg(jsonb_build_array(lower(p.piece), upper(p.piece)) order by lower(p.piece)) as ranges
+    from unnest((
+      select coalesce(range_agg(int4range(h.start_minute, h.end_minute)), '{}'::int4multirange)
+      from (
+        select w.start_minute, w.end_minute from public.booking_hours w
+        where w.profile_id = s.profile_id and w.weekday = extract(isodow from d.day)::smallint
+          and not exists (select 1 from public.booking_day_overrides o where o.profile_id = s.profile_id and o.day = d.day)
+        union all
+        select o.start_minute, o.end_minute from public.booking_day_overrides o
+        where o.profile_id = s.profile_id and o.day = d.day
+      ) h
+    ) - (
+      -- Hours off are instants. On a day whose clock goes back inside them the minutes alone cannot say which of the two
+      -- hours is meant: they then take in both, so the page is closed too long that night and never open by mistake.
+      select coalesce(range_agg(int4range(greatest(least(o.from_minute, o.to_minute - o.minutes), 0),
+          least(greatest(o.to_minute, o.from_minute + o.minutes), 1440))), '{}'::int4multirange)
+      from public.booking_time_off t
+      cross join lateral (select t.span * tstzrange(whole.starts, whole.ends) as span) cut
+      cross join lateral (
+        select floor(extract(epoch from ((lower(cut.span) at time zone s.time_zone) - d.day::timestamp)) / 60)::integer as from_minute,
+          ceil(extract(epoch from ((upper(cut.span) at time zone s.time_zone) - d.day::timestamp)) / 60)::integer as to_minute,
+          ceil(extract(epoch from (upper(cut.span) - lower(cut.span))) / 60)::integer as minutes
+      ) o
+      where t.profile_id = s.profile_id and t.span && tstzrange(whole.starts, whole.ends)
+    )) as p (piece)
   ) r
   where s.profile_id = account;
 $$;
@@ -83,8 +91,9 @@ language sql stable set search_path = '' as $$
     else (
       select jsonb_build_object('timeZone', s.time_zone, 'days', d.days)
         || case
-          when s.hours_are_opening and exists (
-            select 1 from public.booking_places p where p.profile_id = s.profile_id and p.kind = 'studio')
+          when s.hours_are_opening
+            and jsonb_path_exists(shown, '$.page.blocks[*] ? (@.type == "booking" && @.hours == true && !(@.visible == false))')
+            and exists (select 1 from public.booking_places p where p.profile_id = s.profile_id and p.kind = 'studio')
           then jsonb_build_object('opening',
             public.booking_opening_days(s.profile_id, (now() at time zone s.time_zone)::date, 14))
           else '{}'::jsonb

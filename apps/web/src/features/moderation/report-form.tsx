@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type SyntheticEvent } from "react";
 
 import { clockTime, shortDate, type EmailLocale } from "@/features/email/templates/render";
+import { useEarlyInput } from "@/lib/early-input";
 
 import { mayBeAnonymous, reportProblems, type ReportField } from "./form";
 import { LIMITS, PURGE_DAYS, REPORT_CATEGORIES, type ReportCategory } from "./types";
@@ -56,6 +57,7 @@ export function ReportForm({ contact, markers }: { contact: string; markers: { p
   const tForm = useTranslations("app.form");
   const locale = useLocale() as EmailLocale;
   // Untouched (null), the field shows the address the footer's link carried.
+  const early = useEarlyInput();
   const [pageInput, setPage] = useState<string | null>(null);
   const prefill = useSyncExternalStore(noop, linked, () => "");
   const page = pageInput ?? prefill;
@@ -143,8 +145,9 @@ export function ReportForm({ contact, markers }: { contact: string; markers: { p
   }
 
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} className="grid grid-cols-1 gap-6" aria-describedby={`${ids}-process`}>
+    <form method="dialog" noValidate onSubmit={(event) => void submit(event)} className="grid grid-cols-1 gap-6" aria-describedby={`${ids}-process`}>
       <TextField
+        ref={early(setPage)}
         id={`${ids}-page`}
         label={t("form.page")}
         hint={t.rich("form.pageHint", { bdi })}
@@ -178,6 +181,7 @@ export function ReportForm({ contact, markers }: { contact: string; markers: { p
               )}
             >
               <input
+                ref={early(() => setCategory(value))}
                 type="radio"
                 name={`${ids}-category-choice`}
                 value={value}
@@ -200,6 +204,7 @@ export function ReportForm({ contact, markers }: { contact: string; markers: { p
 
       <div id={`${ids}-explanation`} className="grid">
       <TextArea
+        ref={early(setExplanation)}
         label={t("form.explanation")}
         hint={t.markup("form.explanationHint", { min: LIMITS.explanation.min, bdi: (chunks) => chunks })}
         value={explanation}
@@ -217,6 +222,7 @@ export function ReportForm({ contact, markers }: { contact: string; markers: { p
 
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <TextField
+          ref={early(setName)}
           id={`${ids}-name`}
           label={anonymous ? `${t("form.name")} (${t("form.optional")})` : t("form.name")}
           value={name}
@@ -229,6 +235,7 @@ export function ReportForm({ contact, markers }: { contact: string; markers: { p
           live
         />
         <TextField
+          ref={early(setEmail)}
           id={`${ids}-email`}
           type="email"
           label={anonymous ? `${t("form.email")} (${t("form.optional")})` : t("form.email")}
@@ -251,6 +258,7 @@ export function ReportForm({ contact, markers }: { contact: string; markers: { p
       <div className="grid gap-2">
         <label className="flex min-h-touch-target cursor-pointer items-start gap-3 text-body text-pretty">
           <input
+            ref={early(() => setGoodFaith(true))}
             id={`${ids}-goodFaith`}
             type="checkbox"
             checked={goodFaith}

@@ -5,8 +5,11 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+import { EXAMPLES } from "@/features/examples/catalog";
+import { LOOKS } from "@/features/examples/looks";
 import { ELIJAH_THEME } from "@/features/previews/elijah";
 import { previewPage } from "@/features/previews/registry";
+import { STARS } from "@/features/previews/stars-data";
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
@@ -190,6 +193,31 @@ describe("the lower picture on wide, low screens (programme D4 item 1)", () => {
     const picture = page.profile.hero ?? page.profile.avatar;
     const hero = header(render({ ...page, profile: { ...page.profile, hero: { ...picture, fade: "short" } } }, { template: "nocturne" }, "de"));
     expect(hero).toContain(`${LAPTOP}max-h-[min(calc(100svh-3*var(--spacing-24)),calc(4*var(--spacing-24)+var(--spacing-16)))]`);
+    // And the name comes up to the end of that fade, so the button does not go down with it.
+    expect(hero).toContain(`-mt-6 ${LAPTOP}-mt-10`);
+  });
+
+  it("a face that fills its photo keeps its chin: four pages fade only in the photo's last band", () => {
+    const heroes = [
+      ...(["lina-beauty", "salma-rahhal"] as const).map((slug) => {
+        const page = EXAMPLES[slug];
+        const look = LOOKS[slug];
+        if (!page) throw new Error(`no example ${slug}`);
+        return [slug, header(render(page, look.theme, look.locale))] as const;
+      }),
+      ...(["donald-trump", "friedrich-merz"] as const).map((slug) => {
+        const star = STARS.find((entry) => entry.slug === slug);
+        const found = previewPage(slug, "de", NOW);
+        if (!star || !found) throw new Error(`no concept page ${slug}`);
+        return [slug, header(render(found.page, star.theme, "de"))] as const;
+      }),
+    ];
+    for (const [slug, hero] of heroes) {
+      expect(hero, slug).toContain(LAPTOP);
+      expect(hero, slug).toContain("mask-b-from-80%");
+      // Aimed by hand: the forehead and the chin, not the usual 35 %.
+      expect(hero, slug).not.toContain(FACE);
+    }
   });
 
   it("cuts a photo nobody aimed at 35 % from the top, picture and clip alike, and leaves an aimed one", () => {

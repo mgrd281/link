@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState, useSyncExternalStore, type
 import { flushSync } from "react-dom";
 
 import { formatOffset, formatTime, listComma } from "@/features/bookings/format";
+import { useEarlyInput } from "@/lib/early-input";
 import { offsetMinutes } from "@/lib/time/zoned-core";
 
 import type { DetailsNotice, FieldName, Fields, FlowOutcome, ShownState } from "../outcome";
@@ -208,6 +209,7 @@ export function DetailsStep(props: DetailsProps) {
     setBusy(false);
   };
   const [code, setCode] = useState("");
+  const early = useEarlyInput();
   // "Mehr Zeit" after its one use: still there (and focused) while the new time is announced, then gone (DG2g).
   const [moreGone, setMoreGone] = useState(false);
   const more = useRef<HTMLButtonElement>(null);
@@ -219,9 +221,10 @@ export function DetailsStep(props: DetailsProps) {
   const visitorZone = useSyncExternalStore(noop, browserZone, () => props.visitorZone ?? null);
   const pollKey = local?.kind === "success" && local.key ? local.key : null;
 
-  // A step reached by a choice takes focus at its title and says where it is (§18).
+  // A step reached by a choice takes focus at its title and says where it is (§18). Never from someone who was faster
+  // than the island and is already typing.
   useEffect(() => {
-    if (props.initial.kind === "details" && !state) document.getElementById("flow-title")?.focus();
+    if (props.initial.kind === "details" && !state && !document.activeElement?.closest("form")) document.getElementById("flow-title")?.focus();
     if (live.current) live.current.textContent = words.stepOf;
   }, [props.initial.kind, state, words.stepOf]);
 
@@ -536,6 +539,7 @@ export function DetailsStep(props: DetailsProps) {
                 {words.codeLabel}
               </label>
               <input
+                ref={early(setCode)}
                 id="booking-code"
                 name="code"
                 inputMode="numeric"

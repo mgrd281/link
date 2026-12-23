@@ -219,6 +219,40 @@ test.describe("withdrawal and cancellation @real", () => {
     expect(kept).toEqual({ status: "active", cancel_at_period_end: false });
   });
 
+  test("withdrawal, signed in: the account's contracts become a list, but never over what was already typed @real", async ({ page }) => {
+    const { username, email } = uniqueName("wd-list");
+    const account = await createRealAccount({ email, username, locale: "de", onboarded: true });
+    const order = await seededOrder(account);
+    const contract = page.getByLabel("Bestellnummer oder Vertrag");
+    await signIn(page, email, "/de/app");
+    await page.goto("/de/widerruf");
+    await expect(page.locator("select")).toHaveValue(order.number);
+
+    // The same page with the list still on its way: the visitor writes first, and the words stay the visitor's.
+    let arrive: () => void = () => undefined;
+    const read = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route("**/rest/v1/rpc/my_orders", async (route) => {
+      await read;
+      await route.continue();
+    });
+    const asked = page.waitForRequest("**/rest/v1/rpc/my_orders");
+    await page.goto("/de/widerruf");
+    await asked;
+    await contract.fill("Linkyo Pro");
+    const answered = page.waitForResponse("**/rest/v1/rpc/my_orders");
+    arrive();
+    await (await answered).finished();
+    await page.getByLabel("Dein Name").fill("Mila Berg");
+    await expect(page.locator("select")).toHaveCount(0);
+    await expect(contract).toHaveValue("Linkyo Pro");
+    await page.getByRole("button", { name: "Weiter" }).click();
+    await expect(page.locator("[data-withdraw-review]")).toContainText("Mila Berg widerruft den Vertrag Linkyo Pro");
+    // And on the way back, long after the list has come.
+    await page.getByRole("button", { name: "Zurück" }).click();
+    await expect(contract).toHaveValue("Linkyo Pro");
+    await expect(page.locator("select")).toHaveCount(0);
+  });
+
   test("the 11th withdrawal in an hour from one address is still stored and receipted on screen, without an e-mail @real", async ({ page, request, ip }) => {
     for (let index = 0; index < 10; index++) {
       const response = await postWithdrawal(request, ip, uniqueName("wd-flood").email);

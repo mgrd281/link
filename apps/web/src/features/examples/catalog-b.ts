@@ -94,6 +94,7 @@ export const CATALOG_B: Record<string, Page> = {
       photo: "ex4-motion-lina",
       // The middle, said aloud: the clip over it always keeps the middle, so the two are cut alike on every screen.
       focal: [0.5, 0.5],
+      fade: "short",
       motion: "lina",
       stats: [
         ["640 ألف", "متابعة"],

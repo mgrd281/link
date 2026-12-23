@@ -329,6 +329,9 @@ test.describe("the flow with JavaScript @real", () => {
     await expect(chosenRow(page, "Studio")).toBeVisible();
     await expect(chosenRow(page, "Studio").locator("svg")).toHaveCount(1);
     await hydrated(page);
+    // A whole day: towards evening today has room for a short visit to the studio, not for 90 minutes and the way there.
+    await chooseWholeDay(page);
+    await hydrated(page);
     const day = (await chosenDay(page).getAttribute("data-day")) ?? "";
     expect(day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 

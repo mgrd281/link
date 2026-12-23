@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
+import { preloadCreatorFaces } from "@/creator-font-preload";
 import { withExampleFlowLink } from "@/features/bookings/examples";
 import { desktopQrFit, desktopQrShown, exampleQrUrl } from "@/features/creator/desktop-qr";
 import { DesktopQrBox } from "@/features/creator/desktop-qr-box";
@@ -12,7 +13,7 @@ import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { documentsView } from "@/features/documents/view";
 import { kitFooterLink } from "@/features/media-kit/entry";
 import { renderChiliSection } from "@/features/previews/chili-sections";
-import { ChiliHeader, ChiliPriceShortcut, studioPrefix } from "@/features/previews/chili-header";
+import { ChiliHeader, studioPrefix } from "@/features/previews/chili-header";
 import { renderChiliList } from "@/features/previews/chili-prices";
 import { ChiliRating } from "@/features/previews/chili-reviews";
 import { resolvePreviewTheme } from "@/features/previews/chili-theme";
@@ -120,6 +121,8 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
   const theme = resolvePreviewTheme(slug, found.preview.theme, locale);
   // Linkyo's label (with the photographers' credit on a portfolio) and dock: features/previews/preview-chrome.tsx.
   const chili = slug === "chilimassage";
+  // The `[locale]` layout hints Plex; the name stands in the look's own Arabic face.
+  if (locale === "ar" && !chili) preloadCreatorFaces(theme, { only: "display" });
   const chrome = await previewChrome({ preview: found.preview, page: found.page, slug, locale, theme, compact: chili });
   // A page that takes turns with clips (Sevag's) shows the clip its address names and names the next
   // one there once it has loaded, so a refresh brings the next clip (features/previews/rotation.ts).
@@ -148,7 +151,6 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
         className={chili ? studio.page : undefined}
         sectionAnchorPrefix={chili ? studioPrefix : undefined}
         heroAfterTagline={chili ? <ChiliRating locale={page.profile.locale} /> : null}
-        heroAfterPrimary={chili ? <ChiliPriceShortcut page={page} /> : null}
         renderSection={chili ? renderChiliSection : undefined}
         renderLinkList={chili ? renderChiliList : undefined}
         overlay={chili ? <ChiliHeader page={page}>{chrome.overlay}</ChiliHeader> : chrome.overlay}

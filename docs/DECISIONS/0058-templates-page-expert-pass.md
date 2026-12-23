@@ -72,7 +72,8 @@ level on phone and desktop. They also asked for the best possible photos on the 
   - The tagline takes one line; on phones it shows only its first part.
   - There is no tilt. Lift and zoom happen as one move on the spring.
   - The focus ring rises with the card.
-  - The pages' own typefaces load after the first screen.
+  - The pages' own typefaces load after the first screen (since 2026-12-23 after the visitor's first scroll, tap or key, and
+    only for cards near the screen: 158 KB of fonts for `/de/templates` instead of 518 KB, ADR 0134).
 - **Preview.**
   - **Shape:** on phones and tablets it is a real sheet (grabber, filled surface, pulled down by its
     top bar or its panel). On desktop a click beside it closes it.

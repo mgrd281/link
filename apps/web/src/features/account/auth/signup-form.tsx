@@ -11,13 +11,14 @@ import { findLook } from "@/features/examples/looks";
 import { legalLinksVisible } from "@/features/legal/company";
 import { isReferralCode } from "@/features/referrals/rules";
 import { Link } from "@/i18n/navigation";
+import { useEarlyInput } from "@/lib/early-input";
 import { CREATOR_DOMAIN, pageAddress } from "@/lib/page-url";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { accountStore } from "../store";
 import { readTryDraft } from "../try-draft";
 import type { AuthError, CodeRequest, SignUpInput } from "../types";
-import { localUsernameStatus, newProvisionalUsername } from "../username";
+import { addressFromTyped, localUsernameStatus, newProvisionalUsername } from "../username";
 import { AuthHeading } from "./auth-shell";
 import { CodeStep } from "./code-step";
 import { DraftThumbnail } from "./draft-thumbnail";
@@ -130,7 +131,8 @@ function useInviter(ref: string): { name: string | null } | null | undefined {
 export function SignupForm() {
   const t = useTranslations("auth");
   const locale = useLocale();
-  const prefill = useSearchParam("name").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30);
+  // As typed, when the home page's form was sent before its scripts were there: the same address comes of it.
+  const prefill = addressFromTyped(useSearchParam("name"));
   // From a prepared page's invite link: the address is theirs, only the email decides.
   const invite = useSearchParam("invite").replace(/[^a-z0-9-]/g, "").slice(0, 64);
   // From an example page ("?kind=journalist"): the new page starts with that kind's template.
@@ -151,6 +153,7 @@ export function SignupForm() {
   const username = typed ?? prefill;
   const [editing, setEditing] = useState(false);
   const [email, setEmail] = useState("");
+  const early = useEarlyInput();
   const [errors, setErrors] = useState<Errors>({});
   const [banner, setBanner] = useState<AuthError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -259,7 +262,7 @@ export function SignupForm() {
       {invite ? <AuthHeading title={t("signup.preparedTitle")} lead={t("signup.preparedLead")} /> : <AuthHeading title={t("signup.title")} lead={look ? t("signup.fromTemplate") : t("signup.lead")} />}
       {/* The page built in "Try it", in sight while signing up (only when there is one). */}
       {invite ? null : <DraftThumbnail />}
-      <form noValidate onSubmit={(event) => void submit(event)} className="grid grid-cols-1 gap-4">
+      <form method="dialog" noValidate onSubmit={(event) => void submit(event)} className="grid grid-cols-1 gap-4">
         <FormError message={banner ? t(`errors.${banner}`) : null} />
         {username && !showField ? (
           // The address claimed on the homepage (or reserved by an invite), as one quiet line.
@@ -335,6 +338,7 @@ export function SignupForm() {
           </div>
         ) : null}
         <TextField
+          ref={early(setEmail)}
           id="signup-email"
           label={t("fields.email")}
           hideLabel

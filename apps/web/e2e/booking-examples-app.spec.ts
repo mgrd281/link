@@ -364,6 +364,23 @@ test.describe("example flows with bookings on", () => {
     });
   }
 
+  test("back on step 2, no time is chosen: a browser ticks by the place in the list, and the list may have changed", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await toStep2(page, "moritz-albrecht", "de");
+    await chooseWholeDay(page);
+    await hydrated(page);
+    await times(page).nth(1).click();
+    await bar(page).getByRole("button").click();
+    await expect(details(page)).toBeVisible();
+    await page.goBack();
+    await expect(times(page).nth(1)).toBeVisible();
+    await hydrated(page);
+    await expect(page.locator("[data-booking-times] input[name=start]:checked")).toHaveCount(0);
+    await expect(bar(page)).toHaveCount(0);
+    await times(page).first().click();
+    await expect(bar(page)).toBeVisible();
+  });
+
   // Widths 320, 360×640, 390, 768, 1024 and 1440 in de and ar, a test each: twelve sizes with two pages and two axe
   // runs each did not fit one test's 60 s while another worker was busy.
   for (const lang of ["de", "ar"] as const) {
@@ -545,6 +562,37 @@ test.describe("example flows with bookings on", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(page.locator("[data-booking-strip] a[aria-current=date]")).toHaveAttribute("data-day", day);
     await expect(page).toHaveURL(new RegExp(`[?&]day=${day}(&|$)`));
+  });
+
+  test("a day picked in the strip stays when the place, the duration or the clock shown changes afterwards", async ({ page }) => {
+    // The strip: from 768 px the month stands in its place.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const chosen = page.locator("[data-booking-strip] a[aria-current=date]");
+    /** Picks another open day than the page came with; every link that keeps the rest of the choice names it from then on. */
+    const pick = async () => {
+      await hydrated(page);
+      const { link: other, day } = await otherOpenDay(page);
+      await other.click();
+      await expect(chosen).toHaveAttribute("data-day", day);
+      const kept = await page.locator("a[data-keeps-day]").evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).searchParams.get("day")));
+      expect(kept.length).toBeGreaterThan(0);
+      expect(kept).toEqual(kept.map(() => day));
+      return day;
+    };
+    for (const [slug, service, others] of [
+      // A studio or online (from Lisbon, for a visitor in Berlin); two places and 60 or 90 minutes.
+      ["mira-sol", 0, ["Online", "In meiner Zeitzone anzeigen"]],
+      ["sarah-neumann", 1, ["90 Min."]],
+    ] as const) {
+      await page.goto(flowPath(slug, "de"));
+      await page.locator("main a[href*='service=']").nth(service).click();
+      for (const other of others) {
+        const day = await pick();
+        await page.getByRole("link", { name: other, exact: true }).click();
+        await expect(page).toHaveURL(new RegExp(`[?&]day=${day}(&|$)`));
+        await expect(chosen, `${slug}, ${other}`).toHaveAttribute("data-day", day);
+      }
+    }
   });
 
   test("rings and fingers: a place's or a duration's ring stays inside its scrolling row, 44 px high on touch; at 320 the strip's ring is never cut", async ({ browser, baseURL }) => {

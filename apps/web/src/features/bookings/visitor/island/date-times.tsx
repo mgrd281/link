@@ -3,6 +3,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 
 import { bookingLocale, formatDayMonth, formatOffset, formatTime, formatWeekday, zoneLabel } from "@/features/bookings/format";
+import { useEarlyInput } from "@/lib/early-input";
 import { addDays, dayIn, formatterIn, offsetMinutes, type IsoWeekday } from "@/lib/time/zoned-core";
 
 import { browserZone, noop } from "./browser";
@@ -93,6 +94,14 @@ export interface DateTimesProps {
   glyphs: { previous: ReactNode; next: ReactNode; check: ReactNode; calendar: ReactNode; forward: ReactNode };
 }
 
+/** The same address, for `day`. */
+export function onDay(address: string, day: string): string {
+  const [path = "", query = ""] = address.split("?");
+  const params = new URLSearchParams(query);
+  params.set("day", day);
+  return `${path}?${params.toString()}`;
+}
+
 const plain = (event: MouseEvent) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 /**
@@ -118,6 +127,7 @@ export function DateTimes(props: DateTimesProps) {
   const [week, setWeek] = useState(props.week);
   const [selected, setSelected] = useState(props.selected);
   const [chosen, setChosen] = useState<string | null>(null);
+  const early = useEarlyInput();
   const [state, setState] = useState<"ready" | "loading" | "failed">(props.failed ? "failed" : "ready");
   const [sheet, setSheet] = useState(false);
   const [said, setSaid] = useState("");
@@ -126,9 +136,10 @@ export function DateTimes(props: DateTimesProps) {
   const pending = useRef<string | null>(null);
   const live = useRef<HTMLParagraphElement>(null);
 
-  // A step reached by a choice takes focus at its title and says where it is (§18).
+  // A step reached by a choice takes focus at its title and says where it is (§18). Never from someone who was faster
+  // than the island and is already choosing a time.
   useEffect(() => {
-    if (window.location.search.length > 1) document.getElementById("flow-title")?.focus();
+    if (window.location.search.length > 1 && !document.activeElement?.closest("form")) document.getElementById("flow-title")?.focus();
     if (live.current) live.current.textContent = words.stepOf;
   }, [words.stepOf]);
 
@@ -168,15 +179,14 @@ export function DateTimes(props: DateTimesProps) {
    */
   const dayRest = (item: StripDay) => dayState(item, formatterIn(locale, "UTC", { month: "long" }).format(new Date(`${item.day}T12:00:00Z`)));
 
-  // The address names the day; so do the header's language links, drawn by the server for the first one (DG1).
+  // The address names the day; so do the links the server drew for the first one: the header's languages (DG1), the other
+  // places and durations, the month's arrows. Without it "90 Min." led back to the first day.
   const keep = (day: string) => {
     window.history.replaceState(window.history.state, "", href(day));
-    for (const link of document.querySelectorAll<HTMLAnchorElement>("a[hreflang]")) {
-      const url = new URL(link.href);
-      url.searchParams.set("day", day);
-      link.href = url.href;
-    }
+    for (const link of document.querySelectorAll<HTMLAnchorElement>("a[hreflang], a[data-keeps-day]")) link.href = onDay(link.href, day);
   };
+  /** An address of the server's for the day it chose, as a link of this island: for the day chosen now. */
+  const here = (address: string) => (selected ? onDay(address, selected) : address);
   /** The first day of a week to draw: as given, or today when `fromToday` and it lies before. */
   const weekFrom = (day: string) => (props.fromToday && day < props.today ? props.today : day);
 
@@ -327,7 +337,7 @@ export function DateTimes(props: DateTimesProps) {
             {words.chooseDate}
           </button>
         ) : (
-          <a href={props.monthHref} className={link}>
+          <a href={here(props.monthHref)} className={link}>
             {glyphs.calendar}
             {words.chooseDate}
           </a>
@@ -365,7 +375,7 @@ export function DateTimes(props: DateTimesProps) {
           locale={locale}
           weekStart={props.weekStart}
           dayHref={props.dayHref}
-          monthHref={props.monthHref}
+          monthHref={here(props.monthHref)}
           selected={selected ?? undefined}
           today={props.today}
           lastDay={props.lastDay}
@@ -389,7 +399,8 @@ export function DateTimes(props: DateTimesProps) {
         <p aria-live="polite" className="sr-only">
           {said}
         </p>
-        <form method="get" action={props.formAction} className="grid gap-4" data-booking-times="">
+        {/* No tick put back by the browser on the way back here: it goes by the place in the list, and the list may have changed. */}
+        <form method="get" action={props.formAction} autoComplete="off" className="grid gap-4" data-booking-times="">
           {props.hidden.map(([name, value]) => (
             <input key={name} type="hidden" name={name} value={value} />
           ))}
@@ -400,7 +411,7 @@ export function DateTimes(props: DateTimesProps) {
               {props.remote && props.myZoneHref && differs && !props.tzVisitor ? (
                 <>
                   {" · "}
-                  <a href={props.myZoneHref} className={link}>
+                  <a href={here(props.myZoneHref)} data-keeps-day className={link}>
                     {words.myZone}
                   </a>
                 </>
@@ -446,6 +457,7 @@ export function DateTimes(props: DateTimesProps) {
                         className="group/slot relative flex min-h-touch-target cursor-pointer flex-col items-center justify-center rounded-creator-button border border-creator-line-strong bg-creator-surface px-2 py-1 text-small font-medium tabular-nums transition-colors duration-micro [--color-focus:var(--creator-fg)] not-has-checked:hover:bg-creator-surface-2 has-checked:border-emphasis has-checked:border-creator-accent-edge has-checked:bg-creator-accent has-checked:font-semibold has-checked:text-creator-accent-fg has-focus-visible:focus-ring motion-reduce:transition-none"
                       >
                         <input
+                          ref={early(setChosen)}
                           type="radio"
                           name="start"
                           value={slot.value}

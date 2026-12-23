@@ -5,6 +5,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound, redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
+import { preloadCreatorFaces } from "@/creator-font-preload";
 import { desktopQrFit, desktopQrShown, exampleQrUrl } from "@/features/creator/desktop-qr";
 import { DesktopQrBox } from "@/features/creator/desktop-qr-box";
 import { findProject, isAiProject, ProjectPage } from "@/features/directions/poster/project-page";
@@ -80,6 +81,7 @@ export default async function ExampleProjectRoute({ params }: Props) {
   setRequestLocale(locale);
   const { project } = lookup;
   const theme = resolveCreatorTheme(found.preview.theme, { rtlScript: locale === "ar" });
+  if (locale === "ar") preloadCreatorFaces(theme, { only: "display" });
   const chrome = await previewChrome({ preview: found.preview, page: found.page, slug, locale, theme, path: `/${project.slug}` });
   // The page's media kit, as in the page's own footer (ADR 0095); never on a concept.
   const kit = found.preview.concept ? undefined : await kitFooterLink({ page: found.page, base, locale });

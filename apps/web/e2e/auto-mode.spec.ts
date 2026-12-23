@@ -1,11 +1,12 @@
 import type { CreatorTemplateId } from "@linkyo/tokens";
-import { resolveCreatorTheme, TEMPLATE_IDS } from "@linkyo/tokens/creator";
+import { TEMPLATE_IDS } from "@linkyo/tokens/creator";
 import { expect, test, type Page } from "@playwright/test";
 
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
+import { groundOf, grounds } from "./creator-ground";
 import { axe, heightFor, settle } from "./matrix";
 
 /**
@@ -23,28 +24,7 @@ const SCHEMES = ["light", "dark"] as const;
 const FIXED: readonly CreatorTemplateId[] = ["pulse", "laufbahn"];
 const FITTING = TEMPLATE_IDS.filter((template) => !FIXED.includes(template));
 
-const rgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(", ")})`;
-const ground = (template: CreatorTemplateId, scheme: (typeof SCHEMES)[number]) => rgb(resolveCreatorTheme({ template, mode: scheme }).palette.bg);
-
-/** What the page and every box with a creator theme stand on: their own colour, or the page's where they have none. */
-const grounds = (page: Page) =>
-  page.evaluate(() => {
-    const colour = (element: Element) => getComputedStyle(element).backgroundColor;
-    const roots = [...document.querySelectorAll('[style*="--creator-bg:"]')];
-    const probe = document.createElement("i");
-    return {
-      roots: roots.map((root) => {
-        root.append(probe);
-        probe.style.backgroundColor = "var(--creator-bg)";
-        const palette = colour(probe);
-        probe.remove();
-        return { palette, painted: colour(root) };
-      }),
-      html: colour(document.documentElement),
-      body: colour(document.body),
-      scheme: getComputedStyle(document.documentElement).colorScheme,
-    };
-  });
+const ground = (template: CreatorTemplateId, scheme: (typeof SCHEMES)[number]) => groundOf({ template }, scheme);
 
 test("the auto mode is for fifteen designs", () => {
   expect(FITTING).toHaveLength(15);

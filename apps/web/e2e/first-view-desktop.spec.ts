@@ -60,12 +60,17 @@ for (const viewport of LAPTOPS) {
     expect(WIDE).toHaveLength(TEMPLATE_IDS.length - COLUMN.length);
   });
 
-  test(`${at}: example pages open with their first link in the first view`, async ({ page }) => {
+  test(`${at}: example and concept pages open with their first link in the first view`, async ({ page }) => {
+    test.slow();
     await page.setViewportSize(viewport);
-    for (const slug of ["lou-ferreira", "lukas-weber", "noah-sarkis", "elif-demir"]) {
-      await page.goto(`/de/p/${slug}`);
-      expect(await firstButton(page), slug).toBeLessThanOrEqual(MOST);
+    const tops: Record<string, number> = {};
+    // The last five have the longest way down: a short fade (a face that fills its photo), and in Arabic a name on two lines.
+    for (const path of ["de/p/lou-ferreira", "de/p/lukas-weber", "de/p/noah-sarkis", "de/p/elif-demir", "ar/p/lina-beauty", "ar/p/salma-rahhal", "de/p/donald-trump", "de/p/friedrich-merz", "ar/p/friedrich-merz"]) {
+      await page.goto(`/${path}`);
+      tops[path] = Math.round(await firstButton(page));
     }
+    test.info().annotations.push({ type: "first button", description: JSON.stringify(tops) });
+    expect(Object.entries(tops).filter(([, top]) => top > MOST)).toEqual([]);
   });
 }
 

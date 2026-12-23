@@ -161,6 +161,9 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   - `e2e/home.spec.ts`: the strip starts at its first card and moves on; a typed name or a pasted Linkyo address claims the address
     it stands for. `src/app/motion-at-rest.test.ts` also fails on an `animation-range` that ends at 100 % (the build minifies the
     CSS twice and turns it into 0 %).
+  - `e2e/early-input-app.spec.ts` (ADR 0130, item 10): fields filled in and forms sent before the page's scripts arrive. On such a
+    busy page an IntersectionObserver call can carry several entries, oldest first: `([entry]) =>` reads the old one. Something that
+    starts once takes any entry (`entries.some`), something that follows a state takes the last; `e2e/home.spec.ts` replays it.
   - `e2e/claim-stub-app.spec.ts` (ADR 0130): what the form says while typing. **No CI job builds it:** by hand on the stub build
     (head of `stub-app.spec.ts`).
   - `e2e/contact-real-app.spec.ts` (ADR 0131): the bookings job, the only build with a transport (`EMAIL_TRANSPORT=capture` for the
@@ -211,6 +214,13 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   after D3, on the live site 0.99 with 50 ms of blocking time (PageSpeed Insights, phone, 2026-12-23), so judge it there;
   `lighthouserc.desktop.json` measures `/de` with the desktop preset (a warning until H1; 0.94–1.0): `CHROME_PATH=/opt/pw-browsers/chromium pnpm exec lhci autorun
   --config=lighthouserc.desktop.json --collect.settings.chromeFlags="--headless=new --no-sandbox"`.
+- **Creator pages and the gallery (phase D4).** `e2e/first-view-desktop.spec.ts` (the first button at 700 px or higher at
+  1366 × 768 and 1440 × 900), `e2e/event-time.spec.ts` (a show's hour is never cut), `e2e/auto-mode.spec.ts` (light and dark with axe;
+  `e2e/creator-ground.ts` compares every themed box with the palette), `e2e/creator-fonts.spec.ts` (Lou's example at most 160,000 B of
+  fonts, no Geist Mono), `e2e/templates.spec.ts` (`/de/templates` at most 200,000 B before the first move),
+  `e2e/booking-block.spec.ts` (the opening line; a build with bookings) and `e2e/creator-live-real.spec.ts` (`@real`: the opening line,
+  a day off that closes the page at once, dark mode on a real page and its flow, at most 120,000 B of fonts). All run in the
+  desktop project; the last one is in CI's booking job.
 - **Lanes.** The rules for parallel lanes (integration branch, `flock` for the local stack, ports) are in
   `docs/LANES.md`.
 
