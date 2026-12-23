@@ -39,7 +39,7 @@ vi.mock("@/lib/supabase/config", () => ({
   },
 }));
 vi.mock("./here", () => ({ useBookingsHere: () => now.here }));
-vi.mock("./ui", () => ({ useSecondStep: () => now.step }));
+vi.mock("./ui", () => ({ WRAPS: { sm: "", md: "" }, useSecondStep: () => now.step }));
 vi.mock("./read", () => ({
   useAccountBookings: (customer: string | null) => {
     now.asked(customer);

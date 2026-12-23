@@ -653,35 +653,102 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     expect([...seen]).toContain(W.cancel.open);
   });
 
-  test("B15b: room for a finger, and for letters at twice their size on a phone", async ({ page }) => {
+  test("B15b: room for a finger", async ({ page }) => {
     await ownerAt(page, PLACE);
     await expect(place(page)).toHaveAttribute("data-bookings", "ready");
     expect(await smallTargets(page, "#main")).toEqual([]);
-    await page.setViewportSize({ width: 360, height: 740 });
-    const check = async (what: string) => {
-      await settle(page);
-      expect(await misfits(page), what).toEqual([]);
-      expect(await smallTargets(page, "#main"), what).toEqual([]);
-    };
-    await largeText(page);
-    await check("the place");
-    await lookUp(page, "email", JONAS.email);
-    await expect(page.locator("[data-found]")).toBeVisible();
-    await check("the bookings of an address");
-    await page.locator("[data-found]").getByRole("link", { name: /LY-4K7QX2/ }).click();
-    await expect(record(page)).toBeVisible();
-    await check("one booking");
-    await button(page, W.contact.open).click();
-    await check("the question");
-    await giveReason(page, "legal", W.contact.confirm);
-    await expect(contact(page)).toBeVisible();
-    await check("the contact");
-    await page.goto(MORITZ.href);
-    await customerTab(page, "bookings").click();
-    await expect(account(page)).toBeVisible();
-    await largeText(page);
-    await check("the customer's tab");
   });
+
+  test("B15e: on a phone a row's values start under their labels, and a number never breaks at its hyphen", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "the cards of a phone");
+    test.setTimeout(120_000);
+    await owner(page);
+    for (const [locale, width] of [["de", 320], ["de", 390], ["en", 320], ["en", 390], ["ar", 320], ["ar", 390]] as const) {
+      const at = `${locale} ${String(width)}`;
+      await page.setViewportSize({ width, height: 740 });
+      await page.goto(`/${locale}/admin/bookings`);
+      await expect(place(page)).toHaveAttribute("data-bookings", "ready");
+      await lookUp(page, "email", JONAS.email, locale);
+      await expect(page.locator("[data-found]")).toBeVisible();
+      // Each value directly under its label, also beside a neighbour that takes three lines.
+      const gaps = await page.locator("#main li dl > div").evaluateAll((pairs) =>
+        pairs.map((pair) => {
+          // The letters, not their boxes: a box stretches with its row.
+          const [label, value] = ["dt", "dd"].map((part) => {
+            const range = document.createRange();
+            range.selectNodeContents(pair.querySelector(part) ?? pair);
+            return [...range.getClientRects()].filter((line) => line.width > 0);
+          });
+          return Math.round((value?.[0]?.top ?? Number.NaN) - (label?.at(-1)?.bottom ?? Number.NaN));
+        }),
+      );
+      expect(gaps.length, at).toBeGreaterThan(3);
+      // The room of a line's own height, never a neighbour's second line.
+      expect.soft(gaps.filter((gap) => !(gap <= 8)), at).toEqual([]);
+
+      await page.goto(`/${locale}${PLACE.replace("/de", "")}/LY-4K7QX2`);
+      for (const ask of ["contact", "cancel"] as const) {
+        await button(page, WORDS[locale].admin.bookings[ask].open).click();
+        const title = question(page).getByRole("heading");
+        await expect(title).toContainText("LY-4K7QX2");
+        const lines = await title.evaluate((heading) => {
+          const walk = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+          for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+            const start = node.textContent?.indexOf("LY-4K7QX2") ?? -1;
+            if (start < 0) continue;
+            const range = document.createRange();
+            range.setStart(node, start);
+            range.setEnd(node, start + "LY-4K7QX2".length);
+            return new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size;
+          }
+          return 0;
+        });
+        expect.soft(lines, `${at} ${ask}`).toBe(1);
+        await button(question(page), ask === "contact" ? WORDS[locale].admin.bookings.back : WORDS[locale].admin.bookings.cancel.keep).click();
+        await expect(question(page)).toHaveCount(0);
+      }
+    }
+  });
+
+  // "Text size 200 %" on a phone, small and usual, in the longest words, the shortest and right to left.
+  for (const locale of ["de", "en", "ar"] as const) {
+    for (const width of [320, 390]) {
+      test(`B15d: letters at twice their size in ${locale} at ${String(width)} px`, async ({ page, isMobile }) => {
+        test.skip(isMobile, "sets its own sizes; the desktop project runs it once");
+        test.setTimeout(120_000);
+        const words = WORDS[locale].admin.bookings;
+        const wrong: string[] = [];
+        const check = async (what: string, where = "#main") => {
+          await settle(page);
+          wrong.push(...(await misfits(page)).map((line) => `${what}: ${line}`), ...(await smallTargets(page, where)).map((line) => `${what}: ${line}`));
+        };
+        await owner(page, locale);
+        await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+        await page.goto(`/${locale}/admin/bookings`);
+        await expect(place(page)).toHaveAttribute("data-bookings", "ready");
+        await largeText(page);
+        await check("the place");
+        await lookUp(page, "email", JONAS.email, locale);
+        await expect(page.locator("[data-found]")).toBeVisible();
+        await check("the bookings of an address");
+        await page.locator("[data-found]").getByRole("link", { name: /LY-4K7QX2/ }).click();
+        await expect(record(page)).toBeVisible();
+        await check("one booking");
+        await button(page, words.contact.open).click();
+        await check("the question", "[role=alertdialog]");
+        await question(page).getByRole("radio", { name: words.reason.legal, exact: true }).click();
+        await button(question(page), words.contact.confirm).click();
+        await expect(contact(page)).toBeVisible();
+        await check("the contact");
+        await page.goto(MORITZ.href.replace("/de/", `/${locale}/`));
+        await page.getByRole("radiogroup", { name: WORDS[locale].admin.customer.tabs.label }).getByRole("radio", { name: WORDS[locale].admin.customer.tabs.bookings, exact: true }).click();
+        await expect(account(page)).toBeVisible();
+        await largeText(page);
+        await check("the customer's tab", "[data-account-bookings]");
+        expect(wrong).toEqual([]);
+      });
+    }
+  }
 });
 
 // ── The matrix ──────────────────────────────────────────────────────────────────────────────────

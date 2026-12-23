@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, ConfirmDialog, Icon, icons, toast } from "@linkyo/ui";
+import { Badge, Button, cn, ConfirmDialog, Icon, icons, toast } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState, type ReactNode } from "react";
 
@@ -20,7 +20,7 @@ import type { Level } from "../system/state";
 import { bookingsTeam, errorWord } from "./actions";
 import { useAccountBookings } from "./read";
 import { intakeOf, type AccountBookings as Account } from "./types";
-import { Facts, SecondStepButton, showPart, useBookingWords, useSecondStep } from "./ui";
+import { Facts, SecondStepButton, showPart, useBookingWords, useSecondStep, WRAPS } from "./ui";
 
 /** A creator's calendar on the console's scale: a paused or a new one is nobody's fault. */
 const CALENDAR_LEVEL: Record<Account["calendars"][number]["state"], Level> = { ok: "ok", new: "idle", stale: "look", broken: "act", paused: "idle" };
@@ -117,7 +117,7 @@ function CancelFuture({ customer, upcoming, onDone }: { customer: Pick<Customer,
           <SecondStepButton />
         </>
       ) : (
-        <Button variant="destructive" icon={icons.cancelBooking} loading={busy} className="max-w-full border border-line-strong max-sm:w-full" onClick={() => setOpen(!busy)}>
+        <Button variant="destructive" icon={icons.cancelBooking} loading={busy} className={cn(WRAPS.md, "border border-line-strong max-sm:w-full")} onClick={() => setOpen(!busy)}>
           {t("future.label")}
         </Button>
       )}
@@ -215,7 +215,7 @@ export function AccountBookings({
         ) : null}
         {data !== null && stopped && data.upcoming > 0 && can("bookings.manage") ? <CancelFuture customer={customer} upcoming={data.upcoming} onDone={focus} /> : null}
         {standalone ? (
-          <Button asChild icon={icons.customers} className="justify-self-start">
+          <Button asChild icon={icons.customers} className={cn(WRAPS.md, "justify-self-start")}>
             <Link href={`/admin/customers/${customer.id}`}>{t("tab.customer")}</Link>
           </Button>
         ) : null}

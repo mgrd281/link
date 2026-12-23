@@ -15,7 +15,7 @@ import { bookingsTeam, errorWord, type Answer, type Refusal } from "./actions";
 import { useBookingsHere } from "./here";
 import { useAccountBookings } from "./read";
 import type { AccountBookings } from "./types";
-import { useSecondStep } from "./ui";
+import { useSecondStep, WRAPS } from "./ui";
 
 /*
  * "Künftige Buchungen absagen" in the dialogs that stop an account (ADR 0110 §15, programme B8): suspend, take the page
@@ -178,6 +178,7 @@ export function useCancelFuture(
               <Button
                 size="sm"
                 icon={icons.refresh}
+                className={WRAPS.sm}
                 onClick={() => {
                   box.current?.focus();
                   setWaited(false);

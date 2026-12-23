@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, ConfirmDialog, EmptyState, Icon, IconButton, icons, Skeleton, toast } from "@linkyo/ui";
+import { Button, cn, ConfirmDialog, EmptyState, Icon, IconButton, icons, Skeleton, toast } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -25,7 +25,7 @@ import { onSignOut, watchContact } from "./contact-clock";
 import { lastLookup } from "./last-lookup";
 import { useBooking } from "./read";
 import { cancelText, mayResend, type BookingRecord, type Contact, type Reason, type TeamMail } from "./types";
-import { BookingsHidden, BookingsMissing, Facts, mailKind, MailState, ReasonFields, SecondStepNote, showPart, useBookingsGate, useBookingWords, useSecondStep } from "./ui";
+import { askTitle, BookingsHidden, BookingsMissing, Facts, mailKind, MailState, ReasonFields, SecondStepNote, showPart, useBookingsGate, useBookingWords, useSecondStep, WRAPS } from "./ui";
 
 /**
  * Every time on this screen is on the creator's clock, as the appointment is. `elsewhere`: that clock by name where the
@@ -177,7 +177,7 @@ function ContactPanel({ contact, id, onHide }: { contact: Contact; id: string; o
       <div data-contact-panel className="grid min-w-0 grid-cols-1 gap-4">
         <dl className="grid min-w-0 grid-cols-1">{(["name", "email", "phone"] as const).map(row)}</dl>
         <p className="text-small text-pretty text-fg-secondary">{t("contact.note")}</p>
-        <Button icon={icons.hide} className="justify-self-start max-sm:w-full" onClick={onHide}>
+        <Button icon={icons.hide} className={cn(WRAPS.md, "justify-self-start max-sm:w-full")} onClick={onHide}>
           {t("contact.hide")}
         </Button>
       </div>
@@ -223,7 +223,7 @@ function Mails({ record, id, busy, onResend }: { record: BookingRecord; id: stri
                 </span>
                 {mailWord(mail, now) === "unknown" ? <p className="text-caption text-pretty">{t("mails.unknownHint")}</p> : null}
                 {onResend !== null && resendsLeft > 0 && again.includes(mail) ? (
-                  <Button size="sm" icon={icons.send} aria-label={t("mails.resendLabel", { kind })} loading={busy === mail.id} disabled={busy !== null && busy !== mail.id} className="mt-1 justify-self-start" onClick={() => onResend(mail)}>
+                  <Button size="sm" icon={icons.send} aria-label={t("mails.resendLabel", { kind })} loading={busy === mail.id} disabled={busy !== null && busy !== mail.id} className={cn(WRAPS.sm, "mt-1 justify-self-start")} onClick={() => onResend(mail)}>
                     {t("mails.resend")}
                   </Button>
                 ) : null}
@@ -415,12 +415,12 @@ function Booking({ record, refresh }: { record: BookingRecord; refresh: () => Pr
                 ) : (
                   <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                     {mayOpen ? (
-                      <Button id={`${ids}-open`} icon={icons.preview} loading={busy === "contact"} disabled={busy !== null && busy !== "contact"} onClick={() => ask("contact")}>
+                      <Button id={`${ids}-open`} icon={icons.preview} className={WRAPS.md} loading={busy === "contact"} disabled={busy !== null && busy !== "contact"} onClick={() => ask("contact")}>
                         {t("contact.open")}
                       </Button>
                     ) : null}
                     {record.cancellable ? (
-                      <Button variant="destructive" icon={icons.cancelBooking} className="border border-line-strong" loading={busy === "cancel"} disabled={busy !== null && busy !== "cancel"} onClick={() => ask("cancel")}>
+                      <Button variant="destructive" icon={icons.cancelBooking} className={cn(WRAPS.md, "border border-line-strong")} loading={busy === "cancel"} disabled={busy !== null && busy !== "cancel"} onClick={() => ask("cancel")}>
                         {t("cancel.open")}
                       </Button>
                     ) : null}
@@ -444,7 +444,7 @@ function Booking({ record, refresh }: { record: BookingRecord; refresh: () => Pr
         onOpenChange={(open) => {
           if (!open) setAsking(null);
         }}
-        title={t.markup("contact.askTitle", { reference, bdi: isolate })}
+        title={askTitle(t, "contact.askTitle", reference)}
         description={t("contact.askBody")}
         confirmLabel={t("contact.confirm")}
         cancelLabel={t("back")}
@@ -460,7 +460,7 @@ function Booking({ record, refresh }: { record: BookingRecord; refresh: () => Pr
         onOpenChange={(open) => {
           if (!open) setAsking(null);
         }}
-        title={t.markup("cancel.askTitle", { reference, bdi: isolate })}
+        title={askTitle(t, "cancel.askTitle", reference)}
         description={t(`cancel.${cancelText(record)}`)}
         confirmLabel={t("cancel.confirm")}
         cancelLabel={t("cancel.keep")}

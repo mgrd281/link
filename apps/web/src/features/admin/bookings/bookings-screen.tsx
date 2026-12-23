@@ -29,7 +29,7 @@ import { bookingsTeam, errorWord } from "./actions";
 import { lastLookup, type Lookup } from "./last-lookup";
 import { refreshSummary, useBookingsSummary } from "./read";
 import type { BookingsSummary, Found, FoundBooking } from "./types";
-import { BookingsHidden, BookingsMissing, mailKind, MailState, SecondStepNote, showPart, useBookingsGate, useBookingWords, useSecondStep } from "./ui";
+import { BookingsHidden, BookingsMissing, mailKind, MailState, Reference, SecondStepNote, showPart, useBookingsGate, useBookingWords, useSecondStep } from "./ui";
 
 const WAYS = ["reference", "page", "email"] as const;
 type Way = (typeof WAYS)[number];
@@ -218,7 +218,7 @@ function FoundList({ found, id }: { found: Found; id: string }) {
           items={bookings.map((booking) => ({
             id: booking.reference,
             href: bookingHref(booking.reference),
-            title: <bdi dir="ltr">{booking.reference}</bdi>,
+            title: <Reference>{booking.reference}</Reference>,
             subtitle: <bdi>{booking.service}</bdi>,
             fields: [
               { label: t("record.when"), value: startOf(booking, locale), wrap: true },
@@ -412,7 +412,7 @@ function Problems({ summary }: { summary: BookingsSummary | null }) {
           // One booking may have several.
           id: `${problem.reference}-${String(index)}`,
           href: bookingHref(problem.reference),
-          title: <bdi dir="ltr">{problem.reference}</bdi>,
+          title: <Reference>{problem.reference}</Reference>,
           fields: [
             {
               label: t("problems.mail"),

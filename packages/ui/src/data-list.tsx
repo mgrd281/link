@@ -57,7 +57,8 @@ export interface DataListProps {
 
 /**
  * A list of records that reads on a phone and lines up on a laptop (A-11, A-19). Below md each row is
- * a card: title, subtitle and its fields as label and value pairs. From md the fields line up in
+ * a card: title, subtitle and its fields as label and value pairs, two beside each other where their
+ * words fit and otherwise (large text) below each other; nothing in its title is cut. From md the fields line up in
  * columns under one header, like a table, without a table's sideways scrolling. Every value keeps its
  * label for screen readers in both layouts. A row that opens something is one big tap target.
  */
@@ -123,6 +124,9 @@ export function DataList({ label, items, columns, empty, loading = false, loadin
   );
 }
 
+/** The words of a title: whole on a phone, one line in a column. */
+const PHONE_WRAPS = "max-md:text-pretty max-md:break-words md:truncate";
+
 function Row({ item, Link, content }: { item: DataListItem; Link: ElementType; content: boolean }) {
   // "content" sizing: from xl a cell's whole value is its column's least width (`min-w-auto`), so a
   // column is cut only where the values cannot fit; below that and with "share", a cell may shrink.
@@ -147,28 +151,29 @@ function Row({ item, Link, content }: { item: DataListItem; Link: ElementType; c
   return (
     <li
       className={cn(
-        "relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3",
-        "md:col-span-full md:grid-cols-subgrid md:gap-x-0 md:px-0",
+        "relative flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3",
+        "md:col-span-full md:grid md:grid-cols-subgrid md:gap-x-0 md:px-0",
         interactive && "transition-colors duration-micro hover:bg-hover",
       )}
     >
-      <div className={cn("col-span-2 flex min-w-0 items-center gap-3 md:col-span-1 md:ps-4 md:pe-3", whole)}>
+      {/* On a phone the title keeps its longest word; a badge without room beside it takes the next line. */}
+      <div className={cn("flex min-w-min max-w-full flex-1 items-center gap-3 md:min-w-0 md:ps-4 md:pe-3", whole)}>
         {item.leading ? <span className="shrink-0">{item.leading}</span> : null}
         <span className={cn("grid min-w-0", wholeText)}>
-          <span className="truncate">{title}</span>
-          {item.subtitle ? <span className="truncate text-small text-fg-secondary">{item.subtitle}</span> : null}
+          <span className={PHONE_WRAPS}>{title}</span>
+          {item.subtitle ? <span className={cn(PHONE_WRAPS, "text-small text-fg-secondary")}>{item.subtitle}</span> : null}
         </span>
       </div>
-      <div className="relative layer-raised flex items-center justify-end gap-2 md:order-last md:pe-4">
+      <div className="relative layer-raised ms-auto flex items-center justify-end gap-2 md:order-last md:ms-0 md:pe-4">
         {item.trailing}
         {interactive ? <Icon icon={icons.next} size="sm" className="text-fg-tertiary" /> : null}
       </div>
       {item.fields?.length ? (
         // From md the pairs take the field columns (a subgrid), so they line up under the header.
         // Centred in the row like the title, also beside a value that takes two lines.
-        <dl className="col-span-full grid grid-cols-2 gap-x-3 gap-y-1 text-small md:col-span-(--data-list-fields) md:grid-cols-subgrid md:items-center md:gap-x-0">
+        <dl className="flex w-full flex-wrap gap-x-3 gap-y-1 text-small md:col-span-(--data-list-fields) md:grid md:w-auto md:grid-cols-subgrid md:items-center md:gap-x-0">
           {item.fields.map((field) => (
-            <div key={field.label} className={cn("grid min-w-0 md:px-3", field.numeric && "md:text-end", whole, wholeText)}>
+            <div key={field.label} className={cn("max-w-full grow basis-2/5 md:grid md:min-w-0 md:px-3", field.wrap ? "min-w-min" : "min-w-0", field.numeric && "md:text-end", whole, wholeText)}>
               <dt className={cn("text-caption text-fg-tertiary md:sr-only", field.wrap ? "text-pretty break-words" : "truncate")}>{field.label}</dt>
               <dd className={cn("min-w-0 text-fg", field.wrap ? "text-pretty break-words" : "truncate", field.numeric && "tabular-nums")}>{field.value}</dd>
             </div>

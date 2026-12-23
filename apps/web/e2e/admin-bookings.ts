@@ -72,30 +72,49 @@ export async function openSuspend(page: Page, reason = "Verkauft Karten, die es 
 /** A tab of a customer's page. */
 export const customerTab = (page: Page, tab: keyof typeof T.customer.tabs) => page.getByRole("radiogroup", { name: T.customer.tabs.label }).getByRole("radio", { name: T.customer.tabs[tab], exact: true });
 
-/** What is cut or leaves the screen: the page scrolled sideways, a box past an edge that no strip holds, a text its box hides. */
+/**
+ * What does not fit: the page scrolled sideways; a box or a word past an edge of the screen that no strip holds; a word
+ * that a box around it cuts (whichever box, so a title inside a truncating line counts), or that runs out of its own
+ * button, value, card or dialog over what stands beside it.
+ */
 export const misfits = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const width = document.documentElement.clientWidth;
-    const found = document.documentElement.scrollWidth > width + 1 ? [`the page is ${String(document.documentElement.scrollWidth)} px wide of ${String(width)}`] : [];
-    const shown = (element: Element) => {
-      const box = element.getBoundingClientRect();
-      return box.width > 1 && box.height > 1;
+    const found = new Set(document.documentElement.scrollWidth > width + 1 ? [`the page is ${String(document.documentElement.scrollWidth)} px wide of ${String(width)}`] : []);
+    const area = (element: Element) => element.closest("[role=dialog], [role=alertdialog]") ?? document.querySelector("#main") ?? document.body;
+    const around = function* (element: Element | null) {
+      for (let box = element; box && box !== area(box).parentElement; box = box.parentElement) yield box;
     };
-    const held = (element: Element): boolean => {
-      for (let box = element.parentElement; box && box !== document.body; box = box.parentElement) if (getComputedStyle(box).overflowX !== "visible") return true;
-      return false;
-    };
+    const scrolls = (box: Element) => ["auto", "scroll"].includes(getComputedStyle(box).overflowX);
+    const hides = (value: string) => value === "hidden" || value === "clip";
+    const outside = (word: DOMRect, box: DOMRect) => word.left < box.left - 1 || word.right > box.right + 1;
     const name = (element: Element) => `${element.tagName.toLowerCase()} "${element.textContent.trim().slice(0, 50)}"`;
+
     for (const element of document.querySelectorAll("#main *, [role=dialog] *, [role=alertdialog] *")) {
-      if (!shown(element)) continue;
       const box = element.getBoundingClientRect();
-      if ((box.right > width + 1 || box.left < -1) && !held(element)) found.push(`${name(element)} leaves the screen`);
-      const words = [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim() !== "");
-      const { overflowX, overflowY } = getComputedStyle(element);
-      const hides = (value: string) => value === "hidden" || value === "clip";
-      if (words && ((hides(overflowX) && element.scrollWidth > element.clientWidth + 1) || (hides(overflowY) && element.scrollHeight > element.clientHeight + 2))) found.push(`${name(element)} is cut`);
+      if (box.width <= 1 || box.height <= 1) continue;
+      if ((box.right > width + 1 || box.left < -1) && ![...around(element.parentElement)].some((up) => getComputedStyle(up).overflowX !== "visible")) found.add(`${name(element)} leaves the screen`);
+
+      const text = document.createRange();
+      for (const node of element.childNodes) {
+        if (node.nodeType !== Node.TEXT_NODE || node.textContent?.trim() === "") continue;
+        const ups = [...around(element)];
+        // Words for a screen reader stand in a box of one pixel, and a glyph of the console's own is no word.
+        if (element.closest("svg") || ups.some((up) => up.getBoundingClientRect().width <= 1)) continue;
+        text.selectNodeContents(node);
+        for (const word of text.getClientRects()) {
+          for (const up of ups) {
+            const edge = up.getBoundingClientRect();
+            const { overflowX, overflowY } = getComputedStyle(up);
+            if ((hides(overflowX) && outside(word, edge)) || (hides(overflowY) && word.bottom > edge.bottom + 2)) found.add(`${name(element)} is cut`);
+            // What a strip holds can be scrolled to.
+            if (scrolls(up)) break;
+            if (up.matches("button, a[class*=inline-flex], [role=radio], dt, dd, li, section, [role=dialog], [role=alertdialog]") && outside(word, edge)) found.add(`${name(element)} runs out of its ${up.tagName.toLowerCase()}`);
+          }
+        }
+      }
     }
-    return found.slice(0, 8);
+    return [...found].slice(0, 12);
   });
 
 /** Every letter at twice its size and everything else as it is, as "text size 200 %" does in a phone's browser. */

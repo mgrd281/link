@@ -284,9 +284,10 @@ export function Panel({ children, className, title, action, id }: { children: Re
       )}
     >
       {title ? (
-        <div className="flex items-center justify-between gap-3">
+        // The title wraps beside its action; where even its longest word has no room there, the action goes below it.
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           {/* With an id it is a jump target of the section panel: focusable by script, no ring of its own. */}
-          <h2 id={id} tabIndex={id ? -1 : undefined} className={cn("text-title", id && "outline-none")}>
+          <h2 id={id} tabIndex={id ? -1 : undefined} className={cn("min-w-min max-w-full flex-1 text-title break-words", id && "outline-none")}>
             {title}
           </h2>
           {action}
