@@ -27,9 +27,17 @@ export async function changeDemoBookings(page: Page, change: { empty?: boolean; 
   }, change);
 }
 
-/** The demo without its bookings, so without a request that lapses: Home's other notices and offers get their turn. */
+/**
+ * Home of the demo without its bookings, so without a request that lapses: Home's other notices and offers get their
+ * turn. They are taken away on another screen: a Home that saw it happen would show the install hint, once, unseen.
+ */
 export async function withoutBookings(page: Page): Promise<void> {
   if (!bookingsOn) return;
+  await demoBookingsStored(page);
+  // A new account's manual publishing goes on by itself (ADR 0098): not cut off half-way.
+  await page.waitForFunction(() => (window.localStorage.getItem("linkyo.demo.v1") ?? "").includes('"release":'));
+  const home = page.url();
+  await page.goto(home.replace(/\/app$/, "/app/settings"));
   await changeDemoBookings(page, { empty: true });
-  await page.reload();
+  await page.goto(home);
 }

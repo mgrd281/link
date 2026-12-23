@@ -386,7 +386,7 @@ base.describe("manual publishing in a demo build (ADR 0098)", () => {
     await page.goto("/de/app");
     await baseExpect(notice(page).getByRole("heading")).toHaveText(p.notice.title);
     await notice(page).getByRole("button", { name: p.notice.title, exact: true }).click();
-    await baseExpect(sheet(page).getByRole("button", { name: p.sheet.preview, exact: true })).toBeVisible();
+    await baseExpect(sheet(page).getByRole("link", { name: p.sheet.preview, exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await baseExpect(sheet(page)).toBeHidden();
     // Focus goes back to what opened it.

@@ -341,7 +341,7 @@ test.describe("Home in two columns on tablets and laptops", () => {
       }
       expect(await axe(page)).toEqual([]);
       // One column where there is room for one only.
-      await page.setViewportSize({ width: 700, height: 900 });
+      await page.setViewportSize({ width: 640, height: 900 });
       const [upper, below] = [await linkCard.boundingBox(), await week.boundingBox()];
       expect(below?.y ?? 0).toBeGreaterThan((upper?.y ?? 0) + (upper?.height ?? 0) - 1);
     });
