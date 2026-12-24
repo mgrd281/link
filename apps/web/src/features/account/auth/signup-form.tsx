@@ -329,7 +329,7 @@ export function SignupForm() {
               </bdi>
               {/* There before its words are, so they are read out; out of the row while it is empty. */}
               <span role="status" className="empty:sr-only">
-                {locked || free ? (
+                {(locked && banner !== "invitedTaken") || free ? (
                   <Badge tone="success">
                     <Icon icon={icons.success} size="xs" />
                     {t(locked ? "fields.addressReserved" : "fields.addressFree")}

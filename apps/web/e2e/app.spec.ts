@@ -763,7 +763,8 @@ test.describe("prepared pages for creators", () => {
       const said = page.locator("form").getByRole("alert").filter({ hasText: words });
       await expect(said).toBeVisible();
       await expect(said).toBeFocused();
-      await expect(page.locator("[data-claimed-address]")).toBeVisible();
+      // The address stays in its line, but no longer as one that waits for this person.
+      await expect(page.locator("[data-claimed-address]")).toHaveText(/linkyo\.app\/nizarals9\s*$/);
       await expect(page.locator("#signup-username")).toHaveCount(0);
       await expect(page.getByRole("link", { name: signIn, exact: true })).toHaveAttribute("href", `/${locale}/login`);
       expect(await axe(page)).toEqual([]);
