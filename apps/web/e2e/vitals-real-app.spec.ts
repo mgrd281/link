@@ -151,7 +151,9 @@ test.describe("loading times @real", () => {
     await leave(page);
     await expect.poll(() => sent.length).toBe(1);
     sent.length = 0;
-    for (const address of [`/${paused}`, `/${username}/termin`, "/de/mira-gibt-es-nicht", "/de/checkout/pro"]) {
+    // A project and a media kit nobody has count as addresses nobody has, below an example page and below a creator's own.
+    const nowhere = ["/de/mira-gibt-es-nicht", "/de/p/gibt-es-nicht", "/de/p/ronja-feldkamp/gibt-es-nicht", "/de/p/ronja-feldkamp/media-kit", `/${username}/gibt-es-nicht`, `/${username}/media-kit`];
+    for (const address of [`/${paused}`, `/${username}/termin`, "/de/checkout/pro", ...nowhere]) {
       await loaded(page, address);
       await leave(page);
     }
@@ -163,6 +165,15 @@ test.describe("loading times @real", () => {
     await page.mouse.wheel(0, 600);
     await leave(page);
     expect(sent.map((request) => request.postData())).toEqual([]);
+
+    // Without a session the dashboard and the team area only send on to the log-in: nothing is said about them.
+    for (const address of ["/de/app", "/de/admin"]) {
+      await page.goto(address);
+      await page.waitForURL("**/de/login**");
+      await page.waitForLoadState("networkidle");
+      await leave(page);
+    }
+    expect(kinds(sent).filter((kind) => /^\/(app|admin)/.test(kind ?? ""))).toEqual([]);
 
     for (const signal of ["globalPrivacyControl", "doNotTrack"] as const) {
       const context = await page.context().browser()!.newContext();
