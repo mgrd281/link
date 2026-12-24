@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * The team's second step in the routes (H2.1, ADR 0128): when the database refuses a member for want of the second step
@@ -121,6 +121,11 @@ const ROUTES = {
 } as const;
 /** Moderation is not among the sixteen functions that ask for a fresh code (the contract's D6), nor is a resend. */
 const NO_STEP_UP = new Set(["admin_moderate", "admin_set_status", "admin_lift_moderation", "admin_order", "admin_deliver_proposal", "admin_mark_contract_handled", "admin_booking_resend", "admin_prepared_page", "admin_prepared_unpublish"]);
+
+// This route brings every page of the code along: on a busy machine reading them takes longer than one test may.
+beforeAll(async () => {
+  await import("./prepared/route");
+}, 60_000);
 
 beforeEach(() => {
   state.refuse = {};
