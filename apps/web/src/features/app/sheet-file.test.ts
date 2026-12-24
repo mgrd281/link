@@ -31,6 +31,8 @@ class Tag {
 let page: EventTarget & { readyState: string };
 let view: EventTarget & { requestIdleCallback?: (run: () => void) => number; cancelIdleCallback?: () => void; setTimeout: (run: () => void) => number; clearTimeout: () => void };
 let idle: (() => void)[];
+/** The failures handed to the layout's island (features/errors/client-error), as its listener gets them. */
+let handed: { type: string; error: unknown }[];
 /** `from`: what the focus left, null when nothing had it. */
 const does = (type: string, name: string, from?: Tag | null, inside?: string) => {
   const event = new Event(type);
@@ -38,6 +40,8 @@ const does = (type: string, name: string, from?: Tag | null, inside?: string) =>
   if (from !== undefined) Object.defineProperty(event, "relatedTarget", { value: from });
   page.dispatchEvent(event);
 };
+const presses = (key: string, held: { ctrlKey?: boolean } = {}) =>
+  page.dispatchEvent(Object.assign(new Event("keydown"), { key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...held }));
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** A file that comes, or is refused, when the test says so. */
@@ -51,6 +55,7 @@ beforeEach(() => {
   drawn.cleanups = [];
   drawn.toasts = [];
   idle = [];
+  handed = [];
   page = Object.assign(new EventTarget(), { readyState: "complete" });
   view = Object.assign(new EventTarget(), {
     requestIdleCallback: (run: () => void) => idle.push(run),
@@ -62,6 +67,15 @@ beforeEach(() => {
   vi.stubGlobal("window", view);
   vi.stubGlobal("navigator", {});
   vi.stubGlobal("Element", Tag);
+  // Neither is in Node.
+  vi.stubGlobal("ErrorEvent", class extends Event {
+    error: unknown;
+    constructor(type: string, { error }: { error: unknown }) {
+      super(type);
+      this.error = error;
+    }
+  });
+  vi.stubGlobal("dispatchEvent", (event: Event & { error: unknown }) => void handed.push({ type: event.type, error: event.error }));
 });
 
 describe("the file of a sheet", () => {
@@ -79,6 +93,19 @@ describe("the file of a sheet", () => {
     expect(file.get()).toEqual({ Sheet: "sheet" });
     await file.load();
     expect(asked).toHaveLength(2);
+  });
+
+  it("is handed to the failure reports when it does not come: whoever asked for it takes the failure, and no window event names it", async () => {
+    const { asked, file } = net();
+    const came = file.load();
+    void file.load();
+    asked[0]?.refuse();
+    expect(await came).toBe(false);
+    expect(handed).toEqual([{ type: "linkyo:crash", error: new Error("offline") }]);
+    void file.load();
+    asked[1]?.come();
+    await settled();
+    expect(handed).toHaveLength(1);
   });
 });
 
@@ -138,7 +165,19 @@ describe("a sheet that is wanted", () => {
     useSheetFile(net().file, true, giveUp);
     does("click", "p");
     does("focusin", "button");
+    presses("Tab");
+    presses("?", { ctrlKey: true });
     expect(giveUp).not.toHaveBeenCalled();
+  });
+
+  it.each(["Escape", "?", "؟"])("is given up with %s: Escape takes the press back, the others open the list of shortcuts", (key) => {
+    const giveUp = vi.fn();
+    useSheetFile(net().file, true, giveUp);
+    presses(key);
+    expect(giveUp).toHaveBeenCalledTimes(1);
+    for (const cleanup of drawn.cleanups) cleanup();
+    presses(key);
+    expect(giveUp).toHaveBeenCalledTimes(1);
   });
 
   it("says that its file did not come, and the next press asks again", async () => {
