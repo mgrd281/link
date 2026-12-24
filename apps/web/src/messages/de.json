@@ -3783,6 +3783,14 @@
       "cancel": "Abbrechen",
       "deleted": "Konto gelöscht",
       "logout": "Abmelden",
+      "logoutBusy": "Du wirst abgemeldet …",
+      "logoutAsk": {
+        "title": "Nicht alles ist gespeichert",
+        "body": "Deine letzten Änderungen sind noch nicht gespeichert. Meldest du dich jetzt ab, gehen sie verloren.",
+        "trying": "Wir versuchen es weiter: Sobald sie gespeichert sind, wirst du abgemeldet.",
+        "confirm": "Trotzdem abmelden",
+        "stay": "Angemeldet bleiben"
+      },
       "import": "Seite importieren",
       "importTitle": "Deine Seite ersetzen?",
       "importBody": "„{name}“ mit {count, plural, one {# Block} other {# Blöcken}} ersetzt dein aktuelles Profil, deine Blöcke und dein Design. Das lässt sich rückgängig machen.",
@@ -4365,6 +4373,11 @@
     "settingsButtonInitials": "Einstellungen und Konto, {initials}",
     "back": "Zurück",
     "newTab": "(öffnet in einem neuen Tab)",
+    "signedOut": {
+      "title": "Du bist abgemeldet",
+      "body": "Die Anmeldeseite braucht eine Verbindung. Sie öffnet sich von selbst, sobald sie geladen ist.",
+      "login": "Zur Anmeldung"
+    },
     "crash": {
       "title": "Diese Ansicht ließ sich nicht laden",
       "body": "Lade sie neu. Was schon gespeichert ist, bleibt erhalten.",

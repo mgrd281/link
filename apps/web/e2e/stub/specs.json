@@ -13,6 +13,7 @@
   "creator-css-app.spec.ts",
   "creator-privacy-app.spec.ts",
   "csp-enforced-stub-app.spec.ts",
+  "log-out-app.spec.ts",
   "not-found-app.spec.ts",
   "plan-app.spec.ts",
   "portfolio-perf-app.spec.ts",

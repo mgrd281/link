@@ -1,15 +1,19 @@
 "use client";
 
-import { cn, Icon, icons, LogoSymbol, mediaKitIcon, Skeleton } from "@linkyo/ui";
-import { useTranslations } from "next-intl";
+import { Button, cn, Icon, icons, LogoSymbol, mediaKitIcon, Skeleton } from "@linkyo/ui";
+import { useLocale, useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 
+import { DocumentLink } from "@/components/document-link";
 import { useAccount } from "@/features/account/store";
+import { GateCard } from "@/features/admin/gate-card";
+import { inAppMode } from "@/features/app-mode/app-mode";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { bookingsEnabled } from "@/lib/flags";
 
 import { intentReturnPath } from "./install/intents";
+import { LogOutProvider } from "./log-out";
 import { sectionPanelShown } from "./nav";
 import { isGrownPath, routeInfo } from "./routes";
 import { SiteProvider } from "./site-context";
@@ -163,6 +167,83 @@ export function AppSplash() {
   );
 }
 
+const lineChanges = (tell: () => void) => {
+  window.addEventListener("online", tell);
+  window.addEventListener("offline", tell);
+  return () => {
+    window.removeEventListener("online", tell);
+    window.removeEventListener("offline", tell);
+  };
+};
+/** How long the login page may take before a word stands for it. */
+const LOGIN_MOMENT = 4_000;
+/** How often a login page that cannot be reached is asked for again. */
+const LOGIN_AGAIN = 3_000;
+
+/**
+ * Nobody is signed in: on to log-in. It lies outside the dashboard's service worker, so where it cannot be reached the way
+ * there would end at the browser's own error page. A browser says that it is online as soon as it has a network, whatever
+ * lies behind it: so the login page is asked for first, and until it answers a card says that the session is over. The same
+ * card, with a button, stands for one that takes long. Not in the iPhone app, which has a sign-in of its own.
+ */
+function SignedOut() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const locale = useLocale();
+  const online = useSyncExternalStore(lineChanges, () => navigator.onLine, () => true);
+  const [word, setWord] = useState<"late" | "unreachable" | null>(null);
+  // Back after sign-in: the same screen, and on Home the Add sheet a shortcut or a share asked for.
+  const login = `/login?next=${encodeURIComponent(intentReturnPath(pathname, window.location.search))}`;
+  useEffect(() => {
+    if (inAppMode()) {
+      router.replace(login);
+      return;
+    }
+    if (!online) return;
+    const over = new AbortController();
+    let again = 0;
+    const go = () => {
+      void fetch(`/${locale}/login`, { method: "HEAD", cache: "no-store", signal: over.signal }).then(
+        () => router.replace(login),
+        () => {
+          if (over.signal.aborted) return;
+          setWord((now) => now ?? "unreachable");
+          again = window.setTimeout(go, LOGIN_AGAIN);
+        },
+      );
+    };
+    go();
+    const moment = window.setTimeout(() => setWord((now) => now ?? "late"), LOGIN_MOMENT);
+    return () => {
+      over.abort();
+      window.clearTimeout(again);
+      window.clearTimeout(moment);
+    };
+  }, [online, locale, login, router]);
+  if (inAppMode() || (online && !word)) return <AppSplash />;
+  return <SignedOutCard login={online && word === "late" ? login : null} />;
+}
+
+/** Drawn with what the dashboard has loaded already: there may be no line to fetch a chunk with. */
+function SignedOutCard({ login }: { login: string | null }) {
+  const t = useTranslations("app.signedOut");
+  const id = useId();
+  useEffect(() => {
+    document.getElementById(id)?.focus();
+  }, [id]);
+  return (
+    <div data-console="frame">
+      <GateCard id={id} icon={icons.signOut} title={t("title")} lead={t("body")}>
+        {login ? (
+          <Button asChild variant="primary" size="lg" className="justify-self-start">
+            <DocumentLink href={login}>{t("login")}</DocumentLink>
+          </Button>
+        ) : null}
+      </GateCard>
+    </div>
+  );
+}
+
 /**
  * Guards /app: signed-out visitors go to log-in (and come back afterwards), new accounts go through
  * the welcome flow first. Everything below gets one shared editor for the creator's page.
@@ -175,10 +256,8 @@ export function AppGate({ children }: { children: ReactNode }) {
   const needsWelcome = snapshot.status === "signedIn" && !snapshot.site.onboarded && pathname !== "/app/welcome" && pathname !== "/app/build";
 
   useEffect(() => {
-    // Back after sign-in: the same screen, and on Home the Add sheet a shortcut or a share asked for.
-    if (snapshot.status === "signedOut") router.replace(`/login?next=${encodeURIComponent(intentReturnPath(pathname, window.location.search))}`);
-    else if (needsWelcome) router.replace("/app/welcome");
-  }, [snapshot.status, needsWelcome, pathname, router]);
+    if (needsWelcome) router.replace("/app/welcome");
+  }, [needsWelcome, pathname, router]);
 
   if (snapshot.status === "loading" && snapshot.failed)
     return (
@@ -186,7 +265,12 @@ export function AppGate({ children }: { children: ReactNode }) {
         <AccountUnread />
       </div>
     );
+  if (snapshot.status === "signedOut") return <SignedOut />;
   if (snapshot.status !== "signedIn" || needsWelcome) return <AppSplash />;
   // Keyed by account: a different login starts from that account's page, never from stale state.
-  return <SiteProvider key={snapshot.account.id}>{children}</SiteProvider>;
+  return (
+    <SiteProvider key={snapshot.account.id}>
+      <LogOutProvider>{children}</LogOutProvider>
+    </SiteProvider>
+  );
 }

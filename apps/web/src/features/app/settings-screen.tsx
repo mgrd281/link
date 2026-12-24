@@ -41,6 +41,7 @@ import { ProfileSheet } from "./profile-sheet-lazy";
 import { usePublishing } from "./publishing/publishing-context";
 import { helpLink, INVITE_HREF } from "./routes";
 import { Screen } from "./screen";
+import { LogOutGroup } from "./settings/log-out-group";
 import { PlanRow } from "./settings/plan-screen";
 import { visibilityState, VisibilityValue } from "./settings/visibility-screen";
 import { ProfileAvatar } from "./shell";
@@ -413,20 +414,12 @@ export function SettingsScreen() {
 
         <ContractsGroup />
 
-        {/* Logging out is safe (nothing is lost), so it is a plain row, not a red one. Last "Log out" on the screen.
-          Not in the iPhone app: it signs out natively (its own Settings row), ending this web view's session
+        {/* Logging out is safe (what is not saved yet is asked about), so it is a plain row, not a red one. Last "Log out" on
+          the screen. Not in the iPhone app: it signs out natively (its own Settings row), ending this web view's session
           with the app's own; a web-only sign-out would land on the sign-in page, which the app answers by
           signing the web view straight back in. */}
         {app ? null : (
-          <ListGroup
-            footer={
-              accountStore.demo ? (
-                <span className="text-caption text-fg-tertiary">{t("demoNote")}</span>
-              ) : undefined
-            }
-          >
-            <ListRow icon={icons.signOut} title={t("logout")} accessory="none" onClick={() => accountStore.logOut()} />
-          </ListGroup>
+          <LogOutGroup />
         )}
       </div>
       </div>

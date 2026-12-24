@@ -3783,6 +3783,14 @@
       "cancel": "Cancel",
       "deleted": "Account deleted",
       "logout": "Log out",
+      "logoutBusy": "Logging you out …",
+      "logoutAsk": {
+        "title": "Not everything is saved",
+        "body": "Your last changes are not saved yet. If you log out now, they are lost.",
+        "trying": "We keep trying: as soon as they are saved, you are logged out.",
+        "confirm": "Log out anyway",
+        "stay": "Stay logged in"
+      },
       "import": "Import a page",
       "importTitle": "Replace your page?",
       "importBody": "“{name}” with {count, plural, one {# block} other {# blocks}} replaces your current profile, blocks and design. You can undo this.",
@@ -4365,6 +4373,11 @@
     "settingsButtonInitials": "Settings and account, {initials}",
     "back": "Back",
     "newTab": "(opens in a new tab)",
+    "signedOut": {
+      "title": "You are logged out",
+      "body": "The login page needs a connection. It opens by itself as soon as it has loaded.",
+      "login": "Go to login"
+    },
     "crash": {
       "title": "This view couldn't load",
       "body": "Reload it. Anything already saved stays saved.",

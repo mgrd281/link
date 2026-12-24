@@ -6,7 +6,10 @@
  */
 const pendingEdits = new Set<() => unknown>();
 
-/** How long a sign-out waits for an editor that saves by itself (the team's prepared pages). */
+/**
+ * How long whoever asks waits for an editor that saves by itself (the team's prepared pages). Signing out gives up sooner,
+ * after 5 s (`STORED_LIMIT` in ./supabase-store.ts).
+ */
 const PATIENCE = 10_000;
 
 /**
