@@ -1,0 +1,251 @@
+import type { Block } from "@linkyo/blocks";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+import ar from "../src/messages/ar.json" with { type: "json" };
+import de from "../src/messages/de.json" with { type: "json" };
+import en from "../src/messages/en.json" with { type: "json" };
+
+import { enterDemoCode } from "./auth";
+
+/**
+ * Home and its bar, looked at once more (demo build): the step "Design wählen" is done by choosing a look, also the one
+ * every page starts with, and stays done; "Veröffentlichen" has the glyph of its settings row, and its word where there
+ * is room; the page's address breaks after the slash only.
+ */
+
+const MESSAGES = { de, en, ar } as const;
+type Locale = keyof typeof MESSAGES;
+const STORAGE_KEY = "linkyo.demo.v1";
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+/** The longest address an account can have. */
+const LONGEST = 30;
+
+let counter = 0;
+const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
+const link = (id: string, title: string): Block => ({ id, type: "link", title, url: `https://example.com/${id}`, visible: true, highlight: false });
+
+/** Signs up and stands in the welcome flow. */
+async function signUp(page: Page, locale: Locale, name = `hp-${unique()}`) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`/${locale}/signup?name=${name}`);
+  await page.waitForLoadState("networkidle");
+  await page.locator("#signup-email").fill(`${name}@example.com`);
+  await page.locator("form button[type=submit]").click();
+  await enterDemoCode(page);
+  await page.waitForURL(`**/${locale}/app/welcome`);
+  return name;
+}
+
+async function skip(page: Page, locale: Locale) {
+  await page.getByRole("button", { name: MESSAGES[locale].app.welcome.skip, exact: true }).click();
+  await page.waitForURL(`**/${locale}/app`);
+}
+
+const step = (page: Page) => page.locator("main section:has(#home-next)");
+
+/** Home's step about the look: open in the list, or among what is done. */
+async function expectLook(page: Page, done: boolean) {
+  await page.goto("/de/app");
+  await expect(step(page)).toBeVisible();
+  const { title } = de.app.home.checklist.items.look;
+  await expect(step(page).getByRole("button", { name: title, exact: true })).toHaveCount(done ? 0 : 1);
+  if (!done) return;
+  await step(page).getByRole("button", { name: /^Erledigte anzeigen/ }).click();
+  await expect(step(page).getByRole("button", { name: `${title} ${de.app.home.checklist.isDone}`, exact: true })).toBeVisible();
+}
+
+const template = (page: Page, id: string) => page.locator("main label").filter({ has: page.locator(`input[name=poster-template][value=${id}]`) });
+
+test.describe("the step \"Design wählen\"", () => {
+  test("a tap on Nocturne, the look the page has already, is a choice: the step is done and stays done", async ({ page }) => {
+    await signUp(page, "de");
+    await skip(page, "de");
+    await expectLook(page, false);
+
+    // Looking at the screen is no choice, and neither is the filter above the looks.
+    await page.goto("/de/app/design");
+    await expect(template(page, "nocturne")).toBeVisible();
+    await page.getByRole("radio", { name: de.app.design.filter.portfolio, exact: true }).click();
+    await expectLook(page, false);
+
+    await page.goto("/de/app/design");
+    await expect(page.locator("input[name=poster-template]:checked")).toHaveAttribute("value", "nocturne");
+    await template(page, "nocturne").click();
+    await expectLook(page, true);
+
+    // Another look and back to the first one: a finished step is never taken back.
+    await page.goto("/de/app/design");
+    await template(page, "daylight").click();
+    await expect(page.locator("input[name=poster-template]:checked")).toHaveAttribute("value", "daylight");
+    await template(page, "nocturne").click();
+    await expect(page.locator("input[name=poster-template]:checked")).toHaveAttribute("value", "nocturne");
+    await expectLook(page, true);
+  });
+
+  for (const tab of ["color", "fonts"] as const) {
+    test(`so is a tap on what is on already under "${de.app.design.tabs[tab]}"`, async ({ page }) => {
+      await signUp(page, "de");
+      await skip(page, "de");
+      await page.goto(`/de/app/design?tab=${tab}`);
+      await page.getByRole("tabpanel").locator("label").filter({ has: page.locator("input[type=radio]:checked") }).first().click();
+      await expectLook(page, true);
+    });
+  }
+
+  for (const goesOn of [true, false]) {
+    test(`in the welcome flow ${goesOn ? "going on with the suggested Nocturne is the choice" : "leaving at the looks is none"}`, async ({ page }) => {
+      const words = de.app.welcome;
+      await signUp(page, "de");
+      const next = page.locator("footer").getByRole("button", { name: words.continue, exact: true });
+      // Nocturne is the look a YouTube page starts with.
+      await page.locator("label").filter({ has: page.locator("input[name=kind][value=youtube]") }).click();
+      await next.click();
+      await page.getByLabel(words.kinds.youtube.name, { exact: true }).fill("Mila Aurel");
+      await next.click();
+      await expect(page.locator("#welcome-step")).toHaveText(words.steps.look.title);
+      await expect(page.locator("input[name=poster-template]:checked")).toHaveAttribute("value", "nocturne");
+      if (goesOn) {
+        await next.click();
+        await expect(page.locator("#welcome-step")).toHaveText(words.steps.links.title);
+      }
+      await skip(page, "de");
+      await expectLook(page, goesOn);
+    });
+  }
+});
+
+/** The demo account with one saved change its visitors do not see, written on a screen that is left at once. */
+async function withPrivateChange(page: Page, locale: Locale) {
+  // Manual publishing goes on by itself in a new account (ADR 0098): only then is the site at rest.
+  await expect.poll(() => page.evaluate((key) => (window.localStorage.getItem(key) ?? "").includes('"release":'), STORAGE_KEY)).toBe(true);
+  await page.goto(`/${locale}/app/settings`);
+  await expect(page.locator("#main h1").first()).toBeVisible();
+  await page.evaluate(
+    ([key, block]) => {
+      const db = JSON.parse(window.localStorage.getItem(key) ?? "{}") as { session: { accountId: string }; sites: Record<string, { page: { blocks: unknown[] } }> };
+      const site = db.sites[db.session.accountId];
+      if (!site) throw new Error("no site");
+      site.page.blocks = [...site.page.blocks, block];
+      window.localStorage.setItem(key, JSON.stringify(db));
+    },
+    [STORAGE_KEY, link("neu", "Neu")] as const,
+  );
+}
+
+const bar = (page: Page) => page.locator("header[data-app-hide]");
+
+/** What stands in the bar's row, from the start: nothing overlaps, nothing reaches past the window. */
+const barProblems = (page: Page) =>
+  bar(page).evaluate((header) => {
+    const boxes = [...header.querySelectorAll("a, button")].map((element) => ({ name: element.getAttribute("aria-label") ?? element.textContent, box: element.getBoundingClientRect() })).filter(({ box }) => box.width > 0);
+    const found = boxes.filter(({ box }) => box.left < 0 || box.right > window.innerWidth).map(({ name }) => `${name} leaves the window`);
+    for (const [index, one] of boxes.entries()) for (const other of boxes.slice(index + 1)) if (one.box.left < other.box.right - 0.5 && other.box.left < one.box.right - 0.5) found.push(`${one.name} over ${other.name}`);
+    return found;
+  });
+
+test.describe("\"Veröffentlichen\" in the bar of phones and tablets", () => {
+  for (const locale of ["de", "en", "ar"] as const) {
+    test(`has the glyph of its settings row, and its word from 768 px (${locale})`, async ({ page }) => {
+      const m = MESSAGES[locale];
+      await signUp(page, locale);
+      await skip(page, locale);
+      await withPrivateChange(page, locale);
+      const button = bar(page).getByRole("button", { name: m.app.publishing.buttonLong, exact: true });
+      const word = button.getByText(m.app.publishing.button, { exact: true });
+
+      for (const [width, height, spoken] of [
+        [320, 800, false],
+        [390, 844, false],
+        [767, 1024, false],
+        [768, 1024, true],
+        [1023, 768, true],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        // A pushed screen: its way back needs the room on the other side.
+        for (const address of ["/app", "/app/settings/visibility"]) {
+          await page.goto(`/${locale}${address}`);
+          await expect(button).toBeVisible();
+          await expect(button.locator("svg.lucide-radio")).toBeVisible();
+          await expect(word).toBeVisible({ visible: spoken });
+          const box = await button.boundingBox();
+          if (!spoken) expect(Math.round(box?.width ?? 0)).toBe(Math.round(box?.height ?? 1));
+          expect(await barProblems(page), `${address} at ${String(width)}`).toEqual([]);
+        }
+      }
+      await page.goto(`/${locale}/app/settings`);
+      const row = page.locator("main a[href$='/app/settings/publishing']").locator("visible=true").first();
+      await expect(row.locator("svg.lucide-radio")).toBeVisible();
+      expect((await new AxeBuilder({ page }).withTags(WCAG).include("header[data-app-hide]").analyze()).violations).toEqual([]);
+    });
+  }
+});
+
+/** How the address stands: the lines of its two parts, whether the name is cut, and what is read and seen. */
+const addressOf = (card: Locator) =>
+  card.evaluate((root) => {
+    const line = [...root.querySelectorAll("p[dir=ltr]")].find((element) => element.textContent.includes("/"));
+    if (!(line instanceof HTMLElement)) throw new Error("no address");
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    const tops = (from: number, to: number) => {
+      const found = new Set<number>();
+      let at = 0;
+      for (walker.currentNode = line; walker.nextNode(); ) {
+        const node = walker.currentNode as Text;
+        for (let index = 0; index < node.length; index += 1, at += 1) {
+          if (at < from || at >= to) continue;
+          const range = document.createRange();
+          range.setStart(node, index);
+          range.setEnd(node, index + 1);
+          found.add(Math.round(range.getBoundingClientRect().top));
+        }
+      }
+      return found.size;
+    };
+    const text = line.textContent;
+    const slash = text.indexOf("/") + 1;
+    const name = line.lastElementChild ?? line;
+    const box = line.getBoundingClientRect();
+    return {
+      text,
+      domainLines: tops(0, slash),
+      nameLines: tops(slash, text.length),
+      cut: name.scrollWidth > name.clientWidth,
+      ellipsis: getComputedStyle(name).textOverflow === "ellipsis",
+      inside: [...line.children].every((part) => part.getBoundingClientRect().left >= box.left - 0.5 && part.getBoundingClientRect().right <= box.right + 0.5),
+    };
+  });
+
+test.describe("the page's address on Home", () => {
+  test.beforeEach(({ isMobile }) => {
+    test.skip(isMobile, "each test sets its own window");
+  });
+
+  for (const locale of ["de", "ar"] as const) {
+    for (const [kind, make, sizes] of [
+      ["a name that fits a line of its own", () => `dash${unique()}`.slice(0, 13), [[320, 800, false], [390, 844, false], [768, 1024, false], [1440, 900, false]]],
+      ["the longest name, which ends in an ellipsis", () => `die-laengste-adresse-${unique()}`.padEnd(LONGEST, "x").slice(0, LONGEST), [[320, 800, true], [390, 844, true], [768, 1024, true]]],
+    ] as const) {
+      test(`breaks after the slash only: ${kind} (${locale})`, async ({ page, context }) => {
+        const m = MESSAGES[locale];
+        const name = await signUp(page, locale, make());
+        await skip(page, locale);
+        const card = page.locator("main section[aria-labelledby=home-link]");
+        for (const [width, height, cut] of sizes) {
+          await page.setViewportSize({ width, height });
+          await expect(card).toBeVisible();
+          const label = `${name} at ${String(width)}`;
+          const { text, ...lines } = await addressOf(card);
+          expect(text, label).toMatch(new RegExp(`^[a-z.]+/${name}$`));
+          expect(lines, label).toEqual({ domainLines: 1, nameLines: 1, cut, ellipsis: true, inside: true });
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), label).toBeLessThanOrEqual(0);
+        }
+        expect((await new AxeBuilder({ page }).withTags(WCAG).include("main").analyze()).violations).toEqual([]);
+        // Cut for the eyes only: all of it is copied.
+        await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+        await card.getByRole("button", { name: m.app.share.copy, exact: true }).click();
+        await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/${name}$`));
+      });
+    }
+  }
+});
