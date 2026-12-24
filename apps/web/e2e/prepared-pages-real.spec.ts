@@ -360,10 +360,11 @@ for (const size of ["desktop", "phone"] as const) {
       await drafts.getByRole("button", { name: LIST.toTeam, exact: true }).click();
       await expect(toast(page, "2 Entwürfe liegen jetzt beim Team.")).toBeVisible({ timeout: 30_000 });
       await expect(drafts).toHaveCount(0);
-      await expect(part(page, LIST.teamTitle).getByText(/^Entwurf pp-/)).toHaveCount(2);
+      const [one, two] = [await imported(first), await imported(second)];
+      // By their names: the tests beside this one have pages of their own in the same list.
+      await expect(part(page, LIST.teamTitle).getByText(new RegExp(`^Entwurf (${first}|${second})$`))).toHaveCount(2);
       expect(await draftsLeft(page)).toEqual([]);
 
-      const [one, two] = [await imported(first), await imported(second)];
       expect(one.slug).toBe(first);
       expect(two.slug).toMatch(new RegExp(`^${taken.slice(0, 57)}-[a-z0-9]{6}$`));
       for (const { slug, avatar } of [one, two]) {
