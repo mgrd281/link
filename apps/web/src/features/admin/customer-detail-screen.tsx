@@ -460,8 +460,8 @@ function CustomerDetail({ id }: { id: string }) {
           destructive: true,
         },
         delete: {
-          title: t.markup("confirm.deleteTitle", { name: customer.name, bdi: isolate }),
-          body: t.rich("confirm.deleteBody", { username: customer.username, bdi }),
+          title: t("confirm.deleteTitle", { name: customer.name }),
+          body: t("confirm.deleteBody", { username: customer.username }),
           label: t("actions.delete"),
           destructive: true,
         },
@@ -855,7 +855,7 @@ function CustomerDetail({ id }: { id: string }) {
               <span className="grid gap-3">
                 <span>{dialog.body}</span>
                 <input
-                  aria-label={t.markup("confirm.typeUsername", { username: customer.username, bdi: isolate })}
+                  aria-label={t("confirm.typeUsername", { username: customer.username })}
                   value={confirmText}
                   onChange={(event) => setConfirmText(event.target.value)}
                   dir="ltr"
@@ -893,7 +893,7 @@ function SuspendDialog({ customer, onClose, onSuspend }: { customer: Customer; o
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={t.markup("confirm.suspendTitle", { name: customer.name, bdi: isolate })}
+      title={t("confirm.suspendTitle", { name: customer.name })}
       description={t("confirm.suspendBody")}
       confirmLabel={t("actions.suspend")}
       cancelLabel={t("confirm.keep")}

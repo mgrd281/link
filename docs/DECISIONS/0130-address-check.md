@@ -51,6 +51,7 @@ the address pasted from the browser (`https://linkyo.app/nora`), was refused wit
 - A change to the rules of an address belongs in `usernamePattern` and `localUsernameStatus`; the form, the route and the sign-up read
   the same two.
 
-**Verified.** `e2e/early-input-app.spec.ts` (de, en, ar; each of its cases fails without the change), `username.test.ts`, `username-check.test.ts`, the route's tests in `app/api/username`, `e2e/home.spec.ts` (demo), and
-`e2e/claim-stub-app.spec.ts` on a build with a stand-in for the database: free, taken, reserved, a made address, 429 and 502 in de, en and
-ar at 320 px with the form's height unchanged, axe without a finding. That spec needs the stub build and has no CI job.
+**Verified.** `e2e/early-input-app.spec.ts` (de, en, ar; each of its cases fails without the change), `username.test.ts`,
+`username-check.test.ts`, the route's tests in `app/api/username`, `e2e/home.spec.ts` (demo), and `e2e/claim-stub-app.spec.ts` on
+a build with a stand-in for the database: free, taken, reserved, a made address, 429 and 502 in de, en and ar at 320 px with the
+form's height unchanged, axe without a finding. That spec needs the stub build; since 2026-12-24 CI's job `e2e-stub` runs it.

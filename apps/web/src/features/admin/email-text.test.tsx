@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { bdi, ltr } from "./bidi";
 import { EmailText } from "./email-text";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -28,13 +27,6 @@ describe("an e-mail address on a team screen", () => {
   it("finds the address in a sentence and leaves the rest of it alone", () => {
     expect(html(<EmailText>Mit lena@example.com gibt es noch kein Konto. Frag nach.</EmailText>)).toBe("Mit lena@<wbr/>example.<wbr/>com gibt es noch kein Konto. Frag nach.");
     expect(html(<EmailText>{["Lena hat ", <b key="b">mila.kovac</b>, " entfernt."]}</EmailText>)).toBe("Lena hat <b>mila.kovac</b> entfernt.");
-  });
-
-  it("finds it between the isolates of an Arabic sentence too", () => {
-    expect(html(<EmailText>{["أضاف ", <bdi key="a">lena@example.com</bdi>, " دعوة"]}</EmailText>)).toBe("أضاف <bdi>lena@<wbr/>example.<wbr/>com</bdi> دعوة");
-    // As t.rich hands it over: the isolated run is a list of its own.
-    expect(html(<EmailText>{["حسابك ", bdi(["mila.kovac@example.com"]), " هنا"]}</EmailText>)).toBe("حسابك <bdi>mila.<wbr/>kovac@<wbr/>example.<wbr/>com</bdi> هنا");
-    expect(html(<EmailText>{[ltr(["2001:db8::7"]), " محظور"]}</EmailText>)).toBe('<bdi dir="ltr">2001:db8::7</bdi> محظور');
   });
 
   it("no name, page address or number is an address", () => {

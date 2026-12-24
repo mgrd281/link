@@ -72,13 +72,7 @@ export async function GET(request: NextRequest) {
     // The link carries the friend's code of the request it answers (`ref`, see /api/auth/code): somebody who came again with
     // another friend's has a newer one than the account was made with.
     const ref = cleanRef(url.searchParams.get("ref"));
-    // false: whether a prepared page waits could not be told (H3.4). As for a failed read above: only this session
-    // ends, nothing is logged, and the login page asks to try again.
-    if (!(await ensureFirstSite(service, data.user, { ref }))) {
-      if (data.session) await service.auth.admin.signOut(data.session.access_token, "local").catch(() => undefined);
-      await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
-      return back(`/${locale}/login?link=retry`);
-    }
+    await ensureFirstSite(service, data.user, { ref });
     await recordSignIn(service, {
       email: data.user.email,
       result: "success",

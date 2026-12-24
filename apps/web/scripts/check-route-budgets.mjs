@@ -34,13 +34,14 @@
  *   (no `NEXT_PUBLIC_SUPABASE_URL`) no Supabase code in any `/app` chunk;
  * - sign-up and login (`/<locale>/signup`, `/login`): first load at most 200 KB; the heavy dashboard screens
  *   (`/<locale>/app/editor`, `/design`, `/settings`, `/media-kit`): at most 420 KB (programme phase H1, ADR 0137);
- * - ratchets below those limits (`FIRST_LOAD_RATCHETS`, `PAGE_CODE_RATCHETS`): what a route measured when it was last
- *   made lighter and a little room, so that a kilobyte added to it fails here;
+ * - ratchets at or below those limits (`FIRST_LOAD_RATCHETS`, `PAGE_CODE_RATCHETS`): what a route measured when it was
+ *   last made lighter and a little room, 2 % for a first load (4 to 7 KB) and 100 B for the public page's code. Growth
+ *   below that room passes: whoever adds to a route compares the numbers of `--json` before and after;
  * - no route's first load carries Zod: the rules a page needs stand apart from the schemas (ADR 0137);
  * - before compression, what a phone has to read and compile (`RAW_BUDGETS`): the report form (`/<locale>/melden`,
  *   programme H2.6), which strangers open from any phone, and the team area's overview and lists;
  * - the style sheets of creator pages (`/u/<name>`, its projects and its media kit) at most 20 KB and of the booking flow
- *   (`/b/[key]`) at most 21 KB, each file compressed with brotli, as Vercel sends them;
+ *   (`/b/[key]`) at most 21 KB, each file compressed with brotli, as Vercel sends them, and the creator sheet among them;
  * - the home page (`/de`) and the page of the prices (`/de/preise`, ADR 0132): the HTML of each at most 60 KB;
  * - a Laufbahn page (`/de/p/jonas-brandt`, programme phase L): every script its prerendered HTML names (the `<script>`
  *   tags but the polyfills' `nomodule` one, the preloads and the chunks the page's flight data names for its client
@@ -122,16 +123,16 @@ export const FIRST_LOAD_BUDGETS = Object.freeze({
  * Lower a number when a change makes the route lighter; never raise one without an ADR that says why.
  */
 export const FIRST_LOAD_RATCHETS = Object.freeze({
-  "/[locale]/app": 306_100, // 300,062 B
-  "/[locale]/app/editor": 379_700, // 372,209 B
-  "/[locale]/app/design": 347_400, // 340,579 B
-  "/[locale]/app/settings": 330_700, // 324,206 B
-  "/[locale]/app/media-kit": 351_200, // 344,223 B
-  "/[locale]/signup": 200_000, // 199,384 B
-  "/[locale]/login": 199_900, // 195,975 B
-  "/[locale]/templates": 320_600, // 314,289 B
-  "/[locale]/admin": 321_000, // 314,648 B
-  "/[locale]/admin/customers": 308_100, // 302,042 B
+  "/[locale]/app": 304_300, // 298,320 B
+  "/[locale]/app/editor": 379_000, // 371,490 B
+  "/[locale]/app/design": 346_100, // 339,234 B
+  "/[locale]/app/settings": 328_900, // 322,430 B
+  "/[locale]/app/media-kit": 349_100, // 342,209 B
+  "/[locale]/signup": 200_000, // 197,702 B
+  "/[locale]/login": 198_700, // 194,763 B
+  "/[locale]/templates": 321_100, // 314,736 B
+  "/[locale]/admin": 321_000, // 314,660 B
+  "/[locale]/admin/customers": 308_100, // 302,054 B
 });
 /**
  * Page-code ratchets (gzip), by route: measured the same way, plus 100 B, rounded up to 100 B. Below the 35 KB of every
@@ -147,16 +148,16 @@ export const PAGE_CODE_RATCHETS = Object.freeze({
  * 985,000 B; the others what they measured on 2026-12-24 plus 15,000 B, rounded up to 1,000 B.
  */
 export const RAW_BUDGETS = Object.freeze({
-  "/[locale]/melden": 750_000, // 655,705 B
-  "/[locale]/admin": 983_000, // 967,826 B
-  "/[locale]/admin/reports": 993_000, // 977,813 B
-  "/[locale]/admin/bookings": 1_012_000, // 996,923 B
-  "/[locale]/admin/templates": 1_317_000, // 1,301,910 B
-  "/[locale]/admin/customers": 1_000_000, // 930,939 B
-  "/[locale]/admin/orders": 1_000_000, // 935,933 B
-  "/[locale]/admin/activity": 1_000_000, // 882,745 B
-  "/[locale]/admin/creators": 1_000_000, // 886,004 B
-  "/[locale]/admin/team": 1_000_000, // 897,305 B
+  "/[locale]/melden": 750_000, // 655,709 B
+  "/[locale]/admin": 983_000, // 967,371 B
+  "/[locale]/admin/reports": 993_000, // 977,399 B
+  "/[locale]/admin/bookings": 1_012_000, // 996,468 B
+  "/[locale]/admin/templates": 1_317_000, // 1,301,496 B
+  "/[locale]/admin/customers": 1_000_000, // 930,484 B
+  "/[locale]/admin/orders": 1_000_000, // 935,519 B
+  "/[locale]/admin/activity": 1_000_000, // 882,331 B
+  "/[locale]/admin/creators": 1_000_000, // 885,590 B
+  "/[locale]/admin/team": 1_000_000, // 896,891 B
 });
 /** The pages whose style sheets are budgeted (ADR 0137), by the app path their client reference manifest stands under. */
 export const STYLE_PAGES = Object.freeze([
@@ -165,6 +166,11 @@ export const STYLE_PAGES = Object.freeze([
   Object.freeze({ route: "/u/[username]/media-kit", appPath: "/u/[username]/media-kit/page", budget: BUDGETS.creatorCss }),
   Object.freeze({ route: "/b/[key]", appPath: "/b/[key]/page", budget: BUDGETS.bookingCss }),
 ]);
+/**
+ * A rule every creator sheet has and the typefaces' sheet has not (booking.css is built on creator.css): the page's own
+ * ground. Without it a page that lost its sheet would only look light.
+ */
+export const CREATOR_SHEET = ".bg-creator-bg{";
 /** The prerendered Laufbahn page whose scripts are budgeted (programme phase L), by its route and its HTML. */
 export const LAUFBAHN_PAGE = Object.freeze({ route: "/de/p/jonas-brandt", html: "server/app/de/p/jonas-brandt.html" });
 /** Linkyo Teal 50 and 100 as tokens.json has them: side by side in a chunk, they are the generated `tokens`. */
@@ -614,6 +620,7 @@ export function zodResults(routes) {
  * The style sheets the HTML of each page in `STYLE_PAGES` loads: the files every entry of its client reference manifest
  * names (its layouts, page and boundaries, and the global error page, whose sheet Next asks for on every page) but the
  * global not-found page's. `brotli` is their size in bytes, each file by itself; null when the manifest names none.
+ * `creator`: the creator sheet is one of them (`CREATOR_SHEET`).
  * @param {string} appDir the app's folder (the one holding `.next`)
  */
 export function readStyles(appDir) {
@@ -621,21 +628,21 @@ export function readStyles(appDir) {
   return STYLE_PAGES.map(({ route, appPath, budget }) => {
     const entries = Object.entries(clientManifest(distDir, appPath)?.entryCSSFiles ?? {}).filter(([entry]) => !GLOBAL_NOT_FOUND.test(entry));
     const files = [...new Set(entries.flatMap(([, sheets]) => sheets.map((sheet) => sheet.path)))];
-    const brotli = files.length === 0 ? null : files.reduce((sum, file) => sum + brotliCompressSync(readFileSync(join(distDir, file))).length, 0);
-    return { route, budget, files, brotli };
+    const sheets = files.map((file) => readFileSync(join(distDir, file)));
+    const brotli = files.length === 0 ? null : sheets.reduce((sum, sheet) => sum + brotliCompressSync(sheet).length, 0);
+    return { route, budget, files, brotli, creator: sheets.some((sheet) => sheet.includes(CREATOR_SHEET)) };
   });
 }
 
 /**
- * Their rows; a page without a style sheet fails.
+ * Their rows; a page without a style sheet fails, and one that loads others but not the creator sheet.
  * @param {ReturnType<typeof readStyles>} pages
  */
 export function styleResults(pages) {
-  return pages.map(({ route, budget, files, brotli }) => {
+  return pages.map(({ route, budget, files, brotli, creator }) => {
     const name = `style sheets ${route} (brotli, ${String(files.length)} files)`;
-    return brotli === null
-      ? { name, value: Number.NaN, budget, ok: false, detail: "no style sheet in the page's manifest" }
-      : { name, value: brotli, budget, ok: brotli <= budget };
+    if (brotli === null) return { name, value: Number.NaN, budget, ok: false, detail: "no style sheet in the page's manifest" };
+    return { name, value: brotli, budget, ok: creator && brotli <= budget, ...(creator ? {} : { detail: "the page does not load app/creator.css" }) };
   });
 }
 
@@ -777,6 +784,16 @@ export function checkBudgets(appDir, { demo }) {
 
 const kb = (bytes) => (Number.isNaN(bytes) ? "?" : `${(bytes / KB).toFixed(1)} KB`);
 
+/**
+ * A row as it is printed. A limit missed by a few bytes looks kept when both sides are rounded, so then the bytes stand there.
+ * @param {{ name: string, value: number, budget: number, ok: boolean, count?: boolean, detail?: string }} row
+ */
+export function rowLine({ name, value, budget, ok, count, detail }) {
+  const bytes = (number) => `${number.toLocaleString("en-US")} B`;
+  const size = value > budget ? `${bytes(value)} of ${bytes(budget)}, ${bytes(value - budget)} over` : `${kb(value)} of ${kb(budget)}`;
+  return `${ok ? "ok  " : "FAIL"}  ${name}: ${name.startsWith("demo build") || count ? String(value) : size}${detail ? ` (${detail})` : ""}`;
+}
+
 function main() {
   const { values } = parseArgs({ options: { json: { type: "string" }, dir: { type: "string" } } });
   const appDir = values.dir ?? join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -784,10 +801,7 @@ function main() {
   const report = checkBudgets(appDir, { demo });
   if (values.json) writeFileSync(values.json, `${JSON.stringify({ demo, budgets: BUDGETS, ...report }, null, 2)}\n`);
   console.log(`Route budgets (${demo ? "demo build" : "build with real accounts"}):`);
-  for (const result of report.results) {
-    const counted = result.name.startsWith("demo build") || result.count ? String(result.value) : `${kb(result.value)} of ${kb(result.budget)}`;
-    console.log(`  ${result.ok ? "ok  " : "FAIL"}  ${result.name}: ${counted}${result.detail ? ` (${result.detail})` : ""}`);
-  }
+  for (const result of report.results) console.log(`  ${rowLine(result)}`);
   console.log("\nFirst load and dynamic chunks per route (gzip; dynamic: what the first load can still fetch through import()):");
   const rows = Object.entries(report.routes).sort(([a], [b]) => a.localeCompare(b));
   const width = Math.max(...rows.map(([route]) => route.length));

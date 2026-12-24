@@ -10,8 +10,6 @@ import { Link } from "@/i18n/navigation";
 
 import { usePublished } from "./data";
 import { LoadFailed } from "./orders/load";
-import { Unread } from "./prepared/unread";
-import { usePreparedPage } from "./prepared/use-page";
 import { useAdmin } from "./session";
 import { LOCALES } from "./types";
 
@@ -21,9 +19,7 @@ export function TeamPreviewScreen({ slug, lang }: { slug: string; lang: string |
   const uiLocale = useLocale();
   const { db } = useAdmin();
   const published = usePublished(db.token);
-  const { draft, status, retry } = usePreparedPage(slug);
-  const known = status !== "ready" && db.drafts[slug] !== undefined;
-  const source = draft ?? (published.status === "ready" && !known ? published.pages.find((page) => page.slug === slug) : undefined);
+  const source = db.drafts[slug] ?? (published.status === "ready" ? published.pages.find((page) => page.slug === slug) : undefined);
   const locale = LOCALES.find((code) => code === lang && source?.pages[code]) ?? LOCALES.find((code) => code === uiLocale && source?.pages[code]) ?? LOCALES.find((code) => source?.pages[code]);
   const page = locale ? source?.pages[locale] : undefined;
   const verified = source && "verified" in source ? source.verified : false;
@@ -33,12 +29,12 @@ export function TeamPreviewScreen({ slug, lang }: { slug: string; lang: string |
     <>
       {page && theme ? (
         <PosterRenderer page={{ ...page, profile: { ...page.profile, verified } }} theme={theme} preview />
-      ) : status === "failed" || (status === "ready" && published.status === "error") ? (
+      ) : published.status === "error" ? (
         <div className="p-8">
-          {status === "failed" ? <Unread onRetry={retry} /> : <LoadFailed onRetry={published.reload} />}
+          <LoadFailed onRetry={published.reload} />
         </div>
       ) : (
-        <p className="p-8 text-body text-fg-secondary">{status === "loading" || published.status === "loading" ? t("loading") : t("missing")}</p>
+        <p className="p-8 text-body text-fg-secondary">{published.status === "loading" ? t("loading") : t("missing")}</p>
       )}
       <nav aria-label={t("label")} className="layer-sticky fixed inset-x-0 bottom-0 flex justify-center px-4 pb-[max(var(--spacing-4),env(safe-area-inset-bottom))]">
         <div className="flex items-center gap-2 rounded-full border border-line bg-surface-elevated p-1 ps-4 text-fg">

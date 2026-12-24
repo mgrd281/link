@@ -29,12 +29,6 @@ simply there, page included.
 the privacy notice and the report form like a creator's own page, without an imprint until the handover
 ([0094](0094-creator-page-conversion.md), "Trust and the footer").
 
-**Note (2026-12-24): the table is built** ([0141](0141-loading-times-prepared-pages-restore-drill.md)) and waits for its
-migration, step 26 in [SUPABASE_SETUP.md](../SUPABASE_SETUP.md). The team then prepares, publishes and invites in `/admin`,
-without the script and without a deployment. Two things differ from what is written below: an invite is the checksum of an
-e-mail address, never a one-time link, and nobody reads the two tables directly, the server neither: it asks functions. The
-pages of the code stay in the code and come first.
-
 **Security.** In demo mode emails are not verified, so the check only decides what a browser-local demo account starts
 with. In Phase 1 the claim runs after Supabase Auth has verified the email (Google OAuth or a magic link), so only the
 owner of the invited address can take the page over; invites move to a `prepared_pages` table readable only by the

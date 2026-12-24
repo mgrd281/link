@@ -381,7 +381,7 @@ function remember(key: string, value: string) {
  * Settings. The team area has no such marker, so the screens it shares keep their outlined cards.
  *
  * Inside Linkyo's iPhone app the rail, the top bar and the tab bar are hidden (`data-app-hide`, app
- * mode in globals.css): the app draws its own bars and navigation.
+ * mode in styles/base.css): the app draws its own bars and navigation.
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useTranslations("app");

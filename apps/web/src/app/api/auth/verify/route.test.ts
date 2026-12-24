@@ -24,8 +24,6 @@ interface State {
   revoked: string[];
   /** What the first page was made from: the newest choices, one entry for each account that got one. */
   firstSites: unknown[];
-  /** `ensureFirstSite` could not tell whether a page waits (H3.4): it wrote nothing. */
-  firstSiteFails: boolean;
   /** The friend's code each invite was settled with, and how many sign-ins the log had by then. */
   settled: unknown[];
   /** The code was wrong or expired. */
@@ -35,7 +33,7 @@ interface State {
   proofError: { code: string; message: string } | null;
 }
 
-const state = vi.hoisted((): State => ({ status: "active", readFails: false, logged: [], revoked: [], firstSites: [], firstSiteFails: false, settled: [], wrongCode: false, proofs: [], proofError: null }));
+const state = vi.hoisted((): State => ({ status: "active", readFails: false, logged: [], revoked: [], firstSites: [], settled: [], wrongCode: false, proofs: [], proofError: null }));
 
 const SESSION_ID = "5e551011-7b4d-4e8a-9c2f-1a2b3c4d5e6f";
 const tokenWith = (claims: object) => `a.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.b`;
@@ -83,7 +81,7 @@ vi.mock("@/features/account/server/first-site", () => ({
   startSchema: z.object({ kind: z.string().max(40), theme: z.record(z.string(), z.unknown()), displayName: z.string().max(60).optional() }),
   ensureFirstSite: (_service: unknown, _user: unknown, latest: unknown) => {
     state.firstSites.push(latest);
-    return Promise.resolve(!state.firstSiteFails);
+    return Promise.resolve();
   },
 }));
 vi.mock("@/features/account/server/referrals", async (importOriginal) => ({
@@ -121,7 +119,6 @@ beforeEach(() => {
   state.logged = [];
   state.revoked = [];
   state.firstSites = [];
-  state.firstSiteFails = false;
   state.settled = [];
   state.wrongCode = false;
   state.proofs = [];
@@ -162,18 +159,9 @@ describe("POST /api/auth/verify", () => {
     expect(state.firstSites).toEqual([]);
   });
 
-  // Supabase takes a code once: "try again" would send the same digits, and hear that they do not match.
-  it("the first page could not be made: the code is spent, the session ended, nothing logged", async () => {
-    state.firstSiteFails = true;
-    const response = await signIn();
-    expect([response.status, response.body]).toEqual([502, { ok: false, error: "codeSpent" }]);
-    expect(state.revoked).toEqual([`${session.access_token} local`]);
-    expect(state.logged).toEqual([]);
-  });
-
-  it("the profile could not be read: the code is spent, never suspended; the session ended, nothing logged as failed", async () => {
+  it("the profile could not be read: the generic server error, never suspended; the session ended, nothing logged as failed", async () => {
     state.readFails = true;
-    expect(await signIn()).toEqual({ status: 502, body: { ok: false, error: "codeSpent" }, store: "no-store" });
+    expect(await signIn()).toEqual({ status: 502, body: { ok: false, error: "serverError" }, store: "no-store" });
     // Only that one session (scope local): the account's other sessions, the app's own among them, stay.
     expect(state.revoked).toEqual([`${session.access_token} local`]);
     expect(state.logged).toEqual([]);

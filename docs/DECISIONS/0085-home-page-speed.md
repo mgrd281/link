@@ -73,28 +73,13 @@ of about 24 KB and creator renderer parts of about 21 KB; the playground's own c
 it on visibility alone would not get there) or a smaller site typeface, which belongs to the site's fonts, not to
 this package.
 
-*Since phase H1 (2026-12-24, [0137](0137-what-a-page-loads-first.md)):* the first load is 249.5 KB of script, 136.3 of them
-the framework, and all script of the first five seconds is 258.0 KB on a laptop and 258.0 on a phone, from 573.9 and 556.0.
-The page answers sooner: 150 ms of blocking time instead of 317. **The largest picture does not come sooner** in Lighthouse's
+*Since phase H1 (2026-12-24, [0137](0137-what-a-page-loads-first.md)):* the first load is 249.4 KB of script, 136.3 of them the
+framework, and all script of the first five seconds is 256.9 KB on a laptop and on a phone, from 573.9 and 556.0. The page
+answers sooner: 150 ms of blocking time instead of 317. **The largest picture does not come sooner** in Lighthouse's
 simulation, which still charges that picture with every script that was there by then. In runs on a line that is really slow
-the picture stands there with the first paint (2.0 s on a slow line, 0.95 s on a middling one). ADR 0137, "Lighthouse", has the
-runs, what else was tried, and the place for the numbers `lighthouserc.json` will hold; until they are in, `/de` and
-`/de/templates` are warnings there.
-
-**What real visitors get (2026-12-24, still empty).** Everything above was measured on one computer. Since
-[0141](0141-loading-times-prepared-pages-restore-drill.md) the pages can report how fast they opened for the
-people who came; three of four visits were at least as fast as the figure. The table waits for the approved words in the privacy policy, step 25 of
-[SUPABASE_SETUP.md](../SUPABASE_SETUP.md), the switch `LINKYO_WEB_VITALS=on` with a new deployment (step O.7e3 of
-[the programme](../PROGRAMME.md)) and seven days of visits after that. A line needs 20 visits.
-
-| Seven days up to … | LCP, phone | LCP, computer | INP, phone | INP, computer |
-|---|---|---|---|---|
-| Home page | | | | |
-| Creators' pages | | | | |
-| Examples and prepared pages | | | | |
-| Dashboard, Home | | | | |
-
-Good is an LCP of at most 2.5 s and an INP of at most 200 ms.
+the picture stands there with the first paint (2.0 s on a slow line, 0.95 s on a middling one). `/de` is an error in
+`lighthouserc.json` now, at 0.84 on phones and 0.9 with the desktop preset; `/de/templates` stays a warning. ADR 0137,
+"Lighthouse", has the runs, what else was tried and the reasons.
 
 **Consequences.**
 

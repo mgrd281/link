@@ -48,7 +48,7 @@ export function CreatorFooter({
   const link = inverse
     ? "min-h-touch-target hover:text-white focus-visible:focus-ring-inverse inline-flex items-center rounded-xs px-2 transition-colors duration-micro motion-reduce:transition-none"
     : "min-h-touch-target hover:text-creator-fg focus-visible:focus-ring inline-flex items-center rounded-xs px-2";
-  // data-credit: the iPhone app hides it in the dashboard's previews (app mode, globals.css).
+  // data-credit: the iPhone app hides it in the dashboard's previews (app mode, styles/base.css).
   const creditLink = credit ? (
     <a
       data-credit

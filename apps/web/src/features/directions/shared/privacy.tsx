@@ -353,7 +353,7 @@ export function PrivacyNotice({
     (details ? settingsTitle.current : manage.current)?.focus();
   }, [details]);
   // The bar comes while a visitor may be moving through the page with Tab (audit item 35, WCAG 2.4.11): the element
-  // they are on is brought clear of it, above the room the page now keeps at its foot (globals.css). Only when the bar
+  // they are on is brought clear of it, above the room the page now keeps at its foot (styles/base.css). Only when the bar
   // covers it: an element further down, out of the window, stays where it is, so the page never jumps away.
   useEffect(() => {
     if (!visible || details) return;

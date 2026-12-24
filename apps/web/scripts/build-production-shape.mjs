@@ -52,8 +52,6 @@ export const DROPPED = [
   // The booking secrets (ADR 0110 §16): production gets them with the owner's bookings step, not before.
   /^BOOKING_/,
   /^LAUNCH$/,
-  // Loading times (H3.2): off in production until the Datenschutz says it.
-  /^LINKYO_WEB_VITALS$/,
   /^LEGAL_REVIEWED$/,
 ];
 

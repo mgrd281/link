@@ -53,7 +53,7 @@ describe("SystemView: the tiles", () => {
     expect(html.match(/data-system-check="/g)).toHaveLength(4);
     expect(tile(html, "bookings-job")).toBe("Termin-Job, letzter guter Lauf vor 2 Min. In Ordnung");
     expect(tile(html, "booking-mails")).toBe("Termin-E-Mails, 24 Stunden 12 gesendet Hinweis");
-    expect(tile(html, "cron")).toBe("Geplante Aufgaben 17 von 17 In Ordnung");
+    expect(tile(html, "cron")).toBe("Geplante Aufgaben 16 von 16 In Ordnung");
     expect(tile(html, "client-errors")).toBe("Fehler im Browser seit gestern 3 In Ordnung");
     expect(levelOf(html, "booking-mails")).toBe("look");
   });

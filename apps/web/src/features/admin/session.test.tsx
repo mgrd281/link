@@ -8,24 +8,13 @@ import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
 import type { LiveTeam } from "./live";
-import { browserDraft, codeCopy } from "./prepared-today.fixtures";
-import type { Prepared } from "./prepared/store";
 
 /*
  * The gate in front of the console on real accounts: what it shows for each answer to "is this account on the team",
  * and that a failure to ask is never "Kein Zugang". A static render runs no effect; the gate's one effect, which asks for
  * the account's team, is run here by hand, and its question is answered at once (`asked`) or never.
  */
-const world = vi.hoisted((): { team: unknown; account: unknown; answers: boolean; ran: boolean; asked: string[]; path: string; pages: Prepared; wanted: boolean[] } => ({
-  team: { status: "loading" },
-  account: null,
-  answers: true,
-  ran: false,
-  asked: [],
-  path: "/admin",
-  pages: { status: "loading" },
-  wanted: [],
-}));
+const world = vi.hoisted((): { team: unknown; account: unknown; answers: boolean; ran: boolean; asked: string[] } => ({ team: { status: "loading" }, account: null, answers: true, ran: false, asked: [] }));
 vi.mock("react", async (original) => ({
   ...(await original<object>()),
   // The gate's own: the only effect here that hangs on the account's id alone.
@@ -42,7 +31,7 @@ vi.mock("@/i18n/navigation", () => ({
       {children}
     </a>
   ),
-  usePathname: () => world.path,
+  usePathname: () => "/admin",
   useRouter: () => ({ replace: () => undefined }),
 }));
 vi.mock("@/features/account/store", () => ({
@@ -58,13 +47,7 @@ const question = (name: string) => (account?: string) => {
   return { then };
 };
 vi.mock("./live", () => ({ refreshLive: question("refreshLive"), readTeamFor: question("readTeamFor"), liveTeam: () => world.team, useLiveTeam: () => world.team, withTeam: (store: object) => store }));
-vi.mock("./store", () => ({ adminStore: {}, useAdminDb: () => ({ version: 1, members: [], drafts: { nizar: codeCopy }, activity: [] }) }));
-vi.mock("./prepared/pages", () => ({
-  usePrepared: (wanted: boolean) => {
-    world.wanted.push(wanted);
-    return world.pages;
-  },
-}));
+vi.mock("./store", () => ({ adminStore: {}, useAdminDb: () => ({ version: 1, members: [], drafts: [], activity: [] }) }));
 
 const { AdminGate, answerFor, useAdmin } = await import("./session");
 
@@ -83,14 +66,6 @@ function Console() {
     </p>
   );
 }
-/** What a screen under the gate hears of the prepared pages. */
-const hear = vi.fn<(said: Pick<ReturnType<typeof useAdmin>, "prepared" | "db">) => void>();
-const heard = () => hear.mock.lastCall?.[0];
-function Listener() {
-  const { prepared, db } = useAdmin();
-  hear({ prepared, db });
-  return null;
-}
 const draw = (team: LiveTeam, lang: (typeof LANGS)[number] = "de") => {
   world.team = team;
   world.ran = false;
@@ -98,7 +73,6 @@ const draw = (team: LiveTeam, lang: (typeof LANGS)[number] = "de") => {
     <NextIntlClientProvider locale={lang} messages={FILES[lang]} timeZone="Europe/Berlin">
       <AdminGate>
         <Console />
-        <Listener />
       </AdminGate>
     </NextIntlClientProvider>,
   ).replaceAll("&#x27;", "'");
@@ -107,8 +81,8 @@ const draw = (team: LiveTeam, lang: (typeof LANGS)[number] = "de") => {
 beforeEach(() => {
   world.team = { status: "loading" };
   world.account = SIGNED_IN;
-  Object.assign(world, { answers: true, asked: [], path: "/admin", pages: { status: "loading" }, wanted: [] });
-  hear.mockReset();
+  world.answers = true;
+  world.asked = [];
 });
 
 describe("the gate of the console with real accounts", () => {
@@ -182,39 +156,5 @@ describe("the gate of the console with real accounts", () => {
   it("opens the console, which hears whether the team's list is whole", () => {
     expect(draw(READY)).toContain("<p>Elke, whole list</p>");
     expect(draw({ ...READY, membersFailed: true })).toContain("<p>Elke, old list</p>");
-  });
-});
-
-describe("the prepared pages under the gate", () => {
-  const teamPage = { ...browserDraft, server: { version: 1, read: 1, whole: false, changed: true, online: null, invites: [] } };
-
-  it("are read on the screens that show them, and nowhere else", () => {
-    const asked = (path: string) => {
-      world.path = path;
-      world.wanted = [];
-      draw(READY);
-      return world.wanted;
-    };
-    for (const path of ["/admin", "/admin/creators", "/admin/creators/mira-k7", "/admin/preview/mira-k7", "/admin/activity"]) expect(asked(path), path).toEqual([true]);
-    for (const path of ["/admin/customers", "/admin/orders/1", "/admin/creatorship", "/admin/team"]) expect(asked(path), path).toEqual([false]);
-    // Nobody who is not on the team yet asks at all.
-    world.wanted = [];
-    draw({ status: "none" });
-    expect(world.wanted).toEqual([]);
-  });
-
-  it("are the team's beside those of this browser", () => {
-    world.pages = { status: "team", pages: { "mira-k7": teamPage } };
-    draw(READY);
-    expect(heard()).toMatchObject({ prepared: "team", db: { drafts: { nizar: codeCopy, "mira-k7": teamPage } } });
-  });
-
-  it("stay those of this browser in a database that has none yet, and are not called missing before the answer", () => {
-    for (const [status, prepared] of [["missing", "device"], ["loading", "loading"], ["failed", "failed"]] as const) {
-      world.pages = { status };
-      draw(READY);
-      expect(heard(), status).toMatchObject({ prepared });
-      expect(Object.keys(heard()?.db.drafts ?? {})).toEqual(["nizar"]);
-    }
   });
 });

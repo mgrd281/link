@@ -604,8 +604,8 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
 - B7: real provider exports for the fixtures (plan B7 item 5); the feed has not been subscribed to from a real calendar
   app; removed calendars leave emptied Vault entries (`calendar-removed:<id>`; empty, harmless, no job removes them);
   one run of the job reads about 50 calendars at 2 s each.
-- `manage`, `ics` and `owner` usernames unreserved (above); without JavaScript a failing flow render is a 500 with an
-  empty page; step 3's island is 10.9 KB of 12 (step 2's 9.5, the manage page's 9.4).
+- `manage`, `ics` and `owner` usernames unreserved (above); without JavaScript a failing flow render is a 500 with an empty
+  page; step 3's island is the one near its limit (12 KB; `check-route-budgets.mjs` prints all of them).
 - What bookings add to Home comes after its first load, in a place Home holds for it (`features/app/home/booking-places.ts`,
   ADR 0137). A change that grows `/[locale]/app`'s first load past its ratchet needs a measured raise in ADR 0110 §24 first.
 - The real-send check through TEM (`text/calendar; method=REQUEST`, From name, Reply-To) waits for O.3.

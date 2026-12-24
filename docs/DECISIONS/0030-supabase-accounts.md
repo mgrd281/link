@@ -22,8 +22,9 @@ security (ARCHITECTURE §4, ADR 0010).
   - Every attempt is written to the 30-day security log with the address, the place (Vercel
     headers) and the device.
   - The browser then adopts the session.
-  - The server re-checks names and passwords, and decides on a team-prepared page itself (the
-    invite list never reaches the browser).
+  - The server re-checks names and passwords, and decides on a team-prepared page itself (the invite
+    list never reaches the browser). *Since 2026-12-24* the last choices of a sign-up count, not the
+    first ([0035](0035-sign-in-by-code.md)).
 - **Email confirmation is on.**
   - Links carry a one-time token to `/api/auth/confirm`, so they work on any device.
   - The answer is "check your inbox" whether or not the address had an account (no enumeration).
@@ -38,8 +39,8 @@ security (ARCHITECTURE §4, ADR 0010).
   - Suspending ends every session.
   - "Sign out device" ends the sessions that device's sign-ins opened.
   - The first owner is made once with `make_owner()` in the SQL editor, never from a browser.
-  - Prepared pages stay in the browser and are published by script for now (until the migration of
-    [0141](0141-loading-times-prepared-pages-restore-drill.md) has run); the rest of the console is live.
+  - Prepared pages stay in the browser and are published by script for now; the rest of the
+    console is live.
 - **Security posture.**
   - RLS on every table, in the same migration; functions are SECURITY DEFINER with an empty
     search_path; the secret key exists only in server routes.

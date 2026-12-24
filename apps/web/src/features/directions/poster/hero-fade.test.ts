@@ -19,7 +19,7 @@ import { PosterRenderer } from "./renderer";
 // as the hero leaves (`poster-hero-hold`).
 //
 // And readable at rest (programme D1, ADR 0036): only the hero's picture fades as the hero leaves the screen
-// (`poster-hero-fade`, an `exit` range in globals.css). Its words never do: the name (h1), the line about the work,
+// (`poster-hero-fade`, an `exit` range in styles/poster.css). Its words never do: the name (h1), the line about the work,
 // the bio, the actions and the profiles keep full contrast wherever a reader stops scrolling (WCAG 1.4.3). So no
 // element that fades holds a heading, a paragraph, a link, a button, a list or any text a reader is given, with the
 // long fade or the short one.

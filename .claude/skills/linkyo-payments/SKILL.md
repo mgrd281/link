@@ -117,6 +117,9 @@ For legal questions also read the `gdpr-dsgvo` skill; for anything statutory, th
   name throws, and with live payments only `tem` is handed out (the live build checks it too). HTML
   e-mails use inline layout only: no images, no tracking pixels, no remote fonts. A route that
   answers `mailed: false` must be said on screen (the team then tells the account itself).
+- **The way to the German checkout** (`checkout-summary.tsx`) stands in the HTML with its address, before any
+  script. On `/checkout/pro`, a page built ahead, it is one element that takes the query in later: never swap it for
+  another one, whoever has the focus on it would lose it.
 - **The checkout has a document of its own** (ADR 0138): only documents loaded from `/checkout/*` may ask Stripe's
   hosts. `OwnDocument` in the checkout's layout loads the page anew, once, for whoever comes from a page under another
   enforced policy, before anything of it is drawn, so no order starts twice (until then `CheckoutSkeleton` stands

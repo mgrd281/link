@@ -31,7 +31,18 @@ We take the pattern, with our own design, words and pictures.
      the existing `handle_new_user` trigger checks.
    - `/api/auth/verify` checks the code, refuses suspended accounts, makes the first page
      (`ensureFirstSite`: the prepared page or a starter) and writes the security log.
-   - The emailed link (`/api/auth/confirm`) does the same.
+   - *Amended (2026-12-24, [0137](0137-what-a-page-loads-first.md)):* the last choices count. The first request for a code makes
+     the account with what was chosen then, and Supabase Auth keeps it. Whoever goes back and takes another address, template or
+     language gets a new code only. So the browser that types the code sends what it chose last, and `ensureFirstSite` applies it
+     **to an account without a page alone**: the page is inserted first, and only the request whose insert went through changes
+     the account and that page. No template is a choice, too. An address that is gone by then leaves the first one; a page the
+     team prepared wins over all of it.
+   - *Amended (2026-12-24):* an e-mail address put right keeps the page address. The first request holds the address for its own
+     e-mail; the answer of `/api/auth/code` has a third field, `held` (`features/account/server/held-name.ts`): an HMAC the form
+     keeps in memory and nobody stores. With it the next request, under another e-mail address, may take the page address along.
+     Every answer to a sign-up has such a word, a real or an empty one, so it says nothing about whether a mailbox has an account.
+   - The emailed link (`/api/auth/confirm`) does the same. *Since 2026-12-24* it differs in one point: of the choices it carries
+     only the newest friend's code. Address, template and language are those of the first request.
    - The emails (`confirmation.html` for new accounts, `magic_link.html` for returning ones) show
      the code large, with the code in the subject.
    - No schema change.

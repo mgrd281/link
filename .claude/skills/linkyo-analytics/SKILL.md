@@ -1,11 +1,11 @@
 ---
 name: linkyo-analytics
-description: Linkyo's cookie-free page statistics (views, visitors and taps on creator pages, the beacon island, /api/collect, the page_stats tables, the dashboard's Stats, Home week and editor chip, the console's views30) and the loading times of real visits (web_vitals, "Wie schnell Seiten laden"). Use when touching features/analytics/**, features/vitals/**, app/api/collect, when a new page or folder under app/[locale] is made (its kind goes into a list), app/u/[username]/layout.tsx's island, features/app/{stats.ts,analytics-screen.tsx,home-screen.tsx,block-editor.tsx}, features/admin/live-customers.ts's page stats, the page_stats migration, or when adding a metric or dimension, or when the privacy wording about counting changes.
+description: Linkyo's cookie-free page statistics (views, visitors and taps on creator pages, the beacon island, /api/collect, the page_stats tables, the dashboard's Stats, Home week and editor chip, the console's views30). Use when touching features/analytics/**, app/api/collect, app/u/[username]/layout.tsx's island, features/app/{stats.ts,analytics-screen.tsx,home-screen.tsx,block-editor.tsx}, features/admin/live-customers.ts's page stats, the page_stats migration, or when adding a metric or dimension, or when the privacy wording about counting changes.
 ---
 
 # Linkyo analytics (cookie-free, first-party)
 
-Decision records: `docs/DECISIONS/*cookie-free-analytics*` (supersedes ADR 0008's beacon note), ADR 0141 (loading times). Data layer:
+Decision record: `docs/DECISIONS/*cookie-free-analytics*` (supersedes ADR 0008's beacon note). Data layer:
 the `linkyo-supabase` skill. Dashboard screens: `linkyo-creator-dashboard`. Console: `linkyo-team-console`.
 
 ## The rules (never bend them)
@@ -59,9 +59,8 @@ the `linkyo-supabase` skill. Dashboard screens: `linkyo-creator-dashboard`. Cons
 
 ## How a view becomes a number
 
-0. **Pages that count nothing.** The island stops at once on a page that carries `[data-page-paused]` (a paused
-   page's offline view, `features/creator/paused-page.tsx`; no other file may name that attribute,
-   `features/vitals/marks.test.ts`) or `[data-uncounted]` (anything served under `/u/<name>` that
+0. **Pages that count nothing.** The island stops at once on a page that carries `[data-paused]` (a paused page's
+   offline view, `features/creator/paused-page.tsx`) or `[data-uncounted]` (anything served under `/u/<name>` that
    is not the page: the media kit's root, ADR 0095). The `/u` layout writes the island into every page it serves,
    so a new sub-page of a creator that must not count marks its root `data-uncounted`; `beacon.test.ts` covers both
    markers and a step from the kit to the page (that view is a step inside the page, `s: "page"`). The dashboard's
@@ -94,31 +93,6 @@ the `linkyo-supabase` skill. Dashboard screens: `linkyo-creator-dashboard`. Cons
 5. **Privacy text:** update the ADR's proposed Datenschutz paragraph and hand it to the lawyer before the switch
    goes on with the new metric.
 6. **Tests:** unit (filter, grouping, parse, stats), pgTAP, and `e2e/analytics-real.spec.ts`.
-
-## Loading times (ADR 0141)
-
-A second kind of report on the same route. It shares the route's filters with the counter and nothing else: a switch, a
-script and a table of its own.
-
-- **Switch:** `LINKYO_WEB_VITALS=on` (`webVitalsEnabled()` in `lib/flags.ts`; server, exactly `on`, real accounts only, a new
-  deployment). Off means not one byte in a page. In production it waits for `docs/drafts/datenschutz-ladezeiten.md`.
-- **The script** (`features/vitals/script.ts`, inline) reads LCP, INP and CLS and sends one report when the page is left:
-  `{ t: "w", p: kind, l?, i?, c? }`. No back-tick, no `${`, no backslash in it. The website has it twice in the HTML, and `/de`
-  has about 400 B left under its 60 KB with the switch on: measure after every change.
-- **Never a name in a route.** The kind of page comes from the closed list `features/vitals/routes.ts`, names and numbers are
-  `*`. A new page needs its kind there; `routes.test.ts` compares the list with the folders of `app/[locale]`.
-- **Pages that send nothing:** the checkout and booking pages (by address, in the script), a paused page
-  (`[data-page-paused]`) and an address nobody has: a `not-found.tsx` of the website or of an example page wraps its screen
-  in `MarkMissing` (`features/vitals/missing-mark.tsx`). Each mark belongs to one file (`marks.test.ts`); the same attribute
-  on another component would silence its page and the one before it.
-- **The figures come from browsers and prove nothing.** No alarm and no decision hangs on them. Under 20 measurements the
-  panel shows a dash (`ENOUGH`, `features/admin/loading-times-answer.ts`; the panel is `loading-times.tsx`, in Analysen).
-- **A new value or another rounding** changes together: `LIMITS` in `report.ts`, the script, the checks and
-  `web_vitals_record()` in a migration, the panel, the privacy text.
-- **Limits:** 30 reports a minute per address (`server/receive.ts`, in memory), 5,000 rows a day, 90 days, about 75 MB. No limit
-  per kind of page: ordinary visits would meet it, and the rare slow values would be lost first.
-- **Tests:** `features/vitals/*.test.*`, `features/admin/loading-times*.test.*`, `web_vitals.test.sql`, and
-  `e2e/vitals-real-app.spec.ts` (`@real`; the switch in the build **and** in the server's environment).
 
 ## Bots
 

@@ -283,7 +283,7 @@ export function AddWorkWays() {
  * The covers' grid. Two across on a phone, three from a room of 560 px, and from 640 px as many as
  * there are projects up to four (`--n`, set on the list): three projects fill their column instead of
  * leaving a quarter of it empty (the grid had four tracks for them), and six stand four across and
- * wrap. The list is as wide as `--n` tiles of `--work-tile-max` (globals.css) at most, so one or two
+ * wrap. The list is as wide as `--n` tiles of `--work-tile-max` (styles/base.css) at most, so one or two
  * covers stay tile-sized instead of filling the column.
  */
 const COVERS =

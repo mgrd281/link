@@ -133,9 +133,9 @@ export function TemplatesScreen({
                     >
                       {item.name}
                     </span>
-                    <bdi dir="ltr" className="max-w-full justify-self-start truncate text-small text-fg-secondary">
-                      /p/{item.slug}
-                    </bdi>
+                    <span className="text-small text-fg-secondary truncate">
+                      <bdi dir="ltr">/p/{item.slug}</bdi>
+                    </span>
                     <span className="sr-only">{t("newTab")}</span>
                   </span>
                 </a>

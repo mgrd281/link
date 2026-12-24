@@ -119,10 +119,9 @@ export function OverviewScreen() {
   const tc = useTranslations("admin.customers");
   const ts = useTranslations("admin.security");
   const tNav = useTranslations("admin.nav");
-  const tTeam = useTranslations("admin.team");
   const ui = useTranslations("ui");
   const locale = useLocale();
-  const { db, me, can, role, prepared, preparedOld } = useAdmin();
+  const { db, me, can, role } = useAdmin();
   const [rangeKey, setRange] = useState<(typeof RANGES)[number]>("30");
   // `now` is the figures' own: 0 until they are read. Everything else takes this browser's clock.
   const { value, now, ready, failed, busy, withheld, viewsMeasured, viewsFailed } = useFigures({ range: Number(rangeKey), months: MONTHS });
@@ -144,13 +143,9 @@ export function OverviewScreen() {
   const orderMoney = useOrderMoney(paymentsEnabled && supabaseEnabled && can("orders.view") && sells, now);
   const revenue = figures && revenueFrom(figures, orderMoney.status === "ready" ? orderMoney.data : [], now);
   const devices = foldShares(figures?.devices ?? [], BARS);
-  // Not listed (an error): a dash, never a 0 that reads like a count. The team's own pages count once they are read, too.
-  const unlisted = (failure: boolean) => (failure ? "–" : "…");
-  const unread = prepared === "failed" || prepared === "loading" ? unlisted(prepared === "failed") : null;
-  const pagesCount = (status: "draft" | "ready") => unread ?? rows.filter((row) => row.status === status).length;
-  // Every page somebody can open by its link, a draft that changes it beside it or not.
-  const online = Object.values(db.drafts).filter((draft) => draft.server?.online).length;
-  const live = unread ?? (published.status === "ready" ? count(published.pages.length + online, locale) : unlisted(published.status === "error"));
+  const pagesCount = (status: "draft" | "ready" | "published") => rows.filter((row) => row.status === status).length;
+  // Not listed (an error): a dash, never a 0 that reads like a count.
+  const live = published.status === "ready" ? count(published.pages.length, locale) : published.status === "error" ? "–" : "…";
   const unknown = tc("unknownCountry");
 
   /** The chip of a KPI tile: an arrow, the signed change and the direction in words (never colour alone). */
@@ -266,8 +261,7 @@ export function OverviewScreen() {
           ))}
         </dl>
       </div>
-      {prepared === "device" ? <p className="text-caption text-fg-secondary">{t("draftsHere")}</p> : null}
-      {preparedOld ? <p className="text-caption text-fg-secondary">{tTeam("stale")}</p> : null}
+      <p className="text-caption text-fg-secondary">{t("draftsHere")}</p>
       {log.status === "loading" ? (
         <div aria-busy className="grid grid-cols-1 gap-3">
           {[0, 1, 2].map((line) => (

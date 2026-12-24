@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * The team's second step in the routes (H2.1, ADR 0128): when the database refuses a member for want of the second step
@@ -21,7 +21,6 @@ interface State {
 const state = vi.hoisted((): State => ({ refuse: {}, data: {}, proposal: null, asked: [], done: [] }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/supabase/config", async (original) => ({ ...(await original<object>()), supabaseEnabled: true }));
 vi.mock("next/server", async (original) => ({ ...(await original<object>()), after: () => undefined }));
 vi.mock("@/lib/server/user", () => ({
   requireUser: () =>
@@ -43,8 +42,7 @@ vi.mock("@/lib/supabase/server", () => ({
   serviceSupabase: () => ({
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: WITHDRAWAL, error: null }) }) }) }),
     rpc: (name: string) => {
-      // The prepared route reads what is online before it asks to act: a read, not work.
-      if (name !== "prepared_page") state.done.push(name);
+      state.done.push(name);
       return Promise.resolve({ data: null, error: null });
     },
   }),
@@ -64,10 +62,6 @@ vi.mock("@/features/creator/revalidate", () => ({
   projectSlugsOf: () => Promise.resolve([]),
 }));
 vi.mock("@/lib/server/storage-purge", () => ({
-  removeQueued: () => {
-    state.done.push("files");
-    return Promise.resolve(true);
-  },
   removeAccountFiles: () => {
     state.done.push("files");
     return Promise.resolve();
@@ -112,20 +106,12 @@ const ROUTES = {
   "contracts/[kind]/[id], handled": { decides: "admin_mark_contract_handled", send: () => post(import("./contracts/[kind]/[id]/route"), { kind: "withdrawal", id: ID }, { action: "handled" }) },
   moderation: { decides: "admin_moderate", send: () => post(import("./moderation/route"), {}, { decision: "unpublish", customer: ID, reason: REASON, ground: "terms" }) },
   "moderation/lift": { decides: "admin_lift_moderation", send: () => post(import("./moderation/lift/route"), {}, { decision: ID, reason: REASON }) },
-  "prepared, publishing": { decides: "admin_prepared_page", send: () => post(import("./prepared/route"), {}, { action: "publish", slug: "juna-neu", version: 1 }) },
-  "prepared, taking offline": { decides: "admin_prepared_unpublish", send: () => post(import("./prepared/route"), {}, { action: "unpublish", slug: "juna-neu" }) },
-  "prepared, deleting": { decides: "admin_prepared_delete", send: () => post(import("./prepared/route"), {}, { action: "delete", slug: "juna-neu" }) },
   "bookings, resending": { decides: "admin_booking_resend", send: () => post(import("./bookings/route"), {}, { action: "resend", reference: "LY-7K3M9Q", notification: ID }) },
   "bookings, cancelling one": { decides: "admin_booking_cancel", send: () => post(import("./bookings/route"), {}, { action: "cancel", reference: "LY-7K3M9Q", reason: "abuse" }) },
   "bookings, cancelling the future ones": { decides: "admin_bookings_cancel_future", send: () => post(import("./bookings/route"), {}, { action: "cancelFuture", customer: ID }) },
 } as const;
 /** Moderation is not among the sixteen functions that ask for a fresh code (the contract's D6), nor is a resend. */
-const NO_STEP_UP = new Set(["admin_moderate", "admin_set_status", "admin_lift_moderation", "admin_order", "admin_deliver_proposal", "admin_mark_contract_handled", "admin_booking_resend", "admin_prepared_page", "admin_prepared_unpublish"]);
-
-// This route brings every page of the code along: on a busy machine reading them takes longer than one test may.
-beforeAll(async () => {
-  await import("./prepared/route");
-}, 60_000);
+const NO_STEP_UP = new Set(["admin_moderate", "admin_set_status", "admin_lift_moderation", "admin_order", "admin_deliver_proposal", "admin_mark_contract_handled", "admin_booking_resend"]);
 
 beforeEach(() => {
   state.refuse = {};

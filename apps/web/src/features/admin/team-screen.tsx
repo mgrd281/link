@@ -101,7 +101,7 @@ function MemberRow({ member, lastOwner }: { member: Member; lastOwner: boolean }
     setNext(null);
     void actions.setRole(member.email, role).then((changed) => {
       if (changed === STEP_UP_CANCELLED) return;
-      toast(changed ? { title: t.markup("roleChanged", { name: member.name, role: tRoles(`${role}.name`), bdi: isolate }), tone: "success" } : { title: t("failed"), tone: "danger" });
+      toast(changed ? { title: t("roleChanged", { name: member.name, role: tRoles(`${role}.name`) }), tone: "success" } : { title: t("failed"), tone: "danger" });
     });
   };
 
@@ -125,7 +125,7 @@ function MemberRow({ member, lastOwner }: { member: Member; lastOwner: boolean }
           <>
             <Select
               id={id}
-              label={t.markup("roleOf", { name: member.name, bdi: isolate })}
+              label={t("roleOf", { name: member.name })}
               hideLabel
               value={member.role}
               onValueChange={setNext}
@@ -133,11 +133,11 @@ function MemberRow({ member, lastOwner }: { member: Member; lastOwner: boolean }
               className="me-auto w-auto sm:me-0"
             />
             <RoleDialog member={member} next={next} onCancel={() => setNext(null)} onConfirm={change} />
-            <IconButton icon={icons.delete} label={t.markup("remove", { name: member.name, bdi: isolate })} className="text-danger-strong" onClick={() => setRemoving(true)} />
+            <IconButton icon={icons.delete} label={t("remove", { name: member.name })} className="text-danger-strong" onClick={() => setRemoving(true)} />
             <ConfirmDialog
               open={removing}
               onOpenChange={setRemoving}
-              title={t.markup("removeTitle", { name: member.name, bdi: isolate })}
+              title={t("removeTitle", { name: member.name })}
               description={t("removeBody")}
               confirmLabel={t("removeConfirm")}
               cancelLabel={t("cancel")}
@@ -171,7 +171,7 @@ function RoleDialog({ member, next, onCancel, onConfirm }: { member: Member; nex
       onOpenChange={(open) => {
         if (!open) onCancel();
       }}
-      title={t.markup("roleDialog.title", { name, bdi: isolate })}
+      title={t("roleDialog.title", { name })}
       description={next ? t("roleDialog.body", { from: tRoles(`${role}.name`), to: tRoles(`${next}.name`) }) : null}
       confirmLabel={t("roleDialog.confirm")}
       cancelLabel={t("cancel")}
@@ -243,11 +243,11 @@ function ResetSecondStep({ member }: { member: Member }) {
   const { name, email } = member;
   return (
     <>
-      <IconButton icon={keyIcon} label={t.markup("mfaReset", { name, bdi: isolate })} onClick={() => setAsking(true)} />
+      <IconButton icon={keyIcon} label={t("mfaReset", { name })} onClick={() => setAsking(true)} />
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
-        title={t.markup("mfaResetTitle", { name, bdi: isolate })}
+        title={t("mfaResetTitle", { name })}
         description={email === me.email ? t("mfaResetSelf") : t("mfaResetBody")}
         confirmLabel={t("mfaResetConfirm")}
         cancelLabel={t("cancel")}
@@ -256,7 +256,7 @@ function ResetSecondStep({ member }: { member: Member }) {
           void actions.resetMember(email).then((reset) => {
             // Your own: this browser is signing out already.
             if (reset === STEP_UP_CANCELLED || (reset && email === me.email)) return;
-            toast(reset ? { title: t.markup("mfaResetDone", { name, bdi: isolate }), tone: "success" } : { title: t("failed"), tone: "danger" });
+            toast(reset ? { title: t("mfaResetDone", { name }), tone: "success" } : { title: t("failed"), tone: "danger" });
           });
         }}
       />
@@ -400,7 +400,7 @@ function AddMemberSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (
     setBusy(false);
     if (added === STEP_UP_CANCELLED) return;
     if (added === true) {
-      toast({ title: supabaseEnabled ? t.markup("addedEmail", { email: address, bdi: isolate }) : t.markup("added", { name: name.trim(), bdi: isolate }), tone: "success" });
+      toast({ title: supabaseEnabled ? t("addedEmail", { email: address }) : t("added", { name: name.trim() }), tone: "success" });
       if (sheet === closed.current) close();
     } else if (added === "notFound") {
       if (sheet === closed.current) setWithout((before) => ({ email: address, tries: (before?.tries ?? 0) + 1 }));

@@ -1,7 +1,7 @@
 import { browserSupabase } from "@/lib/supabase/browser";
 
 import { missingFunction } from "../billing";
-import { FORBIDDEN, inTime, refreshLive } from "../live";
+import { FORBIDDEN, refreshLive } from "../live";
 import { mfaRefusal } from "../mfa/answers";
 import { backToGate } from "../mfa/step-up";
 import type { ActivityEvent } from "../types";
@@ -70,7 +70,7 @@ export async function readActivity({ before, rows = PAGE_ROWS, ...query }: Activ
   const supabase = browserSupabase();
   if (!missing) {
     const search = searchText(query.search);
-    const answer = supabase.rpc("admin_activity_page", {
+    const { data, error } = await supabase.rpc("admin_activity_page", {
       max_rows: rows,
       // The id of an entry leaves the database as text; those of a log stay far below 2^53.
       ...(before ? { before_id: Number(before) } : {}),
@@ -79,7 +79,6 @@ export async function readActivity({ before, rows = PAGE_ROWS, ...query }: Activ
       ...(search && query.actors?.length ? { actors: [...query.actors] } : {}),
       ...(query.about ? { about_id: query.about.id } : {}),
     });
-    const { data, error } = await inTime(answer);
     if (error === null) {
       lookedAgain = false;
       const page = (data ?? {}) as { rows?: unknown; next?: unknown };
@@ -91,7 +90,7 @@ export async function readActivity({ before, rows = PAGE_ROWS, ...query }: Activ
   }
   // In the middle of the log there is no way on without the function: its entries would come from the top again.
   if (before) throw unreadable();
-  const { data, error } = await inTime(supabase.rpc("admin_activity", { max_rows: RECENT_ROWS }));
+  const { data, error } = await supabase.rpc("admin_activity", { max_rows: RECENT_ROWS });
   if (error) throw refused(error);
   const recent = entries(data);
   return { events: recent.filter((event) => picks(event, query)), next: null, partial: recent.length >= RECENT_ROWS ? RECENT_ROWS : null };

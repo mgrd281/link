@@ -134,7 +134,7 @@ export function HeroDeck({ pages }: { pages: DeckPage[] }) {
   }, [active, reduced]);
 
   /**
-   * The first picture is there: now the two pages about to come into view fetch theirs. The five still
+   * The first picture is there: now the two pages about to come into view fetch theirs. The four still
    * out of sight wait (`fetchAll`): most visitors never see them. The deck turning by itself brings each
    * near in time.
    */

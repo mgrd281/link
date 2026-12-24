@@ -134,8 +134,6 @@ interface SiteContextValue {
   setDraft: (block: Block | null) => void;
   /** Live draft of the profile form (name, bio, photos), shown in the preview before saving. */
   setProfileDraft: (profile: Profile | null) => void;
-  /** Something is open or typed that is not part of the document yet: a block's sheet, the profile form. */
-  drafting: boolean;
   addOpen: boolean;
   /** Opens the Add sheet; with `index`, what is added goes there (the row menu's "Add below"). */
   setAddOpen: (open: boolean, index?: number) => void;
@@ -520,7 +518,6 @@ export function EditorProvider({
     edit,
     setDraft,
     setProfileDraft,
-    drafting: editing !== null || draft !== null || profileDraft !== null,
     addOpen: add.open,
     setAddOpen,
     addIndex: add.index,

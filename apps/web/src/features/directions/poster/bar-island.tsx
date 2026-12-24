@@ -12,7 +12,7 @@ import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
  * has passed under the bar's foot, and not before. An IntersectionObserver watches that end and the hero itself (a
  * jump from the top to far down, which the end alone would not report: it is out of view before and after), and sets
  * `data-bar-shown` on the bar from where the end then stands against the bar's place. The bar then fades in over a
- * short, fixed time (`poster-bar` in globals.css), so it is never caught half there when the page stops, and it never
+ * short, fixed time (`poster-bar` in styles/poster.css), so it is never caught half there when the page stops, and it never
  * slides with the scroll. Every browser does the same; without this script the bar stays away (Share and the page's
  * links are in the hero).
  *

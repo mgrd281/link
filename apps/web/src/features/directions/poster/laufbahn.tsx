@@ -28,7 +28,7 @@ import { pageSide } from "./styles";
  * The section frame takes every kind of block; about, skills, experience and text have their own
  * calm renderers here, everything else keeps the renderer it has in every template. Server components
  * (programme phase L): the browser gets only the index's island (`IndexList`, through `./signposted-bar`);
- * motion is CSS (globals.css, `lb-*`), and the page is complete without either.
+ * motion is CSS (styles/poster.css, `lb-*`), and the page is complete without either.
  */
 
 /** A titled section as the contents and its heading know it. */

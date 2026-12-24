@@ -144,7 +144,7 @@ type AsideFrom = "desk" | "md";
 /**
  * Wide screens: a preview stays in view next to whatever you edit. Compact (320 px) from the desk
  * breakpoint, so a 13–14" laptop window sees it too; full width from xl. With `from="md"` tablets have it as
- * well, below `lg` between the shell's top bar and its tab bar (`between-bars`, globals.css). Mounted only
+ * well, below `lg` between the shell's top bar and its tab bar (`between-bars`, styles/dashboard.css). Mounted only
  * where it shows, so smaller screens do not render it twice. Its header shares the 64 px toolbar line with
  * the sidebar logo and the screen's toolbar; the frame ends 16 px above the window's bottom. `label` names the
  * column and its header, `openHref` is where "Open" leads (inside the dashboard: an eye), `children`

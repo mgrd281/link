@@ -188,10 +188,11 @@ whatever their case), `suggestReach` and `handleFromUrl` (the page's social prof
   true`, even when the creator turned search engines off for the page, while the page itself reads `index` from its
   visibility setting (`app/u/[username]/page.tsx`). It is outside this feature (out of scope, above) and the kit does
   not copy it.
-- **Caching:** `creatorPaths` (`features/creator/revalidate.ts`) always names `/u/<n>/media-kit` and its link
-  preview after the page's own two, so every caller (account deletion, suspension, moderation, an address change,
+- **Caching:** `creatorPaths` (`features/creator/revalidate.ts`) always names `/u/<n>/media-kit` and its link preview
+  after the page's own two, so every caller (account deletion, suspension, moderation, an address change,
   `api/account/revalidate`) drops the kit with the page. So does every saved change a visitor can see
-  (`features/account/visitor-news.ts`).
+  (`features/account/visitor-news.ts`). *Since 2026-12-24 ([0137](0137-what-a-page-loads-first.md)):* the kit's card is
+  kept like the kit, a minute, as the page's and the projects' cards are, and goes with it.
 
 **Pre-release check (live database).** A real project already at one of the seven words is cut off as in ADR
 0089: the proxy no longer sends `/<username>/<word>` to the project route, a former address in `was` stops
@@ -718,7 +719,7 @@ The kit of a real creator, the way into it from the page, its link preview card,
 
 ### Counting
 
-The beacon (`features/analytics/beacon-script.ts`) stops at `[data-page-paused],[data-uncounted]`: the kit's root carries
+The beacon (`features/analytics/beacon-script.ts`) stops at `[data-paused],[data-uncounted]`: the kit's root carries
 `data-uncounted` (P4), so a kit counts no view and no tap, though the `/u` layout writes the counter into every page
 it serves. A brand that goes from the kit to the page is one visit: that view is a step inside the page (`s: "page"`,
 the referrer's first path segment is the page's). The script stays under 1 KB gzip (`beacon.test.ts`). This is also
