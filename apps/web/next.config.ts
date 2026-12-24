@@ -8,7 +8,8 @@ import { legalReady } from "./src/features/legal/company";
 import { assertLiveReady } from "./src/features/legal/live-guard";
 import { localizedSlugRedirects } from "./src/i18n/pathnames";
 import { routing } from "./src/i18n/routing";
-import { CSP_HEADER, CSP_REPORT_GROUP, CSP_REPORT_PATH, contentSecurityPolicy, cspHeaderName } from "./src/lib/csp";
+import { CSP_ENFORCED_HEADER, CSP_HEADER, CSP_REPORT_GROUP, CSP_REPORT_PATH, contentSecurityPolicy, cspHeaderName } from "./src/lib/csp";
+import { enforcedSources } from "./src/lib/csp-areas";
 import { SUPABASE_URL, supabaseEnabled } from "./src/lib/supabase/config";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
@@ -78,11 +79,17 @@ const securityHeaders = [
  */
 const BOOKING_CSP_SOURCES: readonly string[] = ["/:username/termin", `/${languages}/termin`, `/${languages}/p/:slug/termin`, "/b/:path*"];
 const bookingPolicy = { enforce: true, connectSelfOnly: true } as const;
+// The areas where the site's own policy also blocks (lib/csp-areas.ts). Next's development server needs eval for its
+// error overlay: the policy is enforced in builds only.
+const enforced = process.env.NODE_ENV === "production" ? enforcedSources() : [];
 
 const headers: Awaited<ReturnType<NonNullable<NextConfig["headers"]>>> = [
   { source: "/:path*", headers: securityHeaders },
   { source: `/${languages}/p/:path*`, headers: [{ key: CSP_HEADER, value: contentSecurityPolicy({ ...cspOptions, framable: true }) }] },
   { source: `/${languages}/checkout/:path*`, headers: [{ key: CSP_HEADER, value: contentSecurityPolicy({ ...cspOptions, checkout: true }) }] },
+  // The same policy under the enforcing name beside the report-only one, never `enforce: true`: that is the booking
+  // routes' stricter one (no frames, no base).
+  ...enforced.map((source) => ({ source, headers: [{ key: CSP_ENFORCED_HEADER, value: contentSecurityPolicy(cspOptions) }] })),
   ...BOOKING_CSP_SOURCES.map((source) => ({ source, headers: [{ key: cspHeaderName(bookingPolicy), value: contentSecurityPolicy({ ...cspOptions, ...bookingPolicy }) }] })),
   // The flow's addresses name the chosen time and the success view's receipt: no page of it names its address in a
   // Referer, only the origin (ADR 0110 §8). Not `no-referrer`: with it browsers send `Origin: null` on a form's POST,
