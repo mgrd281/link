@@ -5,7 +5,9 @@
  * values (features/vitals/report.ts). No cookie, no identifier, nothing written to the device; nothing at all with Global
  * Privacy Control or Do Not Track, from a background tab, on the checkout and on booking pages, on a paused page and on
  * an address nobody has. That last one is noted when the page has loaded too: a click to another page takes the mark
- * away, and the mistyped address must not travel with what is sent afterwards.
+ * away, and the mistyped address must not travel with what is sent afterwards. The two marks it looks for
+ * (`data-page-paused`, `data-missing`) belong to one file each (marks.test.ts): an attribute of the same name anywhere
+ * else would silence that page and the one before it.
  *
  * It holds no back-tick, no `${` and no backslash, so it goes into the template literal as it is; script.test.ts runs it.
  * `own` 1: a creator page (its address has no language in front, and every word of it is a name).
@@ -22,6 +24,7 @@ if(known.indexOf(type)<0)return false;
 try{var one=new Observer(function(list){list.getEntries().forEach(take)});
 one.observe({type:type,buffered:true,durationThreshold:least});watched.push([one,take]);return true}catch(e){return false}
 }
+function quiet(){return doc.querySelector("[data-page-paused],[data-missing]")}
 function away(){if(location.pathname!==start)send();return sent&&!closing}
 function paint(entry){if(!away())lcp=entry.startTime}
 function act(entry){if(!away()&&entry.interactionId){met=true;slow[entry.interactionId]=Math.max(slow[entry.interactionId]||0,entry.duration)}}
@@ -36,7 +39,7 @@ if(sent)return;
 sent=closing=true;
 watched.forEach(function(one){if(location.pathname===start)one[0].takeRecords().forEach(one[1]);one[0].disconnect()});
 closing=false;
-if(doc.querySelector("[data-paused],[data-missing]"))return;
+if(quiet())return;
 var event={t:"w",p:route},times=Object.keys(slow).map(function(id){return slow[id]}).sort(function(a,b){return b-a});
 if(lcp>=0)event.l=step(lcp,100,1e4);
 if(met)event.i=step(times[Math.min(times.length-1,Math.floor((performance.interactionCount||times.length)/50))],25,1e3);
@@ -47,7 +50,7 @@ try{fetch("/api/collect",{method:"POST",body:JSON.stringify(event),keepalive:tru
 watch("largest-contentful-paint",paint);
 if(watch("event",act,40))watch("first-input",act);
 moves=watch("layout-shift",move);
-doc.addEventListener("DOMContentLoaded",function(){if(doc.querySelector("[data-paused],[data-missing]"))sent=true});
+doc.addEventListener("DOMContentLoaded",function(){if(quiet())sent=true});
 doc.addEventListener("visibilitychange",function(){if(doc.visibilityState==="hidden")send()});
 addEventListener("pagehide",send);
 })(${own});`;

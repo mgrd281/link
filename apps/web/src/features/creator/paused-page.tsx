@@ -10,7 +10,7 @@ import { themeStyle } from "./theme";
 /**
  * What visitors see while the owner has paused the page (Settings › Sichtbarkeit): a calm page in the
  * page's own colours and language with the name, the photo and one sentence. No block, no link of the
- * creator's, no counter (`data-paused` stops the counting script, features/analytics/beacon-script.ts),
+ * creator's, no counter (`data-page-paused` stops the counting script, features/analytics/beacon-script.ts),
  * and the metadata says `noindex`. Server only: nothing here runs in the visitor's browser.
  */
 export async function PausedPage({ page, theme, privacyHref }: { page: Page; theme: ResolvedCreatorTheme; privacyHref: string }) {
@@ -18,7 +18,7 @@ export async function PausedPage({ page, theme, privacyHref }: { page: Page; the
   const t = await getTranslations({ locale: profile.locale, namespace: "app.visibility.offline" });
   const tCreator = await getTranslations({ locale: profile.locale, namespace: "creator" });
   return (
-    <div data-paused style={themeStyle(theme)} className="grid min-h-dvh grid-rows-[1fr_auto] bg-creator-bg text-creator-fg">
+    <div data-page-paused style={themeStyle(theme)} className="grid min-h-dvh grid-rows-[1fr_auto] bg-creator-bg text-creator-fg">
       <main className="grid content-center justify-items-center gap-5 px-6 py-16 text-center">
         <span className="relative size-24 overflow-hidden rounded-full bg-creator-surface-2">
           {hasImage(profile.avatar) ? (

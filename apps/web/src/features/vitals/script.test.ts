@@ -163,7 +163,7 @@ describe("the loading-time script", () => {
     ["the booking page", { path: "/de/termin" }],
     ["a prepared page's booking page", { path: "/de/p/ronja-feldkamp/termin" }],
     ["a creator's booking page", { path: "/mira/termin", own: 1 }],
-    ["a paused page", { marks: ["data-paused"] }],
+    ["a paused page", { marks: ["data-page-paused"] }],
     ["an address nobody has", { path: "/de/mira", marks: ["data-missing"] }],
   ])("sends nothing for %s", (_, options) => {
     expect(left(options)).toEqual([]);
