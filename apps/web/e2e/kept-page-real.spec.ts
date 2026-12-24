@@ -99,11 +99,12 @@ test.describe("the first visit after a saved change @real", () => {
     await signIn(page, mira.email, "/en/app/editor");
     await page.waitForURL("**/en/app/editor");
     await editProfile(page, async (sheet) => {
+      // The name first: the photo takes its description from it.
+      await sheet.getByLabel("Name", { exact: true }).first().fill("Mira Lind");
       const chooser = page.waitForEvent("filechooser");
       await sheet.getByRole("button", { name: "Replace Profile photo" }).click();
       await (await chooser).setFiles("src/assets/samples/nour-avatar.jpg");
       await expect.poll(async () => (await sheet.locator("img").first().getAttribute("src")) ?? "", { timeout: 15_000 }).not.toContain(first.path.split("/").at(-1) ?? "");
-      await sheet.getByLabel("Name", { exact: true }).first().fill("Mira Lind");
     });
     await expect.poll(async () => (await stored(mira)).profile.displayName, { timeout: 20_000 }).toBe("Mira Lind");
     const second = (await stored(mira)).profile.avatar.src;

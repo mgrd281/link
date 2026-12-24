@@ -88,7 +88,11 @@ const fakeDb = (who: string) => ({
     return query;
   },
   rpc: (name: string, args?: { next?: string; candidate?: string }) => {
-    if (name === "username_status") return Promise.resolve(state.fail[name] ? { data: null, error: state.fail[name] } : { data: state.taken.includes(args?.candidate ?? "") ? "usernameTaken" : "ok", error: null });
+    if (name === "username_status") {
+      const asked = args?.candidate ?? "";
+      state.log.push(`${who} asks about ${asked}`);
+      return Promise.resolve(state.fail[name] ? { data: null, error: state.fail[name] } : { data: state.taken.includes(asked) ? "usernameTaken" : "ok", error: null });
+    }
     state.log.push(`${who} rpc ${name}${args?.next ? ` ${args.next}` : ""}`);
     // A decision answers what the server needs for the e-mails (features/moderation/server/decide.ts).
     const data = name === "admin_moderate" ? { decision: "d1", customer: "22222222-2222-4222-8222-222222222222", username: "mila", locale: "de", decidedAt: "2026-11-28T12:00:00Z", report: null } : null;
@@ -314,9 +318,13 @@ describe("the team suspends a customer or lets them back in", () => {
 
 describe("the account saved its page, or changed its address", () => {
   it("drops everything made from the page by its mark and reads nothing but the address", async () => {
-    const response = await pageMoved(post({}));
-    expect([response.status, response.headers.get("cache-control")]).toEqual([200, "no-store"]);
-    expect(state.log).toEqual(["user reads profiles", ...PAGE]);
+    // The bookings' settings send an empty address (features/app/bookings/real-client.ts): nothing moved either.
+    for (const body of [{}, { previous: "" }]) {
+      state.log = [];
+      const response = await pageMoved(post(body));
+      expect([response.status, response.headers.get("cache-control")]).toEqual([200, "no-store"]);
+      expect(state.log).toEqual(["user reads profiles", ...PAGE]);
+    }
   });
 
   it("drops the new address and the one before", async () => {

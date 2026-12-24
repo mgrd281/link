@@ -58,7 +58,7 @@ export async function POST(request: Request) {
   const username = await usernameOf(signedIn.db, signedIn.user.id);
   // Nothing was dropped: the dashboard says it again later.
   if (username === null) return Response.json({ ok: false, error: "unavailable" }, { status: 503, headers: noStore });
-  revalidateCreatorPages([username, previous !== undefined && (await theirs(signedIn.db, previous)) ? previous : null]);
+  revalidateCreatorPages([username, previous && (await theirs(signedIn.db, previous)) ? previous : null]);
   if (late === true) {
     after(async () => {
       await new Promise((resolve) => setTimeout(resolve, LATE));
