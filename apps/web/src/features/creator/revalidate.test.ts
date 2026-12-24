@@ -65,6 +65,10 @@ vi.mock("next/cache", () => ({
   revalidatePath: (path: string) => {
     state.log.push(`revalidate ${path}`);
   },
+  // `expire: 0`: gone at once. Without it an old copy is answered once more.
+  revalidateTag: (tag: string, how: unknown) => {
+    state.log.push(`revalidate all of ${tag} ${JSON.stringify(how)}`);
+  },
 }));
 
 const fakeDb = (who: string) => ({
@@ -117,8 +121,8 @@ const post = (body?: unknown, token = "good-token") =>
   new Request("http://localhost/api", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 const forCustomer = { params: Promise.resolve({ id: CUSTOMER }) };
 const dropped = () => state.log.filter((entry) => entry.startsWith("revalidate "));
-/** The page and its link preview, the media kit and its link preview (ADR 0095). */
-const own = (name: string) => [`revalidate /u/${name}`, `revalidate /u/${name}/opengraph-image`, `revalidate /u/${name}/media-kit`, `revalidate /u/${name}/media-kit/opengraph-image`];
+/** Whatever was made from the page (page-tag.ts); then the page and its link preview, the media kit and its link preview (ADR 0095). */
+const own = (name: string) => [`revalidate all of creator:${name} {"expire":0}`, `revalidate /u/${name}`, `revalidate /u/${name}/opengraph-image`, `revalidate /u/${name}/media-kit`, `revalidate /u/${name}/media-kit/opengraph-image`];
 const PAGE = own("mila");
 /** The page, its link preview, its media kit with its link preview, and every project page with its link preview. */
 const under = (name: string) => [

@@ -9,9 +9,14 @@ export type Db = SupabaseClient<Database>;
 
 const noSession = { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } as const;
 
-/** Signs people up and in on the server; the tokens go back to the browser in the response. */
-export function anonServerSupabase(): Db {
-  return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: noSession });
+/**
+ * What a visitor may read, and signing people up and in on the server (the tokens go back to the browser in the response).
+ * `tag`: an answer Next keeps and that was made from these reads can be dropped by it (features/creator/page-tag.ts); the
+ * reads themselves are not kept.
+ */
+export function anonServerSupabase(tag: string | null = null): Db {
+  const marked = tag === null ? {} : { global: { fetch: ((input, init) => fetch(input, { ...init, next: { tags: [tag] } })) satisfies typeof fetch } };
+  return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: noSession, ...marked });
 }
 
 /** For routes that hand a session to the browser as cookies (links from emails). */

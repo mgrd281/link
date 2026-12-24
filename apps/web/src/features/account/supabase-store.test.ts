@@ -951,6 +951,20 @@ describe("hidden, then ended by the phone with no other event (iOS ends a suspen
   }
 });
 
+describe("asking for a code while signing up", () => {
+  it("gives the form the server's word for the sign-up it made, and takes it back with the next request", async () => {
+    const store = await signedIn(new FakeDb());
+    const sent: unknown[] = [];
+    vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
+      sent.push(JSON.parse(init.body as string));
+      return Promise.resolve(Response.json({ ok: true, pending: "code", held: "word" }));
+    });
+    const earlier = { email: "mria@example.com", held: "word" };
+    expect(await store.requestCode({ email: "mira@example.com", locale: "de", signUp: { username: "mira", earlier } })).toEqual({ ok: true, pending: "code", held: "word" });
+    expect(sent).toMatchObject([{ email: "mira@example.com", signUp: { username: "mira", earlier } }]);
+  });
+});
+
 describe("leaving the account", () => {
   it("logOut() sends a refused save of its own again before the session ends", async () => {
     const db = new FakeDb();
