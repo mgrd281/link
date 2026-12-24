@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -15,21 +16,26 @@ import {
   dynamicChunks,
   FAILURE_REPORT_MARKERS,
   failureReportResults,
+  FIRST_LOAD_BUDGETS,
   FIRST_LOAD_RATCHETS,
+  firstLoadResults,
   gzipSize,
   ISLAND_FORBIDDEN,
   LAUFBAHN_FORBIDDEN,
   LAUFBAHN_PAGE,
   PAGE_CODE_RATCHETS,
   RAW_BUDGETS,
-  ratchetResults,
   readIsland,
   readPageScripts,
   readRoutes,
   readSiteHtml,
+  readStyles,
   SITE_HTML,
   siteHtmlResults,
   STEP_ISLANDS,
+  STYLE_PAGES,
+  styleResults,
+  zodResults,
 } from "../../scripts/check-route-budgets.mjs";
 
 /**
@@ -59,47 +65,148 @@ describe("check-route-budgets: dynamic chunks", () => {
     expect(dynamicChunks(dist, [entry, shared], text)).toEqual([lazy, deeper]);
   });
 
-  it("budgets Buchungen's four panes at 420 KB of first load each (plan B6)", () => {
-    expect(BUDGETS.bookingsFirstLoad).toBe(420_000);
+});
+
+/** The first loads and their limits (programme phases G.1, H1 and H2.6, plan B6): one row per route and limit. */
+describe("check-route-budgets: the first loads", () => {
+  const SIGN_IN = ["/[locale]/signup", "/[locale]/login"];
+  const EDITORS = ["/[locale]/app/editor", "/[locale]/app/design", "/[locale]/app/settings", "/[locale]/app/media-kit"];
+  /** Every route with a limit or a ratchet, each exactly at the smallest number it is held to. */
+  const full = () => {
+    const routes: Record<string, { total: { raw: number; gzip: number }; page: { gzip: number } }> = {};
+    for (const route of [FIRST_LOAD_BUDGETS, FIRST_LOAD_RATCHETS, PAGE_CODE_RATCHETS, RAW_BUDGETS].flatMap((limits) => Object.keys(limits))) {
+      const gzip = Math.min(FIRST_LOAD_BUDGETS[route] ?? Number.POSITIVE_INFINITY, FIRST_LOAD_RATCHETS[route] ?? Number.POSITIVE_INFINITY);
+      routes[route] = { total: { raw: RAW_BUDGETS[route] ?? 0, gzip: Number.isFinite(gzip) ? gzip : 0 }, page: { gzip: PAGE_CODE_RATCHETS[route] ?? 0 } };
+    }
+    return routes;
+  };
+  const failed = (routes: ReturnType<typeof full>) => firstLoadResults(routes).filter((row) => !row.ok);
+
+  it("sign-up and login at 200 KB, the heavy screens and Buchungen's panes at 420 KB, Home at 350 KB", () => {
+    expect(FIRST_LOAD_BUDGETS).toEqual({
+      ...Object.fromEntries(SIGN_IN.map((route) => [route, 200_000])),
+      "/[locale]/app": 350_000,
+      ...Object.fromEntries([...EDITORS, ...BOOKINGS_ROUTES].map((route) => [route, 420_000])),
+    });
     expect(BOOKINGS_ROUTES).toEqual(["/[locale]/app/bookings", "/[locale]/app/bookings/services", "/[locale]/app/bookings/hours", "/[locale]/app/bookings/options"]);
   });
 
-  it("ratchets Home, the heavy dashboard screens and sign-up, and the public page's page code", () => {
-    expect(Object.keys(FIRST_LOAD_RATCHETS).sort()).toEqual(["/[locale]/app", "/[locale]/app/design", "/[locale]/app/editor", "/[locale]/app/media-kit", "/[locale]/app/settings", "/[locale]/signup"]);
-    expect(Object.keys(PAGE_CODE_RATCHETS).sort()).toEqual(["/u/[username]"]);
-    // ADR 0110: Home at most 0.6 KB over its first load before bookings (338,308 B, and 290 B of Chili Massage's page
-    // work and 30 B of his clip stills named by their content, neither bookings, §24); the public page +0 B, under
-    // its 35 KB. The example page (`/[locale]/p/[slug]`) is held to those 35 KB alone (ADR 0137).
-    expect(FIRST_LOAD_RATCHETS["/[locale]/app"]).toBeLessThanOrEqual(338_308 + 290 + 30 + 600);
-    for (const budget of Object.values(PAGE_CODE_RATCHETS)) expect(budget).toBeLessThan(BUDGETS.creatorPageCode);
+  it("a ratchet lies below the limit of its route, or it would never speak first", () => {
+    expect(Object.keys(FIRST_LOAD_RATCHETS).sort()).toEqual(["/[locale]/admin", "/[locale]/admin/customers", "/[locale]/app", ...[...EDITORS].sort(), "/[locale]/login", "/[locale]/signup", "/[locale]/templates"]);
+    for (const [route, ratchet] of Object.entries(FIRST_LOAD_RATCHETS)) expect(ratchet, route).toBeLessThanOrEqual(FIRST_LOAD_BUDGETS[route] ?? Number.POSITIVE_INFINITY);
+    // ADR 0110: bookings cost the public page nothing. The example page is held to the 35 KB of every creator page alone.
+    expect(Object.keys(PAGE_CODE_RATCHETS)).toEqual(["/u/[username]"]);
+    for (const ratchet of Object.values(PAGE_CODE_RATCHETS)) expect(ratchet).toBeLessThan(BUDGETS.creatorPageCode);
   });
 
-  // Review of B4 and B6: a kilobyte on a creator page or on Home stayed under the 35 KB and 350 KB caps, so nothing failed.
-  it("fails a route that grows a kilobyte past its ratchet while it stays under its cap, and one the build lacks", () => {
-    const at = (route: string, total: number, page: number) => [route, { total: { raw: 0, gzip: total }, page: { gzip: page } }] as const;
-    const home = FIRST_LOAD_RATCHETS["/[locale]/app"] ?? 0;
-    const profile = PAGE_CODE_RATCHETS["/u/[username]"] ?? 0;
-    const routes = Object.fromEntries([...Object.entries(FIRST_LOAD_RATCHETS).map(([route, budget]) => at(route, budget, 0)), ...Object.keys(RAW_BUDGETS).map((route) => at(route, 0, 0)), at("/u/[username]", 0, profile)]);
-    expect(ratchetResults(routes).filter((row) => !row.ok)).toEqual([]);
-    expect(home + 1_000).toBeLessThan(BUDGETS.appFirstLoad);
-    expect(profile + 1_000).toBeLessThan(BUDGETS.creatorPageCode);
-    const grown = { ...routes, ...Object.fromEntries([at("/[locale]/app", home + 1_000, 0), at("/u/[username]", 0, profile + 1_000)]) };
-    expect(ratchetResults(grown).filter((row) => !row.ok).map((row) => [row.name, row.value, row.budget])).toEqual([
-      ["first load /[locale]/app (ratchet)", home + 1_000, home],
-      ["page code /u/[username] (ratchet)", profile + 1_000, profile],
-    ]);
-    const { "/u/[username]": _gone, ...without } = routes;
-    expect(ratchetResults(without).filter((row) => !row.ok)).toEqual([{ name: "page code /u/[username] (ratchet)", value: Number.NaN, budget: profile, ok: false, detail: "route missing from the build" }]);
-  });
-
-  // Programme H2.6: the report form's page weighed 1.09 MB before compression, 390 KB of it Zod.
-  it("holds the first load of /melden to 750 KB uncompressed: to the byte, and a build without the page fails", () => {
+  it("holds the team's overview and lists before compression, and the report form at the programme's 750 KB", () => {
+    const team = ["", "/activity", "/bookings", "/creators", "/customers", "/orders", "/reports", "/team", "/templates"].map((page) => `/[locale]/admin${page}`);
+    expect(Object.keys(RAW_BUDGETS).sort()).toEqual([...team, "/[locale]/melden"].sort());
     expect(RAW_BUDGETS["/[locale]/melden"]).toBeLessThanOrEqual(750_000);
-    const rows = (raw?: number) => ratchetResults(raw === undefined ? {} : { "/[locale]/melden": { total: { raw, gzip: 1 }, page: { gzip: 1 } } }).filter((row) => row.name.includes("/melden"));
-    const name = "first load /[locale]/melden (uncompressed)";
-    expect(rows(750_000)).toEqual([{ name, value: 750_000, budget: 750_000, ok: true }]);
-    expect(rows(750_001)).toEqual([{ name, value: 750_001, budget: 750_000, ok: false }]);
-    expect(rows()).toEqual([{ name, value: Number.NaN, budget: 750_000, ok: false, detail: "route missing from the build" }]);
+  });
+
+  it("passes every route at its limit to the byte, and fails each limit one byte above it", () => {
+    expect(failed(full())).toEqual([]);
+    for (const [limits, name, grow] of [
+      [FIRST_LOAD_BUDGETS, "first load @", (total: number) => ({ total: { raw: 0, gzip: total }, page: { gzip: 0 } })],
+      [FIRST_LOAD_RATCHETS, "first load @ (ratchet)", (total: number) => ({ total: { raw: 0, gzip: total }, page: { gzip: 0 } })],
+      [PAGE_CODE_RATCHETS, "page code @ (ratchet)", (code: number) => ({ total: { raw: 0, gzip: 0 }, page: { gzip: code } })],
+      [RAW_BUDGETS, "first load @ (uncompressed)", (raw: number) => ({ total: { raw, gzip: 0 }, page: { gzip: 0 } })],
+    ] as const) {
+      for (const [route, budget] of Object.entries(limits)) {
+        expect(failed({ ...full(), [route]: grow(budget + 1) })).toContainEqual({ name: name.replace("@", route), value: budget + 1, budget, ok: false });
+      }
+    }
+  });
+
+  it("fails a route the build lacks, once for every limit it has", () => {
+    const { "/[locale]/signup": _gone, ...without } = full();
+    expect(failed(without)).toEqual([
+      { name: "first load /[locale]/signup", value: Number.NaN, budget: FIRST_LOAD_BUDGETS["/[locale]/signup"], ok: false, detail: "route missing from the build" },
+      { name: "first load /[locale]/signup (ratchet)", value: Number.NaN, budget: FIRST_LOAD_RATCHETS["/[locale]/signup"], ok: false, detail: "route missing from the build" },
+    ]);
+  });
+});
+
+/** Zod is in no first load (ADR 0137); a sheet that needs a schema brings it when it opens. */
+describe("check-route-budgets: Zod", () => {
+  const app = mkdtempSync(path.join(tmpdir(), "linkyo-zod-budget-"));
+  const dist = path.join(app, ".next");
+  for (const folder of ["static/chunks", "diagnostics", "server"]) mkdirSync(path.join(dist, folder), { recursive: true });
+  const write = (name: string, text: string) => writeFileSync(path.join(dist, name), text, "utf8");
+  afterAll(() => rmSync(app, { recursive: true, force: true }));
+  write("server/app-paths-manifest.json", "{}");
+  write("build-manifest.json", JSON.stringify({ rootMainFiles: ["static/chunks/main.js"] }));
+  write("static/chunks/main.js", 'e.v(t=>Promise.all(["static/chunks/sheet.js"].map(t)))');
+  write("static/chunks/form.js", "export const isEmail = 1;");
+  write("static/chunks/sheet.js", 'const a = core.$constructor("$ZodType", () => {});');
+  const build = (routes: Record<string, string[]>) => {
+    write("diagnostics/route-bundle-stats.json", JSON.stringify(Object.entries(routes).map(([route, files]) => ({ route, firstLoadChunkPaths: ["main.js", ...files].map((file) => `.next/static/chunks/${file}`) }))));
+    return zodResults(readRoutes(app));
+  };
+
+  it("may come later on any page, and in the first load of none", () => {
+    const name = "routes whose first load carries zod";
+    expect(build({ "/[locale]/app": ["form.js"], "/[locale]/melden": [] })).toEqual([{ name, value: 0, budget: 0, ok: true, count: true }]);
+    expect(build({ "/[locale]/app": ["sheet.js"], "/[locale]/melden": ["form.js"], "/u/[username]": ["sheet.js"] })).toEqual([
+      { name, value: 2, budget: 0, ok: false, count: true, detail: "/[locale]/app: static/chunks/sheet.js; /u/[username]: static/chunks/sheet.js" },
+    ]);
+  });
+
+  it("is known by a word the library writes itself", () => {
+    const core = readFileSync(path.join(path.dirname(createRequire(import.meta.url).resolve("zod/package.json")), "v4/core/schemas.js"), "utf8");
+    expect(LAUFBAHN_FORBIDDEN.filter((entry) => entry.test(core)).map((entry) => entry.name)).toEqual(["zod"]);
+  });
+});
+
+/** The style sheets of creator pages and of the booking flow (ADR 0137), read from each page's client reference manifest. */
+describe("check-route-budgets: the style sheets", () => {
+  const app = mkdtempSync(path.join(tmpdir(), "linkyo-css-budget-"));
+  const chunks = path.join(app, ".next", "static", "chunks");
+  mkdirSync(chunks, { recursive: true });
+  afterAll(() => rmSync(app, { recursive: true, force: true }));
+  const sheet = (name: string, text: string | Uint8Array) => {
+    writeFileSync(path.join(chunks, name), text);
+    return { path: `static/chunks/${name}`, inlined: false };
+  };
+  const manifest = (appPath: string, entries: Record<string, { path: string }[]>) => {
+    const file = path.join(app, ".next", "server", "app", `${appPath}_client-reference-manifest.js`);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, `globalThis.__RSC_MANIFEST = globalThis.__RSC_MANIFEST || {}; globalThis.__RSC_MANIFEST[${JSON.stringify(appPath)}] = ${JSON.stringify({ entryCSSFiles: entries })};`, "utf8");
+  };
+  const src = "[project]/apps/web/src/app";
+  // Bytes brotli cannot shorten: their size is known.
+  const own = sheet("creator.css", randomBytes(15_000));
+  const faces = sheet("faces.css", ".a{}");
+
+  it("budgets a creator's page, its projects and its media kit at 20 KB and the booking flow at 21 KB", () => {
+    expect(STYLE_PAGES.map((page) => [page.route, page.budget])).toEqual([
+      ["/u/[username]", 20_000],
+      ["/u/[username]/[project]", 20_000],
+      ["/u/[username]/media-kit", 20_000],
+      ["/b/[key]", 21_000],
+    ]);
+  });
+
+  it("counts every sheet once, the global error page's too, which every page is told to load, but not the global not-found page's", () => {
+    const website = sheet("globals.css", randomBytes(9_000));
+    manifest("/u/[username]/page", { [`${src}/u/[username]/layout`]: [own, faces], [`${src}/u/[username]/page`]: [own], [`${src}/global-not-found`]: [website] });
+    manifest("/u/[username]/[project]/page", { [`${src}/u/[username]/layout`]: [own, faces], [`${src}/global-error`]: [website] });
+    manifest("/b/[key]/page", {});
+    const [page, project, kit, flow] = readStyles(app);
+    expect(page?.files).toEqual([own.path, faces.path]);
+    expect(page?.brotli).toBeGreaterThan(15_000);
+    expect(page?.brotli).toBeLessThan(15_100);
+    expect(project?.files).toEqual([own.path, faces.path, website.path]);
+    // No manifest, and one that names no sheet: neither is a page of nought bytes.
+    expect([kit?.brotli, flow?.brotli]).toEqual([null, null]);
+    const name = (route: string, files: number) => `style sheets ${route} (brotli, ${String(files)} files)`;
+    expect(styleResults(readStyles(app))).toEqual([
+      { name: name("/u/[username]", 2), value: page?.brotli, budget: 20_000, ok: true },
+      { name: name("/u/[username]/[project]", 3), value: project?.brotli, budget: 20_000, ok: false },
+      { name: name("/u/[username]/media-kit", 0), value: Number.NaN, budget: 20_000, ok: false, detail: "no style sheet in the page's manifest" },
+      { name: name("/b/[key]", 0), value: Number.NaN, budget: 21_000, ok: false, detail: "no style sheet in the page's manifest" },
+    ]);
   });
 });
 
