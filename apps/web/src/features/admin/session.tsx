@@ -20,7 +20,7 @@ import { MfaGate } from "./mfa/gate";
 import { gateStep } from "./mfa/gate-step";
 import { useSkipped } from "./mfa/skip";
 import { StepUpHost } from "./mfa/step-up-host";
-import { usePrepared } from "./prepared/store";
+import { usePrepared } from "./prepared/pages";
 import { adminStore, useAdminDb } from "./store";
 import { can, type AdminDb, type Member, type Permission, type Role } from "./types";
 import { returnPath } from "./url-state";

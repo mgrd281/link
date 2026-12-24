@@ -22,7 +22,7 @@ vi.mock("../live", async (original) => ({
     return part;
   },
 }));
-vi.mock("../store", async (original) => ({ ...(await original<object>()), adminStore: { rekey: (slugs: string[]) => world.drafts.push(slugs) } }));
+vi.mock("./device", () => ({ rekey: (slugs: string[]) => world.drafts.push(slugs) }));
 vi.mock("../mfa/step-up", () => ({ backToGate: () => Promise.resolve((world.gate += 1)) }));
 
 const listeners = new Map<string, Set<(event: Event) => void>>();

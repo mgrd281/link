@@ -36,7 +36,7 @@ vi.mock("../session", () => ({}));
 vi.mock("../store", async (original) => ({
   ...(await original<object>()),
   adminStore: {
-    rekey: () => undefined,
+    drafts: () => world.browser,
     draft: (slug: string): unknown => world.browser[slug],
     createDraft: (_: string, draft: { slug: string }) => (world.browser[draft.slug] = draft),
     updateDraft: (_: string, slug: string, update: (draft: unknown) => unknown, action: string) => {

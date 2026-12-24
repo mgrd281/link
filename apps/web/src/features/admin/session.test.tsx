@@ -33,7 +33,7 @@ vi.mock("@/features/account/store", () => ({
 vi.mock("@/features/app/brand-splash", () => ({ BrandSplash: () => <i>splash</i> }));
 vi.mock("./live", () => ({ refreshLive: () => Promise.resolve(true), readTeamFor: () => Promise.resolve(), liveTeam: () => world.team, useLiveTeam: () => world.team, withTeam: (store: object) => store }));
 vi.mock("./store", () => ({ adminStore: {}, useAdminDb: () => ({ version: 1, members: [], drafts: { nizar: codeCopy }, activity: [] }) }));
-vi.mock("./prepared/store", () => ({
+vi.mock("./prepared/pages", () => ({
   usePrepared: (wanted: boolean) => {
     world.wanted.push(wanted);
     return world.pages;

@@ -10,8 +10,8 @@ import { missingInDatabase } from "@/lib/supabase/missing";
 import { liveStore, withTeam } from "../live";
 import { mfaRefusal } from "../mfa/answers";
 import { backToGate } from "../mfa/step-up";
-import { adminStore } from "../store";
 import type { PreparedDraft } from "../types";
+import { rekey } from "./device";
 import { createSaver, type Changes, type Saving, type Sent, type Stored } from "./saver";
 
 /**
@@ -19,8 +19,8 @@ import { createSaver, type Changes, type Saving, type Sent, type Stored } from "
  * console, the pages that were opened, whole, and the one queue that stores what is changed on them. The list holds every
  * page without its blocks; such a page is read whole before it opens (`readWhole`) and is never written back.
  *
- * This file comes with every screen of the console (session.tsx), so what it needs of the block rules is loaded with the
- * first answer (answers.ts).
+ * It is loaded when a screen first shows prepared pages (pages.ts), and what it needs of the block rules with the first
+ * answer (answers.ts).
  */
 export type Prepared =
   | { status: "loading" }
@@ -231,7 +231,7 @@ function take(rows: readonly PreparedDraft[]): void {
     if (!had || (had.server?.whole && (row.server?.version ?? 0) > had.server.version)) handOver(row.slug);
   }
   // Two pages never share a link: a draft of this browser that has one of these gets its own before anybody sees the list.
-  adminStore.rekey(slugs);
+  rekey(slugs);
   const before = pages;
   const again: string[] = [];
   pages = Object.fromEntries(
@@ -372,7 +372,8 @@ let stop: () => void = () => undefined;
 const lookAgain = () => {
   if (document.visibilityState === "visible" && Date.now() - lastRead >= FRESH_FOR) void list.refresh();
 };
-function subscribe(listener: () => void): () => void {
+/** Reads the list as soon as somebody listens. */
+export function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   if (listeners.size === 1) {
     const asked = lastRead > 0;
@@ -389,14 +390,8 @@ function subscribe(listener: () => void): () => void {
     if (listeners.size === 0) stop();
   };
 }
-const nothing = () => () => undefined;
-const now = () => shown;
-const start = () => LOADING;
-
-/** The team's pages. Read where they are shown (`wanted`); everywhere else nothing is asked. */
-export function usePrepared(wanted: boolean): Prepared {
-  return useSyncExternalStore(wanted ? subscribe : nothing, wanted ? now : start, start);
-}
+/** The team's pages, as they are shown now. */
+export const current = (): Prepared => shown;
 
 const quiet = () => QUIET;
 export function useSaveState(slug: string): SaveState {

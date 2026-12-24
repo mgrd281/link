@@ -64,8 +64,11 @@ export function SaveNotice({ slug }: { slug: string }) {
   if (problem) {
     return (
       <div ref={box} role="alert" data-save-problem={problem} className={BOX}>
-        <Icon icon={icons.error} size="sm" className="shrink-0 text-danger-strong" />
-        <span className="min-w-0">{t(`save.${problem}`)}</span>
+        {/* One piece: on a phone the sign stays beside its words, and only the button goes below them. */}
+        <span className="flex min-w-0 items-center gap-2">
+          <Icon icon={icons.error} size="sm" className="shrink-0 text-danger-strong" />
+          <span className="min-w-0">{t(`save.${problem}`)}</span>
+        </span>
         {problem === "tooLarge" ? null : (
           <Button variant="secondary" loading={trying !== null} onClick={() => (problem === "conflict" ? void newest() : retry())}>
             {problem === "conflict" ? t("save.newest") : t("save.retry")}
@@ -79,8 +82,10 @@ export function SaveNotice({ slug }: { slug: string }) {
     <div role="status">
       {draftAgain ? (
         <div data-draft-again className={BOX}>
-          <Icon icon={icons.info} size="sm" className="shrink-0 text-fg-secondary" />
-          <span className="min-w-0 flex-1">{t("save.draftAgain")}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <Icon icon={icons.info} size="sm" className="shrink-0 text-fg-secondary" />
+            <span className="min-w-0">{t("save.draftAgain")}</span>
+          </span>
         </div>
       ) : null}
     </div>

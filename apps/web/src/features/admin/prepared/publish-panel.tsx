@@ -8,17 +8,17 @@ import { Panel } from "@/features/app/plain-screen";
 import { touchSegmented } from "@/lib/touch";
 
 import { bdi } from "../bidi";
-import { StatusBadge } from "../creators-screen";
 import { EmailText } from "../email-text";
 import { WRAPS } from "../fits";
 import { date } from "../format";
 import { STEP_UP_CANCELLED } from "../mfa/step-up";
 import { focusIfLost } from "../pager";
 import { useAdmin } from "../session";
+import { StatusBadge } from "../status-badge";
 import type { PreparedDraft } from "../types";
 import { usePageActions, type Outcome } from "./actions";
 import { Locked } from "./locked";
-import { useStored } from "./use-page";
+import { useStored } from "./use-stored";
 
 const HEADING = "publish-title";
 /** The refusals with a sentence of their own (`errors`); `notReady` has the one that stands below the button. */

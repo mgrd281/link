@@ -13,8 +13,9 @@ import { toJson } from "@/lib/supabase/json";
 
 import { mfaRefusal } from "../mfa/answers";
 import { STEP_UP_CANCELLED, withStepUp } from "../mfa/step-up";
-import { adminStore, sha256 } from "../store";
+import { adminStore } from "../store";
 import type { PreparedDraft } from "../types";
+import { forgetDraft, sha256 } from "./device";
 import { withEnding } from "./ending";
 import { pageOf, takeRow, wordOf } from "./store";
 
@@ -71,7 +72,7 @@ async function removeOriginals(copied: readonly string[]): Promise<void> {
   const account = accountStore.getSnapshot();
   if (account.status !== "signedIn") return;
   const { page, release } = account.site;
-  const shown = [...adminStore.drafts().map((draft) => draft.pages), { de: page }, ...(release ? [{ de: release.page }] : [])].flatMap(picturesOf);
+  const shown = [...Object.values(adminStore.drafts()).map((draft) => draft.pages), { de: page }, ...(release ? [{ de: release.page }] : [])].flatMap(picturesOf);
   const paths = copied.filter((path) => path.startsWith(`${own}/`) && !shown.some((src) => src.includes(`${STORAGE_MEDIA_PATH}${path}`)));
   if (paths.length > 0) await browserSupabase().storage.from("media").remove(paths);
 }
@@ -113,7 +114,7 @@ export async function importDrafts(drafts: readonly PreparedDraft[], { taken, wi
       done += 1;
       // Changed in another tab meanwhile: then the draft stays beside the team's page, and nothing typed is lost.
       if (adminStore.draft(draft.slug)?.updatedAt !== draft.updatedAt) continue;
-      adminStore.forget(draft.slug);
+      forgetDraft(draft.slug);
       await removeOriginals(answer.copied).catch(() => undefined);
     } catch {
       // The network went away: this draft stays here, and the next one is tried.

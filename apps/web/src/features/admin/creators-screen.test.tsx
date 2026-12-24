@@ -51,7 +51,11 @@ vi.mock("./session", () => ({
 }));
 vi.mock("./data", async (original) => ({ ...(await original<object>()), usePublished: () => ({ ...(world.published === "ready" ? { status: "ready", pages: [codePage], taken: ["nizar", "ronja-feldkamp"] } : { status: world.published }), reload: () => undefined }) }));
 
-const { CreatorsScreen, slugProblem } = await import("./creators-screen");
+// The sheet comes with its first opening: here it stands as it is once it is there.
+vi.mock("./new-page-lazy", () => import("./new-page-sheet"));
+
+const { CreatorsScreen } = await import("./creators-screen");
+const { slugProblem } = await import("./new-page-sheet");
 
 const draw = () =>
   renderToStaticMarkup(

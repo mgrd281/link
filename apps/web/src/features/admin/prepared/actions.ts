@@ -11,8 +11,9 @@ import { mfaRefusal } from "../mfa/answers";
 import { refusalWord } from "../mfa/route-refusal";
 import { STEP_UP_CANCELLED, withStepUp, type StepUpCancelled } from "../mfa/step-up";
 import { useAdmin } from "../session";
-import { adminStore, sha256 } from "../store";
+import { adminStore } from "../store";
 import type { ActivityEvent, PreparedDraft } from "../types";
+import { sha256 } from "./device";
 import { deletePage, editPage, pageOf, patchPage, readWhole, saver, takeRow, wordOf } from "./store";
 
 /**

@@ -41,12 +41,10 @@ vi.mock("../mfa/step-up", () => ({ STEP_UP_CANCELLED: "stepUpCancelled", backToG
 vi.mock("../store", async (original) => ({
   ...(await original<object>()),
   adminStore: {
-    rekey: () => undefined,
-    drafts: () => Object.values(world.drafts),
+    drafts: () => world.drafts,
     draft: (slug: string): unknown => world.drafts[slug],
-    forget: (slug: string) => {
-      const { [slug]: _gone, ...others } = world.drafts;
-      world.drafts = others;
+    moveDrafts: (update: (drafts: typeof world.drafts) => typeof world.drafts) => {
+      world.drafts = update(world.drafts);
     },
   },
 }));

@@ -1,8 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { adminStore, exportPrepared, sha256 } from "./store";
-import { browserDraft, codeCopy } from "./prepared-today.fixtures";
-import type { AdminDb, PreparedDraft } from "./types";
+import { browserDraft, codeCopy } from "../prepared-today.fixtures";
+import type { AdminDb, PreparedDraft } from "../types";
+import { exportPrepared, forgetDraft, rekey, sha256 } from "./device";
 
 /*
  * The drafts of this browser beside the team's pages (H3.4): a draft whose link a page of the team has moves to a link of
@@ -31,7 +31,7 @@ describe("the drafts of this browser beside the team's pages", () => {
   it("a draft made here moves to a link of its own when a page of the team has its link", () => {
     const other = { ...browserDraft, slug: "nova", username: "nova" };
     keep(browserDraft, other);
-    adminStore.rekey(["mira-k7", "somebody-else"]);
+    rekey(["mira-k7", "somebody-else"]);
     const { drafts, activity } = kept();
     const [moved, stayed] = Object.keys(drafts);
     expect(moved).toMatch(/^mira-k7-[a-z0-9]{6}$/);
@@ -45,18 +45,18 @@ describe("the drafts of this browser beside the team's pages", () => {
   it("a copy of a page of the code keeps the page's link", () => {
     keep(codeCopy);
     const before = box.get(KEY);
-    adminStore.rekey(["nizar"]);
+    rekey(["nizar"]);
     expect(box.get(KEY)).toBe(before);
   });
 
   it("nothing is written while no link is shared", () => {
-    adminStore.rekey(["mira"]);
+    rekey(["mira"]);
     expect(box.has(KEY)).toBe(false);
   });
 
   it("a draft that lies with the team now is gone here, and nobody deleted a page", () => {
     keep(browserDraft, codeCopy);
-    adminStore.forget("mira-k7");
+    forgetDraft("mira-k7");
     expect(kept()).toMatchObject({ drafts: { nizar: codeCopy }, activity: [] });
     expect(Object.keys(kept().drafts)).toEqual(["nizar"]);
   });
