@@ -15,6 +15,7 @@ import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import { fromJson, toJson } from "@/lib/supabase/json";
 
+import { askInviter, codeBody, type DeviceContext, postAuth, type ServerResult } from "./auth-requests";
 import { hasDataUrls, migrateDataUrls, replaceSources } from "./media-migrate";
 import { handOverPendingEdits } from "./pending-edits";
 import { endOtherSessions, type SignedOutOthers } from "./sign-out-others";
@@ -55,9 +56,6 @@ type ReleaseRow = Pick<Tables<"site_releases">, "page" | "theme" | "published_at
 type SiteRead = SiteRow & { release?: ReleaseRow | ReleaseRow[] | null };
 type SignInRow = Pick<Tables<"sign_ins">, "id" | "at" | "result" | "ip" | "country" | "city" | "device" | "device_id" | "signature">;
 type Client = SupabaseClient<Database>;
-
-type ServerResult = Result & { session?: { access_token: string; refresh_token: string } };
-type DeviceContext = () => Promise<{ device: DeviceInfo; deviceId: string; signature?: string }>;
 
 const LOADING: AccountSnapshot = { status: "loading" };
 /** One object, so that a second failure is no change. */
@@ -522,41 +520,19 @@ export class SupabaseAccountStore implements AccountStore {
     return result.pending ? { ok: true, pending: result.pending } : { ok: true };
   }
 
-  private async post(path: string, body: object): Promise<ServerResult> {
-    try {
-      const response = await fetch(path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...body, ...(await this.device()) }),
-      });
-      return (await response.json()) as ServerResult;
-    } catch {
-      return { ok: false, error: "serverError" };
-    }
-  }
-
   /** "unknown" when nobody could say (no connection, past the limit): shown as nothing, decided on submit. */
   usernameStatus = (input: string): Promise<KnownUsername> => checkUsername(input);
 
-  /** What our server needs to know about a new account (the page itself is built there). */
-  private static codeBody(input: CodeRequest) {
-    return {
-      email: input.email,
-      locale: input.locale,
-      signUp: input.signUp ? { username: input.signUp.username, invite: input.signUp.invite, start: input.signUp.start, ref: input.signUp.ref } : undefined,
-    };
-  }
-
   async requestCode(input: CodeRequest): Promise<Result> {
-    return this.adopt(await this.post("/api/auth/code", SupabaseAccountStore.codeBody(input)));
+    return this.adopt(await postAuth("/api/auth/code", codeBody(input), this.device));
   }
 
   async verifyCode(input: CodeRequest & { code: string }): Promise<Result> {
-    return this.adopt(await this.post("/api/auth/verify", { ...SupabaseAccountStore.codeBody(input), code: input.code }));
+    return this.adopt(await postAuth("/api/auth/verify", { ...codeBody(input), code: input.code }, this.device));
   }
 
   async signInWithPassword(input: { email: string; password: string }): Promise<Result> {
-    return this.adopt(await this.post("/api/auth/password", { email: input.email, password: input.password }));
+    return this.adopt(await postAuth("/api/auth/password", { email: input.email, password: input.password }, this.device));
   }
 
   logOut(): void {
@@ -1579,11 +1555,8 @@ export class SupabaseAccountStore implements AccountStore {
     return data === "ok" ? { ok: true } : { ok: false, error: verificationError(data) };
   }
 
-  async referralInviter(code: string): Promise<{ name: string | null } | null> {
-    // Works signed out (the sign-up page): the function answers visitors with the public page name only.
-    const { data, error } = await this.client().rpc("referral_inviter", { code });
-    if (error || !data) return null;
-    const { name } = fromJson<{ name?: unknown }>(data);
-    return { name: typeof name === "string" && name ? name : null };
+  /** Works signed out too (the sign-up page): the function answers visitors with the public page name only. */
+  referralInviter(code: string): Promise<{ name: string | null } | null> {
+    return askInviter(code);
   }
 }

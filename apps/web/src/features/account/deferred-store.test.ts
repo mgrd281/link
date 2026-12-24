@@ -1,9 +1,30 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as AuthRequests from "./auth-requests";
 import type { AccountSnapshot, PublishResult, Result } from "./types";
 
 /** The real store and Supabase's client, as stand-ins: what the deferred store loads and hands calls to. */
 const loads = vi.hoisted(() => ({ client: 0, failNext: false }));
+/** What our server and the database were asked without the library, and what they answer. */
+const asks = vi.hoisted((): { calls: unknown[][]; code: Result } => ({ calls: [], code: { ok: true, pending: "code" } }));
+vi.mock("./auth-requests", async (importOriginal) => ({
+  ...(await importOriginal<typeof AuthRequests>()),
+  postAuth: (path: string, body: object) => {
+    asks.calls.push([path, body]);
+    return Promise.resolve(asks.code);
+  },
+  askInviter: (code: string) => {
+    asks.calls.push(["inviter", code]);
+    return Promise.resolve({ name: "Ana Lund" });
+  },
+}));
+vi.mock("./username-check", () => ({
+  checkUsername: (name: string) => {
+    asks.calls.push(["username", name]);
+    return Promise.resolve("usernameTaken");
+  },
+}));
+
 /** What the real store's publishing methods were asked (ADR 0098). */
 const publishing = vi.hoisted(() => ({ calls: [] as unknown[][] }));
 const realStore = vi.hoisted(() => {
@@ -39,7 +60,9 @@ vi.mock("./supabase-store", () => ({
       return () => realStore.listeners.delete(listener);
     };
     getSnapshot = () => realStore.get();
-    requestCode = (): Promise<Result> => Promise.resolve({ ok: true, pending: "code" });
+    requestCode = (): Promise<Result> => Promise.resolve({ ok: false, error: "tooManyAttempts" });
+    verifyCode = (input: { code: string }): Promise<Result> => Promise.resolve(input.code === "482913" ? { ok: true } : { ok: false, error: "invalidCode" });
+    signInWithPassword = (input: { password: string }): Promise<Result> => Promise.resolve(input.password === "right" ? { ok: true } : { ok: false, error: "wrongPassword" });
     updateSite = (): Result => ({ ok: true });
     flush = () => Promise.resolve({ updatedAt: "2026-11-26T10:00:00.000001+00:00" });
     reload = () => {
@@ -63,12 +86,29 @@ vi.mock("./supabase-store", () => ({
 
 const { DeferredAccountStore } = await import("./deferred-store");
 
+const SESSION = "theme=dark; sb-project-auth-token.0=base64-abc";
+/** A browser with these cookies: `show` is what it says when the page is shown again (a tab, Back, the app). */
+function browser(cookie = "") {
+  const win = new EventTarget();
+  const doc = Object.assign(new EventTarget(), { cookie });
+  vi.stubGlobal("window", win);
+  vi.stubGlobal("document", doc);
+  return { doc, show: { focus: () => win.dispatchEvent(new Event("focus")), pageshow: () => win.dispatchEvent(new Event("pageshow")), visibilitychange: () => doc.dispatchEvent(new Event("visibilitychange")) } };
+}
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const newcomer = { email: "mila@example.com", locale: "de" } as const;
+
 describe("the real-account store, loaded when first asked for (ADR 0008)", () => {
   beforeEach(() => {
     loads.client = 0;
     loads.failNext = false;
     realStore.listeners.clear();
     realStore.set({ status: "signedOut" });
+    asks.calls = [];
+    asks.code = { ok: true, pending: "code" };
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("is loading until the real store is here, and on the server always", () => {
@@ -85,15 +125,27 @@ describe("the real-account store, loaded when first asked for (ADR 0008)", () =>
     const store = new DeferredAccountStore();
     const seen: AccountSnapshot[] = [];
     store.subscribe(() => seen.push(store.getSnapshot()));
-    expect(await store.requestCode({ email: "mila@example.com", locale: "de" })).toEqual({ ok: true, pending: "code" });
+    expect(await store.verifyCode({ ...newcomer, code: "482913" })).toEqual({ ok: true });
     expect(loads.client).toBe(1);
     expect(store.getSnapshot()).toEqual({ status: "signedOut" });
     expect(store.updateSite((site) => site)).toEqual({ ok: true });
     realStore.set({ status: "loading" });
     expect(seen.at(-1)).toEqual({ status: "loading" });
-    // Loaded once: later calls reuse it.
-    await store.requestCode({ email: "mila@example.com", locale: "de" });
+    // Loaded once: later calls reuse it, a new code included.
+    expect(await store.requestCode(newcomer)).toEqual({ ok: false, error: "tooManyAttempts" });
+    expect(asks.calls).toEqual([]);
     expect(loads.client).toBe(1);
+  });
+
+  it("with a session cookie it is loading and loads at once", async () => {
+    browser(SESSION);
+    const store = new DeferredAccountStore();
+    store.subscribe(() => undefined);
+    expect(store.getSnapshot()).toEqual({ status: "loading" });
+    expect(loads.client).toBe(1);
+    realStore.set({ status: "signedIn" });
+    await settle();
+    expect(store.getSnapshot()).toEqual({ status: "signedIn" });
   });
 
   it("hands the iPhone app's flush and reload to the real store", async () => {
@@ -115,11 +167,141 @@ describe("the real-account store, loaded when first asked for (ADR 0008)", () =>
     expect(loads.client).toBe(1);
   });
 
-  it("tries again after a failed load (offline)", async () => {
+  it("a failed load (offline) is tried again: by the next caller, and when the page is shown again", async () => {
+    const page = browser(SESSION);
     const store = new DeferredAccountStore();
     loads.failNext = true;
-    await expect(store.requestCode({ email: "mila@example.com", locale: "de" })).rejects.toThrow("offline");
-    expect(await store.requestCode({ email: "mila@example.com", locale: "de" })).toEqual({ ok: true, pending: "code" });
+    store.subscribe(() => undefined);
+    await settle();
+    expect(store.getSnapshot()).toEqual({ status: "loading" });
+    loads.failNext = true;
+    await expect(store.flush()).rejects.toThrow("offline");
+    page.show.focus();
+    await settle();
+    expect(loads.client).toBe(3);
+    expect(store.getSnapshot()).toEqual({ status: "signedOut" });
+  });
+});
+
+describe("who holds no session (ADR 0137)", () => {
+  beforeEach(() => {
+    loads.client = 0;
+    loads.failNext = false;
+    realStore.listeners.clear();
+    realStore.set({ status: "signedOut" });
+    asks.calls = [];
+    asks.code = { ok: true, pending: "code" };
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("is signed out at once, and nothing is loaded to find that out", async () => {
+    const page = browser("theme=dark; sb-project-auth-token-code-verifier=x");
+    const store = new DeferredAccountStore();
+    const heard = vi.fn();
+    store.subscribe(heard);
+    // The server and the first drawing in the browser agree; the answer comes with the subscription.
+    expect(store.getServerSnapshot()).toEqual({ status: "loading" });
+    expect(store.getSnapshot()).toEqual({ status: "signedOut" });
+    expect(store.getSnapshot()).toBe(store.getSnapshot());
+    expect(heard).toHaveBeenCalledTimes(1);
+    // Showing the page again changes nothing while there is still no cookie.
+    page.show.focus();
+    page.show.pageshow();
+    page.show.visibilitychange();
+    await settle();
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(loads.client).toBe(0);
+  });
+
+  for (const event of ["focus", "pageshow", "visibilitychange"] as const) {
+    it(`sees a sign-in made elsewhere when the page is shown again (${event})`, async () => {
+      const page = browser();
+      const store = new DeferredAccountStore();
+      const seen: AccountSnapshot[] = [];
+      store.subscribe(() => seen.push(store.getSnapshot()));
+      expect(store.getSnapshot()).toEqual({ status: "signedOut" });
+      realStore.set({ status: "signedIn" });
+      page.doc.cookie = SESSION;
+      page.show[event]();
+      expect(store.getSnapshot()).toEqual({ status: "loading" });
+      await settle();
+      expect(seen.at(-1)).toEqual({ status: "signedIn" });
+      // From here on the real store follows the session itself.
+      page.show.focus();
+      await settle();
+      expect(loads.client).toBe(1);
+    });
+  }
+
+  it("sees one when a screen mounts again as well: the cookie is read for every subscriber", async () => {
+    const page = browser();
+    const store = new DeferredAccountStore();
+    store.subscribe(() => undefined)();
+    page.doc.cookie = SESSION;
+    store.subscribe(() => undefined);
+    expect(store.getSnapshot()).toEqual({ status: "loading" });
+    await settle();
+    expect(loads.client).toBe(1);
+  });
+
+  it("asks for a code without the library, which then comes for the next step", async () => {
+    browser();
+    const store = new DeferredAccountStore();
+    store.subscribe(() => undefined);
+    const signUp = { username: "mila", invite: "inv", ref: "abcdefgh" };
+    expect(await store.requestCode({ ...newcomer, signUp })).toEqual({ ok: true, pending: "code" });
+    expect(asks.calls).toEqual([["/api/auth/code", { ...newcomer, signUp: { ...signUp, start: undefined } }]]);
+    expect(loads.client).toBe(1);
+    await settle();
+    // Asking for the code said nothing about a session: still signed out.
+    expect(store.getSnapshot()).toEqual({ status: "signedOut" });
+  });
+
+  it("a refused request for a code is passed on as it is, and loads nothing", async () => {
+    browser();
+    const store = new DeferredAccountStore();
+    asks.code = { ok: false, error: "usernameTaken" };
+    expect(await store.requestCode(newcomer)).toEqual({ ok: false, error: "usernameTaken" });
+    expect(loads.client).toBe(0);
+  });
+
+  it("checks an address and names the inviter without the library", async () => {
+    browser();
+    const store = new DeferredAccountStore();
+    expect(await store.usernameStatus("mila")).toBe("usernameTaken");
+    expect(await store.referralInviter("abcdefgh")).toEqual({ name: "Ana Lund" });
+    expect(asks.calls).toEqual([
+      ["username", "mila"],
+      ["inviter", "abcdefgh"],
+    ]);
+    expect(loads.client).toBe(0);
+  });
+
+  it("a sign-in whose code cannot load says so, and works at the next try", async () => {
+    browser();
+    const store = new DeferredAccountStore();
+    loads.failNext = true;
+    expect(await store.verifyCode({ ...newcomer, code: "482913" })).toEqual({ ok: false, error: "serverError" });
+    expect(await store.verifyCode({ ...newcomer, code: "000000" })).toEqual({ ok: false, error: "invalidCode" });
+    expect(await store.verifyCode({ ...newcomer, code: "482913" })).toEqual({ ok: true });
+
+    const team = new DeferredAccountStore();
+    loads.failNext = true;
+    expect(await team.signInWithPassword({ email: "team@example.com", password: "right" })).toEqual({ ok: false, error: "serverError" });
+    expect(await team.signInWithPassword({ email: "team@example.com", password: "wrong" })).toEqual({ ok: false, error: "wrongPassword" });
+    expect(await team.signInWithPassword({ email: "team@example.com", password: "right" })).toEqual({ ok: true });
+  });
+
+  it("warming up ahead of a step never throws, and is one load with the step itself", async () => {
+    browser();
+    const store = new DeferredAccountStore();
+    loads.failNext = true;
+    store.warm();
+    await settle();
+    store.warm();
+    await store.verifyCode({ ...newcomer, code: "482913" });
     expect(loads.client).toBe(2);
   });
 });

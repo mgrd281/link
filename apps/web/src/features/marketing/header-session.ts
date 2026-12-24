@@ -1,4 +1,5 @@
 import type { AccountSnapshot } from "@/features/account/types";
+import { hasSessionCookie } from "@/lib/supabase/session-cookie";
 
 /** What the website's header shows of a signed-in visitor: a name for the avatar and its picture. */
 export interface HeaderAccount {
@@ -11,12 +12,6 @@ export interface HeaderStore {
   getSnapshot(): AccountSnapshot;
   subscribe(listener: () => void): unknown;
 }
-
-/**
- * Real accounts keep their session in a first-party cookie (`sb-<project>-auth-token`, split into
- * `.0`, `.1` when long). Without it nobody is signed in, and the account code is not even loaded.
- */
-const SESSION_COOKIE = /(?:^|;\s*)sb-[^=;]+-auth-token(?:\.\d+)?=/;
 
 /**
  * A picture the header may show as it is: one of Linkyo's own files or one made in this browser.
@@ -60,7 +55,7 @@ export function createHeaderSession(deps: { realAccounts: boolean; cookie: () =>
 
   const refresh = () => {
     if (loading) return;
-    if (deps.realAccounts && !SESSION_COOKIE.test(deps.cookie())) {
+    if (deps.realAccounts && !hasSessionCookie(deps.cookie())) {
       set(null);
       return;
     }
