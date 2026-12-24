@@ -7,7 +7,7 @@ import { expect, type BrowserContext, type Page, type Route } from "@playwright/
  * them answered. Opt-in, with the stub build of stub-app.spec.ts (E2E_STUB=1).
  */
 export const stubEnabled = process.env.E2E_STUB === "1";
-export const STUB = `http://127.0.0.1:${process.env.STUB_SUPABASE_PORT ?? "55103"}`;
+const STUB = `http://127.0.0.1:${process.env.STUB_SUPABASE_PORT ?? "55103"}`;
 
 export const OWNER_PERMISSIONS = ["activity.view", "analytics.view", "billing.manage", "billing.view", "customers.view", "pages.create", "pages.edit", "security.view", "team.manage"];
 
@@ -18,30 +18,28 @@ export const fill = (text: string, values: Record<string, string>) => Object.ent
 export const fillPlain = (text: string, values: Record<string, string>) => fill(text.replace(/<bdi>(.*?)<\/bdi>/g, "\u2068$1\u2069"), values);
 
 /** An owner's account at the stand-in, signed in in this browser. */
-export const signInOwner = (context: BrowserContext, baseURL: string | undefined, lang: "de" | "en" | "ar") => signInAccount(context, baseURL, lang, "owner");
-
-/** Any account with a page, signed in in this browser; `role`: a member of the team. */
-export async function signInAccount(context: BrowserContext, baseURL: string | undefined, lang: "de" | "en" | "ar", role?: "owner") {
+export async function signInOwner(context: BrowserContext, baseURL: string | undefined, lang: "de" | "en" | "ar") {
   const id = randomUUID();
-  const username = `${role ? "team" : "page"}-${id.slice(0, 8)}`;
+  const username = `team-${id.slice(0, 8)}`;
   const email = `${username}@example.com`;
-  const site = {
-    profile_id: id,
-    kind: null,
-    onboarded: true,
-    prepared: null,
-    page: { profile: { username, displayName: "Mara Team", bio: "", avatar: { src: "none:", alt: "" }, verified: false, locale: lang }, blocks: [] },
-    theme: { template: "nocturne" },
-    legal: { name: "", address: "", email, phone: "" },
-    updated_at: "2026-11-20T10:00:00Z",
-  };
   const seeded = await fetch(`${STUB}/__stub/seed`, {
     method: "POST",
     body: JSON.stringify({
       users: { [id]: { id, email } },
-      ...(role ? { roles: { [id]: role } } : {}),
+      roles: { [id]: "owner" },
       profiles: { [id]: { id, username, locale: lang, status: "active", created_at: "2026-11-01T00:00:00Z" } },
-      sites: { [id]: site },
+      sites: {
+        [id]: {
+          profile_id: id,
+          kind: null,
+          onboarded: true,
+          prepared: null,
+          page: { profile: { username, displayName: "Mara Team", bio: "", avatar: { src: "none:", alt: "" }, verified: false, locale: lang }, blocks: [] },
+          theme: { template: "nocturne" },
+          legal: { name: "", address: "", email, phone: "" },
+          updated_at: "2026-11-20T10:00:00Z",
+        },
+      },
     }),
   });
   expect(seeded.ok).toBe(true);
@@ -55,7 +53,7 @@ export async function signInAccount(context: BrowserContext, baseURL: string | u
     user: { id, aud: "authenticated", role: "authenticated", email, app_metadata: {}, user_metadata: {}, created_at: "2026-11-01T00:00:00Z" },
   };
   await context.addCookies([{ name: "sb-127-auth-token", value: `base64-${b64(session)}`, url: baseURL ?? "http://localhost:3100" }]);
-  return { id, email, site };
+  return { id, email };
 }
 
 export type Args = Record<string, unknown>;

@@ -27,8 +27,6 @@ vi.mock("./username-check", () => ({
 
 /** What the real store's publishing methods were asked (ADR 0098). */
 const publishing = vi.hoisted(() => ({ calls: [] as unknown[][] }));
-/** What the real store was told about leaving, and whether everything was stored in time. */
-const leaving = vi.hoisted(() => ({ calls: [] as unknown[][], stored: false }));
 const realStore = vi.hoisted(() => {
   const listeners = new Set<() => void>();
   let snapshot: { status: string } = { status: "signedOut" };
@@ -70,13 +68,6 @@ vi.mock("./supabase-store", () => ({
     reload = () => {
       realStore.set({ status: "reloaded" });
       return Promise.resolve();
-    };
-    storedInTime = (): Promise<boolean> => {
-      leaving.calls.push(["storedInTime"]);
-      return Promise.resolve(leaving.stored);
-    };
-    logOut = (options?: { giveUp?: boolean }): void => {
-      leaving.calls.push(["logOut", options]);
     };
     refreshPublic = (): Promise<void> => {
       publishing.calls.push(["refreshPublic"]);
@@ -176,19 +167,6 @@ describe("the real-account store, loaded when first asked for (ADR 0008)", () =>
     await store.flush();
     await store.refreshPublic();
     expect(publishing.calls).toEqual([["refreshPublic"]]);
-  });
-
-  it("before the real store is here nothing waits; then it is asked, and told what to give up", async () => {
-    leaving.calls = [];
-    const store = new DeferredAccountStore();
-    expect(await store.storedInTime()).toBe(true);
-    expect([loads.client, leaving.calls]).toEqual([0, []]);
-    await store.flush();
-    expect(await store.storedInTime()).toBe(false);
-    store.logOut({ giveUp: true });
-    store.logOut();
-    await settle();
-    expect(leaving.calls).toEqual([["storedInTime"], ["logOut", { giveUp: true }], ["logOut", undefined]]);
   });
 
   it("hands manual publishing's three methods to the real store, with their arguments and answers (ADR 0098)", async () => {

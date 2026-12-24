@@ -1,6 +1,6 @@
 "use client";
 
-import { cn, Icon, icons, pickIcon, Spinner } from "@linkyo/ui";
+import { cn, Icon, icons, pickIcon } from "@linkyo/ui";
 import { type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, type ReactNode } from "react";
@@ -90,8 +90,6 @@ interface ListRowCommon {
   external?: boolean;
   /** With `href`: the page is loaded as a document of its own (the team area, the checkout; `DocumentLink`). */
   fullLoad?: boolean;
-  /** With `onClick`: the press is being dealt with. The row keeps its name, its place and the focus, and shows a spinner. */
-  busy?: boolean;
   /** The row's control's id, so a message elsewhere can lead to it. */
   id?: string | undefined;
   className?: string;
@@ -106,7 +104,7 @@ export type ListRowProps = ListRowCommon &
  * as VoiceOver reads a Settings cell.
  */
 export function ListRow(props: ListRowProps) {
-  const { icon, leading, title, subtitle, subtitleDir, subtitleWrap = false, value, accessory, tone = "default", done = false, external = false, fullLoad = false, busy = false, id, className } = props;
+  const { icon, leading, title, subtitle, subtitleDir, subtitleWrap = false, value, accessory, tone = "default", done = false, external = false, fullLoad = false, id, className } = props;
   const interactive = props.href !== undefined || props.onClick !== undefined;
   const end = accessory === undefined ? (interactive ? "chevron" : "none") : accessory;
 
@@ -120,7 +118,7 @@ export function ListRow(props: ListRowProps) {
         ) : null}
       </span>
       {value ? <span className="min-w-0 shrink truncate text-small text-fg-secondary">{value}</span> : null}
-      {busy ? <Spinner className="text-fg-secondary" /> : end === "chevron" ? <Icon icon={icons.next} size="sm" className="text-fg-tertiary" /> : end === "none" ? null : end}
+      {end === "chevron" ? <Icon icon={icons.next} size="sm" className="text-fg-tertiary" /> : end === "none" ? null : end}
     </>
   );
 
@@ -144,7 +142,7 @@ export function ListRow(props: ListRowProps) {
           </Way>
         )
       ) : props.onClick !== undefined ? (
-        <button id={id} type="button" aria-busy={busy || undefined} aria-disabled={busy || undefined} onClick={busy ? undefined : props.onClick} className={control}>
+        <button id={id} type="button" onClick={props.onClick} className={control}>
           {content}
         </button>
       ) : (

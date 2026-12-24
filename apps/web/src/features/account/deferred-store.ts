@@ -104,10 +104,8 @@ export class DeferredAccountStore implements AccountStore {
     }
     return ask(real);
   }
-  // Nothing is waiting before the real store is here.
-  storedInTime = (): Promise<boolean> => this.real?.storedInTime() ?? Promise.resolve(true);
-  logOut = (options?: { giveUp?: boolean }): void => {
-    void this.load().then((real) => real.logOut(options));
+  logOut = (): void => {
+    void this.load().then((real) => real.logOut());
   };
   signOutOthers = async (): Promise<SignedOutOthers> => {
     try {
