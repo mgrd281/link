@@ -6,6 +6,7 @@ import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
+import { largeText } from "./admin-bookings";
 import { enterDemoCode } from "./auth";
 
 /**
@@ -255,6 +256,29 @@ const addressOf = (card: Locator) =>
     };
   });
 
+/** What is painted of the address outside its line, or under the copy button (a part that clips paints inside itself). */
+const strayLetters = (card: Locator, copy: string) =>
+  card.evaluate((root, name) => {
+    const line = [...root.querySelectorAll("p[dir=ltr]")].find((element) => element.textContent.includes("/"));
+    const button = [...root.querySelectorAll("button")].find((element) => (element.getAttribute("aria-label") ?? element.textContent) === name);
+    if (!line || !button) return ["no address or no copy button"];
+    const room = line.getBoundingClientRect();
+    const taken = button.getBoundingClientRect();
+    const found: string[] = [];
+    for (const part of line.children) {
+      const range = document.createRange();
+      range.selectNodeContents(part);
+      const clip = getComputedStyle(part).overflowX === "visible" ? null : part.getBoundingClientRect();
+      for (const box of range.getClientRects()) {
+        const left = clip ? Math.max(box.left, clip.left) : box.left;
+        const right = clip ? Math.min(box.right, clip.right) : box.right;
+        if (left < room.left - 0.5 || right > room.right + 0.5) found.push(`${part.textContent} leaves its line by ${String(Math.round(Math.max(room.left - left, right - room.right)))} px`);
+        if (left < taken.right - 0.5 && taken.left < right - 0.5 && box.top < taken.bottom - 0.5 && taken.top < box.bottom - 0.5) found.push(`${part.textContent} lies under the copy button`);
+      }
+    }
+    return found;
+  }, copy);
+
 test.describe("the page's address on Home", () => {
   test.beforeEach(({ isMobile }) => {
     test.skip(isMobile, "each test sets its own window");
@@ -284,6 +308,24 @@ test.describe("the page's address on Home", () => {
         await context.grantPermissions(["clipboard-read", "clipboard-write"]);
         await card.getByRole("button", { name: m.app.share.copy, exact: true }).click();
         await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/${name}$`));
+      });
+    }
+
+    for (const [size, enlarge] of [
+      ["text at 200 %", largeText],
+      ["the browser's own letters at 200 %", (page: Page) => page.evaluate(() => document.documentElement.style.setProperty("font-size", "200%"))],
+    ] as const) {
+      test(`stays in its line beside the copy button with ${size} (${locale})`, async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 800 });
+        await signUp(page, locale);
+        await skip(page, locale);
+        const card = page.locator("main section[aria-labelledby=home-link]");
+        await expect(card).toBeVisible();
+        await enlarge(page);
+        for (const width of [320, 360, 390]) {
+          await page.setViewportSize({ width, height: 800 });
+          expect(await strayLetters(card, MESSAGES[locale].app.share.copy), `${String(width)} px`).toEqual([]);
+        }
       });
     }
   }
