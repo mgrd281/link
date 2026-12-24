@@ -62,6 +62,36 @@ test("the opening shows Ronja's real page; every template starts sign-up with it
   await expect(page.getByRole("link", { name: "Projektseite „Hafenlicht“ öffnen" })).toHaveAttribute("href", "/de/p/ronja-feldkamp/hafenlicht");
 });
 
+/** Each language opens with a page in that language, on a laptop and a phone, and shows a project page in it too. */
+const PICTURED = {
+  en: {
+    lead: ["Tobin Achterberg's page on a laptop and on a phone", "/en/p/tobin-achterberg"],
+    project: /^Open the project page “/u,
+    page: "/en/p/ines-vasconcelos/nevoa",
+  },
+  ar: {
+    lead: ["صفحة فريا نيلسن على حاسوب محمول وعلى هاتف", "/ar/p/freya-nilsen"],
+    project: /^افتح صفحة المشروع «/u,
+    page: "/ar/p/elena-novak/accountant-to-analyst",
+  },
+} as const;
+
+for (const locale of ["en", "ar"] as const) {
+  test(`/${locale}/portfolio: its pictures are of pages in that language`, async ({ page, request }) => {
+    const { lead, project, page: projectPage } = PICTURED[locale];
+    await page.goto(`/${locale}/portfolio`);
+    const opening = page.getByRole("link", { name: lead[0], exact: true });
+    await expect(opening).toHaveAttribute("href", lead[1]);
+    // The phone stands over the side where that page has its picture: the end of its lines.
+    const laptop = await opening.locator("img").first().boundingBox();
+    const phone = await opening.locator("img").nth(1).boundingBox();
+    if (!laptop || !phone) throw new Error("the opening's pictures have no size");
+    expect(Math.sign(phone.x + phone.width / 2 - (laptop.x + laptop.width / 2))).toBe(locale === "ar" ? -1 : 1);
+    await expect(page.getByRole("link", { name: project })).toHaveAttribute("href", projectPage);
+    for (const address of [lead[1], projectPage]) expect((await request.get(address)).status(), address).toBe(200);
+  });
+}
+
 test("the fields are tabs; the arrow keys follow the reading direction", async ({ page }) => {
   await page.goto("/de/portfolio");
   const tabs = page.getByRole("tablist", { name: "Fach wählen" }).getByRole("tab");

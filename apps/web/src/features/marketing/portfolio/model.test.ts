@@ -10,7 +10,9 @@ import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
-import { pageHref, portfolioExamples, portfolioTemplates, professions, startExample, startHref, templateStartHref } from "./model";
+import { EXAMPLE_SHOTS } from "../examples";
+import { pageHref, pictured, portfolioExamples, portfolioTemplates, professions, startExample, startHref, templateStartHref } from "./model";
+import { LAPTOP_SHOTS, PROJECT_SHOTS } from "./shots";
 
 const MESSAGES = { de, en, ar } as const;
 const LOCALES = ["de", "en", "ar"] as const;
@@ -90,6 +92,23 @@ describe("the Portfolio section", () => {
       expect(template.examples).toContain(slug);
       expect(templateStartHref(template.id)).toBe(startHref(slug));
     }
+  });
+
+  it.each(LOCALES)("%s: its pictures are of pages in the visitor's own language", (locale) => {
+    // The laptop and the phone in the opening show one page; the project page may be another's.
+    const lead = pictured(locale, (slug) => slug in LAPTOP_SHOTS && slug in EXAMPLE_SHOTS);
+    const owner = pictured(locale, (slug) => slug in PROJECT_SHOTS);
+    if (!lead || !owner) throw new Error(`nothing pictured in ${locale}`);
+    expect([lead, owner].map((slug) => LOOKS[slug].locale)).toEqual([locale, locale]);
+    // The project pictured is one of that page's, with a page of its own.
+    const shot = PROJECT_SHOTS[owner];
+    expect(EXAMPLES[owner]?.blocks.some((block) => block.type === "project" && block.slug === shot?.project && block.story !== undefined)).toBe(true);
+  });
+
+  it("a language without a picture gets the first there is", () => {
+    expect(pictured("fr", (slug) => slug in PROJECT_SHOTS)).toBe("ronja-feldkamp");
+    expect(pictured("en", (slug) => slug === "ronja-feldkamp")).toBe("ronja-feldkamp");
+    expect(pictured("en", () => false)).toBeUndefined();
   });
 
   it.each(LOCALES)("%s: the confidential client is quoted as the product shows it", (locale) => {
