@@ -19,6 +19,12 @@ describe("the browsers' workflow", () => {
     expect(workflow).not.toMatch(/pull_request|schedule|^ {4}needs:/m);
   });
 
+  it("is ended early only by a push or a start that asks for the walk again: any other push to the branch leaves it running", () => {
+    const asked = /^ {4}if: (.+)$/m.exec(workflow)?.[1] ?? "";
+    expect(asked).toContain("[browsers]");
+    expect(workflow).toContain(`\nconcurrency:\n  group: browsers-\${{ github.ref }}\n  cancel-in-progress: \${{ ${asked} }}\n`);
+  });
+
   it("ends by itself, builds as the other browser jobs do and runs the policy's walks in the three projects playwright.config.ts adds", () => {
     expect(workflow).toMatch(/^ {4}timeout-minutes: \d+$/m);
     expect(workflow).toMatch(/^ {6}NEXT_PUBLIC_ERROR_REPORTS: "1"\n {6}E2E_OTHER_BROWSERS: "1"$/m);

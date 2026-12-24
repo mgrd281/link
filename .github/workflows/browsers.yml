@@ -9,9 +9,11 @@ on:
   push:
     branches: ["claude/gate-*"]
 
+# A run counts from its start, also when its job is then left out: only one that asks for the walk again (the job's `if`)
+# may end the one that is running.
 concurrency:
   group: browsers-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[browsers]') }}
 
 env:
   NEXT_TELEMETRY_DISABLED: 1
