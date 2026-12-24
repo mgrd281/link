@@ -29,6 +29,7 @@ let counter = 0;
 const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
 
 async function signedIn(page: Page, locale: Locale = "de") {
+  test.skip(process.env.E2E_STUB === "1", "Signs up on the demo: a demo build.");
   const name = `pwa-${unique()}`;
   await page.goto(`/${locale}/signup?name=${name}`);
   await page.waitForLoadState("networkidle");

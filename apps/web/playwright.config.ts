@@ -55,6 +55,11 @@ export default defineConfig({
       // 2026-11-25, ADR 0081; VERCEL=1 and VERCEL_ENV=production; dummy Supabase settings and secrets).
       env: PRODUCTION_SHAPE ? {} : { LINKYO_ANALYTICS: process.env.LINKYO_ANALYTICS ?? "on" },
     },
+    // The specs of e2e/stub/specs.json (E2E_STUB=1, a build of their own: e2e/stub-app.spec.ts) talk to the stand-in for
+    // Supabase. One that was started by hand on this port is taken.
+    ...(process.env.E2E_STUB === "1"
+      ? [{ command: "node e2e/stub/supabase-stub.mjs", url: `http://127.0.0.1:${process.env.STUB_SUPABASE_PORT ?? "55103"}/health`, reuseExistingServer: true }]
+      : []),
     // Real-mode runs (E2E_MOCKS=1) also start the local mock APIs (e2e/mocks/server.mjs).
     ...(process.env.E2E_MOCKS === "1"
       ? [{ command: "node e2e/mocks/server.mjs", url: `http://127.0.0.1:${process.env.MOCK_ANTHROPIC_PORT ?? "54399"}/health`, reuseExistingServer: false }]

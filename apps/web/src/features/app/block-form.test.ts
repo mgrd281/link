@@ -13,6 +13,8 @@ import en from "@/messages/en.json";
 vi.mock("@/i18n/navigation", () => ({ Link: () => null, useRouter: () => ({ push: () => undefined }), usePathname: () => "/" }));
 // The form reads the page it is edited on and the kind of page; neither matters to the words below.
 vi.mock("./site-context", () => ({ useSite: () => ({ doc: { blocks: [] }, site: {} }) }));
+// The artist's panel above the shows has a status line and tests of its own (event-feeds/feed-panel.test.ts).
+vi.mock("./event-feeds/site-feed-panel", () => ({ SiteFeedPanel: () => null }));
 
 import { BlockForm } from "./block-form";
 import { canCopyShow, pastShowsRemoval, showDateHint, withShowCopy } from "./shows";

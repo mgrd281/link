@@ -6,13 +6,11 @@ import { usePathname } from "next/navigation";
 import { useFormatter, useLocale } from "next-intl";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { accountStore, useAccount, useSignedIn } from "@/features/account/store";
+import { accountStore, useAccount } from "@/features/account/store";
 import type { PublishResult } from "@/features/account/types";
-import { refreshPublicPage } from "@/features/creator/refresh";
-import { hasUnpublished, hiddenReleased, MANUAL_FOR_NEW_ACCOUNTS, shownPage } from "@/features/publishing/release";
+import { hasUnpublished, MANUAL_FOR_NEW_ACCOUNTS, shownPage } from "@/features/publishing/release";
 import { manualPublishingEnabled } from "@/lib/flags";
 
-import { kitRefresher } from "../media-kit/use-kit-refresh";
 import { useSite } from "../site-context";
 import { browserTimeZone, publishedDateOptions } from "./dates";
 import { PublishSheetLazy } from "./publish-sheet-lazy";
@@ -122,23 +120,6 @@ export function handOffFocus(node: HTMLElement | null): (() => void) | undefined
   };
 }
 
-/**
- * Hide wins at once, also in the cache (ADR 0098): a published block switched off in the working copy is gone for
- * visitors without a publish, so once that change is saved the cached public page is dropped. The same refresher as
- * the media kit's switch (`kitRefresher`), keyed by the released blocks the working copy hides. Demo accounts send
- * nothing. Mounted once, in PublishingProvider.
- */
-export function useHideRefresh(): void {
-  const { save } = useSite();
-  const { site } = useSignedIn();
-  const key = hiddenReleased(site).join(" ");
-  const refresher = useRef<ReturnType<typeof kitRefresher> | null>(null);
-  useEffect(() => {
-    refresher.current ??= kitRefresher(key, { demo: accountStore.demo, send: () => void refreshPublicPage("") });
-    refresher.current(save === "saved", key);
-  }, [save, key]);
-}
-
 const failed = (): PublishResult => ({ ok: false, error: "serverError" });
 
 export function PublishingProvider({ children }: { children: ReactNode }) {
@@ -148,7 +129,6 @@ export function PublishingProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const snapshot = useAccount();
   const { flush, whenEnriched } = useSite();
-  useHideRefresh();
 
   const site = snapshot.status === "signedIn" ? snapshot.site : null;
   const available = manualPublishingEnabled && snapshot.status === "signedIn" && snapshot.publishing !== "unavailable";

@@ -127,7 +127,11 @@ one. `features/app/first-load.test.ts` names the import that brings Zod or the l
   setting, not content: `siteReducer`'s `replace` keeps it, so a draft or import never unpauses a page. The public
   side (`features/creator/visibility.ts`, `paused-page.tsx`): a paused page keeps only name and photo, renders a
   calm offline page with `noindex` and no counter; search off is `noindex, nofollow`; the texts feed the metadata
-  and the OG card. After a saved change the pane drops the cached page (`/api/account/revalidate`).
+  and the OG card.
+- **Every saved change a visitor can see drops the cached page, projects, kit and cards**
+  (`features/account/visitor-news.ts`): the real accounts' store tells `/api/account/revalidate` after three quiet
+  seconds, a switch and a hidden tab at once. No screen sends a refresh of its own; one that is about to show the way to
+  the public page calls `accountStore.refreshPublic()` first (the welcome flow, "View my page").
 - **Settings' order** is one list, `SETTINGS_PANES` (`routes.ts`; `settingsPanes(publishing)`): plan, address, legal, visibility,
   publishing, account. The panel, the palette and `settings-screen.tsx` read it. On a laptop the screen leaves out the rows the
   panel or the rail has (`lg:hidden lg:nav-folded:…`), except a value that needs attention. Every row says its state.
@@ -221,8 +225,7 @@ one. `features/app/first-load.test.ts` names the import that brings Zod or the l
   of the editor that quote the kit (the enquiry's subject, the footer link's words) use `PageWords` (a render prop
   under the kit's provider; only strings leave it). `createTranslator` is not used: it grew the next-intl chunk that
   every creator page shares.
-- **Cache:** `useKitRefresh()` (mounted once in `shell.tsx`) drops the cached `/u` kit and its card after any saved
-  change of `on` or `footerLink`, an undo included; demo accounts send nothing.
+- **Cache:** the account store tells the server of every saved change visitors can see (above).
 - **Owner's full view:** `/app/preview/media-kit` (`owner-kit-screen.tsx`, outside the shell like View my page): the
   kit as brands see it (`mode="public"`, `share={false}`), with a grey `data-console="local"` bar (Done, Edit) that
   never prints. It prints the kit's address only while `kitLive`, once `useKitModeration()` has the team's answer.

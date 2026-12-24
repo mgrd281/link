@@ -28,16 +28,16 @@ import { releaseDaysLeft } from "@linkyo/blocks/release";
 import { MAX_EVENT_DATES, MAX_GALLERY_IMAGES } from "@linkyo/blocks/rules";
 import { Badge, Button, Icon, icons, Select } from "@linkyo/ui";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import dynamic from "next/dynamic";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { isShowDate } from "@/features/directions/editor/state";
 import { platformName } from "@/features/directions/shared/platforms";
 import { STORE_NAMES } from "@/features/directions/shared/stores";
 
+import { BookingFields } from "./bookings/booking-fields";
 import { ChipsInput } from "./chips-input";
 import { feedLabel } from "./event-feeds/feed-messages";
-import { FeedPanelLazy } from "./event-feeds/feed-panel-lazy";
+import { SiteFeedPanel } from "./event-feeds/site-feed-panel";
 import { FormSection, ImageInput, Repeater, TextAreaInput, TextInput, UrlInput } from "./form";
 import { GalleryFields } from "./gallery-fields";
 import { fetchLinkMetadata, installCommand } from "./metadata";
@@ -54,9 +54,6 @@ import { SwitchRow } from "./switch-row";
 import { yearOf } from "./year";
 
 const noImage = { src: NO_IMAGE, alt: "" };
-
-/** The booking block's fields (ADR 0110 §14) in their own chunk: they read the account's offer. */
-const BookingFields = dynamic(() => import("./bookings/booking-fields").then((module) => module.BookingFields), { ssr: false });
 
 /**
  * Values for the error messages that name a number: the caps of the list blocks (ADR 0096), from rules.ts, so the
@@ -911,8 +908,8 @@ function EventsFields({
   return (
     <>
       <TextInput label={t("titleOptional")} hint={t("eventsTitleHint")} value={block.title ?? ""} onValue={(title) => onChange({ ...block, title: title || undefined })} maxLength={80} />
-      {/* Tour dates from a ticket provider (ADR 0104): the artist's panel, loaded when this form first shows. */}
-      <FeedPanelLazy block={block} onChange={onChange} />
+      {/* Tour dates from a ticket provider (ADR 0104): the artist's panel. */}
+      <SiteFeedPanel block={block} onChange={onChange} />
       {/* With an artist connected these are the creator's own dates beside the provider's, and none is needed. */}
       <FormSection
         title={block.feed ? tFeeds("ownTitle") : t("shows")}

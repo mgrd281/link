@@ -1,0 +1,23 @@
+[
+  "admin-failures-app.spec.ts",
+  "admin-hosted-app.spec.ts",
+  "admin-orders-phone-app.spec.ts",
+  "admin-reads-app.spec.ts",
+  "admin-team-failures-app.spec.ts",
+  "auth-speed-app.spec.ts",
+  "claim-stub-app.spec.ts",
+  "console-once-stub-app.spec.ts",
+  "creator-consent-app.spec.ts",
+  "creator-css-app.spec.ts",
+  "creator-privacy-app.spec.ts",
+  "csp-enforced-stub-app.spec.ts",
+  "not-found-app.spec.ts",
+  "plan-app.spec.ts",
+  "portfolio-perf-app.spec.ts",
+  "portfolio-welcome-app.spec.ts",
+  "pwa-app.spec.ts",
+  "rate-limit.spec.ts",
+  "security-headers-app.spec.ts",
+  "stub-app.spec.ts",
+  "visibility-app.spec.ts"
+]

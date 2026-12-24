@@ -52,7 +52,9 @@ describe("the failure reports' island", () => {
     expect(elsewhere.filter((file) => /"[^"\n]*client-error|linkyo:crash/.test(SOURCES.get(file) ?? ""))).toEqual([]);
   });
 
-  it("hears a crash from the two screens a boundary draws inside the frame, whose errors no window event names", () => {
-    expect(naming(/"linkyo:crash"/)).toEqual(["app/[locale]/app/(shell)/error.tsx", `${OWN}island.tsx`, "features/errors/shell-screens.tsx"].sort());
+  it("hears a crash from the two screens a boundary draws inside the frame, from the phone that shows a page, and a file that did not come: no window event names their errors", () => {
+    expect(naming(/"linkyo:crash"/)).toEqual(
+      ["app/[locale]/app/(shell)/error.tsx", `${OWN}island.tsx`, "features/app/preview-boundary.tsx", "features/app/sheet-file.ts", "features/errors/shell-screens.tsx"].sort(),
+    );
   });
 });

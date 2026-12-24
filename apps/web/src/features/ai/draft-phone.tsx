@@ -5,7 +5,7 @@ import { resolveCreatorTheme, type CreatorThemeConfig } from "@linkyo/tokens/cre
 import { cn } from "@linkyo/ui";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { PhoneFrame } from "@/features/app/preview";
+import { PhoneFrame } from "@/features/app/phone-frame";
 import { themeStyle } from "@/features/creator/theme";
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 

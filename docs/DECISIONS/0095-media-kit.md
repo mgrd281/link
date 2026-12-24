@@ -190,8 +190,8 @@ whatever their case), `suggestReach` and `handleFromUrl` (the page's social prof
   not copy it.
 - **Caching:** `creatorPaths` (`features/creator/revalidate.ts`) always names `/u/<n>/media-kit` and its link
   preview after the page's own two, so every caller (account deletion, suspension, moderation, an address change,
-  `api/account/revalidate`) drops the kit with the page. The dashboard's refresh after a saved switch is P6
-  (`useKitRefresh`); content edits keep the one-minute window.
+  `api/account/revalidate`) drops the kit with the page. So does every saved change a visitor can see
+  (`features/account/visitor-news.ts`).
 
 **Pre-release check (live database).** A real project already at one of the seven words is cut off as in ADR
 0089: the proxy no longer sends `/<username>/<word>` to the project route, a former address in `was` stops
@@ -672,7 +672,7 @@ The kit of a real creator, the way into it from the page, its link preview card,
   lines come in each language, and `KitNotFound` picks the one the layout's provider speaks (the page's).
 - **Caching.** `creatorPaths` (P1) already names `/u/<n>/media-kit` and its card, so deleting or suspending an
   account, a moderation decision and a change of address drop the kit with the page at once (the stub e2e checks the
-  deletion). The refresh after its owner switches it off is P6's `useKitRefresh`.
+  deletion), and so does its owner switching it off ("The cache follows the switch", below).
 
 ### The card (`features/share/og-card.tsx` `ogMediaKitCard`, `features/media-kit/card.ts`)
 
@@ -992,13 +992,10 @@ page" (demo).
 
 ### The cache follows the switch
 
-`useKitRefresh()` (`use-kit-refresh.ts`, mounted once in `shell.tsx`): once a change of `on` or `footerLink` is saved,
-from any screen and by any means (the switch, ⌘Z, an import), the cached `/u` page, kit and cards are dropped
-(`refreshPublicPage`, `creatorPaths`). Content edits keep the one-minute window; the demo sends nothing. A switch
-flipped and flipped back before its save was confirmed still refreshes once at the next saved state (the database
-may have held "on" for a moment, and a visit then cached it). `use-kit-refresh.test.ts` covers the switch, its undo,
-the quick flip back, the footer link, content edits and the demo. Known limit: a tab closed before its save is
-confirmed sends no refresh, so the cache keeps its one-minute window, as with the Visibility pause.
+Once a change of `on` or `footerLink` is saved, from any screen and by any means (the switch, ⌘Z, an import), the
+account store tells the server, and the cached `/u` page, kit and cards are dropped. Changed words and figures are told
+after three quiet seconds, or at once when the tab is hidden or closed (`features/account/visitor-news.ts`, for the
+whole page). The demo sends nothing.
 
 ### Budgets
 

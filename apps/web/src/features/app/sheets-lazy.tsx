@@ -1,35 +1,35 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useState } from "react";
 
 import type { AddDoor } from "./add-sheet";
+import { sheetFile, useSheetAhead, useSheetFile } from "./sheet-file";
 import { useSite } from "./site-context";
 
-/*
- * The Add and Edit sheets carry every block's form (and with them the picture tools, the link
- * metadata, the block rules and their schemas): they come in their own chunk, loaded when one first
- * opens, so the dashboard's first load does not carry them (ADR 0008). Once loaded they stay mounted,
- * so their opening and closing animations run as before.
+const file = sheetFile(() => import("./sheets"));
+
+/**
+ * The file of the Add and Edit sheets (./sheets.tsx) without its code in the first load: it is fetched once the screen
+ * stands (./sheet-file.ts). From the first time one is wanted it stays mounted, so its opening and closing animations run.
  */
-const AddSheetBody = dynamic(() => import("./add-sheet").then((module) => module.AddSheet), { ssr: false });
-const EditSheetBody = dynamic(() => import("./edit-sheet").then((module) => module.EditSheet), { ssr: false });
-
-/** True from the first time `open` is true on (a sheet that has been opened stays mounted). */
-function useOpenedOnce(open: boolean): boolean {
-  const [opened, setOpened] = useState(open);
-  if (open && !opened) setOpened(true);
-  return opened || open;
+function useBlockSheets(wanted: boolean, giveUp: () => void) {
+  const [opened, setOpened] = useState(wanted);
+  if (wanted && !opened) setOpened(true);
+  const sheets = useSheetFile(file, wanted, giveUp);
+  useSheetAhead(file);
+  return opened ? sheets : null;
 }
 
-/** The Add sheet (`./add-sheet.tsx`), loaded the first time it opens. */
+/** The Add sheet (`./add-sheet.tsx`). */
 export function AddSheet({ entry = "all" }: { entry?: AddDoor }) {
-  const { addOpen } = useSite();
-  return useOpenedOnce(addOpen) ? <AddSheetBody entry={entry} /> : null;
+  const { addOpen, setAddOpen } = useSite();
+  const sheets = useBlockSheets(addOpen, () => setAddOpen(false));
+  return sheets ? <sheets.AddSheet entry={entry} /> : null;
 }
 
-/** The sheet that edits a block (`./edit-sheet.tsx`), loaded the first time a block is edited or created. */
+/** The sheet that edits a block (`./edit-sheet.tsx`). */
 export function EditSheet() {
-  const { editing } = useSite();
-  return useOpenedOnce(editing !== null) ? <EditSheetBody /> : null;
+  const { editing, edit } = useSite();
+  const sheets = useBlockSheets(editing !== null, () => edit(null));
+  return sheets ? <sheets.EditSheet /> : null;
 }

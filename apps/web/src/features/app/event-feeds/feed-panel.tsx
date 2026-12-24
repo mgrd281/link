@@ -13,11 +13,11 @@ import type { FeedArtist, FeedResult, FeedState, LookupResult } from "@/features
 
 import type { FeedClient } from "./client";
 import { feedLabel, feedText, type FeedKey, type FeedValues } from "./feed-messages";
-import type { FeedPanelProps } from "./feed-panel-lazy";
 import { FeedRows } from "./feed-rows";
 import { FeedSearch, refusalOf, type Refusal } from "./feed-search";
 import { oneAtATime } from "./one-at-a-time";
 import { PanelSkeleton } from "./panel-skeleton";
+import type { FeedPanelProps } from "./site-feed-panel";
 
 /**
  * Tour dates in the events form (ADR 0104, spec §3.1, §3.2): the panel above the own dates. It searches the provider
@@ -30,7 +30,7 @@ import { PanelSkeleton } from "./panel-skeleton";
  * moves to the artist's name after a connect and to the search field after a disconnect.
  *
  * What it needs of the dashboard (the page's blocks, the account's feeds, the client's loader) comes in as props from
- * `FeedPanelLazy`: this chunk imports nothing of the first load's own modules (ADR 0104, Budgets).
+ * `SiteFeedPanel` (./site-feed-panel.tsx).
  */
 
 type Events = BlockOf<"events">;
@@ -331,7 +331,7 @@ export default function FeedPanel({ block, onChange, hint, blocks, at, feeds, lo
         </Button>
       </div>
     ) : (
-      <PanelSkeleton title={false} />
+      <PanelSkeleton />
     );
   } else if (ref && shownAbove(blocks, block, at, now)) {
     body = (
