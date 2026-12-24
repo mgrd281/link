@@ -15,7 +15,7 @@ import type { Role } from "../types";
 import { closedDevices, useCustomers } from "./data";
 import type * as FigureRules from "./figures";
 import type { AnalyticsFigures, Figures } from "./figures";
-import { withRewards, type Customer } from "./model";
+import { hasProForLife, withRewards, type Customer } from "./model";
 import type { BlockedIp } from "./overrides";
 import type * as PageRules from "./pages";
 import type { CustomerQuery, CustomersPage, KnownCustomer, LogPane, SignInsPage } from "./pages";
@@ -164,7 +164,8 @@ const lists = liveQuestions(async ({ account: _account, page, ...query }: ListQu
 
 /**
  * One page of the customers, with their rewards from the invite program. The database is asked once the typing rests;
- * until then the rows shown stay (`busy`). `proForLife`: how many have it, whatever the filters.
+ * until then the rows shown stay (`busy`). `proForLife`: how many have it, whatever the filters; a sample customer's reward
+ * is on the customer, a real one's in the queue.
  */
 export function useCustomersPage(query: CustomerQuery): Shown<CustomersPage> & { rewards: Rewards; proForLife: number } {
   const listed = useListed();
@@ -185,7 +186,10 @@ export function useCustomersPage(query: CustomerQuery): Shown<CustomersPage> & {
     busy: busy || (!listed && shown.ready && typing),
     value: useMemo(() => value && { ...value, rows: withRewards(value.rows, queue.rewards) }, [value, queue.rewards]),
     rewards,
-    proForLife: queue.rewards.filter((reward) => reward.kind === "pro_for_life" && !reward.revokedAt).length,
+    proForLife: useMemo(
+      () => (listed ? withRewards(all.customers, queue.rewards).filter(hasProForLife) : queue.rewards.filter((reward) => reward.kind === "pro_for_life" && !reward.revokedAt)).length,
+      [listed, all.customers, queue.rewards],
+    ),
   };
 }
 
