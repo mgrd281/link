@@ -34,7 +34,7 @@ import { count, country, dateTime, PAGE_SIZE, timeAgo } from "./format";
 import { HiddenScreen } from "./hidden-screen";
 import { isIpAddress } from "./ip";
 import { STEP_UP_CANCELLED } from "./mfa/step-up";
-import { focusIfLost, Pager, stepped, useGivenPage } from "./pager";
+import { focusIfLost, Pager, useGivenPages } from "./pager";
 import { useAdmin } from "./session";
 import { oneOf, pageNumber, useUrlState } from "./url-state";
 
@@ -179,11 +179,14 @@ function SignIns() {
   // numbers, and on a screen that opens on them the first page of all.
   const [kept, setKept] = useState<{ pane: LogPane; page: number }>({ pane: "all", page: 0 });
   if (pane !== "blocked" && (kept.pane !== pane || kept.page !== page)) setKept({ pane, page });
-  const { value, now, busy, ...log } = useSignInsPage(pane === "blocked" ? kept : { pane, page });
+  // `last`: the tiles and the numbers on the panes come with every page of the log and are the same in each.
+  const { value, last, now, ...log } = useSignInsPage(pane === "blocked" ? kept : { pane, page });
   const { list: blockedIps, ...ips } = useBlockedIps();
-  const ready = log.ready && ips.ready;
-  const failed = log.failed || ips.failed;
-  useGivenPage(page, pane === "blocked" || !value || busy || failed ? null : value.page, set);
+  const turn = useGivenPages(page, { ...log, value: pane === "blocked" ? null : value }, set);
+  /** Only the rows of this pane could not be read: the numbers and the other panes stay. */
+  const lost = log.failed && !log.ready && last !== null && pane !== "blocked";
+  /** Nothing stood in the pane before; that says nothing about the one on its way. */
+  const searching = log.busy && value?.total === 0;
   const [ip, setIp] = useState("");
   const [reason, setReason] = useState("");
   const [ipError, setIpError] = useState<string | undefined>();
@@ -225,23 +228,24 @@ function SignIns() {
     });
   };
 
+  const loading = <DataList label={t.markup("logTitle", { bdi: isolate })} items={[]} loading loadingRows={5} />;
   return (
     <Screen title={t("title")} lead={t("lead")} wide>
       <CustomersGate
-        ready={ready}
-        failed={failed}
+        ready={last !== null && ips.ready}
+        failed={(log.failed && !lost) || ips.failed}
         skeleton={
           <>
             <KpiSkeleton labels={[t("kpi.signIns"), t("kpi.failed"), t("kpi.newDevices"), t("kpi.blocked")]} className={TILES} />
-            <DataList label={t.markup("logTitle", { bdi: isolate })} items={[]} loading loadingRows={5} />
+            {loading}
           </>
         }
       >
         {() => {
-          if (!value) return null;
-          const { rows, total, counts, figures } = value;
-          const first = value.page * PAGE_SIZE;
-          const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+          if (!last) return null;
+          const { counts, figures } = last;
+          const { rows, total } = value ?? { rows: [], total: 0 };
+          const first = turn.page * PAGE_SIZE;
           return (
             <>
               <dl data-kpis className={TILES}>
@@ -348,34 +352,42 @@ function SignIns() {
                     )}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 gap-3">
-                    {/* From xl one grid: the header and every row are subgrids of it, so the columns fit the values of the page. */}
-                    <Card size="none" aria-busy={busy || undefined} className={cn("overflow-hidden xl:grid xl:gap-x-3", COLUMNS)}>
-                      {/* The column names on wide screens; on a phone every value says what it is by its place and glyph. */}
-                      <div aria-hidden className="hidden border-b border-line bg-canvas-muted py-2 text-caption text-fg-secondary xl:col-span-full xl:grid xl:grid-cols-subgrid xl:gap-x-3">
-                        <span className="ps-4">{t("columns.customer")}</span>
-                        <span>{t("columns.result")}</span>
-                        <span>{t("columns.when")}</span>
-                        <span>{t.markup("columns.ip", { bdi: isolate })}</span>
-                        <span>{t("columns.place")}</span>
-                        <span>{t("columns.device")}</span>
-                        <span>{t("columns.flags")}</span>
-                        <span className="pe-4" />
-                      </div>
-                      {rows.length === 0 ? (
-                        <p className="px-4 py-8 text-center text-small text-fg-secondary xl:col-span-full">{t("empty")}</p>
+                  <CustomersGate ready={log.ready} failed={lost} skeleton={loading}>
+                    {() =>
+                      searching ? (
+                        loading
                       ) : (
-                        <ul data-sign-ins aria-label={t.markup("logTitle", { bdi: isolate })} className="divide-y divide-line xl:col-span-full xl:grid xl:grid-cols-subgrid xl:gap-x-3">
-                          {rows.map((row) => (
-                            <LogRow key={row.login.id} row={row} now={now} canBlock={can("security.manage") && Boolean(row.login.ip) && !blocked.has(row.login.ip)} onBlock={setPending} />
-                          ))}
-                        </ul>
-                      )}
-                    </Card>
-                    <Pager label={t("pagination")} page={value.page} pages={pages} top={LOG_ID} busy={busy} onStep={(step) => set((now) => ({ page: stepped(now.page, step, pages) }))}>
-                      {t.rich("pageRange", { from: total ? first + 1 : 0, to: first + rows.length, total, bdi: ltr })}
-                    </Pager>
-                  </div>
+                        <div className="grid grid-cols-1 gap-3">
+                          {/* From xl one grid: the header and every row are subgrids of it, so the columns fit the values of the page. */}
+                          <Card size="none" aria-busy={log.busy || undefined} className={cn("overflow-hidden xl:grid xl:gap-x-3", COLUMNS)}>
+                            {/* The column names on wide screens; on a phone every value says what it is by its place and glyph. */}
+                            <div aria-hidden className="hidden border-b border-line bg-canvas-muted py-2 text-caption text-fg-secondary xl:col-span-full xl:grid xl:grid-cols-subgrid xl:gap-x-3">
+                              <span className="ps-4">{t("columns.customer")}</span>
+                              <span>{t("columns.result")}</span>
+                              <span>{t("columns.when")}</span>
+                              <span>{t.markup("columns.ip", { bdi: isolate })}</span>
+                              <span>{t("columns.place")}</span>
+                              <span>{t("columns.device")}</span>
+                              <span>{t("columns.flags")}</span>
+                              <span className="pe-4" />
+                            </div>
+                            {rows.length === 0 ? (
+                              <p className="px-4 py-8 text-center text-small text-fg-secondary xl:col-span-full">{t("empty")}</p>
+                            ) : (
+                              <ul data-sign-ins aria-label={t.markup("logTitle", { bdi: isolate })} className="divide-y divide-line xl:col-span-full xl:grid xl:grid-cols-subgrid xl:gap-x-3">
+                                {rows.map((row) => (
+                                  <LogRow key={row.login.id} row={row} now={now} canBlock={can("security.manage") && Boolean(row.login.ip) && !blocked.has(row.login.ip)} onBlock={setPending} />
+                                ))}
+                              </ul>
+                            )}
+                          </Card>
+                          <Pager label={t("pagination")} top={LOG_ID} {...turn}>
+                            {t.rich("pageRange", { from: total ? first + 1 : 0, to: first + rows.length, total, bdi: ltr })}
+                          </Pager>
+                        </div>
+                      )
+                    }
+                  </CustomersGate>
                 )}
               </section>
 

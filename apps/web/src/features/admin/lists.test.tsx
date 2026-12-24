@@ -26,6 +26,8 @@ interface World {
   search: string;
   path: string;
   data: { ready: boolean; failed: boolean; customers: Customer[]; viewsMeasured: boolean; viewsFailed: boolean };
+  /** The question a list asked last, after an answer to another one: on its way, or not readable. */
+  next: "busy" | "lost" | null;
   blocked: { ip: string; at: string; reason: string }[];
   referrals: { status: "loading" | "ready" | "error"; queue: ReferralQueue };
   /** What the screens asked for, one entry per drawing. */
@@ -50,19 +52,26 @@ vi.mock("./actions", () => ({ useConsoleActions: () => ({}) }));
 vi.mock("./customers/queries", () => {
   const shown = <T,>(value: T) => {
     const { customers: _customers, ...state } = world.data;
-    return { ...state, busy: false, now: state.ready ? NOW : 0, value: state.ready ? value : null, withheld: () => false };
+    const known = state.ready ? value : null;
+    return { ...state, busy: false, turning: false, now: state.ready ? NOW : 0, value: known, last: known, withheld: () => false };
+  };
+  /** A list, which asks anew with every filter. */
+  const listed = <T,>(value: T) => {
+    const state = shown(value);
+    if (world.next === "lost") return { ...state, ready: false, failed: true, value: null };
+    return { ...state, busy: world.next === "busy" };
   };
   return {
     useCustomersPage: (query: CustomerQuery) => {
       world.asked.list.push(query);
-      return { ...shown(customersPage(world.data.customers, query, NOW)), rewards: world.referrals.status, proForLife: world.referrals.queue.rewards.length };
+      return { ...listed(customersPage(world.data.customers, query, NOW)), rewards: world.referrals.status, proForLife: world.referrals.queue.rewards.length };
     },
     useCustomersExport: () => () => Promise.resolve(null),
     useFigures: ({ range, months }: { range: number; months: number }) => shown(figuresOf(world.data.customers, world.blocked, NOW, range, months)),
     useAnalytics: () => shown(analyticsOf(world.data.customers, NOW)),
     useSignInsPage: (question: { pane: LogPane; page: number }) => {
       world.asked.log.push(question);
-      return shown(signInsPage(world.data.customers, world.blocked, question, NOW));
+      return listed(signInsPage(world.data.customers, world.blocked, question, NOW));
     },
     useBlockedIps: () => ({ ready: world.data.ready, failed: world.data.failed, list: world.data.ready ? world.blocked : [] }),
   };
@@ -140,6 +149,7 @@ beforeEach(() => {
     search: "",
     path: "/admin",
     data: { ready: true, failed: false, customers: [customer(1), customer(2), pro(3)], viewsMeasured: false, viewsFailed: false },
+    next: null,
     blocked: [],
     referrals: { status: "ready", queue: { verifications: [], held: [], rewards: [] } },
     asked: { list: [], log: [] },
@@ -173,6 +183,39 @@ describe.each(NAMES)("%s", (name) => {
     expect(drawn).toContain(de.admin.customers.stale);
     if (name === "customers") expect(drawn).toContain("Kundin 1");
     else expect(drawn).toContain("data-kpis=");
+  });
+});
+
+describe.each([
+  ["customers", "country=AT", de.admin.customers.empty],
+  ["security", "filter=risky", de.admin.security.empty],
+  ["subscriptions", "status=past_due", de.admin.subscriptions.empty],
+] as const)("%s after another filter", (name, search, nothing) => {
+  beforeEach(() => {
+    world.data.customers = [customer(1, { country: "CH" }), pro(2)];
+    world.search = search;
+  });
+
+  it("says that there is nothing only of the question that was answered", () => {
+    expect(draw(name)).toContain(nothing);
+    // Drawn is still the empty answer from before; what was asked now may well have rows.
+    world.next = "busy";
+    const drawn = draw(name);
+    expect(drawn).not.toContain(nothing);
+    expect(drawn).toContain("aria-busy");
+    expect(words(drawn)).not.toMatch(/ 0 (Kunden|Abos)/);
+  });
+
+  it("keeps what does not depend on the filter when only its rows could not be read", () => {
+    world.next = "lost";
+    const drawn = draw(name);
+    expect(times(drawn, "data-load-failed")).toBe(1);
+    expect(drawn).not.toContain(nothing);
+    if (name === "customers") return;
+    // The numbers, and the way to the other filters: the chosen one is where the focus is.
+    expect(drawn).toContain("data-kpis=");
+    expect(times(drawn, 'role="radio"')).toBeGreaterThan(3);
+    expect(times(drawn, 'aria-checked="true"')).toBe(1);
   });
 });
 
