@@ -481,7 +481,12 @@ test.describe("the console asks for what it shows", () => {
       team.table.people = PEOPLE.filter((_, index) => index % 20 === 0).slice(0, 12);
       team.table.signIns = 20;
       const address = query(page);
+      team.hold(list.ask);
       await step(page, "next", list.pager).click();
+      await expect.poll(() => query(page)).toContain("page=2");
+      team.set(list.ask, "ok");
+      // The answer is the first page, so the address goes back there: what stands then is what counts, not the moment before.
+      await expect.poll(() => query(page)).toBe(address);
       if (list.path === "/security") {
         await expect.poll(() => plain(turned)).toContain("1–20 von 20");
         await expect(page.locator("#main [data-login]")).toHaveCount(20);
@@ -490,8 +495,8 @@ test.describe("the console asks for what it shows", () => {
         await expect(turned).toHaveCount(0);
         await expect(page.locator("#main").getByRole("link", { name: /^Kundin \d+$/ })).toHaveCount(12);
       }
-      await expect.poll(() => query(page)).toBe(address);
       await expect(failure(page)).toHaveCount(0);
+      await expect.poll(() => team.of(list.ask).map((args) => args.page)).toEqual([0, 1, 0]);
     });
 
   test("somebody who moved to the page before, because one of it was deleted, is found there", async ({ page, context, baseURL }) => {
