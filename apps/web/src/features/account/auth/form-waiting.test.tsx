@@ -21,6 +21,9 @@ vi.mock("@/i18n/navigation", () => ({
   usePathname: () => "/login",
 }));
 
+// As in the live site, where the terms and the privacy policy are links.
+vi.mock("@/features/legal/company", async (original) => ({ ...(await original<object>()), legalLinksVisible: true }));
+
 const drawn = (locale: string, messages: typeof de, node: ReactNode) =>
   renderToStaticMarkup(
     <NextIntlClientProvider locale={locale} messages={messages} timeZone="Europe/Berlin">
@@ -28,6 +31,7 @@ const drawn = (locale: string, messages: typeof de, node: ReactNode) =>
     </NextIntlClientProvider>,
   );
 const words = (html: string) => html.replace(/<label.*?<\/label>/g, "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+const bold = (html: string) => [...html.matchAll(/<(a|span)\b[^>]*\bfont-semibold\b[^>]*>([^<]+)<\/\1>/g)].map((match) => match[2]);
 const heading = (html: string) => /<h1.*?<\/p>/s.exec(html)?.[0];
 
 describe("what stands in the form's place while the page loads itself anew", () => {
@@ -46,6 +50,9 @@ describe("what stands in the form's place while the page loads itself anew", () 
       expect(controls(waiting), form).toBe(2);
       expect(controls(waiting), form).toBe(controls(shown));
       expect(words(waiting).replace(` ${messages.auth.loading}`, "").replace(messages.auth.loading, ""), form).toBe(words(shown.replace(/<button.*?<\/button>/gs, "")));
+      // In the same weight, so every sentence takes as many lines.
+      expect(bold(waiting), form).toHaveLength(form === "signup" ? 3 : 1);
+      expect(bold(waiting), form).toEqual(bold(shown));
       // A screen reader is told; nothing can be typed or tapped in a document that is about to go.
       expect(waiting, form).toContain(`<span role="status" class="sr-only">${messages.auth.loading}</span>`);
       expect(waiting, form).not.toMatch(/<(?:a|button|input|form)\b/);
