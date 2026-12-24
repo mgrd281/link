@@ -261,17 +261,18 @@ view cannot share one session.
      or holds what may have landed would close both without the window; it needs a migration and is a follow-up.
    - A keepalive that fails while the tab is still there (a phone back from another app) is retried like any
      failed save.
-   - Signing out (Settings' "Abmelden" too), the data export and the deletion first save until nothing waits, a
-     refused save of this tab's own sent again included, also past the rebase limit below; only a save that failed
-     stops it. Signing out first asks the editor for its change from the last moment (its 400 ms autosave delay,
-     `features/account/pending-edits.ts`), so a change made just before "Abmelden" is saved too; the demo store does
-     the same. The store's own `pagehide` and `visibilitychange` handler asks the editor first as well, so the
-     keepalive carries that change whatever order the page's listeners run in.
-   - **Signing out ends within seconds, whatever the line does:** what waits has 5 s (`storedInTime`), Settings asks about
-     what is not saved by then, as the team area does, and signs out by itself when the save still goes through; a session
-     that Supabase's own sign-out has not let go of after 3 s is taken out of this browser by hand
-     (`lib/supabase/drop-session.ts`). Where the request to end it did not get through, the server keeps the session, with
-     no copy of its tokens left here, until "Alle anderen Geräte abmelden" ends it.
+   - The data export and the deletion first save until nothing waits, a refused save of this tab's own sent again
+     included, also past the rebase limit below; only a save that failed stops it. Signing out (Settings' "Abmelden"
+     too) saves in the same way, for as long as the next point says. It first asks the editor for its change from the
+     last moment (its 400 ms autosave delay, `features/account/pending-edits.ts`), so a change made just before
+     "Abmelden" is saved too; the demo store does the same. The store's own `pagehide` and `visibilitychange` handler
+     asks the editor first as well, so the keepalive carries that change whatever order the page's listeners run in.
+   - **Signing out ends within seconds, whatever the line does:** what waits has 5 s (`storedInTime`), what is not saved
+     by then is asked about on whatever screen is open (`features/app/log-out.tsx`), as the team area does, and the
+     sign-out goes on by itself when the save still goes through; a session whose renewal takes more than 3 s is taken
+     out of this browser by hand (`lib/supabase/drop-session.ts`), never by a sign-out left waiting for it, which would
+     end the session of whoever signs in here next. Where the request to end it did not get through, the server keeps
+     the session, with no copy of its tokens left here, until "Alle anderen Geräte abmelden" ends it.
    - **A session's save state ends with it.** A change waiting, the retry timer, failures in a row, the writes whose
      answers were lost and a hidden tab's wait belong to one session: they are forgotten when the session ends and
      when another account signs in in the same document (signed out in Settings, then signed in on the login page,
