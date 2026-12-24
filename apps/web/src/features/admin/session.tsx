@@ -245,7 +245,7 @@ function TeamSetup({ account }: { account: Account }) {
   };
 
   return (
-    <GateCard icon={keyIcon} title={t("setupTitle")} lead={<EmailText>{t("setupLead", { email: account.email })}</EmailText>}>
+    <GateCard icon={keyIcon} title={t("setupTitle")} lead={<EmailText>{t.rich("setupLead", { email: account.email, bdi })}</EmailText>}>
       <form noValidate onSubmit={(event) => void submit(event)} className="grid grid-cols-1 gap-5">
         <TextField
           id="team-name"
@@ -299,7 +299,7 @@ function TeamFailed() {
 function NoAccess({ account }: { account: Account }) {
   const t = useTranslations("admin.gate");
   return (
-    <GateCard icon={noAccessIcon} title={t("noAccessTitle")} lead={<EmailText>{t("noAccessLead", { email: account.email })}</EmailText>}>
+    <GateCard icon={noAccessIcon} title={t("noAccessTitle")} lead={<EmailText>{t.rich("noAccessLead", { email: account.email, bdi })}</EmailText>}>
       <div className="flex flex-wrap gap-2">
         <Link
           href="/app"

@@ -380,7 +380,7 @@ function DraftEditor({ draft, server, published }: { draft: PreparedDraft; serve
         </EditorBar>
 
         <TabPanel key={tab} value={tab}>
-          {tab === "page" && editable ? <EditorScreen title={t("pageTitle")} lead={t("pageLead", { name })} /> : null}
+          {tab === "page" && editable ? <EditorScreen title={t("pageTitle")} lead={t.markup("pageLead", { name, bdi: isolate })} /> : null}
           {tab === "page" && !editable ? (
             <Screen title={t("tabs.preview")} lead={t("readOnly")}>
               <PhonePreview className="aspect-short" />
@@ -559,7 +559,7 @@ function InvitesPanel({ draft }: { draft: PreparedDraft }) {
                 {invite}
               </span>
               {allowed ? (
-                <IconButton icon={icons.close} size="sm" label={t("remove", { email: invite })} onClick={() => void actions.uninvite(draft.slug, invite)} />
+                <IconButton icon={icons.close} size="sm" label={t.markup("remove", { email: invite, bdi: isolate })} onClick={() => void actions.uninvite(draft.slug, invite)} />
               ) : null}
             </li>
           ))}
