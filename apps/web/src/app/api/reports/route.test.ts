@@ -88,6 +88,17 @@ describe("POST /api/reports", () => {
     expect((await POST(post(body("Same@Example.com"), nextAddress()))).status).toBe(429);
   });
 
+  it("an incomplete report sends no receipt, so it takes nothing from the share of the e-mail address in it", async () => {
+    const incomplete = { ...body("theirs@example.com"), page: "", explanation: "x", name: "", goodFaith: false };
+    for (let n = 0; n < 6; n += 1) {
+      const response = await POST(post(incomplete, nextAddress()));
+      expect([response.status, await response.json()]).toEqual([400, { ok: false, error: "invalid", fields: ["page", "explanation", "name", "goodFaith"] }]);
+    }
+    expect(state.filed).toBe(0);
+    for (let n = 0; n < 5; n += 1) expect((await POST(post(body("theirs@example.com"), nextAddress()))).status).toBe(201);
+    expect((await POST(post(body("theirs@example.com"), nextAddress()))).status).toBe(429);
+  });
+
   it("refuses a body over 32 KB before reading it whole, and anything that is not the form", async () => {
     expect((await POST(post(null, nextAddress(), JSON.stringify({ ...body("big@example.com"), explanation: "x".repeat(40_000) })))).status).toBe(413);
     expect((await POST(post(null, nextAddress(), "not json"))).status).toBe(400);

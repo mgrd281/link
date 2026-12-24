@@ -127,20 +127,31 @@ test.describe("rate limits", () => {
       expect((await ask(`198.51.100.${String(randomInt(1, 255))}`)).status()).not.toBe(429);
     });
 
-    test("/api/auth/verify: 40 tries per address in 15 minutes", async ({ request }) => {
+    test("/api/auth/verify: 40 tries per address and 8 per e-mail address in 15 minutes", async ({ request }) => {
       const stamp = Date.now().toString(36);
       await limitHolds(40, 900, (from, n) =>
         request.post("/api/auth/verify", { headers: { "x-forwarded-for": from }, data: { email: `verify-${stamp}-${String(n)}@example.com`, code: "000000" } }),
       );
+      const one = () => request.post("/api/auth/verify", { headers: { "x-forwarded-for": address() }, data: { email: `verify-one-${stamp}@example.com`, code: "000000" } });
+      for (let n = 0; n < 8; n++) expect((await one()).status(), `try ${String(n + 1)}`).toBe(200);
+      expectRefused(await one(), 900);
     });
 
-    test("/api/auth/password: 40 tries per address and 10 per e-mail address in 15 minutes", async ({ request }) => {
+    test("another website cannot use up a visitor's share: refused before anything is counted", async ({ request, baseURL }) => {
+      const from = address();
+      const send = (headers: Record<string, string>) => request.post("/api/auth/verify", { headers: { "x-forwarded-for": from, "content-type": "text/plain", ...headers }, data: "{}" });
+      for (let n = 0; n < 41; n++) expect((await send({ origin: "https://evil.example", "sec-fetch-site": "cross-site" })).status()).toBe(403);
+      // Our own page is answered (400: the body is empty).
+      expect((await send({ origin: baseURL ?? "", "sec-fetch-site": "same-origin" })).status()).toBe(400);
+    });
+
+    test("/api/auth/password: 40 tries per address and 8 per e-mail address in 15 minutes", async ({ request }) => {
       const stamp = Date.now().toString(36);
       await limitHolds(40, 900, (from, n) =>
         request.post("/api/auth/password", { headers: { "x-forwarded-for": from }, data: { email: `pw-${stamp}-${String(n)}@example.com`, password: "not-it" } }),
       );
       let last: APIResponse | null = null;
-      for (let n = 0; n < 11; n++) last = await request.post("/api/auth/password", { headers: { "x-forwarded-for": address() }, data: { email: `pw-one-${stamp}@example.com`, password: "not-it" } });
+      for (let n = 0; n < 9; n++) last = await request.post("/api/auth/password", { headers: { "x-forwarded-for": address() }, data: { email: `pw-one-${stamp}@example.com`, password: "not-it" } });
       expectRefused(last!, 900);
     });
   });

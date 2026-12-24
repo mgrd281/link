@@ -1,8 +1,10 @@
 import { deliver } from "@/features/admin/mail";
+import { reportProblems } from "@/features/moderation/form";
 import { reportInputSchema } from "@/features/moderation/server/input";
 import { loadTranslator, submitReport } from "@/features/moderation/server/submit";
 import { MINUTE, retryHeaders } from "@/lib/rate-limit";
 import { requestPlace } from "@/lib/request-context";
+import { fromAnotherSite } from "@/lib/server/other-site";
 import { readBody } from "@/lib/server/read-body";
 import { sharedLimit } from "@/lib/server/shared-limit";
 import { supabaseEnabled } from "@/lib/supabase/config";
@@ -32,11 +34,12 @@ const answer = (status: number, body: unknown, headers: Record<string, string> =
  * sender's address and e-mail address for a day at most (lib/server/shared-limit.ts); nothing else is stored
  * about where a report came from. The report is stored through
  * `submit_report` as the server, the receipt goes to the address the reporter typed. 201 with the
- * report's number and time; 400 with the fields to correct; 409 `unavailable` where reports cannot be
- * taken yet (no database, no server key, or a database without the function); 413 for a body over
- * 32 KB; 429 past the limit.
+ * report's number and time; 400 with the fields to correct; 403 for a request from another website; 409
+ * `unavailable` where reports cannot be taken yet (no database, no server key, or a database without the
+ * function); 413 for a body over 32 KB; 429 past the limit.
  */
 export async function POST(request: Request) {
+  if (fromAnotherSite(request)) return answer(403, { ok: false, error: "refused" });
   const verdict = await ADDRESS_LIMIT.take("address", requestPlace(request.headers).ip);
   if (!verdict.ok) return answer(429, { ok: false, error: "tooManyRequests" }, retryHeaders(verdict));
   const text = await readBody(request, MAX_BODY);
@@ -50,11 +53,14 @@ export async function POST(request: Request) {
   const parsed = reportInputSchema.safeParse(raw);
   if (!parsed.success) return answer(400, { ok: false, error: "invalid", fields: [...new Set(parsed.error.issues.map((issue) => String(issue.path[0] ?? "page")))] });
   const input = parsed.data;
+  if (!supabaseEnabled) return answer(409, { ok: false, error: "unavailable" });
+  // Before the e-mail address counts: an incomplete report sends no receipt, so it takes nothing from anybody's share.
+  const fields = reportProblems(input);
+  if (fields.length > 0) return answer(400, { ok: false, error: "invalid", fields });
   if (input.email !== "") {
     const byEmail = await EMAIL_LIMIT.take("email", input.email.toLowerCase());
     if (!byEmail.ok) return answer(429, { ok: false, error: "tooManyRequests" }, retryHeaders(byEmail));
   }
-  if (!supabaseEnabled) return answer(409, { ok: false, error: "unavailable" });
   const result = await submitReport(input, {
     file: async (report) =>
       serviceSupabase().rpc("submit_report", {
