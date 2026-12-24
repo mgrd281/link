@@ -233,7 +233,7 @@ export interface AccountStore {
   signInWithPassword(input: { email: string; password: string }): Promise<Result>;
   /**
    * Sends what waits, the change of the last moment included, and says within a few seconds whether all of it is on the
-   * server: whoever ends the session asks the person first where it is not (features/app/settings/log-out-group.tsx).
+   * server: whoever ends the session asks the person first where it is not (features/app/log-out.tsx).
    */
   storedInTime(): Promise<boolean>;
   /**

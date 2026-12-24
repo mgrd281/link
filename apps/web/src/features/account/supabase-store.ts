@@ -4,7 +4,7 @@ import type { Page } from "@linkyo/blocks";
 import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 
-import { uploadDataUrl } from "@/features/app/media-upload";
+import { mediaDepsFor, uploadDataUrl } from "@/features/app/media-upload";
 import { askAgain } from "@/features/admin/mfa/skip";
 import { tellServer } from "@/features/creator/refresh";
 import { type PublishAction, postPublishing } from "@/features/publishing/client";
@@ -97,7 +97,7 @@ export const READ_BACK_LIMIT = 1_500;
 export const NEWS_LIMIT = 4_000;
 /** Logging out waits this long at most for what is not saved yet (`storedInTime`), as the team's prepared pages do. */
 export const STORED_LIMIT = 5_000;
-/** Supabase's own sign-out renews a token that has run out before it lets go of the session; on a dead line that never ends. */
+/** Supabase renews a token that has run out before its sign-out lets go of the session; on a dead line that never ends. */
 const END_LIMIT = 3_000;
 
 const AUTH_ERRORS = new Set<string>(["invalidUsername", "reservedUsername", "usernameTaken"]);
@@ -455,9 +455,8 @@ export class SupabaseAccountStore implements AccountStore {
     this.lostResolved = this.sent;
     this.refusalOpen = false;
     this.hiddenWait = null;
-    // A write that never got its answer (given up at a log-out) holds nobody else's up, and its late answer moves no base.
+    // A write that never got its answer (given up at a log-out) holds nobody else's up.
     this.saving = null;
-    this.confirmedWrite = this.sent + 1;
     this.uploaded.clear();
     this.base = null;
     this.baseContent = null;
@@ -621,17 +620,11 @@ export class SupabaseAccountStore implements AccountStore {
 
   /** The session leaves this browser, whatever the line does. `ends`: when it ended meanwhile (a second press), the next one stays. */
   private async endSession(ends: number): Promise<void> {
-    if (this.ends !== ends) return;
-    await within(
-      END_LIMIT,
-      this.client()
-        .auth.signOut({ scope: "local" })
-        .catch(() => undefined),
-    );
-    if (this.ends !== ends || !hasSessionCookie()) return;
-    dropSession();
-    this.token = null;
-    this.leave();
+    const { auth } = this.client();
+    // The renewal first, by itself: a sign-out left waiting for it would end the session of whoever has signed in meanwhile.
+    const renewed = await within(END_LIMIT, auth.getSession().catch(() => undefined));
+    if (renewed && this.ends === ends) await within(END_LIMIT, auth.signOut({ scope: "local" }).catch(() => undefined));
+    if (this.ends === ends && hasSessionCookie()) dropSession();
   }
 
   async signOutOthers(): Promise<SignedOutOthers> {
@@ -1105,12 +1098,15 @@ export class SupabaseAccountStore implements AccountStore {
         answered = resolve;
       }),
     );
+    const { ends } = this;
+    /** Into this account's folder, whoever is signed in by the time it goes; none sets out once the session has ended. */
+    const upload = (dataUrl: string) => (this.ends === ends ? uploadDataUrl(dataUrl, mediaDepsFor(id)) : Promise.reject(new Error("signed out")));
     const run = async () => {
       // Pictures still inside the page (imported from the demo, the "Try it" photo) go to Storage first;
       // one that fails to upload stays as it is and is tried again on the next save.
-      const site = hasDataUrls(snapshot.site.page)
-        ? { ...snapshot.site, page: await migrateDataUrls(snapshot.site.page, (dataUrl) => uploadDataUrl(dataUrl), { uploaded: this.uploaded }) }
-        : snapshot.site;
+      const site = hasDataUrls(snapshot.site.page) ? { ...snapshot.site, page: await migrateDataUrls(snapshot.site.page, upload, { uploaded: this.uploaded }) } : snapshot.site;
+      // Given up at a log-out while its pictures were on their way: it is nobody's change any more.
+      if (this.ends !== ends) return;
       const content = toRow(site);
       // The guard: the row changes only while it is still the version this tab read or last saved.
       const update = this.client().from("sites").update(content).eq("profile_id", id);

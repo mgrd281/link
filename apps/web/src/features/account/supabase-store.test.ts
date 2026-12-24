@@ -14,7 +14,16 @@ import { QUIET } from "./visitor-news";
  * badge into the page, and a filter on `updated_at` that no longer matches changes nothing.
  */
 
-vi.mock("@/features/app/media-upload", () => ({ uploadDataUrl: () => Promise.reject(new Error("no uploads in this test")) }));
+/** The way to Storage: each picture that set out, and whose folder it was for. */
+const storage = vi.hoisted(() => ({ sent: [] as { owner: string | null; picture: string }[], answer: (): Promise<string> => Promise.reject(new Error("no uploads in this test")) }));
+vi.mock("@/features/app/media-upload", () => ({
+  mediaDepsFor: (owner: string) => ({ userId: () => Promise.resolve(owner) }),
+  uploadDataUrl: async (picture: string, deps?: { userId: () => Promise<string> }) => {
+    // Without an owner the folder is that of whoever is signed in by the time the session can be read.
+    storage.sent.push({ owner: deps ? await deps.userId() : null, picture });
+    return storage.answer();
+  },
+}));
 
 /** Manual publishing in this build (ADR 0098); one case imports the store again with it off. */
 const flags = vi.hoisted(() => ({ manualPublishing: true }));
@@ -325,6 +334,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   server.told = [];
   server.answer = () => Promise.resolve({ ok: true });
+  storage.sent = [];
+  storage.answer = () => Promise.reject(new Error("no uploads in this test"));
   listeners.clear();
   vi.stubGlobal("window", {
     setTimeout: (handler: () => void, delay: number) => setTimeout(handler, delay),
@@ -1022,13 +1033,13 @@ describe("leaving the account on a bad line", () => {
     expect([answer.said, db.blocks()]).toEqual([true, ["a", "b", "c"]]);
   });
 
-  it("a write that never answers: said after a few seconds, and the session stays until somebody decides", async () => {
+  it("a write that never answers: said after five seconds, and the session stays until somebody decides", async () => {
     const db = new FakeDb();
     const store = await signedIn(db);
     db.hold = "apply";
     addLink(store, "c");
     const answer = asked(store);
-    await wait(STORED_LIMIT - 1);
+    await wait(4_999);
     expect(answer.said).toBeUndefined();
     await wait(1);
     expect(answer.said).toBe(false);
@@ -1097,6 +1108,23 @@ describe("leaving the account on a bad line", () => {
     expect([answer.said, db.blocks()]).toEqual([false, ["a", "b"]]);
   });
 
+  it("every save finds a newer version of its own page: no save failed, and the change still waits", async () => {
+    const db = new FakeDb();
+    const store = await signedIn(db);
+    const answers = db.readAnswer.bind(db);
+    // Each read of the row is out of date by the time the next save arrives (the server writes the row as well).
+    db.write({});
+    db.readAnswer = (columns) => {
+      const answer = answers(columns);
+      db.write({});
+      return answer;
+    };
+    addLink(store, "c");
+    const answer = asked(store);
+    await wait(STORED_LIMIT);
+    expect([answer.said, db.blocks()]).toEqual([false, ["a", "b"]]);
+  });
+
   it("changed elsewhere meanwhile: the newer page wins, and the change it cost is not called saved", async () => {
     const db = new FakeDb();
     const store = await signedIn(db);
@@ -1157,6 +1185,25 @@ describe("leaving the account on a bad line", () => {
     late();
     await wait(1_000);
     expect([db.blocks(), snapshotOf(store).baseUpdatedAt, snapshotOf(store).sync]).toEqual([["a", "b", "next"], baseUpdatedAt, "saved"]);
+  });
+
+  it("a write given up lands late, with the same person back in this tab: their next change is saved, not taken for one from elsewhere", async () => {
+    const db = new FakeDb();
+    const store = await signedIn(db);
+    db.hold = "apply";
+    addLink(store, "given-up");
+    asked(store);
+    await wait(STORED_LIMIT);
+    store.logOut({ giveUp: true });
+    await wait(10);
+    db.signedOut = false;
+    db.authListener?.("SIGNED_IN", { user: { id: ID, email: "mira@example.com" }, access_token: "next" });
+    await wait(10);
+    db.release();
+    await wait(1_000);
+    addLink(store, "next");
+    await wait(3_000);
+    expect([db.blocks(), snapshotOf(store).conflicts, snapshotOf(store).sync]).toEqual([["a", "b", "next"], 0, "saved"]);
   });
 
   it("the server for visitors does not answer either: nobody waits for it after a change that was given up", async () => {
@@ -1633,6 +1680,27 @@ describe("one document, two accounts (signed out in Settings, then another accou
     expect(sent.guards).toEqual([]);
     expect(snapshotOf(store).conflicts).toBe(0);
     expect(db.blocks()).toEqual(["n1", "n2", "from-noras-app"]);
+  });
+
+  it("A's pictures are still on their way to Storage when A logs out anyway: none of them goes into B's folder, and no other sets out", async () => {
+    const db = new FakeDb();
+    const store = await signedIn(db);
+    let fail: () => void = () => undefined;
+    const line = new Promise<string>((_, reject) => (fail = () => reject(new Error("Failed to fetch"))));
+    storage.answer = () => line;
+    const images = ["one", "two2", "3333", "four", "five"].map((name) => ({ src: `data:image/png;base64,${name}`, alt: "" }));
+    store.updateSite((current) => ({ ...current, page: { ...current.page, blocks: [...current.page.blocks, { id: "g", type: "gallery", visible: true, images } as unknown as Block] } }));
+    await vi.advanceTimersByTimeAsync(STORED_LIMIT);
+    store.logOut({ giveUp: true });
+    await vi.advanceTimersByTimeAsync(100);
+    await signInB(db, store);
+    const written = db.writes.length;
+    fail();
+    await vi.advanceTimersByTimeAsync(60_000);
+    // Three at a time (media-migrate.ts): the first three were on their way.
+    expect(storage.sent.map(({ owner }) => owner)).toEqual([ID, ID, ID]);
+    expect(db.writes.length).toBe(written);
+    expect(db.blocks()).toEqual(["n1", "n2"]);
   });
 
   it("A's keepalive is on its way when A's session ends, and fails after B signed in: nothing of it is B's", async () => {

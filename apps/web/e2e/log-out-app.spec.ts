@@ -1,12 +1,14 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
-import { expect, test, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page, type Route, type TestInfo } from "@playwright/test";
 
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 
+import { enterDemoCode } from "./auth";
 import { axe } from "./matrix";
+import { realEnabled } from "./real";
 import { signInAccount, STUB, stubEnabled } from "./stub-team";
 
 /**
@@ -151,11 +153,65 @@ test.describe("logging out", () => {
     await change();
     await row.click();
     await expect(ask).toBeVisible({ timeout: 4_000 });
-    const saved = page.waitForResponse((response) => isSites(new URL(response.url())) && response.request().method() === "PATCH");
+    // The store's own tries are further apart by now (2 s, 5 s, 15 s): its next one is not what saves here.
+    await page.waitForTimeout(3_000);
+    await expect(ask).toBeVisible();
+    const saved = page.waitForResponse((response) => isSites(new URL(response.url())) && response.request().method() === "PATCH", { timeout: 2_000 });
     await context.setOffline(false);
     expect((await saved).status()).toBe(200);
     await page.waitForURL("**/de/login**");
     expect(await session(context)).toEqual([]);
+  });
+
+  for (const lang of ["de", "ar"] as const) {
+    test(`${lang}: whoever leaves Settings while the save still waits is asked where they are`, async ({ page, context, baseURL }, testInfo) => {
+      const { t, row, ask, change } = await settings(page, context, baseURL, lang, testInfo);
+      await holdSaves(page);
+      await change();
+      await row.click();
+      await page.getByRole("link", { name: t.nav.page, exact: true }).first().click();
+      await page.waitForURL(`**/${lang}/app/editor`);
+      await expect(ask).toBeVisible({ timeout: 8_000 });
+      expect(new URL(page.url()).pathname).toBe(`/${lang}/app/editor`);
+      await expect(ask.getByRole("button", { name: t.settings.logoutAsk.stay, exact: true })).toBeFocused();
+      expect(await axe(page)).toEqual([]);
+      await shot(page, testInfo, `${lang}-question-editor`);
+      await ask.getByRole("button", { name: t.settings.logoutAsk.confirm, exact: true }).click();
+      await page.waitForURL(`**/${lang}/login**`);
+      expect(await session(context)).toEqual([]);
+    });
+  }
+
+  test("whoever has gone on to look at the page is asked in the dashboard's black and grey", async ({ page, context, baseURL }, testInfo) => {
+    const { row, ask, change } = await settings(page, context, baseURL, "de", testInfo);
+    await holdSaves(page);
+    await change();
+    await row.click();
+    // The way there from here: Home's link to it, without a new document.
+    await page.evaluate(() => (window as unknown as { next: { router: { push: (href: string) => void } } }).next.router.push("/de/app/preview"));
+    await page.waitForURL("**/de/app/preview");
+    await expect(ask).toBeVisible({ timeout: 8_000 });
+    await expect(ask).toHaveAttribute("data-console", /.*/);
+    await shot(page, testInfo, "de-question-preview");
+  });
+
+  test("the browser says that it is online, and nothing gets through: a word stands for the login page, and it opens by itself", async ({ page, context, baseURL }, testInfo) => {
+    const { t, row, ask } = await settings(page, context, baseURL, "de", testInfo);
+    await page.waitForLoadState("networkidle");
+    const dead = (route: Route) => route.abort("namenotresolved");
+    await context.route("**/*", dead);
+    await row.click();
+    const heading = page.getByRole("heading", { level: 1, name: t.signedOut.title, exact: true });
+    await expect(heading).toBeVisible({ timeout: 8_000 });
+    await expect(ask).toHaveCount(0);
+    expect(await session(context)).toEqual([]);
+    // No button: it would lead to the browser's own error page.
+    await expect(page.getByRole("link", { name: t.signedOut.login, exact: true })).toHaveCount(0);
+    await page.waitForTimeout(4_000);
+    await expect(heading).toBeVisible();
+    await context.unroute("**/*", dead);
+    await page.waitForURL("**/de/login**");
+    await expect(page.locator("#login-email")).toBeVisible();
   });
 
   test("the page was changed elsewhere, and that costs the change: asked, not logged out over it", async ({ page, context, baseURL }, testInfo) => {
@@ -167,9 +223,12 @@ test.describe("logging out", () => {
     await elsewhere();
     saves.release();
     await expect(ask).toBeVisible();
-    await expect(ask).toContainText(t.settings.logoutAsk.body);
-    // Gone is gone: nobody promises that it is still being saved, and nothing goes on by itself.
+    // Gone is gone: the question says what the message behind it says, nobody promises that it is still being saved, and
+    // nothing goes on by itself.
+    await expect(ask).toContainText(t.sync.conflict.body);
+    await expect(ask).not.toContainText(t.settings.logoutAsk.body);
     await expect(ask).not.toContainText(t.settings.logoutAsk.trying);
+    await shot(page, testInfo, "de-question-changed-elsewhere");
     await page.waitForTimeout(3_000);
     await expect(ask).toBeVisible();
     await ask.getByRole("button", { name: t.settings.logoutAsk.stay, exact: true }).click();
@@ -186,6 +245,7 @@ test.describe("logging out", () => {
     await row.scrollIntoViewIfNeeded();
     await row.click();
     await expect(ask).toBeVisible();
+    await expect(ask).toContainText(t.settings.logoutAsk.body);
     await expect(ask).not.toContainText(t.settings.logoutAsk.trying);
     await ask.getByRole("button", { name: t.settings.logoutAsk.confirm, exact: true }).click();
     await page.waitForURL("**/de/login**");
@@ -255,4 +315,25 @@ test.describe("logging out", () => {
     release();
     await expect(page.locator("#login-email")).toBeVisible({ timeout: 15_000 });
   });
+});
+
+test("the demo logs out at once, a legal notice that was not saved or not", async ({ page }) => {
+  test.skip(stubEnabled || realEnabled, "Demo mode.");
+  const { app } = FILES.de;
+  const name = `out-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  await page.goto(`/de/signup?name=${name}`);
+  await page.waitForLoadState("networkidle");
+  await page.locator("#signup-email").fill(`${name}@example.com`);
+  await page.locator("form button[type=submit]").click();
+  await enterDemoCode(page);
+  await page.waitForURL("**/de/app/welcome");
+  await page.getByRole("button", { name: app.welcome.skip, exact: true }).click();
+  await page.waitForURL("**/de/app");
+  await page.goto("/de/app/settings");
+  await page.getByRole("link", { name: new RegExp(`^${app.settings.rows.legal}`) }).click();
+  await page.getByLabel(app.settings.legalName).fill("Mara Beispiel");
+  await page.goBack();
+  await page.getByRole("button", { name: app.settings.logout, exact: true }).click();
+  await page.waitForURL("**/de/login**", { timeout: 5_000 });
+  await expect(page.locator("#login-email")).toBeVisible();
 });
