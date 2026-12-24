@@ -23,6 +23,8 @@ export function generateStaticParams() {
     ),
   );
 }
+// Asked for before its page was online, the card answers "not found"; drawn anew like the page, that never stays.
+export const revalidate = 300;
 
 export default async function Image({ params }: { params: Promise<{ locale: string; slug: string; project: string }> }) {
   const { locale, slug, project: projectSlug } = await params;

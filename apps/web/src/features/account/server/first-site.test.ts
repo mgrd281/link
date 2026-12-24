@@ -8,7 +8,9 @@ interface State {
   copies: { folder: string; from: boolean[] }[];
   written: { table: string; row: unknown }[];
   existing: boolean;
-  insertError: { message: string } | null;
+  insertError: { message: string; code?: string } | null;
+  /** The table whose read does not answer. */
+  down: string | null;
 }
 const state = vi.hoisted((): State => ({
   claim: { kind: "none" },
@@ -17,6 +19,7 @@ const state = vi.hoisted((): State => ({
   written: [],
   existing: false,
   insertError: null,
+  down: null,
 }));
 vi.mock("@/features/previews/server/claim-anywhere", () => ({ findPreparedAnywhere: () => Promise.resolve(state.claim) }));
 vi.mock("@/features/previews/server/pictures", () => ({
@@ -33,7 +36,7 @@ const user = { id: "u1", email: "mira@example.com", user_metadata: {} } as unkno
 const page = { profile: { username: "juna", displayName: "Juna", bio: "", avatar: { src: "", alt: "" }, verified: true, locale: "de" }, blocks: [] };
 const service = {
   from: (table: string) => ({
-    select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: table === "sites" ? (state.existing ? { profile_id: "u1" } : null) : { username: "juna", locale: "de" }, error: null }) }) }),
+    select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve(state.down === table ? { data: null, error: { message: "fetch failed" } } : { data: table === "sites" ? (state.existing ? { profile_id: "u1" } : null) : { username: "juna", locale: "de" }, error: null }) }) }),
     insert: (row: unknown) => {
       state.written.push({ table, row });
       return Promise.resolve({ error: state.insertError });
@@ -54,6 +57,7 @@ beforeEach(() => {
   state.written = [];
   state.existing = false;
   state.insertError = null;
+  state.down = null;
 });
 
 describe("ensureFirstSite", () => {
@@ -90,6 +94,27 @@ describe("ensureFirstSite", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(await ensureFirstSite(service, user)).toBe(true);
     expect(log).toHaveBeenCalledWith("first site failed", "boom");
+    log.mockRestore();
+  });
+
+  it.each(["sites", "profiles"])("writes nothing and says so when %s could not be read", async (table) => {
+    state.down = table;
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await ensureFirstSite(service, user)).toBe(false);
+    expect(log).toHaveBeenCalledWith("first site: read failed", "fetch failed");
+    expect(state.written).toEqual([]);
+    log.mockRestore();
+  });
+
+  it("says so when the prepared page could not be written, and gives no badge; one written a moment ago is fine", async () => {
+    state.claim = { kind: "match", slug: "juna", username: "juna", theme: {}, page };
+    state.insertError = { message: "boom" };
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await ensureFirstSite(service, user)).toBe(false);
+    expect(state.written.map((write) => write.table)).toEqual(["sites"]);
+    // The code typed and the link pressed at the same moment: the other one has written the page.
+    state.insertError = { message: "duplicate key value", code: "23505" };
+    expect(await ensureFirstSite(service, user)).toBe(true);
     log.mockRestore();
   });
 });

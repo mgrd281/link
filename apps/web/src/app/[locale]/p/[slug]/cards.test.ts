@@ -24,8 +24,11 @@ vi.mock("@/features/previews/server/load", () => ({
     }),
 }));
 
-const project = (await import("./[project]/opengraph-image")).default;
-const kit = (await import("./media-kit/opengraph-image")).default;
+const projectFile = await import("./[project]/opengraph-image");
+const kitFile = await import("./media-kit/opengraph-image");
+const pageFile = await import("./opengraph-image");
+const project = projectFile.default;
+const kit = kitFile.default;
 
 const draw = async (slug: string) => {
   await project({ params: Promise.resolve({ locale: "de", slug, project: "arbeit" }) });
@@ -46,5 +49,15 @@ describe("the address on a prepared page's cards", () => {
   it("stays the slug's for a page of the code", async () => {
     await draw("jonas-brandt");
     expect(state.printed).toEqual([`${pageAddress("jonas-brandt")}/arbeit`, kitAddress("jonas-brandt")]);
+  });
+});
+
+describe("a card asked for before its page was online", () => {
+  it.each([
+    ["the page's", pageFile],
+    ["the project's", projectFile],
+    ["the media kit's", kitFile],
+  ])("%s is drawn anew within five minutes, as its page is: \"not found\" never stays", (_name, file) => {
+    expect((file as { revalidate?: number }).revalidate).toBe(300);
   });
 });

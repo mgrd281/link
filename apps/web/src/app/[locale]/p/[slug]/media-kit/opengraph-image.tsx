@@ -30,6 +30,8 @@ export function generateStaticParams() {
 }
 // A page the team has put online (H3.4) is drawn on its first visit; an unknown slug answers "not found" below.
 export const dynamicParams = true;
+// Asked for before its page was online, the card answers "not found"; drawn anew like the page, that never stays.
+export const revalidate = 300;
 
 export default async function Image({ params }: { params: Promise<{ locale: string; slug: string }> }) {
   const { locale, slug } = await params;
