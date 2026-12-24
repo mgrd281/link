@@ -2,7 +2,6 @@
 
 import { Button, IconButton, icons, Menu, Tabs, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
-import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -16,12 +15,10 @@ import { bookingsCsv, CSV_COLUMNS, type CsvWords } from "./agenda";
 import { BookingsProvider, useBookings } from "./context";
 import { DetailSheet } from "./detail-sheet";
 import { BOOKINGS_PANES, bookingsPaneHref, bookingsPaneOf, type BookingsPane } from "./panes";
+import { BookingSetup } from "./setup-sheet-lazy";
 import { TimeOffSheet } from "./time-off-sheet";
 import { statusWord, saveFile } from "./ui";
 import { useBookingWords } from "./words";
-
-/** The setup sheet (ADR 0110 §14) in its own chunk: the place's empty state opens it. */
-const BookingSetupSheet = dynamic(() => import("./setup-sheet").then((module) => module.BookingSetupSheet), { ssr: false });
 
 /*
  * Buchungen (ADR 0110 §14, plan B6): one place with four panes, Übersicht · Leistungen · Zeiten · Optionen. The panes
@@ -93,8 +90,7 @@ function Place({ children }: { children: ReactNode }) {
       <AddBookingSheet open={sheet?.kind === "add"} onClose={() => open(null)} />
       <TimeOffSheet open={sheet?.kind === "timeOff"} onClose={() => open(null)} />
       {sheet?.kind === "setup" ? (
-        <BookingSetupSheet
-          open
+        <BookingSetup
           onClose={() => {
             open(null);
             refresh();

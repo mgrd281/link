@@ -2,34 +2,85 @@
 
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { Button, cn, Icon, IconButton, icons, mobileIcon } from "@linkyo/ui";
-import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { Dialog } from "radix-ui";
-import { Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode, type RefObject } from "react";
 
 import { themeStyle } from "@/features/creator/theme";
 import { Link } from "@/i18n/navigation";
 
 import { useFeedMerge } from "./event-feeds/feed-context";
+import { PhoneFrame } from "./phone-frame";
 import { usePublishing } from "./publishing/publishing-context";
+import { sheetFile } from "./sheet-file";
 import { useSite } from "./site-context";
 import { DESK_QUERY, SIDE_PREVIEW_QUERY, useMediaQuery } from "./use-media-query";
 
-// The creator page's renderer (every block, every template) comes in its own chunk, loaded when a
-// preview first shows: the dashboard's first load does not carry it (ADR 0008).
-// The page's renderer, with the bookings offer merged in while bookings are on (preview-renderer.tsx): a lazy chunk.
-const PosterRenderer = dynamic(() => import("./preview-renderer").then((module) => module.BookingPreviewRenderer));
-
-/** How far down an element sits inside a scroller's content (layout positions, so transforms don't count). */
-function offsetWithin(element: HTMLElement, scroller: HTMLElement): number {
-  let top = 0;
-  let node: HTMLElement | null = element;
-  while (node && node !== scroller && scroller.contains(node)) {
-    top += node.offsetTop;
-    node = node.offsetParent instanceof HTMLElement ? node.offsetParent : null;
-  }
-  return top;
+/**
+ * What stands in the phone when it has no page to show; the screen around it goes on, with everything on it that is not
+ * saved yet. `onRetry`: the file that draws the page did not come, and is asked for again right here. Without it the page
+ * failed while it was drawn (./preview-boundary.tsx): the next change of the page tries again, and a part of it that was
+ * refused comes only with a reload, which would take what is not saved: the words say so, and leave it to the person.
+ */
+function PreviewUnloaded({ busy = false, onRetry }: { busy?: boolean; onRetry?: () => void }) {
+  const t = useTranslations("app.crash");
+  return (
+    <div className="grid min-h-full place-content-center justify-items-center gap-3 p-4 text-center text-small text-creator-fg-muted">
+      <p>{t("title")}</p>
+      {onRetry ? (
+        <Button tone="creator" size="sm" loading={busy} onClick={onRetry}>
+          {t("retry")}
+        </Button>
+      ) : (
+        <p className="text-balance">{t("body")}</p>
+      )}
+    </div>
+  );
 }
+
+/** What every page drawn into the phone gets: the frame's scrolling screen, and what to show when it cannot be drawn. */
+export interface DrawnPage {
+  scroller: RefObject<HTMLDivElement | null>;
+  unloaded: ReactNode;
+}
+
+/**
+ * The renderer of a page (every block, every template), and what the frame does with the page once it is drawn, come in a
+ * file of their own when a preview first shows: the dashboard's first load does not carry them (ADR 0008). The frame
+ * stands in its size at once and only its screen waits. A file that did not come is asked for again whenever a preview
+ * opens, or with its button.
+ *
+ * Nothing suspends here: up to the next boundary that was, on a laptop, the whole dashboard, which stayed on its splash,
+ * and in the dialog of `PreviewButton` the sheet that its button sits in. React then hid that sheet and brought it back
+ * after the dialog had opened, above it in Radix's layer stack: the dialog took no taps and Escape closed the sheet.
+ */
+export function previewFile<P extends DrawnPage>(fetchFile: () => Promise<{ Drawn: ComponentType<P> }>) {
+  const file = sheetFile(fetchFile);
+  return function PreviewFile(props: Omit<P, "unloaded">) {
+    const here = useSyncExternalStore(file.subscribe, file.get, () => null);
+    const [state, setState] = useState<"waiting" | "refused" | "again">("waiting");
+    const ask = async () => {
+      const came = await file.load();
+      if (!came) setState("refused");
+      return came;
+    };
+    // Before the first paint, as early as a part that suspends would ask.
+    useLayoutEffect(() => void ask(), []);
+    if (here) return <here.Drawn {...(props as P)} unloaded={<PreviewUnloaded />} />;
+    if (state === "waiting") return null;
+    const retry = async () => {
+      setState("again");
+      const screen = props.scroller.current;
+      if (!(await ask()) || !screen) return;
+      // The button leaves when the page arrives: whoever still stands on it goes on from the phone's screen.
+      const at = document.activeElement;
+      if (at === null || at === document.body || screen.contains(at)) screen.focus({ preventScroll: true });
+    };
+    return <PreviewUnloaded busy={state === "again"} onRetry={() => void retry()} />;
+  };
+}
+
+const PreviewPage = previewFile(() => import("./preview-renderer"));
 
 /**
  * What the pinned preview on a phone should show: `block` is the id of a block to bring into view, or
@@ -38,37 +89,6 @@ function offsetWithin(element: HTMLElement, scroller: HTMLElement): number {
  */
 export interface PreviewFocus {
   block: string | null;
-}
-
-/**
- * A phone around a creator's page and a rounded screen. The size comes from `className` (a width cap
- * by default); the screen fills the frame.
- *
- * - `bezel` (the default): a dark bezel, the same everywhere, so the page's own colours stand out.
- *   Concentric: the frame's radius (28) is the screen's (20) plus its padding (8).
- * - `hairline`: no bezel, only a hairline edge and nothing between it and the page. For the small
- *   copy pinned under the bar of a phone, where eight dark pixels on every side were the heaviest
- *   thing on a light screen.
- */
-export function PhoneFrame({ children, className, frame = "bezel" }: { children: ReactNode; className?: string | undefined; frame?: "bezel" | "hairline" }) {
-  const bezel = frame === "bezel";
-  return (
-    <div className={cn("relative mx-auto w-full max-w-preview overflow-hidden border border-line-strong", bezel ? "rounded-xl bg-ink p-2" : "rounded-lg", className)}>
-      <div className={cn("relative size-full overflow-hidden", bezel ? "rounded-lg" : "rounded-[inherit]")} style={{ transform: "translateZ(0)" }}>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-/**
- * Moves the preview's own scroller (never the dashboard around it, which `scrollIntoView` would also
- * move) so `element` sits a third of the way down, or to the top without one. Instantly under
- * reduced motion.
- */
-function showInPreview(box: HTMLElement, element: HTMLElement | null) {
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  box.scrollTo({ top: element ? Math.max(0, offsetWithin(element, box) - box.clientHeight / 3) : 0, behavior: reduced ? "auto" : "smooth" });
 }
 
 /**
@@ -83,75 +103,14 @@ function showInPreview(box: HTMLElement, element: HTMLElement | null) {
  */
 export function PhonePreview({ className, hint = false, frame, focus }: { className?: string; hint?: boolean; frame?: "bezel" | "hairline"; focus?: PreviewFocus | undefined }) {
   const t = useTranslations("app.preview");
-  const tCreator = useTranslations("creator.portfolio");
   const { previewPage: edited, doc, editing, account } = useSite();
   // The connected artists' shows merged in, as visitors see them (ADR 0104).
   const previewPage = useFeedMerge(edited);
-  // A project opened in place (a tap on its card), and the way back (its "Back to …" button).
-  const [opened, setOpened] = useState<string | null>(null);
-  const content = useRef<HTMLDivElement>(null);
   const theme = useMemo(() => resolveCreatorTheme(doc.theme, { rtlScript: previewPage.profile.locale === "ar" }), [doc.theme, previewPage.profile.locale]);
   const scroller = useRef<HTMLDivElement>(null);
   const hintId = useId();
   // The block open in the edit sheet (a new one shows up once its draft has something to show).
   const editingId = editing ? (editing.mode === "edit" ? editing.id : editing.block.id) : null;
-  // The block the preview last scrolled to, so typing in it does not pull the preview back each time.
-  const shown = useRef<string | null>(null);
-  useEffect(() => {
-    const box = scroller.current;
-    if (!box || !editingId) {
-      shown.current = null;
-      return;
-    }
-    const element = box.querySelector<HTMLElement>(`[data-block-ids~="${CSS.escape(editingId)}"]`);
-    if (!element) return;
-    // Outlined while it is being edited, so the eye finds the change.
-    element.dataset.editing = "";
-    if (shown.current !== editingId) {
-      shown.current = editingId;
-      showInPreview(box, element);
-    }
-    return () => {
-      delete element.dataset.editing;
-    };
-  }, [editingId, previewPage]);
-  // A part asked for by the screen (not an edit): moves once per ask, not each time the page changes.
-  useEffect(() => {
-    const box = scroller.current;
-    if (!box || !focus) return;
-    // Without a block, the page's name: under a photo a small copy would show the photo alone.
-    showInPreview(box, box.querySelector<HTMLElement>(focus.block ? `[data-block-ids~="${CSS.escape(focus.block)}"]` : "h1"));
-  }, [focus]);
-  // A project page starts at its top, and so does the portfolio it returns to.
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: 0 });
-  }, [opened]);
-
-  /**
-   * The page inside is inert (no links that leave the dashboard, no players, nothing to tab into), so
-   * a tap lands on the frame. Only a project's card and the way back are let through: the frame
-   * looks up what lies under the finger and presses it if it is one of those.
-   */
-  useEffect(() => {
-    const box = scroller.current;
-    const page = content.current;
-    const titles = previewPage.blocks.flatMap((block) => (block.type === "project" && block.title ? [block.title] : []));
-    if (!box || !page || titles.length === 0) return;
-    const back = tCreator("backTo", { name: previewPage.profile.displayName });
-    const tap = (event: MouseEvent) => {
-      page.inert = false;
-      try {
-        const control = document.elementFromPoint(event.clientX, event.clientY)?.closest("button");
-        const name = control?.getAttribute("aria-label") ?? control?.textContent ?? "";
-        const allowed = control && page.contains(control) && (name.trim() === back || titles.some((title) => name.includes(title)));
-        if (allowed) control.click();
-      } finally {
-        page.inert = true;
-      }
-    };
-    box.addEventListener("click", tap);
-    return () => box.removeEventListener("click", tap);
-  }, [previewPage, tCreator]);
 
   return (
     <PhoneFrame className={className} {...(frame ? { frame } : {})}>
@@ -168,18 +127,7 @@ export function PhonePreview({ className, hint = false, frame, focus }: { classN
         aria-label={t("region", { name: previewPage.profile.displayName })}
         aria-describedby={hint ? hintId : undefined}
       >
-        {/* A grid that is at least the screen's height: the page in it stretches to fill it. */}
-        <div ref={content} inert className="grid min-h-full">
-          {/* `preview` already keeps the visitor's privacy notice out (the renderer lists no providers). */}
-          <PosterRenderer
-            page={previewPage}
-            account={account.id}
-            theme={theme}
-            preview
-            openProject={opened ? { id: opened, onBack: () => setOpened(null) } : undefined}
-            onOpenProject={setOpened}
-          />
-        </div>
+        <PreviewPage page={previewPage} account={account.id} theme={theme} scroller={scroller} editingId={editingId} focus={focus} />
       </div>
       {hint ? (
         <p id={hintId} className="sr-only">
@@ -318,11 +266,7 @@ export function PreviewButton({ className, label, title, children }: { className
               <IconButton icon={icons.close} label={t("close")} variant="secondary" />
             </Dialog.Close>
           </div>
-          {/* The page's renderer (and the media kit's) is a lazy chunk. Its first load waits here, inside the dialog:
-              without this boundary it suspended up to one outside the sheet the button sits in. React then hid the
-              sheet and brought it back after the dialog had opened, which put the sheet above the dialog in Radix's
-              layer stack: on a phone the dialog took no taps (its X could not be pressed) and Escape closed the sheet. */}
-          <Suspense fallback={<div className="min-h-0 flex-1" />}>{children ?? <PhonePreview className="min-h-0 flex-1" />}</Suspense>
+          {children ?? <PhonePreview className="min-h-0 flex-1" />}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -152,10 +152,13 @@ test.describe("the style sheet of a creator's pages (stub)", () => {
     expect(await page.evaluate(() => (window as unknown as { __firstSize: string }).__firstSize)).toBe(size);
     expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?geist/i);
     // A second failure, after "try again", looks the same.
+    const asked = page.waitForResponse((response) => new URL(response.url()).pathname === `/${username}`);
     await retry.click();
+    expect((await asked).status()).toBe(500);
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("img", { name: "Linkyo" })).toBeVisible();
-    expect(await title.evaluate((element) => getComputedStyle(element).fontSize)).toBe(size);
+    // Asked until it holds: the page may still be on its way to the second answer.
+    await expect(title).toHaveCSS("font-size", size);
   });
 
   // The files of that page's full screen can be refused as well (a visitor just gone offline, a file of an older release):
