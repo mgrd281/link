@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST as deleteAccount } from "@/app/api/account/delete/route";
 import { LATE, POST as pageMoved } from "@/app/api/account/revalidate/route";
@@ -8,7 +8,7 @@ import { POST as setStatus } from "@/app/api/admin/customers/[id]/status/route";
 import type * as Flags from "@/lib/flags";
 import type { Db } from "@/lib/supabase/server";
 
-import { creatorPaths, projectSlugs, projectSlugsOf, revalidateCreatorPages } from "./revalidate";
+import { creatorPaths, DRAWN, projectSlugs, projectSlugsOf, revalidateCreatorPages } from "./revalidate";
 
 // The routes with a faked signed-in user and database; `revalidatePath` is recorded, in call order
 // with the database calls, so a test can tell what was read or dropped before and after an action.
@@ -30,6 +30,8 @@ interface State {
   /** The error an RPC answers, by function name. */
   fail: Record<string, { code: string }>;
   service: boolean;
+  /** Whether a request is being answered: `after` throws outside of one. */
+  request: boolean;
 }
 
 // A page with a project at "tidewatch" that lived at "tide-old" before, a hidden project, a link and
@@ -54,7 +56,7 @@ const RELEASED = {
   ],
 };
 
-const state = vi.hoisted((): State => ({ log: [], username: "mila", page: null, release: null, releaseError: null, publishing: true, taken: [], fail: {}, service: true }));
+const state = vi.hoisted((): State => ({ log: [], username: "mila", page: null, release: null, releaseError: null, publishing: true, taken: [], fail: {}, service: true, request: true }));
 
 vi.mock("@/lib/flags", async (importOriginal) => ({
   ...(await importOriginal<typeof Flags>()),
@@ -102,7 +104,10 @@ const fakeDb = (who: string) => ({
 
 vi.mock("next/server", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  after: (work: () => Promise<void>) => void work(),
+  after: (work: () => Promise<void>) => {
+    if (!state.request) throw new Error("`after` was called outside a request scope.");
+    void work();
+  },
 }));
 
 vi.mock("@/lib/server/user", () => ({
@@ -143,6 +148,9 @@ const under = (name: string) => [
 ];
 
 beforeEach(() => {
+  // The second drop waits; no test waits for it, and none sees the one of the test before.
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  state.request = true;
   state.log = [];
   state.username = "mila";
   state.page = PROJECTS;
@@ -152,6 +160,10 @@ beforeEach(() => {
   state.taken = [];
   state.fail = {};
   state.service = true;
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("dropping a creator page from the cache", () => {
@@ -181,6 +193,27 @@ describe("dropping a creator page from the cache", () => {
   it("reads every project address of a stored page, hidden ones and earlier ones included", () => {
     expect(projectSlugs(PROJECTS)).toEqual(["tidewatch", "tide-old", "harbour"]);
     for (const nothing of [null, undefined, "page", {}, { blocks: "x" }, { blocks: [null, 1, { type: "project" }] }]) expect(projectSlugs(nothing)).toEqual([]);
+  });
+
+  it("drops them once more when a copy drawn from the page of before can no longer be on its way", async () => {
+    // A card waits up to 5 s for its photo, and is kept only then: longer than the first drop.
+    expect(DRAWN).toBeGreaterThan(5_000);
+    revalidateCreatorPages(["mila"], ["tidewatch"]);
+    const once = dropped();
+    expect(once).not.toEqual([]);
+    await vi.advanceTimersByTimeAsync(DRAWN - 1);
+    expect(dropped()).toEqual(once);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(dropped()).toEqual([...once, ...once]);
+  });
+
+  it("drops them outside a request too, once", async () => {
+    state.request = false;
+    expect(revalidateCreatorPages(["mila"])).toEqual(["mila"]);
+    const once = dropped();
+    expect(once).not.toEqual([]);
+    await vi.advanceTimersByTimeAsync(DRAWN);
+    expect(dropped()).toEqual(once);
   });
 });
 
@@ -343,16 +376,13 @@ describe("the account saved its page, or changed its address", () => {
     expect(dropped()).toEqual(PAGE);
   });
 
-  it("closed with a save on its way: drops now and once more when it has landed", async () => {
-    vi.useFakeTimers();
-    try {
-      expect((await pageMoved(post({ late: true }))).status).toBe(200);
-      expect(dropped()).toEqual(PAGE);
-      await vi.advanceTimersByTimeAsync(LATE);
-      expect(dropped()).toEqual([...PAGE, ...PAGE]);
-    } finally {
-      vi.useRealTimers();
-    }
+  it("closed with a save on its way: drops now, when it has landed, and what was being drawn at either moment", async () => {
+    expect((await pageMoved(post({ late: true }))).status).toBe(200);
+    expect(dropped()).toEqual(PAGE);
+    await vi.advanceTimersByTimeAsync(LATE);
+    expect(dropped()).toEqual([...PAGE, ...PAGE]);
+    await vi.advanceTimersByTimeAsync(DRAWN);
+    expect(dropped()).toEqual([...PAGE, ...PAGE, ...PAGE, ...PAGE]);
   });
 
   it("says so when the address could not be read, so that the dashboard asks again", async () => {
