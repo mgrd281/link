@@ -285,6 +285,22 @@ describe("customers that could not be read", () => {
   });
 });
 
+describe("an answer without a name", () => {
+  it.each([undefined, null, ""])("names somebody of the team by the address, a customer by the page (%o)", async (name) => {
+    db.answer = answers({
+      admin_me: fine(me()),
+      admin_team: fine(OLD_TEAM.map((row) => ({ ...row, name }))),
+      admin_customers: fine([{ ...MILA, name }, { ...MILA, id: "c2", username: "omar", name: "Omar" }]),
+    });
+    const live = await fresh();
+    await live.refreshLive();
+    const team = live.liveTeam();
+    if (team.status !== "ready") throw new Error(team.status);
+    expect([team.me.name, ...team.members.map((member) => member.name)]).toEqual(["elke@example.com", "elke@example.com", "omar@example.com"]);
+    expect(live.liveCustomers().customers.map((customer) => customer.name)).toEqual(["mila", "Omar"]);
+  });
+});
+
 describe("page views that could not be read", () => {
   const FULL = { admin_me: fine(me()), admin_team: fine(OLD_TEAM), admin_customers: fine([MILA]) };
   const STATS = { from: "2026-11-24", to: "2026-12-23", since: "2026-12-01", days: [{ day: "2026-12-20", views: 9, visitors: 5, clicks: 2 }], pages: [{ id: "c1", views: 9, clicks: 2 }] };

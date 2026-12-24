@@ -12,7 +12,7 @@ import { customerAccess, type CustomerAccess } from "./customers/access";
 import type { Customer } from "./customers/model";
 import type { BlockedIp } from "./customers/overrides";
 import { listMode } from "./customers/questions";
-import { FORBIDDEN, inTime, liveStore, withTeam } from "./live";
+import { FORBIDDEN, inTime, liveStore, named, withTeam } from "./live";
 import { mfaPassed } from "./mfa/answers";
 
 /**
@@ -94,7 +94,11 @@ const customers = liveStore<LiveCustomers>(NO_CUSTOMERS, async (shown) => {
     // Without "security.view" the database refuses; the console then shows no blocked addresses. Any other error would
     // read as "nobody is blocked".
     if (list.error || !Array.isArray(list.data) || (blocked.error && blocked.error.code !== FORBIDDEN)) return failure();
-    const rows = fromJson<Omit<Customer, "source">[]>(list.data).map((row) => ({ ...row, source: "live" as const }));
+    const rows = fromJson<(Omit<Customer, "source" | "name"> & { name?: string | null })[]>(list.data).map((row) => ({
+      ...row,
+      name: named(row.name, row.username),
+      source: "live" as const,
+    }));
     // A database without the statistics refuses too (function not found): views stay "not measured", as before.
     const viewsFailed = stats.error !== null && !missingFunction(stats.error);
     const pageViews = stats.error ? null : parseConsoleStats(stats.data);

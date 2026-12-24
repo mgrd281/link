@@ -131,11 +131,11 @@ const MISSING_PAGE = { code: "PGRST202", message: "Could not find the function p
  * The team functions the browser calls, answered as the hosted database does for `role`. Every call is
  * recorded; admin_customers() answers the trap rows, so a leak would show on screen too.
  */
-async function hostedDatabase(page: Page, who: Member, role: Role, rows: unknown[]): Promise<string[]> {
+async function hostedDatabase(page: Page, who: Member, role: Role, rows: unknown[], name: string | null = "Mara Team"): Promise<string[]> {
   const calls: string[] = [];
   const answers: Record<string, unknown> = {
     admin_me: { role, email: who.email, permissions: HOSTED[role] },
-    admin_team: [{ id: who.id, email: who.email, name: "Mara Team", role, addedAt: "2026-11-01T00:00:00Z" }],
+    admin_team: [{ id: who.id, email: who.email, name, role, addedAt: "2026-11-01T00:00:00Z" }],
     admin_activity: [],
     admin_customers: rows,
     admin_blocked_ips: [],
@@ -247,6 +247,31 @@ test.describe("team console on the hosted database", () => {
     await page.getByRole("navigation", { name: de.admin.nav.label }).getByRole("link", { name: de.admin.nav.customers }).locator("visible=true").click();
     await expect(main.getByRole("link", { name: "Ole Sander" })).toBeVisible();
     expect(asked()).toEqual([]);
+  });
+
+  test("an answer without a name: the console calls the person by the page or the address, and no screen throws", async ({ page, context, baseURL }) => {
+    const who = await member("de");
+    await signIn(context, baseURL, who);
+    const { name: _name, ...nameless } = customer("Lina Brandt", `lina-${randomUUID().slice(0, 6)}@example.com`, true);
+    await hostedDatabase(page, who, "owner", [nameless], null);
+    // What a screen throws stays silent where the frame around it catches it: only the browser's console says so.
+    const thrown: string[] = [];
+    page.on("pageerror", (error) => thrown.push(error.message));
+    page.on("console", (message) => {
+      if (/TypeError|Cannot read/.test(message.text())) thrown.push(message.text());
+    });
+    const main = page.locator("#main");
+    for (const [address, shows] of [
+      ["/de/admin", main.getByRole("region", { name: de.admin.overview.newest }).getByRole("link", { name: "lina-brandt" })],
+      ["/de/admin/customers", main.getByRole("link", { name: "lina-brandt" })],
+      [`/de/admin/customers/${nameless.id}`, main.getByRole("heading", { level: 1, name: "lina-brandt" })],
+      ["/de/admin/subscriptions", main.getByRole("link", { name: "lina-brandt" })],
+      ["/de/admin/team", main.getByText(who.email).first()],
+    ] as const) {
+      await page.goto(address);
+      await expect(shows, address).toBeVisible();
+      expect(thrown, address).toEqual([]);
+    }
   });
 
   test("a database without the second step and the System card's function: no set-up card, the owner reads that the database is older, a viewer has no card", async ({ page, context, baseURL }) => {

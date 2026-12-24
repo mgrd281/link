@@ -114,10 +114,13 @@ export function liveStore<T>(initial: T, load: (shown: T) => Promise<T>) {
   } as const;
 }
 
+/** What a person is called: an answer may come without a name, and every screen takes its initials from one. */
+export const named = (name: string | null | undefined, otherwise: string): string => (typeof name === "string" && name.trim() !== "" ? name : otherwise);
+
 interface TeamRow {
   id: string;
   email: string;
-  name: string;
+  name?: string | null;
   role: Role;
   addedAt: string;
   mfa?: MfaStep;
@@ -181,7 +184,7 @@ const team = withTeam(liveStore<LiveTeam>({ status: "loading" }, async (shown) =
       rows?.map((member) => ({
         id: member.id,
         email: member.email,
-        name: member.name,
+        name: named(member.name, member.email),
         role: member.role,
         addedAt: member.addedAt,
         ...(member.mfa === undefined ? {} : { mfa: member.mfa, mfaSince: member.mfaSince ?? null }),
