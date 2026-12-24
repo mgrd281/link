@@ -8,11 +8,12 @@ import type { PublicPage } from "@/features/creator/public-page";
  * the page, features/creator/revalidate.ts), and answers "not found" itself. That it is kept, drawn anew and gone in time
  * is proven on a production build (e2e/share-cards-real.spec.ts).
  */
-const state = vi.hoisted((): { found: unknown; drawn: string[] } => ({ found: null, drawn: [] }));
+const state = vi.hoisted((): { found: unknown; drawn: string[]; kept: unknown[] } => ({ found: null, drawn: [], kept: [] }));
 vi.mock("@/features/creator/public-page", () => ({ loadPublicPage: () => Promise.resolve(state.found), cardPage: ({ page }: PublicPage) => page }));
 vi.mock("@/features/share/og-card", () => {
-  const draw = (name: string) => () => {
+  const draw = (name: string) => ({ kept }: { kept?: boolean }) => {
     state.drawn.push(name);
+    state.kept.push(kept);
     return new Response("drawn");
   };
   return { OG_SIZE: { width: 1200, height: 630 }, ogCard: draw("page"), ogProjectCard: draw("project"), ogMediaKitCard: draw("kit") };
@@ -39,6 +40,7 @@ const page = (kit: object = { on: true, about: "Sound" }) => ({
 beforeEach(() => {
   state.found = page();
   state.drawn = [];
+  state.kept = [];
 });
 
 describe("the share cards under /u", () => {
@@ -47,6 +49,12 @@ describe("the share cards under /u", () => {
     expect(cards[name].revalidate).toBe(60);
     expect((await ask(name)).status).toBe(200);
     expect(state.drawn).toEqual([name]);
+  });
+
+  // The kit's card has no photo (features/share/og-photo.test.ts has the rest).
+  it("a card with a photo says that it is kept, so it is not drawn while the photo is only late", async () => {
+    for (const name of names) await ask(name);
+    expect(state.kept).toEqual([true, true, undefined]);
   });
 
   // Next keeps a thrown "not found" for a year and without its address: neither the minute nor a publish brings the card back.

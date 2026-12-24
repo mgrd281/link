@@ -22,5 +22,5 @@ export default async function Image({ params }: { params: Promise<{ username: st
   // Answered, never thrown (../opengraph-image.tsx).
   if (!found || lookup?.kind !== "found") return new Response(null, { status: 404 });
   const theme = resolveCreatorTheme(found.theme, { rtlScript: found.page.profile.locale === "ar" });
-  return ogProjectCard({ page: found.page, project: lookup.project, theme, address: `${pageAddress(username)}/${lookup.project.slug}` });
+  return ogProjectCard({ page: found.page, project: lookup.project, theme, address: `${pageAddress(username)}/${lookup.project.slug}`, kept: true });
 }

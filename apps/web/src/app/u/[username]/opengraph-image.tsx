@@ -27,5 +27,5 @@ export default async function Image({ params }: { params: Promise<{ username: st
   // brought the card back.
   if (!found) return new Response(null, { status: 404 });
   const theme = resolveCreatorTheme(found.theme, { rtlScript: found.page.profile.locale === "ar" });
-  return ogCard({ page: cardPage(found), theme, address: pageAddress(username) });
+  return ogCard({ page: cardPage(found), theme, address: pageAddress(username), kept: true });
 }
