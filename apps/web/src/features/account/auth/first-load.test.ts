@@ -34,7 +34,8 @@ describe("sign-up and login before anyone has typed a letter", () => {
   it("neither carries the account library, the store that uses it, or the drawing of a page", () => {
     for (const reached of [signUp, login]) {
       expect(reached.has("features/account/deferred-store.ts")).toBe(true);
-      const later = ["@supabase/supabase-js", "@supabase/ssr", "features/account/supabase-store.ts", "features/account/auth/draft-thumbnail.tsx", "features/directions/poster/renderer.tsx"];
+      // The wall beside the form is drawn on the server, pictures too (auth-wall.tsx).
+      const later = ["features/marketing/picture-markup.tsx", "@supabase/supabase-js", "@supabase/ssr", "features/account/supabase-store.ts", "features/account/auth/draft-thumbnail.tsx", "features/directions/poster/renderer.tsx"];
       expect(later.filter((file) => reached.has(file))).toEqual([]);
     }
   });
@@ -43,5 +44,12 @@ describe("sign-up and login before anyone has typed a letter", () => {
     expect(signUp.has("features/account/auth/signup-form.tsx")).toBe(true);
     const later = ["features/account/auth/start-from.ts", "features/examples/looks.ts", "features/app/kinds.ts", "features/account/try-draft.ts"];
     expect(later.filter((file) => signUp.has(file))).toEqual([]);
+  });
+});
+
+describe("the wall of the templates page", () => {
+  it("has its pictures drawn by the browser's module: a server-drawn one would be downloaded by every page that fetches this one ahead", () => {
+    // What a browser then downloads is looked at in e2e/home-speed-app.spec.ts.
+    expect(firstLoad(pageOf("templates")).has("features/marketing/picture.tsx")).toBe(true);
   });
 });
