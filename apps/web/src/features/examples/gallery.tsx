@@ -458,7 +458,7 @@ export function ExampleGallery({ items, intro, wall, bookable, design }: { items
   const listKey = `${category}|${language}|${chosenDesign}|${settled}`;
   /** Whether the visitor has moved on this page: from then on cards near the view get their page's own typefaces. */
   const moved = useRef(false);
-  // Until then every card stands in Linkyo's typeface (data-fonts in globals.css), so a visit that ends on the first
+  // Until then every card stands in Linkyo's typeface (data-fonts in styles/marketing.css), so a visit that ends on the first
   // screen loads none of the pages' faces. The attribute is a constant of the card, so React never writes it again: a
   // card keeps its face until the list changes.
   useEffect(() => {

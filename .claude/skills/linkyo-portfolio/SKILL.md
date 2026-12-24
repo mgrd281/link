@@ -83,11 +83,12 @@ templates: Leuchttisch, Grundriss, Logbuch).
 
 ## Add a section block (a new kind of portfolio section)
 
-`schema.ts` type, a renderer in `portfolio-sections.tsx`, its `SectionKind` and order (`sectionOrder` in
-`project.ts`), the editor's sheet, and the silent places every new block type needs: `blockIcon`
-(`features/directions/shared/block-icons.ts`, TypeScript fails without it), `blockTitle` (`editor/use-editor.ts`),
-`mapSources`, the Add sheet's group and search words, the AI plan and catalogue, the catalog test's address
-collector (`examples/catalog.test.ts`, `urls()`: it fails on an address it does not know).
+`schema.ts` type, a renderer in `portfolio-sections.tsx`, its `SectionKind` and order (`sectionOrder` in `project.ts`),
+the editor's sheet, and the silent places every new block type needs: `blockIcon`
+(`features/directions/shared/block-icons.ts`, TypeScript fails without it), `blockTitle`
+(`features/directions/editor/block-title.ts`), `mapSources`, the Add sheet's group and search words, the AI plan and
+catalogue, the catalog test's address collector (`examples/catalog.test.ts`, `urls()`: it fails on an address it does
+not know).
 
 ## Add a portfolio template (the batch checklist, P-15)
 

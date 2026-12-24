@@ -1,4 +1,4 @@
-import type { Page, TestInfo } from "@playwright/test";
+import { expect, type Page, type TestInfo } from "@playwright/test";
 
 import { gzipSize } from "../scripts/check-route-budgets.mjs";
 
@@ -10,6 +10,7 @@ import { gzipSize } from "../scripts/check-route-budgets.mjs";
  * - `installInteractionProbe(page)` before the first navigation, then `interactions(page)`: an INP proxy from the
  *   Event Timing API (`PerformanceObserver` with `event` entries): the duration of each interaction (entries that carry
  *   an `interactionId`, the longest entry per interaction), from input to the next paint.
+ * - `pagesFetchedAhead(page)`: the pages Next fetched before anybody pressed; `expectOnlyTheLinkMeant` walks one page with it.
  */
 
 export interface ScriptRecord {
@@ -41,6 +42,31 @@ export function scriptsWithin(records: readonly ScriptRecord[], ms: number): { c
   const seen = new Map<string, number>();
   for (const record of records) if (record.at <= ms && !seen.has(record.url)) seen.set(record.url, record.gzip);
   return { count: seen.size, gzip: [...seen.values()].reduce((sum, size) => sum + size, 0) };
+}
+
+/** The pages Next has fetched ahead of a click so far, by their path. */
+export function pagesFetchedAhead(page: Page): string[] {
+  const paths: string[] = [];
+  page.on("request", (request) => {
+    if (request.headers()["next-router-prefetch"] !== undefined) paths.push(new URL(request.url()).pathname);
+  });
+  return paths;
+}
+
+/** On `path` no page is fetched for a click nobody made, down to the footer; the one behind `link` is once somebody is about to open it. */
+export async function expectOnlyTheLinkMeant(page: Page, { path, link, leadsTo }: { path: string; link: string; leadsTo: string }): Promise<void> {
+  const ahead = pagesFetchedAhead(page);
+  expect((await page.goto(path))?.status()).toBe(200);
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => {
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+  });
+  // Next fetches what comes into view after a moment; the window is the measure itself.
+  await page.waitForTimeout(2_000);
+  expect(ahead).toEqual([]);
+  await page.locator(link).last().focus();
+  await expect.poll(() => ahead).toContain(leadsTo);
+  expect([...new Set(ahead)]).toEqual([leadsTo]);
 }
 
 /** Observes Event Timing entries from the first paint on (call before the first navigation). */

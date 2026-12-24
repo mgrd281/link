@@ -471,7 +471,7 @@ jobs:
         env:
           NEXT_PUBLIC_BOOKINGS: "1"
       - run: pnpm --filter @linkyo/web exec lhci autorun
-      # The home page with the desktop preset (programme G.4): a warning until H1. The example flow: an error. It runs
+      # The home page and the example flow with the desktop preset (programme G.4), errors both (ADR 0137). It runs
       # when the phone's assertions failed too, so one run reports both presets.
       - run: pnpm --filter @linkyo/web exec lhci autorun --config=lighthouserc.desktop.json
         if: success() || failure()

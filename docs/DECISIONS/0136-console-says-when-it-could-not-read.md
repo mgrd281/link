@@ -53,6 +53,7 @@ wrong turn of a mouse wheel.
 - **For the owner:** the phone's tabs as Overview, Customers, Inbox and More with one list of everything that has a deadline; inviting
   somebody to the team who has no account yet.
 
-**Verified.** Unit tests of every state above, `supabase/tests/activity_page.test.sql`, and in the browser `admin-place-app`, `admin-team-app`,
-`admin-fit-app` (demo) with `admin-failures-app` and `admin-team-failures-app` (stand-in for Supabase, run by hand: no CI job builds it),
-on desktop and phone. The full gate on the merged tree is still to come; its numbers belong in the programme once they are there.
+**Verified.** Unit tests of every state above, `supabase/tests/activity_page.test.sql`, and in the browser `admin-place-app`,
+`admin-team-app`, `admin-fit-app` (demo) with `admin-failures-app` and `admin-team-failures-app` (stand-in for Supabase; since
+2026-12-24 in CI's job `e2e-stub`), on desktop and phone. The full gate on the merged tree is still to come; its numbers belong in
+the programme once they are there.

@@ -218,6 +218,12 @@ test.describe("team console on the hosted database", () => {
     const paying = customer("Lina Brandt", `lina-${randomUUID().slice(0, 6)}@example.com`, true);
     const login = { id: "1", at: "2026-11-23T09:00:00Z", result: "failed", ip: "203.0.113.7", country: "DE", device: { type: "desktop", os: "macOS", browser: "Safari" }, deviceId: "dev_a" };
     const calls = await hostedDatabase(page, who, "owner", [{ ...paying, logins: [login] }, customer("Ole Sander", `ole-${randomUUID().slice(0, 6)}@example.com`, false)]);
+    // A row without something a card counts on throws while it is drawn; React may draw it again, and only the console says so.
+    const thrown: string[] = [];
+    page.on("pageerror", (error) => thrown.push(String(error)));
+    page.on("console", (message) => {
+      if (message.type() === "error" && message.text().includes("TypeError")) thrown.push(message.text());
+    });
     // A failure that stands there for a moment only is one too. The System card asks our server, not these functions.
     await page.addInitScript(() => {
       new MutationObserver(() => {
@@ -241,6 +247,7 @@ test.describe("team console on the hosted database", () => {
       expect(calls.filter((name) => name === "admin_customers"), address).toHaveLength(1);
       expect(asked(), address).toContain(question);
       await expect(page.locator("html"), address).not.toHaveAttribute("data-saw-failure");
+      expect(thrown, address).toEqual([]);
     }
     // Known once, it is asked no more while this page is open.
     calls.length = 0;

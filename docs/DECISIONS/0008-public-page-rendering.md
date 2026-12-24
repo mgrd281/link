@@ -49,11 +49,12 @@ and boundaries) minus the framework (`rootMainFiles` in Next's build manifest an
 4. **The dashboard** loads the Supabase store and client only with real accounts, the QR code, the story picture, the
    profile form and the sheets when they open, and keeps Zod out of its first load.
 5. **Link preview cards** with photos are JPEG at quality 80 (`features/share/jpeg.ts`; next/og writes PNG only).
-6. **Gates.** `apps/web/scripts/check-route-budgets.mjs` reads the build and fails on any budget above; CI runs it after
-   the demo build and after the build with real accounts. `lighthouserc.json` measures `/de/p/ronja-feldkamp`,
-   `/de/p/ronja-feldkamp/hafenlicht` and `/ar/p/elena-novak` on the mobile preset with performance at least 0.9 as an
-   error, and `/de` and `/de/templates` as warnings. e2e/portfolio-perf-app.spec.ts measures what a creator page really
-   loads (the same page code, from the browser) and that its islands still work.
+6. **Gates.** `apps/web/scripts/check-route-budgets.mjs` reads the build and fails on any budget above; CI runs it after the demo
+   build and after the build with real accounts. `lighthouserc.json` measures `/de/p/ronja-feldkamp`,
+   `/de/p/ronja-feldkamp/hafenlicht` and `/ar/p/elena-novak` on the mobile preset with performance at least 0.9 as an error, `/de`
+   at least 0.84 as an error and `/de/templates` at 0.9 as a warning (since 2026-12-24, [0137](0137-what-a-page-loads-first.md);
+   more addresses since, in the file). e2e/portfolio-perf-app.spec.ts measures what a creator page really loads (the same page
+   code, from the browser) and that its islands still work.
 
 **Measured** (demo build; before restated with the final counting, see the script's header):
 
@@ -75,23 +76,32 @@ and boundaries) minus the framework (`rootMainFiles` in Next's build manifest an
 
 **Update (2026-12-24, [0137](0137-what-a-page-loads-first.md), phase H1).** The budgets of the decision above stay. Measured on the
 demo build before (`03772c17`) and after: page code `/u/<name>` 32,070 → 22,747 B, `/u/<name>/<project>` 24,342 → 14,930 B,
-`/u/<name>/media-kit` 29,097 → 19,745 B, `/<locale>/p/<slug>` 34,946 → 25,622 B, `/<locale>/p/<slug>/<project>` 27,429 → 18,011 B,
-`/<locale>/p/<slug>/media-kit` 30,539 → 21,186 B; first load `/<locale>/app` 335,143 → 300,062 B. The script checks more than
+`/u/<name>/media-kit` 29,097 → 19,745 B, `/<locale>/p/<slug>` 34,946 → 25,625 B, `/<locale>/p/<slug>/<project>` 27,429 → 18,014 B,
+`/<locale>/p/<slug>/media-kit` 30,539 → 21,189 B; first load `/<locale>/app` 335,143 → 298,320 B. The script checks more than
 decision 6 lists, on every route it names:
 
 | Kind | Where | Limit |
 |---|---|---|
 | first load, gzip | `/signup`, `/login` | 200 KB |
 | | `/app/editor`, `/app/design`, `/app/settings`, `/app/media-kit` | 420 KB |
+| | the four panes of `/app/bookings` ([0110](0110-appointments.md)) | 420 KB |
 | first load, uncompressed (`RAW_BUDGETS`) | `/melden` (programme phase H2, item 5) | 750 KB |
 | | the team area's customers, orders, activity, creators and team | 1.0 MB |
 | | its overview, reports, bookings and templates | what they weighed and 15 KB |
 | first load | every route | no Zod |
+| | every route outside the dashboard and the team area | no crash event; and nowhere the address failure reports go to ([0128](0128-before-the-bookings-flag.md)) |
+| page code, gzip | the booking flow, the examples' flows, the manage page ([0110](0110-appointments.md)) | 35 KB, each step's island 12 KB |
+| scripts of the page, gzip | `/de/p/jonas-brandt` (Laufbahn, programme phase L) | 200 KB |
+| HTML, gzip | `/de`, `/de/preise` ([0132](0132-prices-and-promises.md)) | 60 KB |
 | style sheets, brotli (`STYLE_PAGES`) | `/u/<name>`, its projects, its media kit | 20 KB |
 | | the booking flow | 21 KB |
 
+A creator's page or the booking flow also fails when the creator sheet is not among the sheets it loads.
+
 Ratchets hold a page at what it weighed at its last deliberate change: `FIRST_LOAD_RATCHETS` at 2 % more, `PAGE_CODE_RATCHETS`
-(`/u/<name>`) at 100 B more. A ratchet goes down with a lighter page and up only with a decision that says why.
+(`/u/<name>`) at 100 B more, and never above the limit of the route: sign-up's ratchet is its 200 KB. Two per cent are 4 to 7 KB,
+so a ratchet stops a drift, not a kilobyte: compare the numbers of `--json` before and after a change. A ratchet goes down with a
+lighter page and up only with a decision that says why.
 
 **Allowances of the 2026-12 build program.** Six features share the 889 B left on `/<locale>/p/<slug>` and the
 19.2 KB left on the `/app` first load (wave-0 scaffold `9e9472a`: 34,111 B and 330,752 B). Each feature adds its row

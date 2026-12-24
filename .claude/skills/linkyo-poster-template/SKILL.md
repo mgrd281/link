@@ -89,9 +89,9 @@ and motion as layout options).
   statement hero (Tiefdruck) sets it on the action's last line, after the CV link (`HeroActions`' `extra`), so its first
   project stays on a phone's first screen. Never in the profiles' row. The compact bar is a named region
   (`creator.quickAccess`).
-- A creator page's islands take their class lists from the server, like their icons (`classes` props: the players,
-  the newsletter form, the privacy notice's `noticeClasses`): `/[locale]/p/[slug]` is at 34.9 of 35 KB of page code
-  (ADR 0008; `node scripts/check-route-budgets.mjs` after a build).
+- A creator page's islands take their class lists from the server, like their icons (`classes` props: the players, the newsletter
+  form, the privacy notice's `noticeClasses`): creator pages have at most 35 KB of page code and `/u/<name>` a tight ratchet (ADR
+  0008; `node scripts/check-route-budgets.mjs` after a build says how much is left).
 - The column's ambient glow asks for `mediaSizes.ambient` (96 px); a canvas page has none.
 
 ## The compact bar (ADR 0094)
@@ -121,8 +121,9 @@ and motion as layout options).
   page takes its colours from `themeStyle()` and never holds a colour of its own. A template whose head is drawn for one mode
   (toned photo, ink) goes into `autoFits`, as Pulse and Laufbahn are; every other one is audited in both modes by itself
   (`palette.test.ts`) and opened in both by `e2e/auto-mode.spec.ts`. Look at one: `/directions/poster?template=<id>&mode=auto`.
-- A creator page hints its look's display face and nothing else. `font-mono` is for code only (`shared/code-box.tsx`); figures
-  that should line up take `tabular-nums` in the page's own face (`src/app/mono-latin-only.test.ts`).
+- A creator page hints its look's display face and nothing else. `font-mono` is for code only
+  (`features/directions/poster/code-box.tsx`); figures that should line up take `tabular-nums` in the page's own face
+  (`src/app/mono-latin-only.test.ts`).
 - Amiri comes in a cut file of 58 KB per weight; the whole one behind it loads only for a character outside the first one's range.
   A new character goes into both lists, `assets/fonts/amiri/subset.sh` and `fonts.ts` (`fonts.test.ts` holds them together).
 
@@ -131,7 +132,9 @@ and motion as layout options).
 - Creator pages load `app/creator.css`, the booking flow `app/b/[key]/booking.css`: only the classes of the folders their `@source`
   lines name. Code from a new folder needs a line, or it stands there without its style; `creator-sources.test.ts` names it, and
   refuses a class of the website or the dashboard. Look at a real address (`/u/…`), not at an example alone: `/p/…` wears `globals.css`.
-- The two sheets have room for a few hundred bytes (`scripts/check-route-budgets.mjs`, brotli).
+- The two sheets are nearly full: about 380 B free on creator pages, about 130 B on the booking flow
+  (`scripts/check-route-budgets.mjs`, brotli). When a class does not fit, first look for one that says the same and is there
+  already, then for rules nobody uses any more; a higher limit needs an ADR.
 - The error page of a creator's address stands in the same sheet: a class added to `features/errors/global-error-screen.tsx` or
   `app/global-error.tsx` must be in it (the same test).
 - A clip over 250,000 B gets a smaller file for phones (`apps/web/scripts/clips-phone.sh`, skill `linkyo-media-assets`).

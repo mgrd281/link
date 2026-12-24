@@ -47,6 +47,9 @@ export interface BudgetRow {
   detail?: string;
 }
 
+/** A row as the script prints it, to the byte where a limit is missed. */
+export declare function rowLine(row: BudgetRow): string;
+
 /** The rows of the first loads: limits (gzip and uncompressed) and ratchets. */
 export declare function firstLoadResults(routes: Readonly<Record<string, { total: { raw: number; gzip: number }; page: { gzip: number } }>>): BudgetRow[];
 
@@ -56,10 +59,13 @@ export declare function zodResults(routes: Readonly<Record<string, Pick<RouteSta
 /** The pages whose style sheets are budgeted: a creator's page, a project, the media kit, the booking flow. */
 export declare const STYLE_PAGES: readonly Readonly<{ route: string; appPath: string; budget: number }>[];
 
-/** The style sheets those pages load, with their size in brotli; `brotli` is null for a page whose manifest names none. */
-export declare function readStyles(appDir: string): { route: string; budget: number; files: string[]; brotli: number | null }[];
+/** A rule only the creator sheet has among a creator page's style sheets. */
+export declare const CREATOR_SHEET: string;
 
-/** Their rows; a page without a style sheet fails. */
+/** The style sheets those pages load, with their size in brotli (null for a page whose manifest names none), and whether the creator sheet is there. */
+export declare function readStyles(appDir: string): { route: string; budget: number; files: string[]; brotli: number | null; creator: boolean }[];
+
+/** Their rows; a page without a style sheet fails, and one without the creator sheet. */
 export declare function styleResults(pages: ReturnType<typeof readStyles>): BudgetRow[];
 
 /** The chunks the given first-load files can load later through dynamic imports, followed to the end (absolute paths). */

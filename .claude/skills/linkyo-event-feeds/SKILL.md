@@ -47,7 +47,7 @@ it is. **The feature is switched off until E7 (the provider's terms) is closed.*
 | Job | `server/sync.ts` (`runDueFeeds`), `app/api/maintenance/event-feeds/route.ts` (GET for Vercel Cron, POST for manual runs; 404 without `CRON_SECRET`/`MAINTENANCE_SECRET`, in a demo build and without the key; 200 `skipped: "migration"` while the table is missing) |
 | Dashboard routes | `app/api/event-feeds/route.ts` (GET the account's feeds, POST connect), `lookup/route.ts` (search or a pasted artist link), `sync/route.ts` ("update now" and refresh on open); all bearer only, 404 in a demo build |
 | Creator page | `features/creator/public-page.ts` (`loadPublicPage` merges), `creator.events.feedSource` ("Termine von …" under the dates) |
-| Dashboard | `features/app/event-feeds/`: `feed-context.tsx` (provider on the first load, decides when feeds are wanted), `feed-engine.ts` (loaded lazily: read, connect, refresh, `mergedPreview`), `feed-panel.tsx` / `feed-rows.tsx` / `feed-search.tsx` / `feed-messages.ts` (the events sheet's panel, lazy), `client.ts` (our routes), `demo-client.ts` and `sample.ts` (the demo's fictional provider) |
+| Dashboard | `features/app/event-feeds/`: `feed-context.tsx` (provider on the first load, decides when feeds are wanted), `feed-engine.ts` (loaded lazily: read, connect, refresh, `mergedPreview`), `feed-panel.tsx` / `feed-rows.tsx` / `feed-search.tsx` / `feed-messages.ts` (the events sheet's panel), `site-feed-panel.tsx` (hands it what it needs; it comes with the sheets' one file, ADR 0137), `client.ts` (our routes), `demo-client.ts` and `sample.ts` (the demo's fictional provider) |
 | Stores | `features/account/local-store.ts` (`db.eventFeeds` in `linkyo.demo.v1`), `supabase-store.ts` (export) |
 | Legal and texts | `features/legal/options.ts` (`tourDates: eventFeedsEnabled()`), `legal/texts.ts`, `[locale]/(legal)/datenschutz`, pricing and help via `features/marketing/site-state.ts`; messages `app.feeds.*` in de, en and ar |
 | SQL | `supabase/migrations/20261207100000_event_feeds.sql`, `supabase/tests/event_feeds.test.sql` |
@@ -167,9 +167,8 @@ flock /tmp/linkyo-db.lock -c "env $REAL $TM \
 ## Acceptance for a change here
 
 - Lint, typecheck, the unit tests above, `pnpm db:test` after a SQL change.
-- The demo spec, the stub block and the `@real` spec, as above; `node scripts/check-route-budgets.mjs` (in
-  `apps/web`, on a fresh build) after a change that reaches `/u`, `/p` or `/app` (creator page code +0 B; `/app` first
-  load within +1 KB of `3635fd7`, the build lead's decision in ADR 0104 "The lane gate": the panel, the merge and the
-  clients stay lazy).
+- The demo spec, the stub block and the `@real` spec, as above; `node scripts/check-route-budgets.mjs` (in `apps/web`,
+  on a fresh build) after a change that reaches `/u`, `/p` or `/app` (creator page code +0 B; `/app` first load within
+  its ratchet, `--json` compared before and after: the panel, the merge and the clients stay lazy).
 - de, en and ar (Arabic mirrored, Latin names in `<bdi>`), phone first, WCAG 2.2 AA, reduced motion, the
   black-and-grey sheet (`data-console`), no shadows and no underlines.

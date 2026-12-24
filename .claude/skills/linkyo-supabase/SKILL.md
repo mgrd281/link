@@ -47,13 +47,29 @@ them the demo store runs. Both must keep working (ADR 0030).
 - `requestCode` → `/api/auth/code` → `signInWithOtp` (new accounts with `{ username, locale, invite, start }`
   as metadata; the `handle_new_user` trigger checks the name). Same answer whether or not the
   address has an account.
-- `verifyCode` → `/api/auth/verify` → `verifyOtp({ type: "email" })`, then `ensureFirstSite` (the
-  prepared page or a starter, from the metadata) and the security log.
+- `verifyCode` → `/api/auth/verify` → `verifyOtp({ type: "email" })`, then `ensureFirstSite` (the prepared page or a
+  starter) and the security log.
+- **The last choices count (ADR 0035).** The first request makes the account and Supabase Auth keeps its metadata, so
+  the browser that types the code sends `signUp` and `locale` again. `ensureFirstSite` inserts the page first, and only
+  the request whose insert went through goes on to the newest address, template (none is a choice, too), language and
+  friend's code. An account that has a page is never changed. The link in the e-mail carries the newest friend's code
+  alone; a page the team prepared wins. "Database error saving new user" from two equal first requests is asked again,
+  not answered with "taken".
+- **`held`** in the answer of `/api/auth/code` (`server/held-name.ts`): an HMAC for this e-mail and page address, in
+  the form's memory only, so that a mistyped e-mail address put right keeps its page address. Every answer to a sign-up
+  has one, a real or an empty one: it must never say whether an account exists.
 - The demo store mirrors this: the code comes back as `demoCode` and is shown on screen.
-- **The cookie first, then the library (ADR 0137).** Without a session cookie nobody is signed in, and nothing of Supabase is loaded
-  to say so (`deferred-store.ts`). Asking for a code is a plain request (`auth-requests.ts`); the library loads while the mail is on
-  its way. So a page a visitor may open signed out never imports `lib/supabase/browser.ts` or `supabase-store.ts` itself: it asks the
-  account store, which has an answer in each state. `e2e/auth-speed-app.spec.ts` fails when the library comes to sign-up or login.
+- **The cookie first, then the library (ADR 0137).** Without a session cookie nobody is signed in, and nothing of
+  Supabase is loaded to say so (`deferred-store.ts`). Asking for a code is a plain request (`auth-requests.ts`); the
+  library loads while the mail is on its way. So a page a visitor may open signed out never imports
+  `supabase-store.ts`, `lib/supabase/browser-client.ts` or `@supabase/*` statically and never calls
+  `loadBrowserSupabase()` before somebody asked for a code: it asks the account store, which has an answer in each
+  state. `lib/supabase/browser.ts` itself weighs nothing and may be imported; `browserSupabase()` answers only after
+  the store reported a session. `accessToken()` is null without the cookie. `e2e/auth-speed-app.spec.ts` fails when the
+  library comes to sign-up or login.
+- **One account store per build.** `next.config.ts` puts `features/account/other-store.ts` in the place of the store a
+  build never makes, by the full name of its file: import the stores by that name (`other-store.test.ts` finds every
+  way), or a demo carries the real one again.
 - **Order in a route that counts** (ADR 0139): `fromAnotherSite` (`lib/server/other-site.ts`, 403) → the count per
   client address → the form's rules → the count per e-mail address. An e-mail address counted alone never refuses a
   person for the whole site: count it with the client address, in one server's memory, or by what was sent (`hold`).

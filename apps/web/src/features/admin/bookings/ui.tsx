@@ -24,7 +24,7 @@ type Words = ReturnType<typeof useBookingWords>;
 
 /**
  * Moves the focus to the heading of a part that just came or was read again, and brings the part into sight with it,
- * clear of the phone's bars (globals.css). At once: a focus that travels is lost on the way.
+ * clear of the phone's bars (styles/dashboard.css). At once: a focus that travels is lost on the way.
  */
 export function showPart(headingId: string): void {
   const heading = document.getElementById(headingId);

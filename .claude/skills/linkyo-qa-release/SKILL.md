@@ -133,17 +133,28 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   A limit counts for both builds CI makes, the demo and the one with real accounts: measure both (`--json <file>`) and take the
   larger. Lower a ratchet when a route gets lighter; never raise one without an ADR. Lint keeps the dashboard's code out of the pages
   strangers open (`packages/config/eslint/visitor-imports.js`: `features/moderation`, `features/legal`, `features/bookings/visitor`).
+- **The stand-in for Supabase has a CI job** (`e2e-stub`): `pnpm --filter @linkyo/web e2e:stub` runs the list in
+  `e2e/stub/specs.json` on a build with real accounts, test payments and bookings on; the build's values stand in `ci.yml`,
+  dummies all of them. A new spec that reads `E2E_STUB` goes on the list, and every switch its cases ask for into the job:
+  `src/lib/stub-specs.test.ts` fails otherwise. Payment cases need `E2E_MOCKS=1`.
 - **What loads when (ADR 0137).** Demo build unless said otherwise, desktop and mobile:
-  - `e2e/home-speed-app.spec.ts`: the JavaScript `/de` fetches in its first 5 s, no page fetched ahead for a click nobody made, and the
-    interaction probe of `e2e/perf.ts` (an INP proxy from Event Timing);
+  - `e2e/home-speed-app.spec.ts`: the JavaScript `/de` fetches in its first 5 s, no page fetched ahead for a click nobody made
+    while nobody scrolls (some links further down are plain ones on purpose, ADR 0137, item 11), and the interaction probe of
+    `e2e/perf.ts` (an INP proxy from Event Timing). `/templates` and `/melden` too; `/kuendigen` and `/widerruf` stand in
+    `stub-app.spec.ts`, since they need payments;
   - `e2e/auth-speed-app.spec.ts`: sign-up and login under 200,000 B in 5 s and without the account library (its cases with accounts:
     the stub build);
   - `e2e/clips-phone-app.spec.ts`: a phone plays the small clip, after the page has loaded;
   - `e2e/home-steady-app.spec.ts` (build and run with `NEXT_PUBLIC_BOOKINGS=1`): Home stands still while the bookings' answer comes;
   - `e2e/creator-css-app.spec.ts` and `e2e/console-once-stub-app.spec.ts` (stub build): a creator page asks for its own sheet alone, its
     error page too; the team area asks who somebody is once.
-  - `keepBack(page, /words/, "hold" | "refuse")` in `e2e/late-files.ts` holds back or refuses the script that has these words. Every
-    part that loads later gets such a case: its file is late, and its file never comes.
+  - `keepBack(page, /words/, "hold" | "refuse")` in `e2e/late-files.ts` holds back or refuses the script that has these words.
+    Every part that loads later gets such a case: its file is late, and its file never comes (`late-sheets-app`,
+    `late-preview-app`).
+  - Two rules for the website: a new link is an `IntentLink` (`features/marketing/intent-link.tsx`: fetched on hover, focus or the
+    first touch), unless most people who see it press it; and the server draws a picture as markup (`PictureMarkup`) only when it
+    loads lazily, because React leaves a preload for every other one in the page's data and whoever fetches the page ahead
+    downloads them.
 - **The screen matrix.** `e2e/matrix.ts` is the one helper for SA-2 to SA-4: widths 320 to 1920, de/en/ar, light and
   dark, motion both ways, forced colours and the 360 × 640 "keyboard open" cell; captures go to
   `test-results/matrix/<phase>/`. `e2e/a11y.spec.ts` runs through it: the reduced-motion pass and the motion pass,
@@ -178,8 +189,7 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   - `e2e/early-input-app.spec.ts` (ADR 0130, item 10): fields filled in and forms sent before the page's scripts arrive. On such a
     busy page an IntersectionObserver call can carry several entries, oldest first: `([entry]) =>` reads the old one. Something that
     starts once takes any entry (`entries.some`), something that follows a state takes the last; `e2e/home.spec.ts` replays it.
-  - `e2e/claim-stub-app.spec.ts` (ADR 0130): what the form says while typing. **No CI job builds it:** by hand on the stub build
-    (head of `stub-app.spec.ts`).
+  - `e2e/claim-stub-app.spec.ts` (ADR 0130): what the form says while typing (stub build).
   - `e2e/contact-real-app.spec.ts` (ADR 0131): the bookings job, the only build with a transport (`EMAIL_TRANSPORT=capture` for the
     build and the run). It skips itself where the page has no form.
 - **Production shape (SA-7).** A build made the way production is made today (no `NEXT_PUBLIC_*` flag; Supabase
@@ -215,18 +225,19 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   ships something behind a flag adds its rows to the spec's tables and to the forced run's flags. ADR 0128 added a
   row (no failure reports: the route) and `NEXT_PUBLIC_ERROR_REPORTS=1` to the forced flags. The forced run
   overwrites `.next-production`; clean up with `rm -rf apps/web/.next-production`.
-- **Lighthouse.** `lighthouserc.json` (mobile) also measures `/de/p/taylor-swift` (a concept page: errors on
-  accessibility and best practices at 1.0 and on performance at 0.75, its value on 2026-12-19: 0.76, 0.91 and 0.85 in
-  three local runs; raise it as the page gets faster) and `/de/p/jonas-brandt` (Laufbahn, an error since phase L at
-  0.9 performance and 1.0 accessibility and best practices, 0.91–0.94 on 2026-12-20; a warning at 0.70–0.77
-  before) and `/de/p/moritz-albrecht/termin` (the example flow, plan B4 item 6: errors at 0.9 performance, 1.0
-  accessibility, LCP 1.8 s and CLS 0, on mobile and desktop; it needs a build with `NEXT_PUBLIC_BOOKINGS=1`, else it
-  is a 404. On 2026-12-21 CLS was 0.0025 mobile and 0.0009 desktop, so that assertion fails until the fonts stop
-  swapping there); `/de` and `/de/preise` (phase D3): accessibility and best practices are errors at 1.0, speed at 0.9 is
-  an error on the prices and a warning on `/de` until H1. On a busy cloud machine `/de` scores 0.70 to 0.81 before and
-  after D3, on the live site 0.99 with 50 ms of blocking time (PageSpeed Insights, phone, 2026-12-23), so judge it there;
-  `lighthouserc.desktop.json` measures `/de` with the desktop preset (a warning until H1; 0.94–1.0): `CHROME_PATH=/opt/pw-browsers/chromium pnpm exec lhci autorun
-  --config=lighthouserc.desktop.json --collect.settings.chromeFlags="--headless=new --no-sandbox"`.
+- **Lighthouse.** `lighthouserc.json` (mobile) also measures `/de/p/taylor-swift` (a concept page: errors on accessibility and
+  best practices at 1.0 and on performance at 0.75, its value on 2026-12-19: 0.76, 0.91 and 0.85 in three local runs; raise it as
+  the page gets faster) and `/de/p/jonas-brandt` (Laufbahn, an error since phase L at 0.9 performance and 1.0 accessibility and
+  best practices, 0.91–0.94 on 2026-12-20; a warning at 0.70–0.77 before) and `/de/p/moritz-albrecht/termin` (the example flow,
+  plan B4 item 6: errors at 0.9 performance, 1.0 accessibility, LCP 1.8 s and CLS 0, on mobile and desktop; it needs a build with
+  `NEXT_PUBLIC_BOOKINGS=1`, else it is a 404. On 2026-12-21 CLS was 0.0025 mobile and 0.0009 desktop, so that assertion fails
+  until the fonts stop swapping there); `/de` and `/de/preise` (phase D3): accessibility and best practices are errors at 1.0,
+  speed is an error at 0.9 on the prices and since H1 at 0.84 on `/de` (88 in the median, 78 to 90, on a machine that did nothing
+  else; 300 ms of blocking time are a warning). `/de/templates` stays a warning at 0.9 (77; why, in ADR 0137, "Lighthouse"),
+  accessibility and best practices are errors there too. The simulation draws the largest picture late, a real slow line does not:
+  PageSpeed Insights gives the live pages 97 and 100, so judge them there, never on a busy machine; `lhci` takes the best of its
+  three runs; `lighthouserc.desktop.json` measures `/de` with the desktop preset (an error at 0.9 since H1; 0.99):
+  `CHROME_PATH=/opt/pw-browsers/chromium pnpm exec lhci autorun --config=lighthouserc.desktop.json --collect.settings.chromeFlags="--headless=new --no-sandbox"`.
 - **Creator pages and the gallery (phase D4).** `e2e/first-view-desktop.spec.ts` (the first button at 700 px or higher at
   1366 × 768 and 1440 × 900), `e2e/event-time.spec.ts` (a show's hour is never cut), `e2e/auto-mode.spec.ts` (light and dark with axe;
   `e2e/creator-ground.ts` compares every themed box with the palette), `e2e/creator-fonts.spec.ts` (Lou's example at most 160,000 B of
@@ -266,11 +277,11 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   be allowed where they came from, too, or the page loads itself anew (`OwnDocument`). So a walk about the dashboard
   begins on the website as well as at the log-in: `page.goto` alone never shows what the way there brings along.
   `OwnDocument` needs a `fallback` with the page's shape and a `role="status"`: on a slow line it stands for seconds.
-- **The walks:** `e2e/csp-enforced-app.spec.ts` (demo build, desktop and mobile), `e2e/csp-enforced-stub-app.spec.ts`
-  (the till, stub build, by hand) and `e2e/csp-enforced-real-app.spec.ts` (`@real`), with `e2e/csp.ts`:
-  `collectViolations` and `expectNone` see what the policy would block in every state of the words, `isEnforced(page)`
-  proves that it does block, `mark` and `sameDocument` say whether a way kept the document. A new screen of the team
-  area, a new state of a form or a new host gets a step in the first one.
+- **The walks:** `e2e/csp-enforced-app.spec.ts` (demo build, desktop and mobile), `e2e/csp-enforced-stub-app.spec.ts` (the till,
+  stub build) and `e2e/csp-enforced-real-app.spec.ts` (`@real`), with `e2e/csp.ts`: `collectViolations` and `expectNone` see what
+  the policy would block in every state of the words, `isEnforced(page)` proves that it does block, `mark` and `sameDocument` say
+  whether a way kept the document. A new screen of the team area, a new state of a form or a new host gets a step in the first
+  one.
 - **Safari's and Firefox' engines** have a workflow of their own, `.github/workflows/browsers.yml`; no other job runs
   them, and this container has Chromium only. Start it by hand ("Run workflow" in Actions) or with a push to
   `claude/gate-…` whose last commit message says `[browsers]`; only such a start ends a walk that is running.
