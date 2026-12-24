@@ -3,11 +3,13 @@
 import { Button, cn, printIcon, TextArea, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref, type SyntheticEvent } from "react";
+import * as z from "zod";
 
 import { useAccount } from "@/features/account/store";
 import { calendarDay, clockTime, shortDate, type EmailLocale } from "@/features/email/templates/render";
 import { useEarlyInput } from "@/lib/early-input";
-import { isEmail } from "@/lib/is-email";
+
+const isEmail = (value: string) => z.email().safeParse(value.trim()).success;
 
 type Kind = "ordinary" | "extraordinary";
 type When = "next" | "date";

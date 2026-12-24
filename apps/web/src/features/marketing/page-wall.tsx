@@ -1,10 +1,9 @@
 import { cn } from "@linkyo/ui";
+import Image from "next/image";
 
 import { EXAMPLE_SHOTS, WALL } from "./examples";
-import { PictureMarkup } from "./picture-markup";
-import { source } from "./picture-source";
 
-const SHOTS = WALL.map((slug) => source(EXAMPLE_SHOTS[slug]));
+const SHOTS = WALL.map((slug) => EXAMPLE_SHOTS[slug]);
 const COLUMNS = 6;
 /** Pages per column: tall enough to fill a tilted panel (the wall is half again as large as its frame). */
 const PER_COLUMN = 4;
@@ -15,8 +14,6 @@ const PER_COLUMN = 4;
  * screens let its columns drift past each other once, then rest (`moving`, mk-marquee-y: holds under
  * the mouse and while the keyboard moves through the page, still with reduced motion, WCAG 2.2.2).
  * The templates page shows the same wall standing still, on phones as a band of smaller cards.
- * Drawn on the server, without code in the browser (ADR 0137); a card shows its surface until its picture is there, as
- * on the home page.
  */
 export function PageWall({
   moving = false,
@@ -51,11 +48,12 @@ export function PageWall({
                   className={cn("overflow-hidden rounded-md border border-line bg-surface lg:rounded-lg", eager && !moving && position > 1 && "max-lg:hidden")}
                 >
                   <div className="relative aspect-phone">
-                    <PictureMarkup
+                    <Image
                       src={shot}
                       alt=""
                       fill
                       sizes={sizes}
+                      placeholder="blur"
                       {...(eager && position < 2 ? { loading: "eager" as const } : {})}
                       {...(eager && position === 0 && index < 3 ? { fetchPriority: "high" as const } : {})}
                       className="object-cover object-top"

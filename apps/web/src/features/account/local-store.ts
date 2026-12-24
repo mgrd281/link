@@ -12,7 +12,6 @@ import type {
   VerificationInfo,
   VerificationResult,
 } from "@/features/referrals/types";
-import { isEmail } from "@/lib/is-email";
 
 import { handOverPendingEdits } from "./pending-edits";
 import type { SignedOutOthers } from "./sign-out-others";
@@ -176,6 +175,11 @@ const EMPTY: Db = { version: 1, accounts: [], sites: {}, session: null };
 const LOADING: AccountSnapshot = { status: "loading" };
 const SIGNED_OUT: AccountSnapshot = { status: "signedOut" };
 
+/**
+ * Whether `value` is an e-mail address, by Zod's rule (the one the server checks). Zod comes in its own
+ * chunk the first time an address is checked, so it stays out of the dashboard's first load (ADR 0008).
+ */
+const isEmail = async (value: string) => (await import("zod")).z.email().safeParse(value).success;
 const now = () => new Date().toISOString();
 
 function parse(raw: string | null): Db {
@@ -294,13 +298,9 @@ export class LocalAccountStore implements AccountStore {
     return "ok";
   }
 
-  requestCode(input: CodeRequest): Promise<Result> {
-    return Promise.resolve(this.requestCodeNow(input));
-  }
-
-  private requestCodeNow(input: CodeRequest): Result {
+  async requestCode(input: CodeRequest): Promise<Result> {
     const email = normalizeEmail(input.email);
-    if (!isEmail(email)) return { ok: false, error: "invalidEmail" };
+    if (!(await isEmail(email))) return { ok: false, error: "invalidEmail" };
     const known = this.db().accounts.some((account) => account.email === email);
     if (input.signUp && !known) {
       const status = this.usernameStatusNow(input.signUp.username);
@@ -415,13 +415,13 @@ export class LocalAccountStore implements AccountStore {
     return Promise.resolve({ ok: true });
   }
 
-  changeEmail(input: string): Promise<Result> {
-    return Promise.resolve(this.changeEmailNow(input));
+  async changeEmail(input: string): Promise<Result> {
+    const email = normalizeEmail(input);
+    if (!(await isEmail(email))) return { ok: false, error: "invalidEmail" };
+    return this.changeEmailNow(email);
   }
 
-  private changeEmailNow(input: string): Result {
-    const email = normalizeEmail(input);
-    if (!isEmail(email)) return { ok: false, error: "invalidEmail" };
+  private changeEmailNow(email: string): Result {
     const db = this.db();
     const id = this.currentId(db);
     if (!id) return { ok: false, error: "notFound" };

@@ -171,9 +171,8 @@ test.describe("marketing home", () => {
     await expect(waiting).toHaveCount(7);
     await expect(waiting.first()).toHaveCSS("opacity", "0");
     await expect(waiting.first()).toBeHidden();
-    // Fetched ahead, once the first picture is there: those of the two pages on each side. Five wait (ADR 0137).
-    const pictures = deck.locator('[role="tabpanel"] img');
-    await expect(pictures).toHaveCount(5);
+    // Their pictures are fetched ahead, once the first is there: a chosen page shows at once.
+    await expect(deck.locator('[role="tabpanel"] img')).toHaveCount(10);
 
     // The chip above the page in front is the link to it. Pages of well-known people are unofficial
     // concept pages: the chip shows the address with a "Concept" tag, and a note below says so too.
@@ -203,12 +202,6 @@ test.describe("marketing home", () => {
     await expect(preview).toHaveAttribute("href", "/en/p/elijahbuchan");
     await expect(preview).toContainText("Preview");
     await expect(preview).not.toContainText("Concept");
-    // The deck turned by itself: still five pictures, and every page in view has its own.
-    await expect(pictures).toHaveCount(5);
-    for (const slot of ["front", "next", "prev"]) await expect(deck.locator(`[data-slot="${slot}"] img`), slot).toHaveCount(1);
-    // The pointer on the faces: someone is about to choose, and the rest come, so a chosen page shows at once.
-    await deck.getByRole("tablist").hover();
-    await expect(pictures).toHaveCount(10);
 
     // Choosing a face stops the deck for good: nothing scrolls or changes on its own any more.
     await deck.getByRole("tab", { name: "Elon Musk" }).click();
@@ -237,14 +230,6 @@ test.describe("marketing home", () => {
     // Further down: the playground, then the feature tiles.
     await expect(page.getByRole("heading", { level: 2, name: "Try it. Your page, live." })).toBeAttached();
     await expect(page.getByRole("heading", { level: 3, name: "Share like a pro" })).toBeAttached();
-  });
-
-  test("the keyboard on the faces brings the pictures still out of sight too", async ({ page }) => {
-    const deck = page.getByRole("region", { name: "Example pages" });
-    const pictures = deck.locator('[role="tabpanel"] img');
-    await expect(pictures).toHaveCount(5);
-    await deck.getByRole("tab", { selected: true }).focus();
-    await expect(pictures).toHaveCount(10);
   });
 
   test("try it shows once how a page is made: photo, name, line, Instagram, two pieces from the shop, a look, live", async ({ page }) => {

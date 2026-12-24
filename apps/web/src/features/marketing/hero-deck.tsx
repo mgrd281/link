@@ -58,9 +58,7 @@ const subscribeReduced = (onChange: () => void) => {
  * 0043). Under the pages a row of faces, one per page, like stories: a click on a face, or on a page
  * beside the front one, brings that page forward. The ring around the face of the page in front is
  * the deck's timer: it fills while that page's time runs. On phones the row scrolls and keeps the chosen
- * face in view. The pictures of the page in front and of the two pages on each side are fetched ahead;
- * the others once someone is about to choose (the pointer or the keyboard is on the faces), so the page
- * is there when it is chosen.
+ * face in view. Every page's picture is fetched ahead, so the page is there the moment it is chosen.
  *
  * The page in front is alive: its picture scrolls down by itself, as someone reading it would, and
  * returns to the top; then the next page comes forward. That scroll is the deck's clock.
@@ -86,16 +84,9 @@ export function HeroDeck({ pages }: { pages: DeckPage[] }) {
   const count = pages.length;
   const rotating = !chosen && !reduced && turns < count * ROUNDS;
 
-  /** Someone is about to choose a page: the pictures still out of sight come too. Not when the browser asks to save data. */
-  const fetchAll = () => {
-    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
-    if (!connection?.saveData) setWarm(true);
-  };
-
   /** Someone picked a page: the deck stops changing on its own. */
   const choose = (index: number, focus = false) => {
     const next = (index + count) % count;
-    fetchAll();
     setChosen(true);
     setActive(next);
     if (focus) tabs.current[next]?.focus();
@@ -111,12 +102,14 @@ export function HeroDeck({ pages }: { pages: DeckPage[] }) {
   }, [active, reduced]);
 
   /**
-   * The first picture is there: now the two pages about to come into view fetch theirs. The five still
-   * out of sight wait (`fetchAll`): most visitors never see them. The deck turning by itself brings each
-   * near in time.
+   * The first picture is there: now the two pages about to come into view fetch theirs, and the pages
+   * still out of sight too, quietly, so a tap on any face shows its page at once. Not those when the
+   * browser asks to save data: there a picture loads when its page comes near.
    */
   const warmUp = useCallback(() => {
     setFirst(true);
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+    if (!connection?.saveData) setWarm(true);
   }, []);
   /** The first picture can be there before the page's code runs (no load event to hear then). */
   const warmIfLoaded = useCallback(
@@ -195,9 +188,8 @@ export function HeroDeck({ pages }: { pages: DeckPage[] }) {
             const slot = slotOf(index, active, count);
             const front = slot === "front";
             const beside = slot === "next" || slot === "prev";
-            // Pictures load for the pages in view; the two about to come into view follow once the first is
-            // there (warmUp), the others when someone is about to choose (fetchAll), so nothing hidden
-            // competes with the page in front.
+            // Pictures load for the pages in view; the two about to come into view and the others follow
+            // once the first is there (warmUp), so nothing hidden competes with the page in front.
             const offset = (index - active + count) % count;
             const near = [0, 1, count - 1].includes(offset) || (first && [2, count - 2].includes(offset));
             return (
@@ -280,8 +272,6 @@ export function HeroDeck({ pages }: { pages: DeckPage[] }) {
         role="tablist"
         aria-label={t("deck.choose")}
         aria-describedby={`${id}-auto`}
-        onPointerEnter={fetchAll}
-        onFocusCapture={fetchAll}
         className="mk-no-scrollbar relative flex w-full items-center justify-between gap-1 overflow-x-auto rounded-full bg-canvas-muted p-1"
       >
         {pages.map((page, index) => {

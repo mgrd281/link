@@ -1,7 +1,4 @@
-import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
-import { isTemplate } from "@linkyo/tokens/creator/templates";
-
-import { TRY_DRAFT_KEY } from "./try-draft-key";
+import { isTemplate, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 
 /**
  * The page someone built in the homepage's playground, carried into sign-up and the welcome flow so
@@ -22,6 +19,7 @@ export interface TryDraft {
   aiLink?: string;
 }
 
+const KEY = "linkyo.try";
 const MAX_LINKS = 6;
 const COLOR = /^#[0-9a-f]{6}$/i;
 const WORD = /^[a-z-]{1,24}$/;
@@ -64,7 +62,7 @@ function readAiLink(value: unknown): string | undefined {
 export function saveTryDraft(draft: TryDraft): void {
   try {
     sessionStorage.setItem(
-      TRY_DRAFT_KEY,
+      KEY,
       JSON.stringify({
         name: draft.name.slice(0, 60),
         links: draft.links.slice(0, MAX_LINKS),
@@ -83,7 +81,7 @@ export function saveTryDraft(draft: TryDraft): void {
 export function readTryDraft(): TryDraft | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw: unknown = JSON.parse(sessionStorage.getItem(TRY_DRAFT_KEY) ?? "null");
+    const raw: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
     if (!raw || typeof raw !== "object") return null;
     const { name, links, tagline, photo, theme, aiLink } = raw as Record<string, unknown>;
     if (typeof name !== "string" || !Array.isArray(links)) return null;
@@ -107,7 +105,7 @@ export function readTryDraft(): TryDraft | null {
 
 export function clearTryDraft(): void {
   try {
-    sessionStorage.removeItem(TRY_DRAFT_KEY);
+    sessionStorage.removeItem(KEY);
   } catch {
     // Nothing to clear.
   }

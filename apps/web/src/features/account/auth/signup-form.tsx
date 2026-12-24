@@ -1,31 +1,29 @@
 "use client";
 
+import { isTemplate } from "@linkyo/tokens/creator";
 import { Badge, Button, Icon, icons, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
-import dynamic from "next/dynamic";
-import { useEffect, useState, useSyncExternalStore, type ReactNode, type SubmitEvent } from "react";
+import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
+import * as z from "zod";
 
+import { isKind, STARTERS } from "@/features/app/kinds";
+import { findLook } from "@/features/examples/looks";
 import { legalLinksVisible } from "@/features/legal/company";
-import { IntentLink } from "@/features/marketing/intent-link";
 import { isReferralCode } from "@/features/referrals/rules";
+import { Link } from "@/i18n/navigation";
 import { useEarlyInput } from "@/lib/early-input";
-import { isEmail } from "@/lib/is-email";
 import { CREATOR_DOMAIN, pageAddress } from "@/lib/page-url";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { accountStore } from "../store";
-import { hasTryDraft } from "../try-draft-key";
+import { readTryDraft } from "../try-draft";
 import type { AuthError, CodeRequest, SignUpInput } from "../types";
 import { addressFromTyped, localUsernameStatus, newProvisionalUsername } from "../username";
-import { AuthHeading } from "./auth-heading";
+import { AuthHeading } from "./auth-shell";
 import { CodeStep } from "./code-step";
+import { DraftThumbnail } from "./draft-thumbnail";
 import { FormError } from "./fields";
 import { useLeaveWhenSignedIn, useSearchParam, useUsernameStatus } from "./shared";
-import type { Asked, Start } from "./start-from";
-
-/** The page from "Try it", small: loaded only for a visitor who brings one. */
-const DraftThumbnail = dynamic(() => import("./draft-thumbnail").then((module) => module.DraftThumbnail), { ssr: false });
-const noop = () => () => undefined;
 
 type Field = "username" | "email";
 /** "required" is the form's own: an empty email field. */
@@ -58,8 +56,9 @@ async function lookUpPrepared(input: { email: string; username: string; invite: 
   }
 }
 
+const emailOk = (email: string) => z.email().safeParse(email.trim()).success;
 /** An empty field says what is missing; only a typed address that is not one "looks incomplete". */
-const emailError = (email: string): "required" | "invalidEmail" | undefined => (email.trim() === "" ? "required" : isEmail(email) ? undefined : "invalidEmail");
+const emailError = (email: string): "required" | "invalidEmail" | undefined => (email.trim() === "" ? "required" : emailOk(email) ? undefined : "invalidEmail");
 const locales = ["de", "en", "ar"] as const;
 const focusLater = (id: string) => window.setTimeout(() => document.getElementById(id)?.focus(), 0);
 /** Stands in for a name while a message is formatted (messages take plain values). */
@@ -125,28 +124,6 @@ function useInviter(ref: string): { name: string | null } | null | undefined {
 }
 
 /**
- * Whether the look in the address is one of ours: known once the list of them is here, which is loaded only when the address
- * names something to start from (and is then there when the form is sent). Until then any plain word counts.
- */
-function useKnownLook(look: string, wanted: boolean): boolean {
-  const [checked, setChecked] = useState<{ look: string; known: boolean } | null>(null);
-  useEffect(() => {
-    if (!wanted) return;
-    let live = true;
-    import("./start-from").then(
-      ({ startFrom }) => {
-        if (live) setChecked({ look, known: startFrom({ kind: "", look, template: "", accent: "" })?.example === true });
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [look, wanted]);
-  return checked?.look === look ? checked.known : /^[a-z0-9-]{1,64}$/.test(look);
-}
-
-/**
  * One field, one button, no password: the email. The next step is the 6-digit code from the email.
  * An address claimed on the homepage comes along and shows as one line (with "Change"); everyone
  * else picks their address in the welcome flow.
@@ -162,14 +139,13 @@ export function SignupForm() {
   // From the template gallery ("?look=…"): exactly that example's look.
   const kindParam = useSearchParam("kind");
   const lookParam = useSearchParam("look");
+  const look = findLook(lookParam);
   // From the homepage playground ("?template=pulse&accent=ff7a00&display=Juno Kade"): that look and name.
   const templateParam = useSearchParam("template");
   const accentParam = useSearchParam("accent").replace(/[^0-9a-f]/gi, "");
   const displayName = useSearchParam("display").trim().slice(0, 60);
-  const asked: Asked = { kind: kindParam, look: lookParam, template: templateParam, accent: accentParam };
-  const wanted = Boolean(kindParam || lookParam || templateParam);
-  const fromTemplate = useKnownLook(lookParam, wanted);
-  const draft = useSyncExternalStore(noop, hasTryDraft, () => false);
+  const tried = isTemplate(templateParam) ? { template: templateParam, ...(accentParam.length === 6 ? { accent: `#${accentParam}` } : {}) } : null;
+  const kind = look ? look.kind : isKind(kindParam) ? kindParam : tried ? "other" : null;
   // From someone's invite link (`/i/<code>` → "?ref=<code>"): the program's word is "referral", not the prepared-page `invite`.
   const ref = useSearchParam("ref").toLowerCase().replace(/[^2-9a-hjkmnp-z]/g, "").slice(0, 8);
   const inviter = useInviter(ref);
@@ -223,17 +199,6 @@ export function SignupForm() {
       return;
     }
     setBusy(true);
-    let start: Start | null = null;
-    if (wanted) {
-      try {
-        start = (await import("./start-from")).startFrom(asked);
-      } catch {
-        // Without it the page would start as another one than the visitor chose: better to say so and try again.
-        setBusy(false);
-        setBanner("serverError");
-        return;
-      }
-    }
     const signupLocale = locales.find((code) => code === locale) ?? "de";
     const prepared = await lookUpPrepared({ email, username, invite, locale: signupLocale });
     if (prepared.kind === "mismatch" || prepared.kind === "reserved") {
@@ -248,7 +213,8 @@ export function SignupForm() {
         username: address,
         prepared: prepared.kind === "match" ? { page: prepared.page, theme: prepared.theme } : undefined,
         invite: invite || undefined,
-        start: start ? { kind: start.kind, theme: start.theme, displayName: displayName || undefined } : undefined,
+        // From the playground the whole look waits in the draft (page color, type, buttons); the address has its template and accent.
+        start: kind ? { kind, theme: look ? look.theme : tried ? (readTryDraft()?.theme ?? tried) : STARTERS[kind].theme, displayName: displayName || undefined } : undefined,
         // Any well-formed code, even while the inviter lookup is on its way or failed: the server keeps
         // it only if it belongs to someone. The lookup only decides the "invited by" line.
         ref: isReferralCode(ref) ? ref : undefined,
@@ -293,9 +259,9 @@ export function SignupForm() {
 
   return (
     <>
-      {invite ? <AuthHeading title={t("signup.preparedTitle")} lead={t("signup.preparedLead")} /> : <AuthHeading title={t("signup.title")} lead={t(fromTemplate ? "signup.fromTemplate" : "signup.lead")} />}
+      {invite ? <AuthHeading title={t("signup.preparedTitle")} lead={t("signup.preparedLead")} /> : <AuthHeading title={t("signup.title")} lead={look ? t("signup.fromTemplate") : t("signup.lead")} />}
       {/* The page built in "Try it", in sight while signing up (only when there is one). */}
-      {draft && !invite ? <DraftThumbnail /> : null}
+      {invite ? null : <DraftThumbnail />}
       <form method="dialog" noValidate onSubmit={(event) => void submit(event)} className="grid grid-cols-1 gap-4">
         <FormError message={banner ? t(`errors.${banner}`) : null} />
         {username && !showField ? (
@@ -418,9 +384,9 @@ export function SignupForm() {
       </form>
       <p className="text-center text-small text-fg-secondary">
         {t("signup.haveAccount")}{" "}
-        <IntentLink href="/login" className="-mx-2 inline-flex min-h-touch-target items-center rounded-full px-2 font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring active:bg-pressed">
+        <Link href="/login" className="-mx-2 inline-flex min-h-touch-target items-center rounded-full px-2 font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring active:bg-pressed">
           {t("signup.login")}
-        </IntentLink>
+        </Link>
       </p>
     </>
   );
