@@ -1701,6 +1701,7 @@
     },
     "skip": "Skip to content",
     "home": "Linkyo home",
+    "loading": "Loading …",
     "demo": {
       "title": "Demo:",
       "body": "Your account and page stay in this browser and are sent nowhere. No email is sent: your code is shown on screen."

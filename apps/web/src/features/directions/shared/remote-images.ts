@@ -1,5 +1,7 @@
 import type { StaticImageData } from "next/image";
 
+import { onAnotherServer } from "./foreign-address";
+
 /**
  * Pictures that come from a creator's platforms (video thumbnails, release covers, app icons). They are served
  * through our own image optimizer, so a visitor's browser only ever talks to Linkyo: no request to
@@ -55,9 +57,6 @@ export function isStorageImage(src: string, env: { supabaseUrl?: string | undefi
   }
 }
 
-/** An address on another server: http(s), or protocol-relative ("//host", and "/\host" as browsers read it). */
-const ABSOLUTE = /^(?:https?:)?[/\\]{2}/i;
-
 /**
  * A picture that would make the visitor's browser talk to someone else's server: an address on
  * another host that our optimizer does not re-serve (not on the list above, not our own Storage).
@@ -66,15 +65,16 @@ const ABSOLUTE = /^(?:https?:)?[/\\]{2}/i;
  */
 export function isForeignImage(src: string): boolean {
   const address = src.trim();
-  return ABSOLUTE.test(address) && !isProxiedImage(address);
+  return onAnotherServer(address) && !isProxiedImage(address);
 }
 
 /**
- * An SVG address (by its path, before `?` and `#`). Our optimizer does not re-serve SVG
- * (`dangerouslyAllowSVG` stays off), and next/image hands such an address to the browser as it is,
- * so it would load from the other host: never treat it as ours.
+ * An SVG address: by its path, or by next/image's own test, which reads everything before the first "?", so also what
+ * stands behind a "#". Our optimizer does not re-serve SVG (`dangerouslyAllowSVG` stays off), and next/image hands such an
+ * address to the browser as it is, so it would load from the other host: never treat it as ours.
  */
 function isSvgAddress(src: string): boolean {
+  if (src.split("?", 1)[0]?.endsWith(".svg")) return true;
   try {
     return new URL(src).pathname.toLowerCase().endsWith(".svg");
   } catch {
@@ -101,6 +101,6 @@ export function isProxiedImage(src: string): boolean {
 
 /** next/image props for a picture in the dashboard: a platform's goes through our optimizer, as on the creator page; Storage and any other address as it is, without a referrer. */
 export function remoteImageProps(resolved: StaticImageData | string) {
-  if (typeof resolved !== "string" || !/^https?:/.test(resolved)) return {};
+  if (typeof resolved !== "string" || !onAnotherServer(resolved)) return {};
   return isProxiedImage(resolved) && !isStorageImage(resolved) ? {} : { unoptimized: true, referrerPolicy: "no-referrer" as const };
 }

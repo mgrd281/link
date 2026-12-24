@@ -75,33 +75,6 @@ jobs:
           path: apps/web/playwright-report
           retention-days: 7
 
-  e2e-csp-browsers:
-    # Safari's and Firefox' engines read the Content-Security-Policy their own way: the walks of the enforced policy run in
-    # both (and in WebKit as a phone). Green is required on the commits that switch an area on (lib/csp-areas.ts).
-    name: Enforced policy in WebKit and Firefox
-    needs: quality
-    runs-on: ubuntu-latest
-    env:
-      NEXT_PUBLIC_ERROR_REPORTS: "1"
-      E2E_OTHER_BROWSERS: "1"
-    steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @linkyo/web... build
-      - run: pnpm --filter @linkyo/web exec playwright install --with-deps webkit firefox
-      - run: pnpm --filter @linkyo/web exec playwright test e2e/csp-enforced-app.spec.ts --project webkit --project webkit-phone --project firefox
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-report-csp
-          path: apps/web/playwright-report
-          retention-days: 7
-
   e2e-bookings:
     # The main e2e job builds without NEXT_PUBLIC_BOOKINGS and proves the booking pieces are absent (off until live);
     # this one builds with it, as local and preview builds do (ADR 0110 §16), and re-proves the pickers: the

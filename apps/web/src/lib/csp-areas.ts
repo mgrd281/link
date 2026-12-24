@@ -8,8 +8,15 @@ import { routing } from "../i18n/routing";
 export type CspArea = "website" | "signIn" | "team";
 
 /**
- * Where the policy is enforced. Everywhere else it only reports. The way back is one word: `false` sends the area's
- * pages report-only again with the next release; without a build, Vercel's "Instant Rollback".
+ * Where the policy is enforced. Everywhere else it only reports. The way back is one word, `false`, in five steps (ADR 0138):
+ * 1. Nothing else is released between the release that says `true` and the end of its look.
+ * 2. Vercel's "Instant Rollback" only while that release is the newest production deployment: our plan reaches the one
+ *    before it and no other. Otherwise straight to step 3.
+ * 3. The area's word to `false`, and release.
+ * 4. Promote that deployment in Vercel by hand: after a rollback Vercel gives a new deployment no production domain by
+ *    itself until one is promoted.
+ * 5. `curl -I` on `/de/login` shows the report-only header alone. A tab that is open keeps the policy it was loaded with
+ *    until its next full load.
  */
 export const CSP_ENFORCED: Readonly<Record<CspArea, boolean>> = { website: false, signIn: false, team: false };
 
@@ -42,20 +49,36 @@ export function enforcedSources(on: Readonly<Record<CspArea, boolean>> = CSP_ENF
   ]);
 }
 
+/**
+ * Every area's addresses, whatever is switched on: their one policy also allows a creator's own clip (`ownClips` in ./csp).
+ * The previews of the dashboard and of the team area show it, and a document that began on any of these addresses goes on
+ * to them as it is: from the log-in, and from the website's way to the dashboard or to the log-in.
+ */
+export const areaSources = (): string[] => enforcedSources({ website: true, signIn: true, team: true });
+
 /** Every address of some areas as the text of a RegExp. */
 const addresses = (areas: readonly CspArea[]): string =>
-  `/(?:${LOCALES})(?:${areas.flatMap((area) => PAGES[area]).map((page) => page.replace("/*", "(?:/.*)?")).join("|")})/?`;
+  `/(?:${LOCALES})(?:${areas.flatMap((area) => PAGES[area]).map((page) => page.replace("/*", "(?:/.*)?")).join("|")})`;
+
+/** The booking flow's and the manage page's addresses, whose own stricter policy is always enforced (`BOOKING_CSP_SOURCES` in next.config.ts). */
+const BOOKING = "/[^/]+(?:/p/[^/]+)?/termin|/b(?:/.*)?";
+
+/** Where a sign-in never begins, without the language: these pages load it anew. The team area joins them while it is off. */
+const NOT_SIGN_IN = ["app", "checkout", "p", "termin"];
 
 /**
  * Where a document may have begun to be the right one for an area, as the text of a RegExp for `OwnDocument`
- * (components/own-document.tsx); null: anywhere. The team area: under the enforced policy. Sign-in: the same, or on the
- * website, also while the website only reports, because a sign-up must not load twice for everybody who came from the home
- * page. The checkout: not under the enforced policy, which names no payment provider.
+ * (components/own-document.tsx); null: anywhere.
+ * - The team area: under the enforced policy.
+ * - Sign-in: on every page with a language but `NOT_SIGN_IN`. That takes in the website and our few other pages (the
+ *   withdrawal, a page that is not there) while they only report: a sign-up must not load twice for people who came from there.
+ * - The checkout: neither under the enforced policy, which names no payment provider, nor on a booking page, whose policy
+ *   lets nobody pay or sign in. The second holds in every build, whatever is switched on.
  */
 export function fittingStart(area: "signIn" | "team" | "checkout", on: Readonly<Record<CspArea, boolean>> = CSP_ENFORCED, production = isProductionBuild()): string | null {
-  const strict = AREAS.filter((name) => on[name]);
-  if (!production || strict.length === 0) return null;
-  if (area === "checkout") return `^(?!${addresses(strict)}$)`;
-  if (!on[area]) return null;
-  return `^${addresses(area === "signIn" ? [...new Set<CspArea>([...strict, "website"])] : strict)}$`;
+  const strict = production ? AREAS.filter((name) => on[name]) : [];
+  if (area === "checkout") return `^(?!(?:${[BOOKING, ...(strict.length > 0 ? [addresses(strict)] : [])].join("|")})/?$)`;
+  if (!strict.includes(area)) return null;
+  if (area === "team") return `^${addresses(strict)}/?$`;
+  return `^/(?:${LOCALES})(?!/(?:${[...NOT_SIGN_IN, ...(on.team ? [] : ["admin"])].join("|")})(?:/|$))(?:/.*)?$`;
 }

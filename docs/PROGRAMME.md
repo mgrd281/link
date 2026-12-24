@@ -107,7 +107,8 @@ the audits.
 | Appointment booking | none (outbound links) | complete per ADR 0110, live after O | B2–B8 |
 | Team console MFA | none | TOTP, aal2 enforced in SQL, before bookings launch | H2.1 |
 | Client errors seen | none (`(shell)/error.tsx:11` drops the error) | first-party beacon, before bookings launch | H3.1 |
-| CSP | report-only everywhere (`lib/csp.ts:33`) | enforced on new booking routes (B3) and on `/admin`, `/api/admin`, auth, marketing | B3, H2 |
+| CSP | report-only everywhere (`lib/csp.ts:33`); since 24 December 2026 one word per area switches it on ([0138](DECISIONS/0138-enforced-policy.md)), all three off | enforced on new booking routes (B3) and on `/admin`, `/api/admin`, auth, marketing | B3, H2 |
+| First load of `/de/melden` | 1,091 KB uncompressed; since 24 December 2026 655 KB | ≤ 750 KB, budgeted (`RAW_BUDGETS`) | H2 |
 
 ## Overview
 
@@ -1812,6 +1813,40 @@ SA-1, SA-6, SA-7.
 
 **Owner.** H2.3.
 
+**Status (2026-12-24).** H2.2, H2.4, H2.5, H2.6 and H2.7 are built and reviewed:
+[0138](DECISIONS/0138-enforced-policy.md) (the enforced policy), [0139](DECISIONS/0139-limits-for-the-whole-site.md)
+(limits for the whole site) and [0140](DECISIONS/0140-console-asks-for-what-it-shows.md) (the console asks for what it
+shows). No browser blocks anything new yet: the three words of `CSP_ENFORCED` are `false`. H2.3 waits for the owner.
+What is still to do, in this order:
+
+1. The gates on the joined tree, with the walks through the till and real accounts (ADR 0138, "Not proven yet"), and the
+   first run of `browsers.yml` (Safari's and Firefox' engines); expect to repair the specs after that one.
+2. Release 0 (this phase), then release 1 (sign-in and the team area) and, at the earliest a day later, release 2 (the
+   website), each alone, each with the look of ADR 0138. The way back stands there in five steps and in
+   `linkyo-qa-release`.
+3. The two migrations: `console_reads` (step 23 of `docs/SUPABASE_SETUP.md`) with a backup first; `rate_limits`
+   (step 24) once the privacy policy names the check values. The site works without both.
+
+**Differs from the plan.**
+
+- H2.2: no report window of a week. Our plan keeps Vercel's log for an hour and a report shows only what visitors
+  happened to do, so walks through every address in three engines take its place, and the first hour after each release
+  is watched. `/api/admin/*` goes with the team area. The same review added: one spelling per address, one place that
+  says whether a picture is another server's, reports about our own host only, a new document on every way out of a
+  booking page, and the browser's question about words not saved yet before the team area opens.
+- H2.4: no streamed CSV route; the browser reads pages of 100 by id. `console_reads` also replaces `admin_customers()`
+  in one line.
+- H2.5: `signOut({ scope: "others" })` of the library reports success also when this device is signed out already and
+  nothing was ended, so `features/account/sign-out-others.ts` asks the server itself. Look at it again when
+  `@supabase/auth-js` goes past 2.119.0, also at the minute in which the library does not ask again after a failed
+  renewal.
+- H2.6: `ReportForm` is not lazy; without Zod the page is under its limit (655 KB of 750). `check-route-budgets.mjs`
+  holds it, and lint refuses imports of the dashboard in strangers' pages.
+- H2.7: five routes count for the whole site, the others stay in memory; ADR 0139 says why for each.
+
+**Later work.** A small count of the policy's reports in the database (day, directive, mode, host, number; a migration),
+so that somebody can read a week of them. The dashboard under the enforced policy.
+
 ---
 
 ## Phase H3 rest — Reliability and observability
@@ -1883,7 +1918,12 @@ programme's decisions. Every **[owner]** item keeps the existing ADR's behaviour
 | 18 | Design as a view of Page on phones, a tab for Buchungen (ADR 0061; ADR 0110 decision 21); and a "Buchungen" row in Settings, which ADR 0061 ("One door per place", `docs/DECISIONS/0061-*.md:70-78`) does not allow today | D5.4, D5.7, B6 | tab bar unchanged; no Settings row; Buchungen through Home, the PWA shortcut and the palette | yes for the tab once bookings are live; the Settings row only as a status line linking to Buchungen |
 | 19 | Dashboard motion on tab changes and other pushes (ADR 0061; ADR 0110 decision 20) | D2.6 | ADR 0061's four cases only | keep 0061 |
 | 20 | Console phone tabs Overview · Customers · Inbox · More (ADR 0083) | D6.2 | Overview, Customers, Creators | yes |
-| 21 | Viewer role loses `security.view` (and `customers.view`) (ADR 0016) | H2.3 | role table unchanged | yes for `security.view` |
+| 21 | Viewer role loses `security.view` (and `customers.view`) (ADR 0016) | H2.3 | role table unchanged | yes for `security.view`; leave `customers.view`, without it the role has little to look at |
+| 21a | Does the privacy policy name the check values against abuse (made from the IP address or the e-mail address, kept for about a day, not readable back)? ([0139](DECISIONS/0139-limits-for-the-whole-site.md)) | H2.7 | nothing is stored, each server counts alone; `rate_limits.sql` waits | yes, one sentence beside the one about the statistics |
+| 21b | Limits of the hosted Supabase Auth (e-mails an hour, wait between two, sign-ins per address), a captcha there, and rate-limit rules in Vercel's firewall (does the plan allow them?) | H2.7 | our own limits, which hold for our routes alone | choose the numbers with SMTP; no captcha while nobody abuses it |
+| 21c | Does `name+tag@…` count as `name@…` in the limits? ([0139](DECISIONS/0139-limits-for-the-whole-site.md)) | H2.7 | two addresses | leave it |
+| 21d | The moving header takes a link to one's own MP4, the previews play it, visitors never see it ([0024](DECISIONS/0024-moving-picture.md), [0138](DECISIONS/0138-enforced-policy.md)) | H2.2 | as today | say so at the field, or copy the clip to our storage |
+| 21e | Who looks at the site after releases 1 and 2 of the policy, on a real iPhone and in Vercel's live log, for the first hour? | H2.2 | whoever releases | the owner with the iPhone, whoever releases with the log |
 | 22 | Reserved names already taken on the hosted project (ADR 0110 decision 15) | O.7a, B2 | migration stops | rename with a redirect |
 | 23 | Real accounts on production (ADR 0110 decision 26; `docs/SUPABASE_SETUP.md` step 2) | O.6b | demo mode, no bookings | yes, once O.3's domain sends sign-in codes |
 | 24 | Schedule `storage-purge` and `report-digest` through pg_cron (`<ts>_maintenance_jobs.sql`, after both routes answer 202; ADR 0110 decision 29) | B5.5, O.7b | the routes exist and never run | yes: Storage files of deleted accounts are otherwise never removed |

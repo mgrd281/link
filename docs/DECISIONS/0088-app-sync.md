@@ -354,10 +354,15 @@ the project and contact rules, under 1 MB per row: 422 `pageTooLarge`).
 
 **For WP4.4 (security): built there (ADR 0090-csp-and-limits), and named in both tables above:**
 
-- **Rate limits** (`lib/rate-limit.ts`, in memory per server instance, keys are HMACs, never an address; an IPv6
-  address counts by its /64): the hand-off (`POST /api/auth/handoff`) 60 per address and 10 per account in 10
-  minutes, the page route (`POST /api/app/page`) 120 per address and 30 per account a minute; the address limit is
-  counted before Auth is asked. Past a limit: 429 `tooManyRequests` with `Retry-After` (seconds) and `no-store`.
+- **Rate limits** (`lib/rate-limit.ts`, in memory per server instance, keys are HMACs, never an address; an IPv6 address
+  counts by its /64): the hand-off (`POST /api/auth/handoff`) 60 per address and 10 per account in 10 minutes, the page
+  route (`POST /api/app/page`) 120 per address and 30 per account a minute; the address limit is counted before Auth is
+  asked. Past a limit: 429 `tooManyRequests` with `Retry-After` (seconds) and `no-store`. **Update (2026-12-24,
+  [0139](0139-limits-for-the-whole-site.md)).** The hand-off's 10 per account count once for the whole site. On the
+  sign-in routes below: codes, 10 for an e-mail address **from one client address** in 15 minutes, and after 20 e-mails
+  to one address in 10 minutes the usual answer without a further e-mail; tries, **8** per e-mail address in 15 minutes,
+  not 10. A request that a browser says comes from another website gets 403 `serverError` there; the app sends no such
+  header.
 - **The native sign-in routes** answer their own limits with 429 now (before: Supabase Auth's limit only, answered
   with 200 and the same error, which they still do). The app treats `tooManyAttempts` the same way at either
   status: it says "too many attempts, wait a few minutes" and, at 429, may try again after `Retry-After`.

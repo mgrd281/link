@@ -8,8 +8,8 @@ const PORT = Number(process.env.PORT ?? 3100);
  */
 const PRODUCTION_SHAPE = process.env.E2E_PRODUCTION_SHAPE === "1";
 /**
- * `E2E_OTHER_BROWSERS=1` adds Safari's and Firefox' engines, for the spec of the enforced policy alone (CI's job
- * `e2e-csp-browsers` installs them). Their launch options are their own: PW_CHROMIUM_PATH names a Chromium.
+ * `E2E_OTHER_BROWSERS=1` adds Safari's and Firefox' engines, for the spec of the enforced policy alone
+ * (.github/workflows/browsers.yml installs them). Their launch options are their own: PW_CHROMIUM_PATH names a Chromium.
  */
 const OTHER_BROWSERS = process.env.E2E_OTHER_BROWSERS === "1";
 const otherEngine = (name: string, device: string) => ({ name, testMatch: /csp-enforced-app\.spec/, use: { ...devices[device], launchOptions: {} } });

@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -28,5 +31,17 @@ describe("startedElsewhere", () => {
 describe("OwnDocument on the server", () => {
   it("draws what is inside, never the fallback", () => {
     expect(renderToStaticMarkup(h(OwnDocument, { fits: TEAM, fallback: h("p", null, "splash"), children: h("p", null, "inside") }))).toBe("<p>inside</p>");
+  });
+});
+
+describe("while the page loads itself anew", () => {
+  it("every area shows something in its place that tells a screen reader so: on a slow line that takes seconds", () => {
+    const app = path.resolve(import.meta.dirname, "../app");
+    const says = [/<BrandSplash \/>/, /<FormWaiting form="(?:login|signup)" \/>/, /<CheckoutSkeleton \/>\s*<p role="status"/];
+    const uses = readdirSync(app, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
+      .flatMap((file) => [...readFileSync(path.join(app, file), "utf8").matchAll(/<OwnDocument\b.*?<\/OwnDocument>/gs)].map(([use]) => [file, use] as const));
+    expect(uses.length).toBeGreaterThanOrEqual(4);
+    for (const [file, use] of uses) expect(says.some((said) => said.test(use)), file).toBe(true);
   });
 });

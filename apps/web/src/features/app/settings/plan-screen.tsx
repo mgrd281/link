@@ -343,6 +343,7 @@ function BillingGroup({ view }: { view: PlanView }) {
           subtitle={t.rich("upgradeHint", { ...bdi, price, count: PRO_DRAFTS })}
           subtitleWrap
           href="/checkout/pro"
+          fullLoad
         />
       ) : null}
       {view.customer ? (

@@ -42,10 +42,7 @@ describe("the table of scheduled jobs in docs/SUPABASE_SETUP.md", () => {
     expect(rows).toEqual(jobs);
   });
 
-  it("counts them in its heading, migration by migration", () => {
-    const later = new Map<number, number>();
-    for (const { migration } of jobs) if (migration !== null) later.set(migration, (later.get(migration) ?? 0) + 1);
-    expect(Number(/\((\d+),/.exec(heading)?.[1])).toBe(jobs.filter(({ migration }) => migration === null).length);
-    expect([...heading.matchAll(/(\d+) more with migration (\d+)/g)].map(([, count, migration]) => [Number(migration), Number(count)])).toEqual([...later]);
+  it("counts them in its heading", () => {
+    expect(heading).toBe(`### Scheduled jobs (${jobs.length} once every migration has run)`);
   });
 });

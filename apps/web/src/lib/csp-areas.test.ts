@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { SITE_PATHNAMES } from "../i18n/pathnames";
-import { CSP_ENFORCED, enforcedSources, fittingStart, type CspArea } from "./csp-areas";
+import { areaSources, CSP_ENFORCED, enforcedSources, fittingStart, type CspArea } from "./csp-areas";
 
 const ALL: Record<CspArea, boolean> = { website: true, signIn: true, team: true };
 const NONE: Record<CspArea, boolean> = { website: false, signIn: false, team: false };
@@ -54,32 +54,63 @@ describe("enforcedSources", () => {
   });
 });
 
-describe("fittingStart", () => {
-  const matches = (pattern: string | null, address: string) => new RegExp(pattern ?? "$^", "i").test(address);
+describe("areaSources", () => {
+  it("are every area's addresses, whatever is switched on", () => {
+    expect(areaSources()).toEqual(enforcedSources(ALL));
+    for (const page of ["", "/preise", "/login", "/admin/:path*"]) expect(areaSources(), page).toContain(`${LANGUAGES}${page}`);
+  });
+});
 
-  it("says anywhere in development, with everything off, and for an area that is off", () => {
-    expect(fittingStart("team", ALL, false)).toBeNull();
-    for (const area of ["signIn", "team", "checkout"] as const) expect(fittingStart(area, NONE, true)).toBeNull();
-    expect(fittingStart("team", { ...ALL, team: false }, true)).toBeNull();
-    expect(fittingStart("signIn", { ...ALL, signIn: false }, true)).toBeNull();
+/** Every state of the three words. */
+const STATES = [0, 1, 2, 3, 4, 5, 6, 7].map((bits) => ({ website: (bits & 1) > 0, signIn: (bits & 2) > 0, team: (bits & 4) > 0 }));
+/** The booking flow's and the manage page's addresses: a stricter policy, always enforced. */
+const BOOKING = ["/de/termin", "/ar/termin/", "/en/p/ronja-feldkamp/termin", "/mila/termin", "/Mila/Termin", "/b/mila", "/b/mila~en", "/b/mila/termine"];
+
+describe("fittingStart", () => {
+  const matches = (pattern: string | null, address: string) => pattern === null || new RegExp(pattern, "i").test(address);
+
+  it("says anywhere for sign-in and the team area in development, with everything off, and while the area itself is off", () => {
+    for (const area of ["signIn", "team"] as const) {
+      expect(fittingStart(area, ALL, false)).toBeNull();
+      expect(fittingStart(area, NONE, true)).toBeNull();
+      expect(fittingStart(area, { ...ALL, [area]: false }, true)).toBeNull();
+    }
   });
 
   it("lets the team area begin under the enforced policy only", () => {
     const team = fittingStart("team", ALL, true);
     for (const address of ["/de/admin", "/ar/admin/customers", "/en/login", "/de/preise", "/de", "/en/i/abc"]) expect(matches(team, address), address).toBe(true);
-    for (const address of ["/de/app", "/u/mira", "/de/administrator", "/de/checkout/pro", "/mira"]) expect(matches(team, address), address).toBe(false);
+    for (const address of ["/de/app", "/u/mira", "/de/administrator", "/de/checkout/pro", "/mira", ...BOOKING]) expect(matches(team, address), address).toBe(false);
   });
 
-  it("lets sign-in begin on the website too, also while the website only reports", () => {
-    const signIn = fittingStart("signIn", { ...ALL, website: false }, true);
-    for (const address of ["/en/pricing", "/de", "/de/signup", "/de/admin"]) expect(matches(signIn, address), address).toBe(true);
-    expect(matches(signIn, "/de/app")).toBe(false);
+  it("lets sign-in begin on every page of ours but the dashboard, the checkout, the example pages and the booking pages", () => {
+    // Every page there is, decided: a new folder of app/[locale] stands on one of the two lists.
+    const elsewhere = /^\/(app|checkout|p|termin)(\/|$)/;
+    const all = pages().map((page) => page.replace("[...rest]", "nothing-here").replace(/\[\w+\]/g, "x1"));
+    expect(all).toEqual(expect.arrayContaining(["", "/widerruf", "/widerrufsbelehrung", "/design", "/kuendigen", "/nothing-here", "/admin/customers"]));
+    for (const state of STATES.filter(({ signIn }) => signIn)) {
+      const signIn = fittingStart("signIn", state, true);
+      for (const page of all) {
+        // The team area only while its own policy is enforced.
+        const fits = page.startsWith("/admin") ? state.team : !elsewhere.test(page);
+        for (const locale of ["de", "ar"]) expect(matches(signIn, `/${locale}${page}`), `${JSON.stringify(state)} /${locale}${page}`).toBe(fits);
+      }
+      for (const address of ["/en/pricing", "/ar/", "/de/apple", "/de/preise/"]) expect(matches(signIn, address), address).toBe(true);
+      for (const address of [...BOOKING, "/", "/mila", "/u/mira", "/dex", "/DE/App"]) expect(matches(signIn, address), address).toBe(false);
+    }
   });
 
-  it("refuses the checkout exactly the enforced addresses", () => {
+  it("refuses the checkout the enforced addresses, and every address with the booking routes' policy in every state", () => {
     const checkout = fittingStart("checkout", { ...NONE, signIn: true }, true);
-    expect(matches(checkout, "/de/login")).toBe(false);
-    for (const address of ["/de/app", "/de/preise", "/de/checkout/pro", "/de/admin"]) expect(matches(checkout, address), address).toBe(true);
+    for (const address of ["/de/login", "/en/signup/"]) expect(matches(checkout, address), address).toBe(false);
+    for (const state of STATES) {
+      for (const production of [true, false]) {
+        const fits = fittingStart("checkout", state, production);
+        for (const address of BOOKING) expect(matches(fits, address), `${JSON.stringify(state)} ${address}`).toBe(false);
+        for (const address of ["/de/app", "/de/checkout/pro", "/de/app/settings/plan", "/mila", "/de/p/ronja-feldkamp", "/de/terminal", "/bernd"]) expect(matches(fits, address), address).toBe(true);
+        for (const [address, area] of [["/de/admin", "team"], ["/de/preise", "website"], ["/de/login", "signIn"]] as const) expect(matches(fits, address), address).toBe(!(production && state[area]));
+      }
+    }
   });
 
   it("ships with nothing enforced until the release that switches it on", () => {
