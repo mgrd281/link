@@ -236,6 +236,8 @@ test.describe("tour dates with real accounts @real", () => {
     // A first run reads the shows; then the stand-in fails three times for this artist.
     await runJob(page);
     await expect.poll(async () => (await feedRow(owner.id, id))?.items.length ?? 0, { timeout: 30_000 }).toBe(SHOWN_DAYS.length);
+    // Counted now: midnight may pass before the page is looked at.
+    const shown = sorted(SHOWN_DAYS);
     await control(id, "fail", { status: 500, count: 3 });
     for (let attempt = 1; attempt <= 3; attempt++) {
       await makeDue(owner.id, id);
@@ -251,7 +253,7 @@ test.describe("tour dates with real accounts @real", () => {
     const { panel } = await editSheet(page, "ev-1");
     await expect(panel.getByText(en.app.feeds.error.split("{date}")[0] ?? "")).toBeVisible();
     await page.goto(`/${owner.username}`);
-    expect(await drawnDays(page.locator("body"))).toEqual(sorted(SHOWN_DAYS));
+    expect(await drawnDays(page.locator("body"))).toEqual(shown);
     await expect(attribution(page)).toBeVisible();
   });
 
