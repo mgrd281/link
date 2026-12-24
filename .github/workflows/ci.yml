@@ -192,6 +192,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NEXT_PUBLIC_ERROR_REPORTS: "1"
+      # Loading times (H3.2): on here, so their spec and the budgets run with the script; off in every other job.
+      LINKYO_WEB_VITALS: "on"
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4

@@ -1,5 +1,7 @@
 import { parseUserAgent } from "@/features/account/device";
-import { analyticsEnabled } from "@/lib/flags";
+import { parseVitals } from "@/features/vitals/report";
+import { storeVitals } from "@/features/vitals/server/receive";
+import { analyticsEnabled, webVitalsEnabled } from "@/lib/flags";
 import { requestPlace } from "@/lib/request-context";
 import { requireUser } from "@/lib/server/user";
 import { supabaseEnabled } from "@/lib/supabase/config";
@@ -16,6 +18,8 @@ import { visitorHash } from "../visitor";
  * - `collect` takes the beacon of a creator page (a view, or a tap on one of its blocks) and counts it
  *   through `page_stats_record`. Whatever happens it answers 204 with no body, so a script learns
  *   nothing from it; with the switch off (lib/flags.ts) it stores nothing at all.
+ *   The same address takes the loading-time report of any page (features/vitals) behind a switch of its own,
+ *   with the same filters.
  * - `ownerStats` hands the signed-in owner their own numbers (`my_page_stats`, as them).
  * Nothing here keeps the network address or the browser string: they go into the visitor hash and
  * into the device class ("mobile", "tablet", "desktop"), and are dropped with the request.
@@ -94,15 +98,23 @@ export function forgetSalt(): void {
 /** The host the page was served from (the platform's forwarded host first). */
 const hostOf = (request: Request) => request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? new URL(request.url).host;
 
-/** POST /api/collect: one view or one tap, counted when everything about it is right; always 204. */
+/** POST /api/collect: one view, one tap or one loading time, kept when everything about it is right; always 204. */
 export async function collect(request: Request): Promise<Response> {
-  if (!analyticsEnabled() || !supabaseEnabled) return nothing();
+  const counting = analyticsEnabled();
+  const measuring = webVitalsEnabled();
+  if (!supabaseEnabled || (!counting && !measuring)) return nothing();
   const { headers } = request;
   const host = hostOf(request);
   const userAgent = headers.get("user-agent") ?? "";
   if (optedOut(headers) || isPrefetch(headers) || !fromOwnPage(headers, host) || isBot(userAgent)) return nothing();
   if (Number(headers.get("content-length") ?? 0) > MAX_BODY) return nothing();
-  const beacon = parseBeacon(await request.text().catch(() => ""));
+  const text = await request.text().catch(() => "");
+  const vitals = measuring ? parseVitals(text) : null;
+  if (vitals) {
+    await storeVitals(vitals, { address: requestPlace(headers).ip, userAgent });
+    return nothing();
+  }
+  const beacon = counting ? parseBeacon(text) : null;
   if (!beacon) return nothing();
   try {
     const db = serviceSupabase();

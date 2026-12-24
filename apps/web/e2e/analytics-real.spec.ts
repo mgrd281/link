@@ -81,6 +81,12 @@ async function desktopCode(page: Page) {
   return { box, d: (await box.locator("svg[role=img] path").getAttribute("d")) ?? "" };
 }
 
+/** The counter's own requests; the loading-time report (vitals-real-app.spec.ts) goes to the same address. */
+const counters = (request: PlaywrightRequest) => new URL(request.url()).pathname === "/api/collect" && !(request.postData() ?? "").includes('"t":"w"');
+
+/** Loading times are on in this run: their script names /api/collect too. */
+const MEASURING = process.env.LINKYO_WEB_VITALS === "on";
+
 /** Links to example.com stay on this machine. */
 async function keepLinksLocal(page: Page) {
   await page.context().route("https://example.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Elsewhere</title>" }));
@@ -165,7 +171,7 @@ test.describe("cookie-free analytics @real", () => {
     const beacons: PlaywrightRequest[] = [];
     page.on("request", (request) => {
       if (/^https?:/.test(request.url())) origins.add(new URL(request.url()).origin);
-      if (new URL(request.url()).pathname === "/api/collect") beacons.push(request);
+      if (counters(request)) beacons.push(request);
     });
     const counted = beacon(page, "v");
     await page.goto(`/${username}`);
@@ -203,7 +209,7 @@ test.describe("cookie-free analytics @real", () => {
     await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "globalPrivacyControl", { get: () => true }));
     const sent: string[] = [];
     page.on("request", (request) => {
-      if (new URL(request.url()).pathname === "/api/collect") sent.push(request.url());
+      if (counters(request)) sent.push(request.url());
     });
     await page.goto(`/${username}`);
     await page.waitForLoadState("networkidle");
@@ -253,7 +259,7 @@ test.describe("cookie-free analytics @real", () => {
     // escaped, in the RSC payload. What the page gains is every copy, counted at the island's own size
     // (an upper bound: gzip shares the second copy's words with the first).
     const html = await (await page.request.get(`/${username}`)).text();
-    const count = (text: string) => text.split("/api/collect").length - 1;
+    const count = (text: string) => text.split("auxclick").length - 1;
     const copies = count(html) / count(island ?? "");
     expect(copies).toBeGreaterThanOrEqual(1);
     expect(copies).toBeLessThanOrEqual(2);
@@ -289,7 +295,7 @@ test.describe("cookie-free analytics @real", () => {
     const { id, username } = await creator("stats-qr-off", "de");
     const sent: string[] = [];
     page.on("request", (request) => {
-      if (new URL(request.url()).pathname === "/api/collect") sent.push(request.url());
+      if (counters(request)) sent.push(request.url());
     });
     await page.goto(`/${username}?src=qr`);
     await page.waitForLoadState("networkidle");
@@ -307,7 +313,7 @@ test.describe("cookie-free analytics @real", () => {
     const scripts: Buffer[] = [];
     const sent: string[] = [];
     page.on("request", (request) => {
-      if (new URL(request.url()).pathname === "/api/collect") sent.push(request.url());
+      if (counters(request)) sent.push(request.url());
     });
     page.on("response", async (response) => {
       if (response.request().resourceType() === "script") scripts.push(await response.body().catch(() => Buffer.alloc(0)));
@@ -317,7 +323,9 @@ test.describe("cookie-free analytics @real", () => {
     expect(sent).toEqual([]);
     expect(scripts.length).toBeGreaterThan(0);
     expect(scripts.filter((body) => body.includes("/api/collect"))).toHaveLength(0);
-    expect((await response?.text()) ?? "").not.toContain("/api/collect");
+    const html = (await response?.text()) ?? "";
+    expect(html).not.toContain("data-beacon");
+    if (!MEASURING) expect(html).not.toContain("/api/collect");
     await expect(page.locator("script[data-beacon]")).toHaveCount(0);
 
     const answer = await page.evaluate(async (name) => (await fetch("/api/collect", { method: "POST", body: JSON.stringify({ p: name, t: "v", r: "" }) })).status, username);

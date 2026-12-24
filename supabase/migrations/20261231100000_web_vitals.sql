@@ -2,8 +2,12 @@
 -- sends one short report when it is left; the server rounds it and calls web_vitals_record().
 --
 -- What is kept: per Berlin day, kind of page, device class, metric and rounded value one number, how often it was
--- measured. Never an account, a creator's page name, an IP address, a browser string, a full address, a visit of its own
--- or a cookie.
+-- measured. Never an account, an IP address, a browser string, a full address, a visit of its own or a cookie. What
+-- keeps a creator's page name out is the closed list of kinds of pages in the web server (features/vitals/routes.ts);
+-- the check on `route` only refuses the obvious shapes. The figures come from visitors' browsers and prove nothing.
+--
+-- Size: at most 5,000 different rows a day, at most 250 of them of one kind of page, so a flood on one page leaves the
+-- others their room, and 90 days stay under about 65 MB with the index.
 --
 -- New: the table web_vitals (row level security, no policy, functions only); web_vitals_record(report) and
 -- web_vitals_purge() for the server; admin_web_vitals(days) for the team (analytics.view); the cron job
@@ -41,7 +45,8 @@ create table public.web_vitals (
   -- A kind of page, never a page: names and numbers are "*" ("/u/*", "/app/orders/*").
   route text not null constraint web_vitals_route check (
     char_length(route) <= 40 and route ~ '^/([a-z][a-z-]{0,24}(/([a-z][a-z-]{0,24}|[*])){0,2})?$'
-    and route !~ '^/(u|p|i)/[^*]'),
+    and route !~ '^/(u|p|i)/[^*]'
+    and route !~ '^/(u|p)/[*]/(?!([*]|media-kit)$)'),
   device text not null constraint web_vitals_device check (device in ('mobile', 'tablet', 'desktop')),
   metric text not null constraint web_vitals_metric check (metric in ('lcp', 'inp', 'cls')),
   -- Rounded: lcp in steps of 100 ms up to 10 s, inp in steps of 25 ms up to 1 s, cls in hundredths up to 0.5.
@@ -61,7 +66,8 @@ revoke all on public.web_vitals from public, anon, authenticated, service_role;
 
 /**
  * One page left, as the app server checked and rounded it (service only): { route, device, lcp?, inp?, cls? }. Answers
- * 'stored', 'capped' (20,000 different rows today: only known ones count on) or 'invalid' (nothing written).
+ * 'stored', 'capped' (today's 5,000 different rows are used up, or this kind of page's 250: only known ones count on) or
+ * 'invalid' (nothing written).
  */
 create function public.web_vitals_record(report jsonb) returns text
 language plpgsql security definer set search_path = '' as $$
@@ -73,7 +79,8 @@ begin
     return 'invalid';
   end if;
   -- Not exact under parallel calls, and it need not be: a few rows more are no harm.
-  capped := (select count(*) from public.web_vitals v where v.day = today) >= 20000;
+  capped := (select count(*) from public.web_vitals v where v.day = today and v.route = report ->> 'route') >= 250
+    or (select count(*) from public.web_vitals v where v.day = today) >= 5000;
   -- One statement in one order, so two reports never wait for each other.
   insert into public.web_vitals as v (day, route, device, metric, value)
   select today, report ->> 'route', report ->> 'device', m.metric, (report ->> m.metric)::integer

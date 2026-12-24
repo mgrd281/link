@@ -238,7 +238,7 @@ describe("the counter's text", () => {
 
   it("is written into creator pages only while the server switch is on", () => {
     const layout = readFileSync(path.join(WEB, "src/app/u/[username]/layout.tsx"), "utf8");
-    expect(layout).toMatch(/\{found && analyticsEnabled\(\) \? <script data-beacon dangerouslySetInnerHTML=\{\{ __html: beaconScript\(found\.page\.profile\.username\) \}\} \/> : null\}/);
+    expect(layout).toMatch(/const counter = found && analyticsEnabled\(\) \? <script data-beacon dangerouslySetInnerHTML=\{\{ __html: beaconScript\(found\.page\.profile\.username\) \}\} \/> : null;/);
     expect(layout.match(/beaconScript\(/g)).toHaveLength(1);
   });
 });

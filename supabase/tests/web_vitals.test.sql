@@ -38,7 +38,7 @@ select results_eq('select metric, value, samples from public.web_vitals order by
 select is(pg_temp.say(c), 'invalid', '4 refused: ' || c::text)
   from unnest(array['{}', '{"lcp": 1250}', '{"lcp": 10100}', '{"lcp": -100}', '{"lcp": "x"}', '{"lcp": 12.5}', '{"lcp": null}', '{"lcp": 99999999999}', '{"inp": 30}', '{"inp": 1025}',
     '{"cls": 51}', '{"lcp": 100, "device": "tv"}', '{"lcp": 100, "device": null}', '{"lcp": 100, "route": null}', '{"lcp": 100, "route": "/u/mira"}', '{"lcp": 100, "route": "/p/ronja-feldkamp"}',
-    '{"lcp": 100, "route": "/i/abc"}', '{"lcp": 100, "route": "/Preise"}', '{"lcp": 100, "route": "/app/orders/3f2a"}', '{"lcp": 100, "route": "/preise?x=1"}', '{"lcp": 100, "route": "preise"}']::jsonb[]) c;
+    '{"lcp": 100, "route": "/i/abc"}', '{"lcp": 100, "route": "/u/*/mila-hochzeit"}', '{"lcp": 100, "route": "/p/*/secret-project"}', '{"lcp": 100, "route": "/u/*/media-kit-2"}', '{"lcp": 100, "route": "/Preise"}', '{"lcp": 100, "route": "/app/orders/3f2a"}', '{"lcp": 100, "route": "/preise?x=1"}', '{"lcp": 100, "route": "preise"}']::jsonb[]) c;
 select is(public.web_vitals_record('[]'), 'invalid', '4 refused: no object');
 select is(public.web_vitals_record(null), 'invalid', '4 refused: null');
 select is((select count(*)::int from public.web_vitals), 3, '4 and nothing was written');
@@ -46,11 +46,23 @@ select is(pg_temp.say(jsonb_build_object('route', r, 'lcp', 100)), 'stored', '4 
   from unnest(array['/', '/u/*', '/u/*/*', '/u/*/media-kit', '/p/*', '/app', '/app/orders/*', '/admin/orders/*', '/ueber-uns']) r;
 
 delete from public.web_vitals;
+-- One kind of page filled to its 250 rows: then this kind is full, and no other one.
 insert into public.web_vitals (day, route, device, metric, value)
-  select public.berlin_today(), '/a' || translate(to_char(n, 'FM00000'), '0123456789', 'abcdefghij'), 'mobile', 'lcp', 100 from generate_series(1, 20000) n;
-select is(pg_temp.say('{"lcp": 300}'), 'capped', '5 a new row over the cap');
-select is(pg_temp.say('{"route": "/aaaaab", "lcp": 100}'), 'capped', '5 a known row over the cap');
-select results_eq($$ select count(*), max(samples) from public.web_vitals $$, $$ values (20000::bigint, 2::bigint) $$, '5 the known one counts on, no new row');
+  select public.berlin_today(), '/preise', d, 'lcp', n * 100 from unnest(array['mobile', 'desktop']) d cross join generate_series(0, 100) n;
+insert into public.web_vitals (day, route, device, metric, value)
+  select public.berlin_today(), '/preise', 'tablet', 'lcp', n * 100 from generate_series(0, 47) n;
+select is((select count(*)::int from public.web_vitals), 250, '5 one kind of page holds 250 rows');
+select is(pg_temp.say('{"cls": 3}'), 'capped', '5 no new row for that kind');
+select is(pg_temp.say('{"lcp": 100}'), 'capped', '5 a known row of it still counts');
+select results_eq($$ select count(*), max(samples) from public.web_vitals $$, $$ values (250::bigint, 2::bigint) $$, '5 counted on, nothing new');
+select is(pg_temp.say('{"route": "/hilfe", "lcp": 300}'), 'stored', '5 another kind of page is not closed by it');
+-- All kinds together: 5,000 rows a day.
+delete from public.web_vitals;
+insert into public.web_vitals (day, route, device, metric, value)
+  select public.berlin_today(), '/a' || translate(to_char(n, 'FM00000'), '0123456789', 'abcdefghij'), 'mobile', 'lcp', 100 from generate_series(1, 5000) n;
+select is(pg_temp.say('{"lcp": 300}'), 'capped', '5 a new row over the cap of the day');
+select is(pg_temp.say('{"route": "/aaaaab", "lcp": 100}'), 'capped', '5 a known row over the cap of the day');
+select results_eq($$ select count(*), max(samples) from public.web_vitals $$, $$ values (5000::bigint, 2::bigint) $$, '5 the known one counts on, no new row');
 
 -- ── 6 Keeping ───────────────────────────────────────────────────────────────────────────────
 delete from public.web_vitals;
