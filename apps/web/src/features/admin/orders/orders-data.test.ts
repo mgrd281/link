@@ -107,10 +107,10 @@ describe("a team function in the database", () => {
 describe("two screens asking in the same moment", () => {
   it("share one answer to one question, and never the answer to another", async () => {
     mocks.rpc.mockImplementation((_name: string, { scope }: { scope: string }) => Promise.resolve({ data: [{ id: scope }], error: null }));
-    const [open, again, done] = await Promise.all([loadQueue("open"), loadQueue("open"), loadQueue("done")]);
+    const [open, again, delivered] = await Promise.all([loadQueue("open"), loadQueue("open"), loadQueue("delivered")]);
     expect(open).toMatchObject([{ id: "open" }]);
     expect(again).toBe(open);
-    expect(done).toMatchObject([{ id: "done" }]);
+    expect(delivered).toMatchObject([{ id: "delivered" }]);
     expect(mocks.rpc).toHaveBeenCalledTimes(2);
   });
 });
