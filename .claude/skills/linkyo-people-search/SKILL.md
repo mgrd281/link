@@ -48,7 +48,7 @@ it is why a near miss never crowds out a real hit.
 ## Changing the dialog
 
 - Tokens only (skill `linkyo-design-tokens`); rows are `h-16`, because the gliding highlight (`mk-search-list` in
-  `globals.css`) moves by that height.
+  `app/styles/marketing.css`) moves by that height.
 - Check it in de, en and ar, on a phone (full screen) and on a desktop (panel), light and dark.
 - Phones and computers differ on purpose (ADR 0048): no marked row and no Enter-to-open on touch, the keyboard up at
   once, the screen sized to what is visible. Test a change on a real phone, with the keyboard open.
