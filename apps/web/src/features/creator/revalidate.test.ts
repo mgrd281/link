@@ -1,14 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST as deleteAccount } from "@/app/api/account/delete/route";
-import { POST as pageMoved } from "@/app/api/account/revalidate/route";
+import { LATE, POST as pageMoved } from "@/app/api/account/revalidate/route";
 import { POST as deleteCustomer } from "@/app/api/admin/customers/[id]/delete/route";
 import { POST as setStatus } from "@/app/api/admin/customers/[id]/status/route";
 
 import type * as Flags from "@/lib/flags";
 import type { Db } from "@/lib/supabase/server";
 
-import { creatorPaths, projectSlugs, projectSlugsOf, revalidateCreatorPages } from "./revalidate";
+import { creatorPaths, DRAWN, projectSlugs, projectSlugsOf, revalidateCreatorPages } from "./revalidate";
 
 // The routes with a faked signed-in user and database; `revalidatePath` is recorded, in call order
 // with the database calls, so a test can tell what was read or dropped before and after an action.
@@ -25,9 +25,13 @@ interface State {
   releaseError: { code: string; message: string } | null;
   /** The build's manual publishing flag (NEXT_PUBLIC_MANUAL_PUBLISHING with real accounts). */
   publishing: boolean;
+  /** Addresses that belong to somebody else (`username_status`). */
+  taken: string[];
   /** The error an RPC answers, by function name. */
   fail: Record<string, { code: string }>;
   service: boolean;
+  /** Whether a request is being answered: `after` throws outside of one. */
+  request: boolean;
 }
 
 // A page with a project at "tidewatch" that lived at "tide-old" before, a hidden project, a link and
@@ -52,7 +56,7 @@ const RELEASED = {
   ],
 };
 
-const state = vi.hoisted((): State => ({ log: [], username: "mila", page: null, release: null, releaseError: null, publishing: true, fail: {}, service: true }));
+const state = vi.hoisted((): State => ({ log: [], username: "mila", page: null, release: null, releaseError: null, publishing: true, taken: [], fail: {}, service: true, request: true }));
 
 vi.mock("@/lib/flags", async (importOriginal) => ({
   ...(await importOriginal<typeof Flags>()),
@@ -64,6 +68,10 @@ vi.mock("@/lib/flags", async (importOriginal) => ({
 vi.mock("next/cache", () => ({
   revalidatePath: (path: string) => {
     state.log.push(`revalidate ${path}`);
+  },
+  // `expire: 0`: gone at once. Without it an old copy is answered once more.
+  revalidateTag: (tag: string, how: unknown) => {
+    state.log.push(`revalidate all of ${tag} ${JSON.stringify(how)}`);
   },
 }));
 
@@ -81,13 +89,26 @@ const fakeDb = (who: string) => ({
     };
     return query;
   },
-  rpc: (name: string, args?: { next?: string }) => {
+  rpc: (name: string, args?: { next?: string; candidate?: string }) => {
+    if (name === "username_status") {
+      const asked = args?.candidate ?? "";
+      state.log.push(`${who} asks about ${asked}`);
+      return Promise.resolve(state.fail[name] ? { data: null, error: state.fail[name] } : { data: state.taken.includes(asked) ? "usernameTaken" : "ok", error: null });
+    }
     state.log.push(`${who} rpc ${name}${args?.next ? ` ${args.next}` : ""}`);
     // A decision answers what the server needs for the e-mails (features/moderation/server/decide.ts).
     const data = name === "admin_moderate" ? { decision: "d1", customer: "22222222-2222-4222-8222-222222222222", username: "mila", locale: "de", decidedAt: "2026-11-28T12:00:00Z", report: null } : null;
     return Promise.resolve({ data: state.fail[name] ? null : data, error: state.fail[name] ?? null });
   },
 });
+
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  after: (work: () => Promise<void>) => {
+    if (!state.request) throw new Error("`after` was called outside a request scope.");
+    void work();
+  },
+}));
 
 vi.mock("@/lib/server/user", () => ({
   requireUser: (request: Request) =>
@@ -117,8 +138,8 @@ const post = (body?: unknown, token = "good-token") =>
   new Request("http://localhost/api", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 const forCustomer = { params: Promise.resolve({ id: CUSTOMER }) };
 const dropped = () => state.log.filter((entry) => entry.startsWith("revalidate "));
-/** The page and its link preview, the media kit and its link preview (ADR 0095). */
-const own = (name: string) => [`revalidate /u/${name}`, `revalidate /u/${name}/opengraph-image`, `revalidate /u/${name}/media-kit`, `revalidate /u/${name}/media-kit/opengraph-image`];
+/** Whatever was made from the page (page-tag.ts); then the page and its link preview, the media kit and its link preview (ADR 0095). */
+const own = (name: string) => [`revalidate all of creator:${name} {"expire":0}`, `revalidate /u/${name}`, `revalidate /u/${name}/opengraph-image`, `revalidate /u/${name}/media-kit`, `revalidate /u/${name}/media-kit/opengraph-image`];
 const PAGE = own("mila");
 /** The page, its link preview, its media kit with its link preview, and every project page with its link preview. */
 const under = (name: string) => [
@@ -127,14 +148,22 @@ const under = (name: string) => [
 ];
 
 beforeEach(() => {
+  // The second drop waits; no test waits for it, and none sees the one of the test before.
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  state.request = true;
   state.log = [];
   state.username = "mila";
   state.page = PROJECTS;
   state.release = null;
   state.releaseError = null;
   state.publishing = true;
+  state.taken = [];
   state.fail = {};
   state.service = true;
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("dropping a creator page from the cache", () => {
@@ -164,6 +193,27 @@ describe("dropping a creator page from the cache", () => {
   it("reads every project address of a stored page, hidden ones and earlier ones included", () => {
     expect(projectSlugs(PROJECTS)).toEqual(["tidewatch", "tide-old", "harbour"]);
     for (const nothing of [null, undefined, "page", {}, { blocks: "x" }, { blocks: [null, 1, { type: "project" }] }]) expect(projectSlugs(nothing)).toEqual([]);
+  });
+
+  it("drops them once more when a copy drawn from the page of before can no longer be on its way", async () => {
+    // A card waits up to 5 s for its photo, and is kept only then: longer than the first drop.
+    expect(DRAWN).toBeGreaterThan(5_000);
+    revalidateCreatorPages(["mila"], ["tidewatch"]);
+    const once = dropped();
+    expect(once).not.toEqual([]);
+    await vi.advanceTimersByTimeAsync(DRAWN - 1);
+    expect(dropped()).toEqual(once);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(dropped()).toEqual([...once, ...once]);
+  });
+
+  it("drops them outside a request too, once", async () => {
+    state.request = false;
+    expect(revalidateCreatorPages(["mila"])).toEqual(["mila"]);
+    const once = dropped();
+    expect(once).not.toEqual([]);
+    await vi.advanceTimersByTimeAsync(DRAWN);
+    expect(dropped()).toEqual(once);
   });
 });
 
@@ -299,18 +349,52 @@ describe("the team suspends a customer or lets them back in", () => {
   });
 });
 
-describe("the account changed its address", () => {
-  it("drops the cached page and project pages at the new address and at the one before", async () => {
+describe("the account saved its page, or changed its address", () => {
+  it("drops everything made from the page by its mark and reads nothing but the address", async () => {
+    // The bookings' settings send an empty address (features/app/bookings/real-client.ts): nothing moved either.
+    for (const body of [{}, { previous: "" }]) {
+      state.log = [];
+      const response = await pageMoved(post(body));
+      expect([response.status, response.headers.get("cache-control")]).toEqual([200, "no-store"]);
+      expect(state.log).toEqual(["user reads profiles", ...PAGE]);
+    }
+  });
+
+  it("drops the new address and the one before", async () => {
     state.username = "mila-aurel";
-    const response = await pageMoved(post({ previous: "mila" }));
-    expect(response.status).toBe(200);
-    expect(dropped()).toEqual([...under("mila-aurel"), ...under("mila")]);
+    expect((await pageMoved(post({ previous: "mila" }))).status).toBe(200);
+    expect(dropped()).toEqual([...own("mila-aurel"), ...PAGE]);
+  });
+
+  it("never drops somebody else's page, nor one it could not ask about", async () => {
+    state.taken = ["theirs"];
+    expect((await pageMoved(post({ previous: "theirs" }))).status).toBe(200);
+    expect(dropped()).toEqual(PAGE);
+    state.log = [];
+    state.fail.username_status = { code: "57014" };
+    expect((await pageMoved(post({ previous: "mila-old" }))).status).toBe(200);
+    expect(dropped()).toEqual(PAGE);
+  });
+
+  it("closed with a save on its way: drops now, when it has landed, and what was being drawn at either moment", async () => {
+    expect((await pageMoved(post({ late: true }))).status).toBe(200);
+    expect(dropped()).toEqual(PAGE);
+    await vi.advanceTimersByTimeAsync(LATE);
+    expect(dropped()).toEqual([...PAGE, ...PAGE]);
+    await vi.advanceTimersByTimeAsync(DRAWN);
+    expect(dropped()).toEqual([...PAGE, ...PAGE, ...PAGE, ...PAGE]);
+  });
+
+  it("says so when the address could not be read, so that the dashboard asks again", async () => {
+    state.username = null;
+    expect((await pageMoved(post({}))).status).toBe(503);
+    expect(dropped()).toEqual([]);
   });
 
   it("needs a signed-in account and ignores a previous value that is not an address", async () => {
     expect((await pageMoved(post({ previous: "mila" }, "bad"))).status).toBe(401);
     expect(dropped()).toEqual([]);
     expect((await pageMoved(post({ previous: "../../de" }))).status).toBe(200);
-    expect(dropped()).toEqual(under("mila"));
+    expect(dropped()).toEqual(PAGE);
   });
 });

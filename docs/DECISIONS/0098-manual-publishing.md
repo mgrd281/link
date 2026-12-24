@@ -10,7 +10,7 @@ the next step and keeps its place there; Home's panel with changes is one of Hom
 
 **Context.**
 
-- Every saved change is public within a minute (`revalidate = 60`, `features/creator/revalidate.ts`).
+- Every saved change is public at once (`features/account/visitor-news.ts`, `features/creator/revalidate.ts`).
 - There is one page document per account (`sites.page` and `sites.theme`, `20261119100000_core.sql`).
 - Other link-in-bio products keep changes private until the creator publishes them.
 - What Linkyo had covered parts only, and none of them a redesign: the block switch, the schedule, the pause, and AI
@@ -74,7 +74,8 @@ page taken when it was last published; the editor keeps saving the working copy 
      an `expected` the database cannot read as a time (`22007`, `22008`) is 422 `invalidBody` (path `expected`);
    - a publish or a stop drops the cache of the page, its media kit and every project page of **both** copies, once
      the RPC has succeeded and before its answer's shape is checked (the database may have changed what visitors see
-     even when the answer is odd); a start drops nothing. Ordinary editor saves still keep the one-minute window.
+     even when the answer is odd); a start drops nothing. An ordinary save drops it only when visitors get something
+     new by it (`visitorsGet`): with a release that is a hide, a live status or a live setting.
    - Server readers of the release use `readRelease(db, id)` (`features/publishing/server.ts`), the only one. It reads
      the row on its own (never as an embed), answers `none` while the flag is off or when the database has no such
      table (`PGRST200`, `PGRST205`, `42P01`), `unknown` on any other error, and never throws. `projectSlugsOf`
@@ -120,7 +121,8 @@ page taken when it was last published; the editor keeps saving the working copy 
     switch off. So a rollback is: unset `NEXT_PUBLIC_MANUAL_PUBLISHING` and redeploy (no new releases from then on),
     then at once, with the founder's go-ahead, `delete from public.site_releases;` on the hosted project, and check
     `select count(*) = 0 from public.site_releases;`. Visitors then see each working copy, including changes that were
-    still private, within the one-minute cache window. `docs/SUPABASE_SETUP.md` lists the same steps.
+    still private, within the one-minute cache window (a statement in the database tells no server).
+    `docs/SUPABASE_SETUP.md` lists the same steps.
 
 ## Consequences
 

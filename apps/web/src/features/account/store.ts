@@ -2,18 +2,19 @@
 
 import { useSyncExternalStore } from "react";
 
+// By their full names: next.config.ts takes the one this build never makes out of it (./other-store.ts).
+import { DeferredAccountStore } from "@/features/account/deferred-store";
+import { LocalAccountStore } from "@/features/account/local-store";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
-import { DeferredAccountStore } from "./deferred-store";
-import { LocalAccountStore } from "./local-store";
 import { browserLoginContext } from "./login-context";
 import type { AccountStore, Site } from "./types";
 
 /**
  * The app's account store: real accounts when Supabase is configured (ADR 0030), otherwise the
  * demo that keeps everything in this browser. Real accounts load their store and Supabase's client
- * for whoever holds a session or is about to open one (`./deferred-store.ts`), so a demo build ships
- * neither and a visitor without an account loads neither (ADR 0008, 0137).
+ * for whoever holds a session or is about to open one (`./deferred-store.ts`), so a visitor without an
+ * account loads neither (ADR 0008, 0137). Of the two stores a build carries only its own.
  */
 export const accountStore: AccountStore = supabaseEnabled
   ? new DeferredAccountStore()

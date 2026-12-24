@@ -69,6 +69,10 @@ vi.mock("./supabase-store", () => ({
       realStore.set({ status: "reloaded" });
       return Promise.resolve();
     };
+    refreshPublic = (): Promise<void> => {
+      publishing.calls.push(["refreshPublic"]);
+      return Promise.resolve();
+    };
     setManualPublishing = (on: boolean): Promise<PublishResult> => {
       publishing.calls.push(["setManualPublishing", on]);
       return Promise.resolve(on ? { ok: true, publishedAt: "2026-12-02T10:00:00.000001+00:00" } : { ok: false, error: "stale" });
@@ -153,6 +157,16 @@ describe("the real-account store, loaded when first asked for (ADR 0008)", () =>
     expect(await store.flush()).toEqual({ updatedAt: "2026-11-26T10:00:00.000001+00:00" });
     await store.reload();
     expect(store.getSnapshot()).toEqual({ status: "reloaded" });
+  });
+
+  it("refreshPublic loads nothing (nothing waits before the real store is here), and is handed on once it is", async () => {
+    publishing.calls = [];
+    const store = new DeferredAccountStore();
+    await store.refreshPublic();
+    expect([loads.client, publishing.calls]).toEqual([0, []]);
+    await store.flush();
+    await store.refreshPublic();
+    expect(publishing.calls).toEqual([["refreshPublic"]]);
   });
 
   it("hands manual publishing's three methods to the real store, with their arguments and answers (ADR 0098)", async () => {
@@ -251,7 +265,9 @@ describe("who holds no session (ADR 0137)", () => {
     const store = new DeferredAccountStore();
     store.subscribe(() => undefined);
     const signUp = { username: "mila", invite: "inv", ref: "abcdefgh" };
-    expect(await store.requestCode({ ...newcomer, signUp })).toEqual({ ok: true, pending: "code" });
+    // `held` goes back to the form, which needs it when the e-mail address was mistyped.
+    asks.code = { ok: true, pending: "code", held: "word" };
+    expect(await store.requestCode({ ...newcomer, signUp })).toEqual({ ok: true, pending: "code", held: "word" });
     expect(asks.calls).toEqual([["/api/auth/code", { ...newcomer, signUp: { ...signUp, start: undefined } }]]);
     expect(loads.client).toBe(1);
     await settle();

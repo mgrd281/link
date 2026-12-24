@@ -2,7 +2,7 @@ import { Icon, languageIcon, Logo } from "@linkyo/ui";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { OwnDocument } from "@/components/own-document";
 import { LEGAL_TEXT_LOCALES } from "@/features/legal/texts";
@@ -78,9 +78,7 @@ export default async function CheckoutLayout({ children, params }: { children: R
             </span>
             <h1 className="text-h1 text-balance">{t("title")}</h1>
             <p className="text-body-lg text-pretty text-fg-secondary">{t("body")}</p>
-            <Suspense>
-              <GermanOnlyLink />
-            </Suspense>
+            <GermanOnlyLink />
           </div>
         )}
       </main>

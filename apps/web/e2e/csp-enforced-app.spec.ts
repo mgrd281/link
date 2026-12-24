@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
@@ -109,6 +109,12 @@ const giveOwnClip = (page: Page) =>
     site.page.profile.motion = { src };
     localStorage.setItem("linkyo.demo.v1", JSON.stringify(db));
   }, CLIP);
+
+/**
+ * The clip has come: somebody asked for it, or the player has its bytes. Firefox keeps a clip it has played and does not
+ * ask again; one that a policy stops is neither asked for nor there.
+ */
+const clipCame = async (clip: Locator, asked: readonly string[]) => asked.length > 0 || (await clip.evaluate((video: HTMLVideoElement) => video.readyState > 0));
 
 /** Signs up somebody whose page's header moves with a clip of their own, and says who asked for it. */
 async function ownerWithClip(page: Page) {
@@ -366,13 +372,16 @@ test.describe("the team area", () => {
     await poke(page, "main button", 4);
     // One customer, every tab; one creator's editor.
     await screen("/customers");
+    // The list's own heading stands until the next screen has come: the address says when it is there.
     await page.locator('main a[href*="/admin/customers/"]').first().click();
+    await page.waitForURL("**/en/admin/customers/*");
     await expect(heading).toBeVisible();
     await poke(page, 'main [role="tab"]', 8);
     await screen("/creators");
     const creator = page.locator('main a[href*="/admin/creators/"]').first();
     if (await creator.count()) {
       await creator.click();
+      await page.waitForURL("**/en/admin/creators/*");
       await expect(heading).toBeVisible();
       await scrollThrough(page);
       // On into its preview, inside the same document.
@@ -512,7 +521,7 @@ test.describe("from the login into the dashboard, and between documents", () => 
         await page.locator('a[href="/en/app/preview"]:visible').first().click();
         await page.waitForURL("**/en/app/preview");
         await expect(clip).toBeVisible();
-        await expect.poll(() => asked.length, { message: "the clip in the dashboard's preview" }).toBeGreaterThan(0);
+        await expect.poll(() => clipCame(clip, asked), { message: "the clip in the dashboard's preview" }).toBe(true);
         expect(await sameDocument(page)).toBe(true);
         expect(await isEnforced(page)).toBe(CSP_ENFORCED[area]);
         expectNone(`a creator's own clip, the document began ${way}`, found);
@@ -550,7 +559,7 @@ test.describe("from the login into the dashboard, and between documents", () => 
     asked.length = 0;
     await page.goto("/en/admin/preview/csp-clip");
     await expect(clip).toBeVisible();
-    await expect.poll(() => asked.length, { message: "the clip in the team's preview" }).toBeGreaterThan(0);
+    await expect.poll(() => clipCame(clip, asked), { message: "the clip in the team's preview" }).toBe(true);
     expect(await isEnforced(page)).toBe(CSP_ENFORCED.team);
     expectNone("a creator's own clip in the team area", found);
   });

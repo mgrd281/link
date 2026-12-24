@@ -6,6 +6,7 @@ import type { Session, SupabaseClient } from "@supabase/supabase-js";
 
 import { uploadDataUrl } from "@/features/app/media-upload";
 import { askAgain } from "@/features/admin/mfa/skip";
+import { tellServer } from "@/features/creator/refresh";
 import { type PublishAction, postPublishing } from "@/features/publishing/client";
 import { releaseCopy } from "@/features/publishing/release";
 import type { ReferralOverview, VerificationResult } from "@/features/referrals/types";
@@ -38,6 +39,7 @@ import type {
 } from "./types";
 import { normalizeEmail, normalizeUsername } from "./username";
 import { checkUsername } from "./username-check";
+import { VisitorNews, visitorsGet } from "./visitor-news";
 
 /**
  * Real accounts (Supabase Auth + Postgres in Frankfurt, ADR 0030). Same contract as the demo store,
@@ -48,6 +50,7 @@ import { checkUsername } from "./username-check";
  * - Everything else talks to Postgres directly with the publishable key, inside row-level security.
  * - Manual publishing (ADR 0098): the published copy (`site_releases`) is read with the row and changed only through
  *   POST /api/account/publish; a publish never puts up a version the creator has not seen (`publish`).
+ * - What this tab saved and visitors can see, the server is told (`news`, ./visitor-news.ts).
  */
 
 type SiteRow = Tables<"sites">;
@@ -88,6 +91,8 @@ export const HIDDEN_WAIT = 3_000;
  * the change. A tab on screen reads as every read does (a slow network must not fail its read-backs).
  */
 export const READ_BACK_LIMIT = 1_500;
+/** The way to the page, and signing out, wait this long at most for the server to hear of what was saved. */
+export const NEWS_LIMIT = 4_000;
 
 const AUTH_ERRORS = new Set<string>(["invalidUsername", "reservedUsername", "usernameTaken"]);
 
@@ -219,6 +224,20 @@ export function fingerprint(key: string): string {
   return `${key.length.toString(36)}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`;
 }
 
+/** What visitors get of a version of the row (`visitorsGet`). */
+const shownOf = ({ page, theme, legal, onboarded }: SiteContent, release: Release | undefined) =>
+  visitorsGet({ page: fromJson<Page>(page), theme: fromJson<CreatorThemeConfig>(theme), legal: fromJson<Legal>(legal), onboarded }, release);
+
+/** `work`, or `limit` ms, whichever ends first. */
+async function within(limit: number, work: Promise<unknown>): Promise<void> {
+  let timer = 0;
+  const over = new Promise<void>((resolve) => {
+    timer = window.setTimeout(resolve, limit);
+  });
+  await Promise.race([work, over]);
+  window.clearTimeout(timer);
+}
+
 /** The page is not on screen (another tab, another app): its keepalive may be the last write it makes. */
 const pageHidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
 
@@ -315,6 +334,12 @@ export class SupabaseAccountStore implements AccountStore {
   private releaseReadAt = 0;
   /** Counts the published copies this tab set itself (publish, switch): a refresh that started before keeps out. */
   private releaseSets = 0;
+  /** Tells the server once something visitors can see is saved (`announce`); nothing without a session. */
+  private readonly news = new VisitorNews((late) => (this.token === null ? Promise.resolve({ ok: false }) : tellServer(this.token, late ? { late } : {})));
+  /** A write visitors would have noticed got no answer: it may have been public, whatever is saved after it. */
+  private lostNews = false;
+  /** Saved here since the published copy was last read, and held back from visitors as far as this tab knows. */
+  private heldBack = false;
 
   /**
    * "Log out all other devices" is being asked, or has found this session gone: the end of the session does not close the
@@ -379,15 +404,22 @@ export class SupabaseAccountStore implements AccountStore {
     // running) or goes away (closing, reloading: no code runs after this). A tab coming back, or the window
     // getting focus, reads the published copy again: another tab or device may have published or switched
     // manual publishing meanwhile (`refreshRelease`, at most every 30 s).
+    // The server hears what waits whenever the tab is hidden or back, another window takes over (a chat, where the
+    // address is pasted next), or the line is back.
     window.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") this.saveWhenHidden();
       else void this.refreshRelease();
+      void this.news.now();
     });
+    window.addEventListener("blur", () => void this.news.now());
+    window.addEventListener("online", () => void this.news.now());
     window.addEventListener("focus", () => {
       void this.refreshRelease();
     });
     window.addEventListener("pagehide", () => {
       this.saveOnExit(this.sending.size > 0 || this.lostOpen());
+      // The word leaves beside a save that visitors will see and that is still on its way (the one just sent included).
+      this.news.leave(this.lostNews || [...this.sending].some((content) => this.toVisitors(content) !== "nothing"));
     });
   }
 
@@ -416,6 +448,8 @@ export class SupabaseAccountStore implements AccountStore {
     this.uploaded.clear();
     this.base = null;
     this.baseContent = null;
+    this.news.forget();
+    this.lostNews = this.heldBack = false;
   }
 
   private async load(session: Session): Promise<void> {
@@ -532,7 +566,7 @@ export class SupabaseAccountStore implements AccountStore {
       if (error || !data.session) return { ok: false, error: "serverError" };
       await this.load(data.session);
     }
-    return result.pending ? { ok: true, pending: result.pending } : { ok: true };
+    return { ok: true, ...(result.pending ? { pending: result.pending } : {}), ...(result.held ? { held: result.held } : {}) };
   }
 
   /** "unknown" when nobody could say (no connection, past the limit): shown as nothing, decided on submit. */
@@ -557,6 +591,7 @@ export class SupabaseAccountStore implements AccountStore {
     handOverPendingEdits();
     void this.settleSaves()
       .catch(() => undefined)
+      .then(() => within(NEWS_LIMIT, this.news.now()))
       .finally(() => void this.client().auth.signOut({ scope: "local" }));
   }
 
@@ -964,7 +999,19 @@ export class SupabaseAccountStore implements AccountStore {
     // `failed` without `dirty`: the change went out in a keepalive whose outcome is not known, so the
     // base may be the version before it. A version is answered only when the server confirmed it.
     if (this.dirty || this.failed) throw new Error(this.snapshot.syncError ?? "saveFailed");
+    void this.news.now();
     return { updatedAt: this.base };
+  };
+
+  refreshPublic = async (): Promise<void> => {
+    // The editor's change from the last moment (its autosave delay) first, as before signing out.
+    handOverPendingEdits();
+    await within(
+      NEWS_LIMIT,
+      this.settleSaves()
+        .catch(() => undefined)
+        .then(() => this.news.now()),
+    );
   };
 
   /**
@@ -1149,10 +1196,31 @@ export class SupabaseAccountStore implements AccountStore {
     this.schedule(delay);
   }
 
+  /** What visitors would notice if the row went from the version this tab built on to `content`: a word, a whole block, nothing. */
+  private toVisitors(content: SiteContent): "switch" | "words" | "nothing" {
+    const release = this.currentSite()?.release;
+    const before = this.baseContent === null ? null : shownOf(this.baseContent, release);
+    const after = shownOf(content, release);
+    if (before?.all === after.all) return "nothing";
+    return before?.switches === after.switches ? "words" : "switch";
+  }
+
+  /**
+   * The row holds `content`, written by this tab (before it becomes the version to build on): the server is told when
+   * visitors get something new by it, or got it for a moment from a write before (`lostNews`).
+   */
+  private announce(content: SiteContent) {
+    const change = this.toVisitors(content);
+    if (change !== "nothing" || this.lostNews) this.news.saved(change !== "words" || pageHidden() || !document.hasFocus());
+    else this.heldBack = this.currentSite()?.release !== undefined;
+    this.lostNews = false;
+  }
+
   /** The server took a write: its version is the one the next save builds on (unless a later write's answer came first). */
   private confirm(updatedAt: string, content: SiteContent, write: number) {
     if (write < this.confirmedWrite) return;
     this.confirmedWrite = write;
+    this.announce(content);
     this.base = updatedAt;
     this.baseContent = content;
     this.refusalOpen = false;
@@ -1180,6 +1248,7 @@ export class SupabaseAccountStore implements AccountStore {
     if (!mayHaveLanded(sentOffline, status)) return;
     const key = fingerprint(contentKey(content));
     this.landed.set(key, Math.max(write, this.landed.get(key) ?? 0));
+    if (this.toVisitors(content) !== "nothing") this.lostNews = true;
   }
 
   /** What this tab read, saved, is sending or may have written (apart from what the server owns). */
@@ -1246,6 +1315,7 @@ export class SupabaseAccountStore implements AccountStore {
    * once (a hidden tab's read-back leaves that to its keepalive).
    */
   private rebaseOwn(now: Extract<AccountSnapshot, { status: "signedIn" }>, row: SiteRow, latest: SiteContent, key: string, send = true) {
+    this.announce(latest);
     this.base = row.updated_at;
     this.baseContent = latest;
     this.refusalOpen = false;
@@ -1486,6 +1556,9 @@ export class SupabaseAccountStore implements AccountStore {
     const now = this.snapshot;
     if (this.releaseSets !== sets || now.status !== "signedIn" || now.account.id !== id) return;
     const release = releaseFrom(data.release);
+    // Switched off elsewhere, and saved here since: visitors got those saves, and only this tab knows of them.
+    if (this.heldBack && release === undefined) this.news.saved(true);
+    this.heldBack = false;
     if (sameRelease(now.site.release, release)) return;
     this.set({ ...now, site: withRelease(now.site, release) });
   };
@@ -1556,6 +1629,8 @@ export class SupabaseAccountStore implements AccountStore {
   /** This tab published or switched: the snapshot's published copy is what the server now holds. */
   private setRelease(id: string, release: Release | undefined) {
     this.releaseSets += 1;
+    // The route dropped the copies with it.
+    this.heldBack = false;
     const now = this.snapshot;
     if (now.status !== "signedIn" || now.account.id !== id) return;
     this.set({ ...now, site: withRelease(now.site, release) });

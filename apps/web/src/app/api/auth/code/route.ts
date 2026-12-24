@@ -3,6 +3,7 @@ import * as z from "zod";
 import { deviceBody, fail, isBlocked, json } from "@/features/account/server/auth";
 import { cleanRef } from "@/features/account/server/referrals";
 import { startSchema } from "@/features/account/server/first-site";
+import { emptyWord, heldWord, holds } from "@/features/account/server/held-name";
 import { localUsernameStatus, normalizeEmail, normalizeUsername } from "@/features/account/username";
 import { findPrepared } from "@/features/previews/claim";
 import { supabaseEnabled } from "@/lib/supabase/config";
@@ -17,9 +18,16 @@ const body = z
     email: z.string().max(254),
     locale: z.enum(["de", "en", "ar"]),
     // Someone new: the page address they chose, an invite from a prepared page, an example to start
-    // from, and the code of the invite link they came through (`ref`, not the prepared-page `invite`).
+    // from, and the code of the invite link they came through (`ref`, not the prepared-page `invite`). `earlier`: the e-mail
+    // address this form asked with before, and the word it got for it (server/held-name.ts).
     signUp: z
-      .object({ username: z.string().max(40), invite: z.string().max(64).optional(), start: startSchema.optional(), ref: z.string().max(16).optional() })
+      .object({
+        username: z.string().max(40),
+        invite: z.string().max(64).optional(),
+        start: startSchema.optional(),
+        ref: z.string().max(16).optional(),
+        earlier: z.object({ email: z.string().max(254), held: z.string().max(64) }).optional(),
+      })
       .optional(),
   })
   .and(deviceBody);
@@ -77,20 +85,34 @@ function failed(what: "sign-up" | "sign-in", error: OtpError) {
 const tooMany = (verdict: Extract<Verdict, { ok: false }>) =>
   Response.json({ ok: false, error: "tooManyAttempts" }, { status: 429, headers: retryHeaders(verdict) });
 
+/** Who has a taken name: a sign-up that waits for its first page, or anybody else (no word about whom). Null: the database could not say. */
+type Holder = { id: string; email: string; confirmed: boolean } | "else" | null;
+
 /**
- * Whether a taken name is held by this e-mail address's own sign-up that was never finished. The first code already makes
- * the account with its name, so "send a new code", or the form filled in once more, meets one's own name. Only an account
- * without a page counts: a finished one keeps the answer "taken", so nobody learns which address stands behind a name.
- * Null: the database could not say.
+ * Whether a taken name is held by a sign-up that was never finished. The first code already makes the account with its
+ * name, so "send a new code", or the form filled in once more, meets one's own name. Only an account without a page
+ * counts: a finished one keeps the answer "taken", so nobody learns which address stands behind a name.
  */
-async function ownUnfinished(service: Db, username: string, email: string): Promise<boolean | null> {
+async function holderOf(service: Db, username: string): Promise<Holder> {
   const holder = await service.from("profiles").select("id").eq("username", username).maybeSingle();
   if (holder.error) return null;
-  if (!holder.data) return false;
+  if (!holder.data) return "else";
   const { id } = holder.data;
   const [site, account] = await Promise.all([service.from("sites").select("profile_id").eq("profile_id", id).maybeSingle(), service.auth.admin.getUserById(id)]);
   if (site.error || account.error) return null;
-  return site.data === null && normalizeEmail(account.data.user.email ?? "") === email;
+  return site.data === null ? { id, email: normalizeEmail(account.data.user.email ?? ""), confirmed: Boolean(account.data.user.email_confirmed_at) } : "else";
+}
+
+/**
+ * Frees a name that this form gave to a sign-up with another e-mail address, mistyped and now put right: nobody has
+ * confirmed it, and the word proves who made it (server/held-name.ts). That account waits on under a neutral name, as the
+ * database gives one to an account made without (`handle_new_user`). False: it is not theirs to free. Null: no answer.
+ */
+async function freeOwnName(service: Db, username: string, holder: Exclude<Holder, null>, earlier: { email: string; held: string } | undefined): Promise<boolean | null> {
+  if (holder === "else" || !earlier || holder.confirmed || holder.email !== normalizeEmail(earlier.email) || !holds(earlier.held, holder.email, username)) return false;
+  const { error } = await service.from("profiles").update({ username: `user-${holder.id.replaceAll("-", "").slice(0, 10)}` }).eq("id", holder.id).eq("username", username);
+  if (error) console.error("held name not freed", error.code);
+  return error ? null : true;
 }
 
 /**
@@ -131,10 +153,12 @@ export async function POST(request: Request) {
     let known = false;
     if (status !== "ok") {
       if (status === "reservedUsername" || status === "invalidUsername") return fail(status);
-      const own = await ownUnfinished(service, username, email);
-      if (own === null) return fail("serverError");
-      if (!own) return fail("usernameTaken");
-      known = true;
+      const holder = await holderOf(service, username);
+      if (holder === null) return fail("serverError");
+      known = holder !== "else" && holder.email === email;
+      const freed = known || (await freeOwnName(service, username, holder, input.signUp.earlier));
+      if (freed === null) return fail("serverError");
+      if (!freed) return fail("usernameTaken");
     }
 
     // An invite link's code: a malformed one is dropped and never fails the sign-up. The database
@@ -148,11 +172,16 @@ export async function POST(request: Request) {
       emailRedirectTo: `${origin}/api/auth/confirm?next=/${input.locale}/app/welcome${ref ? `&ref=${ref}` : ""}`,
     });
     if (error) {
-      // The database refuses names that became taken a moment ago (see handle_new_user).
-      if (error.status !== 429 && error.message.includes("Database error")) return fail("usernameTaken");
+      // The database refuses names that became taken a moment ago (see handle_new_user): by somebody else, or by the same
+      // form sent twice at once, whose first request made the account and sent its code. Nobody could say: try again.
+      if (error.status !== 429 && error.message.includes("Database error")) {
+        const holder = await holderOf(service, username);
+        if (holder === null) return fail("serverError");
+        return holder !== "else" && holder.email === email ? json({ ok: true, pending: "code", held: emptyWord() }) : fail("usernameTaken");
+      }
       return failed("sign-up", error);
     }
-    return json({ ok: true, pending: "code" });
+    return json({ ok: true, pending: "code", held: known ? emptyWord() : heldWord(email, username) });
   }
 
   const error = await sendCode(email, { shouldCreateUser: false, emailRedirectTo: `${origin}/api/auth/confirm?next=/${input.locale}/app` });

@@ -3,7 +3,6 @@
 import type { Block, BlockOf } from "@linkyo/blocks";
 import { BOOKING_SERVICES_MAX, BOOKING_TITLE_MAX } from "@linkyo/blocks/rules";
 import { Button, icons, Skeleton } from "@linkyo/ui";
-import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -11,16 +10,15 @@ import { TextInput } from "../form";
 
 import { SwitchRow } from "../switch-row";
 import { useBookingsLive } from "./live";
+import { BookingSetup } from "./setup-sheet-lazy";
 import type { OwnerLocale } from "./types";
 
 /*
  * The booking block's edit sheet (ADR 0110 §7 and §14, plan B6 item 6): its heading, which services its rows show (all
  * bookable ones, or a chosen few in their order) and whether it draws the weekly hours. The services come from the
  * account's offer (live.ts), so the choice names what visitors can book; without a service the sheet offers the setup.
- * Loaded with the sheet (block-form.tsx), never with the editor's first load.
+ * Part of the sheets' file (../sheets-lazy.tsx), never of the editor's first load.
  */
-
-const BookingSetupSheet = dynamic(() => import("./setup-sheet").then((module) => module.BookingSetupSheet), { ssr: false });
 
 type BookingBlock = BlockOf<"booking">;
 
@@ -68,7 +66,7 @@ export function BookingFields({ block, onChange }: { block: BookingBlock; onChan
         )}
       </fieldset>
       <SwitchRow label={t("hours")} description={t("hoursHint")} checked={block.hours ?? false} onChecked={(hours) => set({ hours: hours ? true : undefined })} />
-      {setup ? <BookingSetupSheet open addBlock={false} onClose={() => setSetup(false)} /> : null}
+      {setup ? <BookingSetup addBlock={false} onClose={() => setSetup(false)} /> : null}
     </div>
   );
 }

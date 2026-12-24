@@ -10,7 +10,7 @@ import de from "../src/messages/de.json" with { type: "json" };
  * The team console when the database does not answer (programme D6): that is said as such, with a button that tries
  * again, and is never read as "no access", "no customers" or "not found".
  *
- * - `admin_me` fails: the gate in front of every section, and later the figures behind it.
+ * - `admin_me` fails, or never answers: the gate in front of every section, and later the figures behind it.
  * - `admin_customers` fails: the customers and one customer; `admin_page_stats` fails: their views.
  * - `admin_referral_queue` and `admin_moderation_counts` fail: the referrals, the year's figures of the reports.
  * - the account's own row, or its page, cannot be read: nobody is signed out for that and no page is written.
@@ -212,6 +212,38 @@ test.describe("the console when the database does not answer", () => {
         await expect(people(page, locale).getByRole("listitem")).toHaveCount(2);
       });
     }
+
+  for (const locale of LOCALES)
+    test(`admin_me that never answers, ${locale}: the splash gives way after half a minute, and "Neu laden" lets in`, async ({ page, context, baseURL }, info) => {
+      const t = FILES[locale];
+      const sorry = page.getByRole("heading", { level: 1, name: t.app.crash.title });
+      const team = await openTeam(page, context, baseURL, locale);
+      team.hold("admin_me");
+      await page.clock.install();
+      const asked = page.waitForRequest((request) => request.url().endsWith("/rpc/admin_me") && request.method() === "POST");
+      await page.goto(`/${locale}/admin`);
+      await asked;
+      await page.clock.fastForward(25_000);
+      await expect(page.getByRole("status")).toBeVisible();
+      await expect(sorry).toHaveCount(0);
+      await page.clock.fastForward(6_000);
+      await expect(sorry).toBeFocused();
+      await expectAccessible(page);
+      await shot(page, `gate-silent-${locale}`, info.project.name);
+
+      // A second silence ends as well, and the button is there again.
+      const again = page.getByRole("button", { name: t.app.crash.retry });
+      const once = page.waitForRequest((request) => request.url().endsWith("/rpc/admin_me") && request.method() === "POST");
+      await again.click();
+      await once;
+      await page.clock.fastForward(31_000);
+      await expect(sorry).toBeVisible();
+      await expect(again).toBeEnabled();
+      team.set("admin_me", "ok");
+      await again.click();
+      await expect(page.locator("#main")).toBeVisible();
+      await expect(sorry).toHaveCount(0);
+    });
 
   for (const broken of ["admin_me", "admin_customers"] as const)
     for (const way of WAYS)

@@ -1723,6 +1723,7 @@
       "invalidUsername": "Only lowercase letters, numbers and dashes, 3 to 30 characters.",
       "reservedUsername": "This address is reserved for Linkyo. Try another one.",
       "usernameTaken": "This address is taken. Try a variation, e.g. with a dash.",
+      "invitedTaken": "This address already has an account. Is it yours? Then sign in below.",
       "emailTaken": "There is already an account with this email.",
       "notFound": "There's no account with this email yet.",
       "storageFull": "This browser's demo storage is full. Remove large images and try again.",
@@ -2434,7 +2435,7 @@
         "howTo": "How to add it to your profile",
         "howToBody": "Open your profile in the app and tap “Edit profile”. Paste the link under “Links” or “Website”. Done: it now sits under your name.",
         "reserved": "Your address is reserved and goes live at launch.",
-        "live": "Your page is public. Changes show up after about a minute.",
+        "live": "Your page is public. Visitors see changes after a few seconds.",
         "liveManual": "Your page is public. Visitors see changes once you publish them."
       },
       "inviteSubtitle": "{verify, plural, one {# friend} other {# friends}}: free verification review · {pro, plural, one {# friend} other {# friends}}: Pro for life",

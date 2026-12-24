@@ -250,7 +250,7 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
 
 ## The enforced policy (ADR 0138)
 
-- `src/lib/csp-areas.ts` says where the site's Content-Security-Policy blocks: one word per area, all `false` for now.
+- `src/lib/csp-areas.ts` says where the site's Content-Security-Policy blocks: one word per area; `website` is still `false`.
   **A new page of the website goes into its list** (`PAGES`; `csp-areas.test.ts` names one that is missing).
 - A page under the enforced policy keeps it while people go on inside the site; what a page needs from another host must
   be allowed where they came from, too, or the page loads itself anew (`OwnDocument`). So a walk about the dashboard

@@ -110,7 +110,7 @@ const switchedOff = (page: Page, release: Release["page"]): string[] => {
  * block switched off is nothing to publish while it stays off: adding one, changing one or moving one changes nothing
  * visitors see, and switching it on is a change of its own. The publish sheet's diff counts the same way (diff.ts).
  */
-const visibleOnly = (page: Page): Page => (page.blocks.some(isOff) ? { ...page, blocks: page.blocks.filter((block) => !isOff(block)) } : page);
+export const visibleOnly = (page: Page): Page => (page.blocks.some(isOff) ? { ...page, blocks: page.blocks.filter((block) => !isOff(block)) } : page);
 
 // hasUnpublished runs on every snapshot (each save): the working side is kept per page and theme object, the
 // release side per release object and the set of blocks the working copy hides (the only thing it takes from it).
@@ -144,18 +144,6 @@ export function hasUnpublished(site: Pick<Site, "page" | "theme" | "release">): 
   const release = site.release;
   if (!release) return false;
   return workingKey(site.page, site.theme) !== shownKey(site.page, release);
-}
-
-/**
- * Ids of published blocks that the working copy switched off (hide wins): the blocks visitors stop seeing without a
- * publish. A block the release already hides is not listed (switching it off changes nothing visitors see). The
- * refresh key of useHideRefresh.
- */
-export function hiddenReleased(site: Pick<Site, "page" | "release">): string[] {
-  const release = site.release;
-  if (!release) return [];
-  const off = new Set(switchedOff(site.page, release.page));
-  return release.page.blocks.filter((block) => off.has(block.id) && !isOff(block)).map((block) => block.id);
 }
 
 /**

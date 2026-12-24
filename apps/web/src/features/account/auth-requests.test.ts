@@ -52,11 +52,12 @@ describe("asking our own routes", () => {
 
   it("a sign-up names address, invite, start and code of the invite link, never the prepared page itself", () => {
     const start = { kind: "music" as const, theme: { template: "pulse" as const } };
+    const earlier = { email: "a@b.dee", held: "word" };
     const prepared = { page: {}, theme: {} } as unknown as NonNullable<NonNullable<CodeRequest["signUp"]>["prepared"]>;
-    expect(codeBody({ email: "a@b.de", locale: "de", signUp: { username: "mila", prepared, invite: "x", start, ref: "abcdefgh" } })).toEqual({
+    expect(codeBody({ email: "a@b.de", locale: "de", signUp: { username: "mila", prepared, invite: "x", start, ref: "abcdefgh", earlier } })).toEqual({
       email: "a@b.de",
       locale: "de",
-      signUp: { username: "mila", invite: "x", start, ref: "abcdefgh" },
+      signUp: { username: "mila", invite: "x", start, ref: "abcdefgh", earlier },
     });
     expect(codeBody({ email: "a@b.de", locale: "de" })).toEqual({ email: "a@b.de", locale: "de", signUp: undefined });
   });

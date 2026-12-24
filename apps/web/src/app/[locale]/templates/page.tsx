@@ -8,9 +8,9 @@ import { galleryItems, visitorFirst } from "@/features/examples/gallery-items";
 import { SITE_COUNTS } from "@/features/examples/looks";
 import { MarketingFooter } from "@/features/marketing/footer";
 import { MarketingHeader } from "@/features/marketing/header";
+import { IntentLink } from "@/features/marketing/intent-link";
 import { PageWall } from "@/features/marketing/page-wall";
 import { siteState } from "@/features/marketing/site-state";
-import { Link } from "@/i18n/navigation";
 import { localeAlternates } from "@/lib/seo";
 
 export async function generateMetadata({
@@ -93,14 +93,14 @@ export default async function TemplatesPage({ params }: { params: Promise<{ loca
                   size="xl"
                   className="group tight:control-wrap sm:h-control-lg rounded-full font-semibold sm:px-5"
                 >
-                  <Link href="/signup">
+                  <IntentLink href="/signup">
                     {t("ctaButton")}
                     <Icon
                       icon={icons.forward}
                       size="md"
                       className="duration-micro transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5"
                     />
-                  </Link>
+                  </IntentLink>
                 </Button>
                 <Button
                   asChild
@@ -146,13 +146,13 @@ export default async function TemplatesPage({ params }: { params: Promise<{ loca
             </h2>
             <p className="text-body-lg text-pretty">{t("ctaLead")}</p>
           </div>
-          <Link
+          <IntentLink
             href="/signup"
             className="h-control-xl bg-primary-fg text-body text-primary duration-micro focus-visible:focus-ring active:scale-pressed tight:control-wrap md:h-control-lg relative inline-flex w-full items-center justify-center gap-2 rounded-full px-6 font-semibold transition-transform hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 sm:w-auto sm:justify-self-start md:justify-self-end"
           >
             {t("ctaButton")}
             <Icon icon={icons.forward} size="md" />
-          </Link>
+          </IntentLink>
         </section>
       </main>
       <MarketingFooter />
