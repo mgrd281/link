@@ -1,20 +1,31 @@
 "use client";
 
-import { useEffect, type ComponentProps, type RefObject } from "react";
+import { useEffect, type ComponentProps } from "react";
 
 import { MediaKitPage } from "@/features/media-kit/page";
 
+import type { DrawnPage } from "../preview";
+import { PreviewBoundary } from "../preview-boundary";
+
 import { KitWords, previewHeadingId, type KitFocus } from "./kit-words";
+
+interface KitProps extends Pick<ComponentProps<typeof MediaKitPage>, "page" | "theme" | "base" | "updatedAt">, Pick<DrawnPage, "scroller"> {
+  focus: KitFocus | undefined;
+}
 
 /**
  * What stands on the kit preview's screen (`KitPhone`): the kit, and the way to the part being edited. That needs the drawn
  * kit, so it is here, in the renderer's lazy chunk, and starts when the kit is there, however late (as ../preview-renderer.tsx).
  */
-export function PreviewKit({
-  scroller,
-  focus,
-  ...kit
-}: Pick<ComponentProps<typeof MediaKitPage>, "page" | "theme" | "base" | "updatedAt"> & { scroller: RefObject<HTMLDivElement | null>; focus: KitFocus | undefined }) {
+export function Drawn({ unloaded, ...props }: KitProps & DrawnPage) {
+  return (
+    <PreviewBoundary from={[props.page, props.theme]} unloaded={unloaded}>
+      <PreviewKit {...props} />
+    </PreviewBoundary>
+  );
+}
+
+function PreviewKit({ scroller, focus, ...kit }: KitProps) {
   useEffect(() => {
     const box = scroller.current;
     if (!box || !focus) return;

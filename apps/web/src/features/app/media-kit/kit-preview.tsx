@@ -1,23 +1,22 @@
 "use client";
 
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { useId, useMemo, useRef, type ReactNode } from "react";
 
 import { themeStyle } from "@/features/creator/theme";
 import { pageUrl } from "@/lib/page-url";
 
-import { PhoneFrame, PreviewButton, PreviewColumn, PreviewUnloaded } from "../preview";
+import { PhoneFrame } from "../phone-frame";
+import { PreviewButton, PreviewColumn, previewFile } from "../preview";
 import { useSite } from "../site-context";
 
 import { PageWordsOf, type KitFocus, type PageWords } from "./kit-words";
 
 export { KitMessagesContext, KitWords, type KitFocus } from "./kit-words";
 
-// The kit's renderer comes in its own chunk, loaded when a preview first shows, behind a boundary: as the page's own
-// (../preview.tsx).
-const PreviewKit = dynamic(() => import("./kit-preview-renderer").then((module) => module.PreviewKit, () => PreviewUnloaded), { loading: () => null });
+// The kit's renderer in a file of its own, as the page's (../preview.tsx).
+const PreviewKit = previewFile(() => import("./kit-preview-renderer"));
 
 /** Where the owner's full view of the kit lives: outside the shell, exactly as brands see it. */
 export const OWNER_KIT_HREF = "/app/preview/media-kit";

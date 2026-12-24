@@ -9,12 +9,10 @@ import de from "@/messages/de.json";
 
 /*
  * The previews beside a screen draw their page with a file of its own. While it is on its way the frame stands, with the
- * page's colour, and nothing around it waits: a static render has no boundary to fall back to but the preview's own, and
- * throws without one. What happens when the file comes, or does not, is in e2e/late-preview-app.spec.ts.
+ * page's colour, and nothing around it waits: a static render throws when something suspends outside of a boundary. What
+ * happens when the file comes, or does not, is in e2e/late-preview-app.spec.ts.
  */
 const page = vi.hoisted((): { now: object } => ({ now: {} }));
-// The App Router's own, as the build takes it: outside Next the name leads to the Pages Router's, which never suspends.
-vi.mock("next/dynamic", async () => ({ default: (await import("next/dist/shared/lib/app-dynamic")).default }));
 vi.mock("./preview-renderer", () => new Promise(() => undefined));
 vi.mock("./media-kit/kit-preview-renderer", () => new Promise(() => undefined));
 vi.mock("@/i18n/navigation", () => ({ Link: ({ href, children }: { href: string; children: ReactElement }) => <a href={href}>{children}</a> }));

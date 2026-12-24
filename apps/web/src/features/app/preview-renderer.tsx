@@ -3,12 +3,13 @@
 import type { Page } from "@linkyo/blocks";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 
 import { useBookingMerge } from "./booking-preview";
-import type { PreviewFocus } from "./preview";
+import type { DrawnPage, PreviewFocus } from "./preview";
+import { PreviewBoundary } from "./preview-boundary";
 
 /** How far down an element sits inside a scroller's content (layout positions, so transforms don't count). */
 function offsetWithin(element: HTMLElement, scroller: HTMLElement): number {
@@ -38,23 +39,24 @@ function showInPreview(box: HTMLElement, element: HTMLElement | null) {
  *
  * With bookings on (plan B6 item 6) the page has the derived action and the booking block's rows merged in (ADR 0110 §7).
  */
-export function PreviewPage({
-  page: edited,
-  account,
-  theme,
-  scroller,
-  editingId,
-  focus,
-}: {
+export function Drawn({ unloaded, ...props }: PreviewProps & DrawnPage) {
+  return (
+    <PreviewBoundary from={[props.page, props.theme]} unloaded={unloaded}>
+      <PreviewPage {...props} />
+    </PreviewBoundary>
+  );
+}
+
+interface PreviewProps extends Pick<DrawnPage, "scroller"> {
   page: Page;
   account: string;
   theme: ResolvedCreatorTheme;
-  /** The frame's scrolling screen. */
-  scroller: RefObject<HTMLDivElement | null>;
   /** The block open in the edit sheet. */
   editingId: string | null;
   focus: PreviewFocus | undefined;
-}) {
+}
+
+function PreviewPage({ page: edited, account, theme, scroller, editingId, focus }: PreviewProps) {
   const t = useTranslations("creator.portfolio");
   const page = useBookingMerge(edited, account);
   // A project opened in place (a tap on its card), and the way back (its "Back to …" button).

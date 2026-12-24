@@ -28,7 +28,7 @@ const AI_EXCEPT = "features/ai/recordings/";
 
 /** Rule 3 allowances: a phone bezel and a QR code drawn on paper, which must look the same everywhere. */
 const PALETTE_ALLOWED: Record<string, readonly string[]> = {
-  "features/app/preview.tsx": ["bg-ink"],
+  "features/app/phone-frame.tsx": ["bg-ink"],
   // The QR code and its sheet (loaded the first time a QR sheet opens).
   "features/app/share-qr.tsx": ["bg-white", "text-ink", "fill-white", "fill-ink"],
 };

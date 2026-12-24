@@ -2,37 +2,85 @@
 
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { Button, cn, Icon, IconButton, icons, mobileIcon } from "@linkyo/ui";
-import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { Dialog } from "radix-ui";
-import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode, type RefObject } from "react";
 
 import { themeStyle } from "@/features/creator/theme";
 import { Link } from "@/i18n/navigation";
 
 import { useFeedMerge } from "./event-feeds/feed-context";
+import { PhoneFrame } from "./phone-frame";
 import { usePublishing } from "./publishing/publishing-context";
+import { sheetFile } from "./sheet-file";
 import { useSite } from "./site-context";
 import { DESK_QUERY, SIDE_PREVIEW_QUERY, useMediaQuery } from "./use-media-query";
 
 /**
- * What a preview's file is when it did not come: the frame says so and the screen around it goes on, with everything on it
- * that is not saved yet. A refused file stays refused until the page is loaded anew (features/errors/again.ts).
+ * What stands in the phone when it has no page to show; the screen around it goes on, with everything on it that is not
+ * saved yet. `onRetry`: the file that draws the page did not come, and is asked for again right here. Without it the page
+ * failed while it was drawn (./preview-boundary.tsx): the next change of the page tries again, and a part of it that was
+ * refused comes only with a reload, which would take what is not saved: the words say so, and leave it to the person.
  */
-export function PreviewUnloaded() {
+function PreviewUnloaded({ busy = false, onRetry }: { busy?: boolean; onRetry?: () => void }) {
   const t = useTranslations("app.crash");
-  return <p className="grid min-h-full place-items-center p-4 text-center text-small text-creator-fg-muted">{t("title")}</p>;
+  return (
+    <div className="grid min-h-full place-content-center justify-items-center gap-3 p-4 text-center text-small text-balance text-creator-fg-muted">
+      <p>{t("title")}</p>
+      {onRetry ? (
+        <Button tone="creator" size="sm" loading={busy} onClick={onRetry}>
+          {t("retry")}
+        </Button>
+      ) : (
+        <p>{t("body")}</p>
+      )}
+    </div>
+  );
 }
 
-/*
- * The page's renderer (every block, every template), and what the frame does with the page once it is drawn, come in a
- * chunk of their own when a preview first shows: the dashboard's first load does not carry them (ADR 0008).
- * `loading` puts a boundary around it, so the frame stands in its size at once and only its screen waits. Without one it
- * suspended up to the next boundary: on a laptop the whole dashboard, which stayed on its splash, and in the dialog of
- * `PreviewButton` the sheet that its button sits in. React then hid that sheet and brought it back after the dialog had
- * opened, above it in Radix's layer stack: the dialog took no taps and Escape closed the sheet.
+/** What every page drawn into the phone gets: the frame's scrolling screen, and what to show when it cannot be drawn. */
+export interface DrawnPage {
+  scroller: RefObject<HTMLDivElement | null>;
+  unloaded: ReactNode;
+}
+
+/**
+ * The renderer of a page (every block, every template), and what the frame does with the page once it is drawn, come in a
+ * file of their own when a preview first shows: the dashboard's first load does not carry them (ADR 0008). The frame
+ * stands in its size at once and only its screen waits. A file that did not come is asked for again whenever a preview
+ * opens, or with its button.
+ *
+ * Nothing suspends here: up to the next boundary that was, on a laptop, the whole dashboard, which stayed on its splash,
+ * and in the dialog of `PreviewButton` the sheet that its button sits in. React then hid that sheet and brought it back
+ * after the dialog had opened, above it in Radix's layer stack: the dialog took no taps and Escape closed the sheet.
  */
-const PreviewPage = dynamic(() => import("./preview-renderer").then((module) => module.PreviewPage, () => PreviewUnloaded), { loading: () => null });
+export function previewFile<P extends DrawnPage>(fetchFile: () => Promise<{ Drawn: ComponentType<P> }>) {
+  const file = sheetFile(fetchFile);
+  return function PreviewFile(props: Omit<P, "unloaded">) {
+    const here = useSyncExternalStore(file.subscribe, file.get, () => null);
+    const [state, setState] = useState<"waiting" | "refused" | "again">("waiting");
+    const ask = async () => {
+      const came = await file.load();
+      if (!came) setState("refused");
+      return came;
+    };
+    // Before the first paint, as early as a part that suspends would ask.
+    useLayoutEffect(() => void ask(), []);
+    if (here) return <here.Drawn {...(props as P)} unloaded={<PreviewUnloaded />} />;
+    if (state === "waiting") return null;
+    const retry = async () => {
+      setState("again");
+      const screen = props.scroller.current;
+      if (!(await ask()) || !screen) return;
+      // The button leaves when the page arrives: whoever still stands on it goes on from the phone's screen.
+      const at = document.activeElement;
+      if (at === null || at === document.body || screen.contains(at)) screen.focus({ preventScroll: true });
+    };
+    return <PreviewUnloaded busy={state === "again"} onRetry={() => void retry()} />;
+  };
+}
+
+const PreviewPage = previewFile(() => import("./preview-renderer"));
 
 /**
  * What the pinned preview on a phone should show: `block` is the id of a block to bring into view, or
@@ -41,27 +89,6 @@ const PreviewPage = dynamic(() => import("./preview-renderer").then((module) => 
  */
 export interface PreviewFocus {
   block: string | null;
-}
-
-/**
- * A phone around a creator's page and a rounded screen. The size comes from `className` (a width cap
- * by default); the screen fills the frame.
- *
- * - `bezel` (the default): a dark bezel, the same everywhere, so the page's own colours stand out.
- *   Concentric: the frame's radius (28) is the screen's (20) plus its padding (8).
- * - `hairline`: no bezel, only a hairline edge and nothing between it and the page. For the small
- *   copy pinned under the bar of a phone, where eight dark pixels on every side were the heaviest
- *   thing on a light screen.
- */
-export function PhoneFrame({ children, className, frame = "bezel" }: { children: ReactNode; className?: string | undefined; frame?: "bezel" | "hairline" }) {
-  const bezel = frame === "bezel";
-  return (
-    <div className={cn("relative mx-auto w-full max-w-preview overflow-hidden border border-line-strong", bezel ? "rounded-xl bg-ink p-2" : "rounded-lg", className)}>
-      <div className={cn("relative size-full overflow-hidden", bezel ? "rounded-lg" : "rounded-[inherit]")} style={{ transform: "translateZ(0)" }}>
-        {children}
-      </div>
-    </div>
-  );
 }
 
 /**
