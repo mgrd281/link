@@ -36,6 +36,7 @@ import { haptic } from "@/lib/haptics";
 
 import { bdi, isolate } from "./bidi";
 import { useCancelFuture } from "./bookings/cancel-future";
+import { EmailText } from "./email-text";
 import { count, dateTime, timeAgo } from "./format";
 import { HiddenScreen } from "./hidden-screen";
 import { STEP_UP_CANCELLED } from "./mfa/step-up";
@@ -352,8 +353,8 @@ function ReportCard({ report, now, onDecide, onLift }: { report: Report; now: nu
                   {report.reporterName ? <bdi>{report.reporterName}</bdi> : null}
                   {report.reporterName && report.reporterEmail ? " · " : null}
                   {report.reporterEmail ? (
-                    <bdi dir="ltr" className="break-all">
-                      {report.reporterEmail}
+                    <bdi dir="ltr" className="wrap-anywhere">
+                      <EmailText>{report.reporterEmail}</EmailText>
                     </bdi>
                   ) : null}
                 </>
@@ -377,8 +378,8 @@ function ReportCard({ report, now, onDecide, onLift }: { report: Report; now: nu
             ) : null}
           </p>
           <p className="whitespace-pre-line wrap-anywhere text-small">{decision.reason}</p>
-          <p className="text-caption text-fg-secondary">
-            {t.rich("decidedBy", { who: decision.by || "–", when: dateTime(decision.at, locale), bdi })}
+          <p className="text-caption wrap-anywhere text-fg-secondary">
+            <EmailText>{t.rich("decidedBy", { who: decision.by || "–", when: dateTime(decision.at, locale), bdi })}</EmailText>
             {decision.liftedAt ? (
               <>
                 {" · "}

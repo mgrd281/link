@@ -43,6 +43,7 @@ import { touchSegmented } from "@/lib/touch";
 import { StatusBadge } from "./creators-screen";
 import { bdi, isolate } from "./bidi";
 import { usePublished, type PublishedPage } from "./data";
+import { EmailText } from "./email-text";
 import { useOrigin } from "./format";
 import { LoadFailed } from "./orders/load";
 import { useAdmin } from "./session";
@@ -482,7 +483,7 @@ function InvitesPanel({ draft }: { draft: PreparedDraft }) {
             <li key={invite} className="flex min-w-0 items-center gap-2 rounded-md border border-line ps-3 pe-1">
               <Icon icon={icons.email} size="sm" className="shrink-0 text-fg-tertiary" />
               <span dir="ltr" className="min-w-0 flex-1 truncate py-2 text-start text-small">
-                {invite}
+                <EmailText>{invite}</EmailText>
               </span>
               {allowed ? (
                 <IconButton

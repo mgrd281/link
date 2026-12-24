@@ -15,6 +15,7 @@ import { bookingsEnabled, paymentsEnabled } from "@/lib/flags";
 
 import { useBookingsHere } from "./bookings/here";
 import { othersPageMessages } from "./editor-words";
+import { EmailText } from "./email-text";
 import { moneyShown } from "./money-shown";
 import { TeamPalette } from "./palette";
 import { countOf, QueuesProvider, useQueues, waitingContract } from "./queues";
@@ -231,7 +232,7 @@ function AccountMenu({ trigger }: { trigger: ReactNode }) {
               <bdi>{me.name}</bdi>
             </span>
             <span dir="ltr" className="text-caption wrap-anywhere text-start text-fg-secondary rtl:text-end">
-              {me.email}
+              <EmailText>{me.email}</EmailText>
             </span>
             <span className="pt-1">
               <RoleBadge role={role} />
