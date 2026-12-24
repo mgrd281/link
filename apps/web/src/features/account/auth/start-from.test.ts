@@ -23,6 +23,10 @@ describe("what a new page starts from", () => {
   it("nothing named, or nothing known: nothing", () => {
     expect(startFrom(nothing)).toBeNull();
     expect(startFrom({ kind: "plumberx", look: "nobody-here", template: "nope", accent: "ff7a00" })).toBeNull();
+    // Names every object has are nobody's look, kind or template either: a start made of one is refused by the server.
+    for (const word of ["constructor", "toString", "hasOwnProperty", "__proto__"]) {
+      expect(startFrom({ kind: word, look: word, template: word, accent: "ff7a00" }), word).toBeNull();
+    }
   });
 
   it("an example's look, whoever's it is, before anything else named", () => {
@@ -31,8 +35,6 @@ describe("what a new page starts from", () => {
     for (const look of slugs) {
       const found = findLook(look);
       expect(startFrom({ kind: "lawyer", look, template: "pulse", accent: "ff7a00" }), look).toEqual({ kind: found?.kind, theme: found?.theme, example: true });
-      // The form's first guess, before this code is here: every slug is a plain word.
-      expect(look).toMatch(/^[a-z0-9-]{1,64}$/);
     }
   });
 

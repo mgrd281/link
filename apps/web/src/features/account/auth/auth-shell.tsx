@@ -3,7 +3,7 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { LegalLinks } from "@/features/legal/legal-links";
-import { Link } from "@/i18n/navigation";
+import { IntentLink } from "@/features/marketing/intent-link";
 
 import { AuthWall } from "./auth-wall";
 
@@ -27,9 +27,9 @@ export function AuthShell({ children }: { children: ReactNode }) {
           >
             {t("skip")}
           </a>
-          <Link href="/" prefetch={false} data-app-hide className="rounded-xs focus-visible:focus-ring" aria-label={t("home")}>
+          <IntentLink href="/" data-app-hide className="rounded-xs focus-visible:focus-ring" aria-label={t("home")}>
             <Logo className="h-8" title="Linkyo" />
-          </Link>
+          </IntentLink>
         </header>
         <main id="main" className="grid flex-1 place-items-center py-12">
           <div className="grid w-full max-w-creator grid-cols-1 gap-6">{children}</div>

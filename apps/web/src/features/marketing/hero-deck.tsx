@@ -60,7 +60,8 @@ const subscribeReduced = (onChange: () => void) => {
  * the deck's timer: it fills while that page's time runs. On phones the row scrolls and keeps the chosen
  * face in view. The pictures of the page in front and of the two pages on each side are fetched ahead;
  * the others once someone is about to choose (the pointer or the keyboard is on the faces), so the page
- * is there when it is chosen.
+ * is there when it is chosen. A finger gives no such notice: the page it lands on gets its picture first,
+ * alone on the line, and the others follow it.
  *
  * The page in front is alive: its picture scrolls down by itself, as someone reading it would, and
  * returns to the top; then the next page comes forward. That scroll is the deck's clock.
@@ -73,11 +74,16 @@ export function HeroDeck({ pages }: { pages: DeckPage[] }) {
   const t = useTranslations("marketing.hero");
   const id = useId();
   const [active, setActive] = useState(0);
+  /** The page whose neighbours have their pictures: the one in front, as soon as its own is there. */
+  const [settled, setSettled] = useState(0);
+  /** The page someone reached for: its picture comes before those of all the others. */
+  const [wanted, setWanted] = useState<number | null>(null);
   const [turns, setTurns] = useState(0);
   const [chosen, setChosen] = useState(false);
   const [first, setFirst] = useState(false);
   const [warm, setWarm] = useState(false);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const slides = useRef<(HTMLDivElement | null)[]>([]);
   const row = useRef<HTMLDivElement | null>(null);
   // A finger swiping across the phones turns the deck, as in an app (the page still scrolls up and down).
   const swipe = useRef<{ x: number; y: number; id: number } | null>(null);
@@ -86,16 +92,33 @@ export function HeroDeck({ pages }: { pages: DeckPage[] }) {
   const count = pages.length;
   const rotating = !chosen && !reduced && turns < count * ROUNDS;
 
+  const savesData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
   /** Someone is about to choose a page: the pictures still out of sight come too. Not when the browser asks to save data. */
   const fetchAll = () => {
-    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
-    if (!connection?.saveData) setWarm(true);
+    if (!savesData()) setWarm(true);
+  };
+
+  /** Whether nothing is left to wait for at this page: its picture is there, or did not come. */
+  const there = (index: number) => slides.current[index]?.querySelector("img")?.complete === true;
+  /** A pointer or a finger is on this page's face: its picture first, then the others. */
+  const reach = (index: number) => {
+    if (there(index)) fetchAll();
+    else if (!savesData()) setWanted(index);
+  };
+  /** The picture someone waits for has come, or will not: the others follow. */
+  const arrive = () => {
+    setFirst(true);
+    setSettled(active);
+    fetchAll();
   };
 
   /** Someone picked a page: the deck stops changing on its own. */
   const choose = (index: number, focus = false) => {
     const next = (index + count) % count;
-    fetchAll();
+    if (there(next)) {
+      setSettled(next);
+      fetchAll();
+    } else setWanted(next);
     setChosen(true);
     setActive(next);
     if (focus) tabs.current[next]?.focus();
@@ -128,6 +151,7 @@ export function HeroDeck({ pages }: { pages: DeckPage[] }) {
 
   const advance = () => {
     setActive((current) => (current + 1) % count);
+    setSettled((current) => (current + 1) % count);
     setTurns((done) => done + 1);
   };
 
@@ -197,12 +221,16 @@ export function HeroDeck({ pages }: { pages: DeckPage[] }) {
             const beside = slot === "next" || slot === "prev";
             // Pictures load for the pages in view; the two about to come into view follow once the first is
             // there (warmUp), the others when someone is about to choose (fetchAll), so nothing hidden
-            // competes with the page in front.
-            const offset = (index - active + count) % count;
+            // competes with the page in front. A page chosen from further away comes alone (wanted): until its
+            // picture is there, its neighbours wait, and the pages that leave the screen keep theirs (settled).
+            const offset = (index - settled + count) % count;
             const near = [0, 1, count - 1].includes(offset) || (first && [2, count - 2].includes(offset));
             return (
               <div
                 key={page.slug}
+                ref={(node) => {
+                  slides.current[index] = node;
+                }}
                 id={`${id}-slide-${index}`}
                 role="tabpanel"
                 aria-roledescription={t("deck.slide")}
@@ -214,15 +242,16 @@ export function HeroDeck({ pages }: { pages: DeckPage[] }) {
                 {/* The page itself, edge to edge: no bezel, no frame. In front, it scrolls by itself. Until
                     its picture is there the screen shows its own colour (no blurred preview in the page). */}
                 <div className="mk-deck-screen aspect-phone overflow-hidden rounded-xl bg-canvas-muted">
-                  {near || warm ? (
+                  {near || warm || index === wanted ? (
                     <Picture
                       src={page.shot}
                       alt=""
                       sizes={phoneSizes.hero}
                       preload={index === 0}
-                      fetchPriority={index === 0 ? "high" : near ? "auto" : "low"}
+                      fetchPriority={index === 0 || index === wanted ? "high" : near ? "auto" : "low"}
                       loading={index === 0 || !beside ? "eager" : "lazy"}
-                      onLoad={index === 0 ? warmUp : undefined}
+                      onLoad={index === wanted ? arrive : index === 0 ? warmUp : undefined}
+                      onError={index === wanted ? arrive : undefined}
                       ref={index === 0 ? warmIfLoaded : undefined}
                       data-tour={front && rotating ? "" : undefined}
                       onAnimationEnd={front && rotating ? advance : undefined}
@@ -280,8 +309,14 @@ export function HeroDeck({ pages }: { pages: DeckPage[] }) {
         role="tablist"
         aria-label={t("deck.choose")}
         aria-describedby={`${id}-auto`}
-        onPointerEnter={fetchAll}
-        onFocusCapture={fetchAll}
+        // A mouse says early that it comes; a finger only when it is there (`reach`, on the face under it), and the focus a
+        // press gives comes later still. The keyboard's says it early again.
+        onPointerEnter={(event) => {
+          if (event.pointerType === "mouse") fetchAll();
+        }}
+        onFocusCapture={(event) => {
+          if (event.target.matches(":focus-visible")) fetchAll();
+        }}
         className="mk-no-scrollbar relative flex w-full items-center justify-between gap-1 overflow-x-auto rounded-full bg-canvas-muted p-1"
       >
         {pages.map((page, index) => {
@@ -299,6 +334,9 @@ export function HeroDeck({ pages }: { pages: DeckPage[] }) {
               aria-selected={selected}
               aria-controls={`${id}-slide-${index}`}
               tabIndex={selected ? 0 : -1}
+              onPointerEnter={() => {
+                reach(index);
+              }}
               onClick={() => {
                 choose(index);
               }}
