@@ -7,7 +7,7 @@ import { kitAddress, pageAddress } from "@/lib/page-url";
  * ends in random letters that protect it: its cards print the page's own username, never the link. A page of the code
  * prints what it always has.
  */
-const state = vi.hoisted(() => ({ printed: [] as string[] }));
+const state = vi.hoisted(() => ({ printed: [] as string[], online: true }));
 vi.mock("next-intl/server", () => ({ getTranslations: () => Promise.resolve((key: string) => key) }));
 vi.mock("@/features/share/og-card", () => ({
   OG_SIZE: { width: 1200, height: 630 },
@@ -18,10 +18,11 @@ vi.mock("@/features/directions/poster/project-page", () => ({ findProject: () =>
 vi.mock("@linkyo/blocks/media-kit", () => ({ isKitOn: () => true }));
 vi.mock("@/features/previews/server/load", () => ({
   loadPreview: () =>
-    Promise.resolve({
-      preview: { username: "juna", theme: {}, pages: {}, name: {} },
-      page: { profile: { username: "juna", displayName: "Juna", locale: "de" }, blocks: [] },
-    }),
+    Promise.resolve(
+      state.online
+        ? { preview: { username: "juna", theme: {}, pages: {}, name: {} }, page: { profile: { username: "juna", displayName: "Juna", locale: "de" }, blocks: [] } }
+        : null,
+    ),
 }));
 
 const projectFile = await import("./[project]/opengraph-image");
@@ -37,6 +38,7 @@ const draw = async (slug: string) => {
 
 beforeEach(() => {
   state.printed = [];
+  state.online = true;
 });
 
 describe("the address on a prepared page's cards", () => {
@@ -57,7 +59,12 @@ describe("a card asked for before its page was online", () => {
     ["the page's", pageFile],
     ["the project's", projectFile],
     ["the media kit's", kitFile],
-  ])("%s is drawn anew within five minutes, as its page is: \"not found\" never stays", (_name, file) => {
-    expect((file as { revalidate?: number }).revalidate).toBe(300);
+  ])("%s answers \"not found\" itself, for five minutes at most: Next keeps a thrown one for a year", async (_name, file) => {
+    state.online = false;
+    const answer = await file.default({ params: Promise.resolve({ locale: "de", slug: "juna-x7k2pq", project: "arbeit" }) });
+    expect(answer).toBeInstanceOf(Response);
+    expect(answer.status).toBe(404);
+    expect(state.printed).toEqual([]);
+    expect(file.revalidate).toBe(300);
   });
 });

@@ -1,6 +1,5 @@
 import { isBlockActive } from "@linkyo/blocks";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { findProject } from "@/features/directions/poster/project-page";
@@ -23,14 +22,15 @@ export function generateStaticParams() {
     ),
   );
 }
-// Asked for before its page was online, the card answers "not found"; drawn anew like the page, that never stays.
+// Drawn anew like the page. "Not found" is answered below, never thrown: Next keeps a thrown one for a year and without its
+// address, so neither the time nor the publish that drops this address would ever bring the card of a page online since.
 export const revalidate = 300;
 
 export default async function Image({ params }: { params: Promise<{ locale: string; slug: string; project: string }> }) {
   const { locale, slug, project: projectSlug } = await params;
   const found = await loadPreview(slug, locale);
   const lookup = found ? findProject(found.page, projectSlug) : null;
-  if (!found || lookup?.kind !== "found") notFound();
+  if (!found || lookup?.kind !== "found") return new Response(null, { status: 404 });
   const sample = found.preview.sample;
   const t = await getTranslations({ locale, namespace: "preview" });
   const name = found.page.profile.displayName;

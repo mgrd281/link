@@ -1,6 +1,5 @@
 import { isKitOn } from "@linkyo/blocks/media-kit";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
-import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { kitCard } from "@/features/media-kit/card";
@@ -30,13 +29,14 @@ export function generateStaticParams() {
 }
 // A page the team has put online (H3.4) is drawn on its first visit; an unknown slug answers "not found" below.
 export const dynamicParams = true;
-// Asked for before its page was online, the card answers "not found"; drawn anew like the page, that never stays.
+// Drawn anew like the page. "Not found" is answered below, never thrown: Next keeps a thrown one for a year and without its
+// address, so neither the time nor the publish that drops this address would ever bring the card of a page online since.
 export const revalidate = 300;
 
 export default async function Image({ params }: { params: Promise<{ locale: string; slug: string }> }) {
   const { locale, slug } = await params;
   const found = await loadPreview(slug, locale);
-  if (!found || found.preview.concept || !isKitOn(found.page.profile)) notFound();
+  if (!found || found.preview.concept || !isKitOn(found.page.profile)) return new Response(null, { status: 404 });
   // An example says what it is, in the card too, as the page's own card does (../opengraph-image.tsx).
   const sample = found.preview.sample;
   const kind = sample?.category
