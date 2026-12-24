@@ -25,22 +25,22 @@
  *   dynamic imports (`import()`, `next/dynamic`), followed to the end. Turbopack writes each dynamic import as a
  *   loader whose chunk list is spelled out (`Promise.all(["static/chunks/…js", …])`), so the list is read from the
  *   chunks' text; chunks already in the first load are left out. Printed per route with their gzip size, not
- *   budgeted: it is what a route may still fetch, the ceiling a later budget (H1) works down from.
+ *   budgeted: it is what a route may still fetch.
  *
  * Budgets:
  * - creator pages (`/u/<name>`, `/u/<name>/<project>`, `/<locale>/p/<slug>`, `/<locale>/p/<slug>/<project>`, and the
  *   media kits `/u/<name>/media-kit` and `/<locale>/p/<slug>/media-kit`, ADR 0095): page code at most 35 KB;
  * - the dashboard (`/<locale>/app`): first load (framework and page code) at most 350 KB, and in a demo build
  *   (no `NEXT_PUBLIC_SUPABASE_URL`) no Supabase code in any `/app` chunk;
- * - the heavy dashboard screens (`/<locale>/app/editor`, `/design`, `/settings`, `/media-kit`) and sign-up
- *   (`/<locale>/signup`): first load at most their size on 2026-12-19 plus 2 % (a ratchet, programme phase G.1;
- *   phase H1 brings them down to 420 KB and lowers these numbers with it), `/design` and `/signup` their size on
- *   2026-12-23 plus 2 %, after the kit's adoption made them lighter (ADR 0127, D2.3 to D2.7); Home (`/<locale>/app`) its
- *   size on 2026-12-23 plus 2 %, with the browser's own message formatter (ADR 0137; before it: 0.6 KB over an earlier
- *   size, ADR 0110 §24); the public page (`/u/<name>`) at most its page code on that day plus 100 B (a ratchet too: ADR
- *   0110's +0 B). The example page (`/<locale>/p/<slug>`) has the 35 KB alone;
- * - the report form (`/<locale>/melden`, programme H2.6): first load (framework and page code) at most 750 KB before
- *   compression, what a phone has to read and compile: strangers open it, from any phone;
+ * - sign-up and login (`/<locale>/signup`, `/login`): first load at most 200 KB; the heavy dashboard screens
+ *   (`/<locale>/app/editor`, `/design`, `/settings`, `/media-kit`): at most 420 KB (programme phase H1, ADR 0137);
+ * - ratchets below those limits (`FIRST_LOAD_RATCHETS`, `PAGE_CODE_RATCHETS`): what a route measured when it was last
+ *   made lighter and a little room, so that a kilobyte added to it fails here;
+ * - no route's first load carries Zod: the rules a page needs stand apart from the schemas (ADR 0137);
+ * - before compression, what a phone has to read and compile (`RAW_BUDGETS`): the report form (`/<locale>/melden`,
+ *   programme H2.6), which strangers open from any phone, and the team area's overview and lists;
+ * - the style sheets of creator pages (`/u/<name>`, its projects and its media kit) at most 20 KB and of the booking flow
+ *   (`/b/[key]`) at most 21 KB, each file compressed with brotli, as Vercel sends them;
  * - the home page (`/de`) and the page of the prices (`/de/preise`, ADR 0132): the HTML of each at most 60 KB;
  * - a Laufbahn page (`/de/p/jonas-brandt`, programme phase L): every script its prerendered HTML names (the `<script>`
  *   tags but the polyfills' `nomodule` one, the preloads and the chunks the page's flight data names for its client
@@ -71,16 +71,20 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { gzipSync } from "node:zlib";
+import { brotliCompressSync, gzipSync } from "node:zlib";
 
 const KB = 1000;
 /** The build folder: `.next`, or the production-shape build's own (NEXT_DIST_DIR, see next.config.ts). */
 export const DIST = process.env.NEXT_DIST_DIR || ".next";
 
-/** The budgets, in bytes (gzip for code and HTML, the file itself for pictures). */
+/** The budgets, in bytes (gzip for code and HTML, brotli for style sheets, the file itself for pictures). */
 export const BUDGETS = Object.freeze({
   creatorPageCode: 35 * KB,
   appFirstLoad: 350 * KB,
+  authFirstLoad: 200 * KB,
+  editorFirstLoad: 420 * KB,
+  creatorCss: 20 * KB,
+  bookingCss: 21 * KB,
   siteHtml: 60 * KB,
   ogImage: 300 * KB,
   laufbahnPageScripts: 200 * KB,
@@ -101,39 +105,66 @@ export const CREATOR_ROUTES = Object.freeze([
 export const APP_ROUTE = "/[locale]/app";
 /** Buchungen's four panes in the dashboard (plan B6), each budgeted at `BUDGETS.bookingsFirstLoad`. */
 export const BOOKINGS_ROUTES = Object.freeze(["/[locale]/app/bookings", "/[locale]/app/bookings/services", "/[locale]/app/bookings/hours", "/[locale]/app/bookings/options"]);
+/** The first loads (framework and page code, gzip) with a limit, by route. */
+export const FIRST_LOAD_BUDGETS = Object.freeze({
+  "/[locale]/signup": BUDGETS.authFirstLoad,
+  "/[locale]/login": BUDGETS.authFirstLoad,
+  [APP_ROUTE]: BUDGETS.appFirstLoad,
+  "/[locale]/app/editor": BUDGETS.editorFirstLoad,
+  "/[locale]/app/design": BUDGETS.editorFirstLoad,
+  "/[locale]/app/settings": BUDGETS.editorFirstLoad,
+  "/[locale]/app/media-kit": BUDGETS.editorFirstLoad,
+  ...Object.fromEntries(BOOKINGS_ROUTES.map((route) => [route, BUDGETS.bookingsFirstLoad])),
+});
 /**
- * First-load ratchets (programme phase G.1): each route's first load (framework and page code, gzip) as measured on
- * 2026-12-19 on the demo build at `db37c9a`, plus 2 %, rounded up to 100 B; `/app/design` and `/signup` as measured on
- * 2026-12-23, after the kit's adoption (ADR 0127, D2.3 to D2.7), plus 2 %; Home (`/[locale]/app`) as measured later that
- * day, with the small message formatter and the rules without the schemas (ADR 0137), plus 2 %. That change took about
- * 60 KB off the other five as well; their numbers follow when the packages of phase H1 that change them have landed.
+ * First-load ratchets (gzip), by route: the larger of the demo build and the build with real accounts, measured on
+ * 2026-12-24 at the end of phase H1 (ADR 0137), plus 2 %, rounded up to 100 B, and never above the route's own limit.
  * Lower a number when a change makes the route lighter; never raise one without an ADR that says why.
  */
 export const FIRST_LOAD_RATCHETS = Object.freeze({
-  "/[locale]/app": 332_600, // 325,989 B; until ADR 0137 it was 335,500 B (334,865 B + 600 B, ADR 0110 §24)
-  "/[locale]/app/editor": 526_200, // 515,862 B
-  "/[locale]/app/design": 476_500, // 467,100 B
-  "/[locale]/app/settings": 488_700, // 479,039 B
-  "/[locale]/app/media-kit": 499_600, // 489,706 B
-  "/[locale]/signup": 345_700, // 338,900 B
+  "/[locale]/app": 306_100, // 300,062 B
+  "/[locale]/app/editor": 379_700, // 372,209 B
+  "/[locale]/app/design": 347_400, // 340,579 B
+  "/[locale]/app/settings": 330_700, // 324,206 B
+  "/[locale]/app/media-kit": 351_200, // 344,223 B
+  "/[locale]/signup": 200_000, // 199,384 B
+  "/[locale]/login": 199_900, // 195,975 B
+  "/[locale]/templates": 320_600, // 314,289 B
+  "/[locale]/admin": 321_000, // 314,648 B
+  "/[locale]/admin/customers": 308_100, // 302,042 B
 });
 /**
- * Page-code ratchets (ADR 0110: the creator page's code +0 B with bookings, plan B4 item 6): the page code (gzip) of the
- * public page as measured on 2026-12-23 on the demo build, plus 100 B, rounded up to 100 B (ADR 0137). Below the 35 KB
- * of every creator page, so a kilobyte added to it fails here, not only one that crosses 35 KB. Only the public page:
- * the example page (`/[locale]/p/[slug]`) grows with the pages prepared there (Chili Massage's), so the 35 KB of every
- * creator page are its limit.
+ * Page-code ratchets (gzip), by route: measured the same way, plus 100 B, rounded up to 100 B. Below the 35 KB of every
+ * creator page, so a kilobyte added to the public page fails here (ADR 0110: bookings cost it nothing). The example page
+ * (`/[locale]/p/[slug]`) grows with the pages prepared there, so the 35 KB are its only limit.
  */
 export const PAGE_CODE_RATCHETS = Object.freeze({
-  "/u/[username]": 23_400, // 23,261 B; until ADR 0137 it was 32,100 B
+  "/u/[username]": 22_900, // 22,747 B
 });
 /**
- * First-load budgets before compression, in bytes, by route (programme H2.6): the framework and the page code as a phone
- * reads and compiles them. The report form was 1,090,852 B while its check of an e-mail address brought all of Zod.
+ * First loads before compression, in bytes, by route: the framework and the page code as a phone reads and compiles them.
+ * The report form has the programme's limit (H2.6). The team's five lists have 1,000,000 B where they measure at most
+ * 985,000 B; the others what they measured on 2026-12-24 plus 15,000 B, rounded up to 1,000 B.
  */
 export const RAW_BUDGETS = Object.freeze({
-  "/[locale]/melden": 750_000,
+  "/[locale]/melden": 750_000, // 655,705 B
+  "/[locale]/admin": 983_000, // 967,826 B
+  "/[locale]/admin/reports": 993_000, // 977,813 B
+  "/[locale]/admin/bookings": 1_012_000, // 996,923 B
+  "/[locale]/admin/templates": 1_317_000, // 1,301,910 B
+  "/[locale]/admin/customers": 1_000_000, // 930,939 B
+  "/[locale]/admin/orders": 1_000_000, // 935,933 B
+  "/[locale]/admin/activity": 1_000_000, // 882,745 B
+  "/[locale]/admin/creators": 1_000_000, // 886,004 B
+  "/[locale]/admin/team": 1_000_000, // 897,305 B
 });
+/** The pages whose style sheets are budgeted (ADR 0137), by the app path their client reference manifest stands under. */
+export const STYLE_PAGES = Object.freeze([
+  Object.freeze({ route: "/u/[username]", appPath: "/u/[username]/page", budget: BUDGETS.creatorCss }),
+  Object.freeze({ route: "/u/[username]/[project]", appPath: "/u/[username]/[project]/page", budget: BUDGETS.creatorCss }),
+  Object.freeze({ route: "/u/[username]/media-kit", appPath: "/u/[username]/media-kit/page", budget: BUDGETS.creatorCss }),
+  Object.freeze({ route: "/b/[key]", appPath: "/b/[key]/page", budget: BUDGETS.bookingCss }),
+]);
 /** The prerendered Laufbahn page whose scripts are budgeted (programme phase L), by its route and its HTML. */
 export const LAUFBAHN_PAGE = Object.freeze({ route: "/de/p/jonas-brandt", html: "server/app/de/p/jonas-brandt.html" });
 /** Linkyo Teal 50 and 100 as tokens.json has them: side by side in a chunk, they are the generated `tokens`. */
@@ -144,13 +175,15 @@ const TEAL = (() => {
 })();
 /** A key every template has in the generated `creatorTokens`, a file of its own since ADR 0137; only the theme engine reads it. */
 const CREATOR_DESIGNS = "suggestFor";
+/** Zod in a chunk: the name of its core classes, which the build keeps as a string. */
+const carriesZod = (text) => text.includes("$ZodType");
 /**
  * What a chunk must not carry on a Laufbahn page, each by a string only it has: zod (its core class names), the
  * `@linkyo/blocks` barrel (a message of its schemas, which only the package root exports) and the design tokens (either
  * generated object: Linkyo Teal 50 and 100 side by side, as quoted strings, or a key of the creator designs).
  */
 export const LAUFBAHN_FORBIDDEN = Object.freeze([
-  { name: "zod", test: (text) => text.includes("$ZodType") },
+  { name: "zod", test: carriesZod },
   { name: "the @linkyo/blocks barrel", test: (text) => text.includes("w and h come together") },
   { name: "the design tokens", test: (text) => TEAL.every((value) => text.includes(value)) || text.includes(CREATOR_DESIGNS) },
 ]);
@@ -227,17 +260,26 @@ export function routeOf(appPath) {
 const NEXT_ENTRY = /\/node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?next\/dist\//;
 
 /**
- * The client entries of a page (`entryJSFiles` of its client reference manifest): each entry's chunk files, by the
- * entry's module (`[project]/apps/web/src/app/…/page`); null when the page has no manifest.
- * @returns {Record<string, string[]> | null}
+ * A page's client reference manifest; null when the build has none for it.
+ * @returns {{ entryJSFiles?: Record<string, string[]>, entryCSSFiles?: Record<string, { path: string }[]> } | null}
  */
-function clientEntries(distDir, appPath) {
+function clientManifest(distDir, appPath) {
   const file = join(distDir, "server", "app", `${appPath}_client-reference-manifest.js`);
   if (!existsSync(file)) return null;
   const scope = { __RSC_MANIFEST: {} };
   new Function("globalThis", "self", readFileSync(file, "utf8"))(scope, scope);
-  return scope.__RSC_MANIFEST[appPath]?.entryJSFiles ?? null;
+  return scope.__RSC_MANIFEST[appPath] ?? null;
 }
+
+/**
+ * The client entries of a page (`entryJSFiles` of its client reference manifest): each entry's chunk files, by the
+ * entry's module (`[project]/apps/web/src/app/…/page`); null when the page has no manifest.
+ * @returns {Record<string, string[]> | null}
+ */
+const clientEntries = (distDir, appPath) => clientManifest(distDir, appPath)?.entryJSFiles ?? null;
+
+/** The global not-found page's own entry, which every page's manifest lists: only an address no route matches loads it. */
+const GLOBAL_NOT_FOUND = /\/app\/global-not-found$/;
 
 /**
  * The client entry files a page's HTML loads: every entry of its client reference manifest but the
@@ -247,7 +289,7 @@ function htmlEntryFiles(distDir, appPath) {
   const entries = clientEntries(distDir, appPath);
   if (!entries) return null;
   const js = (list) => [...new Set(list)].filter((name) => name.endsWith(".js"));
-  const kept = Object.entries(entries).filter(([entry]) => !entry.endsWith("/app/global-not-found"));
+  const kept = Object.entries(entries).filter(([entry]) => !GLOBAL_NOT_FOUND.test(entry));
   return {
     all: js(kept.flatMap(([, files]) => files)),
     next: js(kept.flatMap(([entry, files]) => (NEXT_ENTRY.test(entry) ? files : []))),
@@ -360,6 +402,7 @@ function summarize(files, framework, sizeOf, appDir, dynamic) {
     framework: part(files.filter((file) => framework.has(file))),
     page: part(own),
     supabaseChunks: files.filter((file) => sizeOf(file).supabase).map((file) => relative(appDir, file)),
+    zodChunks: files.filter((file) => carriesZod(sizeOf(file).text)).map((file) => relative(join(appDir, DIST), file)),
     failureChunks: {
       crash: files.filter((file) => sizeOf(file).text.includes(FAILURE_REPORT_MARKERS.crash)).map((file) => relative(join(appDir, DIST), file)),
       send: files.filter((file) => sizeOf(file).text.includes(FAILURE_REPORT_MARKERS.send)).map((file) => relative(join(appDir, DIST), file)),
@@ -524,26 +567,76 @@ export function readTraces(appDir) {
 }
 
 /**
- * The ratchets' rows: each route's first load against `FIRST_LOAD_RATCHETS` and its page code against
- * `PAGE_CODE_RATCHETS` (gzip), and the first load before compression against `RAW_BUDGETS`; a route the build lacks fails.
+ * One row per route and limit; a route the build lacks fails.
+ * @template Stats
+ * @param {Record<string, Stats>} routes
+ * @param {Readonly<Record<string, number>>} limits
+ * @param {(route: string) => string} nameOf
+ * @param {(stats: Stats) => number} sizeOf
+ * @returns {{ name: string, value: number, budget: number, ok: boolean, detail?: string }[]}
+ */
+function limitRows(routes, limits, nameOf, sizeOf) {
+  return Object.entries(limits).map(([route, budget]) => {
+    const stats = routes[route];
+    const name = nameOf(route);
+    if (!stats) return { name, value: Number.NaN, budget, ok: false, detail: "route missing from the build" };
+    const value = sizeOf(stats);
+    return { name, value, budget, ok: value <= budget };
+  });
+}
+
+/**
+ * The rows of the first loads: each against its limit (`FIRST_LOAD_BUDGETS`, gzip) and before compression (`RAW_BUDGETS`),
+ * and the ratchets of both kinds (`FIRST_LOAD_RATCHETS`, `PAGE_CODE_RATCHETS`).
  * @param {Record<string, { total: { raw: number, gzip: number }, page: { gzip: number } }>} routes
  */
-export function ratchetResults(routes) {
-  /** @type {{ name: string, value: number, budget: number, ok: boolean, detail?: string }[]} */
-  const results = [];
-  /** @param {Readonly<Record<string, number>>} budgets @param {(route: string) => string} nameOf @param {(stats: (typeof routes)[string]) => number} sizeOf */
-  const check = (budgets, nameOf, sizeOf) => {
-    for (const [route, budget] of Object.entries(budgets)) {
-      const stats = routes[route];
-      const name = nameOf(route);
-      const value = stats ? sizeOf(stats) : Number.NaN;
-      results.push(stats ? { name, value, budget, ok: value <= budget } : { name, value, budget, ok: false, detail: "route missing from the build" });
-    }
-  };
-  check(FIRST_LOAD_RATCHETS, (route) => `first load ${route} (ratchet)`, (stats) => stats.total.gzip);
-  check(PAGE_CODE_RATCHETS, (route) => `page code ${route} (ratchet)`, (stats) => stats.page.gzip);
-  check(RAW_BUDGETS, (route) => `first load ${route} (uncompressed)`, (stats) => stats.total.raw);
-  return results;
+export function firstLoadResults(routes) {
+  return [
+    ...limitRows(routes, FIRST_LOAD_BUDGETS, (route) => `first load ${route}`, (stats) => stats.total.gzip),
+    ...limitRows(routes, FIRST_LOAD_RATCHETS, (route) => `first load ${route} (ratchet)`, (stats) => stats.total.gzip),
+    ...limitRows(routes, PAGE_CODE_RATCHETS, (route) => `page code ${route} (ratchet)`, (stats) => stats.page.gzip),
+    ...limitRows(routes, RAW_BUDGETS, (route) => `first load ${route} (uncompressed)`, (stats) => stats.total.raw),
+  ];
+}
+
+/**
+ * The row about Zod (ADR 0137): the routes whose first load carries it. None may: a page that checks what is typed takes
+ * the plain rules, and a sheet that needs a schema brings it when it opens.
+ * @param {Record<string, { zodChunks: string[] }>} routes
+ */
+export function zodResults(routes) {
+  const found = Object.entries(routes).filter(([, stats]) => stats.zodChunks.length > 0);
+  const detail = found.map(([route, stats]) => `${route}: ${stats.zodChunks.join(", ")}`).join("; ");
+  return [{ name: "routes whose first load carries zod", value: found.length, budget: 0, ok: found.length === 0, count: true, ...(detail ? { detail } : {}) }];
+}
+
+/**
+ * The style sheets the HTML of each page in `STYLE_PAGES` loads: the files every entry of its client reference manifest
+ * names (its layouts, page and boundaries, and the global error page, whose sheet Next asks for on every page) but the
+ * global not-found page's. `brotli` is their size in bytes, each file by itself; null when the manifest names none.
+ * @param {string} appDir the app's folder (the one holding `.next`)
+ */
+export function readStyles(appDir) {
+  const distDir = join(appDir, DIST);
+  return STYLE_PAGES.map(({ route, appPath, budget }) => {
+    const entries = Object.entries(clientManifest(distDir, appPath)?.entryCSSFiles ?? {}).filter(([entry]) => !GLOBAL_NOT_FOUND.test(entry));
+    const files = [...new Set(entries.flatMap(([, sheets]) => sheets.map((sheet) => sheet.path)))];
+    const brotli = files.length === 0 ? null : files.reduce((sum, file) => sum + brotliCompressSync(readFileSync(join(distDir, file))).length, 0);
+    return { route, budget, files, brotli };
+  });
+}
+
+/**
+ * Their rows; a page without a style sheet fails.
+ * @param {ReturnType<typeof readStyles>} pages
+ */
+export function styleResults(pages) {
+  return pages.map(({ route, budget, files, brotli }) => {
+    const name = `style sheets ${route} (brotli, ${String(files.length)} files)`;
+    return brotli === null
+      ? { name, value: Number.NaN, budget, ok: false, detail: "no style sheet in the page's manifest" }
+      : { name, value: brotli, budget, ok: brotli <= budget };
+  });
 }
 
 /**
@@ -583,22 +676,8 @@ export function checkBudgets(appDir, { demo }) {
     }
     results.push({ name: `page code ${route}`, value: stats.page.gzip, budget: BUDGETS.creatorPageCode, ok: stats.page.gzip <= BUDGETS.creatorPageCode });
   }
-  const app = routes[APP_ROUTE];
-  results.push(
-    app
-      ? { name: `first load ${APP_ROUTE}`, value: app.total.gzip, budget: BUDGETS.appFirstLoad, ok: app.total.gzip <= BUDGETS.appFirstLoad }
-      : { name: `first load ${APP_ROUTE}`, value: Number.NaN, budget: BUDGETS.appFirstLoad, ok: false, detail: "route missing from the build" },
-  );
-  for (const route of BOOKINGS_ROUTES) {
-    const stats = routes[route];
-    const budget = BUDGETS.bookingsFirstLoad;
-    results.push(
-      stats
-        ? { name: `first load ${route}`, value: stats.total.gzip, budget, ok: stats.total.gzip <= budget }
-        : { name: `first load ${route}`, value: Number.NaN, budget, ok: false, detail: "route missing from the build" },
-    );
-  }
-  results.push(...ratchetResults(routes), ...failureReportResults(routes));
+  const styles = readStyles(appDir);
+  results.push(...firstLoadResults(routes), ...zodResults(routes), ...styleResults(styles), ...failureReportResults(routes));
   if (demo) {
     const appRoutes = Object.entries(routes).filter(([route]) => route === APP_ROUTE || route.startsWith(`${APP_ROUTE}/`));
     const shipping = appRoutes.filter(([, stats]) => stats.supabaseChunks.length > 0).map(([route]) => route);
@@ -693,7 +772,7 @@ export function checkBudgets(appDir, { demo }) {
     count: true,
     ...(traces.length ? { detail: traces.map((entry) => `${entry.route}: ${entry.missing.join(", ")}`).join("; ") } : {}),
   });
-  return { routes, cards, siteHtml, laufbahn, island, results };
+  return { routes, cards, siteHtml, styles, laufbahn, island, results };
 }
 
 const kb = (bytes) => (Number.isNaN(bytes) ? "?" : `${(bytes / KB).toFixed(1)} KB`);
@@ -717,7 +796,7 @@ function main() {
   }
   const failed = report.results.filter((result) => !result.ok);
   if (failed.length) {
-    console.error(`${String(failed.length)} budget(s) exceeded. See docs/DECISIONS/0008-public-page-rendering.md.`);
+    console.error(`${String(failed.length)} budget(s) exceeded. See docs/DECISIONS/0008-public-page-rendering.md and 0137-what-a-page-loads-first.md.`);
     process.exitCode = 1;
   }
 }

@@ -229,7 +229,7 @@ first frame. These are the only clips a live creator page plays: `withoutThirdPa
 other address (an own MP4 link shows in the editor's preview only). To add a clip:
 
 1. Render and encode it as above. Put `<key>.mp4` in `apps/web/public/media/motion/` and frame 0, as
-   `ex-motion-<key>.jpg` (1080 × 1350), in `apps/web/src/assets/examples/`.
+   `ex-motion-<key>.jpg` (1080 × 1350), in `apps/web/src/assets/examples/`. Over 250,000 B: make its phone file (below).
 2. Register the still in `features/examples/media.ts` by hand (an import plus an `exampleMedia`
    entry), and add a credits row ("Linkyo original illustration").
 3. Add an entry to `MOTION_LIBRARY`: key, poster, `w`/`h`, seconds, topic, `kind` (`film` or
@@ -239,6 +239,18 @@ other address (an own MP4 link shows in the editor's preview only). To add a cli
    `motion-stills.test.ts` that no still has a band of pure black in its outer 2 % on either side;
    `e2e/motion-picker-app.spec.ts` covers the picker.
 
+## The file for phones (ADR 0137)
+
+Every clip over 250,000 B in `public/media/motion/` has a smaller one beside it, `<key>-phone.mp4`, at most 250,000 B. Phones
+play it: windows below `md`, and low ones, a phone held sideways.
+
+1. `apps/web/scripts/clips-phone.sh` (ffmpeg with x264) makes it: at most 540 px wide, as sharp as fits. It makes every phone
+   file again, so commit only the new one. Chili's clips are left out; their own recipe keeps them small.
+2. Add the key to `PHONE_CLIPS` in `features/directions/shared/motion-source.ts`.
+3. The clip's row in CREDITS.md covers it. `motion-source.test.ts` fails on a large clip without one, a small file over the
+   limit and a key without its file.
+4. Look at it at 390 px and on a phone held sideways: a drawn clip gets soft before a filmed one does.
+
 ## Original motion graphics from a photo
 
 When no licensed clip fits (most Mixkit warehouse and logistics clips are "Restricted", personal use
@@ -247,7 +259,7 @@ only), make our own loop from a licensed photo: `scripts/scan_loop.py <photo> <o
 onto measured boxes). Adapt `CROP`, `SIGNS` and the timings per photo, keep frame 0 free of
 overlays (it is the still), no text in the video. Encode:
 `ffmpeg -framerate 30 -i frames/%04d.png -vf scale=864:1080:flags=lanczos -c:v libx264 -preset veryslow -crf 31 -pix_fmt yuv420p -movflags +faststart -an <name>.mp4`
-(about 0.8 MB), put it in `public/media/motion/` and use `motion: { src: "sample:motion-<name>" }`
+(about 0.8 MB), put it in `public/media/motion/`, make its phone file (above) and use `motion: { src: "sample:motion-<name>" }`
 with frame 0 as the hero picture (no focal point: the clip is centred).
 
 ## Add to the repo

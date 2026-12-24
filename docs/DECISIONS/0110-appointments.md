@@ -1597,10 +1597,10 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
 
 | Surface | Budget |
 |---|---|
-| Creator page code (`/u/[username]`, `/[locale]/p/[slug]`) | +0 B (block, merge and derived action are server modules); checked by a ratchet, `PAGE_CODE_RATCHETS` in `scripts/check-route-budgets.mjs` (32,100 B and 33,900 B; since 23 December 2026 the public page alone, 23,400 B, see the notes under this table) |
+| Creator page code (`/u/[username]`, `/[locale]/p/[slug]`) | +0 B (block, merge and derived action are server modules); checked by a ratchet, `PAGE_CODE_RATCHETS` in `scripts/check-route-budgets.mjs` (32,100 B and 33,900 B; since 24 December 2026 the public page alone, 22,900 B, see the notes under this table) |
 | `/b/[key]` and `/[locale]/p/[slug]/termin` page code | ≤ 35 KB (ADR 0008's creator budget); each step's island (the entry and that step's chunk) ≤ 12 KB gzip; no `zod`, no `@linkyo/blocks` root value import, no date library (an import-graph test that follows dynamic `import()`, and the budget script for every chunk after the first load) |
 | `/[locale]/termin` (manage) first load | ≤ the checkout pages' budget; a new entry in `scripts/check-route-budgets.mjs` |
-| `/app` first load | ≤ +0.6 KB (a ratchet, `FIRST_LOAD_RATCHETS`: 339,228 B, then 335,500 B, and 332,600 B since 23 December 2026; see the notes under this table) |
+| `/app` first load | ≤ +0.6 KB (a ratchet, `FIRST_LOAD_RATCHETS`: 339,228 B, then 335,500 B, and 306,100 B since 24 December 2026; see the notes under this table) |
 | `/app/bookings` first load | ≤ 420 KB gzip, a new entry in `scripts/check-route-budgets.mjs` |
 | Slot API | p95 ≤ 300 ms in fra1 for 7 days |
 | `/termin` LCP | ≤ 1.8 s on Lighthouse mobile; CLS 0 |
@@ -1640,11 +1640,11 @@ It came down on 23 December 2026 ([ADR 0127](0127-design-system-v3.md), D2.3 to 
 3.7 KB out of Home, which the 600 B were never meant to cover, so the ratchet went down with it: 334,865 B on that demo
 build plus the same 600 B, rounded up to 335,500 B. The figures above are measured against the 339,228 B of their time.
 
-Both kinds of ratchet moved once more the same day ([ADR 0137](0137-what-a-page-loads-first.md)), because the browser formats
-messages with a small formatter of our own: the public page (`/u/[username]`) is held to 23,400 B (23,261 B measured) and Home to
-332,600 B (325,989 B and 2 %). The example page (`/[locale]/p/[slug]`) has no page-code ratchet any more. Its code grows with the
+Phase H1 moved both kinds of ratchet ([ADR 0137](0137-what-a-page-loads-first.md)), again without bookings: the public page
+(`/u/[username]`) is held to 22,900 B (22,747 B measured and 100 B, rounded up), Home to 306,100 B (300,062 B and 2 %). What bookings bring to
+Home comes after its first load, in a place Home keeps for it. The example page (`/[locale]/p/[slug]`) has no page-code ratchet any more. Its code grows with the
 pages the team prepares there, Chili Massage's among them, so it stood over its 33,900 B through several releases for work that
-was wanted, and a check that is always red checks nothing. The 35 KB of every creator page are its limit (26,121 B now).
+was wanted, and a check that is always red checks nothing. The 35 KB of every creator page are its limit (25,622 B now).
 
 ### 25. Tests
 
