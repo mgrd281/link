@@ -108,7 +108,7 @@ the audits.
 | Team console MFA | none | TOTP, aal2 enforced in SQL, before bookings launch | H2.1 |
 | Client errors seen | none (`(shell)/error.tsx:11` drops the error) | first-party beacon, before bookings launch | H3.1 |
 | CSP | report-only everywhere (`lib/csp.ts:33`); since 24 December 2026 one word per area switches it on ([0138](DECISIONS/0138-enforced-policy.md)), all three off | enforced on new booking routes (B3) and on `/admin`, `/api/admin`, auth, marketing | B3, H2 |
-| First load of `/de/melden` | 1,091 KB uncompressed; since 24 December 2026 658 KB | ≤ 750 KB, budgeted (`RAW_BUDGETS`) | H2 |
+| First load of `/de/melden` | 1,091 KB uncompressed; since 24 December 2026 655 KB | ≤ 750 KB, budgeted (`RAW_BUDGETS`) | H2 |
 
 ## Overview
 
@@ -1836,7 +1836,7 @@ three words of `CSP_ENFORCED` are `false`. H2.3 waits for the owner. What is sti
 - H2.5: `signOut({ scope: "others" })` of the library reports success also when this device is signed out already and nothing was
   ended, so `features/account/sign-out-others.ts` asks the server itself. Look at it again when `@supabase/auth-js` goes past
   2.119.0, also at the minute in which the library does not ask again after a failed renewal.
-- H2.6: `ReportForm` is not lazy; without Zod the page is under its limit (658 KB of 750). `check-route-budgets.mjs` holds it, and lint
+- H2.6: `ReportForm` is not lazy; without Zod the page is under its limit (655 KB of 750). `check-route-budgets.mjs` holds it, and lint
   refuses imports of the dashboard in strangers' pages.
 - H2.7: five routes count for the whole site, the others stay in memory; ADR 0139 says why for each.
 
