@@ -165,6 +165,8 @@ export type AuthError =
   | "blocked"
   /** Real accounts: the server could not be reached or answered with an error. */
   | "serverError"
+  /** Real accounts: the emailed code was right and is used up, and what comes after it failed: it takes a new code. */
+  | "codeSpent"
   /** Real accounts: a link from one of our emails expired or was used already. */
   | "linkExpired"
   /** Real accounts, team members with a second step (H2.1): the code of their app comes first. */

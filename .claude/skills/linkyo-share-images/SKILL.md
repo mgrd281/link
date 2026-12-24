@@ -9,10 +9,10 @@ See ADR 0027. Two renderers, two rule sets.
 
 | Picture | Where | Renderer |
 |---|---|---|
-| Page preview card 1200 × 630 | `src/app/[locale]/p/[slug]/opengraph-image.tsx` → `features/share/og-card.tsx` | Satori (`next/og`), at build time |
+| Page preview card 1200 × 630 | `src/app/[locale]/p/[slug]/opengraph-image.tsx` → `features/share/og-card.tsx` | Satori (`next/og`), at build time; for a page the team keeps in the database (ADR 0141) on the first request, then every 5 minutes |
 | Site preview card | `src/app/[locale]/opengraph-image.tsx` → `features/share/brand-card.tsx` | Satori, at build time |
 | Story 9:16 and post 4:5 | `features/app/share-image.tsx` → `features/share/story-card.ts` | `<canvas>` in the browser |
-| Media kit card (ADR 0095) | `app/u/[username]/media-kit/opengraph-image.tsx` and `app/[locale]/p/[slug]/media-kit/opengraph-image.tsx` → `features/media-kit/card.ts` (`kitCard`, words and figures) → `ogMediaKitCard` in `features/share/og-card.tsx` | Satori; `/u` kept like its page, `/p` at build time |
+| Media kit card (ADR 0095) | `app/u/[username]/media-kit/opengraph-image.tsx` and `app/[locale]/p/[slug]/media-kit/opengraph-image.tsx` → `features/media-kit/card.ts` (`kitCard`, words and figures) → `ogMediaKitCard` in `features/share/og-card.tsx` | Satori; `/u` kept like its page, `/p` as the page's own card |
 
 **The media kit's card** reads as the document it leads to: the page's colours and display face, the kicker "Media
 kit · As of November 2026" (the kit's own date), the name, the role line, then up to three figures in the order the

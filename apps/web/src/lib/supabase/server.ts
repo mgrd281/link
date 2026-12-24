@@ -34,10 +34,14 @@ export async function cookieServerSupabase(): Promise<Db> {
 
 /**
  * The secret key bypasses row-level security: server routes only, never imported by client code
- * (it is not a NEXT_PUBLIC_ variable, so it can't reach a browser bundle).
+ * (it is not a NEXT_PUBLIC_ variable, so it can't reach a browser bundle). `signal` ends whatever this
+ * client asks: for Storage's calls, which take none of their own (a function of the database has `abortSignal`).
  */
-export function serviceSupabase(): Db {
+export function serviceSupabase(signal?: AbortSignal): Db {
   const secret = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
   if (!secret) throw new Error("SUPABASE_SECRET_KEY is not set");
-  return createClient<Database>(SUPABASE_URL, secret, { auth: noSession });
+  return createClient<Database>(SUPABASE_URL, secret, {
+    auth: noSession,
+    ...(signal ? { global: { fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, { ...init, signal }) } } : {}),
+  });
 }

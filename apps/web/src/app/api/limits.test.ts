@@ -83,6 +83,8 @@ vi.mock("@/lib/supabase/server", () => ({
     rpc: (name: string, args: Take & { email?: string }) => {
       if (name === "rate_limit_take") return { abortSignal: () => Promise.resolve({ data: rateLimitTake(args), error: null }) };
       if (name === "recent_failures") return Promise.resolve({ data: state.failures.get(args.email ?? "") ?? 0, error: null });
+      // The routes ask it for the team's prepared pages too, and give a silent database up.
+      if (name === "prepared_claim") return { abortSignal: () => Promise.resolve({ data: { kind: "none" }, error: null }) };
       return Promise.resolve({ data: name === "username_status" ? "ok" : 0, error: null });
     },
   }),

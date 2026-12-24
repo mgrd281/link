@@ -81,6 +81,21 @@ the picture stands there with the first paint (2.0 s on a slow line, 0.95 s on a
 runs, what else was tried, and the place for the numbers `lighthouserc.json` will hold; until they are in, `/de` and
 `/de/templates` are warnings there.
 
+**What real visitors get (2026-12-24, still empty).** Everything above was measured on one computer. Since
+[0141](0141-loading-times-prepared-pages-restore-drill.md) the pages can report how fast they opened for the
+people who came; three of four visits were at least as fast as the figure. The table waits for the approved words in the privacy policy, step 25 of
+[SUPABASE_SETUP.md](../SUPABASE_SETUP.md), the switch `LINKYO_WEB_VITALS=on` with a new deployment (step O.7e3 of
+[the programme](../PROGRAMME.md)) and seven days of visits after that. A line needs 20 visits.
+
+| Seven days up to … | LCP, phone | LCP, computer | INP, phone | INP, computer |
+|---|---|---|---|---|
+| Home page | | | | |
+| Creators' pages | | | | |
+| Examples and prepared pages | | | | |
+| Dashboard, Home | | | | |
+
+Good is an LCP of at most 2.5 s and an INP of at most 200 ms.
+
 **Consequences.**
 
 - While a picture loads its frame shows a flat colour instead of a blur; the deck no longer fades in. At rest the

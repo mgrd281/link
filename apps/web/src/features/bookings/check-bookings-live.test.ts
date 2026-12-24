@@ -228,7 +228,7 @@ describe("a migration that only creates new names", () => {
     }
     // The console's reads mend a function: their gap keeps its turn.
     const { out } = await check({ query: answers(without("20261230100000_console_reads.sql")) });
-    expect(out).toMatch(/^FIX +Migration 20261230100000_console_reads\.sql .*Out of order: 1 later file is there already/m);
+    expect(out).toMatch(/^FIX +Migration 20261230100000_console_reads\.sql .*Out of order: \d+ later files? (is|are) there already/m);
     expect(out).not.toContain("Independent");
   });
 

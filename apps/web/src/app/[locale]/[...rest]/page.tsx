@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { NotFoundScreen } from "@/features/errors/lazy-screens";
+import { MarkMissing } from "@/features/vitals/missing-mark";
 import { NOINDEX } from "@/lib/seo";
 
 interface Props {
@@ -47,8 +48,10 @@ function Missing(): never {
  */
 export default function UnknownAddress() {
   return (
-    <Suspense fallback={<NotFoundScreen />}>
-      <Missing />
-    </Suspense>
+    <MarkMissing>
+      <Suspense fallback={<NotFoundScreen />}>
+        <Missing />
+      </Suspense>
+    </MarkMissing>
   );
 }

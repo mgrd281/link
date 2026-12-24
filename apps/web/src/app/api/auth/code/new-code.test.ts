@@ -12,6 +12,8 @@ interface Account {
   confirmed?: boolean;
 }
 interface State {
+  /** What the team's prepared pages say about this person (H3.4). */
+  claim: { kind: string; username?: string };
   accounts: Account[];
   /** The table, "users" or "rename" that does not answer. */
   down: string | null;
@@ -19,9 +21,10 @@ interface State {
   meanwhile: Account | null;
   sent: { email: string; options: { shouldCreateUser: boolean; data?: { username: string }; emailRedirectTo: string } }[];
 }
-const state = vi.hoisted((): State => ({ accounts: [], down: null, meanwhile: null, sent: [] }));
+const state = vi.hoisted((): State => ({ claim: { kind: "none" }, accounts: [], down: null, meanwhile: null, sent: [] }));
 const DOWN = { data: null, error: { message: "TypeError: fetch failed", code: "" } };
 
+vi.mock("@/features/previews/server/claim-anywhere", () => ({ findPreparedAnywhere: () => Promise.resolve(state.claim) }));
 vi.mock("@/lib/supabase/config", () => ({ supabaseEnabled: true }));
 vi.mock("@/features/account/server/auth", async (original) => ({ ...(await original<object>()), isBlocked: () => Promise.resolve(false) }));
 vi.mock("@/lib/supabase/server", () => ({
@@ -112,6 +115,7 @@ const signUp = async (username: string, email: string, earlier?: Earlier) => {
 const SENT = { ok: true, pending: "code" };
 
 beforeEach(() => {
+  state.claim = { kind: "none" };
   state.accounts = [];
   state.down = null;
   state.meanwhile = null;
@@ -140,6 +144,15 @@ describe("POST /api/auth/code: a new code while signing up", () => {
     expect(await signUp("tom", "tom@example.com")).toEqual({ ok: false, error: "usernameTaken" });
     expect(await signUp("mail", "eve@example.com")).toEqual({ ok: false, error: "reservedUsername" });
     expect(state.sent).toEqual([]);
+  });
+
+  it("sends it to an invited person whose first try stopped after the code, whatever name they type", async () => {
+    state.claim = { kind: "match", username: "juna" };
+    expect(await signUp("mira", "mira@example.com")).toEqual(SENT);
+    expect(state.accounts.map(({ username }) => username)).toEqual(["juna"]);
+    expect(await signUp("mira-neu", "mira@example.com")).toEqual(SENT);
+    expect(state.sent[1]?.options.shouldCreateUser).toBe(false);
+    expect(state.accounts).toHaveLength(1);
   });
 
   it.each(["profiles", "sites", "users"])("sends nothing and asks to try again when %s could not be read", async (down) => {
