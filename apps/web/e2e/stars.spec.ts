@@ -82,8 +82,8 @@ test("a page prepared from a person's own application letter reads as his own pa
   // still for reduced motion.
   const clip = page.locator("video").first();
   const src = (await clip.getAttribute("src")) ?? "";
-  expect(src).toMatch(/^\/media\/motion\/(palette-packen|lagerarbeit|ware-scannen)\.mp4$/);
-  const key = /motion\/([a-z-]+)\.mp4/.exec(src)?.[1] ?? "";
+  expect(src).toMatch(/^\/media\/motion\/(palette-packen|lagerarbeit|ware-scannen)(?:-phone)?\.mp4$/);
+  const key = /motion\/([a-z-]+?)(?:-phone)?\.mp4/.exec(src)?.[1] ?? "";
   await expect(page.locator("[data-hero-plate] img").first()).toHaveAttribute("src", new RegExp(`ex-motion-${key}`));
   expect(await clip.evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
   // The letter keeps its paragraphs: seven of them, the signature with its line break. On phones the
@@ -100,8 +100,10 @@ test("a page prepared from a person's own application letter reads as his own pa
 });
 
 const ROTATION = ["palette-packen", "lagerarbeit", "ware-scannen"];
+/** The file a clip plays: its smaller one on a phone (H1). */
+const played = (key: string, project: string) => `/media/motion/${key}${project === "mobile" ? "-phone" : ""}.mp4`;
 
-test("his page shows the clip its address names, each with its own still; a first visit shows his own", async ({ page, request }) => {
+test("his page shows the clip its address names, each with its own still; a first visit shows his own", async ({ page, request }, testInfo) => {
   const clipOf = (html: string) => /\/media\/motion\/([a-z-]+)\.mp4/.exec(html)?.[1] ?? "";
   // A first visit (and a link preview, a shared link) without a clip in the address: his own clip.
   expect(clipOf(await (await request.get("/de/p/sevag-ghazarian-2131af")).text())).toBe("palette-packen");
@@ -109,7 +111,7 @@ test("his page shows the clip its address names, each with its own still; a firs
   for (const key of [...ROTATION, "not-a-clip"]) {
     await page.goto(`/de/p/sevag-ghazarian-2131af?clip=${key}`);
     const shown = key === "not-a-clip" ? "palette-packen" : key;
-    await expect(page.locator("[data-hero-plate] video")).toHaveAttribute("src", `/media/motion/${shown}.mp4`);
+    await expect(page.locator("[data-hero-plate] video")).toHaveAttribute("src", played(shown, testInfo.project.name));
     // The header's still is that clip's own first frame, never another one's. The page as a whole
     // holds a second drawn still on purpose: "Über mich" shows one of its own beside the facts (the
     // founder, round 6 review 4), and never the header's (the rotation swaps the two when the header
@@ -119,7 +121,7 @@ test("his page shows the clip its address names, each with its own still; a firs
   }
 });
 
-test("every refresh of his page shows the next of his three drawn clips, and the address keeps its section", async ({ page }) => {
+test("every refresh of his page shows the next of his three drawn clips, and the address keeps its section", async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/de/p/sevag-ghazarian-2131af");
   const clip = page.locator("video").first();
@@ -127,7 +129,7 @@ test("every refresh of his page shows the next of his three drawn clips, and the
   for (let visit = 0; visit < ROTATION.length + 1; visit += 1) {
     const shown = ROTATION[visit % ROTATION.length] ?? "";
     const next = ROTATION[(visit + 1) % ROTATION.length] ?? "";
-    await expect(clip).toHaveAttribute("src", `/media/motion/${shown}.mp4`);
+    await expect(clip).toHaveAttribute("src", played(shown, testInfo.project.name));
     await expect(page).toHaveURL(new RegExp(`\\?clip=${next}$`));
     await page.reload();
   }
@@ -135,7 +137,7 @@ test("every refresh of his page shows the next of his three drawn clips, and the
   await page.goto("/de/p/sevag-ghazarian-2131af#section-letter-title");
   await expect(page).toHaveURL(new RegExp(`\\?clip=${ROTATION[1] ?? ""}#section-letter-title$`));
   await page.reload();
-  await expect(clip).toHaveAttribute("src", `/media/motion/${ROTATION[1] ?? ""}.mp4`);
+  await expect(clip).toHaveAttribute("src", played(ROTATION[1] ?? "", testInfo.project.name));
   await expect(page).toHaveURL(new RegExp(`\\?clip=${ROTATION[2] ?? ""}#section-letter-title$`));
   // The back button does not gain a step from it.
   expect(await page.evaluate(() => history.length)).toBeLessThanOrEqual(3);

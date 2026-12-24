@@ -4,9 +4,9 @@ import { expect, test, type Page } from "@playwright/test";
 /**
  * BUCHAN's own clips in Elijah Buchan's Shop (ADR 0094): three shop videos in a row under the rain card, served by
  * Linkyo from /media/motion. Each loops silently once it is in view, over its first frame, with a button that pauses
- * it; visitors who prefer less motion get the still. Each one's words lead to the product it shows. Nothing loads
- * from elsewhere, so no privacy notice is needed for them. In de, en and ar; on the canvas the clips stand on the
- * products' four columns.
+ * it; visitors who prefer less motion get the still. On a phone's window each plays its smaller file (H1). Each one's
+ * words lead to the product it shows. Nothing loads from elsewhere, so no privacy notice is needed for them. In de, en
+ * and ar; on the canvas the clips stand on the products' four columns.
  */
 
 type Locale = "de" | "en" | "ar";
@@ -51,13 +51,13 @@ for (const locale of LOCALES) {
     await row.scrollIntoViewIfNeeded();
     await expect.poll(async () => (await videos(page)).filter((video) => !video.paused).length).toBeGreaterThanOrEqual(2);
     const shown = await videos(page);
-    expect(shown.map((video) => video.src)).toEqual(CLIPS.map((key) => `/media/motion/${key}.mp4`));
+    expect(shown.map((video) => video.src)).toEqual(CLIPS.map((key) => `/media/motion/${key}-phone.mp4`));
     expect(shown.every((video) => video.muted && video.loop)).toBe(true);
     // Each file answers from our own server as a video.
-    for (const key of CLIPS) {
-      const response = await page.request.get(`/media/motion/${key}.mp4`);
-      expect(response.status(), key).toBe(200);
-      expect(response.headers()["content-type"], key).toContain("video/mp4");
+    for (const file of CLIPS.flatMap((key) => [key, `${key}-phone`])) {
+      const response = await page.request.get(`/media/motion/${file}.mp4`);
+      expect(response.status(), file).toBe(200);
+      expect(response.headers()["content-type"], file).toContain("video/mp4");
     }
     // The words lead to the product each shows.
     const links = row.locator("a");

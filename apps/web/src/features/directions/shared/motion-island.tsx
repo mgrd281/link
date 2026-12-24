@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 /** Visitors who asked for less motion or less data start with the still photo (they can press play). */
 function startsOnItsOwn(): boolean {
@@ -9,12 +9,26 @@ function startsOnItsOwn(): boolean {
   return !reduced && !saveData;
 }
 
+/** Starts the clip (its `playing` event shows it); false when the browser refuses. */
+const play = (clip: HTMLVideoElement): Promise<boolean> => {
+  clip.muted = true;
+  clip.preload = "auto";
+  return clip.play().then(
+    () => true,
+    () => false,
+  );
+};
+
+/** Once the page itself has loaded: a clip never takes the line from the picture and the words. */
+const pageLoaded = () => new Promise((resolve) => (document.readyState === "complete" ? resolve(null) : window.addEventListener("load", resolve, { once: true })));
+
 /**
  * A moving picture over the hero photo (`./motion.tsx` draws its icons and classes): a short silent
  * clip that loops. The photo underneath is the poster, so nothing jumps while the clip loads; the clip
  * fades in on its first frame.
  *
- * - It starts on its own, except for reduced motion or data saver.
+ * - It starts on its own, once the page has loaded, except for reduced motion or data saver.
+ * - A window that `media` names (a phone's) plays the clip's smaller file (`phone`).
  * - When the browser refuses (iPhone in Low Power Mode), it starts on the visitor's first tap.
  * - It pauses while scrolled out of view.
  * - A button pauses and plays it (WCAG 2.2.2: moving content can be stopped).
@@ -30,6 +44,8 @@ function startsOnItsOwn(): boolean {
  */
 export function HeroMotionIsland({
   url,
+  phone,
+  media,
   classes,
   icons,
   position,
@@ -38,6 +54,9 @@ export function HeroMotionIsland({
   describedBy,
 }: {
   url: string;
+  /** The clip's smaller file, and the windows that play it. The markup keeps `url`, for a page without script. */
+  phone?: string | undefined;
+  media?: string | undefined;
   /** The video's classes while it plays and while it stands, and the play/pause button's. */
   classes: { playing: string; paused: string; button: string };
   icons: { pause: ReactNode; play: ReactNode };
@@ -55,29 +74,16 @@ export function HeroMotionIsland({
   // The visitor's own choice wins over autoplay and over coming back into view.
   const stopped = useRef(false);
 
-  const play = useCallback(() => {
-    const element = video.current;
-    if (!element) return Promise.resolve(false);
-    element.muted = true;
-    element.preload = "auto";
-    return element.play().then(
-      () => {
-        setPlaying(true);
-        return true;
-      },
-      () => false,
-    );
-  }, []);
-
   useEffect(() => {
     const element = video.current;
     if (!element) return;
+    // A phone plays the small file: chosen before the first byte is asked for (`preload="none"`).
+    if (phone && media && window.matchMedia(media).matches) element.src = phone;
     let visible = false;
     const auto = startsOnItsOwn();
+    const start = () => !visible || stopped.current || play(element);
     // Refused without a tap (Low Power Mode): try again on the first tap anywhere on the page.
-    const onFirstTap = () => {
-      if (!stopped.current && visible) void play();
-    };
+    const onFirstTap = () => void start();
     const observer = new IntersectionObserver(
       (entries) => {
         // On a busy page one call can carry several entries, oldest first: the last one is how it is now.
@@ -87,22 +93,26 @@ export function HeroMotionIsland({
           return;
         }
         if (!auto || stopped.current) return;
-        void play().then((started) => {
-          if (!started) {
+        void pageLoaded()
+          .then(start)
+          .then((started) => {
+            // Refused (Low Power Mode), not merely out of view by now: the first tap starts it.
+            if (started) return;
             document.addEventListener("pointerup", onFirstTap, { once: true });
             document.addEventListener("touchend", onFirstTap, { once: true });
-          }
-        });
+          });
       },
       { threshold: 0.1 },
     );
     observer.observe(element);
     return () => {
+      // A clip that has left the page before it loaded neither plays nor waits for a tap.
+      visible = false;
       observer.disconnect();
       document.removeEventListener("pointerup", onFirstTap);
       document.removeEventListener("touchend", onFirstTap);
     };
-  }, [url, play]);
+  }, [url, phone, media]);
 
   const toggle = () => {
     const element = video.current;
@@ -113,7 +123,7 @@ export function HeroMotionIsland({
       setPlaying(false);
     } else {
       stopped.current = false;
-      void play();
+      void play(element);
     }
   };
 
@@ -145,22 +155,18 @@ export function HeroMotionIsland({
       <Fragment key={playing ? "pause" : "play"}>{playing ? icons.pause : icons.play}</Fragment>
     </button>
   );
-  if (!link) {
-    return (
-      <>
-        {player}
-        {button}
-      </>
-    );
-  }
   return (
     <>
-      <a href={link.href} className={link.className}>
-        <span className={link.frame}>
-          {link.children}
-          {player}
-        </span>
-      </a>
+      {link ? (
+        <a href={link.href} className={link.className}>
+          <span className={link.frame}>
+            {link.children}
+            {player}
+          </span>
+        </a>
+      ) : (
+        player
+      )}
       {button}
     </>
   );
