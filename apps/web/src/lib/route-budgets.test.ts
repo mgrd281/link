@@ -12,6 +12,7 @@ import {
   BOOKING_PAGES,
   BOOKINGS_ROUTES,
   BUDGETS,
+  CREATOR_SHEET,
   DATE_LIBRARIES,
   dynamicChunks,
   FAILURE_REPORT_MARKERS,
@@ -30,6 +31,7 @@ import {
   readRoutes,
   readSiteHtml,
   readStyles,
+  rowLine,
   SITE_HTML,
   siteHtmlResults,
   STEP_ISLANDS,
@@ -91,7 +93,7 @@ describe("check-route-budgets: the first loads", () => {
     expect(BOOKINGS_ROUTES).toEqual(["/[locale]/app/bookings", "/[locale]/app/bookings/services", "/[locale]/app/bookings/hours", "/[locale]/app/bookings/options"]);
   });
 
-  it("a ratchet lies below the limit of its route, or it would never speak first", () => {
+  it("no ratchet lies above the limit of its route, where it would never speak", () => {
     expect(Object.keys(FIRST_LOAD_RATCHETS).sort()).toEqual(["/[locale]/admin", "/[locale]/admin/customers", "/[locale]/app", ...[...EDITORS].sort(), "/[locale]/login", "/[locale]/signup", "/[locale]/templates"]);
     for (const [route, ratchet] of Object.entries(FIRST_LOAD_RATCHETS)) expect(ratchet, route).toBeLessThanOrEqual(FIRST_LOAD_BUDGETS[route] ?? Number.POSITIVE_INFINITY);
     // ADR 0110: bookings cost the public page nothing. The example page is held to the 35 KB of every creator page alone.
@@ -117,6 +119,14 @@ describe("check-route-budgets: the first loads", () => {
         expect(failed({ ...full(), [route]: grow(budget + 1) })).toContainEqual({ name: name.replace("@", route), value: budget + 1, budget, ok: false });
       }
     }
+  });
+
+  it("prints a limit missed by a few bytes to the byte, where both sides would round to the same", () => {
+    const row = { name: "first load /[locale]/app (ratchet)", budget: 306_100 };
+    expect(rowLine({ ...row, value: 306_130, ok: false })).toBe("FAIL  first load /[locale]/app (ratchet): 306,130 B of 306,100 B, 30 B over");
+    expect(rowLine({ ...row, value: 306_100, ok: true })).toBe("ok    first load /[locale]/app (ratchet): 306.1 KB of 306.1 KB");
+    expect(rowLine({ ...row, value: Number.NaN, ok: false, detail: "route missing from the build" })).toBe("FAIL  first load /[locale]/app (ratchet): ? of 306.1 KB (route missing from the build)");
+    expect(rowLine({ name: "routes", value: 2, budget: 0, ok: false, count: true, detail: "a; b" })).toBe("FAIL  routes: 2 (a; b)");
   });
 
   it("fails a route the build lacks, once for every limit it has", () => {
@@ -176,7 +186,7 @@ describe("check-route-budgets: the style sheets", () => {
   };
   const src = "[project]/apps/web/src/app";
   // Bytes brotli cannot shorten: their size is known.
-  const own = sheet("creator.css", randomBytes(15_000));
+  const own = sheet("creator.css", Buffer.concat([Buffer.from(`${CREATOR_SHEET}background:#fff}`), randomBytes(15_000)]));
   const faces = sheet("faces.css", ".a{}");
 
   it("budgets a creator's page, its projects and its media kit at 20 KB and the booking flow at 21 KB", () => {
@@ -207,6 +217,13 @@ describe("check-route-budgets: the style sheets", () => {
       { name: name("/u/[username]/media-kit", 0), value: Number.NaN, budget: 20_000, ok: false, detail: "no style sheet in the page's manifest" },
       { name: name("/b/[key]", 0), value: Number.NaN, budget: 21_000, ok: false, detail: "no style sheet in the page's manifest" },
     ]);
+  });
+
+  it("fails a page whose sheets are others than the creator's: it would only look light", () => {
+    manifest("/u/[username]/page", { [`${src}/u/[username]/layout`]: [faces] });
+    const [row] = styleResults(readStyles(app));
+    expect(row).toMatchObject({ ok: false, budget: 20_000, detail: "the page does not load app/creator.css" });
+    expect(row?.value).toBeLessThan(100);
   });
 });
 
