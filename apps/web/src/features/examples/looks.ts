@@ -159,7 +159,7 @@ export const PEOPLE_ORDER: readonly string[] = [
   "elon-musk", "jeff-bezos", "friedrich-merz", "donald-trump",
 ];
 
-export const isLook = (value: unknown): value is LookId => typeof value === "string" && value in LOOKS;
+export const isLook = (value: unknown): value is LookId => typeof value === "string" && Object.hasOwn(LOOKS, value);
 
 /**
  * Pages of real people in the gallery ("Well-known people"): unofficial concept pages (ADR 0020) and
