@@ -45,9 +45,11 @@ view cannot share one session.
      nothing), so the account's other sessions, the app's own native session among them, stay and the app's
      one automatic hand-off on `link=retry` (below) can work; it logs no failed sign-in and redirects to
      `/<locale>/login?link=retry`, which says `auth.errors.linkRetry` ("Die Anmeldung hat gerade nicht
-     geklappt. Bitte versuch es noch einmal.", in de, en and ar). `/api/auth/verify` and `/api/auth/password` answer
-     their generic server error there (502 `serverError`, only the session just opened ended, scope `local`, so
-     no other device of the account is signed out; nothing logged as failed).
+     geklappt. Bitte versuch es noch einmal.", in de, en and ar). `/api/auth/password` answers its generic server error
+     there (502 `serverError`); `/api/auth/verify` answers 502 `codeSpent` (since phase H3: the code was right and is
+     used up, so `auth.errors.codeSpent` asks for a new one; before, "try again" sent the same digits and heard
+     `invalidCode`). Both end only the session just opened (scope `local`), so no other device of the account is signed
+     out, and log nothing as failed.
      Before, all three read a failed read as an account that is not active.
    - Never a 500. Neither the token, the link nor the address is logged. The answers, in the order the route
      checks them (every one `{ ok: false, error }` but the first), and what the app does with each:

@@ -133,17 +133,18 @@ describe("POST /api/auth/verify", () => {
     expect(state.firstSites).toBe(0);
   });
 
-  it("the first page could not be made: answers like a failed read, the session ended, nothing logged", async () => {
+  // Supabase takes a code once: "try again" would send the same digits, and hear that they do not match.
+  it("the first page could not be made: the code is spent, the session ended, nothing logged", async () => {
     state.firstSiteFails = true;
     const response = await signIn();
-    expect([response.status, response.body]).toEqual([502, { ok: false, error: "serverError" }]);
+    expect([response.status, response.body]).toEqual([502, { ok: false, error: "codeSpent" }]);
     expect(state.revoked).toEqual([`${session.access_token} local`]);
     expect(state.logged).toEqual([]);
   });
 
-  it("the profile could not be read: the generic server error, never suspended; the session ended, nothing logged as failed", async () => {
+  it("the profile could not be read: the code is spent, never suspended; the session ended, nothing logged as failed", async () => {
     state.readFails = true;
-    expect(await signIn()).toEqual({ status: 502, body: { ok: false, error: "serverError" }, store: "no-store" });
+    expect(await signIn()).toEqual({ status: 502, body: { ok: false, error: "codeSpent" }, store: "no-store" });
     // Only that one session (scope local): the account's other sessions, the app's own among them, stay.
     expect(state.revoked).toEqual([`${session.access_token} local`]);
     expect(state.logged).toEqual([]);

@@ -1739,6 +1739,7 @@
       "wrongPassword": "The e-mail or password is not right.",
       "passwordRequired": "Please enter your password.",
       "codeExpired": "This code has expired. Ask for a new one below.",
+      "codeSpent": "Your code is right, but signing in didn't work just now. Ask for a new code below.",
       "secondStepFirst": "Open the team area first and enter your code there. Then you can change your email."
     },
     "signup": {

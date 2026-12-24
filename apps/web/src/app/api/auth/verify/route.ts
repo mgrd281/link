@@ -74,20 +74,21 @@ export async function POST(request: Request) {
 
   const { data: profile, error: readError } = await service.from("profiles").select("status").eq("id", data.user.id).maybeSingle<{ status: string }>();
   if (readError) {
-    // A failed read says nothing about the account (never "suspended"): no session, try again.
+    // A failed read says nothing about the account (never "suspended"): no session, once more with a new code. This one is
+    // spent: Supabase takes a code once, and the same digits would now be called wrong.
     // Only the session just opened ends (scope local): the account's other devices stay signed in.
     await service.auth.admin.signOut(data.session.access_token, "local").catch(() => undefined);
-    return fail("serverError", 502);
+    return fail("codeSpent", 502);
   }
   if (profile?.status !== "active") {
     await service.auth.admin.signOut(data.session.access_token).catch(() => undefined);
     await recordSignIn(service, { email, result: "failed", place, device: input });
     return fail("suspended");
   }
-  // false: whether a prepared page waits could not be told (H3.4); as for a failed read above.
+  // false: whether a prepared page waits could not be told, or its pictures did not come along (H3.4); as for a failed read above.
   if (!(await ensureFirstSite(service, data.user))) {
     await service.auth.admin.signOut(data.session.access_token, "local").catch(() => undefined);
-    return fail("serverError", 502);
+    return fail("codeSpent", 502);
   }
   const sessionId = sessionIdOf(data.session.access_token);
   await Promise.all([

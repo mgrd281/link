@@ -323,6 +323,25 @@ test.describe("with accounts", () => {
     expect(codes).toEqual(["482913"]);
   });
 
+  test("a code that was right and is used up: the form asks for a new one, and never sends the same digits again", async ({ page }) => {
+    const who = await person(false);
+    const codes: string[] = [];
+    await page.route("**/api/auth/code", (route) => route.fulfill({ json: { ok: true, pending: "code" } }));
+    await page.route("**/api/auth/verify", (route) => {
+      codes.push((route.request().postDataJSON() as { code: string }).code);
+      return route.fulfill({ status: 502, json: { ok: false, error: "codeSpent" } });
+    });
+    await page.goto("/de/signup");
+    await askForCode(page, "signup", who.email);
+    await codeField(page).fill("482913");
+    await expect(page.getByRole("alert").filter({ hasText: de.auth.errors.codeSpent })).toBeVisible();
+    await expect(codeField(page)).toHaveValue("");
+    await expect(codeField(page)).toBeFocused();
+    await submit(page).click();
+    await expect(page.getByText(de.auth.errors.invalidCode)).toBeVisible();
+    expect(codes).toEqual(["482913"]);
+  });
+
   test("a slip put right while the account's code is still loading: the code in the field is the one that counts", async ({ page }) => {
     const who = await person(true);
     const codes = await answerCodes(page, who);

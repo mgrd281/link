@@ -1739,6 +1739,7 @@
       "wrongPassword": "E-Mail oder Passwort stimmt nicht.",
       "passwordRequired": "Bitte gib dein Passwort ein.",
       "codeExpired": "Dieser Code ist abgelaufen. Fordere unten einen neuen an.",
+      "codeSpent": "Dein Code stimmt, aber die Anmeldung hat gerade nicht geklappt. Fordere unten einen neuen Code an.",
       "secondStepFirst": "Öffne zuerst den Teambereich und gib dort deinen Code ein. Danach kannst du die E-Mail ändern."
     },
     "signup": {
