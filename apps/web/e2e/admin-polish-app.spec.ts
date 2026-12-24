@@ -181,6 +181,70 @@ test.describe("K1: the sign-in log on laptops", () => {
   }
 });
 
+/**
+ * Runs in the page. Lines of any cell that begin with the dot between two values, and sign-ins whose device takes a third
+ * line (where the window has room for it).
+ */
+const signInLines = (thirdLine: boolean): string[] => {
+  const out: string[] = [];
+  for (const row of document.querySelectorAll("[data-sign-ins] > li")) {
+    // A word broken at its hyphen ("Saudi-Arabien") has a box on each line.
+    const words: { text: string; box: DOMRect; rtl: boolean }[] = [];
+    const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const rtl = node.parentElement !== null && getComputedStyle(node.parentElement).direction === "rtl";
+      for (const match of (node.textContent ?? "").matchAll(/[^\s\u00a0]+/g)) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        for (const box of range.getClientRects()) if (box.width > 0) words.push({ text: match[0], box, rtl });
+      }
+    }
+    // A dot with no word before it on its line: on its right in Arabic, on its left in Latin text, also in an Arabic row.
+    for (const dot of words.filter((word) => word.text === "·")) {
+      const before = words.some(({ text, box }) => {
+        const gap = dot.rtl ? box.left - dot.box.right : dot.box.left - box.right;
+        return text !== "·" && Math.abs(box.top - dot.box.top) < 4 && gap >= -1 && gap < 12;
+      });
+      if (!before) out.push(`a line begins with a dot: ${row.textContent}`);
+    }
+    const device = [...row.querySelectorAll("bdi")].find((element) => element.textContent.includes("\u00a0·"));
+    const cell = device?.getBoundingClientRect();
+    if (!device || !cell || cell.width === 0) continue;
+    const inside = words.filter(({ box }) => box.top >= cell.top - 1 && box.bottom <= cell.bottom + 1 && box.left >= cell.left - 1 && box.right <= cell.right + 1);
+    const lines = new Set(inside.map(({ box }) => Math.round(box.top)));
+    if (!thirdLine && lines.size > 2) out.push(`${String(lines.size)} lines: ${device.textContent}`);
+  }
+  return out;
+};
+
+test.describe("K1: a sign-in's place and device", () => {
+  for (const locale of ["de", "ar"] as const) {
+    test(`${locale}: no line begins with a dot, the longest browser takes two lines at most at 1440, and no cell runs into the next (390, 1280 and 1440)`, async ({ browser, baseURL }, info) => {
+      test.skip(info.project.name !== "desktop", "sets its own windows");
+      test.setTimeout(120_000);
+      const state = await owner(browser, baseURL, locale);
+      const { context, page } = await open(browser, baseURL, state, "laptop");
+      const rows = page.locator("[data-sign-ins] > li");
+      // The first page of the log that holds the longest name of the sample.
+      for (let at = 1; at <= 12; at++) {
+        await page.goto(`/${locale}/admin/security?page=${String(at)}`);
+        await settle(page);
+        await expect(rows.first()).toBeVisible();
+        if ((await rows.filter({ hasText: "Samsung Internet" }).count()) > 0) break;
+      }
+      await expect(rows.filter({ hasText: "Samsung Internet" }).first()).toBeVisible();
+      for (const width of [1440, 1280, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        expect(await page.evaluate(signInLines, width === 1280), `${locale} ${String(width)}`).toEqual([]);
+        if (width >= 1280) expect(await page.evaluate(logProblems), `${locale} ${String(width)}`).toEqual([]);
+      }
+      await context.close();
+    });
+  }
+});
+
 /** Runs in the page. Names, e-mail addresses and countries of the customers list that are cut. */
 const cutCustomerCells = (country: string): string[] => {
   const list = document.querySelector("main ul[aria-label] > li dl")?.closest("ul");
