@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Suspense, type ReactNode } from "react";
 
+import { OwnDocument } from "@/components/own-document";
 import { LEGAL_TEXT_LOCALES } from "@/features/legal/texts";
 import { MarketingFooter } from "@/features/marketing/footer";
 import { GermanOnlyLink } from "@/features/payments/checkout-summary";
@@ -11,6 +12,7 @@ import { StripeLeaveGuard } from "@/features/payments/stripe-js";
 import { TestBanner } from "@/features/payments/test-banner";
 import { ClientMessages } from "@/i18n/client-messages-provider";
 import { Link } from "@/i18n/navigation";
+import { fittingStart } from "@/lib/csp-areas";
 import { paymentsEnabled } from "@/lib/flags";
 import { NOINDEX } from "@/lib/seo";
 
@@ -55,7 +57,8 @@ export default async function CheckoutLayout({ children, params }: { children: R
       <TestBanner />
       <main id="main" className="mx-auto grid w-full max-w-prose grid-cols-1 px-5 pt-8 pb-16 md:pt-12">
         {contractLocale ? (
-          children
+          // Not drawn in a document that carries the enforced policy, so no order is begun there (lib/csp-areas.ts).
+          <OwnDocument fits={fittingStart("checkout")}>{children}</OwnDocument>
         ) : (
           <div className="grid gap-5">
             <span aria-hidden className="grid size-control-xl place-items-center rounded-full bg-tinted text-tinted-fg">

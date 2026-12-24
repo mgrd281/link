@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import { setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 
+import { OwnDocument } from "@/components/own-document";
 import { Providers } from "@/components/providers";
 import { AdminGate } from "@/features/admin/session";
+import { BrandSplash } from "@/features/app/brand-splash";
 import { ClientErrorIsland } from "@/features/errors/client-error/island";
 import { GatedRouteCheck } from "@/features/errors/gated-route-check";
 import { ClientMessages } from "@/i18n/client-messages-provider";
+import { fittingStart } from "@/lib/csp-areas";
 import { errorReportsEnabled } from "@/lib/flags";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -24,7 +27,9 @@ export default async function AdminLayout({ children, params }: { children: Reac
       <Providers>
         <GatedRouteCheck area="admin" />
         {errorReportsEnabled ? <ClientErrorIsland /> : null}
-        <AdminGate>{children}</AdminGate>
+        <OwnDocument fits={fittingStart("team")} fallback={<BrandSplash />}>
+          <AdminGate>{children}</AdminGate>
+        </OwnDocument>
       </Providers>
     </ClientMessages>
   );
