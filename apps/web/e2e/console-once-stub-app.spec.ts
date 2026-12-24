@@ -16,6 +16,29 @@ const STUB = `http://127.0.0.1:${process.env.STUB_SUPABASE_PORT ?? "55103"}`;
 const PERMISSIONS = ["activity.view", "analytics.view", "billing.view", "customers.view", "orders.view", "pages.edit", "reports.manage", "security.view", "team.manage"];
 const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
+/** The numbers of a small Linkyo, as `admin_overview()` answers them for `days` and twelve months. */
+function overview(days: number) {
+  const day = (back: number) => new Date(Date.now() - back * 24 * 3_600_000).toISOString().slice(0, 10);
+  return {
+    now: new Date().toISOString(),
+    customers: 12,
+    active7: 9,
+    suspended: 0,
+    views: { measured: false, views: 0 },
+    moments: Array.from({ length: 12 }, () => ({ customers: 12, paying: 3 })),
+    signups: { now: 2, before: 1, slices: Array.from({ length: 12 }, () => 1) },
+    churn: [{ ended: 0, base: 3 }, { ended: 0, base: 3 }],
+    days: Array.from({ length: days }, (_, index) => ({ date: day(days - 1 - index), value: 1 })),
+    months: Array.from({ length: 12 }, (_, index) => ({ date: day(30 * (11 - index)), paying: 3, cents: 2_400 })),
+    centsBefore: 0,
+    states: { pro: 3, active: 3, trialing: 0, past_due: 0, canceled: 0, trialsEnding: 0 },
+    risky: 0,
+    countries: [{ key: "DE", value: 12 }],
+    devices: [{ key: "macOS", value: 12 }],
+    newest: [],
+  };
+}
+
 /** An owner of the team, signed in, known to the stand-in. */
 async function signIn(context: BrowserContext, baseURL: string | undefined): Promise<{ id: string; email: string }> {
   const id = randomUUID();
@@ -61,6 +84,7 @@ async function watchReads(page: Page, who: { id: string; email: string }): Promi
     if (request.method() === "OPTIONS") return route.continue();
     const name = new URL(request.url()).pathname.split("/").pop() ?? "";
     asked.push(name);
+    if (name === "admin_overview") answers.admin_overview = overview((request.postDataJSON() as { range_days?: number } | null)?.range_days ?? 30);
     if (!Object.hasOwn(answers, name)) return route.continue();
     // As slow as a database across the country: a second question would leave while the first is on its way.
     await new Promise((resolve) => setTimeout(resolve, 150));
@@ -69,6 +93,11 @@ async function watchReads(page: Page, who: { id: string; email: string }): Promi
   return asked;
 }
 const count = (asked: readonly string[], name: string) => asked.filter((one) => one === name).length;
+/** Both were asked, and a second question had two seconds to follow. Not `networkidle`: the overview never gets there against the stand-in. */
+async function settled(page: Page, asked: readonly string[]): Promise<void> {
+  await expect.poll(() => Math.min(count(asked, "admin_me"), count(asked, "admin_team"))).toBeGreaterThan(0);
+  await page.waitForTimeout(2_000);
+}
 
 test.describe("the team area asks once", () => {
   test.skip(!stubEnabled, "Needs the stub build and the Supabase stand-in (E2E_STUB=1).");
@@ -78,7 +107,7 @@ test.describe("the team area asks once", () => {
       const asked = await watchReads(page, await signIn(context, baseURL));
       await page.goto(`/de/admin${screen}`);
       await expect(page.locator("#main h1").first()).toBeVisible();
-      await page.waitForLoadState("networkidle");
+      await settled(page, asked);
       info.annotations.push({ type: "reads", description: asked.join(", ") });
       expect({ me: count(asked, "admin_me"), team: count(asked, "admin_team") }).toEqual({ me: 1, team: 1 });
     });
@@ -89,7 +118,7 @@ test.describe("the team area asks once", () => {
     await page.goto("/de/admin/customers");
     await expect(page.locator("#main h1").first()).toBeVisible();
     await expect.poll(() => count(asked, "admin_customers")).toBe(1);
-    await page.waitForLoadState("networkidle");
+    await settled(page, asked);
     info.annotations.push({ type: "reads", description: asked.join(", ") });
     // The list asks once more who this is, for what their role may see (live-customers.ts): on such a database only.
     expect({ customers: count(asked, "admin_customers"), team: count(asked, "admin_team"), me: count(asked, "admin_me") }).toEqual({ customers: 1, team: 1, me: 2 });
