@@ -31,11 +31,12 @@ import {
   useState,
 } from "react";
 
-import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
+import { remoteImageProps } from "@/features/directions/shared/remote-images";
 
 import { ImageError, pickFiles, prepareAndStore, storedImage, type ImageKind } from "./images";
 import { lastOf, moveItem, removeItem, replaceItem } from "./latest-draft";
 import { useMediaOwner } from "./media-owner";
+import { useOwnerPicture } from "./owner-picture";
 import { afterRemove, focusAfterRemove, mapOpen, openItems, shiftOpen, syncFold, toggleOpen, type FoldState } from "./repeater-fold";
 
 
@@ -176,7 +177,7 @@ export function ImageInput({
       setBusy(false);
     }
   };
-  const resolved = present ? resolveMedia(image.src) : null;
+  const resolved = useOwnerPicture(present ? image.src : undefined);
   const messageId = useId();
   const message = problem ? t(`imageErrors.${problem}`) : error;
   return (
@@ -198,7 +199,7 @@ export function ImageInput({
             message && "border-danger-strong",
           )}
         >
-          {resolved ? <Image src={resolved} alt="" fill sizes="10vw" className={kind === "logo" ? "object-contain p-2" : "object-cover"} {...remoteImageProps(resolved)} /> : <Icon icon={addImageIcon} size="lg" />}
+          {resolved ? <Image src={resolved} alt="" fill sizes="10vw" className={kind === "logo" ? "object-contain p-2" : "object-cover"} {...remoteImageProps(resolved)} /> : present ? null : <Icon icon={addImageIcon} size="lg" />}
         </button>
         <div className="flex flex-wrap gap-2">
           {/* The visible word ("Upload") starts the name ("Upload Profile photo"), so voice control finds it. */}
@@ -731,10 +732,11 @@ function FoldRow({
  * second line say what it shows, so the picture itself is decoration.
  */
 export function ItemThumb({ image }: { image: { src: string; alt: string } }) {
-  const resolved = hasImage(image) ? resolveMedia(image.src) : null;
+  const present = hasImage(image);
+  const resolved = useOwnerPicture(present ? image.src : undefined);
   return (
     <span className="relative grid size-control-md shrink-0 place-items-center overflow-hidden rounded-sm border border-line bg-canvas-muted text-fg-tertiary">
-      {resolved ? <Image src={resolved} alt="" fill sizes={`${String(tokens.size.controlMd)}px`} className="object-cover" {...remoteImageProps(resolved)} /> : <Icon icon={addImageIcon} size="sm" />}
+      {resolved ? <Image src={resolved} alt="" fill sizes={`${String(tokens.size.controlMd)}px`} className="object-cover" {...remoteImageProps(resolved)} /> : present ? null : <Icon icon={addImageIcon} size="sm" />}
     </span>
   );
 }

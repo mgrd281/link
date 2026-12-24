@@ -30,7 +30,7 @@ import { isProvisionalUsername, nameFromUsername, suggestUsername } from "@/feat
 import { useAiQuota } from "@/features/ai/quota";
 import { takeAppliedDraft } from "@/features/ai/use-ai-run";
 import { TemplatePicker } from "@/features/directions/poster/template-picker";
-import { PlatformGlyph } from "@/features/directions/shared/creator-kit";
+import { PlatformGlyph } from "@/features/directions/shared/platforms";
 import { useRouter } from "@/i18n/navigation";
 import { bookingsEnabled } from "@/lib/flags";
 import { CREATOR_DOMAIN } from "@/lib/page-url";

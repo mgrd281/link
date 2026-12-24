@@ -1,6 +1,6 @@
 import { isShowDate } from "@/features/directions/editor/state";
 
-import type { FieldErrors } from "./validate";
+import type { FieldErrors } from "./page-rules";
 
 /**
  * Helpers for the Events editor's long list of shows (ADR 0096): the order of "Sort by date", the

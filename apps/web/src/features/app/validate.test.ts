@@ -2,7 +2,8 @@ import { MAX_PROJECTS, type Block, type BlockOf } from "@linkyo/blocks";
 import { MAX_EVENT_DATES, MAX_GALLERY_IMAGES } from "@linkyo/blocks/rules";
 import { describe, expect, it } from "vitest";
 
-import { inPage, PAGE_SIZE_WARNING, storedSize, validateBlock, validatePage } from "./validate";
+import { inPage, PAGE_SIZE_WARNING, storedSize, validatePage } from "./page-rules";
+import { validateBlock } from "./validate";
 
 type Project = BlockOf<"project">;
 const base = { visible: true, highlight: false } as const;

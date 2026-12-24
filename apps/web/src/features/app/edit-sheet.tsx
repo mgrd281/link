@@ -11,11 +11,12 @@ import { isShowDate } from "@/features/directions/editor/state";
 import { haptic } from "@/lib/haptics";
 
 import { BlockEditorFields, useBlockEditor, type BlockEditor } from "./block-editor";
+import type { FieldErrors } from "./page-rules";
 import { PreviewButton } from "./preview";
 import { releasedAddresses } from "./project-form";
 import { useShellChrome } from "./screen";
 import { useSite } from "./site-context";
-import { validateBlock, type FieldErrors } from "./validate";
+import { validateBlock } from "./validate";
 
 /** A row a connected block leaves out on save: one with nothing in it, while the block names a feed (ADR 0104). */
 const leftOut = (block: BlockOf<"events">, index: number): boolean => {

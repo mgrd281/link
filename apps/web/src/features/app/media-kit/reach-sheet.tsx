@@ -11,37 +11,18 @@ import { platformName } from "@/features/directions/shared/platforms";
 import { compact } from "@/features/media-kit/format";
 import { haptic } from "@/lib/haptics";
 
-import { Disclosure, focusFirstInvalid } from "../disclosure";
+import { Disclosure } from "../disclosure";
 import { TextInput, UrlInput } from "../form";
 import { useSite } from "../site-context";
-import type { FieldErrors } from "../validate";
+import type { FieldErrors } from "../page-rules";
 
+import { useFocusFirstError, useKitErrorText } from "./kit-errors";
 import { KitPreviewButton, PageWords } from "./kit-preview";
 import { SEGMENTS_FILL } from "./kit-sheet";
 import { pagePart } from "./kit-words";
 import { newReachId, useRemoveAccount, type ReachEditing } from "./reach-list";
 import { useKitChange } from "./status-panel";
 import { draftHandle, emptyReachDraft, handleMax, reachDraft, reachFromDraft, type ReachDraft } from "./validate-kit";
-
-/** An error key as words: "mediaKit.*" under app.mediaKit.errors, the rest under app.errors. */
-export function useKitErrorText() {
-  const tErr = useTranslations("app.errors");
-  const tKit = useTranslations("app.mediaKit.errors");
-  return (key: string | undefined): string | undefined => {
-    if (!key) return undefined;
-    return key.startsWith("mediaKit.") ? tKit(key.slice("mediaKit.".length) as "count") : tErr(key as "required");
-  };
-}
-
-/**
- * After a save that needs fixes, the first field to fix takes focus once it shows its error (the edit sheet's rule),
- * opening "More options" first when it is folded in there (`focusFirstInvalid`, the profile sheet's rule).
- */
-export function useFocusFirstError(tries: number) {
-  useEffect(() => {
-    if (tries > 0) focusFirstInvalid();
-  }, [tries]);
-}
 
 /** Two numbers that are the same count (nothing new to date). */
 const sameNumbers = (a: MediaKitReach | undefined, b: MediaKitReach): boolean => a?.value === b.value && a?.extra?.metric === b.extra?.metric && a?.extra?.value === b.extra?.value;

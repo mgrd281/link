@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, useState, useTransition, type ReactNode, type
 import { StatusChip } from "@/features/app/bookings/status";
 import { TextInput } from "@/features/app/form";
 import { isEmail } from "@/features/app/legal";
-import { Panel, Screen } from "@/features/app/screen";
+import { Panel, Screen } from "@/features/app/plain-screen";
 import { clockOptions } from "@/features/bookings/format";
 import { normaliseReference } from "@/features/bookings/reference";
 import { pageFromInput } from "@/features/moderation/page-input";

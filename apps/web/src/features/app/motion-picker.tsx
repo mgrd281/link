@@ -14,12 +14,12 @@ import {
   withLibraryClip,
   type MotionClip,
 } from "@/features/creator/motion-library";
-import { resolveMedia } from "@/features/directions/shared/media";
 import { resolveMotion } from "@/features/directions/shared/motion";
 import { mediaSizes } from "@/features/directions/shared/platforms";
 
 import { clipsFor } from "./clips-for";
 import { UrlInput } from "./form";
+import { useOwnerPicture } from "./owner-picture";
 
 type Profile = Page["profile"];
 type Hero = Profile["hero"];
@@ -67,6 +67,31 @@ function Tile({
       <input type="radio" name={name} checked={checked} onChange={onChange} className="sr-only" />
       {children}
     </label>
+  );
+}
+
+/**
+ * What a clip's tile shows: its first frame, and the clip itself while it plays. The frame is one of Linkyo's own pictures,
+ * so it stands empty until their list is here (owner-picture.ts).
+ */
+function ClipStill({ poster, playing, url }: { poster: string; playing: boolean; url: string | null }) {
+  const still = useOwnerPicture(poster);
+  return (
+    <>
+      {still ? <Image src={still} alt="" fill sizes={mediaSizes.half} className="object-cover" /> : null}
+      {playing && url ? (
+        <video
+          src={url}
+          poster={typeof still === "object" ? still.src : still}
+          muted
+          loop
+          playsInline
+          autoPlay
+          aria-hidden
+          className="absolute inset-0 size-full object-cover"
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -146,7 +171,6 @@ export function MotionPicker({
             {clips.map((item) => {
               const title = t(`motionClips.${item.key}`);
               const playing = watching === item.key;
-              const still = resolveMedia(item.poster);
               const url = resolveMotion(motionSrc(item));
               return (
                 <div key={item.key} className="relative">
@@ -157,19 +181,7 @@ export function MotionPicker({
                     className="grid h-full content-start gap-2 p-2"
                   >
                     <span className="aspect-portrait bg-canvas-muted relative block overflow-hidden rounded-md">
-                      <Image src={still} alt="" fill sizes={mediaSizes.half} className="object-cover" />
-                      {playing && url ? (
-                        <video
-                          src={url}
-                          poster={typeof still === "string" ? still : still.src}
-                          muted
-                          loop
-                          playsInline
-                          autoPlay
-                          aria-hidden
-                          className="absolute inset-0 size-full object-cover"
-                        />
-                      ) : null}
+                      <ClipStill poster={item.poster} playing={playing} url={url} />
                       {/* The chosen clip's mark sits on its picture, so the name keeps the tile's whole width. */}
                       {choice === item.key ? (
                         <span className="border-line bg-surface-elevated text-fg absolute start-2 top-2 grid size-6 place-items-center rounded-full border">

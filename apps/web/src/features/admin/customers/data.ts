@@ -5,7 +5,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { deviceAccounts, STORAGE_KEY } from "@/features/account/local-store";
 import { accountStore } from "@/features/account/store";
 import type { LoginEvent } from "@/features/account/types";
-import { useNow } from "@/features/directions/poster/live";
+import { useNow } from "@/features/directions/poster/live-island";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { askCustomers, useLiveCustomers } from "../live-customers";

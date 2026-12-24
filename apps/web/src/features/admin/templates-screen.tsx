@@ -6,7 +6,7 @@ import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type CSSProperties } from "react";
 
-import { Screen } from "@/features/app/screen";
+import { Screen } from "@/features/app/plain-screen";
 import { TEMPLATE_PREVIEW_SIZES, templatePreview } from "@/features/directions/poster/template-previews";
 import { CardFace, type GalleryItem } from "@/features/examples/gallery-card";
 import { touchSegmented } from "@/lib/touch";

@@ -4,7 +4,7 @@ import { Badge, Card, Icon, icons, Segmented, Skeleton, Tabs } from "@linkyo/ui"
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
-import { Screen } from "@/features/app/screen";
+import { Screen } from "@/features/app/plain-screen";
 import { Link } from "@/i18n/navigation";
 
 import { Pager, stepped } from "../pager";

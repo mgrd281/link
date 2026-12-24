@@ -18,11 +18,11 @@ import {
 } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
-import { z } from "zod";
 
-import { Panel, Screen } from "@/features/app/screen";
+import { Panel, Screen } from "@/features/app/plain-screen";
 import { copyText } from "@/lib/clipboard";
 import { haptic } from "@/lib/haptics";
+import { isEmail } from "@/lib/is-email";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { useConsoleActions } from "./actions";
@@ -352,7 +352,7 @@ export function sheetErrors(
   const address = normalized(email);
   return {
     name: real || name.trim() ? null : "missing",
-    email: !z.email().safeParse(address).success ? "invalid" : members.some((member) => member.email === address) ? "taken" : null,
+    email: !isEmail(address) ? "invalid" : members.some((member) => member.email === address) ? "taken" : null,
   };
 }
 const normalized = (email: string) => email.trim().toLowerCase();

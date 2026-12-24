@@ -30,7 +30,7 @@ interface World {
 const world = vi.hoisted((): World => ({ log: {}, wishes: [], query: "", text: "", role: "owner", accounts: true, bookings: false, membersFailed: false }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(world.query) }));
 vi.mock("@/i18n/navigation", () => ({ Link: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>, usePathname: () => "/admin/activity", useRouter: () => ({}) }));
-vi.mock("@/features/directions/poster/live", () => ({ useNow: () => NOW }));
+vi.mock("@/features/directions/poster/live-island", () => ({ useNow: () => NOW }));
 vi.mock("@/lib/supabase/config", () => ({
   get supabaseEnabled() {
     return world.accounts;

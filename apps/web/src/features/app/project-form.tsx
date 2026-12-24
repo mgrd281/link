@@ -21,7 +21,7 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
+import { remoteImageProps } from "@/features/directions/shared/remote-images";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { ChipsInput } from "./chips-input";
@@ -31,9 +31,10 @@ import { batchProblem, pickFiles, prepareAll, projectPictureLimit, storedImage, 
 import { onLatest } from "./latest-draft";
 import { useMediaOwner } from "./media-owner";
 import { fetchLinkMetadata, type LinkMetadata } from "./metadata";
+import { useOwnerPicture } from "./owner-picture";
+import { slugProblem, type FieldErrors } from "./page-rules";
 import { useSite } from "./site-context";
 import { SwitchRow } from "./switch-row";
-import { slugProblem, type FieldErrors } from "./validate";
 
 export type Project = BlockOf<"project">;
 type Picture = NonNullable<Project["pictures"]>[number];
@@ -526,11 +527,11 @@ function StoryFields({ block, set }: { block: Project; set: (patch: Partial<Proj
 
 /** A small picture in a row (dashboard chrome: no description of its own, the row names it). */
 function Thumbnail({ image, className, natural = false }: { image: ImageValue; className?: string; natural?: boolean }) {
-  const resolved = resolveMedia(image.src);
+  const resolved = useOwnerPicture(image.src);
   const ratio = natural && image.w && image.h ? `${String(image.w)} / ${String(image.h)}` : undefined;
   return (
     <span style={ratio ? { aspectRatio: ratio } : undefined} className={cn("relative block shrink-0 overflow-hidden rounded-sm border border-line bg-canvas-muted", natural && !ratio && "aspect-photo", className)}>
-      <Image src={resolved} alt="" fill sizes="8rem" className="object-cover" {...remoteImageProps(resolved)} />
+      {resolved ? <Image src={resolved} alt="" fill sizes="8rem" className="object-cover" {...remoteImageProps(resolved)} /> : null}
     </span>
   );
 }

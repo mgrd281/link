@@ -22,7 +22,7 @@ import { useTranslations } from "next-intl";
 import { useContext, useId, useRef, useState, type CSSProperties } from "react";
 
 import { blockIcon } from "@/features/directions/shared/block-icons";
-import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
+import { remoteImageProps } from "@/features/directions/shared/remote-images";
 import { Link } from "@/i18n/navigation";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
@@ -31,6 +31,8 @@ import { batchProblem, pickFiles, prepareAll, projectPictureLimit, workImageKind
 import { isPortfolioKind } from "./kinds";
 import { ListGroup, ListRow } from "./list";
 import { useMediaOwner } from "./media-owner";
+import { useOwnerPicture } from "./owner-picture";
+import { inPage } from "./page-rules";
 import { PreviewButton } from "./preview";
 import { projectFromPictures, startedBlock } from "./project-form";
 import { projectRuns } from "./project-runs";
@@ -40,7 +42,6 @@ import { OpenAddContext } from "./shell";
 import { useSite } from "./site-context";
 import { UndoRedo } from "./undo-redo";
 import { SIDE_PREVIEW_QUERY, useMediaQuery } from "./use-media-query";
-import { inPage } from "./validate";
 
 type Project = BlockOf<"project">;
 
@@ -336,13 +337,16 @@ export function WorkScreen() {
   );
 }
 
+/** A card's picture; its frame stands without it while Linkyo's own list is on its way. */
+function WorkPicture({ src }: { src: string }) {
+  const resolved = useOwnerPicture(src);
+  return resolved ? <Image src={resolved} alt="" fill sizes="(min-width: 75rem) 12rem, (min-width: 48rem) 16rem, 45vw" className="object-cover" {...remoteImageProps(resolved)} /> : null;
+}
+
 /** What a card shows for a project without a picture: its initials, as the editor's row does. */
 function Cover({ project }: { project: Project }) {
   const image = coverImage(project);
-  if (hasImage(image)) {
-    const src = resolveMedia(image.src);
-    return <Image src={src} alt="" fill sizes="(min-width: 75rem) 12rem, (min-width: 48rem) 16rem, 45vw" className="object-cover" {...remoteImageProps(src)} />;
-  }
+  if (hasImage(image)) return <WorkPicture src={image.src} />;
   return (
     <span aria-hidden className="grid size-full place-items-center bg-tinted text-h3 text-tinted-fg">
       {initialsOf(project.title) || <Icon icon={blockIcon.project} size="lg" />}

@@ -4,7 +4,7 @@ import { Badge, Button, cn, ConfirmDialog, Icon, icons, toast } from "@linkyo/ui
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState, type ReactNode } from "react";
 
-import { Panel } from "@/features/app/screen";
+import { Panel } from "@/features/app/plain-screen";
 import { zoneLabel } from "@/features/bookings/format";
 import { Link } from "@/i18n/navigation";
 import { supabaseEnabled } from "@/lib/supabase/config";

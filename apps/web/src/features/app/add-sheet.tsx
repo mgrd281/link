@@ -52,11 +52,11 @@ import {
 import { isPortfolioKind, titleKeys } from "./kinds";
 import { useMediaOwner } from "./media-owner";
 import { fetchLinkMetadata } from "./metadata";
+import { inPage } from "./page-rules";
 import { PreviewButton } from "./preview";
 import { projectFromLink, projectFromPictures, projectFromRepository, startedBlock } from "./project-form";
 import { useShellChrome } from "./screen";
 import { useSite } from "./site-context";
-import { inPage } from "./validate";
 
 // Whether the clipboard can be read never changes while the page is open; the server can't know it.
 const never = () => () => undefined;

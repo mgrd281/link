@@ -8,7 +8,6 @@ import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { createContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { plainImageSrc } from "@/features/directions/shared/media";
 import { haptic } from "@/lib/haptics";
 import { useOnTeam } from "@/features/admin/live";
 import { useAppMode } from "@/features/app-mode/use-app-mode";
@@ -19,6 +18,7 @@ import type { AddEntry } from "./add-search";
 import { useHasUnsavedDraft } from "./drafts";
 import { useKitRefresh } from "./media-kit/use-kit-refresh";
 // The Add and Edit sheets load the first time one opens (ADR 0008).
+import { useOwnerPictureSrc } from "./owner-picture";
 import { AddSheet, EditSheet } from "./sheets-lazy";
 import { isPaletteKey, isShortcutsKey, isTyping, openDialog } from "./keys";
 import { modified, NavRail, SectionPanel, sectionPanelShown, useJumpToHash } from "./nav";
@@ -100,8 +100,9 @@ const HISTORY_CAP = 50;
 export function ProfileAvatar({ size = "md", className }: { size?: "sm" | "md" | "lg" | "xl"; className?: string }) {
   const { doc } = useSite();
   const avatar = doc.profile.avatar;
-  // A sample picture (a starter's or an example's) is a key, not an address: resolve it to its file.
-  return <Avatar name={doc.profile.displayName} src={hasImage(avatar) ? plainImageSrc(avatar.src) : undefined} size={size} className={className} />;
+  // A sample picture (a starter's or an example's) is a key, not an address: its file comes from Linkyo's own list.
+  const src = useOwnerPictureSrc(hasImage(avatar) ? avatar.src : undefined);
+  return <Avatar name={doc.profile.displayName} src={src} size={size} className={className} />;
 }
 
 /** "Saving…" shows only once a save has taken this long: local saves finish sooner and never flash. */

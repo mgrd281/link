@@ -1,16 +1,15 @@
 import { KINDS } from "@linkyo/blocks";
 import * as z from "zod";
 
+import { ABOUT_MAX, PASTED_MAX, SOURCES_MAX, TEAM_ABOUT_MAX } from "./limits";
+
 /**
  * What the browser may ask for when it starts an AI run (`POST /api/ai/runs`). The only browser
- * contract: the route validates every request with it. Shared by the build screen and the route.
+ * contract: the route validates every request with it. The build screen takes only the numbers (./limits.ts), so it
+ * loads without Zod.
  */
 
-/** The owner's sentence about themselves. A team briefing's wishes may be longer (`TEAM_ABOUT_MAX`). */
-export const ABOUT_MAX = 600;
-export const TEAM_ABOUT_MAX = 2000;
-export const SOURCES_MAX = 5;
-export const PASTED_MAX = 40;
+export { ABOUT_MAX, PASTED_MAX, SOURCES_MAX, TEAM_ABOUT_MAX };
 
 const hex = z.string().regex(/^#[0-9a-f]{6}$/i);
 const locale = z.enum(["de", "en", "ar"]);

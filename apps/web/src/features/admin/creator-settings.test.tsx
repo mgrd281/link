@@ -17,8 +17,7 @@ import type { PreparedDraft } from "./types";
  */
 vi.mock("@/i18n/navigation", () => ({ Link: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>, usePathname: () => "/admin/creators/nova", useRouter: () => ({}) }));
 vi.mock("@/features/app/site-context", () => ({ EditorProvider: ({ children }: { children: ReactNode }) => children, useSite: () => ({ flush: () => undefined }), useDoc: () => ({}) }));
-vi.mock("@/features/app/add-sheet", () => ({ AddSheet: () => null }));
-vi.mock("@/features/app/edit-sheet", () => ({ EditSheet: () => null }));
+vi.mock("@/features/app/sheets-lazy", () => ({ AddSheet: () => null, EditSheet: () => null }));
 vi.mock("@/features/app/editor-screen", () => ({ EditorScreen: () => null }));
 vi.mock("@/features/app/design-screen", () => ({ DesignScreen: () => null }));
 vi.mock("@/features/app/preview", () => ({ PhonePreview: () => null }));

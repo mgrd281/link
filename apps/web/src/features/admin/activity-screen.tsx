@@ -5,8 +5,8 @@ import { type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 
-import { Screen } from "@/features/app/screen";
-import { useNow } from "@/features/directions/poster/live";
+import { Screen } from "@/features/app/plain-screen";
+import { useNow } from "@/features/directions/poster/live-island";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { ACTIVITY_GROUPS, groupsFor, type ActivityGroup } from "./activity/groups";

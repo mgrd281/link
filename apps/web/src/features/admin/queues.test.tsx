@@ -25,7 +25,7 @@ vi.mock("@/lib/flags", () => ({
   },
 }));
 vi.mock("@/lib/supabase/config", () => ({ supabaseEnabled: true }));
-vi.mock("@/features/directions/poster/live", () => ({ useNow: () => Date.parse("2026-12-23T12:00:00Z") }));
+vi.mock("@/features/directions/poster/live-island", () => ({ useNow: () => Date.parse("2026-12-23T12:00:00Z") }));
 vi.mock("@/i18n/navigation", () => ({ usePathname: () => "/admin" }));
 vi.mock("@/features/moderation/team", () => ({ useOpenReports: () => ({ reports: [], open: null, openFailed: false, ...world.reports }) }));
 vi.mock("@/features/referrals/team", () => ({ useReferralQueue: () => ({ queue: { verifications: [], held: [], rewards: [] }, ...world.referrals }) }));

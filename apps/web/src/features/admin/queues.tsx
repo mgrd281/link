@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
 
-import { useNow } from "@/features/directions/poster/live";
+import { useNow } from "@/features/directions/poster/live-island";
 import { useOpenReports } from "@/features/moderation/team";
 import { overdue } from "@/features/moderation/types";
 import { useReferralQueue } from "@/features/referrals/team";

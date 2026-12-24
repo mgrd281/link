@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { isLive } from "@/features/ai/run-reducer";
 import { AiRunView } from "@/features/ai/run-view";
 import { useAiRun } from "@/features/ai/use-ai-run";
-import { Panel } from "@/features/app/screen";
+import { Panel } from "@/features/app/plain-screen";
 import { clockTime, shortDate, type EmailLocale } from "@/features/email/templates/render";
 import { formatEuro } from "@/features/payments/prices";
 import { Link } from "@/i18n/navigation";

@@ -34,9 +34,9 @@ import { thumbSizes } from "@/features/directions/editor/use-dashboard";
 import { blockSummary } from "@/features/directions/editor/use-editor";
 import { selfTitle } from "@/features/directions/poster/sections";
 import { blockIcon } from "@/features/directions/shared/block-icons";
-import { LinkGlyph, PlatformGlyph, platformName } from "@/features/directions/shared/creator-kit";
+import { LinkGlyph, PlatformGlyph, platformName } from "@/features/directions/shared/platforms";
 import { linkGlyph } from "@/features/directions/shared/link-icons";
-import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
+import { remoteImageProps } from "@/features/directions/shared/remote-images";
 import { Link } from "@/i18n/navigation";
 import { isRtl } from "@/i18n/routing";
 import { haptic } from "@/lib/haptics";
@@ -48,9 +48,11 @@ import { useEventFeeds } from "./event-feeds/feed-context";
 import { emptyPageAsk } from "./editor-empty";
 import { shortcutText, useApplePlatform } from "./keys";
 import { isPortfolioKind } from "./kinds";
+import { useOwnerPicture } from "./owner-picture";
+import { validatePage } from "./page-rules";
 import { PreviewButton } from "./preview";
 import { projectRuns } from "./project-runs";
-import { ProfileSheet } from "./profile-form";
+import { ProfileSheet } from "./profile-sheet-lazy";
 import { rowAnchor } from "./jump";
 import { releaseBadge } from "./release-badge";
 import { NAV_ANCHORS } from "./routes";
@@ -61,7 +63,6 @@ import { useSite } from "./site-context";
 import { UndoRedo } from "./undo-redo";
 import { useFlip } from "./use-flip";
 import { SIDE_PREVIEW_QUERY, useMediaQuery } from "./use-media-query";
-import { validatePage } from "./validate";
 import { AddWorkWays, PageViews } from "./work-screen";
 
 /** ⌥↑ / ⌥↓ moves a row (brand §7: keyboard reordering). */
@@ -410,6 +411,12 @@ function Glyph({ block }: { block: Block }) {
   return <Icon icon={blockIcon[block.type]} size="md" />;
 }
 
+/** The picture in a row's tile; the tile stands without it while Linkyo's own list is on its way. */
+function BlockPicture({ src }: { src: string }) {
+  const resolved = useOwnerPicture(src);
+  return resolved ? <Image src={resolved} alt="" fill sizes={thumbSizes} className="object-cover" {...remoteImageProps(resolved)} /> : null;
+}
+
 function Thumb({ block }: { block: Block }) {
   const image =
     block.type === "project"
@@ -437,10 +444,9 @@ function Thumb({ block }: { block: Block }) {
     );
   }
   if (hasImage(image)) {
-    const resolved = resolveMedia(image.src);
     return (
       <span className={cn("relative size-control-md shrink-0 overflow-hidden rounded-sm bg-canvas-muted", dim)}>
-        <Image src={resolved} alt="" fill sizes={thumbSizes} className="object-cover" {...remoteImageProps(resolved)} />
+        <BlockPicture src={image.src} />
       </span>
     );
   }

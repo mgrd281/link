@@ -49,3 +49,10 @@ export const MAX_CALLS = 2;
 export function reserveMicros(route: AiLimitRoute): number {
   return Math.ceil(MAX_CALLS * (MAX_TOKENS[route] * WORST_OUTPUT_USD_PER_MTOK + INPUT_TOKENS_ESTIMATE * WORST_INPUT_USD_PER_MTOK));
 }
+
+/** The owner's sentence about themselves. A team briefing's wishes may be longer (`TEAM_ABOUT_MAX`). */
+export const ABOUT_MAX = 600;
+export const TEAM_ABOUT_MAX = 2000;
+/** Sources typed as chips, and links pasted one per line. The request's schema (./request.ts) holds a run to all four. */
+export const SOURCES_MAX = 5;
+export const PASTED_MAX = 40;

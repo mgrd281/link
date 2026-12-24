@@ -22,7 +22,7 @@ import { useId, useState } from "react";
 
 import { useAccount } from "@/features/account/store";
 import { TextAreaInput } from "@/features/app/form";
-import { Panel, Screen } from "@/features/app/screen";
+import { Panel, Screen } from "@/features/app/plain-screen";
 import { REFERRAL_RULES } from "@/features/referrals/rules";
 import { referralTeam, useReferralQueue } from "@/features/referrals/team";
 import type { DeclineReason, HeldInvite, QueueVerification, ReferralReason, ReferralSignals } from "@/features/referrals/types";
