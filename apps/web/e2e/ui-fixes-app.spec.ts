@@ -209,6 +209,8 @@ test.describe("team area fixes", () => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await owner(page);
     const sheet = await editNizarBlock(page);
+    // The sheet hears the keyboard once it has the focus, a moment after it is drawn.
+    await expect.poll(() => sheet.evaluate((element) => element.contains(document.activeElement))).toBe(true);
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
     const button = page.locator("main").getByRole("button", { name: "Preview", exact: true });

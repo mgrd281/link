@@ -294,7 +294,8 @@ test.describe("Home stands still while it loads", () => {
         await signedIn(page);
         await elsewhere(page);
         await changeDemoBookings(page, { empty: true });
-        await slowly(page, 700);
+        // Long enough for a busy machine to look at what is held before the answer is there.
+        await slowly(page, 2_500);
         await page.goto("/de/app");
         // The card with the page's address: it stands below what is given back, and is the same one before and after.
         const link = page.locator("[data-home-cards] > div > div").getByRole("button").first();

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { installInteractionProbe, interactions, recordScripts, report, scriptsWithin } from "./perf";
+import { expectOnlyTheLinkMeant, installInteractionProbe, interactions, pagesFetchedAhead, recordScripts, report, scriptsWithin } from "./perf";
 
 /**
  * The home page loads fast on phones (WP4.3b, E-03, ADR 0008): its HTML stays under its budget
@@ -137,15 +137,6 @@ test("/de: the JavaScript of the first 5 s, prefetches included, stays within it
   expect(within.gzip, `${String(within.count)} scripts`).toBeLessThanOrEqual(ratchet);
 });
 
-/** The pages Next has fetched ahead of a click so far, by their path. */
-function pagesFetchedAhead(page: Page): string[] {
-  const paths: string[] = [];
-  page.on("request", (request) => {
-    if (request.headers()["next-router-prefetch"] !== undefined) paths.push(new URL(request.url()).pathname);
-  });
-  return paths;
-}
-
 test("/de: no page is fetched for a click nobody made; sign-up comes once somebody is about to open it", async ({ page }, info) => {
   const ahead = pagesFetchedAhead(page);
   await page.goto("/de");
@@ -189,28 +180,14 @@ for (const path of ["/de/preise", "/de/signup", "/de/login"]) {
   });
 }
 
-// The two forms of the contracts are pages of a build with payments (the one for the stand-in has them); there and on a
-// page this short the footer is on the screen from the start, so its links would all be fetched at once.
-for (const { path, link, leadsTo } of [
+// A page this short has its footer on the screen from the start, so its links would all be fetched at once. The two forms of
+// the contracts stand only in a build with payments: stub-app.spec.ts walks them.
+for (const way of [
   { path: "/de/templates", link: "#main a[href='/de/signup']", leadsTo: "/de/signup" },
   { path: "/de/melden", link: "footer a[href='/de/hilfe']", leadsTo: "/de/hilfe" },
-  { path: "/de/kuendigen", link: "header a[href='/de']", leadsTo: "/de" },
-  { path: "/de/widerruf", link: "footer a[href='/de/templates']", leadsTo: "/de/templates" },
 ]) {
-  test(`${path}: no page is fetched for a click nobody made, down to the footer; one is once somebody is about to open it`, async ({ page }) => {
-    const ahead = pagesFetchedAhead(page);
-    const response = await page.goto(path);
-    test.skip(response?.status() === 404, "This build has no contracts (NEXT_PUBLIC_PAYMENTS).");
-    await page.waitForLoadState("networkidle");
-    await page.evaluate(() => {
-      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
-    });
-    // Next fetches what comes into view after a moment; the window is the measure itself.
-    await page.waitForTimeout(2_000);
-    expect(ahead).toEqual([]);
-    await page.locator(link).last().focus();
-    await expect.poll(() => ahead).toContain(leadsTo);
-    expect([...new Set(ahead)]).toEqual([leadsTo]);
+  test(`${way.path}: no page is fetched for a click nobody made, down to the footer; one is once somebody is about to open it`, async ({ page }) => {
+    await expectOnlyTheLinkMeant(page, way);
   });
 }
 

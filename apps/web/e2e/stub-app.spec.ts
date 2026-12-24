@@ -12,6 +12,7 @@ import en from "../src/messages/en.json" with { type: "json" };
 
 import { breakLegalScreen, CRASH_ROUTE, crashWord, watchReports } from "./client-errors";
 import { keepBack } from "./late-files";
+import { expectOnlyTheLinkMeant } from "./perf";
 
 /**
  * Real-mode screens driven in a browser without the local database stack: public creator pages,
@@ -754,6 +755,16 @@ test.describe("tour dates (stub, no Ticketmaster key)", () => {
 
 test.describe("texts where contracts can be made (stub)", () => {
   test.skip(!stubEnabled, "Needs the stub build and the Supabase stand-in (E2E_STUB=1).");
+
+  // As /templates and /melden in home-speed-app.spec.ts; these two pages stand only where contracts can be made.
+  for (const way of [
+    { path: "/de/kuendigen", link: "header a[href='/de']", leadsTo: "/de" },
+    { path: "/de/widerruf", link: "footer a[href='/de/templates']", leadsTo: "/de/templates" },
+  ]) {
+    test(`${way.path}: no page is fetched for a click nobody made; one is once somebody is about to open it`, async ({ page }) => {
+      await expectOnlyTheLinkMeant(page, way);
+    });
+  }
 
   for (const locale of ["de", "ar"] as const) {
     test(`sign-up: the terms and the privacy policy are links (${locale})`, async ({ page }) => {

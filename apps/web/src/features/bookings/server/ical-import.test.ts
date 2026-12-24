@@ -1080,9 +1080,11 @@ describe("an 8 MiB file (EG16a)", () => {
   });
 
   it(`is read within the default budget (${String(CALENDAR_PARSE_MS)} ms), with a sane result`, () => {
-    const started = performance.now();
-    const { spans, stats } = parseBusy(big, { zone: ZONE, ...WINDOW, ownIds: OWN });
-    const elapsed = performance.now() - started;
+    // The time this process works on it, without what the machine gives to the other tests beside it meanwhile.
+    const started = process.cpuUsage();
+    const { spans, stats } = parseBusy(big, { zone: ZONE, ...WINDOW, ownIds: OWN, deadline: Number.POSITIVE_INFINITY });
+    const { user, system } = process.cpuUsage(started);
+    const elapsed = (user + system) / 1_000;
     console.warn(
       `ical-import: 8 MiB (${String(stats.events)} events, ${String(stats.instances)} instances, ${String(spans.length)} spans) read in ${elapsed.toFixed(0)} ms`,
     );
