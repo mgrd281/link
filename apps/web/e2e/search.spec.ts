@@ -46,7 +46,8 @@ test.describe("people search", () => {
 
     // Back from the page: the search is there again, as it was left.
     await page.goBack();
-    await expect(page).toHaveURL(/\/en$/);
+    // On a busy machine the way back takes seconds: `next start` has six connections, and pictures are still being made.
+    await expect(page).toHaveURL(/\/en$/, { timeout: 15_000 });
     await expect(dialog.getByRole("combobox")).toHaveValue("mes");
     await expect(dialog.getByRole("option").first()).toContainText("Lionel Messi");
     // Back once more closes the search, as it would close a screen in an app.

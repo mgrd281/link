@@ -43,17 +43,23 @@ export interface Heard {
 /**
  * When to tell the server. It says nothing about what: the server drops everything it keeps of the account's page, so
  * one word covers every change saved before it.
- * - never two on their way: what is saved meanwhile goes in another one afterwards;
- * - one that got lost waits for the next save or for `now` (the line is back, the tab too), one past the server's limit
- *   for the time it named. Nobody is told: the page itself is saved, and visitors get it a visit later.
+ * - never two on their way: what is saved meanwhile goes in another one afterwards. Only a page that may run no more
+ *   code sends beside one;
+ * - one that got lost goes again at once if somebody asked meanwhile, else with the next save or `now` (the line is back,
+ *   the tab too). Past the server's limit nothing is sent before the time it named. Nobody is told: the page itself is
+ *   saved, and visitors get it a visit later.
  */
 export class VisitorNews {
   /** A saved change the server has not heard of. */
   private owed = false;
   private timer: number | null = null;
+  /** The timer ends the time the server named, and nothing else does. */
+  private refused = false;
   private running: Promise<void> | null = null;
-  /** Asked for while one was on its way: the next one follows it at once. */
+  /** Asked for while one was on its way: if there is something left to say then, it follows at once. */
   private next = false;
+  /** A word with `late` is on its way: it speaks for the saves beside it, also when the page is hidden and then closed. */
+  private late = false;
   private session = 0;
 
   /** `tell` sends one word and must have sent it when it returns; `late`: a save is still on its way beside it. */
@@ -63,62 +69,60 @@ export class VisitorNews {
   saved(atOnce: boolean): void {
     this.owed = true;
     if (atOnce) void this.now();
-    else this.plan(QUIET);
+    else if (!this.refused) this.plan(QUIET);
   }
 
-  /** What waits goes now. Resolves once the server has heard it, or it got lost. */
+  /** What waits goes now. Resolves once the server has heard it, or it got lost, or has to wait past the server's limit. */
   now(): Promise<void> {
-    this.unplan();
-    this.next = this.owed;
-    if (!this.owed) return this.running ?? Promise.resolve();
-    this.running ??= this.run(this.session);
-    return this.running;
+    if (this.running) this.next = true;
+    else if (this.owed && !this.refused) this.running = this.run(this.session, false);
+    return this.running ?? Promise.resolve();
   }
 
   /**
-   * The last code this page runs: what waits leaves now, also beside one on its way. `late`: so does a save that visitors
-   * will see, and it may land after the word (the route drops the copies a second time then).
+   * Maybe the last code this page runs (closed, or hidden with a save on its way: a phone may freeze it): what waits
+   * leaves now, also beside one on its way. `late`: so does a save that visitors will see, and it may land after the word
+   * (the route drops the copies a second time then).
    */
   leave(late: boolean): void {
-    if (!this.owed && !late) return;
-    this.unplan();
-    this.owed = false;
-    const session = this.session;
-    void this.tell(late).then((heard) => {
-      // Only a page that came back (the back/forward cache) reads this.
-      if (!heard.ok && session === this.session) this.owed = true;
-    });
+    if (!this.owed && (!late || this.late)) return;
+    if (this.running) void this.say(late, this.session);
+    else this.running = this.run(this.session, late);
   }
 
   /** The session is over, or another account takes this tab: nothing is said for the last one any more. */
   forget(): void {
     this.session += 1;
-    this.unplan();
-    this.owed = this.next = false;
     this.running = null;
+    // A timer that is left finds nothing to say.
+    this.owed = this.next = this.refused = this.late = false;
   }
 
-  private async run(session: number): Promise<void> {
-    while (this.next) {
-      this.next = this.owed = false;
-      const heard = await this.tell(false);
-      if (session !== this.session) return;
-      if (!heard.ok) {
-        this.owed = true;
-        if (heard.again !== undefined) this.plan(heard.again);
-        break;
-      }
-    }
-    this.running = null;
+  private async run(session: number, late: boolean): Promise<void> {
+    await this.say(late, session);
+    while (session === this.session && this.next && this.owed && !this.refused) await this.say(false, session);
+    if (session === this.session) this.running = null;
+  }
+
+  private async say(late: boolean, session: number): Promise<void> {
+    this.owed = this.next = false;
+    this.late ||= late;
+    const heard = await this.tell(late);
+    if (session !== this.session) return;
+    if (late) this.late = false;
+    if (heard.ok) return;
+    this.owed = true;
+    if (heard.again === undefined) return;
+    this.plan(heard.again);
+    this.refused = true;
   }
 
   private plan(delay: number): void {
-    this.unplan();
-    this.timer = window.setTimeout(() => void this.now(), delay);
-  }
-
-  private unplan(): void {
     if (this.timer !== null) window.clearTimeout(this.timer);
-    this.timer = null;
+    this.timer = window.setTimeout(() => {
+      this.timer = null;
+      this.refused = false;
+      void this.now();
+    }, delay);
   }
 }

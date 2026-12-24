@@ -200,6 +200,14 @@ for (const row of BOOKINGS_ABSENT) {
 
 // ADR 0128 (H3.1): failure reports exist only with NEXT_PUBLIC_ERROR_REPORTS. With the switch the route answers 204.
 // The System card and the second step need no row (401 and the gate are the same in both shapes).
+test("no page carries the loading-time script", async ({ request }) => {
+  for (const page of ["/de", "/de/preise", "/de/p/ronja-feldkamp", "/de/login"]) {
+    const html = await (await request.get(page)).text();
+    expect(html.length, page).toBeGreaterThan(1000);
+    expect(html, page).not.toContain("/api/collect");
+  }
+});
+
 test("no failure reports: POST /api/client-error", async ({ request, baseURL }) => {
   const report = { k: "screen", n: "TypeError", m: "x is not a function", s: "", p: "/app", l: "de" };
   const response = await request.post("/api/client-error", { headers: { origin: baseURL ?? "" }, data: report, maxRedirects: 0 });

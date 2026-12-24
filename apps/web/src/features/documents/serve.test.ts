@@ -29,6 +29,11 @@ afterEach(() => {
 });
 
 describe("a prepared page's documents (/p)", () => {
+  it("waits for a lookup that asks the database", async () => {
+    const response = await servePreviewDocument("cv", "de", "team-page", { ...base, find: () => Promise.resolve({ page: jonasDe(), preview: { theme: { template: "laufbahn" } } }) });
+    expect(response.status).toBe(200);
+  });
+
   it("answers with the PDF, private and never indexed", async () => {
     const response = await servePreviewDocument("cv", "de", "jonas-brandt", base);
     expect(response.status).toBe(200);

@@ -14,7 +14,7 @@
  * the page's own first path segment) is marked `s:"page"` and adds no source, and `?src=qr` marks a QR
  * code. It reads and writes nothing on the visitor's device (no cookie, no storage, no fingerprint),
  * and a browser that sends Global Privacy Control or Do Not Track sends nothing at all. Neither does a
- * page its owner paused (the offline page carries `data-paused`, features/creator/paused-page.tsx) nor
+ * page its owner paused (the offline page carries `data-page-paused`, features/creator/paused-page.tsx) nor
  * a page that is not counted (`data-uncounted`: the media kit, ADR 0095, whose readers are brands, not
  * the page's visitors): the layout writes the script into every page it finds, and such a page counts
  * nothing, not even a tap. beacon.test.ts runs it against a fake browser and holds its text to these
@@ -23,7 +23,7 @@
 const SOURCE = `(function(page){
 var nav=navigator,doc=document;
 if(nav.globalPrivacyControl===true||nav.doNotTrack==="1")return;
-if(doc.querySelector&&doc.querySelector("[data-paused],[data-uncounted]"))return;
+if(doc.querySelector&&doc.querySelector("[data-page-paused],[data-uncounted]"))return;
 function send(event){
 event.p=page;
 try{fetch("/api/collect",{method:"POST",body:JSON.stringify(event),keepalive:true,credentials:"omit"}).catch(function(){})}catch(e){}

@@ -45,9 +45,11 @@ view cannot share one session.
      nothing), so the account's other sessions, the app's own native session among them, stay and the app's
      one automatic hand-off on `link=retry` (below) can work; it logs no failed sign-in and redirects to
      `/<locale>/login?link=retry`, which says `auth.errors.linkRetry` ("Die Anmeldung hat gerade nicht
-     geklappt. Bitte versuch es noch einmal.", in de, en and ar). `/api/auth/verify` and `/api/auth/password` answer
-     their generic server error there (502 `serverError`, only the session just opened ended, scope `local`, so
-     no other device of the account is signed out; nothing logged as failed).
+     geklappt. Bitte versuch es noch einmal.", in de, en and ar). `/api/auth/password` answers its generic server error
+     there (502 `serverError`); `/api/auth/verify` answers 502 `codeSpent` (since phase H3: the code was right and is
+     used up, so `auth.errors.codeSpent` asks for a new one; before, "try again" sent the same digits and heard
+     `invalidCode`). Both end only the session just opened (scope `local`), so no other device of the account is signed
+     out, and log nothing as failed.
      Before, all three read a failed read as an account that is not active.
    - Never a 500. Neither the token, the link nor the address is logged. The answers, in the order the route
      checks them (every one `{ ok: false, error }` but the first), and what the app does with each:
@@ -259,12 +261,18 @@ view cannot share one session.
      or holds what may have landed would close both without the window; it needs a migration and is a follow-up.
    - A keepalive that fails while the tab is still there (a phone back from another app) is retried like any
      failed save.
-   - Signing out (Settings' "Abmelden" too), the data export and the deletion first save until nothing waits, a
-     refused save of this tab's own sent again included, also past the rebase limit below; only a save that failed
-     stops it. Signing out first asks the editor for its change from the last moment (its 400 ms autosave delay,
-     `features/account/pending-edits.ts`), so a change made just before "Abmelden" is saved too; the demo store does
-     the same. The store's own `pagehide` and `visibilitychange` handler asks the editor first as well, so the
-     keepalive carries that change whatever order the page's listeners run in.
+   - The data export and the deletion first save until nothing waits, a refused save of this tab's own sent again
+     included, also past the rebase limit below; only a save that failed stops it. Signing out (Settings' "Abmelden"
+     too) saves in the same way, for as long as the next point says. It first asks the editor for its change from the
+     last moment (its 400 ms autosave delay, `features/account/pending-edits.ts`), so a change made just before
+     "Abmelden" is saved too; the demo store does the same. The store's own `pagehide` and `visibilitychange` handler
+     asks the editor first as well, so the keepalive carries that change whatever order the page's listeners run in.
+   - **Signing out ends within seconds, whatever the line does:** what waits has 5 s (`storedInTime`), what is not saved
+     by then is asked about on whatever screen is open (`features/app/log-out.tsx`), as the team area does, and the
+     sign-out goes on by itself when the save still goes through; a session whose renewal takes more than 3 s is taken
+     out of this browser by hand (`lib/supabase/drop-session.ts`), never by a sign-out left waiting for it, which would
+     end the session of whoever signs in here next. Where the request to end it did not get through, the server keeps
+     the session, with no copy of its tokens left here, until "Alle anderen Geräte abmelden" ends it.
    - **A session's save state ends with it.** A change waiting, the retry timer, failures in a row, the writes whose
      answers were lost and a hidden tab's wait belong to one session: they are forgotten when the session ends and
      when another account signs in in the same document (signed out in Settings, then signed in on the login page,

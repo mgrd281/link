@@ -1,13 +1,13 @@
 ---
 name: linkyo-team-console
-description: How Linkyo's team console (/[locale]/admin/*) works and how to change it safely (roles and permissions, the second step and the fresh code before money and rights, demo vs real-account actions, the owner's System card and failure list, the activity log, money only through Stripe server routes, CSV export safety, honest numbers, phone layouts). Use when touching apps/web/src/features/admin/**, app/[locale]/admin/**, app/api/admin/**, a team function (admin_*) or role_permissions in supabase/migrations, or the admin.* messages.
+description: How Linkyo's team console (/[locale]/admin/*) works and how to change it safely (roles and permissions, the second step and the fresh code before money and rights, demo vs real-account actions, the owner's System card and failure list, the pages the team prepares for people, the activity log, money only through Stripe server routes, CSV export safety, honest numbers, phone layouts). Use when touching apps/web/src/features/admin/**, app/[locale]/admin/**, app/api/admin/**, a team function (admin_*) or role_permissions in supabase/migrations, or the admin.* messages.
 ---
 
 # Linkyo team console
 
 Decision records: ADR 0016 (team area), 0028 (console v2), 0030 (real accounts), 0073 (team money through
 Stripe), 0128 (second step, failure reports, System card; the owner's steps: `docs/TEAM_MFA.md`), 0136 (failed reads, the place in the
-address, the whole log), 0140 (each screen asks for what it shows). Data layer: the
+address, the whole log), 0140 (each screen asks for what it shows), 0141 (prepared pages, loading times). Data layer: the
 `linkyo-supabase` skill. Selling flows: the `linkyo-payments` skill. The console is part of the team area: **teal**, not
 the dashboard's black and grey. Never put `data-console` anywhere under
 `features/admin/**` or `app/[locale]/admin/**` (it would switch the screen to the dashboard's palette); the guard
@@ -29,13 +29,15 @@ the dashboard's black and grey. Never put `data-console` anywhere under
 | Second step (H2.1) | `features/admin/mfa/**`: `gate-step.ts` (which card), `gate.tsx` (the cards), `skip.ts`, `client.ts` (Supabase Auth), `step-up.tsx` (`withStepUp`), `step-up-host.tsx` (the dialog, once in `session.tsx`), `answers.ts`, `route-refusal.ts`; SQL `20261224100000_team_mfa.sql` |
 | Failure list (H3.1) | `features/admin/client-errors.tsx`, `client-errors-answer.ts`; what writes it: `features/errors/client-error/**`, `POST /api/client-error` |
 | System card (H3.3) | `features/admin/system/{state,sample,read,card,server}`, `GET /api/admin/system`, `admin_system_state()` |
+| Loading times | `features/admin/loading-times.tsx`, `loading-times-answer.ts`, `admin_web_vitals(days)`; the skill `linkyo-analytics` |
+| Prepared pages of the team | `features/admin/prepared/**` ("Prepared pages for the whole team" below), `features/admin/creator-*.tsx`, `POST` and `GET /api/admin/prepared`; what visitors get: `features/previews/server/{load,claim-anywhere,pictures}.ts`; SQL `20261231110000_prepared_pages.sql` |
 | Customers (one shape for demo and real) | `features/admin/customers/{model,data,stats,trends,pages,figures,questions,queries,sample,overrides,ui}.ts(x)` |
 | Money | `features/admin/billing.ts` (what may happen, the browser call, the server's orchestration) and `app/api/admin/customers/[id]/billing/{refund,cancel,resume}/route.ts` |
 | Orders, contracts, AI switch | `features/admin/orders/**`, `app/api/admin/orders/**`, `app/api/admin/contracts/**` |
 | Bookings (plan B8) | `features/admin/bookings/**` (`contract.ts` and `server.ts` for the route, `types.ts`, `read.ts`, `actions.ts`, `sample.ts`, the screens, `cancel-future.tsx`), `app/[locale]/admin/(shell)/bookings/**`, `POST /api/admin/bookings`; SQL `20261225100000_booking_team.sql`; the skill `linkyo-bookings` |
 | Reports (DSA notice and action) | `features/moderation/**` (contract, form, the queue's data, server logic), `features/admin/reports-screen.tsx`, `app/api/admin/moderation/**`, `app/api/reports`, `/melden`; ADR 0092 |
 | Messages | `admin.*` in `src/messages/{de,en,ar}.json`; Arabic Latin names and numbers in `<bdi>` (`bidi.tsx`, `arabic-bdi.test.ts`) |
-| Tests | `features/admin/**/*.test.ts`, `supabase/tests/{access,admin_money,billing,referrals,team_mfa,client_errors,system_state}.test.sql`, `e2e/admin.spec.ts` and `e2e/admin-phone-app.spec.ts` (demo; phone layout, axe on 15 routes in en and ar), `e2e/admin-orders-phone-app.spec.ts` (stub build, payments=test: the orders screens at 390 px), `e2e/admin-money-app.spec.ts`, `orders-app.spec.ts`, `team-fixes-app.spec.ts`, `contracts-app.spec.ts`, `team-mfa-app.spec.ts` (`@real`), `team-mfa-global-app.spec.ts` (`@global`: the second step as a must), `admin-place-app.spec.ts` (the address), `admin-team-app.spec.ts` (role dialog, log), `admin-fit-app.spec.ts` (large text, nothing cut, focus after a press), `admin-failures-app.spec.ts` and `admin-team-failures-app.spec.ts` (stub build, by hand: every read once broken), `console-once-stub-app.spec.ts` (stub build: a first opening asks who somebody is once) |
+| Tests | `features/admin/**/*.test.ts`, `supabase/tests/{access,admin_money,billing,referrals,team_mfa,client_errors,system_state}.test.sql`, `e2e/admin.spec.ts` and `e2e/admin-phone-app.spec.ts` (demo; phone layout, axe on 15 routes in en and ar), `e2e/admin-orders-phone-app.spec.ts` (stub build, payments=test: the orders screens at 390 px), `e2e/admin-money-app.spec.ts`, `orders-app.spec.ts`, `team-fixes-app.spec.ts`, `contracts-app.spec.ts`, `team-mfa-app.spec.ts` (`@real`), `team-mfa-global-app.spec.ts` (`@global`: the second step as a must), `admin-place-app.spec.ts` (the address), `admin-team-app.spec.ts` (role dialog, log), `admin-fit-app.spec.ts` (large text, nothing cut, focus after a press), `admin-failures-app.spec.ts` and `admin-team-failures-app.spec.ts` (stub build, by hand: every read once broken), `console-once-stub-app.spec.ts` (stub build: a first opening asks who somebody is once), `admin-prepared-app.spec.ts`, `admin-prepared-states.spec.ts` and `prepared-pages-app.spec.ts` (stub build, by hand: a faster colleague, a lost answer; every state measured in three languages with long names; what visitors see; helpers `e2e/stub-team.ts` and `e2e/stub-prepared.ts`), `prepared-pages-real.spec.ts` (`@real`; deleting with a code is `@global`) and `storage-upkeep-real.spec.ts` (`@real`: folders without a page) |
 
 ## Adding a permission or a screen
 
@@ -82,8 +84,9 @@ returns the rows without name, e-mail, city and notes).
   the numbers.
 - Prices stay in the web: the functions say who pays, `PLAN_PRICE` makes the money.
 - Only "this function does not exist" (`PGRST202`) switches to the whole list. A timeout (`57014`), a refused argument
-  (`22023`) or no answer within 30 seconds (`inTime`) is a failure and is said on the screen. The CSV file's pages and
-  the look-up are asked outside `liveQuestions` and go through `inTime` themselves.
+  (`22023`) or no answer within 30 seconds ("Reads that can fail" below) is a failure and is said on the screen.
+  `liveQuestions` counts the seconds itself; the CSV file's pages and the look-up are asked outside it and go through
+  `inTime`.
 - **A new paged list gives `liveQuestions` its length** as the second argument (`totalOf`): an answer with another
   length throws away the pages kept from before, which would not fit the new ones.
 - **`put(question, value)`** hands on an answer somebody already has: the look-up gives what it found to
@@ -107,10 +110,18 @@ returns the rows without name, e-mail, city and notes).
   figure alone is "–" with its reason. Never "none", 0 or "kein Zugang" for an error.
 - **`42501` (`FORBIDDEN` in `live.ts`) is an answer:** ask who is signed in (`refreshLive()`), do not offer "Neu laden" for ever.
   `PGRST202` means that the database does not have the function yet: the way of before, asked for once a visit.
-- **What was read stays** under a note (`admin.customers.stale`, `admin.team.stale`); what a change rests on is switched off meanwhile.
+- **A read ends after 30 seconds** and is a failure then: every `rpc` of a new read goes through `inTime`
+  (`features/admin/live.ts`), as the activity, the queues, the reports and the loading times do. The prepared pages have an
+  `inTime` of their own that also ends the request (`prepared/patience.ts`): `READING`, the same 30 seconds, for what is
+  read, `PATIENCE`, 60, for a change and for a picture.
+- **What was read stays** under a note (`admin.customers.stale`; `admin.team.stale` for the team and the prepared pages, where
+  `useAdmin()` says it as `preparedOld`; `admin.customers.pageFailed` when it was another page that did not come); what a change
+  rests on is switched off meanwhile.
 - **A hook that reads by itself** puts `useRevision()` among its dependencies, or "Neu laden" and a change leave it old. A new store
-  registers with `withTeam({ refresh, forget })`. `refreshLive()` answers false when nobody could say who this is; after a change that
-  succeeded, a failed refresh is a note, never "not saved".
+  registers with `withTeam({ refresh, forget })`; `refresh(opening)` is told when it is the gate that reads on the way in: whatever
+  mounts behind it reads by itself then, so nothing raises the revision and nothing is asked twice. A queue that the shell counts and
+  a screen shows goes through `atOnce` (`revision.ts`): one question for both. `refreshLive()` answers false
+  when nobody could say who this is; after a change that succeeded, a failed refresh is a note, never "not saved".
 - **The account's own row or page** that could not be read is `AccountUnread` (`features/account/unread.tsx`), in the console and in the
   dashboard; never sign out for it and never write a starter page.
 - **A list the database cuts** (`admin_reports`: 200) is never its own number: `openOf` in `features/moderation/team.ts` takes the count
@@ -181,6 +192,40 @@ returns the rows without name, e-mail, city and notes).
 - **A route** hands the two words on as 403 `{ error }` (`refusalWord`, `routeRefusal`); `mfaRefusal` reads them from a
   database error.
 - Never log, store or send a key, an `otpauth://` address or a code, nor an error object of Supabase Auth.
+
+## Prepared pages for the whole team (ADR 0141, H3.4)
+
+A page of the team lies in the database; one without `draft.server` lies in this browser (the demo, a database without the
+migration, a draft of before). `features/admin/prepared/` decides page by page: there is no mode and no switch.
+
+- **One door.** What comes with every screen (`session.tsx`, `shell.tsx`) and the list go through `prepared/pages.ts`, which loads the
+  store with its queue once a screen shows prepared pages; only the page's own editor imports `store.ts`.
+  `features/admin/store.ts` comes with the dashboard too and stays small.
+- **Stored first, then the action.** A panel that changes the page from what is stored awaits `useStored()`. A panel that presses an
+  action calls `flush()` and the action right after it, with no `await` between: the action takes the queue's `fence` at
+  that moment, so nothing is saved beside it and what goes online is what was on the screen.
+- **Every change names its version.** Saving, the status, the badge and publishing send the version they started from. Another
+  one there is `linkyo:conflict`: nobody's words are written over. While somebody types, a sheet is open (`typeOn`) or something
+  is not stored, a newer version waits. After an answer that got lost the page is read before anything is said.
+- **Compare an outcome with `=== true`**: it is `true`, a word or `STEP_UP_CANCELLED`.
+- **The address and the badge are columns** and no part of the page: `withIdentity()` (`features/previews/identity.ts`) writes them into
+  what is shown.
+- **What is online is a copy** (`published`). The owner or an admin sets "Bereit" and publishes (`pages.publish`); after
+  publishing the status is a draft again, and a change by an editor takes "Bereit" back.
+- **Pictures** lie below `media/prepared/<link>/`. Publishing copies those that are not there yet, a takeover copies them into the
+  person's folder. Deleting a page queues its folder in the same step, so the link stays taken until the files are gone; a
+  folder without a page is queued after a day by the upkeep route. A new page whose own pictures are not there is refused
+  (`linkyo:slugTaken`), and the next try takes another link.
+- **Limits:** 500 pages (`linkyo:limit`), 20 invites a page. An invite is stored as a checksum: the panel never shows an address.
+- **"Did not answer" is never "there is none"** (`claim-anywhere.ts`: `unanswered`): a code request says "try again", and nobody
+  invited ends up with an empty page. The code's pages come first, the database's after them.
+- **The name of an invited page that is online** is kept by our screens and routes. A new way to choose a name asks
+  `findPreparedAnywhere()` first.
+- **Left as it is:** when the team takes a page offline, deletes it or removes the invite in the minute between asking for the
+  sign-up code and typing it, the person gets an empty page under that name.
+- **Deleting** asks for a fresh code only while the second step is a must for the team.
+- **In the browser:** `linkyo.admin.v1` (drafts; `originals` and `sent` belong to the move to the team) and `linkyo.prepared.absent`.
+  A draft goes out under one remembered link, so a second try finds the first one's page.
 
 ## The System card and the failure list (H3.3, H3.1)
 
@@ -359,21 +404,24 @@ of it; reach for it before writing a one-off (`console-controls.test.ts` fails o
 - **Charts** keep their numbers one tap away through `ChartTable` (in `ColumnChart`).
 - **A team member's row** gives the role and its buttons a line of their own on phones, with no words under them
   (`team-mfa-app.spec.ts` measures it at 390 px in de and ar).
-- **Arabic**: every Latin name and figure in an `admin.*` message sits in `<bdi>` (the whole namespace except
-  `admin.gate` is in `arabic-bdi.test.ts`), rendered with `t.rich(…, { bdi })` or, where only text fits (a label, a
-  toast, a placeholder), `t.markup(…, { bdi: isolate })`. Names in the greeting, city names (`Place` in
+- **Arabic**: every Latin name and figure in an `admin.*` message sits in `<bdi>`, and so does what is filled in when it is
+  a name, an address or a link (`arabic-bdi.test.ts` holds both for the whole namespace, and finds a plain `t("…")` for such a message), rendered with
+  `t.rich(…, { bdi })` or, where only text fits (a label, a toast, a placeholder), `t.markup(…, { bdi: isolate })`. Names in the greeting, city names (`Place` in
   `security-screen.tsx`) and customer names are isolated too. Back links are `min-h-touch-target`. An address with colons (IPv6) in a
   sentence goes through `isolateLtr` (`bidi.tsx`): isolation alone turns its groups around. A Latin value with a line of its own is
-  `dir="ltr"` with `rtl:text-end`.
+  `dir="ltr"` with `rtl:text-end`; a name that may take two lines gets `[[dir=rtl]_&]:text-right` on its `<bdi>`. A name that ends in "…" is cut
+  by the `<bdi>` itself (`truncate` on it, never on a box around it; the same test), or the Arabic line cuts its beginning
+  (`admin-prepared-states.spec.ts` measures all three with long names).
 
 ## Checklist before calling a console change done
 
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, the demo build, `e2e/admin.spec.ts`, `admin-phone-app`, `admin-place-app`,
   `admin-team-app` and `admin-fit-app` on desktop and mobile with axe; a new or changed read: `admin-failures-app` and
-  `admin-team-failures-app` on the stub build (`pnpm e2e:stub`, CI's job `e2e-stub`); anything of the bookings also
+  `admin-team-failures-app` on the stub build (`pnpm e2e:stub`, CI's job `e2e-stub`); prepared pages: `admin-prepared-app`,
+  `admin-prepared-states` and `prepared-pages-app` there too; anything of the bookings also
   `e2e/admin-bookings-app.spec.ts` with `NEXT_PUBLIC_BOOKINGS=1` in the build and the run; orders screens:
   `e2e/admin-orders-phone-app.spec.ts` on the stub build (E2E_STUB=1).
 - Database changes: `pnpm db:reset && pnpm db:test && pnpm db:lint`, `pnpm db:types`, then the `@real` specs that touch
-  the console (`admin-money-app`, `orders-app`, `team-fixes-app`, `contracts-app`, `team-mfa-app`, and
-  `team-mfa-global-app` alone with one worker) as the `linkyo-qa-release` skill describes.
+  the console (`admin-money-app`, `orders-app`, `team-fixes-app`, `contracts-app`, `team-mfa-app`, `prepared-pages-real`, `storage-upkeep-real`, and
+  the `@global` ones alone with one worker) as the `linkyo-qa-release` skill describes.
 - de, en and ar for every text; Arabic mirrored; screenshots at 390 × 844 and 1440 × 900.

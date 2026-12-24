@@ -1740,6 +1740,7 @@
       "wrongPassword": "E-Mail oder Passwort stimmt nicht.",
       "passwordRequired": "Bitte gib dein Passwort ein.",
       "codeExpired": "Dieser Code ist abgelaufen. Fordere unten einen neuen an.",
+      "codeSpent": "Dein Code stimmt, aber die Anmeldung hat gerade nicht geklappt. Fordere unten einen neuen Code an.",
       "secondStepFirst": "Öffne zuerst den Teambereich und gib dort deinen Code ein. Danach kannst du die E-Mail ändern."
     },
     "signup": {
@@ -3782,6 +3783,14 @@
       "cancel": "Abbrechen",
       "deleted": "Konto gelöscht",
       "logout": "Abmelden",
+      "logoutBusy": "Du wirst abgemeldet …",
+      "logoutAsk": {
+        "title": "Nicht alles ist gespeichert",
+        "body": "Deine letzten Änderungen sind noch nicht gespeichert. Meldest du dich jetzt ab, gehen sie verloren.",
+        "trying": "Wir versuchen es weiter: Sobald sie gespeichert sind, wirst du abgemeldet.",
+        "confirm": "Trotzdem abmelden",
+        "stay": "Angemeldet bleiben"
+      },
       "import": "Seite importieren",
       "importTitle": "Deine Seite ersetzen?",
       "importBody": "„{name}“ mit {count, plural, one {# Block} other {# Blöcken}} ersetzt dein aktuelles Profil, deine Blöcke und dein Design. Das lässt sich rückgängig machen.",
@@ -4364,6 +4373,11 @@
     "settingsButtonInitials": "Einstellungen und Konto, {initials}",
     "back": "Zurück",
     "newTab": "(öffnet in einem neuen Tab)",
+    "signedOut": {
+      "title": "Du bist abgemeldet",
+      "body": "Die Anmeldeseite braucht eine Verbindung. Sie öffnet sich von selbst, sobald sie geladen ist.",
+      "login": "Zur Anmeldung"
+    },
     "crash": {
       "title": "Diese Ansicht ließ sich nicht laden",
       "body": "Lade sie neu. Was schon gespeichert ist, bleibt erhalten.",
@@ -5313,7 +5327,7 @@
         },
         "off": {
           "title": "Manuell veröffentlichen ist aus",
-          "body": "Gespeicherte Änderungen sind wieder nach spätestens einer Minute öffentlich."
+          "body": "Gespeicherte Änderungen sind wieder nach wenigen Sekunden öffentlich."
         }
       },
       "appliedNote": "Noch nicht öffentlich: Veröffentliche, wenn alles passt.",
@@ -5324,7 +5338,7 @@
         "on": "Besucher sehen die Version vom {date}.",
         "onPending": "Besucher sehen die Version vom {date}. Deine neueren Änderungen sind noch privat.",
         "onPaused": "Deine Seite ist pausiert. Nach der Pause sehen Besucher die Version vom {date}.",
-        "off": "Gespeicherte Änderungen sind nach spätestens einer Minute öffentlich.",
+        "off": "Gespeicherte Änderungen sind nach wenigen Sekunden öffentlich.",
         "demo": "Demo: Eine öffentliche Seite gibt es hier nicht. Öffne deine Seite und wähle „Live“, dann siehst du sie wie ein Besucher.",
         "demoOff": "Demo: Eine öffentliche Seite gibt es hier nicht.",
         "always": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke.",
@@ -5334,7 +5348,7 @@
         "offConfirm": "Veröffentlichen und ausschalten",
         "stateOn": "Manuell",
         "stateOff": "Automatisch",
-        "unavailable": "Manuell veröffentlichen geht gerade nicht. Deine Änderungen sind nach spätestens einer Minute öffentlich."
+        "unavailable": "Manuell veröffentlichen geht gerade nicht. Deine Änderungen sind nach wenigen Sekunden öffentlich."
       },
       "preview": {
         "choose": "Welche Version",
@@ -5441,7 +5455,11 @@
         "team": "Mitglieder Rollen Rechte",
         "activity": "Protokoll Änderungen wer"
       },
-      "hiddenLead": "Dieser Bereich ist für deine Rolle nicht freigegeben. Brauchst du Zugriff, frag eine Inhaberin oder einen Inhaber."
+      "hiddenLead": "Dieser Bereich ist für deine Rolle nicht freigegeben. Brauchst du Zugriff, frag eine Inhaberin oder einen Inhaber.",
+      "unsavedTitle": "Nicht alles ist gespeichert",
+      "unsavedBody": "Deine letzte Änderung an einer vorbereiteten Seite ist nicht gespeichert. Meldest du dich jetzt ab, geht sie verloren.",
+      "unsavedConfirm": "Trotzdem abmelden",
+      "unsavedCancel": "Abbrechen"
     },
     "templates": {
       "title": "Vorlagen",
@@ -5823,7 +5841,8 @@
           "linkyo-purge-sign-ins": "Alte Anmeldungen löschen",
           "linkyo-purge-unconfirmed": "Unbestätigte Konten löschen",
           "linkyo-service-maintenance": "Aufträge abschließen und aufräumen",
-          "linkyo-settle-referrals": "Einladungen abrechnen"
+          "linkyo-settle-referrals": "Einladungen abrechnen",
+          "linkyo-purge-web-vitals": "Alte Ladezeiten löschen"
         }
       }
     },
@@ -5869,8 +5888,20 @@
         "locale": "Sprache der Seite",
         "email": "E-Mail des Creators (optional)",
         "emailHint": "Mit dieser E-Mail übernimmt der Creator die Seite.",
-        "emailInvalid": "Diese E-Mail sieht nicht richtig aus."
-      }
+        "emailInvalid": "Diese E-Mail sieht nicht richtig aus.",
+        "failed": "Das Anlegen hat nicht geklappt. Versuch es noch einmal.",
+        "slugHintTeam": "Wird Teil des Links, den du schickst. Die Zeichen am Ende sorgen dafür, dass ihn niemand errät.",
+        "limit": "Mehr als 500 Seiten gehen nicht. Lösche erst eine alte.",
+        "notLoaded": "Das Formular ließ sich nicht laden. Versuch es noch einmal."
+      },
+      "teamTitle": "In Arbeit",
+      "teamLead": "Das ganze Team sieht diese Seiten und kann daran arbeiten.",
+      "teamError": "Die Seiten des Teams ließen sich nicht laden.",
+      "toTeam": "Für das Team speichern",
+      "toTeamDone": "{count, plural, one {# Entwurf liegt jetzt beim Team.} other {# Entwürfe liegen jetzt beim Team.}}",
+      "toTeamSome": "{done} von {all} gespeichert. Die anderen liegen weiter nur auf diesem Gerät. Versuch es noch einmal.",
+      "toTeamNoInvites": "Einladungen kommen nicht mit: Die fügt ein Admin hinzu.",
+      "unsaved": "Nicht gespeichert"
     },
     "creator": {
       "back": "Zurück zu den vorbereiteten Seiten",
@@ -5927,7 +5958,25 @@
         "copyFailed": "Kopieren ging nicht – bitte markieren und kopieren.",
         "step3": "3. Committen & deployen – danach sind Vorschau- und Einladungslink aktiv.",
         "locked": "Freigeben und veröffentlichen dürfen Admins und Inhaber:innen.",
-        "phase1": "Mit der Datenbank (Phase 1) wird daraus ein Klick auf „Veröffentlichen“."
+        "phase1": "Mit der Datenbank (Phase 1) wird daraus ein Klick auf „Veröffentlichen“.",
+        "now": "Veröffentlichen",
+        "again": "Neue Fassung veröffentlichen",
+        "online": "Online seit {date}, veröffentlicht von {member}.",
+        "onlineUnknown": "Online seit {date}.",
+        "current": "Online ist genau die Fassung, die du hier siehst.",
+        "pending": "Es gibt Änderungen, die noch nicht online sind.",
+        "done": "Veröffentlicht. Die Links funktionieren jetzt.",
+        "offline": "Offline nehmen",
+        "offlineTitle": "Seite offline nehmen?",
+        "offlineBody": "Ihre Links führen dann ins Leere, und niemand kann sie übernehmen. Der Entwurf bleibt.",
+        "offlineDone": "Die Seite ist offline.",
+        "errors": {
+          "conflict": "Jemand anderes hat die Seite inzwischen geändert. Sieh dir die neue Fassung an und versuch es noch einmal.",
+          "usernameTaken": "Die Adresse hat inzwischen jemand anderes. Wähl unter „Creator“ eine andere.",
+          "pictures": "Ein Bild ließ sich nicht übertragen. Versuch es noch einmal.",
+          "builtIn": "Diesen Link nutzt schon eine feste Seite von Linkyo. Leg die Seite unter einem anderen Link neu an.",
+          "failed": "Das hat nicht geklappt. Versuch es noch einmal."
+        }
       },
       "invites": {
         "title": "Einladungen",
@@ -5940,10 +5989,18 @@
         "remove": "{email} entfernen",
         "errors": {
           "invalid": "Diese E-Mail sieht nicht richtig aus.",
-          "duplicate": "Diese E-Mail ist schon eingetragen."
+          "duplicate": "Diese E-Mail ist schon eingetragen.",
+          "limit": "Mehr als 20 Einladungen gehen nicht. Entferne erst eine alte.",
+          "failed": "Das hat nicht geklappt. Versuch es noch einmal."
         },
         "locked": "Einladungen verwalten dürfen Admins und Inhaber:innen.",
-        "privacy": "Veröffentlicht werden nur Prüfsummen (SHA-256), nie die E-Mail selbst."
+        "privacy": "Veröffentlicht werden nur Prüfsummen (SHA-256), nie die E-Mail selbst.",
+        "at": "Hinzugefügt am {date} von {member}",
+        "atUnknown": "Hinzugefügt am {date}",
+        "removeAt": "Einladung vom {date} entfernen",
+        "invited": "Einladung hinzugefügt",
+        "effective": "Einladungen gelten, sobald die Seite online ist. Ist sie es schon, gelten sie sofort.",
+        "privacyTeam": "Wir speichern nur eine Prüfsumme, nie die E-Mail selbst. Darum steht hier nur, wann eine Einladung dazukam."
       },
       "identity": {
         "title": "Creator",
@@ -5970,8 +6027,24 @@
         "buttonLive": "Entwurf verwerfen",
         "confirmTitle": "Wirklich löschen?",
         "confirmBody": "Der Entwurf für linkyo.app/{name} wird gelöscht. Das lässt sich nicht rückgängig machen.",
-        "cancel": "Abbrechen"
-      }
+        "cancel": "Abbrechen",
+        "bodyTeam": "Löscht die Seite mit Bildern und Einladungen für das ganze Team.",
+        "bodyTeamOnline": "Löscht die Seite für das ganze Team. Ihre Links führen danach ins Leere.",
+        "confirmBodyTeam": "Die Seite für linkyo.app/{name} wird für alle gelöscht. Das lässt sich nicht rückgängig machen. Hat der Creator sie schon übernommen, behält er seine Seite.",
+        "failed": "Das Löschen hat nicht geklappt. Versuch es noch einmal."
+      },
+      "notFoundTeam": "Diese Seite gibt es nicht mehr. Vielleicht hat sie jemand gelöscht.",
+      "save": {
+        "saving": "Wird gespeichert …",
+        "saved": "Gespeichert",
+        "failed": "Deine letzte Änderung ist nicht gespeichert.",
+        "retry": "Erneut versuchen",
+        "conflict": "Jemand anderes hat die Seite inzwischen geändert. Deine letzte Änderung ist nicht gespeichert.",
+        "newest": "Neueste Fassung laden",
+        "tooLarge": "Die Seite ist zu groß zum Speichern. Lösche einen Teil des Inhalts.",
+        "draftAgain": "Gespeichert. Durch deine Änderung ist die Seite wieder ein Entwurf. Ein Admin muss sie neu auf „Bereit“ setzen."
+      },
+      "moved": "Unter dem alten Link liegt jetzt eine Seite des Teams. Dein Entwurf hat einen neuen Link: {link}"
     },
     "editor": {
       "emptyTitle": "Diese Seite hat noch keinen Link",
@@ -6201,8 +6274,12 @@
         "booking_resend": "{actor} hat eine E-Mail zur Buchung {target} erneut gesendet",
         "booking_contact_viewed": "{actor} hat die Kontaktdaten zur Buchung {target} angesehen",
         "booking_cancel_future": "{actor} hat die künftigen Buchungen von {target} abgesagt",
-        "booking_find": "{actor} hat Buchungen nach einer E-Mail-Adresse durchsucht"
-      }
+        "booking_find": "{actor} hat Buchungen nach einer E-Mail-Adresse durchsucht",
+        "page_publish": "{actor} hat {target} veröffentlicht",
+        "page_unpublish": "{actor} hat {target} offline genommen",
+        "page_import": "{actor} hat den Entwurf {target} für das Team gespeichert"
+      },
+      "noteTeam": "E-Mails von Creators stehen hier nie. Änderungen an Entwürfen, die nur auf einem Gerät liegen, siehst du nur dort."
     },
     "preview": {
       "label": "Vorschau",
@@ -6280,6 +6357,7 @@
       "noAccessTitle": "Kunden sind für deine Rolle nicht sichtbar",
       "noAccessLead": "Deine Rolle baut Seiten und bearbeitet Aufträge, ohne Kundendaten wie E-Mail-Adressen. Brauchst du Zugriff, frag eine Inhaberin oder einen Inhaber.",
       "stale": "Das sind die Zahlen von vorhin. Neu laden hat nicht geklappt.",
+      "pageFailed": "Die gewünschte Seite ließ sich nicht laden. Das ist noch die von vorhin.",
       "viewsFailed": "Aufrufe ließen sich nicht laden",
       "rewardsFailed": "Die Belohnungen aus dem Einladungsprogramm ließen sich nicht laden. Wer „Pro für immer“ hat, ist gerade nicht zu sehen.",
       "exportFailed": "Der Export ließ sich nicht protokollieren, darum wurde keine Datei erstellt.",
@@ -6663,6 +6741,43 @@
         "visitedPages": "Seiten mit Besuchern",
         "window": "Letzte {days} Tage",
         "notMeasured": "Noch nicht gemessen"
+      },
+      "vitals": {
+        "title": "Wie schnell Seiten laden",
+        "lead": "Drei von vier Besuchen waren mindestens so schnell. Gezählt wird nur die Art der Seite, nie wer sie öffnet.",
+        "device": {
+          "label": "Gerät",
+          "all": "Alle",
+          "mobile": "Handy",
+          "tablet": "Tablet",
+          "desktop": "Computer"
+        },
+        "metric": {
+          "lcp": "Hauptinhalt zu sehen",
+          "inp": "Antwort auf Tippen",
+          "cls": "Seite springt"
+        },
+        "rating": {
+          "good": "Gut",
+          "fair": "Geht besser",
+          "poor": "Zu schlecht"
+        },
+        "few": "Zu wenige Messungen",
+        "samples": "{count, plural, one {# Messung} other {# Messungen}}",
+        "empty": "In den letzten {days} Tagen wurde noch nichts gemessen.",
+        "failed": "Die Ladezeiten ließen sich nicht laden.",
+        "more": "Alle {count} Arten von Seiten zeigen",
+        "less": "Weniger zeigen",
+        "note": "Letzte 7 Tage. „Seite springt“: 0 heißt, von allein verrutscht nichts. Browser, die etwas nicht messen, fehlen hier. Die Werte kommen aus den Browsern der Besucher und beweisen nichts: Jeder kann falsche Werte schicken.",
+        "page": {
+          "home": "Startseite",
+          "creator": "Seiten der Creator",
+          "creatorProject": "Projekte auf Creator-Seiten",
+          "creatorKit": "Media-Kits der Creator",
+          "prepared": "Beispiele und vorbereitete Seiten",
+          "preparedProject": "Projekte darauf",
+          "preparedKit": "Media-Kits darauf"
+        }
       }
     },
     "orders": {
@@ -8642,7 +8757,7 @@
         "title": "Manuell veröffentlichen",
         "summary": "Änderungen erst zeigen, wenn sie fertig sind.",
         "body": [
-          "Unter „Einstellungen“ › „Veröffentlichen“ schaltest du „Manuell veröffentlichen“ ein oder aus. Ist es aus, ist jede gespeicherte Änderung nach spätestens einer Minute öffentlich. Ist es an, wird alles, was du änderst, gespeichert, bleibt aber privat.",
+          "Unter „Einstellungen“ › „Veröffentlichen“ schaltest du „Manuell veröffentlichen“ ein oder aus. Ist es aus, ist jede gespeicherte Änderung nach wenigen Sekunden öffentlich. Ist es an, wird alles, was du änderst, gespeichert, bleibt aber privat.",
           "Unter „Meine Seite ansehen“ wechselst du zwischen „Mit Änderungen“ und „Live“. „Änderungen veröffentlichen“ zeigt Besuchern die neue Version sofort; „Änderungen verwerfen“ holt die veröffentlichte zurück.",
           "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, der QR-Code auf Computern, Impressum, dein Media-Kit, „Gerade live“ und Blöcke, die du ausblendest. Das Veröffentlichen ist in jedem Plan enthalten."
         ]

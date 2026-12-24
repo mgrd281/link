@@ -165,6 +165,8 @@ export type AuthError =
   | "blocked"
   /** Real accounts: the server could not be reached or answered with an error. */
   | "serverError"
+  /** Real accounts: the emailed code was right and is used up, and what comes after it failed: it takes a new code. */
+  | "codeSpent"
   /** Real accounts: a link from one of our emails expired or was used already. */
   | "linkExpired"
   /** Real accounts, team members with a second step (H2.1): the code of their app comes first. */
@@ -229,7 +231,16 @@ export interface AccountStore {
   verifyCode(input: CodeRequest & { code: string }): Promise<Result>;
   /** Real accounts only: signs in an account that has a password (the team). The demo has none. */
   signInWithPassword(input: { email: string; password: string }): Promise<Result>;
-  logOut(): void;
+  /**
+   * Sends what waits, the change of the last moment included, and says within a few seconds whether all of it is on the
+   * server: whoever ends the session asks the person first where it is not (features/app/log-out.tsx).
+   */
+  storedInTime(): Promise<boolean>;
+  /**
+   * Ends the session in this browser within seconds, whatever the line does. What waits is saved first, for as long as
+   * `storedInTime` takes; with `giveUp` (the person was asked) nobody waits for it again.
+   */
+  logOut(options?: { giveUp?: boolean }): void;
   /** Ends every other session of this account; this device stays signed in. Real accounts only. */
   signOutOthers(): Promise<SignedOutOthers>;
   /** Real accounts confirm the new address by email first (`pending: "confirmEmail"`). */

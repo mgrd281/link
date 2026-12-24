@@ -3,7 +3,7 @@
 /**
  * The production-shape suite must fail when a test flag is forced on (programme phase G.7's acceptance): this builds
  * the production shape (real accounts on, as on production, with dummy Supabase settings that point at nothing) with
- * payments (test mode), manual publishing, failure reports and bookings on, runs e2e/production-shape.spec.ts against
+ * payments (test mode), manual publishing, failure reports, loading times and bookings on, runs e2e/production-shape.spec.ts against
  * it and checks that every row fails except the one that only checks the server runs the build. A row that passes here
  * guards nothing.
  *
@@ -45,7 +45,7 @@ const TOKEN_SECRET = "BOOKING_TOKEN_SECRET=production-shape-forced-booking-secre
  * rows are D2.2's pickers on /design (ADR 0127) and B3's routes; the phases that add booking screens add theirs, and
  * this run proves each of them fails.
  */
-export const FORCED = ["NEXT_PUBLIC_PAYMENTS=test", "NEXT_PUBLIC_MANUAL_PUBLISHING=1", "NEXT_PUBLIC_ERROR_REPORTS=1", ...BOOKINGS_READY, TOKEN_SECRET].join(",");
+export const FORCED = ["NEXT_PUBLIC_PAYMENTS=test", "NEXT_PUBLIC_MANUAL_PUBLISHING=1", "NEXT_PUBLIC_ERROR_REPORTS=1", "LINKYO_WEB_VITALS=on", ...BOOKINGS_READY, TOKEN_SECRET].join(",");
 
 /** Builds the guard must stop, with what its refusal says. */
 export const GUARD_STOPS = [

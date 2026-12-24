@@ -49,6 +49,12 @@ export interface RequireUserOptions {
    * refreshes its session, and wipes the device when the refresh is refused too (ADR 0088).
    */
   outage?: "unauthorized" | "unavailable";
+  /**
+   * How long a sign-in counts: until its session ends (the default), or until its token runs out (an hour at most). After
+   * "Log out all other devices" the database still takes the token of a dashboard that is open elsewhere, and the page it
+   * saves goes public. Only for a route that tells of such a save and gives nothing away (/api/account/revalidate).
+   */
+  ends?: "withSession" | "withToken";
 }
 
 export interface SignedInUser {
@@ -57,8 +63,20 @@ export interface SignedInUser {
   db: Db;
 }
 
+/** Whose token it is while its session has ended: the database says so, which checks the signature and the time itself. */
+async function userByToken(token: string, db: Db): Promise<SignedInUser["user"] | null> {
+  try {
+    const { sub, email } = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")) as { sub?: unknown; email?: unknown };
+    if (typeof sub !== "string") return null;
+    const { data } = await db.from("profiles").select("id").eq("id", sub).maybeSingle();
+    return data && { id: data.id, email: typeof email === "string" ? email : "" };
+  } catch {
+    return null;
+  }
+}
+
 /** The signed-in user and a client acting as them, or a 401 (or 503, see `outage`) response to return as is. */
-export async function requireUser(request: Request, { outage = "unauthorized" }: RequireUserOptions = {}): Promise<SignedInUser | Response> {
+export async function requireUser(request: Request, { outage = "unauthorized", ends = "withSession" }: RequireUserOptions = {}): Promise<SignedInUser | Response> {
   const token = bearer(request);
   if (!supabaseEnabled || !token) return unauthorized();
   const down = outage === "unavailable" ? unavailable : unauthorized;
@@ -69,10 +87,15 @@ export async function requireUser(request: Request, { outage = "unauthorized" }:
     return down();
   }
   const { data, error } = checked;
-  if (error) return tokenRefused(error) ? unauthorized() : down();
   const db = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
+  if (error) {
+    // `AuthSessionMissingError`: Auth's `session_not_found` (`tokenRefused`).
+    const user = ends === "withToken" && error.name === "AuthSessionMissingError" ? await userByToken(token, db) : null;
+    if (user) return { user, db };
+    return tokenRefused(error) ? unauthorized() : down();
+  }
   return { user: { id: data.user.id, email: data.user.email ?? "" }, db };
 }

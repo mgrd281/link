@@ -36,10 +36,12 @@ export function useLegalDraft(accountId: string): readonly [Legal | null, (next:
 }
 
 /** True while the account has unsaved edits somewhere (today: the legal notice). */
+export const hasUnsavedDraft = (accountId: string): boolean => (legalDrafts.get(accountId) ?? null) !== null;
+
 export function useHasUnsavedDraft(accountId: string): boolean {
   return useSyncExternalStore(
     subscribe,
-    () => (legalDrafts.get(accountId) ?? null) !== null,
+    () => hasUnsavedDraft(accountId),
     () => false,
   );
 }

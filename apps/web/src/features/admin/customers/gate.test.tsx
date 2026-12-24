@@ -32,7 +32,7 @@ const html = (node: React.ReactElement, lang: (typeof LANGS)[number] = "de") =>
   ).replaceAll("&#x27;", "'");
 
 /** The gate around figures that say when they were asked for. */
-function gate(state: { ready: boolean; failed: boolean }, lang: (typeof LANGS)[number] = "de") {
+function gate(state: { ready: boolean; failed: boolean; turned?: boolean }, lang: (typeof LANGS)[number] = "de") {
   const figures = vi.fn(() => <b>0 Kunden</b>);
   const drawn = html(
     <CustomersGate {...state} skeleton={<i>skeleton</i>}>
@@ -68,8 +68,17 @@ describe("CustomersGate", () => {
     expect(drawn.indexOf("data-load-failed")).toBeLessThan(drawn.indexOf("0 Kunden"));
   });
 
+  it.each(LANGS)("says of another page of the list that it did not come, not that reloading failed (%s)", (lang) => {
+    const { drawn, asked } = gate({ ready: true, failed: true, turned: true }, lang);
+    expect(asked).toBe(1);
+    expect(drawn).toContain(FILES[lang].admin.customers.pageFailed);
+    expect(drawn).toContain(FILES[lang].app.crash.retry);
+    expect(drawn).not.toContain(FILES[lang].admin.customers.stale);
+  });
+
   it("shows the figures alone once they are read", () => {
     expect(gate({ ready: true, failed: false }).drawn).toBe("<b>0 Kunden</b>");
+    expect(gate({ ready: true, failed: false, turned: true }).drawn).toBe("<b>0 Kunden</b>");
   });
 });
 

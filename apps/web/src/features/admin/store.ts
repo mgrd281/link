@@ -7,8 +7,9 @@ import { useSyncExternalStore } from "react";
 import type { ActivityEvent, AdminDb, Locale, Member, PreparedDraft, Role } from "./types";
 
 /**
- * Team-area data in demo mode: kept in this browser (like demo accounts), behind the same shape a
- * Supabase-backed store will have (members, prepared_pages, activity with row-level security).
+ * Team-area data in demo mode: kept in this browser (like demo accounts). On real accounts the team, the log and the
+ * prepared pages are the database's (live.ts, activity/, prepared/store.ts); what stays here are the drafts somebody made
+ * in this browser and has not saved for the team.
  */
 const KEY = "linkyo.admin.v1";
 const EMPTY: AdminDb = { version: 1, members: [], drafts: {}, activity: [] };
@@ -78,6 +79,8 @@ export function blankPreparedPage(name: string, username: string, locale: Locale
 }
 
 export const adminStore = {
+  /** All of it, as it is stored now. */
+  all: snapshot,
   /** The latest saved version of a draft (after an editor flush, fresher than a rendered prop). */
   draft(slug: string): PreparedDraft | undefined {
     return snapshot().drafts[slug];
@@ -110,29 +113,9 @@ export const adminStore = {
   deleteDraft(actor: string, slug: string) {
     return write((db) => log({ ...db, drafts: Object.fromEntries(Object.entries(db.drafts).filter(([key]) => key !== slug)) }, actor, "page.delete", slug));
   },
+  /** Without a word in the log: only where the drafts lie changes (prepared/device.ts). */
+  move: write,
   record(actor: string, action: ActivityEvent["action"], target: string) {
     return write((db) => log(db, actor, action, target));
   },
 };
-
-/** SHA-256 in the browser: invites leave the team area only as hashes. */
-export async function sha256(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text.trim().toLowerCase()));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-/** The file `scripts/prepare-page.mjs --add` publishes (same shape as the server's prepared pages). */
-export async function exportPrepared(draft: PreparedDraft) {
-  const pages = Object.fromEntries(
-    Object.entries(draft.pages).map(([locale, page]) => [locale, { ...page, profile: { ...page.profile, username: draft.username, verified: draft.verified } }]),
-  );
-  return {
-    slug: draft.slug,
-    name: draft.name,
-    username: draft.username,
-    theme: draft.theme,
-    pages,
-    verified: draft.verified,
-    invite: { emailSha256: await Promise.all(draft.invites.map(sha256)) },
-  };
-}

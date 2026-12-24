@@ -114,18 +114,25 @@ export function liveStore<T>(initial: T, load: (shown: T) => Promise<T>) {
   } as const;
 }
 
+/** What a person is called: an answer may come without a name, and every screen takes its initials from one. */
+export const named = (name: string | null | undefined, otherwise: string): string => (typeof name === "string" && name.trim() !== "" ? name : otherwise);
+
 interface TeamRow {
   id: string;
   email: string;
-  name: string;
+  name?: string | null;
   role: Role;
   addedAt: string;
   mfa?: MfaStep;
   mfaSince?: string | null;
 }
 
-/** The stores that read and forget together with the team (live-customers.ts puts itself in). */
-const together: { refresh: () => Promise<void>; forget: () => void }[] = [];
+/**
+ * The stores that read and forget together with the team (live-customers.ts puts itself in). `opening`: it is the gate that
+ * asks, and whatever screen stands behind it opened with it.
+ */
+const together: { refresh: (opening: boolean) => Promise<void>; forget: () => void }[] = [];
+const readAll = (opening: boolean) => Promise.all(together.map((store) => store.refresh(opening)));
 export function withTeam<T extends (typeof together)[number]>(store: T): T {
   together.push(store);
   return store;
@@ -191,7 +198,7 @@ const team = withTeam(liveStore<LiveTeam>({ status: "loading" }, async (shown) =
       rows?.map((member) => ({
         id: member.id,
         email: member.email,
-        name: member.name,
+        name: named(member.name, member.email),
         role: member.role,
         addedAt: member.addedAt,
         ...(member.mfa === undefined ? {} : { mfa: member.mfa, mfaSince: member.mfaSince ?? null }),
@@ -224,7 +231,7 @@ export const liveTeam = (): LiveTeam => team.get();
  * stays then, marked as old.
  */
 export async function refreshLive(): Promise<boolean> {
-  await Promise.all(together.map((store) => store.refresh()));
+  await readAll(false);
   const now = team.get();
   return now.status === "ready" ? !now.old : now.status !== "failed";
 }
@@ -247,7 +254,7 @@ export async function readTeamFor(account: string): Promise<void> {
     // `membersFailed` is also what a team from before says of itself (`old`).
     if (shown.status === "ready" && shown.account === account && !shown.membersFailed) return;
   }
-  await refreshLive();
+  await readAll(true);
 }
 
 /** Back to nothing read: team, customers and second step of the session that ended. */

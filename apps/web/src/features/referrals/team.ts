@@ -5,10 +5,10 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { LocalAccountStore, STORAGE_KEY } from "@/features/account/local-store";
 import { accountStore } from "@/features/account/store";
 import { overrides } from "@/features/admin/customers/overrides";
-import { refreshLive } from "@/features/admin/live";
+import { inTime, refreshLive } from "@/features/admin/live";
 import { mfaRefusal } from "@/features/admin/mfa/answers";
 import { backToGate, STEP_UP_CANCELLED, withStepUp, type StepUpCancelled } from "@/features/admin/mfa/step-up";
-import { changed, useRevision } from "@/features/admin/revision";
+import { atOnce, changed, useRevision } from "@/features/admin/revision";
 import { adminStore } from "@/features/admin/store";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { supabaseEnabled } from "@/lib/supabase/config";
@@ -83,7 +83,7 @@ function useLive<T>(load: (() => Promise<T>) | null, key: string): { status: Loa
 
 /** A team function's JSON answer, or a thrown error (the screen then offers to try again). */
 async function rpcJson<T>(call: PromiseLike<{ data: Json | null; error: { message: string } | null }>): Promise<T> {
-  const { data, error } = await call;
+  const { data, error } = await inTime(call);
   if (error) {
     if (mfaRefusal(error) === "mfaRequired") await backToGate();
     throw new Error(error.message);
@@ -91,11 +91,13 @@ async function rpcJson<T>(call: PromiseLike<{ data: Json | null; error: { messag
   return fromJson<T>(data);
 }
 
-const loadQueue = () => rpcJson<ReferralQueue | null>(browserSupabase().rpc("admin_referral_queue")).then((queue) => queue ?? EMPTY_QUEUE);
+/** The queue, and one customer's invites; both throw when they could not be read. Exported for their test. */
+export const readReferralQueue = atOnce(() => rpcJson<ReferralQueue | null>(browserSupabase().rpc("admin_referral_queue")).then((queue) => queue ?? EMPTY_QUEUE));
+export const readCustomerReferrals = (customer: string) => rpcJson<CustomerReferrals | null>(browserSupabase().rpc("admin_customer_referrals", { customer }));
 
 /** `enabled` false: nothing is asked (a role that may not read the queue gets no forbidden call). */
 function useLiveQueue(enabled = true): { status: LoadStatus; queue: ReferralQueue; reload: () => void } {
-  const { status, data, reload } = useLive(enabled ? loadQueue : null, "queue");
+  const { status, data, reload } = useLive(enabled ? readReferralQueue : null, "queue");
   return { status, queue: data ?? EMPTY_QUEUE, reload };
 }
 
@@ -109,7 +111,7 @@ function useDemoQueue(_enabled = true): { status: LoadStatus; queue: ReferralQue
 export const useReferralQueue: (enabled?: boolean) => { status: LoadStatus; queue: ReferralQueue; reload: () => void } = supabaseEnabled ? useLiveQueue : useDemoQueue;
 
 function useLiveCustomer(customerId: string): { status: LoadStatus; data: CustomerReferrals | null; reload: () => void } {
-  const load = useMemo(() => () => rpcJson<CustomerReferrals | null>(browserSupabase().rpc("admin_customer_referrals", { customer: customerId })), [customerId]);
+  const load = useMemo(() => () => readCustomerReferrals(customerId), [customerId]);
   return useLive(load, customerId);
 }
 
