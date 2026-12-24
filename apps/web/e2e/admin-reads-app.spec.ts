@@ -200,7 +200,8 @@ async function expectAsked(page: Page, team: Database, times: number): Promise<v
   const asked = () => ["admin_activity_page", "admin_referral_queue", "admin_reports", "admin_contract_requests"].map((name) => `${name} ${String(team.of(name).length)}`);
   const wanted = ["admin_activity_page", "admin_referral_queue", "admin_reports", "admin_contract_requests"].map((name) => `${name} ${String(times)}`);
   await expect.poll(asked).toEqual(wanted);
-  await page.waitForLoadState("networkidle");
+  // Longer than a second question would wait for the first one's answer.
+  await page.waitForTimeout(1_500);
   expect(asked()).toEqual(wanted);
 }
 async function expectAccessible(page: Page): Promise<void> {
