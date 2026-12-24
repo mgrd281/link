@@ -194,25 +194,28 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     right and no other function changes. Until it is applied the console shows the last 300 entries, searches and filters
     those, and says so. Rollback:
     `drop function public.admin_activity_page(bigint, text[], text, text[], uuid, integer);`.
-34. `20261230100000_console_reads.sql` (programme H2.4: the console's lists page by page and its figures counted by the
-    database: `admin_customers_page()`, `admin_customer()`, `admin_customer_lookup()`, `admin_overview()`,
-    `admin_analytics()` and `admin_sign_ins_page()`, each with its own right, and six internal functions nobody may call) —
-    local only. Needs `20261119100200_team.sql` and what its guard names (`20261123100200_billing.sql`,
-    `20261124100100_admin_money.sql`, `20261125100000_page_stats.sql`: the hosted project has all of them), so it may come
-    before or after any other. It adds functions that read and replaces one, `admin_customers()` (the whole list the console
-    reads today), copied from `admin_money` with one line changed: a page whose `blocks` is no list, which a creator can
-    write past the app, counts as a page without blocks. Until this file has run, one such page makes the console's
-    Übersicht, Kunden, Abos, Analysen and Sicherheit fail for the whole team. No table and no right changes. Until it is
-    applied the console reads the whole list of customers, as before. Rollback: the two statements in the file's header, no
-    web release; `admin_customers()` keeps its new line.
-35. `20261230110000_rate_limits.sql` (programme H2.7: the limits on codes, passwords, reports and messages counted once for
-    the whole site. The table `rate_limits` (a limit's name, a key, a number and when its window ends), which nobody reads,
-    `rate_limit_take()` and `rate_limits_purge()` for the server, and the pg_cron job `linkyo-purge-rate-limits`) — local
-    only. Needs no other migration, only pg_cron, so it may come before or after any other; but **not before the privacy
-    policy names the check values**: from then on they are stored, made from the IP address, the e-mail address or the
-    account, for about a day and not readable back without the server's key. Until it is applied each server counts alone, as
-    before. Rollback: the three statements in the file's header (unschedule the job, drop the two functions, drop the table),
-    no web release.
+34. `20261230100000_console_reads.sql` ([ADR 0140](DECISIONS/0140-console-asks-for-what-it-shows.md), programme H2.4:
+    the console's lists page by page and its figures counted by the database: `admin_customers_page()`,
+    `admin_customer()`, `admin_customer_lookup()`, `admin_overview()`, `admin_analytics()` and `admin_sign_ins_page()`,
+    each with its own right, and six internal functions nobody may call) — local only. Needs `20261119100200_team.sql`
+    and what its guard names (`20261123100200_billing.sql`, `20261124100100_admin_money.sql`,
+    `20261125100000_page_stats.sql`: the hosted project has all of them), and nothing from the files that wait beside
+    it. Run it in its turn all the same (step 23): it adds functions that read and **replaces** one, so whatever
+    replaces that one later has to come after it. That one is `admin_customers()` (the whole list the console reads
+    today), copied from `admin_money` with one line changed: a page whose `blocks` is no list, which a creator can write
+    past the app, counts as a page without blocks. Until this file has run, one such page makes the console's Übersicht,
+    Kunden, Abos, Analysen and Sicherheit fail for the whole team. No table and no right changes. Until it is applied
+    the console reads the whole list of customers, as before. Rollback: the two statements in the file's header, no web
+    release; `admin_customers()` keeps its new line.
+35. `20261230110000_rate_limits.sql` ([ADR 0139](DECISIONS/0139-limits-for-the-whole-site.md), programme H2.7: the
+    limits on codes, passwords, the app's hand-off, reports and messages counted once for the whole site. The table
+    `rate_limits` (a limit's name, a key, a number and when its window ends), which nobody reads, `rate_limit_take()`
+    and `rate_limits_purge()` for the server, and the pg_cron job `linkyo-purge-rate-limits`, every five minutes) —
+    local only. Needs no other migration, only pg_cron, so it may come before or after any other; but **not before the
+    privacy policy names the check values**: from then on they are stored, made from the IP address, the e-mail address
+    or the account, for about a day and not readable back without the server's key. Until it is applied each server
+    counts alone, as before. Rollback: the three statements in the file's header (unschedule the job, drop the two
+    functions, drop the table), no web release.
 
 #### The Vault entries of the bookings job (O.7d)
 
@@ -300,8 +303,8 @@ check fails stops the order.
 | 20 | `20261226100000_reserved_preise.sql` ([ADR 0132](DECISIONS/0132-prices-and-promises.md)); it adds one reserved name and waits for nothing. First: `select count(*) = 0 from public.profiles where username = 'preise';` | `select count(*) = 1 from public.reserved_usernames where username = 'preise';` |
 | 21 | `20261227100000_booking_opening.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §7, programme D4 item 3), right after step 20 in the same O.7b window; it refuses to run before step 9 | `select to_regprocedure('public.booking_opening_days(uuid,date,integer)') is not null;`, `select not has_function_privilege('anon', 'public.booking_opening_days(uuid,date,integer)', 'execute') and not has_function_privilege('authenticated', 'public.booking_opening_days(uuid,date,integer)', 'execute');` and `select prosrc like '%''opening''%' from pg_proc where oid = 'public.booking_hours_for(uuid,jsonb)'::regprocedure;`. Until it has been run the launch check of the bookings ("The launch check") says FIX, because it compares the database with the files here |
 | 22 | `20261228100000_activity_pages.sql` (programme D6.7); it adds one function that reads and waits for nothing but the team's first migration. Until it has been run, the launch check of the bookings (below) names it as missing, because it compares the project with the files here | `select has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute') from (select 'public.admin_activity_page(bigint, text[], text, text[], uuid, integer)'::regprocedure as f) x;`; then the console's Aktivität offers "Mehr laden" and no longer says that only the last entries are shown |
-| 23 | `20261230100000_console_reads.sql` (programme H2.4), with a backup first. It adds functions that read and mends one line of `admin_customers()`, so it may run while the site is in use, and it needs nothing from the steps above. Before it, note how many customers the console's Kunden shows | `select bool_and(has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute')) from unnest(array['public.admin_customers_page(text, text[], text[], text, text, integer, integer, uuid)', 'public.admin_customer(uuid)', 'public.admin_customer_lookup(uuid, text)', 'public.admin_overview(integer, integer)', 'public.admin_analytics()', 'public.admin_sign_ins_page(text, integer, integer)']) f;` and `select prosrc like '%jsonb_typeof(s.page -> ''blocks'')%' from pg_proc where oid = 'public.admin_customers()'::regprocedure;`; then the console's Kunden shows the same number of customers as before |
-| 24 | `20261230110000_rate_limits.sql` (programme H2.7), **only when `/datenschutz` on the live site names the check values against abuse** (the text is the owner's); until then leave it out, no later step waits for it. It only adds, so it may run while the site is in use | `select has_function_privilege('service_role', 'public.rate_limit_take(text, text, integer, integer)', 'execute') and not has_function_privilege('anon', 'public.rate_limit_take(text, text, integer, integer)', 'execute');`, `select not has_table_privilege('service_role', 'public.rate_limits', 'select') and not has_table_privilege('authenticated', 'public.rate_limits', 'select');` and `select count(*) = 1 from cron.job where jobname = 'linkyo-purge-rate-limits';` |
+| 23 | `20261230100000_console_reads.sql` ([ADR 0140](DECISIONS/0140-console-asks-for-what-it-shows.md)), with a backup first. It adds functions that read and mends one line of `admin_customers()`, so it may run while the site is in use, and it needs nothing from the steps above. Before it, note how many customers the console's Kunden shows | `select bool_and(has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute')) from unnest(array['public.admin_customers_page(text, text[], text[], text, text, integer, integer, uuid)', 'public.admin_customer(uuid)', 'public.admin_customer_lookup(uuid, text)', 'public.admin_overview(integer, integer)', 'public.admin_analytics()', 'public.admin_sign_ins_page(text, integer, integer)']) f;` and `select prosrc like '%jsonb_typeof(s.page -> ''blocks'')%' from pg_proc where oid = 'public.admin_customers()'::regprocedure;`; then the console's Kunden shows the same number of customers as before |
+| 24 | `20261230110000_rate_limits.sql` ([ADR 0139](DECISIONS/0139-limits-for-the-whole-site.md)), **only when `/datenschutz` on the live site names the check values against abuse** (the text is the owner's); until then leave it out, no later step waits for it. It only adds, so it may run while the site is in use | `select has_function_privilege('service_role', 'public.rate_limit_take(text, text, integer, integer)', 'execute') and not has_function_privilege('anon', 'public.rate_limit_take(text, text, integer, integer)', 'execute');`, `select not has_table_privilege('service_role', 'public.rate_limits', 'select') and not has_table_privilege('authenticated', 'public.rate_limits', 'select');` and `select count(*) = 1 from cron.job where jobname = 'linkyo-purge-rate-limits';` |
 
 Steps 13 to 15 come before `NEXT_PUBLIC_BOOKINGS=1` on production. Without 13 and 14 no booking e-mail leaves, not even
 a hold's code: `siteState().bookings` probes `booking_job_fresh()` (step 13) besides `booking_offer()` and keeps every
@@ -426,10 +429,10 @@ The migration itself stays (its functions serve the working copy without a relea
 is step 5 above; new accounts then start with it on again, and existing ones get Home's offer where they have not
 used it on that device.
 
-### Scheduled jobs (6, 1 more with migration 19, 2 more with migration 20, 2 more with migration 24, 1 more with migration 26, 1 more with migration 28 and 1 more with migration 35)
+### Scheduled jobs (16 once every migration has run)
 
-The migrations schedule six jobs with pg_cron (enabled by the security migration); check them under
-Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
+The migrations schedule them with pg_cron (enabled by the security migration); a job without a migration's number in the
+table is there since the first eight. Check them under Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
 
 | Job | When (UTC) | What |
 |---|---|---|
@@ -439,6 +442,8 @@ Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
 | `linkyo-purge-form-limits` | daily 03:37 | deletes the withdrawal and cancellation form counters older than 1 day |
 | `linkyo-service-maintenance` | daily 03:47 | completes delivered orders after 14 days, queues briefing photos for deletion and clears briefing text 30 days after an order ends, deletes withdrawal and cancellation records after 3 years |
 | `linkyo-ai-cleanup` | every 5 minutes | fails AI runs stuck for 10 minutes and releases their budget, drops drafts after 7 days and the run log after 30 days, budget days after 90 |
+| `linkyo-purge-page-stats` (migration 13) | hourly at :05 | the page statistics (ADR 0081): deletes the hashes and the salts of the days that are over |
+| `linkyo-purge-reports` (migration 14) | daily 03:53 | reports (ADR 0092): deletes the reporters' details 180 days after the decision |
 | `linkyo-event-feeds-sweep` (migration 19) | daily 03:33 | tour dates (ADR 0104): deletes a connected artist no page has named for 7 days, drops past shows from the cached lists, and the quota counters after 30 days; pure SQL, it calls no provider |
 | `linkyo-booking-tick` (migration 20) | every minute | bookings (ADR 0110 §12): holds whose code was never confirmed expire, requests nobody answered in time are declined (with the visitor's e-mail queued), confirmed bookings that have ended become completed; pure SQL, it sends nothing itself |
 | `linkyo-booking-purge` (migration 20; its rules as migration 26 replaced them) | daily 03:57 | bookings (ADR 0110 §17). **Clears the personal fields** of bookings that ended longer ago than the account's retention (default 90 days) and of cancelled ones 30 days after the cancellation. **Deletes** holds that were never confirmed after 1 day, and declined and expired bookings 30 days after they closed; cancelled ones too, but only once their date is past: until then the empty row stays, because the creator's own calendar may still hold the event, known only by the booking's id. E-mail rows past their expiry stop waiting; the content of every finished one is emptied; those without a booking go 7 days after they finished, the limits' counters after 1 day. **Busy times** go 2 days after they ended, and all of a calendar's once it has had no good read for 30 days (bookings off, the account suspended or the calendar broken); its next read is then a full one |
@@ -446,7 +451,7 @@ Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
 | `linkyo-cron-history` (migration 24) | daily 04:13 | deletes `cron.job_run_details` rows older than 7 days (the tick alone writes 1,440 a day) |
 | `linkyo-booking-calendars` (migration 26) | every 15 minutes | busy calendars (ADR 0110 §13): `worker_call('booking-calendars')` posts to `/api/maintenance/booking-calendars` with the same worker secret (5 s timeout; the route answers 202, reads the due calendars of accounts with bookings on, stores their busy times and writes the heartbeat `booking-calendars`); posts nothing until the Vault entries above exist |
 | `linkyo-purge-client-errors` (migration 28) | daily 04:07 | failure reports (ADR 0128): deletes the rows of 30 days ago and older, by Berlin days |
-| `linkyo-purge-rate-limits` (migration 35) | every 5 minutes | the limits of the whole site (programme H2.7): deletes the counters whose window has ended |
+| `linkyo-purge-rate-limits` (migration 35) | every 5 minutes | the limits of the whole site (ADR 0139): deletes the counters whose window has ended |
 
 The System card on the console's Übersicht (owners only, migration 29) shows the last run of each and says when one is
 late, switched off or failed last time.
@@ -559,6 +564,10 @@ In Authentication → URL Configuration, or with `PATCH /v1/projects/<ref>/confi
   - secure email change on;
   - email OTP length 6, OTP expiry 600 seconds (10 minutes);
   - minimum interval between emails per user: 30 seconds (the app offers a new code after 30 s).
+- **Rate limits (Authentication → Rate Limits).** Our own limits (ADR 0139) hold for requests that come through our routes. Supabase
+  Auth also answers whoever asks it with the public key of our pages, and there only the project's numbers hold: e-mails an
+  hour, sign-ups and sign-ins, and checks of a code per address. The founder chooses them once SMTP works. A captcha there would
+  load a third party on the sign-in pages: it needs a decision and a line in the privacy policy first.
 - **The team's second step** ([TEAM_MFA.md](TEAM_MFA.md); Authentication → Multi-Factor): the authenticator app (TOTP)
   on, for setting it up and for checking codes; the phone factor off. "Secure email change" above matters here too:
   without it, one open session is enough to move a member's address to another mailbox. Supabase can write to an account
