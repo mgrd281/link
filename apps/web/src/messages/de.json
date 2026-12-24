@@ -5312,7 +5312,7 @@
         },
         "off": {
           "title": "Manuell veröffentlichen ist aus",
-          "body": "Gespeicherte Änderungen sind wieder nach spätestens einer Minute öffentlich."
+          "body": "Gespeicherte Änderungen sind wieder nach wenigen Sekunden öffentlich."
         }
       },
       "appliedNote": "Noch nicht öffentlich: Veröffentliche, wenn alles passt.",
@@ -5323,7 +5323,7 @@
         "on": "Besucher sehen die Version vom {date}.",
         "onPending": "Besucher sehen die Version vom {date}. Deine neueren Änderungen sind noch privat.",
         "onPaused": "Deine Seite ist pausiert. Nach der Pause sehen Besucher die Version vom {date}.",
-        "off": "Gespeicherte Änderungen sind nach spätestens einer Minute öffentlich.",
+        "off": "Gespeicherte Änderungen sind nach wenigen Sekunden öffentlich.",
         "demo": "Demo: Eine öffentliche Seite gibt es hier nicht. Öffne deine Seite und wähle „Live“, dann siehst du sie wie ein Besucher.",
         "demoOff": "Demo: Eine öffentliche Seite gibt es hier nicht.",
         "always": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke.",
@@ -5333,7 +5333,7 @@
         "offConfirm": "Veröffentlichen und ausschalten",
         "stateOn": "Manuell",
         "stateOff": "Automatisch",
-        "unavailable": "Manuell veröffentlichen geht gerade nicht. Deine Änderungen sind nach spätestens einer Minute öffentlich."
+        "unavailable": "Manuell veröffentlichen geht gerade nicht. Deine Änderungen sind nach wenigen Sekunden öffentlich."
       },
       "preview": {
         "choose": "Welche Version",
@@ -8641,7 +8641,7 @@
         "title": "Manuell veröffentlichen",
         "summary": "Änderungen erst zeigen, wenn sie fertig sind.",
         "body": [
-          "Unter „Einstellungen“ › „Veröffentlichen“ schaltest du „Manuell veröffentlichen“ ein oder aus. Ist es aus, ist jede gespeicherte Änderung nach spätestens einer Minute öffentlich. Ist es an, wird alles, was du änderst, gespeichert, bleibt aber privat.",
+          "Unter „Einstellungen“ › „Veröffentlichen“ schaltest du „Manuell veröffentlichen“ ein oder aus. Ist es aus, ist jede gespeicherte Änderung nach wenigen Sekunden öffentlich. Ist es an, wird alles, was du änderst, gespeichert, bleibt aber privat.",
           "Unter „Meine Seite ansehen“ wechselst du zwischen „Mit Änderungen“ und „Live“. „Änderungen veröffentlichen“ zeigt Besuchern die neue Version sofort; „Änderungen verwerfen“ holt die veröffentlichte zurück.",
           "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, der QR-Code auf Computern, Impressum, dein Media-Kit, „Gerade live“ und Blöcke, die du ausblendest. Das Veröffentlichen ist in jedem Plan enthalten."
         ]
