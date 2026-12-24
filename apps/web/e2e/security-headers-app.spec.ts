@@ -60,7 +60,7 @@ test.describe("the policy header", () => {
     }
   });
 
-  test("one page has one spelling: any other leads to it once, its query kept, and is no way around the policy (ADR 0138)", async ({ request, baseURL = "" }) => {
+  test("one page has one spelling: any other leads to it once, its query kept (ADR 0138)", async ({ request, baseURL = "" }) => {
     for (const [address, plain] of [
       ["/de/%6Cogin?next=%2Fapp%2Fsettings", "/de/login?next=%2Fapp%2Fsettings"],
       ["/de/login%09", "/de/login"],
