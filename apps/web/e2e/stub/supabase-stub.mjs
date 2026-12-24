@@ -18,7 +18,7 @@
 // and after every reset: the console then counts from admin_customers(), as it does until the migration has run. A seed
 // with `{ "answers": { "<name>": <value> } }` gives a function an answer, and with it these are there too.
 //
-// Prepared pages (20261231110000_prepared_pages.sql) are missing the same way, all thirteen functions. A seed with
+// Prepared pages (20261231110000_prepared_pages.sql) are missing the same way, all fourteen functions. A seed with
 // `{ "prepared": { "<slug>": <answer of prepared_page> } }` puts `prepared_page` and `prepared_claim` there: the first
 // answers from the seed (null for another slug), the second `{ kind: "none" }` unless the seed has a `claim`.
 //
@@ -40,6 +40,7 @@ const PREPARED = [
   ...["pages", "page", "create", "save", "status", "verify", "invite", "uninvite", "publish", "unpublish", "delete"].map((name) => `admin_prepared_${name}`),
   "prepared_page",
   "prepared_claim",
+  "queue_prepared_orphans",
 ];
 
 /** @returns {{ users: Record<string, { id: string, email: string }>, profiles: Record<string, any>, sites: Record<string, any>, orders: Record<string, any>, entitlements: Record<string, any>, roles: Record<string, string>, answers: Record<string, any>, prepared: Record<string, any>, claim: any, missing: string[], calls: string[] }} */

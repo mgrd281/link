@@ -222,8 +222,10 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
 37. `20261231110000_prepared_pages.sql` (programme H3.4, phase 1 of [ADR 0016](DECISIONS/0016-team-area.md): prepared pages
     kept for the whole team, published with one button and taken over by the invited creator. The tables `prepared_pages` and
     `prepared_invites` (hashes of e-mail addresses, never the addresses), the team's `admin_prepared_*` functions,
-    `prepared_page()` and `prepared_claim()` for the server, and one Storage policy for `media/prepared/`) — local only. Needs
-    what its guard names (`core`, `team`, `media`, `team_mfa`), so it runs after step 16. It changes no table, function or
+    `prepared_page()`, `prepared_claim()` and `queue_prepared_orphans()` for the server, and one Storage policy for
+    `media/prepared/<link>/`) — local only. `POST /api/maintenance/storage-purge` calls the last one first: folders there
+    without a page, untouched for a day, go into the purge queue. Needs what its guard names (`core`, `team`, `media`,
+    `team_mfa`), so it runs after step 16. It changes no table, function or
     policy that exists, and until it is applied drafts stay in the browser, as before. Rollback: the statements in the file's
     header; they delete every page prepared there (download them and empty `media/prepared/` first).
 

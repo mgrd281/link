@@ -151,13 +151,13 @@ export function pageActions(actor: string) {
 
     async status(slug: string, next: PreparedDraft["status"]): Promise<Outcome> {
       if (!pageOf(slug)) return inBrowser(slug, (draft) => ({ ...draft, status: next }), next === "ready" ? "page.ready" : "page.draft") || "failed";
-      const run = () => browserSupabase().rpc("admin_prepared_status", { page_slug: slug, next_status: next });
+      const run = () => browserSupabase().rpc("admin_prepared_status", { page_slug: slug, expected: pageOf(slug)?.server?.version ?? 0, next_status: next });
       return told(await onStored<Outcome>(slug, () => change(slug, run, (page) => ({ ...page, status: next })), "unsaved"));
     },
 
     async verify(slug: string, verified: boolean): Promise<Outcome> {
       if (!pageOf(slug)) return inBrowser(slug, (draft) => ({ ...draft, verified }), verified ? "page.verify" : "page.unverify") || "failed";
-      const run = () => browserSupabase().rpc("admin_prepared_verify", { page_slug: slug, is_verified: verified });
+      const run = () => browserSupabase().rpc("admin_prepared_verify", { page_slug: slug, expected: pageOf(slug)?.server?.version ?? 0, is_verified: verified });
       const took = (page: PreparedDraft, data: unknown): PreparedDraft => {
         if (!page.server) return page;
         const { version } = (data ?? {}) as { version?: unknown };
