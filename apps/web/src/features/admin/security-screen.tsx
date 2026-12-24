@@ -183,8 +183,8 @@ function SignIns() {
   const { value, last, now, ...log } = useSignInsPage(pane === "blocked" ? kept : { pane, page });
   const { list: blockedIps, ...ips } = useBlockedIps();
   const turn = useGivenPages(page, { ...log, value: pane === "blocked" ? null : value }, set);
-  /** Only the rows of this pane could not be read: the numbers and the other panes stay. */
-  const lost = log.failed && !log.ready && last !== null && pane !== "blocked";
+  /** Only the rows of this pane or page could not be read: the numbers and the other panes stay, the note is by them. */
+  const lost = log.failed && last !== null && value?.page !== page && pane !== "blocked";
   /** Nothing stood in the pane before; that says nothing about the one on its way. */
   const searching = log.busy && value?.total === 0;
   const [ip, setIp] = useState("");

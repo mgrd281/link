@@ -27,7 +27,7 @@ interface World {
   path: string;
   data: { ready: boolean; failed: boolean; customers: Customer[]; viewsMeasured: boolean; viewsFailed: boolean };
   /** The question a list asked last, after an answer to another one: on its way, or not readable. */
-  next: "busy" | "lost" | null;
+  next: "busy" | "lost" | "turned" | null;
   blocked: { ip: string; at: string; reason: string }[];
   referrals: { status: "loading" | "ready" | "error"; queue: ReferralQueue };
   /** What the screens asked for, one entry per drawing. */
@@ -59,19 +59,20 @@ vi.mock("./customers/queries", () => {
   const listed = <T,>(value: T) => {
     const state = shown(value);
     if (world.next === "lost") return { ...state, ready: false, failed: true, value: null };
+    if (world.next === "turned") return { ...state, failed: true };
     return { ...state, busy: world.next === "busy" };
   };
   return {
     useCustomersPage: (query: CustomerQuery) => {
       world.asked.list.push(query);
-      return { ...listed(customersPage(world.data.customers, query, NOW)), rewards: world.referrals.status, proForLife: world.referrals.queue.rewards.length };
+      return { ...listed(customersPage(world.data.customers, world.next === "turned" ? { ...query, page: 0 } : query, NOW)), rewards: world.referrals.status, proForLife: world.referrals.queue.rewards.length };
     },
     useCustomersExport: () => () => Promise.resolve(null),
     useFigures: ({ range, months }: { range: number; months: number }) => shown(figuresOf(world.data.customers, world.blocked, NOW, range, months)),
     useAnalytics: () => shown(analyticsOf(world.data.customers, NOW)),
     useSignInsPage: (question: { pane: LogPane; page: number }) => {
       world.asked.log.push(question);
-      return listed(signInsPage(world.data.customers, world.blocked, question, NOW));
+      return listed(signInsPage(world.data.customers, world.blocked, world.next === "turned" ? { ...question, page: 0 } : question, NOW));
     },
     useBlockedIps: () => ({ ready: world.data.ready, failed: world.data.failed, list: world.data.ready ? world.blocked : [] }),
   };
@@ -217,6 +218,18 @@ describe.each([
     expect(times(drawn, 'role="radio"')).toBeGreaterThan(3);
     expect(times(drawn, 'aria-checked="true"')).toBe(1);
   });
+});
+
+it.each(["customers", "security", "subscriptions"] as const)("%s says by its rows, not above the figures, that the next page could not be read", (name) => {
+  const login = (index: number) => ({ id: `l${String(index)}`, at: new Date(NOW - index * 60_000).toISOString(), result: "success" as const, ip: "203.0.113.7", deviceId: "d", device: { type: "desktop" as const, os: "macOS", browser: "Safari" } });
+  world.data.customers = Array.from({ length: 30 }, (_, index) => ({ ...pro(index + 1), logins: [login(index)] }));
+  Object.assign(world, { search: "page=2", next: "turned" });
+  const drawn = draw(name);
+  expect(times(drawn, "data-load-failed")).toBe(1);
+  expect(drawn).toContain(de.admin.customers.stale);
+  expect(words(drawn)).toContain("Kundin 1 ");
+  const place = { customers: "data-customer-search", security: 'role="radio"', subscriptions: 'role="radio"' }[name];
+  expect(drawn.indexOf("data-load-failed")).toBeGreaterThan(drawn.lastIndexOf(place));
 });
 
 it.each([

@@ -64,8 +64,8 @@ function Subscriptions() {
   const turn = useGivenPages(page, { value: list, ...listed }, set);
   /** Nobody fitted the filter before; that says nothing about the one on its way. */
   const searching = listed.busy && list?.total === 0;
-  /** Only the rows of this filter could not be read: the figures and the other filters stay. */
-  const lost = listed.failed && !listed.ready;
+  /** Only the rows of this filter or page could not be read: the figures and the other filters stay, the note is by them. */
+  const lost = listed.failed && list?.page !== page;
   const loading = <DataList label={t.markup("list", { bdi: isolate })} items={[]} columnsFrom="xl" loading loadingRows={5} />;
   const vsStart = to("kpi.vsStart", { days: RANGE });
   const word = (change: number) => ui(change > 0 ? "kpi.up" : change < 0 ? "kpi.down" : "kpi.flat");

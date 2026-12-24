@@ -437,6 +437,9 @@ test.describe("the console asks for what it shows", () => {
       team.set(list.ask, "500");
       await next.click();
       await expect(failure(page)).toContainText(t.customers.stale);
+      // Where the press leads, not above figures that are out of sight.
+      await expect(failure(page)).toHaveCount(1);
+      await expect(failure(page)).toBeInViewport();
       await expect.poll(() => plain(turned)).toContain(list.pages[0]);
       await expect(next).not.toHaveAttribute("aria-busy", "true");
       // Pressed once more with no better luck: still the same page.
