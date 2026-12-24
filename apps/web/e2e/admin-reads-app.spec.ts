@@ -8,12 +8,15 @@ import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
+import { misfits } from "./admin-bookings";
+
 /**
  * The team console asks the database for what it shows (H2.4): one page of the customers, the figures of a screen, the
  * numbers above the blocked addresses. On a database that has the functions of 20261230100000_console_reads.sql:
  *
  * - a page is turned without a gap: the old rows stay until the new ones are there, the pressed button says that it works;
  * - a read that fails is said; rows of another filter never stand under this one, and the way back is always there;
+ * - a list that changes while somebody has it open loses nobody, and no page of it is skipped;
  * - `admin_customers()`, everybody at once, is never asked.
  *
  * The stand-in answers the session (e2e/stub/supabase-stub.mjs), this file the team's functions. Opt-in, with the stub
@@ -27,7 +30,7 @@ const FILES = { de, en, ar } as const;
 type Locale = keyof typeof FILES;
 const t = de.admin;
 
-const OWNER = ["activity.view", "analytics.view", "billing.manage", "billing.view", "creators.verify", "customers.export", "customers.manage", "customers.view", "orders.view", "pages.edit", "reports.manage", "security.manage", "security.view", "team.manage"];
+const OWNER = ["activity.view", "analytics.view", "billing.manage", "billing.view", "bookings.view", "creators.verify", "customers.export", "customers.manage", "customers.view", "orders.view", "pages.edit", "reports.manage", "security.manage", "security.view", "team.manage"];
 const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
 /** An owner of the team, signed in, known to the stand-in. */
@@ -93,11 +96,12 @@ const cut = <T>(all: T[], args: Args) => {
   const page = Math.min(Number(args.page), Math.max(0, Math.ceil(all.length / size) - 1));
   return { total: all.length, page, rows: all.slice(page * size, (page + 1) * size) };
 };
-const listed = (args: Args) =>
-  PEOPLE.filter(
+const listed = (people: typeof PEOPLE, args: Args) =>
+  people.filter(
     (person) =>
       person.name.toLowerCase().includes(String(args.search_text).toLowerCase()) &&
       ((args.plans as string[]).length === 0 || (args.plans as string[]).includes(person.subscription.plan)) &&
+      ((args.statuses as string[]).length === 0 || (args.statuses as string[]).includes(person.subscription.status ?? "")) &&
       (args.place === "" || person.country === args.place),
   );
 /** Growth of one customer a day, `days` long. */
@@ -124,6 +128,8 @@ type Way = "ok" | "500" | "none";
 /** The team's functions over these customers. A test may break one, hold one back, or read what was asked. */
 async function database(page: Page, who: { id: string; email: string }) {
   const calls: { name: string; args: Args }[] = [];
+  /** Who is there, and how many sign-ins: a test may change it while the page is open. */
+  const table = { people: PEOPLE, signIns: 60 };
   const answers: Record<string, (args: Args) => unknown> = {
     admin_me: () => ({ role: "owner", email: who.email, permissions: OWNER }),
     admin_team: () => [{ id: who.id, email: who.email, name: "Mara Team", role: "owner", addedAt: "2026-11-01T00:00:00Z" }],
@@ -133,13 +139,18 @@ async function database(page: Page, who: { id: string; email: string }) {
     admin_reports: () => [],
     admin_customers_exported: () => null,
     admin_customers_page: (args) => {
-      const found = listed(args);
+      const found = listed(table.people, args);
       if (typeof args.after === "string") return { now: ago(0), viewsMeasured: false, rows: found.filter(({ id }) => id > String(args.after)).slice(0, Number(args.size)) };
       return { now: ago(0), viewsMeasured: false, ...cut(found, args), countries: ["AT", "DE"] };
     },
-    admin_customer: ({ target }) => ({ now: ago(0), viewsMeasured: false, customer: PEOPLE.find(({ id }) => id === target) ?? null }),
+    admin_customer: ({ target }) => ({ now: ago(0), viewsMeasured: false, customer: table.people.find(({ id }) => id === target) ?? null }),
+    admin_customer_lookup: ({ target, page_name }) => {
+      const found = table.people.find(({ id, username }) => id === target || username === page_name);
+      return found ? { id: found.id, name: found.name, username: found.username, status: found.status } : null;
+    },
+    admin_bookings_account: () => ({ configured: false, enabled: false, hidden: false, stopped: false, timeZone: null, services: [], calendars: [], upcoming: 0, requests: 0, created30: 0 }),
     admin_overview: overview,
-    admin_sign_ins_page: (args) => ({ now: ago(0), ...cut(args.pane === "risky" ? [] : signIns(60), args), counts: { all: 60, failed: 60, risky: 0 }, figures: { signIns: 12, failed: 60, burst: true, newDevices: 4 } }),
+    admin_sign_ins_page: (args) => ({ now: ago(0), ...cut(args.pane === "risky" ? [] : signIns(table.signIns), args), counts: { all: table.signIns, failed: table.signIns, risky: 0 }, figures: { signIns: 12, failed: 60, burst: true, newDevices: 4 } }),
   };
   const ways = new Map<string, Way>();
   const held = new Map<string, { answer: Promise<unknown>; release: () => void }>();
@@ -158,6 +169,7 @@ async function database(page: Page, who: { id: string; email: string }) {
     return route.fulfill({ status: 200, contentType: "application/json", headers, body: JSON.stringify(answers[name]?.(args)) });
   });
   return {
+    table,
     /** What a function was asked, in order. */
     of: (name: string) => calls.filter((call) => call.name === name).map((call) => call.args),
     /** From now on it answers so; a question held back is answered so too. */
@@ -192,8 +204,17 @@ const shot = async (page: Page, name: string, project: string) => {
 const failure = (page: Page): Locator => page.locator("#main [data-load-failed]:not([data-system] *)");
 const again = (page: Page): Locator => failure(page).getByRole("button", { name: de.app.crash.retry, exact: true });
 const people = (page: Page): Locator => page.getByRole("list", { name: t.customers.title, exact: true });
-const pager = (page: Page): Locator => page.getByRole("navigation", { name: t.customers.pagination });
+const pager = (page: Page, name = t.customers.pagination): Locator => page.getByRole("navigation", { name });
+const step = (page: Page, way: "next" | "previous", name?: string): Locator => pager(page, name).getByRole("button", { name: t.customers[way] });
 const query = (page: Page) => new URL(page.url()).search;
+/** The three lists the database gives a page at a time: where, which function answers, the words of the pager, and one row's words. */
+const LISTS = [
+  { path: "/customers?country=AT", ask: "admin_customers_page", pager: t.customers.pagination, pages: ["Seite 1 von 3", "Seite 2 von 3", "Seite 3 von 3"] },
+  { path: "/subscriptions", ask: "admin_customers_page", pager: t.customers.pagination, pages: ["Seite 1 von 3", "Seite 2 von 3", "Seite 3 von 3"] },
+  { path: "/security", ask: "admin_sign_ins_page", pager: t.security.pagination, pages: ["1–25 von 60", "26–50 von 60", "51–60 von 60"] },
+] as const;
+/** The words of the screen without the marks around numbers. */
+const plain = async (part: Locator) => (await part.innerText()).replace(/[\u2066-\u2069]/g, "");
 
 test.describe("the console asks for what it shows", () => {
   test.skip(!stubEnabled, "Needs the stub build and the Supabase stand-in (E2E_STUB=1).");
@@ -405,4 +426,241 @@ test.describe("the console asks for what it shows", () => {
     await expect(fresh(7)).toBeVisible();
     expect(team.of("admin_customers")).toEqual([]);
   });
+
+  for (const list of LISTS)
+    test(`the press after a page that could not be read asks for that page again, not for the one after it (${list.path})`, async ({ page, context, baseURL }) => {
+      const team = await open(page, context, baseURL);
+      await page.goto(`/de/admin${list.path}`);
+      const turned = pager(page, list.pager);
+      const next = step(page, "next", list.pager);
+      await expect.poll(() => plain(turned)).toContain(list.pages[0]);
+      team.set(list.ask, "500");
+      await next.click();
+      await expect(failure(page)).toContainText(t.customers.stale);
+      // Where the press leads, not above figures that are out of sight.
+      await expect(failure(page)).toHaveCount(1);
+      await expect(failure(page)).toBeInViewport();
+      await expect.poll(() => plain(turned)).toContain(list.pages[0]);
+      await expect(next).not.toHaveAttribute("aria-busy", "true");
+      // Pressed once more with no better luck: still the same page.
+      await next.click();
+      await expect.poll(() => team.of(list.ask).map((args) => args.page)).toEqual([0, 1, 1]);
+      await expect(next).not.toHaveAttribute("aria-busy", "true");
+      expect(query(page)).toMatch(/[?&]page=2$/);
+      team.hold(list.ask);
+      await next.click();
+      await expect(next).toHaveAttribute("aria-busy", "true");
+      team.set(list.ask, "ok");
+      await expect.poll(() => plain(turned)).toContain(list.pages[1]);
+      await expect(failure(page)).toHaveCount(0);
+      expect(query(page)).toMatch(/[?&]page=2$/);
+      expect(team.of(list.ask).map((args) => args.page)).toEqual([0, 1, 1, 1]);
+
+      // The third one fails: back is one page before the one drawn, and then on again to the third.
+      team.set(list.ask, "500");
+      await next.click();
+      await expect(failure(page)).toContainText(t.customers.stale);
+      team.set(list.ask, "ok");
+      await step(page, "previous", list.pager).click();
+      await expect.poll(() => plain(turned)).toContain(list.pages[0]);
+      await expect(failure(page)).toHaveCount(0);
+      expect(query(page)).not.toContain("page=");
+      await next.click();
+      await expect.poll(() => plain(turned)).toContain(list.pages[1]);
+      await next.click();
+      await expect.poll(() => plain(turned)).toContain(list.pages[2]);
+    });
+
+  for (const list of LISTS)
+    test(`a list that got shorter while it was open: the next press shows it as it is now (${list.path})`, async ({ page, context, baseURL }) => {
+      const team = await open(page, context, baseURL);
+      await page.goto(`/de/admin${list.path}`);
+      const turned = pager(page, list.pager);
+      await expect.poll(() => plain(turned)).toContain(list.pages[0]);
+      // Everybody but twelve, and all sign-ins but twenty, are gone.
+      team.table.people = PEOPLE.filter((_, index) => index % 20 === 0).slice(0, 12);
+      team.table.signIns = 20;
+      const address = query(page);
+      await step(page, "next", list.pager).click();
+      if (list.path === "/security") {
+        await expect.poll(() => plain(turned)).toContain("1–20 von 20");
+        await expect(page.locator("#main [data-login]")).toHaveCount(20);
+        await expect(step(page, "next", list.pager)).toBeDisabled();
+      } else {
+        await expect(turned).toHaveCount(0);
+        await expect(page.locator("#main").getByRole("link", { name: /^Kundin \d+$/ })).toHaveCount(12);
+      }
+      await expect.poll(() => query(page)).toBe(address);
+      await expect(failure(page)).toHaveCount(0);
+    });
+
+  test("somebody who moved to the page before, because one of it was deleted, is found there", async ({ page, context, baseURL }) => {
+    const team = await open(page, context, baseURL);
+    await page.goto("/de/admin/customers");
+    await expect(pager(page)).toContainText("Seite 1 von 11");
+    team.table.people = PEOPLE.filter(({ name }) => name !== "Kundin 010");
+    await step(page, "next").click();
+    await expect(people(page).getByRole("link", { name: "Kundin 027" })).toBeVisible();
+    await expect(people(page).getByRole("link", { name: "Kundin 026" })).toHaveCount(0);
+    await step(page, "previous").click();
+    await expect(people(page).getByRole("link", { name: "Kundin 026" })).toBeVisible();
+    await expect(people(page).getByRole("link", { name: "Kundin 010" })).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: "259 Kunden" })).toBeVisible();
+  });
+
+  for (const [path, ask, first, broken, blocked] of [
+    ["/subscriptions", "admin_customers_page", t.customers.all, t.customers.subscription.trialing, null],
+    ["/security", "admin_sign_ins_page", t.security.filters.all, t.security.filters.risky, t.security.filters.blocked],
+  ] as const)
+    test(`a pane that cannot be read takes neither the other panes nor the focus away (${path})`, async ({ page, context, baseURL }, info) => {
+      const team = await open(page, context, baseURL);
+      await page.goto(`/de/admin${path}`);
+      const main = page.locator("#main");
+      const pane = (name: string) => main.getByRole("radio", { name: new RegExp(`^${name}`) });
+      const rows = main.getByRole("link", { name: /^Kundin \d+$/ });
+      await expect(rows).toHaveCount(25);
+      const numbers = await plain(main.locator("[data-kpis]"));
+      team.set(ask, "500");
+      await pane(broken).focus();
+      await page.keyboard.press("Enter");
+      await expect(failure(page)).toContainText(de.app.crash.title);
+      await expect(rows).toHaveCount(0);
+      for (const nothing of [t.subscriptions.empty, t.security.empty]) await expect(main.getByText(nothing)).toHaveCount(0);
+      await expect(pane(broken)).toBeFocused();
+      expect(await plain(main.locator("[data-kpis]"))).toBe(numbers);
+      await expectAccessible(page);
+      await shot(page, `pane-failed${path.replace("/", "-")}`, info.project.name);
+      if (blocked) {
+        await pane(blocked).click();
+        await expect(main.getByText("198.51.100.7")).toBeVisible();
+        await expect(main.getByText(/vor 3 Std/)).toBeVisible();
+        await expect(main.getByRole("form", { name: t.security.blockTitle })).toBeVisible();
+      }
+      // The one that was there before is one press away, and the broken one is there after "Neu laden".
+      await pane(first).click();
+      await expect(rows).toHaveCount(25);
+      await expect(failure(page)).toHaveCount(0);
+      await pane(broken).click();
+      await expect(failure(page)).toContainText(de.app.crash.title);
+      team.set(ask, "ok");
+      await again(page).click();
+      await expect(failure(page)).toHaveCount(0);
+      await expect(main.getByText(path === "/security" ? t.security.empty : t.subscriptions.empty)).toBeVisible();
+    });
+
+  test("what was typed is on its way: not the answer to the text before, and not a turned page", async ({ page, context, baseURL }, info) => {
+    const team = await open(page, context, baseURL);
+    await page.goto("/de/admin/customers");
+    await expect(pager(page)).toContainText("Seite 1 von 11");
+    await step(page, "next").click();
+    await expect(pager(page)).toContainText("Seite 2 von 11");
+    const search = page.getByRole("searchbox", { name: t.customers.search });
+    await search.fill("kundin");
+    await expect(pager(page)).toContainText("Seite 1 von 11");
+    team.hold("admin_customers_page");
+    await search.fill("kundin 0");
+    await expect(page.locator("#main [aria-busy=true]").filter({ has: people(page) })).toHaveCount(1);
+    await expect(step(page, "next")).not.toHaveAttribute("aria-busy", "true");
+    team.set("admin_customers_page", "ok");
+    await expect(page.getByRole("status").filter({ hasText: "99 Kunden" })).toBeVisible();
+
+    // Nobody is called so; the next text is another question, and nobody said yet that nobody is called that.
+    await search.fill("zzz");
+    const nobody = page.getByText(t.customers.empty, { exact: true });
+    await expect(nobody).toBeVisible();
+    team.hold("admin_customers_page");
+    await search.fill("kundin 12");
+    await expect(nobody).toHaveCount(0);
+    await expect(page.locator("#main [role=status]").filter({ hasText: /Kunde/ })).toHaveCount(0);
+    await expect(people(page)).toHaveAttribute("aria-busy", "true");
+    await expectAccessible(page);
+    await shot(page, "searching", info.project.name);
+    team.set("admin_customers_page", "ok");
+    await expect(page.getByRole("status").filter({ hasText: "10 Kunden" })).toBeVisible();
+  });
+
+  test("a filter that cannot be read leaves the countries to choose from, and the chosen one named", async ({ page, context, baseURL }) => {
+    const team = await open(page, context, baseURL);
+    await page.goto("/de/admin/customers?country=AT");
+    await expect(people(page).getByRole("listitem")).toHaveCount(25);
+    await page.locator("[data-customer-search]").getByRole("button").first().click();
+    const sheet = page.getByRole("dialog", { name: de.ui.filter.title });
+    const place = sheet.getByLabel(t.customers.country);
+    await expect(place.locator("option")).toHaveText([t.customers.all, "Deutschland", "Österreich"]);
+    team.set("admin_customers_page", "500");
+    await sheet.getByRole("button", { name: "Pro", exact: true }).click();
+    await expect(page.locator("[data-load-failed]")).toContainText(de.app.crash.title);
+    await expect(place.locator("option")).toHaveText([t.customers.all, "Deutschland", "Österreich"]);
+    await expect(place).toHaveValue("AT");
+
+    // Opened on a filter that fails: nobody knows the countries, but the chosen one has its name.
+    await page.goto("/de/admin/customers?country=AT&plan=pro");
+    await expect(failure(page)).toContainText(de.app.crash.title);
+    await page.locator("[data-customer-search]").getByRole("button").first().click();
+    await expect(place).toHaveValue("AT");
+    await expect(place.locator("option")).toHaveText([t.customers.all, "Österreich"]);
+  });
+
+  test("a page looked up in Buchungen is asked for once, and is there with its answer", async ({ page, context, baseURL }) => {
+    test.skip(process.env.NEXT_PUBLIC_BOOKINGS !== "1", "Needs the stub build with NEXT_PUBLIC_BOOKINGS=1.");
+    const team = await open(page, context, baseURL);
+    await page.goto("/de/admin/bookings");
+    const form = page.locator("[data-lookup]");
+    await form.getByRole("radio", { name: t.bookings.lookup.ways.page, exact: true }).click();
+    await form.getByRole("textbox").fill("k003");
+    await form.getByRole("button", { name: t.bookings.lookup.submit, exact: true }).click();
+    const title = page.getByRole("heading", { level: 2, name: /k003/ });
+    await expect(title).toBeVisible();
+    await expect(title).toBeFocused();
+    await expect(page.locator("[data-account-bookings=ready]")).toBeVisible();
+    expect(team.of("admin_customer_lookup")).toEqual([{ page_name: "k003" }]);
+    expect(team.of("admin_customers")).toEqual([]);
+  });
+
+  test("the way from the dashboard into the console asks for the overview once", async ({ page, context, baseURL }) => {
+    const team = await open(page, context, baseURL);
+    await page.goto("/de/app/settings");
+    // The gate knows the team already here: its screens ask, and in the same moment it reads everything again.
+    await page.getByRole("link", { name: new RegExp(`^${de.app.teamArea}`) }).filter({ visible: true }).first().click();
+    await expect(page.locator("#main [data-kpis]")).toBeVisible();
+    await expect(page.locator("#main [data-kpis]")).not.toHaveAttribute("aria-busy", "true");
+    expect(team.of("admin_overview")).toHaveLength(1);
+  });
+
+  test("the overview left before its answer, which then failed, is read anew by whoever comes back", async ({ page, context, baseURL }) => {
+    const team = await open(page, context, baseURL);
+    team.hold("admin_overview");
+    await page.goto("/de/admin");
+    const section = (name: string) => page.getByRole("navigation", { name: t.nav.label }).getByRole("link", { name: new RegExp(`^${name}`) }).filter({ visible: true }).first();
+    await section(t.nav.customers).click();
+    await expect(people(page).getByRole("listitem")).toHaveCount(25);
+    const over = page.waitForResponse((response) => response.url().endsWith("/admin_overview"));
+    team.set("admin_overview", "500");
+    await over;
+    team.set("admin_overview", "ok");
+    await section(t.nav.overview).click();
+    await expect(page.locator("#main [data-kpis]")).toBeVisible();
+    await expect(failure(page)).toHaveCount(0);
+    expect(team.of("admin_overview")).toHaveLength(2);
+  });
+
+  for (const locale of ["de", "ar"] as const)
+    test(`a long name, a long address and a failed payment stay whole on the smallest phone (${locale})`, async ({ page, context, baseURL }, info) => {
+      const team = await open(page, context, baseURL, locale);
+      const long = "Donaudampfschifffahrtsgesellschaftskapitaenin";
+      team.table.people = PEOPLE.slice(0, 8).map((person, index) => ({
+        ...person,
+        name: index % 2 ? person.name : `${long}${String(index)}`,
+        email: `${long.toLowerCase()}-ohne-luecke-${String(index)}@example.com`,
+        country: "AE",
+        subscription: { ...person.subscription, plan: "pro", status: "past_due" },
+      }));
+      await page.setViewportSize({ width: 320, height: 800 });
+      for (const path of ["/customers", "/subscriptions"]) {
+        await page.goto(`/${locale}/admin${path}`);
+        await expect(page.locator("#main").getByRole("link", { name: new RegExp(long) }).first()).toBeVisible();
+        expect(await misfits(page), path).toEqual([]);
+        await shot(page, `long${path.replace("/", "-")}-${locale}`, info.project.name);
+      }
+    });
 });

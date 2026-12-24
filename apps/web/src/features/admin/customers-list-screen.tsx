@@ -33,11 +33,11 @@ import { useCustomersExport, useCustomersPage } from "./customers/queries";
 import { customersCsv } from "./customers/stats";
 import { DemoNote, PlanBadge, RewardsFailed, RowName, StatusBadges } from "./customers/ui";
 import { WRAPS } from "./fits";
-import { count, country, date, money, PAGE_SIZE, timeAgo } from "./format";
+import { count, country, date, money, timeAgo } from "./format";
 import { HiddenScreen } from "./hidden-screen";
 import { STEP_UP_CANCELLED } from "./mfa/step-up";
 import { moneyShown } from "./money-shown";
-import { focusLine, Pager, stepped, useGivenPage } from "./pager";
+import { focusLine, Pager, useGivenPages } from "./pager";
 import { useAdmin } from "./session";
 import { countryCode, oneOf, pageNumber, someOf, useSearchText, useUrlState } from "./url-state";
 
@@ -93,13 +93,15 @@ function CustomersList() {
   // An order that is not offered here (a link from a colleague who sees money) is the usual one.
   const order: Sort = chosenSort === "revenue" && !billing ? "newest" : chosenSort;
   const question = { search: query, plans, statuses, country: place, sort: order };
-  const { value, now, ready, failed, busy, viewsMeasured, viewsFailed, rewards } = useCustomersPage({ ...question, page });
+  const { value, last, now, viewsMeasured, viewsFailed, rewards, ...state } = useCustomersPage({ ...question, page });
+  const { ready, failed, busy } = state;
   // Whether views are counted comes with the first answer: until then the order is what the address says.
   const sort: Sort = order === "views" && ready && !viewsMeasured ? "newest" : order;
   const sorts = SORTS.filter((option) => (option === "views" ? viewsMeasured || sort === "views" : option === "revenue" ? billing : true));
   const total = value?.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  useGivenPage(page, !value || busy || failed ? null : value.page, set);
+  /** Nobody fitted the question before; that says nothing about the one on its way. */
+  const searching = busy && total === 0;
+  const turn = useGivenPages(page, { value, ...state }, set);
   const readEverybody = useCustomersExport();
   const [exporting, setExporting] = useState(false);
   const unknown = t("unknownCountry");
@@ -108,9 +110,10 @@ function CustomersList() {
   // Beside the filter button a phone's field cuts a hint of four words; the field's name says the rest.
   const roomy = useMediaQuery(`(width >= ${String(tokens.breakpoint.sm / 16)}rem)`);
 
+  // They are the same whatever was asked, so a filter that could not be read does not take them away; nor the chosen one.
   const countries = useMemo(
-    () => [...(value?.countries ?? [])].sort((a, b) => country(a, locale, unknown).localeCompare(country(b, locale, unknown), locale)),
-    [value?.countries, locale, unknown],
+    () => [...new Set([...(last?.countries ?? []), ...(place ? [place] : [])])].sort((a, b) => country(a, locale, unknown).localeCompare(country(b, locale, unknown), locale)),
+    [last?.countries, place, locale, unknown],
   );
   // Any change of the filters starts at the first page again; so does typing (`useSearchText`).
   const changed = (patch: Partial<{ plan: readonly Plan[]; status: readonly Status[]; country: string; sort: Sort }>) => set({ ...patch, page: 0 });
@@ -155,6 +158,7 @@ function CustomersList() {
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
 
+  const loading = <DataList label={t("title")} items={[]} columnsFrom="xl" loading loadingRows={5} />;
   return (
     <Screen
       title={t("title")}
@@ -223,18 +227,20 @@ function CustomersList() {
 
       <div className="-mt-3 grid grid-cols-1 gap-1">
         <p id={COUNT_ID} tabIndex={-1} role="status" className="scroll-mt-24 text-small text-fg-secondary outline-none">
-          {ready ? t("results", { count: total }) : ""}
-          {ready && sort !== "newest" ? <span className="text-fg-tertiary"> · {t(`sorts.${sort}`)}</span> : null}
+          {ready && !searching ? t("results", { count: total }) : ""}
+          {ready && !searching && sort !== "newest" ? <span className="text-fg-tertiary"> · {t(`sorts.${sort}`)}</span> : null}
         </p>
         {/* Once for the whole list: its rows then hold a dash. */}
         {viewsFailed ? <p className="text-small text-fg-secondary">{t("viewsFailed")}</p> : null}
         {rewards === "error" ? <RewardsFailed /> : null}
       </div>
 
-      <CustomersGate ready={ready} failed={failed} skeleton={<DataList label={t("title")} items={[]} columnsFrom="xl" loading loadingRows={5} />}>
+      <CustomersGate ready={ready} failed={failed} skeleton={loading}>
         {() => (
           <div aria-busy={busy || undefined} className="grid min-w-0 grid-cols-1">
-            {!value || total === 0 ? (
+            {searching ? (
+              loading
+            ) : !value || total === 0 ? (
               <EmptyState framed icon={icons.team} title={t("empty")} />
             ) : (
               <DataList
@@ -250,7 +256,7 @@ function CustomersList() {
                   // The address truncates itself, left to right: in Arabic the ellipsis then falls at its end
                   // ("mila.k…"), not at the line's end, which would cut off its start ("…ample.com").
                   subtitle: customer.email ? (
-                    <span dir="ltr" className="block break-words text-start xl:truncate rtl:text-end">
+                    <span dir="ltr" className="block wrap-anywhere text-start xl:truncate rtl:text-end">
                       {customer.email}
                     </span>
                   ) : undefined,
@@ -262,7 +268,8 @@ function CustomersList() {
                     </span>
                   ),
                   fields: [
-                    { label: t("columns.status"), value: customer.subscription.status || customer.status === "suspended" || customer.source === "device" ? <StatusBadges customer={customer} /> : "–" },
+                    // "Zahlung fehlgeschlagen" stays whole on the smallest phone: its place is never narrower.
+                    { label: t("columns.status"), value: customer.subscription.status || customer.status === "suspended" || customer.source === "device" ? <StatusBadges customer={customer} /> : "–", wrap: true },
                     // A long country ("Vereinigte Arabische Emirate") takes a second line rather than being cut.
                     { label: t("columns.country"), value: country(customer.country, locale, unknown), wrap: true },
                     ...(wide ? [{ label: t("columns.since"), value: date(customer.createdAt, locale) }] : []),
@@ -271,11 +278,7 @@ function CustomersList() {
                     ...(billing ? [{ label: t.markup("columns.mrr", { bdi: isolate }), value: money(monthlyRevenue(customer, now), locale), numeric: true }] : []),
                   ],
                 }))}
-                footer={
-                  pages > 1 ? (
-                    <Pager label={t("pagination")} page={value.page} pages={pages} top={COUNT_ID} busy={busy} onStep={(step) => set((now) => ({ page: stepped(now.page, step, pages) }))} />
-                  ) : null
-                }
+                footer={turn.pages > 1 ? <Pager label={t("pagination")} top={COUNT_ID} {...turn} /> : null}
               />
             )}
           </div>

@@ -19,7 +19,7 @@ import { withRewards, type Customer } from "./model";
 import type { BlockedIp } from "./overrides";
 import type * as PageRules from "./pages";
 import type { CustomerQuery, CustomersPage, KnownCustomer, LogPane, SignInsPage } from "./pages";
-import { askConsole, drawn, listMode, liveQuestions, refused, type Answer, type Before } from "./questions";
+import { askConsole, drawn, inTime, listMode, liveQuestions, refused, type Answer, type Before } from "./questions";
 
 /**
  * What the console's screens show of the customers, each screen what it needs. Real accounts ask the database for it
@@ -37,9 +37,13 @@ export interface Shown<T> {
   failed: boolean;
   /** What was asked last is on its way; until it is there, what was shown before stays. */
   busy: boolean;
-  /** When these figures were counted, by the clock that counted them; 0 while there are none. */
+  /** What is on its way is another page of the list shown. */
+  turning: boolean;
+  /** When these figures (`last`) were counted, by the clock that counted them; 0 while there are none. */
   now: number;
   value: T | null;
+  /** The last answer, also where the one asked for could not be read: for what a screen shows whatever was asked. */
+  last: T | null;
   /** Whether views and clicks are numbers, else "not measured yet". */
   viewsMeasured: boolean;
   /** The views are there but could not be read; only where they are read apart from the customers. */
@@ -83,18 +87,26 @@ interface Asking {
   account: string | null;
   page?: number;
 }
-type Questions<Q, T> = ReturnType<typeof liveQuestions<Q, Read<T>>>;
+/** `liveQuestions`, as a hook looks at it. */
+interface Questions<Q, T> {
+  subscribe: (question: Q, listener: () => void) => () => void;
+  get: (question: Q) => Answer<Read<T>>;
+  initial: () => Answer<Read<T>>;
+}
+
+/** Always built in this order: questions are the same when their words are. */
+const questionOf = <Q extends Asking>(wish: Omit<Q, "account">, { account }: Pick<Asking, "account">): Q => ({ ...wish, account }) as Q;
 
 /** The answer to a question. `wish` null asks nothing; `keep` false never shows what was there before (another person). */
 function useAsked<Q extends Asking, T>(questions: Questions<Q, T>, wish: Omit<Q, "account"> | null, keep = true): Shown<T> {
   const member = useMember();
-  const question = useSame(member && wish ? ({ ...wish, account: member.account } as Q) : null);
+  const question = useSame(member && wish ? questionOf<Q>(wish, member) : null);
   const subscribe = useCallback((listener: () => void) => (question ? questions.subscribe(question, listener) : () => undefined), [questions, question]);
   const answer = useSyncExternalStore(subscribe, () => (question ? questions.get(question) : questions.initial()), questions.initial);
   const [before, setBefore] = useState<Before<Q, Read<T>> | null>(null);
   if (keep && question && answer.value !== null && before?.value !== answer.value) setBefore({ question, value: answer.value });
-  const { ready, failed, busy, value } = drawn(question, answer, before);
-  return { ready, failed, busy, now: value?.now ?? 0, value: value?.value ?? null, viewsMeasured: value?.viewsMeasured ?? false, viewsFailed: false, withheld: never };
+  const { value, last, ...state } = drawn(question, answer, before);
+  return { ...state, now: last?.now ?? 0, value: value?.value ?? null, last: last?.value ?? null, viewsMeasured: value?.viewsMeasured ?? false, viewsFailed: false, withheld: never };
 }
 
 // ── The rules behind an answer ──────────────────────────────────────────────────────────────────
@@ -129,7 +141,8 @@ type Everybody = ReturnType<typeof useCustomers>;
 function useCounted<T>(all: Everybody, rules: Answer<Counting> | null, value: T | null): Shown<T> {
   const { now, viewsMeasured, viewsFailed, withheld } = all;
   const ready = all.ready && rules?.value !== null;
-  return { ready, failed: all.failed || rules?.failed === true, busy: false, now, value: ready ? value : null, viewsMeasured, viewsFailed, withheld };
+  const shown = ready ? value : null;
+  return { ready, failed: all.failed || rules?.failed === true, busy: false, turning: false, now, value: shown, last: shown, viewsMeasured, viewsFailed, withheld };
 }
 
 // ── The list, a page at a time ──────────────────────────────────────────────────────────────────
@@ -137,14 +150,17 @@ function useCounted<T>(all: Everybody, rules: Answer<Counting> | null, value: T 
 type Listed = Omit<CustomerQuery, "page">;
 type ListQuestion = Asking & CustomerQuery;
 
-/** As much of a search as the database looks at. */
+/** As much of a search as the database looks at: whole characters, for half of an emoji is no text it could read. */
 const SEARCH_LENGTH = 80;
+const searched = (text: string) => Array.from(text.trim()).slice(0, SEARCH_LENGTH).join("");
+/** How long a list is, by an answer that holds one page of it. */
+const totalOf = ({ value }: Read<{ total: number }>) => value.total;
 const wanted = ({ search, plans, statuses, country, sort }: Listed) => ({ search_text: search, plans: [...plans], statuses: [...statuses], place: country, sort, size: PAGE_SIZE });
 
 const lists = liveQuestions(async ({ account: _account, page, ...query }: ListQuestion): Promise<Read<CustomersPage>> => {
   const [answer, { customersPageFrom, fieldsOf, momentOf }] = await Promise.all([askConsole("admin_customers_page", { ...wanted(query), page }), pageRules()]);
   return { now: momentOf(answer), viewsMeasured: fieldsOf(answer).viewsMeasured === true, value: customersPageFrom(answer) };
-});
+}, totalOf);
 
 /**
  * One page of the customers, with their rewards from the invite program. The database is asked once the typing rests;
@@ -153,7 +169,7 @@ const lists = liveQuestions(async ({ account: _account, page, ...query }: ListQu
 export function useCustomersPage(query: CustomerQuery): Shown<CustomersPage> & { rewards: Rewards; proForLife: number } {
   const listed = useListed();
   const all = useCustomers(listed);
-  const search = query.search.trim().slice(0, SEARCH_LENGTH);
+  const search = searched(query.search);
   const typing = useSettled(search) !== search;
   const wish = JSON.stringify({ ...query, search });
   const [rested, setRested] = useState(wish);
@@ -197,7 +213,7 @@ export function useCustomersExport(): (query: Listed) => Promise<CustomersExport
       if (listed) return all.ready && !all.failed ? { rows: customersSorted(customersFound(all.customers, query), query.sort, all.now), now: all.now, viewsMeasured: all.viewsMeasured } : null;
       const rows: Customer[] = [];
       for (let after = BEFORE_ALL; ; ) {
-        const answer = await askConsole("admin_customers_page", { ...wanted({ ...query, search: query.search.trim().slice(0, SEARCH_LENGTH) }), size: EXPORT_ROWS, after });
+        const answer = await inTime(askConsole("admin_customers_page", { ...wanted({ ...query, search: searched(query.search) }), size: EXPORT_ROWS, after }));
         const { rows: some, viewsMeasured } = fieldsOf(answer);
         const read = listOf(some, customerOf);
         rows.push(...read);
@@ -252,7 +268,8 @@ async function lookUp(who: { target: string } | { page_name: string }): Promise<
   return answer === null ? "none" : knownFrom(answer);
 }
 
-const known = liveQuestions(async ({ id }: PersonQuestion): Promise<Read<KnownCustomer | "none">> => ({ value: await lookUp({ target: id }), now: Date.now(), viewsMeasured: false }));
+const knownNow = (value: KnownCustomer | "none"): Read<KnownCustomer | "none"> => ({ value, now: Date.now(), viewsMeasured: false });
+const known = liveQuestions(async ({ id }: PersonQuestion) => knownNow(await lookUp({ target: id })));
 
 /** Who a booking belongs to; null while it is not known, and when nobody has this id. `id` null asks nothing. */
 export function useKnownCustomer(id: string | null): { ready: boolean; failed: boolean; now: number; customer: KnownCustomer | null } {
@@ -263,28 +280,21 @@ export function useKnownCustomer(id: string | null): { ready: boolean; failed: b
   return { ready, failed, now, customer: value === "none" ? null : value };
 }
 
-/** How long somebody waits for an answer before it counts as not readable. */
-const LOOKUP_WAIT = 30_000;
-
-function inTime<T>(answer: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error("console: too late")), LOOKUP_WAIT);
-  });
-  return Promise.race([answer, late]).finally(() => clearTimeout(timer));
-}
-
 /**
  * Looks one customer up by the address of their page, for a member who types it. "none": nobody has it; null: it could
- * not be read, and nobody can say then that somebody does not exist.
+ * not be read, and nobody can say then that somebody does not exist. Whom it finds `useKnownCustomer` knows from then on,
+ * without a second question.
  */
 export function useCustomerLookup(): (page: string) => Promise<KnownCustomer | "none" | null> {
   const listed = useListed();
+  const member = useMember();
   const { ask } = useCustomers(listed);
   return async (page) => {
     if (!listed) {
       try {
-        return await inTime(lookUp({ page_name: page }));
+        const found = await inTime(lookUp({ page_name: page }));
+        if (found !== "none" && member) known.put(questionOf({ id: found.id }, member), knownNow(found));
+        return found;
       } catch {
         // The function itself is missing: the list knows them too.
         if (!listMode.get()) return null;
@@ -342,7 +352,7 @@ type LogQuestion = Asking & { pane: LogPane; page: number };
 const log = liveQuestions(async ({ pane, page }: LogQuestion): Promise<Read<SignInsPage>> => {
   const [answer, { momentOf, signInsPageFrom }] = await Promise.all([askConsole("admin_sign_ins_page", { pane, page, size: PAGE_SIZE }), pageRules()]);
   return { now: momentOf(answer), viewsMeasured: false, value: signInsPageFrom(answer) };
-});
+}, totalOf);
 
 /** One page of the sign-in log, with the counts of its panes and of the tiles above it. */
 export function useSignInsPage({ pane, page }: { pane: LogPane; page: number }): Shown<SignInsPage> {

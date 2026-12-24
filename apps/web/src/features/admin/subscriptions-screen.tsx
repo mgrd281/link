@@ -14,10 +14,10 @@ import { useCustomersPage, useFigures } from "./customers/queries";
 import { DemoNote, RewardsFailed, RowName, StatusBadges } from "./customers/ui";
 import { FilterSegments } from "./filter-segments";
 import { tileGrid } from "./fits";
-import { count, date, money, PAGE_SIZE, percent, signed, signedMoney } from "./format";
+import { count, date, money, percent, signed, signedMoney } from "./format";
 import { HiddenScreen } from "./hidden-screen";
 import { moneyShown } from "./money-shown";
-import { Pager, stepped, useGivenPage } from "./pager";
+import { Pager, useGivenPages } from "./pager";
 import { useAdmin } from "./session";
 import { oneOf, pageNumber, useUrlState } from "./url-state";
 
@@ -60,29 +60,31 @@ function Subscriptions() {
   const [{ status: filter, page }, set] = useUrlState(FIELDS);
   const { value: figures, ...counted } = useFigures({ range: RANGE, months: MONTHS });
   // Every Pro plan, the newest first.
-  const { value: list, now, busy, rewards, proForLife, ...listed } = useCustomersPage({ search: "", plans: ["pro"], statuses: filter === "all" ? [] : [filter], country: "", sort: "started", page });
-  const ready = counted.ready && listed.ready;
-  const failed = counted.failed || listed.failed;
-  useGivenPage(page, !list || busy || failed ? null : list.page, set);
+  const { value: list, now, rewards, proForLife, ...listed } = useCustomersPage({ search: "", plans: ["pro"], statuses: filter === "all" ? [] : [filter], country: "", sort: "started", page });
+  const turn = useGivenPages(page, { value: list, ...listed }, set);
+  /** Nobody fitted the filter before; that says nothing about the one on its way. */
+  const searching = listed.busy && list?.total === 0;
+  /** Only the rows of this filter or page could not be read: the figures and the other filters stay, the note is by them. */
+  const lost = listed.failed && list?.page !== page;
+  const loading = <DataList label={t.markup("list", { bdi: isolate })} items={[]} columnsFrom="xl" loading loadingRows={5} />;
   const vsStart = to("kpi.vsStart", { days: RANGE });
   const word = (change: number) => ui(change > 0 ? "kpi.up" : change < 0 ? "kpi.down" : "kpi.flat");
 
   return (
     <Screen title={t("title")} lead={t.rich("lead", { bdi })} wide>
       <CustomersGate
-        ready={ready}
-        failed={failed}
+        ready={counted.ready && (listed.ready || lost)}
+        failed={counted.failed || (listed.failed && !lost)}
         skeleton={
           <>
             <KpiSkeleton labels={[to.markup("kpi.mrrShort", { bdi: isolate }), t("paying"), t("trialing"), t("pastDue")]} className={TILES} />
-            <DataList label={t.markup("list", { bdi: isolate })} items={[]} columnsFrom="xl" loading loadingRows={5} />
+            {loading}
           </>
         }
       >
         {() => {
-          if (!figures || !list) return null;
+          if (!figures) return null;
           const { numbers, trends, states } = figures;
-          const pages = Math.max(1, Math.ceil(list.total / PAGE_SIZE));
           const arpu = trends.paying.value ? trends.mrr.value / trends.paying.value : 0;
           return (
             <>
@@ -161,12 +163,12 @@ function Subscriptions() {
                 </Panel>
               </div>
 
-              <section aria-labelledby="list-title" aria-busy={busy || undefined} className="grid grid-cols-1 gap-4">
+              <section aria-labelledby="list-title" aria-busy={listed.busy || undefined} className="grid grid-cols-1 gap-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
                   <h2 id="list-title" tabIndex={-1} className="text-title outline-none">
                     {t.markup("list", { bdi: isolate })}
                   </h2>
-                  <span className="text-small text-fg-secondary">{t("count", { count: list.total })}</span>
+                  <span className="text-small text-fg-secondary">{list && !searching ? t("count", { count: list.total }) : ""}</span>
                 </div>
                 {/* One line; with counts. Wider than a phone in German: it scrolls sideways inside itself, never the page. */}
                 <FilterSegments
@@ -180,43 +182,45 @@ function Subscriptions() {
                     count: states[value === "all" ? "pro" : value],
                   }))}
                 />
-                {list.total === 0 ? (
-                  <p className="flex items-center gap-2 text-small text-fg-secondary">
-                    <Icon icon={icons.billing} size="sm" />
-                    {t("empty")}
-                  </p>
-                ) : (
-                  <DataList
-                    label={t.markup("list", { bdi: isolate })}
-                    linkAs={Link}
-                    // Six values beside a name: as columns only on a laptop, each as wide as its widest value.
-                    sizing="content"
-                    columnsFrom="xl"
-                    items={list.rows.map((customer) => {
-                      const sub = customer.subscription;
-                      const next = sub.status === "trialing" ? sub.trialEndsAt : sub.status === "canceled" ? undefined : sub.renewsAt;
-                      return {
-                        id: customer.id,
-                        href: `/admin/customers/${customer.id}`,
-                        title: <RowName>{customer.name}</RowName>,
-                        leading: <Avatar name={customer.name} size="sm" />,
-                        trailing: <StatusBadges customer={customer} />,
-                        fields: [
-                          { label: t.markup("columns.source", { bdi: isolate }), value: <SourceBadge customer={customer} /> },
-                          { label: t("columns.since"), value: sub.startedAt ? date(sub.startedAt, locale) : "–" },
-                          { label: t("columns.next"), value: next ? date(next, locale) : "–" },
-                          { label: t("columns.invoices"), value: count(sub.invoiceCount ?? sub.invoices.length, locale), numeric: true },
-                          { label: t("columns.mrr"), value: money(monthlyRevenue(customer, now), locale, true), numeric: true },
-                        ],
-                      };
-                    })}
-                    footer={
-                      pages > 1 ? (
-                        <Pager label={tc("pagination")} page={list.page} pages={pages} top="list-title" busy={busy} onStep={(step) => set((now) => ({ page: stepped(now.page, step, pages) }))} />
-                      ) : null
-                    }
-                  />
-                )}
+                <CustomersGate ready={listed.ready} failed={lost} skeleton={loading}>
+                  {() =>
+                    searching || !list ? (
+                      loading
+                    ) : list.total === 0 ? (
+                      <p className="flex items-center gap-2 text-small text-fg-secondary">
+                        <Icon icon={icons.billing} size="sm" />
+                        {t("empty")}
+                      </p>
+                    ) : (
+                      <DataList
+                        label={t.markup("list", { bdi: isolate })}
+                        linkAs={Link}
+                        // Six values beside a name: as columns only on a laptop, each as wide as its widest value.
+                        sizing="content"
+                        columnsFrom="xl"
+                        items={list.rows.map((customer) => {
+                          const sub = customer.subscription;
+                          const next = sub.status === "trialing" ? sub.trialEndsAt : sub.status === "canceled" ? undefined : sub.renewsAt;
+                          return {
+                            id: customer.id,
+                            href: `/admin/customers/${customer.id}`,
+                            title: <RowName>{customer.name}</RowName>,
+                            leading: <Avatar name={customer.name} size="sm" />,
+                            trailing: <StatusBadges customer={customer} />,
+                            fields: [
+                              { label: t.markup("columns.source", { bdi: isolate }), value: <SourceBadge customer={customer} /> },
+                              { label: t("columns.since"), value: sub.startedAt ? date(sub.startedAt, locale) : "–" },
+                              { label: t("columns.next"), value: next ? date(next, locale) : "–" },
+                              { label: t("columns.invoices"), value: count(sub.invoiceCount ?? sub.invoices.length, locale), numeric: true },
+                              { label: t("columns.mrr"), value: money(monthlyRevenue(customer, now), locale, true), numeric: true },
+                            ],
+                          };
+                        })}
+                        footer={turn.pages > 1 ? <Pager label={tc("pagination")} top="list-title" {...turn} /> : null}
+                      />
+                    )
+                  }
+                </CustomersGate>
               </section>
               <p className="flex items-start gap-2 text-caption text-fg-tertiary">
                 <Icon icon={icons.info} size="sm" className="mt-0.5 shrink-0" />

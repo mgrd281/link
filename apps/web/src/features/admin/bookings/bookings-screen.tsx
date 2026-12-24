@@ -237,8 +237,9 @@ function FoundList({ found, id }: { found: Found; id: string }) {
 
 function Result({ shown }: { shown: Shown }) {
   const { can } = useAdmin();
+  const tc = useTranslations("admin.customer");
   const { lookup, search } = shown;
-  const { customer, now, failed } = useKnownCustomer(lookup.way === "page" ? lookup.customer : null);
+  const { ready, customer, now, failed } = useKnownCustomer(lookup.way === "page" ? lookup.customer : null);
   const { busy, refresh } = useRefresh();
   const id = useId();
   const there = lookup.way === "email" || customer !== null;
@@ -248,7 +249,13 @@ function Result({ shown }: { shown: Shown }) {
   }, [search, id, there]);
   if (lookup.way === "email") return can("bookings.manage") ? <FoundList found={lookup.found} id={id} /> : null;
   if (customer) return <AccountBookings customer={customer} now={now} standalone headingId={id} />;
-  return failed ? <LoadFailed busy={busy} onRetry={refresh} /> : null;
+  if (failed) return <LoadFailed busy={busy} onRetry={refresh} />;
+  // Somebody who comes back after "Neu laden": whose bookings these are is asked again.
+  return ready ? null : (
+    <p role="status" className="text-small text-fg-secondary">
+      {tc("loading")}
+    </p>
+  );
 }
 
 // ── How it runs ─────────────────────────────────────────────────────────────────────────────────

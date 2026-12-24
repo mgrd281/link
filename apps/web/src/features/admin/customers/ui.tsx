@@ -31,7 +31,7 @@ export function PlanBadge({ customer }: { customer: Customer }) {
  * cut at its own end, on the row's side: a Latin name in an Arabic row keeps its start ("Mila Ber…").
  */
 export function RowName({ children }: { children: string }) {
-  return <bdi className="block text-left break-words xl:truncate [[dir=rtl]_&]:text-right">{children}</bdi>;
+  return <bdi className="block text-left wrap-anywhere xl:truncate [[dir=rtl]_&]:text-right">{children}</bdi>;
 }
 
 /** Subscription state, plus "suspended" and "this device" where they apply. */
