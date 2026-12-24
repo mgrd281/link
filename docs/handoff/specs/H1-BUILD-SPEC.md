@@ -1251,3 +1251,17 @@ Numbers and catches in `measures.md`, "Trials of 2026-12-23, 16:10 UTC". For the
 - Item I: count again with a browser what a first opening of the team area asks today; "console" may have changed it.
 - One thing more for this package, from D5's strangers (phone-3): with bookings on, Home moves on its first load (layout shift 0.261 at 390 px, 0.288 at 320 px): first the bookings row arrives in the list, then the request notice pushes the next-step card down. For an account whose page has bookings, hold the notice's place and the row from the first drawing until the answer is there, and give the place back without a jump when there is nothing to say (for example keep what was known at the last visit on this device, as the store already does inside a visit). A test measures the shift: below 0.1 at 390 and 320 px, with bookings on; nothing changes for an account without bookings.
 - Ratchets are lowered in "close" only; report the exact bytes.
+
+## 19. Found by the runs on other machines (for the closers of "creator", "public", "dashboard")
+
+- **creator** — `e2e/clips-phone-app.spec.ts:42` ("a phone plays its own file…") fails 3 of 12 alone: Playwright can report
+  the request of the clip before its own "load" event, both fall into the same millisecond. Timed in the page on 12 runs,
+  play() always comes with readyState "complete" and the request's startTime is at or after loadEventStart, so the product
+  is right and the test is not. Judge by the page's own performance entries (the clip's `startTime` >= the navigation's
+  `loadEventStart`), not by the order of Playwright's events; show that it still fails when the clip is asked for early.
+- Two axe tests outside these packages were steadied on `work/next` with `settle()` of `e2e/matrix.ts`: use the same helper
+  in new specs before axe.
+- **public** — `e2e/home-speed-app.spec.ts:186` ("/de first screen answers a tap") failed once in a shard with
+  `measured.count` 0, alone 6/6: Event Timing reports nothing that took less than its 16 ms threshold (`e2e/perf.ts`), so
+  three very quick answers leave nothing to count. A count of 0 must pass, but only when the tap verifiably happened and did
+  something (the menu, the field, whatever was tapped, has answered); never drop the check that the tap arrived.

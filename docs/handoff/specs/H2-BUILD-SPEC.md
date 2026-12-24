@@ -2152,3 +2152,25 @@ Built and closed: 686a4526; b1dc4d72; a0905b16; a2b8baa1; 993c7c0e; 8e983aae; 44
 - prettier --check warns about sample.ts; it did so before this work too, and I did not reformat it.
 
 - (20:15) `console_reads.test.sql` "11 a page is looked up by its index" can fail in the full run (statistics of an empty table from an earlier file). Repaired in 3655050e on work/h2-base (`analyze public.profiles;` before `set local enable_seqscan = off;`): do not repair it again; it comes with the merge. If it is red in your full run, that is the only reason.
+
+## 22. Decisions after the review of "policy" (24 December, 04:50 UTC; wins over the sections above)
+
+Findings with evidence: `h2-rest/policy-findings.json` in the scratchpad (first list F1–F7, second P1–P6). A browser walk by a stranger on another machine is under
+way; its findings come as `h2-rest/policy-browser-findings.md`: look for it before you finish, and once more at the end.
+
+| Finding | Decision |
+|---|---|
+| P1 odd spellings escape the header | Repair in `proxy()`: letters, digits and `-._~` written as `%xx` are decoded, encoded white space and control characters dropped, then 308 to the plain address with the query kept. Never a loop (the answer's own address must never be redirected again: prove it for every address in the tests), never for `/api`, files or addresses with other encodings (Arabic, `%2F`, `%25`). |
+| P2 the booking document's stricter policy goes along | Repair as proposed, both nets: full loads out of `/termin` pages (logo, not-found page) and `fittingStart("checkout")` refuses these addresses in every state. This is a fault of today's site too: with bookings off, `/de/termin` shows the not-found page under a policy that forbids Supabase, and somebody who goes on to the log-in from there cannot sign in. |
+| P3, F5 unsaved words lost on the way into the team area or to the till | Plain document links from the dashboard to the team area and to `/checkout/*`, always (not only while enforced): one behaviour, one load, `beforeunload` asks. |
+| P4 foreign picture addresses in odd spellings | Repair with one shared function that parses, used by both files. Creator pages' bytes stay inside their budget. |
+| P5 reports about other websites | Repair as proposed. |
+| P6 `script-src-attr 'none'`, `base-uri 'none'` | Into the one policy now, so it only reports with release 0 and is enforced from release 1 on. First show by a search and a unit test that no page of ours writes an event-handler attribute or a `<base>` (Next's own HTML, e-mails are not meant). If something of ours does, leave it out and say so. |
+| F1 an owner's own MP4 link in previews | `media-src 'self' https:` for `signIn` and `team` only; behaviour stays as ADR 0024 says. Walk as proposed. That visitors never see such a clip while the field offers it is an older contradiction: a question for the owner, not for this package. |
+| F2 nobody can read a day of log lines | 5.7 becomes: watch the live log during the first hour after each release and repeat the walk by hand; the proof before release 2 is that walk plus the specs, not a day of lines. A small daily count in the database (day, directive, mode, origin, number) goes on the list of later work, not now: it needs a migration. |
+| F3 the way back | The five steps of the finding go into the ADR, the skill and the comment. |
+| F4 the job in Safari's and Firefox' engines never starts | A workflow file of its own, `.github/workflows/browsers.yml`: `workflow_dispatch`, and `push` on `claude/gate-*` only when the head commit's message contains `[browsers]`; a `timeout-minutes`; the job leaves `ci.yml` or is called from there, so that it exists once. Whoever releases starts it. Expect to repair the spec after its first run; that run is started by the main session, not by you. |
+| F6 no `mode=` from older Safari | `mode=unknown`. |
+| F7 who loads sign-up twice | Sign-in also accepts our own report-only pages as a start (`/widerruf`, `/widerrufsbelehrung`, `/design`, `/kuendigen`, the not-found page), if that is one list in one place; the dashboard and the booking pages stay out. Correct the sentence in 5.5 by what is true then. |
+
+Numbers of the decision records: 0138 (a) the enforced policy, 0139 (b) limits for the whole site, 0140 (c) the console asks for what it shows.
