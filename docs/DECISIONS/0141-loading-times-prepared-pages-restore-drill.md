@@ -63,6 +63,8 @@ phase 1 of ADR 0016.
     from whom.
 16. **D16. "No answer" is never "no page".** When the database does not say whether a page waits for a person, sign-up says
     "try again" and creates nothing. A dead line would otherwise give an invited person a blank page for good.
+    The invited person gets the address the team set, also with an account made before the page. When somebody else has it by
+    then, the address they typed last counts (`/api/auth/code`, `first-site.ts`).
 17. **D17. Pictures are copied, twice.** Publishing copies them into `media/prepared/<link>/`, a takeover into the account's own
     folder. So a member who leaves takes no picture along, and deleting the prepared page takes none from the creator. Each
     copy has one limit for all pictures (30 seconds), and after it nothing is published or written.

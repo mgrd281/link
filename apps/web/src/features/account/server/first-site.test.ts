@@ -299,6 +299,14 @@ describe("a page the team prepared", () => {
     expect(site()?.page.profile).toMatchObject({ username: "mila-from-before", displayName: "Mila Berg" });
   });
 
+  it("takes the address chosen last when somebody else has the prepared one", async () => {
+    state.profiles[0] = { id: "u1", username: "mila-from-before", locale: "de", referral_code: "nnnnnnnn" };
+    state.profiles.push({ id: "u4", username: PREPARED.username, locale: "de", referral_code: "mmmmmmmm" });
+    expect(await ensureFirstSite(db, mila(), { locale: "de", username: "mila-at-last" })).toBe(true);
+    expect(name()).toBe("mila-at-last");
+    expect(site()?.page.profile).toMatchObject({ username: "mila-at-last", displayName: "Mila Berg" });
+  });
+
   it("stays in the first language when the newer one could not be kept", async () => {
     listen();
     state.down = ["profiles update locale"];

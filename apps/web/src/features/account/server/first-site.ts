@@ -97,12 +97,12 @@ async function takeLocale(service: Db, id: string, locale: string): Promise<bool
  * request that was faster (the code and the link of one e-mail at once) changes nothing.
  *
  * An invited person gets the address the team prepared, whatever they had typed: also with an account from before the page
- * was prepared, whose first sign-in this is.
+ * was prepared, whose first sign-in this is. When somebody else has it, the one they chose last counts.
  *
  * `false`: the account or whether a page waits for this person could not be read, its pictures could not be copied, or
  * the prepared page could not be written. There is no page then, and the sign-in asks to try again (H3.4): an invited
- * person never gets an empty one. Copied pictures and the badge may be there already; the next code goes on from them. `true` otherwise, also when a starter page's insert failed (logged): the dashboard
- * makes the same one.
+ * person never gets an empty one. Copied pictures and the badge may be there already; the next code goes on from them.
+ * `true` otherwise, also when a starter page's insert failed (logged): the dashboard makes the same one.
  */
 export async function ensureFirstSite(service: Db, user: User, latest?: LatestChoices): Promise<boolean> {
   const { data: existing, error: unread } = await service.from("sites").select("profile_id").eq("profile_id", user.id).maybeSingle();
@@ -153,12 +153,19 @@ export async function ensureFirstSite(service: Db, user: User, latest?: LatestCh
 
   const { username, locale } = account;
   if (latest?.locale && latest.locale !== locale && (await takeLocale(service, user.id, latest.locale))) account.locale = latest.locale;
-  const wanted = normalizeUsername(invited?.username ?? latest?.username ?? "");
-  // The form sends a random address for somebody who chose none: that is no other choice.
-  const renamed = wanted !== "" && wanted !== username && !isProvisionalUsername(wanted);
-  // Their own page's address waits for nobody else. Any other does when somebody's page is prepared there, or nobody could say.
-  const waits = async () => !invited && (await findPreparedAnywhere({ email, username: wanted, invite: latest?.invite, locale: account.locale })).kind !== "none";
-  if (renamed && (await takeUsername(service, user.id, wanted, waits))) account.username = wanted;
+  for (const wanted of [invited?.username, latest?.username].map((name) => normalizeUsername(name ?? ""))) {
+    // The address they have is the best one left. (The form sends a random one for somebody who chose none: no other choice.)
+    if (wanted === username) break;
+    if (wanted === "" || isProvisionalUsername(wanted)) continue;
+    // Their own page's address waits for nobody else. Any other does when somebody's page is prepared there, or nobody could
+    // say; an invited person's e-mail address would answer with their own page.
+    const asked = invited ? { email: "" } : { email, invite: latest?.invite };
+    const waits = async () => wanted !== invited?.username && (await findPreparedAnywhere({ ...asked, username: wanted, locale: account.locale })).kind !== "none";
+    if (await takeUsername(service, user.id, wanted, waits)) {
+      account.username = wanted;
+      break;
+    }
+  }
   if (account.username !== username || account.locale !== locale) {
     const { error: behind } = await service.from("sites").update({ page: toJson(siteNow().page) }).eq("profile_id", user.id);
     if (behind) console.error("first site left as it was", behind.code);

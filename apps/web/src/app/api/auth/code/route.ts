@@ -115,6 +115,23 @@ async function freeOwnName(service: Db, username: string, holder: Exclude<Holder
   return error ? null : true;
 }
 
+/** Whether this e-mail address may sign up with this name. `known`: its own unfinished sign-up has it already. */
+async function mayHave(service: Db, email: string, username: string, earlier: { email: string; held: string } | undefined): Promise<{ known: boolean } | { error: Parameters<typeof fail>[0] }> {
+  const local = localUsernameStatus(username);
+  if (local !== "ok") return { error: local };
+  const { data: status, error: unknown } = await service.rpc("username_status", { candidate: username });
+  // No answer is not "taken": nobody should give up their name because the database was busy.
+  if (unknown) return { error: "serverError" };
+  if (status === "ok") return { known: false };
+  if (status === "reservedUsername" || status === "invalidUsername") return { error: status };
+  const holder = await holderOf(service, username);
+  if (holder === null) return { error: "serverError" };
+  if (holder !== "else" && holder.email === email) return { known: true };
+  const freed = await freeOwnName(service, username, holder, earlier);
+  if (freed === null) return { error: "serverError" };
+  return freed ? { known: false } : { error: "usernameTaken" };
+}
+
 /**
  * Sends a 6-digit code and a one-click link (valid 10 minutes). Someone new is checked first (blocked
  * address, page address, a page the team prepared for this email) and the account is created with
@@ -139,7 +156,8 @@ export async function POST(request: Request) {
   const origin = new URL(request.url).origin;
 
   if (input.signUp) {
-    let username = normalizeUsername(input.signUp.username);
+    const typed = normalizeUsername(input.signUp.username);
+    let username = typed;
     // A page the team prepared for this address wins over the typed name (the email decides).
     const claim = await findPreparedAnywhere({ email, username, invite: input.signUp.invite, locale: input.locale });
     // Nobody knows whether a page waits for this address: nothing is sent, try again.
@@ -147,21 +165,17 @@ export async function POST(request: Request) {
     if (claim.kind === "mismatch") return fail("inviteMismatch");
     if (claim.kind === "reserved") return fail("reservedForCreator");
     if (claim.kind === "match") username = claim.username;
-    const local = localUsernameStatus(username);
-    if (local !== "ok") return fail(local);
-    const { data: status, error: unknown } = await service.rpc("username_status", { candidate: username });
-    // No answer is not "taken": nobody should give up their name because the database was busy.
-    if (unknown) return fail("serverError");
-    let known = false;
-    if (status !== "ok") {
-      if (status === "reservedUsername" || status === "invalidUsername") return fail(status);
-      const holder = await holderOf(service, username);
-      if (holder === null) return fail("serverError");
-      known = holder !== "else" && holder.email === email;
-      const freed = known || (await freeOwnName(service, username, holder, input.signUp.earlier));
-      if (freed === null) return fail("serverError");
-      if (!freed) return fail("usernameTaken");
+    let name = await mayHave(service, email, username, input.signUp.earlier);
+    if ("error" in name && name.error === "usernameTaken" && username !== typed) {
+      // Somebody else has the address the team prepared: the typed one counts, unless it waits for another creator. (Asked
+      // without the e-mail address, whose own page is the answer otherwise.)
+      const { kind } = await findPreparedAnywhere({ email: "", username: typed, locale: input.locale });
+      if (kind !== "none") return fail(kind === "reserved" ? "reservedForCreator" : "serverError");
+      username = typed;
+      name = await mayHave(service, email, username, input.signUp.earlier);
     }
+    if ("error" in name) return fail(name.error);
+    const { known } = name;
 
     // An invite link's code: a malformed one is dropped and never fails the sign-up. The database
     // attributes the account only if the code belongs to someone (handle_new_user).
