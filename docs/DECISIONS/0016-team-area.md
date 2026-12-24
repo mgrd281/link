@@ -6,6 +6,11 @@ itself, and what a member may not see is not in the answer. Whether the viewer k
 with its IP addresses) and `customers.view` waits for the owner ([the programme](../PROGRAMME.md), H2.3 and owner
 decision 21).
 
+**Note (2026-12-24): phase 1 is built** ([0141](0141-loading-times-prepared-pages-restore-drill.md), decisions 9 to 20) and waits for its migration on
+the hosted project. Prepared pages are then kept for the whole team, a press on "Veröffentlichen" puts one online, and the
+database checks the rights in the table below. Until the migration is there "Publishing (Phase 0)" and "Demo limits" hold as
+written; in the demo they always do. The pages that are part of the code stay there and are still added by the script.
+
 **Context.** The founder asked for an admin dashboard where the Linkyo team has every permission and full editing
 for the prepared pages of top creators (0015), instead of building pages in a personal account and running a script
 by hand.
@@ -59,5 +64,5 @@ then sign in with verified emails, and roles are enforced by the database as wel
 **Status.** Accepted (confirmed in the Stage 1 audit, 2026-11-24), with changes: the team and its activity log live in
 the database for real accounts (ADR 0028, 0030); the permission table gained `customers.export` (owners and admins)
 and `orders.view` (every role), editors no longer see customers or their e-mail addresses, and money in the console
-moves only through Stripe (draft "team money through Stripe", Stage 1 WP1.1). The `linkyo-team-console` skill keeps
-the current rules.
+moves only through Stripe (draft "team money through Stripe", Stage 1 WP1.1). Phase 1 built ([0141](0141-loading-times-prepared-pages-restore-drill.md));
+waits for its migration. The `linkyo-team-console` skill keeps the current rules.
