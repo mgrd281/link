@@ -23,7 +23,7 @@ export function GateCard({ icon, title, lead, id, children }: { icon: LucideIcon
           <h1 className="text-h2 outline-none" {...(id ? { id, tabIndex: -1 } : {})}>
             {title}
           </h1>
-          <div className="text-body text-fg-secondary" {...(id ? { id: `${id}-lead` } : {})}>
+          <div className="text-body wrap-anywhere text-fg-secondary" {...(id ? { id: `${id}-lead` } : {})}>
             {lead}
           </div>
         </div>

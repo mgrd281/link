@@ -22,6 +22,7 @@ import { clockTime, shortDate, type EmailLocale } from "@/features/email/templat
 import { formatEuro } from "@/features/payments/prices";
 
 import { bdi } from "../bidi";
+import { EmailText } from "../email-text";
 import { useAdmin } from "../session";
 
 import { actionsFor, contractEnded, NOTE_REQUIRED, parseCents, refundOpen, routeAction, type ContractAction } from "./contract-rules";
@@ -92,7 +93,9 @@ function Decide({ item, action, onDone, onClose }: { item: ContractRequest; acti
       title={t(`actions.${action}`)}
       description={
         <span className="grid gap-2">
-          <bdi dir="ltr">{subject}</bdi>
+          <bdi dir="ltr" className="wrap-anywhere">
+            <EmailText>{subject}</EmailText>
+          </bdi>
           {hint ? <span>{hint}</span> : null}
         </span>
       }
@@ -196,7 +199,7 @@ function Item({ item, now, onChanged }: { item: ContractRequest; now: Date; onCh
           <Icon icon={icons.account} size="sm" className="shrink-0 text-fg-secondary" />
           <bdi className="truncate">{item.name}</bdi>
           <span dir="ltr" className="truncate text-fg-secondary">
-            {item.kind === "withdrawal" ? item.email : item.accountEmail}
+            <EmailText>{item.kind === "withdrawal" ? item.email : item.accountEmail}</EmailText>
           </span>
         </dd>
         {item.kind === "cancellation" && item.reason ? (

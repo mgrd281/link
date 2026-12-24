@@ -48,7 +48,7 @@ labelled "Example · {category}" and is `noindex`. See ADR 0019, 0021, 0022 and 
   - no brand logos as the subject, adults only, no celebrities;
   - resize to 1200 px and add the credit row;
   - **look at the hero at 1366 × 768 too**: a laptop shows a lower picture, cut at 35 % from the top (ADR 0094, programme D4.1). If it
-    cuts the forehead or the chin, give the persona a focal point (`focal: [0.5, 0.3]`; a concept page `Star.focal`). A close-up
+    cuts the hair, the forehead or the chin, give the persona a focal point (`focal: [0.5, 0.3]`; a concept page `Star.focal`). A close-up
     whose mouth still lies under the fade takes `fade: "short"` as well.
 - **Clips:**
   - Mixkit "Stock Video Free License" only, checked per clip page (reject "Restricted");

@@ -32,6 +32,7 @@ import { hasProForLife, monthlyRevenue, PLANS, SORTS, STATUSES, type Customer, t
 import { useCustomersExport, useCustomersPage } from "./customers/queries";
 import { customersCsv } from "./customers/stats";
 import { DemoNote, PlanBadge, RewardsFailed, RowName, StatusBadges } from "./customers/ui";
+import { EmailText } from "./email-text";
 import { WRAPS } from "./fits";
 import { count, country, date, money, PAGE_SIZE, timeAgo } from "./format";
 import { HiddenScreen } from "./hidden-screen";
@@ -250,8 +251,8 @@ function CustomersList() {
                   // The address truncates itself, left to right: in Arabic the ellipsis then falls at its end
                   // ("mila.k…"), not at the line's end, which would cut off its start ("…ample.com").
                   subtitle: customer.email ? (
-                    <span dir="ltr" className="block break-words text-start xl:truncate rtl:text-end">
-                      {customer.email}
+                    <span dir="ltr" className="block wrap-anywhere text-start xl:truncate rtl:text-end">
+                      <EmailText>{customer.email}</EmailText>
                     </span>
                   ) : undefined,
                   leading: <Avatar name={customer.name} size="sm" />,

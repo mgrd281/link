@@ -18,6 +18,7 @@ import { dayIn, formatterIn } from "@/lib/time/zoned";
 import { bdi, isolate, ltr } from "../bidi";
 import { useKnownCustomer } from "../customers/queries";
 import { DemoNote } from "../customers/ui";
+import { EmailText } from "../email-text";
 import { WRAPS } from "../fits";
 import { STEP_UP_CANCELLED } from "../mfa/step-up";
 import { LoadFailed } from "../orders/load";
@@ -68,8 +69,8 @@ function Person({ record }: { record: BookingRecord }) {
       {visitor.email === null ? (
         <span>{t("record.noEmail")}</span>
       ) : (
-        <bdi dir="ltr" className="justify-self-start">
-          {visitor.email}
+        <bdi dir="ltr" className="min-w-0 justify-self-start wrap-anywhere">
+          <EmailText>{visitor.email}</EmailText>
         </bdi>
       )}
       <span className="text-caption text-fg-secondary">{t("record.masked")}</span>
@@ -161,7 +162,7 @@ function ContactPanel({ contact, id, onHide }: { contact: Contact; id: string; o
     return (
       <div key={key} data-contact={key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 border-b border-line py-2">
         <dt className="text-caption text-fg-secondary">{label}</dt>
-        <dd className="col-start-1 min-w-0 text-body wrap-anywhere">{value ? <bdi dir={key === "name" ? "auto" : "ltr"}>{value}</bdi> : <span className="text-fg-secondary">{t("contact.none")}</span>}</dd>
+        <dd className="col-start-1 min-w-0 text-body wrap-anywhere">{value ? <bdi dir={key === "name" ? "auto" : "ltr"}>{key === "email" ? <EmailText>{value}</EmailText> : value}</bdi> : <span className="text-fg-secondary">{t("contact.none")}</span>}</dd>
         {value ? (
           <dd className="col-start-2 row-span-2 row-start-1">
             <IconButton

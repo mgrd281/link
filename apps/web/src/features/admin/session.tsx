@@ -13,6 +13,7 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { bdi } from "./bidi";
 import { useRefresh } from "./customers/gate";
+import { EmailText } from "./email-text";
 import { GateCard, UnreadCard } from "./gate-card";
 import { readTeamFor, useLiveTeam, type LiveTeam } from "./live";
 import { MfaGate } from "./mfa/gate";
@@ -203,7 +204,7 @@ function TeamSetup({ account }: { account: Account }) {
   };
 
   return (
-    <GateCard icon={keyIcon} title={t("setupTitle")} lead={t("setupLead", { email: account.email })}>
+    <GateCard icon={keyIcon} title={t("setupTitle")} lead={<EmailText>{t("setupLead", { email: account.email })}</EmailText>}>
       <form noValidate onSubmit={(event) => void submit(event)} className="grid grid-cols-1 gap-5">
         <TextField
           id="team-name"
@@ -257,7 +258,7 @@ function TeamFailed() {
 function NoAccess({ account }: { account: Account }) {
   const t = useTranslations("admin.gate");
   return (
-    <GateCard icon={noAccessIcon} title={t("noAccessTitle")} lead={t("noAccessLead", { email: account.email })}>
+    <GateCard icon={noAccessIcon} title={t("noAccessTitle")} lead={<EmailText>{t("noAccessLead", { email: account.email })}</EmailText>}>
       <div className="flex flex-wrap gap-2">
         <Link
           href="/app"

@@ -16,7 +16,7 @@ import { EXAMPLE_SHOTS, type ExampleShot } from "../examples";
 import { SECTION_TITLE } from "../headings";
 import { SectionHeader } from "../section-header";
 import { PortfolioFields, type FieldTab } from "./fields";
-import { pageHref, portfolioExamples, portfolioTemplates, professions, templateStartHref } from "./model";
+import { pageHref, pictured, portfolioTemplates, professions, templateStartHref } from "./model";
 import { PROJECT_PARTS } from "./part-icons";
 import { LAPTOP_SHOTS, PROJECT_SHOTS } from "./shots";
 
@@ -64,12 +64,12 @@ export async function PortfolioLanding({ locale }: { locale: string }) {
   const card = new Map(cards.map((item) => [item.slug, item]));
   const nameOf = (slug: LookId) => EXAMPLES[slug]?.profile.displayName ?? slug;
 
-  // The opening shows the first portfolio page with both a laptop and a phone picture.
-  const lead = portfolioExamples().find((slug) => slug in LAPTOP_SHOTS && slug in EXAMPLE_SHOTS);
+  // The opening shows a portfolio page with both a laptop and a phone picture, in the visitor's language.
+  const lead = pictured(locale, (slug) => slug in LAPTOP_SHOTS && slug in EXAMPLE_SHOTS);
   const laptopShot = lead ? LAPTOP_SHOTS[lead] : undefined;
   const phoneShot = lead ? EXAMPLE_SHOTS[lead as ExampleShot] : undefined;
-  // "What a project page can do" shows a project page of the first page that has one pictured.
-  const projectOwner = portfolioExamples().find((slug) => slug in PROJECT_SHOTS);
+  // "What a project page can do" shows a pictured project page in the visitor's language.
+  const projectOwner = pictured(locale, (slug) => slug in PROJECT_SHOTS);
   const projectShot = projectOwner ? PROJECT_SHOTS[projectOwner] : undefined;
   const projectTitle =
     projectOwner && projectShot
@@ -150,12 +150,12 @@ export async function PortfolioLanding({ locale }: { locale: string }) {
           {lead && laptopShot && phoneShot ? (
             <figure className="grid min-w-0 gap-4">
               {/* A real page on a laptop with the same page on a phone in front: one link to it. */}
-              {/* The captures are of a left-to-right page: the frames keep their places in Arabic too,
-                  so the phone covers the photo side of the laptop picture, not the start of its lines. */}
+              {/* The frames follow the direction of the page in the captures: the phone covers the end of the laptop
+                  picture's lines, never their start. */}
               <a
                 href={pageHref(lead)}
                 aria-label={t("hero.frames", { name: nameOf(lead) })}
-                dir="ltr"
+                dir={LOOKS[lead].locale === "ar" ? "rtl" : "ltr"}
                 className="group grid rounded-xl focus-visible:focus-ring"
               >
                 <span className="col-start-1 row-start-1 me-12 self-start sm:me-20 lg:me-16">

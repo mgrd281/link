@@ -39,10 +39,10 @@ export async function PricingPage({ locale, state, structuredData }: { locale: "
   return (
     <SitePage current="pricing" icon={icons.plan} eyebrow={t("eyebrow")} title={t("title")} lead={t.rich(state.payments ? "leadPaid" : "lead", { bdi })}>
       <div className={container()}>
-        <FreeCard state={state} heading="h2" className="mx-0" />
+        <FreeCard state={state} heading="h2" className="max-w-none" />
       </div>
       <SiteSection id="vergleich" title={t.rich("compare.title", { bdi })}>
-        <div className="grid w-full max-w-column-wide justify-items-start gap-4">
+        <div className="grid w-full justify-items-start gap-4">
           <table className="w-full table-fixed border-collapse text-body">
             <caption className="sr-only">{t.rich("compare.caption", { bdi })}</caption>
             <colgroup>
@@ -98,13 +98,13 @@ export async function PricingPage({ locale, state, structuredData }: { locale: "
         </div>
       </SiteSection>
       <SiteSection id="seitenservice" title={t("service.title")} lead={t("service.lead")}>
-        <div className="grid max-w-column-wide justify-items-start gap-4" data-plan="service">
+        <div className="grid justify-items-start gap-4" data-plan="service">
           <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span className="text-h3 tabular-nums">{m.rich("pricing.service.from", { ...values, bdi })}</span>
             <span className="text-body text-fg-secondary">{m("pricing.service.once")}</span>
             {state.payments ? null : <LaterBadge className="self-center" />}
           </p>
-          <ul className="grid gap-3">
+          <ul className="grid max-w-prose gap-3">
             {(service?.lines ?? []).map((line) => (
               <li key={line.key} className="text-body text-pretty">
                 {m.rich(line.key, { ...values, bdi })}

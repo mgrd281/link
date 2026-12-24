@@ -318,6 +318,17 @@ it("security opens the pane and the page the address names", () => {
   expect(words(draw("security"))).toContain(de.admin.security.noBlocked);
 });
 
+it.each(LANGS)("a sign-in's dots end a line and never begin one, and its browser is not taken apart (%s)", (lang) => {
+  const device = { type: "mobile" as const, os: "Android", browser: "Samsung Internet" };
+  world.data.customers = [customer(1, { logins: [{ id: "l1", at: new Date(NOW - 60_000).toISOString(), result: "success" as const, ip: "203.0.113.7", deviceId: "d", device, country: "AE", city: "Abu Dhabi" }] })];
+  world.search = "";
+  const row = /<li data-login=.*?<\/li>/.exec(draw("security", lang))?.[0] ?? "";
+  // The country and its dot are one word to the line; the city follows whole or goes below.
+  expect(row).toMatch(/[^>\s]\u00a0·<\/span><bdi data-city[^>]*>Abu Dhabi<\/bdi>/);
+  expect(row).toMatch(/<bdi[^>]*>Android\u00a0· Samsung Internet<\/bdi>/);
+  expect(row).not.toMatch(/>\s*·/);
+});
+
 it("security that opens on the blocked addresses has the numbers of all sign-ins above them, and no row of the log", () => {
   const login = (index: number) => ({ id: `l${String(index)}`, at: new Date(NOW - index * 60_000).toISOString(), result: "failed" as const, ip: "203.0.113.7", deviceId: "d", device: { type: "desktop" as const, os: "macOS", browser: "Safari" } });
   world.data.customers = [customer(1, { logins: Array.from({ length: 30 }, (_, index) => login(index)) })];

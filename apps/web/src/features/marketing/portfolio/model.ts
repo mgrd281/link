@@ -26,6 +26,15 @@ export function portfolioExamples(): LookId[] {
   return (Object.keys(LOOKS) as LookId[]).filter((slug) => LOOKS[slug].category === "portfolio");
 }
 
+/**
+ * The page a picture on /portfolio shows, of those it exists for: the first in the visitor's language (each example has
+ * one language), else the first of all.
+ */
+export function pictured(locale: string, exists: (slug: LookId) => boolean): LookId | undefined {
+  const pages = portfolioExamples().filter(exists);
+  return pages.find((slug) => LOOKS[slug].locale === locale) ?? pages[0];
+}
+
 /** The templates of the portfolio pages, most used first, each with its example pages. */
 export function portfolioTemplates(): { id: CreatorTemplateId; examples: LookId[] }[] {
   const byTemplate = new Map<CreatorTemplateId, LookId[]>();

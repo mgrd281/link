@@ -51,6 +51,7 @@ import { DAY, hasProForLife, isPaying, monthlyRevenue, riskFlags, subscriptionSo
 import type { CustomerPatch } from "./customers/overrides";
 import { useBlockedIps, useCustomer } from "./customers/queries";
 import { BlockButton, DemoNote, DeviceLabel, PlanBadge, RiskBadges, StatusBadges } from "./customers/ui";
+import { EmailText } from "./email-text";
 import { WRAPS } from "./fits";
 import { count, date, dateTime, money, timeAgo } from "./format";
 import { STEP_UP_CANCELLED, type StepUpCancelled } from "./mfa/step-up";
@@ -137,7 +138,7 @@ function CustomerHistory({ customer, now }: { customer: Customer; now: number })
         <ul className="grid grid-cols-1 gap-2">
           {events.map((event) => (
             <li key={event.id} className="text-small wrap-anywhere">
-              {describe(event)}
+              <EmailText>{describe(event)}</EmailText>
               <span className="text-caption text-fg-tertiary block">{timeAgo(event.at, now, locale)}</span>
             </li>
           ))}
@@ -479,7 +480,11 @@ function CustomerDetail({ id }: { id: string }) {
         <span className="grid gap-2">
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {/* An address can be longer than a phone is wide: it breaks rather than widen the page. */}
-            {customer.email ? <span dir="ltr" className="wrap-anywhere">{customer.email}</span> : null}
+            {customer.email ? (
+              <span dir="ltr" className="wrap-anywhere">
+                <EmailText>{customer.email}</EmailText>
+              </span>
+            ) : null}
             <span dir="ltr" className="wrap-anywhere">{pageAddress(customer.username)}</span>
           </span>
           <span className="flex flex-wrap items-center gap-2">

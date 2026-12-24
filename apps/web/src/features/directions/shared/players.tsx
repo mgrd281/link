@@ -391,6 +391,8 @@ export function NewsletterFormIsland({ icons, classes }: { icons: NewsletterIcon
   }
   return (
     <form
+      // Sent before React is awake it does nothing: the page and what was typed stay (ADR 0130, item 10).
+      method="dialog"
       onSubmit={(event) => {
         // Nothing is sent: the browser has checked the address, the page says what happens to it.
         event.preventDefault();

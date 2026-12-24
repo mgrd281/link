@@ -827,6 +827,46 @@
   }
 }
 
+/* The cue of a row that scrolls sideways: the edge that hides more fades out, so a cut word reads as "it goes on"
+   and not as a mistake. components/scroll-cue.ts writes the edges into `data-more` ("start", "end", "start end").
+   In forced colours a fade would only take contrast away; and a focus ring at the row's edge is drawn whole. */
+/* stylelint-disable nesting-selector-no-missing-scoping-root -- Tailwind @utility bodies are the scoping root. */
+@utility scroll-cue {
+  --cue-side: to right;
+
+  &:is([dir="rtl"] *) {
+    --cue-side: to left;
+  }
+
+  &[data-more] {
+    mask-image: linear-gradient(
+      var(--cue-side),
+      transparent,
+      var(--color-ink) var(--cue-start, 0%),
+      var(--color-ink) calc(100% - var(--cue-end, 0%)),
+      transparent
+    );
+
+    @media (forced-colors: active) {
+      mask-image: none;
+    }
+  }
+
+  &[data-more~="start"] {
+    --cue-start: var(--spacing-8);
+  }
+
+  &[data-more~="end"] {
+    --cue-end: var(--spacing-8);
+  }
+
+  &:focus-visible,
+  &:has(:focus-visible) {
+    mask-image: none;
+  }
+}
+/* stylelint-enable nesting-selector-no-missing-scoping-root */
+
 /* The focus ring on ink: white (the page's accent ring is about 2.3 : 1 there). */
 @utility focus-ring-inverse {
   outline: var(--border-width-focus) solid var(--color-white);

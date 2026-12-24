@@ -46,7 +46,7 @@ export const CATALOG_C: Record<string, Page> = {
       bio: "Things I actually use and love. Some links are affiliate links: I may earn a small commission at no extra cost to you.",
       location: "Portland",
       photo: "ex3-affiliate-woman",
-      focal: [0.5, 0.1],
+      focal: [0.5, 0],
       stats: [
         ["640k", "followers"],
         ["5", "finds a week"],
