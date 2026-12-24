@@ -18,7 +18,8 @@ export interface HeldBookings {
   places: BookingPlaces;
   /** The places are those of the last visit on this device, not a guess. */
   known: boolean;
-  remember: (places: BookingPlaces | null) => void;
+  /** What Home ended with, for the next visit. */
+  remember: (places: BookingPlaces) => void;
   /** The booking step as Home's list shows it. */
   step: (step: BookingStep, done: boolean, run: () => void) => HomeTask;
 }
@@ -30,7 +31,7 @@ export function useHeldBookings(accountId: string, kind: CreatorKind | undefined
     const last = recalledPlaces(accountId, Date.now());
     return { places: last ?? expectedPlaces(kind, blocks), known: last !== null };
   });
-  const remember = useCallback((next: BookingPlaces | null) => rememberPlaces(accountId, next), [accountId]);
+  const remember = useCallback((next: BookingPlaces) => rememberPlaces(accountId, next, expectedPlaces(kind, blocks)), [accountId, kind, blocks]);
   const step = (what: BookingStep, done: boolean, run: () => void): HomeTask => {
     const base = { key: "bookings", icon: icons.booking, done, run } as const;
     if (what === "health") return { ...base, title: t("healthTask.title"), hint: t("healthTask.hint"), action: t("healthTask.action") };
