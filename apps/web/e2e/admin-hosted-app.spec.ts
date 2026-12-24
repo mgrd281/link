@@ -22,6 +22,7 @@ import de from "../src/messages/de.json" with { type: "json" };
  *   an owner's System card says that the database is older, while a viewer has no card.
  * - H2.4: without 20261230100000_console_reads.sql every screen counts from admin_customers() as before; the console asks
  *   one of the new functions once per page load, and never shows that as a failure.
+ * - H3.4: without 20261231110000_prepared_pages.sql the prepared pages stay in this browser, with every screen as it was.
  * - B8 (ADR 0110 §15), in a stub build with NEXT_PUBLIC_BOOKINGS=1 (and what its build guard asks for): a database without
  *   the team's functions shows no "Buchungen", and is asked nothing about them.
  *
@@ -338,6 +339,51 @@ test.describe("team console on the hosted database", () => {
       });
       expect(lines, `${String(width)} px`).toEqual({ lines: 1, cut: false });
     }
+  });
+
+  test("without the migration the prepared pages are today's: they stay in this browser, and the database is asked for them once", async ({ page, context, baseURL }) => {
+    const words = { list: de.admin.creators, page: de.admin.creator };
+    const who = await member("de", "owner");
+    await signIn(context, baseURL, who);
+    const calls = await hostedDatabase(page, who, "owner", []);
+    // The pages of the code, as our server lists them; one is enough here.
+    const profile = { username: "ada-blum", displayName: "Ada Blum", bio: "", avatar: { src: "none:", alt: "" }, verified: false, locale: "de" };
+    const published = { slug: "ada", username: "ada-blum", name: { de: "Ada Blum" }, theme: { template: "nocturne" }, pages: { de: { profile, blocks: [] } }, invites: 1, verified: false, examples: false };
+    await page.route("**/api/admin/prepared", (route) => route.fulfill({ json: { pages: [published] } }));
+    const main = page.locator("#main");
+    await page.goto("/de/admin/creators");
+    await expect(main.getByRole("region", { name: words.list.publishedTitle, exact: true }).getByRole("link", { name: /Ada Blum/ })).toBeVisible();
+    for (const gone of [words.list.teamTitle, words.list.teamError, words.list.toTeam]) await expect(main.getByText(gone, { exact: true })).toHaveCount(0);
+
+    // The sheet: the link is the address, without an ending, and the creator's e-mail stays an e-mail here.
+    const username = `nova-${randomUUID().slice(0, 6)}`;
+    await main.getByRole("button", { name: words.list.new, exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: words.list.create.title });
+    await sheet.getByLabel(words.list.create.name, { exact: true }).fill("Nova Stern");
+    await sheet.getByLabel(words.list.create.username, { exact: true }).fill(username);
+    await expect(sheet.getByLabel(words.list.create.slug, { exact: true })).toHaveValue(username);
+    await expect(sheet).toContainText(words.list.create.slugHint);
+    await sheet.getByLabel(words.list.create.email, { exact: true }).fill("nova@example.com");
+    await sheet.getByRole("button", { name: words.list.create.submit, exact: true }).click();
+    await page.waitForURL(`**/admin/creators/${username}`);
+
+    // Three steps to publish it, and no press that could not work.
+    await page.getByRole("tab", { name: words.page.tabs.settings, exact: true }).click();
+    const publish = main.getByRole("region", { name: words.page.publish.title, exact: true });
+    for (const step of [words.page.publish.step1, words.page.publish.step2, words.page.publish.step3, words.page.publish.phase1]) await expect(publish.getByText(step, { exact: true })).toBeVisible();
+    await expect(publish.getByRole("button", { name: words.page.publish.now, exact: true })).toHaveCount(0);
+    await expect(main.getByText("nova@example.com", { exact: true })).toBeVisible();
+    await expect(page.locator("[data-editor-status]")).not.toContainText(words.page.save.saved);
+
+    // On the list it is a draft of this device. The Overview says so too, without asking again.
+    await page.getByRole("link", { name: words.page.back, exact: true }).click();
+    const drafts = main.getByRole("region", { name: words.list.draftsTitle, exact: true });
+    await expect(drafts.getByRole("link", { name: /Nova Stern/ })).toBeVisible();
+    await expect(drafts.getByRole("button")).toHaveCount(0);
+    await page.getByRole("navigation", { name: de.admin.nav.label }).getByRole("link", { name: de.admin.nav.overview }).locator("visible=true").click();
+    await expect(main.getByText(de.admin.overview.draftsHere, { exact: true })).toBeVisible();
+    expect(calls.filter((name) => name.startsWith("admin_prepared"))).toEqual(["admin_prepared_pages"]);
+    await expect(page.locator("[data-load-failed]:not([data-system] *)")).toHaveCount(0);
   });
 
   test("Arabic: Latin names and numbers in the console are isolated", async ({ page, context, baseURL }) => {
