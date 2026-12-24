@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { ProjectNotFound } from "@/features/creator/not-found-lazy";
+import { MarkMissing } from "@/features/vitals/missing-mark";
 import { NOINDEX } from "@/lib/seo";
 
 export const metadata: Metadata = { title: "Linkyo", robots: NOINDEX };
@@ -10,5 +11,9 @@ export const metadata: Metadata = { title: "Linkyo", robots: NOINDEX };
  * Status 404. Its code loads with this page only (ADR 0008).
  */
 export default function ExampleProjectNotFound() {
-  return <ProjectNotFound />;
+  return (
+    <MarkMissing>
+      <ProjectNotFound />
+    </MarkMissing>
+  );
 }

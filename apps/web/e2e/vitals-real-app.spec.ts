@@ -15,6 +15,9 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 const isReport = (request: PlaywrightRequest) => request.method() === "POST" && new URL(request.url()).pathname === "/api/collect" && (request.postData() ?? "").includes('"t":"w"');
 
+/** The kinds of pages in some reports, in the order they were sent. */
+const kinds = (sent: PlaywrightRequest[]) => sent.map((request) => (JSON.parse(request.postData() ?? "{}") as { p?: string }).p);
+
 /** Every loading-time report this page's context sends from now on. */
 function reports(page: Page): PlaywrightRequest[] {
   const seen: PlaywrightRequest[] = [];
@@ -82,7 +85,19 @@ test.describe("loading times @real", () => {
     await leave(page);
     await expect.poll(() => sent.length).toBe(2);
 
-    for (const [at, kind] of [[0, "/preise"], [1, "/u/*"]] as const) {
+    // The home page too, whose deck of example pages carries attributes of its own.
+    await loaded(page, "/de");
+    await leave(page);
+    await expect.poll(() => kinds(sent)).toEqual(["/preise", "/u/*", "/"]);
+    // And a click from another page to it: the page before is reported although the document stays.
+    await loaded(page, "/de/preise");
+    await page.locator('header a[href="/de"]').first().click();
+    await page.waitForURL((url) => url.pathname === "/de");
+    await page.waitForLoadState("networkidle");
+    await leave(page);
+    await expect.poll(() => kinds(sent).filter((kind) => kind === "/preise")).toHaveLength(2);
+
+    for (const [at, kind] of [[0, "/preise"], [1, "/u/*"], [2, "/"]] as const) {
       const body = JSON.parse(sent[at]?.postData() ?? "{}") as Record<string, unknown>;
       expect(body).toMatchObject({ t: "w", p: kind });
       expect(Object.keys(body).filter((key) => !["t", "p", "l", "i", "c"].includes(key))).toEqual([]);
@@ -113,6 +128,7 @@ test.describe("loading times @real", () => {
       .toContain('"/u/*"');
     const stored = JSON.stringify((await team.rpc("admin_web_vitals", { days: 7 })).data);
     expect(stored).toContain('"/preise"');
+    expect(stored).toContain('"route":"/"');
     expect(stored).not.toContain(username);
 
     await signInTeam(page, owner, "/de/admin/analytics");
@@ -135,18 +151,32 @@ test.describe("loading times @real", () => {
     await leave(page);
     await expect.poll(() => sent.length).toBe(1);
     sent.length = 0;
-    for (const address of [`/${paused}`, `/${username}/termin`, "/de/mira-gibt-es-nicht", "/de/checkout/pro"]) {
+    // A project and a media kit nobody has count as addresses nobody has, below an example page and below a creator's own.
+    const nowhere = ["/de/mira-gibt-es-nicht", "/de/p/gibt-es-nicht", "/de/p/ronja-feldkamp/gibt-es-nicht", "/de/p/ronja-feldkamp/media-kit", `/${username}/gibt-es-nicht`, `/${username}/media-kit`];
+    for (const address of [`/${paused}`, `/${username}/termin`, "/de/checkout/pro", ...nowhere]) {
       await loaded(page, address);
       await leave(page);
     }
-    // From the not-found page on to another one by a link: the mistyped name still travels nowhere.
-    await loaded(page, "/de/mira-gibt-es-nicht");
-    await page.getByRole("link", { name: "Vorlagen ansehen" }).click();
-    await page.waitForURL("**/de/templates");
-    await page.waitForLoadState("networkidle");
-    await page.mouse.wheel(0, 600);
-    await leave(page);
+    // From the not-found page on to another one by a link: the mistyped name still travels nowhere. The second address is
+    // drawn by the browser, which runs the script when the page is there.
+    for (const address of ["/de/mira-gibt-es-nicht", "/de/p/gibt-es-nicht"]) {
+      await loaded(page, address);
+      await page.getByRole("link", { name: "Vorlagen ansehen" }).click();
+      await page.waitForURL("**/de/templates");
+      await page.waitForLoadState("networkidle");
+      await page.mouse.wheel(0, 600);
+      await leave(page);
+    }
     expect(sent.map((request) => request.postData())).toEqual([]);
+
+    // Without a session the dashboard and the team area only send on to the log-in: nothing is said about them.
+    for (const address of ["/de/app", "/de/admin"]) {
+      await page.goto(address);
+      await page.waitForURL("**/de/login**");
+      await page.waitForLoadState("networkidle");
+      await leave(page);
+    }
+    expect(kinds(sent).filter((kind) => /^\/(app|admin)/.test(kind ?? ""))).toEqual([]);
 
     for (const signal of ["globalPrivacyControl", "doNotTrack"] as const) {
       const context = await page.context().browser()!.newContext();

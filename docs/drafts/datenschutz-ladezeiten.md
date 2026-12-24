@@ -9,10 +9,11 @@ stays unset and no loading time is sent.
 
 ## Ladezeiten unserer Seiten
 
-Damit wir merken, wenn unsere Seiten langsam werden, misst Ihr Browser beim Öffnen einer Seite drei Werte: wann der
-größte Inhalt zu sehen war, wie lange die Seite nach einem Tippen oder Klicken brauchte, und wie stark sich ihr Inhalt
-beim Laden verschoben hat. Verlassen Sie die Seite, sendet er diese drei gerundeten Werte einmal an unseren eigenen
-Server. Das gilt für unsere Website, das Dashboard und die Seiten der Creator, nicht für Bezahl- und Terminseiten.
+Damit wir merken, wenn unsere Seiten langsam werden, misst Ihr Browser drei Werte, wenn Sie eine Seite öffnen: wann der
+größte Inhalt zu sehen ist, wie lange die Seite nach einem Tippen oder Klicken braucht, und wie stark sich ihr Inhalt
+verschiebt, bis die Seite verlassen wird. Verlassen Sie die Seite, sendet er diese drei gerundeten Werte einmal an
+unseren eigenen Server. Das gilt für unsere Website, das Dashboard, die Seiten der Creator und unseren Teambereich,
+nicht für Bezahl- und Terminseiten.
 
 Gespeichert werden nur Zählwerte je Tag: die Art der Seite (zum Beispiel „Seite eines Creators“, nie welche), die
 Geräteart (Smartphone, Tablet oder Computer), der gerundete Wert und wie oft er vorkam. Ihr Konto, Ihre IP-Adresse, die

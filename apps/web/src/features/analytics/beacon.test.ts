@@ -80,11 +80,11 @@ function run({ gpc = false, dnt = null as string | null, visibility = "visible",
   };
   const document = Object.assign(browser.document, {
     referrer,
-    // A paused page's offline page carries data-paused, the media kit data-uncounted; a selector list
+    // A paused page's offline page carries data-page-paused, the media kit data-uncounted; a selector list
     // matches when one of its parts does. Nothing else in a page is asked for.
     querySelector: (selector: string) => {
       const parts = selector.split(",").map((part) => part.trim());
-      return (paused && parts.includes("[data-paused]")) || (uncounted && parts.includes("[data-uncounted]")) ? {} : null;
+      return (paused && parts.includes("[data-page-paused]")) || (uncounted && parts.includes("[data-uncounted]")) ? {} : null;
     },
     addEventListener: (type: string, listener: (event: object) => void) => listeners.set(type, [...(listeners.get(type) ?? []), listener]),
   });

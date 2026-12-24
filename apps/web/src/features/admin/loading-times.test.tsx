@@ -70,6 +70,9 @@ describe("the panel of loading times", () => {
     expect(de.admin.analytics.vitals.note).toContain("beweisen nichts");
     expect(en.admin.analytics.vitals.note).toContain("prove nothing");
     expect(ar.admin.analytics.vitals.note).toContain("لا تثبت");
+    // The sentence before speaks of browsers, so this one names the figures again.
+    expect(de.admin.analytics.vitals.note).toContain("Die Werte kommen aus den Browsern der Besucher");
+    expect(en.admin.analytics.vitals.note).toContain("The figures come from visitors’ browsers");
   });
 
   it("shows a value from 20 measurements on, never a 0 for one that was not measured", () => {

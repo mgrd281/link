@@ -22,13 +22,17 @@ interface Options {
   dnt?: string;
   visibility?: string;
   marks?: string[];
+  /** The browser drew the document itself and ran the script afterwards (lib/use-head-script.ts), so the page is there already. */
+  drawn?: boolean;
   interactions?: number;
+  /** What the browser had measured before the script ran. */
+  before?: Record<string, Entry[]>;
 }
 type Entry = Record<string, unknown>;
 const ALL = ["largest-contentful-paint", "event", "first-input", "layout-shift"];
 
 /** The script in a small stand-in for the browser (contract H3, appendix G). */
-function browser({ path: pathname = "/de/preise", own = 0, types = ALL, gpc, dnt, visibility = "visible", marks = [], interactions }: Options = {}) {
+function browser({ path: pathname = "/de/preise", own = 0, types = ALL, gpc, dnt, visibility = "visible", marks = [], drawn = false, interactions, before = {} }: Options = {}) {
   const observers = new Map<string, (entries: Entry[]) => void>();
   const listeners: Record<string, () => void> = {};
   const pending: Record<string, Entry[]> = {};
@@ -37,9 +41,15 @@ function browser({ path: pathname = "/de/preise", own = 0, types = ALL, gpc, dnt
     static supportedEntryTypes = types ?? [];
     type = "";
     constructor(private cb: (list: { getEntries: () => Entry[] }) => void) {}
-    observe({ type }: { type: string }) {
+    /** As a browser does: an event quicker than the threshold (104 ms unless asked) stays unsaid, what was before is told when asked for. */
+    observe({ type, buffered, durationThreshold = 104 }: { type: string; buffered?: boolean; durationThreshold?: number }) {
       this.type = type;
-      observers.set(type, (entries) => this.cb({ getEntries: () => entries }));
+      const tell = (entries: Entry[]) => {
+        const told = type === "event" ? entries.filter(({ duration }) => (duration as number) >= durationThreshold) : entries;
+        if (told.length) this.cb({ getEntries: () => told });
+      };
+      observers.set(type, tell);
+      if (buffered) tell(before[type] ?? []);
     }
     takeRecords() {
       const waiting = pending[this.type] ?? [];
@@ -50,9 +60,11 @@ function browser({ path: pathname = "/de/preise", own = 0, types = ALL, gpc, dnt
       observers.delete(this.type);
     }
   }
+  // In the head of an ordinary document the script runs before there is a page.
+  let there = drawn;
   const document = {
     visibilityState: visibility,
-    querySelector: (selector: string) => (marks.some((mark) => selector.split(",").includes(`[${mark}]`)) ? {} : null),
+    querySelector: (selector: string) => (there && marks.some((mark) => selector.split(",").includes(`[${mark}]`)) ? {} : null),
     addEventListener: (type: string, listener: () => void) => {
       listeners[type] = listener;
     },
@@ -76,6 +88,7 @@ function browser({ path: pathname = "/de/preise", own = 0, types = ALL, gpc, dnt
     JSON,
   };
   vm.runInNewContext(vitalsScript(own), context);
+  there = true;
   return {
     sent,
     bodies: () => sent.map(([, body]) => body),
@@ -84,6 +97,8 @@ function browser({ path: pathname = "/de/preise", own = 0, types = ALL, gpc, dnt
     marks,
     emit: (type: string, ...entries: Entry[]) => observers.get(type)?.(entries),
     loaded: () => listeners.DOMContentLoaded?.(),
+    /** A change of visibility that leaves the page in view. */
+    show: () => listeners.visibilitychange?.(),
     hide: () => {
       document.visibilityState = "hidden";
       listeners.visibilitychange?.();
@@ -137,6 +152,73 @@ describe("the loading-time script", () => {
     expect(page.bodies()).toEqual([{ t: "w", p: "/preise", l: LIMITS.lcp.most, i: LIMITS.inp.most, c: LIMITS.cls.most }]);
   });
 
+  it("tells no movement of a page without a main content: one that only sends on does not count as still", () => {
+    const page = browser({ path: "/de/app" });
+    page.location.pathname = "/de/login";
+    page.emit("largest-contentful-paint", { startTime: 400 });
+    page.hide();
+    page.leave();
+    expect(page.bodies()).toEqual([]);
+  });
+
+  it("adds up jumps less than a second apart for five seconds from the first one, not from the start of the page", () => {
+    const jumps = (count: number) => Array.from({ length: count }, (_, at) => ({ startTime: 900 * (at + 1), value: 0.05 }));
+    const page = browser();
+    page.emit("largest-contentful-paint", { startTime: 500 });
+    // 900 to 5,400 ms are one window of 0.30; the seventh, 5,400 ms after the first, opens the next one.
+    page.emit("layout-shift", ...jumps(7));
+    page.hide();
+    expect(page.bodies()[0]).toMatchObject({ c: 30 });
+  });
+
+  it("starts a new window after a second without a jump and after five seconds of them", () => {
+    const told = (...times: number[]) => {
+      const page = browser();
+      page.emit("largest-contentful-paint", { startTime: 100 });
+      page.emit("layout-shift", ...times.map((startTime) => ({ startTime, value: 0.05 })));
+      page.hide();
+      return page.bodies()[0]!.c;
+    };
+    expect(told(1000, 1900, 2800)).toBe(15);
+    expect(told(1000, 2100, 3200)).toBe(5);
+    expect(told(1000, 1900, 2800, 3700, 4600, 5500, 6400)).toBe(30);
+  });
+
+  it("hears what the browser had measured before the script ran", () => {
+    const page = browser({ before: { "largest-contentful-paint": [{ startTime: 300 }], "layout-shift": [{ startTime: 200, value: 0.07 }], event: [{ interactionId: 1, duration: 56 }] } });
+    page.hide();
+    expect(page.bodies()).toEqual([{ t: "w", p: "/preise", l: 300, i: 50, c: 7 }]);
+  });
+
+  it("asks for every answer of 40 ms and more, and takes the longest of one interaction, whichever comes last", () => {
+    const page = browser();
+    page.emit("event", { interactionId: 1, duration: 40 });
+    page.emit("event", { interactionId: 2, duration: 152 }, { interactionId: 2, duration: 48 });
+    page.hide();
+    expect(page.bodies()).toEqual([{ t: "w", p: "/preise", i: 150 }]);
+    const quick = browser();
+    quick.emit("event", { interactionId: 1, duration: 40 });
+    quick.hide();
+    expect(quick.bodies()).toEqual([{ t: "w", p: "/preise", i: 50 }]);
+  });
+
+  it("knows a tap too quick for the browser's list of events by the first input", () => {
+    const page = browser();
+    page.emit("event", { interactionId: 1, duration: 8 });
+    page.emit("first-input", { interactionId: 1, duration: 8 });
+    page.hide();
+    expect(page.bodies()).toEqual([{ t: "w", p: "/preise", i: 0 }]);
+  });
+
+  it("sends when the page is unloaded without being hidden first, and never while it stays in view", () => {
+    const page = browser();
+    page.emit("largest-contentful-paint", { startTime: 900 });
+    page.show();
+    expect(page.sent).toEqual([]);
+    page.leave();
+    expect(page.bodies()).toEqual([{ t: "w", p: "/preise", l: 900, c: 0 }]);
+  });
+
   it("takes the third worst of 120 interactions", () => {
     const page = browser({ interactions: 120 });
     page.emit("event", ...Array.from({ length: 5 }, (_, at) => ({ interactionId: at + 1, duration: 100 * (at + 1) })));
@@ -163,16 +245,20 @@ describe("the loading-time script", () => {
     ["the booking page", { path: "/de/termin" }],
     ["a prepared page's booking page", { path: "/de/p/ronja-feldkamp/termin" }],
     ["a creator's booking page", { path: "/mira/termin", own: 1 }],
-    ["a paused page", { marks: ["data-paused"] }],
+    ["a paused page", { marks: ["data-page-paused"] }],
     ["an address nobody has", { path: "/de/mira", marks: ["data-missing"] }],
   ])("sends nothing for %s", (_, options) => {
     expect(left(options)).toEqual([]);
   });
 
-  it("never sends a mistyped name, also after a click from the not-found page to another one", () => {
+  it.each<[string, Options]>([
+    ["in the server's HTML", { path: "/de/mira" }],
+    ["drawn by the browser, whose document had loaded before", { path: "/de/p/mira", drawn: true }],
+  ])("never sends a mistyped name, also after a click from the not-found page to another one: %s", (_, options) => {
     const marks = ["data-missing"];
-    const page = browser({ path: "/de/mira", marks });
-    page.loaded();
+    const page = browser({ ...options, marks });
+    page.emit("largest-contentful-paint", { startTime: 900 });
+    if (!options.drawn) page.loaded();
     marks.length = 0;
     page.location.pathname = "/de/templates";
     page.emit("layout-shift", { startTime: 100, value: 0.2 });

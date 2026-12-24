@@ -59,8 +59,9 @@ the `linkyo-supabase` skill. Dashboard screens: `linkyo-creator-dashboard`. Cons
 
 ## How a view becomes a number
 
-0. **Pages that count nothing.** The island stops at once on a page that carries `[data-paused]` (a paused page's
-   offline view, `features/creator/paused-page.tsx`) or `[data-uncounted]` (anything served under `/u/<name>` that
+0. **Pages that count nothing.** The island stops at once on a page that carries `[data-page-paused]` (a paused
+   page's offline view, `features/creator/paused-page.tsx`; no other file may name that attribute,
+   `features/vitals/marks.test.ts`) or `[data-uncounted]` (anything served under `/u/<name>` that
    is not the page: the media kit's root, ADR 0095). The `/u` layout writes the island into every page it serves,
    so a new sub-page of a creator that must not count marks its root `data-uncounted`; `beacon.test.ts` covers both
    markers and a step from the kit to the page (that view is a step inside the page, `s: "page"`). The dashboard's

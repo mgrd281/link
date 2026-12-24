@@ -6752,7 +6752,7 @@
         "failed": "The loading times could not be loaded.",
         "more": "Show all {count} kinds of pages",
         "less": "Show less",
-        "note": "Last 7 days. “Page jumps”: 0 means nothing moves while loading. Browsers that cannot measure something are missing here. They come from visitors’ browsers and prove nothing: anybody can send made-up values.",
+        "note": "Last 7 days. “Page jumps”: 0 means nothing moves while loading. Browsers that cannot measure something are missing here. The figures come from visitors’ browsers and prove nothing: anybody can send made-up values.",
         "page": {
           "home": "Home page",
           "creator": "Creators’ pages",
