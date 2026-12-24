@@ -44,5 +44,7 @@ export default async function Image({ params }: { params: Promise<{ locale: stri
       : "";
   const badge = sample ? (await getTranslations({ locale, namespace: "preview" }))("sampleBadge", { kind }) : undefined;
   const theme = resolveCreatorTheme(found.preview.theme, { rtlScript: locale === "ar" });
-  return kitCard({ page: found.page, theme, address: kitAddress(slug), badge });
+  // As on the project's card: a team page's protected /p link is never printed.
+  const own = Object.hasOwn(PREVIEWS, slug) ? slug : found.preview.username;
+  return kitCard({ page: found.page, theme, address: kitAddress(own), badge });
 }

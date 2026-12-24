@@ -41,5 +41,7 @@ export default async function Image({ params }: { params: Promise<{ locale: stri
         ? undefined
         : t("previewBadge");
   const theme = resolveCreatorTheme(found.preview.theme, { rtlScript: locale === "ar" });
-  return ogProjectCard({ page: found.page, project: lookup.project, theme, address: `${pageAddress(slug)}/${lookup.project.slug}`, badge });
+  // A team page's /p link ends in random letters that protect it: its card prints the page's own address instead.
+  const own = Object.hasOwn(PREVIEWS, slug) ? slug : found.preview.username;
+  return ogProjectCard({ page: found.page, project: lookup.project, theme, address: `${pageAddress(own)}/${lookup.project.slug}`, badge });
 }
