@@ -176,6 +176,9 @@ test.describe("real accounts", () => {
       await expect(button(page, "de")).toBeVisible();
       const faster = await clientAs(person.email);
       expect((await faster.auth.signOut({ scope: "others" })).error).toBeNull();
+      // What the dashboard still reads in the background (with bookings, the list of them) must not be the first to find
+      // the dead session: then the page goes to the login before anything was pressed.
+      await page.waitForLoadState("networkidle");
       await expire(page);
       // The renewal is refused and the library forgets the session: the dashboard would close without a word.
       const [answer] = await Promise.all([page.waitForResponse(/\/auth\/v1\/token\?grant_type=refresh_token/), press(page, "de")]);

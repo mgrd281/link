@@ -723,7 +723,11 @@ test.describe("the iPhone app's web side @real", () => {
     const password = `Pw-${randomUUID()}`;
     const { error } = await service().auth.admin.updateUserById(b.id, { password });
     expect(error).toBeNull();
-    await signIn(page, a.email, "/de/app/settings");
+    await signIn(page, a.email, "/de/app");
+    // A tab that began on the login keeps its document when A signs out; one that began in the dashboard loads the login anew
+    // (components/own-document.tsx), and nothing of A could carry over.
+    await page.goto("/de/login?next=/app/settings");
+    await page.waitForURL("**/de/app/settings");
     const language = page.getByLabel(de.app.settings.rows.pageLanguage);
     await expect(language).toHaveValue("de");
     await page.evaluate(() => {

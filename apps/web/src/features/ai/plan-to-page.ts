@@ -17,7 +17,8 @@ import { detectAddress } from "./server/sources/classify";
  * code the editor uses when a link is pasted, and filled with the platforms' own titles and pictures.
  * Deterministic fixes come first (trim, cut long texts at a grapheme with "…", enum casing, at most
  * two highlights, header rules, at most 30 blocks), then the content rules (no invented numbers,
- * addresses, e-mails or phone numbers), then the editor's own validators. Every block is marked as
+ * addresses, e-mails or phone numbers), then the editor's own check of a block (features/app/validate.ts:
+ * the schema, and the rules of features/app/page-rules.ts). Every block is marked as
  * written by the AI. Each fix is counted, each removed block is reported with its reason.
  */
 

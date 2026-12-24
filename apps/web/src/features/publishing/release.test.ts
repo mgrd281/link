@@ -8,7 +8,6 @@ import type { SiteDoc } from "@/features/app/site-context";
 import {
   discardDoc,
   hasUnpublished,
-  hiddenReleased,
   LIVE_BLOCK_FIELDS,
   LIVE_PROFILE_KEYS,
   MANUAL_FOR_NEW_ACCOUNTS,
@@ -186,7 +185,6 @@ describe("shownPage", () => {
     const working = page([bare as Block]);
     const published = release(page([link("a")]));
     expect(blockOf(shownPage(working, published), "a")?.visible).toBe(true);
-    expect(hiddenReleased({ page: working, release: published })).toEqual([]);
   });
 
   it("keeps the release's order and never changes its inputs", () => {
@@ -293,19 +291,6 @@ describe("hasUnpublished", () => {
   });
 });
 
-describe("hiddenReleased", () => {
-  it("lists only the published ids the working copy switched off, in the release's order", () => {
-    const published = release(page([link("a"), link("b"), link("c", { visible: false }), link("d")]));
-    const working = page([link("d", { visible: false }), link("a", { visible: false }), link("b"), link("c", { visible: false }), link("new", { visible: false })]);
-    expect(hiddenReleased({ page: working, release: published })).toEqual(["a", "d"]);
-  });
-
-  it("is empty without a release, and when a hidden block was only removed", () => {
-    expect(hiddenReleased({ page: page([link("a", { visible: false })]), release: undefined })).toEqual([]);
-    expect(hiddenReleased({ page: page([link("b")]), release: release(page([link("a"), link("b")])) })).toEqual([]);
-  });
-});
-
 describe("discardDoc", () => {
   const published = release(page([link("a"), live("l", { title: "Freitag live" }), text("b", "Alt")], { bio: "Alter Text." }), { template: "daylight" });
 
@@ -404,7 +389,6 @@ describe("Arabic pages", () => {
     const shown = shownPage(working, published);
     expect(blockOf(shown, "a")).toMatchObject({ title: "احجز موعدًا", visible: false });
     expect(blockOf(shown, "l")).toMatchObject({ title: "بث مباشر يوم الجمعة", isLive: true });
-    expect(hiddenReleased({ page: working, release: published })).toEqual(["a"]);
     const doc = discardDoc({ release: published }, { profile: working.profile, blocks: working.blocks, sizes: {}, theme });
     expect(doc.blocks.map((block) => (block as { title?: string; text?: string }).title ?? (block as { text?: string }).text)).toEqual([
       "احجز موعدًا",

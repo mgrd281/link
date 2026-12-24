@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { enterDemoCode } from "./auth";
+import { enterDemoCode, loginStands } from "./auth";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -37,6 +37,7 @@ async function skipAndLogOut(page: Page) {
   await page.goto("/en/app/settings");
   await page.getByRole("button", { name: "Log out" }).last().click();
   await page.waitForURL("**/en/login?next=*");
+  await loginStands(page);
 }
 
 /** Account A signs up and out; answers A's id and invite code. */

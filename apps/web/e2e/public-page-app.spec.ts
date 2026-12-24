@@ -438,12 +438,12 @@ test.describe("project pages @real", () => {
     expect(await visit(owner.username)).toEqual(gone);
 
     // The control: the same deletion behind the app's back (no route that drops the cached copies)
-    // leaves the old project page and its earlier address's redirect up. That is what the routes above
-    // prevent. (The link preview is drawn on every request, a dynamic route: it is gone either way.)
+    // leaves the old project page, its link preview and its earlier address's redirect up. That is what the
+    // routes above prevent.
     const other = await publicAccount("prj-stale", "de", {}, [project("p1", "werkhalle", "Werkhalle", { was: ["halle-alt"] })]);
     expect(await visit(other.username)).toEqual(shown);
     expect((await service().auth.admin.deleteUser(other.id)).error).toBeNull();
-    expect(await visit(other.username)).toEqual({ ...shown, preview: 404 });
+    expect(await visit(other.username)).toEqual(shown);
   });
 });
 

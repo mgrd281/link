@@ -4,10 +4,10 @@ import { useLocale, useTranslations } from "next-intl";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { LegalLinks } from "@/features/legal/legal-links";
-import { Link } from "@/i18n/navigation";
 import { sitePath } from "@/i18n/pathnames";
 import { paymentsEnabled } from "@/lib/flags";
 
+import { IntentLink } from "./intent-link";
 import { container } from "./section";
 
 // Phones: each link is a 44 px row, as in an app's list, and gives way under the finger; wide screens: compact.
@@ -59,7 +59,8 @@ function groups(payments: boolean): { key: "product" | "support" | "company"; li
  * itself), then one quiet band with the rights, the legal pages, the language and light, dark or Automatic. The legal
  * pages become links with the company details (or in a payments test build); until then they are
  * named only (LegalLinks). Not inside the iPhone app (`data-app-hide`, app mode), where help and legal
- * pages stand alone: the footer leads to the prices and the rest of the website.
+ * pages stand alone: the footer leads to the prices and the rest of the website. A page behind it is fetched ahead once
+ * somebody is about to open it, not because the footer is on the screen: on a short page it always is (ADR 0137).
  */
 export function MarketingFooter({ wide = false }: { /** The home page: its footer starts on the hero's line. */ wide?: boolean }) {
   const t = useTranslations("marketing.footer");
@@ -76,9 +77,9 @@ export function MarketingFooter({ wide = false }: { /** The home page: its foote
             <nav key={group.key} aria-label={t(group.key)} className="grid content-start gap-1">
               <p className={groupTitle}>{t(group.key)}</p>
               {group.links.map((link) => (
-                <Link key={link.key} href={sitePath(locale, link.href)} className={linkClass}>
+                <IntentLink key={link.key} href={sitePath(locale, link.href)} className={linkClass}>
                   {t(link.key)}
-                </Link>
+                </IntentLink>
               ))}
             </nav>
           ))}

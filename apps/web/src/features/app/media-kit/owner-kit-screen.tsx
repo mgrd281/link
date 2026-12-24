@@ -3,7 +3,7 @@
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import { Button, Icon, icons } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { accountStore } from "@/features/account/store";
 import { MediaKitPage } from "@/features/media-kit/page";
@@ -45,6 +45,8 @@ export function OwnerKitScreen({ kitMessages }: { kitMessages: KitMessages }) {
   // Read once: this screen only renders in the browser (behind AppGate's splash).
   const [backTo] = useState(readReturnPath);
 
+  // The kit's address goes to a brand next: what was just changed is told now (as in "View my page").
+  useEffect(() => void accountStore.refreshPublic(), []);
   // The browser's bars and the overscroll take the kit's background, as on the page's own view.
   useBrowserColor(theme.palette.bg);
 

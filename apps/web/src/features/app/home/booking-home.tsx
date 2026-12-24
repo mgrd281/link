@@ -2,7 +2,6 @@
 
 import type { Block } from "@linkyo/blocks";
 import { Badge, Icon, icons } from "@linkyo/ui";
-import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore, type ComponentType, type ReactNode, type Ref } from "react";
 
@@ -13,6 +12,7 @@ import { addDays, dayIn } from "@/lib/time/zoned";
 import { BOOKINGS_HREF } from "../bookings/panes";
 import { lapsingMoment, lapsingRequest, type HomeRequest } from "../bookings/lapsing";
 import { refreshBookings, useBookingsLive, type BookingsLive } from "../bookings/live";
+import { BookingSetup } from "../bookings/setup-sheet-lazy";
 import type { BookingRow, BookingsState, NextBooking, OwnerLocale } from "../bookings/types";
 import type { HeldBookings } from "./booking-held";
 import type { BookingStep } from "./booking-places";
@@ -30,8 +30,6 @@ import type { HomeTask } from "./next-step";
  * Until the answer is there Home holds the places of all three (booking-held.tsx); what the answer changes about them
  * glides (steady.ts), and its shape is kept for the next visit.
  */
-
-const BookingSetupSheet = dynamic(() => import("../bookings/setup-sheet").then((module) => module.BookingSetupSheet), { ssr: false });
 
 /** What the setup sheet was opened for; null while it is closed. */
 type SetupRequest = BookingStep | null;
@@ -195,7 +193,7 @@ export function BookingHome({ steps, NextStep, Steady, held, before, pressed, on
       <Steady said={said} />
       {tasks.length > 0 ? <NextStep tasks={tasks} /> : null}
       {waiting ? before.card : booked ? <NextBookings ref={card} state={state} lang={lang} /> : null}
-      {wanted ? <BookingSetupSheet open start={wanted === "setup" ? undefined : wanted} onClose={() => ask(null)} /> : null}
+      {wanted ? <BookingSetup start={wanted === "setup" ? undefined : wanted} onClose={() => ask(null)} /> : null}
     </>
   );
 }

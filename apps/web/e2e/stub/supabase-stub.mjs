@@ -15,8 +15,12 @@
 // table does not exist (404, PGRST205).
 //
 // The team console's own reads (20261230100000_console_reads.sql) answer as a database without them, from the start
-// and after every reset: the console then counts from admin_customers(), as it does until the migration has run. A seed
-// with `{ "answers": { "<name>": <value> } }` gives a function an answer, and with it these are there too.
+// and after every reset: the console then counts from admin_customers(), as it does until the migration has run. So does
+// `public_page_extras`: a build with bookings asks for it first and then takes `public_event_feeds`. A seed with
+// `{ "answers": { "<name>": <value> } }` gives a function an answer, and with it these are there too.
+//
+// Storage answers every picture of the public bucket. `{ "late": { "<path after media/>": true } }` in a seed makes one
+// answer 503, as when Storage has trouble of its own, until a seed says `false`.
 //
 // Prepared pages (20261231110000_prepared_pages.sql) are missing the same way, all fourteen functions. A seed with
 // `{ "prepared": { "<slug>": <answer of prepared_page> } }` puts `prepared_page` and `prepared_claim` there: the first
@@ -33,8 +37,8 @@ const PORT = Number(process.env.STUB_SUPABASE_PORT ?? 55103);
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const WEBP = Buffer.from("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==", "base64");
 
-/** The console's reads the hosted database does not have before 20261230100000_console_reads.sql has run there. */
-const CONSOLE_READS = ["admin_customers_page", "admin_customer", "admin_customer_lookup", "admin_overview", "admin_analytics", "admin_sign_ins_page"];
+/** What this database does not have from the start: the console's reads, and the bookings' part of a public page. */
+const MISSING = ["admin_customers_page", "admin_customer", "admin_customer_lookup", "admin_overview", "admin_analytics", "admin_sign_ins_page", "public_page_extras"];
 
 /** The functions of 20261231110000_prepared_pages.sql a caller may use; the hosted database has none before it has run. */
 const PREPARED = [
@@ -44,8 +48,8 @@ const PREPARED = [
   "queue_prepared_orphans",
 ];
 
-/** @returns {{ users: Record<string, { id: string, email: string }>, profiles: Record<string, any>, sites: Record<string, any>, orders: Record<string, any>, entitlements: Record<string, any>, roles: Record<string, string>, answers: Record<string, any>, prepared: Record<string, any>, claim: any, missing: string[], calls: string[] }} */
-const empty = () => ({ users: {}, profiles: {}, sites: {}, orders: {}, entitlements: {}, roles: {}, answers: {}, prepared: {}, claim: null, missing: [...CONSOLE_READS, ...PREPARED], calls: [] });
+/** @returns {{ users: Record<string, { id: string, email: string }>, profiles: Record<string, any>, sites: Record<string, any>, orders: Record<string, any>, entitlements: Record<string, any>, roles: Record<string, string>, answers: Record<string, any>, late: Record<string, boolean>, prepared: Record<string, any>, claim: any, missing: string[], calls: string[] }} */
+const empty = () => ({ users: {}, profiles: {}, sites: {}, orders: {}, entitlements: {}, roles: {}, answers: {}, late: {}, prepared: {}, claim: null, missing: [...MISSING, ...PREPARED], calls: [] });
 let state = empty();
 
 const CORS = {
@@ -210,7 +214,7 @@ const server = http.createServer(async (req, res) => {
   // Test control: replace or extend the data, and read which functions were called.
   if (path === "/__stub/seed" && req.method === "POST") {
     const seed = await readBody(req);
-    for (const key of ["users", "profiles", "sites", "orders", "entitlements", "roles", "answers"]) Object.assign(state[key], seed[key] ?? {});
+    for (const key of ["users", "profiles", "sites", "orders", "entitlements", "roles", "answers", "late"]) Object.assign(state[key], seed[key] ?? {});
     if (seed.prepared === null) Object.assign(state, { prepared: {}, claim: null, missing: [...new Set([...state.missing, ...PREPARED])] });
     if (seed.prepared) {
       Object.assign(state.prepared, seed.prepared);
@@ -268,6 +272,7 @@ const server = http.createServer(async (req, res) => {
 
   // Storage: the public media bucket serves a tiny picture (WebP for *.webp), listings are empty.
   if (path.startsWith("/storage/v1/object/public/media/")) {
+    if (state.late[path.slice("/storage/v1/object/public/media/".length)]) return send(res, 503, { statusCode: "503", error: "Service Unavailable", message: "stub" });
     const webp = path.endsWith(".webp");
     return send(res, 200, webp ? WEBP : PNG, { "content-type": webp ? "image/webp" : "image/png", "cache-control": "max-age=3600" });
   }

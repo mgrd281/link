@@ -46,7 +46,7 @@ beforeEach(() => {
 describe("POST /api/auth/code: a prepared page", () => {
   it("asks about the address, the name and the invite, and takes a match's name", async () => {
     state.claim = { kind: "match", username: "juna" };
-    expect(await signUp()).toEqual({ ok: true, pending: "code" });
+    expect(await signUp()).toMatchObject({ ok: true, pending: "code" });
     expect(state.asked).toEqual([{ email: "mira@example.com", username: "mira", invite: "juna-neu", locale: "de" }]);
     expect(state.sent[0]?.data?.username).toBe("juna");
   });

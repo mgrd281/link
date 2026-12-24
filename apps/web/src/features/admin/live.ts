@@ -148,12 +148,25 @@ function forgetOnSignOut() {
   });
 }
 
-/** Whose session the team is being read with; undefined until the read has looked. */
-let asking: string | null | undefined;
+/**
+ * What a read of the team knows about itself. One object for each read: an older one still on its way (the person before,
+ * on a line that went dead) notes its own end there, and never in the newest one's.
+ */
+interface Reading {
+  /** Whose session it reads with; undefined until it has looked. */
+  account: string | null | undefined;
+  /** It waited its whole time for an answer: nobody waits as long again without a word. */
+  waited: boolean;
+}
+let latest: Reading = { account: undefined, waited: false };
 
 const team = withTeam(liveStore<LiveTeam>({ status: "loading" }, async (shown) => {
   forgetOnSignOut();
-  asking = undefined;
+  const reading: Reading = { account: undefined, waited: false };
+  latest = reading;
+  const noteWait = (error: unknown) => {
+    reading.waited = error === TOO_LATE;
+  };
   let account: string | null | undefined;
   // The network was away for a moment, or the server failed: that says nothing about who is on the team. A member keeps
   // the screen they had, marked as old; whoever saw nothing yet is told that it failed. While the session itself cannot
@@ -164,11 +177,11 @@ const team = withTeam(liveStore<LiveTeam>({ status: "loading" }, async (shown) =
   };
   try {
     const supabase = browserSupabase();
-    const { data: session, error: unread } = await supabase.auth.getSession();
+    const { data: session, error: unread } = await inTime(supabase.auth.getSession());
     if (unread) return kept();
     account = session.session?.user.id ?? null;
-    asking = account;
-    const { data: meData, error } = await supabase.rpc("admin_me");
+    reading.account = account;
+    const { data: meData, error } = await inTime(supabase.rpc("admin_me"));
     if (error) return kept();
     if (!meData) return { status: "none" };
     const me = fromJson<{ role: Role; email: string; permissions: Permission[] }>(meData);
@@ -178,8 +191,9 @@ const team = withTeam(liveStore<LiveTeam>({ status: "loading" }, async (shown) =
       const self = { id: "", email: me.email, name: me.email, role: me.role, addedAt: "" };
       return { status: "ready", account, me: self, permissions: me.permissions, mfa, members: [], membersFailed: false };
     }
-    const list = await supabase.rpc("admin_team");
-    const rows = list.error ? null : fromJson<TeamRow[] | null>(list.data ?? null);
+    // Who this is was answered: a list that does not come, not even too late, closes nothing.
+    const list = await inTime(supabase.rpc("admin_team")).catch(noteWait);
+    const rows = !list || list.error ? null : fromJson<TeamRow[] | null>(list.data ?? null);
     const members: LiveMember[] =
       rows?.map((member) => ({
         id: member.id,
@@ -199,7 +213,8 @@ const team = withTeam(liveStore<LiveTeam>({ status: "loading" }, async (shown) =
       members,
       membersFailed: rows === null,
     };
-  } catch {
+  } catch (error) {
+    noteWait(error);
     return kept();
   }
 }));
@@ -225,14 +240,16 @@ export async function refreshLive(): Promise<boolean> {
  * The team for this account (the console's gate): a read on its way counts when it brings this account's whole team, so a first
  * opening asks once. Anything else is asked for once more: an answer "not on the team" or a failure may belong to the person
  * before, and a list that did not come gets its second chance. A read known to be for somebody else is not waited for, and so
- * never shown. Nobody asks for an account that signed out while the read was on its way.
+ * never shown. Nobody asks for an account that signed out while the read was on its way, nor again after an answer that never
+ * came: that is said, with "Neu laden".
  */
 export async function readTeamFor(account: string): Promise<void> {
   const under = team.reading();
-  if (under && (asking === undefined || asking === account)) {
+  if (under && (latest.account === undefined || latest.account === account)) {
     await under;
     const now = accountStore.getSnapshot();
     if (now.status === "signedOut" || (now.status === "signedIn" && now.account.id !== account)) return;
+    if (latest.waited) return;
     const shown = team.get();
     // `membersFailed` is also what a team from before says of itself (`old`).
     if (shown.status === "ready" && shown.account === account && !shown.membersFailed) return;

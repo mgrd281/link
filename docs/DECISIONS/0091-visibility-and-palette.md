@@ -39,7 +39,7 @@ its shortcuts and no search over the Add sheet's 25 entries (D-15). At 1920 px S
    - Title and description (`searchTexts`): the owner's, else the name and the tagline or bio (≤ 160, cut by
      characters, not code units). The same texts go to Open Graph and Twitter, and onto the card
      (`opengraph-image.tsx`: `cardPage` puts them in the name's and the line's place).
-   - Once a change of the settings has reached the database, the visibility pane asks
+   - Once a change of the settings has reached the database, the dashboard asks
      `/api/account/revalidate` to drop the cached page and card, so visitors see it on their next visit (else within
      the minute of ISR). Search engines follow on their next crawl; the pane says so.
 3. **The owner's views of a paused page:** Settings shows "Pausiert" in the Sichtbarkeit row; the pane says what

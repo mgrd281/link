@@ -61,7 +61,7 @@ const FeedsContext = createContext<Context | null>(null);
 
 /**
  * The account's connected artists: null outside the dashboard's own editor (the team area has none), undefined while
- * the engine is not in yet (the panel shows them as being read: `READING` in feed-panel-lazy.tsx).
+ * the engine is not in yet (the panel shows them as being read: `READING` in site-feed-panel.tsx).
  */
 export function useEventFeeds(): EventFeedsValue | null | undefined {
   const context = useContext(FeedsContext);

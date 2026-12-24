@@ -141,7 +141,6 @@ export function Panel({ children, className, title, action, id }: { children: Re
   return (
     <section
       aria-labelledby={title && id ? id : undefined}
-      // eslint-disable-next-line linkyo/no-hand-built-card -- the dashboard's own grouped surface, moved from screen.tsx (kit-exceptions.js): one component, no second card in the first load
       className={cn(
         "grid min-w-0 grid-cols-1 content-start gap-4 rounded-lg border border-line bg-surface p-4 lg:p-6",
         "group-data-[grouped]/app:bg-group max-lg:group-data-[grouped]/app:border-transparent",

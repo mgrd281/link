@@ -1,20 +1,25 @@
 import { isProjectSlug, isUsernameFormat, MEDIA_KIT_SEGMENT } from "@linkyo/blocks/rules";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { after } from "next/server";
 
 import { readRelease } from "@/features/publishing/server";
 import type { Db } from "@/lib/supabase/server";
+
+import { creatorTag } from "./page-tag";
 
 /**
  * Creator pages are cached (app/u/[username] and its project pages, refreshed at most once a minute),
  * and a cached page is still served once after it went stale, however much later that visit comes. So
  * whatever takes a page off the web or moves it (the account is deleted or suspended, the address
  * changes), and a publish or the end of manual publishing (ADR 0098), drops the cached copies here,
- * from the server route that did it: the very next visit is rendered from the database. Saves keep
- * the one-minute window.
+ * from the server route that did it: the very next visit is rendered from the database. A save does too: the
+ * dashboard, which writes the page itself, tells (features/account/visitor-news.ts, /api/account/revalidate).
  *
  * Next.js tags a cached page with its own path only (`/u/mila/tidewatch` is not dropped with
  * `/u/mila`), so the routes read the page's project addresses before they act and each one is
  * dropped by name: the current ones, and the earlier ones, which answer with a cached redirect.
+ * What no stored copy names any more (a project the creator has removed since somebody opened it, an
+ * address asked for in capitals) goes with the mark that every read of the page carries (page-tag.ts).
  */
 
 /**
@@ -32,16 +37,40 @@ export function creatorPaths(username: string, slugs: readonly string[] = []): s
   ];
 }
 
+/** Longer than a kept copy takes to be drawn: a card waits up to 5 s for its photo (features/share/og-photo.ts). */
+export const DRAWN = 6_000;
+
+function drop(names: readonly string[], projects: readonly string[]): void {
+  for (const name of names) {
+    const tag = creatorTag(name);
+    // Gone at once, as with a path; with a profile's name instead the old copy would be answered once more.
+    if (tag) revalidateTag(tag, { expire: 0 });
+    for (const path of creatorPaths(name, projects)) revalidatePath(path);
+  }
+}
+
 /**
- * Drops the cached page and link preview of each address, and the project pages `slugs` names under
- * each of them. Values that are not an address (null for a profile that could not be read, anything
+ * Drops whatever is kept of each address: by the mark of its page, and its page, its link preview and the project pages
+ * `slugs` names by their paths. Values that are not an address (null for a profile that could not be read, anything
  * a client sent that is not a username) and slugs that are not a project address are skipped, and
  * each is dropped once. Answers the addresses it dropped.
+ *
+ * And once more a moment later (`DRAWN`): a copy that was being drawn meanwhile had read the page before the change, is
+ * kept only after the first drop, and would pass for a fresh one.
  */
 export function revalidateCreatorPages(usernames: readonly (string | null | undefined)[], slugs: readonly string[] = []): string[] {
   const names = [...new Set(usernames.flatMap((name) => (typeof name === "string" ? [name.trim().toLowerCase()] : [])))].filter(isUsernameFormat);
   const projects = [...new Set(slugs)].filter(isProjectSlug);
-  for (const name of names) for (const path of creatorPaths(name, projects)) revalidatePath(path);
+  if (names.length === 0) return names;
+  drop(names, projects);
+  try {
+    after(async () => {
+      await new Promise((resolve) => setTimeout(resolve, DRAWN));
+      drop(names, projects);
+    });
+  } catch {
+    // `after` needs a request to come after; without one (a script) the first drop is all there is.
+  }
   return names;
 }
 

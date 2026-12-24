@@ -11,6 +11,7 @@
     "lint": "eslint . && stylelint \"src/**/*.css\"",
     "test": "vitest run",
     "e2e": "playwright test --project desktop --project mobile",
+    "e2e:stub": "E2E_STUB=1 playwright test $(node -p \"require('./e2e/stub/specs.json').map((spec) => 'e2e/' + spec).join(' ')\") --project desktop --project mobile",
     "review": "REVIEW=1 playwright test --project review"
   },
   "dependencies": {
