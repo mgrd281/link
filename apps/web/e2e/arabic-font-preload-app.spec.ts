@@ -95,7 +95,8 @@ for (const path of ["/ar", "/ar/p/elijahbuchan"]) {
 }
 
 // A look whose Arabic name has a face of its own (creator-font-preload.ts, ARABIC_FILES): asked for with Plex, or the
-// lines re-wrap when it arrives. Amiri is cut to what Arabic pages write (53 KB, assets/fonts/amiri/subset.sh).
+// lines re-wrap when it arrives, and before Plex, or on a slow line it comes last (CLS 0.128 on /ar/p/elena-novak at
+// 1.6 Mbit/s, 0.0001 in this order). Amiri is cut to what Arabic pages write (53 KB, assets/fonts/amiri/subset.sh).
 for (const [path, faces] of [
   ["/ar/p/elena-novak", ["amiri_arabic_400_normal"]],
   // Its text is set in Readex Pro as well.
@@ -105,8 +106,12 @@ for (const [path, faces] of [
     const requested = watchFonts(page);
     await page.goto(path);
     await page.waitForLoadState("networkidle");
-    const hints = (await fontPreloads(page)).filter((address) => address.includes("_arabic_") && !address.includes("ibm_plex_sans_arabic"));
+    const asked = await fontPreloads(page);
+    const isPlex = (address: string) => address.includes("ibm_plex_sans_arabic");
+    const hints = asked.filter((address) => address.includes("_arabic_") && !isPlex(address));
     expect(hints.map((href) => /([a-z_]+_\d00_normal)\./.exec(href)?.[1])).toEqual(faces);
+    // Before the four weights of the text: the name is the first and the largest thing on the page.
+    expect(asked.findLastIndex((address) => hints.includes(address)), "asked for before Plex").toBeLessThan(asked.findIndex(isPlex));
     const rules = await arabicFaceFiles(page);
     for (const href of hints) {
       expect(rules).toContain(href);
