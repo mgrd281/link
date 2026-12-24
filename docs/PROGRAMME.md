@@ -92,10 +92,10 @@ the audits.
 
 | Measure | Now | Target | Phase |
 |---|---|---|---|
-| PSI mobile `/de` perf / a11y | 99–100 / 100 (TBT up to 3.4 s on a weak CPU) | ≥ 95 / 100, TBT ≤ 300 ms in local throttled Lighthouse | H1 |
-| JS on `/de` (incl. prefetch) | 35 requests / 607 KB gzip | ≤ 300 KB gzip | H1 |
-| `/signup` JS | 565 KB gzip | ≤ 200 KB gzip | H1 |
-| `/app/editor`, `/design`, `/media-kit`, `/settings` first load | 503 / 475 / 478 / 467 KB gzip, no budget | ≤ 420 KB each, budgeted | G (ratchet), H1 |
+| PSI mobile `/de` perf / a11y | 99–100 / 100 (TBT up to 3.4 s on a weak CPU); on 24 December 2026 150 ms TBT in local throttled Lighthouse | ≥ 95 / 100, TBT ≤ 300 ms in local throttled Lighthouse | H1 |
+| JS on `/de` (incl. prefetch) | 35 requests / 607 KB gzip; since 24 December 2026 258 KB on a laptop, 258 KB on a phone | ≤ 300 KB gzip | H1 |
+| `/signup` JS | 565 KB gzip; since 24 December 2026 199.4 KB | ≤ 200 KB gzip | H1 |
+| `/app/editor`, `/design`, `/media-kit`, `/settings` first load | 503 / 475 / 478 / 467 KB gzip, no budget; since 24 December 2026 372 / 341 / 344 / 324 KB | ≤ 420 KB each, budgeted | G (ratchet), H1 |
 | Laufbahn creator page JS | 28 scripts / 499 KB (`/de/p/sevag-ghazarian-2131af`) | ≤ 200 KB, no Zod | L |
 | Home on a phone | 11,296 px (13.4 screens); no action in the first viewport | ≤ 8 screens; an action above 844 px at 390×844 and 667 px at 375×667 | D3 |
 | axe at rest with motion on | fails on `/de/funktionen` (3 of 4 runs), Signal and Aura templates | 0 violations, motion both ways | D1 |
@@ -1768,17 +1768,35 @@ pictures; SA-3 unchanged.
 
 **Owner.** Nothing.
 
-**Status (2026-12-23).** The first package, `base`, is built on `work/h1-base` (from `03772c17`) and goes out alone, because the
-example page stood 54 B under its 35 KB. [ADR 0137](DECISIONS/0137-what-a-page-loads-first.md) has the numbers: page code
-`/u/[username]` 32.1 → 23.3 KB, `/[locale]/p/[slug]` 34.9 → 26.1 KB; first load `/app` 335.1 → 326.0 KB, `/app/editor`,
-`/design`, `/settings` and `/media-kit` 517 / 468 / 480 / 492 → 457 / 407 / 420 / 431 KB, `/signup` 340.2 → 281.2 KB, `/login`
-309.0 → 245.9 KB, `/de` 262.0 → 249.1 KB and its first 5 s 573.9 → 531.1 KB on a laptop, 556.0 → 505.1 KB on a phone. The packages
-for the dashboard, the public pages and the creator pages follow, then the closing one.
+**Status (2026-12-24).** Items 1 to 7 are built, in four packages: `base` first, then the dashboard with the team area, the
+website with sign-up, and the creator pages. [ADR 0137](DECISIONS/0137-what-a-page-loads-first.md) has the decisions, what was
+dropped and every number. Against `03772c17` of 23 December, gzip: page code `/u/[username]` 32.1 → 22.7 KB and
+`/[locale]/p/[slug]` 34.9 → 25.6 KB; first load `/signup` 340.2 → 199.4 KB, `/login` 309.0 → 195.9 KB, `/app` 335.1 →
+300.1 KB, `/app/editor`, `/design`, `/settings` and `/media-kit` 517 / 468 / 480 / 492 → 372 / 341 / 324 / 344 KB;
+the first 5 s of `/de` 573.9 → 258.0 KB on a laptop, 556.0 → 258.0 KB on a phone. The style sheet of a creator page weighs
+19.6 KB in brotli instead of 38.0, the booking flow's 20.9 KB. No page carries Zod in its first load. Pages are lighter and answer
+sooner (blocking time of `/de` 317 → 150 ms); the largest picture does not come sooner.
 
-**Differs from the text above** (contract of 2026-12-23; the rest of the list comes with the later packages). Added: the browser
-formats messages with a small formatter of our own, and the creator designs left the shared token file. Item 1: no `zod/mini`; the
-rules a page needs stand apart from the schemas, Zod is taken as a namespace, and `lib/client-closure.ts` is ready for the tests that
-keep it out of a first load. Item 8: the example page has no page-code ratchet any more, only the 35 KB of every creator page.
+Open: item 8 for `/de` and `/de/templates`. Their Lighthouse entries stay as they were until the runs on a quiet machine are in; the
+rule for the limits stands in ADR 0137 under "Lighthouse". Chili Massage's page was not measured again after this phase.
+
+**Differs from the text above.**
+
+- Item 1: no `zod/mini`. The rules a page needs stand apart from the schemas, Zod is taken as a namespace, checks while somebody
+  types are plain functions, and the browser formats messages with a small formatter of our own.
+- Item 2: no new server routes, they existed. No library of accounts without a session cookie. `?look=`, `?kind=` and `?template=`
+  stay in the browser, in a file that comes only with one of them: on the server they would make two static pages anew for every
+  visitor.
+- Item 3: nothing on the home page is fetched ahead for a click nobody made; hover, focus or a touch fetches the page.
+- Item 4: the deck asks for five of nine pictures and the try-out phone's code comes with the first scroll. The pictures keep their
+  quality, the playground is not split further (blocking time is far under its limit), and the Arabic word stays text.
+- Item 5: creator pages and the booking flow have sheets of their own; `globals.css` stays whole for the rest. Two Tailwind sheets
+  under one layout overrule each other, so there is no `marketing.css` that a page loads. New: the last error page names no sheet
+  and no typefaces, because Next asks for those on every page.
+- Item 6: phones get the small file, held sideways too. Amiri, the Arabic display face, is half as heavy.
+- Item 7: no `admin_bootstrap()`; the doubled questions were the browser's. Five lists stay under 1.0 MB before compression; the
+  overview, the reports, the bookings and the templates are held at what they weighed plus 15 KB.
+- Item 8: the example page has no page-code ratchet any more, only the 35 KB of every creator page.
 
 ---
 
