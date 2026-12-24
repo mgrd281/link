@@ -43,14 +43,16 @@ async function theirs(db: Db, previous: string): Promise<boolean> {
  * (features/creator/page-tag.ts), so nothing but the address is read.
  *
  * - `previous`: the address it had before a move. It comes from the browser, so it counts only while nobody else has it.
- * - `late`: the dashboard was closed with a save still on its way; the copies are dropped now and a moment later again.
+ * - `late`: the dashboard was closed or hidden with a save still on its way; the copies are dropped now and a moment later
+ *   again.
  */
 export async function POST(request: Request) {
   const byAddress = ADDRESS_LIMIT.take(addressKey(requestPlace(request.headers).ip));
   if (!byAddress.ok) return tooMany(byAddress);
   const input = body.safeParse(await request.json().catch(() => ({})));
   if (!input.success) return Response.json({ ok: false, error: "invalid" }, { status: 400, headers: noStore });
-  const signedIn = await requireUser(request);
+  // A session ended elsewhere still saves until its token runs out, and visitors get that.
+  const signedIn = await requireUser(request, { ends: "withToken" });
   if (signedIn instanceof Response) return signedIn;
   const byAccount = ACCOUNT_LIMIT.take(valueKey("account", signedIn.user.id));
   if (!byAccount.ok) return tooMany(byAccount);

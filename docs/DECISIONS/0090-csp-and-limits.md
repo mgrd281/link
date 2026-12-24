@@ -111,6 +111,7 @@ notwendige" too, and TikTok, Instagram and Vimeo cards said "Der Player lädt hi
    | `POST /api/auth/password` | 40 per address and 10 per e-mail address / 15 min | as the code check (the team signs in with a password) | same |
    | `POST /api/auth/handoff` | 60 per address and 10 per account / 10 min | one hand-off per landing on the login page, two failures stop the app (ADR 0088) | `{ ok: false, error: "tooManyRequests" }` |
    | `POST /api/app/page` | 120 per address and 30 per account / min | a native change is one deliberate act | same |
+   | `POST /api/account/revalidate` (2026-12-24) | 180 per address and 30 per account / min | the dashboard's word after a saved change ([0098](0098-manual-publishing.md)); typing sends 20 at most | same; the dashboard sends nothing until `Retry-After` is over, then one word for everything saved since |
    | `POST /api/csp-report` | 60 per address / min | one report per violation | empty |
    | `GET /api/username` ([0130](0130-address-check.md), 2026-12-23) | 60 per address / 10 min | the form asks once per pause in typing | `{ error: "tooManyRequests" }`; the form shows no answer and goes on |
    | `POST /api/contact` ([0131](0131-contact-form.md), 2026-12-23) | 5 per address and 3 per e-mail address / h, 100 a day per instance | a question, maybe a second with what was forgotten; the sender's quota is shared with booking and contract e-mails | `{ ok: false, error: "tooManyRequests" }`; the form names the e-mail address |

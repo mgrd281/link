@@ -2480,6 +2480,57 @@ describe("the server hears of what visitors can see (./visitor-news.ts)", () => 
     expect(server.told).toHaveLength(1);
   });
 
+  it("switched back to automatic here: a save that lands before the slow answer is told, and nothing is told twice", async () => {
+    const { db, store } = await byHand();
+    photo(store, "https://x.test/private.jpg");
+    await wait(SAVED);
+    // The database acts and the route drops the copies at once; its answer needs five seconds.
+    vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
+      const { status, body } = db.publishing(JSON.parse(init.body as string) as PublishRequest);
+      return new Promise((resolve) => setTimeout(() => resolve(new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })), 5_000));
+    });
+    const stopped = store.setManualPublishing(false);
+    await wait(100);
+    expect(db.published).toBeNull();
+    photo(store, "https://x.test/after.jpg");
+    await wait(SAVED);
+    expect(db.row.page.profile).toMatchObject({ avatar: { src: "https://x.test/after.jpg" } });
+    expect(server.told).toEqual([]);
+    await wait(5_000);
+    expect(await stopped).toMatchObject({ ok: true });
+    expect(server.told).toHaveLength(1);
+    await wait(RELEASE_REFRESH);
+    listeners.get("focus")?.();
+    await wait(60_000);
+    expect(server.told).toHaveLength(1);
+  });
+
+  it("switched off on another device after this tab looked: the saves from before were private, and that device told", async () => {
+    const { db, store } = await byHand();
+    photo(store, "https://x.test/1.jpg");
+    await wait(RELEASE_REFRESH);
+    listeners.get("focus")?.();
+    await wait(0);
+    db.published = null;
+    await wait(RELEASE_REFRESH);
+    listeners.get("focus")?.();
+    await wait(60_000);
+    expect(site(store).release).toBeUndefined();
+    expect(server.told).toEqual([]);
+  });
+
+  it("published automatically: a change nobody can see says nothing, however often the window gets the focus", async () => {
+    const store = await signedIn(new FakeDb());
+    store.updateSite((current) => ({ ...current, kind: "music" }));
+    await wait(SAVED);
+    for (let looked = 0; looked < 3; looked += 1) {
+      await wait(RELEASE_REFRESH);
+      listeners.get("focus")?.();
+    }
+    await wait(60_000);
+    expect(server.told).toEqual([]);
+  });
+
   it("a version from another tab or device is not this tab's to tell, nor is a change it lost to one", async () => {
     const db = new FakeDb();
     const store = await signedIn(db);
@@ -2505,11 +2556,35 @@ describe("the server hears of what visitors can see (./visitor-news.ts)", () => 
     showing("visible");
     await wait(60_000);
     expect(server.told).toHaveLength(1);
+    // Not saved yet: said beside its save (a phone may freeze the page before the answer), and again once it is in.
     photo(store, "https://x.test/2.jpg");
     hide();
-    expect(server.told).toHaveLength(1);
+    expect(server.told.slice(1)).toEqual([{ token: "token", late: true }]);
     await wait(0);
-    expect(server.told).toHaveLength(2);
+    expect(server.told.slice(1)).toEqual([{ token: "token", late: true }, { token: "token" }]);
+  });
+
+  it("the phone freezes the page right after it is hidden: the word has left beside the save; a private save has none", async () => {
+    const db = new FakeDb();
+    const store = await signedIn(db);
+    keepalive(db, true);
+    photo(store, "https://x.test/1.jpg");
+    hide();
+    expect(db.row.page.profile).toMatchObject({ avatar: { src: "https://x.test/1.jpg" } });
+    expect(server.told).toEqual([{ token: "token", late: true }]);
+    // Then the page is closed for good: the server knows already.
+    listeners.get("pagehide")?.();
+    expect(server.told).toHaveLength(1);
+
+    server.told = [];
+    showing("visible");
+    const hand = await byHand();
+    keepalive(hand.db, true);
+    photo(hand.store, "https://x.test/2.jpg");
+    hide();
+    listeners.get("pagehide")?.();
+    expect(hand.db.row.page.profile).toMatchObject({ avatar: { src: "https://x.test/2.jpg" } });
+    expect(server.told).toEqual([]);
   });
 
   it("another window takes over (a chat, to paste the address): what waits goes at once, and so does what is saved then", async () => {
@@ -2595,6 +2670,38 @@ describe("the server hears of what visitors can see (./visitor-news.ts)", () => 
     listeners.get("pagehide")?.();
     expect(db.row.page.profile).not.toHaveProperty("mediaKit");
     expect(server.told).toEqual([{ token: "token", late: true }]);
+  });
+
+  it("switched on and off again while the tab stays open: told for both, and no later save tells it again", async () => {
+    const db = new FakeDb();
+    const store = await signedIn(db);
+    Object.assign(db, { loseAnswers: true, failReads: true });
+    profile(store, { mediaKit: { on: true } });
+    await wait(SAVED);
+    Object.assign(db, { loseAnswers: false, failReads: false });
+    profile(store, { mediaKit: undefined });
+    await wait(60_000);
+    expect([snapshotOf(store).sync, "mediaKit" in (db.row.page.profile as object)]).toEqual(["saved", false]);
+    expect(server.told).toHaveLength(2);
+    store.updateSite((current) => ({ ...current, kind: "music" }));
+    await wait(60_000);
+    expect(server.told).toHaveLength(2);
+  });
+
+  it("switched on and off again in a hidden tab without a read in between: the keepalive that takes it back is told too", async () => {
+    const db = new FakeDb();
+    const store = await signedIn(db);
+    Object.assign(db, { loseAnswers: true, failReads: true });
+    profile(store, { mediaKit: { on: true } });
+    await wait(SAVED);
+    Object.assign(db, { loseAnswers: false });
+    keepalive(db);
+    profile(store, { mediaKit: undefined });
+    hide();
+    expect(server.told).toEqual([{ token: "token", late: true }]);
+    await wait(HIDDEN_WAIT);
+    expect(db.row.page.profile).not.toHaveProperty("mediaKit");
+    expect(server.told).toEqual([{ token: "token", late: true }, { token: "token" }]);
   });
 
   it("published by hand: a lost answer changes nothing about that", async () => {
@@ -2694,6 +2801,33 @@ describe("the server hears of what visitors can see (./visitor-news.ts)", () => 
     db.authListener?.("SIGNED_OUT", null);
     await wait(0);
     db.authListener?.("SIGNED_IN", { user: { id: ID, email: "mira@example.com" }, access_token: "next" });
+    await wait(60_000);
+    expect(server.told).toEqual([]);
+  });
+
+  it.each([
+    ["held back", async (db: FakeDb, store: Store) => {
+      photo(store, "https://x.test/1.jpg");
+      await wait(SAVED);
+      db.published = null;
+    }],
+    ["whose answer was lost", async (db: FakeDb, store: Store) => {
+      Object.assign(db, { loseAnswers: true, failReads: true });
+      profile(store, { visibility: { paused: true } });
+      await wait(SAVED);
+      Object.assign(db, { loseAnswers: false, failReads: false });
+    }],
+  ])("a session ends with a save %s: the next one in this tab does not tell it", async (what, leave) => {
+    const { db, store } = await byHand();
+    await leave(db, store);
+    db.authListener?.("SIGNED_OUT", null);
+    await wait(0);
+    db.authListener?.("SIGNED_IN", { user: { id: ID, email: "mira@example.com" }, access_token: "next" });
+    await wait(0);
+    // A lost answer would be told with the next save, a held back one with the next look at the published copy.
+    if (what !== "held back") store.updateSite((current) => ({ ...current, kind: "music" }));
+    await wait(RELEASE_REFRESH);
+    listeners.get("focus")?.();
     await wait(60_000);
     expect(server.told).toEqual([]);
   });

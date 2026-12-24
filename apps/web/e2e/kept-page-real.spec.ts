@@ -70,14 +70,29 @@ async function editProfile(page: Page, change: (sheet: ReturnType<Page["getByRol
   await sheet.getByRole("button", { name: "Save profile" }).locator("visible=true").first().click();
 }
 
-/** Counts what the dashboard tells the server about its public page. */
-function told(page: Page): { bodies: string[] } {
-  const seen: { bodies: string[] } = { bodies: [] };
+const WORD = "/api/account/revalidate";
+/** Counts what the dashboard tells the server about its public page; `after`: ms from the last confirmed save to the last word. */
+function told(page: Page): { bodies: string[]; after: () => number } {
+  const bodies: string[] = [];
+  let saved = 0;
+  let said = 0;
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname === "/api/account/revalidate") seen.bodies.push(request.postData() ?? "");
+    if (new URL(request.url()).pathname !== WORD) return;
+    bodies.push(request.postData() ?? "");
+    said = Date.now();
   });
-  return seen;
+  page.on("response", (response) => {
+    if (response.request().method() === "PATCH" && new URL(response.url()).pathname === "/rest/v1/sites") saved = Date.now();
+  });
+  return { bodies, after: () => said - saved };
 }
+
+/** The server hears each word a moment later than it left: what must wait for its answer is seen waiting. */
+const slowWord = (page: Page, ms: number) =>
+  page.route(`**${WORD}`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    await route.fallback();
+  });
 
 test.describe("the first visit after a saved change @real", () => {
   test.skip(!realEnabled, "Needs the local Supabase stack and NEXT_PUBLIC_MANUAL_PUBLISHING=1 (E2E_SUPABASE=1).");
@@ -146,6 +161,7 @@ test.describe("the first visit after a saved change @real", () => {
     await page.waitForURL("**/en/app/welcome");
     // The steps themselves, not the choice between them and the AI.
     await page.goto("/en/app/welcome?manual=1");
+    await slowWord(page, 1_500);
     const footer = page.locator("footer");
     await page.getByRole("radio", { name: new RegExp(`^${en.app.welcome.kinds.other.label}`) }).check({ force: true });
     for (const step of ["you", "look", "links"] as const) {
@@ -154,6 +170,9 @@ test.describe("the first visit after a saved change @real", () => {
     }
     await page.locator("#welcome-links textarea").fill("https://example.com/first-song");
     await footer.getByRole("button", { name: en.app.welcome.finish, exact: true }).click();
+    // The page is being made: Back would be undone a moment later, so it does nothing.
+    await footer.getByRole("button", { name: en.app.welcome.back, exact: true }).click();
+    await expect(page.locator("[aria-current=step]")).toHaveText(en.app.welcome.steps.links.short);
     await expect(page.locator("#main").getByRole("button", { name: en.app.share.copy, exact: true })).toBeVisible({ timeout: 15_000 });
     // The first visit, right now, with what the flow put on the page.
     const seen = await text(request, `/${nora.username}`);
@@ -167,9 +186,55 @@ test.describe("the first visit after a saved change @real", () => {
     expect((await request.get(`/${nora.username}`)).status()).toBe(404);
     expect((await request.get(`/${nora.username}`)).status()).toBe(404);
     await signIn(page, nora.email, "/en/app/welcome");
-    await page.getByRole("button", { name: en.app.welcome.skip }).click();
+    await slowWord(page, 1_500);
+    const skip = page.getByRole("button", { name: en.app.welcome.skip });
+    await skip.click();
+    // The button that was pressed waits for the server, not the one beside it.
+    await expect(skip).toHaveAttribute("aria-busy", "true");
+    await expect(page.locator("footer [aria-busy]")).toHaveCount(0);
     await page.waitForURL("**/en/app");
     expect((await request.get(`/${nora.username}`)).status()).toBe(200);
+  });
+
+  test("on the way to the own page and to the media kit, a change is told at once, not after a quiet moment @real", async ({ page, request }) => {
+    test.setTimeout(120_000);
+    const ida = await owner("kept-look");
+    await visit(request, ida.username);
+    await signIn(page, ida.email, "/en/app/editor");
+    await page.waitForURL("**/en/app/editor");
+    const seen = told(page);
+    await editProfile(page, (sheet) => sheet.getByLabel("Name", { exact: true }).first().fill("Ida Now"));
+    await page.locator('a[href$="/app/preview"]').locator("visible=true").first().click();
+    await page.waitForURL("**/en/app/preview");
+    await expect.poll(() => seen.bodies.length).toBe(1);
+    // Three seconds after the save without this way.
+    expect(seen.after()).toBeLessThan(2_500);
+    await expect.poll(async () => (await text(request, `/${ida.username}`)).html).toContain("Ida Now");
+
+    await page.goto("/en/app/media-kit");
+    await page.getByLabel(en.app.mediaKit.intro.label, { exact: true }).fill("Ida writes for brands.");
+    await page.locator('a[href$="/app/preview/media-kit"]').locator("visible=true").first().click();
+    await page.waitForURL("**/en/app/preview/media-kit");
+    await expect.poll(() => seen.bodies.length).toBe(2);
+    expect(seen.after()).toBeLessThan(2_500);
+    await expect.poll(async () => (await text(request, `/${ida.username}/media-kit`)).html).toContain("Ida writes for brands.");
+  });
+
+  test("the session was ended on another device: the open dashboard still saves, and visitors get it @real", async ({ page, request }) => {
+    const tom = await owner("kept-ended", {}, [link("old", "The old link"), link("other", "The other link")]);
+    expect((await text(request, `/${tom.username}`)).html).toContain("The old link");
+    await signIn(page, tom.email, "/en/app/editor");
+    await page.waitForURL("**/en/app/editor");
+    const off = page.getByRole("switch", { name: en.app.editor.visible.replace("{title}", "The old link") });
+    await expect(off).toBeVisible();
+    expect((await (await clientAs(tom.email)).auth.signOut({ scope: "others" })).error).toBeNull();
+    const answered = page.waitForResponse((response) => new URL(response.url()).pathname === WORD);
+    await off.click();
+    expect((await answered).status()).toBe(200);
+    expect((await stored(tom)).blocks.find((block) => block.id === "old")?.visible).toBe(false);
+    const shown = await text(request, `/${tom.username}`);
+    expect(shown.html).toContain("The other link");
+    expect(shown.html).not.toContain("The old link");
   });
 
   test("published by hand: a saved change shows nowhere and tells nobody, a published block switched off is gone @real", async ({ page, request }) => {
@@ -190,7 +255,7 @@ test.describe("the first visit after a saved change @real", () => {
     expect(after.cards).toEqual(before.cards.map((drawn) => ({ ...drawn, from: "HIT" })));
 
     // ADR 0098: a hide wins at once, also over the kept copy.
-    const answered = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/account/revalidate");
+    const answered = page.waitForResponse((response) => new URL(response.url()).pathname === WORD);
     await page.getByRole("switch", { name: en.app.editor.visible.replace("{title}", "The old shop") }).click();
     expect((await answered).status()).toBe(200);
     const hidden = await text(request, `/${pia.username}`);
@@ -226,7 +291,7 @@ test.describe("the first visit after a saved change @real", () => {
     // Renamed, removed, and the kit switched off: written past the app, then told as the dashboard tells it.
     await write(mira, seedPage(mira.username, "en", { displayName: "Mira Okafor" }, [project({ slug: "neu", was: ["werkhalle"] })]));
     const headers = { Authorization: `Bearer ${await tokenOf(await clientAs(mira.email))}` };
-    const answer = await request.post("/api/account/revalidate", { headers, data: { previous: other.username } });
+    const answer = await request.post(WORD, { headers, data: { previous: other.username } });
     expect(answer.status()).toBe(200);
     expect([(await at("werkhalle")).status, (await at("turm")).status, (await at("media-kit")).status, (await at("neu")).status]).toEqual([307, 404, 404, 200]);
     // Somebody else's address goes with nobody's word but their own.

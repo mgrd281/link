@@ -5314,7 +5314,7 @@
         },
         "off": {
           "title": "Manual publishing is off",
-          "body": "Saved changes are public again within a minute."
+          "body": "Saved changes are public again after a few seconds."
         }
       },
       "appliedNote": "Not public yet: publish when everything looks right.",
@@ -5325,7 +5325,7 @@
         "on": "Visitors see the version from {date}.",
         "onPending": "Visitors see the version from {date}. Your newer changes are still private.",
         "onPaused": "Your page is paused. After the pause, visitors see the version from {date}.",
-        "off": "Saved changes are public within a minute.",
+        "off": "Saved changes are public after a few seconds.",
         "demo": "Demo: there is no public page here. Open your page and choose “Live” to see it as a visitor would.",
         "demoOff": "Demo: there is no public page here.",
         "always": "Always applied at once: pause, search engines, search texts, QR code on computers, legal notice, media kit, “Live now” and hidden blocks.",
@@ -5335,7 +5335,7 @@
         "offConfirm": "Publish and turn off",
         "stateOn": "Manual",
         "stateOff": "Automatic",
-        "unavailable": "Publishing manually isn't available right now. Your changes are public within a minute."
+        "unavailable": "Publishing manually isn't available right now. Your changes are public after a few seconds."
       },
       "preview": {
         "choose": "Which version",
@@ -8744,7 +8744,7 @@
         "title": "Publishing manually",
         "summary": "Show changes only when they’re ready.",
         "body": [
-          "Under “Settings” › “Publishing” you turn “Publish manually” on or off. While it is off, every saved change is public within a minute. While it is on, everything you change is saved but stays private.",
+          "Under “Settings” › “Publishing” you turn “Publish manually” on or off. While it is off, every saved change is public after a few seconds. While it is on, everything you change is saved but stays private.",
           "In “View my page” you switch between “With changes” and “Live”. “Publish changes” shows visitors the new version at once; “Discard changes” brings back the published one.",
           "Always applied at once: pause, search engines, search texts, the QR code on computers, legal notice, your media kit, “Live now” and blocks you hide. Publishing is part of every plan."
         ]
