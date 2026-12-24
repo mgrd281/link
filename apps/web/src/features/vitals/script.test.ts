@@ -251,7 +251,7 @@ describe("the loading-time script", () => {
     expect(left(options)).toEqual([]);
   });
 
-  it.each([
+  it.each<[string, Options]>([
     ["in the server's HTML", { path: "/de/mira" }],
     ["drawn by the browser, whose document had loaded before", { path: "/de/p/mira", drawn: true }],
   ])("never sends a mistyped name, also after a click from the not-found page to another one: %s", (_, options) => {
