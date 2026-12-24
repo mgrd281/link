@@ -63,7 +63,7 @@ describe("a creator's photo for their card", () => {
 describe("a card that is kept is never drawn without a photo that is only late", () => {
   const image = { src: STORAGE, alt: "" };
   const page = { profile: { username: "juna", displayName: "Juna", bio: "", avatar: image, verified: false, locale: "de" as const }, blocks: [] };
-  const project = { id: "p1", type: "project" as const, slug: "arbeit", title: "Arbeit", summary: "Eine Arbeit.", cover: image, visible: true };
+  const project = { id: "p1", type: "project" as const, slug: "arbeit", title: "Arbeit", summary: "Eine Arbeit.", cover: image, visible: true, highlight: false };
 
   it.each([
     ["the page's", async (kept: boolean) => ogCard({ page, theme: await look(), address: "linkyo.app/juna", kept })],
