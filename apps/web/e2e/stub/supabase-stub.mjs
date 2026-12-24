@@ -21,6 +21,7 @@
 // Prepared pages (20261231110000_prepared_pages.sql) are missing the same way, all fourteen functions. A seed with
 // `{ "prepared": { "<slug>": <answer of prepared_page> } }` puts `prepared_page` and `prepared_claim` there: the first
 // answers from the seed (null for another slug), the second `{ kind: "none" }` unless the seed has a `claim`.
+// `{ "prepared": null }` takes both away again and leaves everybody else's data alone, which a reset does not.
 //
 //   STUB_SUPABASE_PORT=55103 node e2e/stub/supabase-stub.mjs
 import { randomUUID } from "node:crypto";
@@ -210,6 +211,7 @@ const server = http.createServer(async (req, res) => {
   if (path === "/__stub/seed" && req.method === "POST") {
     const seed = await readBody(req);
     for (const key of ["users", "profiles", "sites", "orders", "entitlements", "roles", "answers"]) Object.assign(state[key], seed[key] ?? {});
+    if (seed.prepared === null) Object.assign(state, { prepared: {}, claim: null, missing: [...new Set([...state.missing, ...PREPARED])] });
     if (seed.prepared) {
       Object.assign(state.prepared, seed.prepared);
       state.missing = state.missing.filter((name) => name !== "prepared_page" && name !== "prepared_claim");
