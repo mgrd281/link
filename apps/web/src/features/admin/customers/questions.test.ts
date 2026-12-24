@@ -103,6 +103,139 @@ describe("questions and their answers", () => {
     expect(store.get(Q0)).toEqual({ value: "there", failed: false });
   });
 
+  it("asks a question anew that was left while its read was on its way, and then failed", async () => {
+    const { liveQuestions } = await fresh();
+    const load = vi.fn<(question: Q) => Promise<string>>().mockRejectedValueOnce(new Error("offline")).mockResolvedValue("there");
+    const store = liveQuestions(load);
+    store.subscribe(Q0, nobody)();
+    await settled();
+    expect(store.get(Q0)).toEqual({ value: null, failed: false });
+    store.subscribe(Q0, nobody);
+    await settled();
+    expect(store.get(Q0)).toEqual({ value: "there", failed: false });
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("takes a question for failed that nobody answers", async () => {
+    vi.useFakeTimers();
+    try {
+      const { liveQuestions } = await fresh();
+      const store = liveQuestions(() => new Promise<string>(nobody));
+      store.subscribe(Q0, nobody);
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(store.get(Q0)).toEqual({ value: null, failed: false });
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(store.get(Q0)).toEqual({ value: null, failed: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("joins a refresh that comes in the same moment as the first look, and reads again for a later one", async () => {
+    const { liveQuestions, refreshLive } = await fresh();
+    const answers: ((value: string) => void)[] = [];
+    const store = liveQuestions((_question: Q) => new Promise<string>((resolve) => answers.push(resolve)));
+    store.subscribe(Q0, nobody);
+    // The gate reads the team again as the console opens, right after its screen asked.
+    const first = refreshLive();
+    await settled();
+    expect(answers).toHaveLength(1);
+    // A moment later something may have changed: the answer on its way could be from before that.
+    const second = refreshLive();
+    await settled();
+    expect(answers).toHaveLength(2);
+    answers[0]?.("before");
+    await settled();
+    expect(store.get(Q0).value).toBeNull();
+    answers[1]?.("after");
+    await Promise.all([first, second]);
+    expect(store.get(Q0)).toEqual({ value: "after", failed: false });
+  });
+
+  it("takes an answer somebody has already, and does not ask for it", async () => {
+    const { liveQuestions } = await fresh();
+    const load = vi.fn((question: Q) => Promise.resolve(`asked ${String(question.page)}`));
+    const store = liveQuestions(load);
+    store.put(Q0, "known");
+    await settled();
+    expect(store.get(Q0)).toEqual({ value: "known", failed: false });
+    store.subscribe(Q0, nobody);
+    await settled();
+    expect(load).not.toHaveBeenCalled();
+    // As old as the last refresh, like every other answer.
+    await store.refresh();
+    expect(store.get(Q0)).toEqual({ value: "asked 0", failed: false });
+    // Whoever looks at it keeps what they see.
+    store.put(Q0, "known");
+    await settled();
+    expect(store.get(Q0).value).toBe("asked 0");
+  });
+
+  describe("about the pages of a list", () => {
+    interface List extends Q { plan: string }
+    const page = (index: number, plan = "all"): List => ({ account: "u1", plan, page: index });
+    /** A list of `length` people. */
+    const pages = async () => {
+      const { liveQuestions, refreshLive } = await fresh();
+      const list = { length: 30 };
+      const load = vi.fn((question: List) => Promise.resolve({ total: question.plan === "all" ? list.length : 7, page: question.page }));
+      const store = liveQuestions(load, ({ total }) => total);
+      const look = async (question: List) => {
+        const stop = store.subscribe(question, nobody);
+        await settled();
+        return stop;
+      };
+      const asked = () => load.mock.calls.map(([question]) => `${question.plan} ${String(question.page)}`);
+      return { list, store, look, asked, refreshLive };
+    };
+
+    it("throws away those from before once another page says that the list has another length", async () => {
+      const { list, store, look, asked } = await pages();
+      (await look(page(0, "pro")))();
+      (await look(page(0)))();
+      (await look(page(2)))();
+      list.length = 29;
+      const stop = await look(page(1));
+      expect([store.get(page(0)).value, store.get(page(2)).value]).toEqual([null, null]);
+      expect(store.get(page(1)).value).toEqual({ total: 29, page: 1 });
+      // Another list is another question; nothing was read again that nobody looks at.
+      expect(store.get(page(0, "pro")).value).toEqual({ total: 7, page: 0 });
+      expect(asked()).toEqual(["pro 0", "all 0", "all 2", "all 1"]);
+      stop();
+      await look(page(0));
+      expect(store.get(page(0)).value).toEqual({ total: 29, page: 0 });
+      // As long as before: kept, and not asked again.
+      (await look(page(1)))();
+      expect(asked()).toEqual(["pro 0", "all 0", "all 2", "all 1", "all 0"]);
+    });
+
+    it("leaves the one somebody looks at, until they turn from it", async () => {
+      const { list, store, look, asked } = await pages();
+      const stop = await look(page(0));
+      list.length = 29;
+      // The answer to a page somebody asked for and left again.
+      (await look(page(1)))();
+      expect(store.get(page(0)).value).toEqual({ total: 30, page: 0 });
+      stop();
+      expect(store.get(page(0)).value).toBeNull();
+      await look(page(0));
+      expect(store.get(page(0)).value).toEqual({ total: 29, page: 0 });
+      expect(asked()).toEqual(["all 0", "all 1", "all 0"]);
+    });
+
+    it("keeps one that was read again meanwhile", async () => {
+      const { list, store, look, asked, refreshLive } = await pages();
+      const stop = await look(page(0));
+      list.length = 29;
+      (await look(page(1)))();
+      await refreshLive();
+      stop();
+      expect(store.get(page(0)).value).toEqual({ total: 29, page: 0 });
+      await look(page(0));
+      expect(asked()).toEqual(["all 0", "all 1", "all 0"]);
+    });
+  });
+
   it("keeps twenty answers: the oldest one nobody looks at goes first", async () => {
     const { liveQuestions } = await fresh();
     const store = liveQuestions((question: Q) => Promise.resolve(question.page));
@@ -200,12 +333,14 @@ describe("what is drawn", () => {
   const before = { question: list(0), value: "rows" };
   const WAITING = { value: null, failed: false };
   const FAILED = { value: null, failed: true };
-  const NOTHING = { ready: false, failed: false, busy: false, value: null };
+  const NOTHING = { ready: false, failed: false, busy: false, turning: false, value: null, last: null };
+  const MORE = { ready: true, failed: false, busy: false, turning: false, value: "more", last: "more" };
+  const ROWS = { ...MORE, value: "rows", last: "rows" };
 
   it("is the answer, and with a failed read the one from before it", async () => {
     const { drawn } = await fresh();
-    expect(drawn(list(1), { value: "more", failed: false }, before)).toEqual({ ready: true, failed: false, busy: false, value: "more" });
-    expect(drawn(list(1), { value: "more", failed: true }, before)).toEqual({ ready: true, failed: true, busy: false, value: "more" });
+    expect(drawn(list(1), { value: "more", failed: false }, before)).toEqual(MORE);
+    expect(drawn(list(1), { value: "more", failed: true }, before)).toEqual({ ...MORE, failed: true });
   });
 
   it("is nothing until the first answer, and after a first failure", async () => {
@@ -215,16 +350,18 @@ describe("what is drawn", () => {
     expect(drawn(list(0), FAILED, null)).toEqual({ ...NOTHING, failed: true });
   });
 
-  it("stays while another question is on its way", async () => {
+  it("stays while another question is on its way, and tells another page from another list", async () => {
     const { drawn } = await fresh();
-    expect(drawn(list(1), WAITING, before)).toEqual({ ready: true, failed: false, busy: true, value: "rows" });
-    expect(drawn(list(0, { search: "mila" }), WAITING, before)).toMatchObject({ busy: true, value: "rows" });
+    expect(drawn(list(1), WAITING, before)).toEqual({ ...ROWS, busy: true, turning: true });
+    expect(drawn(list(0, { search: "mila" }), WAITING, before)).toEqual({ ...ROWS, busy: true });
+    expect(drawn(list(1, { search: "mila" }), WAITING, before)).toEqual({ ...ROWS, busy: true });
   });
 
   it("stays under a page that failed, never under another filter's or another account's question", async () => {
     const { drawn } = await fresh();
-    expect(drawn(list(1), FAILED, before)).toEqual({ ready: true, failed: true, busy: false, value: "rows" });
-    expect(drawn(list(0, { search: "mila" }), FAILED, before)).toEqual({ ...NOTHING, failed: true });
+    expect(drawn(list(1), FAILED, before)).toEqual({ ...ROWS, failed: true });
+    // What does not depend on the filter is still there for the screen.
+    expect(drawn(list(0, { search: "mila" }), FAILED, before)).toEqual({ ...NOTHING, failed: true, last: "rows" });
     expect(drawn(list(1, { account: "u2" }), WAITING, before)).toEqual(NOTHING);
     expect(drawn(list(1, { account: "u2" }), FAILED, before)).toEqual({ ...NOTHING, failed: true });
   });

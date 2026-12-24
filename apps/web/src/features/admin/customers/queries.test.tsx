@@ -97,6 +97,31 @@ describe("the customers for the CSV file", () => {
     expect(db.calls[0]?.[1]).toEqual({ search_text: "Kundin", plans: ["free"], statuses: [], place: "DE", sort: "newest", size: 100, after: "00000000-0000-0000-0000-000000000000" });
   });
 
+  it("are searched for with the first eighty characters, none of them cut in half", async () => {
+    db.reply = table(0);
+    const read = (search: string) => given((queries) => queries.useCustomersExport()).then((everybody) => everybody({ ...QUERY, search }));
+    await read(` a${"\u{1f680}".repeat(60)}${"b".repeat(60)} `);
+    expect(db.calls[0]?.[1].search_text).toBe(`a${"\u{1f680}".repeat(60)}${"b".repeat(19)}`);
+    await read("\u{1f680}".repeat(90));
+    expect(db.calls[1]?.[1].search_text).toBe("\u{1f680}".repeat(80));
+  });
+
+  it("are nobody when an answer never comes", async () => {
+    const everybody = await given((queries) => queries.useCustomersExport());
+    // Once with an answer: what the rules are fetched with is no timer of the case's.
+    db.reply = table(0);
+    await everybody(QUERY);
+    vi.useFakeTimers();
+    try {
+      db.reply = () => new Promise(() => undefined);
+      const file = everybody(QUERY);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await file).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("need one more look when the last hundred is a full one, and are none where nobody fits", async () => {
     db.reply = table(100);
     expect((await read())?.rows).toHaveLength(100);
