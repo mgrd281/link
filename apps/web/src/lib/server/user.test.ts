@@ -114,6 +114,53 @@ describe("requireUser", () => {
     expect(await answer(await call("unavailable"))).toEqual({ status: 503, body: { ok: false, error: "unavailable" }, store: "no-store" });
   });
 
+  // "Log out all other devices", said on another one: Auth ends the session, the database takes its token until it runs out.
+  describe("a session that was ended elsewhere", () => {
+    const claims = Buffer.from(JSON.stringify({ sub: "u1", email: "mira@example.com" })).toString("base64url");
+    const ended = [403, { code: "session_not_found", message: "Session from session_id claim in JWT does not exist" }] as const;
+    /** Auth turns the token down; the database answers `profiles`. */
+    const both = (refusal: readonly [number, object], [status, body]: readonly [number, unknown]) => {
+      const asked: { url: string; token: string | null }[] = [];
+      vi.stubGlobal("fetch", (url: string | URL, init?: RequestInit) => {
+        const database = String(url).includes("/rest/v1/");
+        if (database) asked.push({ url: String(url), token: new Headers(init?.headers).get("authorization") });
+        return Promise.resolve(
+          new Response(JSON.stringify(database ? body : refusal[1]), {
+            status: database ? status : refusal[0],
+            headers: { "content-type": "application/json", ...(database ? {} : { "x-supabase-api-version": "2024-01-01" }) },
+          }),
+        );
+      });
+      return asked;
+    };
+    const asks = (token: string, ends?: "withToken") => requireUser(new Request("http://localhost/api/account/revalidate", { method: "POST", headers: { authorization: `Bearer ${token}` } }), ends ? { ends } : {});
+
+    it("a route that asks for it takes the database's word, asked with the token itself", async () => {
+      const asked = both(ended, [200, [{ id: "u1" }]]);
+      const result = await asks(`h.${claims}.s`, "withToken");
+      expect(result instanceof Response ? result.status : result.user).toEqual({ id: "u1", email: "mira@example.com" });
+      expect(asked).toEqual([{ url: expect.stringMatching(/\/rest\/v1\/profiles\?.*id=eq\.u1/) as string, token: `Bearer h.${claims}.s` }]);
+    });
+
+    it("any other route refuses it, and nobody asks the database", async () => {
+      const asked = both(ended, [200, [{ id: "u1" }]]);
+      expect(await answer(await asks(`h.${claims}.s`))).toMatchObject({ status: 401 });
+      expect(asked).toEqual([]);
+    });
+
+    it.each([
+      ["the database turns the token down as well", ended, [401, { code: "PGRST301", message: "JWSError JWSInvalidSignature" }], `h.${claims}.s`, 1],
+      ["the account is gone", ended, [200, []], `h.${claims}.s`, 1],
+      ["a token that names nobody", ended, [200, [{ id: "u1" }]], "h.x.s", 0],
+      ["a forged or expired token: Auth's word is enough", [403, { code: "bad_jwt", message: "invalid JWT" }], [200, [{ id: "u1" }]], `h.${claims}.s`, 0],
+      ["a deleted user", [403, { code: "user_not_found", message: "User from sub claim in JWT does not exist" }], [200, [{ id: "u1" }]], `h.${claims}.s`, 0],
+    ] as const)("%s: 401", async (_what, refusal, database, token, times) => {
+      const asked = both(refusal, database);
+      expect(await answer(await asks(token, "withToken"))).toEqual({ status: 401, body: { ok: false, error: "unauthorized" }, store: "no-store" });
+      expect(asked).toHaveLength(times);
+    });
+  });
+
   it("every other route keeps its answer: 401 when Auth could not answer", async () => {
     auth(503);
     expect(await answer(await call())).toEqual({ status: 401, body: { ok: false, error: "unauthorized" }, store: "no-store" });

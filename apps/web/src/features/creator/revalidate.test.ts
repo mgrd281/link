@@ -106,9 +106,10 @@ vi.mock("next/server", async (importOriginal) => ({
 }));
 
 vi.mock("@/lib/server/user", () => ({
-  requireUser: (request: Request) =>
+  // "ended-token": its session was ended elsewhere, and only a route that asks for it takes the token until it runs out.
+  requireUser: (request: Request, options?: { ends?: string }) =>
     Promise.resolve(
-      request.headers.get("authorization") === "Bearer good-token"
+      request.headers.get("authorization") === "Bearer good-token" || (request.headers.get("authorization") === "Bearer ended-token" && options?.ends === "withToken")
         ? { user: { id: "11111111-1111-4111-8111-111111111111", email: "mila@example.com" }, db: fakeDb("user") }
         : Response.json({ ok: false, error: "unauthorized" }, { status: 401 }),
     ),
@@ -359,6 +360,12 @@ describe("the account saved its page, or changed its address", () => {
     state.username = null;
     expect((await pageMoved(post({}))).status).toBe(503);
     expect(dropped()).toEqual([]);
+  });
+
+  it("a dashboard whose session was ended elsewhere still saves, so it still tells; it deletes no account", async () => {
+    expect((await pageMoved(post({}, "ended-token"))).status).toBe(200);
+    expect(dropped()).toEqual(PAGE);
+    expect((await deleteAccount(post(undefined, "ended-token"))).status).toBe(401);
   });
 
   it("needs a signed-in account and ignores a previous value that is not an address", async () => {
