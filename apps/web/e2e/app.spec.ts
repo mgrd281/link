@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
-import { enterDemoCode } from "./auth";
+import { enterDemoCode, loginStands } from "./auth";
 
 /**
  * Accounts + dashboard, end to end (demo mode: everything lives in this browser's storage).
@@ -165,6 +165,7 @@ test.describe("accounts", () => {
     await page.goto("/en/app/settings");
     await page.getByRole("button", { name: "Log out" }).last().click();
     await page.waitForURL("**/en/login?next=*");
+    await loginStands(page);
     await page.goto("/en/app/design");
     await page.waitForURL("**/en/login?next=%2Fapp%2Fdesign");
     await page.waitForLoadState("networkidle");
