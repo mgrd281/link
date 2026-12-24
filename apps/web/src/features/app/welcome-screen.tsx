@@ -215,11 +215,12 @@ export function WelcomeScreen() {
 
   // The page goes online: it is saved and the server has heard of it before a way to it is on screen. Who asked for
   // the address a moment ago was told "not found", and that answer is kept (features/account/visitor-news.ts).
-  const [opening, setOpening] = useState(false);
+  // The button that was pressed shows it, and no other way is taken meanwhile.
+  const [opening, setOpening] = useState<"next" | "skip" | "setUp" | "editor" | "dashboard" | null>(null);
 
-  const finish = async (to: "/app" | "/app/editor" | "/app/preview" | "/app?bookings=setup") => {
+  const finish = async (to: "/app" | "/app/editor" | "/app/preview" | "/app?bookings=setup", pressed: NonNullable<typeof opening>) => {
     if (opening) return;
-    setOpening(true);
+    setOpening(pressed);
     accountStore.updateSite((site) => ({ ...site, onboarded: true }));
     // New accounts start with manual publishing on (ADR 0098, D1): once the link details still on their way are in,
     // visitors keep the page as the flow built it. Silent; it runs on in the provider, which outlives this screen.
@@ -234,7 +235,7 @@ export function WelcomeScreen() {
   /** "Buchungen einrichten": Home opens the setup; the demo starts it from an account without bookings. */
   const setUpAfter = () => {
     if (!accountStore.demo) {
-      void finish("/app?bookings=setup");
+      void finish("/app?bookings=setup", "setUp");
       return;
     }
     // The preview beside the flow has read the sample already: replaced, and read again, before Home opens the setup.
@@ -243,7 +244,7 @@ export function WelcomeScreen() {
         demo.startEmptyDemo(account.id, (["de", "en", "ar"] as const).find((code) => code === dashboardLocale) ?? "de");
         return live.refreshBookings();
       })
-      .finally(() => finish("/app?bookings=setup"));
+      .finally(() => finish("/app?bookings=setup", "setUp"));
   };
 
   /** Picking a kind applies its template right away (the phone shows it) and remembers the choice. */
@@ -274,7 +275,7 @@ export function WelcomeScreen() {
         // The draft's page goes public now, under the address just picked; Undo brings back the page
         // as it was before the draft (one step, or the whole page after more changes).
         const handoff = takeAppliedDraft();
-        await finish("/app");
+        await finish("/app", "next");
         toast({
           title: tAi("applied"),
           tone: "success",
@@ -353,7 +354,7 @@ export function WelcomeScreen() {
       const contact = blocks.find((block): block is BlockOf<"contact"> => block.type === "contact");
       // In the editor's document when this returns: `refreshPublic` below saves the whole page.
       flushSync(() => {
-        setOpening(true);
+        setOpening("next");
         blocks.filter((block) => block !== contact).forEach((block, i) => dispatch({ type: "add", block, index: i }));
         // The contact block closes the page, below anything that was there before.
         if (contact) dispatch({ type: "add", block: contact });
@@ -371,7 +372,7 @@ export function WelcomeScreen() {
       // (a no-op then: it is on, or already starting) and then finishDefault(), which publishes details that came late.
       publishing?.startByDefault();
       await accountStore.refreshPublic();
-      setOpening(false);
+      setOpening(null);
     }
     const following = steps[index + 1];
     if (following) {
@@ -380,6 +381,7 @@ export function WelcomeScreen() {
     }
   };
   const back = () => {
+    if (opening) return;
     const previous = steps[index - 1];
     if (previous) {
       setStep(previous);
@@ -537,7 +539,7 @@ export function WelcomeScreen() {
           <div className="ms-auto flex items-center gap-2">
             <PreviewButton className="xl:hidden" />
             {step !== "done" ? (
-              <Button variant="ghost" onClick={() => void finish("/app")}>
+              <Button variant="ghost" loading={opening === "skip"} onClick={() => void finish("/app", "skip")}>
                 {t("skip")}
               </Button>
             ) : null}
@@ -791,15 +793,15 @@ export function WelcomeScreen() {
               <div key="done" className="mx-auto grid max-w-prose grid-cols-1 gap-2 sm:grid-cols-2 md:px-10">
                 {setUpBookings ? (
                   // Chosen on the way: the setup opens on Home right after the welcome (plan B6 item 7).
-                  <Button variant="primary" size="cta" icon={icons.booking} onClick={setUpAfter} data-welcome-setup>
+                  <Button variant="primary" size="cta" icon={icons.booking} loading={opening === "setUp"} onClick={setUpAfter} data-welcome-setup>
                     {tApp("bookings.welcome.setUp")}
                   </Button>
                 ) : null}
-                <Button variant={setUpBookings ? "tinted" : "primary"} size="cta" loading={opening} onClick={() => void finish("/app/editor")}>
+                <Button variant={setUpBookings ? "tinted" : "primary"} size="cta" loading={opening === "editor"} onClick={() => void finish("/app/editor", "editor")}>
                   {t("toEditor")}
                 </Button>
                 {setUpBookings ? null : (
-                  <Button variant="tinted" size="cta" onClick={() => void finish("/app")}>
+                  <Button variant="tinted" size="cta" loading={opening === "dashboard"} onClick={() => void finish("/app", "dashboard")}>
                     {t("toDashboard")}
                   </Button>
                 )}
@@ -815,7 +817,7 @@ export function WelcomeScreen() {
                   variant="primary"
                   size="cta"
                   className="ms-auto min-w-0 flex-1 sm:flex-none"
-                  loading={opening}
+                  loading={opening === "next"}
                   onClick={() => {
                     if (opening) return;
                     if (!showStart) {
