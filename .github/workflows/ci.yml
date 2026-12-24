@@ -116,7 +116,8 @@ jobs:
     # Real accounts, payments, bookings and the team area as a browser sees them, without a database: a stand-in answers
     # for Supabase (e2e/stub/supabase-stub.mjs, started by playwright.config.ts). With a build of its own; nothing here
     # is a secret. Its specs are listed in e2e/stub/specs.json; src/lib/stub-specs.test.ts fails when one is missing.
-    # Bookings on needs what their build guard asks for: dummies, as in real-e2e-bookings; no mail goes out.
+    # Bookings on needs what their build guard asks for: dummies, as in real-e2e-bookings; no mail goes out. The plan
+    # pane's way to Stripe's portal asks for Stripe's stand-in too (e2e/mocks/server.mjs).
     name: E2E with a stand-in for Supabase (public pages, checkouts, team area)
     needs: quality
     runs-on: ubuntu-latest
@@ -134,6 +135,7 @@ jobs:
       MAINTENANCE_SECRET: local-maint
       AI_IP_SALT_SECRET: local-test
       EMAIL_TRANSPORT: capture
+      E2E_MOCKS: 1
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
