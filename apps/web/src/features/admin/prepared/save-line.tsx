@@ -6,12 +6,16 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useSite } from "@/features/app/site-context";
 
-import { readWhole, saver, useSaveState, watchPage } from "./store";
+import { readWhole, saver, typeOn, useSaveState, watchPage } from "./store";
 
-/** Hands over what the editor still holds back, whenever its page is about to be read anew or the tab to be closed. */
+/**
+ * Hands over what the editor still holds back, whenever its page is about to be read anew or the tab to be closed, and
+ * says while a sheet is open: no newer version slips in under it.
+ */
 export function HeldBack({ slug }: { slug: string }) {
-  const { flush } = useSite();
+  const { flush, drafting } = useSite();
   useEffect(() => watchPage(slug, flush), [slug, flush]);
+  useEffect(() => (drafting ? typeOn(slug) : undefined), [slug, drafting]);
   return null;
 }
 
@@ -41,14 +45,15 @@ export function SaveNotice({ slug }: { slug: string }) {
   /** The button is at work: the line stays until there is an answer. */
   const [trying, setTrying] = useState<"failed" | "conflict" | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  const problem = state === "failed" || state === "conflict" || state === "tooLarge" ? state : trying;
+  /** The focus is on the button. When the button goes, no blur comes for it. */
+  const focused = useRef(false);
+  const problem = state === "saved" || state === "saving" ? trying : state;
   if (trying !== null && (state === "saved" || (trying === "failed" && state !== "saving"))) setTrying(null);
   // The line goes with its button: the focus stays on the page instead of getting lost.
   useLayoutEffect(() => {
-    const here = box.current;
-    return () => {
-      if (here?.contains(document.activeElement)) here.closest<HTMLElement>("#main")?.focus({ preventScroll: true });
-    };
+    if (!focused.current || box.current?.contains(document.activeElement)) return;
+    focused.current = false;
+    document.getElementById("main")?.focus({ preventScroll: true });
   }, [problem]);
 
   const retry = () => {
@@ -67,11 +72,21 @@ export function SaveNotice({ slug }: { slug: string }) {
         {/* One piece: on a phone the sign stays beside its words, and only the button goes below them. */}
         <span className="flex min-w-0 items-center gap-2">
           <Icon icon={icons.error} size="sm" className="shrink-0 text-danger-strong" />
-          <span className="min-w-0">{t(`save.${problem}`)}</span>
+          <span className="min-w-0">{problem === "forbidden" ? t("readOnly") : t(`save.${problem}`)}</span>
         </span>
         {problem === "tooLarge" ? null : (
-          <Button variant="secondary" loading={trying !== null} onClick={() => (problem === "conflict" ? void newest() : retry())}>
-            {problem === "conflict" ? t("save.newest") : t("save.retry")}
+          <Button
+            variant="secondary"
+            loading={trying !== null}
+            onFocus={() => {
+              focused.current = true;
+            }}
+            onBlur={() => {
+              focused.current = false;
+            }}
+            onClick={() => (problem === "failed" ? retry() : void newest())}
+          >
+            {problem === "failed" ? t("save.retry") : t("save.newest")}
           </Button>
         )}
       </div>

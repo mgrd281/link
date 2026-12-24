@@ -1,7 +1,7 @@
 "use client";
 
 import { tokens } from "@linkyo/tokens";
-import { Avatar, Badge, cn, Icon, icons, Kbd, Logo } from "@linkyo/ui";
+import { Avatar, Badge, cn, ConfirmDialog, Icon, icons, Kbd, Logo } from "@linkyo/ui";
 import type { LucideIcon } from "lucide-react";
 import { NextIntlClientProvider, useLocale, useMessages, useTimeZone, useTranslations } from "next-intl";
 import { DropdownMenu } from "radix-ui";
@@ -18,6 +18,7 @@ import { othersPageMessages } from "./editor-words";
 import { EmailText } from "./email-text";
 import { moneyShown } from "./money-shown";
 import { TeamPalette } from "./palette";
+import { giveUp, storedInTime } from "./prepared/pages";
 import { countOf, QueuesProvider, useQueues, waitingContract } from "./queues";
 import { useAdmin } from "./session";
 import { ROLES, type Permission, type Role } from "./types";
@@ -217,45 +218,65 @@ function ViewAsItems() {
 function AccountMenu({ trigger }: { trigger: ReactNode }) {
   const t = useTranslations("admin.shell");
   const { me, role } = useAdmin();
+  const [asking, setAsking] = useState(false);
+  /** What was typed on a prepared page goes with the session: it is stored first, and what cannot be is asked about. */
+  const signOut = async () => {
+    if (await storedInTime()) accountStore.logOut();
+    else setAsking(true);
+  };
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="end"
-          sideOffset={tokens.spacing["2"]}
-          collisionPadding={tokens.spacing["2"]}
-          className={cn(MENU, MENU_ROOM)}
-        >
-          <DropdownMenu.Label className="grid grid-cols-1 gap-0.5 px-3 py-2">
-            <span className="text-small font-semibold">
-              <bdi>{me.name}</bdi>
-            </span>
-            <span dir="ltr" className="text-caption wrap-anywhere text-start text-fg-secondary rtl:text-end">
-              <EmailText>{me.email}</EmailText>
-            </span>
-            <span className="pt-1">
-              <RoleBadge role={role} />
-            </span>
-          </DropdownMenu.Label>
-          <DropdownMenu.Separator className="my-1 border-t border-line" />
-          <DropdownMenu.Item asChild className={MENU_ITEM}>
-            <Link href="/app">
-              <Icon icon={icons.switchArea} size="sm" />
-              {t("toApp")}
-            </Link>
-          </DropdownMenu.Item>
-          <DropdownMenu.Separator className="my-1 border-t border-line" />
-          <ThemeItems />
-          <ViewAsItems />
-          <DropdownMenu.Separator className="my-1 border-t border-line" />
-          <DropdownMenu.Item className={MENU_ITEM} onSelect={() => accountStore.logOut()}>
-            <Icon icon={icons.signOut} size="sm" />
-            {t("logout")}
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    <>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content
+            align="end"
+            sideOffset={tokens.spacing["2"]}
+            collisionPadding={tokens.spacing["2"]}
+            className={cn(MENU, MENU_ROOM)}
+          >
+            <DropdownMenu.Label className="grid grid-cols-1 gap-0.5 px-3 py-2">
+              <span className="text-small font-semibold">
+                <bdi>{me.name}</bdi>
+              </span>
+              <span dir="ltr" className="text-caption wrap-anywhere text-start text-fg-secondary rtl:text-end">
+                <EmailText>{me.email}</EmailText>
+              </span>
+              <span className="pt-1">
+                <RoleBadge role={role} />
+              </span>
+            </DropdownMenu.Label>
+            <DropdownMenu.Separator className="my-1 border-t border-line" />
+            <DropdownMenu.Item asChild className={MENU_ITEM}>
+              <Link href="/app">
+                <Icon icon={icons.switchArea} size="sm" />
+                {t("toApp")}
+              </Link>
+            </DropdownMenu.Item>
+            <DropdownMenu.Separator className="my-1 border-t border-line" />
+            <ThemeItems />
+            <ViewAsItems />
+            <DropdownMenu.Separator className="my-1 border-t border-line" />
+            <DropdownMenu.Item className={MENU_ITEM} onSelect={() => void signOut()}>
+              <Icon icon={icons.signOut} size="sm" />
+              {t("logout")}
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title={t("unsavedTitle")}
+        description={t("unsavedBody")}
+        confirmLabel={t("unsavedConfirm")}
+        cancelLabel={t("unsavedCancel")}
+        onConfirm={() => {
+          giveUp();
+          accountStore.logOut();
+        }}
+      />
+    </>
   );
 }
 

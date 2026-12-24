@@ -15,6 +15,8 @@ interface World {
   drafts: Record<string, PreparedDraft>;
   role: Role;
   published: "loading" | "ready" | "error";
+  /** Pages whose last change is not stored. */
+  unsaved: string[];
 }
 const world = vi.hoisted(() => ({}) as World);
 
@@ -54,6 +56,8 @@ vi.mock("./data", async (original) => ({ ...(await original<object>()), usePubli
 // The sheet comes with its first opening: here it stands as it is once it is there.
 vi.mock("./new-page-lazy", () => import("./new-page-sheet"));
 
+vi.mock("./prepared/pages", async (original) => ({ ...(await original<object>()), useUnsaved: (slug: string, wanted: boolean) => wanted && world.unsaved.includes(slug) }));
+
 const { CreatorsScreen } = await import("./creators-screen");
 const { slugProblem } = await import("./new-page-sheet");
 
@@ -65,7 +69,7 @@ const draw = () =>
   );
 
 beforeEach(() => {
-  Object.assign(world, { prepared: "device", drafts: { "mira-k7": browserDraft, nizar: codeCopy }, role: "owner", published: "ready" } satisfies World);
+  Object.assign(world, { prepared: "device", drafts: { "mira-k7": browserDraft, nizar: codeCopy }, role: "owner", published: "ready", unsaved: [] } satisfies World);
 });
 
 describe("the list of prepared pages, today", () => {
@@ -111,6 +115,14 @@ describe("the list once the team has its pages together", () => {
     expect(/href="\/admin\/creators\/lina-k3".*?<\/a>/.exec(html)?.[0]).toContain(words.live);
     expect(html).toContain("1 Einladung");
     expect(html).toContain(words.create.slugHintTeam);
+  });
+
+  it("marks a page whose last change is not stored: its editor is closed, and nothing else says so", () => {
+    expect(draw()).not.toContain(words.unsaved);
+    world.unsaved = ["lina-k3", "nizar"];
+    const html = draw();
+    expect(/href="\/admin\/creators\/lina-k3".*?<\/a>/.exec(html)?.[0]).toContain(words.unsaved);
+    expect(html.split(words.unsaved)).toHaveLength(2);
   });
 
   it("offers to save the drafts made here for the team; a copy of a page of the code is none", () => {

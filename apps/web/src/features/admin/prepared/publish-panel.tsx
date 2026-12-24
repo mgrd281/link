@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
 import { Panel } from "@/features/app/plain-screen";
+import { useSite } from "@/features/app/site-context";
 import { touchSegmented } from "@/lib/touch";
 
 import { bdi } from "../bidi";
@@ -18,7 +19,6 @@ import { StatusBadge } from "../status-badge";
 import type { PreparedDraft } from "../types";
 import { usePageActions, type Outcome } from "./actions";
 import { Locked } from "./locked";
-import { useStored } from "./use-stored";
 
 const HEADING = "publish-title";
 /** The refusals with a sentence of their own (`errors`); `notReady` has the one that stands below the button. */
@@ -33,7 +33,7 @@ export function TeamPublishPanel({ draft, server }: { draft: PreparedDraft; serv
   const locale = useLocale();
   const { db, can } = useAdmin();
   const actions = usePageActions();
-  const stored = useStored(draft.slug);
+  const { flush } = useSite();
   const hint = useId();
   const [busy, setBusy] = useState<"publish" | "offline" | null>(null);
   /** The status just chosen, until the database has it. */
@@ -47,10 +47,11 @@ export function TeamPublishPanel({ draft, server }: { draft: PreparedDraft; serv
   const status = wanted ?? draft.status;
   const member = online?.by ? (db.members.find(({ email }) => email === online.by)?.name ?? online.by) : null;
 
-  /** Stores the page first; what is wrong with it is said by the save line, and then nothing is asked. */
+  /** With what was typed until now, and nothing that comes after the press. What is not stored is said by the save line. */
   const run = async (act: () => Promise<Outcome>): Promise<boolean> => {
     setRefusal(null);
-    const outcome = (await stored()) ? await act() : "unsaved";
+    flush();
+    const outcome = await act();
     if (outcome === true) return true;
     if (outcome !== STEP_UP_CANCELLED && outcome !== "unsaved") setRefusal(REASONS.find((why) => why === outcome) ?? "failed");
     return false;

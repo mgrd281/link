@@ -18,7 +18,7 @@ import { timeAgo } from "./format";
 import { LoadFailed } from "./orders/load";
 import { NewPageSheet } from "./new-page-lazy";
 import { DeviceDrafts } from "./prepared/device-drafts";
-import { refreshPrepared } from "./prepared/pages";
+import { refreshPrepared, useUnsaved } from "./prepared/pages";
 import { Unread } from "./prepared/unread";
 import { useAdmin } from "./session";
 import { StatusBadge } from "./status-badge";
@@ -41,6 +41,7 @@ function Row({ row, now }: { row: CreatorRow; now: number | null }) {
   const t = useTranslations("admin.creators");
   const locale = useLocale();
   const name = nameIn(row.name, locale) || row.username;
+  const unsaved = useUnsaved(row.slug, Boolean(row.draft?.server));
   return (
     <li>
       <Link
@@ -55,6 +56,11 @@ function Row({ row, now }: { row: CreatorRow; now: number | null }) {
             {row.verified ? <Icon icon={icons.verified} size="sm" label={t("verified")} className="shrink-0 text-link" /> : null}
           </span>
           <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small text-fg-secondary">
+            {unsaved ? (
+              <Badge size="sm" tone="danger">
+                {t("unsaved")}
+              </Badge>
+            ) : null}
             {/* The list of the published pages says so above; a draft says where it stands. */}
             {row.draft && row.status !== "published" ? <StatusBadge status={row.status} /> : null}
             {row.draft && row.status !== "published" && (row.published || row.draft.server?.online) ? (

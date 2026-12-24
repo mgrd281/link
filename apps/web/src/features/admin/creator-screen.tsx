@@ -22,7 +22,7 @@ import {
   toast,
 } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useMemo, useState, type SubmitEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 
 import type { Account, Result, Site } from "@/features/account/types";
 import { DesignScreen } from "@/features/app/design-screen";
@@ -31,7 +31,7 @@ import { MediaOwnerProvider } from "@/features/app/media-owner";
 import { Panel, Screen } from "@/features/app/plain-screen";
 import { PhonePreview } from "@/features/app/preview";
 import { AddSheet, EditSheet } from "@/features/app/sheets-lazy";
-import { EditorProvider, type SiteDoc } from "@/features/app/site-context";
+import { EditorProvider, useSite, type SiteDoc } from "@/features/app/site-context";
 import { SwitchRow } from "@/features/app/switch-row";
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -51,7 +51,7 @@ import { TeamInvitesPanel } from "./prepared/invites-panel";
 import { Locked } from "./prepared/locked";
 import { TeamPublishPanel } from "./prepared/publish-panel";
 import { HeldBack, SaveLine, SaveNotice } from "./prepared/save-line";
-import { readOf } from "./prepared/store";
+import { readOf, typeOn } from "./prepared/store";
 import { Unread } from "./prepared/unread";
 import { usePreparedPage } from "./prepared/use-page";
 import { useStored } from "./prepared/use-stored";
@@ -89,20 +89,23 @@ export function CreatorScreen({ slug }: { slug: string }) {
   const tNav = useTranslations("admin.nav");
   const { db, prepared } = useAdmin();
   const published = usePublished(db.token);
-  const { draft, status, retry } = usePreparedPage(slug);
+  const router = useRouter();
+  const { draft, status, moved, retry } = usePreparedPage(slug);
+  // The screen goes along with the draft that was open here: the page of the team that has its link never takes its place.
+  const [leaving, setLeaving] = useState<string | null>(null);
+  if (moved !== undefined && leaving !== moved) setLeaving(moved);
+  useEffect(() => {
+    if (leaving === null) return;
+    router.replace(`/admin/creators/${leaving}`);
+    toast({ title: t.markup("moved", { link: leaving, bdi: isolate }) });
+  }, [leaving, router, t]);
   const server = published.status === "ready" ? published.pages.find((page) => page.slug === slug) : undefined;
 
+  if (leaving !== null && leaving !== slug) return <Coming />;
   if (draft) return <DraftEditor key={slug} draft={draft} server={server} published={published} />;
   // Something with this link is known here and is on its way: the page of the code would only flash up before it.
   if (server && (status === "ready" || !db.drafts[slug])) return <PublishedView page={server} />;
-  if (status === "loading" || (status === "ready" && published.status === "loading")) {
-    return (
-      <div className="mx-auto grid max-w-content grid-cols-1 gap-4 px-4 pt-10 md:px-8" aria-busy>
-        <Skeleton className="h-control-xl w-1/2 rounded-md" />
-        <Skeleton className="h-control-xl rounded-lg" />
-      </div>
-    );
-  }
+  if (status === "loading" || (status === "ready" && published.status === "loading")) return <Coming />;
   // Not read is not "not found".
   if (status === "failed" || published.status === "error") {
     return (
@@ -116,6 +119,16 @@ export function CreatorScreen({ slug }: { slug: string }) {
     <Screen title={t("notFoundTitle")} lead={prepared === "team" ? t("notFoundTeam") : t("notFoundLead")}>
       <BackLink />
     </Screen>
+  );
+}
+
+/** The room of a page that is on its way. */
+function Coming() {
+  return (
+    <div className="mx-auto grid max-w-content grid-cols-1 gap-4 px-4 pt-10 md:px-8" aria-busy>
+      <Skeleton className="h-control-xl w-1/2 rounded-md" />
+      <Skeleton className="h-control-xl rounded-lg" />
+    </div>
   );
 }
 
@@ -234,6 +247,34 @@ function PublishedView({ page }: { page: PublishedPage }) {
   );
 }
 
+/**
+ * The editor's bar stays at the top while it leaves the page the larger half of the window. With letters at twice their
+ * size on a phone, or a line about a change that is not stored, it goes with the page instead of covering it.
+ */
+function EditorBar({ children }: { children: ReactNode }) {
+  const bar = useRef<HTMLDivElement>(null);
+  const [tall, setTall] = useState(false);
+  useEffect(() => {
+    const here = bar.current;
+    if (!here) return undefined;
+    const measure = () => {
+      setTall(here.offsetHeight > window.innerHeight / 2);
+    };
+    const watching = new ResizeObserver(measure);
+    watching.observe(here);
+    window.addEventListener("resize", measure);
+    return () => {
+      watching.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+  return (
+    <div ref={bar} className={cn("layer-sticky sticky top-16 border-b border-line bg-canvas lg:top-0", tall && "static")}>
+      {children}
+    </div>
+  );
+}
+
 type Tab = "page" | "design" | "settings";
 
 /** Whether the page is published; null while the list of those is on its way or could not be read: then nobody says "not yet". */
@@ -298,7 +339,7 @@ function DraftEditor({ draft, server, published }: { draft: PreparedDraft; serve
       {/* The bar's strip and the panels below are one set of tabs. A real box, not `contents`: it holds the whole screen, so
           the bar stays stuck to its end, and Next.js looks for the first box of a new page to open it at its top. */}
       <TabsRoot value={tab} onValueChange={setTab}>
-        <div className="layer-sticky sticky top-16 border-b border-line bg-canvas lg:top-0">
+        <EditorBar>
           {/* Phones: who and what on the first row, the tabs on a row of their own, so nothing covers the status (A-11). */}
           <div data-editor-header className="mx-auto grid max-w-content grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 py-3 md:flex md:flex-wrap md:gap-x-4 md:px-8">
             <Link
@@ -335,8 +376,9 @@ function DraftEditor({ draft, server, published }: { draft: PreparedDraft; serve
               ) : null}
             </div>
           </div>
-          {draft.server && editable ? <SaveNotice slug={slug} /> : null}
-        </div>
+          {/* Also for a role that may not change it any more: what it had typed is not stored. */}
+          {draft.server ? <SaveNotice slug={slug} /> : null}
+        </EditorBar>
 
         <TabPanel key={tab} value={tab}>
           {tab === "page" && editable ? <EditorScreen title={t("pageTitle")} lead={t("pageLead", { name })} /> : null}
@@ -377,7 +419,7 @@ export function SettingsTab({ draft, locale, server, published, onLanguage }: { 
           <VerifyPanel draft={draft} />
         </div>
         <div className="grid min-w-0 grid-cols-1 content-start gap-6">
-          <IdentityPanel key={`${draft.slug}:${locale}:${String(draft.server?.read)}`} draft={draft} locale={locale} />
+          <IdentityPanel key={`${draft.slug}:${locale}`} draft={draft} locale={locale} />
           <LanguagesPanel draft={draft} locale={locale} onLanguage={onLanguage} />
           <CreatorLinks slug={draft.slug} username={draft.username} locales={locales} live={live} />
           <DeletePanel draft={draft} live={live} />
@@ -391,7 +433,7 @@ function VerifyPanel({ draft }: { draft: PreparedDraft }) {
   const t = useTranslations("admin.creator");
   const { can } = useAdmin();
   const actions = usePageActions();
-  const stored = useStored(draft.slug);
+  const { flush } = useSite();
   /** Where the switch was just put, until it is stored. */
   const [wanted, setWanted] = useState<boolean | null>(null);
   const allowed = can("creators.verify");
@@ -399,10 +441,11 @@ function VerifyPanel({ draft }: { draft: PreparedDraft }) {
   const verify = async (on: boolean) => {
     if (wanted !== null) return;
     setWanted(on);
-    const outcome = (await stored()) ? await actions.verify(draft.slug, on) : "unsaved";
+    flush();
+    const outcome = await actions.verify(draft.slug, on);
     setWanted(null);
     // What is not stored is said by the save line; a browser that is full never said anything here.
-    if (draft.server && outcome !== true && outcome !== STEP_UP_CANCELLED && outcome !== "unsaved") toast({ title: t("publish.errors.failed"), tone: "danger" });
+    if (draft.server && outcome !== true && outcome !== STEP_UP_CANCELLED && outcome !== "unsaved") toast({ title: t(outcome === "conflict" ? "publish.errors.conflict" : "publish.errors.failed"), tone: "danger" });
   };
 
   return (
@@ -562,8 +605,11 @@ function IdentityPanel({ draft, locale }: { draft: PreparedDraft; locale: Locale
   const { can, db } = useAdmin();
   const actions = usePageActions();
   const stored = useStored(draft.slug);
-  const [name, setName] = useState(draft.name[locale] ?? "");
-  const [username, setUsername] = useState(draft.username);
+  // Null: not typed in. Then the field shows what is stored, also when a colleague has just changed it.
+  const [typedName, setName] = useState<string | null>(null);
+  const [typedUsername, setUsername] = useState<string | null>(null);
+  const name = typedName ?? draft.name[locale] ?? "";
+  const username = typedUsername ?? draft.username;
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const allowed = can("pages.edit");
@@ -576,6 +622,8 @@ function IdentityPanel({ draft, locale }: { draft: PreparedDraft; locale: Locale
         ? "taken"
         : null;
   const changed = name.trim() !== (draft.name[locale] ?? "") || username !== draft.username;
+  // What is typed here is no part of the page yet: no newer version slips in under it.
+  useEffect(() => (changed ? typeOn(draft.slug) : undefined), [changed, draft.slug]);
 
   const save = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -584,6 +632,8 @@ function IdentityPanel({ draft, locale }: { draft: PreparedDraft; locale: Locale
     setBusy(true);
     if (await stored()) {
       actions.edit(draft.slug, (current) => ({ ...current, name: { ...current.name, [locale]: name.trim() }, username }));
+      setName(null);
+      setUsername(null);
       // Said once this change is stored too; why it is not says the save line.
       if (await stored()) toast({ title: t("saved"), tone: "success" });
     }

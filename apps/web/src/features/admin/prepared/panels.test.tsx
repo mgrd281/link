@@ -160,7 +160,7 @@ describe("how the last change stands", () => {
 
   it.each(LANGS)("a change that is not stored says why, with the one thing that helps (%s)", (lang) => {
     const { save } = FILES[lang].admin.creator;
-    for (const [state, said, does] of [["failed", save.failed, save.retry], ["conflict", save.conflict, save.newest], ["tooLarge", save.tooLarge, null]] as const) {
+    for (const [state, said, does] of [["failed", save.failed, save.retry], ["conflict", save.conflict, save.newest], ["tooLarge", save.tooLarge, null], ["forbidden", FILES[lang].admin.creator.readOnly, save.newest]] as const) {
       const html = notice({ state, draftAgain: true }, lang);
       expect(html).toMatch(/role="alert"/);
       expect(html).toContain(said);

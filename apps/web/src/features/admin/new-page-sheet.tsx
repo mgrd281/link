@@ -82,6 +82,13 @@ export function NewPageSheet({ open, onOpenChange, taken, team, links, defaultLo
     setRefused(null);
   };
 
+  /** Abbrechen, Esc, the cross and a tap beside the sheet are the same: what is on its way opens nothing any more. */
+  const close = () => {
+    closed.current += 1;
+    onOpenChange(false);
+    reset();
+  };
+
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
@@ -115,11 +122,10 @@ export function NewPageSheet({ open, onOpenChange, taken, team, links, defaultLo
       return;
     }
     if (outcome !== true) {
-      toast({ title: t("failed"), tone: "danger" });
+      toast({ title: outcome === "limit" ? t.markup("limit", { bdi: isolate }) : t("failed"), tone: "danger" });
       return;
     }
-    onOpenChange(false);
-    reset();
+    close();
     router.push(`/admin/creators/${address}`);
   };
 
@@ -127,17 +133,15 @@ export function NewPageSheet({ open, onOpenChange, taken, team, links, defaultLo
     <Sheet onDragClose={haptic}
       open={open}
       onOpenChange={(next) => {
-        onOpenChange(next);
-        if (next) return;
-        closed.current += 1;
-        reset();
+        if (next) onOpenChange(true);
+        else close();
       }}
       title={t("title")}
       description={t("lead")}
       closeLabel={t("close")}
       footer={
         <>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" onClick={close}>
             {t("cancel")}
           </Button>
           <Button variant="primary" type="submit" form="new-page-form" loading={busy}>

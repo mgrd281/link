@@ -12,14 +12,16 @@ export interface PageToOpen {
   draft: PreparedDraft | undefined;
   /** `ready` without a draft: there is none under this link. */
   status: "ready" | "loading" | "failed";
+  /** The draft of this browser that was open here has this link now: a page of the team got the old one. */
+  moved: string | undefined;
   /** Reads once more what could not be read. */
   retry: () => Promise<void>;
 }
 
 /**
  * The page a screen opens by its link. A page of the team is read whole first. A draft that was made in this browser waits
- * for the team's list, because its link may be a page of the team's (then it moves, `rekey`); a copy of a page of the code
- * cannot meet one.
+ * for the team's list, because its link may be a page of the team's (then it moves, `rekey`), and opens all the same when
+ * the list does not come; a copy of a page of the code cannot meet one.
  */
 export function usePreparedPage(slug: string): PageToOpen {
   const { db, prepared } = useAdmin();
@@ -45,7 +47,8 @@ export function usePreparedPage(slug: string): PageToOpen {
     else if ((await teamStore()?.readWhole(slug)) !== "failed") setFailed(null);
   }, [light, slug]);
 
-  if (known?.server) return { draft: light ? undefined : known, status: !light ? "ready" : failed === slug ? "failed" : "loading", retry };
-  if (known && (!madeHere(known) || (prepared !== "loading" && prepared !== "failed"))) return { draft: known, status: "ready", retry };
-  return { draft: undefined, status: prepared === "loading" || prepared === "failed" ? prepared : "ready", retry };
+  const moved = teamStore()?.movedTo(slug);
+  if (known?.server) return { draft: light ? undefined : known, status: !light ? "ready" : failed === slug ? "failed" : "loading", moved, retry };
+  if (known && (!madeHere(known) || prepared !== "loading")) return { draft: known, status: "ready", moved, retry };
+  return { draft: undefined, status: prepared === "loading" || prepared === "failed" ? prepared : "ready", moved, retry };
 }

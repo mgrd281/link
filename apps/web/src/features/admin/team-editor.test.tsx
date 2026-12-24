@@ -26,6 +26,8 @@ interface World {
   published: "loading" | "ready" | "error";
   /** The version the store holds now, and what reached it. */
   read: number | undefined;
+  /** Where the draft of this link went, when a page of the team got its link. */
+  moved: string | undefined;
   edits: string[];
   /** What the open editor was given. */
   editor: { write: (doc: SiteDoc) => Result; revision: number | undefined; owner: string | null } | null;
@@ -60,6 +62,7 @@ vi.mock("./session", () => ({
   }),
 }));
 vi.mock("./prepared/store", async (original) => ({ ...(await original<object>()), readOf: () => world.read }));
+vi.mock("./prepared/pages", async (original) => ({ ...(await original<object>()), teamStore: () => ({ movedTo: () => world.moved }) }));
 vi.mock("./prepared/actions", () => ({
   usePageActions: () => ({
     edit: (slug: string) => {
@@ -89,7 +92,7 @@ const doc: SiteDoc = { profile: { username: "x", displayName: "Mira", bio: "Neu"
 const words = de.admin.creator;
 
 beforeEach(() => {
-  Object.assign(world, { prepared: "team", drafts: { "mira-k7": teamPage() }, role: "owner", published: "ready", read: 4, edits: [], editor: null } satisfies World);
+  Object.assign(world, { prepared: "team", drafts: { "mira-k7": teamPage() }, role: "owner", published: "ready", read: 4, moved: undefined, edits: [], editor: null } satisfies World);
 });
 
 describe("opening a page", () => {
@@ -123,6 +126,16 @@ describe("opening a page", () => {
     expect(screen("nizar")).toContain("data-editor=");
     world.prepared = "device";
     expect(screen()).toContain("data-editor=");
+    // Whether one of the team's pages has its link cannot be asked now: its owner works on, and it moves later.
+    world.prepared = "failed";
+    expect(screen()).toContain("data-editor=");
+  });
+
+  it("a draft that got a new link is not followed by the page of the team that has its old one", () => {
+    world.moved = "mira-k7-ab12cd";
+    const html = screen();
+    expect(html).not.toContain("data-editor=");
+    expect(html).toContain('aria-busy="true"');
   });
 
   it("full screen, it is the page as it stands here", () => {
