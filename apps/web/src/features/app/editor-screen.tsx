@@ -393,7 +393,7 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
           </div>
         )}
       </section>
-      <ProfileSheet open={profileOpen} onOpenChange={setProfileOpen} />
+      <ProfileSheet open={profileOpen} onOpenChange={setProfileOpen} ahead />
     </Screen>
   );
 }
