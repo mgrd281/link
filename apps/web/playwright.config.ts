@@ -7,6 +7,12 @@ const PORT = Number(process.env.PORT ?? 3100);
  * other run serves `.next` and leaves e2e/production-shape.spec.ts out.
  */
 const PRODUCTION_SHAPE = process.env.E2E_PRODUCTION_SHAPE === "1";
+/**
+ * `E2E_OTHER_BROWSERS=1` adds Safari's and Firefox' engines, for the spec of the enforced policy alone (CI's job
+ * `e2e-csp-browsers` installs them). Their launch options are their own: PW_CHROMIUM_PATH names a Chromium.
+ */
+const OTHER_BROWSERS = process.env.E2E_OTHER_BROWSERS === "1";
+const otherEngine = (name: string, device: string) => ({ name, testMatch: /csp-enforced-app\.spec/, use: { ...devices[device], launchOptions: {} } });
 
 /**
  * E2E + accessibility + visual review. Runs against the production build (`next start`).
@@ -29,6 +35,7 @@ export default defineConfig({
     // The mobile project runs the specs whose name ends in one of these (`*-app.spec.ts` for a new spec that needs a
     // phone); the rest run once, in desktop, with the viewport each test sets.
     { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /(a11y|app|admin|templates|stars|search|try-phone|referral-signup)\.spec/ },
+    ...(OTHER_BROWSERS ? [otherEngine("webkit", "Desktop Safari"), otherEngine("webkit-phone", "iPhone 15"), otherEngine("firefox", "Desktop Firefox")] : []),
     { name: "review", testMatch: /review\.spec/, use: { ...devices["Desktop Chrome"] } },
     ...(PRODUCTION_SHAPE ? [{ name: "production-shape", testMatch: /production-shape\.spec/, use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } }] : []),
   ],
