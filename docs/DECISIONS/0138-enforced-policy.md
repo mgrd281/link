@@ -122,7 +122,9 @@ take the field away, or copy the clip to our storage?
   a phone and a laptop: whole with all three words on; in the state of release 1 without the tour of every listed
   address and the walk past the waiting login; in the state of release 0 the newest walks. The till (stub build) and
   real accounts have not run on these commits.
-- Safari's and Firefox' engines: `browsers.yml` has not run so far, and its first run may ask for repairs of the spec.
+- Safari's and Firefox' engines: the first run of `browsers.yml` (2026-12-24, on release 1) asked for two repairs of the
+  spec, none of the site. A real iPhone has not been tried.
 - The redirect of decision 3 was measured on Next's own server, with the words as they stand and with sign-in and the
   team area on: none of 266 ordinary addresses was sent on for its spelling, and 984 odd spellings got one 308 each to
-  the plain address. Confirm it once on a Vercel preview with `curl -I`.
+  the plain address. On the live site `/de/%6Cogin` and `/de//login` get one
+  308 to `/de/login` as well (2026-12-24).
