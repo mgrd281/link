@@ -1723,6 +1723,7 @@
       "invalidUsername": "Nur Kleinbuchstaben, Zahlen und Bindestriche, 3 bis 30 Zeichen.",
       "reservedUsername": "Diese Adresse ist für Linkyo reserviert. Probier eine andere.",
       "usernameTaken": "Diese Adresse ist schon vergeben. Probier eine Variante, z. B. mit Bindestrich.",
+      "invitedTaken": "Zu dieser Adresse gibt es schon ein Konto. Ist es deins? Dann melde dich unten an.",
       "emailTaken": "Mit dieser E-Mail gibt es schon ein Konto.",
       "notFound": "Mit dieser E-Mail gibt es noch kein Konto.",
       "storageFull": "Der Demo-Speicher dieses Browsers ist voll. Entferne große Bilder und versuch es noch einmal.",

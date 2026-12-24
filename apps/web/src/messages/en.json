@@ -1723,6 +1723,7 @@
       "invalidUsername": "Only lowercase letters, numbers and dashes, 3 to 30 characters.",
       "reservedUsername": "This address is reserved for Linkyo. Try another one.",
       "usernameTaken": "This address is taken. Try a variation, e.g. with a dash.",
+      "invitedTaken": "This address already has an account. Is it yours? Then sign in below.",
       "emailTaken": "There is already an account with this email.",
       "notFound": "There's no account with this email yet.",
       "storageFull": "This browser's demo storage is full. Remove large images and try again.",
