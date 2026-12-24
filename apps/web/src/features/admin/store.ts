@@ -4,11 +4,15 @@ import type { Page } from "@linkyo/blocks";
 import { NO_IMAGE } from "@linkyo/blocks/rules";
 import { useSyncExternalStore } from "react";
 
+import { withIdentity } from "@/features/previews/identity";
+
+import { withEnding } from "./prepared/ending";
 import type { ActivityEvent, AdminDb, Locale, Member, PreparedDraft, Role } from "./types";
 
 /**
- * Team-area data in demo mode: kept in this browser (like demo accounts), behind the same shape a
- * Supabase-backed store will have (members, prepared_pages, activity with row-level security).
+ * Team-area data in demo mode: kept in this browser (like demo accounts). On real accounts the team, the log and the
+ * prepared pages are the database's (live.ts, activity/, prepared/store.ts); what stays here are the drafts somebody made
+ * in this browser and has not saved for the team.
  */
 const KEY = "linkyo.admin.v1";
 const EMPTY: AdminDb = { version: 1, members: [], drafts: {}, activity: [] };
@@ -78,6 +82,10 @@ export function blankPreparedPage(name: string, username: string, locale: Locale
 }
 
 export const adminStore = {
+  /** Every draft of this browser. */
+  drafts(): PreparedDraft[] {
+    return Object.values(snapshot().drafts);
+  },
   /** The latest saved version of a draft (after an editor flush, fresher than a rendered prop). */
   draft(slug: string): PreparedDraft | undefined {
     return snapshot().drafts[slug];
@@ -110,6 +118,30 @@ export const adminStore = {
   deleteDraft(actor: string, slug: string) {
     return write((db) => log({ ...db, drafts: Object.fromEntries(Object.entries(db.drafts).filter(([key]) => key !== slug)) }, actor, "page.delete", slug));
   },
+  /**
+   * The links of the team's pages: a draft made here that has one of them moves to a link of its own, because the screens
+   * know a page by its link and the two would hide each other. Nothing else about it changes, and no link that somebody
+   * was sent breaks: a draft of this browser never was online. A copy of a page of the code keeps the page's link.
+   */
+  rekey(slugs: readonly string[]) {
+    const { drafts } = snapshot();
+    const moving = slugs.filter((slug) => drafts[slug] && drafts[slug].publishedInvites === undefined);
+    if (moving.length === 0) return true;
+    return write((db) => ({
+      ...db,
+      drafts: Object.fromEntries(
+        Object.entries(db.drafts).map(([slug, draft]) => {
+          if (!moving.includes(slug)) return [slug, draft];
+          const link = withEnding(slug);
+          return [link, { ...draft, slug: link }];
+        }),
+      ),
+    }));
+  },
+  /** A draft that lies with the team now: it is gone here, and the log says nothing, because nobody deleted a page. */
+  forget(slug: string) {
+    return write((db) => ({ ...db, drafts: Object.fromEntries(Object.entries(db.drafts).filter(([key]) => key !== slug)) }));
+  },
   record(actor: string, action: ActivityEvent["action"], target: string) {
     return write((db) => log(db, actor, action, target));
   },
@@ -123,15 +155,12 @@ export async function sha256(text: string): Promise<string> {
 
 /** The file `scripts/prepare-page.mjs --add` publishes (same shape as the server's prepared pages). */
 export async function exportPrepared(draft: PreparedDraft) {
-  const pages = Object.fromEntries(
-    Object.entries(draft.pages).map(([locale, page]) => [locale, { ...page, profile: { ...page.profile, username: draft.username, verified: draft.verified } }]),
-  );
   return {
     slug: draft.slug,
     name: draft.name,
     username: draft.username,
     theme: draft.theme,
-    pages,
+    pages: withIdentity(draft.pages, draft),
     verified: draft.verified,
     invite: { emailSha256: await Promise.all(draft.invites.map(sha256)) },
   };
