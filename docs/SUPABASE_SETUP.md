@@ -202,11 +202,9 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     `20261125100000_page_stats.sql`: the hosted project has all of them), and nothing from the files that wait beside
     it. Run it in its turn all the same (step 23): it adds functions that read and **replaces** one, so whatever
     replaces that one later has to come after it. That one is `admin_customers()` (the whole list the console reads
-    today), copied from `admin_money` with one line changed: a page whose `blocks` is no list, which a creator can write
-    past the app, counts as a page without blocks. Until this file has run, one such page makes the console's Übersicht,
-    Kunden, Abos, Analysen and Sicherheit fail for the whole team. No table and no right changes. Until it is applied
-    the console reads the whole list of customers, as before. Rollback: the two statements in the file's header, no web
-    release; `admin_customers()` keeps its new line.
+    today), copied from `admin_money` with one line changed: it counts the blocks of a page only where they are a list.
+    No table and no right changes. Until it is applied the console reads the whole list of customers, as before.
+    Rollback: the two statements in the file's header, no web release; `admin_customers()` keeps its new line.
 35. `20261230110000_rate_limits.sql` ([ADR 0139](DECISIONS/0139-limits-for-the-whole-site.md), programme H2.7: the
     limits on codes, passwords, the app's hand-off, reports and messages counted once for the whole site. The table
     `rate_limits` (a limit's name, a key, a number and when its window ends), which nobody reads, `rate_limit_take()`
@@ -432,7 +430,8 @@ used it on that device.
 ### Scheduled jobs (16 once every migration has run)
 
 The migrations schedule them with pg_cron (enabled by the security migration); a job without a migration's number in the
-table is there since the first eight. Check them under Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
+table is there since the first eight. Check them under Database → Cron Jobs, or with
+`select jobname, schedule from cron.job;`:
 
 | Job | When (UTC) | What |
 |---|---|---|
@@ -564,10 +563,10 @@ In Authentication → URL Configuration, or with `PATCH /v1/projects/<ref>/confi
   - secure email change on;
   - email OTP length 6, OTP expiry 600 seconds (10 minutes);
   - minimum interval between emails per user: 30 seconds (the app offers a new code after 30 s).
-- **Rate limits (Authentication → Rate Limits).** Our own limits (ADR 0139) hold for requests that come through our routes. Supabase
-  Auth also answers whoever asks it with the public key of our pages, and there only the project's numbers hold: e-mails an
-  hour, sign-ups and sign-ins, and checks of a code per address. The founder chooses them once SMTP works. A captcha there would
-  load a third party on the sign-in pages: it needs a decision and a line in the privacy policy first.
+- **Rate limits (Authentication → Rate Limits).** Our own limits (ADR 0139) belong to our routes. Supabase Auth has
+  numbers of its own, which hold beside them: e-mails an hour, sign-ups and sign-ins, and checks of a code per address.
+  The founder chooses them once SMTP works. A captcha there would load a third party on the sign-in pages: it needs a
+  decision and a line in the privacy policy first.
 - **The team's second step** ([TEAM_MFA.md](TEAM_MFA.md); Authentication → Multi-Factor): the authenticator app (TOTP)
   on, for setting it up and for checking codes; the phone factor off. "Secure email change" above matters here too:
   without it, one open session is enough to move a member's address to another mailbox. Supabase can write to an account

@@ -1813,35 +1813,39 @@ SA-1, SA-6, SA-7.
 
 **Owner.** H2.3.
 
-**Status (2026-12-24).** H2.2, H2.4, H2.5, H2.6 and H2.7 are built and reviewed: [0138](DECISIONS/0138-enforced-policy.md) (the
-enforced policy), [0139](DECISIONS/0139-limits-for-the-whole-site.md) (limits for the whole site) and
-[0140](DECISIONS/0140-console-asks-for-what-it-shows.md) (the console asks for what it shows). No browser blocks anything new yet: the
-three words of `CSP_ENFORCED` are `false`. H2.3 waits for the owner. What is still to do, in this order:
+**Status (2026-12-24).** H2.2, H2.4, H2.5, H2.6 and H2.7 are built and reviewed:
+[0138](DECISIONS/0138-enforced-policy.md) (the enforced policy), [0139](DECISIONS/0139-limits-for-the-whole-site.md)
+(limits for the whole site) and [0140](DECISIONS/0140-console-asks-for-what-it-shows.md) (the console asks for what it
+shows). No browser blocks anything new yet: the three words of `CSP_ENFORCED` are `false`. H2.3 waits for the owner.
+What is still to do, in this order:
 
-1. The gates on the joined tree and the first run of `browsers.yml` (Safari's and Firefox' engines); expect to repair the spec
-   after it.
-2. Release 0 (this phase), then release 1 (sign-in and the team area) and, at the earliest a day later, release 2 (the website),
-   each alone, each with the look of ADR 0138. The way back stands there in five steps and in `linkyo-qa-release`.
-3. The two migrations: `console_reads` (step 23 of `docs/SUPABASE_SETUP.md`) with a backup first; `rate_limits` (step 24) once the
-   privacy policy names the check values. The site works without both.
+1. The gates on the joined tree, which are also the first run of the newest walks (ADR 0138, "Not proven yet"), and the
+   first run of `browsers.yml` (Safari's and Firefox' engines); expect to repair the specs after both.
+2. Release 0 (this phase), then release 1 (sign-in and the team area) and, at the earliest a day later, release 2 (the
+   website), each alone, each with the look of ADR 0138. The way back stands there in five steps and in
+   `linkyo-qa-release`.
+3. The two migrations: `console_reads` (step 23 of `docs/SUPABASE_SETUP.md`) with a backup first; `rate_limits`
+   (step 24) once the privacy policy names the check values. The site works without both.
 
 **Differs from the plan.**
 
-- H2.2: no report window of a week. Our plan keeps Vercel's log for an hour and a report shows only what visitors happened to do, so
-  walks through every address in three engines take its place, and the first hour after each release is watched. `/api/admin/*`
-  goes with the team area. The same review found and closed: other spellings of an address, foreign picture addresses in unusual
-  spellings, reports about other websites, the booking pages' stricter policy that went along into the site, and words not
-  saved yet on the way into the team area.
-- H2.4: no streamed CSV route; the browser reads pages of 100 by id. `console_reads` also replaces `admin_customers()` in one line.
-- H2.5: `signOut({ scope: "others" })` of the library reports success also when this device is signed out already and nothing was
-  ended, so `features/account/sign-out-others.ts` asks the server itself. Look at it again when `@supabase/auth-js` goes past
-  2.119.0, also at the minute in which the library does not ask again after a failed renewal.
-- H2.6: `ReportForm` is not lazy; without Zod the page is under its limit (655 KB of 750). `check-route-budgets.mjs` holds it, and lint
-  refuses imports of the dashboard in strangers' pages.
+- H2.2: no report window of a week. Our plan keeps Vercel's log for an hour and a report shows only what visitors
+  happened to do, so walks through every address in three engines take its place, and the first hour after each release
+  is watched. `/api/admin/*` goes with the team area. The same review added: one spelling per address, one place that
+  says whether a picture is another server's, reports about our own host only, a new document on every way out of a
+  booking page, and the browser's question about words not saved yet before the team area opens.
+- H2.4: no streamed CSV route; the browser reads pages of 100 by id. `console_reads` also replaces `admin_customers()`
+  in one line.
+- H2.5: `signOut({ scope: "others" })` of the library reports success also when this device is signed out already and
+  nothing was ended, so `features/account/sign-out-others.ts` asks the server itself. Look at it again when
+  `@supabase/auth-js` goes past 2.119.0, also at the minute in which the library does not ask again after a failed
+  renewal.
+- H2.6: `ReportForm` is not lazy; without Zod the page is under its limit (655 KB of 750). `check-route-budgets.mjs`
+  holds it, and lint refuses imports of the dashboard in strangers' pages.
 - H2.7: five routes count for the whole site, the others stay in memory; ADR 0139 says why for each.
 
-**Later work.** A small count of the policy's reports in the database (day, directive, mode, host, number; a migration), so that
-somebody can read a week of them. The dashboard under the enforced policy.
+**Later work.** A small count of the policy's reports in the database (day, directive, mode, host, number; a migration),
+so that somebody can read a week of them. The dashboard under the enforced policy.
 
 ---
 
