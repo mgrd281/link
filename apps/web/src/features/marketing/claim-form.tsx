@@ -3,7 +3,7 @@
 import { isUsernameFormat } from "@linkyo/blocks/rules";
 import { Button, cn, Icon, icons } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { KnownUsername } from "@/features/account/types";
 import { addressFromTyped } from "@/features/account/username";
@@ -67,6 +67,8 @@ export function ClaimForm({ id, className, tone = "default" }: { id: string; cla
   const early = useEarlyInput();
   const locale = useLocale();
   const router = useRouter();
+  /** Whoever is in the field is on the way to sign-up: its page comes meanwhile, once, and for nobody who only looks (as IntentLink). */
+  const ahead = useRef(false);
   const name = addressFromTyped(value);
   const known = useKnownUsername(name);
   // What was typed is not the address itself: the line says which one it becomes, once typing rests.
@@ -122,6 +124,10 @@ export function ClaimForm({ id, className, tone = "default" }: { id: string; cla
               refuse();
             }}
             value={value}
+            onFocus={() => {
+              if (!ahead.current) router.prefetch("/signup");
+              ahead.current = true;
+            }}
             onChange={(event) => {
               setValue(event.target.value);
               setSent(null);
