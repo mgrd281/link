@@ -36,7 +36,7 @@ vi.mock("@/lib/supabase/config", () => ({
   SUPABASE_URL: "http://127.0.0.1:54321",
   SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
 }));
-vi.mock("next/cache", () => ({ revalidatePath: (path: string) => state.revalidated.push(path) }));
+vi.mock("next/cache", () => ({ revalidatePath: (path: string) => state.revalidated.push(path), revalidateTag: () => undefined }));
 vi.mock("@/lib/supabase/server", () => ({
   serviceSupabase: () => ({
     rpc: (name: string, args: Record<string, unknown>) => {

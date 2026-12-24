@@ -124,6 +124,32 @@ test.describe("the share cards of a creator's page @real", () => {
     await gone(page, mira.username);
   });
 
+  // The delete route names the addresses the stored copies still have. A project removed by a plain save is in none of them,
+  // and an address in capitals never was: their kept answers outlived the account, picture and words.
+  test("nothing of an account is left after its deletion: not a project removed before, nor an address asked for in capitals @real", async ({ page }) => {
+    const mira = await owner("card-rest");
+    const turm: Block = { ...PROJECT, id: "p2", slug: "turm", title: "Turm", was: ["alter-turm"] };
+    const whole = pageOf(mira.username, "Mira Okafor");
+    await write(mira, { ...whole, blocks: [...whole.blocks, turm] });
+    const shouted = mira.username.toUpperCase();
+    const paths = [`/${mira.username}/turm`, `/${mira.username}/alter-turm`, `/u/${mira.username}/turm/opengraph-image`, `/u/${shouted}`, `/u/${shouted}/opengraph-image`, `/u/${shouted}/turm/opengraph-image`];
+    const ask = async () => Promise.all(paths.map(async (path) => (await page.request.get(path, { maxRedirects: 0 })).status()));
+    const shown = [200, 308, 200, 200, 200, 200];
+    expect(await ask()).toEqual(shown);
+    await write(mira, whole);
+    // Kept as they were: the save drops nothing (the page's minute).
+    expect(await ask()).toEqual(shown);
+    const other = await owner("card-stay");
+    const theirs = await drawnAndKept(page, other.username);
+    const deleted = await page.request.post("/api/account/delete", { headers: { Authorization: `Bearer ${await tokenOf(await clientAs(mira.email))}` } });
+    expect(deleted.status()).toBe(200);
+    expect(await ask()).toEqual(paths.map(() => 404));
+    // And nobody else's went with them.
+    const later = await askFor(page, other.username);
+    expect(the(later, "from")).toEqual(all("HIT"));
+    expect(the(later, "picture")).toEqual(the(theirs, "picture"));
+  });
+
   test("of a page taken offline: nothing of its work or its kit, and only the name on its own card @real", async ({ page }) => {
     const mira = await owner("card-pause");
     const before = await drawnAndKept(page, mira.username);
