@@ -8,14 +8,16 @@ export function cleanRef(value: string | null | undefined): string | undefined {
 }
 
 /**
- * Notes who invited an account that has no page yet, by the code its browser came with last: the row a first sign-up gets
- * from the database (`handle_new_user`). An earlier code's waiting row now names the new inviter; one that is decided stays
- * as it is, and a code nobody has, or one's own, adds nothing. `settleReferral` then checks it like every other. Never
- * throws and never fails a sign-in.
+ * Notes who invited an account that has just got its first page, by the code its browser came with last: the row a first
+ * sign-up gets from the database (`handle_new_user`). An earlier code's waiting row now names the new inviter; one that
+ * is decided stays as it is, and a code nobody has, or one's own, adds nothing. `settleReferral` then checks it like
+ * every other. When the database does not answer, the invite is lost (`settleReferral`, and else the hourly job, drops a
+ * row that names somebody else) and the log says so. Never throws and never fails a sign-in.
  */
 export async function inviteBy(service: Db, userId: string, ref: string | undefined): Promise<void> {
   if (!ref) return;
-  const { data: inviter } = await service.from("profiles").select("id").eq("referral_code", ref).maybeSingle();
+  const { data: inviter, error } = await service.from("profiles").select("id").eq("referral_code", ref).maybeSingle();
+  if (error) console.error("invite not noted", error.code);
   if (!inviter || inviter.id === userId) return;
   const moved = await service.from("referrals").update({ inviter_id: inviter.id }).eq("invitee_id", userId).eq("state", "pending");
   const added = moved.error ? moved : await service.from("referrals").upsert({ inviter_id: inviter.id, invitee_id: userId }, { onConflict: "invitee_id", ignoreDuplicates: true });

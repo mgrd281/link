@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Auth from "@/features/account/server/auth";
+import type * as Referrals from "@/features/account/server/referrals";
 
 /**
  * GET /api/auth/confirm logs the sign-in under the iPhone app's device id when its hand-off link
@@ -22,10 +23,13 @@ interface State {
   /** Sessions ended on the server: "<token> <scope>". */
   revoked: string[];
   cookiesCleared: number;
-  firstSites: number;
+  /** What the first page was made from beside the account: one entry for each account that got one. */
+  firstSites: unknown[];
+  /** The friend's code an invite was settled with. */
+  settled: unknown[];
 }
 
-const state = vi.hoisted((): State => ({ enabled: true, expired: false, logged: [], status: "active", readFails: false, revoked: [], cookiesCleared: 0, firstSites: 0 }));
+const state = vi.hoisted((): State => ({ enabled: true, expired: false, logged: [], status: "active", readFails: false, revoked: [], cookiesCleared: 0, firstSites: [], settled: [] }));
 
 vi.mock("@/lib/supabase/config", () => ({
   get supabaseEnabled() {
@@ -74,12 +78,18 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 vi.mock("@/features/account/server/first-site", () => ({
-  ensureFirstSite: () => {
-    state.firstSites += 1;
+  ensureFirstSite: (_service: unknown, _user: unknown, latest: unknown) => {
+    state.firstSites.push(latest);
     return Promise.resolve();
   },
 }));
-vi.mock("@/features/account/server/referrals", () => ({ cleanRef: () => null, settleReferral: () => Promise.resolve() }));
+vi.mock("@/features/account/server/referrals", async (importOriginal) => ({
+  ...(await importOriginal<typeof Referrals>()),
+  settleReferral: (_service: unknown, _id: string, ref: unknown) => {
+    state.settled.push(ref);
+    return Promise.resolve();
+  },
+}));
 vi.mock("@/features/account/server/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof Auth>()),
   recordSignIn: (_service: unknown, input: { device: { deviceId: string }; result: string }) => {
@@ -100,7 +110,8 @@ beforeEach(() => {
   state.readFails = false;
   state.revoked = [];
   state.cookiesCleared = 0;
-  state.firstSites = 0;
+  state.firstSites = [];
+  state.settled = [];
 });
 
 describe("GET /api/auth/confirm: the device in the security log", () => {
@@ -117,6 +128,23 @@ describe("GET /api/auth/confirm: the device in the security log", () => {
   });
 });
 
+describe("GET /api/auth/confirm: the friend's code in the link", () => {
+  // Somebody came with one friend's code, then with another's: the newest link carries the newest. It was only ever compared
+  // with the first one's row, so the invite counted for nobody.
+  it("is noted for an account without a page before the invite is decided, as the typed code's is", async () => {
+    await open({ token_hash: "h", type: "signup", next: "/de/app/welcome", ref: " ABCDEFGH " });
+    expect(state.firstSites).toEqual([{ ref: "abcdefgh" }]);
+    expect(state.settled).toEqual(["abcdefgh"]);
+  });
+
+  it("is none when the link carries none, or something that is no code", async () => {
+    await open({ token_hash: "h", type: "signup", next: "/de/app/welcome" });
+    await open({ token_hash: "h", type: "signup", next: "/de/app/welcome", ref: "<script>" });
+    expect(state.firstSites).toEqual([{ ref: undefined }, { ref: undefined }]);
+    expect(state.settled).toEqual([undefined, undefined]);
+  });
+});
+
 describe("GET /api/auth/confirm: a suspended account", () => {
   it.each([["suspended"], ["deleted"], [null]])("profile status %s: no session, a failed sign-in in the log, and the login page says so", async (status) => {
     state.status = status;
@@ -128,14 +156,14 @@ describe("GET /api/auth/confirm: a suspended account", () => {
     expect(state.revoked).toEqual(["a.e30.b global"]);
     expect(state.cookiesCleared).toBe(1);
     expect(state.logged).toEqual([{ deviceId: "dev_0123456789ab", result: "failed" }]);
-    expect(state.firstSites).toBe(0);
+    expect(state.firstSites).toEqual([]);
   });
 
   it("an active account signs in as before (nothing revoked)", async () => {
     await open({ token_hash: "h", type: "magiclink", next: "/de/app" });
     expect(state.revoked).toEqual([]);
     expect(state.cookiesCleared).toBe(0);
-    expect(state.firstSites).toBe(1);
+    expect(state.firstSites).toHaveLength(1);
   });
 });
 
@@ -153,7 +181,7 @@ describe("GET /api/auth/confirm: the account could not be read", () => {
     expect(state.revoked).toEqual(["a.e30.b local"]);
     expect(state.cookiesCleared).toBe(1);
     expect(state.logged).toEqual([]);
-    expect(state.firstSites).toBe(0);
+    expect(state.firstSites).toEqual([]);
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 });

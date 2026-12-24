@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 
 import type * as Auth from "@/features/account/server/auth";
+import type * as Referrals from "@/features/account/server/referrals";
 
 /**
  * POST /api/auth/verify: an account that is not active gets no session ("suspended") and a failed
@@ -23,6 +24,8 @@ interface State {
   revoked: string[];
   /** What the first page was made from: the newest choices, one entry for each account that got one. */
   firstSites: unknown[];
+  /** The friend's code each invite was settled with, and how many sign-ins the log had by then. */
+  settled: unknown[];
   /** The code was wrong or expired. */
   wrongCode: boolean;
   /** What `team_mail_proof` was asked with (H2.1), and how it answers. */
@@ -30,7 +33,7 @@ interface State {
   proofError: { code: string; message: string } | null;
 }
 
-const state = vi.hoisted((): State => ({ status: "active", readFails: false, logged: [], revoked: [], firstSites: [], wrongCode: false, proofs: [], proofError: null }));
+const state = vi.hoisted((): State => ({ status: "active", readFails: false, logged: [], revoked: [], firstSites: [], settled: [], wrongCode: false, proofs: [], proofError: null }));
 
 const SESSION_ID = "5e551011-7b4d-4e8a-9c2f-1a2b3c4d5e6f";
 const tokenWith = (claims: object) => `a.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.b`;
@@ -81,7 +84,14 @@ vi.mock("@/features/account/server/first-site", () => ({
     return Promise.resolve();
   },
 }));
-vi.mock("@/features/account/server/referrals", () => ({ cleanRef: () => null, settleReferral: () => Promise.resolve() }));
+vi.mock("@/features/account/server/referrals", async (importOriginal) => ({
+  ...(await importOriginal<typeof Referrals>()),
+  settleReferral: (_service: unknown, _id: string, ref: unknown) => {
+    // After the sign-in is in the log: the database's checks read it.
+    state.settled.push([ref, state.logged.length]);
+    return Promise.resolve();
+  },
+}));
 vi.mock("@/features/account/server/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof Auth>()),
   isBlocked: () => Promise.resolve(false),
@@ -109,6 +119,7 @@ beforeEach(() => {
   state.logged = [];
   state.revoked = [];
   state.firstSites = [];
+  state.settled = [];
   state.wrongCode = false;
   state.proofs = [];
   state.proofError = null;
@@ -132,6 +143,12 @@ describe("POST /api/auth/verify", () => {
     // An older page still open in a browser sends the friend's code alone.
     expect((await signIn({ signUp: { ref: "abcdefgh" } })).status).toBe(200);
     expect(state.firstSites).toEqual([{ locale: "en", ...signUp }, undefined, { ref: "abcdefgh" }]);
+  });
+
+  it("settles the invite with the friend's code of this browser, in any case, once the sign-in is in the log", async () => {
+    expect((await signIn({ signUp: { username: "mira", ref: " ABCDEFGH " } })).status).toBe(200);
+    expect((await signIn()).status).toBe(200);
+    expect(state.settled).toEqual([["abcdefgh", 1], [undefined, 2]]);
   });
 
   it.each([["suspended"], ["deleted"], [null]])("profile status %s: suspended, the session ended, a failed sign-in in the log", async (status) => {

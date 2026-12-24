@@ -69,7 +69,10 @@ export async function GET(request: NextRequest) {
   }
 
   if (data.user.email && type !== "email_change") {
-    await ensureFirstSite(service, data.user);
+    // The link carries the friend's code of the request it answers (`ref`, see /api/auth/code): somebody who came again with
+    // another friend's has a newer one than the account was made with.
+    const ref = cleanRef(url.searchParams.get("ref"));
+    await ensureFirstSite(service, data.user, { ref });
     await recordSignIn(service, {
       email: data.user.email,
       result: "success",
@@ -77,9 +80,8 @@ export async function GET(request: NextRequest) {
       device,
       sessionId: data.session ? sessionIdOf(data.session.access_token) : null,
     });
-    // A new account from an invite link, confirmed by the emailed link instead of the code: the link
-    // carries the code of the sign-up that asked for it (`ref`, see /api/auth/code).
-    await settleReferral(service, data.user.id, cleanRef(url.searchParams.get("ref")));
+    // A new account from an invite link, confirmed by the emailed link instead of the code.
+    await settleReferral(service, data.user.id, ref);
   }
   return back(safePath(url.searchParams.get("next"), `/${locale}/app`));
 }
