@@ -250,7 +250,8 @@ test("reports: with letters twice their size a card stays inside a phone, its lo
         expect(spill, `${where}: the words leave the chip`).toBeLessThanOrEqual(0);
       }
       const out = await page.evaluate(() => {
-        const beyond = [...document.querySelectorAll("[data-report] *")].filter((box) => {
+        // A <wbr> only says where a long address may break: it has no box, and reads as standing at the window's edge.
+        const beyond = [...document.querySelectorAll("[data-report] *:not(wbr)")].filter((box) => {
           const [inside, card] = [box.getBoundingClientRect(), box.closest("[data-report]")?.getBoundingClientRect()];
           return card !== undefined && (inside.right > card.right + 1 || inside.left < card.left - 1);
         });
