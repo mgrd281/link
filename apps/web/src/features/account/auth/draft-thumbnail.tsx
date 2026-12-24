@@ -12,8 +12,11 @@ import { themeStyle } from "@/features/creator/theme";
 import { readTryDraft } from "../try-draft";
 import { suggestUsername } from "../username";
 
-/** The page renderer, loaded only for a visitor who brings a page from "Try it" (sign-up stays light for everyone else). */
-const PosterRenderer = dynamic(() => import("@/features/directions/poster/renderer").then((module) => module.PosterRenderer), { ssr: false });
+/**
+ * The page renderer, loaded only for a visitor who brings a page from "Try it" (sign-up stays light for everyone else).
+ * This is a picture beside a form: when its file does not come, the little phone shows the page's colour and the form stays.
+ */
+const PosterRenderer = dynamic(() => import("@/features/directions/poster/renderer").then((module) => module.PosterRenderer, () => () => null), { ssr: false });
 
 /** Social profiles that sit as icons under the name, as in the playground. */
 const ICON_PROFILES = ["instagram", "tiktok", "x", "threads", "linkedin", "facebook", "github", "whatsapp", "discord"] as const;
@@ -51,6 +54,7 @@ export function DraftThumbnail() {
     if (!tried) return;
     let live = true;
     const { placeholder: name, labels: types, texts: samples } = JSON.parse(words) as { placeholder: string; labels: { video: string; music: string; event: string }; texts: { video: string; necklace: string; perfume: string } };
+    // When one of these files does not come there is no picture, and nothing is said about it: the draft itself still waits.
     void Promise.all([import("@/features/marketing/try-page"), import("@/features/app/import-links"), import("@linkyo/tokens/creator")]).then(([{ buildTryPage }, { socialProfile }, { resolveCreatorTheme }]) => {
       if (!live) return;
       const page = buildTryPage({
@@ -65,7 +69,7 @@ export function DraftThumbnail() {
         texts: samples,
       });
       setDraft({ page, theme: resolveCreatorTheme(tried.theme ?? { template: "mono" }, { rtlScript: locale === "ar" }) });
-    });
+    }, () => undefined);
     return () => {
       live = false;
     };

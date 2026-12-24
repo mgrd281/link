@@ -101,6 +101,12 @@ export function CodeStep({
   const [wait, setWait] = useState(RESEND_SECONDS);
   const [resent, setResent] = useState(false);
   const tried = useRef("");
+  /** The digits in the field now: an answer can come after they were changed. */
+  const typed = useRef("");
+  const put = (value: string) => {
+    typed.current = value;
+    setCode(value);
+  };
 
   // The code field takes focus at once (the heading and lead are read with it).
   useEffect(() => {
@@ -116,22 +122,29 @@ export function CodeStep({
     };
   }, [wait]);
 
+  const send = (value: string) => {
+    tried.current = value;
+    return onVerify(value);
+  };
   const verify = async (value: string) => {
     if (value.length !== LENGTH) {
       setError("invalidCode");
       document.getElementById(id)?.focus();
       return;
     }
-    tried.current = value;
     setBusy(true);
     setError(null);
-    const result = await onVerify(value);
+    let result = await send(value);
+    // A slip put right while the answer was on its way (which includes the account's own code, the first time): the digits
+    // that stand there now are the ones meant.
+    while (!result.ok && result.error === "invalidCode" && typed.current.length === LENGTH && typed.current !== tried.current) result = await send(typed.current);
     setBusy(false);
     if (result.ok) return;
     setError(result.error);
     // No answer about the code itself (no connection): it stays, and the button or the last digit tries it again.
     if (result.error === "serverError") tried.current = "";
-    else setCode("");
+    // A code that was refused goes; digits typed since then stay.
+    else if (typed.current === tried.current) put("");
     document.getElementById(id)?.focus();
   };
 
@@ -142,7 +155,7 @@ export function CodeStep({
     if (result.ok) {
       setResent(true);
       setWait(RESEND_SECONDS);
-      setCode("");
+      put("");
       document.getElementById(id)?.focus();
     } else setError(result.error);
   };
@@ -155,7 +168,8 @@ export function CodeStep({
         noValidate
         onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
           event.preventDefault();
-          void verify(code);
+          // The button only looks busy (`Button loading`): a second Enter would send the same code again, and count as a try.
+          if (!busy) void verify(code);
         }}
         className="grid grid-cols-1 gap-5"
       >
@@ -171,7 +185,7 @@ export function CodeStep({
           label={t("fields.code")}
           value={code}
           onValue={(value) => {
-            setCode(value);
+            put(value);
             if (error) setError(null);
             // Six digits in: go on by itself (once per code, so a wrong one isn't sent twice).
             if (value.length === LENGTH && value !== tried.current && !busy) void verify(value);
