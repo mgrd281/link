@@ -760,6 +760,8 @@ test.describe("the iPhone app's web side @real", () => {
     const logout = page.getByRole("button", { name: de.app.settings.logout, exact: true });
     await logout.scrollIntoViewIfNeeded();
     await logout.click();
+    // A's change cannot be saved: asked first (log-out-app.spec.ts), then the session ends all the same.
+    await page.getByRole("alertdialog", { name: de.app.settings.logoutAsk.title }).getByRole("button", { name: de.app.settings.logoutAsk.confirm, exact: true }).click();
     await page.waitForURL("**/de/login**", { timeout: 30_000 });
     // The network is back; A's retry timer (5 s after its last failure) would have fired meanwhile.
     net.failAll = false;

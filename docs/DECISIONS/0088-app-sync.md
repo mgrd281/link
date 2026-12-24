@@ -267,6 +267,11 @@ view cannot share one session.
      `features/account/pending-edits.ts`), so a change made just before "Abmelden" is saved too; the demo store does
      the same. The store's own `pagehide` and `visibilitychange` handler asks the editor first as well, so the
      keepalive carries that change whatever order the page's listeners run in.
+   - **Signing out ends within seconds, whatever the line does:** what waits has 5 s (`storedInTime`), Settings asks about
+     what is not saved by then, as the team area does, and signs out by itself when the save still goes through; a session
+     that Supabase's own sign-out has not let go of after 3 s is taken out of this browser by hand
+     (`lib/supabase/drop-session.ts`). Where the request to end it did not get through, the server keeps the session, with
+     no copy of its tokens left here, until "Alle anderen Geräte abmelden" ends it.
    - **A session's save state ends with it.** A change waiting, the retry timer, failures in a row, the writes whose
      answers were lost and a hidden tab's wait belong to one session: they are forgotten when the session ends and
      when another account signs in in the same document (signed out in Settings, then signed in on the login page,
