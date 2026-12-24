@@ -8,7 +8,6 @@ import { ManageIsland } from "@/features/bookings/manage/island";
 import { codeScreen } from "@/features/bookings/manage/screens";
 import { bookingRoutesOn } from "@/features/bookings/server/guard";
 import type { FlowLang } from "@/features/bookings/visitor/flow";
-import { Link } from "@/i18n/navigation";
 import { NOINDEX } from "@/lib/seo";
 import type { ManageGlyphs } from "@/features/bookings/manage/view";
 
@@ -78,9 +77,10 @@ export default async function ManagePage({ params }: { params: Promise<{ locale:
           {auth("skip")}
         </a>
         <div className="mx-auto flex h-16 max-w-content items-center justify-between gap-3 px-5 md:px-10">
-          <Link href="/" className="rounded-xs focus-visible:focus-ring" aria-label={auth("home")}>
+          {/* A document of its own: this one keeps the booking flow's stricter policy (next.config.ts), under which nobody could sign in or pay. */}
+          <a href={`/${lang}`} className="rounded-xs focus-visible:focus-ring" aria-label={auth("home")}>
             <Logo className="h-6" title="Linkyo" />
-          </Link>
+          </a>
           <nav aria-label={flow("language")}>
             <ul className="flex items-center gap-1">
               {LANGS.map((item) => (

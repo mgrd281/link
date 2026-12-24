@@ -18,8 +18,11 @@ sends nothing would be worse, and a form without a word about it in the privacy 
    Programs that fill in every field give themselves away with one no person sees (`more`).
 4. **Refused before it is sent:** control and direction characters and an empty part in the domain, at the field and in the route with
    the same function (`contactProblems`). From the name and the message such characters are dropped.
-5. **Limits:** 5 an hour per address, 3 per e-mail address, 100 a day for the whole instance, because the sender's quota is shared with
-   booking and contract e-mails. A request from another site is refused before it is counted. The body stops at 32 KB.
+5. **Limits:** 5 an hour per address, 3 per e-mail address, 100 a day for the whole instance, because the sender's quota
+   is shared with booking and contract e-mails. A request from another site is refused before it is counted. The body
+   stops at 32 KB. **Update (2026-12-24, [0139](0139-limits-for-the-whole-site.md)):** all three count once for the
+   whole site, so the 100 a day are Linkyo's, not one server's. "Nothing stored" holds for the message; the limits keep
+   a check value of the client address and of the e-mail address for a day at most.
 6. **No lost words.** Every refusal but the fields' own names the e-mail address as the way on, and the text stays in the form.
 7. **The focus stands in view.** The wrong field, and after sending the heading "Deine Nachricht ist gesendet", take the focus below the
    sticky header (`scroll-padding` for `[data-contact-form]` and `[data-contact-done]` in `globals.css`, WCAG 2.4.11).

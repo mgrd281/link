@@ -57,6 +57,12 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   none; there the rail shows the save status and no fold toggle. Panel items are anchors (`NAV_ANCHORS`, focusable
   targets) or routes (Settings panes). A `#hash` jump works on every screen (`useJumpToHash`).
 
+- **Ways out of the dashboard** to the team area and to `/checkout/*` are document links: `fullLoad` on `ListRow` and
+  the rail's links, `DocumentLink` (`components/document-link.tsx`) elsewhere; `document-link.test.tsx` finds one that
+  is not. The browser then asks about words that are not saved yet, while the dashboard still stands. A page under the
+  enforced policy keeps it while people go on inside the site; what a page needs from another host must be allowed where
+  they came from, too, or the page loads itself anew (`OwnDocument`). (ADR 0138)
+
 ## Home: one notice at a time (ADR 0135)
 
 - `home-screen.tsx`: the notice slot, NextStep, the offers, then the cards. `home/notice-order.ts` is the whole order (proposal,
@@ -330,6 +336,21 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   never say "saved" when nothing was saved.
 - Real accounts have no newsletter backend: the Add sheet does not offer it, public pages drop it, and
   the editor marks existing newsletter blocks "Noch nicht sichtbar".
+
+- **Other devices:** Settings, Account ends every other session (`signOutOthers` of the account store; real accounts
+  only). `signedOutHere` and `sessionGone` mean that this device is not signed in any more: a dialog says so before the
+  page goes. Never report success there.
+
+## Pictures from other hosts (ADR 0138)
+
+- A picture in the dashboard or the console comes from our own address: `remoteImageProps` for `next/image`,
+  `useOwnerPictureSrc` for a plain `<img>`, `canvasImageSrc` for a canvas (another host's picture would lock it, and
+  nothing could be saved). Never an `<img>` with a platform's address: somebody who signed in at `/login` carries that
+  page's policy into the dashboard.
+- Whether an address is another server's: `onAnotherServer` (`directions/shared/foreign-address.ts`), never a pattern of
+  your own.
+- An owner's own clip plays in the previews and never on the creator page (ADR 0024). The website, sign-in and the team
+  area allow it (`media-src https:`), because a document that began there goes on into the dashboard as it is.
 
 ## Toasts
 

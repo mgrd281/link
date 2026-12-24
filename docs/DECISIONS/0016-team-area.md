@@ -1,5 +1,11 @@
 # 0016 — Team area (/admin): roles, permissions, prepared pages
 
+**Note (2026-12-24).** The roles and what each may do are unchanged. With [0140](0140-console-asks-for-what-it-shows.md)
+every screen of the console asks the database for what it shows; each of those functions checks the member's right
+itself, and what a member may not see is not in the answer. Whether the viewer keeps `security.view` (the sign-in log
+with its IP addresses) and `customers.view` waits for the owner ([the programme](../PROGRAMME.md), H2.3 and owner
+decision 21).
+
 **Context.** The founder asked for an admin dashboard where the Linkyo team has every permission and full editing
 for the prepared pages of top creators (0015), instead of building pages in a personal account and running a script
 by hand.

@@ -16,5 +16,11 @@ export function areaOf(pathname: string): ErrorArea {
 /** Orders and proposals exist only with real accounts; in the demo their addresses say so. */
 export const isOrderPath = (pathname: string): boolean => within(pathname, "/app/orders") || within(pathname, "/app/proposals");
 
+/**
+ * The booking flow's and the manage page's addresses (`/termin`, `/p/<slug>/termin`), whether a page is there or not:
+ * their documents carry a stricter policy than any other (next.config.ts), so the ways on from here load a new one.
+ */
+export const isBookingPath = (pathname: string): boolean => /\/termin$/i.test(pathname);
+
 /** Where an area's main way back leads. */
 export const AREA_HOME: Record<ErrorArea, "/" | "/app" | "/admin"> = { site: "/", app: "/app", admin: "/admin" };

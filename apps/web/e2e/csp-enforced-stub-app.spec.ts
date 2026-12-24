@@ -22,9 +22,8 @@ const STUB = process.env.E2E_STUB === "1";
 
 /** Whether a checkout reached from a document that began at `from` loads itself anew, by the words as they stand. */
 const loadsAnew = (from: string, till: string): boolean => {
-  const fits = fittingStart("checkout", undefined, true);
   const [path = ""] = from.split("?");
-  return fits !== null && path !== till && !new RegExp(fits, "i").test(path);
+  return path !== till && !new RegExp(fittingStart("checkout", undefined, true) ?? "", "i").test(path);
 };
 
 async function payments(page: Page): Promise<string[]> {
@@ -78,8 +77,9 @@ test.describe("from the website and the dashboard to the till (stub)", () => {
       await page.waitForURL(`**${till}**`);
       await field(page);
       await scrollThrough(page);
-      const anew = loadsAnew(from, till);
-      expect(await sameDocument(page), "a new document exactly when the earlier one carries the enforced policy").toBe(!anew);
+      // The dashboard's link is a document's own, whatever is switched on; the website's stays in the document that fits.
+      const anew = from.startsWith("/de/app/") || loadsAnew(from, till);
+      expect(await sameDocument(page), "a new document from the dashboard, else exactly when the earlier one carries the enforced policy").toBe(!anew);
       expect(begun).toEqual([kind]);
       nothingBlocked(`${from} to the till by a click`, found, !anew);
 

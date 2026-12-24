@@ -374,7 +374,7 @@ export function SettingsScreen() {
             subtitleDir="ltr"
             href="/app/settings/account"
           />
-          {onTeam && !app ? <ListRow icon={icons.security} title={tApp("teamArea")} href="/admin" className={railRow} /> : null}
+          {onTeam && !app ? <ListRow icon={icons.security} title={tApp("teamArea")} href="/admin" fullLoad className={railRow} /> : null}
           {/* Phones and the iPhone app have no rail: Invite is always reachable from here (its back link says "‹ Settings"). */}
           <ListRow icon={icons.invite} title={tInvite("title")} href={INVITE_HREF} className={railRow} />
         </ListGroup>

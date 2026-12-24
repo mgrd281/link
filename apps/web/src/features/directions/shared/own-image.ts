@@ -1,14 +1,14 @@
+import { onAnotherServer } from "./foreign-address";
+
 /**
  * Pictures for a plain `<img>` and for a canvas on the owner's and the team's screens. The policy of these pages (lib/csp.ts)
  * allows pictures from this site and from our own Storage only, so one on another server is asked of our own image
  * optimizer, at the address next/image itself would make; a host that is not on remote-images.ts' list gets no picture.
- * No import on purpose: the dashboard's first load has no room for next/image or for the list of hosts. The widths and the
- * quality are ones next.config.ts allows (own-image.test.ts).
+ * No other import on purpose: the dashboard's first load has no room for next/image or for the list of hosts. The widths
+ * and the quality are ones next.config.ts allows (own-image.test.ts).
  */
 
 const STORAGE_FOLDER = "/storage/v1/object/public/media/";
-/** http(s), "//host" and "/\host" as browsers read it (`ABSOLUTE` in remote-images.ts). */
-const onAnotherServer = (address: string): boolean => /^(?:https?:)?[/\\]{2}/i.test(address.trim());
 const optimized = (address: string, width: 256 | 1920): string => `/_next/image?url=${encodeURIComponent(address.trim())}&w=${String(width)}&q=75`;
 
 /** For an `<img>` of at most 64 px: our own files, `data:`, `blob:` and our Storage as they are, everything else through the optimizer. */

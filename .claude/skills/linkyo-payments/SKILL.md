@@ -117,6 +117,13 @@ For legal questions also read the `gdpr-dsgvo` skill; for anything statutory, th
   name throws, and with live payments only `tem` is handed out (the live build checks it too). HTML
   e-mails use inline layout only: no images, no tracking pixels, no remote fonts. A route that
   answers `mailed: false` must be said on screen (the team then tells the account itself).
+- **The checkout has a document of its own** (ADR 0138): only documents loaded from `/checkout/*` may ask Stripe's
+  hosts. `OwnDocument` in the checkout's layout loads the page anew, once, for whoever comes from a page under another
+  enforced policy, before anything of it is drawn, so no order starts twice (until then `CheckoutSkeleton` stands
+  there). A new way to the till needs nothing more;
+  from the dashboard it is a `DocumentLink`. A page under the enforced policy keeps it while people go on inside the
+  site; what a page needs from another host must be allowed where they came from, too, or the page loads itself anew
+  (`OwnDocument`).
 - **Leaving the checkout unloads Stripe.js:** `StripeLeaveGuard` (in `stripe-js.tsx`, mounted in the
   checkout layout) makes every way out a full page load. A declined payment shows Stripe's reason
   (`checkout.payFailed` otherwise); a session that could not be opened shows the slot's alert.

@@ -6,6 +6,7 @@ import { type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, type MouseEvent, type ReactNode } from "react";
 
+import { DocumentLink } from "@/components/document-link";
 import { accountStore } from "@/features/account/store";
 import { bookingsEnabled } from "@/lib/flags";
 import { useReferrals } from "@/features/referrals/use-referrals";
@@ -78,7 +79,7 @@ const railControl =
 
 /**
  * The rail item shown as chosen. A tapped place or panel route shows at once, before its screen has
- * loaded: a dashboard path marks its place, anything else (the team area) marks itself.
+ * loaded: a dashboard path marks its place, anything else marks itself.
  */
 function railSelection(pathname: string, pending: string | null): string {
   if (pending === null) return SECTION_HREF[routeInfo(pathname).section];
@@ -96,7 +97,8 @@ interface NavProps {
 /**
  * One place of the rail: an icon with its name for screen readers and in a tooltip (the same words,
  * so voice control can say what it sees). `current`: `page` on the place's own route, `true` under it
- * (a Settings pane). `selected` is the filled tile.
+ * (a Settings pane). `selected` is the filled tile. `fullLoad`: the page is a document of its own (`DocumentLink`); such
+ * a link marks nothing, since the page may stay (the browser asks about unsaved words first).
  */
 function RailLink({
   href,
@@ -104,6 +106,7 @@ function RailLink({
   label,
   current,
   selected,
+  fullLoad = false,
   onNavigate,
 }: {
   href: string;
@@ -111,12 +114,14 @@ function RailLink({
   label: string;
   current?: "page" | "true" | undefined;
   selected: boolean;
+  fullLoad?: boolean;
   onNavigate?: ((href: string) => void) | undefined;
 }) {
   const side = useTooltipSide();
+  const Way = fullLoad ? DocumentLink : Link;
   return (
     <Tooltip content={label} side={side} sideOffset={RAIL_TIP_OFFSET}>
-      <Link
+      <Way
         href={href}
         aria-current={current}
         data-selected={selected ? "" : undefined}
@@ -131,7 +136,7 @@ function RailLink({
       >
         <Icon icon={icon} size="md" />
         <span className="sr-only">{label}</span>
-      </Link>
+      </Way>
     </Tooltip>
   );
 }
@@ -229,7 +234,7 @@ export function NavRail({
         <ul role="list" className="mt-auto grid gap-1 pt-3">
           {onTeam ? (
             <li>
-              <RailLink href={TEAM_HREF} icon={icons.security} label={t("teamArea")} selected={selected === TEAM_HREF} onNavigate={onNavigate} />
+              <RailLink href={TEAM_HREF} icon={icons.security} label={t("teamArea")} selected={false} fullLoad />
             </li>
           ) : null}
           {place("settings", icons.settings)}

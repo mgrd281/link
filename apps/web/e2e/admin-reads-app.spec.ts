@@ -625,7 +625,7 @@ test.describe("the console asks for what it shows", () => {
   test("the way from the dashboard into the console asks for the overview once", async ({ page, context, baseURL }) => {
     const team = await open(page, context, baseURL);
     await page.goto("/de/app/settings");
-    // The gate knows the team already here: its screens ask, and in the same moment it reads everything again.
+    // A document of its own (components/document-link.tsx): its gate asks who is on the team, then the screen reads once.
     await page.getByRole("link", { name: new RegExp(`^${de.app.teamArea}`) }).filter({ visible: true }).first().click();
     await expect(page.locator("#main [data-kpis]")).toBeVisible();
     await expect(page.locator("#main [data-kpis]")).not.toHaveAttribute("aria-busy", "true");

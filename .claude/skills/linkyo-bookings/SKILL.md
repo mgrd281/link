@@ -27,6 +27,9 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
   plus a 10-character manage code. Neither is ever stored, logged or put in a query string.
 - **No GET changes anything** (mail gateways open every link). Manage, cancel, move and `.ics` are POSTs with the
   token in the body.
+- **Every way out of a booking page is a plain link**, which loads a new document. These pages have a stricter policy
+  than the site, and a document keeps its policy: nobody could sign in or pay in it (ADR 0138). Nothing here uses
+  `next/link`, `@/i18n/navigation` or `useRouter`; `components/document-link.test.tsx` holds it.
 - **Logs carry no address, token, code or name.** `failSafe` logs the route and the error's name only;
   `bookings-logs-real.spec.ts` greps the server log.
 - **The hosted project is the owner's.** Never connect to, link, push to or query it. Every hosted step (O.7a counts,

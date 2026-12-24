@@ -7,7 +7,7 @@ description: How Linkyo's team console (/[locale]/admin/*) works and how to chan
 
 Decision records: ADR 0016 (team area), 0028 (console v2), 0030 (real accounts), 0073 (team money through
 Stripe), 0128 (second step, failure reports, System card; the owner's steps: `docs/TEAM_MFA.md`), 0136 (failed reads, the place in the
-address, the whole log). Data layer: the
+address, the whole log), 0140 (each screen asks for what it shows). Data layer: the
 `linkyo-supabase` skill. Selling flows: the `linkyo-payments` skill. The console is part of the team area: **teal**, not
 the dashboard's black and grey. Never put `data-console` anywhere under
 `features/admin/**` or `app/[locale]/admin/**` (it would switch the screen to the dashboard's palette); the guard
@@ -21,17 +21,17 @@ the dashboard's black and grey. Never put `data-console` anywhere under
 | Who is signed in, "view as" | `features/admin/session.tsx` (`useAdmin().can` reads `ROLE_PERMISSIONS` of the role in view) |
 | Navigation | `features/admin/shell.tsx` (`GROUPS`: one `permission` per item; subscriptions only with `moneyShown`, `money-shown.ts`), ⌘K in `palette.tsx` (the same items, the templates and the dashboard; no customers) |
 | Every action | `features/admin/actions.ts` (`useConsoleActions()`); screens never write overrides or call RPCs directly |
-| Real-account reads | `features/admin/live.ts` (`admin_me`, `admin_team`); `live-customers.ts` (`admin_customers`, `admin_blocked_ips`), apart because every dashboard screen loads `live.ts` for `useOnTeam` and `/app`'s first load has no room; `activity/{read,use-activity}.ts` (`admin_activity_page`, or `admin_activity` where that is missing); `revision.ts` (every refresh reads the other hooks again) |
+| Real-account reads | `features/admin/live.ts` (`admin_me`, `admin_team`), which every dashboard screen loads for `useOnTeam`; `customers/questions.ts` and `queries.ts` (each screen asks for what it shows, below); `live-customers.ts` (`admin_customers`, the whole list, only while the database has no `console_reads`; `admin_blocked_ips`); `activity/{read,use-activity}.ts` (`admin_activity_page`, or `admin_activity` where that is missing); `revision.ts` (every refresh reads the other hooks again) |
 | A read that can fail | `customers/gate.tsx` (`CustomersGate`), `orders/load.tsx` (`useLoad`, `LoadFailed`), `gate-card.tsx` (`UnreadCard`, a whole page) |
-| The place in the address | `url-state.ts` (`useUrlState`, `useSearchText`, `lastAddress`, `returnPath`), `pager.tsx` (`Pager`, `focusLine`, `focusIfLost`) |
+| The place in the address | `url-state.ts` (`useUrlState`, `useSearchText`, `lastAddress`, `returnPath`), `pager.tsx` (`Pager`, `useGivenPages`, `focusLine`, `focusIfLost`) |
 | Second step (H2.1) | `features/admin/mfa/**`: `gate-step.ts` (which card), `gate.tsx` (the cards), `skip.ts`, `client.ts` (Supabase Auth), `step-up.tsx` (`withStepUp`), `step-up-host.tsx` (the dialog, once in `session.tsx`), `answers.ts`, `route-refusal.ts`; SQL `20261224100000_team_mfa.sql` |
 | Failure list (H3.1) | `features/admin/client-errors.tsx`, `client-errors-answer.ts`; what writes it: `features/errors/client-error/**`, `POST /api/client-error` |
 | System card (H3.3) | `features/admin/system/{state,sample,read,card,server}`, `GET /api/admin/system`, `admin_system_state()` |
-| Customers (one shape for demo and real) | `features/admin/customers/{model,data,stats,sample,overrides,ui}.ts(x)` |
+| Customers (one shape for demo and real) | `features/admin/customers/{model,data,stats,trends,pages,figures,questions,queries,sample,overrides,ui}.ts(x)` |
 | Money | `features/admin/billing.ts` (what may happen, the browser call, the server's orchestration) and `app/api/admin/customers/[id]/billing/{refund,cancel,resume}/route.ts` |
 | Orders, contracts, AI switch | `features/admin/orders/**`, `app/api/admin/orders/**`, `app/api/admin/contracts/**` |
 | Bookings (plan B8) | `features/admin/bookings/**` (`contract.ts` and `server.ts` for the route, `types.ts`, `read.ts`, `actions.ts`, `sample.ts`, the screens, `cancel-future.tsx`), `app/[locale]/admin/(shell)/bookings/**`, `POST /api/admin/bookings`; SQL `20261225100000_booking_team.sql`; the skill `linkyo-bookings` |
-| Reports (DSA notice and action) | `features/moderation/**` (contract, form, the queue's data, server logic), `features/admin/reports-screen.tsx`, `app/api/admin/moderation/**`, `app/api/reports`, `/melden`; draft ADR notice-and-action |
+| Reports (DSA notice and action) | `features/moderation/**` (contract, form, the queue's data, server logic), `features/admin/reports-screen.tsx`, `app/api/admin/moderation/**`, `app/api/reports`, `/melden`; ADR 0092 |
 | Messages | `admin.*` in `src/messages/{de,en,ar}.json`; Arabic Latin names and numbers in `<bdi>` (`bidi.tsx`, `arabic-bdi.test.ts`) |
 | Tests | `features/admin/**/*.test.ts`, `supabase/tests/{access,admin_money,billing,referrals,team_mfa,client_errors,system_state}.test.sql`, `e2e/admin.spec.ts` and `e2e/admin-phone-app.spec.ts` (demo; phone layout, axe on 15 routes in en and ar), `e2e/admin-orders-phone-app.spec.ts` (stub build, payments=test: the orders screens at 390 px), `e2e/admin-money-app.spec.ts`, `orders-app.spec.ts`, `team-fixes-app.spec.ts`, `contracts-app.spec.ts`, `team-mfa-app.spec.ts` (`@real`), `team-mfa-global-app.spec.ts` (`@global`: the second step as a must), `admin-place-app.spec.ts` (the address), `admin-team-app.spec.ts` (role dialog, log), `admin-fit-app.spec.ts` (large text, nothing cut, focus after a press), `admin-failures-app.spec.ts` and `admin-team-failures-app.spec.ts` (stub build, by hand: every read once broken) |
 
@@ -48,19 +48,56 @@ the dashboard's black and grey. Never put `data-console` anywhere under
    guard in the screen itself (`can(...)` → a calm notice), because the address can be typed in. Example:
    `CustomersHidden` in `customers-list-screen.tsx`.
 
-Current permissions to keep in mind: `reports.manage` (owner, admin: reports with the reporters' names and
-addresses, and every moderation decision), `customers.view` (owner, admin, viewer: people and their e-mail addresses),
+Current permissions to keep in mind: `reports.manage` (owner, admin: reports with the reporters' names and addresses,
+and every moderation decision), `customers.view` (owner, admin, viewer: people and their e-mail addresses),
 `customers.export` (owner, admin), `bookings.view` (owner, admin, viewer: numbers, one booking with the visitor masked,
 the log's lines about bookings; editors see none of it), `bookings.manage` (owner, admin: send again, and with a fresh
 code contact, search, cancel), `orders.view` (every role: the page-service queue, one order, Referrals),
-`analytics.view` (every role: the numbers; for roles without `customers.view`, `admin_customers()` returns the rows
-without name, e-mail, city and notes).
+`analytics.view` (every role: the numbers; what a role may not see is null in the answer, and `admin_customers()`
+returns the rows without name, e-mail, city and notes).
+
+## Each screen asks for what it shows (ADR 0140)
+
+| Screen | Hook (`customers/queries.ts`) | Function |
+|---|---|---|
+| Customers; the list in Subscriptions | `useCustomersPage` | `admin_customers_page` (25 a page) |
+| One customer | `useCustomer`, `useBlockedIps` | `admin_customer` |
+| Overview, the figures of Subscriptions | `useFigures` | `admin_overview` |
+| Analytics | `useAnalytics` | `admin_analytics` |
+| Security | `useSignInsPage`, `useBlockedIps` | `admin_sign_ins_page` |
+| Bookings: whose they are | `useCustomerLookup`, `useKnownCustomer` | `admin_customer_lookup` |
+| The CSV file | `useCustomersExport` | `admin_customers_page` with `after` |
+
+- **A new screen never calls `useCustomers()`**, the whole list: it takes one of these hooks or gets a function of its
+  own (`console-controls.test.ts`). The list stays for the demo and for a database without the migration (`listMode`).
+- The demo counts in the browser with the same rules (`pages.ts`, `figures.ts`). A rule changes on both sides:
+  `20261230100000_console_reads.sql` in a new migration, and there; `figures.test.ts` and `console_reads.test.sql` hold
+  the numbers.
+- Prices stay in the web: the functions say who pays, `PLAN_PRICE` makes the money.
+- Only "this function does not exist" (`PGRST202`) switches to the whole list. A timeout (`57014`), a refused argument
+  (`22023`) or no answer within 30 seconds (`inTime`) is a failure and is said on the screen. The CSV file's pages and
+  the look-up are asked outside `liveQuestions` and go through `inTime` themselves.
+- **A new paged list gives `liveQuestions` its length** as the second argument (`totalOf`): an answer with another
+  length throws away the pages kept from before, which would not fit the new ones.
+- **`put(question, value)`** hands on an answer somebody already has: the look-up gives what it found to
+  `useKnownCustomer`, without a second question. It does nothing while somebody looks at that question.
+- **What a hook gives back** (`Shown`): `busy` (another question is on its way, the old rows stay), `turning` (it is
+  another page of the same list) and `last` (the last answer, also after a question that failed: for tiles and counts
+  that are the same whatever was asked; `now` belongs to it).
+- **Two gates where figures and rows share a screen** (Subscriptions, Security): the outer `CustomersGate` is for the
+  figures, the one around the rows takes over when only their page or filter could not be read (`lost`). The note stands
+  where something is missing.
+- A new migration that replaces `admin_customers()` starts from the body in `20261230100000_console_reads.sql`.
+- The way from the dashboard into the team area is a document link (`fullLoad`), never a router link. A page under the
+  enforced policy keeps it while people go on inside the site; what a page needs from another host must be allowed where
+  they came from, too, or the page loads itself anew (`OwnDocument`). The console's pictures come through our own
+  address (`useOwnerPictureSrc`).
 
 ## Reads that can fail (ADR 0136)
 
-- **Failed is a state, never a fact.** A read that can fail uses `CustomersGate` or `useLoad` + `LoadFailed`; no number without
-  `ready`; no time from `useCustomers()` outside its gate (`now` is 0 until the customers are there: take `useNow()`). A figure alone is
-  "–" with its reason. Never "none", 0 or "kein Zugang" for an error.
+- **Failed is a state, never a fact.** A read that can fail uses `CustomersGate` or `useLoad` + `LoadFailed`; no number
+  without `ready`; no time from a hook outside its gate (`now` is 0 until the customers are there: take `useNow()`). A
+  figure alone is "–" with its reason. Never "none", 0 or "kein Zugang" for an error.
 - **`42501` (`FORBIDDEN` in `live.ts`) is an answer:** ask who is signed in (`refreshLive()`), do not offer "Neu laden" for ever.
   `PGRST202` means that the database does not have the function yet: the way of before, asked for once a visit.
 - **What was read stays** under a note (`admin.customers.stale`, `admin.team.stale`); what a change rests on is switched off meanwhile.
@@ -80,8 +117,11 @@ without name, e-mail, city and notes).
 - **Typed text never goes into the address** (names, e-mail and IP addresses): `useSearchText()` keeps it in the tab, the address says `q=1`.
 - The new value is on the screen a moment later (Next hands it on in a transition): focus and scrolling wait in an effect on the value.
 - **A link back to a list** is `lastAddress("/admin/customers")`, so it brings its filters and page.
-- **`Pager`** for every long list: the next page starts at the line `top` names (`tabIndex={-1}`), which takes the focus. A press
-  that takes its own button away (a chip, "Entsperren", a removed member) ends with `focusIfLost(id)`.
+- **`Pager`** for every long list: the next page starts at the line `top` names (`tabIndex={-1}`), which takes the
+  focus. For a list the database gives a page at a time, `useGivenPages(page, answer, set)` gives it everything else:
+  the page drawn, how many there are, the one on its way (`coming`: the button that leads there says so) and the step. A
+  list that is in the browser as a whole (orders, reports) uses `Pager` without `coming`, with `stepped`. A press that
+  takes its own button away (a chip, "Entsperren", a removed member) ends with `focusIfLost(id)`.
 
 ## Demo vs real accounts
 
@@ -187,8 +227,9 @@ without name, e-mail, city and notes).
 
 ## Reports and decisions (DSA Art. 16 and 17)
 
-- Visitors report at `/<locale>/melden` (no cookie; `POST /api/reports`, 10 per address and 5 per e-mail an
-  hour); `submit_report` is the server's only (service role), so the limit cannot be gone around.
+- Visitors report at `/<locale>/melden` (no cookie; `POST /api/reports`, 10 per address and 5 per e-mail an hour,
+  counted for the whole site, ADR 0139); `submit_report` is the server's only (service role), so the limit cannot be
+  gone around.
 - Every decision is `admin_moderate(customer, decision, why, legal_ground, target_block, for_report)` through
   `/api/admin/moderation` (or the customer's status route for a suspension): a reason the creator reads and a
   ground (`illegal` or `terms`) for every restriction, a reason for the reporter for a dismissal. The route
@@ -202,13 +243,16 @@ without name, e-mail, city and notes).
 ## Exports
 
 - Behind `customers.export`. Log first (`admin_customers_exported(row_count)`); no log, no file.
+- The rows come in pages of 100 **by id** (`after`: the last id of the page before, zeros to start), until a page has
+  fewer; the order is put on in the browser. One page that could not be read: no log, no file, and the screen says so.
+  No route.
 - Every cell through `csvCell()` (`customers/stats.ts`): quoted, inner quotes doubled, and a leading apostrophe for
   `= + - @`, tab and carriage return.
 
 ## Honest numbers
 
 - No invented numbers. Real views and clicks exist only once the page statistics count (ADR 0081): read
-  `viewsMeasured` from `useCustomers()` (true for the demo's samples, `live.viewsMeasured` on real accounts, never a
+  `viewsMeasured` from the hook's answer (true for the demo's samples, the database's word on real accounts, never a
   build-time constant); while it is false show "not measured yet", hide the views column and sort, leave views out
   of the CSV. A funnel step never depends on an unmeasured number.
 - **Money is shown only with `moneyShown`** (payments on this deployment; always in the demo) and `billing.view`: no tile, chart, column or

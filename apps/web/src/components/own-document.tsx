@@ -25,9 +25,10 @@ const noSubscribe = () => () => undefined;
  * Going from page to page keeps the document, and a document keeps the policy it was loaded with (lib/csp.ts). So a page
  * that needs another policy than the one people came with loads itself anew, once. `fits` comes from `fittingStart`
  * (lib/csp-areas.ts), written by the server, so the list of pages never reaches the browser. Until the new document is here
- * only `fallback` is drawn: nothing inside starts, no form can be filled in and no request goes out twice.
+ * only `fallback` is drawn: nothing inside starts, no form can be filled in and no request goes out twice. On a slow line that
+ * takes seconds, so it shows the page's shape, or what the page shows while it loads, and tells a screen reader so.
  */
-export function OwnDocument({ fits, fallback = null, children }: { fits: string | null; fallback?: ReactNode; children: ReactNode }) {
+export function OwnDocument({ fits, fallback, children }: { fits: string | null; fallback: ReactNode; children: ReactNode }) {
   // The router's address, not `window.location`: Next writes that one only after the new page is drawn.
   const here = usePathname();
   const elsewhere = useSyncExternalStore(noSubscribe, () => startedElsewhere(fits, performance.getEntriesByType("navigation")[0]?.name, here), () => false);
