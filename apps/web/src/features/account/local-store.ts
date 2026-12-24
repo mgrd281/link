@@ -408,6 +408,11 @@ export class LocalAccountStore implements AccountStore {
     return Promise.resolve({ ok: false, error: "wrongPassword" });
   }
 
+  /** The demo keeps every change at once, in this browser. */
+  storedInTime(): Promise<boolean> {
+    return Promise.resolve(true);
+  }
+
   logOut(): void {
     // The editor's change from the last moment (its autosave delay) is kept, as with real accounts.
     void handOverPendingEdits();

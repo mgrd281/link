@@ -14,7 +14,9 @@ import { canonical } from "@/lib/canonical-json";
 import { manualPublishingEnabled } from "@/lib/flags";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 import type { Database, Tables } from "@/lib/supabase/database.types";
+import { dropSession } from "@/lib/supabase/drop-session";
 import { fromJson, toJson } from "@/lib/supabase/json";
+import { hasSessionCookie } from "@/lib/supabase/session-cookie";
 
 import { askInviter, codeBody, type DeviceContext, postAuth, type ServerResult } from "./auth-requests";
 import { hasDataUrls, migrateDataUrls, replaceSources } from "./media-migrate";
@@ -93,6 +95,10 @@ export const HIDDEN_WAIT = 3_000;
 export const READ_BACK_LIMIT = 1_500;
 /** The way to the page, and signing out, wait this long at most for the server to hear of what was saved. */
 export const NEWS_LIMIT = 4_000;
+/** Logging out waits this long at most for what is not saved yet (`storedInTime`), as the team's prepared pages do. */
+export const STORED_LIMIT = 5_000;
+/** Supabase's own sign-out renews a token that has run out before it lets go of the session; on a dead line that never ends. */
+const END_LIMIT = 3_000;
 
 const AUTH_ERRORS = new Set<string>(["invalidUsername", "reservedUsername", "usernameTaken"]);
 
@@ -228,14 +234,15 @@ export function fingerprint(key: string): string {
 const shownOf = ({ page, theme, legal, onboarded }: SiteContent, release: Release | undefined) =>
   visitorsGet({ page: fromJson<Page>(page), theme: fromJson<CreatorThemeConfig>(theme), legal: fromJson<Legal>(legal), onboarded }, release);
 
-/** `work`, or `limit` ms, whichever ends first. */
-async function within(limit: number, work: Promise<unknown>): Promise<void> {
+/** `work`, or `limit` ms, whichever ends first: whether it was the work. */
+async function within(limit: number, work: Promise<unknown>): Promise<boolean> {
   let timer = 0;
-  const over = new Promise<void>((resolve) => {
-    timer = window.setTimeout(resolve, limit);
+  const over = new Promise<boolean>((resolve) => {
+    timer = window.setTimeout(() => resolve(false), limit);
   });
-  await Promise.race([work, over]);
+  const done = await Promise.race([work.then(() => true), over]);
   window.clearTimeout(timer);
+  return done;
 }
 
 /** The page is not on screen (another tab, another app): its keepalive may be the last write it makes. */
@@ -347,6 +354,8 @@ export class SupabaseAccountStore implements AccountStore {
    */
   private staying = false;
   private gone = false;
+  /** How many sessions have ended in this tab. */
+  private ends = 0;
 
   constructor(
     private readonly client: () => Client,
@@ -372,6 +381,7 @@ export class SupabaseAccountStore implements AccountStore {
 
   private leave() {
     this.gone = false;
+    this.ends += 1;
     this.loadedFor = null;
     // Nothing of this session's saves may carry over to the next account signed in in this tab.
     this.resetSaves();
@@ -445,6 +455,9 @@ export class SupabaseAccountStore implements AccountStore {
     this.lostResolved = this.sent;
     this.refusalOpen = false;
     this.hiddenWait = null;
+    // A write that never got its answer (given up at a log-out) holds nobody else's up, and its late answer moves no base.
+    this.saving = null;
+    this.confirmedWrite = this.sent + 1;
     this.uploaded.clear();
     this.base = null;
     this.baseContent = null;
@@ -584,13 +597,41 @@ export class SupabaseAccountStore implements AccountStore {
     return this.adopt(await postAuth("/api/auth/password", { email: input.email, password: input.password }, this.device));
   }
 
-  logOut(): void {
-    this.staying = false;
+  storedInTime = async (): Promise<boolean> => {
+    const { conflicts } = this;
     // The editor's change from the last moment (its autosave delay) first, then everything waiting is
-    // saved, a refused save of this tab's own included; one that cannot be saved goes with the session.
-    void Promise.allSettled([handOverPendingEdits(), this.settleSaves()])
-      .then(() => within(NEWS_LIMIT, this.news.now()))
-      .finally(() => void this.client().auth.signOut({ scope: "local" }));
+    // saved, a refused save of this tab's own included.
+    const settled = await within(STORED_LIMIT, Promise.allSettled([handOverPendingEdits(), this.settleSaves()]));
+    // A newer page from elsewhere took the place of the one here: nothing waits, and the change is gone all the same.
+    return settled && !this.dirty && !this.failed && conflicts === this.conflicts;
+  };
+
+  /** What cannot be saved in time goes with the session: whoever can ask about it first does (`storedInTime`), then gives it up. */
+  logOut({ giveUp = false }: { giveUp?: boolean } = {}): void {
+    this.staying = false;
+    const { ends } = this;
+    void (giveUp ? Promise.resolve(false) : this.storedInTime())
+      .then(async (stored) => {
+        const told = this.news.now();
+        // Where a save got no answer, nobody waits for this one.
+        if (stored) await within(NEWS_LIMIT, told);
+      })
+      .finally(() => void this.endSession(ends));
+  }
+
+  /** The session leaves this browser, whatever the line does. `ends`: when it ended meanwhile (a second press), the next one stays. */
+  private async endSession(ends: number): Promise<void> {
+    if (this.ends !== ends) return;
+    await within(
+      END_LIMIT,
+      this.client()
+        .auth.signOut({ scope: "local" })
+        .catch(() => undefined),
+    );
+    if (this.ends !== ends || !hasSessionCookie()) return;
+    dropSession();
+    this.token = null;
+    this.leave();
   }
 
   async signOutOthers(): Promise<SignedOutOthers> {
