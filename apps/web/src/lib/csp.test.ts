@@ -105,14 +105,14 @@ describe("reports", () => {
   it("reads both formats: report-uri's csp-report and the Reporting API's csp-violation", () => {
     expect(
       violation({ "csp-report": { "document-uri": "https://linkyo.app/de?email=a@b.c", "blocked-uri": "https://evil.example/x.js?t=1", "effective-directive": "script-src-elem" } }),
-    ).toEqual({ directive: "script-src-elem", blocked: "https://evil.example/x.js", page: "https://linkyo.app/de", source: "", mode: "" });
+    ).toEqual({ directive: "script-src-elem", blocked: "https://evil.example/x.js", page: "https://linkyo.app/de", source: "", mode: "unknown" });
     expect(
       violation({ type: "csp-violation", body: { documentURL: "https://linkyo.app/u/mira#x", blockedURL: "inline", effectiveDirective: "style-src-attr", sourceFile: "https://linkyo.app/_next/a.js" } }),
-    ).toEqual({ directive: "style-src-attr", blocked: "inline", page: "https://linkyo.app/u/mira", source: "https://linkyo.app/_next/a.js", mode: "" });
+    ).toEqual({ directive: "style-src-attr", blocked: "inline", page: "https://linkyo.app/u/mira", source: "https://linkyo.app/_next/a.js", mode: "unknown" });
     expect(violation({ "csp-report": { "violated-directive": "img-src 'self'", "blocked-uri": "data" } })?.directive).toBe("img-src");
     expect(violation({ "csp-report": { "effective-directive": "img-src", disposition: "enforce" } })?.mode).toBe("enforce");
     expect(violation({ type: "csp-violation", body: { effectiveDirective: "img-src", disposition: "report" } })?.mode).toBe("report");
-    expect(violation({ "csp-report": { "effective-directive": "img-src", disposition: "blocked" } })?.mode).toBe("");
+    expect(violation({ "csp-report": { "effective-directive": "img-src", disposition: "blocked" } })?.mode).toBe("unknown");
     for (const junk of [null, "x", [], { type: "deprecation", body: {} }]) expect(violation(junk)).toBeNull();
     // A report is the sender's text: no line break or other character can reach the log line.
     const forged = violation({ "csp-report": { "effective-directive": "script-src\ncsp-report forged blocked=https://evil.example page=x", "blocked-uri": "inline" } });

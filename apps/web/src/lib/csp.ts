@@ -134,11 +134,12 @@ export function reportedPlace(value: unknown): string {
 /** A directive's name as a log may hold it: letters, digits and dashes, at most 40 (a report is the sender's text). */
 const directiveName = (value: unknown): string => text(value).replace(/[^\w-]/g, "").slice(0, 40);
 
-/** Whether the browser blocked it or only reported it; anything else a sender writes is nothing. */
-const modeOf = (value: unknown): "enforce" | "report" | "" => (value === "enforce" || value === "report" ? value : "");
+type ReportMode = "enforce" | "report" | "unknown";
+/** Whether the browser blocked it or only reported it; "unknown" for one that does not say (older Safari) and for anything else a sender writes. */
+const modeOf = (value: unknown): ReportMode => (value === "enforce" || value === "report" ? value : "unknown");
 
 /** The fields of one violation, from either format: `report-uri` (`csp-report`) or the Reporting API (`body`). */
-export function violation(report: unknown): { directive: string; mode: "enforce" | "report" | ""; blocked: string; page: string; source: string } | null {
+export function violation(report: unknown): { directive: string; mode: ReportMode; blocked: string; page: string; source: string } | null {
   if (!isRecord(report)) return null;
   const legacy = isRecord(report["csp-report"]) ? report["csp-report"] : null;
   const modern = report.type === "csp-violation" && isRecord(report.body) ? report.body : null;
