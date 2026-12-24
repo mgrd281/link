@@ -25,14 +25,14 @@ import { DESK_QUERY, SIDE_PREVIEW_QUERY, useMediaQuery } from "./use-media-query
 function PreviewUnloaded({ busy = false, onRetry }: { busy?: boolean; onRetry?: () => void }) {
   const t = useTranslations("app.crash");
   return (
-    <div className="grid min-h-full place-content-center justify-items-center gap-3 p-4 text-center text-small text-balance text-creator-fg-muted">
+    <div className="grid min-h-full place-content-center justify-items-center gap-3 p-4 text-center text-small text-creator-fg-muted">
       <p>{t("title")}</p>
       {onRetry ? (
         <Button tone="creator" size="sm" loading={busy} onClick={onRetry}>
           {t("retry")}
         </Button>
       ) : (
-        <p>{t("body")}</p>
+        <p className="text-balance">{t("body")}</p>
       )}
     </div>
   );
