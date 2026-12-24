@@ -10,7 +10,7 @@ import en from "../src/messages/en.json" with { type: "json" };
 
 import { misfits } from "./admin-bookings";
 import { axe, heightFor } from "./matrix";
-import { later, preparedTeam, type PreparedWorld } from "./stub-prepared";
+import { comeBack, later, preparedTeam, type PreparedWorld } from "./stub-prepared";
 import { fillPlain, stubEnabled } from "./stub-team";
 
 /**
@@ -201,7 +201,7 @@ test.describe("the states of a prepared page, with long names", () => {
       const old = main(page).locator("[data-load-failed]");
       await expect(old).toHaveCount(0);
       world.instead.set("admin_prepared_pages", "down");
-      await later(page, world);
+      await comeBack(page);
       await expect(old).toContainText(words.team.stale);
       await expect(main(page).getByText(words.creators.unsaved, { exact: true })).toBeVisible();
       await look(page, "stale", cell);

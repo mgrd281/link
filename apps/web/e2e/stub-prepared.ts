@@ -45,15 +45,19 @@ export async function preparedTeam(
   return world;
 }
 
-/** Somebody comes back to this tab after a while: the list is read again. */
-export async function later(page: Page, world: PreparedWorld): Promise<void> {
-  const before = world.db.asked("admin_prepared_pages").length;
-  await page.evaluate(() => {
+/** Somebody comes back to this tab after a while. */
+export const comeBack = (page: Page): Promise<void> =>
+  page.evaluate(() => {
     const real = Date.now;
     Date.now = () => real() + 61_000;
     document.dispatchEvent(new Event("visibilitychange"));
     Date.now = real;
   });
+
+/** They do, and the list is read again. */
+export async function later(page: Page, world: PreparedWorld): Promise<void> {
+  const before = world.db.asked("admin_prepared_pages").length;
+  await comeBack(page);
   await expect.poll(() => world.db.asked("admin_prepared_pages").length).toBeGreaterThan(before);
   // The answer is on the screen, and with it whatever is read because of it.
   await page.waitForTimeout(400);
