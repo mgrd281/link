@@ -7,6 +7,7 @@ import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
+import { bookingsOn } from "./bookings";
 
 /**
  * Dashboard correctness (demo build), on a phone and on a laptop: a pasted ticket link never
@@ -32,8 +33,10 @@ const dayFromNow = (days: number) => new Date(Date.now() + days * 86_400_000).to
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ""));
 const plural = (locale: Locale, key: "ticketNotice", count: number) => createTranslator({ locale, messages: MESSAGES[locale], namespace: "app.add" })(key, { count });
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** A progress message ("{done} von {total}") with any count of done steps out of six. */
-const counted = (message: string) => new RegExp(`^${escape(message).replace("\\{done\\}", "\\d+").replace("\\{total\\}", "6")}$`);
+/** Home's steps for a page: six, and with bookings on Buchungen's own (the demo's sample counts as set up). */
+const STEPS = bookingsOn ? 7 : 6;
+/** A progress message ("{done} von {total}") with any count of done steps out of all of them. */
+const counted = (message: string) => new RegExp(`^${escape(message).replace("\\{done\\}", "\\d+").replace("\\{total\\}", String(STEPS))}$`);
 /** The toasts on screen. A modal sheet hides the page from screen readers, so they are found by markup. */
 const toasts = (page: Page) => page.locator("[role=region][aria-label$='(F8)'] li[data-state=open]");
 
@@ -289,7 +292,7 @@ test.describe("Home", () => {
     await expect(main.getByText(m.app.home.checklist.linkHints.music)).toHaveCount(0);
     // The way to reach its owner follows the work.
     await expect(main.getByRole("button", { name: m.app.home.checklist.items.contact.title })).toBeVisible();
-    // "1 von 6" once, in the card (the designer's starter look is a step done).
+    // "1 von 6" once, in the card (the designer's starter look is a step done); with bookings "2 von 7".
     await expect(main.getByText(counted(m.app.home.checklist.progress), { exact: true })).toHaveCount(1);
     expect(await axe(page)).toEqual([]);
 
