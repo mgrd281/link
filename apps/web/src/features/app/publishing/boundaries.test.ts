@@ -97,3 +97,14 @@ describe("the publish sheet's lazy boundary (ADR 0098)", () => {
     expect(of("features/app/publishing/publish-sheet-lazy").map(({ file }) => file)).toEqual(["features/app/publishing/publishing-context.tsx"]);
   });
 });
+
+describe("the glyph of publishing", () => {
+  it("is the settings row's on every button that publishes: an arrow up reads as sharing or uploading", () => {
+    const read = (file: string) => readFileSync(path.join(SRC, "features/app", file), "utf8");
+    expect(read("settings-screen.tsx")).toMatch(/icon=\{icons\.live\}\s+title=\{t\("panes\.publishing"\)\}/);
+    for (const file of ["publishing/publish-button.tsx", "publishing/publish-panel.tsx"]) {
+      expect(read(file), file).toContain("icons.live");
+      expect(read(file), file).not.toMatch(/icons\.(?:upload|share)\b/);
+    }
+  });
+});

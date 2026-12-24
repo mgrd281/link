@@ -43,7 +43,7 @@ export function PublishPanel() {
           <Button
             ref={handOffFocus}
             variant="primary"
-            icon={icons.upload}
+            icon={icons.live}
             loading={busy}
             aria-disabled={blocked ? true : undefined}
             aria-describedby={busy ? busyId : block ? reasonId : undefined}
