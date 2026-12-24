@@ -60,7 +60,8 @@ test.describe("the policy header", () => {
     }
   });
 
-  test("one page has one spelling: any other leads to it once, its query kept (ADR 0138)", async ({ request, baseURL = "" }) => {
+  test("one page has one spelling: any other leads to it once, its query kept (ADR 0138)", async ({ request, baseURL }) => {
+    const own = new URL(baseURL ?? "");
     for (const [address, plain] of [
       ["/de/%6Cogin?next=%2Fapp%2Fsettings", "/de/login?next=%2Fapp%2Fsettings"],
       ["/de/login%09", "/de/login"],
@@ -73,9 +74,9 @@ test.describe("the policy header", () => {
     ] as const) {
       const response = await request.get(address, { maxRedirects: 0 });
       expect(response.status(), address).toBe(308);
-      const to = new URL(response.headers().location ?? "", baseURL);
+      const to = new URL(response.headers().location ?? "", own);
       expect(`${to.pathname}${to.search}`, address).toBe(plain);
-      expect(to.host, address).toBe(new URL(baseURL).host);
+      expect(to.host, address).toBe(own.host);
       expect((await request.get(plain, { maxRedirects: 0 })).status(), `${plain} is where it ends`).not.toBe(308);
     }
     for (const address of ["/de/%D8%B5%D9%81%D8%AD%D8%A9", "/de/a%2Fb", "/de/100%25", "/de/app?source=app", "/api/auth/confirm?code=%61%62", "/media/motion/f%C3%BCr.jpg", "/media/my%20clip.mp4"]) expect((await request.get(address, { maxRedirects: 0 })).status(), address).not.toBe(308);
