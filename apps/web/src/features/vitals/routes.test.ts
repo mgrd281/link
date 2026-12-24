@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -29,6 +29,17 @@ describe("the kinds of pages a loading time can name", () => {
       expect(route.length, route).toBeLessThanOrEqual(40);
       expect(route, route).toMatch(/^\/([a-z][a-z-]{0,24}(\/([a-z][a-z-]{0,24}|[*])){0,2})?$/);
     }
+  });
+
+  it("are covered by the draft for the privacy policy, area by area", () => {
+    const draft = readFileSync(path.resolve(PAGES, "../../../../../docs/drafts/datenschutz-ladezeiten.md"), "utf8").replace(/\s+/g, " ");
+    const areas = { "/preise": "unsere Website", "/app": "das Dashboard", "/u/*": "die Seiten der Creator", "/admin": "unseren Teambereich" };
+    for (const [route, name] of Object.entries(areas)) {
+      expect(VITALS_ROUTES).toContain(route);
+      expect(draft, route).toContain(name);
+    }
+    // The script adds up a page's movements until it is left, not only while it loads.
+    expect(draft).toContain("verschiebt, bis die Seite verlassen wird");
   });
 
   it("are found by the address word of every language", () => {
