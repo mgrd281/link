@@ -82,8 +82,8 @@ runs, what else was tried, and the place for the numbers `lighthouserc.json` wil
 `/de/templates` are warnings there.
 
 **What real visitors get (2026-12-24, still empty).** Everything above was measured on one computer. Since
-[0141](0141-loading-times-prepared-pages-restore-drill.md) the pages can report how fast they opened for the people who came; three of four visits
-were at least as fast as the figure. The table waits for the approved words in the privacy policy, step 25 of
+[0141](0141-loading-times-prepared-pages-restore-drill.md) the pages can report how fast they opened for the
+people who came; three of four visits were at least as fast as the figure. The table waits for the approved words in the privacy policy, step 25 of
 [SUPABASE_SETUP.md](../SUPABASE_SETUP.md), the switch `LINKYO_WEB_VITALS=on` with a new deployment (step O.7e3 of
 [the programme](../PROGRAMME.md)) and seven days of visits after that. A line needs 20 visits.
 

@@ -6,9 +6,9 @@ itself, and what a member may not see is not in the answer. Whether the viewer k
 with its IP addresses) and `customers.view` waits for the owner ([the programme](../PROGRAMME.md), H2.3 and owner
 decision 21).
 
-**Note (2026-12-24): phase 1 is built** ([0141](0141-loading-times-prepared-pages-restore-drill.md), decisions 9 to 20) and waits for its migration on
-the hosted project. Prepared pages are then kept for the whole team, a press on "Veröffentlichen" puts one online, and the
-database checks the rights in the table below. Until the migration is there "Publishing (Phase 0)" and "Demo limits" hold as
+**Note (2026-12-24): phase 1 is built** ([0141](0141-loading-times-prepared-pages-restore-drill.md), decisions 9 to 20)
+and waits for its migration on the hosted project. Prepared pages are then kept for the whole team, a press on
+"Veröffentlichen" puts one online, and the database checks the rights in the table below. Until the migration is there "Publishing (Phase 0)" and "Demo limits" hold as
 written; in the demo they always do. The pages that are part of the code stay there and are still added by the script.
 
 **Context.** The founder asked for an admin dashboard where the Linkyo team has every permission and full editing

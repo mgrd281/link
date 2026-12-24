@@ -58,8 +58,9 @@ phase 1 of ADR 0016.
     draft again, and the screen says so.
 14. **D14. Address and badge are columns.** Whatever the document inside says, visitors see the address and the badge the
     team set. The badge changes through its own function and permission.
-15. **D15. A page that is online is protected by its link,** so the form gives a new link six random characters at its end. Invites
-    are checksums (SHA-256) of the e-mail addresses, at most 20 for a page; the panel can only say when one came and from whom.
+15. **D15. A page that is online is protected by its link,** so the form gives a new link six random characters at its end.
+    Invites are checksums (SHA-256) of the e-mail addresses, at most 20 for a page; the panel can only say when one came and
+    from whom.
 16. **D16. "No answer" is never "no page".** When the database does not say whether a page waits for a person, sign-up says
     "try again" and creates nothing. A dead line would otherwise give an invited person a blank page for good.
 17. **D17. Pictures are copied, twice.** Publishing copies them into `media/prepared/<link>/`, a takeover into the account's own
@@ -151,5 +152,5 @@ hosted project):
 - **Unit tests:** 3,003 green on the joined tree.
 
 **Not run:** the whole browser suites on the joined tree, Safari and Firefox for the loading times, the real spec of the
-prepared pages on a phone, a look at the new Arabic screens on a phone and at the English ones by a person, and everything on the
-hosted project.
+prepared pages on a phone, the upkeep route with real files in Storage (its parts are tested one by one), a look at the new Arabic
+screens on a phone and at the English ones by a person, and everything on the hosted project.
