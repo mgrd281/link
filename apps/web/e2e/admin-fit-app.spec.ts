@@ -178,7 +178,8 @@ test.describe("after a press", () => {
       expect(await focusLost(page), path).toBe(false);
       // The line that has it is on the screen, below the header that stays.
       const top = await page.evaluate(() => document.activeElement?.getBoundingClientRect().top ?? -1);
-      expect(top, path).toBeGreaterThanOrEqual(0);
+      // The browser scrolls to whole pixels: a line that starts between two may lie a fraction above the edge.
+      expect(top, path).toBeGreaterThan(-1);
       expect(top, path).toBeLessThan(300);
       // The last page takes the button's use away, not the focus.
       await page.goto(`/de/admin${path}?page=2`);
