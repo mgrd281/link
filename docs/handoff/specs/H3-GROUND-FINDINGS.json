@@ -1,0 +1,134 @@
+{
+  "findings": [
+    {
+      "id": "G1",
+      "severity": "major",
+      "where": "supabase/migrations/20261231110000_prepared_pages.sql, admin_prepared_verify(page_slug, is_verified)",
+      "what": "The badge switch gives the newest version number to somebody who has an older copy. It takes no `expected`, so a colleague's save in between is not noticed. The contract's client writes the answered version into its store and keeps its old document, so its next autosave overwrites the colleague's work without a conflict, and a publish naming that version puts an address and text online that the publishing member never saw. The answer also comes back when nothing changed (badge already on).",
+      "evidence": "Through PostgREST. (1) Lost work: editor2 creates (v1), admin reads v1, admin_prepared_save(v1, 'an hour of work') -> v2; admin: admin_prepared_verify('race-b', true) -> {version:3}; admin_prepared_save('race-b', 3, <old copy>) -> 200 v4, no conflict; the stored title is \"admin's old copy, one letter changed\". (2) Unseen address online: editor saves {username:'quite-another', pages:'NEW TEXT nobody approved'} -> v2; admin (screen: v1) verify -> 3, status ready -> 204, the list row says version 3 = store version 3, so by section 2.3 the old document stays on the screen; publish(expected 3) -> 200; prepared_page: 'quite-another', 'NEW TEXT nobody approved', verified true.",
+      "fix": "admin_prepared_verify(page_slug text, expected integer, is_verified boolean): select … for update, then 'linkyo:conflict' when old.version is distinct from expected, also when the badge already stands as wanted; only then change and answer the version. Tried in a copy: seen v1 -> linkyo:conflict, seen v2 -> {version:3}. Change the revoke and grant lists, the rollback, pgTAP sections 3 and 9, database.types.ts and actions.ts (pass draft.server.version) with it. The migration is applied nowhere yet, so it can be edited now."
+    },
+    {
+      "id": "G2",
+      "severity": "major",
+      "where": "supabase/migrations/20261231110000_prepared_pages.sql, admin_prepared_status(page_slug, next_status)",
+      "what": "The approval is not tied to a version. 'Bereit' approves whatever is stored at that moment, also an address and text an editor saved after the admin last read the page. The file's own rule (what was approved is what somebody with pages.publish has seen) does not hold. The browser then reads the list, learns the new version, and the publish button works at once.",
+      "evidence": "Editor creates race-a (v1, mila-koch), admin reads v1, editor saves v2 with username 'somebody-else'; admin: admin_prepared_status('race-a','ready') -> 204; row: v2, status 'ready', username 'somebody-else', title 'words the admin never saw'. With two real sessions: the save is open in a transaction, the approval waits 1,017 ms for its lock and then approves v2: 'then: v2 ready changed-meanwhile'.",
+      "fix": "admin_prepared_status(page_slug text, expected integer, next_status text), the same check under for update, 'linkyo:conflict' otherwise. Tried in a copy: approve having seen v1 -> linkyo:conflict, v3 -> ok. The panel handles `conflict` as publish does (read the newest version, say so)."
+    },
+    {
+      "id": "G3",
+      "severity": "major",
+      "where": "supabase/migrations/20261231110000_prepared_pages.sql, header \"Rollback\"; docs/SUPABASE_SETUP.md entry 37 (\"the statements in the file's header\")",
+      "what": "The written rollback does not work. It drops prepared_documents() before the table whose check constraint uses it. In one transaction nothing is undone. Run statement by statement only the Storage policy goes; tables and functions all stay.",
+      "evidence": "The header's statements on a database with the migration: 'ERROR: cannot drop desired object(s) because other objects depend on them. DETAIL: constraint prepared_pages_pages on table prepared_pages depends on function prepared_documents(jsonb)'. Statement by statement: DROP POLICY, then that error, then 'function prepared_row(prepared_pages,boolean) depends on type prepared_pages'; prepared_pages and admin_prepared_pages() are still there. The rollback of web_vitals works.",
+      "fix": "Take public.prepared_documents(jsonb) out of the first drop function list and add as the last line, after the drop table: drop function public.prepared_documents(jsonb);. Run like that, both rollbacks leave a catalog equal to the one before in all 762 lines of restore-check.sql."
+    },
+    {
+      "id": "G4",
+      "severity": "minor",
+      "where": "supabase/migrations/20261231100000_web_vitals.sql, web_vitals_record (cap of 20,000 rows a day)",
+      "what": "Cost and falsification by a flood (only with LINKYO_WEB_VITALS on). One address at the allowed 30 reports a minute fills a day's cap in about 4 hours. After that every honest value not yet seen that day is dropped, so the panel shows mostly the attacker's rows. Kept for 90 days that is about 260 MB. A page's figure is spoiled with far less: reports are not tied to a visitor, by design.",
+      "evidence": "The 62 kinds of the contract x 3 devices give 35,898 possible rows. 7,139 calls of web_vitals_record until 'capped' (= 4.0 h at 30 a minute), 20,015 rows; then an honest {route:'/widerruf', device:'desktop', lcp:4100} -> 'capped', nothing in the panel. 200 honest /preise values: p75 1700; after 70 made-up 10000s: p75 10000. 96 full days: 1,920,192 rows, 279 MB with index (2.9 MB a day); admin_web_vitals(90) 0.85-0.88 s, (7) 0.2 s. One call: 0.9 ms on an empty day, 2.2 ms on a full one. The Free plan's 500 MB is from general knowledge, not checked here.",
+      "fix": "Lower the cap to about 5,000 rows a day (about 65 MB in 90 days) or give each kind of page its own cap, so a flood on one page does not close the others. Say in the panel or the skill that the figures can be spoiled on purpose and prove nothing."
+    },
+    {
+      "id": "G5",
+      "severity": "minor",
+      "where": "supabase/migrations/20261231110000_prepared_pages.sql, policy \"media insert prepared\"",
+      "what": "The policy checks only the first folder. Members with pages.edit can put files where no page's deletion ever removes them: straight into prepared/, under '//', upper-case folders, links that do not exist, a deleted page, a page of the code. The bucket is public and nobody can list or delete there with a browser's rights, so such pictures of real people stay online for good. The planned import uploads before the page exists, so an import that stops half way leaves the same.",
+      "evidence": "Editor, real Storage API: 200 for prepared/a-page-that-is-gone/2026/a.png, prepared/chilimassage/2026/a.png, prepared/a.png, prepared//a.png, prepared/MILA/2026/a.png, sixty folders deep. GET /object/public/media/prepared/a.png without an account -> 200. DELETE by the uploader -> 403, list -> []. Refused as they should be: creator, removed member, viewer, anon; Prepared/, 'prepared /', ./prepared, x/../prepared; prepared/../<uid>/… and its %2F form -> InvalidKey 'contains dot path segment'; svg and html by type; upsert and PUT over a file.",
+      "fix": "Add: and (storage.foldername(name))[2] ~ '^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$'. Tried in a copy: the three shapes above are refused, prepared/mila-k3x9/2026/a.png goes through. It cannot ask for an existing page, because the import uploads first. So the server's upkeep should remove folders below prepared/ without a page after a day, or the import should queue its folder when it stops."
+    },
+    {
+      "id": "G6",
+      "severity": "minor",
+      "where": "supabase/migrations/20261231110000_prepared_pages.sql, admin_prepared_publish, call of username_status()",
+      "what": "A member can publish a page for the address of their own account, although it is taken: username_status() leaves out the caller's own name. The page then promises an address its creator can never get.",
+      "evidence": "Page own-name with username 'g-admin2': published by the member g-admin2 -> 200, online with 'g-admin2'. The same page published by the owner -> 400 linkyo:usernameTaken.",
+      "fix": "Beside username_status() also ask: exists (select 1 from public.profiles where username = old.username::extensions.citext)."
+    },
+    {
+      "id": "G7",
+      "severity": "minor",
+      "where": "username_status() and handle_new_user() (existing) against prepared_claim()",
+      "what": "The name of a page made for somebody is kept only by our own routes. The database function anybody may call with the public key says it is free, and a sign-up straight at Supabase Auth gets it. So (a) username_status 'ok' beside /api/username 'usernameTaken' tells a stranger that a prepared, invited page for that name is online; (b) the name can be taken away, and a new publish of the page still goes through and promises the stranger's address. The same holds today for the pages in the code; new is that it covers every page the team makes.",
+      "evidence": "two-times online for 'frieda-f' with an invite: prepared_claim(…, 'FRIEDA-F ') -> reserved; without any token POST /rpc/username_status {candidate:'frieda-f'} -> \"ok\". insert into auth.users with username 'frieda-f' -> profile 'frieda-f' made; publishing again -> ok, promised 'frieda-f', owned by stranger@example.com. That /api/username answers 'usernameTaken' was read in its code, not run.",
+      "fix": "Nothing in these two files, which change no existing function: accept it and write it into the skill beside the existing note. Or, as its own small decision, let handle_new_user refuse a name that is online with an invite unless the account's address is among the hashes."
+    },
+    {
+      "id": "G8",
+      "severity": "minor",
+      "where": "supabase/migrations/20261231110000_prepared_pages.sql, prepared_claim, order by … p.published_at",
+      "what": "A creator invited to two pages gets, without a link, the one published first. published_at moves with every publish, so mending a comma on the first page silently gives them the second one. Between asking for the code (address) and typing it (page) the two answers can come from different pages.",
+      "evidence": "first-page and second-page both invite lola@example.com: prepared_claim('', hash, …) -> match first-page; first-page published again -> match second-page. With a link the link decides, in both cases.",
+      "fix": "Order by p.created_at, p.slug after the link."
+    },
+    {
+      "id": "G9",
+      "severity": "minor",
+      "where": "supabase/migrations/20261231110000_prepared_pages.sql, admin_prepared_save",
+      "what": "A save whose answer is lost on the way cannot be repeated. The same request again is 'linkyo:conflict', so on a phone with a bad connection 'Erneut versuchen' says that somebody else changed the page and offers to throw away what was typed since.",
+      "evidence": "admin_prepared_save(race-b, 4, {theme}) -> v5; the same call once more -> 400 linkyo:conflict.",
+      "fix": "When old.version = expected + 1, old.updated_by = me and the row already holds what `changes` says, answer the current version instead of a conflict. Or let saver.ts read the page after a failed save and compare before it speaks of a conflict."
+    },
+    {
+      "id": "G10",
+      "severity": "minor",
+      "where": "supabase/migrations/20261231110000_prepared_pages.sql, prepared_pages.version default 1",
+      "what": "Versions start at 1 again when a link is deleted and used again, so an open tab of the old page can overwrite the new one. This needs the same link twice, which the sheet allows and the random ending makes rare.",
+      "evidence": "again-1 made (Mila, v1), deleted, made again (Nora, v1); editor's tab: admin_prepared_save('again-1', 1, old pages) -> 200 v2; row: username 'nora-lind', title 'first page, about Mila, a word more'.",
+      "fix": "Start the version at a number that does not come back, for example version integer not null default (extract(epoch from now())::integer), and adapt the pgTAP numbers; or compare created_at too."
+    },
+    {
+      "id": "G11",
+      "severity": "minor",
+      "where": "supabase/migrations/20261231110000_prepared_pages.sql, constraint prepared_pages_size",
+      "what": "The limit of 1 MB depends on the order of saves. A column that a save does not touch is counted compressed, a new one is counted whole. A page can grow to nearly 2 MB in two saves and then not be saved any more, and the same constraint would then refuse a publish. Only far beyond real pages.",
+      "evidence": "pages of 999,000 equal letters: 200. Then only a theme of 980,000 -> 200. Then the same pages again -> 400 linkyo:invalid. (pg_column_size of the stored pages: 11,536.)",
+      "fix": "Count octet_length(pages::text) + octet_length(theme::text), or leave it and note it: sites.site_size has the same behaviour."
+    },
+    {
+      "id": "G12",
+      "severity": "minor",
+      "where": "supabase/migrations/20261231110000_prepared_pages.sql, admin_prepared_create",
+      "what": "There is no limit on the number of pages. One editor's account, or a stolen session of it, can fill the database.",
+      "evidence": "60 pages of 980 kB by one editor in 4.6 s, none refused: 59 MB. A list of 632 pages: 3.56 MB in 0.43 s.",
+      "fix": "Refuse with 'linkyo:limit' above, for example, 500 pages. Until then the log shows who did it."
+    },
+    {
+      "id": "G13",
+      "severity": "minor",
+      "where": "supabase/migrations/20261231100000_web_vitals.sql, constraint web_vitals_route; section 4.1 of the contract",
+      "what": "The contract says the table refuses a creator's name. It refuses only /u/<name>, /p/<name> and /i/<name>. A creator's page as visitors see it (/mila-koch), a project's name (/u/*/mila-hochzeit) and an order (/app/orders/anna-schmidt) are stored. Only the closed list in the web server keeps names out.",
+      "evidence": "web_vitals_record as service: /u/mila -> invalid; /mila-koch, /mila-koch/mein-projekt, /u/*/mila-hochzeit, /p/*/secret-project, /app/orders/anna-schmidt, /de/preise -> stored.",
+      "fix": "At least the third part: and route !~ '^/(u|p)/[*]/(?!([*]|media-kit)$)'. Tried: it lets /u/*, /u/*/*, /u/*/media-kit and /p/*/media-kit through and refuses /u/*/mila-hochzeit. Correct the sentences in the comment and in 4.1: the list in features/vitals/routes.ts is what keeps names out."
+    }
+  ],
+  "checked": [
+    "THE SITE AS IT IS TODAY (work/next f8f7b111) on a database WITH both migrations: the same but for two things. (1) The System card for owners lists one job more: it reads every linkyo-* job, so 17 instead of 16 once the new one has run, shown under its bare name linkyo-purge-web-vitals. (2) Storage lets members with pages.edit put files into media/prepared/, which no screen of today does. Shown by: restore-check.sql before and after (only added lines, no table, function, policy, right or job changed); all 25 pgTAP files of work/next (one failed check each in ai and team_mfa, both lists of names that the two files on this branch already correct); every other function in public called as 7 roles and every other table and 8 upload paths as 5, 2,497 answers compared between a database without and one with the migrations: besides random values and order only those two differ.",
+    "All 27 pgTAP files of this branch on the database with both: green; prepared_pages 229, web_vitals 74 checks.",
+    "Rights over PostgREST: 18 functions x 9 callers (nobody, anon, creator, a member removed before, viewer, editor, admin, owner, service). Each may exactly what ADR 0016 says; the server's four functions refuse every signed-in account; the two helpers refuse everybody. The three tables refuse visitor, creator, owner and service.",
+    "The second step: with mfa_required on, all 12 team functions and the upload answer mfaRequired or a refusal without it, also with a token that only claims aal2; with a code 11 minutes old only admin_prepared_delete asks again (stepUpRequired).",
+    "A member removed a moment ago: reading, saving and uploading are refused at once with the token still valid. An upload link signed before lives 7,200 s and still works: Storage's own behaviour, not something of this file.",
+    "Badge and address: an editor's verified:true is dropped, unknown keys (status, published, version) are ignored, an editor's change ends the approval, publishing needs 'ready' and the version, a page changed offline needs a new approval. A publish may carry other pages than the stored ones, but only from pages.publish, and the badge and address beside the pages stay the columns'. The gaps are G1, G2 and G6.",
+    "Real parallel sessions: 30 saves from one version -> 1 ok, 29 conflict; 8 writers x 15 marks -> 120 of 120 kept; 20 publishes -> 1 ok; 10 pages with one address -> 1 ok, 9 usernameTaken; 40 invites -> 20 kept; 12 creates of one link -> 1 ok; 25 s of everything mixed in 24 loops: only linkyo:* answers, no deadlock, no address online twice, no invite without a page.",
+    "A claim during delete, create, save and publish: 10,567 claims, each a whole version or 'none', none mixed; an open save does not make a claim wait (4 ms).",
+    "Deleting a member's account during their saves, 25 times: always works, no deadlock; pages stay. The member may see one raw 23503.",
+    "Hashes and addresses: no answer or error of a team function holds a hash. Only invites.manage learns whether an address is invited (alreadyDone).",
+    "Null, wrong types, huge numbers, other languages, newlines, upper-case hashes, 21 invites, over a megabyte: linkyo:invalid, notFound or conflict everywhere; only a version outside integer gives 22003.",
+    "search_path '' on all; plpgsql_check with performance and security warnings: nothing. No sequence, nothing in a publication.",
+    "web_vitals: values out of range or off their step, null, true, arrays, unknown device, no route -> 'invalid' and nothing stored; p75 equal to percentile_disc in 29 of 29 groups; days 0, 91, null refused; the purge keeps exactly 90 days (120,012 rows in 93 ms); 8 at once on the same three rows: no deadlock.",
+    "Each file twice: the guard says 'exists already' and nothing changes, also without a transaction. Either order gives the same catalog. Without bookings, event feeds, client_errors, system_state, activity_pages, console_reads and rate_limits: both apply and their tests are green. On what the hosted project has by docs/SUPABASE_SETUP.md: web_vitals applies, prepared_pages refuses and names team_mfa. web_vitals also needs 20261123100300_ai.sql, which entry 36 of docs/SUPABASE_SETUP.md does not name; the guard does.",
+    "For the builders, against the real Storage API 1.84.19: copy from the member's own folder into prepared/ works with a browser's rights; a second copy answers HTTP 400 with statusCode \"409\", a missing or another member's source HTTP 400 with statusCode \"404\": copyVerdict reads both correctly.",
+    "Work was done in containers of its own from one dump of the shared database (reset to 20261230110000 under its lock at 06:21 UTC, 37 s; the reset left it at that version, without the two new files). All containers and the network are removed; nothing in a checkout was changed."
+  ],
+  "notChecked": [
+    "No build and no browser: that work/next behaves the same is shown at the database, PostgREST and Storage level, not by its e2e suites.",
+    "The web side of phase H3 (loadPreview, claimInDatabase, the POST route, store.ts, /api/collect) is not built yet: what G1 and G2 do on a screen follows the text of section 2.3, played through the database functions.",
+    "The time /api/username takes, and the inviteMismatch answer of /api/auth/code, by which somebody with a page's link can try e-mail addresses (as today).",
+    "Storage on the hosted project (S3; here the file backend), its rights and version. The hosted project was not touched.",
+    "Sign-up through a running Supabase Auth server: the stranger's account in G7 was inserted into auth.users, which runs the same trigger.",
+    "database.types.ts was not generated again and compared."
+  ]
+}
