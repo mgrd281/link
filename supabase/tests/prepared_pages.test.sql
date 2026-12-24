@@ -281,7 +281,25 @@ delete from public.storage_purge;
 insert into public.storage_purge (bucket, prefix) values ('media', 'prepared/gone-a1b2-more/'), ('briefing', 'prepared/gone-a1b2/');
 select is(pg_temp.said($$ public.admin_prepared_create(pg_temp.draft('{"slug": "gone-a1b2", "username": "somebody-new"}')) $$), 'ok', '11 it does once they are gone');
 select pg_temp.act('admin');
+delete from public.storage_purge;
 select public.admin_prepared_delete('gone-a1b2');
+select results_eq($$ select bucket, prefix, due_at = now() + interval '15 minutes' from public.storage_purge $$, $$ values ('media', 'prepared/gone-a1b2/', true) $$,
+  '11 a deleted page puts its folder into the queue itself, for later: the server removes it now');
+select is(pg_temp.said($$ public.admin_prepared_create(pg_temp.draft('{"slug": "gone-a1b2", "username": "somebody-new"}')) $$), 'P0001 linkyo:slugTaken', '11 and until then nobody gets its link');
+delete from public.storage_purge;
+/** A draft with these pictures, one a block. */
+create function pg_temp.pictured(slug text, pictures text[]) returns jsonb language sql as $$
+  select pg_temp.draft(jsonb_build_object('slug', slug, 'username', 'pictured-one', 'pages', jsonb_build_object('de', pg_temp.page('x'), 'ar', jsonb_build_object('profile', '{}'::jsonb,
+    'blocks', (select jsonb_agg(jsonb_build_object('id', p, 'src', 'https://abcd.supabase.co/storage/v1/object/public/media/' || p)) from unnest(pictures) p)))));
+$$;
+select pg_temp.file('prepared/half-k1l2/2026/' || f, '2 days') from unnest(array['a.webp', 'b.webp']) f;
+select is(pg_temp.said(format('public.admin_prepared_create(pg_temp.pictured(%L, %L))', slug, pictures)), said, '11 ' || what) from (values
+  ('half-k1l2', '{prepared/half-k1l2/2026/a.webp,prepared/half-k1l2/2026/gone.webp}', 'P0001 linkyo:slugTaken', 'a page whose pictures were removed before it came needs another link'),
+  ('half-k1l2', '{prepared/half-k1l2/2026/gone.webp?width=400}', 'P0001 linkyo:slugTaken', 'also when the address says more than the file'),
+  ('half-.*k1', '{prepared/half-k1l2/2026/gone.webp}', 'P0001 linkyo:invalid', 'a link that is none stays one'),
+  ('half-k1l2', '{prepared/half-k1l2/2026/a.webp,prepared/half-k1l2/2026/b.webp?v=2,prepared/half-k1l2-more/2026/gone.webp,00000000-0000-4000-8000-0000000000b1/2026/gone.webp}', 'ok',
+    'it comes with its own there; what lies elsewhere is not its business')) x(slug, pictures, said, what);
+select public.admin_prepared_delete('half-k1l2');
 
 -- ── 12 Five hundred pages ───────────────────────────────────────────────────────────────────
 insert into public.prepared_pages (slug, username, theme, pages) select 'many-' || n, 'many-' || n, '{}', jsonb_build_object('de', pg_temp.page('x')) from generate_series(1, 498) n;

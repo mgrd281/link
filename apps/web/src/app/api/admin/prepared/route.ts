@@ -12,7 +12,7 @@ import { findPrepared } from "@/features/previews/claim";
 import { withIdentity } from "@/features/previews/identity";
 import { PREVIEWS } from "@/features/previews/registry";
 import { movePicturesOnServer } from "@/features/previews/server/pictures";
-import { removePrefix, supabasePurgeQueue } from "@/lib/server/storage-purge";
+import { removeQueued } from "@/lib/server/storage-purge";
 import { requireUser } from "@/lib/server/user";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { toJson } from "@/lib/supabase/json";
@@ -131,20 +131,6 @@ function publishable(row: Record<string, unknown>): Pages | Response {
   return withIdentity(stored, { username: row.username, verified: row.verified === true });
 }
 
-/** The folder of a deleted page goes through the Storage API; if that fails, it waits in the purge queue. */
-async function removeFolder(pageSlug: string): Promise<void> {
-  const folder = `prepared/${pageSlug}/`;
-  try {
-    await removePrefix("media", folder);
-  } catch (error) {
-    try {
-      await supabasePurgeQueue(serviceSupabase()).add("media", folder, error instanceof Error ? error.message : undefined);
-    } catch {
-      console.error("prepared page: its folder could not be queued for removal");
-    }
-  }
-}
-
 async function publish(db: Db, pageSlug: string, version: number): Promise<Response> {
   const read = await db.rpc("admin_prepared_page", { page_slug: pageSlug });
   if (read.error) return refused(read.error);
@@ -188,7 +174,8 @@ export async function POST(request: Request) {
   if (!before) return answer(500, "server");
   const done = await db.rpc(input.action === "delete" ? "admin_prepared_delete" : "admin_prepared_unpublish", { page_slug: input.slug });
   if (done.error) return refused(done.error);
-  if (input.action === "delete") await removeFolder(input.slug);
+  // The database queued the folder with the page: it goes now, and what fails goes with the queue.
+  if (input.action === "delete") await removeQueued("media", `prepared/${input.slug}/`);
   refresh(input.slug, [before]);
   return Response.json({ ok: true }, { headers: noStore });
 }

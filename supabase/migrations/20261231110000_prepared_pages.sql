@@ -156,7 +156,8 @@ $$;
 /**
  * A new page: { slug, username, name, theme, pages, verified?, invites?: [hash, …] }. `origin` says where from: 'new', or
  * 'import' (a draft from this browser). Invites and the badge need their own permissions. A link whose pictures still wait
- * for their removal is taken: the removal would take the new page's with it. 500 pages at most. Answers the page.
+ * for their removal is taken: the removal would take the new page's with it. So is one whose pictures were removed before
+ * the page came: they go up again under another link. 500 pages at most. Answers the page.
  */
 create function public.admin_prepared_create(draft jsonb, origin text default 'new') returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -180,6 +181,13 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('linkyo:prepared_pages', 0));
   if exists (select 1 from public.prepared_pages p where p.slug = draft ->> 'slug')
     or exists (select 1 from public.storage_purge q where q.bucket = 'media' and starts_with(q.prefix, 'prepared/' || (draft ->> 'slug') || '/')) then
+    raise exception 'linkyo:slugTaken' using errcode = 'P0001';
+  end if;
+  -- Its pictures go up before it. The upkeep may have taken them since, when an import stopped for a day and went on.
+  if exists (
+    select 1 from regexp_matches((draft -> 'pages')::text, '/storage/v1/object/public/media/(prepared/[^"?#\\]+)', 'g') m
+    where starts_with(m[1], 'prepared/' || (draft ->> 'slug') || '/')
+      and not exists (select 1 from storage.objects o where o.bucket_id = 'media' and o.name = m[1])) then
     raise exception 'linkyo:slugTaken' using errcode = 'P0001';
   end if;
   if (select count(*) from public.prepared_pages) >= 500 then
@@ -412,7 +420,11 @@ begin
 end;
 $$;
 
-/** Deletes the page and its invites for good. The server then removes its pictures through the Storage API. */
+/**
+ * Deletes the page and its invites for good. Its folder goes into the storage purge queue in the same step, so the link stays
+ * taken until the pictures are gone. The server that asked removes them right away and the row with them; the row is due only
+ * later, for the case that it could not.
+ */
 create function public.admin_prepared_delete(page_slug text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -422,6 +434,7 @@ begin
   if not found then
     raise exception 'linkyo:notFound' using errcode = 'P0001';
   end if;
+  insert into public.storage_purge (bucket, prefix, due_at) values ('media', 'prepared/' || page_slug || '/', now() + interval '15 minutes');
   perform public.audit('page.delete', null, page_slug);
 end;
 $$;
@@ -480,8 +493,8 @@ create policy "media insert prepared" on storage.objects
 
 /**
  * Folders below media/prepared/ without a page, whose newest picture is over a day old, go into the storage purge queue, at
- * most `most` of them, the oldest first (an import that stopped half way; a page whose folder could not be queued when it
- * was deleted). Called by the server's upkeep before it works through that queue. Answers how many.
+ * most `most` of them, the oldest first (an import that stopped half way; a picture that went up while its page was being
+ * deleted). Called by the server's upkeep before it works through that queue. Answers how many.
  */
 create function public.queue_prepared_orphans(most integer) returns integer
 language plpgsql security definer set search_path = '' as $$

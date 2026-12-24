@@ -64,11 +64,10 @@ vi.mock("@/features/creator/revalidate", () => ({
   projectSlugsOf: () => Promise.resolve([]),
 }));
 vi.mock("@/lib/server/storage-purge", () => ({
-  removePrefix: () => {
+  removeQueued: () => {
     state.done.push("files");
-    return Promise.resolve(0);
+    return Promise.resolve(true);
   },
-  supabasePurgeQueue: () => ({ add: () => Promise.resolve() }),
   removeAccountFiles: () => {
     state.done.push("files");
     return Promise.resolve();

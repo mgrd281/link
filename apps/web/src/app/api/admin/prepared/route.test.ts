@@ -16,7 +16,7 @@ interface State {
   /** What `prepared_page` (the service's read) answers. */
   online: unknown;
   pictures: boolean;
-  /** Work, in order: picture copies, files removed, the purge queue. */
+  /** Work, in order: picture copies, files removed. */
   done: unknown[][];
   storageFails: boolean;
   refreshed: string[];
@@ -39,16 +39,10 @@ vi.mock("@/lib/supabase/server", () => ({
   serviceSupabase: () => ({ rpc: (name: string) => Promise.resolve({ data: name === "prepared_page" ? state.online : null, error: null }) }),
 }));
 vi.mock("@/lib/server/storage-purge", () => ({
-  removePrefix: (bucket: string, prefix: string) => {
+  removeQueued: (bucket: string, prefix: string) => {
     state.done.push(["remove", bucket, prefix]);
-    return state.storageFails ? Promise.reject(new Error("storage")) : Promise.resolve(1);
+    return Promise.resolve(!state.storageFails);
   },
-  supabasePurgeQueue: () => ({
-    add: (bucket: string, prefix: string) => {
-      state.done.push(["queue", bucket, prefix]);
-      return Promise.resolve();
-    },
-  }),
 }));
 
 vi.mock("@/lib/supabase/config", () => ({
@@ -298,13 +292,12 @@ describe("POST /api/admin/prepared", () => {
     expect(state.done).toEqual([["remove", "media", "prepared/juna-neu/"]]);
   });
 
-  it("delete: the folder waits in the purge queue when Storage fails", async () => {
+  it("delete: is done also when Storage fails, for the database queued the folder with the page", async () => {
+    state.online = { slug: "juna-neu", pages: { ar: doc("ar") } };
     state.storageFails = true;
     expect((await send({ action: "delete", slug: "juna-neu" })).status).toBe(200);
-    expect(state.done).toEqual([
-      ["remove", "media", "prepared/juna-neu/"],
-      ["queue", "media", "prepared/juna-neu/"],
-    ]);
+    expect(state.done).toEqual([["remove", "media", "prepared/juna-neu/"]]);
+    expect(state.refreshed).toContain("/ar/p/juna-neu");
   });
 
   it.each([
