@@ -23,7 +23,7 @@ vi.mock("@/features/app/design-screen", () => ({ DesignScreen: () => null }));
 vi.mock("@/features/app/preview", () => ({ PhonePreview: () => null }));
 vi.mock("@/features/directions/poster/renderer", () => ({ PosterRenderer: () => null }));
 vi.mock("./session", () => ({ useAdmin: () => ({ db: { drafts: {} }, me: { email: "mara@example.com" }, can: () => true }) }));
-vi.mock("./live", () => ({ refreshLive: () => Promise.resolve(true), withTeam: (store: object) => store }));
+vi.mock("./live", () => ({ refreshLive: () => Promise.resolve(true), withTeam: (store: object) => store, liveStore: (first: unknown) => ({ subscribe: () => () => undefined, get: () => first, refresh: () => Promise.resolve(), forget: () => undefined }) }));
 
 const { SettingsTab } = await import("./creator-screen");
 
