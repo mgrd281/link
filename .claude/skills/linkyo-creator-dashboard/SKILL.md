@@ -132,6 +132,8 @@ one. `features/app/first-load.test.ts` names the import that brings Zod or the l
   (`features/account/visitor-news.ts`): the real accounts' store tells `/api/account/revalidate` after three quiet
   seconds, a switch and a hidden tab at once. No screen sends a refresh of its own; one that is about to show the way to
   the public page calls `accountStore.refreshPublic()` first (the welcome flow, "View my page").
+  `revalidateCreatorPages` drops everything again 6 s later (`DRAWN`), for every route that calls it: a card being drawn
+  during the change had read the page before it, and is kept only after the first drop.
 - **Settings' order** is one list, `SETTINGS_PANES` (`routes.ts`; `settingsPanes(publishing)`): plan, address, legal, visibility,
   publishing, account. The panel, the palette and `settings-screen.tsx` read it. On a laptop the screen leaves out the rows the
   panel or the rail has (`lg:hidden lg:nav-folded:…`), except a value that needs attention. Every row says its state.
