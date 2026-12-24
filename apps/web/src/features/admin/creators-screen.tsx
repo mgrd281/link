@@ -1,7 +1,6 @@
 "use client";
 
-import { hasImage, RESERVED_USERNAMES } from "@linkyo/blocks";
-import { isUsernameFormat } from "@linkyo/blocks/rules";
+import { hasImage } from "@linkyo/blocks";
 import { Avatar, Badge, Button, cn, EmptyState, Icon, icons, Segmented, Select, Sheet, Skeleton, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState, type ReactNode, type SubmitEvent } from "react";
@@ -11,7 +10,6 @@ import { Screen } from "@/features/app/plain-screen";
 import { useNow } from "@/features/directions/poster/live-island";
 import { Link, useRouter } from "@/i18n/navigation";
 import { haptic } from "@/lib/haptics";
-import { isEmail } from "@/lib/is-email";
 import { CREATOR_DOMAIN, pageAddress } from "@/lib/page-url";
 import { touchSegmented } from "@/lib/touch";
 
@@ -20,6 +18,7 @@ import { isolate } from "./bidi";
 import { WRAPS } from "./fits";
 import { timeAgo } from "./format";
 import { LoadFailed } from "./orders/load";
+import { newPageProblems } from "./page-checks";
 import { useAdmin } from "./session";
 import { adminStore, blankPreparedPage } from "./store";
 import { LOCALES, nameIn, type Locale } from "./types";
@@ -226,7 +225,6 @@ export function CreatorsScreen() {
   );
 }
 
-const slugPattern = /^[a-z0-9](?:[a-z0-9-]{1,62}[a-z0-9])$/;
 const clean = (value: string) => value.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 64);
 
 /** Name, address, language and (optionally) the creator's email: everything else happens in the editor. */
@@ -243,16 +241,7 @@ function NewPageSheet({ open, onOpenChange, taken, defaultLocale }: { open: bool
   const [tried, setTried] = useState(false);
 
   const address = slug ?? username;
-  const usernameError = !isUsernameFormat(username)
-    ? "invalid"
-    : RESERVED_USERNAMES.has(username)
-      ? "reserved"
-      : taken.some((row) => row.username === username)
-        ? "taken"
-        : null;
-  const slugError = !slugPattern.test(address) ? "invalid" : taken.some((row) => row.slug === address) ? "taken" : null;
-  const emailError = email.trim() && !isEmail(email) ? "invalid" : null;
-  const nameError = name.trim() ? null : "missing";
+  const { name: nameError, username: usernameError, slug: slugError, email: emailError } = newPageProblems({ name, username, address, email }, taken);
 
   const reset = () => {
     setName("");

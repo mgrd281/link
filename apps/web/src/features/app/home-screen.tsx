@@ -4,7 +4,7 @@ import type { CreatorKind } from "@linkyo/blocks";
 import { addImageIcon, Badge, bioIcon, handleIcon, Icon, icons, legalIcon, Skeleton } from "@linkyo/ui";
 import { type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useLayoutEffect, useMemo, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 
 import { AiHomeCard } from "@/features/ai/home-card";
 import { useAppMode } from "@/features/app-mode/use-app-mode";
@@ -25,6 +25,7 @@ import { homeNotice } from "./home/notice-order";
 import { HomeOffers } from "./home/offers";
 import { useLookChosen } from "./home/look-chosen";
 import { homeCounts, homeProgress, homeTasks, homeTasksDone, linkHint, type HomeTaskKey } from "./home/progress";
+import { Steady } from "./home/steady";
 import { useWaitingProposal } from "./home/use-waiting-proposal";
 import { HomeIntents } from "./install/home-intents";
 import { ListGroup, ListRow } from "./list";
@@ -46,12 +47,21 @@ const PlainHome = ({ steps, children }: { steps: readonly HomeTask[]; children?:
   </>
 );
 
-/** Buchungen's file did not load: Home is what it is without bookings, and holds no place for them any more. */
-function HomeWithoutBookings({ steps, onRequest }: BookingHomeProps) {
-  useEffect(() => {
+/**
+ * Buchungen's file did not load: Home is what it is without bookings. Drawn once with the places it held for them, so that
+ * they are given back as after an answer, without a jump.
+ */
+function HomeWithoutBookings({ steps, Steady, before, request, onRequest }: BookingHomeProps) {
+  useLayoutEffect(() => {
     onRequest(null);
   }, [onRequest]);
-  return <PlainHome steps={steps(null)} />;
+  const holding = request === undefined;
+  return (
+    <>
+      <Steady said={holding ? "places" : ""} />
+      <PlainHome steps={holding ? before.steps : steps(null)}>{holding ? before.card : null}</PlainHome>
+    </>
+  );
 }
 
 // Buchungen on Home (plan B6 item 4): the booking step and the card, in their own chunk and only with the flag on. If
@@ -178,6 +188,7 @@ export function HomeScreen() {
           <BookingHome
             steps={withBooking}
             NextStep={NextStep}
+            Steady={Steady}
             held={held}
             before={{ steps: first, card: cardPlace, notice: noticePlace > 0 }}
             pressed={pressed}

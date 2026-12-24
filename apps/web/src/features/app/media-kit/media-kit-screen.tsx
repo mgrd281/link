@@ -11,7 +11,6 @@ import { UndoRedo } from "../undo-redo";
 import { useSite } from "../site-context";
 
 import { AudiencePanel } from "./audience-panel";
-import type { CollabEditing } from "./collab-sheet";
 import { CollabsList } from "./collabs-list";
 import { ContactGroup } from "./contact-group";
 import { IntroGroup } from "./intro-group";
@@ -19,25 +18,14 @@ import type { KitMessages } from "./kit-messages";
 import { KitMessagesContext, KitPreviewAside, KitPreviewButton, type KitFocus } from "./kit-preview";
 import { useKitHidden } from "./moderation";
 import { OfferList } from "./offer-list";
-import type { OfferEditing } from "./offer-sheet";
 import { KitOverview } from "./overview";
 import { foldedAtOpen, KIT_PARTS, partsDone, type KitPart } from "./parts-done";
 import { QuotesRow } from "./quotes-row";
-import { ReachList, type ReachEditing } from "./reach-list";
-import { AudienceSheet, CollabSheet, OfferSheet, ReachSheet, UpdateNumbersSheet, WorkSheet } from "./sheets-lazy";
+import { ReachList } from "./reach-list";
+import type { OpenKitSheet } from "./sheets";
+import { KitSheet } from "./sheets-lazy";
 import { KitAddressGroup, KitOnPageGroup, KitStatusGroup } from "./status-panel";
 import { WorkList } from "./work-list";
-
-/** The sheet that is open, if any: one at a time. */
-type Open =
-  | { sheet: "reach"; editing: ReachEditing }
-  | { sheet: "update" }
-  | { sheet: "audience" }
-  | { sheet: "collab"; editing: CollabEditing }
-  | { sheet: "work" }
-  | { sheet: "offer"; editing: OfferEditing };
-
-const sheetKey = (editing: { kind: "create" } | { kind: "edit"; id: string }): string => (editing.kind === "edit" ? editing.id : "new");
 
 /**
  * Which parts a phone folds away (below `lg`, in CSS: the parts and their ids stay in the document). Set when the
@@ -69,10 +57,10 @@ function useFoldedParts() {
 export function MediaKitScreen({ kitMessages }: { kitMessages: KitMessages }) {
   const t = useTranslations("app");
   const [focus, setFocus] = useState<KitFocus | undefined>(undefined);
-  const [open, setOpen] = useState<Open | null>(null);
+  const [open, setOpen] = useState<OpenKitSheet | null>(null);
   // The team's decision on the kit (`my_moderation()`), asked once for the groups that say whether brands can open it.
   const hidden = useKitHidden();
-  const show = (next: Open, section: KitFocus["section"]) => {
+  const show = (next: OpenKitSheet, section: KitFocus["section"]) => {
     setOpen(next);
     setFocus({ section });
   };
@@ -115,12 +103,7 @@ export function MediaKitScreen({ kitMessages }: { kitMessages: KitMessages }) {
           {part("contact", <ContactGroup onFocus={setFocus} />)}
         </ColumnGroups>
       </Screen>
-      {open?.sheet === "reach" ? <ReachSheet key={sheetKey(open.editing)} editing={open.editing} onDone={close} /> : null}
-      {open?.sheet === "update" ? <UpdateNumbersSheet onDone={close} /> : null}
-      {open?.sheet === "audience" ? <AudienceSheet onDone={close} /> : null}
-      {open?.sheet === "collab" ? <CollabSheet key={sheetKey(open.editing)} editing={open.editing} onDone={close} /> : null}
-      {open?.sheet === "work" ? <WorkSheet onDone={close} /> : null}
-      {open?.sheet === "offer" ? <OfferSheet key={sheetKey(open.editing)} editing={open.editing} onDone={close} /> : null}
+      <KitSheet open={open} onDone={close} />
     </KitMessagesContext.Provider>
   );
 }

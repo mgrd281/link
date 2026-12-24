@@ -1,15 +1,17 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import { sheetFile, useSheetAhead, useSheetFile } from "../sheet-file";
 
-/*
- * The kit's six sheets carry every form of the kit and the check behind it (./validate-kit.ts, with the schema's Zod):
- * each comes in its own chunk when it first opens, as the block sheets do (../sheets-lazy.tsx), so the screen loads
- * without them (ADR 0137). The screen mounts a sheet to open it and takes it away to close it.
+import type { OpenKitSheet } from "./sheets";
+
+const file = sheetFile(() => import("./sheets"));
+
+/**
+ * The kit's sheets (`./sheets.tsx`) without their code in the screen's first load (ADR 0137): it is fetched once the screen
+ * stands. The screen names the one that is open, or none; a sheet is mounted to open it and taken away to close it.
  */
-export const ReachSheet = dynamic(() => import("./reach-sheet").then((module) => module.ReachSheet), { ssr: false });
-export const UpdateNumbersSheet = dynamic(() => import("./update-numbers-sheet").then((module) => module.UpdateNumbersSheet), { ssr: false });
-export const AudienceSheet = dynamic(() => import("./audience-sheet").then((module) => module.AudienceSheet), { ssr: false });
-export const CollabSheet = dynamic(() => import("./collab-sheet").then((module) => module.CollabSheet), { ssr: false });
-export const WorkSheet = dynamic(() => import("./work-sheet").then((module) => module.WorkSheet), { ssr: false });
-export const OfferSheet = dynamic(() => import("./offer-sheet").then((module) => module.OfferSheet), { ssr: false });
+export function KitSheet({ open, onDone }: { open: OpenKitSheet | null; onDone: () => void }) {
+  const sheets = useSheetFile(file, open !== null, onDone);
+  useSheetAhead(file);
+  return sheets && open ? <sheets.KitSheet open={open} onDone={onDone} /> : null;
+}

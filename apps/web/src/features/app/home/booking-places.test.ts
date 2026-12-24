@@ -1,7 +1,7 @@
 import type { Block } from "@linkyo/blocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { bookingsOffered, expectedPlaces, placesKey, recalledPlaces, rememberPlaces, type BookingPlaces } from "./booking-places";
+import { bookingsOffered, expectedPlaces, NOTHING, placesKey, recalledPlaces, rememberPlaces, type BookingPlaces } from "./booking-places";
 
 /** The places Buchungen's step, notice and card have on Home before their answer is there (H1). */
 const NOW = Date.parse("2026-12-24T10:00:00Z");
@@ -24,27 +24,44 @@ afterEach(() => {
 
 describe("what this device knows from the last visit", () => {
   it("is kept per account, and comes back as it was", () => {
-    rememberPlaces("a1", PLACES);
+    rememberPlaces("a1", PLACES, NOTHING);
     expect(recalledPlaces("a1", NOW)).toEqual(PLACES);
     expect(recalledPlaces("a2", NOW)).toBeNull();
   });
 
   it("holds a shape alone: a step, two heights, a time", () => {
-    rememberPlaces("a1", PLACES);
+    rememberPlaces("a1", PLACES, NOTHING);
     expect([...stored.keys()]).toEqual([placesKey("a1")]);
     expect(Object.keys(JSON.parse(stored.get(placesKey("a1")) ?? "{}") as object).sort()).toEqual(["card", "done", "notice", "step", "until"]);
   });
 
   it("expects no notice any more once its request has lapsed", () => {
-    rememberPlaces("a1", PLACES);
+    rememberPlaces("a1", PLACES, NOTHING);
     expect(recalledPlaces("a1", PLACES.until)).toEqual({ ...PLACES, notice: 0 });
   });
 
   it("is forgotten when there are no bookings any more", () => {
-    rememberPlaces("a1", PLACES);
-    rememberPlaces("a1", null);
+    rememberPlaces("a1", PLACES, NOTHING);
+    rememberPlaces("a1", NOTHING, NOTHING);
     expect(stored.size).toBe(0);
     expect(recalledPlaces("a1", NOW)).toBeNull();
+  });
+
+  it("is nothing to keep when it is what one would expect: neither without bookings nor where the setup is offered", () => {
+    for (const kind of [undefined, "music", "coach"] as const) {
+      const expected = expectedPlaces(kind, []);
+      rememberPlaces("a1", { ...expected }, expected);
+      expect(stored.size).toBe(0);
+    }
+  });
+
+  it("keeps the nothing of a page with its times on it that was never set up, or could not be read: the guess is wrong only once", () => {
+    const expected = expectedPlaces("coach", [{ id: "b2", type: "booking", visible: true, highlight: false }]);
+    expect(expected).toMatchObject({ step: "waiting", done: true, notice: 1 });
+    for (const found of [NOTHING, { ...NOTHING, step: "setup" }] satisfies BookingPlaces[]) {
+      rememberPlaces("a1", found, expected);
+      expect(recalledPlaces("a1", NOW)).toEqual(found);
+    }
   });
 
   it.each(["", "{", "null", "7", '"x"'])("is nothing when the note is none (%s)", (text) => {
@@ -65,7 +82,7 @@ describe("what this device knows from the last visit", () => {
       },
     });
     expect(recalledPlaces("a1", NOW)).toBeNull();
-    expect(() => rememberPlaces("a1", PLACES)).not.toThrow();
+    expect(() => rememberPlaces("a1", PLACES, NOTHING)).not.toThrow();
   });
 });
 

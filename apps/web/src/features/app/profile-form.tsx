@@ -37,9 +37,9 @@ export function isMotionUrl(value: string): boolean {
   }
 }
 
-/** As the schema counts it (`profileSchema.displayName`): one sign at least, and not too many. */
-const validName = (name: string) => {
-  const { length } = name.trim();
+/** As the schema counts it (`profileSchema.displayName`): one sign at least, and not too many. An emoji is one sign, not two. */
+export const validName = (name: string) => {
+  const { length } = Array.from(name.trim());
   return length >= 1 && length <= DISPLAY_NAME_MAX;
 };
 

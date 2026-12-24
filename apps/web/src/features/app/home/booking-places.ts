@@ -4,7 +4,9 @@ import type { Block, CreatorKind } from "@linkyo/blocks";
  * What Buchungen had on Home at the last visit on this device (H1). The booking step, the notice of a request that lapses
  * and the card "Nächste Buchungen" come with an answer that is there after the page; Home holds their places from the
  * first drawing, so nothing moves when it comes. Kept per account and only as a shape: which step, two heights, and until
- * when that notice counts. No name, no booking, nothing a visitor wrote. An account without bookings keeps nothing.
+ * when that notice counts. No name, no booking, nothing a visitor wrote. Kept only where Home had something else than one
+ * would expect of the account (`expectedPlaces`), "nothing" too: a page can carry its times and never have been set up.
+ * So an account without bookings keeps nothing.
  */
 
 /** What Home's booking step leads to: the setup, the outside link after a health "Ja", or what still keeps visitors from booking. */
@@ -24,7 +26,7 @@ export interface BookingPlaces {
 const STEPS: readonly unknown[] = ["setup", "health", "waiting"] satisfies BookingStep[];
 /** Neither a height nor a time: a place never takes more than a screen from what this browser's storage says. */
 const TALLEST = 600;
-const NOTHING: BookingPlaces = { step: null, done: false, notice: 0, card: 0, until: 0 };
+export const NOTHING: BookingPlaces = { step: null, done: false, notice: 0, card: 0, until: 0 };
 
 /** The storage key, per account. */
 export const placesKey = (accountId: string) => `linkyo.app.homeBookings.${accountId}`;
@@ -49,11 +51,14 @@ export function recalledPlaces(accountId: string, now: number): BookingPlaces | 
   }
 }
 
-/** Keeps the shape for the next visit; null forgets it. Storage that cannot keep it: the next visit starts without. */
-export function rememberPlaces(accountId: string, places: BookingPlaces | null): void {
+/**
+ * Keeps the shape for the next visit, or forgets the last one when it is what one would expect anyway (`expected`).
+ * Storage that cannot keep it: the next visit starts from that expectation.
+ */
+export function rememberPlaces(accountId: string, places: BookingPlaces, expected: BookingPlaces): void {
   try {
-    if (places) window.localStorage.setItem(placesKey(accountId), JSON.stringify(places));
-    else window.localStorage.removeItem(placesKey(accountId));
+    if ((["step", "done", "notice", "card"] as const).every((part) => places[part] === expected[part])) window.localStorage.removeItem(placesKey(accountId));
+    else window.localStorage.setItem(placesKey(accountId), JSON.stringify(places));
   } catch {
     // Nothing to keep it in.
   }
@@ -64,7 +69,7 @@ const BOOKING_KINDS: ReadonlySet<CreatorKind> = new Set(["business", "lawyer", "
 export const bookingsOffered = (kind: CreatorKind | undefined): boolean => kind !== undefined && BOOKING_KINDS.has(kind);
 
 /**
- * What to expect on a device that has seen no answer yet. A page with its times on it has bookings: the step is done, and a
+ * What to expect on a device that has no note. A page with its times on it has bookings: the step is done, and a
  * request may lapse, so that notice's place is held too (1 px: as high as the place itself is). A kind that books is
  * offered the setup. Any other account has no bookings, and nothing is held for it.
  */

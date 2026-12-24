@@ -10,7 +10,7 @@ const EASING = `cubic-bezier(${tokens.motion.easing.emphasized.join(", ")})`;
 const flow = () => document.querySelector<HTMLElement>("[data-home-cards]");
 const cards = (all: HTMLElement) => [...(all.firstElementChild?.children ?? [])].filter((card) => card instanceof HTMLElement);
 
-/** This file comes while Home already stands (its chunk loads then): the first one drawn has a Home on the screen before it. */
+/** Buchungen's part is drawn when its file is there, while Home already stands: the first one has a Home on the screen before it. */
 let before = true;
 
 /**
@@ -18,14 +18,14 @@ let before = true;
  * say gives its place back, a new one comes in, and what is below glides to where it now stands instead of being
  * there at once. `said` is what the answer changed; any other change of Home is not this one's business. Everything
  * below the notice glides as one, and a card only by what it moves among the others: the browser counts whatever has no
- * glide of its own as moved at once. A class, because only a class hears of a change before the page has it. With
- * reduced motion all simply stands in its new place, and what was never on the screen (Home opened again with the
- * answer at hand) does not move either.
+ * glide of its own as moved at once. With reduced motion the same parts do not travel: each comes up in its new place,
+ * in a short fade. A class, because only a class hears of a change before the page has it. What was never on the screen
+ * (Home opened again with the answer at hand) simply stands where it belongs.
  */
 export class Steady extends Component<{ said: string }> {
   private seen = false;
   private frame = 0;
-  private glides: Animation[] = [];
+  private moves: Animation[] = [];
 
   override componentDidMount() {
     this.seen = before;
@@ -41,7 +41,7 @@ export class Steady extends Component<{ said: string }> {
 
   override getSnapshotBeforeUpdate(last: Readonly<{ said: string }>): ReadonlyMap<HTMLElement, DOMRect> | null {
     const all = flow();
-    if (last.said === this.props.said || !this.seen || !all || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+    if (last.said === this.props.said || !this.seen || !all) return null;
     // Where each one shows now, in the middle of a glide too.
     return new Map([all, ...cards(all)].map((element) => [element, element.getBoundingClientRect()]));
   }
@@ -49,7 +49,7 @@ export class Steady extends Component<{ said: string }> {
   override componentDidUpdate(_props: Readonly<{ said: string }>, _state: unknown, shown: ReadonlyMap<HTMLElement, DOMRect> | null) {
     const all = flow();
     if (!shown || !all) return;
-    for (const glide of this.glides) glide.cancel();
+    for (const move of this.moves) move.cancel();
     // How far from its new place an element showed; null for a new one, and for one that stands in another column now.
     const moved = (element: HTMLElement) => {
       const from = shown.get(element);
@@ -58,9 +58,14 @@ export class Steady extends Component<{ said: string }> {
     };
     const together = moved(all) ?? 0;
     const each = cards(all).map((card) => [card, (moved(card) ?? together) - together] as const);
-    this.glides = [[all, together] as const, ...each]
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.moves = [[all, together] as const, ...each]
       .filter(([, by]) => Math.abs(by) >= 1)
-      .map(([element, by]) => element.animate([{ translate: `0 ${String(by)}px` }, { translate: "0 0" }], { duration: tokens.motion.duration.standard, easing: EASING }));
+      .map(([element, by]) =>
+        still
+          ? element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: tokens.motion.duration.micro })
+          : element.animate([{ translate: `0 ${String(by)}px` }, { translate: "0 0" }], { duration: tokens.motion.duration.standard, easing: EASING }),
+      );
   }
 
   override render() {
