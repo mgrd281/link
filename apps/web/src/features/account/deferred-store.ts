@@ -122,6 +122,8 @@ export class DeferredAccountStore implements AccountStore {
   updateSite = (update: (site: Site) => Site): Result => (this.real ? this.real.updateSite(update) : { ok: false, error: "notFound" });
   flush = async (): Promise<{ updatedAt: string | null }> => (await this.load()).flush();
   reload = async (): Promise<void> => (await this.load()).reload();
+  // Nothing is waiting before the real store is here.
+  refreshPublic = (): Promise<void> => this.real?.refreshPublic() ?? Promise.resolve();
   signIns = async (): Promise<LoginEvent[]> => (await this.load()).signIns();
   exportData = async (): Promise<string> => (await this.load()).exportData();
   deleteAccount = async (): Promise<Result> => (await this.load()).deleteAccount();
