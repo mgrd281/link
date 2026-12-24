@@ -1,43 +1,34 @@
 "use client";
 
-import { hasImage, RESERVED_USERNAMES } from "@linkyo/blocks";
-import { isUsernameFormat } from "@linkyo/blocks/rules";
-import { Avatar, Badge, Button, cn, EmptyState, Icon, icons, Segmented, Select, Sheet, Skeleton, TextField } from "@linkyo/ui";
+import { hasImage } from "@linkyo/blocks";
+import { Avatar, Badge, Button, cn, EmptyState, Icon, icons, Segmented, Skeleton, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
-import { useId, useState, type ReactNode, type SubmitEvent } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { useOwnerPictureSrc } from "@/features/app/owner-picture";
 import { Screen } from "@/features/app/plain-screen";
 import { useNow } from "@/features/directions/poster/live-island";
-import { Link, useRouter } from "@/i18n/navigation";
-import { haptic } from "@/lib/haptics";
-import { isEmail } from "@/lib/is-email";
-import { CREATOR_DOMAIN, pageAddress } from "@/lib/page-url";
+import { Link } from "@/i18n/navigation";
+import { pageAddress } from "@/lib/page-url";
 import { touchSegmented } from "@/lib/touch";
 
-import { useCreatorRows, usePublished, type CreatorRow } from "./data";
-import { isolate } from "./bidi";
+import { madeHere, useCreatorRows, usePublished, type CreatorRow } from "./data";
 import { WRAPS } from "./fits";
 import { timeAgo } from "./format";
 import { LoadFailed } from "./orders/load";
+import { NewPageSheet } from "./new-page-lazy";
+import { DeviceDrafts } from "./prepared/device-drafts";
+import { refreshPrepared, useUnsaved } from "./prepared/pages";
+import { Unread } from "./prepared/unread";
 import { useAdmin } from "./session";
-import { adminStore, blankPreparedPage } from "./store";
-import { LOCALES, nameIn, type Locale } from "./types";
+import { StatusBadge } from "./status-badge";
+import { LOCALES, nameIn } from "./types";
 import { oneOf, useSearchText, useUrlState } from "./url-state";
 
 const FILTERS = ["all", "draft", "ready", "published"] as const;
 type Filter = (typeof FILTERS)[number];
 /** `/admin/creators?status=ready`; what somebody searched for stays in this tab (url-state.ts). */
 const FIELDS = { status: oneOf(FILTERS, "all") };
-
-export function StatusBadge({ status }: { status: CreatorRow["status"] }) {
-  const t = useTranslations("admin.status");
-  return (
-    <Badge size="sm" tone={status === "published" ? "success" : status === "ready" ? "primary" : "neutral"} dot>
-      {t(status)}
-    </Badge>
-  );
-}
 
 function CreatorAvatar({ row }: { row: CreatorRow }) {
   const locale = useLocale();
@@ -50,6 +41,7 @@ function Row({ row, now }: { row: CreatorRow; now: number | null }) {
   const t = useTranslations("admin.creators");
   const locale = useLocale();
   const name = nameIn(row.name, locale) || row.username;
+  const unsaved = useUnsaved(row.slug, Boolean(row.draft?.server));
   return (
     <li>
       <Link
@@ -64,9 +56,14 @@ function Row({ row, now }: { row: CreatorRow; now: number | null }) {
             {row.verified ? <Icon icon={icons.verified} size="sm" label={t("verified")} className="shrink-0 text-link" /> : null}
           </span>
           <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small text-fg-secondary">
+            {unsaved ? (
+              <Badge size="sm" tone="danger">
+                {t("unsaved")}
+              </Badge>
+            ) : null}
             {/* The list of the published pages says so above; a draft says where it stands. */}
-            {row.draft ? <StatusBadge status={row.status} /> : null}
-            {row.draft && row.published ? (
+            {row.draft && row.status !== "published" ? <StatusBadge status={row.status} /> : null}
+            {row.draft && row.status !== "published" && (row.published || row.draft.server?.online) ? (
               <Badge size="sm" tone="outline">
                 {t("live")}
               </Badge>
@@ -87,8 +84,8 @@ function Row({ row, now }: { row: CreatorRow; now: number | null }) {
   );
 }
 
-/** One of the screen's two lists, named by its heading. */
-function Part({ title, lead, busy, children }: { title: string; lead?: string; busy?: boolean; children: ReactNode }) {
+/** One of the screen's lists, named by its heading. `action` stands between its lead and its rows. */
+function Part({ title, lead, busy, action, children }: { title: string; lead?: string; busy?: boolean; action?: ReactNode; children: ReactNode }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className="grid grid-cols-1 gap-3">
@@ -98,6 +95,7 @@ function Part({ title, lead, busy, children }: { title: string; lead?: string; b
         </h2>
         {lead ? <p className="text-small text-fg-secondary">{lead}</p> : null}
       </div>
+      {action}
       {busy ? (
         <div className="grid grid-cols-1 gap-2" aria-busy>
           {children}
@@ -110,15 +108,16 @@ function Part({ title, lead, busy, children }: { title: string; lead?: string; b
 }
 
 /**
- * Every prepared page, in two lists: what is being built, which only this browser holds, and what the server has
- * published for a creator to claim. Search and filter keep it quick with many creators. Until the server has answered
- * nothing here counts its pages, says that there are none or calls an address free.
+ * Every prepared page, in up to three lists: what the team is working on, the drafts only this browser holds, and what is
+ * published for a creator to claim. Search and filter keep it quick with many creators. Until the server and the database
+ * have answered nothing here counts their pages, says that there are none or calls an address free. In the demo, and on a
+ * database without prepared pages, the first list does not exist (`prepared`).
  */
 export function CreatorsScreen() {
   const t = useTranslations("admin.creators");
   const tStatus = useTranslations("admin.status");
   const locale = useLocale();
-  const { db, can } = useAdmin();
+  const { db, can, prepared } = useAdmin();
   const published = usePublished(db.token);
   const rows = useCreatorRows(db, published);
   const now = useNow();
@@ -132,12 +131,21 @@ export function CreatorsScreen() {
       (filter === "all" || row.status === filter) &&
       (!needle || [row.slug, row.username, ...Object.values(row.name)].some((text) => text.toLowerCase().includes(needle))),
   );
-  const listed = published.status === "ready";
-  const drafts = visible.filter((row) => row.draft);
-  const live = visible.filter((row) => !row.draft);
-  /** What this device alone knows is counted at once; the rest once the server has answered. */
+  const team = prepared === "team";
+  /** The team's pages are not here (yet): then only what is not said cannot be wrong. */
+  const unread = prepared === "loading" || prepared === "failed";
+  const listed = published.status === "ready" && !unread;
+  const inWork = visible.filter((row) => row.draft?.server && row.status !== "published");
+  const drafts = visible.filter((row) => row.draft && !row.draft.server);
+  const live = visible.filter((row) => !row.draft || (row.draft.server && row.status === "published"));
+  const here = Object.values(db.drafts).filter(madeHere);
+  /** What this device alone knows is counted at once; the rest once everybody has answered. */
   const counted = (status: Filter) =>
-    listed || status === "draft" || status === "ready" ? { count: status === "all" ? rows.length : rows.filter((row) => row.status === status).length } : {};
+    listed || (!team && !unread && (status === "draft" || status === "ready"))
+      ? { count: status === "all" ? rows.length : rows.filter((row) => row.status === status).length }
+      : {};
+
+  const unlisted = published.status === "error" ? <LoadFailed title={t("publishedError")} onRetry={published.reload} /> : null;
 
   return (
     <Screen
@@ -181,7 +189,20 @@ export function CreatorsScreen() {
         />
       </div>
 
-      {listed && visible.length === 0 ? (
+      {prepared === "failed" ? (
+        <Unread title={t("teamError")} onRetry={refreshPrepared} />
+      ) : prepared === "loading" ? (
+        <Part title={t("teamTitle")} lead={t("teamLead")} busy>
+          <Skeleton className="h-control-xl rounded-lg" />
+          <Skeleton className="h-control-xl rounded-lg" />
+        </Part>
+      ) : inWork.length > 0 ? (
+        <Part title={t("teamTitle")} lead={t("teamLead")}>
+          {inWork.map((row) => (
+            <Row key={row.slug} row={row} now={now} />
+          ))}
+        </Part>
+      ) : listed && visible.length === 0 ? (
         <EmptyState
           framed
           size="lg"
@@ -199,158 +220,33 @@ export function CreatorsScreen() {
       ) : null}
 
       {drafts.length > 0 ? (
-        <Part title={t("draftsTitle")} lead={t("draftsLead")}>
+        <Part
+          title={t("draftsTitle")}
+          lead={t("draftsLead")}
+          action={team && here.length > 0 && can("pages.create") ? <DeviceDrafts drafts={here} taken={published.status === "ready" ? published.taken : null} /> : null}
+        >
           {drafts.map((row) => (
             <Row key={row.slug} row={row} now={now} />
           ))}
         </Part>
       ) : null}
 
-      {published.status === "error" ? (
-        <LoadFailed title={t("publishedError")} onRetry={published.reload} />
+      {published.status === "error" && live.length === 0 ? (
+        unlisted
       ) : published.status === "loading" ? (
         <Part title={t("publishedTitle")} busy>
           <Skeleton className="h-control-xl rounded-lg" />
           <Skeleton className="h-control-xl rounded-lg" />
         </Part>
       ) : live.length > 0 ? (
-        <Part title={t("publishedTitle")}>
+        <Part title={t("publishedTitle")} action={unlisted}>
           {live.map((row) => (
             <Row key={row.slug} row={row} now={now} />
           ))}
         </Part>
       ) : null}
 
-      <NewPageSheet open={creating} onOpenChange={setCreating} taken={rows} defaultLocale={LOCALES.find((code) => code === locale) ?? "de"} />
+      <NewPageSheet open={creating} onOpenChange={setCreating} taken={rows} team={team} links={published.status === "ready" ? published.taken : []} defaultLocale={LOCALES.find((code) => code === locale) ?? "de"} />
     </Screen>
-  );
-}
-
-const slugPattern = /^[a-z0-9](?:[a-z0-9-]{1,62}[a-z0-9])$/;
-const clean = (value: string) => value.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 64);
-
-/** Name, address, language and (optionally) the creator's email: everything else happens in the editor. */
-function NewPageSheet({ open, onOpenChange, taken, defaultLocale }: { open: boolean; onOpenChange: (open: boolean) => void; taken: CreatorRow[]; defaultLocale: Locale }) {
-  const t = useTranslations("admin.creators.create");
-  const tLocales = useTranslations("admin.locales");
-  const { me } = useAdmin();
-  const router = useRouter();
-  const [name, setName] = useState("");
-  const [username, setUsername] = useState("");
-  const [slug, setSlug] = useState<string | null>(null);
-  const [locale, setLocale] = useState<Locale>(defaultLocale);
-  const [email, setEmail] = useState("");
-  const [tried, setTried] = useState(false);
-
-  const address = slug ?? username;
-  const usernameError = !isUsernameFormat(username)
-    ? "invalid"
-    : RESERVED_USERNAMES.has(username)
-      ? "reserved"
-      : taken.some((row) => row.username === username)
-        ? "taken"
-        : null;
-  const slugError = !slugPattern.test(address) ? "invalid" : taken.some((row) => row.slug === address) ? "taken" : null;
-  const emailError = email.trim() && !isEmail(email) ? "invalid" : null;
-  const nameError = name.trim() ? null : "missing";
-
-  const reset = () => {
-    setName("");
-    setUsername("");
-    setSlug(null);
-    setEmail("");
-    setTried(false);
-  };
-
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setTried(true);
-    const first = nameError ? "new-name" : usernameError ? "new-username" : slugError ? "new-slug" : emailError ? "new-email" : null;
-    if (first) {
-      document.getElementById(first)?.focus();
-      return;
-    }
-    const displayName = name.trim();
-    adminStore.createDraft(me.email, {
-      slug: address,
-      name: { [locale]: displayName },
-      username,
-      pages: { [locale]: blankPreparedPage(displayName, username, locale) },
-      theme: { template: "nocturne" },
-      invites: email.trim() ? [email.trim().toLowerCase()] : [],
-      verified: false,
-      status: "draft",
-    });
-    onOpenChange(false);
-    reset();
-    router.push(`/admin/creators/${address}`);
-  };
-
-  return (
-    <Sheet onDragClose={haptic}
-      open={open}
-      onOpenChange={(next) => {
-        onOpenChange(next);
-        if (!next) reset();
-      }}
-      title={t("title")}
-      description={t("lead")}
-      closeLabel={t("close")}
-      footer={
-        <>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {t("cancel")}
-          </Button>
-          <Button variant="primary" type="submit" form="new-page-form">
-            {t("submit")}
-          </Button>
-        </>
-      }
-    >
-      <form id="new-page-form" noValidate onSubmit={submit} className="grid grid-cols-1 gap-5">
-        <TextField id="new-name" label={t("name")} value={name} onChange={(event) => setName(event.target.value)} maxLength={60} required error={tried && nameError ? t("nameMissing") : undefined} />
-        <TextField
-          id="new-username"
-          label={t("username")}
-          ltr
-          leading={`${CREATOR_DOMAIN}/`}
-          value={username}
-          onChange={(event) => setUsername(clean(event.target.value).slice(0, 30))}
-          autoCapitalize="none"
-          spellCheck={false}
-          maxLength={30}
-          required
-          hint={t("usernameHint")}
-          error={(tried || username.length >= 3) && usernameError ? t.markup(`usernameErrors.${usernameError}`, { bdi: isolate }) : undefined}
-        />
-        <TextField
-          id="new-slug"
-          label={t("slug")}
-          ltr
-          leading="/p/"
-          value={address}
-          onChange={(event) => setSlug(clean(event.target.value))}
-          autoCapitalize="none"
-          spellCheck={false}
-          maxLength={64}
-          hint={t("slugHint")}
-          error={tried && slugError ? t.markup(`slugErrors.${slugError}`, { bdi: isolate }) : undefined}
-        />
-        <Select size="auto" label={t("locale")} value={locale} onValueChange={setLocale} options={LOCALES.map((value) => ({ value, label: tLocales(value) }))} />
-        <TextField
-          id="new-email"
-          label={t("email")}
-          type="email"
-          ltr
-          icon={icons.email}
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          autoComplete="off"
-          inputMode="email"
-          hint={t("emailHint")}
-          error={tried && emailError ? t("emailInvalid") : undefined}
-        />
-      </form>
-    </Sheet>
   );
 }

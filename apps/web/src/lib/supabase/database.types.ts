@@ -2054,6 +2054,7 @@ export type Database = {
           changed: boolean;
           created_at: string;
           created_by: string | null;
+          last_save: string | null;
           name: NonNullable<Json>;
           pages: NonNullable<Json>;
           published: Json | null;
@@ -2073,6 +2074,7 @@ export type Database = {
           changed?: boolean;
           created_at?: string;
           created_by?: string | null;
+          last_save?: string | null;
           name?: NonNullable<Json>;
           pages: NonNullable<Json>;
           published?: Json | null;
@@ -2091,6 +2093,7 @@ export type Database = {
           changed?: boolean;
           created_at?: string;
           created_by?: string | null;
+          last_save?: string | null;
           name?: NonNullable<Json>;
           pages?: NonNullable<Json>;
           published?: Json | null;
@@ -3017,10 +3020,16 @@ export type Database = {
         Returns: Json;
       };
       admin_prepared_save: { Args: { changes: Json; expected: number; page_slug: string }; Returns: Json };
-      admin_prepared_status: { Args: { next_status: string; page_slug: string }; Returns: undefined };
+      admin_prepared_status: {
+        Args: { expected: number; next_status: string; page_slug: string };
+        Returns: undefined;
+      };
       admin_prepared_uninvite: { Args: { invite_id: string; page_slug: string }; Returns: undefined };
       admin_prepared_unpublish: { Args: { page_slug: string }; Returns: undefined };
-      admin_prepared_verify: { Args: { is_verified: boolean; page_slug: string }; Returns: Json };
+      admin_prepared_verify: {
+        Args: { expected: number; is_verified: boolean; page_slug: string };
+        Returns: Json;
+      };
       admin_pro_money_done: { Args: { action: string; customer: string; ref: string }; Returns: boolean };
       admin_pro_refund_target: { Args: { customer: string; invoice: string }; Returns: Json };
       admin_pro_subscription_target: { Args: { action: string; customer: string }; Returns: Json };
@@ -3770,6 +3779,7 @@ export type Database = {
       purge_form_limits: { Args: Record<PropertyKey, never>; Returns: number };
       purge_old_sign_ins: { Args: Record<PropertyKey, never>; Returns: number };
       purge_unconfirmed_accounts: { Args: Record<PropertyKey, never>; Returns: number };
+      queue_prepared_orphans: { Args: { most: number }; Returns: number };
       rate_limit_take: {
         Args: { limit_key: string; limit_name: string; max_count: number; window_seconds: number };
         Returns: Json;

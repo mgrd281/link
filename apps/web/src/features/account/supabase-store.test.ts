@@ -1527,6 +1527,24 @@ describe("the editor's change from the last moment (its autosave delay)", () => 
     expect(store.getSnapshot().status).toBe("signedOut");
   });
 
+  it("logOut() waits for an editor that saves by itself: the session ends once its change is stored, or after its time", async () => {
+    const db = new FakeDb();
+    const store = await signedIn(db);
+    let stored: () => void = () => undefined;
+    unregister = registerPendingEdits(() => new Promise<void>((resolve) => (stored = resolve)));
+    store.logOut();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(db.signOuts).toBe(0);
+    stored();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(db.signOuts).toBe(1);
+
+    const again = await signedIn(db);
+    again.logOut();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(db.signOuts).toBe(2);
+  });
+
   it("the store's pagehide asks the editor itself, whatever order the listeners run in", async () => {
     const db = new FakeDb();
     const store = await signedIn(db);

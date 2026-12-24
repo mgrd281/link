@@ -27,13 +27,14 @@ vi.mock("./session", () => ({
     db: { version: 1, members: [], drafts: { "mira-k7": browserDraft, nizar: codeCopy }, activity: [] },
     me: { name: "Mara Team", email: "mara@example.com", role: "owner", addedAt: "" },
     role: "owner",
+    prepared: "device",
     can: (permission: Permission) => ROLE_PERMISSIONS.owner.includes(permission),
   }),
 }));
 
 const { SettingsTab } = await import("./creator-screen");
 
-const published = { status: "ready" as const, pages: [codePage], reload: () => undefined };
+const published = { status: "ready" as const, pages: [codePage], taken: ["nizar"], reload: () => undefined };
 const draw = (draft: typeof browserDraft, server: typeof codePage | undefined) =>
   renderToStaticMarkup(
     <NextIntlClientProvider locale="de" messages={de} timeZone="Europe/Berlin">

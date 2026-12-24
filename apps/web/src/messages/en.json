@@ -5440,7 +5440,11 @@
         "team": "members roles permissions",
         "activity": "log changes who"
       },
-      "hiddenLead": "This section isn't open to your role. If you need access, ask an owner."
+      "hiddenLead": "This section isn't open to your role. If you need access, ask an owner.",
+      "unsavedTitle": "Not everything is saved",
+      "unsavedBody": "Your last change to a prepared page is not saved. If you log out now, it is lost.",
+      "unsavedConfirm": "Log out anyway",
+      "unsavedCancel": "Cancel"
     },
     "templates": {
       "title": "Templates",
@@ -5871,7 +5875,9 @@
         "emailHint": "With this email the creator takes the page over.",
         "emailInvalid": "This email doesn't look right.",
         "failed": "The page could not be created. Try again.",
-        "slugHintTeam": "Becomes part of the link you send. The letters at the end make sure nobody can guess it."
+        "slugHintTeam": "Becomes part of the link you send. The letters at the end make sure nobody can guess it.",
+        "limit": "No more than 500 pages are possible. Delete an old one first.",
+        "notLoaded": "The form could not be loaded. Try again."
       },
       "teamTitle": "In progress",
       "teamLead": "The whole team sees these pages and can work on them.",
@@ -5879,7 +5885,8 @@
       "toTeam": "Save for the team",
       "toTeamDone": "{count, plural, one {# draft is now with the team.} other {# drafts are now with the team.}}",
       "toTeamSome": "{done} of {all} saved. The others are still only on this device. Try again.",
-      "toTeamNoInvites": "Invites are not included: an admin adds them."
+      "toTeamNoInvites": "Invites are not included: an admin adds them.",
+      "unsaved": "Not saved"
     },
     "creator": {
       "back": "Back to prepared pages",
@@ -6021,7 +6028,8 @@
         "newest": "Load the newest version",
         "tooLarge": "The page is too large to save. Remove some of the content.",
         "draftAgain": "Saved. Your change made the page a draft again. An admin has to set it to “Ready” once more."
-      }
+      },
+      "moved": "A page of the team has the old link now. Your draft has a new link: {link}"
     },
     "editor": {
       "emptyTitle": "This page has no links yet",
