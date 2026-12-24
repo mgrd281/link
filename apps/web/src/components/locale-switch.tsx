@@ -34,6 +34,8 @@ export function LocaleSwitch({ variant = "compact" }: { variant?: "compact" | "t
           key={code}
           href={sitePath(code, pathname)}
           locale={code}
+          // Nobody changes the language ahead of time: nothing is fetched for it (ADR 0137).
+          prefetch={false}
           lang={code}
           hrefLang={code}
           aria-current={code === locale ? "true" : undefined}

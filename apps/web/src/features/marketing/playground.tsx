@@ -372,11 +372,14 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
       { rootMargin: "100% 0%" },
     );
     observer.observe(element);
-    // Once the page is idle, its code is fetched ahead, so a fast scroll never waits for it.
-    const idle = typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(() => void import("./try-phone"), { timeout: 5000 }) : 0;
+    // Its code comes with the visitor's first scroll, not before: most of those who never scroll never need it, and
+    // a fast scroll does not wait for it either. Not ahead of time when the browser asks to save data.
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+    const ahead = () => void import("./try-phone").catch(() => undefined);
+    if (!saveData) window.addEventListener("scroll", ahead, { once: true, passive: true });
     return () => {
       observer.disconnect();
-      if (idle) window.cancelIdleCallback(idle);
+      window.removeEventListener("scroll", ahead);
     };
   }, []);
 

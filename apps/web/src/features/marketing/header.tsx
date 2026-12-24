@@ -56,7 +56,7 @@ export function MarketingHeader({
       </a>
       <div className={cn("mx-auto flex h-16 max-w-content items-center gap-2 px-5 md:px-10", wide && "xl:max-w-content-wide")}>
         {/* The logo is 24 px tall: its link reaches 12 px above and below it (invisible), 48 px in all, inside the 64 px bar. */}
-        <Link href="/" className="relative rounded-xs before:absolute before:inset-x-0 before:-inset-y-3 focus-visible:focus-ring" aria-label="Linkyo">
+        <Link href="/" prefetch={false} className="relative rounded-xs before:absolute before:inset-x-0 before:-inset-y-3 focus-visible:focus-ring" aria-label="Linkyo">
           <Logo className="h-6 tight:hidden" title="Linkyo" />
           <LogoSymbol className="hidden tight:block" />
         </Link>

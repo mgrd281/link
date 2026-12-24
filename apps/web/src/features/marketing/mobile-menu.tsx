@@ -12,6 +12,7 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { createHeaderSession, type HeaderAccount } from "./header-session";
 import { HeaderSignup } from "./header-signup";
+import { IntentLink } from "./intent-link";
 
 export interface NavItem {
   href: string;
@@ -110,12 +111,12 @@ export function HeaderAuth({ login, signup }: { login: NavItem; signup: NavItem 
     <div className="hidden md:block">
       {/* One switch for both: the teal highlight sits on "sign up" and slides to "log in" under the pointer. */}
       <div className="mk-auth-switch h-control-md text-small font-semibold">
-        <Link href={login.href} data-login className="rounded-full px-4 focus-visible:focus-ring">
+        <IntentLink href={login.href} data-login className="rounded-full px-4 focus-visible:focus-ring">
           {login.label}
-        </Link>
-        <Link href={signup.href} data-signup className="rounded-full px-4 focus-visible:focus-ring">
+        </IntentLink>
+        <IntentLink href={signup.href} data-signup className="rounded-full px-4 focus-visible:focus-ring">
           {signup.label}
-        </Link>
+        </IntentLink>
       </div>
     </div>
   );

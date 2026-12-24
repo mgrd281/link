@@ -3,15 +3,15 @@
 import { Button, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type SubmitEvent } from "react";
-import * as z from "zod";
 
-import { Link } from "@/i18n/navigation";
+import { IntentLink } from "@/features/marketing/intent-link";
 import { useEarlyInput } from "@/lib/early-input";
+import { isEmail } from "@/lib/is-email";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
-import { accountStore } from "../store";
+import { accountStore, warmAccount } from "../store";
 import type { AuthError, CodeRequest } from "../types";
-import { AuthHeading } from "./auth-shell";
+import { AuthHeading } from "./auth-heading";
 import { CodeStep } from "./code-step";
 import { FormError } from "./fields";
 import { safeNext, useLeaveWhenSignedIn, useSearchParam } from "./shared";
@@ -47,7 +47,7 @@ export function LoginForm() {
     event.preventDefault();
     // The button only looks busy (`Button loading`): a second Enter in the field would ask for a second code.
     if (busy) return;
-    if (!z.email().safeParse(email.trim()).success) {
+    if (!isEmail(email)) {
       // An empty field says what is missing; only a typed address that is not one "looks incomplete".
       setError(email.trim() === "" ? "required" : "invalidEmail");
       document.getElementById("login-email")?.focus();
@@ -167,6 +167,8 @@ export function LoginForm() {
           <button
             type="button"
             onClick={() => {
+              // A password opens the session at once, without the code step that loads the account's code meanwhile.
+              if (!withPassword) warmAccount();
               setWithPassword((value) => !value);
               setPassword("");
               setError(null);
@@ -185,12 +187,12 @@ export function LoginForm() {
       {team ? null : (
         <p className="text-small text-fg-secondary text-center">
           {t("login.noAccount")}{" "}
-          <Link
+          <IntentLink
             href="/signup"
             className="min-h-touch-target text-link duration-micro hover:text-fg focus-visible:focus-ring active:bg-pressed -mx-2 inline-flex items-center rounded-full px-2 font-semibold transition-colors"
           >
             {t("login.signup")}
-          </Link>
+          </IntentLink>
         </p>
       )}
     </>

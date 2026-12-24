@@ -16,12 +16,9 @@ const FOLDERS = ["apps/web/src", "packages/blocks/src", "packages/tokens/src", "
 
 const NAMED = ['import { z } from "zod";'];
 /**
- * The last ones, and how each takes it. The demo's account store asks Zod one question, whether an address is one, later and
- * in the demo only; it leaves it for `isEmail` (lib/is-email.ts). The other is one customer's page, read on the server, which
- * is not touched.
+ * The last one, and how it takes it: one customer's page, read on the server, which is not touched.
  */
 const KNOWN: Readonly<Record<string, readonly string[]>> = {
-  "apps/web/src/features/account/local-store.ts": ['import("zod")'],
   "apps/web/src/features/previews/server/chili-google-reviews.ts": NAMED,
 };
 

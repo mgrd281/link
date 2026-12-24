@@ -12,11 +12,17 @@ import type { AccountStore, Site } from "./types";
 /**
  * The app's account store: real accounts when Supabase is configured (ADR 0030), otherwise the
  * demo that keeps everything in this browser. Real accounts load their store and Supabase's client
- * when first asked for (`./deferred-store.ts`), so a demo build ships neither (ADR 0008).
+ * for whoever holds a session or is about to open one (`./deferred-store.ts`), so a demo build ships
+ * neither and a visitor without an account loads neither (ADR 0008, 0137).
  */
 export const accountStore: AccountStore = supabaseEnabled
   ? new DeferredAccountStore()
   : new LocalAccountStore(() => (typeof window === "undefined" ? null : window.localStorage), browserLoginContext);
+
+/** Starts loading the real accounts' code ahead of a step that will need it; the demo has nothing to load. */
+export const warmAccount = (): void => {
+  if (accountStore instanceof DeferredAccountStore) accountStore.warm();
+};
 
 /** The editor's change from the last moment, handed over before everything must be saved (`./pending-edits.ts`). */
 export { handOverPendingEdits, registerPendingEdits } from "./pending-edits";

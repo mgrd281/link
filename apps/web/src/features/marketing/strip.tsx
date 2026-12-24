@@ -3,11 +3,11 @@ import { useLocale, useTranslations } from "next-intl";
 
 import { EXAMPLES } from "@/features/examples/catalog";
 import { LOOKS, PEOPLE_LOOKS } from "@/features/examples/looks";
-import { Link } from "@/i18n/navigation";
 
 import { phoneSizes } from "./assets";
 import { DriftScroller } from "./drift-scroller";
 import { EXAMPLE_SHOTS, STRIP, type ExampleShot } from "./examples";
+import { IntentLink } from "./intent-link";
 import { Picture } from "./picture";
 import { source } from "./picture-source";
 import { container } from "./section";
@@ -60,10 +60,10 @@ export function Templates() {
       <div className="mt-10 grid px-5 sm:flex sm:justify-center">
         {/* Narrow phones: less room at the sides, then a second line; the German words are wider than a 320 px window. */}
         <Button asChild variant="primary" size="cta" className="group min-w-0 px-4 text-center whitespace-normal tight:control-wrap sm:px-6">
-          <Link href="/templates">
+          <IntentLink href="/templates">
             {tExamples("seeAll", { count: Object.keys(LOOKS).length + Object.keys(PEOPLE_LOOKS).length })}
             <Icon icon={icons.forward} size="md" className="transition-transform duration-micro group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
-          </Link>
+          </IntentLink>
         </Button>
       </div>
     </section>

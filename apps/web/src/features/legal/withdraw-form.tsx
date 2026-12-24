@@ -3,11 +3,11 @@
 import { Button, Icon, icons, printIcon, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useEffectEvent, useId, useRef, useState, type SyntheticEvent } from "react";
-import * as z from "zod";
 
 import { useAccount } from "@/features/account/store";
 import { clockTime, shortDate, type EmailLocale } from "@/features/email/templates/render";
 import { useEarlyInput } from "@/lib/early-input";
+import { isEmail } from "@/lib/is-email";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
@@ -15,8 +15,6 @@ interface ContractOption {
   value: string;
   label: string;
 }
-
-const isEmail = (value: string) => z.email().safeParse(value.trim()).success;
 
 /** The account's contracts that can still be withdrawn from: its orders and its bought Pro. */
 async function loadContracts(labels: { order: (pkg: string, number: string) => string; pro: string }): Promise<ContractOption[]> {
