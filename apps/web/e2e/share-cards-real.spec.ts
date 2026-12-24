@@ -134,7 +134,7 @@ test.describe("the share cards of a creator's page @real", () => {
     const shouted = mira.username.toUpperCase();
     const paths = [`/${mira.username}/turm`, `/${mira.username}/alter-turm`, `/u/${mira.username}/turm/opengraph-image`, `/u/${shouted}`, `/u/${shouted}/opengraph-image`, `/u/${shouted}/turm/opengraph-image`];
     const ask = async () => Promise.all(paths.map(async (path) => (await page.request.get(path, { maxRedirects: 0 })).status()));
-    const shown = [200, 308, 200, 200, 200, 200];
+    const shown = [200, 307, 200, 200, 200, 200];
     expect(await ask()).toEqual(shown);
     await write(mira, whole);
     // Kept as they were: the save drops nothing (the page's minute).
