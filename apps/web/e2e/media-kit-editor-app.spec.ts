@@ -690,6 +690,113 @@ test.describe("the media kit's editor, part two (ADR 0095, P7)", () => {
   });
 });
 
+test.describe("the media kit's editor loads its forms and our own pictures later (ADR 0137)", () => {
+  /** The scripts whose text has a word of `words`: held back until `release`, or refused while `away`. */
+  async function keepBack(page: Page, words: RegExp, how: "hold" | "refuse") {
+    let away = true;
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const kept: string[] = [];
+    await page.route("**/_next/static/chunks/*.js", async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      if (words.test(body) && away) {
+        kept.push(route.request().url());
+        if (how === "refuse") return route.abort();
+        await released;
+      }
+      return route.fulfill({ response, body });
+    });
+    return {
+      kept,
+      release: () => {
+        away = false;
+        release();
+      },
+    };
+  }
+
+  test("a piece of work has its frame before the list of our own pictures is there, and nothing moves when it comes", async ({ page, isMobile }) => {
+    // Below the desk width: beside the editor the kit's preview needs the list as well, and the screen waits for it.
+    if (!isMobile) await page.setViewportSize({ width: 900, height: 900 });
+    await signedIn(page);
+    const cover = { src: "sample:mila-avatar", alt: "", tone: "dark", w: 800, h: 1000 };
+    await seed(page, { kit: { ...TWO_ACCOUNTS, work: [{ block: "v-1" }] }, blocks: [{ id: "v-1", type: "video", title: "Session 1", provider: "youtube", url: "https://www.youtube.com/watch?v=s1", poster: cover }] });
+    // The list is the only script that names this picture as one of its entries.
+    const list = await keepBack(page, /journalist-hero/, "hold");
+    await page.goto("/en/app/media-kit");
+    await openParts(page, "en", "work");
+    const row = page.locator("#main [data-kit-item^=work-]");
+    const frame = row.locator("span.aspect-portrait");
+    await expect(frame).toBeVisible();
+    await expect.poll(() => list.kept.length).toBeGreaterThan(0);
+    await expect(frame.locator("img")).toHaveCount(0);
+    const [before, line] = [await frame.boundingBox(), await row.boundingBox()];
+    expect(before?.width).toBeGreaterThanOrEqual(32);
+    expect(before?.height).toBeGreaterThanOrEqual(40);
+    list.release();
+    await expect(frame.locator("img")).toHaveCount(1);
+    await expect.poll(() => frame.locator("img").evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const [after, lineAfter] = [await frame.boundingBox(), await row.boundingBox()];
+    expect({ width: after?.width, height: after?.height }).toEqual({ width: before?.width, height: before?.height });
+    expect(lineAfter?.height).toBe(line?.height);
+  });
+
+  test("each form opens with its movement and gives the focus back to the button it came from", async ({ page }) => {
+    const m = await signedIn(page);
+    const k = m.app.mediaKit;
+    await seed(page, { kit: TWO_ACCOUNTS, blocks: [{ id: "v-1", type: "video", title: "Session 1", provider: "youtube", url: "https://www.youtube.com/watch?v=s1", poster: { src: "sample:mila-avatar", alt: "" } }] });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/en/app/media-kit");
+    await openParts(page, "en", "reach");
+    await page.evaluate(() => {
+      const moved: string[] = [];
+      Object.assign(window, { linkyoMoved: moved });
+      document.addEventListener("animationstart", (event) => {
+        if (event.target instanceof Element && event.target.getAttribute("role") === "dialog") moved.push(event.animationName);
+      });
+    });
+    const moved = () => page.evaluate(() => (window as unknown as { linkyoMoved: string[] }).linkyoMoved.length);
+    const doors: [Locator, string][] = [
+      [page.locator("#main").getByRole("button", { name: k.collabs.add, exact: true }), k.collabs.addTitle],
+      [page.locator("#main").getByRole("button", { name: k.work.choose, exact: true }), k.work.choose],
+      [accounts(page).first().locator("button[id^=kit-row-]"), k.reach.editTitle],
+    ];
+    for (const [at, [door, title]] of doors.entries()) {
+      await door.focus();
+      await page.keyboard.press("Enter");
+      const sheet = page.getByRole("dialog", { name: title });
+      await expect(sheet).toBeVisible();
+      await expect.poll(moved, title).toBe(at + 1);
+      // In the sheet: on its first field, on a phone on the sheet itself (no keyboard over it).
+      await expect.poll(() => sheet.evaluate((element) => element.contains(document.activeElement)), title).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(sheet).toHaveCount(0);
+      await expect(door, title).toBeFocused();
+    }
+  });
+
+  test("a form whose file is refused says so, and \"Neu laden\" brings the screen back with everything saved", async ({ page }) => {
+    const m = await signedIn(page, "de");
+    const k = m.app.mediaKit;
+    await seed(page, { pageLocale: "de", kit: TWO_ACCOUNTS });
+    await page.goto("/de/app/media-kit");
+    await expect(heading(page)).toHaveText(m.app.nav.mediaKit);
+    await page.waitForLoadState("networkidle");
+    const add = page.locator("#main").getByRole("button", { name: k.collabs.add, exact: true });
+    const form = await keepBack(page, /data-kit-|kit-collab/, "refuse");
+    await add.click();
+    await expect(page.getByRole("heading", { level: 1, name: m.app.crash.title })).toBeVisible();
+    expect(form.kept.length).toBeGreaterThan(0);
+    form.release();
+    await page.getByRole("button", { name: m.app.crash.retry }).click();
+    await expect(heading(page)).toHaveText(m.app.nav.mediaKit);
+    await expect.poll(async () => ((await storedKit(page))?.reach as unknown[] | undefined)?.length).toBe(2);
+    await add.click();
+    await expect(page.getByRole("dialog", { name: k.collabs.addTitle })).toBeVisible();
+  });
+});
+
 test.describe("the media kit's editor, every part at once and at every width (ADR 0095)", () => {
   /** A kit with every part filled: two accounts, an audience, collaborations, services and a business e-mail. */
   const FILLED = {

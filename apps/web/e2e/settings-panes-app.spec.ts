@@ -12,7 +12,7 @@ import { createRealAccount, expect, realEnabled, signIn, test, uniqueName } from
  * Settings, once: the section panel, the palette and the list on the screen show the same panes in the same order, with
  * "Veröffentlichen" as a pane of its own (ADR 0098), and on a laptop the list leaves out what the panel or the rail
  * already shows. The demo cases run in a demo build; the `@real` case, at the end, needs the local Supabase stack and
- * NEXT_PUBLIC_MANUAL_PUBLISHING=1 in the build.
+ * NEXT_PUBLIC_MANUAL_PUBLISHING=1 in the build. And the page's import from a file, whose reader loads with the file.
  */
 
 const MESSAGES = { de, en, ar } as const;
@@ -221,6 +221,67 @@ base.describe("Settings' panes: one order, no row twice (demo)", () => {
       await baseExpect(row).toContainText(words.stateOff);
     });
   }
+});
+
+base.describe("a page from a file (demo)", () => {
+  base.skip(realEnabled, "Runs on the demo build: it signs in with the demo code.");
+
+  const words = de.app.settings;
+  const file = (name: string, body: string) => ({ name, mimeType: "application/json", buffer: Buffer.from(body) });
+  /** The signed-in account's stored page, as an export has it. */
+  const stored = (page: Page) =>
+    page.evaluate((key) => {
+      const db = JSON.parse(window.localStorage.getItem(key) ?? "{}") as { session: { accountId: string }; sites: Record<string, { page: { profile: { displayName: string; username: string }; blocks: unknown[] }; theme: unknown }> };
+      const site = db.sites[db.session.accountId];
+      if (!site) throw new Error("no site");
+      return { page: site.page, theme: site.theme };
+    }, STORAGE_KEY);
+  async function choose(page: Page, picked: ReturnType<typeof file>) {
+    const chooser = page.waitForEvent("filechooser");
+    await page.locator("#main").getByRole("button", { name: words.import, exact: true }).click();
+    await (await chooser).setFiles(picked);
+  }
+
+  base("asks first, replaces the page, and Rückgängig brings the old one back", async ({ page }) => {
+    await signedIn(page, "de");
+    await settingsWith(page, "de");
+    const mine = await stored(page);
+    const other = { ...mine, page: { ...mine.page, profile: { ...mine.page.profile, displayName: "Aus der Datei" }, blocks: [{ id: "l-file", type: "link", title: "Aus der Datei", url: "https://example.com", visible: true, highlight: false }] } };
+
+    await choose(page, file("andere.json", '{"page":7}'));
+    await baseExpect(page.getByText(words.importInvalid, { exact: true }).first()).toBeVisible();
+    baseExpect(await stored(page)).toEqual(mine);
+
+    await choose(page, file("linkyo-export.json", JSON.stringify({ site: other })));
+    const dialog = page.getByRole("alertdialog", { name: words.importTitle });
+    await baseExpect(dialog).toContainText("Aus der Datei");
+    await dialog.getByRole("button", { name: words.importConfirm }).click();
+    await baseExpect(page.getByText(words.imported, { exact: true }).first()).toBeVisible();
+    await baseExpect.poll(async () => (await stored(page)).page.profile).toMatchObject({ displayName: "Aus der Datei", username: mine.page.profile.username });
+    await page.getByText(words.undo, { exact: true }).click();
+    await baseExpect.poll(async () => (await stored(page)).page.profile.displayName).toBe(mine.page.profile.displayName);
+  });
+
+  base("the part that reads it was refused: a sentence says so, nothing changed, and the next try works", async ({ page }) => {
+    await signedIn(page, "de");
+    await settingsWith(page, "de");
+    await page.waitForLoadState("networkidle");
+    const mine = await stored(page);
+    const picked = file("linkyo-export.json", JSON.stringify({ site: mine }));
+    let refused = 0;
+    await page.route("**/_next/static/chunks/*.js", (route) => {
+      refused += 1;
+      return route.abort();
+    });
+    await choose(page, picked);
+    await baseExpect(page.getByText(de.app.invite.sheet.errors.serverError, { exact: true }).first()).toBeVisible();
+    baseExpect(refused).toBeGreaterThan(0);
+    await baseExpect(page.getByRole("alertdialog")).toHaveCount(0);
+    baseExpect(await stored(page)).toEqual(mine);
+    await page.unroute("**/_next/static/chunks/*.js");
+    await choose(page, picked);
+    await baseExpect(page.getByRole("alertdialog", { name: words.importTitle })).toBeVisible();
+  });
 });
 
 test.describe("Settings' panes where the database cannot publish by hand @real", () => {
