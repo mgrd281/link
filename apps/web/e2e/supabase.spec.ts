@@ -101,6 +101,76 @@ test("while signing up a new code can be sent, and the newest one opens the acco
   expect(data?.username).toBe(late);
 });
 
+/** Asks for a code on the sign-up page (its address names what is chosen), as often as somebody wants. */
+async function askFor(page: Page, query: string, emailAddress: string) {
+  await page.goto(`/de/signup?${query}`);
+  await page.waitForLoadState("networkidle");
+  await page.locator("#signup-email").fill(emailAddress);
+  await page.locator("form button[type=submit]").click();
+  await expect(page.getByRole("heading", { name: "Gib deinen Code ein" })).toBeVisible();
+}
+/** The page and the address of an account, as the database has them. */
+async function madeFor(id: string) {
+  const [profile, site] = await Promise.all([
+    admin().from("profiles").select("username, locale").eq("id", id).single(),
+    admin().from("sites").select("kind, theme, page").eq("profile_id", id).maybeSingle(),
+  ]);
+  const { profile: head } = (site.data?.page ?? {}) as { profile?: { username: string; displayName: string } };
+  return { username: profile.data?.username, kind: site.data?.kind, template: (site.data?.theme as { template?: string } | undefined)?.template, page: head?.username, name: head?.displayName };
+}
+
+test("somebody who goes back and chooses another address gets that one, and the first is free again", async ({ page }) => {
+  const [before, after] = [`eins-${name}`, `zwei-${name}`];
+  const theirs = `wahl-${name}@example.com`;
+  await clearMail(page, theirs);
+  await askFor(page, `name=${before}`, theirs);
+  await mail(page, theirs);
+  const id = (await profileOf(theirs))?.id ?? "";
+  expect(await madeFor(id)).toMatchObject({ username: before, page: undefined });
+
+  // Back to the form, which still has the e-mail address; Supabase sends the next e-mail after its own wait of a second.
+  await page.waitForTimeout(1_500);
+  await clearMail(page, theirs);
+  await page.getByRole("button", { name: "Andere E-Mail verwenden" }).click();
+  await page.locator("[data-claimed-address]").getByRole("button", { name: "Ändern" }).click();
+  await page.locator("#signup-username").fill(after);
+  await expect(page.locator("#signup-email")).toHaveValue(theirs);
+  await page.locator("form button[type=submit]").click();
+  await expect(page.getByRole("heading", { name: "Gib deinen Code ein" })).toBeVisible();
+  await page.getByLabel("Anmeldecode").fill((await mail(page, theirs)).code);
+  await page.waitForURL("**/de/app/welcome");
+  expect(await profileOf(theirs)).toEqual({ id, confirmed: true });
+  expect(await madeFor(id)).toMatchObject({ username: after, page: after });
+  expect((await admin().rpc("username_status", { candidate: before })).data).toBe("ok");
+});
+
+test("a template and a friend's code that came later count too; an address gone by then leaves the first one, which the welcome flow shows", async ({ page }) => {
+  const [before, after] = [`drei-${name}`, `vier-${name}`];
+  const theirs = `vorlage-${name}@example.com`;
+  const friend = await account(`freund-${name}@example.com`, `freund-${name}`);
+  const { data: inviter } = await admin().from("profiles").select("referral_code").eq("id", friend).single();
+  await clearMail(page, theirs);
+  await askFor(page, `name=${before}&kind=music`, theirs);
+  await mail(page, theirs);
+  await page.waitForTimeout(1_500);
+  await clearMail(page, theirs);
+  await askFor(page, `name=${after}&kind=coach&ref=${inviter?.referral_code ?? ""}`, theirs);
+  const { code } = await mail(page, theirs);
+  // Somebody else takes the newer address before the code is typed.
+  await account(`schneller-${name}@example.com`, after);
+  await page.getByLabel("Anmeldecode").fill(code);
+  await page.waitForURL("**/de/app/welcome");
+  const id = (await profileOf(theirs))?.id ?? "";
+  expect(await madeFor(id)).toMatchObject({ username: before, page: before, kind: "coach", template: "daylight" });
+  // The invite went through the database's checks like every other.
+  expect((await admin().from("referrals").select("inviter_id, state").eq("invitee_id", id).single()).data).toEqual({ inviter_id: friend, state: "qualified" });
+
+  await page.goto("/de/app/welcome?manual=1");
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await expect(page.locator("#welcome-address")).toHaveValue(before);
+  await expect(page.getByText(`linkyo.app/${before} gehört dir`)).toBeVisible();
+});
+
 test("a wrong code is logged as failed; the right one signs in and is logged with the device", async ({ page }) => {
   const account = await profileOf(email);
   await logIn(page, email, { enter: false });

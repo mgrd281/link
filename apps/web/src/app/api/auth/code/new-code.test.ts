@@ -14,9 +14,11 @@ interface State {
   accounts: Account[];
   /** The table, or "users", that does not answer. */
   down: string | null;
+  /** Another request makes this account just after the name was found free. */
+  meanwhile: Account | null;
   sent: { email: string; options: { shouldCreateUser: boolean; data?: { username: string }; emailRedirectTo: string } }[];
 }
-const state = vi.hoisted((): State => ({ accounts: [], down: null, sent: [] }));
+const state = vi.hoisted((): State => ({ accounts: [], down: null, meanwhile: null, sent: [] }));
 const DOWN = { data: null, error: { message: "TypeError: fetch failed", code: "" } };
 
 vi.mock("@/lib/supabase/config", () => ({ supabaseEnabled: true }));
@@ -46,6 +48,11 @@ vi.mock("@/lib/supabase/server", () => ({
   anonServerSupabase: () => ({
     auth: {
       signInWithOtp: (input: State["sent"][number]) => {
+        if (state.meanwhile) {
+          state.accounts.push(state.meanwhile);
+          state.meanwhile = null;
+          return Promise.resolve({ error: { status: 500, code: "unexpected_failure", message: "Database error saving new user" } });
+        }
         state.sent.push(input);
         const username = input.options.data?.username;
         if (input.options.shouldCreateUser && username) state.accounts.push({ id: `u${String(state.accounts.length + 1)}`, username, email: input.email, site: false });
@@ -74,6 +81,7 @@ const SENT = { ok: true, pending: "code" };
 beforeEach(() => {
   state.accounts = [];
   state.down = null;
+  state.meanwhile = null;
   state.sent = [];
 });
 
@@ -106,5 +114,19 @@ describe("POST /api/auth/code: a new code while signing up", () => {
     state.down = down;
     expect(await signUp("mira", "mira@example.com")).toEqual({ ok: false, error: "serverError" });
     expect(state.sent).toEqual([]);
+  });
+
+  it("answers the second of two first requests at once like the first, which made the account and sent the code", async () => {
+    state.meanwhile = { id: "u1", username: "mira", email: "mira@example.com", site: false };
+    expect(await signUp("mira", "mira@example.com")).toEqual(SENT);
+  });
+
+  it("still says taken when somebody else was faster, and asks to try again when nobody could say who", async () => {
+    state.meanwhile = { id: "u1", username: "mira", email: "eve@example.com", site: false };
+    expect(await signUp("mira", "mira@example.com")).toEqual({ ok: false, error: "usernameTaken" });
+    state.accounts = [];
+    state.meanwhile = { id: "u1", username: "mira", email: "mira@example.com", site: false };
+    state.down = "users";
+    expect(await signUp("mira", "mira@example.com")).toEqual({ ok: false, error: "serverError" });
   });
 });

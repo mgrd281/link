@@ -148,8 +148,13 @@ export async function POST(request: Request) {
       emailRedirectTo: `${origin}/api/auth/confirm?next=/${input.locale}/app/welcome${ref ? `&ref=${ref}` : ""}`,
     });
     if (error) {
-      // The database refuses names that became taken a moment ago (see handle_new_user).
-      if (error.status !== 429 && error.message.includes("Database error")) return fail("usernameTaken");
+      // The database refuses names that became taken a moment ago (see handle_new_user): by somebody else, or by the same
+      // form sent twice at once, whose first request made the account and sent its code. Nobody could say: try again.
+      if (error.status !== 429 && error.message.includes("Database error")) {
+        const own = await ownUnfinished(service, username, email);
+        if (own === null) return fail("serverError");
+        return own ? json({ ok: true, pending: "code" }) : fail("usernameTaken");
+      }
       return failed("sign-up", error);
     }
     return json({ ok: true, pending: "code" });
