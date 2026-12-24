@@ -8,6 +8,7 @@ import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
+import { settle } from "./matrix";
 import { expect, realEnabled, test } from "./real";
 
 /**
@@ -215,7 +216,7 @@ async function axeBoth(page: Page, label: string) {
       .poll(() => page.locator("html").evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-primary").trim().toLowerCase()), `${label} ${scheme}`)
       .toBe(consoleColor[scheme]);
     // The colours move for a moment after the switch: axe would measure one in between.
-    await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation instanceof CSSTransition).length), `${label} ${scheme}: at rest`).toBe(0);
+    expect((await settle(page)).fading, `${label} ${scheme}: text that would not come to rest`).toEqual([]);
     expect(await axe(page), `${label} ${scheme}`).toEqual([]);
   }
 }

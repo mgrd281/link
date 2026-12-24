@@ -3,6 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { portfolioSampleLong } from "../src/features/directions/poster/sample";
 
+import { settle } from "./matrix";
+
 /**
  * The portfolio page on its two templates (Werkbogen, Tiefdruck): the sample page of
  * /directions/poster?page=portfolio in de, en and ar. What a visitor sees on the first screen, that
@@ -388,9 +390,10 @@ test.describe("accessibility", () => {
       test(`axe: ${template} ${locale} with the longest texts and "Show all" open`, async ({ page }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await open(page, url(locale, template, "", "portfolio-long"));
+        await page.waitForLoadState("load");
         await page.locator("main details summary").click();
-        // The opened projects still fade in: axe would measure a colour in between.
-        await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.playState === "running" && animation.effect?.getComputedTiming().iterations !== Infinity).length)).toBe(0);
+        // What still fades in (the page, the opened projects) comes to rest first: axe would measure a colour in between.
+        expect((await settle(page)).fading).toEqual([]);
         const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
         expect(results.violations.map((violation) => `${violation.id} (${String(violation.impact)}): ${String(violation.nodes.length)}× — ${violation.nodes[0]?.target.join(" ") ?? ""}`)).toEqual([]);
       });
