@@ -4,7 +4,9 @@ import { crc32, deflateSync } from "node:zlib";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
+import en from "../src/messages/en.json" with { type: "json" };
 import { localizedSlugRedirects } from "../src/i18n/pathnames";
 import { CSP_ENFORCED, enforcedSources, type CspArea } from "../src/lib/csp-areas";
 import { PROXIED_IMAGE_HOSTS } from "../src/features/directions/shared/remote-images";
@@ -646,6 +648,39 @@ test.describe("from the login into the dashboard, and between documents", () => 
     expect(await sameDocument(page), "from the home page to the sign-up").toBe(true);
     expectNone("documents of their own", found);
   });
+
+  for (const [locale, messages] of [["de", de], ["en", en], ["ar", ar]] as const) {
+    test(`on a slow line the login's title and blocks as high as its form stand until its own document is there (${locale})`, async ({ page }) => {
+      test.skip(!CSP_ENFORCED.signIn, "While sign-in only reports, the login after a log-out stays in the document that is there.");
+      await signUp(page);
+      const login = new RegExp(`/${locale}/login\\?next=`);
+      let answer: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => (answer = resolve));
+      await page.route(login, async (route) => {
+        if (route.request().resourceType() === "document") await held;
+        await route.continue();
+      });
+      await page.goto(`/${locale}/app/settings`);
+      await page.getByRole("button", { name: messages.app.settings.logout }).last().click({ noWaitAfter: true });
+      await page.waitForURL(login, { waitUntil: "commit" });
+      await expect(page.locator("#main [role=status]")).toHaveText(messages.auth.loading);
+      await expect(page.locator("#auth-title")).toHaveText(messages.auth.login.title);
+      await expect(page.locator("#login-email")).toHaveCount(0);
+      const place = () =>
+        page.evaluate(async () => {
+          await document.fonts.ready;
+          const box = document.querySelector("#main > div")?.getBoundingClientRect();
+          return { top: Math.round((box?.top ?? 0) + window.scrollY), height: Math.round(box?.height ?? 0) };
+        });
+      const waiting = await place();
+      expect(waiting.height).toBeGreaterThan(200);
+      answer();
+      await expect(page.locator("#login-email")).toBeVisible();
+      const form = await place();
+      expect(Math.abs(form.height - waiting.height), `${JSON.stringify(waiting)} ${JSON.stringify(form)}`).toBeLessThanOrEqual(1);
+      expect(Math.abs(form.top - waiting.top), `${JSON.stringify(waiting)} ${JSON.stringify(form)}`).toBeLessThanOrEqual(1);
+    });
+  }
 
   test("a link from the website to a page is a new document without the enforced header, and its video plays", async ({ page }) => {
     const found = await collectViolations(page);
