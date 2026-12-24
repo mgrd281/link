@@ -19,7 +19,8 @@ let counter = 0;
 const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
 
 interface Watched {
-  shifts: { value: number; at: number }[];
+  /** `what` moved most, for the report; `beside`: all of it in the phone beside Home, whose page has files of its own to wait for. */
+  shifts: { value: number; at: number; what: string; beside: boolean }[];
   /** Where the next step's card stood, in every frame since it was there; the same place twice running counts once. */
   tops: number[];
   /** How many steps it listed, the same way. */
@@ -29,10 +30,15 @@ interface Watched {
 /** From the next page on: the layout shifts nobody's input explains, and where the next step's card stands. */
 async function watch(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const seen: { shifts: { value: number; at: number }[]; tops: number[]; steps: number[] } = { shifts: [], tops: [], steps: [] };
-    Object.assign(window, { linkyoSteady: seen });
+    const seen: { shifts: { value: number; at: number; what: string; beside: boolean }[]; tops: number[]; steps: number[] } = { shifts: [], tops: [], steps: [] };
+    const name = (element: Element | null | undefined) => (element ? `${element.tagName.toLowerCase()}: ${(element.getAttribute("class") ?? element.textContent).slice(0, 80)}` : "gone");
     new PerformanceObserver((list) => {
-      for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!entry.hadRecentInput) seen.shifts.push({ value: entry.value, at: Math.round(entry.startTime) });
+      for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean; sources?: { node?: Node | null }[] })[]) {
+        if (entry.hadRecentInput) continue;
+        const moved = (entry.sources ?? []).map(({ node }) => (node instanceof Element ? node : node?.parentElement));
+        const beside = moved.length > 0 && moved.every((element) => element?.closest("[data-preview-aside]"));
+        seen.shifts.push({ value: entry.value, at: Math.round(entry.startTime), what: moved.map(name).join(" | "), beside });
+      }
     }).observe({ type: "layout-shift", buffered: true });
     const look = () => {
       const card = document.querySelector("main section:has(#home-next)");
@@ -111,6 +117,8 @@ async function opened(page: Page): Promise<Watched> {
   return seen;
 }
 const sum = ({ shifts }: Watched) => shifts.reduce((all, { value }) => all + value, 0);
+/** Without what moved in the phone beside it alone. */
+const ofHome = ({ shifts, ...seen }: Watched): Watched => ({ ...seen, shifts: shifts.filter(({ beside }) => !beside) });
 /** The page has its times on it: an account with bookings, also where this device knows nothing yet. `ready`: and all it needs. */
 const withTimes = (page: Page, { ready = false } = {}) =>
   page.evaluate((all) => {
@@ -224,7 +232,7 @@ test.describe("Home stands still while it loads", () => {
           expect(first.steps).toHaveLength(2);
           await expect.poll(() => places(page)).toMatchObject({ notice: 0, card: 0 });
           const second = await opened(page);
-          expect(sum(second)).toBeLessThan(0.01);
+          expect(sum(ofHome(second))).toBeLessThan(0.01);
           expect(second.tops).toHaveLength(1);
           expect(second.steps).toHaveLength(1);
         });
