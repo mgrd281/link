@@ -10,7 +10,7 @@ import { toJson } from "../src/lib/supabase/json";
 import { literal } from "./db";
 import { mail } from "./mailpit";
 import { axe } from "./matrix";
-import { createTeamMember, expect, realEnabled, seedMedia, seedPage, service, signInTeam, SUPABASE_URL, teamClientAs, test, totp, type RealAccount, type TeamMember } from "./real";
+import { createTeamMember, expect, realEnabled, seedMedia, seedPage, service, setMfaRequired, signInTeam, SUPABASE_URL, teamClientAs, test, totp, type RealAccount, type TeamMember } from "./real";
 import { storageGone } from "./storage";
 import { codeBox, MFA, plain, sideways, sql } from "./team-mfa";
 
@@ -21,7 +21,8 @@ import { codeBox, MFA, plain, sideways, sql } from "./team-mfa";
  *
  * Publishing, going offline and deleting go through `POST /api/admin/prepared`, and `GET` there names the links of the
  * examples; a build without them fails the tests that say so in their comments. Each test makes its own people and pages
- * and removes them.
+ * and removes them. Deleting asks for a fresh code while the second step is a must for the team: that switch is one for
+ * everybody, so its test stands apart and runs alone (`--grep @global --workers=1`, desktop).
  */
 const LIST = de.admin.creators;
 const PAGE = de.admin.creator;
@@ -159,6 +160,12 @@ async function storeBio(page: Page, bio: string): Promise<void> {
   await writeBio(page, bio);
   expect((await saved).ok()).toBe(true);
   await expect(saveLine(page)).toHaveText(PAGE.save.saved);
+}
+
+/** "Seite löschen", and yes to the question. */
+async function removePage(page: Page): Promise<void> {
+  await button(page, PAGE.delete.button).click();
+  await page.getByRole("alertdialog", { name: PAGE.delete.confirmTitle, exact: true }).getByRole("button", { name: PAGE.delete.button, exact: true }).click();
 }
 
 for (const size of ["desktop", "phone"] as const) {
@@ -401,7 +408,8 @@ for (const size of ["desktop", "phone"] as const) {
       await page.locator("#invite-email").fill(invited);
       await part(page, PAGE.invites.title).getByRole("button", { name: PAGE.invites.addButton, exact: true }).click();
       await expect(part(page, PAGE.invites.title).getByRole("listitem")).toHaveCount(1);
-      const badge = main(page).getByRole("switch", { name: PAGE.verify.label, exact: true });
+      // Its name goes on with what the badge promises.
+      const badge = main(page).getByRole("switch", { name: PAGE.verify.label });
       await badge.click();
       await expect.poll(async () => (await rowOf(slug))?.verified).toBe(true);
 
@@ -478,19 +486,8 @@ for (const size of ["desktop", "phone"] as const) {
       await expect.poll(async () => (await online()).status).toBe(404);
       expect(await rowOf(slug)).toMatchObject({ online: false, invites: 1 });
 
-      // Deleting needs a fresh code; without one nothing goes.
-      await signInTeam(page, owner, editor(slug), { minutesAgo: 11 });
-      await tab(page, PAGE.tabs.settings);
-      const remove = async () => {
-        await button(page, PAGE.delete.button).click();
-        await page.getByRole("alertdialog", { name: PAGE.delete.confirmTitle, exact: true }).getByRole("button", { name: PAGE.delete.button, exact: true }).click();
-        const code = page.getByRole("alertdialog", { name: MFA.stepUp.title, exact: true });
-        await expect(code).toBeVisible();
-        return code;
-      };
-      await (await remove()).getByRole("button", { name: MFA.stepUp.cancel, exact: true }).click();
-      expect(await rowOf(slug)).not.toBeNull();
-      await codeBox(await remove()).fill(totp(owner.secret));
+      // One question, and it is gone for everybody.
+      await removePage(page);
       await page.waitForURL("**/de/admin/creators");
       expect(await rowOf(slug)).toBeNull();
       expect((await sql(`select 'invites', count(*) from public.prepared_invites where slug = ${literal(slug)};`)).rows).toEqual(["invites|0"]);
@@ -501,3 +498,39 @@ for (const size of ["desktop", "phone"] as const) {
     });
   });
 }
+
+test.describe("prepared pages of the team, the second step a must @real @global", () => {
+  test.beforeEach(async () => {
+    await setMfaRequired(true);
+  });
+  test.afterEach(async () => {
+    await setMfaRequired(false);
+  });
+
+  // Waits for `POST /api/admin/prepared`.
+  test("deleting needs a fresh code, and without one nothing goes @real @global", async ({ page }) => {
+    const owner = await member("pp-owner", "owner");
+    const slug = await prepare(owner, "Nova Stern");
+    const { url: picture } = await seedMedia("prepared", { folder: `${slug}/2026` });
+    await signInTeam(page, owner, editor(slug), { minutesAgo: 11 });
+    await tab(page, PAGE.tabs.settings);
+    const code = page.getByRole("alertdialog", { name: MFA.stepUp.title, exact: true });
+    await removePage(page);
+    await expect(code).toBeVisible();
+    await code.getByRole("button", { name: MFA.stepUp.cancel, exact: true }).click();
+    await expect(code).toBeHidden();
+    expect(await rowOf(slug)).not.toBeNull();
+    // Nothing was given up for it: the page goes on.
+    await tab(page, PAGE.tabs.page);
+    await storeBio(page, "Doch noch nicht.");
+    expect(await bioOf(slug)).toBe("Doch noch nicht.");
+
+    await tab(page, PAGE.tabs.settings);
+    await removePage(page);
+    await expect(code).toBeVisible();
+    await codeBox(code).fill(totp(owner.secret));
+    await page.waitForURL("**/de/admin/creators");
+    expect(await rowOf(slug)).toBeNull();
+    await expect.poll(() => storageGone(page, picture), { timeout: 15_000 }).toBe(true);
+  });
+});
