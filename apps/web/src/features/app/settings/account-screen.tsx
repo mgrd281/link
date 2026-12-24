@@ -4,7 +4,7 @@ import { Badge, Button, cn, ConfirmDialog, Icon, icons, laptopIcon, mobileIcon, 
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useSyncExternalStore, type SubmitEvent } from "react";
 
-import { STORAGE_KEY } from "@/features/account/demo-key";
+import { STORAGE_KEY } from "@/features/account/local-store";
 import { accountStore } from "@/features/account/store";
 import type { AuthError, LoginEvent } from "@/features/account/types";
 import { normalizeEmail } from "@/features/account/username";

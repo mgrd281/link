@@ -951,20 +951,6 @@ describe("hidden, then ended by the phone with no other event (iOS ends a suspen
   }
 });
 
-describe("asking for a code while signing up", () => {
-  it("gives the form the server's word for the sign-up it made, and takes it back with the next request", async () => {
-    const store = await signedIn(new FakeDb());
-    const sent: unknown[] = [];
-    vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
-      sent.push(JSON.parse(init.body as string));
-      return Promise.resolve(Response.json({ ok: true, pending: "code", held: "word" }));
-    });
-    const earlier = { email: "mria@example.com", held: "word" };
-    expect(await store.requestCode({ email: "mira@example.com", locale: "de", signUp: { username: "mira", earlier } })).toEqual({ ok: true, pending: "code", held: "word" });
-    expect(sent).toMatchObject([{ email: "mira@example.com", signUp: { username: "mira", earlier } }]);
-  });
-});
-
 describe("leaving the account", () => {
   it("logOut() sends a refused save of its own again before the session ends", async () => {
     const db = new FakeDb();
@@ -1539,6 +1525,24 @@ describe("the editor's change from the last moment (its autosave delay)", () => 
     await vi.advanceTimersByTimeAsync(10);
     expect(db.blocks()).toEqual(["a", "b", "just-typed"]);
     expect(store.getSnapshot().status).toBe("signedOut");
+  });
+
+  it("logOut() waits for an editor that saves by itself: the session ends once its change is stored, or after its time", async () => {
+    const db = new FakeDb();
+    const store = await signedIn(db);
+    let stored: () => void = () => undefined;
+    unregister = registerPendingEdits(() => new Promise<void>((resolve) => (stored = resolve)));
+    store.logOut();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(db.signOuts).toBe(0);
+    stored();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(db.signOuts).toBe(1);
+
+    const again = await signedIn(db);
+    again.logOut();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(db.signOuts).toBe(2);
   });
 
   it("the store's pagehide asks the editor itself, whatever order the listeners run in", async () => {

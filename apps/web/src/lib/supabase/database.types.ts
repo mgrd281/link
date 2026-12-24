@@ -2016,6 +2016,100 @@ export type Database = {
           },
         ];
       };
+      prepared_invites: {
+        Row: {
+          added_at: string;
+          added_by: string | null;
+          email_sha256: string;
+          id: string;
+          slug: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          added_at?: string;
+          added_by?: string | null;
+          email_sha256: string;
+          id?: string;
+          slug: string;
+        };
+        Update: {
+          added_at?: string;
+          added_by?: string | null;
+          email_sha256?: string;
+          id?: string;
+          slug?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "prepared_invites_slug_fkey";
+            columns: ["slug"];
+            isOneToOne: false;
+            referencedRelation: "prepared_pages";
+            referencedColumns: ["slug"];
+          },
+        ];
+      };
+      prepared_pages: {
+        Row: {
+          changed: boolean;
+          created_at: string;
+          created_by: string | null;
+          last_save: string | null;
+          name: NonNullable<Json>;
+          pages: NonNullable<Json>;
+          published: Json | null;
+          published_at: string | null;
+          published_by: string | null;
+          slug: string;
+          status: string;
+          theme: NonNullable<Json>;
+          updated_at: string;
+          updated_by: string | null;
+          username: string;
+          verified: boolean;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          changed?: boolean;
+          created_at?: string;
+          created_by?: string | null;
+          last_save?: string | null;
+          name?: NonNullable<Json>;
+          pages: NonNullable<Json>;
+          published?: Json | null;
+          published_at?: string | null;
+          published_by?: string | null;
+          slug: string;
+          status?: string;
+          theme: NonNullable<Json>;
+          updated_at?: string;
+          updated_by?: string | null;
+          username: string;
+          verified?: boolean;
+          version?: number;
+        };
+        Update: {
+          changed?: boolean;
+          created_at?: string;
+          created_by?: string | null;
+          last_save?: string | null;
+          name?: NonNullable<Json>;
+          pages?: NonNullable<Json>;
+          published?: Json | null;
+          published_at?: string | null;
+          published_by?: string | null;
+          slug?: string;
+          status?: string;
+          theme?: NonNullable<Json>;
+          updated_at?: string;
+          updated_by?: string | null;
+          username?: string;
+          verified?: boolean;
+          version?: number;
+        };
+        Relationships: [];
+      };
       profiles: {
         Row: {
           created_at: string;
@@ -2723,6 +2817,34 @@ export type Database = {
           },
         ];
       };
+      web_vitals: {
+        Row: {
+          day: string;
+          device: string;
+          metric: string;
+          route: string;
+          samples: number;
+          value: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          day: string;
+          device: string;
+          metric: string;
+          route: string;
+          samples?: number;
+          value: number;
+        };
+        Update: {
+          day?: string;
+          device?: string;
+          metric?: string;
+          route?: string;
+          samples?: number;
+          value?: number;
+        };
+        Relationships: [];
+      };
       withdrawals: {
         Row: {
           contract: string;
@@ -2888,6 +3010,26 @@ export type Database = {
       admin_orders: { Args: { scope?: string }; Returns: Json };
       admin_overview: { Args: { months?: number; range_days?: number }; Returns: Json };
       admin_page_stats: { Args: { days?: number }; Returns: Json };
+      admin_prepared_create: { Args: { draft: Json; origin?: string }; Returns: Json };
+      admin_prepared_delete: { Args: { page_slug: string }; Returns: undefined };
+      admin_prepared_invite: { Args: { email_sha256: string; page_slug: string }; Returns: undefined };
+      admin_prepared_page: { Args: { page_slug: string }; Returns: Json };
+      admin_prepared_pages: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_prepared_publish: {
+        Args: { expected: number; final_pages: Json; page_slug: string };
+        Returns: Json;
+      };
+      admin_prepared_save: { Args: { changes: Json; expected: number; page_slug: string }; Returns: Json };
+      admin_prepared_status: {
+        Args: { expected: number; next_status: string; page_slug: string };
+        Returns: undefined;
+      };
+      admin_prepared_uninvite: { Args: { invite_id: string; page_slug: string }; Returns: undefined };
+      admin_prepared_unpublish: { Args: { page_slug: string }; Returns: undefined };
+      admin_prepared_verify: {
+        Args: { expected: number; is_verified: boolean; page_slug: string };
+        Returns: Json;
+      };
       admin_pro_money_done: { Args: { action: string; customer: string; ref: string }; Returns: boolean };
       admin_pro_refund_target: { Args: { customer: string; invoice: string }; Returns: Json };
       admin_pro_subscription_target: { Args: { action: string; customer: string }; Returns: Json };
@@ -2958,6 +3100,7 @@ export type Database = {
       admin_system_state: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_team: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_unblock_ip: { Args: { address: unknown }; Returns: undefined };
+      admin_web_vitals: { Args: { days?: number }; Returns: Json };
       ai_allowance: { Args: { account: string }; Returns: Json };
       ai_cleanup: { Args: Record<PropertyKey, never>; Returns: number };
       ai_disable: { Args: { reason: string }; Returns: undefined };
@@ -3615,6 +3758,19 @@ export type Database = {
           username: string;
         }[];
       };
+      prepared_claim: { Args: { email_sha256: string; invite: string; wanted: string }; Returns: Json };
+      prepared_documents: { Args: { pages: Json }; Returns: boolean };
+      prepared_page: { Args: { page_slug: string }; Returns: Json };
+      prepared_row: {
+        Args: {
+          p: Omit<
+            Database["public"]["Tables"]["prepared_pages"]["Row"],
+            Database["public"]["Tables"]["prepared_pages"]["ComputedFields"]
+          >;
+          whole: boolean;
+        };
+        Returns: Json;
+      };
       proposal_kit_complete: { Args: { extras: Json; story_paths: string[] }; Returns: boolean };
       public_event_feeds: { Args: { handle: string; stale_days?: number }; Returns: Json };
       public_page: { Args: { handle: string }; Returns: Json };
@@ -3623,6 +3779,7 @@ export type Database = {
       purge_form_limits: { Args: Record<PropertyKey, never>; Returns: number };
       purge_old_sign_ins: { Args: Record<PropertyKey, never>; Returns: number };
       purge_unconfirmed_accounts: { Args: Record<PropertyKey, never>; Returns: number };
+      queue_prepared_orphans: { Args: { most: number }; Returns: number };
       rate_limit_take: {
         Args: { limit_key: string; limit_name: string; max_count: number; window_seconds: number };
         Returns: Json;
@@ -3785,6 +3942,8 @@ export type Database = {
       };
       username_status: { Args: { candidate: string }; Returns: string };
       voluntary_refund_available: { Args: { target: string }; Returns: boolean };
+      web_vitals_purge: { Args: Record<PropertyKey, never>; Returns: number };
+      web_vitals_record: { Args: { report: Json }; Returns: string };
       worker_call: { Args: { job: Database["public"]["Enums"]["worker_job"] }; Returns: number };
       worker_origin_ok: { Args: { env: string; origin: string }; Returns: boolean };
     };

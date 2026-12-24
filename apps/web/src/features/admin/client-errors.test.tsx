@@ -21,7 +21,7 @@ interface World {
   load: { status: "loading" } | { status: "failed" } | { status: "ready"; data: unknown };
   loads: number;
   gate: number;
-  answer: { data: unknown; error: { code?: string; message?: string } | null };
+  answer: { data: unknown; error: { code?: string; message?: string } | null } | Promise<never>;
   calls: [string, unknown][];
 }
 const world = vi.hoisted((): World => ({ role: "owner", accounts: true, flag: true, load: { status: "loading" }, loads: 0, gate: 0, answer: { data: null, error: null }, calls: [] }));
@@ -212,6 +212,18 @@ describe("readClientErrors", () => {
     world.answer = answer;
     await expect(readClientErrors()).rejects.toThrow();
     expect(world.gate).toBe(0);
+  });
+
+  it("gives up on an answer that does not come within 30 seconds", async () => {
+    vi.useFakeTimers();
+    try {
+      world.answer = new Promise(() => undefined);
+      const read = expect(readClientErrors()).rejects.toThrow("too late");
+      await vi.advanceTimersByTimeAsync(30_000);
+      await read;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

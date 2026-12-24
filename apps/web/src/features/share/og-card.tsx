@@ -8,12 +8,12 @@ import { creatorTokens } from "@linkyo/tokens";
 import { PAIRING_IDS, type ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { ImageResponse } from "next/og";
 
-import { isStorageImage } from "@/features/directions/shared/remote-images";
+import { isProxiedImage, isStorageImage, PROXIED_IMAGE_HOSTS } from "@/features/directions/shared/remote-images";
 import type { FigureRun } from "@/features/media-kit/format";
 
 import { jpegCard } from "./jpeg";
 import { OG_SIZE } from "./og-meta";
-import { cardPhoto, LATE } from "./og-photo";
+import { drawablePicture, isDrawableHeader, MAX_PHOTO_BYTES } from "./og-picture";
 import { initials } from "./story-card";
 
 export { OG_SIZE };
@@ -60,19 +60,41 @@ const FALLBACK_DISPLAY = { family: "Geist", weight: 900 as const, width: 0.58 };
 const MIME: Record<string, string> = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png" };
 
 /**
+ * Platform hosts a card may take a photo from: the ones our image optimizer already re-serves, and
+ * YouTube's channel pictures (prepared pages use them as the avatar). Exact hosts, https only.
+ */
+const PHOTO_HOSTS = new Set<string>([...PROXIED_IMAGE_HOSTS, "yt3.googleusercontent.com"]);
+
+/**
+ * A creator's photo on a platform or in our own Storage, fetched once when the card is drawn and
+ * embedded, so whoever opens the card never contacts the platform. Only allowlisted hosts (and our
+ * public media bucket), no redirects (they could lead off the list), JPEG or PNG up to 1.5 MB, five
+ * seconds at most: anything else (a WebP upload, see og-picture.ts), or any error, gives no photo,
+ * and the card shows the initials instead.
+ */
+async function remotePicture(src: string): Promise<string | null> {
+  try {
+    const url = new URL(src);
+    if (!isProxiedImage(src) && !(url.protocol === "https:" && PHOTO_HOSTS.has(url.hostname))) return null;
+    const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(5000), headers: { accept: "image/jpeg,image/png" } });
+    const type = response.headers.get("content-type");
+    const length = Number(response.headers.get("content-length") ?? 0);
+    if (!response.ok || !isDrawableHeader(type) || length > MAX_PHOTO_BYTES) {
+      await response.body?.cancel();
+      return null;
+    }
+    return drawablePicture(type, new Uint8Array(await response.arrayBuffer()));
+  } catch {
+    return null;
+  }
+}
+
+/**
  * A photo as a data URL: a sample picture ("sample:<key>") from the bundled assets, an allowlisted
  * platform picture, or one the creator uploaded to our Storage.
- *
- * `kept`: the card is drawn once and kept for everybody (/u). Services that show a link keep its picture for weeks, so one
- * whose photo is only late (og-photo.ts) is not drawn at all: thrown, Next stores nothing, an older good card stays, and the
- * next request tries again. A card drawn into the build (/p) has nobody to ask again and shows the initials.
  */
-async function pictureData(src: string, kept: boolean): Promise<string | null> {
-  if (src.startsWith("https:") || isStorageImage(src)) {
-    const photo = await cardPhoto(src);
-    if (photo === LATE && kept) throw new Error("card not drawn: its photo's server did not answer");
-    return photo === LATE ? null : photo;
-  }
+async function pictureData(src: string): Promise<string | null> {
+  if (src.startsWith("https:") || isStorageImage(src)) return remotePicture(src);
   if (!src.startsWith("sample:")) return null;
   const key = src.slice("sample:".length);
   const candidates = [
@@ -352,21 +374,19 @@ export async function ogProjectCard({
   theme,
   address,
   badge,
-  kept = false,
 }: {
   page: Page;
   project: BlockOf<"project">;
   theme: ResolvedCreatorTheme;
   address: string;
   badge?: string | undefined;
-  kept?: boolean;
 }) {
   const rtl = page.profile.locale === "ar";
   const { palette } = theme;
   const { display, upper } = displayOf(theme);
   const mode = coverMode(project);
   const picture = coverImage(project);
-  const [fonts, logo, photo] = await Promise.all([FONTS, LOGO, mode === "picture" && picture ? pictureData(picture.src, kept) : Promise.resolve(null)]);
+  const [fonts, logo, photo] = await Promise.all([FONTS, LOGO, mode === "picture" && picture ? pictureData(picture.src) : Promise.resolve(null)]);
   const focal = picture?.focal ? `${Math.round(picture.focal[0] * 100)}% ${Math.round(picture.focal[1] * 100)}%` : "50% 50%";
   const figure = mode === "figure" ? project.results?.[0] : undefined;
   // The end half holds the picture or the figure; a title-only card gives the words the whole width.
@@ -573,7 +593,7 @@ export async function ogMediaKitCard({
   return jpegCard(card);
 }
 
-export async function ogCard({ page, theme, address, badge, kept = false }: { page: Page; theme: ResolvedCreatorTheme; address: string; badge?: string | undefined; kept?: boolean }) {
+export async function ogCard({ page, theme, address, badge }: { page: Page; theme: ResolvedCreatorTheme; address: string; badge?: string | undefined }) {
   const { profile } = page;
   const rtl = profile.locale === "ar";
   const { palette } = theme;
@@ -581,7 +601,7 @@ export async function ogCard({ page, theme, address, badge, kept = false }: { pa
   const display = DISPLAY[pairing] ?? FALLBACK_DISPLAY;
   const upper = Boolean((theme.pairing.display as { uppercase?: boolean }).uppercase);
   const photoSource = profile.hero ?? profile.avatar;
-  const [fonts, logo, photo] = await Promise.all([FONTS, LOGO, hasImage(photoSource) ? pictureData(photoSource.src, kept) : Promise.resolve(null)]);
+  const [fonts, logo, photo] = await Promise.all([FONTS, LOGO, hasImage(photoSource) ? pictureData(photoSource.src) : Promise.resolve(null)]);
   const focal = photoSource.focal ? `${Math.round(photoSource.focal[0] * 100)}% ${Math.round(photoSource.focal[1] * 100)}%` : "50% 30%";
 
   const column = OG_COLUMN;

@@ -1,5 +1,6 @@
 import { isKitOn } from "@linkyo/blocks/media-kit";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
+import { notFound } from "next/navigation";
 
 import { loadPublicPage } from "@/features/creator/public-page";
 import { kitCard } from "@/features/media-kit/card";
@@ -15,17 +16,12 @@ import { kitAddress } from "@/lib/page-url";
 export const size = OG_SIZE;
 export const contentType = "image/jpeg";
 export const alt = "Linkyo";
-// Kept like the page, as the page's own card is (../opengraph-image.tsx).
 export const revalidate = 60;
-export function generateStaticParams(): { username: string }[] {
-  return [];
-}
 
 export default async function Image({ params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
   const found = await loadPublicPage(username);
-  // Answered, never thrown (../opengraph-image.tsx).
-  if (!found || found.paused || !isKitOn(found.page.profile)) return new Response(null, { status: 404 });
+  if (!found || found.paused || !isKitOn(found.page.profile)) notFound();
   const theme = resolveCreatorTheme(found.theme, { rtlScript: found.page.profile.locale === "ar" });
   return kitCard({ page: found.page, theme, address: kitAddress(found.page.profile.username), updatedAt: found.updatedAt });
 }

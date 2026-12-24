@@ -18,7 +18,6 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 import { missingInDatabase } from "@/lib/supabase/missing";
 import { anonServerSupabase, type Db } from "@/lib/supabase/server";
 
-import { creatorTag } from "./page-tag";
 import { pausedPage } from "./visibility";
 
 // The visibility helpers are pure (the dashboard's previews use them too); the routes read them here.
@@ -327,7 +326,7 @@ async function readExtras(client: Db, username: string): Promise<{ feeds: EventF
  */
 export const loadPublicPage = cache(async (username: string): Promise<PublicPage | null> => {
   if (!supabaseEnabled) return null;
-  const client = anonServerSupabase(creatorTag(username));
+  const client = anonServerSupabase();
   if (!bookingsEnabled) {
     const [{ data, error }, feeds] = await Promise.all([client.rpc("public_page", { handle: username }), readFeeds(client, username)]);
     if (error) throw new Error(`public_page failed: ${error.message}`);

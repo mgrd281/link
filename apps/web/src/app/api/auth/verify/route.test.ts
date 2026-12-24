@@ -2,10 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as z from "zod";
 
 import type * as Auth from "@/features/account/server/auth";
-import type * as Referrals from "@/features/account/server/referrals";
 
 /**
  * POST /api/auth/verify: an account that is not active gets no session ("suspended") and a failed
@@ -22,10 +20,9 @@ interface State {
   logged: string[];
   /** Sessions ended on the server: "<token> <scope>". */
   revoked: string[];
-  /** What the first page was made from: the newest choices, one entry for each account that got one. */
-  firstSites: unknown[];
-  /** The friend's code each invite was settled with, and how many sign-ins the log had by then. */
-  settled: unknown[];
+  firstSites: number;
+  /** `ensureFirstSite` could not tell whether a page waits (H3.4): it wrote nothing. */
+  firstSiteFails: boolean;
   /** The code was wrong or expired. */
   wrongCode: boolean;
   /** What `team_mail_proof` was asked with (H2.1), and how it answers. */
@@ -33,7 +30,7 @@ interface State {
   proofError: { code: string; message: string } | null;
 }
 
-const state = vi.hoisted((): State => ({ status: "active", readFails: false, logged: [], revoked: [], firstSites: [], settled: [], wrongCode: false, proofs: [], proofError: null }));
+const state = vi.hoisted((): State => ({ status: "active", readFails: false, logged: [], revoked: [], firstSites: 0, firstSiteFails: false, wrongCode: false, proofs: [], proofError: null }));
 
 const SESSION_ID = "5e551011-7b4d-4e8a-9c2f-1a2b3c4d5e6f";
 const tokenWith = (claims: object) => `a.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.b`;
@@ -78,20 +75,12 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 vi.mock("@/features/account/server/first-site", () => ({
-  startSchema: z.object({ kind: z.string().max(40), theme: z.record(z.string(), z.unknown()), displayName: z.string().max(60).optional() }),
-  ensureFirstSite: (_service: unknown, _user: unknown, latest: unknown) => {
-    state.firstSites.push(latest);
-    return Promise.resolve();
+  ensureFirstSite: () => {
+    state.firstSites += 1;
+    return Promise.resolve(!state.firstSiteFails);
   },
 }));
-vi.mock("@/features/account/server/referrals", async (importOriginal) => ({
-  ...(await importOriginal<typeof Referrals>()),
-  settleReferral: (_service: unknown, _id: string, ref: unknown) => {
-    // After the sign-in is in the log: the database's checks read it.
-    state.settled.push([ref, state.logged.length]);
-    return Promise.resolve();
-  },
-}));
+vi.mock("@/features/account/server/referrals", () => ({ cleanRef: () => null, settleReferral: () => Promise.resolve() }));
 vi.mock("@/features/account/server/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof Auth>()),
   isBlocked: () => Promise.resolve(false),
@@ -106,9 +95,9 @@ const { POST } = await import("./route");
 const body = { email: "mira@example.com", code: "123456", deviceId: "dev_0123456789ab" };
 /** One address a try, so the route's own limit (ten tries an address) stays out of these tests. */
 let tries = 0;
-const signIn = async (extra: object = {}) => {
+const signIn = async () => {
   tries += 1;
-  const typed = { ...body, ...extra, email: `mira${String(tries)}@example.com` };
+  const typed = { ...body, email: `mira${String(tries)}@example.com` };
   const response = await POST(new Request("http://localhost/api/auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(typed) }));
   return { status: response.status, body: (await response.json()) as unknown, store: response.headers.get("cache-control") };
 };
@@ -118,8 +107,8 @@ beforeEach(() => {
   state.readFails = false;
   state.logged = [];
   state.revoked = [];
-  state.firstSites = [];
-  state.settled = [];
+  state.firstSites = 0;
+  state.firstSiteFails = false;
   state.wrongCode = false;
   state.proofs = [];
   state.proofError = null;
@@ -136,27 +125,20 @@ describe("POST /api/auth/verify", () => {
     expect(state.revoked).toEqual([]);
   });
 
-  it("hands on what was chosen last in this browser, for an account that has no page yet; nothing of it for somebody who signs in", async () => {
-    const signUp = { username: "mira-lind", invite: "mira-page", start: { kind: "beauty", theme: { template: "pulse" }, displayName: "Mira" }, ref: "abcdefgh" };
-    expect((await signIn({ locale: "en", signUp })).status).toBe(200);
-    expect((await signIn({ locale: "en" })).status).toBe(200);
-    // An older page still open in a browser sends the friend's code alone.
-    expect((await signIn({ signUp: { ref: "abcdefgh" } })).status).toBe(200);
-    expect(state.firstSites).toEqual([{ locale: "en", ...signUp }, undefined, { ref: "abcdefgh" }]);
-  });
-
-  it("settles the invite with the friend's code of this browser, in any case, once the sign-in is in the log", async () => {
-    expect((await signIn({ signUp: { username: "mira", ref: " ABCDEFGH " } })).status).toBe(200);
-    expect((await signIn()).status).toBe(200);
-    expect(state.settled).toEqual([["abcdefgh", 1], [undefined, 2]]);
-  });
-
   it.each([["suspended"], ["deleted"], [null]])("profile status %s: suspended, the session ended, a failed sign-in in the log", async (status) => {
     state.status = status;
     expect(await signIn()).toEqual({ status: 200, body: { ok: false, error: "suspended" }, store: "no-store" });
     expect(state.revoked).toEqual([`${session.access_token} global`]);
     expect(state.logged).toEqual(["failed"]);
-    expect(state.firstSites).toEqual([]);
+    expect(state.firstSites).toBe(0);
+  });
+
+  it("the first page could not be made: answers like a failed read, the session ended, nothing logged", async () => {
+    state.firstSiteFails = true;
+    const response = await signIn();
+    expect([response.status, response.body]).toEqual([502, { ok: false, error: "serverError" }]);
+    expect(state.revoked).toEqual([`${session.access_token} local`]);
+    expect(state.logged).toEqual([]);
   });
 
   it("the profile could not be read: the generic server error, never suspended; the session ended, nothing logged as failed", async () => {
@@ -165,7 +147,7 @@ describe("POST /api/auth/verify", () => {
     // Only that one session (scope local): the account's other sessions, the app's own among them, stay.
     expect(state.revoked).toEqual([`${session.access_token} local`]);
     expect(state.logged).toEqual([]);
-    expect(state.firstSites).toEqual([]);
+    expect(state.firstSites).toBe(0);
   });
 });
 

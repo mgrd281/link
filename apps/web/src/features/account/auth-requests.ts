@@ -29,7 +29,7 @@ export function codeBody(input: CodeRequest) {
   return {
     email: input.email,
     locale: input.locale,
-    signUp: input.signUp ? { username: input.signUp.username, invite: input.signUp.invite, start: input.signUp.start, ref: input.signUp.ref, earlier: input.signUp.earlier } : undefined,
+    signUp: input.signUp ? { username: input.signUp.username, invite: input.signUp.invite, start: input.signUp.start, ref: input.signUp.ref } : undefined,
   };
 }
 

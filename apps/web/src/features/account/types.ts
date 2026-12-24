@@ -176,8 +176,7 @@ export type AuthError =
  * `demoCode` so it can be shown on screen).
  */
 export type Result =
-  /** `held`: the server's word that this request made the sign-up (real accounts; `SignUpInput.earlier` hands it back). */
-  | { ok: true; pending?: "confirmEmail" | "code" | undefined; demoCode?: string | undefined; held?: string | undefined }
+  | { ok: true; pending?: "confirmEmail" | "code" | undefined; demoCode?: string | undefined }
   | { ok: false; error: AuthError };
 
 export type UsernameStatus = "ok" | Extract<AuthError, "invalidUsername" | "reservedUsername" | "usernameTaken">;
@@ -199,8 +198,6 @@ export interface SignUpInput {
   start?: { kind: string; theme: CreatorThemeConfig; displayName?: string | undefined } | undefined;
   /** An invite-link code (`/i/<code>` → `?ref=`): who invited this new account. Not the team's prepared-page `invite`. */
   ref?: string | undefined;
-  /** What this form asked with before for the same page address: with the word it got, the address moves to an e-mail address put right. */
-  earlier?: { email: string; held: string } | undefined;
 }
 
 /**

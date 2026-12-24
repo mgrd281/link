@@ -348,7 +348,7 @@ function SignIns() {
                     )}
                   </div>
                 ) : (
-                  <CustomersGate ready={log.ready} failed={lost} skeleton={loading}>
+                  <CustomersGate ready={log.ready} failed={lost} turned skeleton={loading}>
                     {() =>
                       searching ? (
                         loading

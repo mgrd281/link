@@ -9,7 +9,8 @@ import { MediaKitPage } from "@/features/media-kit/page";
 import { paperStyle } from "@/features/media-kit/paper";
 import { previewFooterLinks } from "@/features/previews/credit";
 import { previewChrome } from "@/features/previews/preview-chrome";
-import { previewPage, PREVIEWS } from "@/features/previews/registry";
+import { PREVIEWS } from "@/features/previews/registry";
+import { loadPreview } from "@/features/previews/server/load";
 import { kitCardImage } from "@/features/share/og-meta";
 import { NOINDEX } from "@/lib/seo";
 import { previewKitAddress, siteUrl } from "@/lib/site-url";
@@ -34,7 +35,7 @@ export const revalidate = 300;
 
 async function load(params: Props["params"]) {
   const { locale, slug } = await params;
-  const found = previewPage(slug, locale);
+  const found = await loadPreview(slug, locale);
   // Concepts never get a kit: a real public figure's numbers are theirs to publish.
   if (!found || found.preview.concept || !isKitOn(found.page.profile)) return null;
   return { locale, slug, found };

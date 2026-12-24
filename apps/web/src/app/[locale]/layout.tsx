@@ -9,8 +9,10 @@ import { preloadArabicFace, preloadLinkyoFace } from "@/arabic-font-preload";
 import { PageDirection } from "@/components/page-direction";
 import { fontVariables } from "@/fonts";
 import { siteState } from "@/features/marketing/site-state";
+import { vitalsScript } from "@/features/vitals/script";
 import { clientMessages } from "@/i18n/client-messages";
 import { isRtl, routing } from "@/i18n/routing";
+import { webVitalsEnabled } from "@/lib/flags";
 import { installPromptInitScript } from "@/lib/install-prompt-script";
 import { launchQueueInitScript } from "@/lib/launch-queue-script";
 import { navPanelInitScript } from "@/lib/nav-panel-script";
@@ -86,8 +88,9 @@ export default async function LocaleLayout({ children, params }: { children: Rea
       <head>
         {/* Before paint: the stored theme, and the dashboard's folded section panel (no layout shift).
             Then the browser's offer to install the app, kept for the dashboard (lib/install-prompt-script.ts),
-            and the installed app's shortcuts and shares into a window already open (lib/launch-queue-script.ts). */}
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript + navPanelInitScript + installPromptInitScript + launchQueueInitScript }} />
+            and the installed app's shortcuts and shares into a window already open (lib/launch-queue-script.ts).
+            Last, and only while its switch is on: the loading-time report (features/vitals/script.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript + navPanelInitScript + installPromptInitScript + launchQueueInitScript + (webVitalsEnabled() ? vitalsScript(0) : "") }} />
       </head>
       <body className="min-h-dvh bg-canvas text-fg">
         <NextIntlClientProvider messages={messages}>

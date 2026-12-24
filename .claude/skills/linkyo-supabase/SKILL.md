@@ -32,9 +32,9 @@ them the demo store runs. Both must keep working (ADR 0030).
 | Public pages (v7) | `features/creator/public-page.ts`, `app/u/[username]/*`, `lib/creator-path.ts`, `proxy.ts` |
 | Real-mode e2e helpers | `apps/web/e2e/real.ts` (per-test IP and mock tag, `createRealAccount`, `signIn` without e-mail, `grantPro`, `addTeamMember`, `readCapturedMail`, `setAiEnabled`, for the team's second step `createTeamMember`, `enrolTeamMember`, `teamClientAs`, `teamTokenOf`, `signInTeam`, `totp` and `setMfaRequired`, `seedRelease` (a published copy of the page as it is, without its live settings)) |
 | Email templates | `supabase/templates/{confirmation,magic_link,email_change}.html` (de/en/ar by `.Data.locale`; the first two carry the 6-digit `{{ .Token }}` and the one-click link), wired in `supabase/config.toml` |
-| Clients | `apps/web/src/lib/supabase/{config,browser,server,json}.ts`, `session-cookie.ts` (`hasSessionCookie`), `database.types.ts` (generated) |
+| Clients | `apps/web/src/lib/supabase/{config,browser,server,json}.ts`, `database.types.ts` (generated) |
 | Server routes | `app/api/auth/code` (sends the code; checks sign-ups), `app/api/auth/verify` (code → session, security log, first page), `app/api/auth/confirm` (the emailed link) + `features/account/server/{auth,first-site}.ts` |
-| Store | `features/account/supabase-store.ts` (same contract as `local-store.ts`), behind `deferred-store.ts`, which loads it |
+| Store | `features/account/supabase-store.ts` (same contract as `local-store.ts`) |
 | Console | `features/admin/{live,live-customers,actions}.ts`; screens call `useConsoleActions()`, never `overrides` directly |
 | E2E (real) | `apps/web/e2e/supabase.spec.ts` (skipped unless `E2E_SUPABASE=1`) |
 | Founder setup | `docs/SUPABASE_SETUP.md` |
@@ -48,10 +48,6 @@ them the demo store runs. Both must keep working (ADR 0030).
 - `verifyCode` → `/api/auth/verify` → `verifyOtp({ type: "email" })`, then `ensureFirstSite` (the
   prepared page or a starter, from the metadata) and the security log.
 - The demo store mirrors this: the code comes back as `demoCode` and is shown on screen.
-- **The cookie first, then the library (ADR 0137).** Without a session cookie nobody is signed in, and nothing of Supabase is loaded
-  to say so (`deferred-store.ts`). Asking for a code is a plain request (`auth-requests.ts`); the library loads while the mail is on
-  its way. So a page a visitor may open signed out never imports `lib/supabase/browser.ts` or `supabase-store.ts` itself: it asks the
-  account store, which has an answer in each state. `e2e/auth-speed-app.spec.ts` fails when the library comes to sign-up or login.
 - **Order in a route that counts** (ADR 0139): `fromAnotherSite` (`lib/server/other-site.ts`, 403) → the count per
   client address → the form's rules → the count per e-mail address. An e-mail address counted alone never refuses a
   person for the whole site: count it with the client address, in one server's memory, or by what was sent (`hold`).

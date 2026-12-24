@@ -1,7 +1,7 @@
 import * as z from "zod";
 
 import { deviceBody, fail, isBlocked, json, recordSignIn, sessionIdOf, teamMailProof } from "@/features/account/server/auth";
-import { ensureFirstSite, startSchema } from "@/features/account/server/first-site";
+import { ensureFirstSite } from "@/features/account/server/first-site";
 import { cleanRef, settleReferral } from "@/features/account/server/referrals";
 import { normalizeEmail } from "@/features/account/username";
 import { supabaseEnabled } from "@/lib/supabase/config";
@@ -15,12 +15,8 @@ const body = z
   .object({
     email: z.string().max(254),
     code: z.string().max(12),
-    locale: z.enum(["de", "en", "ar"]).optional(),
-    // A sign-up: what this browser chose last, as it asked for the code (/api/auth/code). `ref` is the invite link's code it
-    // came with (checked against the stored one).
-    signUp: z
-      .object({ username: z.string().max(40).optional(), invite: z.string().max(64).optional(), start: startSchema.optional(), ref: z.string().max(16).optional() })
-      .optional(),
+    // A sign-up from an invite link: the code this browser came with (checked against the stored one).
+    signUp: z.object({ ref: z.string().max(16).optional() }).optional(),
   })
   .and(deviceBody);
 
@@ -47,8 +43,7 @@ const tooMany = (verdict: Extract<Verdict, { ok: false }>) =>
 /**
  * Signs in with the emailed code, on the server so the security log records what really happened:
  * blocked addresses and suspended accounts are refused, wrong codes are logged and slow guessing
- * down. A new account gets its first page here, from what was chosen last on the sign-up page: the code
- * proves the mailbox, and the first request, which made the account, may have been somebody's older choice.
+ * down. A new account gets its first page here.
  */
 export async function POST(request: Request) {
   if (!supabaseEnabled) return fail("serverError", 404);
@@ -89,7 +84,11 @@ export async function POST(request: Request) {
     await recordSignIn(service, { email, result: "failed", place, device: input });
     return fail("suspended");
   }
-  await ensureFirstSite(service, data.user, input.signUp && { locale: input.locale, ...input.signUp });
+  // false: whether a prepared page waits could not be told (H3.4); as for a failed read above.
+  if (!(await ensureFirstSite(service, data.user))) {
+    await service.auth.admin.signOut(data.session.access_token, "local").catch(() => undefined);
+    return fail("serverError", 502);
+  }
   const sessionId = sessionIdOf(data.session.access_token);
   await Promise.all([
     recordSignIn(service, { email, result: "success", place, device: input, sessionId }),

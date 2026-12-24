@@ -132,12 +132,6 @@ and accessibility.
   Nothing ambient runs; the template picker stands still in the dashboard. Reduced motion removes
   every movement, and an e2e test checks that no endless animation runs.
 
-  **A fifth case (2026-12-24, [0137](0137-what-a-page-loads-first.md)):** Home's cards. Home holds a place for what the bookings
-  will say; where the answer turns out to be another one, the cards below glide to their new place like the editor's rows
-  (`features/app/home/steady.ts`) instead of being there at once. With reduced motion they do not travel: each comes up in its
-  new place in a fade of `duration.micro`. The booking screens still add no motion of their own
-  (`features/app/bookings/no-motion.test.ts`).
-
 **Deliberately not built now.**
 - **A ⌘K command menu and single-key shortcuts.** The dashboard has five places. A menu would be a
   second way to do everything before the first is proven.

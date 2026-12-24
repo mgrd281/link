@@ -286,43 +286,6 @@ test.describe("public creator pages (stub)", () => {
   });
 });
 
-test.describe("the share cards while Storage has trouble (stub)", () => {
-  test.skip(!stubEnabled, "Needs the stub build and the Supabase stand-in (E2E_STUB=1).");
-
-  // Kept for everybody, a card drawn without its photo went to every service that asked, and those show it for weeks.
-  test("a card is not drawn without a photo that is only late: nothing wrong is kept, and the next request has it", async ({ page }) => {
-    const media = `u/2026/${randomUUID()}.png`;
-    const picture = { src: `${STUB}/storage/v1/object/public/media/${media}`, alt: "" };
-    const who = await account("late", "de", {
-      profile: profilePage("x", "de", "Mila Berg", { avatar: picture }),
-      blocks: [{ id: "p1", type: "project", slug: "werkhalle", title: "Werkhalle", summary: "Ein Satz.", cover: picture, visible: true, highlight: false }],
-    });
-    const cards = [`/u/${who.username}/opengraph-image`, `/u/${who.username}/werkhalle/opengraph-image`];
-    const ask = async (path: string) => {
-      const response = await page.request.get(path);
-      return { status: response.status(), from: response.headers()["x-nextjs-cache"], picture: (await response.body()).toString("base64") };
-    };
-    await seed({ late: { [media]: true } });
-    // The page itself does not wait for its picture.
-    expect((await page.goto(`/${who.username}`))?.status()).toBe(200);
-    for (const path of cards) expect((await ask(path)).status, path).toBe(500);
-    await seed({ late: { [media]: false } });
-    for (const path of cards) {
-      const drawn = await ask(path);
-      expect([drawn.status, drawn.from], path).toEqual([200, "MISS"]);
-      // Storage has trouble again: the good card is kept and stays.
-      await seed({ late: { [media]: true } });
-      expect(await ask(path), path).toEqual({ ...drawn, from: "HIT" });
-      await seed({ late: { [media]: false } });
-    }
-    // The photo is on it: a creator with the same words and none has another picture.
-    const without = await account("none", "de", { profile: profilePage("x", "de", "Mila Berg"), blocks: [] });
-    const [own, initials] = [await ask(`/u/${who.username}/opengraph-image`), await ask(`/u/${without.username}/opengraph-image`)];
-    expect(initials.status).toBe(200);
-    expect(own.picture === initials.picture).toBe(false);
-  });
-});
-
 /** A media kit switched on (ADR 0095), with an override e-mail, two figures and a service with its rate. */
 const kitOf = (extra: Record<string, unknown> = {}) => ({
   on: true,

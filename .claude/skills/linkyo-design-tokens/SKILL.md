@@ -88,12 +88,6 @@ reports unknown classes.
   capitals come from `uppercase-latin` (capitals under `:lang(de)` and `:lang(en)` only). So **never** write
   `rtl:tracking-*` or `rtl:normal-case`: the lint rule rejects them. Arabic words on a German or English page (a
   language name, a greeting) take `font-arabic-island`, the system's Arabic face, so the page downloads no Plex file.
-- **Where a rule of CSS goes (ADR 0137).** Classes first; what no class can say stands in `apps/web/src/app/styles/`: `base.css`
-  (every page), `dashboard.css` (the dashboard and the team area), `marketing.css` (the website, `mk-*`), `poster.css` (what
-  creator pages draw with, `poster-*` and `lb-*`). `globals.css` is all four, for everything under a language; creator pages have
-  `creator.css` and the booking flow `b/[key]/booking.css`, which take the first and the last. Those two find no class by
-  themselves (`source(none)`): code drawn there from a new folder needs an `@source` line, and `creator-sources.test.ts` names
-  the file that has none.
 - **Motion durations (v3):** `duration-page` (200 ms) for a page or panel change, `duration-exit` (160 ms) for
   something leaving; only where ADR 0061 and the motion rules allow motion at all.
 - **Page changes (ADR 0127, D2.6):** only creator documents fade into each other (`app/creator-motion.css`, imported by
@@ -110,7 +104,7 @@ reports unknown classes.
 - **Print (the media kit, ADR 0095):** layout on paper only through `print:` variants, never container queries. The
   `@page` sheet, its margins (`tokens.print.margin`) and the running footer in the bottom margin boxes (address and
   page count at `tokens.print.type.footer`) are written in TypeScript from the tokens (`features/media-kit/paper.ts`),
-  so no raw millimetre or point value enters CSS. `print-exact` (`@utility` in `styles/poster.css`, `print-color-adjust:
+  so no raw millimetre or point value enters CSS. `print-exact` (`@utility` in `globals.css`, `print-color-adjust:
   exact`) keeps a fill on paper whatever the dialog says; use it only where the fill is the content (the kit's audience
   bars and availability chip). Dark and vivid templates print in the light palette of their own hue.
 - **Button shapes (one rule, D-14):** every button is `rounded-md` (the default): in cards, lists,
@@ -193,7 +187,7 @@ The vendored skills (`ui-ux-pro-max`, `web-design-guidelines`, `motion`, `motion
   ideas to discuss, not values to paste. Add new values to `tokens.json` first, then use the
   generated utility.
 - **Motion is CSS first.** Use `transition`/`@keyframes`, scroll-driven animations and the
-  `mk-*` utilities in `app/styles/marketing.css`, all timed with `--duration-*` and `--ease-*`. Add the `motion`
+  `mk-*` utilities in `globals.css`, all timed with `--duration-*` and `--ease-*`. Add the `motion`
   or `gsap` package only when CSS cannot do the job (e.g. physics or a gesture). Even then, take
   durations from the tokens and honour `prefers-reduced-motion`, and record the new dependency
   in an ADR.

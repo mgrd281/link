@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { NotFoundScreen } from "@/features/errors/lazy-screens";
+import { MarkMissing } from "@/features/vitals/missing-mark";
 import { NOINDEX } from "@/lib/seo";
 
 /**
@@ -18,5 +19,9 @@ export const metadata: Metadata = { robots: NOINDEX };
  * not-found page only, not with every page under a language (`lazy-screens.tsx`, ADR 0008).
  */
 export default function LocaleNotFound() {
-  return <NotFoundScreen />;
+  return (
+    <MarkMissing>
+      <NotFoundScreen />
+    </MarkMissing>
+  );
 }

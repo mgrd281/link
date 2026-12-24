@@ -4,8 +4,8 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import { CancelForm } from "@/features/legal/cancel-form";
-import { IntentLink } from "@/features/marketing/intent-link";
 import { TestBanner } from "@/features/payments/test-banner";
+import { Link } from "@/i18n/navigation";
 import { paymentsEnabled } from "@/lib/flags";
 import { NOINDEX } from "@/lib/seo";
 
@@ -33,9 +33,9 @@ export default async function Page({ params }: Props) {
   return (
     <>
       <header className="mx-auto flex h-16 w-full max-w-prose items-center px-5">
-        <IntentLink href="/" className="rounded-xs focus-visible:focus-ring" aria-label={tAuth("home")}>
+        <Link href="/" className="rounded-xs focus-visible:focus-ring" aria-label={tAuth("home")}>
           <Logo className="h-6" title="Linkyo" />
-        </IntentLink>
+        </Link>
       </header>
       <TestBanner />
       <main id="main" className="mx-auto grid w-full max-w-prose grid-cols-1 gap-6 px-5 pt-8 pb-16 md:pt-12">

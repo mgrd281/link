@@ -532,7 +532,7 @@ export class SupabaseAccountStore implements AccountStore {
       if (error || !data.session) return { ok: false, error: "serverError" };
       await this.load(data.session);
     }
-    return { ok: true, ...(result.pending ? { pending: result.pending } : {}), ...(result.held ? { held: result.held } : {}) };
+    return result.pending ? { ok: true, pending: result.pending } : { ok: true };
   }
 
   /** "unknown" when nobody could say (no connection, past the limit): shown as nothing, decided on submit. */
@@ -554,10 +554,7 @@ export class SupabaseAccountStore implements AccountStore {
     this.staying = false;
     // The editor's change from the last moment (its autosave delay) first, then everything waiting is
     // saved, a refused save of this tab's own included; one that cannot be saved goes with the session.
-    handOverPendingEdits();
-    void this.settleSaves()
-      .catch(() => undefined)
-      .finally(() => void this.client().auth.signOut({ scope: "local" }));
+    void Promise.allSettled([handOverPendingEdits(), this.settleSaves()]).finally(() => void this.client().auth.signOut({ scope: "local" }));
   }
 
   async signOutOthers(): Promise<SignedOutOthers> {
@@ -690,7 +687,7 @@ export class SupabaseAccountStore implements AccountStore {
    */
   private saveWhenHidden() {
     // The editor's change from the last moment: its own listener may run after this one.
-    handOverPendingEdits();
+    void handOverPendingEdits();
     const snapshot = this.snapshot;
     // A refused save not read back yet carries a change too: the row does not hold it.
     if (!(this.dirty || this.refusalOpen) || snapshot.status !== "signedIn") return;
@@ -850,7 +847,7 @@ export class SupabaseAccountStore implements AccountStore {
    */
   private saveOnExit(loose: boolean) {
     // The editor's change from the last moment: its own listener may run after this one (`pagehide`).
-    handOverPendingEdits();
+    void handOverPendingEdits();
     const snapshot = this.snapshot;
     if (!this.dirty || snapshot.status !== "signedIn" || !this.token) return;
     const content = toRow(snapshot.site);

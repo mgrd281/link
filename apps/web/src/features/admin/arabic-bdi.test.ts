@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 
@@ -88,6 +90,17 @@ describe("Arabic team console strings", () => {
   it("isolate Latin names and numbers in <bdi>", () => {
     const offenders = arabic.filter(([, message]) => /[A-Za-z0-9]/.test(plain(message))).map(([key, message]) => `${key}: ${message}`);
     expect(offenders).toEqual([]);
+  });
+
+  it("isolate a name, an address or a link that is filled in: Latin more often than not", () => {
+    // Its caller puts it between isolates itself, because the sentence is only ever plain text.
+    const byTheCaller = { "admin.overview.title": "overview-screen.tsx", "admin.clientErrors.release": "client-errors.tsx", "admin.overview.system.rows.otherJob": "system/card.tsx" } as const;
+    const typed = /\{\s*(actor|target|name|email|member|link|username|customer|who|release|job)\s*\}/;
+    const filled = arabic.filter(([, message]) => typed.test(message));
+    expect(filled.length).toBeGreaterThan(100);
+    const bare = filled.filter(([, message]) => typed.test(message.replace(/<bdi>[\s\S]*?<\/bdi>/g, ""))).map(([key]) => key);
+    expect(bare.sort()).toEqual(Object.keys(byTheCaller).sort());
+    for (const file of Object.values(byTheCaller)) expect(readFileSync(new URL(file, import.meta.url), "utf8")).toMatch(/\{ (name|release|job): isolate\(/);
   });
 
   it("isolate an IP address, and the target of an entry about one: only signs and figures, it would turn around", () => {

@@ -18,9 +18,7 @@ the dashboard's black and grey. Never put `data-console` anywhere under
 | What | Where |
 |---|---|
 | Roles → permissions | `features/admin/types.ts` (`PERMISSIONS`, `ROLE_PERMISSIONS`, `can`) ↔ `public.role_permissions` |
-| Who is signed in, "view as" | `features/admin/session.tsx` (`useAdmin().can` reads `ROLE_PERMISSIONS` of the role in view). The gate asks once, `readTeamFor(account)` in `live.ts`; until that answer is back only this account's whole team opens the console, everything else shows the splash (`answerFor`) |
-| What a screen is made of | `Screen`, `Panel`, `ColumnGroups`, `BackLink` from `features/app/plain-screen.tsx`, never from `screen.tsx` (the dashboard's: its preview and publishing would come with every list) |
-| Checks while somebody types | `features/admin/page-checks.ts` (the fields of a prepared page), `isEmail` (`lib/is-email.ts`). No Zod in a first load, and Linkyo's own pictures only where a screen shows a whole page (ADR 0137; `features/app/first-load.test.ts` holds both) |
+| Who is signed in, "view as" | `features/admin/session.tsx` (`useAdmin().can` reads `ROLE_PERMISSIONS` of the role in view) |
 | Navigation | `features/admin/shell.tsx` (`GROUPS`: one `permission` per item; subscriptions only with `moneyShown`, `money-shown.ts`), ⌘K in `palette.tsx` (the same items, the templates and the dashboard; no customers) |
 | Every action | `features/admin/actions.ts` (`useConsoleActions()`); screens never write overrides or call RPCs directly |
 | Real-account reads | `features/admin/live.ts` (`admin_me`, `admin_team`), which every dashboard screen loads for `useOnTeam`; `customers/questions.ts` and `queries.ts` (each screen asks for what it shows, below); `live-customers.ts` (`admin_customers`, the whole list, only while the database has no `console_reads`; `admin_blocked_ips`); `activity/{read,use-activity}.ts` (`admin_activity_page`, or `admin_activity` where that is missing); `revision.ts` (every refresh reads the other hooks again) |
@@ -35,7 +33,7 @@ the dashboard's black and grey. Never put `data-console` anywhere under
 | Bookings (plan B8) | `features/admin/bookings/**` (`contract.ts` and `server.ts` for the route, `types.ts`, `read.ts`, `actions.ts`, `sample.ts`, the screens, `cancel-future.tsx`), `app/[locale]/admin/(shell)/bookings/**`, `POST /api/admin/bookings`; SQL `20261225100000_booking_team.sql`; the skill `linkyo-bookings` |
 | Reports (DSA notice and action) | `features/moderation/**` (contract, form, the queue's data, server logic), `features/admin/reports-screen.tsx`, `app/api/admin/moderation/**`, `app/api/reports`, `/melden`; ADR 0092 |
 | Messages | `admin.*` in `src/messages/{de,en,ar}.json`; Arabic Latin names and numbers in `<bdi>` (`bidi.tsx`, `arabic-bdi.test.ts`) |
-| Tests | `features/admin/**/*.test.ts`, `supabase/tests/{access,admin_money,billing,referrals,team_mfa,client_errors,system_state}.test.sql`, `e2e/admin.spec.ts` and `e2e/admin-phone-app.spec.ts` (demo; phone layout, axe on 15 routes in en and ar), `e2e/admin-orders-phone-app.spec.ts` (stub build, payments=test: the orders screens at 390 px), `e2e/admin-money-app.spec.ts`, `orders-app.spec.ts`, `team-fixes-app.spec.ts`, `contracts-app.spec.ts`, `team-mfa-app.spec.ts` (`@real`), `team-mfa-global-app.spec.ts` (`@global`: the second step as a must), `admin-place-app.spec.ts` (the address), `admin-team-app.spec.ts` (role dialog, log), `admin-fit-app.spec.ts` (large text, nothing cut, focus after a press), `admin-failures-app.spec.ts` and `admin-team-failures-app.spec.ts` (stub build, by hand: every read once broken), `console-once-stub-app.spec.ts` (stub build: a first opening asks who somebody is once) |
+| Tests | `features/admin/**/*.test.ts`, `supabase/tests/{access,admin_money,billing,referrals,team_mfa,client_errors,system_state}.test.sql`, `e2e/admin.spec.ts` and `e2e/admin-phone-app.spec.ts` (demo; phone layout, axe on 15 routes in en and ar), `e2e/admin-orders-phone-app.spec.ts` (stub build, payments=test: the orders screens at 390 px), `e2e/admin-money-app.spec.ts`, `orders-app.spec.ts`, `team-fixes-app.spec.ts`, `contracts-app.spec.ts`, `team-mfa-app.spec.ts` (`@real`), `team-mfa-global-app.spec.ts` (`@global`: the second step as a must), `admin-place-app.spec.ts` (the address), `admin-team-app.spec.ts` (role dialog, log), `admin-fit-app.spec.ts` (large text, nothing cut, focus after a press), `admin-failures-app.spec.ts` and `admin-team-failures-app.spec.ts` (stub build, by hand: every read once broken) |
 
 ## Adding a permission or a screen
 
@@ -70,8 +68,6 @@ returns the rows without name, e-mail, city and notes).
 | Bookings: whose they are | `useCustomerLookup`, `useKnownCustomer` | `admin_customer_lookup` |
 | The CSV file | `useCustomersExport` | `admin_customers_page` with `after` |
 
-- The overview and the lists have a limit before compression (`RAW_BUDGETS` in `scripts/check-route-budgets.mjs`): a chart, an
-  editor or a dialog that only some visits need loads when it is opened (`next/dynamic`).
 - **A new screen never calls `useCustomers()`**, the whole list: it takes one of these hooks or gets a function of its
   own (`console-controls.test.ts`). The list stays for the demo and for a database without the migration (`listMode`).
 - The demo counts in the browser with the same rules (`pages.ts`, `figures.ts`). A rule changes on both sides:
@@ -80,7 +76,8 @@ returns the rows without name, e-mail, city and notes).
 - Prices stay in the web: the functions say who pays, `PLAN_PRICE` makes the money.
 - Only "this function does not exist" (`PGRST202`) switches to the whole list. A timeout (`57014`), a refused argument
   (`22023`) or no answer within 30 seconds (`inTime`) is a failure and is said on the screen. The CSV file's pages and
-  the look-up are asked outside `liveQuestions` and go through `inTime` themselves.
+  the look-up are asked outside `liveQuestions` and go through `inTime` themselves, as every other read of the console
+  does (activity, queues, reports, loading times): `inTime` is in `live.ts`, and a new read puts its `rpc` in it.
 - **A new paged list gives `liveQuestions` its length** as the second argument (`totalOf`): an answer with another
   length throws away the pages kept from before, which would not fit the new ones.
 - **`put(question, value)`** hands on an answer somebody already has: the look-up gives what it found to
@@ -104,10 +101,13 @@ returns the rows without name, e-mail, city and notes).
   figure alone is "–" with its reason. Never "none", 0 or "kein Zugang" for an error.
 - **`42501` (`FORBIDDEN` in `live.ts`) is an answer:** ask who is signed in (`refreshLive()`), do not offer "Neu laden" for ever.
   `PGRST202` means that the database does not have the function yet: the way of before, asked for once a visit.
-- **What was read stays** under a note (`admin.customers.stale`, `admin.team.stale`); what a change rests on is switched off meanwhile.
+- **What was read stays** under a note (`admin.customers.stale`, `admin.team.stale`; `admin.customers.pageFailed` when it was another
+  page that did not come); what a change rests on is switched off meanwhile.
 - **A hook that reads by itself** puts `useRevision()` among its dependencies, or "Neu laden" and a change leave it old. A new store
-  registers with `withTeam({ refresh, forget })`. `refreshLive()` answers false when nobody could say who this is; after a change that
-  succeeded, a failed refresh is a note, never "not saved".
+  registers with `withTeam({ refresh, forget })`; `refresh(opening)` is told when it is the gate that reads on the way in: whatever
+  mounts behind it reads by itself then, so nothing raises the revision and nothing is asked twice. A queue that the shell counts and
+  a screen shows goes through `atOnce` (`revision.ts`): one question for both. `refreshLive()` answers false
+  when nobody could say who this is; after a change that succeeded, a failed refresh is a note, never "not saved".
 - **The account's own row or page** that could not be read is `AccountUnread` (`features/account/unread.tsx`), in the console and in the
   dashboard; never sign out for it and never write a starter page.
 - **A list the database cuts** (`admin_reports`: 200) is never its own number: `openOf` in `features/moderation/team.ts` takes the count
@@ -171,7 +171,7 @@ returns the rows without name, e-mail, city and notes).
   gives up after `TIMEOUT_MS` (`bookings/read.ts`), so none stays busy for good. A search by page asks `askCustomers()`
   (`features/admin/live-customers.ts`): "no such page" is said only once the customers were read.
 - **Focus after an action:** a part that came or was read again takes it through `showPart(headingId)`
-  (`bookings/ui.tsx`), never with a bare `focus()`. The phone's bar carries `data-team-tabbar`, which `app/styles/dashboard.css` keeps
+  (`bookings/ui.tsx`), never with a bare `focus()`. The phone's bar carries `data-team-tabbar`, which `globals.css` keeps
   clear of what has the focus (`covered()` in `e2e/admin-bookings.ts` measures it).
 - **Something shown in clear** (a visitor's contact) leaves by itself: `watchContact()` in `contact-clock.ts` (10 minutes,
   `pagehide`, a sign-out). Never keep it in a store, the address, a title or a message.
@@ -356,18 +356,21 @@ of it; reach for it before writing a one-off (`console-controls.test.ts` fails o
 - **Charts** keep their numbers one tap away through `ChartTable` (in `ColumnChart`).
 - **A team member's row** gives the role and its buttons a line of their own on phones, with no words under them
   (`team-mfa-app.spec.ts` measures it at 390 px in de and ar).
-- **Arabic**: every Latin name and figure in an `admin.*` message sits in `<bdi>` (the whole namespace except
-  `admin.gate` is in `arabic-bdi.test.ts`), rendered with `t.rich(…, { bdi })` or, where only text fits (a label, a
-  toast, a placeholder), `t.markup(…, { bdi: isolate })`. Names in the greeting, city names (`Place` in
+- **Arabic**: every Latin name and figure in an `admin.*` message sits in `<bdi>`, and so does what is filled in when it is
+  a name, an address or a link (`arabic-bdi.test.ts` holds both for the whole namespace), rendered with
+  `t.rich(…, { bdi })` or, where only text fits (a label, a toast, a placeholder), `t.markup(…, { bdi: isolate })`. Names in the greeting, city names (`Place` in
   `security-screen.tsx`) and customer names are isolated too. Back links are `min-h-touch-target`. An address with colons (IPv6) in a
   sentence goes through `isolateLtr` (`bidi.tsx`): isolation alone turns its groups around. A Latin value with a line of its own is
-  `dir="ltr"` with `rtl:text-end`.
+  `dir="ltr"` with `rtl:text-end`; a name that may take two lines gets `[[dir=rtl]_&]:text-right` on its `<bdi>`. A name that ends in "…" is cut
+  by the `<bdi>` itself (`truncate` on it, never on a box around it), or the Arabic line cuts its beginning
+  (`admin-prepared-states.spec.ts` measures all three with long names).
 
 ## Checklist before calling a console change done
 
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, the demo build, `e2e/admin.spec.ts`, `admin-phone-app`, `admin-place-app`,
   `admin-team-app` and `admin-fit-app` on desktop and mobile with axe; a new or changed read: `admin-failures-app` and
-  `admin-team-failures-app` on the stub build (`E2E_STUB=1`; no CI job runs them); anything of the bookings also `e2e/admin-bookings-app.spec.ts` with
+  `admin-team-failures-app` on the stub build (`E2E_STUB=1`; no CI job runs them); a prepared page's messages, badges and
+  questions: `admin-prepared-app` and `admin-prepared-states` there; anything of the bookings also `e2e/admin-bookings-app.spec.ts` with
   `NEXT_PUBLIC_BOOKINGS=1` in the build and the run; orders screens: `e2e/admin-orders-phone-app.spec.ts` on the stub
   build (E2E_STUB=1).
 - Database changes: `pnpm db:reset && pnpm db:test && pnpm db:lint`, `pnpm db:types`, then the `@real` specs that touch

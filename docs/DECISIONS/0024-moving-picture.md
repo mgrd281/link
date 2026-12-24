@@ -41,9 +41,6 @@ scroll. He asked for the same feature: "a moving picture with a background".
   crossfades into the start), has no audio, and is H.264 with faststart, 0.4–0.8 MB.
   Credits are in `assets/examples/CREDITS.md`.
 
-  Phones play a smaller file of the same clip (`<key>-phone.mp4`, at most 250,000 B) wherever the clip itself is larger, and no
-  clip starts before the page has loaded (since 2026-12-24, [0137](0137-what-a-page-loads-first.md)).
-
 **Amendment: a moving picture in an image block.** A page can show a short loop large, in its own
 flow, and not only as its hero.
 

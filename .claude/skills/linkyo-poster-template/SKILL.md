@@ -24,7 +24,7 @@ and motion as layout options).
 |---|---|
 | Template entry | `packages/tokens/tokens.json` → `creator.template.<id>` (`label`, `description`, `accent`, `neutral`, `tint`, `mode`, `pairing`, `buttonStyle`, `buttonShape`, `headings`, `hero`, `socials`, `backdrop`, `gallery`, `motion`, `projects`, `canvas`; `use` (`portfolio`, `link-in-bio`), `suggestFor` and `leadFor` (page kinds, read by the welcome flow's look step and the picker's filter)) |
 | Layout option types | `packages/tokens/src/creator/theme.ts` (`HeadingStyle`, `HeroStyle`, `SocialStyle`, `BackdropStyle`, `GalleryStyle`, `MotionStyle`, `TemplateProjectsStyle`, `CanvasStyle`, `CreatorLayout`, `DEFAULT_LAYOUT`; a value without a renderer yet is mapped in `LAYOUT_FALLBACK`) + `test/palette.test.ts` (AA, no orange hue 40°–75°, at least three layout keys apart from every template) |
-| Hero treatment and socials | `apps/web/src/features/directions/poster/hero.tsx` (treatments, `Socials plain`), backdrops, section titles and the gallery grid in `renderer.tsx`, projects in `projects.tsx`, motion utilities (`poster-*`) in `src/app/styles/poster.css`, the container variants (`@work`, `@wall`) from the tokens (readable at rest, phase D1: a section's reveal only moves, never fades; the hero's words rise within 400 ms and its actions never do; ambient motion ends within 5 s: one pass, the caret 4 blinks; only the hero's picture fades as it leaves, never its words (`hero-fade.test.ts`); no `infinite` and no `animate-pulse`, checked by `src/app/motion-at-rest.test.ts`) |
+| Hero treatment and socials | `apps/web/src/features/directions/poster/hero.tsx` (treatments, `Socials plain`), backdrops, section titles and the gallery grid in `renderer.tsx`, projects in `projects.tsx`, motion utilities (`poster-*`) and the container variants (`@work`, `@wall`) in `src/app/globals.css` (readable at rest, phase D1: a section's reveal only moves, never fades; the hero's words rise within 400 ms and its actions never do; ambient motion ends within 5 s: one pass, the caret 4 blinks; only the hero's picture fades as it leaves, never its words (`hero-fade.test.ts`); no `infinite` and no `animate-pulse`, checked by `src/app/motion-at-rest.test.ts`) |
 | Picker previews | real first-screen captures: `node scripts/capture-example-shots.mjs template:<id>`, `template:<id>:en` and `template:<id>:ar` → `src/assets/templates/<id>.webp`, `<id>.en.webp`, `<id>.ar.webp`, registered in `poster/template-previews.ts` (`template-previews.test.ts` fails without one); `examples/gallery-card.tsx` (`hero` type, card face) |
 | Texts | `templates.<id>.label` and `.description` in de/en/ar. Counts are placeholders fed by `SITE_COUNTS` (`TEMPLATE_IDS.length`), so no sentence names a number |
 | AI catalogue | a line per template in `features/ai/server/prompts.ts` and the template in `TEMPLATE_IDS` (`packages/blocks/src/ai-plan.ts`), with the next plan and prompt versions (see linkyo-ai-builder) |
@@ -99,13 +99,13 @@ and motion as layout options).
 - `PosterBar` (`poster/hero.tsx`) is solid (`bg-creator-bg`, a hairline), a child of the page's root (out of the column,
   across the window; its row the column, from layout.work the canvas). Never glass, never tied to the scroll:
   `BarRevealIsland` (`poster/bar-island.tsx`) sets `data-bar-shown` from an IntersectionObserver on the hero and its end
-  (`[data-poster-sentinel]`), and `poster-bar` in `styles/poster.css` fades it in over a fixed time. A new hero keeps that end
+  (`[data-poster-sentinel]`), and `poster-bar` in globals.css fades it in over a fixed time. A new hero keeps that end
   marker after everything it shows.
 - Its start is one button back to the top (avatar and name, `BarTopIsland`); its action is the link the profile names
   (`barAction`, `barLink`; the link's own short words `barLabel`, named by its title; the icon below `@phone`), else the
   contact action. Never promote a link on your own.
 - A page in the window marks the bar `data-poster-bar`, which keeps `scroll-padding-block-start` for it; the privacy bar
-  and Linkyo's dock keep the foot (`styles/base.css`). Anything new that sticks to the top or the foot of a creator page needs
+  and Linkyo's dock keep the foot (globals.css). Anything new that sticks to the top or the foot of a creator page needs
   its band there too, and `e2e/focus-not-obscured-app.spec.ts` walks the page with Tab to prove nothing focused hides.
 - The top inline-end gutter belongs to the desktop QR box (ADR 0101): fixed from y = 96 px to about 336 px, 178 px
   from the window's edge (`top-24`, `right-6`, `left-6` in Arabic), beside the column from lg and beside the wide canvas
@@ -123,18 +123,6 @@ and motion as layout options).
   (`palette.test.ts`) and opened in both by `e2e/auto-mode.spec.ts`. Look at one: `/directions/poster?template=<id>&mode=auto`.
 - A creator page hints its look's display face and nothing else. `font-mono` is for code only (`shared/code-box.tsx`); figures
   that should line up take `tabular-nums` in the page's own face (`src/app/mono-latin-only.test.ts`).
-- Amiri comes in a cut file of 58 KB per weight; the whole one behind it loads only for a character outside the first one's range.
-  A new character goes into both lists, `assets/fonts/amiri/subset.sh` and `fonts.ts` (`fonts.test.ts` holds them together).
-
-## The sheet and the clips (ADR 0137)
-
-- Creator pages load `app/creator.css`, the booking flow `app/b/[key]/booking.css`: only the classes of the folders their `@source`
-  lines name. Code from a new folder needs a line, or it stands there without its style; `creator-sources.test.ts` names it, and
-  refuses a class of the website or the dashboard. Look at a real address (`/u/…`), not at an example alone: `/p/…` wears `globals.css`.
-- The two sheets have room for a few hundred bytes (`scripts/check-route-budgets.mjs`, brotli).
-- The error page of a creator's address stands in the same sheet: a class added to `features/errors/global-error-screen.tsx` or
-  `app/global-error.tsx` must be in it (the same test).
-- A clip over 250,000 B gets a smaller file for phones (`apps/web/scripts/clips-phone.sh`, skill `linkyo-media-assets`).
 
 ## Laufbahn: server components and four islands (programme phase L, ADR 0069)
 

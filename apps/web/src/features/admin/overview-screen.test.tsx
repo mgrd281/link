@@ -11,7 +11,8 @@ import type { ActivityState } from "./activity/use-activity";
 import { figuresOf } from "./customers/figures";
 import type { Customer } from "./customers/model";
 import type * as QueuesModule from "./queues";
-import { ROLE_PERMISSIONS, type ActivityEvent, type Permission, type Role } from "./types";
+import { browserDraft } from "./prepared-today.fixtures";
+import { ROLE_PERMISSIONS, type ActivityEvent, type Permission, type PreparedDraft, type Role } from "./types";
 
 /*
  * The overview while something is still read, after something could not be read, and on a Linkyo that takes no payments:
@@ -33,6 +34,8 @@ interface World {
   queues: QueuesModule.Queues;
   log: ActivityState;
   published: "loading" | "ready" | "error";
+  prepared: "device" | "loading" | "failed" | "team";
+  drafts: Record<string, PreparedDraft>;
 }
 const world = vi.hoisted(() => ({}) as World);
 
@@ -77,9 +80,10 @@ vi.mock("@/features/app/plain-screen", () => ({
 vi.mock("./live", () => ({ refreshLive: () => Promise.resolve(true), withTeam: () => undefined }));
 vi.mock("./session", () => ({
   useAdmin: () => ({
-    db: { version: 1, members: [], drafts: {}, activity: [] },
+    db: { version: 1, members: [], drafts: world.drafts, activity: [] },
     me: { name: "Mara Team", email: "mara@example.com", role: world.role, addedAt: "" },
     role: world.role,
+    prepared: world.prepared,
     can: (permission: Permission) => ROLE_PERMISSIONS[world.role].includes(permission),
   }),
 }));
@@ -93,9 +97,9 @@ vi.mock("./customers/queries", () => ({
 }));
 vi.mock("./queues", async (importOriginal) => ({ ...(await importOriginal<typeof QueuesModule>()), useQueues: () => world.queues }));
 vi.mock("./activity/use-activity", () => ({ useActivity: () => ({ ...world.log, loadMore: () => undefined, reload: () => undefined }) }));
-vi.mock("./data", () => ({
-  usePublished: () => (world.published === "ready" ? { status: "ready", pages: [] } : { status: world.published }),
-  useCreatorRows: () => [],
+vi.mock("./data", async (original) => ({
+  ...(await original<object>()),
+  usePublished: () => (world.published === "ready" ? { status: "ready", pages: [], taken: [] } : { status: world.published }),
 }));
 vi.mock("./system/card", () => ({ SystemCard: () => <div data-system-card /> }));
 vi.mock("./client-errors", () => ({ ClientErrors: () => <div data-client-errors /> }));
@@ -145,6 +149,8 @@ beforeEach(() => {
     queues: none(),
     log: { status: "ready", events: [], more: "none", partial: null },
     published: "ready",
+    prepared: "device",
+    drafts: {},
   } satisfies World);
 });
 
@@ -426,5 +432,29 @@ describe("the team's latest work", () => {
 
   it("says that drafts are those on this device", async () => {
     expect(text(await work())).toContain(de.admin.overview.draftsHere);
+  });
+
+  it("counts the team's pages where the database has them, and says nothing about this device", async () => {
+    const server = { version: 1, read: 1, whole: false, changed: true, online: null, invites: [] };
+    const online = { at: iso(-3), by: null, username: "nova" };
+    world.prepared = "team";
+    world.drafts = {
+      "mira-k7": { ...browserDraft, server },
+      "nova-k2": { ...browserDraft, slug: "nova-k2", status: "draft", server: { ...server, online } },
+      "lina-k3": { ...browserDraft, slug: "lina-k3", status: "draft", server: { ...server, changed: false, online } },
+    };
+    const drawn = text(await work());
+    expect(drawn).not.toContain(de.admin.overview.draftsHere);
+    // Online are two, one of them with changes that are not; that one is a draft as well.
+    expect(drawn).toContain(`${de.admin.overview.published} 2 ${de.admin.overview.ready} 1 ${de.admin.overview.drafts} 1`);
+  });
+
+  it("counts nothing before the team's pages are read, or when they cannot be", async () => {
+    world.drafts = { "mira-k7": browserDraft };
+    for (const [prepared, sign] of [["loading", "…"], ["failed", "–"]] as const) {
+      world.prepared = prepared;
+      const drawn = text(await work());
+      expect(drawn).toContain(`${de.admin.overview.published} ${sign} ${de.admin.overview.ready} ${sign} ${de.admin.overview.drafts} ${sign}`);
+    }
   });
 });

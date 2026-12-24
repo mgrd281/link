@@ -101,116 +101,6 @@ test("while signing up a new code can be sent, and the newest one opens the acco
   expect(data?.username).toBe(late);
 });
 
-/** Asks for a code on the sign-up page (its address names what is chosen), as often as somebody wants. */
-async function askFor(page: Page, query: string, emailAddress: string) {
-  await page.goto(`/de/signup?${query}`);
-  await page.waitForLoadState("networkidle");
-  await page.locator("#signup-email").fill(emailAddress);
-  await page.locator("form button[type=submit]").click();
-  await expect(page.getByRole("heading", { name: "Gib deinen Code ein" })).toBeVisible();
-}
-/** The page and the address of an account, as the database has them. */
-async function madeFor(id: string) {
-  const [profile, site] = await Promise.all([
-    admin().from("profiles").select("username, locale").eq("id", id).single(),
-    admin().from("sites").select("kind, theme, page").eq("profile_id", id).maybeSingle(),
-  ]);
-  const { profile: head } = (site.data?.page ?? {}) as { profile?: { username: string; displayName: string } };
-  return { username: profile.data?.username, kind: site.data?.kind, template: (site.data?.theme as { template?: string } | undefined)?.template, page: head?.username, name: head?.displayName };
-}
-
-test("somebody who goes back and chooses another address gets that one, and the first is free again", async ({ page }) => {
-  const [before, after] = [`eins-${name}`, `zwei-${name}`];
-  const theirs = `wahl-${name}@example.com`;
-  await clearMail(page, theirs);
-  await askFor(page, `name=${before}`, theirs);
-  await mail(page, theirs);
-  const id = (await profileOf(theirs))?.id ?? "";
-  expect(await madeFor(id)).toMatchObject({ username: before, page: undefined });
-
-  // Back to the form, which still has the e-mail address; Supabase sends the next e-mail after its own wait of a second.
-  await page.waitForTimeout(1_500);
-  await clearMail(page, theirs);
-  await page.getByRole("button", { name: "Andere E-Mail verwenden" }).click();
-  await page.locator("[data-claimed-address]").getByRole("button", { name: "Ändern" }).click();
-  await page.locator("#signup-username").fill(after);
-  await expect(page.locator("#signup-email")).toHaveValue(theirs);
-  await page.locator("form button[type=submit]").click();
-  await expect(page.getByRole("heading", { name: "Gib deinen Code ein" })).toBeVisible();
-  await page.getByLabel("Anmeldecode").fill((await mail(page, theirs)).code);
-  await page.waitForURL("**/de/app/welcome");
-  expect(await profileOf(theirs)).toEqual({ id, confirmed: true });
-  expect(await madeFor(id)).toMatchObject({ username: after, page: after });
-  expect((await admin().rpc("username_status", { candidate: before })).data).toBe("ok");
-});
-
-test("a template and a friend's code that came later count too; an address gone by then leaves the first one, which the welcome flow shows", async ({ page }) => {
-  const [before, after] = [`drei-${name}`, `vier-${name}`];
-  const theirs = `vorlage-${name}@example.com`;
-  const friend = await account(`freund-${name}@example.com`, `freund-${name}`);
-  const { data: inviter } = await admin().from("profiles").select("referral_code").eq("id", friend).single();
-  await clearMail(page, theirs);
-  await askFor(page, `name=${before}&kind=music`, theirs);
-  await mail(page, theirs);
-  await page.waitForTimeout(1_500);
-  await clearMail(page, theirs);
-  await askFor(page, `name=${after}&kind=coach&ref=${inviter?.referral_code ?? ""}`, theirs);
-  const { code } = await mail(page, theirs);
-  // Somebody else takes the newer address before the code is typed.
-  await account(`schneller-${name}@example.com`, after);
-  await page.getByLabel("Anmeldecode").fill(code);
-  await page.waitForURL("**/de/app/welcome");
-  const id = (await profileOf(theirs))?.id ?? "";
-  expect(await madeFor(id)).toMatchObject({ username: before, page: before, kind: "coach", template: "daylight" });
-  // The invite went through the database's checks like every other.
-  expect((await admin().from("referrals").select("inviter_id, state").eq("invitee_id", id).single()).data).toEqual({ inviter_id: friend, state: "qualified" });
-
-  await page.goto("/de/app/welcome?manual=1");
-  await page.getByRole("button", { name: "Weiter", exact: true }).click();
-  await expect(page.locator("#welcome-address")).toHaveValue(before);
-  await expect(page.getByText(`linkyo.app/${before} gehört dir`)).toBeVisible();
-});
-
-test("a mistyped e-mail address put right keeps the page's address, which the sign-up with the wrong one lets go", async ({ page }) => {
-  const [wanted, wrong, right] = [`fuenf-${name}`, `tippfehlr-${name}@example.com`, `tippfehler-${name}@example.com`];
-  for (const address of [wrong, right]) await clearMail(page, address);
-  await askFor(page, `name=${wanted}`, wrong);
-  const first = (await profileOf(wrong))?.id ?? "";
-  expect(await madeFor(first)).toMatchObject({ username: wanted });
-
-  // A stranger who knows both gets nowhere: only this form has the word that its request made that sign-up.
-  const stranger = await page.request.post("/api/auth/code", { data: { email: `fremd-${name}@example.com`, locale: "de", signUp: { username: wanted, earlier: { email: wrong, held: "A".repeat(64) } } } });
-  expect(await stranger.json()).toEqual({ ok: false, error: "usernameTaken" });
-
-  await page.getByRole("button", { name: "Andere E-Mail verwenden" }).click();
-  await page.locator("#signup-email").fill(right);
-  await page.locator("form button[type=submit]").click();
-  await expect(page.getByRole("heading", { name: "Gib deinen Code ein" })).toBeVisible();
-  await page.getByLabel("Anmeldecode").fill((await mail(page, right)).code);
-  await page.waitForURL("**/de/app/welcome");
-  expect(await madeFor((await profileOf(right))?.id ?? "")).toMatchObject({ username: wanted, page: wanted });
-  expect(await madeFor(first)).toMatchObject({ username: `user-${first.replaceAll("-", "").slice(0, 10)}`, page: undefined });
-  expect((await profileOf(wrong))?.confirmed).toBe(false);
-});
-
-test("the one-click link carries the friend's code that came later, and keeps the first choices else", async ({ page }) => {
-  const wanted = `sechs-${name}`;
-  const theirs = `link-${name}@example.com`;
-  const [before, after] = [await account(`freund1-${name}@example.com`, `freund1-${name}`), await account(`freund2-${name}@example.com`, `freund2-${name}`)];
-  const codeOf = async (id: string) => (await admin().from("profiles").select("referral_code").eq("id", id).single()).data?.referral_code ?? "";
-  await clearMail(page, theirs);
-  await askFor(page, `name=${wanted}&kind=music&ref=${await codeOf(before)}`, theirs);
-  await mail(page, theirs);
-  await page.waitForTimeout(1_500);
-  await clearMail(page, theirs);
-  await askFor(page, `name=${wanted}&kind=music&ref=${await codeOf(after)}`, theirs);
-  await page.goto((await mail(page, theirs)).link);
-  await page.waitForURL("**/de/app/welcome");
-  const id = (await profileOf(theirs))?.id ?? "";
-  expect(await madeFor(id)).toMatchObject({ username: wanted, page: wanted, kind: "music" });
-  expect((await admin().from("referrals").select("inviter_id, state").eq("invitee_id", id).single()).data).toEqual({ inviter_id: after, state: "qualified" });
-});
-
 test("a wrong code is logged as failed; the right one signs in and is logged with the device", async ({ page }) => {
   const account = await profileOf(email);
   await logIn(page, email, { enter: false });
@@ -550,7 +440,7 @@ test("a sign-up someone else asked for with their invite code doesn't count when
   // Someone asks for a sign-up code for this address with their own invite code (the account is made unconfirmed).
   await clearMail(page, victimEmail);
   const asked = await page.request.post("/api/auth/code", { data: { email: victimEmail, locale: "en", signUp: { username: `vic-${stamp}`, ref: code } } });
-  expect(await asked.json()).toMatchObject({ ok: true, pending: "code" });
+  expect(await asked.json()).toEqual({ ok: true, pending: "code" });
   // That e-mail is delivered a moment after the answer. Wait until it is there: signing in below
   // empties the inbox first, and a sign-up e-mail arriving after that would be read as the sign-in
   // code (the newest e-mail is the one whose code is typed), which the second request has replaced.

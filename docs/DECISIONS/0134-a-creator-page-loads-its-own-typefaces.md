@@ -4,7 +4,7 @@
 [0029](0029-gallery-redesign.md) and [0058](0058-templates-page-expert-pass.md) ("the pages' own typefaces load after the first screen").
 
 **Context.** `next/font` puts a font that is declared with `preload` into a list that every page of the app shares, because
-`global-error` named all of them (it names none since 2026-12-24, [0137](0137-what-a-page-loads-first.md)). So every creator page was told to load Geist, 69 KB of a face it does not draw with, and
+`global-error` names all of them. So every creator page was told to load Geist, 69 KB of a face it does not draw with, and
 Geist Mono, 71 KB, came for a clip's "1:23" and a link's code. Lou's look took 228 KB of fonts, of which 85 KB were hers. The
 gallery loaded the faces of all its cards on arrival: 518 KB for `/de/templates`.
 
@@ -20,10 +20,9 @@ gallery loaded the faces of all its cards on arrival: 518 KB for `/de/templates`
    - an Arabic page hints the Arabic face its name is drawn in, in that one weight, and its text face as well: Arabic faces have
      no fallback of the same width (`src/fonts.ts` says why), so a late one re-wraps the lines and moves what is below. Before,
      nothing hinted Amiri, Readex Pro, Rakkas, Lalezar or Changa: CLS 0.126 on `/ar/p/elena-novak` and 0.120 on `/ar/p/freya-nilsen`.
-     The Arabic example pages hint the name's face too, before Plex, which they have from the `[locale]` layout: there the hint
-     follows the reading of the messages, so the page's own comes first. `font-display: optional` would keep a late face from
-     moving anything and take it away from most first visits. The way was a smaller file: Amiri has 57 KB per weight since
-     2026-12-24 instead of 108 and 100 ([0137](0137-what-a-page-loads-first.md)).
+     The Arabic example pages hint the name's face too; Plex they have from the `[locale]` layout. On a slow phone (1.6 Mbit/s) Amiri
+     still comes after the first paint, and Elena's page moves as it did: 108 KB is too much for that line. `font-display: optional`
+     would end it and take the face away from most first visits, so the way is a smaller file (programme H1).
    - "not found" below a creator's address is Linkyo's own page. Next.js draws it in the browser, so the three pages under
      `/u/[username]` hint Geist where they call `notFound()`: the hint travels in that answer alone. On a slow phone the face is
      asked for after 1.2 to 1.5 s (2.0 to 2.3 s without the hint). In a `not-found.tsx` it would reach every creator page.

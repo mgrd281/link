@@ -29,8 +29,8 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 
 - `Screen` (`features/app/screen.tsx`): title, optional `lead`, `actions` (UndoRedo, PreviewButton),
   `preview` (the live page beside it from `desk`), `wide` (content width), `back` (a pushed pane). In
-  the shell: an iOS large title on phones, a sticky 64 px toolbar on wide screens. The team area takes `Screen`, `Panel`,
-  `ColumnGroups` and `BackLink` from `features/app/plain-screen.tsx`, which brings no preview and no publishing.
+  the shell: an iOS large title on phones, a sticky 64 px toolbar on wide screens. Outside the shell
+  (the team area) it is `PlainScreen`.
 - Surfaces: `Panel` (a card; grouped fill, outlined only on wide screens), `ListGroup` + `ListRow`
   (iOS grouped lists: tile, title, subtitle, value, chevron), `Sheet` (`@linkyo/ui`, moved from
   `features/app/sheet.tsx` in ADR 0127 D2.2; pass `onDragClose={haptic}` from `@/lib/haptics`) with
@@ -74,27 +74,8 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   any tap in Design, a tap on a look in the welcome flow, or its look step passed. A radio that is on fires no `change`, so
   those radios take `components/radio-tap.ts` (a click, and Space or Enter on the one that is on). The stored theme cannot tell
   a chosen Nocturne from the preset.
-- **Places for what comes late.** The bookings' part of Home comes with a file and a read of its own (`home/booking-home.tsx`).
-  `home/booking-places.ts` holds its places from the first drawing, by what stood there at the last visit on this device
-  (`linkyo.app.homeBookings.<account>`: a step, two heights, a time; never a name or a booking). Where the answer is another
-  one, `Steady` (`home/steady.ts`) lets the cards glide, or fade in their new place with reduced motion. Anything else that
-  joins Home late needs a place of its size too; `e2e/home-steady-app.spec.ts` counts the shifts.
-
-## What a screen loads first (ADR 0137)
-
-Home, the editor, Design, Settings, the media kit and Buchungen have limits (`scripts/check-route-budgets.mjs`), Home's a tight
-one. `features/app/first-load.test.ts` names the import that brings Zod or the list of pictures into any screen:
-
-- **No Zod.** Checks while somebody types are plain functions in `page-rules.ts` (names, slugs, sizes, `zodFieldErrors`). The
-  check against the schema is `validateBlock` in `validate.ts`; only what loads later imports it (the edit sheets, the AI plan).
-- **A large sheet is a file of its own** through `sheet-file.ts`, as `profile-sheet-lazy.tsx` and `media-kit/sheets-lazy.tsx`:
-  `sheetFile(() => import(…))`, `useSheetFile` where it opens, `useSheetAhead` on a screen whose button opens it. The file is
-  fetched once the page stands and the browser is idle (not with data saving on). A press before that waits; another press or
-  typing gives the sheet up; a file that does not come is a toast, and the next press asks again.
-- **Pictures** through `useOwnerPicture` (`next/image`), `useOwnerPictureSrc` (`<img>`) or `ownerPictureFile` (canvas) of
-  `owner-picture.ts`. Never import `directions/shared/media.ts`, the list of Linkyo's own pictures, into a screen.
-- What only another screen needs gets a module of its own (`undo-redo.tsx`, `directions/editor/block-title.ts`), and a lazy
-  chunk gets shared components as props (ADR 0104).
+- Home's first load has no room (335,500 B): what only another screen needs gets a module of its own (`undo-redo.tsx`,
+  `directions/editor/block-title.ts`), and a lazy chunk gets shared components as props (ADR 0104).
 
 ## Widths on laptops and tablets
 
@@ -211,7 +192,7 @@ one. `features/app/first-load.test.ts` names the import that brings Zod or the l
   for the live preview; lists use `KitItemRow` and `useKitEntries` (`kit-list.tsx`).
 - Every change is one `{type: "profile", patch: {mediaKit: storedKit(…)}}`: one undo step. Typed values are read by
   `parse-count.ts` (never guessed: "83.1" is refused, "83.1K" is 83,100; also amounts, shares in tenths and years) and
-  checked by `validate-kit.ts` (`zodFieldErrors` from `page-rules.ts`; keys `mediaKit.*` resolve under
+  checked by `validate-kit.ts` (`zodFieldErrors` from `validate.ts`; keys `mediaKit.*` resolve under
   `app.mediaKit.errors`). The kit's `Select` takes an `error` like a text field; `yearOf` lives in `year.ts`.
 - **Preview:** `Screen`'s `previewAside` takes a `PreviewColumn` (`preview.tsx`; `PreviewAside` is the same column
   with the page, markup unchanged); `PreviewButton` takes `title` and `children` for phones. The kit's renderer loads
@@ -283,8 +264,9 @@ one. `features/app/first-load.test.ts` names the import that brings Zod or the l
   as it now stands.
 - **Budgets (`/app` ≤ +0.6 KB, each pane ≤ 420 KB first load):** the place's layout must not import the account store,
   the site context's module or `routes.ts` statically: each re-cuts the dashboard's shared chunks and grows `/app`.
-  `panes.ts` holds the addresses and `context.tsx` loads the store when the place opens. A form takes no schema of
-  `@linkyo/blocks` (it brings Zod): `form.tsx` takes `@linkyo/blocks/detect` and `/rules`.
+  `panes.ts` holds the addresses and `context.tsx` loads the store when the place opens. Never import the
+  `@linkyo/blocks` barrel from a dashboard form (it carries Zod): `form.tsx` takes `@linkyo/blocks/detect` and
+  `/rules`.
 - **Look:** console greys only (`e2e/console-theme-app.spec.ts` fails on a palette or `tint-*` class there); status
   chips carry a glyph and a word (`status.tsx`); the week (`time-grid.tsx`) tells its kinds apart by fill step,
   `hatch` and words. Tests: `e2e/bookings-dashboard-app.spec.ts` (demo, SA-2/3/4, SA-7) and
@@ -375,7 +357,7 @@ one. `features/app/first-load.test.ts` names the import that brings Zod or the l
 - A change with Undo passes `undoable: { before, latestOnly }`; `toast.settle` closes it when its
   change is undone or redone by any route, and toasts make room for open sheets
   (`--sheet-toast-start`). On wide screens they centre over the content column (`--toast-start` in
-  `app/styles/dashboard.css`).
+  `globals.css`).
 - On a phone a toast starts above the tab bar and takes the top, under the bar (`--toast-top`), when
   the bottom would cover the control just pressed or more controls than the top (`pickToastSide` in
   `packages/ui`), never a part marked `data-toast-avoid`. With a sheet open it stands above the sheet,
@@ -556,7 +538,7 @@ The whole feature is in skill `linkyo-event-feeds`; what the dashboard owns:
 
 ## A new block type: the silent places
 
-`blockIcon` (`features/directions/shared/block-icons.ts`), `blockTitle` (`features/directions/editor/block-title.ts`),
+`blockIcon` (`features/directions/shared/block-icons.ts`), `blockTitle` (`features/directions/editor/use-editor.ts`),
 `mapSources` (`features/account/media-migrate.ts`), the Add sheet's groups (`ADD_GROUPS` in
 `features/app/blocks.ts`), its `desc.*` line and its search words (`app.add.keywords.*`), `dashboard.types.*` in three languages, the editor
 row's `Thumb` and `blockSummary`.

@@ -75,10 +75,9 @@ one glyph per meaning, the strokes and the mirroring, and the button shapes.
    dependency. Each family's Arabic-subset woff2 files and its `OFL.txt` were copied out of
    `npm pack @fontsource/<family>` (nothing from the package was run) into
    `apps/web/src/assets/fonts/<family>/`. At most two weights per family, `preload: false`. Bytes in
-   the repository: Lalezar 52,128; Rakkas 26,040; Amiri 208,528 (400: 108,560, 700: 99,968; since 2026-12-24 a cut
-   file of 57,456 and 57,948 comes first, the whole one only for a character outside it,
-   [0137](0137-what-a-page-loads-first.md)); Readex Pro 20,136 (400: 9,776, 700: 10,360); Changa 11,320; plus
-   about 4.4 KB of licence per family. A page downloads only the faces it sets in Arabic, and only if it has Arabic text: the unicode-range keeps
+   the repository: Lalezar 52,128; Rakkas 26,040; Amiri 208,528 (400: 108,560, 700: 99,968); Readex Pro
+   20,136 (400: 9,776, 700: 10,360); Changa 11,320; plus about 4.4 KB of licence per family. A page
+   downloads only the faces it sets in Arabic, and only if it has Arabic text: the unicode-range keeps
    German pages free of Arabic fonts (e2e on /de/p/ronja-feldkamp). IBM Plex Sans Arabic gets the same
    unicode-range. Its subset file maps the Arabic glyphs plus U+0020, U+00A0 and U+2010, and all three
    are inside the range, so a stack that starts with Plex (Laufbahn, the Arabic pairing) draws exactly

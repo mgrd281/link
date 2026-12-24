@@ -718,7 +718,7 @@ The kit of a real creator, the way into it from the page, its link preview card,
 
 ### Counting
 
-The beacon (`features/analytics/beacon-script.ts`) stops at `[data-paused],[data-uncounted]`: the kit's root carries
+The beacon (`features/analytics/beacon-script.ts`) stops at `[data-page-paused],[data-uncounted]`: the kit's root carries
 `data-uncounted` (P4), so a kit counts no view and no tap, though the `/u` layout writes the counter into every page
 it serves. A brand that goes from the kit to the page is one visit: that view is a step inside the page (`s: "page"`,
 the referrer's first path segment is the page's). The script stays under 1 KB gzip (`beacon.test.ts`). This is also
@@ -954,8 +954,8 @@ the usual autosave.
   blur, Enter and when the screen is left. The fields follow saved changes (undo, redo, another device) one field at a
   time: a field takes the saved value only when that value moved, so a badly formed address stays as typed, with its
   error, while another field is written.
-- **Checks** (`validate-kit.ts`): the schema's own problems in the dashboard's words (`zodFieldErrors` of
-  `features/app/page-rules.ts`), plus `mediaKit.count` and `mediaKit.urlForNumber` (keys under
+- **Checks** (`validate-kit.ts`): the schema's own problems in the dashboard's words (`zodFieldErrors`, exported from
+  `validate.ts`, generalised from its private reader), plus `mediaKit.count` and `mediaKit.urlForNumber` (keys under
   `app.mediaKit.errors`).
 
 ### The kit beside it, in the page's language

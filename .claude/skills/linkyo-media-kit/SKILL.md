@@ -124,9 +124,7 @@ language's two lines to `KitNotFound` (`features/creator/kit-not-found.tsx`, loa
   and shape). Finished parts are folded; a tap there, or an address with the part's id, opens one for the visit. "Stimmen", the
   address and "Auf deiner Seite" never fold, and laptops keep every part open (ADR 0135).
 - Sheets use `KitSheet` (`kit-sheet.tsx`: discard question, the kit beside it, error summary, first invalid field
-  focused, Enter saves) and show their draft live (`useKitDraft` → `setProfileDraft`). The six are one file, `sheets.tsx`,
-  which `sheets-lazy.tsx` fetches once the screen stands (`../sheet-file.ts`, ADR 0137); a new sheet joins `OpenKitSheet` and
-  `sheets.tsx`, never the screen's own imports. Lists use `KitItemRow` and
+  focused, Enter saves) and show their draft live (`useKitDraft` → `setProfileDraft`). Lists use `KitItemRow` and
   `useKitEntries` (`kit-list.tsx`: ⋯ menu to move and remove, Undo in the toast). A move is announced
   (`useAnnounceMove`, the page editor's words); a removal through the ⋯ menu moves focus on (`focusAfterRemoval`);
   a row's ⋯ is named so that two rows never share a name (accounts: handle and platform). Every kit row (accounts

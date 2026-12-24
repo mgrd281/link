@@ -17,7 +17,7 @@ labelled "Example · {category}" and is `noindex`. See ADR 0019, 0021, 0022 and 
 | Name checks | `features/examples/name-check.md` (queries, results, decisions) |
 | Helpers | `features/examples/build.ts`: `h.link`, `h.card`, `h.product`, `h.video`, `h.music`, `h.events`, `h.gallery`, `h.newsletter`, `h.mail`, `h.call`, `h.socials`, `h.app` (icon, rating, pricing, stores, code), `h.repo` (a skill or repository with stars, language, license) |
 | Pictures | `src/assets/examples/ex*-name.jpg`, listed in `features/examples/media.ts` (`"sample:<file>"` → static import) |
-| Moving pictures | `public/media/motion/<name>.mp4`; persona `motion: "<name>"`, photo = the clip's first frame; over 250,000 B it needs a phone file (skill `linkyo-media-assets`) |
+| Moving pictures | `public/media/motion/<name>.mp4`; persona `motion: "<name>"`, photo = the clip's first frame |
 | Credits | `src/assets/examples/CREDITS.md` (one row per photo or clip) |
 | Categories | `CATEGORIES` in `looks.ts` plus `examples.categories.*` in `src/messages/{de,en,ar}.json` |
 | Category icon | `CATEGORY_ICONS` in `features/examples/gallery-card.tsx` (one lucide icon per category; TypeScript fails without it) |
@@ -25,7 +25,7 @@ labelled "Example · {category}" and is `noindex`. See ADR 0019, 0021, 0022 and 
 | Name in the tab | `preview.sampleTitle` names the person ("Lou Ferreira · Beispielseite für …"), built in `app/[locale]/p/[slug]/page.tsx` |
 | Design | `design` on the gallery's item, from the look's template (`gallery-items.ts`): a new page is in the list "Alle Designs" and in the preview's "Design:" line by itself. `/templates?design=<id>` opens the gallery on one design |
 | The home page's strip | `STRIP[locale]` in `marketing/examples.ts`: 16 pages per language, **the first six in the visitor's language** (`examples.test.ts`), neighbours different in kind and colour. A page exists in one language, so its card leads there. A new page joins only with a capture (`EXAMPLE_SHOTS`, `node scripts/capture-example-shots.mjs`). On wide screens the row starts at its first card and slides on as the page scrolls (`mk-drift`; `home.spec.ts`). ADR 0132 §8 |
-| Gallery UI | `gallery.tsx` (search, chips, design list, grid, preview: a pull-to-close sheet on phones), `gallery-card.tsx` (card face, tilt). The hero shows `marketing/page-wall.tsx`, the tilted wall of page captures the sign-in screen has too (the frame of both is `marketing/tilted-wall.tsx`), standing still (ADR 0057; the pages are `WALL` in `marketing/examples.ts`). See ADR 0029 |
+| Gallery UI | `gallery.tsx` (search, chips, design list, grid, preview: a pull-to-close sheet on phones), `gallery-card.tsx` (card face, tilt). The hero shows `marketing/page-wall.tsx`, the sign-in screen's tilted wall of page captures, standing still (ADR 0057; the pages are `WALL` in `marketing/examples.ts`). See ADR 0029 |
 
 ## Rules
 

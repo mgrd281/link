@@ -1,7 +1,7 @@
 import { tokens } from "@linkyo/tokens";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { enterDemoCode, loginStands } from "./auth";
+import { enterDemoCode } from "./auth";
 import { bookingsOn } from "./bookings";
 import { actions, closeSheet, fromMore, openBooking, PANES, PANE_PATH, ready, toasts, visibleButton } from "./bookings-dashboard";
 
@@ -361,7 +361,6 @@ test.describe("black-and-grey dashboard (ADR 0062)", () => {
     await page.goto("/en/app/settings");
     await page.getByRole("button", { name: "Log out" }).last().click();
     await page.waitForURL("**/en/login?next=*");
-    await loginStands(page);
     await expect.poll(() => rootVar(page, "--color-primary")).toBe(TEAL);
     await expect.poll(() => rootVar(page, "--color-canvas-muted")).toBe(s.canvasMuted.light.toLowerCase());
 
