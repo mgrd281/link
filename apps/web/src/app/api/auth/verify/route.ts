@@ -8,6 +8,7 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 import { anonServerSupabase, serviceSupabase } from "@/lib/supabase/server";
 import { MINUTE, rateLimit, retryHeaders, valueKey, type Verdict } from "@/lib/rate-limit";
 import { requestPlace } from "@/lib/request-context";
+import { fromAnotherSite } from "@/lib/server/other-site";
 import { sharedLimit } from "@/lib/server/shared-limit";
 
 const body = z
@@ -23,16 +24,17 @@ const body = z
 const MAX_FAILURES = 8;
 
 /**
- * A person types one code, maybe two or three after a typo or an older e-mail: 10 tries per e-mail
- * address in 15 minutes, and 40 per client address (room for many people behind one shared address),
- * every try counted. On top of MAX_FAILURES, which counts only logged failures (an address with an
- * account), these also hold for addresses without one.
+ * A person types one code, maybe two or three after a typo or an older e-mail: 8 tries per e-mail address in 15 minutes, and
+ * 40 per client address (room for many people behind one shared address), every try counted. The log counts MAX_FAILURES for
+ * an address with an account alone; the same number here holds for every address, so that the ninth try is refused in the
+ * same words with an account and without.
  *
  * The client address counts once for the whole site (lib/server/shared-limit.ts). The e-mail address counts in this
- * server's memory alone: for the whole site it would let a stranger who types somebody's address keep them out.
+ * server's memory alone: for the whole site it would let a stranger who types somebody's address keep them out. Both hold for
+ * whoever comes this way; Supabase Auth also checks codes for anybody with the public key, inside the project's own limits.
  */
 const ADDRESS_LIMIT = sharedLimit({ name: "auth-verify-address", max: 40, windowMs: 15 * MINUTE });
-const EMAIL_LIMIT = rateLimit({ name: "auth-verify-email", max: 10, windowMs: 15 * MINUTE });
+const EMAIL_LIMIT = rateLimit({ name: "auth-verify-email", max: MAX_FAILURES, windowMs: 15 * MINUTE });
 
 /** The code step already says "too many attempts, wait a few minutes" for this error. */
 const tooMany = (verdict: Extract<Verdict, { ok: false }>) =>
@@ -45,6 +47,7 @@ const tooMany = (verdict: Extract<Verdict, { ok: false }>) =>
  */
 export async function POST(request: Request) {
   if (!supabaseEnabled) return fail("serverError", 404);
+  if (fromAnotherSite(request)) return fail("serverError", 403);
   const place = requestPlace(request.headers);
   const byAddress = await ADDRESS_LIMIT.take("address", place.ip);
   if (!byAddress.ok) return tooMany(byAddress);

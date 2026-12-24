@@ -167,6 +167,8 @@ function SignOutOthers() {
     setEnding(false);
     if (done.ok) toast({ title: t("signOutOthersDone"), tone: "success" });
     else if (done.error === "signedOutHere") setOver(true);
+    // The gate is leaving for the login already and this screen goes with it: a message stays over the way there.
+    else if (done.error === "sessionGone") toast({ title: t("signInAgainTitle"), description: t("signInAgainBody") });
     else toast({ title: tAuth(`errors.${done.error}`), tone: "danger" });
   };
   return (
@@ -174,7 +176,8 @@ function SignOutOthers() {
       <Button
         variant="secondary"
         size="md"
-        className="pointer-coarse:h-control-lg justify-self-start"
+        // At twice the text size the words need two lines (WCAG 1.4.4).
+        className="min-h-control-md pointer-coarse:min-h-control-lg h-auto max-w-full justify-self-start whitespace-normal text-start"
         loading={ending}
         // A busy button takes no tap, but it still takes Enter.
         onClick={() => {

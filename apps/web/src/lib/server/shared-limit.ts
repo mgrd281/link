@@ -12,6 +12,8 @@ import { serviceSupabase } from "@/lib/supabase/server";
 const ANSWER_MS = 1.5 * SECOND;
 /** After no answer: how long it is not asked again, so that an outage slows one request and not all of them. */
 const PAUSE_MS = 30 * SECOND;
+/** An answer that took longer is slow (a few milliseconds are usual). The second one in a row is treated like none. */
+const SLOW_MS = 0.5 * SECOND;
 /** A database without the table (20261230110000_rate_limits.sql) is asked again after this. */
 const MISSING_MS = 10 * MINUTE;
 /** Refusals of the database kept at most, per limit; past it the database is simply asked again. */
@@ -19,6 +21,8 @@ const MAX_REFUSED = 10_000;
 
 /** Until then the database is left alone, by every limit of this server. */
 let pausedUntil = 0;
+/** Slow answers since the last quick one. A single one is a server that has just started, not a slow database. */
+let slow = 0;
 /** What the log was told about the database last; "" once it answers. An outage is one line, not one every 30 seconds. */
 let told = "";
 
@@ -51,6 +55,20 @@ export interface SharedLimit {
    * and "pair" are never counted, as in lib/rate-limit.ts.
    */
   take(kind: LimitKind, value: string, ip?: string): Promise<Verdict>;
+  /**
+   * For what counts only once it has happened (an e-mail that went out): holds a place in this server's count, or answers
+   * null when the share is used up. The database is asked by `count()` alone, so a server learns with its next one that
+   * others have used the share up: at most one more per server.
+   */
+  hold(kind: Exclude<LimitKind, "address" | "pair">, value: string): HeldPlace | null;
+}
+
+/** A place that ends one way or the other; whatever is called after the first call does nothing. */
+export interface HeldPlace {
+  /** It happened: counted here and in the database. */
+  count(): Promise<void>;
+  /** Nothing happened: the place is free again. */
+  release(): void;
 }
 
 /** What is counted for a request; null: nothing to count. */
@@ -64,6 +82,7 @@ function counted(kind: LimitKind, value: string, ip: string): string | null {
 /** What the database says about one request, or null when it says nothing that can be used. */
 async function askDatabase({ name, max, windowMs }: RateLimitOptions, key: string): Promise<{ ok: boolean; retryAfter: number } | null> {
   const windowSeconds = Math.ceil(windowMs / SECOND);
+  const start = performance.now();
   try {
     const { data, error } = await serviceSupabase()
       .rpc("rate_limit_take", { limit_name: name, limit_key: key, max_count: max, window_seconds: windowSeconds })
@@ -81,7 +100,9 @@ async function askDatabase({ name, max, windowMs }: RateLimitOptions, key: strin
       leaveAlone(PAUSE_MS, "an unreadable answer from the database");
       return null;
     }
-    told = "";
+    slow = performance.now() - start > SLOW_MS ? slow + 1 : 0;
+    if (slow > 1) leaveAlone(PAUSE_MS, "slow answers from the database");
+    else told = "";
     return { ok: answer.ok, retryAfter: Math.min(windowSeconds, Math.max(1, answer.retryAfter)) };
   } catch {
     leaveAlone(PAUSE_MS, "no answer from the database");
@@ -89,35 +110,70 @@ async function askDatabase({ name, max, windowMs }: RateLimitOptions, key: strin
   }
 }
 
+/** One value's two keys: in this server's memory, and in the database ("": it is counted here alone). */
+interface Keys {
+  here: string;
+  there: string;
+}
+
 /**
  * A limit counted once for the whole site (programme H2.7). This server's own count comes first (lib/rate-limit.ts): what
- * it refuses never reaches the database, and it alone decides while the database is silent, has no such table, or is not
- * there (the demo). So the limit is never weaker than before, and never the reason nobody can sign in.
+ * it refuses never reaches the database, and it alone decides while the database is silent or slow, has no such table, or is
+ * not there (the demo). So the limit is never weaker than before, and never the reason nobody can sign in.
  *
- * What the database refuses is refused here until its window ends, without asking again: a refused request counts nowhere,
- * so `Retry-After` is the truth on every server.
+ * What the database refuses is refused here until its window ends, without asking again, and a refused request counts
+ * nowhere. With that window ends everything this server has counted for the same value, so whoever waited as long as
+ * `Retry-After` said is let through by every server.
  */
 export function sharedLimit(options: RateLimitOptions): SharedLimit {
   const own = rateLimit(options);
   const refused = new Map<string, number>();
-  const remember = (key: string, until: number) => {
+  const remember = (key: string, until: number): boolean => {
     if (refused.size >= MAX_REFUSED) for (const [old, end] of refused) if (end <= Date.now()) refused.delete(old);
-    if (refused.size < MAX_REFUSED) refused.set(key, until);
+    if (refused.size >= MAX_REFUSED) return false;
+    refused.set(key, until);
+    return true;
+  };
+  const keysOf = (kind: LimitKind, part: string): Keys => ({
+    here: valueKey(kind, part),
+    there: supabaseEnabled && serverKey() !== "" ? sharedKey(options.name, kind, part) : "",
+  });
+  /** What this server knows: the database's last refusal, then its own count. */
+  const takeHere = ({ here, there }: Keys): Verdict => {
+    const left = (refused.get(there) ?? 0) - Date.now();
+    return left > 0 ? { ok: false, retryAfter: Math.ceil(left / SECOND) } : own.take(here);
+  };
+  /** Counts in the database; what it refuses, or null when it lets the request through or says nothing. */
+  const takeThere = async ({ here, there }: Keys): Promise<Extract<Verdict, { ok: false }> | null> => {
+    if (there === "" || Date.now() < pausedUntil) return null;
+    const answer = await askDatabase(options, there);
+    if (!answer || answer.ok) return null;
+    if (remember(there, Date.now() + answer.retryAfter * SECOND)) own.forget(here);
+    return { ok: false, retryAfter: answer.retryAfter };
   };
   return {
     async take(kind, value, ip = "") {
       const part = counted(kind, value, ip);
       if (part === null) return own.take(null);
-      const shared = supabaseEnabled && serverKey() !== "";
-      const key = shared ? sharedKey(options.name, kind, part) : "";
-      const left = (refused.get(key) ?? 0) - Date.now();
-      if (left > 0) return { ok: false, retryAfter: Math.ceil(left / SECOND) };
-      const here = own.take(valueKey(kind, part));
-      if (!here.ok || !shared || Date.now() < pausedUntil) return here;
-      const there = await askDatabase(options, key);
-      if (!there || there.ok) return here;
-      remember(key, Date.now() + there.retryAfter * SECOND);
-      return { ok: false, retryAfter: there.retryAfter };
+      const keys = keysOf(kind, part);
+      const here = takeHere(keys);
+      return here.ok ? ((await takeThere(keys)) ?? here) : here;
+    },
+    hold(kind, value) {
+      const keys = keysOf(kind, value);
+      if (!takeHere(keys).ok) return null;
+      let open = true;
+      return {
+        async count() {
+          if (!open) return;
+          open = false;
+          await takeThere(keys);
+        },
+        release() {
+          if (open) own.giveBack(keys.here);
+          open = false;
+        },
+      };
     },
   };
 }

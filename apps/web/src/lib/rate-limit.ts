@@ -51,6 +51,10 @@ export interface RateLimit {
    * `addressKey`) is never counted and always allowed.
    */
   take(key: string | null, now?: number): Verdict;
+  /** Takes one count back, for a request that turned out to cost nothing. */
+  giveBack(key: string): void;
+  /** Forgets what was counted for one key: its next request starts a new window. */
+  forget(key: string): void;
   /** Forgets every count (tests). */
   reset(): void;
 }
@@ -90,6 +94,14 @@ export function rateLimit({ name, max, windowMs, maxKeys = 10_000 }: RateLimitOp
       if (window.count >= max) return { ok: false, retryAfter: Math.max(1, Math.ceil((window.endsAt - now) / SECOND)) };
       window.count += 1;
       return { ok: true, remaining: max - window.count };
+    },
+    giveBack(key) {
+      const window = windows.get(key);
+      if (window && window.count > 1) window.count -= 1;
+      else windows.delete(key);
+    },
+    forget(key) {
+      windows.delete(key);
     },
     reset() {
       windows.clear();

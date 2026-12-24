@@ -39,6 +39,27 @@ describe("rateLimit: a fixed window per key", () => {
     for (let i = 0; i < 20; i++) expect(limit.take(null, T0).ok).toBe(true);
   });
 
+  it("giveBack() frees one place, never more than were taken, and a key with none starts anew", () => {
+    const limit = rateLimit({ name: "t", max: 2, windowMs: MINUTE });
+    limit.take("a", T0);
+    limit.take("a", T0);
+    limit.giveBack("a");
+    expect([limit.take("a", T0).ok, limit.take("a", T0).ok]).toEqual([true, false]);
+    for (let n = 0; n < 5; n += 1) limit.giveBack("a");
+    limit.giveBack("never seen");
+    // Nothing was left of the window, so this request starts the next one, half a minute later.
+    expect([limit.take("a", T0 + 30_000).ok, limit.take("a", T0 + 30_000).ok]).toEqual([true, true]);
+    expect(limit.take("a", T0 + 30_000)).toEqual({ ok: false, retryAfter: 60 });
+  });
+
+  it("forget() forgets one key and leaves the others", () => {
+    const limit = rateLimit({ name: "t", max: 1, windowMs: MINUTE });
+    limit.take("a", T0);
+    limit.take("b", T0);
+    limit.forget("a");
+    expect([limit.take("a", T0).ok, limit.take("b", T0).ok]).toEqual([true, false]);
+  });
+
   it("reset() forgets every count", () => {
     const limit = rateLimit({ name: "t", max: 1, windowMs: MINUTE });
     limit.take("k", T0);
