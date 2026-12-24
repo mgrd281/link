@@ -11,6 +11,7 @@ import { touchSegmented } from "@/lib/touch";
 
 import { bdi } from "./bidi";
 import { DEVICES, ENOUGH, METRICS, pagesFor, rate, readLoadingTimes, type Device, type LoadingTimes as Times, type Metric, type PageTimes, type Rating } from "./loading-times-answer";
+import { inTime } from "./live";
 import { mfaRefusal } from "./mfa/answers";
 import { backToGate } from "./mfa/step-up";
 import { LoadFailed, useLoad } from "./orders/load";
@@ -32,7 +33,7 @@ const NAMES: Readonly<Record<string, string>> = {
 
 /** The last seven days' loading times, or a throw: the panel then says so and offers to try again. */
 export async function readTimes(): Promise<Times> {
-  const { data, error } = await browserSupabase().rpc("admin_web_vitals", { days: DAYS });
+  const { data, error } = await inTime(browserSupabase().rpc("admin_web_vitals", { days: DAYS }));
   if (mfaRefusal(error) === "mfaRequired") {
     void backToGate();
     throw new Error("loading times: second step");

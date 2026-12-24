@@ -137,6 +137,8 @@ async function database(page: Page, who: { id: string; email: string }) {
     admin_blocked_ips: () => [{ ip: "198.51.100.7", at: ago(3), by: who.email, reason: "Zu viele Versuche" }],
     admin_referral_queue: () => ({ verifications: [], held: [], rewards: [] }),
     admin_reports: () => [],
+    admin_orders: () => [],
+    admin_contract_requests: () => [],
     admin_customers_exported: () => null,
     admin_customers_page: (args) => {
       const found = listed(table.people, args);
@@ -192,6 +194,14 @@ type Database = Awaited<ReturnType<typeof database>>;
 
 async function open(page: Page, context: BrowserContext, baseURL: string | undefined, locale: Locale = "de"): Promise<Database> {
   return database(page, await signIn(context, baseURL, locale));
+}
+/** What the shell and the overview read in hooks of their own (admin/revision.ts): so many times each, and no more after that. */
+async function expectAsked(page: Page, team: Database, times: number): Promise<void> {
+  const asked = () => ["admin_activity_page", "admin_referral_queue", "admin_reports", "admin_contract_requests"].map((name) => `${name} ${String(team.of(name).length)}`);
+  const wanted = ["admin_activity_page", "admin_referral_queue", "admin_reports", "admin_contract_requests"].map((name) => `${name} ${String(times)}`);
+  await expect.poll(asked).toEqual(wanted);
+  await page.waitForLoadState("networkidle");
+  expect(asked()).toEqual(wanted);
 }
 async function expectAccessible(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
@@ -305,7 +315,7 @@ test.describe("the console asks for what it shows", () => {
       await expect(people(page).getByRole("listitem")).toHaveCount(25);
       team.set("admin_customers_page", way);
       await pager(page).getByRole("button", { name: t.customers.next }).click();
-      await expect(failure(page)).toContainText(t.customers.stale);
+      await expect(failure(page)).toContainText(t.customers.pageFailed);
       await expect(people(page).getByRole("link", { name: "Kundin 001" })).toBeVisible();
       await expect(pager(page)).toContainText("Seite 1 von 11");
       await expect(page.getByRole("button", { name: /CSV/ })).toBeDisabled();
@@ -436,7 +446,7 @@ test.describe("the console asks for what it shows", () => {
       await expect.poll(() => plain(turned)).toContain(list.pages[0]);
       team.set(list.ask, "500");
       await next.click();
-      await expect(failure(page)).toContainText(t.customers.stale);
+      await expect(failure(page)).toContainText(t.customers.pageFailed);
       // Where the press leads, not above figures that are out of sight.
       await expect(failure(page)).toHaveCount(1);
       await expect(failure(page)).toBeInViewport();
@@ -459,7 +469,7 @@ test.describe("the console asks for what it shows", () => {
       // The third one fails: back is one page before the one drawn, and then on again to the third.
       team.set(list.ask, "500");
       await next.click();
-      await expect(failure(page)).toContainText(t.customers.stale);
+      await expect(failure(page)).toContainText(t.customers.pageFailed);
       team.set(list.ask, "ok");
       await step(page, "previous", list.pager).click();
       await expect.poll(() => plain(turned)).toContain(list.pages[0]);
@@ -630,7 +640,33 @@ test.describe("the console asks for what it shows", () => {
     await expect(page.locator("#main [data-kpis]")).toBeVisible();
     await expect(page.locator("#main [data-kpis]")).not.toHaveAttribute("aria-busy", "true");
     expect(team.of("admin_overview")).toHaveLength(1);
+    await expectAsked(page, team, 1);
   });
+
+  test("back in the console with the browser's button, each of its reads is asked once more, not twice", async ({ page, context, baseURL }) => {
+    const team = await open(page, context, baseURL);
+    await page.goto("/de/admin");
+    await expectAsked(page, team, 1);
+    // The way out keeps the document, and with it who is on the team: the console then stands at once.
+    await page.getByRole("button", { name: new RegExp(`^(${t.shell.account}|${t.shell.accountMenu})`) }).filter({ visible: true }).first().click();
+    await page.getByRole("menuitem", { name: t.shell.toApp }).click();
+    await page.waitForURL("**/de/app");
+    await expect(page.locator("main").first()).toBeVisible();
+    await expectAsked(page, team, 1);
+    await page.goBack();
+    await expect(page.locator("#main [data-kpis]")).toBeVisible();
+    await expectAsked(page, team, 2);
+  });
+
+  for (const [path, name] of [["/referrals", "admin_referral_queue"], ["/customers", "admin_referral_queue"], ["/reports", "admin_reports"], ["/orders?tab=contracts", "admin_contract_requests"]] as const)
+    test(`${path}: the number in the menu and the screen below it are one question (${name})`, async ({ page, context, baseURL }) => {
+      const team = await open(page, context, baseURL);
+      await page.goto(`/de/admin${path}`);
+      await expect(page.locator("#main").getByRole("heading", { level: 1 })).toBeVisible();
+      await expect.poll(() => team.of(name).length).toBeGreaterThan(0);
+      await page.waitForLoadState("networkidle");
+      expect(team.of(name)).toHaveLength(1);
+    });
 
   test("the overview left before its answer, which then failed, is read anew by whoever comes back", async ({ page, context, baseURL }) => {
     const team = await open(page, context, baseURL);

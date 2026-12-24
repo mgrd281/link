@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stepUpAsk } from "../mfa/step-up";
 import { ApiError, assignToMe, isCancelled, loadAiStatus, loadContracts, loadOrder, loadQueue, post, saveProposal, setAiEnabled } from "./orders-data";
@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({ rpc: vi.fn(), refreshLive: vi.fn(() => Promise
 vi.mock("@/lib/supabase/browser", () => ({ browserSupabase: () => ({ rpc: mocks.rpc }) }));
 vi.mock("@/lib/supabase/access-token", () => ({ accessToken: mocks.token }));
 vi.mock("@/lib/supabase/signed", () => ({ signPaths: () => Promise.resolve(new Map()) }));
-vi.mock("../live", () => ({ refreshLive: mocks.refreshLive }));
+vi.mock("../live", async (original) => ({ ...(await original<object>()), refreshLive: mocks.refreshLive }));
 
 const refused = (word: string) => ({ data: null, error: { message: `linkyo:${word}`, code: "42501" } });
 const answer = (body: unknown, status = 200) => ({ ok: status < 400, status, json: () => Promise.resolve(body) });
@@ -101,5 +101,26 @@ describe("a team function in the database", () => {
   it("still reads an order that is not there as none", async () => {
     mocks.rpc.mockResolvedValue(refused("notFound"));
     expect(await loadOrder("o")).toBeNull();
+  });
+});
+
+describe("a line that went dead", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it.each([
+    ["the queue", () => loadQueue("open")],
+    ["one order", () => loadOrder("o")],
+    ["the withdrawals and cancellations", () => loadContracts()],
+    ["the AI drafts", () => loadAiStatus()],
+  ] as const)("%s: a failure after 30 seconds, never nothing waiting", async (_what, read) => {
+    mocks.rpc.mockReturnValue(new Promise(() => undefined));
+    let over: unknown = "waiting";
+    void reason(read()).then((error) => (over = error));
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(over).toBe("waiting");
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(over).toBeInstanceOf(Error);
+    expect(isCancelled(over)).toBe(false);
   });
 });

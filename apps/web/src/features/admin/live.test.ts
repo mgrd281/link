@@ -382,6 +382,8 @@ describe("looking one customer up by hand", () => {
       const asked = live.askCustomers();
       await vi.advanceTimersByTimeAsync(30_000);
       expect(await asked).toBeNull();
+      // Nor does the list itself go on loading for whoever has it open.
+      expect(live.liveCustomers()).toMatchObject({ ready: false, failed: true });
     } finally {
       vi.useRealTimers();
     }
@@ -448,6 +450,21 @@ describe("the gate asks for one account's team (readTeamFor)", () => {
     await live.refreshLive();
     await live.readTeamFor("u1");
     expect([asked("admin_me"), asked("admin_team")]).toEqual([2, 2]);
+  });
+
+  it("does not make the screens that open with the console ask twice, but every change and \"Neu laden\" ask again", async () => {
+    db.answer = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM) });
+    const live = await fresh(false);
+    const { useRevision } = await import("./revision");
+    // A screen's own read (activity, orders, reports, referrals) hangs on this number; the hook here only looks at it.
+    const number: () => number = useRevision;
+    await live.refreshLive();
+    const before = number();
+    // The member came back from the dashboard: the team is known, the screens stand at once and have asked by now.
+    await live.readTeamFor("u1");
+    expect(number()).toBe(before);
+    await live.refreshLive();
+    expect(number()).toBe(before + 1);
   });
 
   it("does not take a read for another account, and never shows what that one brings", async () => {
