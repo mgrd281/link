@@ -76,6 +76,9 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   // Linkyo's face comes next to the CSS on every page here, and Plex on Arabic ones, so the system's never shows first
   // (src/arabic-font-preload.ts). Creator pages under /u have a layout of their own and hint their theme's face.
   preloadLinkyoFace();
+  const messages = clientMessages(await getMessages(), "site");
+  // After the words: by then the page below has asked for its name's own face (the example pages under /p), and a slow
+  // line brings the files in the order of the hints.
   if (locale === "ar") preloadArabicFace();
 
   return (
@@ -87,7 +90,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
         <script dangerouslySetInnerHTML={{ __html: themeInitScript + navPanelInitScript + installPromptInitScript + launchQueueInitScript }} />
       </head>
       <body className="min-h-dvh bg-canvas text-fg">
-        <NextIntlClientProvider messages={clientMessages(await getMessages(), "site")}>
+        <NextIntlClientProvider messages={messages}>
           <PageDirection dir={dir}>{children}</PageDirection>
         </NextIntlClientProvider>
       </body>

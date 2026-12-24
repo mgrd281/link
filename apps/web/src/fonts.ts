@@ -85,12 +85,15 @@ export const arabicRakkas = localFont({
   declarations: [{ prop: "unicode-range", value: "U+0020, U+00A0, U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-2010, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC" }],
 });
 /*
- * Amiri in two parts. `arabicAmiri` is what a page loads: 53 KB a weight instead of 109 and 100, cut to the letters of Arabic,
- * Persian, Urdu, Kurdish, Uyghur and Maghrebi writing with their vowel signs, digits and punctuation
- * (assets/fonts/amiri/subset.sh). Its range says exactly the characters its files have. `arabicAmiriFull` is the whole face,
- * right behind it in every stack (its `fallback`: next/font names a family after its constant): a browser fetches it only for
- * a page that writes another character (a Quran's signs, Pashto, Sindhi), and that character stays in Amiri. Its range
- * leaves out U+200F, which mixed Arabic and Latin text carries and no Amiri file has: nothing to fetch it for.
+ * Amiri in two parts. `arabicAmiri` is what a page loads: 58 KB a weight instead of 109 and 100, cut to the letters of Arabic,
+ * Persian, Urdu, Kurdish, Uyghur and Maghrebi writing with their vowel signs, digits and punctuation, a Quran quote's signs
+ * and Urdu's honorifics (assets/fonts/amiri/subset.sh). Its range says exactly the characters its files have.
+ * `arabicAmiriFull` is the whole face, right behind it in every stack (its `fallback`: next/font names a family after its
+ * constant): a browser fetches it only for a page that writes another character (Pashto, Sindhi, Jawi). Such a word stays in
+ * Amiri and stays joined, but it comes from two files: at the letter from the second one it loses Amiri's ligatures and mark
+ * spacing, so it is drawn a little differently, mostly wider. A character more of these languages in the cut face makes
+ * their words whole. The whole face's range leaves out U+200F, which mixed Arabic and Latin text carries and no Amiri file
+ * has: nothing to fetch it for.
  */
 export const arabicAmiri = localFont({
   src: [
@@ -102,7 +105,7 @@ export const arabicAmiri = localFont({
   preload: false,
   adjustFontFallback: false,
   fallback: ["arabicAmiriFull"],
-  declarations: [{ prop: "unicode-range", value: "U+0020, U+00A0, U+060C, U+061B-061C, U+061F, U+0621-063A, U+0640-0658, U+0660-0671, U+0679, U+067E, U+0686, U+0688, U+0691, U+0695, U+0698, U+069C, U+06A2, U+06A4-06A5, U+06A7-06A9, U+06AD, U+06AF, U+06B5, U+06BA, U+06BE, U+06C0-06C3, U+06C6-06C8, U+06CB-06CC, U+06CE, U+06D0, U+06D2-06D5, U+06F0-06F9, U+0763, U+200C-200E, U+2010, U+FDF2, U+FDFA" }],
+  declarations: [{ prop: "unicode-range", value: "U+0020, U+00A0, U+060C, U+0610-061C, U+061F, U+0621-063A, U+0640-0658, U+065E, U+0660-0671, U+0679, U+067E, U+0686, U+0688, U+0691, U+0695, U+0698, U+069C, U+06A2, U+06A4-06A5, U+06A7-06A9, U+06AD, U+06AF, U+06B5, U+06BA, U+06BE, U+06C0-06C3, U+06C6-06C8, U+06CB-06CC, U+06CE, U+06D0, U+06D2-06ED, U+06F0-06F9, U+0763, U+08F0-08F2, U+200C-200E, U+2010, U+FD3E-FD3F, U+FDF2, U+FDFA" }],
 });
 export const arabicAmiriFull = localFont({
   src: [

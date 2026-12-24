@@ -111,7 +111,7 @@ function reached(folder: string): Map<string, string[]> {
   const start = readdirSync(path.join(APP, folder), { recursive: true, encoding: "utf8" })
     .filter((file) => DRAWN.test(path.basename(file)))
     .map((file) => path.join(APP, folder, file));
-  // The root error page stands on the sheet of the page that failed until its own screen has loaded.
+  // The root error page, its full screen too, stands on the sheet of the page that failed.
   start.push(path.join(APP, "global-error.tsx"));
   const ways = new Map(start.map((file) => [file, [file]]));
   for (const [file, way] of ways) {
@@ -142,11 +142,8 @@ const WEBSITE = utilities(part("marketing.css"));
 /** Its classes, and the attributes its rules know the dashboard's screens by. */
 const DASHBOARD = [...utilities(part("dashboard.css")), ...new Set([...part("dashboard.css").matchAll(/\[(data-[a-z-]+)/g)].map(([, name = ""]) => name))];
 
-/**
- * Reached, but never drawn on these sheets: the kit's sheet names the toast's place on the screen, and these pages show no
- * toast; the root error page's full screen brings the global sheet itself.
- */
-const NEVER_DRAWN = new Set(["packages/ui/src/toast.tsx", "features/errors/global-error-screen.tsx"]);
+/** Reached, but never drawn: the kit's sheet names the toast's place on the screen, and these pages show no toast. */
+const NEVER_DRAWN = new Set(["packages/ui/src/toast.tsx"]);
 
 describe.each([
   { folder: "u", sheet: "creator.css", least: 150 },

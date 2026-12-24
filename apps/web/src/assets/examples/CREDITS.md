@@ -12,6 +12,9 @@ covers (ex5-cover-*, ex5-album-banner, ex6-cover-*, ex7-cover-*) and book covers
 under the SIL Open Font License. People in the photos and clips are models or anonymous; they have no
 connection to the fictional names and are not endorsing Linkyo.
 
+Beside each clip over 250,000 B in public/media/motion stands a smaller copy for phones, `<key>-phone.mp4`, made from the clip
+itself by apps/web/scripts/clips-phone.sh: the same source and the same license as in the row that names `<key>.mp4`.
+
 | File | Photographer / source | Photo page | License |
 |---|---|---|---|
 | ex-actor.jpg | mehdi pezhvak | https://unsplash.com/photos/man-with-a-beard-looking-off-to-the-side-JyBxZzwaZ9s | Unsplash License |
