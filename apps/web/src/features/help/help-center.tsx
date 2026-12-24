@@ -159,7 +159,7 @@ export function HelpCenter({
             <section
               key={group.key}
               aria-labelledby={`${id}-${group.key}`}
-              className="max-w-column-wide grid gap-4"
+              className="grid gap-4"
             >
               <h2 id={`${id}-${group.key}`} className="text-h3 text-balance">
                 {group.label}
@@ -183,7 +183,7 @@ export function HelpCenter({
                         >
                           <Icon icon={icons.add} size="sm" />
                         </span>
-                        <span className="text-body text-fg-secondary text-pretty">
+                        <span className="text-body text-fg-secondary max-w-prose text-pretty">
                           {article.view.summary}
                         </span>
                       </summary>
