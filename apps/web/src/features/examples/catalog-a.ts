@@ -243,7 +243,9 @@ export const CATALOG_A: Record<string, Page> = {
       bio: "Your voice at City Hall. Parks, safer streets and a fair deal for local businesses.",
       location: "Riverside",
       photo: "ex-councillor",
-      focal: [0.5, 0.4],
+      // A laptop's lower picture keeps all of his hair; the mouth, then lower in it, stays clear of a short fade.
+      focal: [0.5, 0.2],
+      fade: "short",
     },
     (h) => [
       h.link("Report an issue in the ward", "report", { highlight: true }),

@@ -293,6 +293,21 @@ test.describe("laptop type", () => {
     expect(await page.locator("#pricing-title").evaluate((element) => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(40);
   });
 
+  test("the prices and the help are as wide as the band that ends the page of the prices", async ({ page }) => {
+    const sides = (selector: string) =>
+      page.locator(selector).first().evaluate((element) => {
+        const { left, right } = element.getBoundingClientRect();
+        return [Math.round(left), Math.round(right)];
+      });
+    for (const locale of ["de", "ar"] as const) {
+      await page.goto(`/${locale}${sitePath(locale, "/preise")}`);
+      const band = await sides("#start > *");
+      for (const block of ["[data-plan=free]", "main table"]) expect(await sides(block), `${locale}/preise ${block}`).toEqual(band);
+      await page.goto(`/${locale}${sitePath(locale, "/hilfe")}`);
+      for (const block of ["[data-help-article]", "section:has(> * > #help-more-title) > *"]) expect(await sides(block), `${locale}/hilfe ${block}`).toEqual(band);
+    }
+  });
+
   test("at 1920 the hero uses the wide column, and its sentence keeps a reading measure", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto("/de");

@@ -49,11 +49,12 @@ const TILES = tileGrid(4);
  * The log's columns on laptops (from xl): customer, result, when, address, place, device, notes, the
  * action. The header and every row share them (a subgrid), so each column is as wide as its widest
  * value: the result, the time, the address, the notes and the action take what they need and are
- * never cut; the customer, the place and the device get the rest, at least `spacing-16` each, and take a second line
- * where that is not enough (a row is as high as two lines anyway). Below xl a sign-in is the phone's two lines: eight
+ * never cut; the customer, the place and the device get the rest and take a second line where that is not enough (a row is
+ * as high as two lines anyway): the first two at least `spacing-16` each, the device at least its longest word beside its
+ * glyph, so at 1440 "Android · Samsung Internet" stays at two lines. Below xl a sign-in is the phone's two lines: eight
  * columns do not fit a tablet or a small laptop.
  */
-const COLUMNS = "xl:grid-cols-[minmax(var(--spacing-16),auto)_auto_auto_auto_minmax(var(--spacing-16),auto)_minmax(var(--spacing-16),auto)_auto_auto]";
+const COLUMNS = "xl:grid-cols-[minmax(var(--spacing-16),auto)_auto_auto_auto_minmax(var(--spacing-16),auto)_minmax(min-content,auto)_auto_auto]";
 
 /** "Leipzig" in German and English; in Arabic the Latin city name sits in its own isolate (A-23). */
 export function Place({ code, city, unknown }: { code: string; city?: string | undefined; unknown: string }) {
@@ -63,7 +64,7 @@ export function Place({ code, city, unknown }: { code: string; city?: string | u
       {country(code, locale, unknown)}
       {city ? (
         <>
-          {" · "}
+          {"\u00a0· "}
           <bdi>{city}</bdi>
         </>
       ) : null}
@@ -73,20 +74,21 @@ export function Place({ code, city, unknown }: { code: string; city?: string | u
 
 /**
  * The place on a sign-in row: the country, then the city in its own isolate, right after the dot on the row's side, also
- * a Latin city in an Arabic row. Both whole: what has no room beside the other goes below it.
+ * a Latin city in an Arabic row. Both whole: what has no room beside the other goes below it. The dot belongs to the
+ * country: it ends that line and never begins the city's.
  */
 function PlaceLine({ code, city, unknown }: { code: string; city?: string | undefined; unknown: string }) {
   const locale = useLocale();
   return (
     <span className="flex min-w-0 grow flex-wrap items-center gap-x-1">
-      <span className="min-w-0">{country(code, locale, unknown)}</span>
+      <span className="min-w-0">
+        {country(code, locale, unknown)}
+        {city ? "\u00a0·" : null}
+      </span>
       {city ? (
-        <>
-          <span className="shrink-0">·</span>
-          <bdi data-city className="min-w-0 text-left wrap-anywhere [[dir=rtl]_&]:text-right">
-            {city}
-          </bdi>
-        </>
+        <bdi data-city className="min-w-0 text-left wrap-anywhere [[dir=rtl]_&]:text-right">
+          {city}
+        </bdi>
       ) : null}
     </span>
   );
@@ -144,7 +146,8 @@ function LogRow({ row, now, canBlock, onBlock }: { row: SignInRow; now: number; 
           <span className="min-w-0 max-xl:hidden">
             <DeviceLabel device={login.device} />
           </span>
-          <span className="min-w-0">
+          {/* In its column a note is never narrower than its words (`min-w-0` there would let it run under the button). */}
+          <span className="max-xl:min-w-0">
             <RiskBadges flags={flags} />
           </span>
         </p>

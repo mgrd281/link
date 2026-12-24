@@ -20,12 +20,14 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { startTransition, useId, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 
+import { radioTap } from "@/components/radio-tap";
 import { autoFits } from "@/features/creator/auto-mode";
 import { themeStyle } from "@/features/creator/theme";
 import { linkStyleClasses } from "@/features/creator/link-button";
 import { displayStyle } from "@/features/directions/poster/styles";
 import { TemplatePicker } from "@/features/directions/poster/template-picker";
 
+import { rememberLookChosen } from "./home/look-chosen";
 import { setDesignTabUrl } from "./jump";
 import { PhonePreview, PreviewButton, type PreviewFocus } from "./preview";
 import { DESIGN_TABS, designTabFrom, NAV_ANCHORS, type DesignTab } from "./routes";
@@ -49,11 +51,20 @@ type Mode = "light" | "dark" | "vivid";
 /** The `lg` breakpoint token, in rem like the generated CSS, so script and `lg:` switch together. */
 const WIDE_QUERY = `(width >= ${tokens.breakpoint.lg / 16}rem)`;
 
+/** `onTap`: picked, also when it was on already (a radio that is on fires no change). */
+interface Pickable {
+  name: string;
+  checked: boolean;
+  label: string;
+  onChange: () => void;
+  onTap: () => void;
+}
+
 /** One color chip: a native radio (arrow keys, screen readers) drawn as a disc, with a mark when chosen. */
-function Swatch({ name, hex, checked, label, onChange }: { name: string; hex: string; checked: boolean; label: string; onChange: () => void }) {
+function Swatch({ name, hex, checked, label, onChange, onTap }: Pickable & { hex: string }) {
   return (
     <label className="relative grid size-control-lg cursor-pointer place-items-center rounded-full transition-[scale] duration-micro has-[:focus-visible]:focus-ring active:scale-pressed motion-reduce:active:scale-none">
-      <input type="radio" name={name} checked={checked} onChange={onChange} className="sr-only" aria-label={label} />
+      <input type="radio" name={name} checked={checked} onChange={onChange} {...radioTap(onTap)} className="sr-only" aria-label={label} />
       <span
         aria-hidden
         style={{ "--swatch": hex } as CSSProperties}
@@ -70,7 +81,7 @@ function Swatch({ name, hex, checked, label, onChange }: { name: string; hex: st
 }
 
 /** A radio card: native input (arrow keys, screen readers), custom look. */
-function Choice({ name, checked, onChange, children, label }: { name: string; checked: boolean; onChange: () => void; children: ReactNode; label: string }) {
+function Choice({ name, checked, onChange, onTap, children, label }: Pickable & { children: ReactNode }) {
   return (
     <label
       className={cn(
@@ -79,7 +90,7 @@ function Choice({ name, checked, onChange, children, label }: { name: string; ch
         checked ? "border-focus bg-selected" : "border-line bg-surface hover:border-line-input",
       )}
     >
-      <input type="radio" name={name} checked={checked} onChange={onChange} className="sr-only" />
+      <input type="radio" name={name} checked={checked} onChange={onChange} {...radioTap(onTap)} className="sr-only" />
       {children}
       <span className="flex items-center justify-between gap-2 px-1 text-small font-medium">
         {label}
@@ -97,9 +108,13 @@ function Choice({ name, checked, onChange, children, label }: { name: string; ch
  */
 export function DesignScreen() {
   const t = useTranslations("app.design");
-  const { doc, dispatch } = useSite();
+  const { doc, dispatch, account } = useSite();
   const id = useId();
   const inShell = useShellChrome();
+  // Home's step "Design wählen" is done from the first choice on; the team's creator view chooses for nobody.
+  const chosen = () => {
+    if (inShell) rememberLookChosen(account.id);
+  };
   // Phones keep a small copy of the page in sight under the bar. From tablets on the shell shows the page in
   // its own column (`beside`), so the template grid is never covered; on a low window between lg and desk,
   // which has neither, the toolbar's preview button opens it. Only what shows is mounted.
@@ -128,6 +143,7 @@ export function DesignScreen() {
   );
   // A cleared choice is dropped, not kept as an empty key: "customized" (and the reset button) reads the keys.
   const setTheme = (patch: Partial<CreatorThemeConfig>) => {
+    chosen();
     dispatch({ type: "theme", theme: Object.fromEntries(Object.entries({ ...theme, ...patch }).filter(([, value]) => value !== undefined)) });
     bring(group);
   };
@@ -165,7 +181,7 @@ export function DesignScreen() {
         <legend className="sr-only">{t("color")}</legend>
         <div className="flex flex-wrap gap-2">
           {/* First the template's own color: chosen whenever no color of your own is set. */}
-          <Swatch name={`${id}-accent`} hex={templateAccent} checked={!accent} label={t("templateColor")} onChange={templateColor} />
+          <Swatch name={`${id}-accent`} hex={templateAccent} checked={!accent} label={t("templateColor")} onChange={templateColor} onTap={chosen} />
           {SWATCHES.map((swatch) => (
             <Swatch
               key={swatch.name}
@@ -174,6 +190,7 @@ export function DesignScreen() {
               checked={accent === swatch.hex}
               label={t(`swatches.${swatch.name}`)}
               onChange={() => setTheme({ accent: swatch.hex })}
+              onTap={chosen}
             />
           ))}
           {/* A color of your own that is none of the twelve marks this control as the chosen one. In a
@@ -250,7 +267,7 @@ export function DesignScreen() {
       <fieldset className={cn("grid min-w-0 grid-cols-2 gap-2", inShell ? "@creator:grid-cols-4" : "sm:grid-cols-4")} disabled={rtlScript}>
         <legend className="sr-only">{t("fonts")}</legend>
         {PAIRING_IDS.filter((pairing) => pairing !== "arabic").map((pairing) => (
-          <Choice key={pairing} name={`${id}-pairing`} checked={resolved.pairing === creatorTokens.pairings[pairing]} onChange={() => setTheme({ pairing })} label={creatorTokens.pairings[pairing].label}>
+          <Choice key={pairing} name={`${id}-pairing`} checked={resolved.pairing === creatorTokens.pairings[pairing]} onChange={() => setTheme({ pairing })} onTap={chosen} label={creatorTokens.pairings[pairing].label}>
             <span aria-hidden style={themeStyle(resolveCreatorTheme({ ...theme, pairing }))} className="grid h-16 place-items-center rounded-md bg-creator-bg text-creator-fg">
               <span className="font-creator-display text-h2" style={displayStyle}>
                 Aa
@@ -270,7 +287,7 @@ export function DesignScreen() {
       <fieldset className={cn("grid min-w-0 grid-cols-2 gap-2", inShell ? "@creator:grid-cols-3" : "sm:grid-cols-3")}>
         <legend className="mb-3 text-small font-semibold">{t("buttonStyle")}</legend>
         {BUTTON_STYLES.map((style: CreatorButtonStyle) => (
-          <Choice key={style} name={`${id}-style`} checked={resolved.buttonStyle === style} onChange={() => setTheme({ buttonStyle: style })} label={t(`styles.${style}`)}>
+          <Choice key={style} name={`${id}-style`} checked={resolved.buttonStyle === style} onChange={() => setTheme({ buttonStyle: style })} onTap={chosen} label={t(`styles.${style}`)}>
             <span aria-hidden style={themeStyle(resolved)} className="grid h-16 place-items-center rounded-md bg-creator-bg px-3">
               <span className={cn("grid h-control-sm w-full place-items-center rounded-creator-button font-creator-body text-caption", linkStyleClasses[style])}>{t("sampleButton")}</span>
             </span>
@@ -293,6 +310,7 @@ export function DesignScreen() {
   // Back to the template's own look: every tab, not only the open one.
   const resetAll = (event: MouseEvent<HTMLButtonElement>) => {
     const before = doc;
+    chosen();
     // Pressed with a key, this button goes with the focus: it moves to the open tab beside it.
     if (event.detail === 0) event.currentTarget.closest("section")?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
     dispatch({ type: "theme", theme: { template: theme.template, ...kept } });
@@ -334,7 +352,7 @@ export function DesignScreen() {
 
       {/* Stable ids: the section panel jumps to these titles. */}
       <Panel title={t("template")} id={NAV_ANCHORS.designTemplate}>
-        <TemplatePicker still capped value={theme.template} profile={doc.profile} onChange={pickTemplate} />
+        <TemplatePicker still capped value={theme.template} profile={doc.profile} onChange={pickTemplate} onTap={chosen} />
       </Panel>
 
       {hasProjects ? <WorkLayoutControl /> : null}

@@ -120,6 +120,23 @@ test.describe("team console on a phone", () => {
     expect(await overflow(page), "customer sign-ins").toEqual([]);
   });
 
+  test("analytics: the weekly table fades where it hides more weeks, and the keyboard scrolls it (de, ar)", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "phones only");
+    await owner(page);
+    for (const locale of ["de", "ar"] as const) {
+      await page.goto(`/${locale}/admin/analytics`);
+      const table = page.locator("main .scroll-cue");
+      await expect(table).toHaveAttribute("data-more", "end");
+      expect(await table.evaluate((element) => getComputedStyle(element).maskImage)).not.toBe("none");
+      await expect(table).toHaveAccessibleName(/\S/u);
+      await table.focus();
+      await page.keyboard.press(locale === "ar" ? "ArrowLeft" : "ArrowRight");
+      await expect(table).toHaveAttribute("data-more", "start end");
+      await table.evaluate((element) => element.scrollTo({ left: (document.documentElement.dir === "rtl" ? -1 : 1) * element.scrollWidth, behavior: "instant" }));
+      await expect(table).toHaveAttribute("data-more", "start");
+    }
+  });
+
   test("security fits in about three screens: 25 sign-ins per page, the blocked addresses as a pane", async ({ page, isMobile }) => {
     test.skip(!isMobile, "phone layout");
     await owner(page);

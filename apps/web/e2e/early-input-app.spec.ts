@@ -106,6 +106,27 @@ for (const { name, url, field } of [
   });
 }
 
+test("the newsletter example on a creator page keeps what was typed and sent before the scripts arrived", async ({ page }) => {
+  const url = "/de/p/journalist";
+  const arrive = await openEarly(page, url);
+  const email = page.locator('form input[type="email"]').first();
+  await email.fill("leserin@example.com");
+  await email.press("Enter");
+  // Time enough for a page change that must not come.
+  await page.waitForTimeout(1000);
+  expect(pathAndQuery(page)).toBe(url);
+  await expect(email).toHaveValue("leserin@example.com");
+  arrive();
+  // Awake, it is the example it was, with the address still in its field.
+  await expect(async () => {
+    if (await email.isVisible()) {
+      await expect(email).toHaveValue("leserin@example.com", { timeout: 1000 });
+      await email.press("Enter", { timeout: 1000 });
+    }
+    await expect(page.locator("[data-newsletter-example]")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 25_000 });
+});
+
 test("the help page searches for what was typed before the scripts arrived", async ({ page }) => {
   const arrive = await openEarly(page, `/en${sitePath("en", "/hilfe")}`);
   const search = page.getByRole("searchbox");

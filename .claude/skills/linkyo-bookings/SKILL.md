@@ -415,8 +415,9 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
   article with a switch also goes into `HELP_REQUIRES` there.
 - **`scripts/check-bookings-live.mjs`** (O.7f; `docs/SUPABASE_SETUP.md`, "The launch check") only reads. It derives what
   the project must have from `supabase/migrations`, so a new migration needs no change in it, with two conditions: a
-  function body is dollar-quoted, and a changed signature drops the old one. It reads Vault's names only, never prints a
-  key and never takes one as an argument. What the owner and a lawyer supply is `legalSupply()`: a text that arrives
+  function body is dollar-quoted, and a changed signature drops the old one. A missing file is "out of order" once a later
+  one is there, except one that only creates new names (`independentFiles`): "independent, any time after …". It reads
+  Vault's names only, never prints a key and never takes one as an argument. What the owner and a lawyer supply is `legalSupply()`: a text that arrives
   clears its line by itself. Written is not published: `LEGAL_TEXTS` are read on the live pages too (inside `<main>`, not
   the menu), and "ready" needs both. Proof: `check-bookings-live.test.ts`,
   `e2e/launch-bookings-real.spec.ts` (the local stack), `e2e/launch-check.spec.ts` (a demo build fails it).

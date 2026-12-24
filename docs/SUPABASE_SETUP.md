@@ -320,9 +320,11 @@ both at once: while the privacy policy lacks its sentence, step 23 goes through 
 file. Until both have run, the launch check of the bookings (below) marks what is missing with FIX and does not say `ready`,
 because it compares the project with the files here, as at step 22: so the sentence is needed before O.7h too.
 
-The check also calls the first missing file "out of order" once a later one is there, and says not to run it, because an old
-file could put its old functions back. So take step 23 in its turn, although it needs none of the steps above: it replaces
-`admin_customers()`. Step 24 replaces nothing: if later steps came first while the sentence was missing, run it all the same.
+The check also calls a missing file "out of order" once a later one is there, and says not to run it, because an old file
+could put its old functions back. So take step 23 in its turn, although it needs none of the steps above: it replaces
+`admin_customers()`. A missing file that only creates new names it calls "independent, any time after …" and names the last
+file it builds on: steps 7, 17, 18, 20, 22 and 24 put nothing old back, so they may come after later ones. What else a step
+waits for (step 24: the sentence in the privacy policy) is in its row above; the check cannot know it.
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
 fallback), server readers treat the release as absent, the route answers `unavailable`, and only the website's claims
@@ -426,9 +428,9 @@ The migration itself stays (its functions serve the working copy without a relea
 is step 5 above; new accounts then start with it on again, and existing ones get Home's offer where they have not
 used it on that device.
 
-### Scheduled jobs (6, 1 more with migration 19, 2 more with migration 20, 2 more with migration 24, 1 more with migration 26, 1 more with migration 28 and 1 more with migration 35)
+### Scheduled jobs (6, 1 more with migration 13, 1 more with migration 14, 1 more with migration 19, 2 more with migration 20, 2 more with migration 24, 1 more with migration 26, 1 more with migration 28 and 1 more with migration 35)
 
-The migrations schedule six jobs with pg_cron (enabled by the security migration); check them under
+The migrations schedule these jobs with pg_cron (enabled by the security migration); check them under
 Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
 
 | Job | When (UTC) | What |
@@ -439,6 +441,8 @@ Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
 | `linkyo-purge-form-limits` | daily 03:37 | deletes the withdrawal and cancellation form counters older than 1 day |
 | `linkyo-service-maintenance` | daily 03:47 | completes delivered orders after 14 days, queues briefing photos for deletion and clears briefing text 30 days after an order ends, deletes withdrawal and cancellation records after 3 years |
 | `linkyo-ai-cleanup` | every 5 minutes | fails AI runs stuck for 10 minutes and releases their budget, drops drafts after 7 days and the run log after 30 days, budget days after 90 |
+| `linkyo-purge-page-stats` (migration 13) | hourly at :05 | page statistics (ADR 0081): deletes every visitor hash and the day's salt once the Berlin day is over, so nobody can be recognised again; the daily counts stay |
+| `linkyo-purge-reports` (migration 14) | daily 03:53 | reports of pages (ADR 0092): 180 days after the decision the reporter's name, e-mail address, words and link are emptied; the row stays, so the counts do |
 | `linkyo-event-feeds-sweep` (migration 19) | daily 03:33 | tour dates (ADR 0104): deletes a connected artist no page has named for 7 days, drops past shows from the cached lists, and the quota counters after 30 days; pure SQL, it calls no provider |
 | `linkyo-booking-tick` (migration 20) | every minute | bookings (ADR 0110 §12): holds whose code was never confirmed expire, requests nobody answered in time are declined (with the visitor's e-mail queued), confirmed bookings that have ended become completed; pure SQL, it sends nothing itself |
 | `linkyo-booking-purge` (migration 20; its rules as migration 26 replaced them) | daily 03:57 | bookings (ADR 0110 §17). **Clears the personal fields** of bookings that ended longer ago than the account's retention (default 90 days) and of cancelled ones 30 days after the cancellation. **Deletes** holds that were never confirmed after 1 day, and declined and expired bookings 30 days after they closed; cancelled ones too, but only once their date is past: until then the empty row stays, because the creator's own calendar may still hold the event, known only by the booking's id. E-mail rows past their expiry stop waiting; the content of every finished one is emptied; those without a booking go 7 days after they finished, the limits' counters after 1 day. **Busy times** go 2 days after they ended, and all of a calendar's once it has had no good read for 30 days (bookings off, the account suspended or the calendar broken); its next read is then a full one |

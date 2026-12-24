@@ -41,8 +41,8 @@ the address pasted from the browser (`https://linkyo.app/nora`), was refused wit
     `e2e/early-input-app.spec.ts` holds the scripts back and tries it.
     - Otherwise by design: the booking forms work without scripts (a GET with the day and the time, then a POST to the server).
     - `/templates` takes over its search and its list of designs in an effect of its own, because the address may choose a design too.
-    - Still open: the newsletter example on creator pages loses what was typed that early and reloads (nothing gets into the address
-      bar; those pages have no bytes to spare).
+    - The newsletter example on creator pages has `method="dialog"` alone (2026-12-24; those pages have few bytes to spare): its field
+      is the browser's own, so React leaves what stands in it, and only a form sent that early took it away with a reload.
 
 **Consequences.**
 

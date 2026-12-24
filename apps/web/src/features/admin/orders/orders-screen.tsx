@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { Screen } from "@/features/app/plain-screen";
 import { Link } from "@/i18n/navigation";
 
+import { EmailText } from "../email-text";
 import { Pager, stepped } from "../pager";
 import { useAdmin } from "../session";
 import { oneOf, pageNumber, useUrlState } from "../url-state";
@@ -78,7 +79,7 @@ function Customer({ order }: { order: QueueOrder }) {
         </span>
       ) : null}
       <span dir="ltr" className="text-start text-caption wrap-anywhere text-fg-secondary rtl:text-end">
-        {order.customer.email}
+        <EmailText>{order.customer.email}</EmailText>
       </span>
     </span>
   );

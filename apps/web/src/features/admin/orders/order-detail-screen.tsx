@@ -15,6 +15,7 @@ import { browserSupabase } from "@/lib/supabase/browser";
 import { useSignedUrls } from "@/lib/supabase/signed";
 
 import { bdi, isolate } from "../bidi";
+import { EmailText } from "../email-text";
 import { useAdmin } from "../session";
 
 import { SlaBadge } from "./contracts-panel";
@@ -165,8 +166,8 @@ function Timeline({ order }: { order: TeamOrder }) {
               {event.actor ? (
                 <>
                   {" · "}
-                  <span dir="ltr" data-event-actor>
-                    {event.actor}
+                  <span dir="ltr" data-event-actor className="wrap-anywhere">
+                    <EmailText>{event.actor}</EmailText>
                   </span>
                 </>
               ) : null}
@@ -343,10 +344,19 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
         </div>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-fg-secondary">
           {order.customer.username ? <span dir="ltr">@{order.customer.username}</span> : null}
-          <span dir="ltr">{order.customer.email}</span>
+          <span dir="ltr" className="min-w-0 wrap-anywhere">
+            <EmailText>{order.customer.email}</EmailText>
+          </span>
           <span>{formatEuro(order.amountCents, locale)}</span>
           <span>
-            {t("cols.assignee")}: {order.assignee ? <span dir="ltr">{order.assignee.label}</span> : t("unassigned")}
+            {t("cols.assignee")}:{" "}
+            {order.assignee ? (
+              <span dir="ltr" className="wrap-anywhere">
+                <EmailText>{order.assignee.label}</EmailText>
+              </span>
+            ) : (
+              t("unassigned")
+            )}
           </span>
         </p>
       </header>

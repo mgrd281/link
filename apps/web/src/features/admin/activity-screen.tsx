@@ -14,6 +14,7 @@ import { useActivity, type Activity } from "./activity/use-activity";
 import { ACTIVITY_ICONS } from "./activity-icons";
 import { bdi, ltr } from "./bidi";
 import { useRefresh } from "./customers/gate";
+import { EmailText } from "./email-text";
 import { FilterSegments } from "./filter-segments";
 import { timeAgo } from "./format";
 import { LoadFailed } from "./orders/load";
@@ -44,7 +45,9 @@ export function ActivityList({ events, now }: { events: ActivityEvent[]; now: nu
           </span>
           <span className="grid min-w-0 flex-1 gap-0.5">
             {/* A member's name may be a 30-letter username without a break: it wraps, never widens the page. */}
-            <span className="text-small wrap-anywhere">{describe(event)}</span>
+            <span className="text-small wrap-anywhere">
+              <EmailText>{describe(event)}</EmailText>
+            </span>
             <time dateTime={event.at} className="text-caption text-fg-tertiary">
               {now === null ? "" : timeAgo(event.at, now, locale)}
             </time>

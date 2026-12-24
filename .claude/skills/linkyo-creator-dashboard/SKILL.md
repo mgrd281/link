@@ -64,6 +64,10 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   built from `home/notice.tsx`. A new notice joins both, never a card of its own above the step. NextStep's button starts above
   y = 400 at 390 × 844 with any notice (`e2e/home-notices-app.spec.ts`); if one is over, shorten the notice's words.
 - The two offers (`home/offers.tsx`: manual publishing, then the app) stand under the step and wait while there is a notice.
+- The step "Design wählen" is done by a look of one's own, or by a choice (`home/look-chosen.ts`, per account on this device):
+  any tap in Design, a tap on a look in the welcome flow, or its look step passed. A radio that is on fires no `change`, so
+  those radios take `components/radio-tap.ts` (a click, and Space or Enter on the one that is on). The stored theme cannot tell
+  a chosen Nocturne from the preset.
 - Home's first load has no room (335,500 B): what only another screen needs gets a module of its own (`undo-redo.tsx`,
   `directions/editor/block-title.ts`), and a lazy chunk gets shared components as props (ADR 0104).
 
@@ -278,7 +282,8 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   shell needs it on its first render.
 - **Controls:** `PublishButton` (the phone bar's one slot, `BarSlot` in `shell.tsx`: a save error or an unsaved legal
   notice first, then the button while changes wait; the toolbar; the strip), `PublishPanel` (on Page, Arbeiten and
-  Design in app mode; Home has its `ChangesNotice` in place of it), the save status "Gespeichert, nicht veröffentlicht" as a button. They are
+  Design in app mode; Home has its `ChangesNotice` in place of it), the save status "Gespeichert, nicht veröffentlicht" as a button.
+  The button's and the panel's glyph is `icons.live`, never the arrow up; the bar has the word beside it from `md`. All are
   `aria-disabled` while busy, never `disabled`. Nothing can be published while a save failed, the page is too large or
   the legal notice waits for its save: every control reads that one answer, `usePublishBlock()` (`save-block.ts`,
   also the save status's first rule); the bar's slot then shows the save status, the toolbar's and the strip's

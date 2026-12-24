@@ -343,3 +343,7 @@ its price from it. The build plan decided otherwise, and bookings' rule wins (AD
 as it makes the page, as well as on its last buttons, so an owner who leaves the done step another way (a link, the
 address bar) still has manual publishing on and Home shows no intro card. `e2e/publishing-app.spec.ts`: the whole
 flow, then `/en/app` straight from the done step (desktop and mobile).
+
+**Update, 24 Dec 2026 (polish, point 2).** "Veröffentlichen" has one glyph on every button, the one of its settings row
+(`icons.live`): the arrow up looked like "Teilen". On phones the top bar shows the glyph alone, from `md` the word stands
+beside it; its name stays "Änderungen veröffentlichen".

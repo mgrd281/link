@@ -13,6 +13,8 @@ export interface Expected {
   tables: Map<string, string>;
   jobs: Map<string, string>;
   usernames: Map<string, string>;
+  /** The files that only create new names, with the last file they build on (null: none). */
+  independent: Map<string, string | null>;
 }
 
 export interface Catalog {
@@ -84,11 +86,12 @@ export declare const CATALOG_SQL: string;
 export declare class Unchecked extends Error {}
 
 export declare function migrationFiles(dir?: string): [string, string][];
+export declare function independentFiles(files: readonly (readonly [string, string])[]): Map<string, string | null>;
 export declare function expectedSchema(files: readonly (readonly [string, string])[]): Expected;
 export declare function judgeMigrations(
   expected: Expected,
   catalog: Pick<Catalog, "functions" | "tables"> & Pick<State, "jobs" | "usernames">,
-): { gaps: { file: string; missing: string[] }[]; replaced: string[]; outOfOrder: string[] };
+): { gaps: { file: string; missing: string[]; after?: string | null }[]; replaced: string[]; due: string | null; outOfOrder: string[] };
 export declare function legalSupply(read?: (file: string) => string | null): string[];
 export declare function stateSql(catalog: Catalog): string;
 export declare function zonesSql(zones: readonly string[], fromMs: number, days?: number): string;

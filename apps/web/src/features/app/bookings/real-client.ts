@@ -72,7 +72,7 @@ const TOO_SOON = "tooSoon";
 /** The route's answers: `{ ok: true, … }` or `{ ok: false, error, reason? }` (the same codes as the database's). */
 async function owner<T extends object>(body: Record<string, unknown>): Promise<T> {
   const token = await accessToken();
-  if (!token) throw new BookingsError("forbidden");
+  if (!token) throw new BookingsError("signedOut");
   let response: Response;
   try {
     response = await fetch("/api/bookings/owner", {
@@ -89,8 +89,9 @@ async function owner<T extends object>(body: Record<string, unknown>): Promise<T
   // A calendar read less than a minute ago (`calendarRead`): its own detail, so `readCalendar` can tell it apart.
   if (answer?.error === TOO_SOON) throw new BookingsError("limit", TOO_SOON);
   const known = KNOWN.find((entry) => entry === answer?.error);
-  // The route's own refusals: the burst brake (429 rateLimited) waits like a limit, a lost session is forbidden.
-  const code = known ?? (response.status === 429 ? "limit" : response.status === 503 ? "busy_retry" : response.status === 401 || response.status === 403 ? "forbidden" : "failed");
+  // The route's own refusals: the burst brake (429 rateLimited) waits like a limit; a lost session (401) asks to sign in,
+  // a suspended account or a blocked address (403) does not.
+  const code = known ?? (response.status === 429 ? "limit" : response.status === 503 ? "busy_retry" : response.status === 401 ? "signedOut" : response.status === 403 ? "forbidden" : "failed");
   throw new BookingsError(code, answer?.reason ?? answer?.field ?? null);
 }
 

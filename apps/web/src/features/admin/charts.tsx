@@ -4,6 +4,8 @@ import { ChartTable, cn } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type CSSProperties, type KeyboardEvent } from "react";
 
+import { scrollCue } from "@/components/scroll-cue";
+
 /**
  * Charts for the team console (dataviz rules: one series = one hue, the primary; recessive grid;
  * hover and arrow keys read a point out; every chart has the same numbers as a table).
@@ -232,8 +234,8 @@ export function CohortGrid({
   const weeks = rows[0]?.cells.length ?? 0;
   return (
     <div className="grid grid-cols-1 gap-3">
-      <div className="overflow-x-auto" role="region" aria-label={label} tabIndex={0}>
-        {/* On a phone the weeks stand close: more of them are in view, and the one at the edge is cut, so it goes on. */}
+      <div ref={scrollCue} role="region" aria-label={label} tabIndex={0} className="scroll-cue overflow-x-auto rounded-xs focus-visible:focus-ring">
+        {/* On a phone the weeks stand close: more of them are in view, and the edge that hides the next one fades out. */}
         <table className="sm:min-w-prose text-caption w-full border-separate border-spacing-0.5">
           <caption className="sr-only">{label}</caption>
           <thead>

@@ -72,7 +72,7 @@ export async function HelpPage({ locale }: { locale: string }) {
     <SitePage current="help" icon={icons.help} eyebrow={t("sitePages.help.eyebrow")} title={t("sitePages.help.title")} lead={rich("sitePages.help.lead")}>
       <HelpCenter articles={articles} groups={groups} contactHref={sitePath(locale, "/kontakt")} />
       <section aria-labelledby="help-more-title" className="mx-auto mt-12 grid w-full max-w-content px-5 md:mt-16 md:px-10">
-        <Card tone="muted" size="lg" className="grid max-w-column-wide justify-items-start gap-3 md:p-10">
+        <Card tone="muted" size="lg" className="grid justify-items-start gap-3 md:p-10">
           <h2 id="help-more-title" className="text-h3 text-balance">
             {t("sitePages.help.more.title")}
           </h2>

@@ -28,6 +28,7 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 import { useConsoleActions } from "./actions";
 import { bdi, isolate } from "./bidi";
 import { useRefresh } from "./customers/gate";
+import { EmailText } from "./email-text";
 import { WRAPS } from "./fits";
 import { date, useOrigin } from "./format";
 import type { LiveMember } from "./live";
@@ -116,7 +117,7 @@ function MemberRow({ member, lastOwner }: { member: Member; lastOwner: boolean }
             {isMe ? <span className="shrink-0 font-regular text-fg-tertiary"> · {t("you")}</span> : null}
           </span>
           <span dir="ltr" className="w-fit max-w-full text-small wrap-anywhere text-fg-secondary rtl:text-end">
-            {member.email}
+            <EmailText>{member.email}</EmailText>
           </span>
           <SecondStep member={member} />
         </span>
@@ -478,7 +479,9 @@ export function NoAccount({ email }: { email: string }) {
   const { text, href } = invitation({ email, subject: t.markup("inviteSubject", bare), text: t.markup("inviteText", { link, ...bare }) });
   return (
     <Card ref={card} tone="muted" size="sm" role="alert" className="grid grid-cols-1 gap-3 text-small">
-      <p className="font-medium wrap-anywhere">{t.rich("noAccount", { email, bdi })}</p>
+      <p className="font-medium wrap-anywhere">
+        <EmailText>{t.rich("noAccount", { email, bdi })}</EmailText>
+      </p>
       <p className="text-fg-secondary">{t("inviteLead")}</p>
       <p className="rounded-md border border-line bg-surface p-3 text-small whitespace-pre-line wrap-anywhere">{t.rich("inviteText", { link, bdi })}</p>
       <div className="flex flex-wrap gap-2">

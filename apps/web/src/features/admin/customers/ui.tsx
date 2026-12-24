@@ -103,11 +103,10 @@ export function DeviceGlyph({ device }: { device: DeviceInfo }) {
 
 /**
  * The device's glyph and its system and browser. The names are Latin, so they sit in their own isolate, also in an
- * Arabic row; where a column has no room for both, they take a second line.
+ * Arabic row; where a column has no room for both, they take a second line: the system with its dot, then the browser.
  */
 export function DeviceLabel({ device }: { device: DeviceInfo }) {
   const t = useTranslations("admin.security.devices");
-  const name = `${device.os} · ${device.browser}`;
   return (
     <span className="flex min-w-0 items-center gap-2">
       <Icon
@@ -116,7 +115,9 @@ export function DeviceLabel({ device }: { device: DeviceInfo }) {
         label={t(device.type)}
         className="text-fg-tertiary shrink-0"
       />
-      <bdi className="min-w-0 text-left break-words [[dir=rtl]_&]:text-right">{name}</bdi>
+      <bdi className="min-w-0 text-left break-words [[dir=rtl]_&]:text-right">
+        {`${device.os}\u00a0· ${device.browser}`}
+      </bdi>
     </span>
   );
 }
