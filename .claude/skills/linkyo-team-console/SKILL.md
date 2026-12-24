@@ -18,7 +18,9 @@ the dashboard's black and grey. Never put `data-console` anywhere under
 | What | Where |
 |---|---|
 | Roles → permissions | `features/admin/types.ts` (`PERMISSIONS`, `ROLE_PERMISSIONS`, `can`) ↔ `public.role_permissions` |
-| Who is signed in, "view as" | `features/admin/session.tsx` (`useAdmin().can` reads `ROLE_PERMISSIONS` of the role in view) |
+| Who is signed in, "view as" | `features/admin/session.tsx` (`useAdmin().can` reads `ROLE_PERMISSIONS` of the role in view). The gate asks once, `readTeamFor(account)` in `live.ts`; until that answer is back only this account's whole team opens the console, everything else shows the splash (`answerFor`) |
+| What a screen is made of | `Screen`, `Panel`, `ColumnGroups`, `BackLink` from `features/app/plain-screen.tsx`, never from `screen.tsx` (the dashboard's: its preview and publishing would come with every list) |
+| Checks while somebody types | `features/admin/page-checks.ts` (the fields of a prepared page), `isEmail` (`lib/is-email.ts`). No Zod in a first load, and Linkyo's own pictures only where a screen shows a whole page (ADR 0137; `features/app/first-load.test.ts` holds both) |
 | Navigation | `features/admin/shell.tsx` (`GROUPS`: one `permission` per item; subscriptions only with `moneyShown`, `money-shown.ts`), ⌘K in `palette.tsx` (the same items, the templates and the dashboard; no customers) |
 | Every action | `features/admin/actions.ts` (`useConsoleActions()`); screens never write overrides or call RPCs directly |
 | Real-account reads | `features/admin/live.ts` (`admin_me`, `admin_team`), which every dashboard screen loads for `useOnTeam`; `customers/questions.ts` and `queries.ts` (each screen asks for what it shows, below); `live-customers.ts` (`admin_customers`, the whole list, only while the database has no `console_reads`; `admin_blocked_ips`); `activity/{read,use-activity}.ts` (`admin_activity_page`, or `admin_activity` where that is missing); `revision.ts` (every refresh reads the other hooks again) |
@@ -33,7 +35,7 @@ the dashboard's black and grey. Never put `data-console` anywhere under
 | Bookings (plan B8) | `features/admin/bookings/**` (`contract.ts` and `server.ts` for the route, `types.ts`, `read.ts`, `actions.ts`, `sample.ts`, the screens, `cancel-future.tsx`), `app/[locale]/admin/(shell)/bookings/**`, `POST /api/admin/bookings`; SQL `20261225100000_booking_team.sql`; the skill `linkyo-bookings` |
 | Reports (DSA notice and action) | `features/moderation/**` (contract, form, the queue's data, server logic), `features/admin/reports-screen.tsx`, `app/api/admin/moderation/**`, `app/api/reports`, `/melden`; ADR 0092 |
 | Messages | `admin.*` in `src/messages/{de,en,ar}.json`; Arabic Latin names and numbers in `<bdi>` (`bidi.tsx`, `arabic-bdi.test.ts`) |
-| Tests | `features/admin/**/*.test.ts`, `supabase/tests/{access,admin_money,billing,referrals,team_mfa,client_errors,system_state}.test.sql`, `e2e/admin.spec.ts` and `e2e/admin-phone-app.spec.ts` (demo; phone layout, axe on 15 routes in en and ar), `e2e/admin-orders-phone-app.spec.ts` (stub build, payments=test: the orders screens at 390 px), `e2e/admin-money-app.spec.ts`, `orders-app.spec.ts`, `team-fixes-app.spec.ts`, `contracts-app.spec.ts`, `team-mfa-app.spec.ts` (`@real`), `team-mfa-global-app.spec.ts` (`@global`: the second step as a must), `admin-place-app.spec.ts` (the address), `admin-team-app.spec.ts` (role dialog, log), `admin-fit-app.spec.ts` (large text, nothing cut, focus after a press), `admin-failures-app.spec.ts` and `admin-team-failures-app.spec.ts` (stub build, by hand: every read once broken) |
+| Tests | `features/admin/**/*.test.ts`, `supabase/tests/{access,admin_money,billing,referrals,team_mfa,client_errors,system_state}.test.sql`, `e2e/admin.spec.ts` and `e2e/admin-phone-app.spec.ts` (demo; phone layout, axe on 15 routes in en and ar), `e2e/admin-orders-phone-app.spec.ts` (stub build, payments=test: the orders screens at 390 px), `e2e/admin-money-app.spec.ts`, `orders-app.spec.ts`, `team-fixes-app.spec.ts`, `contracts-app.spec.ts`, `team-mfa-app.spec.ts` (`@real`), `team-mfa-global-app.spec.ts` (`@global`: the second step as a must), `admin-place-app.spec.ts` (the address), `admin-team-app.spec.ts` (role dialog, log), `admin-fit-app.spec.ts` (large text, nothing cut, focus after a press), `admin-failures-app.spec.ts` and `admin-team-failures-app.spec.ts` (stub build, by hand: every read once broken), `console-once-stub-app.spec.ts` (stub build: a first opening asks who somebody is once) |
 
 ## Adding a permission or a screen
 
@@ -68,6 +70,8 @@ returns the rows without name, e-mail, city and notes).
 | Bookings: whose they are | `useCustomerLookup`, `useKnownCustomer` | `admin_customer_lookup` |
 | The CSV file | `useCustomersExport` | `admin_customers_page` with `after` |
 
+- The overview and the lists have a limit before compression (`RAW_BUDGETS` in `scripts/check-route-budgets.mjs`): a chart, an
+  editor or a dialog that only some visits need loads when it is opened (`next/dynamic`).
 - **A new screen never calls `useCustomers()`**, the whole list: it takes one of these hooks or gets a function of its
   own (`console-controls.test.ts`). The list stays for the demo and for a database without the migration (`listMode`).
 - The demo counts in the browser with the same rules (`pages.ts`, `figures.ts`). A rule changes on both sides:
@@ -167,7 +171,7 @@ returns the rows without name, e-mail, city and notes).
   gives up after `TIMEOUT_MS` (`bookings/read.ts`), so none stays busy for good. A search by page asks `askCustomers()`
   (`features/admin/live-customers.ts`): "no such page" is said only once the customers were read.
 - **Focus after an action:** a part that came or was read again takes it through `showPart(headingId)`
-  (`bookings/ui.tsx`), never with a bare `focus()`. The phone's bar carries `data-team-tabbar`, which `globals.css` keeps
+  (`bookings/ui.tsx`), never with a bare `focus()`. The phone's bar carries `data-team-tabbar`, which `app/styles/dashboard.css` keeps
   clear of what has the focus (`covered()` in `e2e/admin-bookings.ts` measures it).
 - **Something shown in clear** (a visitor's contact) leaves by itself: `watchContact()` in `contact-clock.ts` (10 minutes,
   `pagehide`, a sign-out). Never keep it in a store, the address, a title or a message.

@@ -954,8 +954,8 @@ the usual autosave.
   blur, Enter and when the screen is left. The fields follow saved changes (undo, redo, another device) one field at a
   time: a field takes the saved value only when that value moved, so a badly formed address stays as typed, with its
   error, while another field is written.
-- **Checks** (`validate-kit.ts`): the schema's own problems in the dashboard's words (`zodFieldErrors`, exported from
-  `validate.ts`, generalised from its private reader), plus `mediaKit.count` and `mediaKit.urlForNumber` (keys under
+- **Checks** (`validate-kit.ts`): the schema's own problems in the dashboard's words (`zodFieldErrors` of
+  `features/app/page-rules.ts`), plus `mediaKit.count` and `mediaKit.urlForNumber` (keys under
   `app.mediaKit.errors`).
 
 ### The kit beside it, in the page's language
