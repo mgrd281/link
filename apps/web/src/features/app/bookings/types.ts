@@ -365,6 +365,9 @@ export type BookingsErrorCode =
   | "key_reuse"
   | "busy_retry"
   | "unavailable"
+  /** No session any more (a 401, or no token): only here signing in again helps. */
+  | "signedOut"
+  /** A suspended account or a blocked address (a 403): signing in changes nothing. */
   | "forbidden"
   | "offline"
   | "failed";

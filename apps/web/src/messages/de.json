@@ -2919,7 +2919,8 @@
         "key_reuse": "Das ging nicht durch. Bitte speichere noch einmal.",
         "busy_retry": "Gerade ist viel los. Bitte versuch es gleich noch einmal.",
         "unavailable": "Buchungen sind hier gerade nicht verfügbar.",
-        "forbidden": "Bitte melde dich erneut an.",
+        "signedOut": "Bitte melde dich erneut an.",
+        "forbidden": "Mit diesem Konto oder von diesem Netz aus geht das gerade nicht. Bitte wende dich an den Linkyo-Support.",
         "offline": "Du bist offline. Bitte prüfe deine Verbindung.",
         "failed": "Das hat nicht geklappt. Bitte versuch es noch einmal."
       },

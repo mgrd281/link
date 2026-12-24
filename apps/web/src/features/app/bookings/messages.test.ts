@@ -171,6 +171,15 @@ describe("Buchungen's words", () => {
     }
   });
 
+  it("tell somebody without a session to sign in again, and a suspended account or a blocked address to ask the support", () => {
+    const pick = (key: string) => LOCALES.map((locale) => words[locale].get(`app.bookings.errors.${key}`));
+    expect(pick("signedOut")).toEqual(["Bitte melde dich erneut an.", "Please sign in again.", "يُرجى تسجيل الدخول مرة أخرى."]);
+    const [de, en, ar] = pick("forbidden");
+    expect(de).toMatch(/Konto.*Netz.*Linkyo-Support\.$/);
+    expect(en).toMatch(/account.*network.*Linkyo support\.$/);
+    expect(ar).toMatch(/الحساب.*الشبكة.*دعم Linkyo\.$/);
+  });
+
   it("say what really happens to the person: told by e-mail, or to be told by you, by name (ADR 0110 §14)", () => {
     for (const locale of LOCALES) for (const key of ["toast.mailed", "toast.noMail", "toast.mailCapped", "add.capped", "dialogs.cancel.mailed", "dialogs.cancel.noMail"]) expect(words[locale].get(`app.bookings.${key}`), `${locale} ${key}`).toContain("{name}");
   });

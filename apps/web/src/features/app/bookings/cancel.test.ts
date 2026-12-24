@@ -114,8 +114,8 @@ describe("cancelBooking", () => {
       () => Promise.reject(new BookingsError("offline")),
     );
     await expect(cancelBooking(unreadable.typed, "b1", null)).rejects.toMatchObject({ code: "failed" });
-    const signedOut = fakeClient(() => Promise.reject(new BookingsError("forbidden")));
-    await expect(cancelBooking(signedOut.typed, "b1", null)).rejects.toMatchObject({ code: "forbidden" });
+    const signedOut = fakeClient(() => Promise.reject(new BookingsError("signedOut")));
+    await expect(cancelBooking(signedOut.typed, "b1", null)).rejects.toMatchObject({ code: "signedOut" });
     expect(signedOut.client.detail).not.toHaveBeenCalled();
   });
 });

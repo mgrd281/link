@@ -14,7 +14,8 @@ const rpc = vi.hoisted(() =>
   vi.fn<(name: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>>(),
 );
 vi.mock("@/lib/supabase/browser", () => ({ loadBrowserSupabase: () => Promise.resolve({ rpc }) }));
-vi.mock("@/lib/supabase/access-token", () => ({ accessToken: () => Promise.resolve("token") }));
+const session = vi.hoisted((): { token: string | null } => ({ token: "token" }));
+vi.mock("@/lib/supabase/access-token", () => ({ accessToken: () => Promise.resolve(session.token) }));
 
 const answer = (data: unknown) => rpc.mockResolvedValueOnce({ data, error: null });
 const refuse = (error: { code: string; message?: string; details?: string }) =>
@@ -192,6 +193,32 @@ describe("reading a calendar now", () => {
     expect(await refusal(realClient.readCalendar(ID))).toEqual(["limit", null]);
     route(404, { ok: false, error: "notFound" });
     expect(await refusal(realClient.readCalendar(ID))).toEqual(["notFound", null]);
+  });
+});
+
+describe("a refusal that names nobody's mistake", () => {
+  const route = (status: number, body: BodyInit) => vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(body, { status }))));
+  const cancel = () => refusal(realClient.cancel(ID, null));
+  afterEach(() => {
+    session.token = "token";
+  });
+
+  it("asks to sign in again only when the session is gone: no token, or a 401", async () => {
+    session.token = null;
+    expect(await cancel()).toEqual(["signedOut", null]);
+    session.token = "token";
+    route(401, JSON.stringify({ ok: false, error: "unauthorized" }));
+    expect(await cancel()).toEqual(["signedOut", null]);
+  });
+
+  it("does not for a suspended account or a blocked address (403), where signing in changes nothing", async () => {
+    route(403, JSON.stringify({ ok: false, error: "forbidden" }));
+    expect(await cancel()).toEqual(["forbidden", null]);
+    // A firewall's page in front of the route.
+    route(403, "<html>");
+    expect(await cancel()).toEqual(["forbidden", null]);
+    refuse({ code: "P0001", message: "linkyo:forbidden" });
+    expect(await refusal(realClient.removeCalendar(ID))).toEqual(["forbidden", null]);
   });
 });
 
