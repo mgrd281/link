@@ -258,6 +258,16 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
 - **Failure reports (ADR 0128).** CI builds and runs with `NEXT_PUBLIC_ERROR_REPORTS=1`; export it for every gate build
   and for Playwright (the first load of `/app` is measured with the listener in it), and leave it out of the production
   shape, which drops every `NEXT_PUBLIC_*` flag itself.
+- **Loading times (ADR 0141).** `LINKYO_WEB_VITALS=on` belongs in the build **and** the run with real accounts, as CI's
+  `real-e2e` job has it: `e2e/vitals-real-app.spec.ts` skips itself without, and the budgets are then measured with the script
+  in the pages. Leave it out everywhere else. The production shape drops it and has a row that no page carries the
+  script; the forced run sets it.
+- **Prepared pages (ADR 0141).** `e2e/prepared-pages-real.spec.ts` (`@real`, one case `@global`) and
+  `e2e/storage-upkeep-real.spec.ts` (`@real`: the upkeep's sweep with files in Storage) run in `real-e2e`.
+  `e2e/admin-prepared-app.spec.ts`, `e2e/admin-prepared-states.spec.ts` (desktop alone: it sets its own widths) and
+  `e2e/prepared-pages-app.spec.ts` need the stub build and no CI job runs them: by hand (head of `stub-app.spec.ts`)
+  after a change to `features/admin/prepared`, `features/previews/server` or `/p`. `ADMIN_SHOTS=<folder>` keeps the pictures of
+  the states.
 
 ## The enforced policy (ADR 0138)
 
@@ -367,7 +377,7 @@ pnpm db:start && pnpm db:reset && pnpm db:test && pnpm db:lint
 cd apps/web && fuser -k "$PORT/tcp"
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local> \
   SUPABASE_SECRET_KEY=<local> NEXT_PUBLIC_PAYMENTS=test NEXT_PUBLIC_MANUAL_PUBLISHING=1 \
-  TICKETMASTER_API_KEY=tm-local-test NEXT_PUBLIC_ERROR_REPORTS=1 \
+  TICKETMASTER_API_KEY=tm-local-test NEXT_PUBLIC_ERROR_REPORTS=1 LINKYO_WEB_VITALS=on \
   npx next build                                     # keep NEXT_PUBLIC_CREATOR_DOMAIN unset
 mkdir -p .mail
 
@@ -379,13 +389,15 @@ REAL="E2E_SUPABASE=1 E2E_MOCKS=1 SUPABASE_SECRET_KEY=<local> AI_ENABLED=1 ANTHRO
   ANTHROPIC_BASE_URL=http://127.0.0.1:$MOCK_ANTHROPIC_PORT AI_IP_SALT_SECRET=local-test AI_ENRICH_OFF=1 \
   STRIPE_SECRET_KEY=sk_test_local STRIPE_WEBHOOK_SECRET=whsec_local_test STRIPE_API_HOST=127.0.0.1 \
   STRIPE_API_PORT=$MOCK_STRIPE_PORT STRIPE_API_PROTOCOL=http EMAIL_TRANSPORT=capture EMAIL_CAPTURE_DIR=$PWD/.mail \
-  MAINTENANCE_SECRET=local-maint CRON_SECRET=local-cron LINKYO_ADMIN_CODE_SHA256=<sha256 of a local-only team code> \
+  MAINTENANCE_SECRET=local-maint CRON_SECRET=local-cron LINKYO_WEB_VITALS=on LINKYO_ADMIN_CODE_SHA256=<sha256 of a local-only team code> \
   TICKETMASTER_API_KEY=tm-local-test MOCK_TICKETMASTER_PORT=$MOCK_TICKETMASTER_PORT \
   TICKETMASTER_API_BASE=http://127.0.0.1:$MOCK_TICKETMASTER_PORT/discovery/v2"
 env $REAL npx playwright test --grep @real --grep-invert @global --project desktop --project mobile
 env $REAL npx playwright test --grep @global --workers=1 --project desktop   # global state: the AI switch, the team's second step
 ```
 
+- **A migration that adds an extension or a role** also runs `pnpm db:drill` (a copy of the local database brought back
+  and compared, 20 seconds, docker; no CI job runs it) and gets a line in the table of `docs/BACKUPS.md`.
 - `<local>` keys come from `db:start` (or `npx supabase status -o env`); they are the CLI's fixed
   development keys. The team-code hash is of a local-only code (CI uses `linkyo-team-local-e2e`),
   never the demo code's: with real accounts the demo code must fail.

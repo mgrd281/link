@@ -117,3 +117,9 @@ carries that risk and can turn the counting off by removing `LINKYO_ANALYTICS` a
 small: examples are code, not database pages, so they are not counted, and the hosted project holds one account.
 The "in Arbeit" wording of the pricing page and the FAQ (real accounts) is changed in a follow-up once the counting
 runs, with its stub and real-account specs.
+
+**Update 2026-12-24 (the same route takes loading times too).** `POST /api/collect` also accepts a second kind of report: how
+fast a page opened ([0141](0141-loading-times-prepared-pages-restore-drill.md)). It has a switch of its own, `LINKYO_WEB_VITALS`, which is off, a
+table of its own and a script of its own; each works without the other. The filters are shared: bots, pages fetched ahead,
+other websites, Global Privacy Control and Do Not Track. For the counter "Nothing else" in decision 1 stays true: it still
+counts views, visitors and taps, and a loading time says neither which creator's page it was nor who opened it.

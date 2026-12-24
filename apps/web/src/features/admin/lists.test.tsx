@@ -226,7 +226,9 @@ it.each(["customers", "security", "subscriptions"] as const)("%s says by its row
   Object.assign(world, { search: "page=2", next: "turned" });
   const drawn = draw(name);
   expect(times(drawn, "data-load-failed")).toBe(1);
-  expect(drawn).toContain(de.admin.customers.stale);
+  expect(drawn).toContain(de.admin.customers.pageFailed);
+  // Nobody pressed "Neu laden".
+  expect(drawn).not.toContain(de.admin.customers.stale);
   expect(words(drawn)).toContain("Kundin 1 ");
   const place = { customers: "data-customer-search", security: 'role="radio"', subscriptions: 'role="radio"' }[name];
   expect(drawn.indexOf("data-load-failed")).toBeGreaterThan(drawn.lastIndexOf(place));

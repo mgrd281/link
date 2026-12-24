@@ -20,6 +20,7 @@ const TASKS: readonly [job: string, schedule: string][] = [
   ["linkyo-purge-reports", "53 3 * * *"],
   ["linkyo-purge-sign-ins", "17 3 * * *"],
   ["linkyo-purge-unconfirmed", "27 3 * * *"],
+  ["linkyo-purge-web-vitals", "17 4 * * *"],
   ["linkyo-service-maintenance", "47 3 * * *"],
   ["linkyo-settle-referrals", "41 * * * *"],
 ];

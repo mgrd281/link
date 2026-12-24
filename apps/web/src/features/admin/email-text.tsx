@@ -1,4 +1,4 @@
-import { Children, Fragment, type ReactNode } from "react";
+import { Children, cloneElement, Fragment, isValidElement, type ReactNode } from "react";
 
 /** An e-mail address in a text. */
 const ADDRESS = /[^\s@]+@[^\s@]+/g;
@@ -32,8 +32,12 @@ function breakable(text: string): ReactNode {
  * Every address that stands on a team screen goes through this (email-text.test.tsx holds it), but for one that ends in
  * an ellipsis: a browser breaks at a `<wbr>` there too. A box that truncates at every width holds the plain address; one
  * that truncates from a width on hides the break points there (`xl:truncate xl:[&_wbr]:hidden`). An address in a field, a
- * toast, a title or an `aria-label` is plain text as well.
+ * toast, a title or an `aria-label` is plain text as well. In an Arabic sentence it stands in a `<bdi>` (bidi.tsx), and
+ * is found in there too.
  */
-export function EmailText({ children }: { children: ReactNode }) {
-  return Children.map(children, (child) => (typeof child === "string" ? breakable(child) : child));
+export function EmailText({ children }: { children: ReactNode }): ReactNode {
+  return Children.map(children, (child) => {
+    if (typeof child === "string") return breakable(child);
+    return isValidElement<{ children?: ReactNode }>(child) && child.type === "bdi" ? cloneElement(child, undefined, <EmailText>{child.props.children}</EmailText>) : child;
+  });
 }

@@ -14,17 +14,21 @@ no phone number.
 Once it is a must, there are two moments when you are asked:
 
 - **When you sign in** and open the team area: once per sign-in.
-- **Before twelve actions**, if you typed your last code more than ten minutes ago. They move money, delete an account
+- **Before some actions**, if you typed your last code more than ten minutes ago. They move money, delete something for good
   or change who may do what:
   - refund an order, or a Pro invoice;
   - end a customer's paid Pro, or take that back;
   - decide a withdrawal, or a cancellation;
   - delete a customer;
+  - delete a prepared page;
   - take away or cancel Pro that the team gave;
   - take Pro for life away from someone who earned it with invites;
   - add a member, change a role, remove a member, reset a member's second step.
 
   If you close that question, nothing happens: "Nichts geändert."
+
+  Four actions of the bookings ask for that code even before the owner switches it on: show a visitor's contact, find
+  bookings by an e-mail address, cancel one, cancel all future ones of a customer.
 
 Suspending an account, moderation, blocking an address, notes and giving Pro never ask for a fresh code. They can be
 undone and are often urgent.

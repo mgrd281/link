@@ -25,14 +25,14 @@
 │    examples and /directions (ADR 0097, ADR 0099)                                            │
 │  • /api/maintenance/event-feeds: Vercel Cron, daily 04:17 UTC; reads connected artists'     │
 │    upcoming shows from Ticketmaster's Discovery API, server only, off without a key (0104)  │
-│  • /api/beacon: cookie-free analytics ingest → Supabase                                     │
+│  • /api/collect: views, taps and loading times without cookies → Supabase (ADR 0081, 0141)  │
 └──────────────┬───────────────────────────────────────────────────────────┬─────────────────┘
                │ supabase-js (RLS)                                          │ supabase-swift
 ┌──────────────▼────────────────────────────────────────────────────────────▼────────────────┐
 │ Supabase · eu-central-1 (Frankfurt)                                                          │
 │  Postgres + RLS · Auth (6-digit e-mail code) · Storage (media, briefing, deliverables)       │
 │  AI limits and run log (ai_settings, ai_runs, ai_usage) · orders, entitlements, contracts    │
-│  pg_cron (16 jobs, listed in docs/SUPABASE_SETUP.md)                                         │
+│  pg_cron (17 jobs, listed in docs/SUPABASE_SETUP.md)                                         │
 │  Later: Edge Functions (image variants, feeds) · Realtime (live preview) · Vault (OAuth)      │
 └──────────────┬──────────────────────────────────────────────────────────────────────────────┘
                │
@@ -120,6 +120,8 @@ All tables: `id uuid pk`, `created_at`, `updated_at`; **RLS enabled in the same 
 | `reports`, `audit_log`, `reserved_usernames` | … | DSA notice-and-action, admin audit trail, brand/offensive username blocklist. |
 | `team_members`, `team_settings`, `team_mail_proofs` | `user_id`, `role`, `mfa_factor_id`, `mfa_since`; `mfa_required`; `session_id`, `proven_at` | The team, its second step and the switch that makes it a must ([ADR 0128](DECISIONS/0128-before-the-bookings-flag.md)). The switch is off and only the SQL editor turns it; no client reads the last two tables. |
 | `client_errors` | `day`, `signature`, `kind`, `route`, `name`, `message`, `stack`, `release`, `browsers`, `devices`, `hits` | Failures of `/app` and `/admin`, one row per kind and Berlin day, 30 days, no person in it (ADR 0128). Written by the server alone (`POST /api/client-error`, behind `NEXT_PUBLIC_ERROR_REPORTS`), read by owners. |
+| `web_vitals` ([ADR 0141](DECISIONS/0141-loading-times-prepared-pages-restore-drill.md)) | `day`, `route` (a kind of page, never a page), `device`, `metric`, `value` (rounded), `samples` | How fast pages opened, counted: no row stands for a visit; 5,000 rows a day at the most, 90 days. The server alone writes, through `web_vitals_record()`; the team reads through `admin_web_vitals()` (`analytics.view`). Nothing comes in while `LINKYO_WEB_VITALS` is unset. |
+| `prepared_pages`, `prepared_invites` (ADR 0141) | `slug`, `username`, `name`, `theme`, `pages`, `status`, `verified`, `version`, `published`; the page and the SHA-256 of an e-mail address | The pages the team prepares: the working copy, and a copy of what is online. Nobody reads or writes the tables directly: the team through `admin_prepared_*`, the server through `prepared_page()` and `prepared_claim()`. |
 
 **Added in v7 phase 1** ([ADR 0065](DECISIONS/0065-ai-page-builder.md), [ADR 0066](DECISIONS/0066-selling-in-germany.md),
 [ADR 0067](DECISIONS/0067-going-live.md)). Pages still live as one JSON document in `sites.page` (no `blocks` table yet);
@@ -151,7 +153,8 @@ The team console reads through functions that check the member's right and give 
 stay in the web.
 
 Storage buckets: `media` (public), `briefing` and `deliverables` (private), with owner-folder policies on
-`storage.objects` and team read (`pages.edit`) where the service needs it.
+`storage.objects` and team read (`pages.edit`) where the service needs it. The pictures of a page the team prepares lie below
+`media/prepared/<link>/`: whoever may edit pages adds there, the server alone removes.
 
 ## 5. Key flows
 
@@ -163,7 +166,7 @@ Storage buckets: `media` (public), `briefing` and `deliverables` (private), with
 - **Music smart links:** own resolver (Apple MusicKit search by ISRC/UPC + Deezer public API + Spotify oEmbed/embeds) instead of Odesli, which is owned by Linktree ([ADR 0009](DECISIONS/0009-music-smart-links.md)).
 - **Media:** direct upload to Storage (signed URL) → variants (AVIF/WebP, 3 widths, focal-point crop, thumbhash) → CDN. Video: Mux direct upload, HLS, poster frame, captions prompt.
 - **Feeds (later phase):** `pg_cron` enqueues due connections into Supabase Queues; workers batch ~50 per invocation; **YouTube via the Data API** (an API key; the channel RSS is not used), Twitch via EventSub webhooks. In v7 phase 1 the AI builder only links a YouTube channel.
-- **Team area (`/admin`):** the Linkyo team prepares pages for top creators in the same editor creators use, with roles → permissions (owner, admin, editor, viewer), invites stored only as SHA-256, a verified badge, Draft → Ready → publish, and an activity log ([ADR 0016](DECISIONS/0016-team-area.md)). Phase 0 keeps team data in the browser and publishes via `scripts/prepare-page.mjs --add`; Phase 1 moves it to Supabase with RLS mirroring the permission table. **Second step (H2.1, [ADR 0128](DECISIONS/0128-before-the-bookings-flag.md)):** a code from an authenticator app, checked in SQL (`has_permission()`, `require_step_up()`), off until the owner switches it on ([TEAM_MFA.md](TEAM_MFA.md)). The owner's Übersicht shows whether the background jobs run (`admin_system_state()`).
+- **Team area (`/admin`):** the Linkyo team prepares pages for top creators in the same editor creators use, with roles → permissions (owner, admin, editor, viewer), invites stored only as SHA-256, a verified badge, Draft → Ready → publish, and an activity log ([ADR 0016](DECISIONS/0016-team-area.md)). Prepared pages live in the code (`features/previews`, added with `scripts/prepare-page.mjs --add`) or, since [ADR 0141](DECISIONS/0141-loading-times-prepared-pages-restore-drill.md), in the database, for the whole team and online with one press; without its migration, and in the demo, drafts stay in the browser. **Second step (H2.1, [ADR 0128](DECISIONS/0128-before-the-bookings-flag.md)):** a code from an authenticator app, checked in SQL (`has_permission()`, `require_step_up()`), off until the owner switches it on ([TEAM_MFA.md](TEAM_MFA.md)). The owner's Übersicht shows whether the background jobs run (`admin_system_state()`).
 - **Realtime:** dashboard ↔ iOS edits sync through Supabase Realtime (postgres changes on `blocks`), last-writer-wins per field with `updated_at` guards; iOS queues offline edits (SwiftData) and replays them.
 
 ## 6. Design system pipeline

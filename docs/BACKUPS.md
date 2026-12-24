@@ -26,7 +26,7 @@ backups. After the change to Pro, look again the next day: there must be a backu
 |---|---|---|
 | Accounts, pages, orders, bookings, statistics, the team's log | yes | the backup |
 | Who can sign in, and the second steps of the team | yes | the backup |
-| Prepared pages of the team | only once they are kept in the database | until then: our program, or the browser of the member who made them |
+| Prepared pages of the team | yes, once step 26 of the [go-live table](SUPABASE_SETUP.md#go-live-order) has run and the page was saved for the team. Their pictures are files: see below | the backup. Before that, and for drafts that stayed on one device: the browser of the member who made them. The pages that are part of our program: GitHub |
 | The scheduled jobs (what cleans up at night) | yes | the backup. They start again by themselves |
 | **The files: all pictures and photos** | **no**, only the list of them ([S1]) | **nowhere. There is no copy** |
 | The sign-in settings and the texts of the sign-in e-mails | no ([S3]) | `supabase/config.toml`, `supabase/templates/` and [section 4 of SUPABASE_SETUP.md](SUPABASE_SETUP.md#4-auth-settings--waits-for-the-domain) |
@@ -122,9 +122,10 @@ the local database held. The next run names it with the command that removes it.
 | Date | Time it took | Result |
 |---|---|---|
 | 2026-12-23 | 0.4 minutes (21.3 seconds) | 762 lines and 2251 entries equal, 77 checks green |
+| 2026-12-24 | 0.2 minutes (10.8 seconds) | 791 lines and 2313 entries equal, 77 checks green. The first run with loading times and prepared pages in the database |
 
-Of those 21 seconds, 7 went into starting an empty database, 2 into saving, 4 into bringing back, 8 into the comparison and
-the checks. The local database is tiny. The live one will take longer; how long, only the drill below can tell.
+Of the first run's 21 seconds, 7 went into starting an empty database, 2 into saving, 4 into bringing back, 8 into the
+comparison and the checks. The local database is tiny. The live one will take longer; how long, only the drill below can tell.
 
 Run it again after a change to the database that adds an extension or a role, and add a line to the table.
 
@@ -197,7 +198,7 @@ node apps/web/scripts/restore-drill.mjs --compare original.csv copy.csv
 - **What it does not see:** what stands in the rows. Two different names in the same place are equal to it. So:
 
 **Step 5. Look with your own eyes.** In both projects open the Table Editor and compare one account (`profiles`), one page
-(`sites`) and one order (`orders`), if there is one.
+(`sites`), one order (`orders`) and one prepared page (`prepared_pages`), if there is one.
 
 **Step 6. Delete the new project the same day.** It holds real people's data. New project → Settings → General → Delete
 project. You have to type its name: it must be **`DRILL-delete-me`**. If you delete the live project, its backups and all

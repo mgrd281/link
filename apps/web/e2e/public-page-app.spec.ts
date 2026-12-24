@@ -8,6 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../src/lib/supabase/database.types";
 import { toJson } from "../src/lib/supabase/json";
 import { createRealAccount, createTeamMember, expect, realEnabled, seedMedia, seedPage, service, signIn, teamTokenOf, test, uniqueName } from "./real";
+import { storageGone } from "./storage";
 
 /**
  * Public creator pages at `/<username>` and going live without demo mode (plan §1.8). The `@real`
@@ -41,15 +42,6 @@ async function tokenFor(email: string): Promise<string> {
 
 /** The address a Storage picture has inside our own image optimizer's URL. */
 const optimized = (url: string) => `/_next/image?url=${encodeURIComponent(url)}`;
-
-/** The public URL answers "not found" (local Storage says HTTP 400 with statusCode "404" in the body). */
-async function storageGone(page: Page, url: string): Promise<boolean> {
-  const response = await page.request.get(url);
-  if (response.status() === 404) return true;
-  if (response.ok()) return false;
-  const body = (await response.json().catch(() => ({}))) as { statusCode?: string };
-  return body.statusCode === "404";
-}
 
 test.describe("public creator page @real", () => {
   test.skip(!realEnabled, "Needs the local Supabase stack (E2E_SUPABASE=1).");

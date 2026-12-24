@@ -39,8 +39,8 @@ security (ARCHITECTURE §4, ADR 0010).
   - Suspending ends every session.
   - "Sign out device" ends the sessions that device's sign-ins opened.
   - The first owner is made once with `make_owner()` in the SQL editor, never from a browser.
-  - Prepared pages stay in the browser and are published by script for now; the rest of the
-    console is live.
+  - Prepared pages stay in the browser and are published by script for now (until the migration of
+    [0141](0141-loading-times-prepared-pages-restore-drill.md) has run); the rest of the console is live.
 - **Security posture.**
   - RLS on every table, in the same migration; functions are SECURITY DEFINER with an empty
     search_path; the secret key exists only in server routes.
