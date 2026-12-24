@@ -117,12 +117,12 @@ test("the playground's other panels and the looks' typefaces come when the playg
  * Programme phase G.1: the JavaScript the home page fetches in its first 5 s, prefetches included, gzip, and the
  * interaction probe (e2e/perf.ts) on the first screen's controls. Both values are reported in the test's annotations.
  *
- * The limit is what was measured on 2026-12-24, at the end of phase H1, and 2 %: 258,037 B on a laptop and on a phone. The
+ * The limit is what was measured on 2026-12-24, at the end of phase H1, and 2 %: 256,859 B on a laptop and on a phone. The
  * programme asked for 300,000 at most (ADR 0137). On 2026-12-19 it was 568,304 B and 552,687: the try-out phone's code and
  * the pages behind five links came with it, for clicks nobody had made. Lower a number when a change makes the page
  * lighter; never raise one without an ADR that says why.
  */
-const HOME_JS_5S = { desktop: 263_200, mobile: 263_200 } as const;
+const HOME_JS_5S = { desktop: 262_000, mobile: 262_000 } as const;
 /** "Good" Interaction to Next Paint (web.dev): the probe measured 48–144 ms on 2026-12-19. */
 const INP_GOOD = 200;
 

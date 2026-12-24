@@ -76,8 +76,8 @@ and boundaries) minus the framework (`rootMainFiles` in Next's build manifest an
 
 **Update (2026-12-24, [0137](0137-what-a-page-loads-first.md), phase H1).** The budgets of the decision above stay. Measured on the
 demo build before (`03772c17`) and after: page code `/u/<name>` 32,070 → 22,747 B, `/u/<name>/<project>` 24,342 → 14,930 B,
-`/u/<name>/media-kit` 29,097 → 19,745 B, `/<locale>/p/<slug>` 34,946 → 25,622 B, `/<locale>/p/<slug>/<project>` 27,429 → 18,011 B,
-`/<locale>/p/<slug>/media-kit` 30,539 → 21,186 B; first load `/<locale>/app` 335,143 → 300,062 B. The script checks more than
+`/u/<name>/media-kit` 29,097 → 19,745 B, `/<locale>/p/<slug>` 34,946 → 25,625 B, `/<locale>/p/<slug>/<project>` 27,429 → 18,014 B,
+`/<locale>/p/<slug>/media-kit` 30,539 → 21,189 B; first load `/<locale>/app` 335,143 → 298,320 B. The script checks more than
 decision 6 lists, on every route it names:
 
 | Kind | Where | Limit |

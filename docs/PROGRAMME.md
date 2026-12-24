@@ -93,9 +93,9 @@ the audits.
 | Measure | Now | Target | Phase |
 |---|---|---|---|
 | PSI mobile `/de` perf / a11y | 99–100 / 100 (TBT up to 3.4 s on a weak CPU); on 24 December 2026 150 ms TBT in local throttled Lighthouse | ≥ 95 / 100, TBT ≤ 300 ms in local throttled Lighthouse | H1 |
-| JS on `/de` (incl. prefetch) | 35 requests / 607 KB gzip; since 24 December 2026 258 KB on a laptop, 258 KB on a phone | ≤ 300 KB gzip | H1 |
-| `/signup` JS | 565 KB gzip; since 24 December 2026 199.4 KB | ≤ 200 KB gzip | H1 |
-| `/app/editor`, `/design`, `/media-kit`, `/settings` first load | 503 / 475 / 478 / 467 KB gzip, no budget; since 24 December 2026 372 / 341 / 344 / 324 KB | ≤ 420 KB each, budgeted | G (ratchet), H1 |
+| JS on `/de` (incl. prefetch) | 35 requests / 607 KB gzip; since 24 December 2026 257 KB on a laptop, 257 KB on a phone | ≤ 300 KB gzip | H1 |
+| `/signup` JS | 565 KB gzip; since 24 December 2026 197.7 KB | ≤ 200 KB gzip | H1 |
+| `/app/editor`, `/design`, `/media-kit`, `/settings` first load | 503 / 475 / 478 / 467 KB gzip, no budget; since 24 December 2026 371 / 339 / 342 / 322 KB | ≤ 420 KB each, budgeted | G (ratchet), H1 |
 | Laufbahn creator page JS | 28 scripts / 499 KB (`/de/p/sevag-ghazarian-2131af`) | ≤ 200 KB, no Zod | L |
 | Home on a phone | 11,296 px (13.4 screens); no action in the first viewport | ≤ 8 screens; an action above 844 px at 390×844 and 667 px at 375×667 | D3 |
 | axe at rest with motion on | fails on `/de/funktionen` (3 of 4 runs), Signal and Aura templates | 0 violations, motion both ways | D1 |
@@ -1770,9 +1770,9 @@ pictures; SA-3 unchanged.
 **Status (2026-12-24).** Items 1 to 7 are built, in four packages: `base` first, then the dashboard with the team area, the
 website with sign-up, and the creator pages. [ADR 0137](DECISIONS/0137-what-a-page-loads-first.md) has the decisions, what was
 dropped and every number. Against `03772c17` of 23 December, gzip: page code `/u/[username]` 32.1 → 22.7 KB and
-`/[locale]/p/[slug]` 34.9 → 25.6 KB; first load `/signup` 340.2 → 199.4 KB, `/login` 309.0 → 195.9 KB, `/app` 335.1 →
-300.1 KB, `/app/editor`, `/design`, `/settings` and `/media-kit` 517 / 468 / 480 / 492 → 372 / 341 / 324 / 344 KB;
-the first 5 s of `/de` 573.9 → 258.0 KB on a laptop, 556.0 → 258.0 KB on a phone. The style sheet of a creator page weighs
+`/[locale]/p/[slug]` 34.9 → 25.6 KB; first load `/signup` 340.2 → 197.7 KB, `/login` 309.0 → 194.8 KB, `/app` 335.1 →
+298.3 KB, `/app/editor`, `/design`, `/settings` and `/media-kit` 517 / 468 / 480 / 492 → 371 / 339 / 322 / 342 KB;
+the first 5 s of `/de` 573.9 → 256.9 KB on a laptop, 556.0 → 256.9 KB on a phone. The style sheet of a creator page weighs
 19.6 KB in brotli instead of 38.0, the booking flow's 20.9 KB. No page carries Zod in its first load. Pages are lighter and answer
 sooner (blocking time of `/de` 317 → 150 ms); the largest picture does not come sooner.
 

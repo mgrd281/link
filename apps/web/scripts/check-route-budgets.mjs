@@ -123,16 +123,16 @@ export const FIRST_LOAD_BUDGETS = Object.freeze({
  * Lower a number when a change makes the route lighter; never raise one without an ADR that says why.
  */
 export const FIRST_LOAD_RATCHETS = Object.freeze({
-  "/[locale]/app": 306_100, // 300,062 B
-  "/[locale]/app/editor": 379_700, // 372,209 B
-  "/[locale]/app/design": 347_400, // 340,579 B
-  "/[locale]/app/settings": 330_700, // 324,206 B
-  "/[locale]/app/media-kit": 351_200, // 344,223 B
-  "/[locale]/signup": 200_000, // 199,384 B
-  "/[locale]/login": 199_900, // 195,975 B
-  "/[locale]/templates": 320_600, // 314,289 B
-  "/[locale]/admin": 321_000, // 314,648 B
-  "/[locale]/admin/customers": 308_100, // 302,042 B
+  "/[locale]/app": 304_300, // 298,320 B
+  "/[locale]/app/editor": 379_000, // 371,490 B
+  "/[locale]/app/design": 346_100, // 339,234 B
+  "/[locale]/app/settings": 328_900, // 322,430 B
+  "/[locale]/app/media-kit": 349_100, // 342,209 B
+  "/[locale]/signup": 200_000, // 197,702 B
+  "/[locale]/login": 198_700, // 194,763 B
+  "/[locale]/templates": 321_100, // 314,736 B
+  "/[locale]/admin": 321_000, // 314,660 B
+  "/[locale]/admin/customers": 308_100, // 302,054 B
 });
 /**
  * Page-code ratchets (gzip), by route: measured the same way, plus 100 B, rounded up to 100 B. Below the 35 KB of every
@@ -148,16 +148,16 @@ export const PAGE_CODE_RATCHETS = Object.freeze({
  * 985,000 B; the others what they measured on 2026-12-24 plus 15,000 B, rounded up to 1,000 B.
  */
 export const RAW_BUDGETS = Object.freeze({
-  "/[locale]/melden": 750_000, // 655,705 B
-  "/[locale]/admin": 983_000, // 967,826 B
-  "/[locale]/admin/reports": 993_000, // 977,813 B
-  "/[locale]/admin/bookings": 1_012_000, // 996,923 B
-  "/[locale]/admin/templates": 1_317_000, // 1,301,910 B
-  "/[locale]/admin/customers": 1_000_000, // 930,939 B
-  "/[locale]/admin/orders": 1_000_000, // 935,933 B
-  "/[locale]/admin/activity": 1_000_000, // 882,745 B
-  "/[locale]/admin/creators": 1_000_000, // 886,004 B
-  "/[locale]/admin/team": 1_000_000, // 897,305 B
+  "/[locale]/melden": 750_000, // 655,709 B
+  "/[locale]/admin": 983_000, // 967,371 B
+  "/[locale]/admin/reports": 993_000, // 977,399 B
+  "/[locale]/admin/bookings": 1_012_000, // 996,468 B
+  "/[locale]/admin/templates": 1_317_000, // 1,301,496 B
+  "/[locale]/admin/customers": 1_000_000, // 930,484 B
+  "/[locale]/admin/orders": 1_000_000, // 935,519 B
+  "/[locale]/admin/activity": 1_000_000, // 882,331 B
+  "/[locale]/admin/creators": 1_000_000, // 885,590 B
+  "/[locale]/admin/team": 1_000_000, // 896,891 B
 });
 /** The pages whose style sheets are budgeted (ADR 0137), by the app path their client reference manifest stands under. */
 export const STYLE_PAGES = Object.freeze([

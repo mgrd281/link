@@ -144,42 +144,44 @@ before there was an account, the website's styles on creators' pages, and clips 
 heavy screens of the dashboard 420 KB, the creator sheet 20 KB and the booking sheet 21 KB in brotli (and the creator sheet has to
 be there: a page without it only looks light), no Zod in any first load, and what the team area's overview and lists weigh before
 compression. Its ratchets stand 2 % over what was measured (page code: 100 B), never above the route's own limit. Sign-up is so
-near its 200 KB that its ratchet is that limit. Growth inside the 2 % (4 to 7 KB) passes: whoever adds to a route compares the
-numbers of `--json` before and after. The example page has no ratchet: its page code grows with the pages the team prepares there
-(Chili Massage's), and a ratchet failed for days for work that was wanted. The 35 KB of every creator page are its limit.
-`e2e/home-speed-app.spec.ts` holds the home page's first five seconds the same way (the programme asked for 300,000 B at most).
+near its 200 KB that its ratchet is that limit. Set anew on the joined tree, all of them went down or stayed but one: `/templates`
+from 320,600 to 321,100 B, where the build cuts the files it shares with other pages differently. Growth inside the 2 % (4 to 7
+KB) passes: whoever adds to a route compares the numbers of `--json` before and after. The example page has no ratchet: its page
+code grows with the pages the team prepares there (Chili Massage's), and a ratchet failed for days for work that was wanted. The
+35 KB of every creator page are its limit. `e2e/home-speed-app.spec.ts` holds the home page's first five seconds the same way (the
+programme asked for 300,000 B at most).
 
 **Measured.** Bytes of the finished build, gzip at zlib's default level (1 KB = 1,000 bytes), demo build with
 `NEXT_PUBLIC_ERROR_REPORTS=1`, the way `scripts/check-route-budgets.mjs --json` counts them; the build with real accounts differs
-by at most 48 B on these routes. "Before" is `03772c17` of 23 December, "formatter" the first package alone (items 1 to 3 and 5),
-"now" the whole phase on 24 December.
+by at most 5,225 B on these routes, because each build carries its own account store. "Before" is `03772c17` of 23 December,
+"formatter" the first package alone (items 1 to 3 and 5), "now" the whole phase on 24 December.
 
 | | before | formatter | now |
 |---|---|---|---|
 | page code `/u/<name>` | 32,070 | 23,261 | 22,747 |
 | page code `/u/<name>/<project>` | 24,342 | 15,533 | 14,930 |
 | page code `/u/<name>/media-kit` | 29,097 | 20,274 | 19,745 |
-| page code `/<locale>/p/<slug>` | 34,946 | 26,121 | 25,622 |
-| page code `/<locale>/p/<slug>/termin` | 21,139 | 12,315 | 11,710 |
-| first load `/de` | 261,987 | 249,118 | 249,451 |
-| first load `/templates` | 328,880 | 315,972 | 314,287 |
-| first load `/preise` | 212,706 | 200,811 | 200,477 |
-| first load `/signup` | 340,211 | 281,165 | 199,384 |
-| first load `/login` | 309,030 | 245,921 | 195,934 |
-| first load `/melden` | 306,008 | 243,192 | 204,102 |
-| first load `/widerruf` | 314,393 | 251,892 | 211,956 |
-| first load `/kuendigen` | 296,442 | 233,562 | 193,353 |
-| first load `/app` | 335,143 | 325,989 | 300,062 |
-| first load `/app/editor` | 517,490 | 457,233 | 372,209 |
-| first load `/app/design` | 467,506 | 406,946 | 340,579 |
-| first load `/app/settings` | 480,089 | 420,055 | 324,206 |
-| first load `/app/media-kit` | 491,653 | 430,911 | 344,223 |
-| first load `/app/bookings` | 388,550 | 379,388 | 351,522 |
-| first load `/admin` | 400,696 | 392,285 | 314,648 |
-| first load `/admin/creators` | 474,768 | 470,545 | 286,046 |
-| first load `/admin/orders/<id>` | 587,317 | 481,457 | 476,585 |
-| script of `/de` in its first 5 s, laptop | 573,912 | 531,133 | 258,037 |
-| script of `/de` in its first 5 s, phone | 556,014 | 505,103 | 258,037 |
+| page code `/<locale>/p/<slug>` | 34,946 | 26,121 | 25,625 |
+| page code `/<locale>/p/<slug>/termin` | 21,139 | 12,315 | 11,715 |
+| first load `/de` | 261,987 | 249,118 | 249,444 |
+| first load `/templates` | 328,880 | 315,972 | 314,711 |
+| first load `/preise` | 212,706 | 200,811 | 200,516 |
+| first load `/signup` | 340,211 | 281,165 | 197,702 |
+| first load `/login` | 309,030 | 245,921 | 194,763 |
+| first load `/melden` | 306,008 | 243,192 | 204,177 |
+| first load `/widerruf` | 314,393 | 251,892 | 211,003 |
+| first load `/kuendigen` | 296,442 | 233,562 | 193,286 |
+| first load `/app` | 335,143 | 325,989 | 298,320 |
+| first load `/app/editor` | 517,490 | 457,233 | 371,490 |
+| first load `/app/design` | 467,506 | 406,946 | 339,234 |
+| first load `/app/settings` | 480,089 | 420,055 | 322,430 |
+| first load `/app/media-kit` | 491,653 | 430,911 | 342,209 |
+| first load `/app/bookings` | 388,550 | 379,388 | 350,350 |
+| first load `/admin` | 400,696 | 392,285 | 314,660 |
+| first load `/admin/creators` | 474,768 | 470,545 | 286,076 |
+| first load `/admin/orders/<id>` | 587,317 | 481,457 | 465,284 |
+| script of `/de` in its first 5 s, laptop | 573,912 | 531,133 | 256,859 |
+| script of `/de` in its first 5 s, phone | 556,014 | 505,103 | 256,859 |
 | style sheets of `/u/<name>`, brotli | 37,960 | 37,960 | 19,618 |
 | style sheets of the booking flow, brotli | 37,960 | 37,960 | 20,872 |
 
@@ -285,8 +287,8 @@ booking flow 100. Accessibility and best practices are 100 everywhere. So the en
 - The largest picture of `/de` and `/de/templates` comes no sooner than before; why, stands under "Lighthouse". No limit fails
   when `/de/templates` gets slower on phones, only a warning shows it.
 - The kit's own code is cut into nearly the same files for different routes. The part with the token names stands in 16 files, and
-  somebody who goes from the home page to sign-up and on to the dashboard loads three of them (13.2, 11.0 and 11.6 KB). No single
-  import was found that causes it.
+  somebody who goes from the home page to sign-up and on to the dashboard loads three of them besides the one all pages have
+  (13.2, 19.1 and 11.6 KB). No single import was found that causes it.
 - Words with Pashto, Sindhi or Jawi letters in Amiri are drawn from two files. Nobody who reads Arabic or Urdu has looked at the
   cut faces; 120,002 texts were shaped with both and came out the same.
 - The small clips look a little softer on a phone held sideways, most of all the drawn one (`lagerarbeit`).
