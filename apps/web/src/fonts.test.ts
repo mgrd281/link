@@ -42,6 +42,9 @@ const faces: Face[] = [...source.matchAll(/export const (\w+) = localFont\(\{([\
 });
 const faceById = new Map(faces.map((face) => [face.id, face]));
 
+/** Every character a face's `unicode-range` names. */
+const claimed = (face: Face) => (face.range ?? []).flatMap(([start, end]) => span(start, end));
+
 const inRange = (face: Face, cp: number) => face.range === null || face.range.some(([start, end]) => cp >= start && cp <= end);
 const isArabicFace = (face: Face | undefined) => Boolean(face?.range && inRange(face, 0x0628));
 
@@ -162,7 +165,7 @@ describe("Arabic faces in fonts.ts", () => {
   const arabic = faces.filter((face) => isArabicFace(face));
 
   it("finds every Arabic face and its files", () => {
-    expect(arabic.map((face) => face.id).sort()).toEqual(["arabic-amiri", "arabic-changa", "arabic-lalezar", "arabic-plex", "arabic-rakkas", "arabic-readex"]);
+    expect(arabic.map((face) => face.id).sort()).toEqual(["arabic-amiri", "arabic-amiri-full", "arabic-changa", "arabic-lalezar", "arabic-plex", "arabic-rakkas", "arabic-readex"]);
     for (const face of arabic) expect(face.files.length, face.id).toBeGreaterThan(0);
   });
 
@@ -209,6 +212,55 @@ describe("Arabic faces in fonts.ts", () => {
       const covered = new Set(lead.flatMap((face) => [...drawable(face)]));
       expect(COMMON_ARABIC.filter((cp) => !covered.has(cp)).map(hex), name).toEqual([]);
     }
+  });
+});
+
+/** Amiri in two parts: a small file for what Arabic pages write, the whole face behind it for every other character. */
+describe("Amiri's cut faces", () => {
+  const face = (id: string) => {
+    const found = faceById.get(id);
+    if (!found) throw new Error(`${id} missing`);
+    return found;
+  };
+  const small = face("arabic-amiri");
+  const full = face("arabic-amiri-full");
+
+  it("say exactly the characters their files have: one too many would break a joined word, one too few would never be drawn", () => {
+    for (const each of [small, full]) expect(each.files.map((file) => path.basename(file).replace(/-normal\.woff2$/, "").split("-").at(-1)), each.id).toEqual(["400", "700"]);
+    for (const file of small.files) {
+      const has = codePoints(file);
+      expect(claimed(small).filter((cp) => !has.has(cp)).map(hex), path.basename(file)).toEqual([]);
+      expect([...has].filter((cp) => !inRange(small, cp)).map(hex), path.basename(file)).toEqual([]);
+    }
+  });
+
+  it("the small one is at most 55 KB in each weight and holds the letters of six ways of writing, with their vowel signs", () => {
+    for (const file of small.files) expect(readFileSync(file).length, path.basename(file)).toBeLessThanOrEqual(55_000);
+    const texts = {
+      arabic: "أبجد هوّز حُطِّيَ كَلِمَنٌ سعفصٍ قرشتَ ثخذًا ضظغٌ آمنة ٱلله مؤمن شيء، بطء؛ لماذا؟ ٠١٢٣٤٥٦٧٨٩ ١٢٫٥٪ ﷺ",
+      persian: "پژوهش گربه‌ها چیست؟ خانهٔ ما، نامۀ او، کی و یک ۰۱۲۳۴۵۶۷۸۹ ۱٬۰۰۰",
+      urdu: "ٹھیک ڈھونڈو بڑے گھر میں ہوں۔ گلۂ دل، دائرۃ المعارف، آپ کےۓ ہے",
+      kurdish: "ڕۆژی باش هەڤاڵ، ئێمە لە گوڵخانەین و چا دەخۆینەوە",
+      uyghur: "ئۇيغۇرچە ئۆي، كۈن، ۋەتەن، ئېلان، ئىنسان، مېنىڭ گۈزەل ژۇرنىلىم، ھاۋا",
+      maghrebi: "ڭادير وڤاس وڨفصة وݣلميم وپاريس وچا، ڢاس وڧسنطينة وڥيينا وڜراب",
+    };
+    for (const [name, text] of Object.entries(texts)) expect([...new Set(text)].filter((char) => char !== "\n" && !inRange(small, char.codePointAt(0) ?? 0)), name).toEqual([]);
+  });
+
+  it("nothing Amiri drew before is lost: the whole face stands right behind the small one, before any other typeface", () => {
+    expect(source).toMatch(/export const arabicAmiri = localFont\(\{[^}]*\}[^}]*\}[^)]*fallback: \["arabicAmiriFull"\]/);
+    expect(source).toMatch(/export const arabicAmiriFull = localFont\(/);
+    // The range Amiri had when it was one file, but for U+200F: no Amiri file has it, and a page must not fetch one for it.
+    expect(/export const arabicAmiriFull = localFont\(\{[\s\S]*?value: "([^"]+)"/.exec(source)?.[1]).toBe(
+      "U+0020, U+00A0, U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC",
+    );
+    for (const file of full.files) expect(codePoints(file).has(0x200f), path.basename(file)).toBe(false);
+    expect(claimed(small).filter((cp) => !inRange(full, cp)).map(hex)).toEqual([]);
+  });
+
+  it("are cut by the script beside them, from the same list", () => {
+    const script = readFileSync(path.join(SRC, "assets/fonts/amiri/subset.sh"), "utf8");
+    expect(/^UNICODES="([^"]+)"$/m.exec(script)?.[1]).toBe(/export const arabicAmiri = localFont\(\{[\s\S]*?value: "([^"]+)"/.exec(source)?.[1]);
   });
 });
 
