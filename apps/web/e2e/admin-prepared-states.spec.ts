@@ -15,11 +15,11 @@ import { fillPlain, stubEnabled } from "./stub-team";
 
 /**
  * How the prepared pages of the team look when something did not go as it should (H3.4), with names as long as people's
- * are: a colleague was faster, a change is not stored, somebody signs out over it, a draft moved to another link, the
- * form did not load, an answer was lost, the 500 pages are full. On a phone in German, English and Arabic and on a laptop
- * in English, light and dark: nothing is cut or leaves the screen, every button is as tall as a thumb needs, and a Latin
- * name keeps its direction in Arabic. What happens in these states is in admin-prepared-app.spec.ts. Opt-in, with the
- * stub build (E2E_STUB=1); `ADMIN_SHOTS=<dir>` also saves the pictures.
+ * are: a colleague was faster, a change is not stored, somebody signs out over it, the list is from before, a draft moved
+ * to another link, the form did not load, an answer was lost, the 500 pages are full. On a phone in German, English and
+ * Arabic and on a laptop in English, light and dark: nothing is cut or leaves the screen, every button is as tall as a
+ * thumb needs, and a Latin name keeps its direction in Arabic. What happens in these states is in
+ * admin-prepared-app.spec.ts. Opt-in, with the stub build (E2E_STUB=1); `ADMIN_SHOTS=<dir>` also saves the pictures.
  */
 const FILES = { de, en, ar } as const;
 type Lang = keyof typeof FILES;
@@ -196,6 +196,18 @@ test.describe("the states of a prepared page, with long names", () => {
       await page.getByRole("link", { name: words.creator.back, exact: true }).click();
       await expect(main(page).getByText(words.creators.unsaved, { exact: true })).toBeVisible();
       await look(page, "list", cell);
+
+      // The list cannot be read again: it stays, and says that it is from before.
+      const old = main(page).locator("[data-load-failed]");
+      await expect(old).toHaveCount(0);
+      world.instead.set("admin_prepared_pages", "down");
+      await later(page, world);
+      await expect(old).toContainText(words.team.stale);
+      await expect(main(page).getByText(words.creators.unsaved, { exact: true })).toBeVisible();
+      await look(page, "stale", cell);
+      world.instead.delete("admin_prepared_pages");
+      await old.getByRole("button").click();
+      await expect(old).toHaveCount(0);
       await context.close();
     });
 
