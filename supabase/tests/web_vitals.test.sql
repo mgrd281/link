@@ -46,15 +46,16 @@ select is(pg_temp.say(jsonb_build_object('route', r, 'lcp', 100)), 'stored', '4 
   from unnest(array['/', '/u/*', '/u/*/*', '/u/*/media-kit', '/p/*', '/app', '/app/orders/*', '/admin/orders/*', '/ueber-uns']) r;
 
 delete from public.web_vitals;
--- One kind of page filled to its 250 rows: then this kind is full, and no other one.
+-- A busy day of the creators' pages, one kind of page: every value the table's checks let it have but the slowest of the
+-- rarest device. An ordinary visit still adds that one (4 refuses all others), and no other kind is closed.
 insert into public.web_vitals (day, route, device, metric, value)
-  select public.berlin_today(), '/preise', d, 'lcp', n * 100 from unnest(array['mobile', 'desktop']) d cross join generate_series(0, 100) n;
-insert into public.web_vitals (day, route, device, metric, value)
-  select public.berlin_today(), '/preise', 'tablet', 'lcp', n * 100 from generate_series(0, 47) n;
-select is((select count(*)::int from public.web_vitals), 250, '5 one kind of page holds 250 rows');
-select is(pg_temp.say('{"cls": 3}'), 'capped', '5 no new row for that kind');
-select is(pg_temp.say('{"lcp": 100}'), 'capped', '5 a known row of it still counts');
-select results_eq($$ select count(*), max(samples) from public.web_vitals $$, $$ values (250::bigint, 2::bigint) $$, '5 counted on, nothing new');
+  select public.berlin_today(), '/u/*', d, m.metric, n * m.step
+  from unnest(array['mobile', 'tablet', 'desktop']) d
+  cross join (values ('lcp', 100, 100), ('inp', 25, 40), ('cls', 1, 50)) m(metric, step, most)
+  cross join lateral generate_series(0, m.most) n
+  where not (d = 'tablet' and m.metric = 'lcp' and n = m.most);
+select is(pg_temp.say('{"route": "/u/*", "device": "tablet", "lcp": 10000}'), 'stored', '5 the slowest value of the rarest device is kept on a busy day');
+select results_eq($$ select count(*), max(samples) from public.web_vitals $$, $$ values (579::bigint, 1::bigint) $$, '5 one kind of page has at most 579 rows');
 select is(pg_temp.say('{"route": "/hilfe", "lcp": 300}'), 'stored', '5 another kind of page is not closed by it');
 -- All kinds together: 5,000 rows a day.
 delete from public.web_vitals;

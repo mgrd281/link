@@ -6,8 +6,9 @@
 -- keeps a creator's page name out is the closed list of kinds of pages in the web server (features/vitals/routes.ts);
 -- the check on `route` only refuses the obvious shapes. The figures come from visitors' browsers and prove nothing.
 --
--- Size: at most 5,000 different rows a day, at most 250 of them of one kind of page, so a flood on one page leaves the
--- others their room, and 90 days stay under about 65 MB with the index.
+-- Size: at most 5,000 different rows a day, so 90 days stay under about 75 MB with the index. The checks below let one
+-- kind of page have 579 rows a day (3 classes of device, 101 + 41 + 51 values): a flood on one leaves the others over
+-- 4,400. A smaller cap for each kind would be met by ordinary visits, which would lose the rare slow values first.
 --
 -- New: the table web_vitals (row level security, no policy, functions only); web_vitals_record(report) and
 -- web_vitals_purge() for the server; admin_web_vitals(days) for the team (analytics.view); the cron job
@@ -66,8 +67,7 @@ revoke all on public.web_vitals from public, anon, authenticated, service_role;
 
 /**
  * One page left, as the app server checked and rounded it (service only): { route, device, lcp?, inp?, cls? }. Answers
- * 'stored', 'capped' (today's 5,000 different rows are used up, or this kind of page's 250: only known ones count on) or
- * 'invalid' (nothing written).
+ * 'stored', 'capped' (today's 5,000 different rows are used up: only known ones count on) or 'invalid' (nothing written).
  */
 create function public.web_vitals_record(report jsonb) returns text
 language plpgsql security definer set search_path = '' as $$
@@ -79,8 +79,7 @@ begin
     return 'invalid';
   end if;
   -- Not exact under parallel calls, and it need not be: a few rows more are no harm.
-  capped := (select count(*) from public.web_vitals v where v.day = today and v.route = report ->> 'route') >= 250
-    or (select count(*) from public.web_vitals v where v.day = today) >= 5000;
+  capped := (select count(*) from public.web_vitals v where v.day = today) >= 5000;
   -- One statement in one order, so two reports never wait for each other.
   insert into public.web_vitals as v (day, route, device, metric, value)
   select today, report ->> 'route', report ->> 'device', m.metric, (report ->> m.metric)::integer
