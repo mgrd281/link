@@ -16,6 +16,8 @@ view cannot share one session.
 1. **Hand-off: the web view gets a second session of its own** (`POST /api/auth/handoff`).
    - Bearer only: the app's access token in `Authorization`; no cookie is read, so no other site can use the route
      (no CSRF). `Cache-Control: no-store`.
+   - A page of another website gets 403 `forbidden` before a limit counts it. The app sends neither `Origin` nor
+     `Sec-Fetch-Site`, and such a request passes; it must not add either header itself.
    - `requireUser`, then the checks `/api/auth/verify` makes at sign-in: a blocked address or an account that is not
      active gets 403 and no link. Then `auth.admin.generateLink({ type: "magiclink" })` for the account's own
      address. It sends no e-mail.
