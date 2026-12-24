@@ -46,7 +46,7 @@ export function readReturnPath(): string {
  *
  * In the iPhone app the app's own toolbar (Done, Edit, Share) stands over the page instead: the bar is
  * hidden (`data-app-hide`) and the page keeps no room for it. The bar's `data-console` stays in the
- * page: it is what hides the page's "Made with Linkyo" credit inside the dashboard (globals.css).
+ * page: it is what hides the page's "Made with Linkyo" credit inside the dashboard (styles/base.css).
  *
  * While manual publishing is on (ADR 0098) this is the private preview: a strip under the paused note switches
  * between the saved changes and "Live", what visitors see (`usePublishing().live`). The choice lives in the

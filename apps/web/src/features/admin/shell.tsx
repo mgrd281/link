@@ -461,7 +461,7 @@ function Frame({ children }: { children: ReactNode }) {
         </main>
       </div>
 
-      {/* data-team-tabbar: a focused control scrolls clear of this bar and of the header (globals.css). */}
+      {/* data-team-tabbar: a focused control scrolls clear of this bar and of the header (styles/dashboard.css). */}
       <nav data-team-tabbar aria-label={tNav("label")} className="layer-sticky fixed inset-x-0 bottom-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
         {/* As many equal columns as there are tabs: an editor has three. */}
         <ul className="mx-auto grid min-h-16 max-w-prose auto-cols-fr grid-flow-col">
