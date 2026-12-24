@@ -4,8 +4,10 @@ import { Button, cn, Icon, icons, testIcon } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
 
+import { latinDigits } from "@/lib/latin-digits";
+
 import type { AuthError, Result } from "../types";
-import { AuthHeading } from "./auth-shell";
+import { AuthHeading } from "./auth-heading";
 import { FormError } from "./fields";
 
 const LENGTH = 6;
@@ -13,7 +15,8 @@ const RESEND_SECONDS = 30;
 
 /**
  * The 6-digit code as six boxes. One real input underneath (one label, paste and the phone's
- * "code from Mail/SMS" suggestion work), drawn as boxes; the digits stay left to right in Arabic.
+ * "code from Mail/SMS" suggestion work), drawn as boxes; the digits stay left to right in Arabic,
+ * and those of an Arabic or Persian keyboard count as well.
  */
 export function CodeField({ id, label, value, onValue, error, describedBy }: { id: string; label: string; value: string; onValue: (value: string) => void; error?: string | null | undefined; describedBy?: string | undefined }) {
   const [focused, setFocused] = useState(false);
@@ -45,7 +48,7 @@ export function CodeField({ id, label, value, onValue, error, describedBy }: { i
           id={id}
           value={value}
           onChange={(event) => {
-            onValue(event.target.value.replace(/\D/g, "").slice(0, LENGTH));
+            onValue(latinDigits(event.target.value).replace(/\D/g, "").slice(0, LENGTH));
           }}
           onFocus={() => {
             setFocused(true);
@@ -126,7 +129,9 @@ export function CodeStep({
     setBusy(false);
     if (result.ok) return;
     setError(result.error);
-    setCode("");
+    // No answer about the code itself (no connection): it stays, and the button or the last digit tries it again.
+    if (result.error === "serverError") tried.current = "";
+    else setCode("");
     document.getElementById(id)?.focus();
   };
 

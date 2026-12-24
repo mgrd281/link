@@ -15,7 +15,7 @@ import { useSite } from "../site-context";
 import { KitPreviewButton, PageWords } from "./kit-preview";
 import { pagePart } from "./kit-words";
 import { parseCount } from "./parse-count";
-import { useFocusFirstError, useKitErrorText } from "./reach-sheet";
+import { useFocusFirstError, useKitErrorText } from "./kit-errors";
 import { useKitChange } from "./status-panel";
 import { typedNumbers, updatedReach, type TypedNumbers } from "./validate-kit";
 

@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, useState, useTransition, type ReactNode, type
 import { StatusChip } from "@/features/app/bookings/status";
 import { TextInput } from "@/features/app/form";
 import { isEmail } from "@/features/app/legal";
-import { Panel, Screen } from "@/features/app/screen";
+import { Panel, Screen } from "@/features/app/plain-screen";
 import { clockOptions } from "@/features/bookings/format";
 import { normaliseReference } from "@/features/bookings/reference";
 import { pageFromInput } from "@/features/moderation/page-input";
@@ -16,7 +16,8 @@ import { formatterIn } from "@/lib/time/zoned";
 import { touchSegmented } from "@/lib/touch";
 
 import { isolate, ltr } from "../bidi";
-import { useCustomers } from "../customers/data";
+import { useRefresh } from "../customers/gate";
+import { useCustomerLookup, useKnownCustomer } from "../customers/queries";
 import { DemoNote } from "../customers/ui";
 import { count, percent, timeAgo } from "../format";
 import { STEP_UP_CANCELLED } from "../mfa/step-up";
@@ -53,7 +54,7 @@ function LookupPanel({ onSearch, onFound }: { onSearch: () => void; onFound: (lo
   const t = useBookingWords();
   const router = useRouter();
   const { can } = useAdmin();
-  const { ask } = useCustomers();
+  const ask = useCustomerLookup();
   const step = useSecondStep();
   const id = useId();
   const [chosen, setChosen] = useState<Way>("reference");
@@ -80,17 +81,17 @@ function LookupPanel({ onSearch, onFound }: { onSearch: () => void; onFound: (lo
     document.getElementById(id)?.focus();
   };
 
-  /** A page is known by the list of customers: until that is read, nobody can say that a page does not exist. */
+  /** Only an answer says that a page does not exist: one that could not be read says nothing about it. */
   const lookAt = async (page: string) => {
     const mine = (search.current += 1);
     onSearch();
     setAsking(true);
-    const customers = await ask();
+    const customer = await ask(page);
     if (mine !== search.current) return;
     setAsking(false);
-    const customer = customers?.find((entry) => entry.username === page);
-    if (customer) onFound({ way: "page", customer: customer.id });
-    else fail(customers === null ? t("lookup.page.failed") : t.markup("lookup.page.unknown", { page, bdi: isolate }));
+    if (customer === null) fail(t("lookup.page.failed"));
+    else if (customer === "none") fail(t.markup("lookup.page.unknown", { page, bdi: isolate }));
+    else onFound({ way: "page", customer: customer.id });
   };
 
   const find = async (email: string) => {
@@ -236,16 +237,25 @@ function FoundList({ found, id }: { found: Found; id: string }) {
 
 function Result({ shown }: { shown: Shown }) {
   const { can } = useAdmin();
-  const { customers, now } = useCustomers();
+  const tc = useTranslations("admin.customer");
   const { lookup, search } = shown;
+  const { ready, customer, now, failed } = useKnownCustomer(lookup.way === "page" ? lookup.customer : null);
+  const { busy, refresh } = useRefresh();
   const id = useId();
-  // Only the answer to a search takes the focus, not the list somebody comes back to.
+  const there = lookup.way === "email" || customer !== null;
+  // Only the answer to a search takes the focus, not the list somebody comes back to; and only once it is there.
   useEffect(() => {
-    if (search > 0) showPart(id);
-  }, [search, id]);
+    if (search > 0 && there) showPart(id);
+  }, [search, id, there]);
   if (lookup.way === "email") return can("bookings.manage") ? <FoundList found={lookup.found} id={id} /> : null;
-  const customer = customers.find((entry) => entry.id === lookup.customer);
-  return customer ? <AccountBookings customer={customer} now={now} standalone headingId={id} /> : null;
+  if (customer) return <AccountBookings customer={customer} now={now} standalone headingId={id} />;
+  if (failed) return <LoadFailed busy={busy} onRetry={refresh} />;
+  // Somebody who comes back after "Neu laden": whose bookings these are is asked again.
+  return ready ? null : (
+    <p role="status" className="text-small text-fg-secondary">
+      {tc("loading")}
+    </p>
+  );
 }
 
 // ── How it runs ─────────────────────────────────────────────────────────────────────────────────

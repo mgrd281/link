@@ -363,6 +363,8 @@ async function logOutOfTeam(page: Page) {
   await page.getByRole("button", { name: /^Account/ }).locator("visible=true").first().click();
   await page.getByRole("menuitem", { name: "Log out" }).click();
   await page.waitForURL(/\/en\/login/);
+  // With sign-in enforced the login page loads itself anew (components/own-document.tsx); its form is drawn only then.
+  await expect(page.locator("#login-email")).toBeVisible();
 }
 
 /** Skips the welcome flow (if it is open), then signs out from the dashboard's settings. */
@@ -374,6 +376,8 @@ async function skipAndLogOut(page: Page) {
   await page.goto("/en/app/settings");
   await page.getByRole("button", { name: "Log out" }).last().click();
   await page.waitForURL("**/en/login?next=*");
+  // With sign-in enforced the login page loads itself anew (components/own-document.tsx); its form is drawn only then.
+  await expect(page.locator("#login-email")).toBeVisible();
 }
 
 /** Signs back in with the code the demo shows on screen. */
@@ -487,6 +491,8 @@ test.describe("referrals", () => {
 
     // Three invites give the review, not Pro for life: no badge in the customers list.
     await go(page, "Customers");
+    // The activity screen it comes from has a search of its own.
+    await expect(page.getByRole("heading", { level: 1, name: "Customers" })).toBeVisible();
     await page.getByLabel("Search").fill(creator.name);
     await expect(page.locator("main a[href*='/admin/customers/']").locator("visible=true")).toHaveCount(1);
     await expect(page.locator("main").getByText("Pro for life", { exact: true })).toHaveCount(0);

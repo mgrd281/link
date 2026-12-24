@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { refusal } from "@/features/moderation/server/decide";
 import { LIMITS } from "@/features/moderation/types";

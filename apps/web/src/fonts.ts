@@ -3,9 +3,10 @@ import localFont from "next/font/local";
 /**
  * Self-hosted fonts (GDPR: no Google Fonts CDN). Each exposes `--font-face-<id>`, which the token
  * font stacks reference (see @linkyo/tokens). None is preloaded here: next/font puts such a hint into every page of
- * the app, creator pages too, because `global-error` names all of them. The pages that are set in a face hint it
- * themselves: Linkyo's own (Geist, and Plex on Arabic pages) in the layouts of Linkyo's pages, arabic-font-preload.ts;
- * a creator page's display face in its page, creator-font-preload.ts (D4).
+ * the app, creator pages too, because every root layout names all of them. The pages that are set in a face hint it
+ * themselves: Linkyo's own (Geist, and Plex on Arabic pages) in the layouts of Linkyo's pages, arabic-font-preload.ts,
+ * and in the answer "not found" below a creator's address (app/u/[username]/page.tsx); a creator page's display face in
+ * its page, creator-font-preload.ts (D4).
  */
 export const geist = localFont({
   src: "../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2",
@@ -83,6 +84,14 @@ export const arabicRakkas = localFont({
   adjustFontFallback: false,
   declarations: [{ prop: "unicode-range", value: "U+0020, U+00A0, U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-2010, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC" }],
 });
+/*
+ * Amiri in two parts. `arabicAmiri` is what a page loads: 53 KB a weight instead of 109 and 100, cut to the letters of Arabic,
+ * Persian, Urdu, Kurdish, Uyghur and Maghrebi writing with their vowel signs, digits and punctuation
+ * (assets/fonts/amiri/subset.sh). Its range says exactly the characters its files have. `arabicAmiriFull` is the whole face,
+ * right behind it in every stack (its `fallback`: next/font names a family after its constant): a browser fetches it only for
+ * a page that writes another character (a Quran's signs, Pashto, Sindhi), and that character stays in Amiri. Its range
+ * leaves out U+200F, which mixed Arabic and Latin text carries and no Amiri file has: nothing to fetch it for.
+ */
 export const arabicAmiri = localFont({
   src: [
     { path: "./assets/fonts/amiri/amiri-arabic-400-normal.woff2", weight: "400" },
@@ -92,7 +101,19 @@ export const arabicAmiri = localFont({
   display: "swap",
   preload: false,
   adjustFontFallback: false,
-  declarations: [{ prop: "unicode-range", value: "U+0020, U+00A0, U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-2010, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC" }],
+  fallback: ["arabicAmiriFull"],
+  declarations: [{ prop: "unicode-range", value: "U+0020, U+00A0, U+060C, U+061B-061C, U+061F, U+0621-063A, U+0640-0658, U+0660-0671, U+0679, U+067E, U+0686, U+0688, U+0691, U+0695, U+0698, U+069C, U+06A2, U+06A4-06A5, U+06A7-06A9, U+06AD, U+06AF, U+06B5, U+06BA, U+06BE, U+06C0-06C3, U+06C6-06C8, U+06CB-06CC, U+06CE, U+06D0, U+06D2-06D5, U+06F0-06F9, U+0763, U+200C-200E, U+2010, U+FDF2, U+FDFA" }],
+});
+export const arabicAmiriFull = localFont({
+  src: [
+    { path: "./assets/fonts/amiri/amiri-full-400-normal.woff2", weight: "400" },
+    { path: "./assets/fonts/amiri/amiri-full-700-normal.woff2", weight: "700" },
+  ],
+  variable: "--font-face-arabic-amiri-full",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+0020, U+00A0, U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC" }],
 });
 export const arabicReadex = localFont({
   src: [
@@ -180,6 +201,7 @@ export const fontVariables = [
   arabicLalezar,
   arabicRakkas,
   arabicAmiri,
+  arabicAmiriFull,
   arabicReadex,
   arabicChanga,
 ]

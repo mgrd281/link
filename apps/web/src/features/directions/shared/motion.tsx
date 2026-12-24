@@ -1,9 +1,10 @@
+import { tokens } from "@linkyo/tokens";
 import { cn, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { HeroMotionIsland } from "./motion-island";
-import { resolveMotion } from "./motion-source";
+import { phoneMotion, resolveMotion } from "./motion-source";
 
 export { resolveMotion };
 
@@ -24,6 +25,15 @@ function useMotionNames(): { play: string; pause: string } {
 
 const glyphsFor = (size: "sm" | "md") => ({ pause: <Icon icon={icons.pause} size={size} solid />, play: <Icon icon={icons.play} size={size} solid className="translate-x-px" /> });
 
+/** A window as narrow as a phone's: there a clip plays its smaller file, where it has one. */
+const PHONE = `(width < ${String(tokens.breakpoint.md / 16)}rem)`;
+
+/** The island's `phone` and `media`, only for a clip that has a smaller file: every other clip's markup stays as it is. */
+const phoneFile = (src: string): { phone?: string; media?: string } => {
+  const phone = phoneMotion(src);
+  return phone ? { phone, media: PHONE } : {};
+};
+
 /**
  * A moving picture over the hero photo: a short silent clip that loops, with a button that pauses and
  * plays it (`./motion-island.tsx`). Its icons and classes are drawn here, on the server for a public
@@ -39,6 +49,7 @@ export function HeroMotion({ src, className, tone = "page" }: { src: string; cla
   return (
     <HeroMotionIsland
       url={url}
+      {...phoneFile(src)}
       classes={{
         playing: cn(VIDEO, "opacity-100", className),
         paused: cn(VIDEO, "opacity-0", className),
@@ -72,6 +83,7 @@ export function ClipMotion({ src, names, describedBy }: { src: string; names: { 
   return (
     <HeroMotionIsland
       url={url}
+      {...phoneFile(src)}
       classes={{
         playing: cn(VIDEO, "opacity-100"),
         paused: cn(VIDEO, "opacity-0"),
@@ -123,6 +135,7 @@ export function BlockMotion({
   return (
     <HeroMotionIsland
       url={url}
+      {...phoneFile(src)}
       classes={{
         playing: cn(VIDEO, "opacity-100", own),
         paused: cn(VIDEO, "opacity-0", own),

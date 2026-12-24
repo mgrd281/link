@@ -40,8 +40,9 @@ the address pasted from the browser (`https://linkyo.app/nora`), was refused wit
     counts as changed by its tick alone: the declaration of good faith on `/melden` is never ticked for anyone.
     `e2e/early-input-app.spec.ts` holds the scripts back and tries it.
     - Otherwise by design: the booking forms work without scripts (a GET with the day and the time, then a POST to the server).
-    - Still open: the search of `/templates` loses what was typed that early, and so does the newsletter example on creator pages, which
-      then reloads (nothing gets into the address bar; those pages have no bytes to spare).
+    - `/templates` takes over its search and its list of designs in an effect of its own, because the address may choose a design too.
+    - The newsletter example on creator pages has `method="dialog"` alone (2026-12-24; those pages have few bytes to spare): its field
+      is the browser's own, so React leaves what stands in it, and only a form sent that early took it away with a reload.
 
 **Consequences.**
 
@@ -50,6 +51,6 @@ the address pasted from the browser (`https://linkyo.app/nora`), was refused wit
 - A change to the rules of an address belongs in `usernamePattern` and `localUsernameStatus`; the form, the route and the sign-up read
   the same two.
 
-**Verified.** `username.test.ts`, `username-check.test.ts`, the route's tests in `app/api/username`, `e2e/home.spec.ts` (demo), and
+**Verified.** `e2e/early-input-app.spec.ts` (de, en, ar; each of its cases fails without the change), `username.test.ts`, `username-check.test.ts`, the route's tests in `app/api/username`, `e2e/home.spec.ts` (demo), and
 `e2e/claim-stub-app.spec.ts` on a build with a stand-in for the database: free, taken, reserved, a made address, 429 and 502 in de, en and
 ar at 320 px with the form's height unchanged, axe without a finding. That spec needs the stub build and has no CI job.

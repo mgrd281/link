@@ -7,7 +7,7 @@ import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
-import { useStruckWords, WhyNoTimes } from "./move-view";
+import { outsideStarts, useStruckWords, weekEngine, WhyNoTimes } from "./move-view";
 
 /*
  * "Verschieben" (ADR 0110 §14): why a week has no times at all, when that is not because they are taken, and what a
@@ -60,5 +60,30 @@ describe("a struck-through day and the legend under the month", () => {
     expect(words(rows(true), "de")).toBe("keine freie Zeit | keine freie Zeit");
     expect(words(rows(true), "en")).toBe("no free times | no free times");
     for (const lang of ["de", "en", "ar"] as const) expect(words(rows(true), lang)).not.toContain(FILES[lang].booking.flow.legend);
+  });
+});
+
+describe("times outside the hours", () => {
+  const zone = "Europe/Berlin";
+  const option = (minutes: number): AvailabilityRows["options"] => [{ id: "cut", serviceId: "hair", minutes, before: 0, after: 0, minNoticeMinutes: 0, maxDaysAhead: 60, approval: "auto" }];
+  const starts = (day: string, minutes: number, more: Partial<AvailabilityRows> = {}, week: [string, string] = ["2026-12-21", "2026-12-27"]) =>
+    outsideStarts(weekEngine({ ...rows(false), options: option(minutes), ...more }, ...week), { optionId: "cut", day, zone, now: new Date("2026-03-01T00:00:00Z"), except: new Set() });
+
+  it("are offered up to the last quarter of the week's last day, though the appointment ends in the next week", () => {
+    const sunday = starts("2026-12-27", 60);
+    expect(sunday).toHaveLength(96);
+    expect(sunday.at(-1)).toBe("2026-12-27T22:45:00.000Z");
+    expect(starts("2026-12-27", 480)).toHaveLength(96);
+    expect(starts("2026-12-21", 60)).toHaveLength(96);
+  });
+
+  it("leave out what an appointment of the next morning needs", () => {
+    const monday = [{ start: "2026-12-27T23:00:00.000Z", end: "2026-12-27T23:30:00.000Z", before: 0, after: 0 }];
+    expect(starts("2026-12-27", 60, { bookings: monday }).at(-1)).toBe("2026-12-27T22:00:00.000Z");
+  });
+
+  it("hold on the days the clock changes, the last of their week", () => {
+    expect(starts("2026-03-29", 60, {}, ["2026-03-23", "2026-03-29"])).toHaveLength(92);
+    expect(starts("2026-10-25", 60, {}, ["2026-10-19", "2026-10-25"])).toHaveLength(96);
   });
 });

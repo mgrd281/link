@@ -2,15 +2,17 @@
 
 import { Button, cn, Logo } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, type ComponentProps, type ReactNode } from "react";
 
+import { DocumentLink } from "@/components/document-link";
 import { useAppMode, useKeepAppSignal } from "@/features/app-mode/use-app-mode";
 import { Link, usePathname } from "@/i18n/navigation";
 import { errorReportsEnabled } from "@/lib/flags";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { useHeadScript } from "@/lib/use-head-script";
 
-import { AREA_HOME, areaOf, isOrderPath, type ErrorArea } from "./area";
+import { again } from "./again";
+import { AREA_HOME, areaOf, isBookingPath, isOrderPath, type ErrorArea } from "./area";
 
 /**
  * Linkyo's own page for an address that does not exist or a screen that failed: the logo, one plain
@@ -65,15 +67,20 @@ const sizeFor = (frame: ErrorArea) => (frame === "site" ? "cta" : "xl");
  */
 const WEBSITE = { "data-app-hide": "" } as const;
 
+/** A way on from this page: from the booking flow's addresses into a new document (`isBookingPath`), else inside this one. */
+function Way(props: ComponentProps<typeof DocumentLink>) {
+  return isBookingPath(usePathname()) ? <DocumentLink {...props} /> : <Link {...props} />;
+}
+
 /** The main way back of an area (the home page, the dashboard or the team area), shaped for the page it sits on. */
 function HomeLink({ area, frame, variant }: { area: ErrorArea; frame: ErrorArea; variant: "primary" | "tinted" }) {
   const t = useTranslations("errors.actions");
   const label = area === "app" ? t("dashboard") : area === "admin" ? t("team") : t("home");
   return (
     <Button asChild variant={variant} size={sizeFor(frame)} className={actionWidth}>
-      <Link href={AREA_HOME[area]} {...(area === "site" ? WEBSITE : {})}>
+      <Way href={AREA_HOME[area]} {...(area === "site" ? WEBSITE : {})}>
         {label}
-      </Link>
+      </Way>
     </Button>
   );
 }
@@ -120,9 +127,9 @@ export function NotFoundScreen() {
         <HomeLink area={area} frame={area} variant="primary" />
         {area === "site" ? (
           <Button asChild variant="tinted" size="cta" className={actionWidth}>
-            <Link href="/templates" {...WEBSITE}>
+            <Way href="/templates" {...WEBSITE}>
               {t("actions.templates")}
-            </Link>
+            </Way>
           </Button>
         ) : (
           <HomeLink area="site" frame={area} variant="tinted" />
@@ -160,7 +167,7 @@ export function ErrorScreen({ error, retry }: { error: unknown; retry: () => voi
         ) : null}
       </Message>
       <div className={actionsRow}>
-        <Button variant="primary" size={sizeFor(area)} className={actionWidth} onClick={retry}>
+        <Button variant="primary" size={sizeFor(area)} className={actionWidth} onClick={() => again(error, retry)}>
           {t("actions.retry")}
         </Button>
         <HomeLink area={area} frame={area} variant="tinted" />

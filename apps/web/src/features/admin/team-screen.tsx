@@ -18,20 +18,23 @@ import {
 } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
-import { z } from "zod";
 
-import { Panel, Screen } from "@/features/app/screen";
+import { Panel, Screen } from "@/features/app/plain-screen";
 import { copyText } from "@/lib/clipboard";
 import { haptic } from "@/lib/haptics";
+import { isEmail } from "@/lib/is-email";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { useConsoleActions } from "./actions";
 import { bdi, isolate } from "./bidi";
 import { useRefresh } from "./customers/gate";
+import { EmailText } from "./email-text";
+import { WRAPS } from "./fits";
 import { date, useOrigin } from "./format";
 import type { LiveMember } from "./live";
 import { STEP_UP_CANCELLED } from "./mfa/step-up";
 import { LoadFailed } from "./orders/load";
+import { focusIfLost } from "./pager";
 import { roleChange, SHOWN_PERMISSIONS } from "./role-change";
 import { useAdmin } from "./session";
 import { RoleBadge } from "./shell";
@@ -59,7 +62,7 @@ export function TeamScreen() {
       wide
       actions={
         can("team.manage") && !membersFailed ? (
-          <Button variant="primary" icon={addPersonIcon} onClick={() => setAdding(true)}>
+          <Button variant="primary" icon={addPersonIcon} className={WRAPS.md} onClick={() => setAdding(true)}>
             {t("add")}
           </Button>
         ) : null
@@ -108,13 +111,13 @@ function MemberRow({ member, lastOwner }: { member: Member; lastOwner: boolean }
       {/* Phone: the role and its buttons stand under the name, so neither runs into the other. */}
       <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:flex-nowrap">
         <span className={editable ? "grid min-w-0 basis-full gap-0.5 sm:flex-1 sm:basis-0" : "grid min-w-0 flex-1 gap-0.5"}>
-          {/* Each in its own direction, at the row's start: in Arabic a long Latin name loses its end, not its beginning. */}
-          <span className="flex min-w-0 gap-1 text-body font-semibold">
-            <bdi className="truncate">{member.name}</bdi>
+          {/* Each in its own direction, at the row's start, and whole: an address cut on a phone tells nobody who it is. */}
+          <span className="flex min-w-0 flex-wrap gap-x-1 text-body font-semibold">
+            <bdi className="min-w-0 wrap-anywhere">{member.name}</bdi>
             {isMe ? <span className="shrink-0 font-regular text-fg-tertiary"> · {t("you")}</span> : null}
           </span>
-          <span dir="ltr" className="w-fit max-w-full truncate text-small text-fg-secondary">
-            {member.email}
+          <span dir="ltr" className="w-fit max-w-full text-small wrap-anywhere text-fg-secondary rtl:text-end">
+            <EmailText>{member.email}</EmailText>
           </span>
           <SecondStep member={member} />
         </span>
@@ -141,6 +144,8 @@ function MemberRow({ member, lastOwner }: { member: Member; lastOwner: boolean }
               onConfirm={() => {
                 void actions.removeMember(member.email).then((removed) => {
                   if (!removed) toast({ title: t("failed"), tone: "danger" });
+                  // The row is gone, and its button with it.
+                  else focusIfLost("members-title");
                 });
                 setRemoving(false);
               }}
@@ -348,7 +353,7 @@ export function sheetErrors(
   const address = normalized(email);
   return {
     name: real || name.trim() ? null : "missing",
-    email: !z.email().safeParse(address).success ? "invalid" : members.some((member) => member.email === address) ? "taken" : null,
+    email: !isEmail(address) ? "invalid" : members.some((member) => member.email === address) ? "taken" : null,
   };
 }
 const normalized = (email: string) => email.trim().toLowerCase();
@@ -474,7 +479,9 @@ export function NoAccount({ email }: { email: string }) {
   const { text, href } = invitation({ email, subject: t.markup("inviteSubject", bare), text: t.markup("inviteText", { link, ...bare }) });
   return (
     <Card ref={card} tone="muted" size="sm" role="alert" className="grid grid-cols-1 gap-3 text-small">
-      <p className="font-medium wrap-anywhere">{t.rich("noAccount", { email, bdi })}</p>
+      <p className="font-medium wrap-anywhere">
+        <EmailText>{t.rich("noAccount", { email, bdi })}</EmailText>
+      </p>
       <p className="text-fg-secondary">{t("inviteLead")}</p>
       <p className="rounded-md border border-line bg-surface p-3 text-small whitespace-pre-line wrap-anywhere">{t.rich("inviteText", { link, bdi })}</p>
       <div className="flex flex-wrap gap-2">

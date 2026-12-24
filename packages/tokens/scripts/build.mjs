@@ -4,6 +4,7 @@
  *   dist/css/tokens.css          CSS custom properties (light, dark, high contrast)
  *   dist/tailwind/theme.css      Tailwind v4 theme (default theme disabled — tokens only)
  *   src/generated/tokens.ts      Typed JS values (OG images, charts, theme engine)
+ *   src/generated/creator-tokens.ts  The creator pages' looks (templates, presets, pairings, swatches), apart from the rest
  *   apps/ios/…/Generated/        DesignTokens.swift + Colors.xcassets (committed; CI checks drift)
  */
 import { mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -603,6 +604,8 @@ ${languageBlocks(m, "  ")}
   },
 });
 
+const json = (value) => JSON.stringify(value, null, 2);
+
 StyleDictionary.registerFormat({
   name: "linkyo/typescript",
   format: ({ dictionary }) => {
@@ -642,6 +645,24 @@ StyleDictionary.registerFormat({
       }
     }
 
+    return `// ${HEADER}
+/* eslint-disable */
+
+export const tokens = ${json(out)} as const;
+
+export type Tokens = typeof tokens;
+export type SemanticColor = keyof typeof tokens.semantic;
+`;
+  },
+});
+
+/**
+ * What only a creator page's look needs (templates, presets, type pairings, swatches), in a file of its own: `cn` and
+ * so nearly every page loads `tokens`, and must not carry the creator designs with it (ADR 0137).
+ */
+StyleDictionary.registerFormat({
+  name: "linkyo/typescript-creator",
+  format: ({ dictionary }) => {
     // A face with its stack: the families with `var(--font-face-<id>, …)` for the self-hosted one, or
     // for each self-hosted family named in `faces` (an Arabic companion with a fuller face after it).
     const withStack = (face) => (face ? { ...face, stack: fontStack(face.family, face.faces ?? face.face) } : undefined);
@@ -686,11 +707,8 @@ StyleDictionary.registerFormat({
     const creatorText = {};
     for (const t of byPath(dictionary, ["creator", "text"])) creatorText[camel(t.path[2])] = t.$type === "dimension" ? px(t.$value) : t.$value;
 
-    const json = (v) => JSON.stringify(v, null, 2);
     return `// ${HEADER}
 /* eslint-disable */
-
-export const tokens = ${json(out)} as const;
 
 export const creatorTokens = {
   buttonHeight: ${px(resolve(dictionary.tokens.creator.button.height.$value, dictionary))},
@@ -704,8 +722,6 @@ export const creatorTokens = {
   text: ${json(creatorText)},
 } as const;
 
-export type Tokens = typeof tokens;
-export type SemanticColor = keyof typeof tokens.semantic;
 export type CreatorButtonShape = keyof typeof creatorTokens.buttonShapes;
 export type CreatorButtonStyle = (typeof creatorTokens.buttonStyles)[number];
 export type CreatorPairingId = keyof typeof creatorTokens.pairings;
@@ -934,7 +950,10 @@ if (isScript) {
       ts: {
         transforms: ["name/kebab"],
         buildPath: `${path.join(ROOT, "src/generated")}/`,
-        files: [{ destination: "tokens.ts", format: "linkyo/typescript" }],
+        files: [
+          { destination: "tokens.ts", format: "linkyo/typescript" },
+          { destination: "creator-tokens.ts", format: "linkyo/typescript-creator" },
+        ],
       },
       swift: {
         transforms: ["name/kebab"],

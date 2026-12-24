@@ -1,10 +1,13 @@
 import { Button, Logo } from "@linkyo/ui";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 
+import { fontVariables } from "@/fonts";
 import type { Locale } from "@/i18n/routing";
 import { errorReportsEnabled } from "@/lib/flags";
 
 import { wayOut, type GLOBAL_COPY } from "./global-copy";
+
+import "@/app/globals.css";
 
 type Copy = (typeof GLOBAL_COPY)[keyof typeof GLOBAL_COPY];
 
@@ -12,9 +15,12 @@ type Copy = (typeof GLOBAL_COPY)[keyof typeof GLOBAL_COPY];
  * The page `app/global-error.tsx` shows when the root layout itself failed: Linkyo's logo, one
  * sentence, "try again" and the way home (a plain link: the router may be what failed); inside the
  * iPhone app the way back to the dashboard instead (`wayOut`). Loaded only then, so the UI kit it
- * draws with is not sent with every page (ADR 0008).
+ * draws with, the style sheet and the typefaces are not sent with every page (ADR 0008): it brings them itself.
  */
 export function GlobalErrorScreen({ copy, locale, retry, app, error }: { copy: Copy; locale: Locale; retry: () => void; app: boolean; error: unknown }) {
+  useLayoutEffect(() => {
+    document.documentElement.className = fontVariables;
+  }, []);
   useEffect(() => {
     // Only the dashboard and the team area report. Checked before the import, so no other page loads anything more.
     if (!errorReportsEnabled || !/^\/(?:(?:de|en|ar)\/)?(?:app|admin)(?:\/|$)/.test(location.pathname)) return;

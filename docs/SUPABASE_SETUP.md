@@ -8,7 +8,7 @@ can be done by Claude with an access token given through the secure form, never 
 | Step | State |
 |---|---|
 | 1. Project | **Done.** The real project exists in **Central EU (Frankfurt)**, on Supabase's Free plan for now. |
-| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown`, `event_feeds`, the seven booking migrations ([ADR 0110](DECISIONS/0110-appointments.md)), `team_mfa`, `client_errors` and `system_state` ([ADR 0128](DECISIONS/0128-before-the-bookings-flag.md)), `booking_team`, `reserved_preise` ([ADR 0132](DECISIONS/0132-prices-and-promises.md)) and `activity_pages` are local only: they wait for the founder's go-ahead, in the go-live order below. The first booking migration also waits for the read-only counts of O.7a (below). |
+| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown`, `event_feeds`, the seven booking migrations ([ADR 0110](DECISIONS/0110-appointments.md)), `team_mfa`, `client_errors` and `system_state` ([ADR 0128](DECISIONS/0128-before-the-bookings-flag.md)), `booking_team`, `reserved_preise` ([ADR 0132](DECISIONS/0132-prices-and-promises.md)), `activity_pages`, `console_reads` and `rate_limits` are local only: they wait for the founder's go-ahead, in the go-live order below. `rate_limits` also waits for a sentence in the privacy policy (step 24). The first booking migration also waits for the read-only counts of O.7a (below). |
 | 4. Auth e-mails | **Open (owner, O.6b).** Whether custom SMTP is set up is not visible from outside. Sign-in needs our code e-mails, and those need **custom SMTP**: on the Free plan the e-mail templates cannot be edited while the default mailer is used, and the default mailer only reaches the project's team. Custom SMTP needs a sending **domain** (O.3). |
 | 2. Keys into Vercel | **Done**, seen from outside on 2026-12-21 and 2026-12-22: the live pages name the hosted project in their `connect-src`, and `/app` asks for a real sign-in. So production runs with real accounts; whether the server key is set too is seen in Vercel only. |
 | 5–6. First owner, deploy | **Open (owner, O.6b).** |
@@ -194,6 +194,26 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     right and no other function changes. Until it is applied the console shows the last 300 entries, searches and filters
     those, and says so. Rollback:
     `drop function public.admin_activity_page(bigint, text[], text, text[], uuid, integer);`.
+34. `20261230100000_console_reads.sql` ([ADR 0140](DECISIONS/0140-console-asks-for-what-it-shows.md), programme H2.4:
+    the console's lists page by page and its figures counted by the database: `admin_customers_page()`,
+    `admin_customer()`, `admin_customer_lookup()`, `admin_overview()`, `admin_analytics()` and `admin_sign_ins_page()`,
+    each with its own right, and six internal functions nobody may call) — local only. Needs `20261119100200_team.sql`
+    and what its guard names (`20261123100200_billing.sql`, `20261124100100_admin_money.sql`,
+    `20261125100000_page_stats.sql`: the hosted project has all of them), and nothing from the files that wait beside
+    it. Run it in its turn all the same (step 23): it adds functions that read and **replaces** one, so whatever
+    replaces that one later has to come after it. That one is `admin_customers()` (the whole list the console reads
+    today), copied from `admin_money` with one line changed: it counts the blocks of a page only where they are a list.
+    No table and no right changes. Until it is applied the console reads the whole list of customers, as before.
+    Rollback: the two statements in the file's header, no web release; `admin_customers()` keeps its new line.
+35. `20261230110000_rate_limits.sql` ([ADR 0139](DECISIONS/0139-limits-for-the-whole-site.md), programme H2.7: the
+    limits on codes, passwords, the app's hand-off, reports and messages counted once for the whole site. The table
+    `rate_limits` (a limit's name, a key, a number and when its window ends), which nobody reads, `rate_limit_take()`
+    and `rate_limits_purge()` for the server, and the pg_cron job `linkyo-purge-rate-limits`, every five minutes) —
+    local only. Needs no other migration, only pg_cron, so it may come before or after any other; but **not before the
+    privacy policy names the check values**: from then on they are stored, made from the IP address, the e-mail address
+    or the account, for about a day and not readable back without the server's key. Until it is applied each server
+    counts alone, as before. Rollback: the three statements in the file's header (unschedule the job, drop the two
+    functions, drop the table), no web release.
 
 #### The Vault entries of the bookings job (O.7d)
 
@@ -263,7 +283,7 @@ check fails stops the order.
 | 2 | `20261201100000_media_kit.sql` | `select prosrc like '%{profile,mediaKit}%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` |
 | 3 | `20261203100000_past_events.sql` ([ADR 0097](DECISIONS/0097-past-events.md)) | `select to_regprocedure('public.pages_due_refresh(timestamptz,timestamptz,text)') is not null;` |
 | 4 | `20261204100000_manual_publishing.sql` ([ADR 0098](DECISIONS/0098-manual-publishing.md)); it refuses to run before steps 1, 2 and 3 | `select to_regclass('public.site_releases') is not null;`, `select prosrc like '%shown_page(%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` and the same for `'public.pages_due_refresh(timestamptz,timestamptz,text)'::regprocedure` |
-| 5 | Vercel (Production): `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, then redeploy | the switch shows in Settings › Sichtbarkeit; `POST /api/account/publish` no longer answers 409 `unavailable` |
+| 5 | Vercel (Production): `NEXT_PUBLIC_MANUAL_PUBLISHING=1`, then redeploy | the switch shows in Settings › Veröffentlichen; `POST /api/account/publish` no longer answers 409 `unavailable` |
 | 6 | `20261205100000_release_countdown.sql` ([ADR 0099](DECISIONS/0099-release-countdown.md)); it refuses to run before step 3 or on a server older than Postgres 16 (its guard uses `pg_input_is_valid`), and it follows step 4 in name order | Before it: `select current_setting('server_version_num')::int >= 160000;` (true). After it: `select to_regprocedure('public.release_turns_between(jsonb,timestamptz,timestamptz)') is not null;` and `select prosrc like '%release_turns_between(%' from pg_proc where oid = 'public.block_turns_between(jsonb,timestamptz,timestamptz)'::regprocedure;` |
 | 7 | `20261207100000_event_feeds.sql` ([ADR 0104](DECISIONS/0104-event-feeds.md)); it refuses to run before step 4 | `select to_regclass('public.event_feeds') is not null;`, `select to_regprocedure('public.public_event_feeds(text,integer)') is not null;` and `select to_regprocedure('public.event_feeds_claim(integer,integer)') is not null;`; `select count(*) = 1 from cron.job where jobname = 'linkyo-event-feeds-sweep';` |
 | 8 | Only once E7 is answered (the provider's terms, `SETUP_ACCOUNTS.md`) and step 7's checks are true: Vercel (Production, server only) `TICKETMASTER_API_KEY`, then redeploy. Never `TICKETMASTER_API_BASE` (tests only) and no `NEXT_PUBLIC_` variable | `GET /api/event-feeds` (signed in) answers `available: true`; the events sheet searches instead of saying "Bald"; `/datenschutz#ticketmaster` is there |
@@ -281,6 +301,8 @@ check fails stops the order.
 | 20 | `20261226100000_reserved_preise.sql` ([ADR 0132](DECISIONS/0132-prices-and-promises.md)); it adds one reserved name and waits for nothing. First: `select count(*) = 0 from public.profiles where username = 'preise';` | `select count(*) = 1 from public.reserved_usernames where username = 'preise';` |
 | 21 | `20261227100000_booking_opening.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §7, programme D4 item 3), right after step 20 in the same O.7b window; it refuses to run before step 9 | `select to_regprocedure('public.booking_opening_days(uuid,date,integer)') is not null;`, `select not has_function_privilege('anon', 'public.booking_opening_days(uuid,date,integer)', 'execute') and not has_function_privilege('authenticated', 'public.booking_opening_days(uuid,date,integer)', 'execute');` and `select prosrc like '%''opening''%' from pg_proc where oid = 'public.booking_hours_for(uuid,jsonb)'::regprocedure;`. Until it has been run the launch check of the bookings ("The launch check") says FIX, because it compares the database with the files here |
 | 22 | `20261228100000_activity_pages.sql` (programme D6.7); it adds one function that reads and waits for nothing but the team's first migration. Until it has been run, the launch check of the bookings (below) names it as missing, because it compares the project with the files here | `select has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute') from (select 'public.admin_activity_page(bigint, text[], text, text[], uuid, integer)'::regprocedure as f) x;`; then the console's Aktivität offers "Mehr laden" and no longer says that only the last entries are shown |
+| 23 | `20261230100000_console_reads.sql` ([ADR 0140](DECISIONS/0140-console-asks-for-what-it-shows.md)), with a backup first. It adds functions that read and mends one line of `admin_customers()`, so it may run while the site is in use, and it needs nothing from the steps above. Before it, note how many customers the console's Kunden shows | `select bool_and(has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute')) from unnest(array['public.admin_customers_page(text, text[], text[], text, text, integer, integer, uuid)', 'public.admin_customer(uuid)', 'public.admin_customer_lookup(uuid, text)', 'public.admin_overview(integer, integer)', 'public.admin_analytics()', 'public.admin_sign_ins_page(text, integer, integer)']) f;` and `select prosrc like '%jsonb_typeof(s.page -> ''blocks'')%' from pg_proc where oid = 'public.admin_customers()'::regprocedure;`; then the console's Kunden shows the same number of customers as before |
+| 24 | `20261230110000_rate_limits.sql` ([ADR 0139](DECISIONS/0139-limits-for-the-whole-site.md)), **only when `/datenschutz` on the live site names the check values against abuse** (the text is the owner's); until then leave it out, no later step waits for it. It only adds, so it may run while the site is in use | `select has_function_privilege('service_role', 'public.rate_limit_take(text, text, integer, integer)', 'execute') and not has_function_privilege('anon', 'public.rate_limit_take(text, text, integer, integer)', 'execute');`, `select not has_table_privilege('service_role', 'public.rate_limits', 'select') and not has_table_privilege('authenticated', 'public.rate_limits', 'select');` and `select count(*) = 1 from cron.job where jobname = 'linkyo-purge-rate-limits';` |
 
 Steps 13 to 15 come before `NEXT_PUBLIC_BOOKINGS=1` on production. Without 13 and 14 no booking e-mail leaves, not even
 a hold's code: `siteState().bookings` probes `booking_job_fresh()` (step 13) besides `booking_offer()` and keeps every
@@ -293,6 +315,17 @@ Steps 16 to 21 come in the same O.7b window, in timestamp order like every other
 them: no card of the second step appears, a failure report is dropped, the System card shows only what the server
 knows by itself, the team has no "Buchungen", and no page says whether a studio is open right now. Bookings still wait
 for what 16 to 19 prepare: the second step as a must (O.7e) and the green heartbeat on the System card (O.7d).
+
+Steps 23 and 24 do not know each other, and the site and the console work without them. `npx supabase db push` would run
+both at once: while the privacy policy lacks its sentence, step 23 goes through the SQL editor or the Management API, as one
+file. Until both have run, the launch check of the bookings (below) marks what is missing with FIX and does not say `ready`,
+because it compares the project with the files here, as at step 22: so the sentence is needed before O.7h too.
+
+The check also calls a missing file "out of order" once a later one is there, and says not to run it, because an old file
+could put its old functions back. So take step 23 in its turn, although it needs none of the steps above: it replaces
+`admin_customers()`. A missing file that only creates new names it calls "independent, any time after …" and names the last
+file it builds on: steps 7, 17, 18, 20, 22 and 24 put nothing old back, so they may come after later ones. What else a step
+waits for (step 24: the sentence in the privacy policy) is in its row above; the check cannot know it.
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
 fallback), server readers treat the release as absent, the route answers `unavailable`, and only the website's claims
@@ -389,17 +422,18 @@ step with the founder's go-ahead:
 
 | Step | What | Read-only check |
 |---|---|---|
-| R1 | Vercel (Production): remove `NEXT_PUBLIC_MANUAL_PUBLISHING`, then redeploy. No account can switch on from then on | the switch is gone from Settings › Sichtbarkeit; `POST /api/account/publish` answers 409 `unavailable` |
+| R1 | Vercel (Production): remove `NEXT_PUBLIC_MANUAL_PUBLISHING`, then redeploy. No account can switch on from then on | the switch is gone from Settings › Veröffentlichen; `POST /api/account/publish` answers 409 `unavailable` |
 | R2 | At once after R1, through the Management API: `delete from public.site_releases;` Visitors see each working copy, changes that were still private included, within the one-minute cache window | `select count(*) = 0 from public.site_releases;` |
 
 The migration itself stays (its functions serve the working copy without a release). Turning the feature on again later
 is step 5 above; new accounts then start with it on again, and existing ones get Home's offer where they have not
 used it on that device.
 
-### Scheduled jobs (6, 1 more with migration 19, 2 more with migration 20, 2 more with migration 24, 1 more with migration 26 and 1 more with migration 28)
+### Scheduled jobs (16 once every migration has run)
 
-The migrations schedule six jobs with pg_cron (enabled by the security migration); check them under
-Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
+The migrations schedule them with pg_cron (enabled by the security migration); a job without a migration's number in the
+table is there since the first eight. Check them under Database → Cron Jobs, or with
+`select jobname, schedule from cron.job;`:
 
 | Job | When (UTC) | What |
 |---|---|---|
@@ -409,6 +443,8 @@ Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
 | `linkyo-purge-form-limits` | daily 03:37 | deletes the withdrawal and cancellation form counters older than 1 day |
 | `linkyo-service-maintenance` | daily 03:47 | completes delivered orders after 14 days, queues briefing photos for deletion and clears briefing text 30 days after an order ends, deletes withdrawal and cancellation records after 3 years |
 | `linkyo-ai-cleanup` | every 5 minutes | fails AI runs stuck for 10 minutes and releases their budget, drops drafts after 7 days and the run log after 30 days, budget days after 90 |
+| `linkyo-purge-page-stats` (migration 13) | hourly at :05 | page statistics (ADR 0081): deletes every visitor hash and the day's salt once the Berlin day is over, so nobody can be recognised again; the daily counts stay |
+| `linkyo-purge-reports` (migration 14) | daily 03:53 | reports of pages (ADR 0092): 180 days after the decision the reporter's name, e-mail address, words and link are emptied; the row stays, so the counts do |
 | `linkyo-event-feeds-sweep` (migration 19) | daily 03:33 | tour dates (ADR 0104): deletes a connected artist no page has named for 7 days, drops past shows from the cached lists, and the quota counters after 30 days; pure SQL, it calls no provider |
 | `linkyo-booking-tick` (migration 20) | every minute | bookings (ADR 0110 §12): holds whose code was never confirmed expire, requests nobody answered in time are declined (with the visitor's e-mail queued), confirmed bookings that have ended become completed; pure SQL, it sends nothing itself |
 | `linkyo-booking-purge` (migration 20; its rules as migration 26 replaced them) | daily 03:57 | bookings (ADR 0110 §17). **Clears the personal fields** of bookings that ended longer ago than the account's retention (default 90 days) and of cancelled ones 30 days after the cancellation. **Deletes** holds that were never confirmed after 1 day, and declined and expired bookings 30 days after they closed; cancelled ones too, but only once their date is past: until then the empty row stays, because the creator's own calendar may still hold the event, known only by the booking's id. E-mail rows past their expiry stop waiting; the content of every finished one is emptied; those without a booking go 7 days after they finished, the limits' counters after 1 day. **Busy times** go 2 days after they ended, and all of a calendar's once it has had no good read for 30 days (bookings off, the account suspended or the calendar broken); its next read is then a full one |
@@ -416,6 +452,7 @@ Database → Cron Jobs, or with `select jobname, schedule from cron.job;`:
 | `linkyo-cron-history` (migration 24) | daily 04:13 | deletes `cron.job_run_details` rows older than 7 days (the tick alone writes 1,440 a day) |
 | `linkyo-booking-calendars` (migration 26) | every 15 minutes | busy calendars (ADR 0110 §13): `worker_call('booking-calendars')` posts to `/api/maintenance/booking-calendars` with the same worker secret (5 s timeout; the route answers 202, reads the due calendars of accounts with bookings on, stores their busy times and writes the heartbeat `booking-calendars`); posts nothing until the Vault entries above exist |
 | `linkyo-purge-client-errors` (migration 28) | daily 04:07 | failure reports (ADR 0128): deletes the rows of 30 days ago and older, by Berlin days |
+| `linkyo-purge-rate-limits` (migration 35) | every 5 minutes | the limits of the whole site (ADR 0139): deletes the counters whose window has ended |
 
 The System card on the console's Übersicht (owners only, migration 29) shows the last run of each and says when one is
 late, switched off or failed last time.
@@ -528,6 +565,10 @@ In Authentication → URL Configuration, or with `PATCH /v1/projects/<ref>/confi
   - secure email change on;
   - email OTP length 6, OTP expiry 600 seconds (10 minutes);
   - minimum interval between emails per user: 30 seconds (the app offers a new code after 30 s).
+- **Rate limits (Authentication → Rate Limits).** Our own limits (ADR 0139) belong to our routes. Supabase Auth has
+  numbers of its own, which hold beside them: e-mails an hour, sign-ups and sign-ins, and checks of a code per address.
+  The founder chooses them once SMTP works. A captcha there would load a third party on the sign-in pages: it needs a
+  decision and a line in the privacy policy first.
 - **The team's second step** ([TEAM_MFA.md](TEAM_MFA.md); Authentication → Multi-Factor): the authenticator app (TOTP)
   on, for setting it up and for checking codes; the phone factor off. "Secure email change" above matters here too:
   without it, one open session is enough to move a member's address to another mailbox. Supabase can write to an account

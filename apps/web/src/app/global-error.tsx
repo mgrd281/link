@@ -1,12 +1,9 @@
 "use client";
 
-import "./globals.css";
-
 import { usePathname } from "next/navigation";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 
 import { useAppMode, useKeepAppSignal } from "@/features/app-mode/use-app-mode";
-import { fontVariables } from "@/fonts";
 import { GLOBAL_COPY, localeOfPath, wayOut } from "@/features/errors/global-copy";
 import { isRtl, type Locale } from "@/i18n/routing";
 
@@ -42,8 +39,9 @@ function PlainScreen({ copy, locale, retry, app }: { copy: Copy; locale: Locale;
   );
 }
 
-// Linkyo's screen (logo and buttons) loads only once the root layout has failed: the UI kit it draws
-// with is not sent with every page (ADR 0008). If it cannot load, the plain screen stays.
+// Linkyo's screen (logo and buttons) loads only once the root layout has failed, with the style sheet and the
+// typefaces: neither they nor the UI kit it draws with are sent with every page (ADR 0008; a creator page asks for no
+// other sheet than its own). If it cannot load, the plain screen stays.
 const Screen = lazy(() =>
   import("@/features/errors/global-error-screen").then(
     (module) => ({ default: module.GlobalErrorScreen }),
@@ -51,24 +49,30 @@ const Screen = lazy(() =>
   ),
 );
 
+/** What the failed layout wrote on <html> (the typefaces' names), read while it still stands. Empty: it failed on the server. */
+const oldFaces = () => (typeof document === "undefined" ? undefined : document.documentElement.className);
+
 /**
  * The root layout itself failed: this replaces the whole document, so it brings its own <html> in
- * the address's language, the styles and the fonts. Linkyo's logo, one sentence, "try again" and the
- * way home (a plain link: the router may be what failed). Inside Linkyo's iPhone app (ADR 0087) the
- * new <html> has lost the app's `data-app`: it is put back before the browser paints, and the only
- * way out is back to the dashboard (or "try again"), never the website. This file comes with every page, so both
- * screens take one props object: the error costs the creator pages nothing (their ratchet, ADR 0110 §24).
+ * the address's language. Linkyo's logo, one sentence, "try again" and the way home (a plain link: the
+ * router may be what failed). A page that was drawn keeps its style sheet and its typefaces, so the
+ * plain screen stands at once; one that failed on the server has neither and waits for the full screen,
+ * which brings them. Inside Linkyo's iPhone app (ADR 0087) the new <html> has lost the app's `data-app`:
+ * it is put back before the browser paints, and the only way out is back to the dashboard (or "try
+ * again"), never the website. This file comes with every page, so both screens take one props object:
+ * the error costs the creator pages nothing (their ratchet, ADR 0110 §24).
  */
 export default function GlobalError(props: { error: unknown; retry: () => void }) {
   const locale = localeOfPath(usePathname());
   const copy = GLOBAL_COPY[locale];
   useKeepAppSignal();
+  const [faces] = useState(oldFaces);
   const screen = { copy, locale, app: useAppMode(), ...props };
   return (
-    <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} className={fontVariables}>
+    <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} className={faces}>
       <body className="min-h-dvh bg-canvas text-fg">
         <title>{copy.title}</title>
-        <Suspense fallback={<PlainScreen {...screen} />}>
+        <Suspense fallback={faces === "" ? null : <PlainScreen {...screen} />}>
           <Screen {...screen} />
         </Suspense>
       </body>

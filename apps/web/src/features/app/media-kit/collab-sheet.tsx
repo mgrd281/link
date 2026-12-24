@@ -5,11 +5,11 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { TextInput, UrlInput } from "../form";
-import type { FieldErrors } from "../validate";
+import type { FieldErrors } from "../page-rules";
 
 import { isolated, newKitId, useKitEntries, withEntry } from "./kit-list";
 import { KitSheet, useKitDraft } from "./kit-sheet";
-import { useFocusFirstError, useKitErrorText } from "./reach-sheet";
+import { useFocusFirstError, useKitErrorText } from "./kit-errors";
 import { collabDraft, collabFromDraft, emptyCollabDraft, type CollabDraft } from "./validate-kit";
 
 /** Which collaboration a sheet edits: a new one, or one of the kit's by id. */

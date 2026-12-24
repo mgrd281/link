@@ -1701,6 +1701,7 @@
     },
     "skip": "Skip to content",
     "home": "Linkyo home",
+    "loading": "Loading …",
     "demo": {
       "title": "Demo:",
       "body": "Your account and page stay in this browser and are sent nowhere. No email is sent: your code is shown on screen."
@@ -1780,7 +1781,7 @@
       "change": "Use a different email",
       "resend": "Send a new code",
       "resendIn": "New code in {seconds} s",
-      "resent": "A new code is on its way. Only the newest one works.",
+      "resent": "Use the code from the newest email. Only that one works.",
       "spam": "Nothing arrived? Check your spam folder.",
       "demo": "Demo: no email is sent. Your code is <strong>{code}</strong>."
     }
@@ -1860,7 +1861,10 @@
       "error": "Not saved",
       "unsavedLegal": "Legal notice not saved",
       "tooLarge": "Not saved: your page is too large. Remove a few large pictures.",
-      "unpublished": "Saved, not published"
+      "unpublished": "Saved, not published",
+      "short": {
+        "failed": "Not saved"
+      }
     },
     "form": {
       "upload": "Upload",
@@ -2119,7 +2123,8 @@
         "tools": "Twelve at most. Fewer reads stronger.",
         "timeline": "Your most important roles, six at most.",
         "quotes": "Real quotes only, with a name or initials, and with permission.",
-        "contact": "One way, one button. It appears at the top, in the bar and at the end."
+        "contact": "One way, one button. It appears at the top, in the bar and at the end.",
+        "booking": "Visitors choose a service and ask for an appointment."
       },
       "addShort": "Add",
       "back": "Back"
@@ -2330,6 +2335,7 @@
         "title": "Finish your page",
         "progress": "{done} of {total}",
         "isDone": "(done)",
+        "added": "{count} of 3 added so far.",
         "items": {
           "photo": {
             "title": "Add a photo",
@@ -2401,12 +2407,9 @@
         "topLinks": "Clicked most",
         "sources": "Where they come from"
       },
-      "preparedTitle": "Welcome, {name}! Your page is ready.",
-      "preparedBody": "The Linkyo team prepared it for you. Have a look and change anything you like – it's all yours.",
-      "preparedView": "View my page",
-      "preparedEdit": "Edit",
+      "preparedTitle": "Your page is ready",
+      "preparedBody": "Our team prepared it for you. Have a look.",
       "preparedDismiss": "Dismiss",
-      "leadProgress": "{done} of {total} steps done.",
       "leadReady": "Your page is ready to share.",
       "leadComplete": "All done. Share your link where your people are.",
       "next": {
@@ -2414,7 +2417,7 @@
         "actions": {
           "photo": "Choose a photo",
           "bio": "Write your bio",
-          "links": "Add a link",
+          "links": "Add content",
           "socials": "Link your profiles",
           "look": "Open Design",
           "legal": "Fill in legal notice",
@@ -2443,9 +2446,8 @@
       },
       "proposal": {
         "title": "Your page proposal is here",
-        "bodyTeam": "Our team designed your page. Have a look and decide.",
-        "bodyAi": "Our AI drafted your page, and our team checked and refined it. Have a look and decide.",
-        "cta": "View proposal"
+        "bodyTeam": "Our team designed your page. Have a look.",
+        "bodyAi": "Drafted by our AI, checked by our team."
       }
     },
     "shareImage": {
@@ -2575,7 +2577,8 @@
         "label": "Show templates",
         "all": "All",
         "portfolio": "Portfolio"
-      }
+      },
+      "showAll": "Show all {count} templates"
     },
     "analytics": {
       "title": "Stats",
@@ -2917,7 +2920,8 @@
         "key_reuse": "That didn't go through. Please save again.",
         "busy_retry": "It's busy right now. Please try again in a moment.",
         "unavailable": "Bookings aren't available here right now.",
-        "forbidden": "Please sign in again.",
+        "signedOut": "Please sign in again.",
+        "forbidden": "That isn't possible with this account or from this network right now. Please contact Linkyo support.",
         "offline": "You're offline. Please check your connection.",
         "failed": "That didn't work. Please try again."
       },
@@ -3281,7 +3285,6 @@
           "email": "Enter a valid email address.",
           "save": "Save to legal notice",
           "all": "Full legal notice",
-          "publish": "Saved. Visitors see the new legal notice once you publish.",
           "wait": "Saved. It takes a moment to show up here."
         },
         "dpa": {
@@ -3522,14 +3525,11 @@
           "lead": "What can people book with you? Add more services later under Services.",
           "import": "Take from your page",
           "importLead": "Found on your page. Choose what people can book:",
-          "importNone": "Your page lists no service with a length or a price yet.",
-          "importManual": "Enter it myself",
           "replace": "Replace the rows under “{header}” with the booking block",
           "replaceHint": "The booking block shows the same services, with free times.",
           "askMinutes": "How long does “{title}” take?",
           "places": "Where does it take place?",
           "placesHint": "Choose one or more.",
-          "defaultTitle": "Appointment",
           "errors": {
             "places": "Choose at least one place.",
             "none": "Choose at least one service."
@@ -3571,7 +3571,6 @@
         "waiting": {
           "title": "Bookings are on",
           "lead": "Visitors can book once this is done:",
-          "unconfirmed": "Email address not confirmed yet",
           "unconfirmedHint": "Confirm your email address with the link in our email."
         },
         "health": {
@@ -3607,6 +3606,11 @@
           "today": "Today, {time}",
           "tomorrow": "Tomorrow, {time}",
           "request": "Request"
+        },
+        "lapse": {
+          "title": "Answer by {time}",
+          "body": "Otherwise you lose the booking request from <bdi>{name}</bdi>.",
+          "bodyNoName": "Otherwise you lose the booking request."
         }
       },
       "notice": {
@@ -3639,7 +3643,17 @@
         "text": "The booking block appears once you publish.",
         "action": "Publish now"
       },
-      "setupLead": "Add a service, its place and your times. Then people can book on your page."
+      "setupLead": "Add a service, its place and your times. Then people can book on your page.",
+      "stats": {
+        "title": "Bookings",
+        "lead": "Counted on the day the booking was made.",
+        "clicks": "Clicks on “Book an appointment”",
+        "booked": "Booked or requested",
+        "confirmed": "Confirmed",
+        "cancelled": "Cancelled or declined",
+        "failed": "This period couldn't be loaded just now.",
+        "retry": "Try again"
+      }
     },
     "invite": {
       "title": "Invite friends",
@@ -3676,7 +3690,7 @@
         "pro": {
           "title": "Pro for life",
           "locked": "At {count, plural, one {# friend} other {# friends}}: every Pro feature, free, for good.",
-          "yours": "Yours. Pro is coming soon, and you'll never pay for it.",
+          "yours": "Yours. Pro comes later, and you'll never pay for it.",
           "active": "Yours: every Pro feature, free, for good."
         }
       },
@@ -3830,6 +3844,13 @@
       "emailPending": "Waiting for confirmation: {email}",
       "emailResend": "Send again",
       "signInsAll": "Show all {count}",
+      "signOutOthers": "Log out all other devices",
+      "signOutOthersTitle": "Log out all other devices?",
+      "signOutOthersBody": "This device stays logged in. Every other one will need a new code from your email inbox. Where Linkyo is open right now, it can take up to an hour.",
+      "signOutOthersDone": "Done. All other devices are logged out within an hour at the latest.",
+      "signInAgainTitle": "This device is no longer logged in",
+      "signInAgainBody": "It was already logged out, for example from another device. Log in again, then you can try once more.",
+      "signInAgain": "Log in again",
       "deleteHintReal": "Deletes your account, your page and all its data. This can't be undone.",
       "addressTooShort": "At least 3 characters.",
       "addressConfirmTitle": "Change your address?",
@@ -3856,7 +3877,7 @@
           "pro": "Linkyo Pro"
         },
         "source": {
-          "free": "No cost, no end date",
+          "free": "Doesn't expire",
           "stripe": "Subscription through Stripe, {price} a month",
           "team": "Turned on by the Linkyo team",
           "reward": "Pro for life, from the invite program"
@@ -3958,7 +3979,6 @@
           "lead": "Put the link in your Instagram and TikTok bio. You can keep adding anytime."
         }
       },
-      "lookLater": "You can fine-tune colors, fonts and buttons later in Design.",
       "socials": "Your profiles",
       "platforms": {
         "instagram": "Instagram",
@@ -4468,7 +4488,7 @@
         "title": "AI drafts are part of Pro",
         "body": "With Pro at {price} a month you get up to {count} AI drafts a month.",
         "get": "Get Pro",
-        "soon": "Pro is coming soon",
+        "soon": "Pro comes later",
         "later": "Not now"
       },
       "service": "Rather have our team design it? From {price}",
@@ -4831,7 +4851,8 @@
         "stale": "Your numbers are from {date}. Time to update them.",
         "demoNote": "The demo has no public address. Open the media kit to see it as brands will.",
         "legalHint": "Brands expect a legal notice.",
-        "legalLink": "Complete your legal notice"
+        "legalLink": "Complete your legal notice",
+        "footerLinkOff": "The link appears once your media kit is on."
       },
       "needs": {
         "email": "Add a business e-mail",
@@ -5010,6 +5031,9 @@
         "year": "Enter a year from 1950 to 2100.",
         "amount": "Enter a whole amount, like 1200.",
         "countryTwice": "This country is already listed."
+      },
+      "overview": {
+        "title": "Overview"
       }
     },
     "feeds": {
@@ -5169,7 +5193,8 @@
       "pause": "Pause page",
       "pauseHint": "Visitors see only your name, your photo and “This page is paused right now.”",
       "search": "Show in search engines",
-      "searchHint": "Off: search engines are asked not to list your page or follow its links.",
+      "searchHint": "Search engines may list your page and follow its links.",
+      "searchHintOff": "We ask search engines not to list your page or follow its links.",
       "searchPaused": "While your page is paused, search engines are always asked not to list it.",
       "pausedNote": "Paused: visitors now see only your name and photo. You still see your page in the preview.",
       "liveNote": "Visitors usually see changes right away, within a minute at most. Search engines pick them up on their next visit.",
@@ -5188,7 +5213,8 @@
       "previewCardManual": "Name and photo as they will look once published.",
       "state": {
         "paused": "Paused",
-        "hidden": "Not in search engines"
+        "hidden": "Not in search engines",
+        "public": "Public"
       },
       "offline": {
         "title": "This page is paused right now."
@@ -5237,6 +5263,7 @@
       "sheet": {
         "title": "Publish changes",
         "description": "Visitors will then see this version of your page.",
+        "descriptionPaused": "Your page is paused. Visitors see this version once you end the pause.",
         "what": "What changes",
         "added": "{count, plural, one {# new block} other {# new blocks}}",
         "changed": "{count, plural, one {# block changed} other {# blocks changed}}",
@@ -5291,11 +5318,14 @@
       "appliedNote": "Not public yet: publish when everything looks right.",
       "setting": {
         "label": "Publish manually",
+        "help": "How publishing works",
         "hint": "Your changes stay private until you publish them.",
         "on": "Visitors see the version from {date}.",
         "onPending": "Visitors see the version from {date}. Your newer changes are still private.",
+        "onPaused": "Your page is paused. After the pause, visitors see the version from {date}.",
         "off": "Saved changes are public within a minute.",
-        "demo": "Demo: there is no public page. “Live” in your page view shows what visitors would see.",
+        "demo": "Demo: there is no public page here. Open your page and choose “Live” to see it as a visitor would.",
+        "demoOff": "Demo: there is no public page here.",
         "always": "Always applied at once: pause, search engines, search texts, QR code on computers, legal notice, media kit, “Live now” and hidden blocks.",
         "alwaysBookings": "Always applied at once: pause, search engines, search texts, QR code on computers, legal notice, media kit, “Live now”, booking button and hidden blocks.",
         "offTitle": "Turn off manual publishing?",
@@ -5311,6 +5341,10 @@
         "live": "Live",
         "changesNote": "Only you can see this preview.",
         "liveNote": "This is what visitors see, published on {date}."
+      },
+      "notice": {
+        "title": "Changes still private",
+        "paused": "Your page is paused. Visitors see no version right now."
       }
     },
     "release": {
@@ -5544,12 +5578,12 @@
         "revenueOrdersLoading": "Loading the page service …",
         "revenueOrdersFailed": "Page service not loaded: Pro invoices only",
         "vsStart": "in {days} days",
-        "vsPrevious": "vs. the {days} days before",
-        "vsLastMonth": "vs. last month to date",
-        "pointsContext": "pts {context}",
+        "vsPrevious": "against the {days} days before",
+        "vsLastMonth": "against last month to date",
+        "pointsContext": "percentage points {context}",
         "trend": "Trend over the last {days} days",
         "trendMonths": "Trend over the last {months} months",
-        "mrrShort": "MRR (monthly)"
+        "mrrShort": "Subscription revenue a month"
       },
       "signupsTitle": "New customers per day",
       "mrrTitle": "Monthly recurring revenue",
@@ -5568,7 +5602,8 @@
       "rest": "All others",
       "contractsWaiting": "Withdrawals and cancellations waiting",
       "ordersDue": "Orders overdue or due within {hours} hours",
-      "verificationsWaiting": "Verification requests waiting",
+      "ordersOpen": "Open orders",
+      "verificationsWaiting": "Verifications and invites to check",
       "reportsWaiting": "Open reports",
       "system": {
         "title": "System",
@@ -5782,6 +5817,7 @@
           "linkyo-purge-client-errors": "Delete old browser errors",
           "linkyo-purge-form-limits": "Delete form counters",
           "linkyo-purge-page-stats": "Delete old statistics",
+          "linkyo-purge-rate-limits": "Delete counters against abuse",
           "linkyo-purge-reports": "Delete old report data",
           "linkyo-purge-sign-ins": "Delete old sign-ins",
           "linkyo-purge-unconfirmed": "Delete unconfirmed accounts",
@@ -6091,9 +6127,11 @@
       "shown": "{count, plural, one {# entry} other {# entries}} shown",
       "end": "That's the whole log.",
       "endFiltered": "Nothing else matches your selection.",
-      "note": "The last 500 entries. Creators' emails never appear here.",
+      "note": "Creators' emails never appear here.",
       "noteReal": "Creators' emails never appear here. Changes to prepared pages only show in the browser they were made in.",
       "notePartial": "You see the last {count} entries. Older ones appear once the database is updated.",
+      "stale": "This is the activity from earlier. Reloading didn't work.",
+      "namesFailed": "The team couldn't be loaded. The search doesn't find team names right now, but it does find emails and pages.",
       "actions": {
         "team_setup": "{actor} set up the team area",
         "member_add": "{actor} added {target} to the team",
@@ -6176,6 +6214,7 @@
       "keys": "{label}: use the arrow keys to read each point",
       "table": "Show as table",
       "date": "Date",
+      "none": "No data yet.",
       "cohort": "Signed up",
       "size": "Customers",
       "week": "{week, plural, =0 {Wk 0} other {Wk #}}"
@@ -6200,6 +6239,7 @@
       "export": "Export CSV",
       "search": "Search",
       "searchHint": "Name, email, page, IP",
+      "searchShort": "Name, email …",
       "plan": "Plan",
       "all": "All",
       "status": "Status",
@@ -6229,7 +6269,7 @@
         "since": "Customer since",
         "lastSeen": "Last active",
         "views": "Views (30 d)",
-        "mrr": "MRR",
+        "mrr": "Per month",
         "status": "Status"
       },
       "pagination": "Pages of the customer list",
@@ -6240,7 +6280,9 @@
       "noAccessLead": "Your role builds pages and works on orders without customer data such as e-mail addresses. If you need access, ask an owner.",
       "stale": "These are the figures from earlier. Reloading didn't work.",
       "viewsFailed": "Views couldn't be loaded",
+      "rewardsFailed": "Rewards from the invite program couldn't be loaded. Who has “Pro for life” can't be shown right now.",
       "exportFailed": "The export couldn't be logged, so no file was made.",
+      "exportUnread": "The customers couldn't be read completely, so no file was made.",
       "toOverview": "Go to the overview",
       "figuresWithheldTitle": "Customer figures aren't available for your role",
       "figuresWithheldBody": "This database would send customers' names and e-mail addresses along with the figures. So the team area doesn't load them for your role until the database is updated.",
@@ -6448,7 +6490,8 @@
       "sources": {
         "stripe": "Stripe (paid)",
         "team": "Team (free of charge)",
-        "reward": "Reward (Pro for life)"
+        "reward": "Reward (Pro for life)",
+        "unread": "Not loaded"
       },
       "notMeasured": "Not measured yet",
       "billingErrors": {
@@ -6654,6 +6697,7 @@
         }
       },
       "empty": "No orders in this view.",
+      "pagination": "Pages of the order list",
       "withdrawalPending": "Withdrawal received",
       "detail": {
         "briefing": "Briefing",
@@ -6769,6 +6813,11 @@
         "open": "No open report.",
         "decided": "Nothing decided yet."
       },
+      "capped": {
+        "open": "The oldest {count}. More follow once some are decided.",
+        "decided": "The latest {count} decisions."
+      },
+      "pagination": "Pages of reports",
       "loadFailed": "The reports could not be loaded.",
       "received": "Received {when}",
       "due": "Target: decide {when}",
@@ -6874,7 +6923,7 @@
         "hours": "{hours} h",
         "none": "–"
       },
-      "sla": "Target {hours} h",
+      "sla": "{hours} h after it came in",
       "demo": "Sample data: these reports are made up. Decisions stay in this browser, and nothing is sent.",
       "bookings": "Bookings"
     },
@@ -7285,7 +7334,7 @@
     "galleryTitle": "Pick a template",
     "search": {
       "label": "Search templates",
-      "placeholder": "Name or profession, e.g. coach",
+      "placeholder": "Name or profession",
       "clear": "Clear search",
       "shortcut": "Press / to search"
     },
@@ -8288,6 +8337,14 @@
       "lead": "What is new on the website, on the pages and in the dashboard, with dates. Newest changes first.",
       "more": "Read more",
       "entries": {
+        "dashboardFocus": {
+          "title": "A tidier dashboard",
+          "items": [
+            "Home shows one notice at a time, so your next step stays in sight.",
+            "On tablets your page sits beside you while you edit; Design starts with two rows of templates.",
+            "Settings keep one order everywhere; on laptops, plan, page address, legal notice, visibility and account are in the sidebar on the left."
+          ]
+        },
         "tourDates": {
           "title": "Tour dates from <bdi>Ticketmaster</bdi>",
           "items": [

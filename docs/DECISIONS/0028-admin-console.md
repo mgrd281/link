@@ -77,6 +77,8 @@ database yet: accounts live in the browser (ADR 0014).
 **Consequences.**
 
 - Phone navigation keeps Overview, Customers and Creators as tabs, and the rest sits under "More".
+  (Since [0136](0136-console-says-when-it-could-not-read.md) the third is called "Vorbereitete Seiten", templates are reached from
+  there, and subscriptions stand in the navigation only where Linkyo takes money.)
   The e2e helper `go()` handles both.
 - Tests:
   - unit: risk flags, revenue rules, seeded data privacy, stats, the UA parser, role

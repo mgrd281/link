@@ -91,8 +91,12 @@ function argumentsOf(message: string): string[] {
   return [...found].sort();
 }
 
-function valuesFor(message: string, count: number): Record<string, string | number> {
-  const values: Record<string, string | number> = {};
+type Values = Record<string, string | number | ((chunks: string) => string)>;
+
+function valuesFor(message: string, count: number): Values {
+  const values: Values = {};
+  // A tag, such as `<bdi>` around a visitor's name: what stands in it.
+  for (const [, tag] of message.matchAll(/<(\w+)>/g)) if (tag) values[tag] = (chunks) => chunks;
   for (const name of argumentsOf(message)) if (name) values[name] = "X";
   for (const [, name] of message.matchAll(/\{\s*(\w+)\s*,\s*plural\b/g)) if (name) values[name] = count;
   return values;
@@ -108,13 +112,13 @@ describe("Buchungen's words", () => {
   for (const locale of LOCALES) {
     it(`format without an ICU error (${locale})`, () => {
       const t = createTranslator({ locale, messages: FILES[locale] });
-      const format = t as unknown as (key: string, values: Record<string, string | number>) => string;
+      const format = (key: string, values: Values) => (t as unknown as { markup: (key: string, values: Values) => string }).markup(key, values);
       for (const [key, message] of words[locale]) {
         // Arabic picks a different form for 0, 1, 2, 3–10, 11–99 and 100+.
         for (const count of [0, 1, 2, 3, 11, 100]) {
           const text = format(key, valuesFor(message, count));
           expect(text, key).not.toBe(key);
-          expect(text, key).not.toMatch(/[{}]/);
+          expect(text, key).not.toMatch(/[{}<>]/);
         }
       }
     });
@@ -165,6 +169,15 @@ describe("Buchungen's words", () => {
       const places = (FILES[locale].booking as { block: { places: Record<string, string> } }).block.places;
       for (const kind of PLACE_KINDS) expect(places[kind], `${locale} ${kind}`).toBeTruthy();
     }
+  });
+
+  it("tell somebody without a session to sign in again, and a suspended account or a blocked address to ask the support", () => {
+    const pick = (key: string) => LOCALES.map((locale) => words[locale].get(`app.bookings.errors.${key}`));
+    expect(pick("signedOut")).toEqual(["Bitte melde dich erneut an.", "Please sign in again.", "يُرجى تسجيل الدخول مرة أخرى."]);
+    const [de, en, ar] = pick("forbidden");
+    expect(de).toMatch(/Konto.*Netz.*Linkyo-Support\.$/);
+    expect(en).toMatch(/account.*network.*Linkyo support\.$/);
+    expect(ar).toMatch(/الحساب.*الشبكة.*دعم Linkyo\.$/);
   });
 
   it("say what really happens to the person: told by e-mail, or to be told by you, by name (ADR 0110 §14)", () => {

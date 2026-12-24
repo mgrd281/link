@@ -798,7 +798,8 @@ function Waiting({ reasons, on, newBlock, onClose }: { reasons: readonly GateRea
   const tOptions = useTranslations("app.bookings.options");
   const publishing = usePublishing();
   const manual = Boolean(publishing?.available && publishing.manual);
-  const publish = manual && (newBlock || reasons.includes("not_public") || reasons.includes("legal"));
+  // The legal notice is not among them: it applies at once, published or not (`public_page`).
+  const publish = manual && (newBlock || reasons.includes("not_public"));
   return (
     <div className="grid min-w-0 gap-4" data-setup-done="waiting">
       <h3 className="text-title">{on ? t("waiting.title") : tGate("closed")}</h3>
@@ -812,7 +813,7 @@ function Waiting({ reasons, on, newBlock, onClose }: { reasons: readonly GateRea
               {tGate(`reasons.${reason}`)}
             </p>
             {reason === "not_public" ? <p className="text-small text-fg-secondary">{manual ? tOptions("reasons.notPublicManual") : `${tOptions("reasons.notPublic")} ${t("waiting.unconfirmedHint")}`}</p> : null}
-            {reason === "legal" ? <p className="text-small text-fg-secondary">{manual ? tOptions("legal.publish") : tOptions("legal.wait")}</p> : null}
+            {reason === "legal" ? <LegalReason onClose={onClose} /> : null}
             {reason === "paused" ? <p className="text-small text-fg-secondary">{tOptions("reasons.paused")}</p> : null}
             {reason === "hidden" ? <p className="text-small text-fg-secondary">{tOptions("reasons.hidden")}</p> : null}
             {reason === "disabled" || reason === "dpa" || reason === "services" || reason === "health" ? (
@@ -832,6 +833,25 @@ function Waiting({ reasons, on, newBlock, onClose }: { reasons: readonly GateRea
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** What the legal notice still lacks for bookings, and the way to it. Complete already: only the read is older. */
+function LegalReason({ onClose }: { onClose: () => void }) {
+  const t = useTranslations("app.bookings.options.legal");
+  const tSettings = useTranslations("app.settings");
+  const locale = useLocale();
+  const { site } = useSignedIn();
+  const labels = { name: tSettings("legalName"), address: tSettings("legalAddress"), email: tSettings("legalEmail") };
+  const missing = missingLegalFields(site.legal).map((field) => labels[field]);
+  if (missing.length === 0) return <p className="text-small text-fg-secondary">{t("wait")}</p>;
+  return (
+    <>
+      <p className="text-small text-fg-secondary">{tSettings("legalMissing", { fields: new Intl.ListFormat(locale, { type: "conjunction" }).format(missing) })}</p>
+      <PlaceLink href="/app/settings/legal" icon={icons.document} onClick={onClose}>
+        {t("all")}
+      </PlaceLink>
+    </>
   );
 }
 

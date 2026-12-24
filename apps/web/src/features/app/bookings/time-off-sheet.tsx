@@ -12,8 +12,10 @@ import { TextInput } from "../form";
 
 import { SwitchRow } from "../switch-row";
 import { useBookings } from "./context";
+import { toFirstInvalid } from "./first-invalid";
 import { errorCode } from "./types";
 import { minutesOf } from "./ui";
+import { useDiscard } from "./use-discard";
 import { useBookingWords } from "./words";
 
 /*
@@ -37,6 +39,8 @@ export function TimeOffSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const typed = !whole || fromDay !== today || toDay !== today || label.trim() !== "";
+  const { close, question } = useDiscard(typed, onClose);
 
   // A sheet that opens again starts empty, at today.
   const [wasOpen, setWasOpen] = useState(open);
@@ -77,7 +81,10 @@ export function TimeOffSheet({ open, onClose }: { open: boolean; onClose: () => 
     }
     if (label.trim().length > 80) found.label = t("errors.label");
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0) {
+      toFirstInvalid();
+      return;
+    }
     setBusy(true);
     setProblem(null);
     try {
@@ -99,55 +106,58 @@ export function TimeOffSheet({ open, onClose }: { open: boolean; onClose: () => 
   }
 
   return (
-    <Sheet
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-      title={t("title")}
-      description={t("lead")}
-      closeLabel={tEdit("close")}
-      confirm={{ label: t("save"), onConfirm: () => void save(), busy }}
-      cancel={{ label: tEdit("cancel"), onCancel: onClose }}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            {tEdit("cancel")}
-          </Button>
-          <Button variant="primary" loading={busy} onClick={() => void save()}>
-            {t("save")}
-          </Button>
-        </>
-      }
-    >
-      <form
-        noValidate
-        data-time-off-form
-        className="grid grid-cols-1 gap-5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
+    <>
+      <Sheet
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) close();
         }}
+        title={t("title")}
+        description={t("lead")}
+        closeLabel={tEdit("close")}
+        confirm={{ label: t("save"), onConfirm: () => void save(), busy }}
+        cancel={{ label: tEdit("cancel"), onCancel: close }}
+        footer={
+          <>
+            <Button variant="ghost" onClick={close}>
+              {tEdit("cancel")}
+            </Button>
+            <Button variant="primary" loading={busy} onClick={() => void save()}>
+              {t("save")}
+            </Button>
+          </>
+        }
       >
-        {problem ? <Banner status="danger" title={problem} announce="assertive" /> : null}
-        <SwitchRow label={t("whole")} description={t("wholeHint")} checked={whole} onChecked={setWhole} />
-        {whole ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <TextInput label={t("from")} type="date" value={fromDay} onValue={setFromDay} error={errors.fromDay} required />
-            <TextInput label={t("to")} type="date" value={toDay} min={fromDay} onValue={setToDay} error={errors.toDay} required />
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <TextInput label={t("day")} type="date" value={fromDay} onValue={setFromDay} error={errors.fromDay} required />
-            <TextInput label={t("fromTime")} type="time" step={300} value={fromTime} onValue={setFromTime} error={errors.fromTime} required />
-            <TextInput label={t("toTime")} type="time" step={300} value={toTime} onValue={setToTime} error={errors.toTime} required />
-          </div>
-        )}
-        <p className="text-small text-fg-secondary">{t("zone", { zone: zoneLabel(locale, zone, new Date()) })}</p>
-        <TextInput label={t("label")} hint={t("labelHint")} value={label} onValue={setLabel} error={errors.label} maxLength={80} />
-        <p className="text-small text-fg-secondary">{t("existing")}</p>
-        <button type="submit" hidden aria-hidden tabIndex={-1} />
-      </form>
-    </Sheet>
+        <form
+          noValidate
+          data-time-off-form
+          className="grid grid-cols-1 gap-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          {problem ? <Banner status="danger" title={problem} announce="assertive" /> : null}
+          <SwitchRow label={t("whole")} description={t("wholeHint")} checked={whole} onChecked={setWhole} />
+          {whole ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <TextInput label={t("from")} type="date" value={fromDay} onValue={setFromDay} error={errors.fromDay} required />
+              <TextInput label={t("to")} type="date" value={toDay} min={fromDay} onValue={setToDay} error={errors.toDay} required />
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <TextInput label={t("day")} type="date" value={fromDay} onValue={setFromDay} error={errors.fromDay} required />
+              <TextInput label={t("fromTime")} type="time" step={300} value={fromTime} onValue={setFromTime} error={errors.fromTime} required />
+              <TextInput label={t("toTime")} type="time" step={300} value={toTime} onValue={setToTime} error={errors.toTime} required />
+            </div>
+          )}
+          <p className="text-small text-fg-secondary">{t("zone", { zone: zoneLabel(locale, zone, new Date()) })}</p>
+          <TextInput label={t("label")} hint={t("labelHint")} value={label} onValue={setLabel} error={errors.label} maxLength={80} />
+          <p className="text-small text-fg-secondary">{t("existing")}</p>
+          <button type="submit" hidden aria-hidden tabIndex={-1} />
+        </form>
+      </Sheet>
+      {question}
+    </>
   );
 }

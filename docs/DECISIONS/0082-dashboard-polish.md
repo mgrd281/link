@@ -4,7 +4,9 @@
 in two places: point 2 ("a single-column screen uses `layout.column-wide`") for the screens listed
 below, and point 3 ("in the grid by scrolling the page just enough"). It also amends one sentence of
 [ADR 0078](0078-portfolio-welcome.md) point 4 (the platform kinds' logos in the kind grid, point 4
-below). Everything else in 0078 and 0079 stands.
+below). Everything else in 0078 and 0079 stands. Amended by [0135](0135-one-notice-at-a-time.md) (2026-12-23): the column
+counts of Design and Home (points 1 and 5), the pinned copy only below `md` (point 2), and Page, Arbeiten and Design end at the
+preview from `md` (point 5). `ColumnGroups` stays.
 
 **Context.** Two fresh scorers walked the live Stage 3 product and listed concrete defects of the creator
 dashboard; their numbers were reproduced before anything was changed: `/app/design` scrolled the page by

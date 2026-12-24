@@ -454,7 +454,8 @@ test.describe("dashboard", () => {
     await expect(page.getByText("Legal notice saved").first()).toBeVisible();
     await page.reload();
     await expect(page.getByLabel("Full name or company")).toHaveValue("Mila Aurel");
-    // The list shows each setting's current value.
+    // The list shows each setting's current value; on a laptop only with the section panel folded, which else has the row.
+    await page.addInitScript(() => window.localStorage.setItem("linkyo.navPanel", "folded"));
     await page.goto("/en/app/settings");
     await expect(page.getByText(`linkyo.app/${name}-studio`).filter({ visible: true }).first()).toBeVisible();
   });
@@ -728,7 +729,7 @@ test.describe("prepared pages for creators", () => {
     await enterDemoCode(page);
     // No welcome steps: straight to Home, with the page already there.
     await page.waitForURL("**/de/app");
-    await expect(page.getByRole("heading", { name: "Willkommen, Nizar Alkrizma! Deine Seite ist fertig." })).toBeVisible();
+    await expect(page.locator("[data-home-notice=prepared]").getByRole("heading", { name: "Deine Seite ist fertig" })).toBeVisible();
     await expect(page.getByText("linkyo.app/nizarals9").filter({ visible: true }).first()).toBeVisible();
     await page.goto("/de/app/editor");
     await expect(page.getByRole("button", { name: /^Wyli Karizma bearbeiten/ })).toBeVisible();

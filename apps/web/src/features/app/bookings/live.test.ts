@@ -30,9 +30,9 @@ const accounts = vi.hoisted(() => {
   };
 });
 
-const reads = vi.hoisted(() => ({ gate: null as Promise<void> | null, fail: new Set<string>() }));
+const reads = vi.hoisted(() => ({ gate: null as Promise<void> | null, fail: new Set<string>(), requested: 2 }));
 
-const stateOf = (account: string): BookingsState => ({ counts: { requested: account === "creator-a" ? 2 : 0 }, next: account === "creator-a" ? [{ visitor: "Mia Schulz" }] : [] }) as unknown as BookingsState;
+const stateOf = (account: string): BookingsState => ({ counts: { requested: account === "creator-a" ? reads.requested : 0 }, next: account === "creator-a" ? [{ visitor: "Mia Schulz" }] : [] }) as unknown as BookingsState;
 
 vi.mock("@/features/account/store", () => ({ accountStore: accounts.store }));
 vi.mock("./client", () => ({
@@ -53,13 +53,14 @@ vi.mock("./client", () => ({
   }),
 }));
 
-const { refreshBookings, watchBookings } = await import("./live");
+const { openBookings, refreshBookings, stateSink, watchBookings } = await import("./live");
 
 const visitors = (value: { state: BookingsState | null }) => (value.state?.next ?? []).map((row) => (row as unknown as { visitor: string }).visitor);
 
 beforeEach(() => {
   reads.gate = null;
   reads.fail.clear();
+  reads.requested = 2;
 });
 
 describe("the bookings store follows the signed-in account (Home, the editor, the previews)", () => {
@@ -120,5 +121,44 @@ describe("the bookings store follows the signed-in account (Home, the editor, th
     await refreshBookings();
     expect(last).toMatchObject({ state: null, failed: true, account: "creator-b" });
     stopB();
+  });
+});
+
+describe("a screen that opens shows today's bookings (Home after an answer in Buchungen)", () => {
+  const open = async (requested: () => number | undefined) => {
+    openBookings("de", false);
+    await refreshBookings();
+    return requested();
+  };
+
+  it("reads again each time, though it still has the last read", async () => {
+    accounts.set("creator-a");
+    let requested: number | undefined;
+    const stop = watchBookings("creator-a", "de", (value) => {
+      requested = value.state?.counts.requested;
+    });
+    expect(await open(() => requested)).toBe(2);
+    // One is answered in Buchungen, on the phone or here; Home opens again without a reload.
+    reads.requested = 1;
+    expect(await open(() => requested)).toBe(1);
+    stop();
+  });
+
+  it("takes the state Buchungen read itself, for the same account only", async () => {
+    accounts.set("creator-a");
+    let seen: { requested: number | undefined; account: string | null } = { requested: undefined, account: null };
+    const stop = watchBookings("creator-a", "de", (value) => {
+      seen = { requested: value.state?.counts.requested, account: value.account };
+    });
+    await refreshBookings();
+    const share = stateSink();
+    share({ counts: { requested: 0 }, next: [] } as unknown as BookingsState);
+    expect(seen).toEqual({ requested: 0, account: "creator-a" });
+    // A read that comes back after a change of account belongs to nobody any more.
+    accounts.set("creator-b");
+    await refreshBookings();
+    share({ counts: { requested: 7 }, next: [] } as unknown as BookingsState);
+    expect(seen.requested).toBeUndefined();
+    stop();
   });
 });

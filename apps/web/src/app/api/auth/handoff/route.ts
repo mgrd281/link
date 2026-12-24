@@ -1,9 +1,11 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { DEVICE_ID, isBlocked, safePath } from "@/features/account/server/auth";
-import { addressKey, MINUTE, rateLimit, retryHeaders, valueKey, type Verdict } from "@/lib/rate-limit";
+import { addressKey, MINUTE, rateLimit, retryHeaders, type Verdict } from "@/lib/rate-limit";
 import { requestPlace } from "@/lib/request-context";
+import { fromAnotherSite } from "@/lib/server/other-site";
 import { readBody } from "@/lib/server/read-body";
+import { sharedLimit } from "@/lib/server/shared-limit";
 import { requireUser } from "@/lib/server/user";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { serviceSupabase } from "@/lib/supabase/server";
@@ -20,9 +22,10 @@ const MAX_BODY = 4 * 1024;
 /**
  * Each call mints a sign-in token. The app hands off once per landing on the login page, and stops
  * after two failures in a row (ADR 0088): 10 per account and 60 per client address (room for a shared
- * address) in 10 minutes. The address limit comes first, before Auth is asked.
+ * address) in 10 minutes. The address limit comes first, before Auth is asked. The account counts once for
+ * the whole site (lib/server/shared-limit.ts), the address in this server's memory.
  */
-const ACCOUNT_LIMIT = rateLimit({ name: "handoff-account", max: 10, windowMs: 10 * MINUTE });
+const ACCOUNT_LIMIT = sharedLimit({ name: "handoff-account", max: 10, windowMs: 10 * MINUTE });
 const ADDRESS_LIMIT = rateLimit({ name: "handoff-address", max: 60, windowMs: 10 * MINUTE });
 /** 429 `tooManyRequests`: the app waits `Retry-After` seconds, then tries once more (ADR 0088). */
 const tooMany = (verdict: Extract<Verdict, { ok: false }>) =>
@@ -62,7 +65,7 @@ const DASHBOARD = /^\/(?:de|en|ar)\/app(?:\/|$)/;
  * to `/api/auth/confirm`, which the web view opens: it puts the new session in the web view's cookies,
  * logs the sign-in under the app's device id and continues to the dashboard.
  *
- * - Bearer only (no cookie is read, so no cross-site request can use it); `no-store`.
+ * - Bearer only (no cookie is read, so no cross-site request can use it, and none is counted); `no-store`.
  * - 401 only for a token Supabase Auth turned down (the app signs out on it); 503 when Auth could not
  *   check the token (no answer, a 5xx, a rate limit: the app tries again later, ADR 0088); 422 for a
  *   device id that is not `dev_<12 hex>`; 409 where real accounts or the server's key are missing (a
@@ -77,12 +80,13 @@ const DASHBOARD = /^\/(?:de|en|ar)\/app(?:\/|$)/;
 export async function POST(request: Request) {
   const serviceKey = process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
   if (!supabaseEnabled || !serviceKey) return answer({ ok: false, error: "unavailable" }, 409);
+  if (fromAnotherSite(request)) return answer({ ok: false, error: "forbidden" }, 403);
   const place = requestPlace(request.headers);
   const byAddress = ADDRESS_LIMIT.take(addressKey(place.ip));
   if (!byAddress.ok) return tooMany(byAddress);
   const signedIn = await requireUser(request, { outage: "unavailable" });
   if (signedIn instanceof Response) return signedIn;
-  const byAccount = ACCOUNT_LIMIT.take(valueKey("account", signedIn.user.id));
+  const byAccount = await ACCOUNT_LIMIT.take("account", signedIn.user.id);
   if (!byAccount.ok) return tooMany(byAccount);
   const input = await readJson(request);
   if (input === undefined) return answer({ ok: false, error: "tooLarge", max: MAX_BODY }, 413);

@@ -362,7 +362,7 @@ jobs:
       - run: pnpm --filter @linkyo/web exec playwright install --with-deps chromium
       - run: mkdir -p apps/web/.mail
       - name: The booking specs against the local stack
-        run: pnpm --filter @linkyo/web exec playwright test e2e/bookings- e2e/booking-flow-app e2e/booking-manage-app e2e/booking-action-real --grep @real --project desktop
+        run: pnpm --filter @linkyo/web exec playwright test e2e/bookings- e2e/booking-flow-app e2e/booking-manage-app e2e/booking-action-real e2e/creator-live-real --grep @real --project desktop
         env:
           E2E_SUPABASE: 1
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail

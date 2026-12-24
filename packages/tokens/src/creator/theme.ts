@@ -1,13 +1,14 @@
 import {
-  tokens,
   creatorTokens,
   type CreatorButtonShape,
   type CreatorButtonStyle,
   type CreatorPairingId,
   type CreatorPresetId,
   type CreatorTemplateId,
-} from "../generated/tokens";
+} from "../generated/creator-tokens";
+import { tokens } from "../generated/tokens";
 import { generatePalette, type CreatorPalette, type ThemeMode, type ThemeModeChoice } from "./palette";
+import { isTemplate, TEMPLATE_IDS } from "./templates";
 
 export type BackgroundKind = "solid" | "gradient" | "image" | "video";
 
@@ -201,7 +202,6 @@ export interface ResolvedCreatorTheme {
 }
 
 export const PRESET_IDS = Object.keys(creatorTokens.presets) as CreatorPresetId[];
-export const TEMPLATE_IDS = Object.keys(creatorTokens.templates) as CreatorTemplateId[];
 export const DEFAULT_LAYOUT: CreatorLayout = {
   headings: "display",
   hero: "portrait",
@@ -223,7 +223,6 @@ export const DEFAULT_PRESET: CreatorPresetId = "paper";
 const rem = (value: number): string => `${String(+(value / 16).toFixed(4))}rem`;
 
 const isPreset = (id: string | undefined): id is CreatorPresetId => !!id && id in creatorTokens.presets;
-export const isTemplate = (id: string | undefined): id is CreatorTemplateId => !!id && id in creatorTokens.templates;
 
 /** What a template is made for (tokens: `use`). A template can serve both. */
 export type TemplateUse = "portfolio" | "link-in-bio";

@@ -35,17 +35,28 @@ export function homeTasks(site: HomeSite): readonly HomeTaskKey[] {
   return portfolioPage(site) ? PORTFOLIO_TASKS : HOME_TASKS;
 }
 
-/** Which steps are done, from the page as it is now (every step, whichever list the page is offered). */
-export function homeTasksDone(doc: Pick<SiteDoc, "blocks" | "profile" | "theme">, site: Pick<Site, "legal">): Record<HomeTaskKey, boolean> {
-  const contentBlocks = doc.blocks.filter((block) => block.type !== "header" && block.type !== "divider");
+/** How far the steps that ask for three have come: things to tap, and pieces of work. */
+export function homeCounts(blocks: SiteDoc["blocks"]): { links: number; projects: number } {
   return {
-    links: contentBlocks.length >= 3,
-    projects: doc.blocks.filter((block) => block.type === "project").length >= PORTFOLIO_PROJECTS,
+    links: blocks.filter((block) => block.type !== "header" && block.type !== "divider").length,
+    projects: blocks.filter((block) => block.type === "project").length,
+  };
+}
+
+/**
+ * Which steps are done, from the page as it is now (every step, whichever list the page is offered). `lookChosen`: this
+ * account chose its look on this device (look-chosen.ts), which the page alone cannot say when it is the preset one.
+ */
+export function homeTasksDone(doc: Pick<SiteDoc, "blocks" | "profile" | "theme">, site: Pick<Site, "legal">, lookChosen = false): Record<HomeTaskKey, boolean> {
+  const { links, projects } = homeCounts(doc.blocks);
+  return {
+    links: links >= 3,
+    projects: projects >= PORTFOLIO_PROJECTS,
     contact: doc.blocks.some((block) => block.type === "contact"),
     photo: hasImage(doc.profile.avatar) || hasImage(doc.profile.hero),
     bio: doc.profile.bio.trim().length > 0,
     socials: doc.blocks.some((block) => block.type === "socials" && block.items.some((item) => item.url)),
-    look: Object.keys(doc.theme).some((key) => key !== "template") || doc.theme.template !== "nocturne",
+    look: lookChosen || Object.keys(doc.theme).some((key) => key !== "template") || doc.theme.template !== "nocturne",
     legal: legalStatus(site.legal) === "complete",
   };
 }
@@ -55,8 +66,8 @@ export function homeTasksDone(doc: Pick<SiteDoc, "blocks" | "profile" | "theme">
  * `complete`: every step is done. Home and its section panel both read this, so the panel lists
  * exactly the parts the screen shows.
  */
-export function homeProgress(doc: Pick<SiteDoc, "blocks" | "profile" | "theme">, site: HomeSite): { ready: boolean; complete: boolean; done: number; total: number } {
-  const tasks = homeTasksDone(doc, site);
+export function homeProgress(doc: Pick<SiteDoc, "blocks" | "profile" | "theme">, site: HomeSite, lookChosen = false): { ready: boolean; complete: boolean; done: number; total: number } {
+  const tasks = homeTasksDone(doc, site, lookChosen);
   const keys = homeTasks(site);
   const essentials = portfolioPage(site) ? PORTFOLIO_ESSENTIALS : ESSENTIALS;
   const done = keys.filter((key) => tasks[key]).length;

@@ -428,7 +428,8 @@ it asked for the 3840 px picture (about 150 KB) to draw a haze; the photo's corn
      (`max-h-[calc(100svh-2*var(--spacing-32))]`, so `min(1.25 × column width, 100svh − 256 px)`). `svh`, not `dvh`:
      the height does not jump while an in-app browser folds its bars. It crops around its focal point. The rule holds
      below layout.work and, on column pages, at every width (the column goes on there); a canvas page has its own
-     from layout.work.
+     from layout.work. (Since 2026-12-23 the picture of a column page is lower on a wide, low screen: "A lower picture on
+     laptops" at the end.)
    - **The order:** the name, the role, the sentence (the line about the work), the contact action and the opening
      links, then the profiles and under them the numbers. The words set their own spacing (`gap-0`): spacing 2
      before the role, 3 before the sentence, 6 before the actions (instead of the body's `pt-10`), 3 between them, 6
@@ -1005,3 +1006,27 @@ colour (`features/directions/poster/browser-top.ts`: `phoneTop`, `browserThemeCo
   bar's fill while it can be seen coming and going, from 1024 px the page's colour, and while the photo loads Chili's
   blurred placeholder over the frame and only the short fade on Elijah's), and the markup golden changed for exactly `preview/chilimassage` and
   `preview/elijahbuchan` in the three languages.
+
+## A lower picture on laptops (programme D4.1, 2026-12-23)
+
+On a laptop a column page opened on its photo alone: the first button of a page in Nocturne began about 868 px down a window of
+900. So on a wide, low screen (`@prose:lg:landscape:`, landscape from 1024 px) the picture of a column page whose hero has
+something to tap (opening links or a contact action) gives way, and that first button begins at 700 px or higher at 1366 × 768 and
+1440 × 900:
+
+- **A photo** (Nocturne, Daylight, Pulse, Atelier, Mono, the default look and Marquee without a logo) is at most 448 px high, in
+  `min()` with the cap it has on every screen, so no photo is taller than before. The other heroes give way in their own shape:
+  Marquee's logo and Bloom's arch take a third of the width, Signal's frame two fifths, and Studio's full photo is 672 px high, or as
+  high as its words. Aura's round portrait was small enough.
+- **What stays in view.** A picture without a focal point is cut at 35 % from the top there, its clip with it: faces sit in the upper
+  third. A focal point always wins. All 39 example and concept pages with a lower picture were looked at; twelve carry a focal point of
+  their own now (`persona.focal`, `Star.focal`).
+- **A face that fills its photo keeps its chin.** On four of those pages (Lina, Salma, Trump, Merz) the usual long fade
+  (45 to 90 %) began on the mouth, and no crop helped. They fade in the photo's last band only (`fade: "short"`, as Chili's photo
+  does), and there the name comes up 40 px over the end of that fade, so the button does not go down with it.
+- **What it does not touch.** Phones, tablets in portrait, a phone on its side and pages whose hero has nothing to tap look as they
+  did; the canvas pages (Elijah Buchan's and Chili's) keep their markup byte for byte.
+- **Known limit.** A creator cannot aim their own photo yet, so a close-up they upload is cut at 35 % and may lose the chin to the
+  fade on a laptop. A focal point in the dashboard is a later wish.
+- Tests: `poster/hero-first-view.test.ts` and `e2e/first-view-desktop.spec.ts` (the ten column designs in German and Arabic, nine
+  example and concept pages, the seven wide designs written down only, Marquee's logo whole, Studio's long words clear of Share).

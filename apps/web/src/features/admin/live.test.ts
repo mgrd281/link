@@ -1,9 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
- * The console's two stores against a stand-in for the browser's client: which database functions they call with and
- * without the second step (H2.1), and that an older answer never covers a newer one.
+ * The console's stores against a stand-in for the browser's client: which database functions they call with and without
+ * the second step (H2.1) and with and without the console's own reads (H2.4), and that an older answer never covers a
+ * newer one. The list of every customer is the way of a database without those reads: `fresh()` stands on one.
  */
+
+/** There is no screen here: React's store hook hands its subscription over, so a test can look as a screen does. */
+const screen = vi.hoisted(() => ({ drawn: (): void => undefined, leave: (): void => undefined }));
+vi.mock("react", async (original) => ({
+  ...(await original<object>()),
+  useSyncExternalStore: (subscribe: (listener: () => void) => () => void, read: () => unknown) => {
+    screen.leave = subscribe(() => {
+      screen.drawn();
+    });
+    return read();
+  },
+}));
 
 interface Answer { data: unknown; error: { code?: string; message: string } | null }
 const session = vi.hoisted(() => ({ status: "signedIn", listeners: new Set<() => void>() }));
@@ -49,10 +62,12 @@ const offline: Answer = { data: null, error: { code: "", message: "TypeError: Fa
 const refused: Answer = { data: null, error: { code: "42501", message: "linkyo:forbidden" } };
 const MILA = { id: "c1", username: "mila", usage: { views30: 0, clicks30: 0 } };
 
-/** The stores of a page just loaded. */
-async function fresh() {
+/** The stores of a page just loaded; `list` false: the database answers the console's own questions. */
+async function fresh(list = true) {
   vi.resetModules();
-  return { ...(await import("./live")), ...(await import("./live-customers")) };
+  const stores = { ...(await import("./live")), ...(await import("./live-customers")), ...(await import("./customers/questions")) };
+  if (list) stores.listMode.on();
+  return stores;
 }
 
 beforeEach(() => {
@@ -67,7 +82,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const ALL = ["admin_activity", "admin_blocked_ips", "admin_customers", "admin_me", "admin_me", "admin_page_stats", "admin_team"];
+/** Not the log: its panels ask for their own page of it (activity/use-activity.ts). */
+const ALL = ["admin_blocked_ips", "admin_customers", "admin_me", "admin_me", "admin_page_stats", "admin_team"];
 
 describe("the console's reads and the second step", () => {
   it("reads as before on a database without it", async () => {
@@ -104,7 +120,7 @@ describe("the console's reads and the second step", () => {
     expect([...db.calls].sort()).toEqual(["admin_me", "admin_me"]);
     const team = live.liveTeam();
     // Still a member: the account menu keeps the way into the team area, and the gate knows the role.
-    expect(team).toMatchObject({ status: "ready", account: "u1", me: { email: "elke@example.com", role: "owner" }, members: [], activity: [], mfa: { ok: false, step: "registered", factor: "f1" } });
+    expect(team).toMatchObject({ status: "ready", account: "u1", me: { email: "elke@example.com", role: "owner" }, members: [], mfa: { ok: false, step: "registered", factor: "f1" } });
     // Not an old database: empty permissions there would read as one (customers/access.ts).
     expect(live.liveCustomers()).toMatchObject({ ready: true, customers: [], access: { legacy: false, withheld: false } });
   });
@@ -137,8 +153,17 @@ describe("a read that fails", () => {
     const before = live.liveTeam();
     db.answer = answers({ admin_me: offline });
     expect(await live.refreshLive()).toBe(false);
-    // Never "no access to the team area" because the network was away for a moment.
-    expect(live.liveTeam()).toBe(before);
+    // Never "no access to the team area" because the network was away for a moment. The Team screen says that what it
+    // shows is from before: a role just changed is not on it.
+    const after = live.liveTeam();
+    expect(after).toEqual({ ...before, membersFailed: true, old: true });
+    // A second failure is no news: nothing is drawn again.
+    await live.refreshLive();
+    expect(live.liveTeam()).toBe(after);
+    db.answer = answers({ admin_me: fine(me()), admin_team: fine(TEAM) });
+    expect(await live.refreshLive()).toBe(true);
+    expect(live.liveTeam()).toMatchObject({ status: "ready", membersFailed: false });
+    expect(live.liveTeam()).not.toHaveProperty("old");
   });
 
   it("keeps it too when the session is over and cannot be renewed", async () => {
@@ -151,7 +176,7 @@ describe("a read that fails", () => {
     // Without a session the database would answer nobody, which reads as "not on the team".
     db.answer = answers({ admin_me: fine(null) });
     expect(await live.refreshLive()).toBe(false);
-    expect(live.liveTeam()).toBe(before);
+    expect(live.liveTeam()).toEqual({ ...before, membersFailed: true, old: true });
     expect(db.calls).not.toContain("admin_team");
   });
 
@@ -296,10 +321,10 @@ describe("no network at all, and an answer that throws", () => {
   const FULL = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM), admin_customers: fine([MILA]) });
   const cut = { offline: () => (db.answer = () => offline), throwing: () => (db.broken = true) };
 
-  it.each(["offline", "throwing"] as const)("is a failure on the first look, in both stores (%s)", async (how) => {
+  it.each(["offline", "throwing"] as const)("is a failure on the first look, in both stores, and said to whoever asked (%s)", async (how) => {
     cut[how]();
     const live = await fresh();
-    await expect(live.refreshLive()).resolves.toBe(true);
+    await expect(live.refreshLive()).resolves.toBe(false);
     expect(live.liveTeam()).toEqual({ status: "failed" });
     expect(live.liveCustomers()).toMatchObject({ ready: false, failed: true });
   });
@@ -311,7 +336,7 @@ describe("no network at all, and an answer that throws", () => {
     const team = live.liveTeam();
     cut[how]();
     await expect(live.refreshLive()).resolves.toBe(false);
-    expect(live.liveTeam()).toBe(team);
+    expect(live.liveTeam()).toEqual({ ...team, membersFailed: true, old: true });
     expect(live.liveCustomers()).toMatchObject({ ready: true, failed: true, customers: [{ username: "mila" }] });
   });
 });
@@ -385,6 +410,105 @@ describe("two reads at once", () => {
   });
 });
 
+describe("the gate asks for one account's team (readTeamFor)", () => {
+  /** Each `admin_me` waits for its answer; everything else is answered at once. */
+  const held = () => {
+    const waiting: ((answer: Answer) => void)[] = [];
+    db.answer = (name) => (name === "admin_me" ? new Promise<Answer>((resolve) => waiting.push(resolve)) : fine(name === "admin_team" ? OLD_TEAM : []));
+    return waiting;
+  };
+  /** What a screen would have shown, one after the other. */
+  const watch = (live: Awaited<ReturnType<typeof fresh>>) => {
+    const seen: string[] = [];
+    screen.drawn = () => void seen.push(live.liveTeam().status);
+    // The first screen to look starts the read.
+    const look: () => unknown = live.useLiveTeam;
+    look();
+    return { seen, stop: screen.leave };
+  };
+  const asked = (name: string) => db.calls.filter((call) => call === name).length;
+
+  it("takes the read that is on its way: one question, not two", async () => {
+    const waiting = held();
+    const live = await fresh(false);
+    const { seen, stop } = watch(live);
+    const read = live.readTeamFor("u1");
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    waiting[0]?.(fine(me()));
+    await read;
+    expect(live.liveTeam()).toMatchObject({ status: "ready", account: "u1" });
+    expect(seen).toEqual(["ready"]);
+    expect([asked("admin_me"), asked("admin_team")]).toEqual([1, 1]);
+    stop();
+  });
+
+  it("asks once more when nothing is on its way: a screen opened later reads anew", async () => {
+    db.answer = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM) });
+    const live = await fresh(false);
+    await live.refreshLive();
+    await live.readTeamFor("u1");
+    expect([asked("admin_me"), asked("admin_team")]).toEqual([2, 2]);
+  });
+
+  it("does not take a read for another account, and never shows what that one brings", async () => {
+    const waiting = held();
+    const live = await fresh(false);
+    const { seen, stop } = watch(live);
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    // The person before was not on the team; a member signs in in another tab while that answer is on its way.
+    db.user = "u2";
+    const read = live.readTeamFor("u2");
+    await vi.waitFor(() => expect(waiting).toHaveLength(2));
+    waiting[0]?.(fine(null));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(live.liveTeam()).toEqual({ status: "loading" });
+    waiting[1]?.(fine(me({ email: "omar@example.com", role: "editor" })));
+    await read;
+    expect(live.liveTeam()).toMatchObject({ status: "ready", account: "u2", me: { name: "Omar" } });
+    expect(seen).toEqual(["ready"]);
+    stop();
+  });
+
+  it("reads again for a member after an answer that the person before is not on the team", async () => {
+    db.answer = answers({ admin_me: fine(null) });
+    const live = await fresh(false);
+    await live.readTeamFor("u9");
+    expect(live.liveTeam()).toEqual({ status: "none" });
+    db.answer = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM) });
+    await live.readTeamFor("u1");
+    expect(live.liveTeam()).toMatchObject({ status: "ready", account: "u1" });
+  });
+
+  it("asks once more after a read that failed on its way", async () => {
+    const waiting = held();
+    const live = await fresh(false);
+    const { stop } = watch(live);
+    const read = live.readTeamFor("u1");
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    waiting[0]?.(offline);
+    await vi.waitFor(() => expect(waiting).toHaveLength(2));
+    waiting[1]?.(fine(me()));
+    await read;
+    expect(live.liveTeam()).toMatchObject({ status: "ready", account: "u1", membersFailed: false });
+    stop();
+  });
+
+  it("an older answer never comes back once the newer one was shown", async () => {
+    const waiting = held();
+    const live = await fresh(false);
+    const old = live.refreshLive();
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    const recent = live.refreshLive();
+    await vi.waitFor(() => expect(waiting).toHaveLength(2));
+    waiting[1]?.(fine(me()));
+    await recent;
+    waiting[0]?.(fine(null));
+    // Nothing newer is on its way any more: whoever waited for the old one is done, and the newer answer stays.
+    await old;
+    expect(live.liveTeam()).toMatchObject({ status: "ready", account: "u1" });
+  });
+});
+
 describe("signing out", () => {
   const change = (status: string) => {
     session.status = status;
@@ -414,5 +538,53 @@ describe("signing out", () => {
     answer(fine(me()));
     await Promise.race([read, new Promise((resolve) => setTimeout(resolve, 20))]);
     expect(live.liveTeam()).toEqual({ status: "loading" });
+  });
+});
+
+describe("a database that answers the console's own questions", () => {
+  const FULL = { admin_me: fine(me()), admin_team: fine(OLD_TEAM), admin_customers: fine([MILA]) };
+
+  it("is never asked for everybody: not at the start, not by hand, not after an action", async () => {
+    db.answer = answers(FULL);
+    const live = await fresh(false);
+    expect(await live.refreshLive()).toBe(true);
+    expect([...db.calls].sort()).toEqual(["admin_me", "admin_team"]);
+    expect(live.liveCustomers()).toMatchObject({ ready: false, failed: false });
+  });
+
+  it("is asked again after an action for what somebody looks at", async () => {
+    db.answer = answers(FULL);
+    const live = await fresh(false);
+    let answer = 1;
+    const numbers = live.liveQuestions((_question: { page: number }) => Promise.resolve(answer));
+    const stop = numbers.subscribe({ page: 1 }, () => undefined);
+    await vi.waitFor(() => expect(numbers.get({ page: 1 }).value).toBe(1));
+    answer = 2;
+    await live.refreshLive();
+    expect(numbers.get({ page: 1 })).toEqual({ value: 2, failed: false });
+    stop();
+  });
+
+  it("is forgotten with the session, what somebody looks at too", async () => {
+    db.answer = answers(FULL);
+    const live = await fresh(false);
+    await live.refreshLive();
+    const people = live.liveQuestions((_question: { page: number }) => Promise.resolve("Mila"));
+    const stop = people.subscribe({ page: 1 }, () => undefined);
+    await vi.waitFor(() => expect(people.get({ page: 1 }).value).toBe("Mila"));
+    session.status = "signedOut";
+    for (const listener of session.listeners) listener();
+    expect(people.get({ page: 1 })).toEqual({ value: null, failed: false });
+    stop();
+  });
+
+  it("that turns out to be an old one is asked for everybody from then on", async () => {
+    db.answer = answers({ ...FULL, admin_overview: { data: null, error: { code: "PGRST202", message: "Could not find the function public.admin_overview" } } });
+    const live = await fresh(false);
+    await expect(live.askConsole("admin_overview", {})).rejects.toThrow("missing");
+    db.calls = [];
+    await live.refreshLive();
+    expect([...db.calls].sort()).toEqual(ALL);
+    expect(live.liveCustomers()).toMatchObject({ ready: true, customers: [{ username: "mila" }] });
   });
 });

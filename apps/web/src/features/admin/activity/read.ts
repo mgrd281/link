@@ -1,6 +1,7 @@
 import { browserSupabase } from "@/lib/supabase/browser";
 
 import { missingFunction } from "../billing";
+import { FORBIDDEN, refreshLive } from "../live";
 import { mfaRefusal } from "../mfa/answers";
 import { backToGate } from "../mfa/step-up";
 import type { ActivityEvent } from "../types";
@@ -47,10 +48,20 @@ function entries(rows: unknown): ActivityEvent[] {
   });
 }
 
-/** What the database refused: the gate takes over when it was for want of the second step; the read has failed either way. */
-function refused(error: { message: string }): Error {
-  // Not awaited: the gate reads the whole team again, and this answer is part of that.
+/** The database refused this member the log; the console looked once who they are by now. Over with the next answer. */
+let lookedAgain = false;
+
+/**
+ * What the database refused: the gate takes over when it was for want of the second step, and when the member is not on
+ * the team any more or has another role. The read has failed either way.
+ */
+function refused(error: { message: string; code?: string }): Error {
+  // Not awaited: the gate reads the whole team again, and this answer is part of that. Once only: the log is read with it.
   if (mfaRefusal(error) === "mfaRequired") void backToGate();
+  else if (error.code === FORBIDDEN && !lookedAgain) {
+    lookedAgain = true;
+    void refreshLive();
+  }
   return unreadable();
 }
 
@@ -69,6 +80,7 @@ export async function readActivity({ before, rows = PAGE_ROWS, ...query }: Activ
       ...(query.about ? { about_id: query.about.id } : {}),
     });
     if (error === null) {
+      lookedAgain = false;
       const page = (data ?? {}) as { rows?: unknown; next?: unknown };
       if (page.next !== null && typeof page.next !== "string") throw unreadable();
       return { events: entries(page.rows), next: page.next, partial: null };

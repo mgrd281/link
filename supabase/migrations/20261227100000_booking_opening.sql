@@ -31,8 +31,15 @@ language sql stable set search_path = '' as $$
   cross join lateral (
     select first_day + g.n as day from generate_series(0, least(greatest(day_count, 1), 31) - 1) as g (n)
   ) d
+  -- From the day's first midnight to the next day's: where the clocks go back across midnight (the Azores) a day has two,
+  -- and `at time zone` names the second.
   cross join lateral (
-    select d.day::timestamp at time zone s.time_zone as starts, (d.day + 1)::timestamp at time zone s.time_zone as ends
+    select min(m.at) filter (where m.n = 0) as starts, min(m.at) filter (where m.n = 1) as ends
+    from (
+      select g.n, ((d.day + g.n)::timestamp at time zone s.time_zone) - b.back as at
+      from generate_series(0, 1) as g (n), (values (interval '0'), (interval '1 hour')) as b (back)
+    ) m
+    where (m.at at time zone s.time_zone)::date = d.day + m.n
   ) whole
   cross join lateral (
     select exists (

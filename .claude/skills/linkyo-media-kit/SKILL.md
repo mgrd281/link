@@ -120,6 +120,9 @@ language's two lines to `KitNotFound` (`features/creator/kit-not-found.tsx`, loa
   `reach-sheet.tsx` + `update-numbers-sheet.tsx`, `audience-panel.tsx` + `audience-sheet.tsx`, `collabs-list.tsx` +
   `collab-sheet.tsx`, `work-list.tsx` + `work-sheet.tsx` (`work-choices.ts` asks `kitWork` what can be a tile),
   `offer-list.tsx` + `offer-sheet.tsx`, `quotes-row.tsx`, `contact-group.tsx`.
+- Below `lg` the editor starts with an overview of its eight parts (`overview.tsx`; done or open from `parts-done.ts`, in words
+  and shape). Finished parts are folded; a tap there, or an address with the part's id, opens one for the visit. "Stimmen", the
+  address and "Auf deiner Seite" never fold, and laptops keep every part open (ADR 0135).
 - Sheets use `KitSheet` (`kit-sheet.tsx`: discard question, the kit beside it, error summary, first invalid field
   focused, Enter saves) and show their draft live (`useKitDraft` → `setProfileDraft`). Lists use `KitItemRow` and
   `useKitEntries` (`kit-list.tsx`: ⋯ menu to move and remove, Undo in the toast). A move is announced

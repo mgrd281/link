@@ -12,14 +12,20 @@ export declare function frameworkFiles(appDir: string): Set<string>;
 /** Buchungen's four panes in the dashboard (plan B6), each budgeted at `BUDGETS.bookingsFirstLoad`. */
 export declare const BOOKINGS_ROUTES: readonly string[];
 
-/** First-load ratchets in bytes (gzip), by route (programme phase G.1; Home's from ADR 0110). */
+/** First-load ratchets in bytes (gzip), by route (programme phase G.1; Home's from ADR 0110, lower since ADR 0137). */
 export declare const FIRST_LOAD_RATCHETS: Readonly<Record<string, number>>;
 
-/** Page-code ratchets in bytes (gzip), by route: the creator pages' +0 B of ADR 0110. */
+/** Page-code ratchets in bytes (gzip), by route: the public page's +0 B of ADR 0110. */
 export declare const PAGE_CODE_RATCHETS: Readonly<Record<string, number>>;
 
-/** The ratchets' rows for the routes as read: first load against `FIRST_LOAD_RATCHETS`, page code against `PAGE_CODE_RATCHETS`. */
-export declare function ratchetResults(routes: Readonly<Record<string, { total: { gzip: number }; page: { gzip: number } }>>): { name: string; value: number; budget: number; ok: boolean; detail?: string }[];
+/** First-load budgets before compression, in bytes, by route (programme H2.6: the report form). */
+export declare const RAW_BUDGETS: Readonly<Record<string, number>>;
+
+/**
+ * The ratchets' rows for the routes as read: first load against `FIRST_LOAD_RATCHETS`, page code against
+ * `PAGE_CODE_RATCHETS`, and the first load before compression against `RAW_BUDGETS`.
+ */
+export declare function ratchetResults(routes: Readonly<Record<string, { total: { raw: number; gzip: number }; page: { gzip: number } }>>): { name: string; value: number; budget: number; ok: boolean; detail?: string }[];
 
 /** The chunks the given first-load files can load later through dynamic imports, followed to the end (absolute paths). */
 export declare function dynamicChunks(distDir: string, files: string[], textOf: (file: string) => string): string[];

@@ -117,12 +117,11 @@ test("the playground's other panels and the looks' typefaces come when the playg
  * Programme phase G.1: the JavaScript the home page fetches in its first 5 s, prefetches included, gzip, and the
  * interaction probe (e2e/perf.ts) on the first screen's controls. Both values are reported in the test's annotations.
  *
- * The ratchets are the values measured on 2026-12-19 on the demo build at `db37c9a` plus 2 %: desktop 38 scripts,
- * 568,304 B; mobile 36 scripts, 552,687 B (the same bytes in four runs each). The programme's baseline of 607 KB was
- * read on production with its own build; phase H1 brings the page to 300 KB and lowers these numbers with it. Lower a
- * number when a change makes the page lighter; never raise one without an ADR that says why.
+ * The limit is the programme's: 300,000 B (ADR 0137). On 2026-12-19 it was 568,304 B on a laptop and 552,687 on a phone:
+ * the try-out phone's code and the pages behind five links came with it, for clicks nobody had made. Lower a number when
+ * a change makes the page lighter; never raise one without an ADR that says why.
  */
-const HOME_JS_5S = { desktop: 579_700, mobile: 563_800 } as const;
+const HOME_JS_5S = { desktop: 300_000, mobile: 300_000 } as const;
 /** "Good" Interaction to Next Paint (web.dev): the probe measured 48–144 ms on 2026-12-19. */
 const INP_GOOD = 200;
 
@@ -135,6 +134,53 @@ test("/de: the JavaScript of the first 5 s, prefetches included, stays within it
   report(info, "home-js-5s", `${String(within.count)} scripts, ${String(within.gzip)} B gzip`);
   const ratchet = HOME_JS_5S[info.project.name === "mobile" ? "mobile" : "desktop"];
   expect(within.gzip, `${String(within.count)} scripts`).toBeLessThanOrEqual(ratchet);
+});
+
+/** The pages Next has fetched ahead of a click so far, by their path. */
+function pagesFetchedAhead(page: Page): string[] {
+  const paths: string[] = [];
+  page.on("request", (request) => {
+    if (request.headers()["next-router-prefetch"] !== undefined) paths.push(new URL(request.url()).pathname);
+  });
+  return paths;
+}
+
+test("/de: no page is fetched for a click nobody made; sign-up comes once somebody is about to open it", async ({ page }, info) => {
+  const ahead = pagesFetchedAhead(page);
+  await page.goto("/de");
+  // The window is the measure itself, as above.
+  await page.waitForTimeout(5_000);
+  expect(ahead).toEqual([]);
+
+  if (info.project.name === "mobile") {
+    // The phone's button waits for the hero's own sign-up to go up under the header.
+    await page.locator("#hero-cta").evaluate((element) => {
+      window.scrollTo({ top: element.getBoundingClientRect().bottom + window.scrollY, behavior: "instant" });
+    });
+    const button = page.locator("[data-header-signup]");
+    await expect(button).toBeVisible();
+    expect(ahead.filter((path) => path === "/de/signup")).toEqual([]);
+    await button.focus();
+  } else await page.locator("[data-signup]").hover();
+  await expect.poll(() => ahead.includes("/de/signup")).toBe(true);
+  // One link meant is one page: its neighbour "Anmelden" stays where it is.
+  expect(ahead).not.toContain("/de/login");
+});
+
+test("/de: the try-out phone's code comes with the first scroll", async ({ page }) => {
+  let phone = false;
+  page.on("response", (response) => {
+    if (!new URL(response.url()).pathname.endsWith(".js")) return;
+    // An attribute only the phone writes (features/marketing/try-phone.tsx).
+    void response.text().then((code) => (phone ||= code.includes("data-try-sample")), () => undefined);
+  });
+  await page.goto("/de");
+  await page.waitForTimeout(5_000);
+  expect(phone).toBe(false);
+  // A few pixels: far from the playground, which loads it one screen ahead wherever the scroll came from.
+  await page.mouse.move(200, 300);
+  await page.mouse.wheel(0, 40);
+  await expect.poll(() => phone).toBe(true);
 });
 
 test("/de: the first screen answers a tap within 200 ms (interaction probe)", async ({ page }, info) => {

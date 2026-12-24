@@ -110,8 +110,12 @@ export const REST = "__rest";
 export function shares(values: readonly string[], top = 6): Share[] {
   const counts = new Map<string, number>();
   for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([key, value]) => ({ key, value }));
-  if (sorted.length <= top) return sorted;
+  return foldShares([...counts.entries()].sort((a, b) => b[1] - a[1]).map(([key, value]) => ({ key, value })), top);
+}
+
+/** Counts that are there already (the database gives every key, largest first): everything past `top` folds into `REST`. */
+export function foldShares(sorted: readonly Share[], top: number): Share[] {
+  if (sorted.length <= top) return [...sorted];
   const rest = sorted.slice(top).reduce((sum, share) => sum + share.value, 0);
   return [...sorted.slice(0, top), { key: REST, value: rest }];
 }

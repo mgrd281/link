@@ -8,7 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import { accountStore, registerPendingEdits, useAccount, useSignedIn } from "@/features/account/store";
 import type { Account, AuthError, Result, Site } from "@/features/account/types";
 import { editorReducer, initialEditorState, withDatedShows, type EditorAction, type EditorDoc, type EditorState } from "@/features/directions/editor/state";
-import { blockTitle } from "@/features/directions/editor/use-editor";
+import { blockTitle } from "@/features/directions/editor/block-title";
 import { isRtl } from "@/i18n/routing";
 
 import { insertAt } from "./blocks";

@@ -20,7 +20,7 @@ vi.mock("@/lib/supabase/browser", () => ({
 vi.mock("@/i18n/navigation", () => ({ usePathname: () => "/admin/customers" }));
 
 const { refreshLive } = await import("./live");
-const { countryCode, keepAddress, lastAddress, nextQuery, oneOf, pageNumber, rememberSearch, searchQuery, searchText, someOf } = await import("./url-state");
+const { changedQuery, countryCode, keepAddress, lastAddress, nextQuery, oneOf, pageNumber, rememberSearch, returnPath, searchQuery, searchText, someOf } = await import("./url-state");
 import type { Field, Values } from "./url-state";
 
 const plan = someOf(["free", "pro"]);
@@ -76,6 +76,22 @@ describe("the address after a change", () => {
 
   it("keeps what it does not know, and the fields nobody touched", () => {
     expect(nextQuery("?ref=mail&sort=revenue&q=1&page=3", FIELDS, { country: "AT", page: 0 })).toBe("ref=mail&sort=revenue&q=1&country=AT");
+  });
+
+  it("two changes in one moment both stay: each starts from the address as it stands", () => {
+    const next = (values: Values<typeof FIELDS>) => ({ page: values.page + 1 });
+    const once = changedQuery("?sort=revenue", FIELDS, next);
+    expect(once).toBe("sort=revenue&page=2");
+    expect(changedQuery(`?${once}`, FIELDS, next)).toBe("sort=revenue&page=3");
+    const add = (name: "free" | "pro") => (values: Values<typeof FIELDS>) => ({ plan: [...values.plan, name] });
+    expect(changedQuery(`?${changedQuery("", FIELDS, add("free"))}`, FIELDS, add("pro"))).toBe("plan=free,pro");
+    // What does not depend on the state may still be said plainly.
+    expect(changedQuery("?page=3", FIELDS, { country: "DE", page: 0 })).toBe("country=DE");
+  });
+
+  it("goes along to the sign-in and back, but only as this module writes it", () => {
+    expect(returnPath("/admin/customers", "?plan=pro&status=past_due,trialing&page=2")).toBe("/admin/customers?plan=pro&status=past_due,trialing&page=2");
+    for (const odd of ["", "?", "?x=https://evil.example", "?x=%0a", "?a=<b>"]) expect(returnPath("/admin/reports", odd), odd).toBe("/admin/reports");
   });
 
   it("says that somebody searched, never for whom, and starts at the first page again", () => {

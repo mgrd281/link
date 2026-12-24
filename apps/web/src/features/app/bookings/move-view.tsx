@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useState } from "react";
 
 import { formatMonth, formatOffset, formatTime, formatWeekday, listComma, zoneLabel } from "@/features/bookings/format";
-import { groupSlots, slotEngine, type AvailabilityRows, type Slot } from "@/features/bookings/slots";
+import { groupSlots, slotEngine, type AvailabilityRows, type Slot, type SlotEngine } from "@/features/bookings/slots";
 import { weekOf, weekStart } from "@/features/bookings/week";
 import { addDays, dayIn, formatterIn, offsetMinutes, wallToInstant, type Day } from "@/lib/time/zoned";
 
@@ -25,6 +25,30 @@ import { useBookingWords } from "./words";
  */
 
 const STEP_MINUTES = 15;
+
+/**
+ * The engine for a week and the day after it: "Auch außerhalb meiner Zeiten" also offers the last evening of the week,
+ * and an appointment that starts then may end on the next day (an option takes at most eight hours).
+ */
+const readTo = (to: Day): Day => addDays(to, 1);
+export const weekEngine = (rows: AvailabilityRows, from: Day, to: Day): SlotEngine => slotEngine(rows, { fromDay: from, toDay: readTo(to) });
+
+/** Every quarter of an hour of a day that is still to come and collides with nothing; `except` are times shown already. */
+export function outsideStarts(engine: SlotEngine | null, { optionId, day, zone, now, except }: { optionId: string; day: Day; zone: string; now: Date; except: ReadonlySet<string> }): string[] {
+  const [year = 0, month = 0, date = 0] = day.split("-").map(Number);
+  const out: string[] = [];
+  for (let minute = 0; minute < 1440; minute += STEP_MINUTES) {
+    const wall = wallToInstant(zone, year, month, date, Math.floor(minute / 60), minute % 60);
+    if (wall.status === "gap") continue;
+    const instant = wall.status === "overlap" ? wall.earlier : wall.instant;
+    const iso = instant.toISOString();
+    if (instant.getTime() <= now.getTime() || except.has(iso)) continue;
+    // Only the overlap and the buffers are hard (§5): those times are never offered.
+    const problems = engine ? engine.problems(optionId, instant, now) : [];
+    if (!problems.includes("taken") && !problems.includes("option")) out.push(iso);
+  }
+  return out;
+}
 
 interface Loaded {
   key: string;
@@ -74,7 +98,7 @@ export function MoveView({
   useEffect(() => {
     if (!client) return undefined;
     let live = true;
-    client.times(detail.id, from, to).then(
+    client.times(detail.id, from, readTo(to)).then(
       (rows) => {
         if (live) setLoaded({ key: from, rows });
       },
@@ -105,7 +129,7 @@ export function MoveView({
   }, [client, dateOpen, detail.id, month, monthFirst, monthLast]);
 
   const ready = loaded?.key === from;
-  const engine = useMemo(() => (ready && loaded.rows ? slotEngine(loaded.rows, { fromDay: from, toDay: to }) : null), [ready, loaded, from, to]);
+  const engine = useMemo(() => (ready && loaded.rows ? weekEngine(loaded.rows, from, to) : null), [ready, loaded, from, to]);
   const struck = useStruckWords(loaded?.rows);
   const days = useMemo(() => (engine && optionId ? engine.days(optionId, now) : null), [engine, optionId, now]);
   const monthDays = useMemo(() => {
@@ -118,21 +142,8 @@ export function MoveView({
   const slots = (current?.slots ?? []).filter((slot) => slot.start !== new Date(detail.startsAt).toISOString());
   const outsideSlots = useMemo(() => {
     if (!outside || !optionId || !ready) return [];
-    const offered = new Set(slots.map((slot) => slot.start));
-    const [year = 0, monthNumber = 0, date = 0] = day.split("-").map(Number);
-    const out: { start: string; label: string }[] = [];
-    for (let minute = 0; minute < 1440; minute += STEP_MINUTES) {
-      const wall = wallToInstant(zone, year, monthNumber, date, Math.floor(minute / 60), minute % 60);
-      if (wall.status === "gap") continue;
-      const instant = wall.status === "overlap" ? wall.earlier : wall.instant;
-      const iso = instant.toISOString();
-      if (instant.getTime() <= now.getTime() || offered.has(iso) || iso === new Date(detail.startsAt).toISOString()) continue;
-      // Only the overlap and the buffers are hard (§5): those times are never offered.
-      const problems = engine ? engine.problems(optionId, instant, now) : [];
-      if (problems.includes("taken") || problems.includes("option")) continue;
-      out.push({ start: iso, label: formatTime(locale, zone, instant) });
-    }
-    return out;
+    const except = new Set([...slots.map((slot) => slot.start), new Date(detail.startsAt).toISOString()]);
+    return outsideStarts(engine, { optionId, day, zone, now, except }).map((start) => ({ start, label: formatTime(locale, zone, new Date(start)) }));
   }, [outside, optionId, ready, slots, day, zone, now, detail.startsAt, engine, locale]);
 
   const periods: TimeSlotPeriod[] = (() => {
@@ -168,7 +179,7 @@ export function MoveView({
       <div className="grid gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <p className="me-auto text-body font-semibold">{range}</p>
-          <IconButton icon={icons.previous} label={tFlow("previousWeek")} disabled={from <= today} onClick={() => setDay(addDays(from, -7) < today ? today : addDays(from, -7))} />
+          <IconButton icon={icons.previous} label={tFlow("previousWeek")} aria-disabled={from <= today ? true : undefined} onClick={() => setDay(addDays(from, -7) < today ? today : addDays(from, -7))} />
           <IconButton icon={icons.next} label={tFlow("nextWeek")} onClick={() => setDay(addDays(from, 7))} />
           <Button
             size="sm"

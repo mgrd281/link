@@ -8,6 +8,7 @@ import { overrides } from "@/features/admin/customers/overrides";
 import { refreshLive } from "@/features/admin/live";
 import { mfaRefusal } from "@/features/admin/mfa/answers";
 import { backToGate, STEP_UP_CANCELLED, withStepUp, type StepUpCancelled } from "@/features/admin/mfa/step-up";
+import { changed, useRevision } from "@/features/admin/revision";
 import { adminStore } from "@/features/admin/store";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { supabaseEnabled } from "@/lib/supabase/config";
@@ -34,21 +35,6 @@ const noop = () => undefined;
 /** The demo store, when this build runs without real accounts. */
 const demoStore = accountStore instanceof LocalAccountStore ? accountStore : null;
 
-// ── What changed: actions bump it, every hook here reloads ─────────────────────────────────────
-let revision = 0;
-const revisionListeners = new Set<() => void>();
-const subscribeRevision = (listener: () => void) => {
-  revisionListeners.add(listener);
-  return () => {
-    revisionListeners.delete(listener);
-  };
-};
-const getRevision = () => revision;
-function changed() {
-  revision += 1;
-  for (const listener of revisionListeners) listener();
-}
-
 /** Demo: the raw stored accounts, read whenever they change (this tab or another). */
 const readDemo = () => {
   try {
@@ -64,11 +50,11 @@ function useDemoRaw(): string {
 // ── Reading ─────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Loads `load()` on mount, after every action here and on `reload()`; a reload keeps the data on screen, and a failure
- * gives way to "loading" at once, so that the press is seen.
+ * Loads `load()` on mount, with every reload of the console (revision.ts: also after each action here) and on
+ * `reload()`; a reload keeps the data on screen, and a failure gives way to "loading" at once, so that the press is seen.
  */
 function useLive<T>(load: (() => Promise<T>) | null, key: string): { status: LoadStatus; data: T | null; reload: () => void } {
-  const shared = useSyncExternalStore(subscribeRevision, getRevision, getRevision);
+  const shared = useRevision();
   const [own, setOwn] = useState(0);
   const [state, setState] = useState<{ key: string; status: LoadStatus; data: T | null }>({ key, status: "loading", data: null });
   useEffect(() => {
@@ -161,7 +147,6 @@ async function done(call: () => PromiseLike<{ error: { message: string } | null 
   if (answer === STEP_UP_CANCELLED) return answer;
   if (answer) return false;
   await refreshLive();
-  changed();
   return true;
 }
 

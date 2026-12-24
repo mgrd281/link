@@ -10,7 +10,7 @@ vi.mock("@/lib/supabase/config", () => ({ supabaseEnabled: true }));
 vi.mock("@/lib/supabase/browser", () => ({ browserSupabase: () => ({ rpc: mocks.rpc }) }));
 vi.mock("@/features/account/store", () => ({ accountStore: { subscribe: () => () => undefined } }));
 vi.mock("@/features/account/local-store", () => ({ LocalAccountStore: Map, STORAGE_KEY: "x" }));
-vi.mock("@/features/admin/live", () => ({ refreshLive: mocks.refreshLive }));
+vi.mock("@/features/admin/live", () => ({ refreshLive: mocks.refreshLive, withTeam: (store: object) => store }));
 
 const refused = (word: string) => ({ data: null, error: { message: `linkyo:${word}`, code: "42501" } });
 const reward = () => referralTeam.setReward({ customerId: "c", kind: "pro_for_life", granted: false, why: "Missbrauch", actor: "elke@example.com", target: "nova" });

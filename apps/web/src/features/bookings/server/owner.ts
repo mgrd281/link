@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { z } from "zod";
+import * as z from "zod";
 
 import { BOOKING_LIMITS } from "@/features/bookings/limits";
 import type { AvailabilityRows } from "@/features/bookings/slots";

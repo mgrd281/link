@@ -5,9 +5,10 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useId, type MouseEvent } from "react";
 
-import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
+import { remoteImageProps } from "@/features/directions/shared/remote-images";
 
 import type { ImageValue } from "./form";
+import { useOwnerPicture } from "./owner-picture";
 
 /** The slider steps (0–100 in steps of 5): a tap lands on the same grid, so both agree. */
 const STEP = 5;
@@ -41,7 +42,7 @@ export function FocalInput({ image, onFocal }: { image: ImageValue; onFocal: (fo
   const t = useTranslations("app.portfolio.focus");
   const id = useId();
   const focal = image.focal ?? CENTRE;
-  const resolved = resolveMedia(image.src);
+  const resolved = useOwnerPicture(image.src);
   const ratio = image.w && image.h ? `${String(image.w)} / ${String(image.h)}` : undefined;
   const set = (next: [number, number]) => onFocal(next[0] === 0.5 && next[1] === 0.5 ? undefined : next);
   const tap = (event: MouseEvent<HTMLDivElement>) => set(focalAt(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect()));
@@ -58,7 +59,7 @@ export function FocalInput({ image, onFocal }: { image: ImageValue; onFocal: (fo
           style={{ aspectRatio: ratio }}
           className={cn("relative w-full cursor-crosshair overflow-hidden rounded-md border border-line bg-canvas-muted", ratio ? null : "aspect-photo")}
         >
-          <Image src={resolved} alt="" fill sizes="(width < 64rem) 100vw, 40rem" className="object-contain" {...remoteImageProps(resolved)} />
+          {resolved ? <Image src={resolved} alt="" fill sizes="(width < 64rem) 100vw, 40rem" className="object-contain" {...remoteImageProps(resolved)} /> : null}
           <span
             data-focal-marker
             style={{ left: `${String(focal[0] * 100)}%`, top: `${String(focal[1] * 100)}%` }}
@@ -72,7 +73,7 @@ export function FocalInput({ image, onFocal }: { image: ImageValue; onFocal: (fo
         <div className="flex flex-wrap items-end gap-3" aria-hidden>
           {PREVIEWS.map((preview) => (
             <span key={preview.key} data-focal-preview={preview.key} className={cn("relative shrink-0 overflow-hidden rounded-sm border border-line bg-canvas-muted", preview.className)}>
-              <Image src={resolved} alt="" fill sizes="8rem" className="object-cover" style={{ objectPosition: position(focal) }} {...remoteImageProps(resolved)} />
+              {resolved ? <Image src={resolved} alt="" fill sizes="8rem" className="object-cover" style={{ objectPosition: position(focal) }} {...remoteImageProps(resolved)} /> : null}
             </span>
           ))}
         </div>

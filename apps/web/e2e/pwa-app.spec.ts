@@ -10,6 +10,7 @@ import { chromium, expect, test, type Page } from "@playwright/test";
 import { decodePng } from "../src/features/pwa/png";
 
 import { enterDemoCode } from "./auth";
+import { withoutBookings } from "./home-notices";
 import { LOCALES } from "./routes";
 
 /**
@@ -364,6 +365,8 @@ test.describe("share into Linkyo", () => {
     await page.goto("/de/app/settings");
     await page.getByRole("button", { name: "Abmelden" }).click();
     await page.waitForURL("**/de/login**");
+    // With sign-in enforced the login page loads itself anew (components/own-document.tsx); its form is drawn only then.
+    await expect(page.locator("#login-email")).toBeVisible();
 
     await page.goto(`/de/app/share?text=${encodeURIComponent(`Hör mal ${SPOTIFY}`)}`);
     await page.waitForURL("**/de/login?next=**");
@@ -398,8 +401,12 @@ test.describe("install sheet: Chrome and Edge on a computer, Android", () => {
 
   test("Home's hint shows once, and only where the browser offers to install; its X is a full touch target", async ({ page }, testInfo) => {
     await signedIn(page, "de");
+    await withoutBookings(page);
     const hint = page.locator("[data-install-hint]");
     await expect(hint).toBeVisible();
+    // Under the next step, which comes first (D5).
+    const [step, card] = [await page.locator("main section:has(#home-next)").boundingBox(), await hint.boundingBox()];
+    expect(card?.y ?? 0).toBeGreaterThanOrEqual((step?.y ?? 0) + (step?.height ?? 0));
     await expect(hint.getByRole("heading", { name: "Linkyo als App" })).toBeVisible();
     expect(await page.evaluate(() => window.localStorage.getItem("linkyo.installHint"))).toBe("shown");
     // Its X: 32 px to look at; on a touch screen (the phone run) a press 22 px from its centre still hits it.
@@ -428,6 +435,7 @@ test.describe("install sheet: Chrome and Edge on a computer, Android", () => {
 
   test("the hint's button opens the browser's dialog; its X takes it away", async ({ page, context }) => {
     await signedIn(page, "en");
+    await withoutBookings(page);
     const hint = page.locator("[data-install-hint]");
     await hint.getByRole("button", { name: "Install" }).click();
     expect(await page.evaluate(() => (window as unknown as { __prompted?: number }).__prompted)).toBe(1);
@@ -440,6 +448,7 @@ test.describe("install sheet: Chrome and Edge on a computer, Android", () => {
     const second = await other.newPage();
     await second.addInitScript(OFFER);
     await signedIn(second, "ar");
+    await withoutBookings(second);
     const secondHint = second.locator("[data-install-hint]");
     await expect(secondHint.getByRole("heading", { name: "Linkyo كتطبيق" })).toBeVisible();
     // The Latin name keeps its own direction inside the Arabic heading.

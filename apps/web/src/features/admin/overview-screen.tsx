@@ -3,10 +3,10 @@
 import { Avatar, Button, cn, draftIcon, Icon, icons, type KpiDelta, KpiTile, launchedIcon, personOffIcon, Segmented, Skeleton } from "@linkyo/ui";
 import { type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
-import { Panel, Screen } from "@/features/app/screen";
-import { useNow } from "@/features/directions/poster/live";
+import { Panel, Screen } from "@/features/app/plain-screen";
+import { useNow } from "@/features/directions/poster/live-island";
 import { Link } from "@/i18n/navigation";
 import { paymentsEnabled } from "@/lib/flags";
 import { supabaseEnabled } from "@/lib/supabase/config";
@@ -17,13 +17,14 @@ import { ActivityList } from "./activity-screen";
 import { bdi, isolate } from "./bidi";
 import { ColumnChart, RankedBars } from "./charts";
 import { ClientErrors } from "./client-errors";
-import { useCustomers } from "./customers/data";
-import { CustomersGate, KpiSkeleton } from "./customers/gate";
-import { daysAgo, riskFlags } from "./customers/model";
-import { kpis, lastDevice, mrrByMonth, REST, shares, signupsPerDay } from "./customers/stats";
-import { kpiTrends, revenueThisMonth } from "./customers/trends";
+import { CustomersGate, KpiSkeleton, useRefresh } from "./customers/gate";
+import { TRIAL_DAYS } from "./customers/model";
+import { useFigures } from "./customers/queries";
+import { foldShares, REST } from "./customers/stats";
+import { revenueFrom } from "./customers/trends";
 import { DemoNote, FiguresWithheld, PlanBadge, StatusBadges } from "./customers/ui";
 import { useCreatorRows, usePublished } from "./data";
+import { tileGrid } from "./fits";
 import { count, country, money, percent, signed, signedMoney, signedPoints, timeAgo } from "./format";
 import { moneyShown } from "./money-shown";
 import { LoadFailed } from "./orders/load";
@@ -33,8 +34,10 @@ import { useAdmin } from "./session";
 import { SystemCard } from "./system/card";
 
 const RANGES = ["7", "30", "90"] as const;
-/** Trials that end within this many days are listed under "Needs a look". */
-const TRIAL_DAYS = 3;
+/** How many countries and devices have a bar of their own. */
+const BARS = 6;
+/** How many months the money goes back. */
+const MONTHS = 6;
 /** Orders due within this many hours are listed under "Needs a look". */
 const DUE_HOURS = 24;
 
@@ -64,8 +67,12 @@ const TILE = {
  */
 function Attention({ looks, reading, className }: { looks: readonly Look[]; reading: boolean; className: string }) {
   const t = useTranslations("admin.overview");
+  const tCrash = useTranslations("app.crash");
+  const { busy: again, refresh } = useRefresh();
   const rows = looks.filter(({ value }) => value === "failed" || (typeof value === "number" && value > 0));
   const busy = reading || looks.some(({ value }) => value === "loading");
+  /** What could not be read is asked for again from here, not only with the next move. */
+  const failed = again || looks.some(({ value }) => value === "failed");
   return (
     <Panel title={t("attention")} id="attention-title" className={className}>
       {rows.length === 0 && !busy ? (
@@ -81,7 +88,7 @@ function Attention({ looks, reading, className }: { looks: readonly Look[]; read
                 <span className={cn("grid size-control-sm shrink-0 place-items-center rounded-md", TILE[value === "failed" ? "neutral" : tone])}>
                   <Icon icon={icon} size="sm" />
                 </span>
-                <span className="min-w-0 flex-1 text-small">{label}</span>
+                <span className="min-w-0 flex-1 text-small wrap-anywhere">{label}</span>
                 {value === "failed" ? <span className="text-caption text-fg-secondary">{t("queueFailed")}</span> : null}
                 <span className="text-body font-semibold tabular-nums">{value === "failed" ? "–" : value}</span>
                 <Icon icon={icons.forward} size="sm" className="text-fg-tertiary" />
@@ -97,12 +104,14 @@ function Attention({ looks, reading, className }: { looks: readonly Look[]; read
             : null}
         </ul>
       )}
+      {failed ? (
+        <Button size="sm" icon={icons.refresh} loading={again} onClick={() => void refresh()} className="justify-self-start">
+          {tCrash("retry")}
+        </Button>
+      ) : null}
     </Panel>
   );
 }
-
-/** Tiles without a hole in the last row: three or four beside each other on a laptop, on a phone the odd last one over both columns. */
-const tileGrid = (tiles: number) => cn("grid grid-cols-2 gap-3 max-lg:*:last:odd:col-span-2", tiles % 3 === 0 ? "lg:grid-cols-3" : "lg:grid-cols-4");
 
 /** The whole business at a glance: customers, revenue, growth, where people are, what needs a look. */
 export function OverviewScreen() {
@@ -113,48 +122,27 @@ export function OverviewScreen() {
   const ui = useTranslations("ui");
   const locale = useLocale();
   const { db, me, can, role } = useAdmin();
-  // `now` is the customers' own: 0 until they are read. Everything else takes this browser's clock.
-  const { customers, now, ready, failed, blockedIps, withheld, viewsMeasured, viewsFailed } = useCustomers();
+  const [rangeKey, setRange] = useState<(typeof RANGES)[number]>("30");
+  // `now` is the figures' own: 0 until they are read. Everything else takes this browser's clock.
+  const { value, now, ready, failed, busy, withheld, viewsMeasured, viewsFailed } = useFigures({ range: Number(rangeKey), months: MONTHS });
   const clock = useNow();
   const queues = useQueues();
   /** Money has a place here: Linkyo takes payments (or this is the demo), and the role may see them. */
   const sells = moneyShown && can("billing.view");
   const loading = !ready && !failed;
-  /** The customers' numbers may be drawn. */
-  const figures = ready && !withheld(role);
-  const [rangeKey, setRange] = useState<(typeof RANGES)[number]>("30");
-  const range = Number(rangeKey);
+  /** The customers' numbers, where they may be drawn. */
+  const figures = ready && !withheld(role) ? value : null;
+  // The range control stays once there were figures: a range that could not be read leaves the way back to the others.
+  const [seen, setSeen] = useState(false);
+  if (ready && !seen) setSeen(true);
+  /** The range the numbers are of: those of the one before stay until the chosen one is read. */
+  const range = figures?.signups.length ?? Number(rangeKey);
   const published = usePublished(db.token);
   const rows = useCreatorRows(db, published);
   // Page-service orders as money: only where they can exist (real accounts with payments).
   const orderMoney = useOrderMoney(paymentsEnabled && supabaseEnabled && can("orders.view") && sells, now);
-
-  const numbers = useMemo(() => kpis(customers, now, range), [customers, now, range]);
-  const trends = useMemo(() => kpiTrends(customers, now, range), [customers, now, range]);
-  const revenue = useMemo(() => revenueThisMonth(customers, orderMoney.status === "ready" ? orderMoney.data : [], now), [customers, orderMoney, now]);
-  const signups = useMemo(() => signupsPerDay(customers, now, range), [customers, now, range]);
-  const mrrMonths = useMemo(() => mrrByMonth(customers, now, 6), [customers, now]);
-  const countries = useMemo(
-    () =>
-      shares(
-        customers.map((customer) => customer.country || "unknown"),
-        6,
-      ),
-    [customers],
-  );
-  const devices = useMemo(() => shares(customers.flatMap((customer) => lastDevice(customer)?.type ?? [])), [customers]);
-  const blocked = useMemo(() => new Set(blockedIps.map((entry) => entry.ip)), [blockedIps]);
-  const risky = useMemo(
-    () => customers.filter((customer) => customer.logins.some((login) => daysAgo(now, login.at) <= 1 && riskFlags(login, customer.logins, blocked).length > 0)).length,
-    [customers, now, blocked],
-  );
-  const trialsEnding = customers.filter(
-    (customer) => customer.subscription.status === "trialing" && customer.subscription.trialEndsAt && daysAgo(now, customer.subscription.trialEndsAt) >= -TRIAL_DAYS,
-  ).length;
-  const newest = customers
-    .slice()
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, 5);
+  const revenue = figures && revenueFrom(figures, orderMoney.status === "ready" ? orderMoney.data : [], now);
+  const devices = foldShares(figures?.devices ?? [], BARS);
   const pagesCount = (status: "draft" | "ready" | "published") => rows.filter((row) => row.status === status).length;
   // Not listed (an error): a dash, never a 0 that reads like a count.
   const live = published.status === "ready" ? count(published.pages.length, locale) : published.status === "error" ? "–" : "…";
@@ -180,6 +168,9 @@ export function OverviewScreen() {
           ? t("kpi.revenueOrdersLoading")
           : t.markup("kpi.revenueOrdersFailed", { bdi: isolate });
 
+  // As many as the badge of the navigation counts. What is due nobody can say before this browser's clock is known.
+  const openOrders = waitingIn(queues.orders, (list) => list.length);
+  const due = clock === null && queues.orders.status === "ready" ? "loading" : waitingIn(queues.orders, (list) => dueOrders(list, new Date(clock ?? 0)).length);
   // What waits for the team (A-17). Orders, withdrawals and reports have deadlines and are read apart from the customers,
   // so they stand here whatever happened to those; a row counted from customers only with the figures.
   const looks: Look[] = [
@@ -195,27 +186,33 @@ export function OverviewScreen() {
     {
       key: "orders",
       icon: icons.orders,
-      label: t("ordersDue", { hours: DUE_HOURS }),
-      // What is due nobody can say before this browser's clock is known.
-      value: clock === null && queues.orders.status === "ready" ? "loading" : waitingIn(queues.orders, (list) => dueOrders(list, new Date(clock ?? 0)).length),
+      // Where nothing is due yet, what is open still waits, more quietly.
+      ...(due === 0 ? { label: t("ordersOpen"), value: openOrders, tone: "neutral" } : { label: t("ordersDue", { hours: DUE_HOURS }), value: due, tone: "warning" }),
       href: "/admin/orders",
+    },
+    {
+      key: "verifications",
+      icon: icons.verified,
+      label: t("verificationsWaiting"),
+      value: waitingIn(queues.referrals, (data) => data.verifications + data.held),
+      // To the tab where something stands.
+      href: countOf(queues.referrals, (data) => data.verifications) === 0 && countOf(queues.referrals, (data) => data.held) ? "/admin/referrals?tab=held" : "/admin/referrals",
       tone: "warning",
     },
-    { key: "verifications", icon: icons.verified, label: t("verificationsWaiting"), value: waitingIn(queues.referrals, (data) => data.verifications), href: "/admin/referrals", tone: "warning" },
     // Also with the figures from before above: who waits by now is not known.
     { key: "customers", icon: icons.customers, label: tNav("customers"), value: failed && can("customers.view") ? "failed" : null, href: "/admin/customers", tone: "neutral" },
-    { key: "pastDue", icon: icons.warning, label: t("pastDue"), value: sells && figures ? numbers.pastDue : null, href: "/admin/subscriptions?status=past_due", tone: "danger" },
-    { key: "risky", icon: icons.security, label: t("risky"), value: can("security.view") && figures ? risky : null, href: "/admin/security?filter=risky", tone: "warning" },
+    { key: "pastDue", icon: icons.warning, label: t("pastDue"), value: sells && figures ? figures.numbers.pastDue : null, href: "/admin/subscriptions?status=past_due", tone: "danger" },
+    { key: "risky", icon: icons.security, label: t("risky"), value: can("security.view") && figures ? figures.risky : null, href: "/admin/security?filter=risky", tone: "warning" },
     {
       key: "trials",
       icon: icons.booking,
       label: t("trialsEnding", { days: TRIAL_DAYS }),
       // The team gives trials by hand, without payments too; the subscriptions' screen is only there with them.
-      value: can("billing.view") && figures ? trialsEnding : null,
+      value: can("billing.view") && figures ? figures.trialsEnding : null,
       href: moneyShown ? "/admin/subscriptions?status=trialing" : "/admin/customers?status=trialing",
       tone: "warning",
     },
-    { key: "suspended", icon: personOffIcon, label: t("suspended"), value: can("customers.view") && figures ? numbers.suspended : null, href: "/admin/customers?status=suspended", tone: "neutral" },
+    { key: "suspended", icon: personOffIcon, label: t("suspended"), value: can("customers.view") && figures ? figures.numbers.suspended : null, href: "/admin/customers?status=suspended", tone: "neutral" },
   ];
   /** A role nothing can ever wait for (an editor without payments) has no such panel. */
   const attends = can("customers.view") || Object.values(queues).some((queue: Queue<unknown>) => queue.status !== "off");
@@ -255,9 +252,9 @@ export function OverviewScreen() {
             ] as const
           ).map(([key, icon, value]) => (
             <div key={key} className="flex items-center justify-between gap-2 rounded-md bg-canvas-muted p-3 @preview:grid @preview:justify-stretch @preview:gap-1">
-              <dt className="flex items-center gap-1 text-caption text-fg-secondary">
-                <Icon icon={icon} size="sm" />
-                {t(key)}
+              <dt className="flex min-w-0 items-center gap-1 text-caption text-fg-secondary">
+                <Icon icon={icon} size="sm" className="shrink-0" />
+                <span className="min-w-0 wrap-anywhere">{t(key)}</span>
               </dt>
               <dd className="text-h3 tabular-nums">{value}</dd>
             </div>
@@ -281,7 +278,7 @@ export function OverviewScreen() {
     </Panel>
   );
 
-  const newestShown = can("customers.view") && (loading || figures);
+  const newestShown = can("customers.view") && (loading || figures !== null);
 
   // The greeting isolates the name, so a Latin name keeps its own direction in Arabic (A-23).
   const firstName = me.name.split(" ")[0] ?? me.name;
@@ -306,7 +303,7 @@ export function OverviewScreen() {
       ) : (
         <>
           {/* Outside the gate: it stands, and keeps the focus, while the figures come. */}
-          {ready || loading ? (
+          {ready || loading || seen ? (
             <Segmented
               label={t("range")}
               value={rangeKey}
@@ -316,84 +313,88 @@ export function OverviewScreen() {
             />
           ) : null}
           <CustomersGate ready={ready} failed={failed} skeleton={<KpiSkeleton labels={tiles} className={tileGrid(tiles.length)} />}>
-            {() => (
-              <dl data-kpis className={tileGrid(tiles.length)}>
-                <KpiTile
-                  label={t("kpi.customers")}
-                  value={count(trends.customers.value, locale)}
-                  delta={delta(trends.customers.change, signed(trends.customers.change, locale), vsStart)}
-                  trend={trends.customers.series}
-                  trendLabel={trendLabel}
-                  footer={t("kpi.customersHint", { active: count(numbers.active7, locale) })}
-                />
-                <KpiTile
-                  label={t("kpi.new", { days: range })}
-                  value={count(trends.newCustomers.value, locale)}
-                  delta={delta(trends.newCustomers.change, signed(trends.newCustomers.change, locale), vsPrevious)}
-                  trend={trends.newCustomers.series}
-                  trendLabel={trendLabel}
-                  footer={t("kpi.newHint", { perDay: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(trends.newCustomers.value / range) })}
-                />
-                {sells ? (
-                  <>
-                    <KpiTile
-                      label={t("kpi.revenue")}
-                      value={money(revenue.value, locale)}
-                      delta={delta(revenue.change, signedMoney(revenue.change, locale), t("kpi.vsLastMonth"))}
-                      trend={revenue.series}
-                      trendLabel={t("kpi.trendMonths", { months: revenue.series.length })}
-                      footer={<span data-revenue-orders={orderMoney.status}>{revenueFooter}</span>}
-                    />
-                    <KpiTile
-                      label={t.markup("kpi.mrrShort", { bdi: isolate })}
-                      value={money(trends.mrr.value, locale)}
-                      delta={delta(trends.mrr.change, signedMoney(trends.mrr.change, locale), vsStart)}
-                      trend={trends.mrr.series}
-                      trendLabel={trendLabel}
-                      footer={t("kpi.mrrHint", { arr: money(trends.mrr.value * 12, locale) })}
-                    />
-                    <KpiTile
-                      label={t("kpi.paying")}
-                      value={count(trends.paying.value, locale)}
-                      delta={delta(trends.paying.change, signed(trends.paying.change, locale), vsStart)}
-                      trend={trends.paying.series}
-                      trendLabel={trendLabel}
-                      footer={t("kpi.payingHint", { trialing: numbers.trialing })}
-                    />
-                    <KpiTile
-                      label={t.markup("kpi.conversion", { bdi: isolate })}
-                      value={percent(trends.conversion.value, locale)}
-                      // The chip holds the figure alone (it runs left to right); the unit goes with the words.
-                      delta={delta(trends.conversion.change, signedPoints(trends.conversion.change, locale), t("kpi.pointsContext", { context: vsStart }))}
-                      trend={trends.conversion.series}
-                      trendLabel={trendLabel}
-                      footer={t.rich("kpi.conversionHint", { bdi })}
-                    />
-                    <KpiTile
-                      label={t("kpi.churn", { days: range })}
-                      value={percent(trends.churn.value, locale)}
-                      // Fewer cancellations are the good news here.
-                      delta={delta(trends.churn.change, signedPoints(trends.churn.change, locale), t("kpi.pointsContext", { context: vsPrevious }), "down")}
-                      footer={t("kpi.churnHint")}
-                    />
-                  </>
-                ) : null}
-                {/* Only the last sign-in is on record, so last week's "active" cannot be known: no trend, rather than a made-up one. */}
-                <KpiTile
-                  label={t("kpi.active")}
-                  value={count(numbers.active7, locale)}
-                  footer={t("kpi.activeHint", { share: percent(numbers.customers ? numbers.active7 / numbers.customers : 0, locale) })}
-                />
-                {/* Only where views are counted; a count that could not be read is no 0 and no "not measured". */}
-                {views ? (
+            {() => {
+              if (!figures || !revenue) return null;
+              const { numbers, trends } = figures;
+              return (
+                <dl data-kpis aria-busy={busy || undefined} className={tileGrid(tiles.length)}>
                   <KpiTile
-                    label={t("kpi.views")}
-                    value={viewsMeasured ? count(numbers.views, locale) : "–"}
-                    footer={viewsMeasured ? t("kpi.viewsHint", { days: 30 }) : tc("viewsFailed")}
+                    label={t("kpi.customers")}
+                    value={count(trends.customers.value, locale)}
+                    delta={delta(trends.customers.change, signed(trends.customers.change, locale), vsStart)}
+                    trend={trends.customers.series}
+                    trendLabel={trendLabel}
+                    footer={t("kpi.customersHint", { active: count(numbers.active7, locale) })}
                   />
-                ) : null}
-              </dl>
-            )}
+                  <KpiTile
+                    label={t("kpi.new", { days: range })}
+                    value={count(trends.newCustomers.value, locale)}
+                    delta={delta(trends.newCustomers.change, signed(trends.newCustomers.change, locale), vsPrevious)}
+                    trend={trends.newCustomers.series}
+                    trendLabel={trendLabel}
+                    footer={t("kpi.newHint", { perDay: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(trends.newCustomers.value / range) })}
+                  />
+                  {sells ? (
+                    <>
+                      <KpiTile
+                        label={t("kpi.revenue")}
+                        value={money(revenue.value, locale)}
+                        delta={delta(revenue.change, signedMoney(revenue.change, locale), t("kpi.vsLastMonth"))}
+                        trend={revenue.series}
+                        trendLabel={t("kpi.trendMonths", { months: revenue.series.length })}
+                        footer={<span data-revenue-orders={orderMoney.status}>{revenueFooter}</span>}
+                      />
+                      <KpiTile
+                        label={t.markup("kpi.mrrShort", { bdi: isolate })}
+                        value={money(trends.mrr.value, locale)}
+                        delta={delta(trends.mrr.change, signedMoney(trends.mrr.change, locale), vsStart)}
+                        trend={trends.mrr.series}
+                        trendLabel={trendLabel}
+                        footer={t("kpi.mrrHint", { arr: money(trends.mrr.value * 12, locale) })}
+                      />
+                      <KpiTile
+                        label={t("kpi.paying")}
+                        value={count(trends.paying.value, locale)}
+                        delta={delta(trends.paying.change, signed(trends.paying.change, locale), vsStart)}
+                        trend={trends.paying.series}
+                        trendLabel={trendLabel}
+                        footer={t("kpi.payingHint", { trialing: numbers.trialing })}
+                      />
+                      <KpiTile
+                        label={t.markup("kpi.conversion", { bdi: isolate })}
+                        value={percent(trends.conversion.value, locale)}
+                        // The chip holds the figure alone (it runs left to right); the unit goes with the words.
+                        delta={delta(trends.conversion.change, signedPoints(trends.conversion.change, locale), t("kpi.pointsContext", { context: vsStart }))}
+                        trend={trends.conversion.series}
+                        trendLabel={trendLabel}
+                        footer={t.rich("kpi.conversionHint", { bdi })}
+                      />
+                      <KpiTile
+                        label={t("kpi.churn", { days: range })}
+                        value={percent(trends.churn.value, locale)}
+                        // Fewer cancellations are the good news here.
+                        delta={delta(trends.churn.change, signedPoints(trends.churn.change, locale), t("kpi.pointsContext", { context: vsPrevious }), "down")}
+                        footer={t("kpi.churnHint")}
+                      />
+                    </>
+                  ) : null}
+                  {/* Only the last sign-in is on record, so last week's "active" cannot be known: no trend, rather than a made-up one. */}
+                  <KpiTile
+                    label={t("kpi.active")}
+                    value={count(numbers.active7, locale)}
+                    footer={t("kpi.activeHint", { share: percent(numbers.customers ? numbers.active7 / numbers.customers : 0, locale) })}
+                  />
+                  {/* Only where views are counted; a count that could not be read is no 0 and no "not measured". */}
+                  {views ? (
+                    <KpiTile
+                      label={t("kpi.views")}
+                      value={viewsMeasured ? count(numbers.views, locale) : "–"}
+                      footer={viewsMeasured ? t("kpi.viewsHint", { days: 30 }) : tc("viewsFailed")}
+                    />
+                  ) : null}
+                </dl>
+              );
+            }}
           </CustomersGate>
         </>
       )}
@@ -403,7 +404,7 @@ export function OverviewScreen() {
           {attends ? <Attention looks={looks} reading={loading && can("customers.view")} className={loading || figures ? "lg:col-span-1" : "lg:col-span-3"} /> : null}
           {loading || figures ? (
             <Panel title={t("signupsTitle")} id="signups-title" className={attends ? "lg:col-span-2" : "lg:col-span-3"}>
-              {figures ? <ColumnChart points={signups} label={t("signupsTitle")} format={(value) => count(value, locale)} /> : <Skeleton className="h-(--container-menu) rounded-sm" />}
+              {figures ? <ColumnChart points={figures.signups} label={t("signupsTitle")} format={(value) => count(value, locale)} /> : <Skeleton className="h-(--container-menu) rounded-sm" />}
             </Panel>
           ) : null}
         </div>
@@ -413,13 +414,13 @@ export function OverviewScreen() {
         <div className={cn("grid grid-cols-1 gap-6", sells ? "lg:grid-cols-4" : "lg:grid-cols-2")}>
           {sells ? (
             <Panel title={t("mrrTitle")} id="mrr-title" className="lg:col-span-2">
-              <ColumnChart points={mrrMonths} label={t("mrrTitle")} format={(value) => money(value, locale)} dateStyle="month" />
+              <ColumnChart points={figures.mrrMonths} label={t("mrrTitle")} format={(value) => money(value, locale)} dateStyle="month" />
             </Panel>
           ) : null}
           <Panel title={t("countries")} id="countries-title">
             <RankedBars
               label={t("countries")}
-              items={countries.map((share) => ({
+              items={foldShares(figures.countries, BARS).map((share) => ({
                 key: share.key,
                 label: share.key === REST ? t("rest") : country(share.key === "unknown" ? "" : share.key, locale, unknown),
                 value: share.value,
@@ -465,20 +466,23 @@ export function OverviewScreen() {
           >
             {figures ? (
               <ul className="grid grid-cols-1 gap-1">
-                {newest.map((customer) => (
+                {figures.newest.map((customer) => (
                   <li key={customer.id}>
-                    <Link href={`/admin/customers/${customer.id}`} className="flex min-w-0 items-center gap-3 rounded-md px-2 py-2 hover:bg-hover focus-visible:focus-ring">
-                      <Avatar name={customer.name} size="sm" />
-                      <span className="grid min-w-0 flex-1">
-                        <span className="truncate text-small font-medium">
-                          <bdi>{customer.name}</bdi>
-                        </span>
-                        <span className="truncate text-caption text-fg-tertiary">
-                          {country(customer.country, locale, unknown)} · {timeAgo(customer.createdAt, now, locale)}
+                    <Link href={`/admin/customers/${customer.id}`} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-2 hover:bg-hover focus-visible:focus-ring">
+                      {/* The person keeps a line's words together; badges without room beside them go below. */}
+                      <span className="flex min-w-0 grow items-center gap-3">
+                        <Avatar name={customer.name} size="sm" />
+                        <span className="grid min-w-0 grow">
+                          <bdi className="text-left text-small font-medium wrap-anywhere [[dir=rtl]_&]:text-right">{customer.name}</bdi>
+                          <span className="text-caption text-pretty text-fg-tertiary">
+                            {country(customer.country, locale, unknown)} · {timeAgo(customer.createdAt, now, locale)}
+                          </span>
                         </span>
                       </span>
-                      <PlanBadge customer={customer} />
-                      <StatusBadges customer={customer} />
+                      <span className="ms-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+                        <PlanBadge customer={customer} />
+                        <StatusBadges customer={customer} />
+                      </span>
                     </Link>
                   </li>
                 ))}

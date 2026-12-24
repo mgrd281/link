@@ -156,6 +156,20 @@ test.describe("Buchungen with the demo's sample", () => {
     });
   }
 
+  test("the last evening of a week is offered outside the hours too, though the appointment would end in the next week", async ({ page }) => {
+    await openDemo(page);
+    const sheet = await openBooking(page, "Lea Brandt");
+    await actions(sheet).getByRole("button", { name: "Verschieben" }).click();
+    const view = sheet.locator("[data-move-view]");
+    await expect(view.locator('input[name="move-times"]').first()).toBeAttached();
+    await view.getByRole("switch", { name: /^Auch außerhalb meiner Zeiten/ }).click();
+    await view.locator("[data-move-days] button").last().click();
+    await expect(view.locator('input[name="move-times-outside"]')).not.toHaveCount(0);
+    const last = await view.locator('input[name="move-times-outside"]').last().getAttribute("value");
+    expect(new Date(last ?? 0).toLocaleString("en-GB", { timeZone: "Europe/Berlin", weekday: "short", hour: "2-digit", minute: "2-digit" })).toMatch(/^Sun,? 23:45$/);
+    await expect(page.getByText("Diese Ansicht ließ sich nicht laden")).toHaveCount(0);
+  });
+
   test("a move outside the hours saves after its warning; the toast names the person; the visitor's reschedules stay unchanged", async ({ page }) => {
     await openDemo(page);
     const sheet = await openBooking(page, "Lea Brandt");

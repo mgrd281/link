@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { isLive } from "@/features/ai/run-reducer";
 import { AiRunView } from "@/features/ai/run-view";
 import { useAiRun } from "@/features/ai/use-ai-run";
-import { Panel } from "@/features/app/screen";
+import { Panel } from "@/features/app/plain-screen";
 import { clockTime, shortDate, type EmailLocale } from "@/features/email/templates/render";
 import { formatEuro } from "@/features/payments/prices";
 import { Link } from "@/i18n/navigation";
@@ -15,6 +15,7 @@ import { browserSupabase } from "@/lib/supabase/browser";
 import { useSignedUrls } from "@/lib/supabase/signed";
 
 import { bdi, isolate } from "../bidi";
+import { EmailText } from "../email-text";
 import { useAdmin } from "../session";
 
 import { SlaBadge } from "./contracts-panel";
@@ -58,13 +59,17 @@ function Briefing({ order }: { order: TeamOrder }) {
         <div className="grid gap-1">
           <dt className="font-semibold">{t("links")}</dt>
           <dd>
-            <ul className="grid gap-1">
-              {briefing.links.map((link) => (
-                <li key={link} className="min-w-0 break-all">
-                  <bdi dir="ltr">{link}</bdi>
-                </li>
-              ))}
-            </ul>
+            {briefing.links.length > 0 ? (
+              <ul className="grid gap-1">
+                {briefing.links.map((link) => (
+                  <li key={link} className="min-w-0 break-all">
+                    <bdi dir="ltr">{link}</bdi>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <span className="text-fg-secondary">–</span>
+            )}
           </dd>
         </div>
         <div className="grid gap-1">
@@ -142,6 +147,7 @@ function Proposals({ order }: { order: TeamOrder }) {
 
 function Timeline({ order }: { order: TeamOrder }) {
   const t = useTranslations("admin.orders");
+  const tOverview = useTranslations("admin.overview");
   const locale = useLocale() as EmailLocale;
   const label = (event: OrderEvent) => {
     const partial = partialRefund(event);
@@ -150,6 +156,7 @@ function Timeline({ order }: { order: TeamOrder }) {
   };
   return (
     <Panel title={t("detail.timeline")}>
+      {order.events.length === 0 ? <p className="text-small text-fg-secondary">{tOverview("noActivity")}</p> : null}
       <ol className="grid gap-3">
         {order.events.map((event) => (
           <li key={event.id} data-event={event.kind} className="grid gap-0.5 border-s border-line-strong ps-3 text-small">
@@ -159,8 +166,8 @@ function Timeline({ order }: { order: TeamOrder }) {
               {event.actor ? (
                 <>
                   {" · "}
-                  <span dir="ltr" data-event-actor>
-                    {event.actor}
+                  <span dir="ltr" data-event-actor className="wrap-anywhere">
+                    <EmailText>{event.actor}</EmailText>
                   </span>
                 </>
               ) : null}
@@ -337,10 +344,19 @@ export function OrderDetailScreen({ orderId }: { orderId: string }) {
         </div>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-fg-secondary">
           {order.customer.username ? <span dir="ltr">@{order.customer.username}</span> : null}
-          <span dir="ltr">{order.customer.email}</span>
+          <span dir="ltr" className="min-w-0 wrap-anywhere">
+            <EmailText>{order.customer.email}</EmailText>
+          </span>
           <span>{formatEuro(order.amountCents, locale)}</span>
           <span>
-            {t("cols.assignee")}: {order.assignee ? <span dir="ltr">{order.assignee.label}</span> : t("unassigned")}
+            {t("cols.assignee")}:{" "}
+            {order.assignee ? (
+              <span dir="ltr" className="wrap-anywhere">
+                <EmailText>{order.assignee.label}</EmailText>
+              </span>
+            ) : (
+              t("unassigned")
+            )}
           </span>
         </p>
       </header>

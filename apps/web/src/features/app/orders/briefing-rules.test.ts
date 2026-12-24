@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { briefingLinks, briefingProblem, briefingSchema, choosePhotos, MAX_LINKS, MAX_PHOTO_BYTES, MAX_PHOTOS } from "./briefing-rules";
+import { briefingLinks, briefingProblem, choosePhotos, MAX_LINKS, MAX_PHOTO_BYTES, MAX_PHOTOS } from "./briefing-rules";
+import { briefingSchema } from "./server/briefing-schema";
 
 const photo = (name: string, type = "image/jpeg", size = 1000) => ({ name, type, size });
 

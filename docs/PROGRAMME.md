@@ -107,7 +107,8 @@ the audits.
 | Appointment booking | none (outbound links) | complete per ADR 0110, live after O | B2–B8 |
 | Team console MFA | none | TOTP, aal2 enforced in SQL, before bookings launch | H2.1 |
 | Client errors seen | none (`(shell)/error.tsx:11` drops the error) | first-party beacon, before bookings launch | H3.1 |
-| CSP | report-only everywhere (`lib/csp.ts:33`) | enforced on new booking routes (B3) and on `/admin`, `/api/admin`, auth, marketing | B3, H2 |
+| CSP | report-only everywhere (`lib/csp.ts:33`); since 24 December 2026 one word per area switches it on ([0138](DECISIONS/0138-enforced-policy.md)), all three off | enforced on new booking routes (B3) and on `/admin`, `/api/admin`, auth, marketing | B3, H2 |
+| First load of `/de/melden` | 1,091 KB uncompressed; since 24 December 2026 655 KB | ≤ 750 KB, budgeted (`RAW_BUDGETS`) | H2 |
 
 ## Overview
 
@@ -1556,6 +1557,40 @@ SA-3, SA-8 with the named changes; an extra screenshot review of all 95 examples
 
 **Owner.** Items 1 (default), 5 and 9.
 
+**Status (2026-12-23).** Items 1 to 4 and 6 to 8 are built and reviewed; items 1 (the canvas as default), 5 and 9 wait for the
+owner and change nothing until then.
+
+1. A lower picture on laptops ([0094](DECISIONS/0094-creator-page-conversion.md), "A lower picture on laptops").
+2. The hour of a show on its own line ([0096](DECISIONS/0096-bigger-galleries-and-date-lists.md), "The hour of a show").
+3. The opening line in the booking block and a white status dot ([0110](DECISIONS/0110-appointments.md) §7). It shows only once bookings
+   are on and `20261227100000_booking_opening.sql` has run on the hosted project (`docs/SUPABASE_SETUP.md` entry 32, go-live step 21); until
+   it has, `scripts/check-bookings-live.mjs` says "FIX".
+4. Typefaces ([0134](DECISIONS/0134-a-creator-page-loads-its-own-typefaces.md)).
+6. The tab of an example names the person: "Lou Ferreira · Beispielseite für … · Linkyo".
+7. The gallery by design ([0029](DECISIONS/0029-gallery-redesign.md), note).
+8. Automatic light and dark ([0133](DECISIONS/0133-automatic-light-and-dark.md)).
+
+**Differs from the plan.**
+
+- The opening line stands in the booking block, not in Laufbahn's head, whose status is the owner's own words.
+- Pulse and Laufbahn have no auto mode: their heads are drawn for one.
+- The hour of a show is a `<span>`, not a second `<time>`: one `<time>` stands for one show.
+- Lou is measured on her page at its own address (85,024 B); the example page carries Linkyo's label in Geist and has 154,512 B.
+- `/ar/templates` stays above 200 KB of fonts, because an Arabic page needs its four Arabic weights.
+- Until the visitor's first move the names on the gallery's cards stand in Linkyo's typeface.
+- A page whose hero has nothing to tap keeps its tall photo on a laptop.
+- Four pages whose face fills the photo (Lina, Salma, Trump, Merz) needed a short fade besides a focal point.
+- The opening days leave the database only for a page that shows them, and every save that changes them drops the page's cached copy.
+  Neither was in the plan; without the second a day off still read "Jetzt geöffnet" for the first visitor.
+- The answer "not found" below a creator's address hints Geist itself, because no page there does any more.
+- An Arabic page hints its text face too, and an Arabic example the face its name is drawn in: those faces have no fallback of the
+  same width, and the name re-wrapped when its own face came late (CLS 0.126 on /ar/p/elena-novak).
+
+**Verified.** Unit and SQL tests, the phase's browser specs on desktop and phone, the specs of the pages it touches, the demo build within
+its budgets and the production shape, on this branch (numbers in the commits). The full gate on the merged tree is still to come: root
+lint, all unit tests, the whole browser suite, Lighthouse and the picture baselines have not run for this phase, and their numbers
+belong here once they have.
+
 ---
 
 ## Phase D5 — Creator dashboard
@@ -1602,6 +1637,34 @@ exceeded; SA-8.
 
 **Owner.** Items 2, 4 and 7's Buchungen row (owner decision 18).
 
+**Status (2026-12-23).** Items 1, 3, 5, 6, 7 (without the Buchungen row) and 8 are built and reviewed on `work/d5`
+([ADR 0135](DECISIONS/0135-one-notice-at-a-time.md)). Four reviews with fresh eyes (a phone, a laptop, the failing states, the code)
+followed; their findings are repaired, except three that need a decision (named in the ADR). Items 2, 4 and the row of item 7 wait
+for the owner's answers (rows 17 and 18 of the owner table). No migration.
+
+**Differs from the plan.**
+
+- Six parts were there already and dropped: the task "Buchungen einrichten", Buchungen in the rail, the palette and the PWA shortcut
+  (B6), Invite and the team area out of a laptop's Settings, Design's tabs from the kit (D2), and the SQL for the bookings' conversions
+  (`my_booking_stats`, B2), which nobody had called.
+- "Nächste Buchungen" stands under an open next step, not between the notice and the step: there the button stood at about 509.
+- The two offers are cards under the next step that wait while there is a notice, not rows above it.
+- The live page stands beside the screen from a window of 768 px, not from a 720 px container, and never on a low window: a phone held
+  sideways has a container that wide too. Arbeiten has it as well, because it is the second view of Page.
+- Two rows of the old cards would still have made Design 1,600 px long, so the cards are smaller there: six across, the whole picture.
+- "Taps auf Termin buchen" is called "Klicks", the word Stats uses. "Nicht erschienen" is left out, because `my_booking_stats` counts
+  it over all bookings and the rest over visitors' bookings only; it comes with the next migration of the bookings.
+- No one-time hint about moved navigation: the moves wait for the owner, and the one setting that moved (manual publishing) was never
+  on the live site. The changelog, the palette's words and the help article name its place.
+- Also repaired: clicks on the page's own booking button were called "Entfernter Block" in Stats and on Home; "Pro kommt mit dem Start"
+  still stood in the dashboard; the import box named an address it cannot read first.
+- The pictures of the looks exist in English and Arabic too (32 files), except the one that belongs to Atelier.
+
+**Verified.** Unit tests, the phase's browser specs and the specs of the screens it changes, in the demo with bookings, on this
+branch. Still to come on the merged tree, their numbers belong here: the four gate builds with the byte budgets (Home at most
+335,500 B), the whole browser suites, the real-account specs, Lighthouse, the picture baselines and the whole matrix
+(`e2e/dashboard-matrix-app.spec.ts`).
+
 ---
 
 ## Phase D6 — Team console
@@ -1639,6 +1702,36 @@ de/en/ar, light/dark), SA-3, SA-4 for tabs; SA-6 real-mode console suite with TO
 
 **Owner.** Item 2's phone tabs.
 
+**Status (2026-12-23).** Items 1 to 8 are built and reviewed ([0136](DECISIONS/0136-console-says-when-it-could-not-read.md)). Two things wait for the
+owner and change nothing until then: the phone's tabs with one inbox (item 2), and inviting somebody who has no account (item 6). The migration
+`20261228100000_activity_pages.sql` waits for its go-ahead (`docs/SUPABASE_SETUP.md` entry 33, go-live step 22); without it the log shows its last
+300 entries and says so.
+
+**Differs from the plan.**
+
+- Item 9: the page is called "Vorbereitete Seiten", because half of it comes from the server; "Entwürfe auf diesem Gerät" names the drafts'
+  part. It keeps its tab on the phone, as item 2 and ADR 0083 say.
+- Templates are reached from the prepared pages and from ⌘K, not from the navigation.
+- The palette finds sections, not customers: its list is on the screen before anybody types.
+- The function is `admin_activity_page(...)` beside `admin_activity(integer)`, not a changed one: a console of before keeps working.
+- A list of members or customers from before a failed read stays on the screen and says so; roles cannot be changed on it.
+- Not in the plan, found by the walks through the joined build: open reports above 200 counted as 200, a member signed out when only the account's own
+  row could not be read, lists crushed on tablets, reports and orders as one page of up to 104,000 px, letters at twice their size that ran out
+  of the window on nine screens, the focus lost after a press.
+
+**Left out.**
+
+- Strips that scroll sideways end inside a word without a cue: that needs a mask in the kit and would change every strip of the dashboard.
+- The empty state of the editor for a prepared page ("Füg ein Foto …" cut at 390 px, two buttons to add): the dashboard's own component.
+- The sample booking in Arabic keeps a German service and place: a creator's own words are never translated.
+- The role table names orders where orders are off: the right also opens the invite program, which is there.
+- Paging customers on the server, `admin_bootstrap()`, prepared pages on the server: H2.4, H1.7 and H3.4.
+
+**Verified.** Unit and SQL tests, the phase's browser specs on desktop and phone (the two that need a stand-in for Supabase by hand) and the demo
+build, on this branch. The full gate on the merged tree is still to come: all unit tests, the whole browser suite, the `@real` suite with a
+second step and Lighthouse have not run on the final state, and their numbers belong here once they have. The first load of `/app` has to be
+measured again once D5 is merged: together they share its last bytes.
+
 ---
 
 ## Phase H1 — Performance
@@ -1675,6 +1768,18 @@ pictures; SA-3 unchanged.
 
 **Owner.** Nothing.
 
+**Status (2026-12-23).** The first package, `base`, is built on `work/h1-base` (from `03772c17`) and goes out alone, because the
+example page stood 54 B under its 35 KB. [ADR 0137](DECISIONS/0137-what-a-page-loads-first.md) has the numbers: page code
+`/u/[username]` 32.1 → 23.3 KB, `/[locale]/p/[slug]` 34.9 → 26.1 KB; first load `/app` 335.1 → 326.0 KB, `/app/editor`,
+`/design`, `/settings` and `/media-kit` 517 / 468 / 480 / 492 → 457 / 407 / 420 / 431 KB, `/signup` 340.2 → 281.2 KB, `/login`
+309.0 → 245.9 KB, `/de` 262.0 → 249.1 KB and its first 5 s 573.9 → 531.1 KB on a laptop, 556.0 → 505.1 KB on a phone. The packages
+for the dashboard, the public pages and the creator pages follow, then the closing one.
+
+**Differs from the text above** (contract of 2026-12-23; the rest of the list comes with the later packages). Added: the browser
+formats messages with a small formatter of our own, and the creator designs left the shared token file. Item 1: no `zod/mini`; the
+rules a page needs stand apart from the schemas, Zod is taken as a namespace, and `lib/client-closure.ts` is ready for the tests that
+keep it out of a first load. Item 8: the example page has no page-code ratchet any more, only the 35 KB of every creator page.
+
 ---
 
 ## Phase H2 rest — Security
@@ -1707,6 +1812,41 @@ SA-1, SA-6, SA-7.
 **Risks.** A missed source under an enforcing CSP: the report window first.
 
 **Owner.** H2.3.
+
+**Status (2026-12-24).** H2.2, H2.4, H2.5, H2.6 and H2.7 are built and reviewed:
+[0138](DECISIONS/0138-enforced-policy.md) (the enforced policy), [0139](DECISIONS/0139-limits-for-the-whole-site.md)
+(limits for the whole site) and [0140](DECISIONS/0140-console-asks-for-what-it-shows.md) (the console asks for what it
+shows). Release 0 is live since 2026-12-24; release 1 switches the policy on for sign-in and the team area
+(`CSP_ENFORCED`), the website still only reports. H2.3 waits for the owner.
+What is still to do, in this order:
+
+1. The gates on the joined tree, with the walks through the till and real accounts (ADR 0138, "Not proven yet"), and the
+   first run of `browsers.yml` (Safari's and Firefox' engines); expect to repair the specs after that one.
+2. Release 0 (this phase), then release 1 (sign-in and the team area) and, at the earliest a day later, release 2 (the
+   website), each alone, each with the look of ADR 0138. The way back stands there in five steps and in
+   `linkyo-qa-release`.
+3. The two migrations: `console_reads` (step 23 of `docs/SUPABASE_SETUP.md`) with a backup first; `rate_limits`
+   (step 24) once the privacy policy names the check values. The site works without both.
+
+**Differs from the plan.**
+
+- H2.2: no report window of a week. Our plan keeps Vercel's log for an hour and a report shows only what visitors
+  happened to do, so walks through every address in three engines take its place, and the first hour after each release
+  is watched. `/api/admin/*` goes with the team area. The same review added: one spelling per address, one place that
+  says whether a picture is another server's, reports about our own host only, a new document on every way out of a
+  booking page, and the browser's question about words not saved yet before the team area opens.
+- H2.4: no streamed CSV route; the browser reads pages of 100 by id. `console_reads` also replaces `admin_customers()`
+  in one line.
+- H2.5: `signOut({ scope: "others" })` of the library reports success also when this device is signed out already and
+  nothing was ended, so `features/account/sign-out-others.ts` asks the server itself. Look at it again when
+  `@supabase/auth-js` goes past 2.119.0, also at the minute in which the library does not ask again after a failed
+  renewal.
+- H2.6: `ReportForm` is not lazy; without Zod the page is under its limit (655 KB of 750). `check-route-budgets.mjs`
+  holds it, and lint refuses imports of the dashboard in strangers' pages.
+- H2.7: five routes count for the whole site, the others stay in memory; ADR 0139 says why for each.
+
+**Later work.** A small count of the policy's reports in the database (day, directive, mode, host, number; a migration),
+so that somebody can read a week of them. The dashboard under the enforced policy.
 
 ---
 
@@ -1779,7 +1919,12 @@ programme's decisions. Every **[owner]** item keeps the existing ADR's behaviour
 | 18 | Design as a view of Page on phones, a tab for Buchungen (ADR 0061; ADR 0110 decision 21); and a "Buchungen" row in Settings, which ADR 0061 ("One door per place", `docs/DECISIONS/0061-*.md:70-78`) does not allow today | D5.4, D5.7, B6 | tab bar unchanged; no Settings row; Buchungen through Home, the PWA shortcut and the palette | yes for the tab once bookings are live; the Settings row only as a status line linking to Buchungen |
 | 19 | Dashboard motion on tab changes and other pushes (ADR 0061; ADR 0110 decision 20) | D2.6 | ADR 0061's four cases only | keep 0061 |
 | 20 | Console phone tabs Overview · Customers · Inbox · More (ADR 0083) | D6.2 | Overview, Customers, Creators | yes |
-| 21 | Viewer role loses `security.view` (and `customers.view`) (ADR 0016) | H2.3 | role table unchanged | yes for `security.view` |
+| 21 | Viewer role loses `security.view` (and `customers.view`) (ADR 0016) | H2.3 | role table unchanged | yes for `security.view`; leave `customers.view`, without it the role has little to look at |
+| 21a | Does the privacy policy name the check values against abuse (made from the IP address or the e-mail address, kept for about a day, not readable back)? ([0139](DECISIONS/0139-limits-for-the-whole-site.md)) | H2.7 | nothing is stored, each server counts alone; `rate_limits.sql` waits | yes, one sentence beside the one about the statistics |
+| 21b | Limits of the hosted Supabase Auth (e-mails an hour, wait between two, sign-ins per address), a captcha there, and rate-limit rules in Vercel's firewall (does the plan allow them?) | H2.7 | our own limits, which hold for our routes alone | choose the numbers with SMTP; no captcha while nobody abuses it |
+| 21c | Does `name+tag@…` count as `name@…` in the limits? ([0139](DECISIONS/0139-limits-for-the-whole-site.md)) | H2.7 | two addresses | leave it |
+| 21d | The moving header takes a link to one's own MP4, the previews play it, visitors never see it ([0024](DECISIONS/0024-moving-picture.md), [0138](DECISIONS/0138-enforced-policy.md)) | H2.2 | as today | say so at the field, or copy the clip to our storage |
+| 21e | Who looks at the site after releases 1 and 2 of the policy, on a real iPhone and in Vercel's live log, for the first hour? | H2.2 | whoever releases | the owner with the iPhone, whoever releases with the log |
 | 22 | Reserved names already taken on the hosted project (ADR 0110 decision 15) | O.7a, B2 | migration stops | rename with a redirect |
 | 23 | Real accounts on production (ADR 0110 decision 26; `docs/SUPABASE_SETUP.md` step 2) | O.6b | demo mode, no bookings | yes, once O.3's domain sends sign-in codes |
 | 24 | Schedule `storage-purge` and `report-digest` through pg_cron (`<ts>_maintenance_jobs.sql`, after both routes answer 202; ADR 0110 decision 29) | B5.5, O.7b | the routes exist and never run | yes: Storage files of deleted accounts are otherwise never removed |

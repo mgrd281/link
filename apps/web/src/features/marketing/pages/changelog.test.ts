@@ -65,13 +65,15 @@ describe("changelog", () => {
     expect(keys(false)).toHaveLength(CHANGELOG.length - 1);
   });
 
-  it("shows tour dates from Ticketmaster only in a build where they run, on top (ADR 0104)", () => {
+  it("shows tour dates from Ticketmaster only in a build where they run (ADR 0104)", () => {
     const keys = (tourDates: boolean) => changelogEntries({ statistics: true, tourDates }).map((entry) => entry.key);
-    expect(keys(true)[0]).toBe("tourDates");
+    expect(keys(true)).toContain("tourDates");
     expect(keys(false)).not.toContain("tourDates");
-    expect(keys(false)).toEqual(keys(true).slice(1));
+    expect(keys(false)).toEqual(keys(true).filter((key) => key !== "tourDates"));
     expect(changelogEntries({ statistics: false, tourDates: false })).toHaveLength(CHANGELOG.length - 2);
-    expect(CHANGELOG[0]).toEqual({ date: "2026-12-03", key: "tourDates", href: "/hilfe", when: "tourDates" });
+    expect(CHANGELOG).toContainEqual({ date: "2026-12-03", key: "tourDates", href: "/hilfe", when: "tourDates" });
+    // The newest entry leads: the dashboard of phase D5, which every build has.
+    expect(CHANGELOG[0]).toEqual({ date: "2026-12-23", key: "dashboardFocus" });
     // Every switched entry follows exactly one switch, and nothing else is ever left out.
     for (const entry of CHANGELOG) {
       const shown = (statistics: boolean, tourDates: boolean) => changelogEntries({ statistics, tourDates }).includes(entry);

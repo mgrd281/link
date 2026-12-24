@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { barLink, primaryAction } from "../src/project";
+import { barLink, isBlockActive, primaryAction } from "../src/project";
 import { BAR_ACTION_MAX, BAR_LABEL_MAX } from "../src/rules";
-import { blockSchema, isBlockActive, pageSchema, profileSchema, type Block, type BlockOf } from "../src/schema";
+import { blockSchema, pageSchema, profileSchema, type Block, type BlockOf } from "../src/schema";
 
 const NOW = new Date("2026-12-01T12:00:00Z");
 const avatar = { src: "/a.jpg", alt: "" };

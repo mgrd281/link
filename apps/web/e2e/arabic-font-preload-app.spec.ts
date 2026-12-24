@@ -9,6 +9,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
  * - A German or English page preloads nothing Arabic and fetches no Arabic file (no cost to them). Linkyo's own pages
  *   there preload one face, Geist, by the very file of its `@font-face` rule, and fetch it once (D4 item 4: the layouts
  *   ask for it themselves, so a creator's page does not carry it; e2e/creator-fonts.spec.ts).
+ * - A look with an Arabic display face of its own hints that one file too, in the weight the name is drawn in.
  * - The Arabic example page loads without a layout shift (CLS 0) on a fast connection, the case Lighthouse measures
  *   (it loads unthrottled and simulates the slow network afterwards). The same load with the preload links taken out
  *   shifts, so the test would see the fix go. Measured on 2026-12-21 against `next start`, 5 loads each: 0 with the
@@ -20,9 +21,14 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
  *   would take that to 0, and either costs the brand face on a first slow visit; recorded in docs/PROGRAMME.md.
  */
 
-/** The woff2 files the page's @font-face rules for the Arabic block point at. */
+/** The woff2 files of the page's @font-face rules that draw Arabic: their `unicode-range` holds the letter beh. */
 const arabicFaceFiles = (page: Page) =>
   page.evaluate(() => {
+    // The browser writes a range as it reads it: "U+600-6FF", "U+0628" or "U+6??".
+    const holdsBeh = (range: string) =>
+      [...range.matchAll(/U\+([0-9a-f?]+)(?:-([0-9a-f]+))?/gi)].some(
+        ([, start = "", end]) => parseInt(start.replaceAll("?", "0"), 16) <= 0x628 && parseInt(end ?? start.replaceAll("?", "f"), 16) >= 0x628,
+      );
     const files: string[] = [];
     for (const sheet of Array.from(document.styleSheets)) {
       let rules: CSSRuleList;
@@ -33,7 +39,9 @@ const arabicFaceFiles = (page: Page) =>
       }
       for (const rule of Array.from(rules)) {
         if (!(rule instanceof CSSFontFaceRule)) continue;
-        if (!/(^|,\s*)U\+600-6FF\b/i.test(rule.style.getPropertyValue("unicode-range").trim())) continue;
+        const range = rule.style.getPropertyValue("unicode-range");
+        // No range at all is a Latin face: it holds every letter only by default.
+        if (!range || range.trim().toUpperCase() === "U+0-10FFFF" || !holdsBeh(range)) continue;
         for (const match of rule.style.getPropertyValue("src").matchAll(/url\("?([^")]+)"?\)/g)) files.push(new URL(match[1] ?? "", sheet.href ?? location.href).href);
       }
     }
@@ -85,6 +93,62 @@ for (const path of ["/ar", "/ar/p/elijahbuchan"]) {
     expect(requested.filter((url) => url.includes("ibm-plex-sans-arabic"))).toEqual([]);
   });
 }
+
+// A look whose Arabic name has a face of its own (creator-font-preload.ts, ARABIC_FILES): asked for with Plex, or the
+// lines re-wrap when it arrives. Amiri is cut to what Arabic pages write (53 KB, assets/fonts/amiri/subset.sh).
+for (const [path, faces] of [
+  ["/ar/p/elena-novak", ["amiri_arabic_400_normal"]],
+  // Its text is set in Readex Pro as well.
+  ["/ar/p/freya-nilsen", ["readex_pro_arabic_700_normal", "readex_pro_arabic_400_normal"]],
+] as const) {
+  test(`${path} preloads the face its name is drawn in, the file its @font-face rule names, and fetches it once`, async ({ page }) => {
+    const requested = watchFonts(page);
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    const hints = (await fontPreloads(page)).filter((address) => address.includes("_arabic_") && !address.includes("ibm_plex_sans_arabic"));
+    expect(hints.map((href) => /([a-z_]+_\d00_normal)\./.exec(href)?.[1])).toEqual(faces);
+    const rules = await arabicFaceFiles(page);
+    for (const href of hints) {
+      expect(rules).toContain(href);
+      expect(requested.filter((url) => url === href), href).toHaveLength(1);
+    }
+  });
+}
+
+// Amiri's whole face (109 KB) stands behind the cut one for the characters that one leaves out: a page that writes none of
+// them never asks for it, and one that does draws them in Amiri as before, not in the next typeface.
+test("/ar/p/elena-novak loads Amiri's cut face alone, and the whole one only for a character it leaves out", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "The faces a text is drawn in are read over Chromium's protocol.");
+  const requested = watchFonts(page);
+  await page.goto("/ar/p/elena-novak");
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => document.fonts.ready);
+  const amiri = () => requested.filter((url) => url.includes("amiri")).map((url) => /(amiri_[a-z]+_\d00)/.exec(url)?.[1]);
+  expect(amiri()).toEqual(["amiri_arabic_400"]);
+
+  const drawnIn = async (text: string) => {
+    const name = page.locator("h1").first();
+    await name.evaluate((element, words) => {
+      element.textContent = words;
+    }, text);
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => document.fonts.ready);
+    const client = await page.context().newCDPSession(page);
+    await client.send("DOM.enable");
+    await client.send("CSS.enable");
+    const { root } = await client.send("DOM.getDocument");
+    const { nodeId } = await client.send("DOM.querySelector", { nodeId: root.nodeId, selector: "h1" });
+    const { fonts } = await client.send("CSS.getPlatformFontsForNode", { nodeId });
+    await client.detach();
+    return [...new Set(fonts.map((font) => font.familyName))];
+  };
+  // Its letters with vowel signs and digits: the cut face draws them all.
+  expect(await drawnIn("إيلينا نوفاك، حُبٌّ وَشِعْرٌ ٢٠٢٦")).toEqual(["Amiri"]);
+  expect(amiri()).toEqual(["amiri_arabic_400"]);
+  // A pause sign of the Quran and a Pashto letter.
+  expect(await drawnIn("قُلۡ هُوَ ۖ ښه")).toEqual(["Amiri"]);
+  expect(amiri()).toEqual(["amiri_arabic_400", "amiri_full_400"]);
+});
 
 for (const path of ["/de", "/en", "/de/p/elijahbuchan"]) {
   test(`${path} preloads nothing Arabic and fetches no Arabic file`, async ({ page }) => {

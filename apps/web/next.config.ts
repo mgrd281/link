@@ -8,7 +8,8 @@ import { legalReady } from "./src/features/legal/company";
 import { assertLiveReady } from "./src/features/legal/live-guard";
 import { localizedSlugRedirects } from "./src/i18n/pathnames";
 import { routing } from "./src/i18n/routing";
-import { CSP_HEADER, CSP_REPORT_GROUP, CSP_REPORT_PATH, contentSecurityPolicy, cspHeaderName } from "./src/lib/csp";
+import { CSP_ENFORCED_HEADER, CSP_HEADER, CSP_REPORT_GROUP, CSP_REPORT_PATH, contentSecurityPolicy, cspHeaderName } from "./src/lib/csp";
+import { areaSources, enforcedSources, isProductionBuild } from "./src/lib/csp-areas";
 import { SUPABASE_URL, supabaseEnabled } from "./src/lib/supabase/config";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
@@ -78,11 +79,19 @@ const securityHeaders = [
  */
 const BOOKING_CSP_SOURCES: readonly string[] = ["/:username/termin", `/${languages}/termin`, `/${languages}/p/:slug/termin`, "/b/:path*"];
 const bookingPolicy = { enforce: true, connectSelfOnly: true } as const;
+// The areas (lib/csp-areas.ts) have one policy, which also allows a creator's own clip (`ownClips` in lib/csp.ts): it
+// reports on all of them and blocks as well on those that are switched on, in builds only.
+const areaPolicy = contentSecurityPolicy({ ...cspOptions, ownClips: true });
+const enforced = isProductionBuild() ? enforcedSources() : [];
 
 const headers: Awaited<ReturnType<NonNullable<NextConfig["headers"]>>> = [
   { source: "/:path*", headers: securityHeaders },
   { source: `/${languages}/p/:path*`, headers: [{ key: CSP_HEADER, value: contentSecurityPolicy({ ...cspOptions, framable: true }) }] },
   { source: `/${languages}/checkout/:path*`, headers: [{ key: CSP_HEADER, value: contentSecurityPolicy({ ...cspOptions, checkout: true }) }] },
+  ...areaSources().map((source) => ({ source, headers: [{ key: CSP_HEADER, value: areaPolicy }] })),
+  // The same policy under the enforcing name beside the report-only one, never `enforce: true`: that is the booking
+  // routes' stricter one (no frames, no other host).
+  ...enforced.map((source) => ({ source, headers: [{ key: CSP_ENFORCED_HEADER, value: areaPolicy }] })),
   ...BOOKING_CSP_SOURCES.map((source) => ({ source, headers: [{ key: cspHeaderName(bookingPolicy), value: contentSecurityPolicy({ ...cspOptions, ...bookingPolicy }) }] })),
   // The flow's addresses name the chosen time and the success view's receipt: no page of it names its address in a
   // Referer, only the origin (ADR 0110 §8). Not `no-referrer`: with it browsers send `Origin: null` on a form's POST,
@@ -134,6 +143,9 @@ const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   transpilePackages: ["@linkyo/ui", "@linkyo/tokens", "@linkyo/blocks"],
+  // The browser formats Linkyo's messages with a small formatter of our own (i18n/format-message-browser.ts, ADR 0137):
+  // next-intl's is 10 KB gzip on every page. The server keeps the original; a test holds both to the same words.
+  turbopack: { resolveAlias: { "use-intl/format-message": { browser: "./src/i18n/format-message-browser.ts" } } },
   images: {
     formats: ["image/avif", "image/webp"],
     // A picture opened from its link shows in the browser instead of downloading (a project picture

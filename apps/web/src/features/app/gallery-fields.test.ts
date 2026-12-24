@@ -25,7 +25,7 @@ import { useShowRules } from "./edit-sheet";
 import { appendGalleryPhoto, GalleryOutcome, galleryRoom, runGalleryBatch, type GalleryBatch } from "./gallery-fields";
 import { ImageError, type PreparedImage } from "./images";
 import { replaceItem } from "./latest-draft";
-import type { FieldErrors } from "./validate";
+import type { FieldErrors } from "./page-rules";
 
 // ADR 0096: a gallery takes up to 50 photos, many at once. Only the photos that fit are prepared, three at a time;
 // each lands on the latest draft in the order they were picked, so what the creator changes meanwhile stays; and a

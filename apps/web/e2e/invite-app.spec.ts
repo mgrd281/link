@@ -42,6 +42,8 @@ async function logOut(page: Page) {
   await page.goto("/en/app/settings");
   await page.getByRole("button", { name: "Log out" }).last().click();
   await page.waitForURL("**/en/login?next=*");
+  // With sign-in enforced the login page loads itself anew (components/own-document.tsx); its form is drawn only then.
+  await expect(page.locator("#login-email")).toBeVisible();
 }
 
 async function logIn(page: Page, email: string) {

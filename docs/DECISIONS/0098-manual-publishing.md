@@ -4,7 +4,9 @@
 file is written by slice 7 (tests and documents). Builds on [0067](0067-going-live.md) (public pages cached a
 minute), [0088](0088-app-sync.md) (the row version as the save guard), [0091](0091-visibility-and-palette.md)
 (settings in the page document) and [0095](0095-media-kit.md) ("settings, not content"), and on
-[0062](0062-black-and-grey-dashboard.md) for the dashboard's palette.
+[0062](0062-black-and-grey-dashboard.md) for the dashboard's palette. Amended by [0135](0135-one-notice-at-a-time.md)
+(2026-12-23): the switch stands in Settings › Veröffentlichen, a pane of its own, not in Sichtbarkeit; Home's offer stands under
+the next step and keeps its place there; Home's panel with changes is one of Home's notices.
 
 **Context.**
 
@@ -341,3 +343,7 @@ its price from it. The build plan decided otherwise, and bookings' rule wins (AD
 as it makes the page, as well as on its last buttons, so an owner who leaves the done step another way (a link, the
 address bar) still has manual publishing on and Home shows no intro card. `e2e/publishing-app.spec.ts`: the whole
 flow, then `/en/app` straight from the done step (desktop and mobile).
+
+**Update, 24 Dec 2026 (polish, point 2).** "Veröffentlichen" has one glyph on every button, the one of its settings row
+(`icons.live`): the arrow up looked like "Teilen". On phones the top bar shows the glyph alone, from `md` the word stands
+beside it; its name stays "Änderungen veröffentlichen".

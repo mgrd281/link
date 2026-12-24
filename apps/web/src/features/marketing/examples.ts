@@ -30,6 +30,7 @@ import karimAlmansour from "@/assets/marketing/examples/karim-almansour.jpg";
 import trattoriaLucia from "@/assets/marketing/examples/trattoria-lucia.jpg";
 import ronjaFeldkamp from "@/assets/marketing/examples/ronja-feldkamp.jpg";
 import tobinAchterberg from "@/assets/marketing/examples/tobin-achterberg.jpg";
+import freyaNilsen from "@/assets/marketing/examples/freya-nilsen.jpg";
 import alshamiAr from "@/assets/marketing/concepts/alshami.ar.jpg";
 import alshamiDe from "@/assets/marketing/concepts/alshami.de.jpg";
 import alshamiEn from "@/assets/marketing/concepts/alshami.en.jpg";
@@ -110,6 +111,8 @@ export const EXAMPLE_SHOTS = {
   // The two portfolio templates (the homepage's Portfolio band and the Portfolio page).
   "ronja-feldkamp": ronjaFeldkamp,
   "tobin-achterberg": tobinAchterberg,
+  // The Portfolio page's opening in Arabic.
+  "freya-nilsen": freyaNilsen,
 } satisfies Record<string, StaticImageData>;
 
 export type ExampleShot = keyof typeof EXAMPLE_SHOTS;

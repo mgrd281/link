@@ -1,6 +1,7 @@
 "use client";
 
-import { hasImage, NO_IMAGE, normalizeUrl, profileSchema, type Page } from "@linkyo/blocks";
+import { hasImage, NO_IMAGE, normalizeUrl, type Page } from "@linkyo/blocks";
+import { DISPLAY_NAME_MAX } from "@linkyo/blocks/rules";
 import { Button, ConfirmDialog, Select, Sheet } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
@@ -36,7 +37,11 @@ export function isMotionUrl(value: string): boolean {
   }
 }
 
-const validName = (name: string) => profileSchema.shape.displayName.safeParse(name.trim()).success;
+/** As the schema counts it (`profileSchema.displayName`): one sign at least, and not too many. */
+const validName = (name: string) => {
+  const { length } = name.trim();
+  return length >= 1 && length <= DISPLAY_NAME_MAX;
+};
 
 /**
  * Name, line, bio, photo: the top of the page. What only some templates show (location, header photo,
@@ -66,6 +71,7 @@ export function ProfileFields({
   onCheck?: ((field: "motion") => void) | undefined;
 }) {
   const t = useTranslations("app.profile");
+  const { site } = useSite();
   const extras = Boolean(profile.location) || hasImage(profile.hero) || Boolean(profile.motion?.src) || hasImage(profile.logo);
   return (
     <div className="grid grid-cols-1 gap-6">
@@ -104,7 +110,7 @@ export function ProfileFields({
             image={profile.hero}
             onImage={(image) => onChange(image ? { ...profile, hero: { ...image, alt: profile.displayName } } : { ...profile, hero: undefined })}
           />
-          <MotionPicker profile={profile} onChange={onChange} onCheck={() => onCheck?.("motion")} error={errors.motion} />
+          <MotionPicker profile={profile} kind={site.kind} onChange={onChange} onCheck={() => onCheck?.("motion")} error={errors.motion} />
           <ImageInput
             label={t("logo")}
             kind="logo"

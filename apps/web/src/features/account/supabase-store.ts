@@ -15,8 +15,10 @@ import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import { fromJson, toJson } from "@/lib/supabase/json";
 
+import { askInviter, codeBody, type DeviceContext, postAuth, type ServerResult } from "./auth-requests";
 import { hasDataUrls, migrateDataUrls, replaceSources } from "./media-migrate";
 import { handOverPendingEdits } from "./pending-edits";
+import { endOtherSessions, type SignedOutOthers } from "./sign-out-others";
 import { starterSite } from "./site-builders";
 import type {
   Account,
@@ -55,10 +57,9 @@ type SiteRead = SiteRow & { release?: ReleaseRow | ReleaseRow[] | null };
 type SignInRow = Pick<Tables<"sign_ins">, "id" | "at" | "result" | "ip" | "country" | "city" | "device" | "device_id" | "signature">;
 type Client = SupabaseClient<Database>;
 
-type ServerResult = Result & { session?: { access_token: string; refresh_token: string } };
-type DeviceContext = () => Promise<{ device: DeviceInfo; deviceId: string; signature?: string }>;
-
 const LOADING: AccountSnapshot = { status: "loading" };
+/** One object, so that a second failure is no change. */
+const UNREAD: AccountSnapshot = { status: "loading", failed: true };
 const SIGNED_OUT: AccountSnapshot = { status: "signedOut" };
 const SAVE_DELAY = 400;
 /** Requests with `keepalive` (the only kind that survives closing the tab) may carry at most 64 KB. */
@@ -315,6 +316,13 @@ export class SupabaseAccountStore implements AccountStore {
   /** Counts the published copies this tab set itself (publish, switch): a refresh that started before keeps out. */
   private releaseSets = 0;
 
+  /**
+   * "Log out all other devices" is being asked, or has found this session gone: the end of the session does not close the
+   * dashboard then (`gone` remembers it), so that the screen can say what happened first. `logOut` closes it.
+   */
+  private staying = false;
+  private gone = false;
+
   constructor(
     private readonly client: () => Client,
     private readonly device: DeviceContext,
@@ -337,6 +345,14 @@ export class SupabaseAccountStore implements AccountStore {
     for (const listener of this.listeners) listener();
   }
 
+  private leave() {
+    this.gone = false;
+    this.loadedFor = null;
+    // Nothing of this session's saves may carry over to the next account signed in in this tab.
+    this.resetSaves();
+    this.set(SIGNED_OUT);
+  }
+
   private start() {
     if (this.started || typeof window === "undefined") return;
     this.started = true;
@@ -346,12 +362,12 @@ export class SupabaseAccountStore implements AccountStore {
       // Never await Supabase inside this callback (it holds the auth lock): continue right after.
       window.setTimeout(() => {
         if (event === "SIGNED_OUT" || !session) {
-          this.loadedFor = null;
-          // Nothing of this session's saves may carry over to the next account signed in in this tab.
-          this.resetSaves();
-          this.set(SIGNED_OUT);
+          if (this.staying) this.gone = true;
+          else this.leave();
           return;
         }
+        // Signed in again in another tab: nothing is over any more.
+        this.staying = this.gone = false;
         if (event === "USER_UPDATED" && this.snapshot.status === "signedIn") {
           this.set({ ...this.snapshot, account: { ...this.snapshot.account, email: session.user.email ?? this.snapshot.account.email } });
           return;
@@ -413,9 +429,20 @@ export class SupabaseAccountStore implements AccountStore {
       supabase.from("profiles").select("id, username, locale, status, created_at").eq("id", id).maybeSingle(),
       this.readSite((columns) => siteQuery(supabase, id, columns).maybeSingle()),
     ]);
+    // A failed read says nothing about the account, so nobody is signed out for it; only a session the database does not
+    // accept (401) is over.
+    if (profileResult.error && profileResult.status !== 401) {
+      this.unread(id);
+      return;
+    }
     const profile = profileResult.data;
     if (profile?.status !== "active") {
       await supabase.auth.signOut({ scope: "local" });
+      return;
+    }
+    // Nor does it say that there is no page: only an answer without a row makes a new one.
+    if (siteResult.error) {
+      this.unread(id);
       return;
     }
     let row: SiteRead | null = siteResult.data;
@@ -428,9 +455,13 @@ export class SupabaseAccountStore implements AccountStore {
         .insert({ profile_id: id, ...toRow(starter) })
         .select("*")
         .single();
+      if (created.error) {
+        this.unread(id);
+        return;
+      }
       row = created.data;
     }
-    if (!row || this.loadedFor !== id) return;
+    if (this.loadedFor !== id) return;
     // Late answers to the last account's writes may have run while this one loaded.
     if (switching) this.resetSaves();
     const account: Account = { id, email: session.user.email ?? "", username: profile.username, createdAt: profile.created_at };
@@ -450,6 +481,13 @@ export class SupabaseAccountStore implements AccountStore {
       conflicts: this.conflicts,
       ...(this.releaseUnavailable ? { publishing: "unavailable" as const } : {}),
     });
+  }
+
+  /** The account could not be read: the gates say so, and `reload()` or the next word from the session asks again. */
+  private unread(id: string) {
+    if (this.loadedFor !== id) return;
+    this.loadedFor = null;
+    this.set(UNREAD);
   }
 
   /**
@@ -497,50 +535,39 @@ export class SupabaseAccountStore implements AccountStore {
     return result.pending ? { ok: true, pending: result.pending } : { ok: true };
   }
 
-  private async post(path: string, body: object): Promise<ServerResult> {
-    try {
-      const response = await fetch(path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...body, ...(await this.device()) }),
-      });
-      return (await response.json()) as ServerResult;
-    } catch {
-      return { ok: false, error: "serverError" };
-    }
-  }
-
   /** "unknown" when nobody could say (no connection, past the limit): shown as nothing, decided on submit. */
   usernameStatus = (input: string): Promise<KnownUsername> => checkUsername(input);
 
-  /** What our server needs to know about a new account (the page itself is built there). */
-  private static codeBody(input: CodeRequest) {
-    return {
-      email: input.email,
-      locale: input.locale,
-      signUp: input.signUp ? { username: input.signUp.username, invite: input.signUp.invite, start: input.signUp.start, ref: input.signUp.ref } : undefined,
-    };
-  }
-
   async requestCode(input: CodeRequest): Promise<Result> {
-    return this.adopt(await this.post("/api/auth/code", SupabaseAccountStore.codeBody(input)));
+    return this.adopt(await postAuth("/api/auth/code", codeBody(input), this.device));
   }
 
   async verifyCode(input: CodeRequest & { code: string }): Promise<Result> {
-    return this.adopt(await this.post("/api/auth/verify", { ...SupabaseAccountStore.codeBody(input), code: input.code }));
+    return this.adopt(await postAuth("/api/auth/verify", { ...codeBody(input), code: input.code }, this.device));
   }
 
   async signInWithPassword(input: { email: string; password: string }): Promise<Result> {
-    return this.adopt(await this.post("/api/auth/password", { email: input.email, password: input.password }));
+    return this.adopt(await postAuth("/api/auth/password", { email: input.email, password: input.password }, this.device));
   }
 
   logOut(): void {
+    this.staying = false;
     // The editor's change from the last moment (its autosave delay) first, then everything waiting is
     // saved, a refused save of this tab's own included; one that cannot be saved goes with the session.
     handOverPendingEdits();
     void this.settleSaves()
       .catch(() => undefined)
       .finally(() => void this.client().auth.signOut({ scope: "local" }));
+  }
+
+  async signOutOthers(): Promise<SignedOutOthers> {
+    this.staying = true;
+    const done = await endOtherSessions(this.client().auth);
+    if (done.ok || done.error !== "sessionGone") {
+      this.staying = false;
+      if (this.gone) this.leave();
+    }
+    return done;
   }
 
   async changeEmail(input: string): Promise<Result> {
@@ -942,11 +969,17 @@ export class SupabaseAccountStore implements AccountStore {
 
   /**
    * After the iPhone app changed the page (`window.linkyoApp.reload`): saves what is waiting, reads the
-   * row again and starts the editor over from it. When nothing changed, nothing happens.
+   * row again and starts the editor over from it. When nothing changed, nothing happens. An account that could not be
+   * read is read once more.
    */
   reload = async (): Promise<void> => {
     await this.flush();
     const snapshot = this.snapshot;
+    if (snapshot.status === "loading" && snapshot.failed) {
+      const { data } = await this.client().auth.getSession();
+      if (data.session) await this.load(data.session);
+      return;
+    }
     if (snapshot.status !== "signedIn") return;
     const { data: row, error } = await this.readSite((columns) => siteQuery(this.client(), snapshot.account.id, columns).maybeSingle());
     if (error || !row) throw new Error("reloadFailed");
@@ -1544,11 +1577,8 @@ export class SupabaseAccountStore implements AccountStore {
     return data === "ok" ? { ok: true } : { ok: false, error: verificationError(data) };
   }
 
-  async referralInviter(code: string): Promise<{ name: string | null } | null> {
-    // Works signed out (the sign-up page): the function answers visitors with the public page name only.
-    const { data, error } = await this.client().rpc("referral_inviter", { code });
-    if (error || !data) return null;
-    const { name } = fromJson<{ name?: unknown }>(data);
-    return { name: typeof name === "string" && name ? name : null };
+  /** Works signed out too (the sign-up page): the function answers visitors with the public page name only. */
+  referralInviter(code: string): Promise<{ name: string | null } | null> {
+    return askInviter(code);
   }
 }

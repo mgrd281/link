@@ -11,8 +11,10 @@ import { dayIn, wallToInstant } from "@/lib/time/zoned";
 import { TextAreaInput, TextInput } from "../form";
 
 import { useBookings } from "./context";
+import { toFirstInvalid } from "./first-invalid";
 import type { Offer, OwnerLocale, OwnerWarning } from "./types";
 import { minutesOf, newKey } from "./ui";
+import { useDiscard } from "./use-discard";
 import { useBookingWords } from "./words";
 
 /*
@@ -96,6 +98,9 @@ export function AddBookingSheet({ open, onClose }: { open: boolean; onClose: () 
     [offer, locale],
   );
   const chosen = options.find((option) => option.value === draft.optionId);
+  // The service chosen for a new entry is not something anybody typed.
+  const typed = JSON.stringify({ ...draft, optionId: "" }) !== JSON.stringify(blank);
+  const { close, question } = useDiscard(typed, onClose);
 
   /**
    * A change of any field is a different entry: its warnings and the answer to the last save go, and it gets a key of
@@ -132,7 +137,10 @@ export function AddBookingSheet({ open, onClose }: { open: boolean; onClose: () 
   async function save(override: boolean) {
     if (!client || busy) return;
     const valid = validate();
-    if (!valid) return;
+    if (!valid) {
+      toFirstInvalid();
+      return;
+    }
     setBusy(true);
     setProblem(null);
     const email = draft.email.trim();
@@ -169,72 +177,75 @@ export function AddBookingSheet({ open, onClose }: { open: boolean; onClose: () 
   const anyway = Boolean(warnings?.length);
   const confirmLabel = anyway ? t("anyway") : t("save");
   return (
-    <Sheet
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-      title={t("title")}
-      description={t("lead")}
-      closeLabel={tEdit("close")}
-      confirm={{ label: confirmLabel, onConfirm: () => void save(anyway), busy }}
-      cancel={{ label: tEdit("cancel"), onCancel: onClose }}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            {tEdit("cancel")}
-          </Button>
-          <Button variant="primary" loading={busy} onClick={() => void save(anyway)}>
-            {confirmLabel}
-          </Button>
-        </>
-      }
-    >
-      <form
-        noValidate
-        data-add-booking
-        className="grid grid-cols-1 gap-5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save(anyway);
+    <>
+      <Sheet
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) close();
         }}
+        title={t("title")}
+        description={t("lead")}
+        closeLabel={tEdit("close")}
+        confirm={{ label: confirmLabel, onConfirm: () => void save(anyway), busy }}
+        cancel={{ label: tEdit("cancel"), onCancel: close }}
+        footer={
+          <>
+            <Button variant="ghost" onClick={close}>
+              {tEdit("cancel")}
+            </Button>
+            <Button variant="primary" loading={busy} onClick={() => void save(anyway)}>
+              {confirmLabel}
+            </Button>
+          </>
+        }
       >
-        {problem ? <Banner status="danger" title={problem} announce="assertive" /> : null}
-        {warnings && warnings.length > 0 ? (
-          <Banner status="warning" title={t("warningsTitle")}>
-            <p>{words.warningsText(warnings)}</p>
-            <p>{t("warningsBody")}</p>
-          </Banner>
-        ) : null}
-        {offer && options.length === 0 ? (
-          <p className="text-small text-fg-secondary">{t("noServices")}</p>
-        ) : (
-          <Select size="auto" label={t("option")} value={draft.optionId} onValueChange={(optionId) => change({ optionId })} options={options} error={errors.optionId} />
-        )}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <TextInput label={t("date")} type="date" value={draft.date} onValue={(date) => change({ date })} error={errors.date} required />
-          <TextInput label={t("time")} type="time" step={300} value={draft.time} onValue={(time) => change({ time })} error={errors.time} hint={t("zone", { zone: zoneLabel(locale, zone, new Date()) })} required />
-        </div>
-        <TextInput label={t("name")} value={draft.name} onValue={(name) => change({ name })} error={errors.name} autoComplete="off" maxLength={80} required />
-        <TextInput label={t("email")} type="email" ltr value={draft.email} onValue={(email) => change({ email })} error={errors.email} hint={t("emailHint")} autoComplete="off" />
-        {draft.email.trim() ? (
-          <Select
-            size="auto"
-            label={t("mailLanguage")}
-            value={draft.locale}
-            onValueChange={(value) => change({ locale: value })}
-            options={[
-              { value: "de", label: "Deutsch" },
-              { value: "en", label: "English" },
-              { value: "ar", label: "العربية" },
-            ]}
-          />
-        ) : null}
-        <TextInput label={t("phone")} type="tel" ltr value={draft.phone} onValue={(phone) => change({ phone })} autoComplete="off" />
-        {chosen?.kind === "visit" ? <TextInput label={t("address")} value={draft.address} onValue={(address) => change({ address })} autoComplete="off" /> : null}
-        <TextAreaInput label={t("note")} value={draft.note} onValue={(note) => change({ note })} max={2000} rows={3} />
-        <button type="submit" hidden aria-hidden tabIndex={-1} />
-      </form>
-    </Sheet>
+        <form
+          noValidate
+          data-add-booking
+          className="grid grid-cols-1 gap-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save(anyway);
+          }}
+        >
+          {problem ? <Banner status="danger" title={problem} announce="assertive" /> : null}
+          {warnings && warnings.length > 0 ? (
+            <Banner status="warning" title={t("warningsTitle")}>
+              <p>{words.warningsText(warnings)}</p>
+              <p>{t("warningsBody")}</p>
+            </Banner>
+          ) : null}
+          {offer && options.length === 0 ? (
+            <p className="text-small text-fg-secondary">{t("noServices")}</p>
+          ) : (
+            <Select size="auto" label={t("option")} value={draft.optionId} onValueChange={(optionId) => change({ optionId })} options={options} error={errors.optionId} />
+          )}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <TextInput label={t("date")} type="date" value={draft.date} onValue={(date) => change({ date })} error={errors.date} required />
+            <TextInput label={t("time")} type="time" step={300} value={draft.time} onValue={(time) => change({ time })} error={errors.time} hint={t("zone", { zone: zoneLabel(locale, zone, new Date()) })} required />
+          </div>
+          <TextInput label={t("name")} value={draft.name} onValue={(name) => change({ name })} error={errors.name} autoComplete="off" maxLength={80} required />
+          <TextInput label={t("email")} type="email" ltr value={draft.email} onValue={(email) => change({ email })} error={errors.email} hint={t("emailHint")} autoComplete="off" />
+          {draft.email.trim() ? (
+            <Select
+              size="auto"
+              label={t("mailLanguage")}
+              value={draft.locale}
+              onValueChange={(value) => change({ locale: value })}
+              options={[
+                { value: "de", label: "Deutsch" },
+                { value: "en", label: "English" },
+                { value: "ar", label: "العربية" },
+              ]}
+            />
+          ) : null}
+          <TextInput label={t("phone")} type="tel" ltr value={draft.phone} onValue={(phone) => change({ phone })} autoComplete="off" />
+          {chosen?.kind === "visit" ? <TextInput label={t("address")} value={draft.address} onValue={(address) => change({ address })} autoComplete="off" /> : null}
+          <TextAreaInput label={t("note")} value={draft.note} onValue={(note) => change({ note })} max={2000} rows={3} />
+          <button type="submit" hidden aria-hidden tabIndex={-1} />
+        </form>
+      </Sheet>
+      {question}
+    </>
   );
 }

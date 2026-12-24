@@ -11,7 +11,8 @@ import { enterDemoCode } from "./auth";
  *
  * - K1: the sign-in log on laptops: no two cells overlap, chips keep a gap, and text that does not
  *   fit ends in an ellipsis, has a title and keeps its start (Latin names in Arabic rows).
- * - K2: the customers list uses the room it has: no name, e-mail or country is cut at 1440 or 1920.
+ * - K2: the customers list uses the room it has: no name, e-mail or country is cut at 1440 or 1920, and an e-mail stands
+ *   on one line wherever the list has columns.
  * - K3: the block button of a sign-in row says what it does on a phone (and nothing runs under it),
  *   and opening a sheet pops no tooltip up.
  * - K4: a customer's header leaves the first screen to the content, tile labels are whole, the
@@ -181,6 +182,83 @@ test.describe("K1: the sign-in log on laptops", () => {
   }
 });
 
+/**
+ * Runs in the page. Lines of any cell that begin with the dot between two values, and sign-ins whose device takes a third
+ * line (where the window has room for it).
+ */
+const signInLines = (thirdLine: boolean): string[] => {
+  const out: string[] = [];
+  for (const row of document.querySelectorAll("[data-sign-ins] > li")) {
+    // A word broken at its hyphen ("Saudi-Arabien") has a box on each line.
+    const words: { text: string; box: DOMRect; rtl: boolean }[] = [];
+    const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const rtl = node.parentElement !== null && getComputedStyle(node.parentElement).direction === "rtl";
+      for (const match of (node.textContent ?? "").matchAll(/[^\s\u00a0]+/g)) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        for (const box of range.getClientRects()) if (box.width > 0) words.push({ text: match[0], box, rtl });
+      }
+    }
+    // A dot with no word before it on its line: on its right in Arabic, on its left in Latin text, also in an Arabic row.
+    for (const dot of words.filter((word) => word.text === "·")) {
+      const before = words.some(({ text, box }) => {
+        const gap = dot.rtl ? box.left - dot.box.right : dot.box.left - box.right;
+        return text !== "·" && Math.abs(box.top - dot.box.top) < 4 && gap >= -1 && gap < 12;
+      });
+      if (!before) out.push(`a line begins with a dot: ${row.textContent}`);
+    }
+    const device = [...row.querySelectorAll("bdi")].find((element) => element.textContent.includes("\u00a0·"));
+    const cell = device?.getBoundingClientRect();
+    if (!device || !cell || cell.width === 0) continue;
+    const inside = words.filter(({ box }) => box.top >= cell.top - 1 && box.bottom <= cell.bottom + 1 && box.left >= cell.left - 1 && box.right <= cell.right + 1);
+    const lines = new Set(inside.map(({ box }) => Math.round(box.top)));
+    if (!thirdLine && lines.size > 2) out.push(`${String(lines.size)} lines: ${device.textContent}`);
+  }
+  return out;
+};
+
+test.describe("K1: a sign-in's place and device", () => {
+  for (const locale of ["de", "ar"] as const) {
+    test(`${locale}: no line begins with a dot, the longest browser takes two lines at most at 1440, and no cell runs into the next (390, 1280 and 1440)`, async ({ browser, baseURL }, info) => {
+      test.skip(info.project.name !== "desktop", "sets its own windows");
+      test.setTimeout(120_000);
+      const state = await owner(browser, baseURL, locale);
+      const { context, page } = await open(browser, baseURL, state, "laptop");
+      const rows = page.locator("[data-sign-ins] > li");
+      // The first page of the log that holds the longest name of the sample.
+      for (let at = 1; at <= 12; at++) {
+        await page.goto(`/${locale}/admin/security?page=${String(at)}`);
+        await settle(page);
+        await expect(rows.first()).toBeVisible();
+        if ((await rows.filter({ hasText: "Samsung Internet" }).count()) > 0) break;
+      }
+      await expect(rows.filter({ hasText: "Samsung Internet" }).first()).toBeVisible();
+      for (const width of [1440, 1280, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        expect(await page.evaluate(signInLines, width === 1280), `${locale} ${String(width)}`).toEqual([]);
+        if (width >= 1280) expect(await page.evaluate(logProblems), `${locale} ${String(width)}`).toEqual([]);
+      }
+      await context.close();
+    });
+  }
+});
+
+/** Runs in the page. The e-mail addresses of the customers list that take more than one line, or reach past their box. */
+const brokenAddresses = (): string[] => {
+  const out: string[] = [];
+  for (const email of document.querySelectorAll("main ul[aria-label] > li span[dir=ltr]")) {
+    if (!email.textContent.includes("@")) continue;
+    const range = document.createRange();
+    range.selectNodeContents(email);
+    const lines = new Set([...range.getClientRects()].filter((box) => box.width > 0).map((box) => Math.round(box.top)));
+    if (lines.size !== 1 || email.scrollWidth > email.clientWidth) out.push(`${String(lines.size)} lines: ${email.textContent}`);
+  }
+  return out;
+};
+
 /** Runs in the page. Names, e-mail addresses and countries of the customers list that are cut. */
 const cutCustomerCells = (country: string): string[] => {
   const list = document.querySelector("main ul[aria-label] > li dl")?.closest("ul");
@@ -216,6 +294,11 @@ test.describe("K2: the customers list on laptops", () => {
         await expect(list.locator("> li")).toHaveCount(25);
         expect(await page.evaluate(cutCustomerCells, MESSAGES[locale].admin.customers.columns.country), `${locale} ${size}`).toEqual([]);
         widths.push((await list.boundingBox())?.width ?? 0);
+        // From xl the list has columns: an address stands whole on one line, also in the narrowest of them.
+        for (const width of size === "laptop" ? [1440, 1366, 1280] : [1920]) {
+          await page.setViewportSize({ width, height: 900 });
+          expect(await page.evaluate(brokenAddresses), `${locale} ${String(width)}`).toEqual([]);
+        }
         await context.close();
       }
       // The column grows at 1920: the list is not held at the laptop's width with 300 px left on each side.

@@ -264,6 +264,53 @@ test.describe("template gallery", () => {
     await expect.poll(total).toBe(1);
   });
 
+  test("words typed and a design picked before the page's script runs count as soon as it does", async ({ page }) => {
+    let start: () => void = () => undefined;
+    const started = new Promise<void>((resolve) => (start = resolve));
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      await started;
+      await route.continue();
+    });
+    await page.goto("/en/templates", { waitUntil: "commit" });
+    const cards = page.getByRole("button", { name: /^Preview / });
+    const search = page.getByRole("searchbox", { name: "Search templates" });
+    await search.fill("Moritz");
+    await designs(page).selectOption("daylight");
+    await expect(cards).toHaveCount(12);
+    start();
+    // One page is called Moritz, and it is not made with Daylight: both choices hold, so nothing is found.
+    await expect(page.getByRole("button", { name: "Show all templates" })).toBeVisible();
+    await expect(search).toHaveValue("Moritz");
+    await expect(designs(page)).toHaveValue("daylight");
+    await designs(page).selectOption("");
+    await expect(page.getByRole("button", { name: /^Preview Moritz Albrecht – / })).toBeVisible();
+    expect(await cards.count()).toBeLessThan(5);
+  });
+
+  test("coming back to the gallery, the list still says and shows the chosen design", async ({ page }) => {
+    await page.goto("/en/templates");
+    const list = designs(page);
+    const cards = page.getByRole("button", { name: /^Preview / });
+    const aura = figure(await list.locator("option[value=aura]").textContent());
+    expect(aura).toBeLessThan(12);
+    await expect(async () => {
+      await list.selectOption("");
+      await list.selectOption("aura");
+      await expect(cards).toHaveCount(aura, { timeout: 500 });
+    }).toPass();
+    await page.goto("/de/p/moritz-albrecht");
+    await page.goBack();
+    // Whether the browser puts the choice back or starts afresh: the list and the grid agree.
+    await page.waitForLoadState("load");
+    const agree = async () => {
+      const value = await list.inputValue();
+      return (await cards.count()) === (value === "" ? 12 : aura) && ["", "aura"].includes(value);
+    };
+    await expect.poll(agree).toBe(true);
+    await expect(list).toHaveValue("aura");
+    await expect(cards).toHaveCount(aura);
+  });
+
   for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     test(`the preview names the page's design, right above its main button, at ${String(width)} px`, async ({ page }) => {
       await page.setViewportSize({ width, height });
@@ -275,9 +322,9 @@ test.describe("template gallery", () => {
       const line = dialog.getByText(/^Design:/);
       await expect(line).toHaveText("Design: Studio");
       await expect(line).toBeInViewport();
-      const [above, button] = [await line.boundingBox(), await dialog.getByRole("link", { name: "Diese Vorlage nutzen" }).boundingBox()];
-      if (!above || !button) throw new Error("the panel is not drawn");
-      const gap = button.y - (above.y + above.height);
+      // Both at the same moment: on a phone the sheet may still be on its way up.
+      const button = await dialog.getByRole("link", { name: "Diese Vorlage nutzen" }).elementHandle();
+      const gap = await line.evaluate((above, below) => below.getBoundingClientRect().top - above.getBoundingClientRect().bottom, button);
       expect(gap).toBeGreaterThanOrEqual(0);
       expect(gap).toBeLessThanOrEqual(20);
       // The next page brings its own.
@@ -500,15 +547,17 @@ test.describe("template gallery", () => {
 });
 
 test.describe("moving pictures", () => {
-  test("a hero clip loops silently over the photo and stays still for reduced motion", async ({ page }) => {
+  test("a hero clip loops silently over the photo and stays still for reduced motion", async ({ page }, testInfo) => {
+    // A phone plays the clip's smaller file (H1).
+    const file = `/media/motion/timo${testInfo.project.name === "mobile" ? "-phone" : ""}.mp4`;
     await page.goto("/de/p/timo-lacht");
     const clip = page.locator("header video").first();
-    await expect(clip).toHaveAttribute("src", "/media/motion/timo.mp4");
+    await expect(clip).toHaveAttribute("src", file);
     await expect(clip).toHaveAttribute("aria-hidden", "true");
     expect(await clip.evaluate((video: HTMLVideoElement) => [video.muted, video.loop, video.playsInline])).toEqual([true, true, true]);
     // The photo stays underneath as poster and still version.
     await expect(page.locator("header img").first()).toBeVisible();
-    const response = await page.request.get("/media/motion/timo.mp4");
+    const response = await page.request.get(file);
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toContain("video/mp4");
 

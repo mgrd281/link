@@ -4,7 +4,7 @@ import { Button, cn, Icon, icons } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
-import { Panel } from "@/features/app/screen";
+import { Panel } from "@/features/app/plain-screen";
 import { errorReportsEnabled } from "@/lib/flags";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { supabaseEnabled } from "@/lib/supabase/config";

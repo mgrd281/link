@@ -3,7 +3,7 @@
 import { cn } from "@linkyo/ui";
 import { useEffect, useState } from "react";
 
-import { Link } from "@/i18n/navigation";
+import { IntentLink } from "./intent-link";
 
 /**
  * Sign-up in the phone's header. On the homepage it waits: a visitor first reads what Linkyo is and
@@ -41,7 +41,7 @@ export function HeaderSignup({ label, after }: { label: string; after?: string |
   }, [after]);
 
   return (
-    <Link
+    <IntentLink
       href="/signup"
       data-header-signup
       data-shown={shown || undefined}
@@ -51,6 +51,6 @@ export function HeaderSignup({ label, after }: { label: string; after?: string |
       )}
     >
       {label}
-    </Link>
+    </IntentLink>
   );
 }

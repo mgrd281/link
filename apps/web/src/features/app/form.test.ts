@@ -226,8 +226,12 @@ describe("ItemThumb", () => {
     expect(thumb).toContain('alt=""');
     expect(thumb).toContain('sizes="40px"');
     expect(thumb).not.toContain("Bühne von oben");
-    // A stored address is loaded as it is, without the referrer (remoteImageProps).
+    // An address outside the list is loaded as it is, without the referrer (remoteImageProps).
     expect(html(h(ItemThumb, { image: { src: "https://media.example.com/m/a.jpg", alt: "" } }))).toContain('referrerPolicy="no-referrer"');
+    // A platform's picture comes through our own optimizer (H2.2: the enforced policy names no platform).
+    const platform = html(h(ItemThumb, { image: { src: "https://i.ytimg.com/vi/x/hqdefault.jpg", alt: "" } }));
+    expect(platform).toContain("/_next/image?url=https%3A%2F%2Fi.ytimg.com");
+    expect(platform).not.toContain('src="https://i.ytimg.com');
   });
 
   it("shows a calm tile without a picture", () => {

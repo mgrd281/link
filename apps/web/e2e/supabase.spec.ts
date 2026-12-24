@@ -75,6 +75,32 @@ test("sign up with the code from the email, build the page; it is saved on the s
   await expect(page.getByLabel("Vollständiger Name oder Firma")).toHaveValue("Rea Lund");
 });
 
+test("while signing up a new code can be sent, and the newest one opens the account", async ({ page }) => {
+  const late = `late-${name}`;
+  const lateEmail = `${late}@example.com`;
+  await clearMail(page, lateEmail);
+  await page.clock.install();
+  await page.goto(`/de/signup?name=${late}`);
+  await page.locator("#signup-email").fill(lateEmail);
+  await page.locator("form button[type=submit]").click();
+  await expect(page.getByRole("heading", { name: "Gib deinen Code ein" })).toBeVisible();
+  const first = await profileOf(lateEmail);
+  expect(first?.confirmed).toBe(false);
+  await mail(page, lateEmail);
+  await clearMail(page, lateEmail);
+
+  // The first code has made the account and taken the name: the second one must not stumble over it.
+  await page.clock.fastForward("00:31");
+  await page.getByRole("button", { name: "Neuen Code senden" }).click();
+  const { code } = await mail(page, lateEmail);
+  await expect(page.getByText("Diese Adresse ist schon vergeben")).toHaveCount(0);
+  await page.getByLabel("Anmeldecode").fill(code);
+  await page.waitForURL("**/de/app/welcome");
+  expect(await profileOf(lateEmail)).toEqual({ id: first?.id, confirmed: true });
+  const { data } = await admin().from("profiles").select("username").eq("id", first?.id ?? "").single();
+  expect(data?.username).toBe(late);
+});
+
 test("a wrong code is logged as failed; the right one signs in and is logged with the device", async ({ page }) => {
   const account = await profileOf(email);
   await logIn(page, email, { enter: false });
@@ -260,7 +286,8 @@ test("the owner finds a customer, suspends them, writes a note and blocks an add
 
   await signInTeam(page, boss, "/en/admin/customers");
   await page.getByLabel("Search").fill(customerName);
-  await page.locator("main a[href*='/admin/customers/']").locator("visible=true").first().click();
+  // The rows from before stay while the database is asked: wait for the one that was searched.
+  await page.locator("main a[href*='/admin/customers/']").filter({ hasText: customerShown }).locator("visible=true").first().click();
   await expect(page.getByRole("heading", { level: 1, name: customerShown })).toBeVisible();
   const customerId = (await profileOf(customerEmail))?.id ?? "";
 
@@ -386,7 +413,7 @@ test("a friend who signs up through an invite link in another browser counts; th
   const ownerPage = await (await browser.newContext()).newPage();
   await signInTeam(ownerPage, boss, "/en/admin/customers");
   await ownerPage.getByLabel("Search").fill(inviterName);
-  await ownerPage.locator("main a[href*='/admin/customers/']").locator("visible=true").first().click();
+  await ownerPage.locator("main a[href*='/admin/customers/']").filter({ hasText: new RegExp(inviterName.replace("-", "."), "i") }).locator("visible=true").first().click();
   await ownerPage.getByRole("tab", { name: "Invites" }).click();
   const invites = ownerPage.locator("#main").getByRole("list", { name: "Invited accounts" });
   const row = invites.getByRole("listitem").filter({ hasText: "Counts" });
@@ -421,6 +448,9 @@ test("a sign-up someone else asked for with their invite code doesn't count when
   const victimId = (await profileOf(victimEmail))?.id ?? "";
   expect((await admin().from("referrals").select("state").eq("invitee_id", victimId).single()).data?.state).toBe("pending");
 
+  // Supabase sends one mailbox a second e-mail only after its own wait (config.toml max_frequency, one second here); before
+  // that the sign-in page answers as always and nothing arrives.
+  await page.waitForTimeout(1_500);
   // The owner of the address signs in from the sign-in page, without that invite link: the invite is dropped.
   await logInEn(page, victimEmail);
   await expect.poll(async () => (await admin().from("referrals").select("id").eq("invitee_id", victimId)).data?.length).toBe(0);

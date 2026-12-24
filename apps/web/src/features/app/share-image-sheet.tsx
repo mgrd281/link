@@ -9,11 +9,11 @@ import { useEffect, useMemo, useState } from "react";
 import { bridgeAvailable } from "@/features/app-mode/bridge";
 import { appDownload, appShare } from "@/features/app-mode/bridge-files";
 import { themeStyle } from "@/features/creator/theme";
-import { resolveMedia } from "@/features/directions/shared/media";
 import { drawShareArt, initials, loadFaces, SHARE_SIZES, type ShareFormat } from "@/features/share/story-card";
 import { haptic } from "@/lib/haptics";
 import { pageAddress, pageUrl } from "@/lib/page-url";
 
+import { ownerPictureFile } from "./owner-picture";
 import { useSite } from "./site-context";
 
 const loadImage = (src: string) =>
@@ -36,6 +36,7 @@ export function ShareImageSheet({ open, onOpenChange, onAddPhoto }: { open: bool
   const [format, setFormat] = useState<ShareFormat>("story");
   // The format whose picture is drawn (sharing waits for it).
   const [drawn, setDrawn] = useState<ShareFormat | null>(null);
+  const [busy, setBusy] = useState<"download" | "share" | null>(null);
   const ready = open && drawn === format;
   // The sheet mounts its content after opening: draw once the canvas and the font probe exist.
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
@@ -59,8 +60,8 @@ export function ShareImageSheet({ open, onOpenChange, onAddPhoto }: { open: bool
       const displayWeight = getComputedStyle(probe).fontWeight;
       await loadFaces(display, displayWeight, body);
       const photoSource = profile.hero ?? profile.avatar;
-      const resolved = hasImage(photoSource) ? resolveMedia(photoSource.src) : null;
-      const photo = resolved ? await loadImage(typeof resolved === "string" ? resolved : resolved.src) : null;
+      const file = hasImage(photoSource) ? await ownerPictureFile(photoSource.src) : undefined;
+      const photo = file ? await loadImage(file) : null;
       if (run.signal.aborted) return;
       const { palette } = theme;
       drawShareArt(target, format, {
@@ -125,6 +126,13 @@ export function ShareImageSheet({ open, onOpenChange, onAddPhoto }: { open: bool
     }
   };
 
+  // Making the file takes a moment on a slow phone: the pressed button says so, and neither starts it twice.
+  const run = (kind: "download" | "share") => () => {
+    if (busy) return;
+    setBusy(kind);
+    void (kind === "share" ? share() : download()).finally(() => setBusy(null));
+  };
+
   const size = SHARE_SIZES[format];
   // Without a photo the picture is a monogram: say once that a photo makes it stronger, with the way there.
   const photoless = !hasImage(profile.avatar) && !hasImage(profile.hero);
@@ -138,10 +146,10 @@ export function ShareImageSheet({ open, onOpenChange, onAddPhoto }: { open: bool
       closeLabel={t("close")}
       footer={
         <>
-          <Button variant="tinted" icon={icons.download} disabled={!ready} onClick={() => void download()}>
+          <Button variant="tinted" icon={icons.download} disabled={!ready} loading={busy === "download"} onClick={run("download")}>
             {t("download")}
           </Button>
-          <Button variant="primary" icon={icons.share} disabled={!ready} onClick={() => void share()}>
+          <Button variant="primary" icon={icons.share} disabled={!ready} loading={busy === "share"} onClick={run("share")}>
             {t("share")}
           </Button>
         </>

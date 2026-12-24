@@ -24,6 +24,14 @@ const STALE = { minutesAgo: 11 };
 
 const stepUp = (page: Page) => page.getByRole("alertdialog", { name: MFA.stepUp.title, exact: true });
 const roleOf = (row: Locator) => row.getByRole("combobox");
+/** Chooses a role and answers the question about it (D6); the code dialog, if one comes, is the next. */
+const giveRole = async (page: Page, row: Locator, role: string, locale: (typeof LOCALES)[number] = "de") => {
+  const words = WORDS[locale].admin.team.roleDialog;
+  await roleOf(row).selectOption(role);
+  const question = page.getByRole("alertdialog").filter({ has: button(page, words.confirm) });
+  await button(question, words.confirm).click();
+  await expect(question).toBeHidden();
+};
 const roleInDb = async (member: RealAccount) => (await service().from("team_members").select("role").eq("user_id", member.id).single()).data?.role;
 const logged = async (action: string, target: string) => (await service().from("audit_log").select("actor").eq("action", action).eq("target_id", target)).data ?? [];
 
@@ -121,7 +129,7 @@ test.describe("the team's second step as a must @real @global", () => {
     await signInTeam(page, owner, "/de/admin/team", STALE);
     const row = teamRow(page, member.email);
     await expect(roleOf(row)).toHaveValue("editor");
-    await roleOf(row).selectOption("viewer");
+    await giveRole(page, row, "viewer");
     await expect(stepUp(page)).toBeVisible();
     await expect(codeBox(stepUp(page))).toBeFocused();
     await expect(stepUp(page)).toContainText(plain(MFA.stepUp.lead));
@@ -132,7 +140,7 @@ test.describe("the team's second step as a must @real @global", () => {
     expect(await roleInDb(member)).toBe("editor");
     expect(await logged("member.role", member.id)).toEqual([]);
 
-    await roleOf(row).selectOption("viewer");
+    await giveRole(page, row, "viewer");
     await codeBox(stepUp(page)).fill(wrongTotp(owner.secret));
     await expect(stepUp(page).getByText(plain(MFA.errors.wrong), { exact: true })).toBeVisible();
     expect(await roleInDb(member)).toBe("editor");
@@ -142,7 +150,7 @@ test.describe("the team's second step as a must @real @global", () => {
     expect(await roleInDb(member)).toBe("viewer");
     expect(await logged("member.role", member.id)).toEqual([{ actor: owner.email }]);
 
-    await roleOf(row).selectOption("admin");
+    await giveRole(page, row, "admin");
     await expect.poll(() => roleInDb(member)).toBe("admin");
     await expect(roleOf(row)).toHaveValue("admin");
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
@@ -157,7 +165,7 @@ test.describe("the team's second step as a must @real @global", () => {
       for (const [size, viewport] of Object.entries({ phone: { width: 390, height: 844 }, laptop: { width: 1440, height: 900 } })) {
         await page.setViewportSize(viewport);
         await page.goto(`/${locale}/admin/team`);
-        await roleOf(teamRow(page, member.email)).selectOption("viewer");
+        await giveRole(page, teamRow(page, member.email), "viewer", locale);
         const words = WORDS[locale].admin.mfa.stepUp;
         const dialog = page.getByRole("alertdialog", { name: words.title, exact: true });
         await expect(codeBox(dialog)).toBeFocused();

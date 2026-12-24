@@ -666,6 +666,23 @@ Group bookings (several seats per time) are not in this ADR: they need a session
   item D4.3's status pill uses these hours only when `hours_are_opening` is true and the account has a studio place, and
   it computes "Jetzt geöffnet" in the browser, never in cached HTML (today the pill is always green,
   `poster/laufbahn-hero.tsx:133-140`).
+- **Built (programme D4.3, 2026-12-23).** The line stands in the booking block, above the week, and Laufbahn's status dot is white:
+  its owner writes the status in their own words, which may as well say "not before May".
+  - **Three yeses and a page that shows it:** the owner's answer (`hours_are_opening`), a studio, "Zeiten zeigen" in the block, and
+    such a block on the page a visitor sees. Without the last one the database hands the days to nobody
+    (`booking_hours_for`, `20261227100000_booking_opening.sql`).
+  - **From the real days,** not the week: `hours.opening` holds the next 14 days in the studio's zone
+    (`booking_opening_days()`), each with the weekday's hours or the date's own, without holidays, days off and hours off, safe
+    against the change of clocks. `readOpening` (`features/bookings/opening.ts`) reads them strictly; anything odd means no line.
+  - **In the cached page** stand resting words that are always true ("Das sind auch die Öffnungszeiten"). A few lines of inline
+    script, only on a page that has the days, write "Jetzt geöffnet · bis 13:00", "Öffnet heute 14:00" or "Öffnet Mo 09:00" on the
+    studio's clock, again every half minute. Nothing moves, no bundle grows, and without JavaScript the resting words stay.
+  - **A change is on the page at once.** Saving hours, days with other hours, time off, holidays, places or the answer drops the
+    page's cached copy (`saveOpening()` in `features/app/bookings/real-client.ts`); without it the first visitor after a day
+    off still read "Jetzt geöffnet".
+  - **Holidays need a Bundesland.** Without one, and outside Germany, no holiday closes a day, for bookings and for this line alike.
+    Setup and Zeiten say so beside the question, and that a closed holiday is entered as time off.
+  - **Known limit:** the line trusts the visitor's device for the time. A clock that is wrong makes the line wrong.
 - **Nothing live in cached HTML**: no "next free: today 14:00" (cached pages would lie for up to 60 s and at the day
   turn). The section rises without `poster-reveal`'s opacity keyframes.
 - **Never** on concept pages (real people), project pages or the media kit.
@@ -1299,9 +1316,9 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
 - **Home:** NextStep (`features/app/home-screen.tsx`) gets one task "Buchungen einrichten" that opens the setup sheet
   and stays until bookings are on: no second checklist. The card "Nächste Buchungen" (today's and the next booking with
   Verschieben and Absagen, the number of open requests, a link to the place) shows only when a booking starts within 7
-  days or a request waits. **Until plan phase D5 lands, the order is:** ProposalCard > the prepared banner >
-  PublishPanel > "Nächste Buchungen" > NextStep. D5.1 replaces it with its one notice slot, in which a request that
-  lapses within 2 hours ranks after ProposalCard and before PublishPanel. Slice 6 asserts at 390×844 that NextStep's
+  days or a request waits. **The order since plan phase D5** ([0135](0135-one-notice-at-a-time.md)): one notice slot, in
+  which a request that lapses within 2 hours ranks after a proposal and before the prepared page and unpublished changes,
+  then NextStep, then "Nächste Buchungen" (directly under the slot on a page that is ready). Slice 6 asserts at 390×844 that NextStep's
   button stays above y = 400 with the card shown, so the card is compact (two rows and the link).
 - **Editor:** the booking block in the Add sheet (`add-search.ts`, `add-sheet.tsx`, keywords of §1), its sheet
   (heading, services, hours on or off), and the preview drawing it, and the derived action, as the page will (§7).
@@ -1310,7 +1327,8 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
 - **Motion:** none beyond what the dashboard already does; panes change as `features/app/tabs.tsx:20-26` fades them,
   and nothing is added under ADR 0061's rule that motion explains a change only (`0061-dashboard-restructure.md:126-132`).
 - **Performance:** every Buchungen screen is a lazy route chunk importing no first-load module; Home reads only
-  `my_bookings_state()`. `/app` first load grows by at most 0.6 KB; `/app/bookings` has its own budget (§24).
+  `my_bookings_state()`, and since [0135](0135-one-notice-at-a-time.md) (2026-12-23) also `my_bookings('requests')`, once per
+  state and only while that counts an open request (the notice about one that lapses within two hours). `/app` first load grows by at most 0.6 KB; `/app/bookings` has its own budget (§24).
 
 ### 15. Team console and moderation
 
@@ -1542,7 +1560,8 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   dark template is dark, a light one light, whatever the visitor's system says. When the plan's opt-in auto mode for
   creator pages (D4, its own ADR) lands, `/b` follows it with the same CSS rule and no script. Acceptance now: screenshots
   with `colorScheme: 'dark'` equal the page's own look in every template; after the auto mode, dark in a dark scheme with
-  axe 0 in both.
+  axe 0 in both. **Built (2026-12-23):** [0133](0133-automatic-light-and-dark.md); `flow-view.tsx` prints the rule inside its
+  frame, and a page without the mode prints what it did.
 - **The manage page** follows the system through the product tokens (§9), without a ThemeSwitch or storage; acceptance
   in both schemes.
 - **E-mails** as §11, checked in Apple Mail dark, Gmail Android dark (forced inversion) and Outlook.com dark in slice 5's
@@ -1578,10 +1597,10 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
 
 | Surface | Budget |
 |---|---|
-| Creator page code (`/u/[username]`, `/[locale]/p/[slug]`) | +0 B (block, merge and derived action are server modules); checked by a ratchet, `PAGE_CODE_RATCHETS` in `scripts/check-route-budgets.mjs` (32,100 B and 33,900 B) |
+| Creator page code (`/u/[username]`, `/[locale]/p/[slug]`) | +0 B (block, merge and derived action are server modules); checked by a ratchet, `PAGE_CODE_RATCHETS` in `scripts/check-route-budgets.mjs` (32,100 B and 33,900 B; since 23 December 2026 the public page alone, 23,400 B, see the notes under this table) |
 | `/b/[key]` and `/[locale]/p/[slug]/termin` page code | ≤ 35 KB (ADR 0008's creator budget); each step's island (the entry and that step's chunk) ≤ 12 KB gzip; no `zod`, no `@linkyo/blocks` root value import, no date library (an import-graph test that follows dynamic `import()`, and the budget script for every chunk after the first load) |
 | `/[locale]/termin` (manage) first load | ≤ the checkout pages' budget; a new entry in `scripts/check-route-budgets.mjs` |
-| `/app` first load | ≤ +0.6 KB (a ratchet, `FIRST_LOAD_RATCHETS`: 335,500 B since 23 December 2026, 339,228 B before; see the notes under this table) |
+| `/app` first load | ≤ +0.6 KB (a ratchet, `FIRST_LOAD_RATCHETS`: 339,228 B, then 335,500 B, and 332,600 B since 23 December 2026; see the notes under this table) |
 | `/app/bookings` first load | ≤ 420 KB gzip, a new entry in `scripts/check-route-budgets.mjs` |
 | Slot API | p95 ≤ 300 ms in fra1 for 7 days |
 | `/termin` LCP | ≤ 1.8 s on Lighthouse mobile; CLS 0 |
@@ -1620,6 +1639,12 @@ the team console's customers no longer come with every dashboard screen: Home is
 It came down on 23 December 2026 ([ADR 0127](0127-design-system-v3.md), D2.3 to D2.7). The adoption of the kit took
 3.7 KB out of Home, which the 600 B were never meant to cover, so the ratchet went down with it: 334,865 B on that demo
 build plus the same 600 B, rounded up to 335,500 B. The figures above are measured against the 339,228 B of their time.
+
+Both kinds of ratchet moved once more the same day ([ADR 0137](0137-what-a-page-loads-first.md)), because the browser formats
+messages with a small formatter of our own: the public page (`/u/[username]`) is held to 23,400 B (23,261 B measured) and Home to
+332,600 B (325,989 B and 2 %). The example page (`/[locale]/p/[slug]`) has no page-code ratchet any more. Its code grows with the
+pages the team prepares there, Chili Massage's among them, so it stood over its 33,900 B through several releases for work that
+was wanted, and a check that is always red checks nothing. The 35 KB of every creator page are its limit (26,121 B now).
 
 ### 25. Tests
 
@@ -2554,8 +2579,8 @@ fail in the forced run, every row but the build check).
     so it needs its own font instances) or the plan accepts a bound above 0;
   - B3's `manage` and `ics` names are still open (item 1's notes): reserve both or move the two routes before
     go-live;
-  - the D4.3 pill (a page with `hours_are_opening` and a studio place) is not built; its acceptance line waits for
-    D4.3.
+  - (done, 2026-12-23) the D4.3 pill (a page with `hours_are_opening` and a studio place): the opening line in the booking block,
+    §7.
 
 **Plan B6 items 1, 2 and 2a (Buchungen in the dashboard and the owner's route), 2026-12-21**, branch
 `claude/blissful-maxwell-on7tl4` (`3c6fe80` to `1f5881e` and the documentation commit). With `NEXT_PUBLIC_BOOKINGS`

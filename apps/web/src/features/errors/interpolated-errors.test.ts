@@ -44,6 +44,7 @@ const KNOWN: Readonly<Record<string, readonly [count: number, values: string]>> 
   "apps/web/src/features/referrals/team.ts": [1, "the database's message"],
   "apps/web/src/features/search/people-store.ts": [1, "an HTTP status"],
   "apps/web/src/features/share/jpeg.ts": [1, "a symbol of the JPEG tables"],
+  "apps/web/src/lib/client-closure.ts": [2, "tests only: files of ours and the names they import"],
   "apps/web/src/lib/ics.ts": [3, "a role; a line and a component of a calendar read back, which only tests do"],
   "apps/web/src/lib/link-metadata.ts": [1, "an HTTP status"],
   "apps/web/src/lib/time/zoned-core.ts": [1, "a time zone"],

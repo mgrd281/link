@@ -15,6 +15,7 @@ import { bookingsEnabled, paymentsEnabled } from "@/lib/flags";
 
 import { useBookingsHere } from "./bookings/here";
 import { othersPageMessages } from "./editor-words";
+import { EmailText } from "./email-text";
 import { moneyShown } from "./money-shown";
 import { TeamPalette } from "./palette";
 import { countOf, QueuesProvider, useQueues, waitingContract } from "./queues";
@@ -70,6 +71,9 @@ const GROUPS: { key: "business" | "teamWork"; items: NavItem[] }[] = [
 /** The phone's tab bar keeps the three most used; the rest sit under "More". */
 const PHONE_TABS: NavItem["key"][] = ["overview", "customers", "creators"];
 
+/** A tab's word: one line at its usual size; twice as large it breaks inside its column instead of running into the next. */
+const TAB_LABEL = "max-w-full text-center wrap-anywhere hyphens-auto";
+
 const within = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 const isActive = (pathname: string, href: string) =>
   href === "/admin" ? pathname === href : within(pathname, href) || (href === "/admin/creators" && within(pathname, "/admin/templates"));
@@ -77,7 +81,8 @@ const isActive = (pathname: string, href: string) =>
 export function RoleBadge({ role, size = "sm" }: { role: Role; size?: "sm" | "md" }) {
   const t = useTranslations("admin.roles");
   return (
-    <Badge size={size} tone={role === "owner" ? "primary" : role === "admin" ? "success" : role === "editor" ? "warning" : "neutral"}>
+    // One line at its usual size; twice as large its word breaks rather than leave the card.
+    <Badge size={size} className={cn("h-auto max-w-full whitespace-normal wrap-anywhere", size === "md" ? "min-h-6" : "min-h-5")} tone={role === "owner" ? "primary" : role === "admin" ? "success" : role === "editor" ? "warning" : "neutral"}>
       {t(`${role}.name`)}
     </Badge>
   );
@@ -226,8 +231,8 @@ function AccountMenu({ trigger }: { trigger: ReactNode }) {
             <span className="text-small font-semibold">
               <bdi>{me.name}</bdi>
             </span>
-            <span dir="ltr" className="truncate text-start text-caption text-fg-secondary">
-              {me.email}
+            <span dir="ltr" className="text-caption wrap-anywhere text-start text-fg-secondary rtl:text-end">
+              <EmailText>{me.email}</EmailText>
             </span>
             <span className="pt-1">
               <RoleBadge role={role} />
@@ -421,8 +426,10 @@ function Frame({ children }: { children: ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="layer-sticky sticky top-0 flex h-16 items-center gap-1 border-b border-line bg-canvas ps-4 pe-2 lg:hidden">
-          <Link href="/admin" className="flex min-w-0 flex-1 items-center gap-2 rounded-sm focus-visible:focus-ring">
-            <Logo className="h-6" title="Linkyo" />
+          {/* With letters at twice their size there is less room: the chip goes first (its line below is not in view), then
+              the logo gets smaller, before either lies under the buttons. */}
+          <Link href="/admin" className="flex h-6 min-w-0 flex-1 flex-wrap items-center gap-x-2 overflow-hidden rounded-sm focus-visible:focus-ring">
+            <Logo className="h-6 max-w-full" title="Linkyo" />
             <Badge size="sm" tone="primary">
               {t("team")}
             </Badge>
@@ -457,43 +464,45 @@ function Frame({ children }: { children: ReactNode }) {
       {/* data-team-tabbar: a focused control scrolls clear of this bar and of the header (globals.css). */}
       <nav data-team-tabbar aria-label={tNav("label")} className="layer-sticky fixed inset-x-0 bottom-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
         {/* As many equal columns as there are tabs: an editor has three. */}
-        <ul className="mx-auto grid h-16 max-w-prose auto-cols-fr grid-flow-col">
+        <ul className="mx-auto grid min-h-16 max-w-prose auto-cols-fr grid-flow-col">
           {tabs.map((item) => {
             const active = isActive(pathname, item.href);
             return (
-              <li key={item.key} className="grid">
+              <li key={item.key} className="grid min-w-0 grid-cols-1">
                 {/* As in the dashboard's tab bar (S-05): no pill; the chosen tab is tinted, its icon strong and its label semibold. */}
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className="grid content-center justify-items-center gap-1 text-caption font-medium text-fg-secondary transition-colors duration-micro focus-visible:focus-ring aria-[current=page]:font-semibold aria-[current=page]:text-link"
+                  className="grid min-w-0 grid-cols-1 content-center justify-items-center gap-1 text-caption font-medium text-fg-secondary transition-colors duration-micro focus-visible:focus-ring aria-[current=page]:font-semibold aria-[current=page]:text-link"
                 >
-                  <span className="grid h-control-sm w-12 place-items-center">
+                  <span className="grid h-control-sm w-12 max-w-full place-items-center">
                     <Icon icon={item.icon} size="lg" strong={active} />
                   </span>
                   {item.key === "creators" ? (
                     // A tab is 80 px wide on a small phone: its word is short, its name the section's own and holds that word.
                     <>
-                      <span aria-hidden>{tNav("creatorsShort")}</span>
+                      <span aria-hidden className={TAB_LABEL}>
+                        {tNav("creatorsShort")}
+                      </span>
                       <span className="sr-only">{tNav("creators")}</span>
                     </>
                   ) : (
-                    tNav(item.key)
+                    <span className={TAB_LABEL}>{tNav(item.key)}</span>
                   )}
                 </Link>
               </li>
             );
           })}
-          <li className="grid">
+          <li className="grid min-w-0 grid-cols-1">
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
                 <button
                   type="button"
                   aria-current={moreActive ? "page" : undefined}
                   aria-describedby={moreWaiting > 0 ? `${ids}-more` : undefined}
-                  className="grid content-center justify-items-center gap-1 text-caption font-medium text-fg-secondary transition-colors duration-micro focus-visible:focus-ring aria-[current=page]:font-semibold aria-[current=page]:text-link"
+                  className="grid min-w-0 grid-cols-1 content-center justify-items-center gap-1 text-caption font-medium text-fg-secondary transition-colors duration-micro focus-visible:focus-ring aria-[current=page]:font-semibold aria-[current=page]:text-link"
                 >
-                  <span className="relative grid h-control-sm w-12 place-items-center">
+                  <span className="relative grid h-control-sm w-12 max-w-full place-items-center">
                     <Icon icon={icons.more} size="lg" strong={moreActive} />
                     {moreWaiting > 0 ? (
                       <WaitingBadge
@@ -503,7 +512,7 @@ function Frame({ children }: { children: ReactNode }) {
                       />
                     ) : null}
                   </span>
-                  {tNav("more")}
+                  <span className={TAB_LABEL}>{tNav("more")}</span>
                 </button>
               </DropdownMenu.Trigger>
               <DropdownMenu.Portal>

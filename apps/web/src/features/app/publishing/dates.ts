@@ -7,9 +7,12 @@ import type { DateTimeFormatOptions } from "next-intl";
  * (features/media-kit/dates.ts, the e-mails).
  */
 
+/** The clock as Buchungen writes it (features/bookings/format.ts): 24 hours in Arabic too, whose own default is 12. */
+export const dashboardClock = (locale: string): { hourCycle?: "h23" } => (locale === "ar" ? { hourCycle: "h23" } : {});
+
 /** The options for `useFormatter().dateTime(new Date(publishedAt), …)`: a medium date with a short time. */
-export function publishedDateOptions(timeZone: string | undefined): DateTimeFormatOptions {
-  return { dateStyle: "medium", timeStyle: "short", numberingSystem: "latn", ...(timeZone ? { timeZone } : {}) };
+export function publishedDateOptions(timeZone: string | undefined, locale: string): DateTimeFormatOptions {
+  return { dateStyle: "medium", timeStyle: "short", numberingSystem: "latn", ...dashboardClock(locale), ...(timeZone ? { timeZone } : {}) };
 }
 
 let zone: string | null | undefined;

@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { bookingLocale } from "@/features/bookings/format";
 
 import { loadBookingsClient } from "./client";
+import { stateSink } from "./live";
 import { errorCode, type BookingsClient, type BookingsErrorCode, type BookingsState, type OwnerLocale } from "./types";
 
 /*
@@ -102,8 +103,11 @@ export function BookingsProvider({ children, onFresh, reminders = false, help = 
 
   const read = useCallback((): Promise<void> => {
     if (!client) return Promise.resolve();
+    // Home and the previews show the same bookings: they take this read too.
+    const share = stateSink();
     return client.state().then(
       (next) => {
+        share(next);
         setNow(Date.now());
         setState(next);
         setRevision(next.settings.revision);

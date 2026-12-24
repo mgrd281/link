@@ -135,6 +135,8 @@ test.describe("the team's screens when an answer does not come", () => {
       await again(page).click();
       await expect(again(page)).toBeFocused();
       await expect(failed(page)).toBeVisible();
+      // That read is over: its last question would take the new answer, and the button with it.
+      await expect(again(page)).not.toHaveAttribute("aria-busy", "true");
 
       team = null;
       await again(page).click();
@@ -178,43 +180,45 @@ test.describe("the team's screens when an answer does not come", () => {
     });
   }
 
-  test("a list from before: it stays, says so, and nobody can be changed on it", async ({ page, context, baseURL }) => {
-    const who = await signInOwner(context, baseURL, "de");
-    const words = de.admin.team;
-    let role = "editor";
-    let down = false;
-    const { of } = await database(page, who, {
-      admin_team: () => (down ? "down" : { value: [{ id: who.id, email: who.email, name: "Mara Team", role: "owner", addedAt: "2026-11-01T00:00:00Z" }, { ...SARA, role }] }),
-      admin_set_role: ({ member_role: next }) => {
-        role = String(next);
-        down = true;
-        return { value: null };
-      },
+  for (const broken of ["admin_team", "admin_me"] as const)
+    test(`a list from before (${broken}): it stays, says so, and nobody can be changed on it`, async ({ page, context, baseURL }) => {
+      const who = await signInOwner(context, baseURL, "de");
+      const words = de.admin.team;
+      let role = "editor";
+      let down = false;
+      const { of } = await database(page, who, {
+        ...(broken === "admin_me" ? { admin_me: () => (down ? "down" : { value: { role: "owner", email: who.email, permissions: OWNER } }) } : {}),
+        admin_team: () => (down && broken === "admin_team" ? "down" : { value: [{ id: who.id, email: who.email, name: "Mara Team", role: "owner", addedAt: "2026-11-01T00:00:00Z" }, { ...SARA, role }] }),
+        admin_set_role: ({ member_role: next }) => {
+          role = String(next);
+          down = true;
+          return { value: null };
+        },
+      });
+      await page.goto("/de/admin/team");
+      const row = page.getByRole("listitem").filter({ hasText: SARA.email });
+      await row.getByRole("combobox").selectOption("viewer");
+      const dialog = page.getByRole("alertdialog", { name: fill(words.roleDialog.title, { name: "Sara" }), exact: true });
+      await expect(dialog).toBeVisible();
+      // Nothing is asked of the database before the answer to the question.
+      expect(of("admin_set_role")).toEqual([]);
+      await dialog.getByRole("button", { name: words.roleDialog.confirm, exact: true }).click();
+
+      // The role is changed, but the list could not be read again: it is the one from before, and says so.
+      await expect(failed(page)).toContainText(words.stale);
+      expect(of("admin_set_role")).toEqual([{ member: SARA.id, member_role: "viewer" }]);
+      await expect(row).toContainText(de.admin.roles.editor.name);
+      await expect(row.getByRole("combobox")).toHaveCount(0);
+      await expect(row.getByRole("button")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: words.add, exact: true })).toHaveCount(0);
+      expect(await axe(page)).toEqual([]);
+      await capture(page, "team", "stale", { locale: "de", scheme: "light", motion: "reduce" });
+
+      down = false;
+      await again(page).click();
+      await expect(row.getByRole("combobox")).toHaveValue("viewer");
+      await expect(failed(page)).toHaveCount(0);
     });
-    await page.goto("/de/admin/team");
-    const row = page.getByRole("listitem").filter({ hasText: SARA.email });
-    await row.getByRole("combobox").selectOption("viewer");
-    const dialog = page.getByRole("alertdialog", { name: fill(words.roleDialog.title, { name: "Sara" }), exact: true });
-    await expect(dialog).toBeVisible();
-    // Nothing is asked of the database before the answer to the question.
-    expect(of("admin_set_role")).toEqual([]);
-    await dialog.getByRole("button", { name: words.roleDialog.confirm, exact: true }).click();
-
-    // The role is changed, but the list could not be read again: it is the one from before, and says so.
-    await expect(failed(page)).toContainText(words.stale);
-    expect(of("admin_set_role")).toEqual([{ member: SARA.id, member_role: "viewer" }]);
-    await expect(row).toContainText(de.admin.roles.editor.name);
-    await expect(row.getByRole("combobox")).toHaveCount(0);
-    await expect(row.getByRole("button")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: words.add, exact: true })).toHaveCount(0);
-    expect(await axe(page)).toEqual([]);
-    await capture(page, "team", "stale", { locale: "de", scheme: "light", motion: "reduce" });
-
-    down = false;
-    await again(page).click();
-    await expect(row.getByRole("combobox")).toHaveValue("viewer");
-    await expect(failed(page)).toHaveCount(0);
-  });
 
   test("a database without the log's function: the last 300 entries, and nobody is told that this is all", async ({ page, context, baseURL }) => {
     const who = await signInOwner(context, baseURL, "de");

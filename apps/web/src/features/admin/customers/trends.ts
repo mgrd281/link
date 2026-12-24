@@ -18,7 +18,7 @@ export interface Trend {
   series: number[];
 }
 
-const trend = (value: number, previous: number, series: number[]): Trend => ({ value, previous, change: value - previous, series });
+export const trend = (value: number, previous: number, series: number[]): Trend => ({ value, previous, change: value - previous, series });
 
 /** `points` instants spread evenly over the `days` before `now`, oldest first, `now` last. */
 export function samples(now: number, days: number, points = 12): number[] {
@@ -75,22 +75,29 @@ export interface KpiTrends {
   churn: Trend;
 }
 
-/** Every key figure of the overview with its trend over `rangeDays`. */
+/**
+ * Every key figure of the overview with its trend over `rangeDays`. `now` is the full minute before the customers were
+ * read, so somebody who signed up in that minute is later than `now` and on the list all the same: the figures of today
+ * count everybody (240 beside a chart of 241 is a mistake to whoever looks).
+ */
 export function kpiTrends(customers: readonly Customer[], now: number, rangeDays: number, points = 12): KpiTrends {
   const range = rangeDays * DAY;
   const start = now - range;
   const moments = samples(now, rangeDays, points);
   const slice = range / points;
+  const today = customers.length;
+  const paying = payingAt(customers, now);
+  const last = points - 1;
   return {
     customers: trend(
-      customersAt(customers, now),
+      today,
       customersAt(customers, start),
-      moments.map((at) => customersAt(customers, at)),
+      moments.map((at, index) => (index === last ? today : customersAt(customers, at))),
     ),
     newCustomers: trend(
-      signupsBetween(customers, start, now),
+      signupsBetween(customers, start, Infinity),
       signupsBetween(customers, start - range, start),
-      Array.from({ length: points }, (_, index) => signupsBetween(customers, start + index * slice, start + (index + 1) * slice)),
+      Array.from({ length: points }, (_, index) => signupsBetween(customers, start + index * slice, index === last ? Infinity : start + (index + 1) * slice)),
     ),
     mrr: trend(
       mrrAtTime(customers, now),
@@ -98,14 +105,14 @@ export function kpiTrends(customers: readonly Customer[], now: number, rangeDays
       moments.map((at) => mrrAtTime(customers, at)),
     ),
     paying: trend(
-      payingAt(customers, now),
+      paying,
       payingAt(customers, start),
       moments.map((at) => payingAt(customers, at)),
     ),
     conversion: trend(
-      conversionAt(customers, now),
+      today ? paying / today : 0,
       conversionAt(customers, start),
-      moments.map((at) => conversionAt(customers, at)),
+      moments.map((at, index) => (index === last ? (today ? paying / today : 0) : conversionAt(customers, at))),
     ),
     churn: trend(churnBetween(customers, start, now), churnBetween(customers, start - range, start), []),
   };
@@ -176,4 +183,13 @@ export function revenueThisMonth(customers: readonly Customer[], orders: readonl
     return revenueBetween(customers, orders, start, end);
   });
   return trend(revenueBetween(customers, orders, window.from, window.to), revenueBetween(customers, orders, window.previousFrom, window.previousTo), series);
+}
+
+/**
+ * The same with the paid Pro invoices summed up already (customers/figures.ts): `invoiceMonths` is each month's, the last
+ * one this month so far, `invoicesBefore` the same stretch of last month. The orders' money is read apart (orders/money.ts).
+ */
+export function revenueFrom({ invoiceMonths, invoicesBefore }: { invoiceMonths: readonly number[]; invoicesBefore: number }, orders: readonly OrderMoney[], now: number): Trend {
+  const sold = revenueThisMonth([], orders, now, invoiceMonths.length);
+  return trend((invoiceMonths.at(-1) ?? 0) + sold.value, invoicesBefore + sold.previous, invoiceMonths.map((cents, index) => cents + (sold.series[index] ?? 0)));
 }

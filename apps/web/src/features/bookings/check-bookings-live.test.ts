@@ -20,6 +20,7 @@ import {
   TEAM_FUNCTIONS,
   TEAM_ROWS,
   expectedSchema,
+  independentFiles,
   judgeMigrations,
   legalSupply,
   migrationFiles,
@@ -81,6 +82,21 @@ function zoneRows(sql: string) {
   const hour = (at: number) => MIDNIGHT + Math.ceil((at - MIDNIGHT) / 3_600_000) * 3_600_000;
   return Object.fromEntries(names.map((zone) => [zone, nodeTransitions(zone, MIDNIGHT, 400).map((row) => ({ ...row, at: hour(row.at) }))]));
 }
+
+/** A project on which one file never ran. */
+const without = (file: string) => {
+  const kept = (made: Map<string, string>) => [...made].filter(([, from]) => from !== file).map(([name]) => name);
+  return {
+    ...catalog,
+    functions: Object.fromEntries(Object.entries(catalog.functions).filter(([name]) => expected.functions.get(name)?.file !== file)),
+    tables: kept(expected.tables),
+    ...state({ jobs: kept(expected.jobs), usernames: kept(expected.usernames) }),
+  };
+};
+const answers =
+  ({ functions, tables, jobs, usernames }: ReturnType<typeof without>) =>
+  (sql: string) =>
+    sql === CATALOG_SQL ? Promise.resolve({ ...catalog, functions, tables }) : query({ jobs, usernames })(sql);
 
 const query =
   (change: Partial<State> = {}, functions: Record<string, string[]> = {}, team: Catalog["team"] = {}) =>
@@ -146,16 +162,93 @@ describe("what the migrations leave behind", () => {
   });
 
   it("names a file that was skipped, an older body, a leftover version, and files applied before their turn", () => {
-    const skipped = Object.fromEntries(Object.entries(catalog.functions).filter(([name]) => expected.functions.get(name)?.file !== "20261224110000_client_errors.sql"));
-    const judged = judgeMigrations(expected, { ...catalog, ...state({ jobs: state().jobs.filter((job) => job !== "linkyo-purge-client-errors") }), functions: skipped, tables: catalog.tables.filter((table) => table !== "client_errors") });
-    expect(judged.gaps.map((gap) => gap.file)).toEqual(["20261224110000_client_errors.sql"]);
-    expect(judged.gaps[0]?.missing).toContain("table client_errors is missing");
-    expect(judged.outOfOrder).toContain("20261224120000_system_state.sql");
+    const judged = judgeMigrations(expected, without("20261227100000_booking_opening.sql"));
+    expect(judged.gaps).toEqual([{ file: "20261227100000_booking_opening.sql", missing: expect.arrayContaining(["function booking_opening_days is missing"]) as string[] }]);
+    expect(judged.due).toBe("20261227100000_booking_opening.sql");
+    expect(judged.outOfOrder).toContain("20261230100000_console_reads.sql");
 
     const older = judgeMigrations(expected, { ...catalog, ...state(), functions: { ...catalog.functions, has_permission: ["0".repeat(32)] } });
     expect(older.gaps).toEqual([{ file: "20261224100000_team_mfa.sql", missing: ["function has_permission is an older version"] }]);
     const both = [...(catalog.functions.booking_owner_add ?? []), "0".repeat(32)];
     expect(judgeMigrations(expected, { ...catalog, ...state(), functions: { ...catalog.functions, booking_owner_add: both } }).gaps[0]?.missing).toEqual(["function booking_owner_add has an old version beside it"]);
+  });
+});
+
+describe("a migration that only creates new names", () => {
+  const ACTIVITY = "20261228100000_activity_pages.sql";
+  const LIMITS_FILE = "20261230110000_rate_limits.sql";
+
+  it("is told from one that replaces or changes something", () => {
+    const { independent } = expected;
+    // A server's functions, a table with its job, one reserved name: nothing old is put back.
+    for (const file of [ACTIVITY, LIMITS_FILE, "20261226100000_reserved_preise.sql"]) expect([...independent.keys()], file).toContain(file);
+    // The first mends admin_customers(), the second has_permission(), the third is built on by its successors.
+    for (const file of ["20261230100000_console_reads.sql", "20261224100000_team_mfa.sql", "20261220100000_bookings.sql"]) expect([...independent.keys()], file).not.toContain(file);
+    expect(independent.get(LIMITS_FILE), "it plans a job").toBe("20261119100100_security.sql");
+    // Every file it names comes before the one that waits for it.
+    for (const [file, after] of independent) expect(after === null || after < file, `${file} after ${String(after)}`).toBe(true);
+  });
+
+  it.each<[string, string, boolean]>([
+    ["a table with its rows, rights and job", "create table public.b (id int);\nalter table public.b enable row level security;\nrevoke all on public.b from anon;\ninsert into public.b values (1);\nselect cron.schedule('b', '1 * * * *', 'select 1');", true],
+    ["a guard that only looks, with the words in its text", "do $$ begin\n  -- drop nothing\n  if to_regclass('public.a') is null then raise exception 'create a first; then run this'; end if;\nend $$;\ncreate function public.b() returns int language sql as $$ select 1; $$;", true],
+    ["a block that does something", "do $$ begin alter table public.a add column c int; end $$;\ncreate table public.b (id int);", false],
+    ["a function that was there", "create or replace function public.f() returns int language sql as $$ select 2; $$;", false],
+    ["a job that was there", "select cron.schedule('a', '2 * * * *', 'select 2');", false],
+    ["a right on another file's table", "create table public.b (id int);\ngrant select on public.b, public.a to anon;", false],
+    ["another file's table in a trigger", "create function public.b() returns trigger language plpgsql as $$ begin return new; end $$;\ncreate trigger t after insert on public.a for each row execute function public.b();", false],
+    ["rows in another file's table", "insert into public.a values (1) on conflict do nothing;", false],
+    ["something dropped", "drop function public.f();", false],
+    ["a statement nobody foresaw", "vacuum;", false],
+  ])("%s", (_name, sql, alone) => {
+    const first: [string, string] = ["1.sql", "create extension if not exists pg_cron;\ncreate table public.a (id int);\ncreate function public.f() returns int language sql as $$ select 1; $$;\nselect cron.schedule('a', '1 * * * *', 'select 1');"];
+    expect(independentFiles([first, ["2.sql", sql]]).has("2.sql")).toBe(alone);
+  });
+
+  it("names the last file it builds on, and keeps its turn once a later file builds on it", () => {
+    const list: [string, string][] = [
+      ["1.sql", "create table public.a (id int);"],
+      ["2.sql", "create or replace function public.f() returns int language sql as $$ select 1; $$;"],
+      ["3.sql", "create function public.g() returns bigint language sql as $$ select count(*) from public.a; $$;"],
+      ["4.sql", "create table public.d (id int);"],
+    ];
+    expect([...independentFiles(list)]).toEqual([["1.sql", null], ["2.sql", null], ["3.sql", "1.sql"], ["4.sql", null]]);
+    expect([...independentFiles([...list, ["5.sql", "alter table public.d add column c int;"]]).keys()]).toEqual(["1.sql", "2.sql", "3.sql"]);
+  });
+
+  it("is never out of order when it is missing under later files: any time will do", async () => {
+    for (const file of [ACTIVITY, LIMITS_FILE]) {
+      const judged = judgeMigrations(expected, without(file));
+      expect(judged.gaps.map((gap) => ({ file: gap.file, after: gap.after }))).toEqual([{ file, after: expected.independent.get(file) }]);
+      expect({ due: judged.due, outOfOrder: judged.outOfOrder }).toEqual({ due: null, outOfOrder: [] });
+      const { code, out } = await check({ query: answers(without(file)) });
+      expect(code).toBe(EXIT.notReady);
+      expect(out).toMatch(new RegExp(`^FIX +Migration ${file} \\(O\\.7b\\): .*\\. Independent, any time after ${String(expected.independent.get(file))}: `, "m"));
+      expect(out).not.toMatch(/Out of order|cannot be seen/);
+    }
+    // The console's reads mend a function: their gap keeps its turn.
+    const { out } = await check({ query: answers(without("20261230100000_console_reads.sql")) });
+    expect(out).toMatch(/^FIX +Migration 20261230100000_console_reads\.sql .*Out of order: 1 later file is there already/m);
+    expect(out).not.toContain("Independent");
+  });
+
+  it("does not hide a file that is out of order behind it, and needs a hand when only half of it is there", () => {
+    // Both missing: the independent one first, and the turn of the one after it is still judged.
+    const early = without("20261224110000_client_errors.sql");
+    const both = without("20261227100000_booking_opening.sql");
+    const judged = judgeMigrations(expected, {
+      ...early,
+      functions: Object.fromEntries(Object.entries(early.functions).filter(([name]) => name in both.functions)),
+    });
+    expect(judged.gaps.map((gap) => [gap.file, gap.after])).toEqual([
+      ["20261224110000_client_errors.sql", expected.independent.get("20261224110000_client_errors.sql")],
+      ["20261227100000_booking_opening.sql", undefined],
+    ]);
+    expect(judged.due).toBe("20261227100000_booking_opening.sql");
+    // Its table is there and its functions are not: running it again would stop at the table.
+    const half = judgeMigrations(expected, { ...without(LIMITS_FILE), tables: catalog.tables });
+    expect(half.gaps).toEqual([expect.not.objectContaining({ after: expect.anything() as string })]);
+    expect(half.due).toBe(LIMITS_FILE);
   });
 });
 

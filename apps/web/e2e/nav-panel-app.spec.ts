@@ -289,7 +289,9 @@ test.describe("the section panel", () => {
     await expect(address).toBeFocused();
     await expect(page.locator('[class*="animate-page-in"]')).toHaveCount(0);
     // A content row still pushes the pane, as before (the notice has gaps, so its row stands beside the panel too).
-    await back(page, "Settings").click();
+    // Beside the open panel the rail is the way back: no "‹ Settings" before the pane's title.
+    await expect(page.getByRole("link", { name: "Back: Settings" }).locator("visible=true")).toHaveCount(0);
+    await place(page, "Settings").click();
     await page.locator("#main").getByRole("link", { name: /^Legal notice/ }).click();
     await expect(page.locator('[class*="animate-page-in"]')).toHaveCount(1);
   });

@@ -17,6 +17,7 @@ import { useSite } from "../site-context";
 
 import { CalendarsGroup, useCalendars } from "./calendars-group";
 import { useBookings } from "./context";
+import { useKeptDraft } from "./kept-draft";
 import { takeBookingNotice } from "./notice";
 import { bookingsPaneHref } from "./panes";
 import { PlaceLink } from "./place-link";
@@ -46,6 +47,9 @@ const CUT_OFFS = [0, 60, 120, 240, 720, 1440, 2880, 4320, 10080];
 const RETENTION = [30, 90, 365] as const;
 const SETTINGS_LEGAL_HREF = "/app/settings/legal";
 const SETTINGS_VISIBILITY_HREF = "/app/settings/visibility";
+
+/** A version stays in its own order in a right-to-left line ("2026-12-01"). */
+const ltr = (version: string) => `\u2066${version}\u2069`;
 
 /** A choice that keeps a stored value that is not among the presets. */
 const withCurrent = (presets: readonly number[], current: number | null) => [...new Set(current === null ? presets : [...presets, current])].sort((a, b) => a - b);
@@ -81,8 +85,7 @@ export function OptionsPane() {
       <RulesGroup settings={state.settings} />
       <CalendarsGroup settings={state.settings} calendars={calendars} />
       <FieldsGroup settings={state.settings} />
-      {/* Keyed by the saved texts: a save elsewhere starts the draft over. */}
-      <TextsGroup key={`${state.settings.policy}\u0000${state.settings.paymentNote}`} settings={state.settings} />
+      <TextsGroup settings={state.settings} />
       <MessagesGroup state={state} />
       {reminders ? <Reminders settings={state.settings} /> : null}
       <LegalGroup state={state} />
@@ -202,7 +205,6 @@ function LegalFix() {
   const tSettings = useTranslations("app.settings");
   const { site } = useSignedIn();
   const { refresh } = useBookings();
-  const publishing = usePublishing();
   const missing = missingLegalFields(site.legal);
   const [draft, setDraft] = useState(() => ({ name: site.legal.name, address: site.legal.address, email: site.legal.email }));
   const [tried, setTried] = useState(false);
@@ -223,19 +225,8 @@ function LegalFix() {
     toast({ title: tSettings("legalSaved"), tone: "success" });
     refresh();
   };
-  if (missing.length === 0) {
-    // Saved, but visitors still see the old notice: it goes live with the next publish.
-    return publishing?.available && publishing.manual ? (
-      <div className="grid gap-3">
-        <p className="text-small text-fg-secondary">{t("legal.publish")}</p>
-        <Button variant="primary" icon={icons.send} className="justify-self-start" onClick={publishing.openSheet}>
-          {t("reasons.publish")}
-        </Button>
-      </div>
-    ) : (
-      <p className="text-small text-fg-secondary">{t("legal.wait")}</p>
-    );
-  }
+  // Saved: the notice applies at once, also under manual publishing (`public_page`). Only this read is older.
+  if (missing.length === 0) return <p className="text-small text-fg-secondary">{t("legal.wait")}</p>;
   return (
     <form
       noValidate
@@ -308,7 +299,7 @@ function DpaFix({ version }: { version: string | null }) {
         <li>{t("dpa.points.deletion")}</li>
       </ul>
       <p className="text-caption text-fg-secondary">
-        {t("dpa.german")} · {t("dpa.version", { version: version ?? "" })}
+        {t("dpa.german")} · {t("dpa.version", { version: ltr(version ?? "") })}
       </p>
       <DpaAccept version={version} />
     </div>
@@ -435,20 +426,22 @@ function TextsGroup({ settings }: { settings: BookingSettings }) {
   const t = useTranslations("app.bookings.options.texts");
   const { client } = useBookings();
   const { busy, run } = useSave();
-  const [policy, setPolicy] = useState(settings.policy);
-  const [paymentNote, setPaymentNote] = useState(settings.paymentNote);
+  // Kept while another pane or place is open; what is saved, here or in another tab, starts it over.
+  const stored = { policy: settings.policy, paymentNote: settings.paymentNote };
+  const [{ policy, paymentNote }, setDraft] = useKeptDraft("texts", JSON.stringify(stored), () => stored);
   const dirty = policy !== settings.policy || paymentNote !== settings.paymentNote;
   return (
     <FieldGroup title={t("title")} description={t("lead")}>
-      <TextAreaInput label={t("policy")} hint={t("policyHint")} value={policy} onValue={setPolicy} max={500} rows={3} />
-      <TextAreaInput label={t("payment")} hint={t("paymentHint")} value={paymentNote} onValue={setPaymentNote} max={200} rows={2} />
+      <TextAreaInput label={t("policy")} hint={t("policyHint")} value={policy} onValue={(text) => setDraft((current) => ({ ...current, policy: text }))} max={500} rows={3} />
+      <TextAreaInput label={t("payment")} hint={t("paymentHint")} value={paymentNote} onValue={(text) => setDraft((current) => ({ ...current, paymentNote: text }))} max={200} rows={2} />
       <FormActions>
         {dirty ? (
           <Button
             variant="ghost"
-            onClick={() => {
-              setPolicy(settings.policy);
-              setPaymentNote(settings.paymentNote);
+            onClick={(event) => {
+              // This button goes with the draft: the focus moves to the one beside it.
+              (event.currentTarget.nextElementSibling as HTMLElement | null)?.focus();
+              setDraft(stored);
             }}
           >
             {t("reset")}
@@ -457,9 +450,9 @@ function TextsGroup({ settings }: { settings: BookingSettings }) {
         <Button
           variant="primary"
           loading={busy}
-          disabled={!dirty}
+          aria-disabled={dirty ? undefined : true}
           onClick={() => {
-            if (client) void run((revision) => client.saveSettings({ policy: policy.trim(), paymentNote: paymentNote.trim() }, revision), t("saved"));
+            if (client && dirty) void run((revision) => client.saveSettings({ policy: policy.trim(), paymentNote: paymentNote.trim() }, revision), t("saved"));
           }}
         >
           {t("save")}
@@ -647,7 +640,7 @@ function LegalGroup({ state }: { state: BookingsState }) {
         <ListRow
           icon={icons.locked}
           title={t("legalGroup.dpa")}
-          subtitle={[dpa.accepted ? t("legalGroup.dpaAccepted", { version: dpa.accepted }) : t("legalGroup.dpaOpen"), ...(dpa.ok ? [] : [t("legalGroup.dpaNeeded")])].join(" · ")}
+          subtitle={[dpa.accepted ? t("legalGroup.dpaAccepted", { version: ltr(dpa.accepted) }) : t("legalGroup.dpaOpen"), ...(dpa.ok ? [] : [t("legalGroup.dpaNeeded")])].join(" · ")}
           subtitleWrap
         />
         {/* While the answer keeps bookings closed, the question stands with the reasons above. */}

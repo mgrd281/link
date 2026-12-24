@@ -154,7 +154,8 @@ describe("adding somebody", () => {
 
   it.each(LANGS)("somebody without an account gets a text to read, copy and send (%s)", (lang) => {
     const words = FILES[lang].admin.team.addSheet;
-    const drawn = plain(html(<NoAccount email="lena+team@example.com" />, lang));
+    // The places where the address may break (EmailText) are no part of the text.
+    const drawn = plain(html(<NoAccount email="lena+team@example.com" />, lang)).replaceAll("<wbr/>", "");
     expect(drawn).toMatch(/^<div[^>]*role="alert"/);
     expect(drawn).toContain(plain(words.noAccount).replace("{email}", "lena+team@example.com"));
     expect(drawn).toContain(words.inviteLead);

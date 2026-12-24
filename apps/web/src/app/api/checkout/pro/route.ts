@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { getPayments, json, paymentsOff, readJson, siteOrigin } from "@/features/payments/server/get-payments";
 import { PaymentsNotConfigured } from "@/features/payments/types";

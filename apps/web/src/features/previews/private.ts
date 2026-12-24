@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { z } from "zod";
+import * as z from "zod";
 
 /**
  * Personal details of a prepared page that must not live in the public repository: a phone number,

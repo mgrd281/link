@@ -71,6 +71,16 @@ describe("kpiTrends", () => {
     expect(trends.newCustomers.series.reduce((sum, value) => sum + value, 0)).toBe(3);
   });
 
+  it("counts everybody the database answered, whatever this browser's clock says", () => {
+    // Signed up a minute after a clock that is behind: with the lists and the filters it is one of three, so also here.
+    const customers = [customer({ createdAt: NOW - 100 * DAY }), customer({ createdAt: NOW - 2 * DAY }), customer({ createdAt: NOW + 60_000 })];
+    const trends = kpiTrends(customers, NOW, 30);
+    expect(trends.customers).toMatchObject({ value: 3, previous: 1, change: 2 });
+    expect(trends.customers.series.at(-1)).toBe(3);
+    expect(trends.newCustomers).toMatchObject({ value: 2, previous: 0 });
+    expect(trends.newCustomers.series.reduce((sum, value) => sum + value, 0)).toBe(2);
+  });
+
   it("agrees with the MRR tile and chart on the sample customers", () => {
     const customers = sampleCustomers(NOW);
     const trends = kpiTrends(customers, NOW, 30);

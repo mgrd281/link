@@ -267,6 +267,7 @@ describe("console guard (ADR 0062)", () => {
       expect.arrayContaining([
         "features/app/shell.tsx",
         "features/app/home/link-card.tsx",
+        "features/app/home/notice.tsx",
         // Manual publishing's controls and sheet (ADR 0098).
         "features/app/publishing/manual-switch.tsx",
         "features/app/publishing/preview-strip.tsx",

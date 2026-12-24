@@ -10,7 +10,7 @@ import { PRICES } from "@/features/payments/prices";
 import { can, PERMISSIONS, readableActivity, ROLE_PERMISSIONS, ROLES, type ActivityEvent, type Role } from "../types";
 import { DAY, hasPro, isPaying, monthlyRevenue, PLAN_PRICE, revenueAt, riskFlags, subscriptionSource, withRewards, type Customer } from "./model";
 import { sampleCustomers } from "./sample";
-import { cohorts, csvCell, customersCsv, funnel, kpis, mrrAt, mrrByMonth, REST, shares, signupsPerDay, visitedCount } from "./stats";
+import { cohorts, csvCell, customersCsv, foldShares, funnel, kpis, mrrAt, mrrByMonth, REST, shares, signupsPerDay, visitedCount } from "./stats";
 
 const NOW = Date.UTC(2026, 10, 19, 12);
 const login = (overrides: Partial<LoginEvent>): LoginEvent => ({
@@ -146,6 +146,15 @@ describe("shares", () => {
     expect(result.find((share) => share.key === REST)?.value).toBe(5);
     expect(REST).not.toBe("other");
     expect(shares(["other", "a"], 6).map((share) => share.key)).not.toContain(REST);
+  });
+
+  it("fold the counts of the database the same way, and leave them as they are", () => {
+    const values = ["a", "a", "b", "c", "d", "other", "other", "e", "f", "g"];
+    const counted = shares(values, 99);
+    expect(foldShares(counted, 3)).toEqual(shares(values, 3));
+    expect(foldShares(counted, 8)).toEqual(counted);
+    expect(counted).toHaveLength(8);
+    expect(foldShares([], 6)).toEqual([]);
   });
 });
 

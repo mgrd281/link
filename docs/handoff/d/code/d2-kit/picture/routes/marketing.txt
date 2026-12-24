@@ -1,9 +1,0 @@
-/{l}
-/{l}/templates
-/{l}/portfolio
-/{l}/funktionen
-/{l}/hilfe
-/{l}/kontakt
-/{l}/sicherheit
-/{l}/ueber-uns
-/{l}/changelog

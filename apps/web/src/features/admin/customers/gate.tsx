@@ -25,8 +25,8 @@ export function useRefresh(): { busy: boolean; refresh: () => Promise<void> } {
  * to read them again; with figures from before those figures, under a note that says so. `children` is a function:
  * nothing inside is drawn, or counted, from a list that is not there.
  *
- * `ready` and `failed` come from the screen's one `useCustomers()`. A role whose figures are withheld never gets here:
- * the screen shows `FiguresWithheld` before it.
+ * `ready` and `failed` come from the screen's hooks (queries.ts). A role whose figures are withheld never gets here: the
+ * screen shows `FiguresWithheld` before it.
  */
 export function CustomersGate({ ready, failed, skeleton, children }: { ready: boolean; failed: boolean; skeleton: ReactNode; children: () => ReactNode }) {
   const t = useTranslations("admin.customers");

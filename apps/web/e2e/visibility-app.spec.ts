@@ -184,8 +184,22 @@ test.describe("Settings › Visibility (D-09)", () => {
       await seed(page);
       await page.goto(`/${locale}/app/settings/visibility`);
       await expect(heading(page)).toHaveText(m.app.visibility.title);
-      await page.getByRole("textbox", { name: m.app.visibility.titleLabel }).fill(locale === "ar" ? "ميلا بيرغ – أغانٍ وحفلات" : "Mila Berg – Songs und Konzerte");
+      await page.getByRole("textbox", { name: m.app.visibility.titleLabel }).fill(locale === "ar" ? "ميلا بيرغ – أغانٍ وحفلات في برلين وهامبورغ" : "Mila Berg – Songs und Konzerte");
       await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+      // The link card: the picture's title, description and address, then the same under it. An address reads left to
+      // right, but its words stand at the title's start, in Arabic at the right.
+      const starts = await page.getByRole("figure", { name: m.app.visibility.previewCard }).locator("bdi").evaluateAll(
+        (all, rtl) =>
+          all.map((text) => {
+            const words = document.createRange();
+            words.selectNodeContents(text);
+            const box = words.getBoundingClientRect();
+            return Math.round(rtl ? box.right : box.left);
+          }),
+        locale === "ar",
+      );
+      expect(starts).toHaveLength(6);
+      for (const [title, address] of [[0, 2], [3, 5]] as const) expect(Math.abs((starts[title] ?? 0) - (starts[address] ?? 0)), starts.join(" ")).toBeLessThanOrEqual(1);
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
         expect(await axe(page), `${locale} ${scheme}`).toEqual([]);

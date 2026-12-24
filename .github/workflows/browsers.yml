@@ -1,0 +1,50 @@
+name: Browsers
+
+# The walks of the enforced Content-Security-Policy in Safari's and Firefox' engines, which read a policy their own way.
+# Not part of CI: a run takes long, and only a release that switches an area on needs it. Whoever releases starts it, on the
+# commit to be released: "Run workflow" in Actions, or a push to `claude/gate-…` whose last commit message says
+# "[browsers]". Green is required before that release (docs/DECISIONS/0138-enforced-policy.md).
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/gate-*"]
+
+# A run counts from its start, also when its job is then left out: only one that asks for the walk again (the job's `if`)
+# may end the one that is running.
+concurrency:
+  group: browsers-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[browsers]') }}
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+  TURBO_TELEMETRY_DISABLED: 1
+
+permissions:
+  contents: read
+
+jobs:
+  enforced-policy:
+    name: Enforced policy in WebKit and Firefox
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[browsers]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NEXT_PUBLIC_ERROR_REPORTS: "1"
+      E2E_OTHER_BROWSERS: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @linkyo/web... build
+      - run: pnpm --filter @linkyo/web exec playwright install --with-deps webkit firefox
+      - run: pnpm --filter @linkyo/web exec playwright test e2e/csp-enforced-app.spec.ts --project webkit --project webkit-phone --project firefox
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-browsers
+          path: apps/web/playwright-report
+          retention-days: 7

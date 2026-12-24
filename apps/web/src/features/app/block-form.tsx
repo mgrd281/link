@@ -32,7 +32,7 @@ import dynamic from "next/dynamic";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { isShowDate } from "@/features/directions/editor/state";
-import { platformName } from "@/features/directions/shared/creator-kit";
+import { platformName } from "@/features/directions/shared/platforms";
 import { STORE_NAMES } from "@/features/directions/shared/stores";
 
 import { ChipsInput } from "./chips-input";
@@ -41,6 +41,7 @@ import { FeedPanelLazy } from "./event-feeds/feed-panel-lazy";
 import { FormSection, ImageInput, Repeater, TextAreaInput, TextInput, UrlInput } from "./form";
 import { GalleryFields } from "./gallery-fields";
 import { fetchLinkMetadata, installCommand } from "./metadata";
+import { inPage, type FieldErrors } from "./page-rules";
 import { imageWithPicture, shortWithPoster } from "./picture-clip";
 import { ProjectForm } from "./project-form";
 import { ReachInput } from "./reach-input";
@@ -50,7 +51,6 @@ import { byDate, showMissing, ticketLabel } from "./show-order";
 import { canCopyShow, pastShowsRemoval, showDateHint, showsState, withShowCopy } from "./shows";
 import { useSite } from "./site-context";
 import { SwitchRow } from "./switch-row";
-import { inPage, type FieldErrors } from "./validate";
 import { yearOf } from "./year";
 
 const noImage = { src: NO_IMAGE, alt: "" };

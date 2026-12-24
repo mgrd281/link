@@ -7,17 +7,19 @@ import { flushSync } from "react-dom";
 
 import { StatusChip } from "@/features/app/bookings/status";
 import { mailStamp, mailWord } from "@/features/app/bookings/ui";
-import { Panel, Screen } from "@/features/app/screen";
+import { Panel, Screen } from "@/features/app/plain-screen";
 import { clockOptions, formatLongDay, formatMinutes, zoneLabel } from "@/features/bookings/format";
-import { useNow } from "@/features/directions/poster/live";
+import { useNow } from "@/features/directions/poster/live-island";
 import { Link } from "@/i18n/navigation";
 import { copyText } from "@/lib/clipboard";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { dayIn, formatterIn } from "@/lib/time/zoned";
 
 import { bdi, isolate, ltr } from "../bidi";
-import { useCustomers } from "../customers/data";
+import { useKnownCustomer } from "../customers/queries";
 import { DemoNote } from "../customers/ui";
+import { EmailText } from "../email-text";
+import { WRAPS } from "../fits";
 import { STEP_UP_CANCELLED } from "../mfa/step-up";
 import { LoadFailed } from "../orders/load";
 import { useAdmin } from "../session";
@@ -26,7 +28,7 @@ import { onSignOut, watchContact } from "./contact-clock";
 import { lastLookup } from "./last-lookup";
 import { useBooking } from "./read";
 import { cancelText, mayResend, type BookingRecord, type Contact, type Reason, type TeamMail } from "./types";
-import { askTitle, BookingsHidden, BookingsMissing, Facts, mailKind, MailState, ReasonFields, SecondStepNote, showPart, useBookingsGate, useBookingWords, useSecondStep, WRAPS } from "./ui";
+import { askTitle, BookingsHidden, BookingsMissing, Facts, mailKind, MailState, ReasonFields, SecondStepNote, showPart, useBookingsGate, useBookingWords, useSecondStep } from "./ui";
 
 /**
  * Every time on this screen is on the creator's clock, as the appointment is. `elsewhere`: that clock by name where the
@@ -67,8 +69,8 @@ function Person({ record }: { record: BookingRecord }) {
       {visitor.email === null ? (
         <span>{t("record.noEmail")}</span>
       ) : (
-        <bdi dir="ltr" className="justify-self-start">
-          {visitor.email}
+        <bdi dir="ltr" className="min-w-0 justify-self-start wrap-anywhere">
+          <EmailText>{visitor.email}</EmailText>
         </bdi>
       )}
       <span className="text-caption text-fg-secondary">{t("record.masked")}</span>
@@ -80,8 +82,8 @@ function BookingFacts({ record, id }: { record: BookingRecord; id: string }) {
   const t = useBookingWords();
   const tPlace = useTranslations("booking.block.places");
   const times = useTimes(record);
-  const { customers } = useCustomers();
   const { creator } = record;
+  const { customer } = useKnownCustomer(creator.id);
   const kind = record.placeKind === null ? null : tPlace(record.placeKind);
   // A place the creator never named has its kind's word for a name.
   const place = record.placeLabel === kind ? null : record.placeLabel;
@@ -122,7 +124,7 @@ function BookingFacts({ record, id }: { record: BookingRecord; id: string }) {
             key: "page",
             label: t("record.page"),
             // An account the member cannot open (deleted meanwhile) is a plain name.
-            value: customers.some((customer) => customer.id === creator.id) ? (
+            value: customer ? (
               <Link
                 href={`/admin/customers/${creator.id}`}
                 className="-my-3 inline-flex min-h-touch-target items-center rounded-sm font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring"
@@ -160,7 +162,7 @@ function ContactPanel({ contact, id, onHide }: { contact: Contact; id: string; o
     return (
       <div key={key} data-contact={key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 border-b border-line py-2">
         <dt className="text-caption text-fg-secondary">{label}</dt>
-        <dd className="col-start-1 min-w-0 text-body wrap-anywhere">{value ? <bdi dir={key === "name" ? "auto" : "ltr"}>{value}</bdi> : <span className="text-fg-secondary">{t("contact.none")}</span>}</dd>
+        <dd className="col-start-1 min-w-0 text-body wrap-anywhere">{value ? <bdi dir={key === "name" ? "auto" : "ltr"}>{key === "email" ? <EmailText>{value}</EmailText> : value}</bdi> : <span className="text-fg-secondary">{t("contact.none")}</span>}</dd>
         {value ? (
           <dd className="col-start-2 row-span-2 row-start-1">
             <IconButton
@@ -246,10 +248,12 @@ function Mails({ record, id, busy, onResend }: { record: BookingRecord; id: stri
 
 function History({ record }: { record: BookingRecord }) {
   const t = useBookingWords();
+  const tOverview = useTranslations("admin.overview");
   const times = useTimes(record);
   return (
     <Panel title={t("history.title")}>
       <Clock zone={times.elsewhere} />
+      {record.events.length === 0 ? <p className="text-small text-fg-secondary">{tOverview("noActivity")}</p> : null}
       <ol data-history className="grid min-w-0 grid-cols-1 gap-4">
         {record.events.map((event, index) => (
           <li key={`${event.at}-${String(index)}`} data-event={event.action} className="grid min-w-0 gap-0.5 border-s border-line-strong ps-3">

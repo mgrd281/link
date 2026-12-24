@@ -34,10 +34,11 @@ import { thumbSizes } from "@/features/directions/editor/use-dashboard";
 import { blockSummary } from "@/features/directions/editor/use-editor";
 import { selfTitle } from "@/features/directions/poster/sections";
 import { blockIcon } from "@/features/directions/shared/block-icons";
-import { LinkGlyph, PlatformGlyph, platformName } from "@/features/directions/shared/creator-kit";
+import { LinkGlyph, PlatformGlyph, platformName } from "@/features/directions/shared/platforms";
 import { linkGlyph } from "@/features/directions/shared/link-icons";
-import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
+import { remoteImageProps } from "@/features/directions/shared/remote-images";
 import { Link } from "@/i18n/navigation";
+import { isRtl } from "@/i18n/routing";
 import { haptic } from "@/lib/haptics";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
@@ -45,19 +46,23 @@ import { blankBlock } from "./blocks";
 import { EDIT_PARAM, editLinkOutcome, editLinkReplaces, withoutEditParam } from "./edit-link";
 import { useEventFeeds } from "./event-feeds/feed-context";
 import { emptyPageAsk } from "./editor-empty";
+import { shortcutText, useApplePlatform } from "./keys";
 import { isPortfolioKind } from "./kinds";
+import { useOwnerPicture } from "./owner-picture";
+import { validatePage } from "./page-rules";
 import { PreviewButton } from "./preview";
 import { projectRuns } from "./project-runs";
-import { ProfileSheet } from "./profile-form";
+import { ProfileSheet } from "./profile-sheet-lazy";
 import { rowAnchor } from "./jump";
 import { releaseBadge } from "./release-badge";
 import { NAV_ANCHORS } from "./routes";
-import { Screen, UndoRedo, useShellChrome } from "./screen";
+import { Screen, useShellChrome } from "./screen";
 import { ProfileAvatar } from "./shell";
 import { headersOffPage, showsState } from "./shows";
 import { useSite } from "./site-context";
+import { UndoRedo } from "./undo-redo";
 import { useFlip } from "./use-flip";
-import { validatePage } from "./validate";
+import { SIDE_PREVIEW_QUERY, useMediaQuery } from "./use-media-query";
 import { AddWorkWays, PageViews } from "./work-screen";
 
 /** ⌥↑ / ⌥↓ moves a row (brand §7: keyboard reordering). */
@@ -128,6 +133,7 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
   const tNav = useTranslations("app.nav");
   const tDash = useTranslations("dashboard");
   const inShell = useShellChrome();
+  const beside = useMediaQuery(SIDE_PREVIEW_QUERY);
   const tPortfolio = useTranslations("app.portfolio");
   const tDesign = useTranslations("app.design.projects");
   const tWork = useTranslations("app.work");
@@ -241,7 +247,7 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
     <Screen
       title={title ?? t("title")}
       lead={lead}
-      preview
+      preview="tablet"
       grow
       actions={
         <>
@@ -251,9 +257,9 @@ export function EditorScreen({ title, lead }: { title?: string; lead?: string } 
               <Link href="/app/build?mode=rebuild">{t("withAi")}</Link>
             </Button>
           ) : null}
-          {/* In the dashboard the page shows beside the list from the desk width, and phones have the
-              top bar's eye; the team area shows its own column from xl. */}
-          <PreviewButton className={inShell ? "hidden lg:inline-grid desk:hidden" : "xl:hidden"} />
+          {/* In the dashboard the page shows beside the list from tablets on, and phones have the top bar's eye:
+              only a low window from lg has neither. The team area shows its own column from xl. */}
+          {inShell && beside ? null : <PreviewButton className={inShell ? "hidden lg:inline-grid desk:hidden" : "xl:hidden"} />}
         </>
       }
     >
@@ -405,6 +411,12 @@ function Glyph({ block }: { block: Block }) {
   return <Icon icon={blockIcon[block.type]} size="md" />;
 }
 
+/** The picture in a row's tile; the tile stands without it while Linkyo's own list is on its way. */
+function BlockPicture({ src }: { src: string }) {
+  const resolved = useOwnerPicture(src);
+  return resolved ? <Image src={resolved} alt="" fill sizes={thumbSizes} className="object-cover" {...remoteImageProps(resolved)} /> : null;
+}
+
 function Thumb({ block }: { block: Block }) {
   const image =
     block.type === "project"
@@ -432,10 +444,9 @@ function Thumb({ block }: { block: Block }) {
     );
   }
   if (hasImage(image)) {
-    const resolved = resolveMedia(image.src);
     return (
       <span className={cn("relative size-control-md shrink-0 overflow-hidden rounded-sm bg-canvas-muted", dim)}>
-        <Image src={resolved} alt="" fill sizes={thumbSizes} className="object-cover" {...remoteImageProps(resolved)} />
+        <BlockPicture src={image.src} />
       </span>
     );
   }
@@ -511,13 +522,14 @@ function BlockRow({
   const tPortfolio = useTranslations("app.portfolio");
   const tTypes = useTranslations("dashboard.types");
   const locale = useLocale();
+  const apple = useApplePlatform();
   const { dispatch, edit, removeBlock, setAddOpen, announce, doc } = useSite();
   const sortable = useSortableRow(block.id);
   const { rowRef, rowStyle, isDragging, handleProps, dndKeyDown } = sortable;
   const metaId = useId();
   const isHeader = block.type === "header";
   // Events name the cities of their upcoming shows, or every city once all have ended (the badge says so).
-  const summary = blockSummary(block, (platform) => platformName(platform as Parameters<typeof platformName>[0]), now);
+  const summary = blockSummary(block, (platform) => platformName(platform as Parameters<typeof platformName>[0]), now, isRtl(locale) ? "، " : ", ");
   const shows = showsState(block, now);
   // A connected artist's dates (ADR 0104): the provider's mark, "check" when they are not on the page, none when an
   // earlier block shows them.
@@ -551,7 +563,7 @@ function BlockRow({
   // menu), so it is no extra tab stop. In the dashboard it sits in the row's start padding, so the
   // thumbnails line up with the profile photo.
   const grip = (
-    <Tooltip content={t("gripTip")} shortcut="⌥↑ ⌥↓">
+    <Tooltip content={t("gripTip")} shortcut={`${shortcutText("moveUp", apple)} ${shortcutText("moveDown", apple)}`}>
       <button
         type="button"
         {...handleProps}
@@ -630,8 +642,8 @@ function BlockRow({
         items={[
           { label: t("edit"), icon: icons.edit, onSelect: () => edit({ mode: "edit", id: block.id }) },
           { label: t("addBelow"), icon: icons.add, onSelect: () => setAddOpen(true, index + 1) },
-          ...(first ? [] : [{ label: t("moveUp"), icon: upIcon, shortcut: "⌥↑", onSelect: () => onMove(-1) }]),
-          ...(last ? [] : [{ label: t("moveDown"), icon: downIcon, shortcut: "⌥↓", onSelect: () => onMove(1) }]),
+          ...(first ? [] : [{ label: t("moveUp"), icon: upIcon, shortcut: shortcutText("moveUp", apple), onSelect: () => onMove(-1) }]),
+          ...(last ? [] : [{ label: t("moveDown"), icon: downIcon, shortcut: shortcutText("moveDown", apple), onSelect: () => onMove(1) }]),
           // A page has one contact block, and at most MAX_PROJECTS projects: neither gets a copy then.
           ...(block.type === "contact" || (block.type === "project" && doc.blocks.filter((other) => other.type === "project").length >= MAX_PROJECTS)
             ? []

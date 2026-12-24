@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { ipForLog, type RequestPlace } from "@/lib/request-context";
 import { missingInDatabase } from "@/lib/supabase/missing";
@@ -51,7 +51,7 @@ export async function recordSignIn(
     ...(input.device.signature ? { signature: input.device.signature } : {}),
     ...(input.sessionId ? { session_id: input.sessionId } : {}),
   });
-  if (error) console.error("record_sign_in failed", error.message);
+  if (error) console.error("record_sign_in failed", error.code);
 }
 
 /**

@@ -22,7 +22,7 @@ import { useTranslations } from "next-intl";
 import { useContext, useId, useRef, useState, type CSSProperties } from "react";
 
 import { blockIcon } from "@/features/directions/shared/block-icons";
-import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
+import { remoteImageProps } from "@/features/directions/shared/remote-images";
 import { Link } from "@/i18n/navigation";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
@@ -31,14 +31,17 @@ import { batchProblem, pickFiles, prepareAll, projectPictureLimit, workImageKind
 import { isPortfolioKind } from "./kinds";
 import { ListGroup, ListRow } from "./list";
 import { useMediaOwner } from "./media-owner";
+import { useOwnerPicture } from "./owner-picture";
+import { inPage } from "./page-rules";
 import { PreviewButton } from "./preview";
 import { projectFromPictures, startedBlock } from "./project-form";
 import { projectRuns } from "./project-runs";
 import { TAB_HREF, WORK_HREF } from "./routes";
-import { Panel, Screen, UndoRedo } from "./screen";
+import { Panel, Screen, useShellChrome } from "./screen";
 import { OpenAddContext } from "./shell";
 import { useSite } from "./site-context";
-import { inPage } from "./validate";
+import { UndoRedo } from "./undo-redo";
+import { SIDE_PREVIEW_QUERY, useMediaQuery } from "./use-media-query";
 
 type Project = BlockOf<"project">;
 
@@ -144,6 +147,7 @@ export function WorkLayoutControl() {
   const t = useTranslations("app.design.projects");
   const { doc, dispatch } = useSite();
   const id = useId();
+  const inShell = useShellChrome();
   const theme = doc.theme;
   const projects: ProjectsStyle = theme.projects ?? "auto";
   // As the page shows it: hidden and scheduled projects do not count.
@@ -154,28 +158,31 @@ export function WorkLayoutControl() {
   };
   return (
     <Panel title={t("label")} id={`${id}-projects`}>
-      <fieldset className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
-        <legend className="sr-only">{t("label")}</legend>
-        {PROJECTS_STYLES.map((style) => {
-          const checked = projects === style;
-          return (
-            <label
-              key={style}
-              className={cn(
-                "relative flex min-h-control-xl cursor-pointer items-start gap-3 rounded-lg border p-3 transition-[background-color,border-color] duration-micro has-[:focus-visible]:focus-ring",
-                checked ? "border-focus bg-selected" : "border-line bg-surface hover:border-line-input",
-              )}
-            >
-              <input type="radio" name={`${id}-projects`} value={style} checked={checked} onChange={() => choose(style)} className="sr-only" />
-              <span className="grid min-w-0 flex-1 gap-0.5">
-                <span className="text-small font-semibold">{t(style)}</span>
-                <span className="text-caption text-fg-secondary">{t(`${style}Hint`)}</span>
-              </span>
-              {checked ? <Icon icon={icons.confirm} size="sm" className="mt-0.5 shrink-0" /> : null}
-            </label>
-          );
-        })}
-      </fieldset>
+      {/* Two across by the room it has: beside the live page a tablet leaves it a phone's width. */}
+      <div className="@container min-w-0">
+        <fieldset className={cn("grid min-w-0 grid-cols-1 gap-2", inShell ? "@creator:grid-cols-2" : "sm:grid-cols-2")}>
+          <legend className="sr-only">{t("label")}</legend>
+          {PROJECTS_STYLES.map((style) => {
+            const checked = projects === style;
+            return (
+              <label
+                key={style}
+                className={cn(
+                  "relative flex min-h-control-xl cursor-pointer items-start gap-3 rounded-lg border p-3 transition-[background-color,border-color] duration-micro has-[:focus-visible]:focus-ring",
+                  checked ? "border-focus bg-selected" : "border-line bg-surface hover:border-line-input",
+                )}
+              >
+                <input type="radio" name={`${id}-projects`} value={style} checked={checked} onChange={() => choose(style)} className="sr-only" />
+                <span className="grid min-w-0 flex-1 gap-0.5">
+                  <span className="text-small font-semibold">{t(style)}</span>
+                  <span className="text-caption text-fg-secondary">{t(`${style}Hint`)}</span>
+                </span>
+                {checked ? <Icon icon={icons.confirm} size="sm" className="mt-0.5 shrink-0" /> : null}
+              </label>
+            );
+          })}
+        </fieldset>
+      </div>
       {/* Always there, so the line is read out when a choice makes it appear. */}
       <p role="status" className="text-small text-fg-secondary empty:hidden">
         {forced ? t("forced") : null}
@@ -291,6 +298,7 @@ const COVERS =
 export function WorkScreen() {
   const t = useTranslations("app.work");
   const { doc } = useSite();
+  const beside = useMediaQuery(SIDE_PREVIEW_QUERY);
   const projects = projectsOf(doc.blocks);
   const hidden = projects.filter((project) => !project.visible).length;
   const waiting = projects.reduce((sum, project) => sum + missingAlt(project), 0);
@@ -300,13 +308,13 @@ export function WorkScreen() {
     <Screen
       title={t("title")}
       lead={projects.length > 0 ? lead : undefined}
-      preview
+      preview="tablet"
       grow
       actions={
         <>
           <UndoRedo />
-          {/* The page shows beside the screen from the desk width; phones have the top bar's eye. */}
-          <PreviewButton className="hidden lg:inline-grid desk:hidden" />
+          {/* The page shows beside the screen from tablets on; phones have the top bar's eye. */}
+          {beside ? null : <PreviewButton className="hidden lg:inline-grid desk:hidden" />}
         </>
       }
     >
@@ -329,13 +337,16 @@ export function WorkScreen() {
   );
 }
 
+/** A card's picture; its frame stands without it while Linkyo's own list is on its way. */
+function WorkPicture({ src }: { src: string }) {
+  const resolved = useOwnerPicture(src);
+  return resolved ? <Image src={resolved} alt="" fill sizes="(min-width: 75rem) 12rem, (min-width: 48rem) 16rem, 45vw" className="object-cover" {...remoteImageProps(resolved)} /> : null;
+}
+
 /** What a card shows for a project without a picture: its initials, as the editor's row does. */
 function Cover({ project }: { project: Project }) {
   const image = coverImage(project);
-  if (hasImage(image)) {
-    const src = resolveMedia(image.src);
-    return <Image src={src} alt="" fill sizes="(min-width: 64rem) 12rem, 45vw" className="object-cover" {...remoteImageProps(src)} />;
-  }
+  if (hasImage(image)) return <WorkPicture src={image.src} />;
   return (
     <span aria-hidden className="grid size-full place-items-center bg-tinted text-h3 text-tinted-fg">
       {initialsOf(project.title) || <Icon icon={blockIcon.project} size="lg" />}
@@ -376,8 +387,9 @@ function WorkCard({ project, position, count }: { project: Project; position: nu
           "after:absolute after:inset-0 after:rounded-lg after:transition-colors after:duration-micro group-hover:after:bg-hover active:after:bg-pressed focus-visible:after:focus-field",
         )}
       >
-        <span dir="auto" className="line-clamp-2 text-small font-semibold break-words text-start">
-          {title}
+        {/* The title keeps its own direction, the line starts at the card's side (a Latin title on an Arabic card). */}
+        <span className="line-clamp-2 text-small font-semibold break-words text-start">
+          <bdi>{title}</bdi>
         </span>
       </button>
       <span id={metaId} className="pointer-events-none grid min-w-0 gap-1 px-1 text-caption text-fg-secondary">
@@ -406,8 +418,8 @@ function WorkCard({ project, position, count }: { project: Project; position: nu
         // 44 px target each on touch screens; the 4 px between them keeps the two hit areas side by side.
         // At the card's foot (mt-auto), so a row of cards shows its arrows on one line.
         <span className="layer-raised relative mt-auto flex justify-end gap-1">
-          <IconButton icon={icons.previous} label={t("moveEarlier", { title })} disabled={position === 0} onClick={() => move(-1)} />
-          <IconButton icon={icons.next} label={t("moveLater", { title })} disabled={position === count - 1} onClick={() => move(1)} />
+          <IconButton icon={icons.previous} label={t("moveEarlier", { title })} aria-disabled={position === 0} onClick={() => move(-1)} />
+          <IconButton icon={icons.next} label={t("moveLater", { title })} aria-disabled={position === count - 1} onClick={() => move(1)} />
         </span>
       ) : null}
     </li>

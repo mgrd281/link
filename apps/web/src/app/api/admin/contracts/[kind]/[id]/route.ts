@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { mfaRefusal } from "@/features/admin/mfa/answers";
 import { cancellationConfirmation } from "@/features/email/templates/cancellation-confirmation";

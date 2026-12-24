@@ -170,6 +170,11 @@ reports unknown classes.
   `packages/tokens/test/arabic-companions.test.ts`; `apps/web/src/fonts.test.ts` reads the file's
   cmap and fails when the stack misses common Arabic, Persian or Gulf letters.
 
+- **No face is preloaded where it is declared (ADR 0134).** `src/fonts.ts` says `preload: false` for every face, because next/font
+  would put the hint into every page. Linkyo's own layouts call `preloadLinkyoFace()` (and `preloadArabicFace()`), a creator's
+  pages `preloadCreatorFaces(theme, { only: "display" })`, the booking flow both of its faces.
+- **`font-mono` on creator pages is for code** (`shared/code-box.tsx`) or a pairing that names it. A duration, a price or a code
+  takes `tabular-nums` in the page's own face.
 
 ## When a general design or motion skill says otherwise
 
@@ -237,6 +242,8 @@ to the console palette. Its greys come from the cool `graphite` scale, never the
 - Creator pages are themed by `resolveCreatorTheme(config)` from `@linkyo/tokens/creator`. The config
   holds a template, accent, neutral, tint, mode, pairing, button style and button shape.
 - The engine guarantees WCAG AA. It adjusts lightness, never hue, so any accent is safe.
+- `mode: "auto"` (ADR 0133) is drawn as light; the pages add the dark palette of the same look as a CSS rule for visitors
+  in dark mode (`features/creator/auto-mode.ts`). It works because every colour of a creator page is a `--creator-*` variable.
 - **The spot** (`spot`, ADR 0094) is an optional second colour: a fill under its label, never text, a
   heading, an icon or a large background. The engine never moves it; its label is the accent, a
   near-black in the neutral hue or white (4.5:1), else the spot is dropped and `bg-creator-spot` /
@@ -247,6 +254,12 @@ to the console palette. Its greys come from the cool `graphite` scale, never the
   1. add `"name": { "$value": "#RRGGBB" }` under `creator.swatch`;
   2. run `pnpm --filter @linkyo/tokens build`;
   3. use `SW.name` (with `const SW = creatorTokens.swatches`). Hex values belong only in `tokens.json`.
+- **What a page carries (ADR 0137).** The generated values stand in two files: `src/generated/tokens.ts` (`tokens`) and
+  `src/generated/creator-tokens.ts` (`creatorTokens` and its types). `@linkyo/tokens` exports both, and a build keeps only
+  what is used, so website and dashboard code never takes a creator design for a value that `tokens` has too. Code that only
+  needs to know which templates there are (`TEMPLATE_IDS`, `isTemplate`) imports `@linkyo/tokens/creator/templates`: the
+  colour engine does not come with it. A new generated value for creator pages goes into the format
+  `linkyo/typescript-creator` in `scripts/build.mjs`.
 - To try a theme quickly, run a tsx script in `packages/tokens` that calls `resolveCreatorTheme` and
   prints `palette.bg`, `accent` and `accentFg`.
 

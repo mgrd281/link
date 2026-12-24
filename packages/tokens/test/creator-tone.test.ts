@@ -5,8 +5,10 @@ import { describe, expect, it } from "vitest";
 
 import { contrastRatio } from "../src/creator/color";
 import { AA_UI, accentPassesOnSurface, auditPalette } from "../src/creator/palette";
-import { resolveCreatorTheme, TEMPLATE_IDS } from "../src/creator/theme";
-import { creatorTokens, tokens } from "../src/generated/tokens";
+import { TEMPLATE_IDS } from "../src/creator/templates";
+import { resolveCreatorTheme } from "../src/creator/theme";
+import { creatorTokens } from "../src/generated/creator-tokens";
+import { tokens } from "../src/generated/tokens";
 
 /**
  * The creator tone (D2.1.6, ADR 0127): the kit draws booking pieces on creator pages with the roles the

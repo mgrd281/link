@@ -10,6 +10,7 @@ import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
+import { withoutBookings } from "./home-notices";
 import { createRealAccount, createTeamMember, expect, realEnabled, seedPage, seedRelease, service, signIn, signInTeam, test, uniqueName, type RealAccount } from "./real";
 
 /**
@@ -107,7 +108,10 @@ async function existingAccount(page: Page) {
 const shellButton = (page: Page, isMobile: boolean, m: Messages = de) =>
   (isMobile ? page.locator("header[data-app-hide]") : page.locator("[data-app-toolbar]")).getByRole("button", { name: m.app.publishing.buttonLong, exact: true });
 
-/** Every visible "Änderungen veröffentlichen" on the screen (bar, toolbar, Home's panel, the strip). */
+/** Home's one notice, here that changes are still private (it opens the sheet). */
+const notice = (page: Page) => page.locator("[data-home-notice]");
+
+/** Every visible "Änderungen veröffentlichen" on the screen (bar, toolbar, the strip). */
 const anyPublishButton = (page: Page, m: Messages = de) => page.getByRole("button", { name: m.app.publishing.buttonLong, exact: true }).locator("visible=true");
 
 const sheet = (page: Page) => page.getByRole("dialog").filter({ has: page.locator("[data-publish-sheet]") });
@@ -244,8 +248,10 @@ base.describe("manual publishing in a demo build (ADR 0098)", () => {
 
   base("a new account has it on with the date; an existing one is offered it on Home, once", async ({ page }) => {
     await signedIn(page);
-    // Home: nothing to publish, so no panel; it is on, so no offer.
-    await baseExpect(page.getByRole("heading", { name: p.panel.title })).toHaveCount(0);
+    // Home without the notices of others: nothing to publish, so no notice; it is on, so no offer.
+    await withoutBookings(page);
+    await baseExpect(heading(page)).toBeVisible();
+    await baseExpect(notice(page)).toHaveCount(0);
     await baseExpect(page.getByRole("heading", { name: p.intro.title })).toHaveCount(0);
 
     // The switch has a pane of its own, whose title names it.
@@ -344,15 +350,17 @@ base.describe("manual publishing in a demo build (ADR 0098)", () => {
     await page.getByRole("button", { name: en.app.welcome.toDashboard, exact: true }).click();
     await page.waitForURL("**/en/app");
     await baseExpect.poll(async () => titles((await stored(page))?.release?.page.blocks), { timeout: 15_000 }).toContain(title);
-    // Nothing is left to publish: Home shows no panel for changes the owner never made.
+    // Nothing is left to publish: Home shows no notice for changes the owner never made.
+    await withoutBookings(page);
     await baseExpect(heading(page)).toBeVisible();
-    await baseExpect(page.getByRole("heading", { name: en.app.publishing.panel.title })).toHaveCount(0);
+    await baseExpect(notice(page)).toHaveCount(0);
   });
 
-  base("an edit: the button, the status and Home's panel; View my page with Live; publish by keyboard; no request leaves the origin", async ({ page, isMobile, baseURL }) => {
+  base("an edit: the button, the status and Home's notice; View my page with Live; publish by keyboard; no request leaves the origin", async ({ page, isMobile, baseURL }) => {
     base.setTimeout(120_000);
     const foreign = foreignRequests(page, new URL(baseURL ?? "http://localhost").origin);
     await signedIn(page);
+    await withoutBookings(page);
     await seed(page, [link("l-tickets", "Tickets"), link("l-merch", "Merch")]);
 
     // A live setting (the pause) never makes the button appear by itself.
@@ -365,7 +373,7 @@ base.describe("manual publishing in a demo build (ADR 0098)", () => {
     await pause.click();
     await baseExpect(pause).not.toBeChecked();
 
-    // A new link: the button on this width, the save status, and Home's panel.
+    // A new link: the button on this width, the save status, and Home's notice, which opens the sheet.
     await addLink(page, "Neuer Link");
     const button = shellButton(page, isMobile);
     await baseExpect(button).toBeVisible();
@@ -376,7 +384,13 @@ base.describe("manual publishing in a demo build (ADR 0098)", () => {
       await baseExpect(page.locator("[data-nav]").getByRole("button", { name: de.app.save.unpublished })).toBeVisible();
     }
     await page.goto("/de/app");
-    await baseExpect(page.getByRole("heading", { name: p.panel.title })).toBeVisible();
+    await baseExpect(notice(page).getByRole("heading")).toHaveText(p.notice.title);
+    await notice(page).getByRole("button", { name: p.notice.title, exact: true }).click();
+    await baseExpect(sheet(page).getByRole("link", { name: p.sheet.preview, exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await baseExpect(sheet(page)).toBeHidden();
+    // Focus goes back to what opened it.
+    await baseExpect(notice(page).getByRole("button", { name: p.notice.title, exact: true })).toBeFocused();
 
     // View my page: "Mit Änderungen" has the link, "Live" does not, and ?show=live opens Live.
     await page.goto("/de/app/preview");
@@ -541,10 +555,11 @@ base.describe("manual publishing in a demo build (ADR 0098)", () => {
   });
 
   for (const locale of ["en", "ar"] as const) {
-    base(`axe in ${locale}, light and dark: Settings on and off, the sheet from the shell and from View my page, the discard dialog, Home's panel and offer, the strip`, async ({ page, isMobile }) => {
+    base(`axe in ${locale}, light and dark: Settings on and off, the sheet from the shell and from View my page, the discard dialog, Home's notice and offer, the strip`, async ({ page, isMobile }) => {
       base.setTimeout(180_000);
       const m = await signedIn(page, locale);
       const t = m.app.publishing;
+      await withoutBookings(page);
       await seed(page, [link("l-tickets", "Tickets")], [link("l-new", "New link")]);
 
       await page.goto(`/${locale}/app/settings/publishing`);
@@ -552,8 +567,8 @@ base.describe("manual publishing in a demo build (ADR 0098)", () => {
       await axeBoth(page, "settings, on");
 
       await page.goto(`/${locale}/app`);
-      await baseExpect(page.getByRole("heading", { name: t.panel.title })).toBeVisible();
-      await axeBoth(page, "Home with the panel");
+      await baseExpect(notice(page).getByRole("heading")).toHaveText(t.notice.title);
+      await axeBoth(page, "Home with the notice");
 
       await page.goto(`/${locale}/app/editor`);
       await shellButton(page, isMobile, m).click();
@@ -626,6 +641,7 @@ base.describe("manual publishing on a phone (ADR 0098)", () => {
 
   base("44 px targets at 390: the top bar's button, the strip's segments and button, the offer's controls", async ({ page }) => {
     await signedIn(page);
+    await withoutBookings(page);
     await seed(page, [link("l-tickets", "Tickets")], [link("l-new", "Neuer Link")]);
     await page.goto("/de/app/editor");
     await baseExpect(shellButton(page, true)).toBeVisible();

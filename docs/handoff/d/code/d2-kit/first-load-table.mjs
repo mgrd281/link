@@ -1,6 +1,0 @@
-// First loads of a build against the budgets: node first-load-table.mjs <apps/web dir> <dist dir> (read only)
-process.env.NEXT_DIST_DIR = process.argv[3];
-const { readRoutes, BUDGETS, FIRST_LOAD_RATCHETS, PAGE_CODE_RATCHETS } = await import(`${process.argv[2]}/scripts/check-route-budgets.mjs`);
-const routes = readRoutes(process.argv[2]);
-const rows = [...Object.entries(FIRST_LOAD_RATCHETS).map(([r, max]) => [r, "total", max]), ...Object.entries(PAGE_CODE_RATCHETS).map(([r, max]) => [r, "page", max]), ...["", "/services", "/hours", "/options"].map((p) => [`/[locale]/app/bookings${p}`, "total", BUDGETS.bookingsFirstLoad]), ["/b/[key]", "page", BUDGETS.bookingPageCode], ["/[locale]/termin", "page", BUDGETS.bookingPageCode], ...["/[locale]", "/[locale]/kuendigen", "/[locale]/melden", "/[locale]/templates", "/[locale]/admin", "/[locale]/admin/customers", "/[locale]/admin/customers/[id]", "/[locale]/admin/creators/[slug]", "/[locale]/admin/reports"].map((r) => [r, "total", 0])];
-for (const [route, part, max] of rows) { const r = routes[route]; if (!r) { console.log(route, "no such route"); continue; } const now = r[part].gzip; console.log(route.padEnd(38), part.padEnd(6), String(now).padStart(8), max ? `of ${max}, room ${max - now}` : "no budget"); }

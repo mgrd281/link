@@ -13,10 +13,9 @@ export const HAND_BUILT_SURFACES = [
   "**/features/previews/**",
   "**/features/legal/**",
   // The dashboard's own grouped surface (Panel, ListGroup, FieldGroup): one component each, its fill follows the shell. They
-  // and Home's proposal card are in the first load of /app, which has no room for a second card.
+  // are in the first load of /app, which has no room for a second card.
   "**/features/app/screen.tsx",
   "**/features/app/list.tsx",
-  "**/features/app/home/proposal-card.tsx",
   // The visitor's manage page draws the kit's look without the kit's code, so that its island stays under 12 KB.
   "**/features/bookings/manage/view.tsx",
 ];

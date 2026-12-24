@@ -20,6 +20,8 @@ import de from "../src/messages/de.json" with { type: "json" };
  * - S1-R-04: Arabic Latin names and numbers sit in <bdi>.
  * - H2.1 and H3.3 (ADR 0128): admin_me() without `mfa` shows no card of the second step, and without admin_system_state()
  *   an owner's System card says that the database is older, while a viewer has no card.
+ * - H2.4: without 20261230100000_console_reads.sql every screen counts from admin_customers() as before; the console asks
+ *   one of the new functions once per page load, and never shows that as a failure.
  * - B8 (ADR 0110 §15), in a stub build with NEXT_PUBLIC_BOOKINGS=1 (and what its build guard asks for): a database without
  *   the team's functions shows no "Buchungen", and is asked nothing about them.
  *
@@ -209,6 +211,43 @@ test.describe("team console on the hosted database", () => {
     if (!isMobile) await expectAccessible(page);
   });
 
+  test("without the console's own reads every screen still works from the list of customers, and nothing reads as a failure", async ({ page, context, baseURL }) => {
+    const who = await member("de");
+    await signIn(context, baseURL, who);
+    const paying = customer("Lina Brandt", `lina-${randomUUID().slice(0, 6)}@example.com`, true);
+    const login = { id: "1", at: "2026-11-23T09:00:00Z", result: "failed", ip: "203.0.113.7", country: "DE", device: { type: "desktop", os: "macOS", browser: "Safari" }, deviceId: "dev_a" };
+    const calls = await hostedDatabase(page, who, "owner", [{ ...paying, logins: [login] }, customer("Ole Sander", `ole-${randomUUID().slice(0, 6)}@example.com`, false)]);
+    // A failure that stands there for a moment only is one too. The System card asks our server, not these functions.
+    await page.addInitScript(() => {
+      new MutationObserver(() => {
+        if (document.querySelector("[data-load-failed]:not([data-system] *)")) document.documentElement.dataset.sawFailure = "true";
+      }).observe(document, { childList: true, subtree: true });
+    });
+    const asked = () => calls.filter((name) => ["admin_customers_page", "admin_customer", "admin_customer_lookup", "admin_overview", "admin_analytics", "admin_sign_ins_page"].includes(name));
+    const main = page.locator("#main");
+    const numbers = main.locator("[data-kpis]");
+    for (const [address, shows, question] of [
+      ["/de/admin", numbers, "admin_overview"],
+      ["/de/admin/customers", main.getByRole("link", { name: "Ole Sander" }), "admin_customers_page"],
+      [`/de/admin/customers/${paying.id}`, main.getByRole("heading", { level: 1, name: "Lina Brandt" }), "admin_customer"],
+      ["/de/admin/subscriptions", numbers, "admin_overview"],
+      ["/de/admin/analytics", numbers.first(), "admin_analytics"],
+      ["/de/admin/security", main.locator("[data-login]"), "admin_sign_ins_page"],
+    ] as const) {
+      calls.length = 0;
+      await page.goto(address);
+      await expect(shows, address).toBeVisible();
+      expect(calls.filter((name) => name === "admin_customers"), address).toHaveLength(1);
+      expect(asked(), address).toContain(question);
+      await expect(page.locator("html"), address).not.toHaveAttribute("data-saw-failure");
+    }
+    // Known once, it is asked no more while this page is open.
+    calls.length = 0;
+    await page.getByRole("navigation", { name: de.admin.nav.label }).getByRole("link", { name: de.admin.nav.customers }).locator("visible=true").click();
+    await expect(main.getByRole("link", { name: "Ole Sander" })).toBeVisible();
+    expect(asked()).toEqual([]);
+  });
+
   test("a database without the second step and the System card's function: no set-up card, the owner reads that the database is older, a viewer has no card", async ({ page, context, baseURL }) => {
     // The function is missing on the hosted database until the owner applies the migration; our server asks the stand-in.
     await seed({ missing: ["admin_system_state"] });
@@ -276,6 +315,29 @@ test.describe("team console on the hosted database", () => {
     }
     expect(calls).toContain("admin_me");
     expect(calls.filter((name) => name.startsWith("admin_booking"))).toEqual([]);
+  });
+
+  test("the newest customers keep their names on one line beside a plan and a failed payment", async ({ page, context, baseURL }) => {
+    const who = await member("de");
+    await signIn(context, baseURL, who);
+    const paying = customer("Real Konto-Prüfung", `real-${randomUUID().slice(0, 6)}@example.com`, true);
+    await hostedDatabase(page, who, "owner", [{ ...paying, subscription: { ...paying.subscription, status: "past_due" } }]);
+    for (const width of [320, 390, 440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/de/admin");
+      const row = page.getByRole("region", { name: de.admin.overview.newest }).getByRole("link", { name: paying.name });
+      await expect(row).toContainText(de.admin.customers.subscription.past_due);
+      const lines = await row.locator("bdi").first().evaluate((name) => {
+        const range = document.createRange();
+        range.selectNodeContents(name);
+        const words = range.getBoundingClientRect();
+        let cut = false;
+        for (let box: Element | null = name; box && box.tagName !== "A"; box = box.parentElement)
+          if (getComputedStyle(box).overflowX !== "visible" && box.getBoundingClientRect().right < words.right - 1) cut = true;
+        return { lines: range.getClientRects().length, cut };
+      });
+      expect(lines, `${String(width)} px`).toEqual({ lines: 1, cut: false });
+    }
   });
 
   test("Arabic: Latin names and numbers in the console are isolated", async ({ page, context, baseURL }) => {

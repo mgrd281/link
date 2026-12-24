@@ -1,28 +1,34 @@
 "use client";
 
-import { hasImage, profileSchema, RESERVED_USERNAMES } from "@linkyo/blocks";
-import { Avatar, Badge, Button, EmptyState, Icon, icons, Segmented, Select, Sheet, Skeleton, TextField } from "@linkyo/ui";
+import { hasImage, RESERVED_USERNAMES } from "@linkyo/blocks";
+import { isUsernameFormat } from "@linkyo/blocks/rules";
+import { Avatar, Badge, Button, cn, EmptyState, Icon, icons, Segmented, Select, Sheet, Skeleton, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState, type ReactNode, type SubmitEvent } from "react";
-import { z } from "zod";
 
-import { Screen } from "@/features/app/screen";
-import { useNow } from "@/features/directions/poster/live";
-import { resolveMedia } from "@/features/directions/shared/media";
+import { useOwnerPictureSrc } from "@/features/app/owner-picture";
+import { Screen } from "@/features/app/plain-screen";
+import { useNow } from "@/features/directions/poster/live-island";
 import { Link, useRouter } from "@/i18n/navigation";
+import { haptic } from "@/lib/haptics";
+import { isEmail } from "@/lib/is-email";
 import { CREATOR_DOMAIN, pageAddress } from "@/lib/page-url";
 import { touchSegmented } from "@/lib/touch";
-import { haptic } from "@/lib/haptics";
 
 import { useCreatorRows, usePublished, type CreatorRow } from "./data";
 import { isolate } from "./bidi";
+import { WRAPS } from "./fits";
 import { timeAgo } from "./format";
 import { LoadFailed } from "./orders/load";
 import { useAdmin } from "./session";
 import { adminStore, blankPreparedPage } from "./store";
 import { LOCALES, nameIn, type Locale } from "./types";
+import { oneOf, useSearchText, useUrlState } from "./url-state";
 
-type Filter = "all" | "draft" | "ready" | "published";
+const FILTERS = ["all", "draft", "ready", "published"] as const;
+type Filter = (typeof FILTERS)[number];
+/** `/admin/creators?status=ready`; what somebody searched for stays in this tab (url-state.ts). */
+const FIELDS = { status: oneOf(FILTERS, "all") };
 
 export function StatusBadge({ status }: { status: CreatorRow["status"] }) {
   const t = useTranslations("admin.status");
@@ -36,8 +42,8 @@ export function StatusBadge({ status }: { status: CreatorRow["status"] }) {
 function CreatorAvatar({ row }: { row: CreatorRow }) {
   const locale = useLocale();
   const avatar = row.page?.profile.avatar;
-  const src = hasImage(avatar) ? resolveMedia(avatar.src) : undefined;
-  return <Avatar name={nameIn(row.name, locale) || row.username} src={typeof src === "string" ? src : src?.src} size="md" />;
+  const src = useOwnerPictureSrc(hasImage(avatar) ? avatar.src : undefined);
+  return <Avatar name={nameIn(row.name, locale) || row.username} src={src} size="md" />;
 }
 
 function Row({ row, now }: { row: CreatorRow; now: number | null }) {
@@ -53,27 +59,27 @@ function Row({ row, now }: { row: CreatorRow; now: number | null }) {
         <CreatorAvatar row={row} />
         <span className="grid min-w-0 flex-1 gap-1">
           <span className="flex min-w-0 items-center gap-1">
-            <span className="truncate text-body font-semibold">{name}</span>
+            {/* Whole, in its own direction: a Latin name in an Arabic row too. */}
+            <bdi className="min-w-0 text-body font-semibold wrap-anywhere">{name}</bdi>
             {row.verified ? <Icon icon={icons.verified} size="sm" label={t("verified")} className="shrink-0 text-link" /> : null}
           </span>
           <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small text-fg-secondary">
-            <span dir="ltr" className="truncate">
+            {/* The list of the published pages says so above; a draft says where it stands. */}
+            {row.draft ? <StatusBadge status={row.status} /> : null}
+            {row.draft && row.published ? (
+              <Badge size="sm" tone="outline">
+                {t("live")}
+              </Badge>
+            ) : null}
+            <span dir="ltr" className="min-w-0 wrap-anywhere">
               {pageAddress(row.username)}
             </span>
-            <span className="inline-flex items-center gap-1">
-              <Icon icon={icons.email} size="sm" />
-              {t("invites", { count: row.invites })}
+            <span className="inline-flex max-w-full items-center gap-1">
+              <Icon icon={icons.email} size="sm" className="shrink-0" />
+              <span className="min-w-0 wrap-anywhere">{t("invites", { count: row.invites })}</span>
             </span>
             {row.updatedAt && now !== null ? <span>{timeAgo(row.updatedAt, now, locale)}</span> : null}
           </span>
-        </span>
-        <span className="flex shrink-0 flex-col items-end gap-1">
-          <StatusBadge status={row.status} />
-          {row.draft && row.published ? (
-            <Badge size="sm" tone="outline">
-              {t("live")}
-            </Badge>
-          ) : null}
         </span>
         <Icon icon={icons.next} size="md" className="shrink-0 text-fg-tertiary" />
       </Link>
@@ -116,8 +122,8 @@ export function CreatorsScreen() {
   const published = usePublished(db.token);
   const rows = useCreatorRows(db, published);
   const now = useNow();
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [{ status: filter }, set] = useUrlState(FIELDS);
+  const [query, setQuery] = useSearchText();
   const [creating, setCreating] = useState(false);
 
   const needle = query.trim().toLowerCase();
@@ -140,12 +146,12 @@ export function CreatorsScreen() {
       wide
       actions={
         <>
-          <Button asChild variant="ghost" icon={icons.templates} className="max-md:hidden">
+          <Button asChild variant="ghost" icon={icons.templates} className={cn(WRAPS.md, "max-md:hidden")}>
             <Link href="/admin/templates">{t("templates")}</Link>
           </Button>
           {can("pages.create") ? (
             // The sheet looks an address up in the rows: without the server's it would call a taken one free.
-            <Button variant="primary" icon={icons.add} disabled={!listed} onClick={() => setCreating(true)}>
+            <Button variant="primary" icon={icons.add} className={WRAPS.md} disabled={!listed} onClick={() => setCreating(true)}>
               {t("new")}
             </Button>
           ) : null}
@@ -153,7 +159,7 @@ export function CreatorsScreen() {
       }
     >
       {/* Beside two buttons a phone's title breaks inside its words: there the templates have a line of their own. */}
-      <Button asChild variant="ghost" icon={icons.templates} className="justify-self-start md:hidden">
+      <Button asChild variant="ghost" icon={icons.templates} className={cn(WRAPS.md, "justify-self-start md:hidden")}>
         <Link href="/admin/templates">{t("templates")}</Link>
       </Button>
 
@@ -163,11 +169,11 @@ export function CreatorsScreen() {
         <Segmented
           label={t("filter")}
           value={filter}
-          onValueChange={setFilter}
+          onValueChange={(next) => set({ status: next })}
           className={touchSegmented}
           // The count is the segment's badge: one line, never "Alle ·" over "14" (A-11).
           formatCount={(value) => new Intl.NumberFormat(locale).format(value)}
-          options={(["all", "draft", "ready", "published"] as const).map((value) => ({
+          options={FILTERS.map((value) => ({
             value,
             label: value === "all" ? t("all") : tStatus(value),
             ...counted(value),
@@ -237,7 +243,7 @@ function NewPageSheet({ open, onOpenChange, taken, defaultLocale }: { open: bool
   const [tried, setTried] = useState(false);
 
   const address = slug ?? username;
-  const usernameError = !profileSchema.shape.username.safeParse(username).success
+  const usernameError = !isUsernameFormat(username)
     ? "invalid"
     : RESERVED_USERNAMES.has(username)
       ? "reserved"
@@ -245,7 +251,7 @@ function NewPageSheet({ open, onOpenChange, taken, defaultLocale }: { open: bool
         ? "taken"
         : null;
   const slugError = !slugPattern.test(address) ? "invalid" : taken.some((row) => row.slug === address) ? "taken" : null;
-  const emailError = email.trim() && !z.email().safeParse(email.trim()).success ? "invalid" : null;
+  const emailError = email.trim() && !isEmail(email) ? "invalid" : null;
   const nameError = name.trim() ? null : "missing";
 
   const reset = () => {

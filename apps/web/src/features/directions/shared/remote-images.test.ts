@@ -1,6 +1,7 @@
+import { getImageProps } from "next/image";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { isForeignImage, isProxiedImage, isStorageImage } from "./remote-images";
+import { isForeignImage, isProxiedImage, isStorageImage, remoteImageProps } from "./remote-images";
 
 const HOSTED = "https://abcd.supabase.co";
 const LOCAL = "http://127.0.0.1:54321";
@@ -58,9 +59,27 @@ describe("pictures from someone else's server", () => {
       expect(isProxiedImage(src), src).toBe(false);
       expect(isForeignImage(src), src).toBe(true);
     }
+    // The browser's part of an address, after "#", counts as well: next/image reads the address up to the first "?".
+    for (const src of ["https://i.ytimg.com/vi/abc/hq.jpg#x.svg", `${HOSTED}/storage/v1/object/public/media/u/2026/a.jpg#x.svg`]) {
+      expect(isProxiedImage(src), src).toBe(false);
+      expect(isForeignImage(src), src).toBe(true);
+    }
     // An SVG of our own (a path on this site) is not someone else's; a query that names svg is no SVG.
     expect(isForeignImage("/brands/linkyo.svg")).toBe(false);
     expect(isProxiedImage("https://i.ytimg.com/vi/abc/maxres.jpg?svg=1")).toBe(true);
+  });
+
+  it("lets a picture through only where next/image really asks our optimizer for it", () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", HOSTED);
+    const hosts = ["https://i.ytimg.com/vi/abc/", `${HOSTED}/storage/v1/object/public/media/u/`, "https://cdn.shopify.com/s/files/1/0625/3235/4307/files/"];
+    const names = ["a.jpg", "a.svg", "A.SVG", "a.svg?x", "a.jpg?x.svg", "a.jpg#x.svg", "a.jpg#x.SVG", "a.jpg#.svg?x", "a.jpg?x#y.svg", "a.svg#", "a.svg#?x", "a.%73vg", "a.jpg#x.svg ", " ", "a.svg/", "a.svg;x"];
+    let through = 0;
+    for (const src of hosts.flatMap((host) => names.map((name) => host + name))) {
+      if (isForeignImage(src)) continue;
+      through += 1;
+      expect(getImageProps({ src, alt: "", fill: true }).props.src, src).toMatch(/^\/_next\/image\?url=/);
+    }
+    expect(through).toBeGreaterThanOrEqual(hosts.length * 5);
   });
 
   it("names every address on another host that the optimizer does not serve", () => {
@@ -93,5 +112,20 @@ describe("pictures in a named shop's folder", () => {
     expect(isProxiedImage(`${folder}logo.svg?v=1`)).toBe(false);
     expect(isProxiedImage(`http://cdn.shopify.com/s/files/1/0625/3235/4307/files/a.jpg`)).toBe(false);
     expect(isForeignImage("https://cdn.shopify.com/s/files/1/9999/files/a.jpg")).toBe(true);
+  });
+});
+
+describe("next/image props for a picture in the dashboard", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("sends a platform's picture through our optimizer, and everything else as it is without a referrer", () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", HOSTED);
+    const asItIs = { unoptimized: true, referrerPolicy: "no-referrer" };
+    expect(remoteImageProps("https://yt3.googleusercontent.com/a")).toEqual({});
+    expect(remoteImageProps(`${HOSTED}/storage/v1/object/public/media/u/a.jpg`)).toEqual(asItIs);
+    expect(remoteImageProps("https://example.com/a.jpg")).toEqual(asItIs);
+    expect(remoteImageProps("/media/stage.webp")).toEqual({});
   });
 });

@@ -1,15 +1,15 @@
-import { randomUUID } from "node:crypto";
-
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import { sitePath } from "../src/i18n/pathnames";
 
 import { enterDemoCode } from "./auth";
+import { CSP_ENFORCED, enforcedSources } from "../src/lib/csp-areas";
+import { collectViolations, expectNone, STUB_URL, stubAccount, stubSignIn, sweep } from "./csp";
 import { LOCALES, ROUTES } from "./routes";
 
 /**
- * The Content-Security-Policy (E-05, ADR 0090-csp-and-limits), report-only for now: present on every
- * kind of page, Stripe's hosts only on checkout pages, framing only for the example pages the gallery
+ * The Content-Security-Policy (E-05, ADR 0090-csp-and-limits): report-only on every kind of page, enforced as well on
+ * the areas that are switched on (lib/csp-areas.ts; the evidence for those is e2e/csp-enforced-app.spec.ts), Stripe's hosts only on checkout pages, framing only for the example pages the gallery
  * frames, and not one violation on the site's routes, the example pages and the dashboard's and the
  * team area's journeys. The booking addresses enforce a stricter policy of their own from day one
  * (ADR 0110 §17): `connect-src 'self'` only, no frames, `base-uri 'none'`; the flow's page itself is
@@ -24,49 +24,14 @@ import { LOCALES, ROUTES } from "./routes";
 
 const REPORT_ONLY = "content-security-policy-report-only";
 const STUB = process.env.E2E_STUB === "1";
-const STUB_URL = `http://127.0.0.1:${process.env.STUB_SUPABASE_PORT ?? "55103"}`;
 /** The demo build's team code (as the other team specs use it; real accounts refuse it). */
 const TEAM_CODE = "linkyo-team-4827";
 
-interface Violation {
-  page: string;
-  directive: string;
-  blocked: string;
-  source: string;
-}
-
-/** Collects every violation the policy reports in this page, from the first script on. */
-async function collectViolations(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const seen: Violation[] = [];
-    (window as unknown as { __csp: Violation[] }).__csp = seen;
-    document.addEventListener("securitypolicyviolation", (event) => {
-      seen.push({ page: location.pathname + location.search, directive: event.effectiveDirective, blocked: event.blockedURI, source: `${event.sourceFile}:${String(event.lineNumber)}` });
-    });
-  });
-}
-
-/** Prints the violations in the run's output (also when there are none), then expects none. */
-function expectNone(label: string, violations: Violation[]): void {
-  console.warn(`[csp] ${label}: ${String(violations.length)} violation(s)${violations.map((v) => `\n[csp]   ${v.directive} blocked=${v.blocked} on ${v.page} (${v.source})`).join("")}`);
-  expect(violations, label).toEqual([]);
-}
-
-/** Opens a page, scrolls it through (lazy pictures, islands), and returns what the policy reported there. */
-async function sweep(page: Page, path: string): Promise<Violation[]> {
-  const response = await page.goto(path);
-  expect(response?.status(), path).toBeLessThan(400);
-  // A signed-in dashboard keeps talking to Supabase: rest is not guaranteed there, the page is loaded.
-  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => undefined);
-  await page.evaluate(async () => {
-    for (let y = 0; y < document.documentElement.scrollHeight; y += window.innerHeight) {
-      window.scrollTo(0, y);
-      await new Promise((resolve) => setTimeout(resolve, 40));
-    }
-  });
-  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => undefined);
-  return page.evaluate(() => (window as unknown as { __csp?: Violation[] }).__csp ?? []);
-}
+/** Whether an address's document also carries the enforcing header, as the words in lib/csp-areas.ts stand. */
+const enforcedOn = (path: string): boolean => {
+  const [pathname = ""] = path.split("?");
+  return enforcedSources(CSP_ENFORCED).some((source) => new RegExp(`^${source.replace("/:locale(", "/(").replace("/:path*", "(?:/.*)?")}/?$`).test(pathname));
+};
 
 test.describe("the policy header", () => {
   test("is sent report-only on the site, an example page, a creator address, the dashboard and the team area; Stripe only on checkout", async ({ request }) => {
@@ -77,8 +42,8 @@ test.describe("the policy header", () => {
       expect(policy, path).toContain("default-src 'self'");
       expect(policy, path).toContain("object-src 'none'");
       expect(policy, path).toContain("report-uri /api/csp-report");
-      // Report-only first (the lead's decision): nothing is enforced yet.
-      expect(response.headers()["content-security-policy"], path).toBeUndefined();
+      // Enforced where an area is switched on, with the very same value; nowhere else.
+      expect(response.headers()["content-security-policy"], path).toBe(enforcedOn(path) ? policy : undefined);
       policies.set(path, policy);
     }
     for (const [path, policy] of policies) {
@@ -88,7 +53,33 @@ test.describe("the policy header", () => {
       // Only the example pages may be framed (by the templates gallery, on our own origin).
       expect(policy, path).toContain(path.startsWith("/de/p/") ? "frame-ancestors 'self'" : "frame-ancestors 'none'");
       expect(policy, path).toContain("frame-src 'self' https://www.youtube-nocookie.com");
+      expect(policy, path).toContain("script-src-attr 'none'");
+      expect(policy, path).toContain("base-uri 'none'");
+      // A creator's own clip (ADR 0024): on every area's addresses, whose documents lead on to the previews, nowhere else.
+      expect(policy.includes("media-src 'self' https:;"), path).toBe(["/de", "/de/login", "/de/admin"].includes(path));
     }
+  });
+
+  test("one page has one spelling: any other leads to it once, its query kept (ADR 0138)", async ({ request, baseURL }) => {
+    const own = new URL(baseURL ?? "");
+    for (const [address, plain] of [
+      ["/de/%6Cogin?next=%2Fapp%2Fsettings", "/de/login?next=%2Fapp%2Fsettings"],
+      ["/de/login%09", "/de/login"],
+      ["/%64%65/%61dmin/customers", "/de/admin/customers"],
+      ["/de/%61dmin/customers/x.y", "/de/admin/customers/x.y"],
+      ["/de/termi%6E", "/de/termin"],
+      ["/mira/termi%6e?lang=en", "/mira/termin?lang=en"],
+      ["/ar/%6E%D8%B5", "/ar/n%D8%B5"],
+      ["/%09/host", "/host"],
+    ] as const) {
+      const response = await request.get(address, { maxRedirects: 0 });
+      expect(response.status(), address).toBe(308);
+      const to = new URL(response.headers().location ?? "", own);
+      expect(`${to.pathname}${to.search}`, address).toBe(plain);
+      expect(to.host, address).toBe(own.host);
+      expect((await request.get(plain, { maxRedirects: 0 })).status(), `${plain} is where it ends`).not.toBe(308);
+    }
+    for (const address of ["/de/%D8%B5%D9%81%D8%AD%D8%A9", "/de/a%2Fb", "/de/100%25", "/de/app?source=app", "/api/auth/confirm?code=%61%62", "/media/motion/f%C3%BCr.jpg", "/media/my%20clip.mp4"]) expect((await request.get(address, { maxRedirects: 0 })).status(), address).not.toBe(308);
   });
 
   test("the booking addresses enforce their own policy: our own routes only, no frames, no base (ADR 0110 §17); the report-only policy stays beside it", async ({ request }) => {
@@ -166,24 +157,21 @@ test.describe("no violation", () => {
   for (const locale of LOCALES) {
     test(`on every route of e2e/routes.ts in ${locale}`, async ({ page }) => {
       test.setTimeout(600_000);
-      await collectViolations(page);
-      const found: Violation[] = [];
-      for (const route of ROUTES) found.push(...(await sweep(page, `/${locale}${sitePath(locale, route)}`)));
+      const found = await collectViolations(page);
+      for (const route of ROUTES) await sweep(page, `/${locale}${sitePath(locale, route)}`);
       expectNone(`routes (${locale}, ${String(ROUTES.length)} pages)`, found);
     });
   }
 
   test("on example pages, a prepared page with real videos and its player after a tap, and a gallery card in its frame", async ({ page }) => {
     test.setTimeout(240_000);
-    await collectViolations(page);
+    const found = await collectViolations(page);
     // The player is answered here: no request reaches YouTube in a test.
     await page.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>player</title>" }));
-    const found: Violation[] = [];
-    for (const path of ["/de/p/ronja-feldkamp", "/ar/p/elena-novak", "/de/p/lou-ferreira", "/de/p/journalist", "/de/templates", "/de/p/nizar"]) found.push(...(await sweep(page, path)));
+    for (const path of ["/de/p/ronja-feldkamp", "/ar/p/elena-novak", "/de/p/lou-ferreira", "/de/p/journalist", "/de/templates", "/de/p/nizar"]) await sweep(page, path);
     // A YouTube player in its frame (frame-src).
     await page.getByRole("button", { name: /^Video von YouTube abspielen: / }).first().click();
     await expect(page.locator('iframe[src^="https://www.youtube-nocookie.com/embed/"]')).toHaveCount(1);
-    found.push(...(await page.evaluate(() => (window as unknown as { __csp?: Violation[] }).__csp ?? [])));
     // The templates gallery shows an example page in its phone frame (frame-src 'self', frame-ancestors 'self').
     await page.goto("/en/templates");
     await page.waitForLoadState("networkidle");
@@ -191,8 +179,6 @@ test.describe("no violation", () => {
     const frame = page.getByRole("dialog").locator('iframe[title^="Page preview"]');
     await expect(frame).toHaveAttribute("src", /^\/(de|en|ar)\/p\//);
     await expect.poll(() => frame.evaluate((element) => (element as HTMLIFrameElement).contentDocument?.readyState ?? "")).toBe("complete");
-    found.push(...(await page.evaluate(() => (window as unknown as { __csp?: Violation[] }).__csp ?? [])));
-    found.push(...(await frame.evaluate((element) => ((element as HTMLIFrameElement).contentWindow as unknown as { __csp?: Violation[] } | null)?.__csp ?? [])));
     expectNone("example pages, a player and a gallery card", found);
   });
 });
@@ -202,9 +188,7 @@ test.describe("no violation in the dashboard and the team area (demo)", () => {
 
   test("signing up, the welcome flow, every dashboard screen, and the team area", async ({ page }) => {
     test.setTimeout(240_000);
-    await collectViolations(page);
-    const found: Violation[] = [];
-    const take = async () => found.push(...(await page.evaluate(() => (window as unknown as { __csp?: Violation[] }).__csp ?? [])));
+    const found = await collectViolations(page);
     const name = `csp-${Date.now().toString(36)}`;
     await page.goto(`/de/signup?name=${name}`);
     await page.waitForLoadState("networkidle");
@@ -212,9 +196,8 @@ test.describe("no violation in the dashboard and the team area (demo)", () => {
     await page.locator("form button[type=submit]").click();
     await enterDemoCode(page);
     await page.waitForURL("**/de/app/welcome");
-    await take();
     for (const path of ["/de/app", "/de/app/editor", "/de/app/work", "/de/app/design", "/de/app/analytics", "/de/app/invite", "/de/app/settings", "/de/app/settings/account", "/de/app/settings/address", "/de/app/settings/legal", "/de/app/settings/plan", "/de/app/settings/visibility", "/de/app/settings/publishing"]) {
-      found.push(...(await sweep(page, path)));
+      await sweep(page, path);
     }
     // The team area: the gate, then the overview with the demo's team code.
     await page.goto("/de/admin");
@@ -222,51 +205,18 @@ test.describe("no violation in the dashboard and the team area (demo)", () => {
     await page.locator("#team-name").fill("Mara");
     await page.locator("#team-code").fill(TEAM_CODE);
     await page.locator("form button[type=submit]").click();
-    await page.waitForLoadState("networkidle");
-    await take();
-    for (const path of ["/de/admin/creators", "/de/admin/customers", "/de/admin/subscriptions", "/de/admin/analytics", "/de/admin/activity", "/de/admin/security", "/de/admin/team", "/de/admin/templates", "/de/admin/referrals"]) found.push(...(await sweep(page, path)));
+    // The answer takes a moment on purpose: without the heading every screen below would be the code gate.
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/^(Hi|Hallo)/);
+    for (const path of ["/de/admin/creators", "/de/admin/customers", "/de/admin/subscriptions", "/de/admin/analytics", "/de/admin/activity", "/de/admin/security", "/de/admin/team", "/de/admin/templates", "/de/admin/referrals"]) {
+      await sweep(page, path);
+      await expect(page.locator("main h1").first(), path).toBeVisible();
+    }
     expectNone("dashboard and team area", found);
   });
 });
 
 // ─── Real accounts with the Supabase stand-in (E2E_STUB=1, its own build: e2e/stub-app.spec.ts) ───────
 
-const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-
-/** An onboarded account in the stand-in, with a project that moved from `tide-old` to `tidewatch`. */
-async function stubAccount(): Promise<{ id: string; username: string; email: string; token: string }> {
-  const id = randomUUID();
-  const username = `sec-${randomUUID().replaceAll("-", "").slice(0, 8)}`;
-  const email = `${username}@example.com`;
-  const page = {
-    profile: { username, displayName: "Mira Feld", bio: "", avatar: { src: "none:", alt: "" }, verified: false, locale: "de" },
-    blocks: [{ id: "p1", type: "project", slug: "tidewatch", was: ["tide-old"], title: "Tidewatch", summary: "Eine Serie am Hafen.", visible: true, highlight: false, cover: { src: "none:", alt: "" } }],
-  };
-  const seeded = await fetch(`${STUB_URL}/__stub/seed`, {
-    method: "POST",
-    body: JSON.stringify({
-      users: { [id]: { id, email } },
-      profiles: { [id]: { id, username, locale: "de", status: "active", created_at: "2026-11-01T00:00:00Z" } },
-      sites: { [id]: { profile_id: id, kind: null, onboarded: true, prepared: null, page, theme: { template: "werkbogen" }, legal: { name: "", address: "", email, phone: "" }, updated_at: "2026-11-20T10:00:00Z" } },
-    }),
-  });
-  expect(seeded.ok).toBe(true);
-  return { id, username, email, token: `${b64({ alg: "none", typ: "JWT" })}.${b64({ sub: id, role: "authenticated", exp: 4_070_908_800 })}.stub` };
-}
-
-/** The session cookie the app's Supabase client reads (as e2e/stub-app.spec.ts signs in). */
-async function stubSignIn(context: BrowserContext, baseURL: string | undefined, who: Awaited<ReturnType<typeof stubAccount>>): Promise<void> {
-  const session = {
-    access_token: who.token,
-    refresh_token: "stub-refresh",
-    token_type: "bearer",
-    expires_in: 3600,
-    expires_at: 4_070_908_800,
-    user: { id: who.id, aud: "authenticated", role: "authenticated", email: who.email, app_metadata: {}, user_metadata: {}, created_at: "2026-11-01T00:00:00Z" },
-  };
-  const host = new URL(STUB_URL).hostname.split(".")[0] ?? "127";
-  await context.addCookies([{ name: `sb-${host}-auth-token`, value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`, url: baseURL ?? "http://localhost:3100" }]);
-}
 
 test.describe("real accounts (stub)", () => {
   test.skip(!STUB, "Needs the stub build and the Supabase stand-in (E2E_STUB=1).");
@@ -294,12 +244,12 @@ test.describe("real accounts (stub)", () => {
 
   test("no violation on a real creator page, its project, the dashboard and both checkouts with Stripe's form", async ({ page, context, baseURL }) => {
     test.setTimeout(180_000);
-    await collectViolations(page);
+    const found = await collectViolations(page);
     const who = await stubAccount();
-    const found: Violation[] = [];
-    found.push(...(await sweep(page, `/${who.username}`)), ...(await sweep(page, `/${who.username}/tidewatch`)));
+    await sweep(page, `/${who.username}`);
+    await sweep(page, `/${who.username}/tidewatch`);
     await stubSignIn(context, baseURL, who);
-    for (const path of ["/de/app", "/de/app/editor", "/de/app/design", "/de/app/settings/plan"]) found.push(...(await sweep(page, path)));
+    for (const path of ["/de/app", "/de/app/editor", "/de/app/design", "/de/app/settings/plan"]) await sweep(page, path);
     // Stripe.js and the checkout's own routes, answered in the browser: nothing reaches Stripe.
     await page.route("https://js.stripe.com/v3/", (route) =>
       route.fulfill({
@@ -311,10 +261,9 @@ test.describe("real accounts (stub)", () => {
     await page.route("**/api/checkout/service", (route) => route.fulfill({ json: { sessionId: "cs_stub_1", clientSecret: "cs_stub_1_secret" } }));
     await page.route("**/api/checkout/pro", (route) => route.fulfill({ json: { sessionId: "cs_stub_2", clientSecret: "cs_stub_2_secret" } }));
     await page.route("**/api/checkout/consent", (route) => route.fulfill({ json: { ok: true } }));
-    found.push(...(await sweep(page, "/de/checkout/service?package=start")));
+    await sweep(page, "/de/checkout/service?package=start");
     await expect(page.locator("[data-fake-payment-field]")).toBeVisible();
-    found.push(...(await page.evaluate(() => (window as unknown as { __csp?: Violation[] }).__csp ?? [])));
-    found.push(...(await sweep(page, "/de/checkout/pro")));
+    await sweep(page, "/de/checkout/pro");
     expectNone("real pages, dashboard and checkouts (stub)", found);
   });
 

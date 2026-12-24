@@ -10,6 +10,7 @@ import Image, { type StaticImageData } from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type SyntheticEvent } from "react";
 
+import { scrollCue } from "@/components/scroll-cue";
 import { saveTryDraft } from "@/features/account/try-draft";
 import { suggestUsername } from "@/features/account/username";
 import type { RunState } from "@/features/ai/run-reducer";
@@ -372,11 +373,14 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
       { rootMargin: "100% 0%" },
     );
     observer.observe(element);
-    // Once the page is idle, its code is fetched ahead, so a fast scroll never waits for it.
-    const idle = typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(() => void import("./try-phone"), { timeout: 5000 }) : 0;
+    // Its code comes with the visitor's first scroll, not before: most of those who never scroll never need it, and
+    // a fast scroll does not wait for it either. Not ahead of time when the browser asks to save data.
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+    const ahead = () => void import("./try-phone").catch(() => undefined);
+    if (!saveData) window.addEventListener("scroll", ahead, { once: true, passive: true });
     return () => {
       observer.disconnect();
-      if (idle) window.cancelIdleCallback(idle);
+      window.removeEventListener("scroll", ahead);
     };
   }, []);
 
@@ -391,6 +395,10 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
     const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     element.scrollTo({ left: rtl ? -element.scrollWidth : element.scrollWidth, top: element.scrollHeight, behavior: smooth ? "smooth" : "auto" });
   }, [count, rtl]);
+
+  // On phones the links and the looks are one row each: the edge that hides more fades out (scroll-cue).
+  useEffect(() => scrollCue(list.current), [items, near, tab]);
+  useEffect(() => scrollCue(strip.current), [near, tab]);
 
   /** Songs and videos the visitor pasted get their real title and cover, as in the app. */
   const enrich = (item: Added) => {
@@ -1039,9 +1047,10 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
                     </p>
                     {showExamples ? (
                       <div
+                        ref={scrollCue}
                         role="group"
                         aria-label={tPaste("examples")}
-                        className="mk-no-scrollbar col-start-1 row-start-1 -mx-4 -my-1 flex gap-2 overflow-x-auto px-4 py-1 motion-safe:animate-fade-in sm:-mx-6 sm:px-6 lg:m-0 lg:flex-wrap lg:overflow-visible lg:p-0"
+                        className="scroll-cue mk-no-scrollbar col-start-1 row-start-1 -mx-4 -my-1 flex gap-2 overflow-x-auto px-4 py-1 motion-safe:animate-fade-in sm:-mx-6 sm:px-6 lg:m-0 lg:flex-wrap lg:overflow-visible lg:p-0"
                       >
                         {EXAMPLES.filter((example) => example.chip).map((example) => (
                           <button
@@ -1074,7 +1083,7 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
                       aria-label={t("added")}
                       // Phones: one row of whole titles that scrolls sideways, starting inside the card's padding;
                       // a chip brought into view (its remove button focused) keeps the same air at the edges.
-                      className="mk-no-scrollbar -mx-4 -my-1 flex scroll-px-4 gap-2 overflow-x-auto px-4 py-1 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:m-0 lg:grid lg:min-h-0 lg:flex-1 lg:content-start lg:gap-1 lg:overflow-x-hidden lg:overflow-y-auto lg:p-1"
+                      className="scroll-cue mk-no-scrollbar -mx-4 -my-1 flex scroll-px-4 gap-2 overflow-x-auto px-4 py-1 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:m-0 lg:grid lg:min-h-0 lg:flex-1 lg:content-start lg:gap-1 lg:overflow-x-hidden lg:overflow-y-auto lg:p-1"
                     >
                       {items.map((item) => {
                         const about = describe(item);
@@ -1119,7 +1128,7 @@ export function Playground({ looks, rtl, ai = false }: { looks: [LookOption, ...
               <>
                 <div
                   ref={strip}
-                  className="mk-no-scrollbar -mx-4 flex shrink-0 snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto px-4 py-1 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:m-0 lg:grid lg:min-h-0 lg:flex-1 lg:snap-none lg:grid-cols-3 lg:grid-rows-2 lg:overflow-visible lg:p-0"
+                  className="scroll-cue mk-no-scrollbar -mx-4 flex shrink-0 snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto px-4 py-1 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:m-0 lg:grid lg:min-h-0 lg:flex-1 lg:snap-none lg:grid-cols-3 lg:grid-rows-2 lg:overflow-visible lg:p-0"
                 >
                   <div role="radiogroup" aria-label={tLook("choose")} className="flex shrink-0 gap-2 lg:col-span-full lg:row-span-full lg:grid lg:grid-cols-3 lg:grid-rows-2">
                     {looks.map((option, index) => {

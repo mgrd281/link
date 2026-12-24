@@ -8,8 +8,7 @@ import { readBookingKey } from "@/features/bookings/address";
 import { fontVariables } from "@/fonts";
 import { isRtl, routing } from "@/i18n/routing";
 
-import "../../globals.css";
-import "../../creator-motion.css";
+import "./booking.css";
 import "./flow.css";
 
 /**

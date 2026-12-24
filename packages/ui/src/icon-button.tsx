@@ -14,7 +14,7 @@ const iconButtonVariants = cva(
     "relative inline-grid shrink-0 place-items-center rounded-md text-fg",
     "transition-[background-color,color,scale] duration-micro ease-standard",
     "focus-visible:focus-ring active:scale-pressed motion-reduce:active:scale-none",
-    "disabled:pointer-events-none disabled:opacity-disabled",
+    "disabled:pointer-events-none disabled:opacity-disabled aria-disabled:pointer-events-none aria-disabled:opacity-disabled",
     // 40 px visual, 44 pt hit area on touch screens: each variant extends `before` by 2 px a side. The secondary's
     // extension starts inside its 1 px frame, so it reaches 4 px further (46 px; the scale has no 3 px step).
     "before:absolute before:inset-0",

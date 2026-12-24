@@ -1,0 +1,192 @@
+/* The base rules every page stands on (globals.css and creator.css import them): the window, focus, toasts, app mode. */
+
+/* A window narrower than 320 px of normal text: a phone whose browser writes twice as large (WCAG 1.4.4). In rem on
+   purpose, since a media query's rem is the browser's own text size. */
+@custom-variant tight (@media (width < theme(--container-preview-compact)));
+
+@layer base {
+  html {
+    /* iOS Safari still needs the prefix to stop text inflation in landscape. */
+    /* stylelint-disable-next-line property-no-vendor-prefix */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    text-rendering: optimizelegibility;
+
+    /* Touch feels native: no grey flash on tap (every control has its own pressed state). */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* With large text on a phone (`tight`) a long word breaks instead of making the page wider than the window. */
+  main,
+  footer {
+    @variant tight {
+      overflow-wrap: anywhere;
+      hyphens: auto;
+    }
+  }
+
+  /* Taps answer at once: no double-tap zoom on controls. */
+  :where(a, button, [role="button"], [role="tab"], label, summary, input, select, textarea) {
+    touch-action: manipulation;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: var(--color-selected);
+  }
+
+  /* Toasts clear the home indicator, and sit above the bottom tab bar of the dashboard and of the team area
+     on phones. On wide screens they are centred over the dashboard's content column: --toast-start skips the
+     icon rail and the section panel (only the rail while the panel is folded), --toast-end the live preview
+     (--preview-column, also used by side panels opened beside it). */
+  :root {
+    --toast-offset: 0;
+    --toast-start: 0;
+    --toast-end: 0;
+    --preview-column: 0;
+
+    /* Arbeiten's cover tiles never grow past 352 px (2.75 × the 128 px step of the spacing scale):
+       three projects fill a laptop's column, one or two stay tile-sized instead of filling it. */
+    --work-tile-max: calc(var(--spacing-32) * 2.75);
+  }
+
+  /* The contact form (ADR 0131) puts the focus on the first field that is not right: that field, with its label, stops
+     clear of the website's sticky header (h-16), never under it (WCAG 2.4.11). The browser moves a field that is
+     partly in view only as far as the window's edge. */
+  html:has([data-contact-form], [data-contact-done]) {
+    scroll-padding-block-start: calc(var(--spacing-16) + var(--spacing-10));
+  }
+
+  /* A creator page (ADR 0094, audit item 35): a control reached by Tab or a screen reader stops clear of the
+     compact bar at the top (56 px and its hairline) and, while it is up, of the privacy bar at the foot (one
+     control row), never under either (WCAG 2.4.11), at every width. The top only for a page in the window
+     (data-poster-bar): the dashboard's preview scrolls in its own frame. */
+  html:has([data-poster-bar]) {
+    scroll-padding-block-start: calc(var(--spacing-control-xl) + var(--spacing-2));
+  }
+
+  html:has([data-privacy-notice="bar"]) {
+    scroll-padding-block-end: calc(var(--spacing-control-lg) + var(--spacing-4) + env(safe-area-inset-bottom));
+  }
+
+  /* The desktop QR code (ADR 0101) stands outside the page's root, above its layers: while the visitor decides in the
+     privacy settings, it steps away so nothing sits over that sheet. */
+  html:has([data-privacy-notice="settings"]) aside[data-desktop-qr] {
+    visibility: hidden;
+  }
+
+  /* Its band at a page's end (`full`; `work` below 2xl, where it is not fixed) grows by the privacy bar while the bar
+     is up (one control row and its hairline), as the renderer's own spacer grows the page: the card then ends above
+     the bar, and on /p above Linkyo's dock under the bar too. A pseudo-element, so it adds to the band's foot (pb-16,
+     pb-24) instead of replacing it. */
+  html:has([data-privacy-notice="bar"]) aside[data-desktop-qr="full"]::after {
+    content: "";
+    display: block;
+    height: calc(var(--spacing-control-lg) + var(--border-width-hairline));
+  }
+
+  html:has([data-privacy-notice="bar"]) aside[data-desktop-qr="work"]::after {
+    @variant max-2xl {
+      content: "";
+      display: block;
+      height: calc(var(--spacing-control-lg) + var(--border-width-hairline));
+    }
+  }
+
+  /* Linkyo's dock at the foot of example and concept pages, while it shows (its pill, the pill's padding and
+     hairline, its own padding, as the privacy bar stands above it), and the privacy bar on top of it. */
+  html:has([data-dock][data-shown]) {
+    scroll-padding-block-end: calc(var(--spacing-control-md) + 2 * var(--spacing-1) + 2 * var(--border-width-hairline) + max(var(--spacing-3), env(safe-area-inset-bottom)) + var(--spacing-2));
+
+    &:has([data-privacy-notice="bar"]) {
+      scroll-padding-block-end: calc(var(--spacing-control-md) + 2 * var(--spacing-1) + 2 * var(--border-width-hairline) + max(var(--spacing-3), env(safe-area-inset-bottom)) + var(--spacing-control-lg) + var(--spacing-4));
+    }
+  }
+
+  :focus-visible {
+    outline: var(--border-width-focus) solid var(--color-focus);
+    outline-offset: var(--border-width-focus-offset);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: var(--duration-micro) !important;
+
+      /* An animation that is left runs once and stops: nothing loops. */
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+    }
+
+    /* Transitions get short only where an element has one (a transition class; the stylesheet's own
+       transitions handle reduced motion themselves). Forcing a duration on every element would give
+       each one transitions it never had, transition-property being "all" by default: the page's
+       background fading as it loads, a picture's placeholder sliding away. */
+    [class*="transition"] {
+      transition-duration: var(--duration-micro) !important;
+    }
+  }
+}
+
+/*
+ * App mode (ADR 0087, features/app-mode). Inside Linkyo's iPhone app the app sets
+ * <html data-app="ios"> before the first paint and draws its own bars and navigation. So the web drops
+ * its own chrome (the tab bar, the rail with its section panel, the phone top bar, the website's header
+ * and footer around help and legal pages), every purchase surface and the install hints: each is marked
+ * data-app-hide. What sat clear of that chrome moves to the edge. A browser never has the attribute, so
+ * nothing here applies there. Keyed on the platforms `inAppMode()` knows (APP_PLATFORMS), so the CSS
+ * and the code that leaves out purchase links never disagree. Outside any layer, so these rules win over
+ * the utilities they undo. The attribute only hides interface; it grants nothing.
+ */
+:root[data-app="ios"] {
+  /* Toasts: no tab bar to stand above (the app's own bar lies outside the page) and no rail to skip
+     on wide screens; on phones they may take the top, under the app's navigation bar. */
+  --toast-offset: 0;
+  --toast-inset: initial;
+  --toast-top: env(safe-area-inset-top);
+  --toast-start: 0;
+
+  [data-app-hide] {
+    display: none;
+  }
+
+  /* "Made with Linkyo" leads to the website and its prices: not in the dashboard's previews (every
+     dashboard document carries data-console). Creator pages keep it. */
+  &:has([data-console]) [data-credit] {
+    display: none;
+  }
+
+  @variant max-lg {
+    /* WCAG 2.4.11: no top bar and no tab bar left to scroll a focused control clear of. */
+    scroll-padding-block: var(--spacing-2) calc(var(--spacing-2) + env(safe-area-inset-bottom));
+
+    /* The dashboard's content ends above the home indicator, not above a tab bar. */
+    [data-grouped] main {
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* Sticky bars sit flush at the top, where the web's top bar was. */
+    [data-sticky-preview] {
+      top: 0;
+    }
+
+    &:has([data-sticky-preview]) {
+      scroll-padding-top: calc(30svh + var(--spacing-3) + var(--spacing-2));
+    }
+
+    /* The live page beside a tablet's screen, and the loading frame's column: the whole height, where the bars were. */
+    :is([data-preview-aside], [data-splash-aside]) {
+      top: 0;
+      height: calc(100dvh - env(safe-area-inset-bottom));
+      margin-bottom: 0;
+    }
+  }
+}

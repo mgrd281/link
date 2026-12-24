@@ -8,6 +8,7 @@ import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
+import { settle } from "./matrix";
 import { expect, realEnabled, test } from "./real";
 
 /**
@@ -214,6 +215,11 @@ async function axeBoth(page: Page, label: string) {
     await expect
       .poll(() => page.locator("html").evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-primary").trim().toLowerCase()), `${label} ${scheme}`)
       .toBe(consoleColor[scheme]);
+    // The colours move for a moment after the switch: axe would measure one in between.
+    const rest = await settle(page);
+    // Seen a few times beside other runs, never alone: transitions that had not ended after 5 s. The next time names them.
+    if (rest.finished.length > 0) console.warn(`${label} ${scheme}: brought to rest: ${rest.finished.join(", ")}`);
+    expect(rest.fading, `${label} ${scheme}: text that would not come to rest`).toEqual([]);
     expect(await axe(page), `${label} ${scheme}`).toEqual([]);
   }
 }

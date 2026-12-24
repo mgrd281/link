@@ -78,7 +78,10 @@ export function ChipsInput({
   // not mark the sheet as changed).
   const commit = (pieces: readonly string[]) => {
     const next = addChips(values, pieces, max, maxLength);
-    if (next.length > values.length) onValues(next);
+    if (next.length <= values.length) return;
+    // The last chip that fits closes the field: whoever types in it goes on at that chip.
+    if (next.length >= max && document.activeElement?.id === id) refocus.current = { index: next.length - 1, prefer: ["remove"] };
+    onValues(next);
   };
   const confirm = () => {
     if (text.trim()) commit([text]);
@@ -122,7 +125,7 @@ export function ChipsInput({
         }}
         onBlur={confirm}
       />
-      <Button type="button" size="lg" icon={icons.add} disabled={full || !text.trim()} onClick={confirm} className="justify-self-start">
+      <Button type="button" size="lg" icon={icons.add} aria-disabled={full || !text.trim() ? true : undefined} onClick={confirm} className="justify-self-start">
         {t("addChip")}
       </Button>
       {values.length > 0 ? (

@@ -1,13 +1,14 @@
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
 import type { ActivityState } from "./activity/use-activity";
+import { figuresOf } from "./customers/figures";
 import type { Customer } from "./customers/model";
 import type * as QueuesModule from "./queues";
 import { ROLE_PERMISSIONS, type ActivityEvent, type Permission, type Role } from "./types";
@@ -27,6 +28,8 @@ interface World {
   role: Role;
   clock: number | null;
   customers: { ready: boolean; failed: boolean; now: number; customers: Customer[]; withheld: boolean; viewsMeasured: boolean; viewsFailed: boolean };
+  /** What the next range asked brings, once these figures were drawn. */
+  after: World["customers"] | null;
   queues: QueuesModule.Queues;
   log: ActivityState;
   published: "loading" | "ready" | "error";
@@ -53,8 +56,8 @@ vi.mock("@/i18n/navigation", () => ({
   usePathname: () => "/admin",
   useRouter: () => ({}),
 }));
-vi.mock("@/features/directions/poster/live", () => ({ useNow: () => world.clock }));
-vi.mock("@/features/app/screen", () => ({
+vi.mock("@/features/directions/poster/live-island", () => ({ useNow: () => world.clock }));
+vi.mock("@/features/app/plain-screen", () => ({
   Screen: ({ title, lead, actions, children }: { title: string; lead: ReactNode; actions: ReactNode; children: ReactNode }) => (
     <div>
       <h1>{title}</h1>
@@ -80,7 +83,14 @@ vi.mock("./session", () => ({
     can: (permission: Permission) => ROLE_PERMISSIONS[world.role].includes(permission),
   }),
 }));
-vi.mock("./customers/data", () => ({ useCustomers: () => ({ ...world.customers, blockedIps: [], withheld: () => world.customers.withheld }) }));
+// The answer of the console's own question, counted here from the customers of the case.
+vi.mock("./customers/queries", () => ({
+  useFigures: ({ range, months }: { range: number; months: number }) => {
+    const { customers, withheld, ...state } = world.customers;
+    if (world.after) world.customers = world.after;
+    return { ...state, busy: false, value: state.ready ? figuresOf(customers, [], NOW, range, months) : null, withheld: () => withheld };
+  },
+}));
 vi.mock("./queues", async (importOriginal) => ({ ...(await importOriginal<typeof QueuesModule>()), useQueues: () => world.queues }));
 vi.mock("./activity/use-activity", () => ({ useActivity: () => ({ ...world.log, loadMore: () => undefined, reload: () => undefined }) }));
 vi.mock("./data", () => ({
@@ -120,6 +130,10 @@ const onTrial = () => customer({ id: "cus_2", name: "Ole Sander", subscription: 
 const read = (change: Partial<World["customers"]> = {}): World["customers"] => ({ ready: true, failed: false, now: NOW, customers: [customer()], withheld: false, viewsMeasured: false, viewsFailed: false, ...change });
 const unread = (failed: boolean) => read({ ready: false, failed, now: 0, customers: [] });
 
+// The first import compiles the screen, which takes longer than a case may on a busy machine.
+beforeAll(async () => {
+  await import("./overview-screen");
+}, 60_000);
 beforeEach(() => {
   Object.assign(world, {
     payments: false,
@@ -127,6 +141,7 @@ beforeEach(() => {
     role: "owner",
     clock: NOW,
     customers: read(),
+    after: null,
     queues: none(),
     log: { status: "ready", events: [], more: "none", partial: null },
     published: "ready",
@@ -134,6 +149,8 @@ beforeEach(() => {
 });
 
 const FILES = { de, en, ar } as const;
+/** The buttons for 7, 30 and 90 days. */
+const ranges = (page: string) => page.includes(`aria-label="${de.admin.overview.range}"`);
 type Lang = keyof typeof FILES;
 
 /** Whether money is shown is a constant of the build: the screen is loaded anew for each kind of build. */
@@ -208,6 +225,16 @@ describe("the customers could not be read", () => {
     expect(rows(page)).toEqual(["Kunden nicht geladen – > /admin/customers"]);
   });
 
+  it("leaves the way back to the other ranges once there were figures, never after a first failure", async () => {
+    expect(ranges(await html())).toBe(false);
+    world.customers = read();
+    world.after = unread(true);
+    const page = await html();
+    expect(ranges(page)).toBe(true);
+    expect(count(page, "data-load-failed")).toBe(1);
+    expect(page).not.toMatch(/ data-kpis[ =>]/);
+  });
+
   it.each(["en", "ar"] as const)("reads in %s", async (lang) => {
     const page = await html(lang);
     expect(rows(page)).toEqual([`${FILES[lang].admin.nav.customers} ${FILES[lang].admin.overview.queueFailed} – > /admin/customers`]);
@@ -267,11 +294,27 @@ describe("what needs a look", () => {
   it("marks what is late, and a queue that could not be read, without a colour of its own", async () => {
     world.queues = { ...none(), reports: ready({ open: 2, overdue: 1 }), referrals: FAILED };
     const page = await html();
-    expect(rows(page)).toEqual(["Offene Meldungen 2 > /admin/reports", "Verifizierungen warten nicht geladen – > /admin/referrals"]);
+    expect(rows(page)).toEqual(["Offene Meldungen 2 > /admin/reports", "Verifizierungen und Einladungen zu prüfen nicht geladen – > /admin/referrals"]);
     const [late, failed] = panel(page, "attention-title").split("<li>").slice(1);
     expect(late).toContain("bg-danger-subtle");
     expect(failed).not.toMatch(/bg-(danger|warning)-subtle/);
     expect(text(page)).not.toContain(NOTHING);
+  });
+
+  it("counts what the badges of the navigation count: held invites too, and orders that are not due yet", async () => {
+    world.payments = true;
+    world.queues = { ...none(), orders: ready([order(200), order(300)]), contracts: ready([]), referrals: ready({ verifications: 1, held: 2 }) };
+    expect(rows(await html())).toEqual(["Offene Aufträge 2 > /admin/orders", "Verifizierungen und Einladungen zu prüfen 3 > /admin/referrals"]);
+    // Only invites: straight to their tab, the first one would be empty.
+    world.queues = { ...none(), referrals: ready({ verifications: 0, held: 2 }) };
+    expect(rows(await html())).toEqual(["Verifizierungen und Einladungen zu prüfen 2 > /admin/referrals?tab=held"]);
+  });
+
+  it("offers to read again what failed, only then", async () => {
+    const again = (page: string) => text(panel(page, "attention-title")).includes(de.app.crash.retry);
+    expect(again(await html())).toBe(false);
+    world.queues = { ...none(), reports: FAILED };
+    expect(again(await html())).toBe(true);
   });
 
   it("is no panel for a role nothing can wait for, and sign-ups take the row", async () => {
@@ -281,6 +324,19 @@ describe("what needs a look", () => {
     expect(panel(page, "attention-title")).toBe("");
     expect(panel(page, "signups-title")).toContain("lg:col-span-3");
     expect(panel(page, "newest-title")).toBe("");
+  });
+
+  it("shows an owner who looks on as an editor what an editor is shown, though the whole answer is there", async () => {
+    world.payments = true;
+    world.customers = read({ customers: [customer(), onTrial(), customer({ id: "cus_3", name: "Ida Wolf", status: "suspended" })], viewsMeasured: true });
+    expect(panel(await html(), "newest-title")).toContain("/admin/customers/cus_1");
+    world.role = "editor";
+    world.queues = { orders: OFF, contracts: OFF, referrals: OFF, reports: OFF };
+    const page = await html();
+    expect(page).toMatch(/ data-kpis[ =>]/);
+    expect(text(page)).not.toMatch(/€|Umsatz|MRR|Zahlende|Lina|Ole/);
+    for (const gone of ["attention-title", "mrr-title", "newest-title"]) expect(panel(page, gone), gone).toBe("");
+    expect(page).not.toContain("/admin/customers/");
   });
 
   it("holds the queues of a role whose figures the database keeps back, and no row for the customers", async () => {
@@ -305,7 +361,7 @@ describe("where Linkyo takes no payments", () => {
     expect(text(/<p data-lead.*?<\/p>/.exec(page)?.[0] ?? "")).toBe(de.admin.overview.leadPlain);
     expect(rows(page)).toEqual(["Testphasen enden in 3 Tagen 1 > /admin/customers?status=trialing"]);
     // Three tiles fill their row on a laptop, and countries and devices theirs.
-    expect(page).toMatch(/<dl data-kpis="true" class="[^"]*lg:grid-cols-3/);
+    expect(page).toMatch(/<dl data-kpis="true" class="[^"]*lg:[^"]*,30%/);
     expect(page.match(/<dt/g)?.length).toBe(3 + 3);
     expect(panel(page, "mrr-title")).toBe("");
   });
@@ -314,7 +370,7 @@ describe("where Linkyo takes no payments", () => {
     world.customers = read({ viewsMeasured: true });
     const counted = await html();
     expect(text(counted)).toContain(`${de.admin.overview.kpi.views} 5 `);
-    expect(counted).toMatch(/<dl data-kpis="true" class="[^"]*lg:grid-cols-4/);
+    expect(counted).toMatch(/<dl data-kpis="true" class="[^"]*lg:[^"]*,22%/);
     world.customers = read({ viewsFailed: true });
     expect(text(await html())).toContain(`${de.admin.overview.kpi.views} – ${de.admin.customers.viewsFailed}`);
   });
@@ -326,7 +382,7 @@ describe("where Linkyo takes no payments", () => {
     for (const tile of ["revenue", "paying"] as const) expect(text(page)).toContain(de.admin.overview.kpi[tile]);
     expect(page).toContain('data-revenue-orders="loading"');
     expect(page.match(/<dt/g)?.length).toBe(8 + 3);
-    expect(page).toMatch(/<dl data-kpis="true" class="[^"]*lg:grid-cols-4/);
+    expect(page).toMatch(/<dl data-kpis="true" class="[^"]*lg:[^"]*,22%/);
     expect(panel(page, "mrr-title")).not.toBe("");
     expect(rows(page)).toEqual(["Testphasen enden in 3 Tagen 1 > /admin/subscriptions?status=trialing"]);
   });
@@ -338,7 +394,7 @@ describe("the demo", () => {
     world.customers = read({ viewsMeasured: true });
     const page = await html();
     expect(page.match(/<dt/g)?.length).toBe(9 + 3);
-    expect(page).toMatch(/<dl data-kpis="true" class="[^"]*lg:grid-cols-3/);
+    expect(page).toMatch(/<dl data-kpis="true" class="[^"]*lg:[^"]*,30%/);
     expect(text(/<p data-lead.*?<\/p>/.exec(page)?.[0] ?? "")).toBe(de.admin.overview.lead);
   });
 });

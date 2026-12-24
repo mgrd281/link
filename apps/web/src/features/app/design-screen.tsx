@@ -18,21 +18,24 @@ import {
 } from "@linkyo/ui";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { startTransition, useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { startTransition, useId, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 
+import { radioTap } from "@/components/radio-tap";
 import { autoFits } from "@/features/creator/auto-mode";
 import { themeStyle } from "@/features/creator/theme";
 import { linkStyleClasses } from "@/features/creator/link-button";
 import { displayStyle } from "@/features/directions/poster/styles";
 import { TemplatePicker } from "@/features/directions/poster/template-picker";
 
+import { rememberLookChosen } from "./home/look-chosen";
 import { setDesignTabUrl } from "./jump";
 import { PhonePreview, PreviewButton, type PreviewFocus } from "./preview";
 import { DESIGN_TABS, designTabFrom, NAV_ANCHORS, type DesignTab } from "./routes";
-import { Panel, Screen, UndoRedo, useShellChrome } from "./screen";
+import { Panel, Screen, useShellChrome } from "./screen";
 import { useSite } from "./site-context";
+import { UndoRedo } from "./undo-redo";
 import { SwitchRow } from "./switch-row";
-import { useMediaQuery } from "./use-media-query";
+import { SIDE_PREVIEW_QUERY, useMediaQuery } from "./use-media-query";
 import { WorkLayoutControl } from "./work-screen";
 
 /**
@@ -48,11 +51,20 @@ type Mode = "light" | "dark" | "vivid";
 /** The `lg` breakpoint token, in rem like the generated CSS, so script and `lg:` switch together. */
 const WIDE_QUERY = `(width >= ${tokens.breakpoint.lg / 16}rem)`;
 
+/** `onTap`: picked, also when it was on already (a radio that is on fires no change). */
+interface Pickable {
+  name: string;
+  checked: boolean;
+  label: string;
+  onChange: () => void;
+  onTap: () => void;
+}
+
 /** One color chip: a native radio (arrow keys, screen readers) drawn as a disc, with a mark when chosen. */
-function Swatch({ name, hex, checked, label, onChange }: { name: string; hex: string; checked: boolean; label: string; onChange: () => void }) {
+function Swatch({ name, hex, checked, label, onChange, onTap }: Pickable & { hex: string }) {
   return (
     <label className="relative grid size-control-lg cursor-pointer place-items-center rounded-full transition-[scale] duration-micro has-[:focus-visible]:focus-ring active:scale-pressed motion-reduce:active:scale-none">
-      <input type="radio" name={name} checked={checked} onChange={onChange} className="sr-only" aria-label={label} />
+      <input type="radio" name={name} checked={checked} onChange={onChange} {...radioTap(onTap)} className="sr-only" aria-label={label} />
       <span
         aria-hidden
         style={{ "--swatch": hex } as CSSProperties}
@@ -69,7 +81,7 @@ function Swatch({ name, hex, checked, label, onChange }: { name: string; hex: st
 }
 
 /** A radio card: native input (arrow keys, screen readers), custom look. */
-function Choice({ name, checked, onChange, children, label }: { name: string; checked: boolean; onChange: () => void; children: ReactNode; label: string }) {
+function Choice({ name, checked, onChange, onTap, children, label }: Pickable & { children: ReactNode }) {
   return (
     <label
       className={cn(
@@ -78,7 +90,7 @@ function Choice({ name, checked, onChange, children, label }: { name: string; ch
         checked ? "border-focus bg-selected" : "border-line bg-surface hover:border-line-input",
       )}
     >
-      <input type="radio" name={name} checked={checked} onChange={onChange} className="sr-only" />
+      <input type="radio" name={name} checked={checked} onChange={onChange} {...radioTap(onTap)} className="sr-only" />
       {children}
       <span className="flex items-center justify-between gap-2 px-1 text-small font-medium">
         {label}
@@ -96,13 +108,18 @@ function Choice({ name, checked, onChange, children, label }: { name: string; ch
  */
 export function DesignScreen() {
   const t = useTranslations("app.design");
-  const { doc, dispatch } = useSite();
+  const { doc, dispatch, account } = useSite();
   const id = useId();
   const inShell = useShellChrome();
-  // Phones keep a small copy of the page in sight under the bar. Laptops do not: from the desk
-  // breakpoint the shell shows the page in its own column, and between lg and desk the toolbar's
-  // preview button opens it, so the template grid is never covered. Only what shows is mounted.
+  // Home's step "Design wählen" is done from the first choice on; the team's creator view chooses for nobody.
+  const chosen = () => {
+    if (inShell) rememberLookChosen(account.id);
+  };
+  // Phones keep a small copy of the page in sight under the bar. From tablets on the shell shows the page in
+  // its own column (`beside`), so the template grid is never covered; on a low window between lg and desk,
+  // which has neither, the toolbar's preview button opens it. Only what shows is mounted.
   const wide = useMediaQuery(WIDE_QUERY);
+  const beside = useMediaQuery(SIDE_PREVIEW_QUERY);
   // "Customize" has three tabs (DESIGN_TABS; the background lives with the color). In the dashboard the
   // tab is in the URL (`?tab=`), so the section panel can open one and a reload keeps it. The team
   // area's creator view keeps it in local state and never writes the URL.
@@ -112,7 +129,7 @@ export function DesignScreen() {
   const setGroup = inShell ? setDesignTabUrl : setLocalGroup;
   const theme = doc.theme;
   // The small page pinned under the bar of a phone shows only a slice of the page, so it moves to the
-  // part being changed: the first button (its style, shape and colour) or the top (the fonts and a
+  // part being changed: the first button (its style, shape and colour) or the name (the fonts and a
   // new look). Nothing is asked at first: the page starts at its top, as everywhere.
   const [follow, setFollow] = useState<PreviewFocus>();
   const firstButton = doc.blocks.find((block) => block.type === "link" && block.visible)?.id ?? null;
@@ -126,6 +143,7 @@ export function DesignScreen() {
   );
   // A cleared choice is dropped, not kept as an empty key: "customized" (and the reset button) reads the keys.
   const setTheme = (patch: Partial<CreatorThemeConfig>) => {
+    chosen();
     dispatch({ type: "theme", theme: Object.fromEntries(Object.entries({ ...theme, ...patch }).filter(([, value]) => value !== undefined)) });
     bring(group);
   };
@@ -135,6 +153,8 @@ export function DesignScreen() {
   const customized = Object.keys(theme).some((key) => key !== "template" && key !== "desktop");
   const kept = theme.desktop ? { desktop: theme.desktop } : {};
   const mode: Mode = resolved.palette.mode;
+  // A light page may be dark for visitors in dark mode (D4 item 8), not on a design whose head is drawn for one mode.
+  const auto = mode === "light" && autoFits(resolved.layout);
   const accent = theme.accent?.toUpperCase();
   const named: SwatchName | undefined = SWATCHES.find((swatch) => swatch.hex === accent)?.name;
   const colorName = !accent ? t("templateColor") : named ? t(`swatches.${named}`) : t("custom");
@@ -161,7 +181,7 @@ export function DesignScreen() {
         <legend className="sr-only">{t("color")}</legend>
         <div className="flex flex-wrap gap-2">
           {/* First the template's own color: chosen whenever no color of your own is set. */}
-          <Swatch name={`${id}-accent`} hex={templateAccent} checked={!accent} label={t("templateColor")} onChange={templateColor} />
+          <Swatch name={`${id}-accent`} hex={templateAccent} checked={!accent} label={t("templateColor")} onChange={templateColor} onTap={chosen} />
           {SWATCHES.map((swatch) => (
             <Swatch
               key={swatch.name}
@@ -170,6 +190,7 @@ export function DesignScreen() {
               checked={accent === swatch.hex}
               label={t(`swatches.${swatch.name}`)}
               onChange={() => setTheme({ accent: swatch.hex })}
+              onTap={chosen}
             />
           ))}
           {/* A color of your own that is none of the twelve marks this control as the chosen one. In a
@@ -195,7 +216,16 @@ export function DesignScreen() {
         <div className="flex min-h-control-sm flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <p className="text-small text-fg-secondary">{t("colorSelected", { name: colorName })}</p>
           {theme.accent ? (
-            <Button size="sm" variant="ghost" icon={startOverIcon} onClick={templateColor}>
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={startOverIcon}
+              onClick={(event) => {
+                // Pressed with a key, this button goes with the focus: it moves to the colour that is chosen now.
+                if (event.detail === 0) event.currentTarget.closest("fieldset")?.querySelector("input")?.focus();
+                templateColor();
+              }}
+            >
               {t("reset")}
             </Button>
           ) : null}
@@ -204,25 +234,29 @@ export function DesignScreen() {
       </fieldset>
       <div className="grid min-w-0 grid-cols-1 gap-3">
         <h3 className="text-small font-semibold">{t("background")}</h3>
-        {/* Full width on phones, like an iOS segmented control; its natural width from sm up. */}
-        <Segmented<Mode>
-          label={t("background")}
-          value={mode}
-          onValueChange={(value) => setTheme({ mode: value })}
-          className="w-full *:flex-1 pointer-coarse:h-control-lg sm:w-auto sm:justify-self-start sm:*:flex-none"
-          options={[
-            { value: "light", label: t("modes.light"), icon: themeLightIcon },
-            { value: "dark", label: t("modes.dark"), icon: themeDarkIcon },
-            // Not the palette: that is the Design tab's own icon.
-            { value: "vivid", label: t("modes.vivid"), icon: vividIcon },
-          ]}
-        />
-        <p className="text-small text-fg-secondary">{t(`modeHints.${mode}`)}</p>
-        {/* A light page may be dark for visitors in dark mode (D4 item 8); "Hell" stays pressed. Choosing another
-            background or another look ends it. Not on a design whose head is drawn for one mode. */}
-        {mode === "light" && autoFits(resolved.layout) ? (
-          <SwitchRow label={t("auto.label")} description={t("auto.hint")} checked={theme.mode === "auto"} onChecked={(on) => setTheme({ mode: on ? "auto" : "light" })} />
-        ) : null}
+        {/* With the switch for dark mode: two columns where the room has them. */}
+        <div className={cn("grid min-w-0 grid-cols-1 gap-3", auto && "@prose:grid-cols-2 @prose:items-start @prose:gap-6")}>
+          <div className="grid min-w-0 grid-cols-1 gap-3">
+            {/* Full width on phones, like an iOS segmented control; its natural width from sm up. */}
+            <Segmented<Mode>
+              label={t("background")}
+              value={mode}
+              onValueChange={(value) => setTheme({ mode: value })}
+              className="w-full *:flex-1 pointer-coarse:h-control-lg sm:w-auto sm:justify-self-start sm:*:flex-none"
+              options={[
+                { value: "light", label: t("modes.light"), icon: themeLightIcon },
+                { value: "dark", label: t("modes.dark"), icon: themeDarkIcon },
+                // Not the palette: that is the Design tab's own icon.
+                { value: "vivid", label: t("modes.vivid"), icon: vividIcon },
+              ]}
+            />
+            <p className="text-small text-fg-secondary">{t(`modeHints.${mode}`)}</p>
+          </div>
+          {/* "Hell" stays pressed while it is on. Choosing another background or another look ends it. */}
+          {auto ? (
+            <SwitchRow label={t("auto.label")} description={t("auto.hint")} checked={theme.mode === "auto"} onChecked={(on) => setTheme({ mode: on ? "auto" : "light" })} />
+          ) : null}
+        </div>
       </div>
     </div>
   );
@@ -230,10 +264,10 @@ export function DesignScreen() {
   const fonts = () => (
     <div className="grid min-w-0 grid-cols-1 gap-3">
       {rtlScript ? <p className="rounded-md bg-selected p-3 text-small text-selected-fg">{t("arabicFonts")}</p> : null}
-      <fieldset className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4" disabled={rtlScript}>
+      <fieldset className={cn("grid min-w-0 grid-cols-2 gap-2", inShell ? "@creator:grid-cols-4" : "sm:grid-cols-4")} disabled={rtlScript}>
         <legend className="sr-only">{t("fonts")}</legend>
         {PAIRING_IDS.filter((pairing) => pairing !== "arabic").map((pairing) => (
-          <Choice key={pairing} name={`${id}-pairing`} checked={resolved.pairing === creatorTokens.pairings[pairing]} onChange={() => setTheme({ pairing })} label={creatorTokens.pairings[pairing].label}>
+          <Choice key={pairing} name={`${id}-pairing`} checked={resolved.pairing === creatorTokens.pairings[pairing]} onChange={() => setTheme({ pairing })} onTap={chosen} label={creatorTokens.pairings[pairing].label}>
             <span aria-hidden style={themeStyle(resolveCreatorTheme({ ...theme, pairing }))} className="grid h-16 place-items-center rounded-md bg-creator-bg text-creator-fg">
               <span className="font-creator-display text-h2" style={displayStyle}>
                 Aa
@@ -250,10 +284,10 @@ export function DesignScreen() {
 
   const buttons = () => (
     <div className="grid min-w-0 grid-cols-1 gap-6">
-      <fieldset className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3">
+      <fieldset className={cn("grid min-w-0 grid-cols-2 gap-2", inShell ? "@creator:grid-cols-3" : "sm:grid-cols-3")}>
         <legend className="mb-3 text-small font-semibold">{t("buttonStyle")}</legend>
         {BUTTON_STYLES.map((style: CreatorButtonStyle) => (
-          <Choice key={style} name={`${id}-style`} checked={resolved.buttonStyle === style} onChange={() => setTheme({ buttonStyle: style })} label={t(`styles.${style}`)}>
+          <Choice key={style} name={`${id}-style`} checked={resolved.buttonStyle === style} onChange={() => setTheme({ buttonStyle: style })} onTap={chosen} label={t(`styles.${style}`)}>
             <span aria-hidden style={themeStyle(resolved)} className="grid h-16 place-items-center rounded-md bg-creator-bg px-3">
               <span className={cn("grid h-control-sm w-full place-items-center rounded-creator-button font-creator-body text-caption", linkStyleClasses[style])}>{t("sampleButton")}</span>
             </span>
@@ -273,21 +307,33 @@ export function DesignScreen() {
     </div>
   );
 
+  // Back to the template's own look: every tab, not only the open one.
+  const resetAll = (event: MouseEvent<HTMLButtonElement>) => {
+    const before = doc;
+    chosen();
+    // Pressed with a key, this button goes with the focus: it moves to the open tab beside it.
+    if (event.detail === 0) event.currentTarget.closest("section")?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+    dispatch({ type: "theme", theme: { template: theme.template, ...kept } });
+    bring("look");
+    toast({ title: t("resetDone"), undoable: { before, latestOnly: true }, action: { label: t("undo"), onAction: () => dispatch({ type: "undo" }) } });
+  };
+
   return (
     <Screen
       title={t("title")}
-      preview
+      preview="tablet"
       grow
       actions={
         <>
           <UndoRedo />
-          {/* In the shell the page is under the bar on phones, behind this button from lg and beside the screen from desk. */}
-          <PreviewButton className={inShell ? "hidden lg:inline-grid desk:hidden" : "xl:hidden"} />
+          {/* In the shell the page is under the bar on phones and beside the screen from md: only a low window from
+              lg needs this button. */}
+          {inShell && beside ? null : <PreviewButton className={inShell ? "hidden lg:inline-grid desk:hidden" : "xl:hidden"} />}
         </>
       }
     >
       {inShell ? (
-        wide ? null : (
+        wide || beside ? null : (
           // The page stays in sight while you change it: flush under the bar, on the solid ground. On short
           // phone screens the bar scrolls away, so the page sticks to the top (no gap to see through).
           // A quarter of the screen with its padding (a hairline frame, no bezel), a little more where
@@ -306,36 +352,44 @@ export function DesignScreen() {
 
       {/* Stable ids: the section panel jumps to these titles. */}
       <Panel title={t("template")} id={NAV_ANCHORS.designTemplate}>
-        <TemplatePicker still value={theme.template} profile={doc.profile} onChange={pickTemplate} />
+        <TemplatePicker still capped value={theme.template} profile={doc.profile} onChange={pickTemplate} onTap={chosen} />
       </Panel>
 
       {hasProjects ? <WorkLayoutControl /> : null}
 
-      <Panel title={t("customize")} id={NAV_ANCHORS.designCustomize}>
-        <Tabs<DesignTab>
-          label={t("tabsLabel")}
-          value={group}
-          onValueChange={(tab) => {
-            setGroup(tab);
-            bring(tab);
-          }}
-          tabs={DESIGN_TABS.map((value) => ({ value, label: t(`tabs.${value}`) }))}
-        >
-          {(active) => (active === "color" ? color() : active === "fonts" ? fonts() : buttons())}
-        </Tabs>
+      <Panel
+        title={t("customize")}
+        id={NAV_ANCHORS.designCustomize}
+        action={
+          // On laptops the way back stands beside the title (it resets every tab, so not in one). The row keeps its
+          // height without it: nothing moves when the first colour is picked.
+          <span className="flex min-h-control-sm items-center max-lg:hidden">
+            {customized ? (
+              <Button variant="ghost" size="sm" icon={startOverIcon} onClick={resetAll}>
+                {t("resetAll")}
+              </Button>
+            ) : null}
+          </span>
+        }
+      >
+        {/* The room, not the window: beside the live page a tablet leaves this card a phone's width. */}
+        <div className="@container min-w-0">
+          <Tabs<DesignTab>
+            label={t("tabsLabel")}
+            value={group}
+            onValueChange={(tab) => {
+              setGroup(tab);
+              bring(tab);
+            }}
+            tabs={DESIGN_TABS.map((value) => ({ value, label: t(`tabs.${value}`) }))}
+          >
+            {(active) => (active === "color" ? color() : active === "fonts" ? fonts() : buttons())}
+          </Tabs>
+        </div>
         {customized ? (
-          // It resets every tab, not only the open one, so it sits below them.
-          <div className="border-t border-line pt-4">
-            <Button
-              variant="ghost"
-              icon={startOverIcon}
-              onClick={() => {
-                const before = doc;
-                dispatch({ type: "theme", theme: { template: theme.template, ...kept } });
-                bring("look");
-                toast({ title: t("resetDone"), undoable: { before, latestOnly: true }, action: { label: t("undo"), onAction: () => dispatch({ type: "undo" }) } });
-              }}
-            >
+          // Phones and tablets: below the tabs, for the same reason.
+          <div className="border-t border-line pt-4 lg:hidden">
+            <Button variant="ghost" icon={startOverIcon} onClick={resetAll}>
               {t("resetAll")}
             </Button>
           </div>

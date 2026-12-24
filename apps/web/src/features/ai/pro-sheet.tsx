@@ -3,6 +3,7 @@
 import { Button, Icon, icons, Sheet } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 
+import { DocumentLink } from "@/components/document-link";
 import { useAppMode } from "@/features/app-mode/use-app-mode";
 import { formatEuro, PRICES, PRO_DRAFTS } from "@/features/payments/prices";
 import { Link } from "@/i18n/navigation";
@@ -40,7 +41,7 @@ export function ProSheet({ open, onOpenChange }: { open: boolean; onOpenChange: 
           </Button>
           {paymentsEnabled && !app ? (
             <Button asChild variant="primary" trailing={<Icon icon={icons.forward} size="sm" />}>
-              <Link href="/checkout/pro">{t("get")}</Link>
+              <DocumentLink href="/checkout/pro">{t("get")}</DocumentLink>
             </Button>
           ) : null}
         </>

@@ -8,11 +8,12 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { replacing } from "@/features/directions/editor/state";
 
 import { BlockForm } from "./block-form";
+import type { FieldErrors } from "./page-rules";
 import { clickableBlocks, sampleStats } from "./sample-stats";
 import { useShellChrome } from "./screen";
 import { useSite } from "./site-context";
 import { statsSource, useLiveStats } from "./stats";
-import { validateBlock, type FieldErrors } from "./validate";
+import { validateBlock } from "./validate";
 
 export interface BlockEditor<S extends Block | null> {
   /** The block as it is being edited (the source until something changes). */

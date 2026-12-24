@@ -1,0 +1,26 @@
+/*
+ * Creator pages (/<name>, its projects and its media kit): the same tokens, base rules and poster rules as globals.css, and
+ * only the classes their own code uses. Nothing is found by itself (`source(none)`): code drawn on these pages from a new
+ * folder needs a line here, and creator-sources.test.ts names the file that has none.
+ */
+@import "tailwindcss" source(none);
+@import "@linkyo/tokens/tailwind.css";
+@import "./styles/base.css";
+@import "./styles/poster.css";
+@import "./creator-motion.css";
+
+@source "./u";
+@source "./global-error.tsx";
+@source "../features/directions/poster";
+@source "../features/directions/shared";
+@source "../features/creator";
+@source "../features/media-kit";
+@source "../features/documents/miniature.tsx";
+@source "../../../../packages/ui/src/brand/logo.tsx";
+@source "../../../../packages/ui/src/button.tsx";
+@source "../../../../packages/ui/src/icon.tsx";
+@source "../../../../packages/ui/src/spinner.tsx";
+@source not "../features/**/*.test.ts";
+@source not "../features/**/*.test.tsx";
+@source not "../features/**/*.json";
+@source not "../features/directions/poster/{template-picker,dashboard}.tsx";

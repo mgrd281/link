@@ -18,3 +18,6 @@ export const isolate = (chunks: string) => `⁨${chunks}⁩`;
  * range "1–25": with no letter to tell its direction, an Arabic line would show it as "25–1".
  */
 export const ltr = (chunks: ReactNode) => <bdi dir="ltr">{chunks}</bdi>;
+
+/** `ltr` where only plain text fits: an IP address ("2001:db8::7") in a toast or a dialog's title. */
+export const isolateLtr = (chunks: string) => `\u2066${chunks}\u2069`;

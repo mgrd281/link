@@ -1,8 +1,8 @@
 import { creatorTokens } from "@linkyo/tokens";
-import { z } from "zod";
+import * as z from "zod";
 
 import { KINDS } from "./kinds";
-import { LINK_ICONS } from "./schema";
+import { LINK_ICONS } from "./rules";
 
 /**
  * PagePlan v1: what the AI answers when it drafts a page. It is not the page itself: every field is

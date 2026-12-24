@@ -22,8 +22,10 @@ labelled "Example · {category}" and is `noindex`. See ADR 0019, 0021, 0022 and 
 | Categories | `CATEGORIES` in `looks.ts` plus `examples.categories.*` in `src/messages/{de,en,ar}.json` |
 | Category icon | `CATEGORY_ICONS` in `features/examples/gallery-card.tsx` (one lucide icon per category; TypeScript fails without it) |
 | "Terminbuchung" | not in `CATEGORIES`: the prop `bookable` of `ExampleGallery`, given only while bookings are live; its pages are `EXAMPLE_FLOW_SLUGS` in `features/bookings/examples.ts` |
+| Name in the tab | `preview.sampleTitle` names the person ("Lou Ferreira · Beispielseite für …"), built in `app/[locale]/p/[slug]/page.tsx` |
+| Design | `design` on the gallery's item, from the look's template (`gallery-items.ts`): a new page is in the list "Alle Designs" and in the preview's "Design:" line by itself. `/templates?design=<id>` opens the gallery on one design |
 | The home page's strip | `STRIP[locale]` in `marketing/examples.ts`: 16 pages per language, **the first six in the visitor's language** (`examples.test.ts`), neighbours different in kind and colour. A page exists in one language, so its card leads there. A new page joins only with a capture (`EXAMPLE_SHOTS`, `node scripts/capture-example-shots.mjs`). On wide screens the row starts at its first card and slides on as the page scrolls (`mk-drift`; `home.spec.ts`). ADR 0132 §8 |
-| Gallery UI | `gallery.tsx` (search, chips, grid, preview: a pull-to-close sheet on phones), `gallery-card.tsx` (card face, tilt). The hero shows `marketing/page-wall.tsx`, the sign-in screen's tilted wall of page captures, standing still (ADR 0057; the pages are `WALL` in `marketing/examples.ts`). See ADR 0029 |
+| Gallery UI | `gallery.tsx` (search, chips, design list, grid, preview: a pull-to-close sheet on phones), `gallery-card.tsx` (card face, tilt). The hero shows `marketing/page-wall.tsx`, the sign-in screen's tilted wall of page captures, standing still (ADR 0057; the pages are `WALL` in `marketing/examples.ts`). See ADR 0029 |
 
 ## Rules
 
@@ -44,7 +46,10 @@ labelled "Example · {category}" and is `noindex`. See ADR 0019, 0021, 0022 and 
   - Unsplash License only, checked on each photo's own page (reject Unsplash+);
   - download from `images.unsplash.com` (never the internal `unsplash.com/napi`);
   - no brand logos as the subject, adults only, no celebrities;
-  - resize to 1200 px and add the credit row.
+  - resize to 1200 px and add the credit row;
+  - **look at the hero at 1366 × 768 too**: a laptop shows a lower picture, cut at 35 % from the top (ADR 0094, programme D4.1). If it
+    cuts the hair, the forehead or the chin, give the persona a focal point (`focal: [0.5, 0.3]`; a concept page `Star.focal`). A close-up
+    whose mouth still lies under the fade takes `fade: "short"` as well.
 - **Clips:**
   - Mixkit "Stock Video Free License" only, checked per clip page (reject "Restricted");
   - cut with ffmpeg from the 1080p source: crop 4:5 around a face, scale to 720 × 900, a 5–7 s loop

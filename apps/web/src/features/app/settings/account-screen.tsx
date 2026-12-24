@@ -8,10 +8,12 @@ import { STORAGE_KEY } from "@/features/account/local-store";
 import { accountStore } from "@/features/account/store";
 import type { AuthError, LoginEvent } from "@/features/account/types";
 import { normalizeEmail } from "@/features/account/username";
+import { useAppMode } from "@/features/app-mode/use-app-mode";
 
 import { Disclosure } from "../disclosure";
 import { TextInput } from "../form";
 import { FieldGroup, FormActions } from "../list";
+import { dashboardClock } from "../publishing/dates";
 import { HelpGroup } from "../help-link";
 import { ColumnGroups, Screen } from "../screen";
 import { useExportData } from "../settings-screen";
@@ -149,10 +151,84 @@ const DEVICE_ICONS = { mobile: mobileIcon, tablet: tabletIcon, desktop: laptopIc
 /** Sign-ins shown before "Show all". */
 const FIRST = 3;
 
+/**
+ * "Log out all other devices" (programme H2.5): this one stays signed in. What the server refused is never called done: a
+ * device that is signed out itself is told so in a dialog, because the way on leaves the page.
+ */
+function SignOutOthers() {
+  const t = useTranslations("app.settings");
+  const tAuth = useTranslations("auth");
+  const [asked, setAsked] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const [over, setOver] = useState<"signedOutHere" | "sessionGone" | null>(null);
+  // With the session gone there is nothing to stay for: closing the dialog leads to the login, whichever way it is closed.
+  useEffect(() => (over === "sessionGone" ? () => accountStore.logOut() : undefined), [over]);
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+  const end = async () => {
+    setEnding(true);
+    const done = await accountStore.signOutOthers();
+    setEnding(false);
+    if (done.ok) toast({ title: t("signOutOthersDone"), tone: "success" });
+    else if (done.error === "serverError") toast({ title: tAuth("errors.serverError"), tone: "danger" });
+    else if (shown.current) setOver(done.error);
+    // Somebody who went on to another screen meanwhile gets no dialog, and still does not stay without a session.
+    else if (done.error === "sessionGone") accountStore.logOut();
+  };
+  return (
+    <>
+      <Button
+        variant="secondary"
+        size="md"
+        // At twice the text size the words need two lines (WCAG 1.4.4).
+        className="min-h-control-md pointer-coarse:min-h-control-lg h-auto max-w-full justify-self-start py-1 whitespace-normal text-start"
+        loading={ending}
+        // A busy button takes no tap, but it still takes Enter.
+        onClick={() => {
+          if (!ending) setAsked(true);
+        }}
+      >
+        {t("signOutOthers")}
+      </Button>
+      <ConfirmDialog
+        open={asked}
+        onOpenChange={setAsked}
+        title={t("signOutOthersTitle")}
+        description={t("signOutOthersBody")}
+        confirmLabel={t("signOutOthers")}
+        cancelLabel={t("cancel")}
+        destructive={false}
+        onConfirm={() => void end()}
+      />
+      <ConfirmDialog
+        open={over !== null}
+        onOpenChange={(open) => {
+          if (!open) setOver(null);
+        }}
+        title={t("signInAgainTitle")}
+        description={t("signInAgainBody")}
+        confirmLabel={t("signInAgain")}
+        cancelLabel={t("cancel")}
+        destructive={false}
+        // Forgets this browser's session; the gate leads to the login and, after the code, back here.
+        onConfirm={() => {
+          if (over === "signedOutHere") accountStore.logOut();
+        }}
+      />
+    </>
+  );
+}
+
 /** The account's own sign-ins (30 days): where and with what. Transparency, and a way to spot strangers. */
 function SignInsGroup() {
   const t = useTranslations("app.settings");
   const locale = useLocale();
+  const app = useAppMode();
   // Demo: the log lives next to the accounts in this browser, so it is read again when they change.
   const raw = useSyncExternalStore(
     (listener) => accountStore.subscribe(listener),
@@ -179,6 +255,8 @@ function SignInsGroup() {
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
+    numberingSystem: "latn",
+    ...dashboardClock(locale),
   });
   const row = (entry: LoginEvent) => (
     <li key={entry.id} className="flex items-start gap-4">
@@ -236,6 +314,10 @@ function SignInsGroup() {
           ) : null}
         </div>
       )}
+      {/* Also below an empty list: sign-ins older than 30 days are gone from it, their sessions are not. Not in the
+          demo, which has no other device, and not in Linkyo's iPhone app: its own session is another one than the
+          dashboard's (ADR 0088), so "every other device" would log the app itself out. */}
+      {accountStore.demo || app ? null : <SignOutOthers />}
     </FieldGroup>
   );
 }

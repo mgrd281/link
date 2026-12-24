@@ -27,6 +27,9 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
   plus a 10-character manage code. Neither is ever stored, logged or put in a query string.
 - **No GET changes anything** (mail gateways open every link). Manage, cancel, move and `.ics` are POSTs with the
   token in the body.
+- **Every way out of a booking page is a plain link**, which loads a new document. These pages have a stricter policy
+  than the site, and a document keeps its policy: nobody could sign in or pay in it (ADR 0138). Nothing here uses
+  `next/link`, `@/i18n/navigation` or `useRouter`; `components/document-link.test.tsx` holds it.
 - **Logs carry no address, token, code or name.** `failSafe` logs the route and the error's name only;
   `bookings-logs-real.spec.ts` greps the server log.
 - **The hosted project is the owner's.** Never connect to, link, push to or query it. Every hosted step (O.7a counts,
@@ -52,6 +55,7 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
 | Example flows | `app/[locale]/p/[slug]/termin/page.tsx` and `slots/route.ts`; `features/bookings/examples.ts` (moritz-albrecht, coach-yara, mira-sol, sarah-neumann), `visitor/server/example-action.ts` (books, stores and sends nothing) |
 | Block and action | `packages/blocks/src/schema.ts` (`booking` block, one per page), `rules.ts` (`BOOKING_SEGMENTS`, `BOOKING_ACTION_ID` `booking-action`, `BOOKING_PATH` `termin`, reserved names), `booking.ts` (subpath `@linkyo/blocks/booking`: offer and hours readers, `bookingView`, `bookingBarLink`), `booking-merge.ts` (`@linkyo/blocks/booking-merge`: `withBookingOffer`, `hoursGroups`, `bookingHref`, `isBookingAddress`); drawn by `features/directions/poster/booking.tsx` and `shared/booking-parts.tsx`; texts `features/bookings/block-text.ts`, `page-words.ts` |
 | Creator page | `features/creator/public-page.ts`: with the flag `loadPublicPage` reads `public_page_extras(handle, stale_days)` (feeds, offer, hours) and falls back to `public_event_feeds` on PGRST202; `toPublicPage`'s 5th parameter `BookingPageContext` applies the offer |
+| Opening line | "Jetzt geöffnet · bis 13:00" in the booking block (ADR 0110 §7, "Built"): `booking_opening_days(account, first_day, day_count)` (internal) and `booking_hours_for` in `20261227100000_booking_opening.sql`; `features/bookings/opening.ts` (`readOpening`, `openingScript`); `OpeningLine` in `shared/booking-parts.tsx`; the script tag `data-opening-script` in `app/u/[username]/page.tsx` |
 | Dashboard | `app/[locale]/app/(shell)/bookings/**`, `features/app/bookings/` (details in skill `linkyo-creator-dashboard`, "Buchungen"); `live.ts` and `preview-merge.ts` for Home, the setup sheet, the editor and the previews; Optionen › Kalender (`#kalender`): `calendars-group.tsx`, `calendar-add-sheet.tsx`, `calendar-address.ts`, `calendar-status.ts` |
 | Calendar file | `lib/ics.ts` (`buildCalendar`, also with `METHOD:PUBLISH` for the feed, `bookingInvite`, `parseCalendar`, `foldLine`, `escapeText`), `lib/ics.test.ts`; kit `AddToCalendar` in `packages/ui/src/add-to-calendar.tsx` |
 | Flag and guard | `lib/flags.ts` (`readBookings`, `bookingsEnabled`, `readBookingsLive`), `features/bookings/build-guard.ts` in `BUILD_GUARDS` (`next.config.ts`), `features/marketing/site-state.ts` (`bookings: await bookingsLive()`); `next.config.ts` `BOOKING_CSP_SOURCES` (enforced CSP and `Referrer-Policy: strict-origin`) |
@@ -414,8 +418,9 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
   article with a switch also goes into `HELP_REQUIRES` there.
 - **`scripts/check-bookings-live.mjs`** (O.7f; `docs/SUPABASE_SETUP.md`, "The launch check") only reads. It derives what
   the project must have from `supabase/migrations`, so a new migration needs no change in it, with two conditions: a
-  function body is dollar-quoted, and a changed signature drops the old one. It reads Vault's names only, never prints a
-  key and never takes one as an argument. What the owner and a lawyer supply is `legalSupply()`: a text that arrives
+  function body is dollar-quoted, and a changed signature drops the old one. A missing file is "out of order" once a later
+  one is there, except one that only creates new names (`independentFiles`): "independent, any time after …". It reads
+  Vault's names only, never prints a key and never takes one as an argument. What the owner and a lawyer supply is `legalSupply()`: a text that arrives
   clears its line by itself. Written is not published: `LEGAL_TEXTS` are read on the live pages too (inside `<main>`, not
   the menu), and "ready" needs both. Proof: `check-bookings-live.test.ts`,
   `e2e/launch-bookings-real.spec.ts` (the local stack), `e2e/launch-check.spec.ts` (a demo build fails it).
@@ -488,6 +493,20 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
 - Playwright: `unset ANTHROPIC_BASE_URL PW_REUSE_SERVER`, `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium`, `--trace off`;
   never `page.unroute` the last route in these specs (flip a flag and use RegExp matchers).
 
+## The opening line (programme D4.3)
+
+- It shows only with the owner's yes (`hours_are_opening`), a studio, and a visible booking block with "Zeiten zeigen"; without
+  the block `booking_hours_for` hands out no `opening` at all. It never stands in cached HTML: the page holds the resting words, its
+  own script writes the state.
+- `opening` is 14 real days in the studio's zone. Whatever new thing closes or opens a day (a holiday, an override, time off)
+  belongs in `booking_opening_days`, with a case in `bookings.test.sql`; the slot engine and this function must agree.
+- **A save that changes those days drops the page's cached copy:** in `real-client.ts` it goes through `saveOpening()`
+  (settings: only the keys in `OPENING_SETTINGS`). Forget it and the first visitor still reads "Jetzt geöffnet" on a day off.
+- Without a Bundesland, and outside Germany, no holiday closes a day; `features/app/bookings/opening-note.tsx` says so beside the
+  question.
+- Tests: `opening.test.ts` (the script against a fake page), `e2e/booking-block.spec.ts` (needs a build with bookings),
+  `e2e/creator-live-real.spec.ts` (local stack).
+
 ## Demo and real BookingsClient
 
 - Every Buchungen screen, Home's card, the setup sheet and the editor's booking fields talk only to `BookingsClient`
@@ -498,6 +517,12 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
   notice and pause. `startEmptyDemo` starts an empty one (the welcome flow's bookings choice).
 - **Real** (`real-client.ts`): the account's own functions as the user; add, move, cancel, decide, resend and the
   notification address through `POST /api/bookings/owner`. `read.ts` reads every database answer field by field.
+- **Home and Stats (ADR 0135).** `home/booking-home.tsx` (lazy) gives Home its step, "Nächste Buchungen" (under an open step)
+  and, for the notice slot, the request that lapses within two hours: `lapsing.ts`, from `my_bookings('requests')`, read once per
+  state and only while the state counts a request. It reads the shared store (`live.ts`), so an answer given in Buchungen is on
+  Home at once. `stats-panel.tsx` (lazy, in Stats) sets `client.stats(from, to)` (`my_booking_stats`) beside the page's clicks on
+  "Termin buchen": counts, no percentage. "Nicht erschienen" is missing there, because that function counts it over all
+  bookings and the rest over visitors' bookings only.
 - **Cancel** goes through `cancel.ts` `cancelBooking` in both modes: one request per client and booking at a time, and
   a lost or refused answer settled by reading the booking. The owner route takes no key for a cancel (a body with one
   is 400): `booking_owner_cancel` answers `state` (409) for a booking no longer live and writes no second e-mail.
@@ -570,7 +595,7 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
 
 ## Open items (B8)
 
-- `docs/SUPABASE_SETUP.md` lists the booking migrations as entries 20 to 26 and 30, go-live steps 9 to 15 and 19 (O.7b's
+- `docs/SUPABASE_SETUP.md` lists the booking migrations as entries 20 to 26, 30 and 32, go-live steps 9 to 15, 19 and 21 (O.7b's
   window, pending); steps 13 to 15 come before `NEXT_PUBLIC_BOOKINGS=1`.
 - `booking_owner_resend` (`20261222100000_booking_send_review.sql`) sends a lapsed request's "declined" e-mail without the
   reason, so it reads as a refusal by the creator; the team's resend gives it (plan B8). To fix with the next change there.
@@ -587,7 +612,8 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
   339,143 B real against 339,198 B, before Chili's stills): a change that grows it needs a measured raise there first,
   and the production shape (`NEXT_DIST_DIR=.next-production node scripts/check-route-budgets.mjs`) is the tightest
   build. After B8 (23 Dec) it is 338.5 KB on the demo builds with bookings on and off. **Since D2 (ADR 0127, 23 Dec)
-  the ratchet is 335,500 B:** the adoption of the kit took 3.7 KB out of Home, and its limit went down with it.
+  the ratchet is 335,500 B:** the adoption of the kit took 3.7 KB out of Home, and its limit went down with it; since ADR 0137
+  (the browser's own message formatter) it is 332,600 B.
 - The real-send check through TEM (`text/calendar; method=REQUEST`, From name, Reply-To) waits for O.3.
 
 ## Acceptance for a change here

@@ -31,12 +31,13 @@ import { browserSupabase } from "@/lib/supabase/browser";
 
 import { useLegalDraft } from "./drafts";
 import { pickFiles } from "./images";
-import { importedKit, parseImport, type ImportedSite } from "./import";
+import type { ImportedSite } from "./import";
+import { importedKit } from "./imported-kit";
 import { InstallRow } from "./install/install-row";
 import { legalStatus } from "./legal";
 import { ListGroup, ListRow, PickerRow, SegmentedRow } from "./list";
 import { KitDoor } from "./media-kit/kit-door";
-import { ProfileSheet } from "./profile-form";
+import { ProfileSheet } from "./profile-sheet-lazy";
 import { usePublishing } from "./publishing/publishing-context";
 import { helpLink, INVITE_HREF } from "./routes";
 import { Screen } from "./screen";
@@ -126,7 +127,13 @@ function DataGroup() {
   const chooseImport = async () => {
     const [file] = await pickFiles({ accept: "application/json,.json" });
     if (!file) return;
-    const parsed = parseImport(await file.text());
+    // The page's whole rule book (Zod): loaded only by who brings a file.
+    const rules = await import("./import").catch(() => null);
+    if (!rules) {
+      toast({ title: tApp("invite.sheet.errors.serverError"), tone: "danger" });
+      return;
+    }
+    const parsed = rules.parseImport(await file.text());
     if (parsed) setIncoming(parsed);
     else toast({ title: t("importInvalid"), tone: "danger" });
   };
@@ -367,7 +374,7 @@ export function SettingsScreen() {
             subtitleDir="ltr"
             href="/app/settings/account"
           />
-          {onTeam && !app ? <ListRow icon={icons.security} title={tApp("teamArea")} href="/admin" className={railRow} /> : null}
+          {onTeam && !app ? <ListRow icon={icons.security} title={tApp("teamArea")} href="/admin" fullLoad className={railRow} /> : null}
           {/* Phones and the iPhone app have no rail: Invite is always reachable from here (its back link says "‹ Settings"). */}
           <ListRow icon={icons.invite} title={tInvite("title")} href={INVITE_HREF} className={railRow} />
         </ListGroup>
@@ -378,11 +385,12 @@ export function SettingsScreen() {
         {app ? null : (
           <ListGroup title={t("groups.app")} titleId="app" footer={t("footers.app")}>
             <SegmentedRow icon={themeAutoIcon} label={t("theme")}>
+              {/* On the smallest phones the words alone: beside their glyphs "Automatisch" was cut. */}
               <ThemeSwitch
                 words
                 size="md"
                 label={t("theme")}
-                className="pointer-coarse:h-control-lg w-full *:flex-1 sm:w-auto sm:*:flex-none"
+                className="pointer-coarse:h-control-lg w-full *:flex-1 max-xs:[&_svg]:hidden sm:w-auto sm:*:flex-none"
               />
             </SegmentedRow>
             <PickerRow
@@ -400,7 +408,7 @@ export function SettingsScreen() {
 
         {/* Help (W-04): the website's help page in the same tab; also inside the iPhone app, where help is one of the pages it opens. */}
         <ListGroup>
-          <ListRow icon={icons.help} title={t("rows.help")} subtitle={t("rows.helpSubtitle")} href={helpLink(locale)} />
+          <ListRow icon={icons.help} title={t("rows.help")} subtitle={t("rows.helpSubtitle")} subtitleWrap href={helpLink(locale)} />
         </ListGroup>
 
         <ContractsGroup />

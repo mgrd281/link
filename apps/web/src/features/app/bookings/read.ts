@@ -5,6 +5,7 @@ import {
   GATE_REASONS,
   PLACE_KINDS,
   PRICE_MODES,
+  type BookingDayStats,
   type BookingDetail,
   type BookingEvent,
   type BookingMail,
@@ -297,3 +298,11 @@ export function readBusySpan(value: unknown): BusySpan | null {
 
 /** A local date from a database `date` ("2026-12-24"). */
 export const readDay = (value: unknown): Day | null => (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null);
+
+/** One day of `my_booking_stats`: the four counts Stats shows. */
+export function readDayStats(value: unknown): BookingDayStats | null {
+  if (!isRecord(value)) return null;
+  const day = readDay(value.day);
+  if (!day) return null;
+  return { day, booked: num(value.booked), confirmed: num(value.confirmed), cancelled: num(value.cancelled), declined: num(value.declined) };
+}

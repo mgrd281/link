@@ -138,7 +138,7 @@ and accessibility.
 - **A non-modal inspector with live edits.** It needs a different save model from the one above.
 - **Sheets in the URL, so they reopen on Forward.** This is risky with the current sheet stack. Back
   already closes them.
-- **Tablet two-column layouts**, swipe actions on rows and drag pickup haptics.
+- **Tablet two-column layouts** (built since: [0135](0135-one-notice-at-a-time.md), 2026-12-23), swipe actions on rows and drag pickup haptics.
 
 **Measured** (production build, Chromium):
 - **Tests.**

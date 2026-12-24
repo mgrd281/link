@@ -1,5 +1,5 @@
-import { BOOKING_ACTION_ID } from "./rules";
-import type { Block, BlockOf, ContactKind, Page } from "./schema";
+import { BOOKING_ACTION_ID, type ContactKind } from "./rules";
+import type { Block, BlockOf, Page } from "./schema";
 
 /**
  * Appointments on the creator page (ADR 0110 §7): the booking block's rows and the derived "Termin buchen" action,

@@ -16,12 +16,23 @@ const MAX_LINES = 10;
 /** A page with many violations sends one report each: 60 requests per address a minute. */
 const REPORT_LIMIT = rateLimit({ name: "csp-report", max: 60, windowMs: MINUTE });
 
+/** Whether a report is about a page of this website: its address (`reportedPlace`) has the request's own host. */
+function aboutOwnPage(page: string, request: Request): boolean {
+  const { headers } = request;
+  const own = (headers.get("x-forwarded-host") ?? headers.get("host") ?? new URL(request.url).host).toLowerCase();
+  return URL.canParse(page) && new URL(page).host === own;
+}
+
 const done = () => new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
 
 /**
  * Collects Content-Security-Policy reports (ADR 0090-csp-and-limits). Logs one short line per
- * violation (the directive, what was blocked, on which page; never a query string, never the
+ * violation (the directive, whether it was blocked or only reported, what, on which page; never a query string, never the
  * reporter's address) and stores nothing. No cookie is read or set. Always 204, or 429 past its limit.
+ *
+ * A line is a hint, not proof: anyone can send a report. One about a page of another website, or about none, is dropped;
+ * one that names a page of ours may still be made up, so look at the page before acting on a line. `mode=unknown`: the
+ * browser does not say whether it blocked (older Safari); on an address whose policy is enforced it counts as blocked.
  */
 export async function POST(request: Request) {
   const verdict = REPORT_LIMIT.take(addressKey(requestPlace(request.headers).ip));
@@ -37,7 +48,7 @@ export async function POST(request: Request) {
   const reports = (Array.isArray(parsed) ? parsed : [parsed]).slice(0, MAX_LINES);
   for (const report of reports) {
     const found = violation(report);
-    if (found) console.warn(`csp-report ${found.directive} blocked=${found.blocked} page=${found.page}${found.source ? ` source=${found.source}` : ""}`);
+    if (found && aboutOwnPage(found.page, request)) console.warn(`csp-report ${found.directive} mode=${found.mode} blocked=${found.blocked} page=${found.page}${found.source ? ` source=${found.source}` : ""}`);
   }
   return done();
 }

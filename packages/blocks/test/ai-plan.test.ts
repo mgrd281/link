@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { BUTTON_SHAPES, BUTTON_STYLES, PAGE_PLAN_JSON_SCHEMA, PAGE_PLAN_VERSION, PAIRING_IDS, SWATCH_NAMES, TEMPLATE_IDS, TEMPLATES_NOT_OFFERED, pagePlanSchema } from "../src/ai-plan";
 import { KINDS } from "../src/kinds";
-import { LINK_ICONS } from "../src/schema";
+import { LINK_ICONS } from "../src/rules";
 
 type Node = Record<string, unknown>;
 

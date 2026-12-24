@@ -772,7 +772,7 @@ function NextProject({ next }: { next: NextTarget }) {
   const thumb = coverMode(project) === "picture" || (coverMode(project) === "figure" && figureSize(project.results?.[0]?.value ?? "") === "lg");
   const body = (
     <>
-      <span className="grid min-w-0 flex-1 gap-1 text-start">
+      <span className="grid min-w-0 flex-1 gap-1 text-start rtl:gap-2">
         <span className="text-small font-semibold text-creator-accent-text">{t("portfolio.nextProject")}</span>
         <span dir="auto" className={cn(pageSide, TITLE, "font-creator-display text-h2 leading-tight @work:text-display-sm")} style={displayStyle}>
           {project.title}

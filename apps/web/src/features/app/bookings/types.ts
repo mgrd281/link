@@ -290,6 +290,18 @@ export interface ExportRow {
   cancelledAt: string | null;
 }
 
+/**
+ * One day of Stats' panel "Buchungen" (`my_booking_stats`): the visitors' bookings made on that day of the creator's zone
+ * (held times that lapsed left out), and what became of them. `confirmed` stays counted after a cancellation.
+ */
+export interface BookingDayStats {
+  day: Day;
+  booked: number;
+  confirmed: number;
+  cancelled: number;
+  declined: number;
+}
+
 export interface ListQuery {
   filter: BookingFilter;
   /** The visitor's name or e-mail, the reference or the service: sent in the request body, never in an address. */
@@ -353,6 +365,9 @@ export type BookingsErrorCode =
   | "key_reuse"
   | "busy_retry"
   | "unavailable"
+  /** No session any more (a 401, or no token): only here signing in again helps. */
+  | "signedOut"
+  /** A suspended account or a blocked address (a 403): signing in changes nothing. */
   | "forbidden"
   | "offline"
   | "failed";
@@ -403,6 +418,8 @@ export interface BookingsClient {
   noShow(booking: string): Promise<void>;
   forget(booking: string, allOfVisitor: boolean): Promise<number>;
   exportRows(): Promise<ExportRow[]>;
+  /** The visitors' bookings by the day they were made, both days included, at most 366; a day without one has no row. */
+  stats(from: Day, to: Day): Promise<BookingDayStats[]>;
   notifyEmailConfirm(code: string): Promise<{ ok: true } | { ok: false; reason: "expired" | "tries" | "wrong" }>;
   saveSettings(patch: Partial<Omit<BookingSettings, "revision" | "feed" | "feedSince" | "healthAnswer">>, revision: number): Promise<number>;
   savePlaces(places: PlaceInput[], revision: number): Promise<{ revision: number; ids: string[] }>;

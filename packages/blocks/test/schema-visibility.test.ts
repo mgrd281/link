@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { pageSchema, profileSchema, SEARCH_DESCRIPTION_MAX, SEARCH_TITLE_MAX, visibilitySchema } from "../src/schema";
+import { SEARCH_DESCRIPTION_MAX, SEARCH_TITLE_MAX } from "../src/rules";
+import { pageSchema, profileSchema, visibilitySchema } from "../src/schema";
 
 const avatar = { src: "/a.jpg", alt: "" };
 const profile = { username: "mila", displayName: "Mila", bio: "Hi", avatar, locale: "de" as const };

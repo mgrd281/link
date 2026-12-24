@@ -1701,6 +1701,7 @@
     },
     "skip": "Zum Inhalt springen",
     "home": "Linkyo – Startseite",
+    "loading": "Lädt …",
     "demo": {
       "title": "Demo:",
       "body": "Dein Konto und deine Seite bleiben in diesem Browser und werden nirgendwohin gesendet. Es wird keine E-Mail verschickt: Dein Code steht hier auf dem Bildschirm."
@@ -1780,7 +1781,7 @@
       "change": "Andere E-Mail verwenden",
       "resend": "Neuen Code senden",
       "resendIn": "Neuer Code in {seconds} s",
-      "resent": "Ein neuer Code ist unterwegs. Nur der neueste gilt.",
+      "resent": "Nimm den Code aus der neuesten E-Mail. Nur der gilt.",
       "spam": "Nichts angekommen? Schau in deinen Spam-Ordner.",
       "demo": "Demo: Es wird keine E-Mail verschickt. Dein Code ist <strong>{code}</strong>."
     }
@@ -1860,7 +1861,10 @@
       "error": "Nicht gespeichert",
       "unsavedLegal": "Impressum nicht gespeichert",
       "tooLarge": "Nicht gespeichert: Deine Seite ist zu groß. Entferne ein paar große Bilder.",
-      "unpublished": "Gespeichert, nicht veröffentlicht"
+      "unpublished": "Gespeichert, nicht veröffentlicht",
+      "short": {
+        "failed": "Ungespeichert"
+      }
     },
     "form": {
       "upload": "Hochladen",
@@ -2119,7 +2123,8 @@
         "tools": "Höchstens zwölf. Weniger wirkt stärker.",
         "timeline": "Die wichtigsten Stationen, höchstens sechs.",
         "quotes": "Nur echte Zitate, mit Namen oder Initialen und mit Einverständnis.",
-        "contact": "Ein Weg, ein Button. Er erscheint oben, in der Leiste und am Ende."
+        "contact": "Ein Weg, ein Button. Er erscheint oben, in der Leiste und am Ende.",
+        "booking": "Besucher wählen eine Leistung und fragen einen Termin an."
       },
       "addShort": "Hinzufügen",
       "back": "Zurück"
@@ -2330,6 +2335,7 @@
         "title": "Mach deine Seite fertig",
         "progress": "{done} von {total}",
         "isDone": "(erledigt)",
+        "added": "Schon {count} von 3 hinzugefügt.",
         "items": {
           "photo": {
             "title": "Foto hinzufügen",
@@ -2401,12 +2407,9 @@
         "topLinks": "Am meisten angeklickt",
         "sources": "Woher sie kommen"
       },
-      "preparedTitle": "Willkommen, {name}! Deine Seite ist fertig.",
-      "preparedBody": "Das Linkyo-Team hat sie für dich vorbereitet. Schau sie dir an und ändere, was du möchtest – alles gehört dir.",
-      "preparedView": "Meine Seite ansehen",
-      "preparedEdit": "Bearbeiten",
+      "preparedTitle": "Deine Seite ist fertig",
+      "preparedBody": "Unser Team hat sie für dich vorbereitet. Schau sie dir an.",
       "preparedDismiss": "Schließen",
-      "leadProgress": "{done} von {total} Schritten erledigt.",
       "leadReady": "Deine Seite ist bereit zum Teilen.",
       "leadComplete": "Alles erledigt. Teile deinen Link dort, wo deine Leute sind.",
       "next": {
@@ -2414,7 +2417,7 @@
         "actions": {
           "photo": "Foto wählen",
           "bio": "Bio schreiben",
-          "links": "Link hinzufügen",
+          "links": "Inhalte hinzufügen",
           "socials": "Profile verlinken",
           "look": "Design öffnen",
           "legal": "Impressum ausfüllen",
@@ -2443,9 +2446,8 @@
       },
       "proposal": {
         "title": "Dein Seitenvorschlag ist da",
-        "bodyTeam": "Unser Team hat deine Seite gestaltet. Schau sie dir an und entscheide.",
-        "bodyAi": "Unsere KI hat deine Seite entworfen, unser Team hat sie geprüft und verfeinert. Schau sie dir an und entscheide.",
-        "cta": "Vorschlag ansehen"
+        "bodyTeam": "Unser Team hat deine Seite gestaltet. Schau sie dir an.",
+        "bodyAi": "Von unserer KI entworfen, von unserem Team geprüft."
       }
     },
     "shareImage": {
@@ -2575,7 +2577,8 @@
         "label": "Vorlagen zeigen",
         "all": "Alle",
         "portfolio": "Portfolio"
-      }
+      },
+      "showAll": "Alle {count} Vorlagen zeigen"
     },
     "analytics": {
       "title": "Statistik",
@@ -2917,7 +2920,8 @@
         "key_reuse": "Das ging nicht durch. Bitte speichere noch einmal.",
         "busy_retry": "Gerade ist viel los. Bitte versuch es gleich noch einmal.",
         "unavailable": "Buchungen sind hier gerade nicht verfügbar.",
-        "forbidden": "Bitte melde dich erneut an.",
+        "signedOut": "Bitte melde dich erneut an.",
+        "forbidden": "Mit diesem Konto oder von diesem Netz aus geht das gerade nicht. Bitte wende dich an den Linkyo-Support.",
         "offline": "Du bist offline. Bitte prüfe deine Verbindung.",
         "failed": "Das hat nicht geklappt. Bitte versuch es noch einmal."
       },
@@ -3281,7 +3285,6 @@
           "email": "Gib eine gültige E-Mail-Adresse ein.",
           "save": "Im Impressum speichern",
           "all": "Ganzes Impressum",
-          "publish": "Gespeichert. Nach dem Veröffentlichen sehen Besucher das neue Impressum.",
           "wait": "Gespeichert. Es dauert einen Moment, bis es hier ankommt."
         },
         "dpa": {
@@ -3522,14 +3525,11 @@
           "lead": "Was kann man bei dir buchen? Mehr Leistungen legst du später unter Leistungen an.",
           "import": "Aus deiner Seite übernehmen",
           "importLead": "Auf deiner Seite gefunden. Wähle, was man buchen kann:",
-          "importNone": "Auf deiner Seite steht noch keine Leistung mit Dauer oder Preis.",
-          "importManual": "Selbst eingeben",
           "replace": "Die Zeilen unter „{header}“ durch den Buchungsblock ersetzen",
           "replaceHint": "Der Buchungsblock zeigt dieselben Leistungen, mit freien Zeiten.",
           "askMinutes": "Wie lange dauert „{title}“?",
           "places": "Wo findet es statt?",
           "placesHint": "Mehrere möglich.",
-          "defaultTitle": "Termin",
           "errors": {
             "places": "Wähle mindestens einen Ort.",
             "none": "Wähle mindestens eine Leistung."
@@ -3571,7 +3571,6 @@
         "waiting": {
           "title": "Buchungen sind eingeschaltet",
           "lead": "Besucher können buchen, sobald das erledigt ist:",
-          "unconfirmed": "E-Mail-Adresse noch nicht bestätigt",
           "unconfirmedHint": "Bestätige deine E-Mail-Adresse über den Link in unserer E-Mail."
         },
         "health": {
@@ -3607,6 +3606,11 @@
           "today": "Heute, {time}",
           "tomorrow": "Morgen, {time}",
           "request": "Anfrage"
+        },
+        "lapse": {
+          "title": "Antworte bis {time}",
+          "body": "Sonst verfällt die Terminanfrage von <bdi>{name}</bdi>.",
+          "bodyNoName": "Sonst verfällt die Terminanfrage."
         }
       },
       "notice": {
@@ -3639,7 +3643,17 @@
         "text": "Der Buchungsblock erscheint nach dem Veröffentlichen.",
         "action": "Jetzt veröffentlichen"
       },
-      "setupLead": "Lege eine Leistung, ihren Ort und deine Zeiten an. Dann kann man auf deiner Seite buchen."
+      "setupLead": "Lege eine Leistung, ihren Ort und deine Zeiten an. Dann kann man auf deiner Seite buchen.",
+      "stats": {
+        "title": "Buchungen",
+        "lead": "Gezählt an dem Tag, an dem gebucht wurde.",
+        "clicks": "Klicks auf „Termin buchen“",
+        "booked": "Gebucht oder angefragt",
+        "confirmed": "Bestätigt",
+        "cancelled": "Abgesagt oder abgelehnt",
+        "failed": "Dieser Zeitraum ließ sich gerade nicht laden.",
+        "retry": "Noch einmal versuchen"
+      }
     },
     "invite": {
       "title": "Freund:innen einladen",
@@ -3676,7 +3690,7 @@
         "pro": {
           "title": "Pro für immer",
           "locked": "Ab {count, plural, one {# Person} other {# Personen}}: alle Pro-Funktionen, kostenlos und dauerhaft.",
-          "yours": "Gehört dir. Pro kommt bald, und du zahlst nie dafür.",
+          "yours": "Gehört dir. Pro kommt später, und du zahlst nie dafür.",
           "active": "Gehört dir: alle Pro-Funktionen, kostenlos und dauerhaft."
         }
       },
@@ -3830,6 +3844,13 @@
       "emailPending": "Bestätigung ausstehend: {email}",
       "emailResend": "Erneut senden",
       "signInsAll": "Alle {count} anzeigen",
+      "signOutOthers": "Alle anderen Geräte abmelden",
+      "signOutOthersTitle": "Alle anderen Geräte abmelden?",
+      "signOutOthersBody": "Dieses Gerät bleibt angemeldet. Auf allen anderen brauchst du danach wieder einen Code aus deinem E-Mail-Postfach. Wo Linkyo gerade offen ist, kann es bis zu einer Stunde dauern.",
+      "signOutOthersDone": "Erledigt. Spätestens in einer Stunde sind alle anderen Geräte abgemeldet.",
+      "signInAgainTitle": "Dieses Gerät ist nicht mehr angemeldet",
+      "signInAgainBody": "Es wurde schon abgemeldet, zum Beispiel von einem anderen Gerät aus. Melde dich neu an, danach kannst du es noch einmal versuchen.",
+      "signInAgain": "Neu anmelden",
       "deleteHintReal": "Löscht dein Konto, deine Seite und alle Daten. Das lässt sich nicht rückgängig machen.",
       "addressTooShort": "Mindestens 3 Zeichen.",
       "addressConfirmTitle": "Adresse ändern?",
@@ -3856,7 +3877,7 @@
           "pro": "Linkyo Pro"
         },
         "source": {
-          "free": "Ohne Kosten und ohne Ablauf",
+          "free": "Läuft nicht ab",
           "stripe": "Abo über Stripe, {price} im Monat",
           "team": "Vom Linkyo-Team freigeschaltet",
           "reward": "Pro für immer, aus dem Einladungsprogramm"
@@ -3958,7 +3979,6 @@
           "lead": "Setz den Link in deine Instagram- und TikTok-Bio. Du kannst jederzeit mehr hinzufügen."
         }
       },
-      "lookLater": "Farben, Schriften und Buttons kannst du später unter Design verfeinern.",
       "socials": "Deine Profile",
       "platforms": {
         "instagram": "Instagram",
@@ -4468,7 +4488,7 @@
         "title": "KI-Entwürfe gehören zu Pro",
         "body": "Mit Pro für {price} im Monat bekommst du bis zu {count} KI-Entwürfe im Monat.",
         "get": "Pro holen",
-        "soon": "Pro kommt bald",
+        "soon": "Pro kommt später",
         "later": "Nicht jetzt"
       },
       "service": "Lieber von unserem Team gestalten lassen? Ab {price}",
@@ -4831,7 +4851,8 @@
         "stale": "Deine Zahlen sind vom {date}. Zeit, sie zu aktualisieren.",
         "demoNote": "In der Demo gibt es keine öffentliche Adresse. Öffne das Media-Kit, um es so zu sehen wie Marken.",
         "legalHint": "Marken erwarten ein Impressum.",
-        "legalLink": "Impressum vervollständigen"
+        "legalLink": "Impressum vervollständigen",
+        "footerLinkOff": "Der Link erscheint, sobald dein Media-Kit eingeschaltet ist."
       },
       "needs": {
         "email": "Geschäftliche E-Mail hinzufügen",
@@ -5010,6 +5031,9 @@
         "year": "Gib ein Jahr zwischen 1950 und 2100 ein.",
         "amount": "Gib einen ganzen Betrag ein, z. B. 1200.",
         "countryTwice": "Dieses Land steht schon in der Liste."
+      },
+      "overview": {
+        "title": "Überblick"
       }
     },
     "feeds": {
@@ -5169,7 +5193,8 @@
       "pause": "Seite pausieren",
       "pauseHint": "Besucher sehen nur deinen Namen, dein Foto und „Diese Seite ist gerade pausiert.“",
       "search": "Auf Suchmaschinen zeigen",
-      "searchHint": "Aus: Suchmaschinen werden gebeten, deine Seite nicht aufzunehmen und ihren Links nicht zu folgen.",
+      "searchHint": "Suchmaschinen dürfen deine Seite aufnehmen und ihren Links folgen.",
+      "searchHintOff": "Wir bitten Suchmaschinen, deine Seite nicht aufzunehmen und ihren Links nicht zu folgen.",
       "searchPaused": "Solange deine Seite pausiert ist, bitten wir Suchmaschinen immer, sie nicht aufzunehmen.",
       "pausedNote": "Pausiert: Besucher sehen gerade nur deinen Namen und dein Foto. Du siehst deine Seite weiter in der Vorschau.",
       "liveNote": "Besucher sehen Änderungen meist sofort, spätestens nach einer Minute. Suchmaschinen übernehmen sie bei ihrem nächsten Besuch.",
@@ -5188,7 +5213,8 @@
       "previewCardManual": "Name und Foto so, wie sie nach dem Veröffentlichen aussehen.",
       "state": {
         "paused": "Pausiert",
-        "hidden": "Ohne Suchmaschinen"
+        "hidden": "Ohne Suchmaschinen",
+        "public": "Öffentlich"
       },
       "offline": {
         "title": "Diese Seite ist gerade pausiert."
@@ -5237,6 +5263,7 @@
       "sheet": {
         "title": "Änderungen veröffentlichen",
         "description": "Danach sehen Besucher diese Version deiner Seite.",
+        "descriptionPaused": "Deine Seite ist pausiert. Besucher sehen diese Version, sobald du die Pause beendest.",
         "what": "Was sich ändert",
         "added": "{count, plural, one {# neuer Block} other {# neue Blöcke}}",
         "changed": "{count, plural, one {# Block geändert} other {# Blöcke geändert}}",
@@ -5291,11 +5318,14 @@
       "appliedNote": "Noch nicht öffentlich: Veröffentliche, wenn alles passt.",
       "setting": {
         "label": "Manuell veröffentlichen",
+        "help": "So läuft das Veröffentlichen",
         "hint": "Änderungen bleiben privat, bis du sie veröffentlichst.",
         "on": "Besucher sehen die Version vom {date}.",
         "onPending": "Besucher sehen die Version vom {date}. Deine neueren Änderungen sind noch privat.",
+        "onPaused": "Deine Seite ist pausiert. Nach der Pause sehen Besucher die Version vom {date}.",
         "off": "Gespeicherte Änderungen sind nach spätestens einer Minute öffentlich.",
-        "demo": "Demo: Es gibt keine öffentliche Seite. „Live“ in der Ansicht deiner Seite zeigt, was Besucher sehen würden.",
+        "demo": "Demo: Eine öffentliche Seite gibt es hier nicht. Öffne deine Seite und wähle „Live“, dann siehst du sie wie ein Besucher.",
+        "demoOff": "Demo: Eine öffentliche Seite gibt es hier nicht.",
         "always": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke.",
         "alwaysBookings": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“, Buchungsbutton und ausgeblendete Blöcke.",
         "offTitle": "Manuell veröffentlichen ausschalten?",
@@ -5311,6 +5341,10 @@
         "live": "Live",
         "changesNote": "Nur du siehst diese Vorschau.",
         "liveNote": "So sehen Besucher deine Seite, veröffentlicht am {date}."
+      },
+      "notice": {
+        "title": "Änderungen noch privat",
+        "paused": "Deine Seite ist pausiert. Besucher sehen gerade keine Version."
       }
     },
     "release": {
@@ -5544,12 +5578,12 @@
         "revenueOrdersLoading": "Seitenservice wird geladen …",
         "revenueOrdersFailed": "Seitenservice nicht geladen: nur Pro-Rechnungen",
         "vsStart": "in {days} Tagen",
-        "vsPrevious": "ggü. den {days} Tagen davor",
-        "vsLastMonth": "ggü. Vormonat bis heute",
-        "pointsContext": "Pp. {context}",
+        "vsPrevious": "zu den {days} Tagen davor",
+        "vsLastMonth": "zum Vormonat bis heute",
+        "pointsContext": "Prozentpunkte {context}",
         "trend": "Verlauf der letzten {days} Tage",
         "trendMonths": "Verlauf der letzten {months} Monate",
-        "mrrShort": "MRR (monatlich)"
+        "mrrShort": "Abo-Umsatz pro Monat"
       },
       "signupsTitle": "Neue Kunden pro Tag",
       "mrrTitle": "Monatlicher Umsatz",
@@ -5568,7 +5602,8 @@
       "rest": "Alle anderen",
       "contractsWaiting": "Widerrufe und Kündigungen warten",
       "ordersDue": "Aufträge überfällig oder in {hours} Stunden fällig",
-      "verificationsWaiting": "Verifizierungen warten",
+      "ordersOpen": "Offene Aufträge",
+      "verificationsWaiting": "Verifizierungen und Einladungen zu prüfen",
       "reportsWaiting": "Offene Meldungen",
       "system": {
         "title": "System",
@@ -5782,6 +5817,7 @@
           "linkyo-purge-client-errors": "Alte Browserfehler löschen",
           "linkyo-purge-form-limits": "Formularzähler löschen",
           "linkyo-purge-page-stats": "Alte Statistikdaten löschen",
+          "linkyo-purge-rate-limits": "Zähler gegen Missbrauch löschen",
           "linkyo-purge-reports": "Alte Meldungsdaten löschen",
           "linkyo-purge-sign-ins": "Alte Anmeldungen löschen",
           "linkyo-purge-unconfirmed": "Unbestätigte Konten löschen",
@@ -6091,9 +6127,11 @@
       "shown": "{count, plural, one {# Eintrag} other {# Einträge}} angezeigt",
       "end": "Das ist der ganze Verlauf.",
       "endFiltered": "Mehr passt nicht zu deiner Auswahl.",
-      "note": "Die letzten 500 Einträge. E-Mails von Creators erscheinen hier nie.",
+      "note": "E-Mails von Creators erscheinen hier nie.",
       "noteReal": "E-Mails von Creators stehen hier nie. Änderungen an vorbereiteten Seiten siehst du nur in dem Browser, in dem sie gemacht wurden.",
       "notePartial": "Zu sehen sind die letzten {count} Einträge. Ältere erscheinen, sobald die Datenbank aktualisiert ist.",
+      "stale": "Das ist der Verlauf von vorhin. Neu laden hat nicht geklappt.",
+      "namesFailed": "Das Team ließ sich nicht laden. Namen im Team findet die Suche gerade nicht, E-Mails und Seiten schon.",
       "actions": {
         "team_setup": "{actor} hat den Teambereich eingerichtet",
         "member_add": "{actor} hat {target} ins Team geholt",
@@ -6176,6 +6214,7 @@
       "keys": "{label}: mit den Pfeiltasten jeden Wert vorlesen",
       "table": "Als Tabelle zeigen",
       "date": "Datum",
+      "none": "Noch keine Angaben.",
       "cohort": "Angemeldet",
       "size": "Kunden",
       "week": "{week, plural, =0 {W 0} other {W #}}"
@@ -6200,6 +6239,7 @@
       "export": "CSV exportieren",
       "search": "Suchen",
       "searchHint": "Name, E-Mail, Seite, IP",
+      "searchShort": "Name, E-Mail …",
       "plan": "Plan",
       "all": "Alle",
       "status": "Status",
@@ -6229,7 +6269,7 @@
         "since": "Kunde seit",
         "lastSeen": "Zuletzt aktiv",
         "views": "Aufrufe (30 T.)",
-        "mrr": "MRR",
+        "mrr": "Pro Monat",
         "status": "Status"
       },
       "pagination": "Seiten der Kundenliste",
@@ -6240,7 +6280,9 @@
       "noAccessLead": "Deine Rolle baut Seiten und bearbeitet Aufträge, ohne Kundendaten wie E-Mail-Adressen. Brauchst du Zugriff, frag eine Inhaberin oder einen Inhaber.",
       "stale": "Das sind die Zahlen von vorhin. Neu laden hat nicht geklappt.",
       "viewsFailed": "Aufrufe ließen sich nicht laden",
+      "rewardsFailed": "Die Belohnungen aus dem Einladungsprogramm ließen sich nicht laden. Wer „Pro für immer“ hat, ist gerade nicht zu sehen.",
       "exportFailed": "Der Export ließ sich nicht protokollieren, darum wurde keine Datei erstellt.",
+      "exportUnread": "Die Kunden ließen sich nicht vollständig lesen, darum wurde keine Datei erstellt.",
       "toOverview": "Zur Übersicht",
       "figuresWithheldTitle": "Kundenzahlen sind für deine Rolle nicht verfügbar",
       "figuresWithheldBody": "Diese Datenbank würde mit den Zahlen auch Namen und E-Mail-Adressen der Kunden schicken. Deshalb lädt der Teambereich sie für deine Rolle nicht, bis die Datenbank aktualisiert ist.",
@@ -6448,7 +6490,8 @@
       "sources": {
         "stripe": "Stripe (bezahlt)",
         "team": "Team (kostenlos)",
-        "reward": "Belohnung (Pro für immer)"
+        "reward": "Belohnung (Pro für immer)",
+        "unread": "Nicht geladen"
       },
       "notMeasured": "Noch nicht gemessen",
       "billingErrors": {
@@ -6654,6 +6697,7 @@
         }
       },
       "empty": "Keine Aufträge in dieser Ansicht.",
+      "pagination": "Seiten der Auftragsliste",
       "withdrawalPending": "Widerruf eingegangen",
       "detail": {
         "briefing": "Briefing",
@@ -6769,6 +6813,11 @@
         "open": "Keine offene Meldung.",
         "decided": "Noch nichts entschieden."
       },
+      "capped": {
+        "open": "Die ältesten {count}. Weitere folgen, sobald einige entschieden sind.",
+        "decided": "Die neuesten {count} Entscheidungen."
+      },
+      "pagination": "Seiten der Meldungen",
       "loadFailed": "Die Meldungen konnten nicht geladen werden.",
       "received": "Eingang {when}",
       "due": "Ziel: Entscheidung {when}",
@@ -6874,7 +6923,7 @@
         "hours": "{hours} Std.",
         "none": "–"
       },
-      "sla": "Ziel {hours} Std.",
+      "sla": "{hours} Std. nach Eingang",
       "demo": "Beispieldaten: Diese Meldungen sind erfunden. Entscheidungen bleiben in diesem Browser, und nichts wird verschickt.",
       "bookings": "Buchungen"
     },
@@ -7285,7 +7334,7 @@
     "galleryTitle": "Wähl eine Vorlage",
     "search": {
       "label": "Vorlagen durchsuchen",
-      "placeholder": "Name oder Beruf, z. B. Coach",
+      "placeholder": "Name oder Beruf",
       "clear": "Suche leeren",
       "shortcut": "Taste / springt zur Suche"
     },
@@ -8288,6 +8337,14 @@
       "lead": "Was auf der Website, auf den Seiten und im Dashboard neu ist, mit Datum. Neueste Änderungen zuerst.",
       "more": "Mehr dazu",
       "entries": {
+        "dashboardFocus": {
+          "title": "Ein aufgeräumtes Dashboard",
+          "items": [
+            "Start zeigt oben immer nur einen Hinweis, dein nächster Schritt bleibt im Blick.",
+            "Auf Tablets siehst du deine Seite beim Bearbeiten daneben; Design zeigt zuerst zwei Reihen Vorlagen.",
+            "Einstellungen haben überall dieselbe Reihenfolge; auf Laptops stehen Plan, Seitenadresse, Impressum, Sichtbarkeit und Konto links in der Leiste."
+          ]
+        },
         "tourDates": {
           "title": "Tourdaten von <bdi>Ticketmaster</bdi>",
           "items": [

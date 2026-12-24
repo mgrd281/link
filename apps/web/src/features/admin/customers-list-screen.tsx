@@ -12,50 +12,41 @@ import {
   FilterChip,
   FilterGroup,
   FilterSheet,
-  Icon,
   icons,
   Select,
   TextField,
   toast,
 } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
-import { Screen } from "@/features/app/screen";
+import { Screen } from "@/features/app/plain-screen";
 import { useMediaQuery } from "@/features/app/use-media-query";
 import { Link } from "@/i18n/navigation";
 import { haptic } from "@/lib/haptics";
 
 import { useConsoleActions } from "./actions";
 import { bdi, isolate } from "./bidi";
-import { useCustomers } from "./customers/data";
 import { CustomersGate } from "./customers/gate";
-import { hasProForLife, monthlyRevenue, type Customer } from "./customers/model";
+import { hasProForLife, monthlyRevenue, PLANS, SORTS, STATUSES, type Customer, type Plan, type Sort, type Status } from "./customers/model";
+import { useCustomersExport, useCustomersPage } from "./customers/queries";
 import { customersCsv } from "./customers/stats";
-import { DemoNote, PlanBadge, StatusBadges } from "./customers/ui";
-import { count, country, date, money, PAGE_SIZE, timeAgo } from "./format";
+import { DemoNote, PlanBadge, RewardsFailed, RowName, StatusBadges } from "./customers/ui";
+import { EmailText } from "./email-text";
+import { WRAPS } from "./fits";
+import { count, country, date, money, timeAgo } from "./format";
 import { HiddenScreen } from "./hidden-screen";
 import { STEP_UP_CANCELLED } from "./mfa/step-up";
 import { moneyShown } from "./money-shown";
+import { focusLine, Pager, useGivenPages } from "./pager";
 import { useAdmin } from "./session";
 import { countryCode, oneOf, pageNumber, someOf, useSearchText, useUrlState } from "./url-state";
-
-const STATUSES = ["active", "trialing", "past_due", "canceled", "suspended", "device"] as const;
-type Status = (typeof STATUSES)[number];
-const PLANS = ["free", "pro"] as const;
-type PlanFilter = (typeof PLANS)[number];
-/** The orders of the list; by revenue only where the role sees money, by views only where they are measured. */
-const SORTS = ["newest", "lastSeen", "revenue", "views"] as const;
-type Sort = (typeof SORTS)[number];
 
 /** `/admin/customers?plan=pro&status=past_due,suspended&country=DE&sort=lastSeen&page=2&q=1`; `q` says only that somebody searched. */
 const FIELDS = { plan: someOf(PLANS), status: someOf(STATUSES), country: countryCode, sort: oneOf(SORTS, "newest"), page: pageNumber };
 
-const matchesStatus = (customer: Customer, status: Status) => {
-  if (status === "suspended") return customer.status === "suspended";
-  if (status === "device") return customer.source === "device";
-  return customer.subscription.status === status;
-};
+/** The line with the number of customers: it stands whatever the filters leave. */
+const COUNT_ID = "customers-count";
 
 /** Pro for life from invites: a reward beside the plan (the plan stays Free, it is never revenue). */
 function ProForLifeBadge({ customer }: { customer: Customer }) {
@@ -97,72 +88,78 @@ function CustomersList() {
   const locale = useLocale();
   const { can } = useAdmin();
   const actions = useConsoleActions();
-  const { customers, now, ready, failed, viewsMeasured, viewsFailed } = useCustomers();
   const billing = moneyShown && can("billing.view");
-  const sorts = SORTS.filter((value) => (value === "views" ? viewsMeasured : value === "revenue" ? billing : true));
   const [{ plan: plans, status: statuses, country: place, sort: chosenSort, page }, set] = useUrlState(FIELDS);
   const [query, setQuery] = useSearchText();
   // An order that is not offered here (a link from a colleague who sees money) is the usual one.
-  const sort: Sort = sorts.includes(chosenSort) ? chosenSort : "newest";
+  const order: Sort = chosenSort === "revenue" && !billing ? "newest" : chosenSort;
+  const question = { search: query, plans, statuses, country: place, sort: order };
+  const { value, last, now, viewsMeasured, viewsFailed, rewards, ...state } = useCustomersPage({ ...question, page });
+  const { ready, failed, busy } = state;
+  // Whether views are counted comes with the first answer: until then the order is what the address says.
+  const sort: Sort = order === "views" && ready && !viewsMeasured ? "newest" : order;
+  const sorts = SORTS.filter((option) => (option === "views" ? viewsMeasured || sort === "views" : option === "revenue" ? billing : true));
+  const total = value?.total ?? 0;
+  /** Nobody fitted the question before; that says nothing about the one on its way. */
+  const searching = busy && total === 0;
+  const turn = useGivenPages(page, { value, ...state }, set);
+  const readEverybody = useCustomersExport();
+  const [exporting, setExporting] = useState(false);
   const unknown = t("unknownCountry");
-  // A phone's card shows what tells customers apart at a glance; from md every column has room.
-  const wide = useMediaQuery(`(width >= ${String(tokens.breakpoint.md / 16)}rem)`);
+  // A card shows what tells customers apart at a glance; from xl the rows are columns, and every one has room.
+  const wide = useMediaQuery(`(width >= ${String(tokens.breakpoint.xl / 16)}rem)`);
+  // Beside the filter button a phone's field cuts a hint of four words; the field's name says the rest.
+  const roomy = useMediaQuery(`(width >= ${String(tokens.breakpoint.sm / 16)}rem)`);
 
+  // They are the same whatever was asked, so a filter that could not be read does not take them away; nor the chosen one.
   const countries = useMemo(
-    () => [...new Set(customers.map((customer) => customer.country).filter(Boolean))].sort((a, b) => country(a, locale, unknown).localeCompare(country(b, locale, unknown), locale)),
-    [customers, locale, unknown],
+    () => [...new Set([...(last?.countries ?? []), ...(place ? [place] : [])])].sort((a, b) => country(a, locale, unknown).localeCompare(country(b, locale, unknown), locale)),
+    [last?.countries, place, locale, unknown],
   );
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    const list = customers.filter(
-      (customer) =>
-        (plans.length === 0 || plans.includes(customer.subscription.plan)) &&
-        (statuses.length === 0 || statuses.some((status) => matchesStatus(customer, status))) &&
-        (!place || customer.country === place) &&
-        (!needle ||
-          customer.name.toLowerCase().includes(needle) ||
-          (customer.email ?? "").includes(needle) ||
-          customer.username.includes(needle) ||
-          customer.logins.some((login) => login.ip.startsWith(needle))),
-    );
-    const by: Record<Sort, (a: Customer, b: Customer) => number> = {
-      newest: (a, b) => b.createdAt.localeCompare(a.createdAt),
-      lastSeen: (a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt),
-      revenue: (a, b) => monthlyRevenue(b, now) - monthlyRevenue(a, now) || b.createdAt.localeCompare(a.createdAt),
-      views: (a, b) => b.usage.views30 - a.usage.views30,
-    };
-    return list.sort(by[sort]);
-  }, [customers, query, plans, statuses, place, sort, now]);
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const current = Math.min(page, pages - 1);
-  const shown = filtered.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE);
   // Any change of the filters starts at the first page again; so does typing (`useSearchText`).
-  const changed = (patch: Partial<{ plan: readonly PlanFilter[]; status: readonly Status[]; country: string; sort: Sort }>) => set({ ...patch, page: 0 });
-  const togglePlan = (plan: PlanFilter) => changed({ plan: toggled(plans, plan) });
-  const toggleStatus = (status: Status) => changed({ status: toggled(statuses, status) });
-  const planLabel = (plan: PlanFilter) => (plan === "pro" ? "Pro" : t("plans.free"));
-  const active: ActiveFilter[] = [
-    ...plans.map((plan) => ({ key: `plan:${plan}`, label: planLabel(plan), onRemove: () => togglePlan(plan) })),
-    ...statuses.map((status) => ({ key: `status:${status}`, label: t(`filters.${status}`), onRemove: () => toggleStatus(status) })),
-    ...(place ? [{ key: `country:${place}`, label: country(place, locale, unknown), onRemove: () => changed({ country: "" }) }] : []),
-  ];
+  const changed = (patch: Partial<{ plan: readonly Plan[]; status: readonly Status[]; country: string; sort: Sort }>) => set({ ...patch, page: 0 });
+  const togglePlan = (plan: Plan) => set((now) => ({ plan: toggled(now.plan, plan), page: 0 }));
+  const toggleStatus = (status: Status) => set((now) => ({ status: toggled(now.status, status), page: 0 }));
+  const planLabel = (plan: Plan) => (plan === "pro" ? "Pro" : t("plans.free"));
   const clear = () => changed({ plan: [], status: [], country: "" });
+  /** The chip under the search that did this is gone with it: the focus goes to the number of what is left. */
+  const away = (remove: () => void) => () => {
+    remove();
+    focusLine(COUNT_ID);
+  };
+  const active: ActiveFilter[] = [
+    ...plans.map((plan) => ({ key: `plan:${plan}`, label: planLabel(plan), onRemove: away(() => togglePlan(plan)) })),
+    ...statuses.map((status) => ({ key: `status:${status}`, label: t(`filters.${status}`), onRemove: away(() => toggleStatus(status)) })),
+    ...(place ? [{ key: `country:${place}`, label: country(place, locale, unknown), onRemove: away(() => changed({ country: "" })) }] : []),
+  ];
 
-  /** Logged first (who exported how many rows); no log, no file. Cells a spreadsheet would run stay text. */
+  /**
+   * Everybody the filters leave, all or nobody; then logged (who exported how many rows): no log, no file. Cells a
+   * spreadsheet would run stay text.
+   */
   const exportCsv = async () => {
-    const logged = await actions.exported(filtered.length);
+    if (exporting) return;
+    setExporting(true);
+    const everybody = await readEverybody(question);
+    setExporting(false);
+    if (!everybody) {
+      toast({ title: t("exportUnread"), tone: "danger" });
+      return;
+    }
+    const logged = await actions.exported(everybody.rows.length);
     if (logged === STEP_UP_CANCELLED) return;
     if (!logged) {
       toast({ title: t("exportFailed"), tone: "danger" });
       return;
     }
     const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([customersCsv(filtered, now, { views: viewsMeasured })], { type: "text/csv" }));
+    link.href = URL.createObjectURL(new Blob([customersCsv(everybody.rows, everybody.now, { views: everybody.viewsMeasured })], { type: "text/csv" }));
     link.download = "linkyo-customers.csv";
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
 
+  const loading = <DataList label={t("title")} items={[]} columnsFrom="xl" loading loadingRows={5} />;
   return (
     <Screen
       title={t("title")}
@@ -170,7 +167,7 @@ function CustomersList() {
       wide
       actions={
         can("customers.export") ? (
-          <Button icon={icons.download} onClick={() => void exportCsv()} disabled={!ready || failed || !filtered.length}>
+          <Button icon={icons.download} className={WRAPS.md} onClick={() => void exportCsv()} loading={exporting} disabled={!ready || failed || !total}>
             {t.rich("export", { bdi })}
           </Button>
         ) : null
@@ -185,11 +182,10 @@ function CustomersList() {
             icon={icons.search}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder={t.markup("searchHint", { bdi: isolate })}
+            placeholder={roomy ? t.markup("searchHint", { bdi: isolate }) : t("searchShort")}
             type="search"
             autoComplete="off"
-            // 48 px tall to a finger, 40 with a mouse on a laptop. The hint is short enough for the
-            // field beside the filter button on a 360 px phone ("Name, E-Mail, Seite, IP").
+            // 48 px tall to a finger, 40 with a mouse on a laptop.
             size="auto"
             className="min-w-0 flex-1"
           />
@@ -198,7 +194,8 @@ function CustomersList() {
             activeCount={active.length}
             activeLabel={(value) => ui("filter.active", { count: value })}
             resetLabel={ui("filter.reset")}
-            doneLabel={ready ? t("showResults", { count: filtered.length }) : ui("filter.done")}
+            // While another choice is read the number of the one before would be wrong.
+            doneLabel={ready && !busy ? t("showResults", { count: total }) : ui("filter.done")}
             closeLabel={ui("filter.close")}
             onReset={clear}
             onDragClose={haptic}
@@ -226,74 +223,68 @@ function CustomersList() {
             <Select label={t("sort")} value={sort} onValueChange={(next) => changed({ sort: next })} options={sorts.map((value) => ({ value, label: t(`sorts.${value}`) }))} size="auto" />
           </FilterSheet>
         </div>
-        <ActiveFilters label={ui("filter.activeList")} filters={active} removeLabel={(filter) => ui("filter.remove", { filter })} clearLabel={ui("filter.clear")} onClear={clear} />
+        <ActiveFilters label={ui("filter.activeList")} filters={active} removeLabel={(filter) => ui("filter.remove", { filter })} clearLabel={ui("filter.clear")} onClear={away(clear)} />
       </div>
 
       <div className="-mt-3 grid grid-cols-1 gap-1">
-        <p role="status" className="text-small text-fg-secondary">
-          {ready ? t("results", { count: filtered.length }) : ""}
-          {ready && sort !== "newest" ? <span className="text-fg-tertiary"> · {t(`sorts.${sort}`)}</span> : null}
+        <p id={COUNT_ID} tabIndex={-1} role="status" className="scroll-mt-24 text-small text-fg-secondary outline-none">
+          {ready && !searching ? t("results", { count: total }) : ""}
+          {ready && !searching && sort !== "newest" ? <span className="text-fg-tertiary"> · {t(`sorts.${sort}`)}</span> : null}
         </p>
         {/* Once for the whole list: its rows then hold a dash. */}
         {viewsFailed ? <p className="text-small text-fg-secondary">{t("viewsFailed")}</p> : null}
+        {rewards === "error" ? <RewardsFailed /> : null}
       </div>
 
-      <CustomersGate ready={ready} failed={failed} skeleton={<DataList label={t("title")} items={[]} loading loadingRows={5} />}>
-        {() =>
-          filtered.length === 0 ? (
-            <EmptyState framed icon={icons.team} title={t("empty")} />
-          ) : (
-            <DataList
-              label={t("title")}
-              linkAs={Link}
-              // Laptops: each column as wide as its values (names and addresses whole), the rest shared out.
-              sizing="content"
-              items={shown.map((customer) => ({
-                id: customer.id,
-                href: `/admin/customers/${customer.id}`,
-                // The name truncates itself in its own direction (leftover 5): a Latin name in an Arabic row
-                // keeps its start ("Mila Ber…"), aligned to the row's side.
-                title: <bdi className="block truncate text-left [[dir=rtl]_&]:text-right">{customer.name}</bdi>,
-                // The address truncates itself, left to right: in Arabic the ellipsis then falls at its end
-                // ("mila.k…"), not at the line's end, which would cut off its start ("…ample.com").
-                subtitle: customer.email ? (
-                  <span dir="ltr" className="block truncate text-start rtl:text-end">
-                    {customer.email}
-                  </span>
-                ) : undefined,
-                leading: <Avatar name={customer.name} size="sm" />,
-                trailing: (
-                  <span className="flex flex-wrap justify-end gap-1">
-                    <PlanBadge customer={customer} />
-                    <ProForLifeBadge customer={customer} />
-                  </span>
-                ),
-                fields: [
-                  { label: t("columns.status"), value: customer.subscription.status || customer.status === "suspended" || customer.source === "device" ? <StatusBadges customer={customer} /> : "–" },
-                  // A long country ("Vereinigte Arabische Emirate") takes a second line rather than being cut.
-                  { label: t("columns.country"), value: country(customer.country, locale, unknown), wrap: true },
-                  ...(wide ? [{ label: t("columns.since"), value: date(customer.createdAt, locale) }] : []),
-                  { label: t("columns.lastSeen"), value: timeAgo(customer.lastSeenAt, now, locale) },
-                  ...((viewsMeasured || viewsFailed) && (wide || !billing) ? [{ label: t.markup("columns.views", { bdi: isolate }), value: viewsMeasured ? count(customer.usage.views30, locale) : "–", numeric: true }] : []),
-                  ...(billing ? [{ label: t.markup("columns.mrr", { bdi: isolate }), value: money(monthlyRevenue(customer, now), locale), numeric: true }] : []),
-                ],
-              }))}
-              footer={
-                pages > 1 ? (
-                  <nav aria-label={t("pagination")} className="flex w-full items-center justify-between gap-3">
-                    <Button icon={icons.previous} disabled={current === 0} onClick={() => set({ page: current - 1 })}>
-                      {t("previous")}
-                    </Button>
-                    <span className="text-small text-fg-secondary tabular-nums">{t("page", { page: current + 1, pages })}</span>
-                    <Button disabled={current >= pages - 1} onClick={() => set({ page: current + 1 })} trailing={<Icon icon={icons.next} size="sm" />}>
-                      {t("next")}
-                    </Button>
-                  </nav>
-                ) : null
-              }
-            />
-          )
-        }
+      <CustomersGate ready={ready} failed={failed} skeleton={loading}>
+        {() => (
+          <div aria-busy={busy || undefined} className="grid min-w-0 grid-cols-1">
+            {searching ? (
+              loading
+            ) : !value || total === 0 ? (
+              <EmptyState framed icon={icons.team} title={t("empty")} />
+            ) : (
+              <DataList
+                label={t("title")}
+                linkAs={Link}
+                // Laptops: each column as wide as its values (names and addresses whole), the rest shared out.
+                sizing="content"
+                columnsFrom="xl"
+                items={value.rows.map((customer) => ({
+                  id: customer.id,
+                  href: `/admin/customers/${customer.id}`,
+                  title: <RowName>{customer.name}</RowName>,
+                  // The address truncates itself, left to right: in Arabic the ellipsis then falls at its end
+                  // ("mila.k…"), not at the line's end, which would cut off its start ("…ample.com"). In its column it
+                  // has no break points: they would make the column as narrow as the address's longest part.
+                  subtitle: customer.email ? (
+                    <span dir="ltr" className="block wrap-anywhere text-start xl:truncate xl:[&_wbr]:hidden rtl:text-end">
+                      <EmailText>{customer.email}</EmailText>
+                    </span>
+                  ) : undefined,
+                  leading: <Avatar name={customer.name} size="sm" />,
+                  trailing: (
+                    <span className="flex flex-wrap justify-end gap-1">
+                      <PlanBadge customer={customer} />
+                      <ProForLifeBadge customer={customer} />
+                    </span>
+                  ),
+                  fields: [
+                    // "Zahlung fehlgeschlagen" stays whole on the smallest phone: its place is never narrower.
+                    { label: t("columns.status"), value: customer.subscription.status || customer.status === "suspended" || customer.source === "device" ? <StatusBadges customer={customer} /> : "–", wrap: true },
+                    // A long country ("Vereinigte Arabische Emirate") takes a second line rather than being cut.
+                    { label: t("columns.country"), value: country(customer.country, locale, unknown), wrap: true },
+                    ...(wide ? [{ label: t("columns.since"), value: date(customer.createdAt, locale) }] : []),
+                    { label: t("columns.lastSeen"), value: timeAgo(customer.lastSeenAt, now, locale) },
+                    ...((viewsMeasured || viewsFailed) && (wide || !billing) ? [{ label: t.markup("columns.views", { bdi: isolate }), value: viewsMeasured ? count(customer.usage.views30, locale) : "–", numeric: true }] : []),
+                    ...(billing ? [{ label: t.markup("columns.mrr", { bdi: isolate }), value: money(monthlyRevenue(customer, now), locale), numeric: true }] : []),
+                  ],
+                }))}
+                footer={turn.pages > 1 ? <Pager label={t("pagination")} top={COUNT_ID} {...turn} /> : null}
+              />
+            )}
+          </div>
+        )}
       </CustomersGate>
       <DemoNote />
     </Screen>

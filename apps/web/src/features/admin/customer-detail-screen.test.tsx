@@ -9,8 +9,8 @@ import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
 import type { Activity, ActivityWish } from "./activity/use-activity";
-import type * as Data from "./customers/data";
 import type { Customer } from "./customers/model";
+import type { Rewards } from "./customers/queries";
 import type * as Live from "./live";
 import { ROLE_PERMISSIONS, type ActivityEvent, type Permission, type Role } from "./types";
 
@@ -27,7 +27,7 @@ interface World {
   accounts: boolean;
   /** The address behind the "?". */
   search: string;
-  data: { ready: boolean; failed: boolean; customers: Customer[]; viewsMeasured: boolean; viewsFailed: boolean };
+  data: { ready: boolean; failed: boolean; customers: Customer[]; viewsMeasured: boolean; viewsFailed: boolean; rewards: Rewards };
   log: Pick<Activity, "status" | "events" | "more" | "partial">;
   asked: ActivityWish[];
 }
@@ -69,9 +69,16 @@ vi.mock("./actions", () => ({ useConsoleActions: () => ({}) }));
 vi.mock("./bookings/cancel-future", () => ({ useCancelFuture: () => ({ field: null, counting: false }) }));
 vi.mock("./bookings/here", () => ({ useBookingsHere: () => false }));
 vi.mock("./live", async (importOriginal) => ({ ...(await importOriginal<typeof Live>()), refreshLive: () => Promise.resolve(true) }));
-vi.mock("./customers/data", async (importOriginal) => ({
-  sessionsOf: (await importOriginal<typeof Data>()).sessionsOf,
-  useCustomers: () => ({ ...world.data, now: world.data.ready ? NOW : 0, blockedIps: [], signedOut: () => [], withheld: () => false, pageViews: null }),
+// The answer about one customer: nothing while it is on its way, "none" when nobody has this id.
+vi.mock("./customers/queries", () => ({
+  useCustomer: (id: string) => {
+    const { customers, ...state } = world.data;
+    const customer = customers.find((candidate) => candidate.id === id);
+    // Nothing from before about somebody else: a failed read is one without a value.
+    const ready = state.ready && (customer !== undefined || !state.failed);
+    return { ...state, ready, busy: false, now: ready ? NOW : 0, value: ready ? (customer ?? "none") : null, signedOut: [], withheld: () => false };
+  },
+  useBlockedIps: () => ({ ready: world.data.ready, failed: world.data.failed, list: [] }),
 }));
 vi.mock("./activity/use-activity", () => ({
   useActivity: (wish: ActivityWish) => {
@@ -137,7 +144,7 @@ beforeEach(() => {
     payments: false,
     accounts: true,
     search: "",
-    data: { ready: true, failed: false, customers: [LINA], viewsMeasured: false, viewsFailed: false },
+    data: { ready: true, failed: false, customers: [LINA], viewsMeasured: false, viewsFailed: false, rewards: "ready" },
     log: { status: "ready", events: [], more: "none", partial: null },
     asked: [],
   } satisfies World);
@@ -214,6 +221,19 @@ describe("money and views", () => {
     expect(words(draw())).toContain(de.admin.customer.facts.mrr);
   });
 
+  it("does not say that nobody gave Pro while the rewards could not be read", () => {
+    world.search = "tab=billing";
+    const source = (html: string) => /data-plan-source="(\w+)">([^<]*)/.exec(html)?.slice(1);
+    const given: Customer = { ...LINA, subscription: { plan: "free", status: null, invoices: [] } };
+    world.data = { ...world.data, customers: [given], rewards: "error" };
+    expect(source(draw())).toEqual(["unread", de.admin.customer.sources.unread]);
+    world.data = { ...world.data, rewards: "ready" };
+    expect(source(draw())).toEqual(["none", "–"]);
+    // Where the database says it itself, the rewards change nothing.
+    world.data = { ...world.data, customers: [LINA], rewards: "error" };
+    expect(source(draw())?.[0]).toBe("team");
+  });
+
   it("tells views that could not be read from views nobody counts", () => {
     expect(words(draw())).toContain(de.admin.customer.notMeasured);
     world.data = { ...world.data, viewsFailed: true };
@@ -231,7 +251,7 @@ describe("the history on the notes", () => {
   it("asks the log about this customer, and only while the tab is open", () => {
     draw();
     expect(world.asked).toHaveLength(1);
-    expect(world.asked[0]).toMatchObject({ about: { id: "cus_1", username: "lina" }, rows: 50, version: NOW });
+    expect(world.asked[0]).toMatchObject({ about: { id: "cus_1", username: "lina" }, rows: 50 });
     expect(world.asked[0]?.kinds).toEqual(["customer.%", "referral.%", "reward.%", "verification.%", "moderation.%", "report.%", "booking.%"]);
     world.search = "";
     world.asked = [];

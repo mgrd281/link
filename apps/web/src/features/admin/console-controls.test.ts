@@ -42,10 +42,16 @@ describe("team console controls", () => {
     expect(model).not.toMatch(/export const viewsMeasured/);
     const screens = files.filter((file) => readFileSync(file, "utf8").includes("viewsMeasured") && file.endsWith("-screen.tsx"));
     expect(screens.map((file) => relative(ROOT, file)).sort()).toEqual(["analytics-screen.tsx", "customer-detail-screen.tsx", "customers-list-screen.tsx", "overview-screen.tsx"]);
-    for (const file of screens) expect(readFileSync(file, "utf8"), relative(ROOT, file)).toMatch(/\bviewsMeasured\b[^}]*\} = useCustomers\(\)/);
+    for (const file of screens) expect(readFileSync(file, "utf8"), relative(ROOT, file)).toMatch(/\bviewsMeasured\b[^}]*\} = use(?:CustomersPage|Customer|Figures|Analytics)\(/);
     // The demo's sample customers carry numbers; the live data says itself.
     expect(readFileSync(join(ROOT, "customers/data.ts"), "utf8")).toContain("viewsMeasured: true");
     expect(readFileSync(join(ROOT, "live-customers.ts"), "utf8")).toMatch(/viewsMeasured: counted/);
+  });
+
+  it("asks for what a screen shows: only the hooks of customers/queries.ts read every customer (H2.4)", () => {
+    const code = (file: string) => readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const everybody = files.filter((file) => /\b(?:useCustomers|useLiveCustomers|askCustomers|liveCustomers)\(/.test(code(file)));
+    expect(everybody.map((file) => relative(ROOT, file)).sort()).toEqual(["customers/data.ts", "customers/queries.ts", "live-customers.ts"]);
   });
 
   it("draws the shell's glyphs from the icon registry, not straight from lucide (polish pass, K3)", () => {

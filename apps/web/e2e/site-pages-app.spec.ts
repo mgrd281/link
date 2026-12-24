@@ -261,9 +261,8 @@ test("/changelog: dated entries, newest first", async ({ page }) => {
   const dates = await page.locator("[data-changelog] time").evaluateAll((times) => times.map((time) => time.getAttribute("datetime") ?? ""));
   expect(dates.length).toBeGreaterThan(4);
   expect([...dates].sort().reverse()).toEqual(dates);
-  // The newest entries, all of 3 Dec 2026: a QR code of the page on computers (ADR 0101, on top), releases count down
-  // to their day (ADR 0099) and past show dates leave the page by themselves (ADR 0097).
-  await expect(page.locator("[data-changelog] time").first()).toHaveText("3. Dezember 2026");
+  // The newest entry: a dashboard that says one thing at a time (ADR 0135).
+  await expect(page.locator("[data-changelog] time").first()).toHaveText("23. Dezember 2026");
 });
 
 test("search engines find the site pages in every language, each under its own address; the page under review waits", async ({ request }) => {
@@ -292,6 +291,21 @@ test.describe("laptop type", () => {
     const hero = await page.locator("#hero-title").evaluate((element) => element.closest("section")?.getBoundingClientRect().height ?? 0);
     expect(hero).toBeGreaterThanOrEqual(900 - 64 - 1);
     expect(await page.locator("#pricing-title").evaluate((element) => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(40);
+  });
+
+  test("the prices and the help are as wide as the band that ends the page of the prices", async ({ page }) => {
+    const sides = (selector: string) =>
+      page.locator(selector).first().evaluate((element) => {
+        const { left, right } = element.getBoundingClientRect();
+        return [Math.round(left), Math.round(right)];
+      });
+    for (const locale of ["de", "ar"] as const) {
+      await page.goto(`/${locale}${sitePath(locale, "/preise")}`);
+      const band = await sides("#start > *");
+      for (const block of ["[data-plan=free]", "main table"]) expect(await sides(block), `${locale}/preise ${block}`).toEqual(band);
+      await page.goto(`/${locale}${sitePath(locale, "/hilfe")}`);
+      for (const block of ["[data-help-article]", "section:has(> * > #help-more-title) > *"]) expect(await sides(block), `${locale}/hilfe ${block}`).toEqual(band);
+    }
   });
 
   test("at 1920 the hero uses the wide column, and its sentence keeps a reading measure", async ({ page }) => {

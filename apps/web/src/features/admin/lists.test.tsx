@@ -8,7 +8,9 @@ import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
+import { analyticsOf, figuresOf } from "./customers/figures";
 import type { Customer } from "./customers/model";
+import { customersPage, signInsPage, type CustomerQuery, type LogPane } from "./customers/pages";
 import { ROLE_PERMISSIONS, type Permission, type Role } from "./types";
 
 /*
@@ -24,7 +26,12 @@ interface World {
   search: string;
   path: string;
   data: { ready: boolean; failed: boolean; customers: Customer[]; viewsMeasured: boolean; viewsFailed: boolean };
+  /** The question a list asked last, after an answer to another one: on its way, or not readable. */
+  next: "busy" | "lost" | "turned" | null;
+  blocked: { ip: string; at: string; reason: string }[];
   referrals: { status: "loading" | "ready" | "error"; queue: ReferralQueue };
+  /** What the screens asked for, one entry per drawing. */
+  asked: { list: CustomerQuery[]; log: { pane: LogPane; page: number }[] };
 }
 const world = vi.hoisted(() => ({}) as World);
 
@@ -41,9 +48,35 @@ vi.mock("./session", () => ({
   useAdmin: () => ({ role: world.role, me: { email: "mara@example.com" }, can: (permission: Permission) => ROLE_PERMISSIONS[world.role].includes(permission) }),
 }));
 vi.mock("./actions", () => ({ useConsoleActions: () => ({}) }));
-vi.mock("./customers/data", () => ({
-  useCustomers: () => ({ ...world.data, now: world.data.ready ? NOW : 0, blockedIps: [], signedOut: () => [], withheld: () => false, pageViews: null }),
-}));
+// The answers of the console's own questions, counted here from the customers of the case.
+vi.mock("./customers/queries", () => {
+  const shown = <T,>(value: T) => {
+    const { customers: _customers, ...state } = world.data;
+    const known = state.ready ? value : null;
+    return { ...state, busy: false, turning: false, now: state.ready ? NOW : 0, value: known, last: known, withheld: () => false };
+  };
+  /** A list, which asks anew with every filter. */
+  const listed = <T,>(value: T) => {
+    const state = shown(value);
+    if (world.next === "lost") return { ...state, ready: false, failed: true, value: null };
+    if (world.next === "turned") return { ...state, failed: true };
+    return { ...state, busy: world.next === "busy" };
+  };
+  return {
+    useCustomersPage: (query: CustomerQuery) => {
+      world.asked.list.push(query);
+      return { ...listed(customersPage(world.data.customers, world.next === "turned" ? { ...query, page: 0 } : query, NOW)), rewards: world.referrals.status, proForLife: world.referrals.queue.rewards.length };
+    },
+    useCustomersExport: () => () => Promise.resolve(null),
+    useFigures: ({ range, months }: { range: number; months: number }) => shown(figuresOf(world.data.customers, world.blocked, NOW, range, months)),
+    useAnalytics: () => shown(analyticsOf(world.data.customers, NOW)),
+    useSignInsPage: (question: { pane: LogPane; page: number }) => {
+      world.asked.log.push(question);
+      return listed(signInsPage(world.data.customers, world.blocked, world.next === "turned" ? { ...question, page: 0 } : question, NOW));
+    },
+    useBlockedIps: () => ({ ready: world.data.ready, failed: world.data.failed, list: world.data.ready ? world.blocked : [] }),
+  };
+});
 vi.mock("@/features/account/store", () => ({ useAccount: () => ({ status: "signedOut" }) }));
 vi.mock("@/features/referrals/team", () => ({ referralTeam: {}, useReferralQueue: () => ({ ...world.referrals, reload: () => undefined }) }));
 
@@ -117,7 +150,10 @@ beforeEach(() => {
     search: "",
     path: "/admin",
     data: { ready: true, failed: false, customers: [customer(1), customer(2), pro(3)], viewsMeasured: false, viewsFailed: false },
+    next: null,
+    blocked: [],
     referrals: { status: "ready", queue: { verifications: [], held: [], rewards: [] } },
+    asked: { list: [], log: [] },
   } satisfies World);
 });
 
@@ -149,6 +185,51 @@ describe.each(NAMES)("%s", (name) => {
     if (name === "customers") expect(drawn).toContain("Kundin 1");
     else expect(drawn).toContain("data-kpis=");
   });
+});
+
+describe.each([
+  ["customers", "country=AT", de.admin.customers.empty],
+  ["security", "filter=risky", de.admin.security.empty],
+  ["subscriptions", "status=past_due", de.admin.subscriptions.empty],
+] as const)("%s after another filter", (name, search, nothing) => {
+  beforeEach(() => {
+    world.data.customers = [customer(1, { country: "CH" }), pro(2)];
+    world.search = search;
+  });
+
+  it("says that there is nothing only of the question that was answered", () => {
+    expect(draw(name)).toContain(nothing);
+    // Drawn is still the empty answer from before; what was asked now may well have rows.
+    world.next = "busy";
+    const drawn = draw(name);
+    expect(drawn).not.toContain(nothing);
+    expect(drawn).toContain("aria-busy");
+    expect(words(drawn)).not.toMatch(/ 0 (Kunden|Abos)/);
+  });
+
+  it("keeps what does not depend on the filter when only its rows could not be read", () => {
+    world.next = "lost";
+    const drawn = draw(name);
+    expect(times(drawn, "data-load-failed")).toBe(1);
+    expect(drawn).not.toContain(nothing);
+    if (name === "customers") return;
+    // The numbers, and the way to the other filters: the chosen one is where the focus is.
+    expect(drawn).toContain("data-kpis=");
+    expect(times(drawn, 'role="radio"')).toBeGreaterThan(3);
+    expect(times(drawn, 'aria-checked="true"')).toBe(1);
+  });
+});
+
+it.each(["customers", "security", "subscriptions"] as const)("%s says by its rows, not above the figures, that the next page could not be read", (name) => {
+  const login = (index: number) => ({ id: `l${String(index)}`, at: new Date(NOW - index * 60_000).toISOString(), result: "success" as const, ip: "203.0.113.7", deviceId: "d", device: { type: "desktop" as const, os: "macOS", browser: "Safari" } });
+  world.data.customers = Array.from({ length: 30 }, (_, index) => ({ ...pro(index + 1), logins: [login(index)] }));
+  Object.assign(world, { search: "page=2", next: "turned" });
+  const drawn = draw(name);
+  expect(times(drawn, "data-load-failed")).toBe(1);
+  expect(drawn).toContain(de.admin.customers.stale);
+  expect(words(drawn)).toContain("Kundin 1 ");
+  const place = { customers: "data-customer-search", security: 'role="radio"', subscriptions: 'role="radio"' }[name];
+  expect(drawn.indexOf("data-load-failed")).toBeGreaterThan(drawn.lastIndexOf(place));
 });
 
 it.each([
@@ -226,6 +307,20 @@ describe("customers", () => {
     expect(measured).not.toContain(de.admin.customers.viewsFailed);
     expect(measured).toContain(`· ${de.admin.customers.sorts.views}`);
   });
+
+  it("asks for the order the address says, before and after the first answer says whether views are counted", () => {
+    world.search = "sort=views&page=2&q=1&plan=pro&country=AT";
+    const { customers } = world.data;
+    world.data = { ...world.data, ready: false, customers: [] };
+    draw("customers");
+    // Counted or not, and also where they are not: the question stays the same one, and is asked once.
+    world.data = { ...world.data, ready: true, customers, viewsMeasured: true };
+    draw("customers");
+    world.data = { ...world.data, viewsMeasured: false };
+    expect(words(draw("customers"))).not.toContain(`· ${de.admin.customers.sorts.views}`);
+    expect(world.asked.list).toHaveLength(3);
+    for (const question of world.asked.list) expect(question).toEqual({ search: "", plans: ["pro"], statuses: [], country: "AT", sort: "views", page: 1 });
+  });
 });
 
 describe("subscriptions", () => {
@@ -236,6 +331,22 @@ describe("subscriptions", () => {
     expect(words(drawn).replace(/ ([.،])/g, "$1")).toContain(FILES[lang].admin.subscriptions.noPayments.replace(/<\/?bdi>/g, "").split(".")[0] ?? "");
     expect(drawn).not.toContain("€");
     expect(drawn).not.toContain("data-kpis=");
+  });
+
+  it("say that the rewards could not be read, and count nobody without them", () => {
+    world.referrals.status = "error";
+    for (const name of ["subscriptions", "customers"] as const) {
+      const drawn = draw(name);
+      expect(times(words(drawn), words(de.admin.customers.rewardsFailed)), name).toBe(1);
+      expect(times(drawn, "data-load-failed"), name).toBe(1);
+    }
+    const line = (count: string) => de.admin.subscriptions.proForLife.replace("{count}", count);
+    expect(words(draw("subscriptions"))).toContain(line("–"));
+    world.referrals.status = "loading";
+    expect(words(draw("subscriptions"))).toContain(line("–"));
+    expect(draw("subscriptions")).not.toContain("data-load-failed");
+    world.referrals.status = "ready";
+    expect(words(draw("subscriptions"))).toContain(line("0"));
   });
 
   it("stand 25 on a page, all of them within reach", () => {
@@ -261,6 +372,31 @@ it("security opens the pane and the page the address names", () => {
   expect(words(failed)).toMatch(/26–30 von 30/);
   world.search = "filter=blocked";
   expect(words(draw("security"))).toContain(de.admin.security.noBlocked);
+});
+
+it.each(LANGS)("a sign-in's dots end a line and never begin one, and its browser is not taken apart (%s)", (lang) => {
+  const device = { type: "mobile" as const, os: "Android", browser: "Samsung Internet" };
+  world.data.customers = [customer(1, { logins: [{ id: "l1", at: new Date(NOW - 60_000).toISOString(), result: "success" as const, ip: "203.0.113.7", deviceId: "d", device, country: "AE", city: "Abu Dhabi" }] })];
+  world.search = "";
+  const row = /<li data-login=.*?<\/li>/.exec(draw("security", lang))?.[0] ?? "";
+  // The country and its dot are one word to the line; the city follows whole or goes below.
+  expect(row).toMatch(/[^>\s]\u00a0·<\/span><bdi data-city[^>]*>Abu Dhabi<\/bdi>/);
+  expect(row).toMatch(/<bdi[^>]*>Android\u00a0· Samsung Internet<\/bdi>/);
+  expect(row).not.toMatch(/>\s*·/);
+});
+
+it("security that opens on the blocked addresses has the numbers of all sign-ins above them, and no row of the log", () => {
+  const login = (index: number) => ({ id: `l${String(index)}`, at: new Date(NOW - index * 60_000).toISOString(), result: "failed" as const, ip: "203.0.113.7", deviceId: "d", device: { type: "desktop" as const, os: "macOS", browser: "Safari" } });
+  world.data.customers = [customer(1, { logins: Array.from({ length: 30 }, (_, index) => login(index)) })];
+  world.blocked = [{ ip: "198.51.100.7", at: new Date(NOW - 3_600_000).toISOString(), reason: "Zu viele Versuche" }];
+  world.search = "filter=blocked&page=2";
+  const drawn = draw("security");
+  expect(world.asked.log).toEqual([{ pane: "all", page: 0 }]);
+  const tiles = words(/<dl data-kpis.*?<\/dl>/.exec(drawn)?.[0] ?? "");
+  expect(tiles).toContain(`${de.admin.security.kpi.failed} 30 `);
+  expect(tiles).toContain(`${de.admin.security.kpi.blocked} 1 `);
+  expect(drawn).toContain("198.51.100.7");
+  expect(drawn).not.toContain("data-login=");
 });
 
 it("analytics tells views that could not be read from views nobody counts", () => {

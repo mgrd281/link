@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 
 import { checkCode, teamToken } from "@/features/admin/server";
 import { addressKey, MINUTE, rateLimit, retryHeaders } from "@/lib/rate-limit";

@@ -4,13 +4,14 @@ import { Badge, Button, cn, ConfirmDialog, Icon, icons, toast } from "@linkyo/ui
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState, type ReactNode } from "react";
 
-import { Panel } from "@/features/app/screen";
+import { Panel } from "@/features/app/plain-screen";
 import { zoneLabel } from "@/features/bookings/format";
 import { Link } from "@/i18n/navigation";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { bdi, isolate } from "../bidi";
 import type { Customer } from "../customers/model";
+import { WRAPS } from "../fits";
 import { count, timeAgo } from "../format";
 import { STEP_UP_CANCELLED } from "../mfa/step-up";
 import { LoadFailed } from "../orders/load";
@@ -20,7 +21,7 @@ import type { Level } from "../system/state";
 import { bookingsTeam, errorWord } from "./actions";
 import { useAccountBookings } from "./read";
 import { intakeOf, type AccountBookings as Account } from "./types";
-import { Facts, SecondStepButton, showPart, useBookingWords, useSecondStep, WRAPS } from "./ui";
+import { Facts, SecondStepButton, showPart, useBookingWords, useSecondStep } from "./ui";
 
 /** A creator's calendar on the console's scale: a paused or a new one is nobody's fault. */
 const CALENDAR_LEVEL: Record<Account["calendars"][number]["state"], Level> = { ok: "ok", new: "idle", stale: "look", broken: "act", paused: "idle" };
