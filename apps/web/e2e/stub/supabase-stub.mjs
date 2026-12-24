@@ -18,6 +18,10 @@
 // and after every reset: the console then counts from admin_customers(), as it does until the migration has run. A seed
 // with `{ "answers": { "<name>": <value> } }` gives a function an answer, and with it these are there too.
 //
+// Prepared pages (20261231110000_prepared_pages.sql) are missing the same way, all thirteen functions. A seed with
+// `{ "prepared": { "<slug>": <answer of prepared_page> } }` puts `prepared_page` and `prepared_claim` there: the first
+// answers from the seed (null for another slug), the second `{ kind: "none" }` unless the seed has a `claim`.
+//
 //   STUB_SUPABASE_PORT=55103 node e2e/stub/supabase-stub.mjs
 import { randomUUID } from "node:crypto";
 import http from "node:http";
@@ -31,8 +35,15 @@ const WEBP = Buffer.from("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==", "ba
 /** The console's reads the hosted database does not have before 20261230100000_console_reads.sql has run there. */
 const CONSOLE_READS = ["admin_customers_page", "admin_customer", "admin_customer_lookup", "admin_overview", "admin_analytics", "admin_sign_ins_page"];
 
-/** @returns {{ users: Record<string, { id: string, email: string }>, profiles: Record<string, any>, sites: Record<string, any>, orders: Record<string, any>, entitlements: Record<string, any>, roles: Record<string, string>, answers: Record<string, any>, missing: string[], calls: string[] }} */
-const empty = () => ({ users: {}, profiles: {}, sites: {}, orders: {}, entitlements: {}, roles: {}, answers: {}, missing: [...CONSOLE_READS], calls: [] });
+/** The functions of 20261231110000_prepared_pages.sql a caller may use; the hosted database has none before it has run. */
+const PREPARED = [
+  ...["pages", "page", "create", "save", "status", "verify", "invite", "uninvite", "publish", "unpublish", "delete"].map((name) => `admin_prepared_${name}`),
+  "prepared_page",
+  "prepared_claim",
+];
+
+/** @returns {{ users: Record<string, { id: string, email: string }>, profiles: Record<string, any>, sites: Record<string, any>, orders: Record<string, any>, entitlements: Record<string, any>, roles: Record<string, string>, answers: Record<string, any>, prepared: Record<string, any>, claim: any, missing: string[], calls: string[] }} */
+const empty = () => ({ users: {}, profiles: {}, sites: {}, orders: {}, entitlements: {}, roles: {}, answers: {}, prepared: {}, claim: null, missing: [...CONSOLE_READS, ...PREPARED], calls: [] });
 let state = empty();
 
 const CORS = {
@@ -144,6 +155,8 @@ function forget(id) {
 }
 
 const RPC = {
+  prepared_page: (args) => (Object.hasOwn(state.prepared, args.page_slug) ? state.prepared[args.page_slug] : null),
+  prepared_claim: () => state.claim ?? { kind: "none" },
   public_page: (args) => publicPage(args.handle),
   public_event_feeds: (args) => publicEventFeeds(args.handle),
   username_status: () => "ok",
@@ -196,6 +209,11 @@ const server = http.createServer(async (req, res) => {
   if (path === "/__stub/seed" && req.method === "POST") {
     const seed = await readBody(req);
     for (const key of ["users", "profiles", "sites", "orders", "entitlements", "roles", "answers"]) Object.assign(state[key], seed[key] ?? {});
+    if (seed.prepared) {
+      Object.assign(state.prepared, seed.prepared);
+      state.missing = state.missing.filter((name) => name !== "prepared_page" && name !== "prepared_claim");
+    }
+    if (seed.claim) state.claim = seed.claim;
     // Functions to answer as missing from the database (PGRST202) from now on, until a reset: "<name>" for every
     // call, "<name>@<handle>" only for calls about that page. An answer that was seeded comes first.
     if (Array.isArray(seed.missing)) state.missing = [...new Set([...state.missing, ...seed.missing.map(String)])];

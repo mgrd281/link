@@ -87,6 +87,19 @@ export interface PreparedDraft {
   status: "draft" | "ready";
   createdBy: string;
   updatedAt: string;
+  /** Kept in the database for the whole team (H3.4); absent: a draft of this browser. */
+  server?: {
+    /** The newest version this browser knows: of the last read, save, badge or publish. The next save starts from it. */
+    version: number;
+    /** False: the row of the list; its pages hold the profile and no blocks, and must never be written back. */
+    whole: boolean;
+    /** The version the open editor was filled from; it changes only when the page is read again: the editor's `revision`. */
+    read: number;
+    /** Something differs from what is online. */
+    changed: boolean;
+    online: { at: string; by: string | null; username: string } | null;
+    invites: { id: string; at: string; by: string | null }[];
+  };
 }
 
 export const LOCALES: readonly Locale[] = ["de", "en", "ar"];
@@ -118,6 +131,10 @@ export interface ActivityEvent {
     | "page.export"
     | "page.delete"
     | "page.language"
+    // Prepared pages in the database (H3.4): written by the database's own functions.
+    | "page.publish"
+    | "page.unpublish"
+    | "page.import"
     | "invite.add"
     | "invite.remove"
     | "customer.plan"

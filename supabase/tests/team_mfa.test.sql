@@ -181,12 +181,12 @@ rollback to gone;
 -- ── 12–17 The step-up ───────────────────────────────────────────────────────────────────────
 select is((select array_agg(p.proname::text order by p.proname) from pg_proc p
     where p.pronamespace = 'public'::regnamespace and p.proname like 'admin\_%' and p.prosrc like '%require_step_up(%'),
-  array['admin_add_member', 'admin_booking_cancel', 'admin_booking_contact', 'admin_booking_find', 'admin_bookings_cancel_future', 'admin_delete_customer', 'admin_pro_refund_target', 'admin_pro_subscription_target', 'admin_refund_order',
+  array['admin_add_member', 'admin_booking_cancel', 'admin_booking_contact', 'admin_booking_find', 'admin_bookings_cancel_future', 'admin_delete_customer', 'admin_prepared_delete', 'admin_pro_refund_target', 'admin_pro_subscription_target', 'admin_refund_order',
     'admin_remove_member', 'admin_reset_member_mfa', 'admin_resolve_cancellation', 'admin_resolve_withdrawal', 'admin_set_reward',
-    'admin_set_role', 'admin_set_subscription'], '12 the sixteen functions that ask for a fresh code');
+    'admin_set_role', 'admin_set_subscription'], '12 the seventeen functions that ask for a fresh code');
 create temporary table step_calls (call text);
 insert into step_calls values
-  ('admin_add_member(''ben@example.com'', ''viewer'')'), ('admin_delete_customer(pg_temp.who(''ben''))'),
+  ('admin_add_member(''ben@example.com'', ''viewer'')'), ('admin_delete_customer(pg_temp.who(''ben''))'), ('admin_prepared_delete(null)'),
   ('admin_booking_cancel(null, null)'), ('admin_booking_contact(null, null)'), ('admin_booking_find(null)'), ('admin_bookings_cancel_future(null)'),
   ('admin_pro_refund_target(null, null)'), ('admin_pro_subscription_target(null, ''cancel'')'), ('admin_refund_order(null)'),
   ('admin_remove_member(pg_temp.who(''dan''))'), ('admin_reset_member_mfa(pg_temp.who(''dan''))'),
