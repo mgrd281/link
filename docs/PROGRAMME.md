@@ -1819,8 +1819,8 @@ SA-1, SA-6, SA-7.
 shows). No browser blocks anything new yet: the three words of `CSP_ENFORCED` are `false`. H2.3 waits for the owner.
 What is still to do, in this order:
 
-1. The gates on the joined tree, which are also the first run of the newest walks (ADR 0138, "Not proven yet"), and the
-   first run of `browsers.yml` (Safari's and Firefox' engines); expect to repair the specs after both.
+1. The gates on the joined tree, with the walks through the till and real accounts (ADR 0138, "Not proven yet"), and the
+   first run of `browsers.yml` (Safari's and Firefox' engines); expect to repair the specs after that one.
 2. Release 0 (this phase), then release 1 (sign-in and the team area) and, at the earliest a day later, release 2 (the
    website), each alone, each with the look of ADR 0138. The way back stands there in five steps and in
    `linkyo-qa-release`.

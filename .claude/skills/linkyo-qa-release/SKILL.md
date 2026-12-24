@@ -245,7 +245,9 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
 - `src/lib/csp-areas.ts` says where the site's Content-Security-Policy blocks: one word per area, all `false` for now.
   **A new page of the website goes into its list** (`PAGES`; `csp-areas.test.ts` names one that is missing).
 - A page under the enforced policy keeps it while people go on inside the site; what a page needs from another host must
-  be allowed where they came from, too, or the page loads itself anew (`OwnDocument`).
+  be allowed where they came from, too, or the page loads itself anew (`OwnDocument`). So a walk about the dashboard
+  begins on the website as well as at the log-in: `page.goto` alone never shows what the way there brings along.
+  `OwnDocument` needs a `fallback` with the page's shape and a `role="status"`: on a slow line it stands for seconds.
 - **The walks:** `e2e/csp-enforced-app.spec.ts` (demo build, desktop and mobile), `e2e/csp-enforced-stub-app.spec.ts`
   (the till, stub build, by hand) and `e2e/csp-enforced-real-app.spec.ts` (`@real`), with `e2e/csp.ts`:
   `collectViolations` and `expectNone` see what the policy would block in every state of the words, `isEnforced(page)`
@@ -253,15 +255,15 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   area, a new state of a form or a new host gets a step in the first one.
 - **Safari's and Firefox' engines** have a workflow of their own, `.github/workflows/browsers.yml`; no other job runs
   them, and this container has Chromium only. Start it by hand ("Run workflow" in Actions) or with a push to
-  `claude/gate-…` whose last commit message says `[browsers]`. `E2E_OTHER_BROWSERS=1` adds its three projects to
-  `playwright.config.ts` (`webkit`, `webkit-phone`, `firefox`), for `csp-enforced-app.spec.ts` alone; never install an
-  engine here. It must be green on the commit that switches an area on. A case one engine cannot run for a reason that
-  is not the policy is skipped by name with the reason beside it.
+  `claude/gate-…` whose last commit message says `[browsers]`; only such a start ends a walk that is running.
+  `E2E_OTHER_BROWSERS=1` adds its three projects to `playwright.config.ts` (`webkit`, `webkit-phone`, `firefox`), for
+  `csp-enforced-app.spec.ts` alone; never install an engine here. It must be green on the commit that switches an area
+  on. A case one engine cannot run for a reason that is not the policy is skipped by name with the reason beside it.
 - **Releasing a switch:** the word, and nothing else in that release. Then the look: Vercel's live log for `csp-report`
   during the first hour (our plan keeps no longer log), and the walk by hand with the console open, on a laptop and a
   real iPhone: `/de`, `/en/pricing`, `/ar`, `/de/login`, `/de/signup`, `/de/admin`. Lines with `mode=enforce` **or**
-  `mode=unknown` count (an older Safari does not say); browser extensions do not; and a line is a hint, since anybody
-  can send one.
+  `mode=unknown` count (an older Safari does not say); browser extensions do not, nor does `media-src` on a page of
+  `/app` (a creator's own clip in a preview, reported only); and a line is a hint, since anybody can send one.
 - **The way back:**
   1. Nothing else is released before the look has ended.
   2. "Instant Rollback" in Vercel only while that release is the newest production deployment; otherwise go to step 3.

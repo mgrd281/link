@@ -344,8 +344,8 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   page's policy into the dashboard.
 - Whether an address is another server's: `onAnotherServer` (`directions/shared/foreign-address.ts`), never a pattern of
   your own.
-- An owner's own clip plays in the previews (`media-src https:` on sign-in and the team area) and never on the creator
-  page (ADR 0024).
+- An owner's own clip plays in the previews and never on the creator page (ADR 0024). The website, sign-in and the team
+  area allow it (`media-src https:`), because a document that began there goes on into the dashboard as it is.
 
 ## Toasts
 

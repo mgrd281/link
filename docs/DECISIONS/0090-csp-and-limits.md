@@ -15,9 +15,9 @@ the corner; the large card says "Lädt erst beim Abspielen von YouTube."; one pl
 **Note (2026-12-24).** Two decisions go on elsewhere.
 
 - Decision 1: the policy is enforced area by area, and it gained `script-src-attr 'none'`, `base-uri 'none'` and, for
-  sign-in and the team area, clips from any https address ([0138](0138-enforced-policy.md)). "The one line `CSP_HEADER`
-  after a clean week of reports" does not hold any more: browser walks replace the week, and the switch is three words
-  in `src/lib/csp-areas.ts`. A log line now carries `mode=enforce`, `mode=report` or `mode=unknown`, and a report about
+  these areas, clips from any https address ([0138](0138-enforced-policy.md)). "The one line `CSP_HEADER` after a clean
+  week of reports" does not hold any more: browser walks replace the week, and the switch is three words in
+  `src/lib/csp-areas.ts`. A log line now carries `mode=enforce`, `mode=report` or `mode=unknown`, and a report about
   another website is dropped.
 - Decision 2: "in memory per server instance" holds for the routes that send nothing and let nobody guess. Codes,
   passwords, the hand-off, reports and the contact form count once for the whole site as well

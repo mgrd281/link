@@ -119,7 +119,8 @@ For legal questions also read the `gdpr-dsgvo` skill; for anything statutory, th
   answers `mailed: false` must be said on screen (the team then tells the account itself).
 - **The checkout has a document of its own** (ADR 0138): only documents loaded from `/checkout/*` may ask Stripe's
   hosts. `OwnDocument` in the checkout's layout loads the page anew, once, for whoever comes from a page under another
-  enforced policy, before anything of it is drawn, so no order starts twice. A new way to the till needs nothing more;
+  enforced policy, before anything of it is drawn, so no order starts twice (until then `CheckoutSkeleton` stands
+  there). A new way to the till needs nothing more;
   from the dashboard it is a `DocumentLink`. A page under the enforced policy keeps it while people go on inside the
   site; what a page needs from another host must be allowed where they came from, too, or the page loads itself anew
   (`OwnDocument`).

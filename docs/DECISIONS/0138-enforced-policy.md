@@ -26,11 +26,14 @@ page is enforced" is a matter of the page they came from as well.
    - `script-src-attr 'none'` and `base-uri 'none'`: no page of ours writes an event handler into its HTML or has a base
      element. `csp-html.test.ts` reads every source file for both. The booking routes' policy has the second and not yet
      the first: it blocks at once, so it takes a rule only after the site's policy has reported it for a while.
-   - `media-src 'self' https:` for `signIn` and `team` alone: the owner and the team see a creator's own clip in the
-     previews ([0024](0024-moving-picture.md)). Creator pages never load one.
+   - `media-src 'self' https:` for all three areas: the owner and the team see a creator's own clip in the previews
+     ([0024](0024-moving-picture.md)), and a document that began at the log-in or on the website goes on there as it is.
+     `csp-config.test.ts` asks it for every state of the three words. Creator pages never load such a clip; they, the
+     checkout, the booking pages and the dashboard's own documents keep `'self'`.
    - Pictures from platforms come through our own address in the dashboard and the team area too (`remoteImageProps`,
      `useOwnerPictureSrc`, `canvasImageSrc`), so `img-src` needs no other host. Whether an address is another server's
-     is asked of the browser's own parser, in one place (`directions/shared/foreign-address.ts`).
+     is asked of the browser's own parser, in one place (`directions/shared/foreign-address.ts`). Whether it is one we
+     serve again is `isProxiedImage` (`remote-images.ts`), whose test holds it to what next/image really draws.
 3. **One page, one spelling.** The header rules and the pages must read an address the same way. So `src/proxy.ts` first
    answers any other spelling of an address with one permanent redirect to the plain one, the query kept
    (`src/lib/plain-path.ts` has the rule). The API, files and every other encoding, Arabic among them, stay as they are.
@@ -48,6 +51,11 @@ page is enforced" is a matter of the page they came from as well.
    - A sign-up never loads twice for people who come from the website or from one of our few other pages (the
      withdrawal, a page that is not there); a person who logs out in the dashboard loads the login twice, which costs a
      moment.
+   - Until the new document can draw, the browser goes on showing the one that is left. So `OwnDocument` always has a
+     `fallback`: the page's title and blocks as high as its form (`FormWaiting` for sign-in), and a screen reader hears
+     that it loads. With the files in the browser's cache that is well under a second. With nothing cached on a slow
+     line (50 KB a second) it is about four seconds, and six in Arabic: an Arabic page fetches 247 KB of type before
+     its first picture instead of 69 (four weights of IBM Plex Sans Arabic, so that no line jumps later).
    - A page of the website reached from the dashboard keeps the dashboard's document: nobody types a code there.
    - Where the ways are known, they are document links from the start (`DocumentLink`, `fullLoad` of `ListRow` and the
      rail): from the dashboard to the team area and to the checkout, always. That is one load instead of two, and the
@@ -75,7 +83,8 @@ page is enforced" is a matter of the page they came from as well.
    by hand on the live address with the browser's console open: `/de`, `/en/pricing`, `/ar`, `/de/login`, `/de/signup`,
    `/de/admin`, on a laptop and on a real iPhone in Safari, where a code can be asked for and typed. A line with
    `mode=enforce` or `mode=unknown` (an older Safari does not say) that names something our pages need is a reason to go
-   back; browser extensions are not.
+   back; browser extensions are not, and neither is `media-src` on a page of `/app`: there a preview showed a creator's
+   own clip in a document that began in the dashboard, which only reports.
 7. **A report is a hint, not proof.** `/api/csp-report` drops a report whose page does not parse or has another host
    than the request; what is left is still text a stranger can send. One log line each, nothing stored.
 8. **The way back**, in this order:
@@ -109,9 +118,10 @@ take the field away, or copy the clip to our storage?
 
 **Not proven yet.**
 
-- The newest walks have not run in any browser: a creator's own clip in the previews, the question about words that are
-  not saved yet, the way on from the manage page's address (all in `csp-enforced-app.spec.ts`) and the one spelling
-  (`security-headers-app.spec.ts`). They run with the gates of release 0, in Chromium.
+- `csp-enforced-app.spec.ts` and the headers of `security-headers-app.spec.ts` have run on demo builds in Chromium, on
+  a phone and a laptop: whole with all three words on; in the state of release 1 without the tour of every listed
+  address and the walk past the waiting login; in the state of release 0 the newest walks. The till (stub build) and
+  real accounts have not run on these commits.
 - Safari's and Firefox' engines: `browsers.yml` has not run so far, and its first run may ask for repairs of the spec.
 - The redirect of decision 3 was measured on Next's own server, with the words as they stand and with sign-in and the
   team area on: none of 266 ordinary addresses was sent on for its spelling, and 984 odd spellings got one 308 each to
