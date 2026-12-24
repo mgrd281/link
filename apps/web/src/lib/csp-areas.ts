@@ -49,8 +49,12 @@ export function enforcedSources(on: Readonly<Record<CspArea, boolean>> = CSP_ENF
   ]);
 }
 
-/** The areas where people see a creator's own clip from any address (`ownClips` in ./csp), as the same patterns. */
-export const clipSources = (): string[] => enforcedSources({ website: false, signIn: true, team: true });
+/**
+ * Every area's addresses, whatever is switched on: their one policy also allows a creator's own clip (`ownClips` in ./csp).
+ * The previews of the dashboard and of the team area show it, and a document that began on any of these addresses goes on
+ * to them as it is: from the log-in, and from the website's way to the dashboard or to the log-in.
+ */
+export const areaSources = (): string[] => enforcedSources({ website: true, signIn: true, team: true });
 
 /** Every address of some areas as the text of a RegExp. */
 const addresses = (areas: readonly CspArea[]): string =>

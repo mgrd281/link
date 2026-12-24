@@ -22,8 +22,9 @@
  *   except this deployment's Supabase project where the browser shows a Storage file itself (signed
  *   addresses of order photos in the team area).
  * - `media-src 'self'`: our own clips. A creator may also enter the address of a clip of their own (ADR 0024), which only
- *   the owner and the team ever see, in the previews: sign-in, whose document goes on into the dashboard, and the team area
- *   allow clips from any https address (`ownClips`). Creator pages never load one.
+ *   the owner and the team ever see, in the previews: every area of ./csp-areas allows clips from any https address
+ *   (`ownClips`), because a document that began at sign-in or on the website goes on into the dashboard. Creator pages
+ *   never load one.
  * - `connect-src`: our own routes, and this deployment's Supabase project (the dashboard and the team
  *   area talk to it from the browser with real accounts).
  * - `frame-src 'self' https://www.youtube-nocookie.com`: our own pages in a frame (the templates
@@ -71,7 +72,7 @@ export interface CspOptions {
    * either direction; `framable` does not apply.
    */
   enforce?: boolean;
-  /** Clips from any https address: where the owner and the team see a creator's own clip in a preview (ADR 0024). */
+  /** Clips from any https address: where a document may go on to a preview with a creator's own clip (ADR 0024). */
   ownClips?: boolean;
   /** `connect-src 'self'` only: pages whose browser code talks to our own routes and nothing else. */
   connectSelfOnly?: boolean;

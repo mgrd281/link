@@ -108,6 +108,24 @@ const giveOwnClip = (page: Page) =>
     localStorage.setItem("linkyo.demo.v1", JSON.stringify(db));
   }, CLIP);
 
+/** Signs up somebody whose page's header moves with a clip of their own, and says who asked for it. */
+async function ownerWithClip(page: Page) {
+  await platformPictures(page);
+  const asked = await ownClip(page);
+  const name = await signUp(page);
+  await givePlatformPhoto(page);
+  await giveOwnClip(page);
+  return { name, asked, clip: page.locator(`video[src="${CLIP}"]`).filter({ visible: true }).first() };
+}
+
+/** Logs out in the dashboard. The login may load itself anew: its form is drawn only in the document that stays. */
+async function logOut(page: Page): Promise<void> {
+  await page.goto("/en/app/settings");
+  await page.getByRole("button", { name: "Log out" }).last().click();
+  await page.waitForURL("**/en/login?next=*");
+  await expect(page.locator("#login-email")).toBeVisible();
+}
+
 /** Opens the team area with the demo's code. */
 async function openTeam(page: Page): Promise<void> {
   await page.goto("/en/admin");
@@ -403,11 +421,7 @@ test.describe("from the login into the dashboard, and between documents", () => 
     const asked = await platformPictures(page);
     const name = await signUp(page);
     await givePlatformPhoto(page);
-    await page.goto("/en/app/settings");
-    await page.getByRole("button", { name: "Log out" }).last().click();
-    await page.waitForURL("**/en/login?next=*");
-    // The login may load itself anew (its form is drawn only in the document that stays).
-    await expect(page.locator("#login-email")).toBeVisible();
+    await logOut(page);
     await page.goto("/de/login");
     await page.waitForLoadState("networkidle");
     await mark(page);
@@ -461,38 +475,65 @@ test.describe("from the login into the dashboard, and between documents", () => 
     expectNone("log in and on into the dashboard", found);
   });
 
-  test("the owner's own clip plays in both previews, from the log-in on and in the team area", async ({ page }) => {
+  // A creator's own clip (ADR 0024) in the dashboard's preview, whichever way the document came there: it keeps the policy
+  // of the page it began on, so the website's has to allow the clip as well.
+  const WAYS: readonly [string, CspArea, (page: Page) => Promise<void>][] = [
+    ["at the log-in", "signIn", async (page) => {
+      await page.goto("/en/login");
+      await page.waitForLoadState("networkidle");
+      await mark(page);
+    }],
+    ["on the home page, on through the sign-up to the log-in", "website", async (page) => {
+      await page.goto("/en");
+      await page.waitForLoadState("networkidle");
+      await mark(page);
+      await page.locator('a[href^="/en/signup"]:visible').first().click();
+      await expect(page.locator("#signup-email")).toBeVisible();
+      await page.locator('a[href="/en/login"]:visible').first().click();
+    }],
+  ];
+  for (const [way, area, begin] of WAYS) {
+    test(`the owner's own clip plays in the dashboard's preview when the document began ${way}`, async ({ page }) => {
+      test.setTimeout(180_000);
+      const found = await collectViolations(page);
+      const { name, asked, clip } = await ownerWithClip(page);
+      await logOut(page);
+      await begin(page);
+      // The dashboard's own documents only report the clip; what counts is the document that begins here.
+      found.length = 0;
+      asked.length = 0;
+      await page.locator("#login-email").fill(`${name}@example.com`);
+      await page.locator("form button[type=submit]").click();
+      await enterDemoCode(page);
+      await page.waitForURL("**/en/app");
+      const seen = async () => {
+        await page.locator('a[href="/en/app/preview"]:visible').first().click();
+        await page.waitForURL("**/en/app/preview");
+        await expect(clip).toBeVisible();
+        await expect.poll(() => asked.length, { message: "the clip in the dashboard's preview" }).toBeGreaterThan(0);
+        expect(await sameDocument(page)).toBe(true);
+        expect(await isEnforced(page)).toBe(CSP_ENFORCED[area]);
+        expectNone(`a creator's own clip, the document began ${way}`, found);
+      };
+      await seen();
+      if (area !== "website") return;
+      // The same for somebody who is signed in already: the header's way to the dashboard.
+      await page.goto("/en");
+      await page.waitForLoadState("networkidle");
+      await mark(page);
+      asked.length = 0;
+      await page.locator("[data-header-dashboard]:visible").click();
+      await page.waitForURL("**/en/app");
+      await seen();
+    });
+  }
+
+  test("the owner's own clip plays in the team's preview of a prepared page", async ({ page }) => {
     test.setTimeout(180_000);
     const found = await collectViolations(page);
-    await platformPictures(page);
-    const asked = await ownClip(page);
-    const clip = page.locator(`video[src="${CLIP}"]`).filter({ visible: true }).first();
-    const name = await signUp(page);
-    await givePlatformPhoto(page);
-    await giveOwnClip(page);
-    await page.goto("/en/app/settings");
-    await page.getByRole("button", { name: "Log out" }).last().click();
-    await page.waitForURL("**/en/login?next=*");
-    await page.goto("/en/login");
-    await page.waitForLoadState("networkidle");
-    // The dashboard's own documents only report the clip; what counts begins at the log-in.
-    found.length = 0;
-    asked.length = 0;
-    await mark(page);
-    await page.locator("input[type=email]").fill(`${name}@example.com`);
-    await page.locator("form button[type=submit]").click();
-    await enterDemoCode(page);
-    await page.waitForURL("**/en/app");
-    await page.locator('a[href="/en/app/preview"]:visible').first().click();
-    await page.waitForURL("**/en/app/preview");
-    await expect(clip).toBeVisible();
-    await expect.poll(() => asked.length, { message: "the clip in the dashboard's preview" }).toBeGreaterThan(0);
-    expect(await sameDocument(page)).toBe(true);
-    expect(await isEnforced(page)).toBe(CSP_ENFORCED.signIn);
-    expectNone("a creator's own clip after the log-in", found);
-
-    // The same page as one the team prepares: its editor, then its preview.
+    const { asked, clip } = await ownerWithClip(page);
     await openTeam(page);
+    // The owner's page as one the team prepares: its editor, then its preview.
     await page.evaluate(() => {
       const demo = JSON.parse(localStorage.getItem("linkyo.demo.v1") ?? "{}") as { session: { accountId: string }; sites: Record<string, { page: unknown; theme: unknown }> };
       const team = JSON.parse(localStorage.getItem("linkyo.admin.v1") ?? "{}") as { drafts: Record<string, unknown> };
@@ -500,8 +541,9 @@ test.describe("from the login into the dashboard, and between documents", () => 
       team.drafts["csp-clip"] = { slug: "csp-clip", name: { en: "Juno" }, username: "csp-clip", pages: { en: site?.page }, theme: site?.theme, invites: [], verified: false, status: "draft", createdBy: "kai@example.com", updatedAt: new Date().toISOString() };
       localStorage.setItem("linkyo.admin.v1", JSON.stringify(team));
     });
+    found.length = 0;
     await page.goto("/en/admin/creators/csp-clip");
-    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true }).first()).toBeVisible();
     await scrollThrough(page);
     asked.length = 0;
     await page.goto("/en/admin/preview/csp-clip");

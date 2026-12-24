@@ -77,21 +77,42 @@ describe("the enforced policy of a build (lib/csp-areas.ts)", () => {
     for (const source of enforced.keys()) expect(source).not.toMatch(/\/(app|checkout|:username$)/);
   });
 
+  /** Every page there may be behind an area's address, and some of ours that no area has. */
+  const inside = ["", "/preise", "/portfolio", "/templates", "/melden", "/i/abc", "/login", "/signup", "/admin", "/admin/creators/ronja-feldkamp"].map((page) => `/de${page}`).concat("/en/pricing", "/ar/signup");
+  const outside = ["/mila", "/u/mila", "/de/app", "/de/p/ronja-feldkamp", "/de/checkout/pro", "/de/widerruf", "/mila/termin", "/de/termin", "/b/mila"];
+  const clip = "media-src 'self' https:;";
+  const answer = async (list: Awaited<ReturnType<typeof rules>>, address: string) =>
+    (await headersOf({ url: `https://linkyo.app${address}`, nextConfig: { headers: () => Promise.resolve(list) } })).headers;
+
   it.each([
     ["as the words stand", undefined],
     ["everything on", ALL],
-  ])("allows a creator's own clip where the owner and the team see one, and nowhere else: %s", async (_name, areas) => {
+  ])("allows a creator's own clip on every area's addresses under both names, and nowhere else: %s", async (_name, areas) => {
     const list = await rules("production", areas);
-    const clip = "media-src 'self' https:;";
-    for (const address of ["/de/login", "/ar/signup", "/en/admin", "/de/admin/creators/ronja-feldkamp"]) {
-      const { headers } = await headersOf({ url: `https://linkyo.app${address}`, nextConfig: { headers: () => Promise.resolve(list) } });
+    for (const address of inside) {
+      const headers = await answer(list, address);
       expect(headers.get("content-security-policy-report-only"), address).toContain(clip);
-      expect(headers.get("content-security-policy"), address).toBe(areas ? headers.get("content-security-policy-report-only") : null);
+      if (areas) expect(headers.get("content-security-policy"), address).toBe(headers.get("content-security-policy-report-only"));
     }
-    for (const address of ["/de", "/mila", "/de/p/ronja-feldkamp", "/de/checkout/pro", "/mila/termin", "/de/i/abc"]) {
-      const { headers } = await headersOf({ url: `https://linkyo.app${address}`, nextConfig: { headers: () => Promise.resolve(list) } });
+    for (const address of outside) {
+      const headers = await answer(list, address);
       for (const name of ["content-security-policy-report-only", "content-security-policy"]) expect(headers.get(name) ?? "", address).not.toContain(clip);
       expect(headers.get("content-security-policy-report-only"), address).toContain("media-src 'self';");
+    }
+  });
+
+  it("allows it wherever a document may begin that sign-in or the team area keeps, in every state of the words", async () => {
+    // Both lead on to the previews inside the same document, and so does the website's way to the dashboard.
+    const { fittingStart } = await vi.importActual<typeof Areas>("./csp-areas");
+    for (const bits of [0, 1, 2, 3, 4, 5, 6, 7]) {
+      const areas = { website: (bits & 1) > 0, signIn: (bits & 2) > 0, team: (bits & 4) > 0 };
+      const list = await rules("production", areas);
+      const kept = [fittingStart("signIn", areas, true), fittingStart("team", areas, true)].map((fits) => new RegExp(fits ?? "", "i"));
+      for (const address of inside.concat(outside.filter((address) => !address.includes("/termin") && !address.startsWith("/b/")))) {
+        const enforced = (await answer(list, address)).get("content-security-policy");
+        if (enforced === null || !kept.some((fits) => fits.test(address))) continue;
+        expect(enforced, `${JSON.stringify(areas)} ${address}`).toContain(clip);
+      }
     }
   });
 

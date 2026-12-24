@@ -55,8 +55,8 @@ test.describe("the policy header", () => {
       expect(policy, path).toContain("frame-src 'self' https://www.youtube-nocookie.com");
       expect(policy, path).toContain("script-src-attr 'none'");
       expect(policy, path).toContain("base-uri 'none'");
-      // A creator's own clip plays where the owner and the team look at the page (ADR 0024), nowhere else.
-      expect(policy.includes("media-src 'self' https:;"), path).toBe(path === "/de/login" || path === "/de/admin");
+      // A creator's own clip (ADR 0024): on every area's addresses, whose documents lead on to the previews, nowhere else.
+      expect(policy.includes("media-src 'self' https:;"), path).toBe(["/de", "/de/login", "/de/admin"].includes(path));
     }
   });
 

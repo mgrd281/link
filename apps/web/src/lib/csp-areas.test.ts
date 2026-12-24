@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { SITE_PATHNAMES } from "../i18n/pathnames";
-import { clipSources, CSP_ENFORCED, enforcedSources, fittingStart, type CspArea } from "./csp-areas";
+import { areaSources, CSP_ENFORCED, enforcedSources, fittingStart, type CspArea } from "./csp-areas";
 
 const ALL: Record<CspArea, boolean> = { website: true, signIn: true, team: true };
 const NONE: Record<CspArea, boolean> = { website: false, signIn: false, team: false };
@@ -54,9 +54,10 @@ describe("enforcedSources", () => {
   });
 });
 
-describe("clipSources", () => {
-  it("are sign-in and the team area, whatever is switched on", () => {
-    expect(clipSources()).toEqual([`${LANGUAGES}/login`, `${LANGUAGES}/signup`, `${LANGUAGES}/admin/:path*`, "/api/admin/:path*"]);
+describe("areaSources", () => {
+  it("are every area's addresses, whatever is switched on", () => {
+    expect(areaSources()).toEqual(enforcedSources(ALL));
+    for (const page of ["", "/preise", "/login", "/admin/:path*"]) expect(areaSources(), page).toContain(`${LANGUAGES}${page}`);
   });
 });
 
