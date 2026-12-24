@@ -1,7 +1,6 @@
 "use client";
 
-import { RESERVED_USERNAMES, type Page } from "@linkyo/blocks";
-import { isUsernameFormat } from "@linkyo/blocks/rules";
+import type { Page } from "@linkyo/blocks";
 import { resolveCreatorTheme, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import {
   Badge,
@@ -36,7 +35,6 @@ import { SwitchRow } from "@/features/app/switch-row";
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { Link, useRouter } from "@/i18n/navigation";
 import { copyText } from "@/lib/clipboard";
-import { isEmail } from "@/lib/is-email";
 import { CREATOR_DOMAIN, pageAddress } from "@/lib/page-url";
 import { touchSegmented } from "@/lib/touch";
 
@@ -45,6 +43,7 @@ import { bdi, isolate } from "./bidi";
 import { usePublished, type PublishedPage } from "./data";
 import { useOrigin } from "./format";
 import { LoadFailed } from "./orders/load";
+import { inviteProblem, usernameProblem } from "./page-checks";
 import { useAdmin } from "./session";
 import { adminStore, exportPrepared } from "./store";
 import { LOCALES, nameIn, type Locale, type PreparedDraft } from "./types";
@@ -464,8 +463,9 @@ function InvitesPanel({ draft }: { draft: PreparedDraft }) {
   const add = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const value = email.trim().toLowerCase();
-    if (!isEmail(value) || draft.invites.includes(value)) {
-      setError(draft.invites.includes(value) ? "duplicate" : "invalid");
+    const problem = inviteProblem(value, draft.invites);
+    if (problem) {
+      setError(problem);
       return;
     }
     adminStore.updateDraft(me.email, draft.slug, (current) => ({ ...current, invites: [...current.invites, value] }), "invite.add");
@@ -538,13 +538,7 @@ function IdentityPanel({ draft, locale }: { draft: PreparedDraft; locale: Locale
   const [username, setUsername] = useState(draft.username);
   const [tried, setTried] = useState(false);
   const allowed = can("pages.edit");
-  const usernameError = !isUsernameFormat(username)
-    ? "invalid"
-    : RESERVED_USERNAMES.has(username)
-      ? "reserved"
-      : Object.values(db.drafts).some((other) => other.slug !== draft.slug && other.username === username)
-        ? "taken"
-        : null;
+  const usernameError = usernameProblem(username, (wanted) => Object.values(db.drafts).some((other) => other.slug !== draft.slug && other.username === wanted));
   const changed = name.trim() !== (draft.name[locale] ?? "") || username !== draft.username;
 
   const save = (event: SubmitEvent<HTMLFormElement>) => {
