@@ -161,10 +161,15 @@ test.describe("the headers", () => {
 test("it really blocks where its area is on, and nowhere else", async ({ page }) => {
   for (const [address, area] of [["/de", "website"], ["/ar/pricing", "website"], ["/de/login", "signIn"], ["/de/admin", "team"]] as const) {
     await page.goto(address);
+    // The team area sends somebody signed out on to the login, inside the same document.
+    await expect(page.locator(area === "team" ? "#login-email" : "h1").first()).toBeVisible();
     expect(await isEnforced(page), address).toBe(CSP_ENFORCED[area]);
   }
+  // Signed in: signed out, the dashboard's address leads to the login, which is another page.
+  await signUp(page);
   for (const address of ["/de/app", "/de/p/ronja-feldkamp"]) {
     await page.goto(address);
+    await expect(page.locator("h1").first()).toBeVisible();
     expect(await isEnforced(page), address).toBe(false);
   }
 });
@@ -325,6 +330,15 @@ test.describe("the team area", () => {
       await creator.click();
       await expect(heading).toBeVisible();
       await scrollThrough(page);
+      // On into its preview, inside the same document.
+      const preview = page.locator('a[href*="/admin/preview/"]:visible').first();
+      if (await preview.count()) {
+        await mark(page);
+        await preview.click();
+        await page.waitForURL("**/admin/preview/**");
+        await scrollThrough(page);
+        expect(await sameDocument(page), "from the editor to its preview").toBe(true);
+      }
     }
     // ⌘K with a word typed, and the account menu.
     await screen("");
@@ -367,6 +381,8 @@ test.describe("from the login into the dashboard, and between documents", () => 
     await page.goto("/en/app/settings");
     await page.getByRole("button", { name: "Log out" }).last().click();
     await page.waitForURL("**/en/login?next=*");
+    // The login may load itself anew (its form is drawn only in the document that stays).
+    await expect(page.locator("#login-email")).toBeVisible();
     await page.goto("/de/login");
     await page.waitForLoadState("networkidle");
     await mark(page);
@@ -382,6 +398,13 @@ test.describe("from the login into the dashboard, and between documents", () => 
       await scrollThrough(page);
     }
     expect(await sameDocument(page)).toBe(true);
+    // The public page as it will be seen, still inside the document that began at the login.
+    await nav("/de/app/preview").click();
+    await page.waitForURL("**/de/app/preview");
+    await scrollThrough(page);
+    expect(await sameDocument(page)).toBe(true);
+    await page.goBack();
+    await page.waitForURL("**/de/app");
     await page.getByRole("button", { name: de.app.share.qr }).first().click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
@@ -445,6 +468,7 @@ test.describe("from the login into the dashboard, and between documents", () => 
     await page.getByRole("button", { name: de.app.settings.logout }).last().click();
     await page.waitForURL("**/de/login?next=*");
     const address = page.url();
+    await expect(page.locator("#login-email")).toBeVisible();
     await page.waitForLoadState("networkidle");
     expect(await sameDocument(page), "the login after a log-out").toBe(!CSP_ENFORCED.signIn);
     expect(page.url()).toBe(address);

@@ -3,9 +3,11 @@ import type { Page } from "@playwright/test";
 import de from "../src/messages/de.json" with { type: "json" };
 import { CSP_ENFORCED } from "../src/lib/csp-areas";
 
+import { book, creator, removeCreators } from "./admin-bookings-real";
+import { bookingsOn } from "./bookings";
 import { collectViolations, expectNone, isEnforced, scrollThrough } from "./csp";
 import { typedSignIn } from "./mailpit";
-import { createRealAccount, createTeamMember, expect, realEnabled, seedMedia, service, signInTeam, test, uniqueName } from "./real";
+import { createRealAccount, createTeamMember, expect, realEnabled, seedMedia, seedPage, service, signInTeam, test, uniqueName } from "./real";
 import { MFA, button, newMember, plain } from "./team-mfa";
 import { seededOrder } from "./team-money";
 
@@ -54,6 +56,40 @@ test("an order's photos, a customer, bookings, reports and the overview @real", 
   await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   for (const path of ["/de/admin", `/de/admin/customers/${customer.id}`, "/de/admin/bookings", "/de/admin/reports"]) await screen(page, path);
   expectNone("the team area with real accounts", found);
+});
+
+test("one booking's record, and a report that hides a block @real", async ({ page, request, baseURL }) => {
+  test.setTimeout(180_000);
+  const found = await collectViolations(page);
+  const { username, email } = uniqueName("csp-report");
+  await createRealAccount({ email, username, locale: "de", onboarded: true, page: seedPage(username, "de", {}, [{ id: "t1", type: "link", title: "Über mich", url: "https://example.com/ueber", visible: true, highlight: false }]) });
+  const sent = await service().rpc("submit_report", { page: username, category: "other", explanation: "Der Abschnitt nennt eine fremde Privatadresse ohne Einwilligung.", good_faith: true, reporter_name: "Kai Beispiel", reporter_email: `${uniqueName("reporter").username}@example.com` });
+  expect(sent.error).toBeNull();
+  const owner = await createTeamMember("csp-decide", "owner");
+  await signInTeam(page, owner, "/de/admin/reports");
+  const report = page.locator("[data-report]").filter({ hasText: `linkyo.app/${username}` });
+  await report.getByRole("button", { name: de.admin.reports.decide }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("radio", { name: new RegExp(de.admin.reports.decisions.hide_block) }).check();
+  await sheet.getByRole("radio", { name: "Über mich" }).check();
+  await sheet.getByLabel(de.admin.reports.dialog.reason).fill("Der Abschnitt nennt eine Privatadresse ohne Einwilligung.");
+  await sheet.getByRole("button", { name: de.admin.reports.dialog.confirm }).click();
+  await expect(page.getByText(de.admin.reports.toast.done, { exact: true }).first()).toBeVisible();
+  await page.getByRole("tab", { name: de.admin.reports.tabs.decided }).click();
+  await expect(report).toBeVisible();
+  await scrollThrough(page);
+
+  // A booking's record (a build with bookings).
+  if (bookingsOn) {
+    const taken = await creator();
+    const booked = await book(request, baseURL, taken);
+    expect(booked.status).toBe(201);
+    await screen(page, `/de/admin/bookings/${booked.reference}`);
+    // The record stands (the visitor's name and e-mail are masked until the team asks to see them).
+    await expect(page.locator("main")).toContainText(booked.reference);
+    await removeCreators();
+  }
+  expectNone("a hidden block and a booking's record", found);
 });
 
 test("log in by e-mail code, upload a picture in the dashboard, and log out: the server's session ends @real", async ({ page }) => {
