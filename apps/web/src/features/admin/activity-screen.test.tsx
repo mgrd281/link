@@ -26,9 +26,8 @@ interface World {
   accounts: boolean;
   bookings: boolean;
   membersFailed: boolean;
-  prepared: "device" | "team";
 }
-const world = vi.hoisted((): World => ({ log: {}, wishes: [], query: "", text: "", role: "owner", accounts: true, bookings: false, membersFailed: false, prepared: "device" }));
+const world = vi.hoisted((): World => ({ log: {}, wishes: [], query: "", text: "", role: "owner", accounts: true, bookings: false, membersFailed: false }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(world.query) }));
 vi.mock("@/i18n/navigation", () => ({ Link: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>, usePathname: () => "/admin/activity", useRouter: () => ({}) }));
 vi.mock("@/features/directions/poster/live-island", () => ({ useNow: () => NOW }));
@@ -53,7 +52,7 @@ vi.mock("./activity/use-activity", () => ({
 }));
 vi.mock("./session", async () => {
   const { can } = await import("./types");
-  return { useAdmin: () => ({ db: { members: [{ email: "mara@example.com", name: "Mara" }] }, membersFailed: world.membersFailed, prepared: world.prepared, can: (permission: Permission) => can(world.role, permission) }) };
+  return { useAdmin: () => ({ db: { members: [{ email: "mara@example.com", name: "Mara" }] }, membersFailed: world.membersFailed, can: (permission: Permission) => can(world.role, permission) }) };
 });
 
 const { ActivityScreen } = await import("./activity-screen");
@@ -82,7 +81,7 @@ const plain = (text: string) => text.replace(/<\/?bdi>/g, "");
 const status = (markup: string) => /<p role="status"[^>]*>(.*?)<\/p>/.exec(markup)?.[1];
 
 beforeEach(() => {
-  Object.assign(world, { log: log({}), wishes: [], query: "", text: "", role: "owner", accounts: true, bookings: false, membersFailed: false, prepared: "device" });
+  Object.assign(world, { log: log({}), wishes: [], query: "", text: "", role: "owner", accounts: true, bookings: false, membersFailed: false });
 });
 
 describe("the activity log on its screen", () => {
@@ -193,13 +192,6 @@ describe("the activity log on its screen", () => {
     world.accounts = false;
     expect(draw()).toContain(de.admin.activity.note);
     expect(draw()).not.toContain(de.admin.activity.noteReal);
-  });
-
-  it.each(LANGS)("says since when changes to prepared pages stand here, once the team has them together (%s)", (lang) => {
-    world.prepared = "team";
-    const drawn = plain(draw(lang));
-    expect(drawn).toContain(plain(FILES[lang].admin.activity.noteTeam));
-    expect(drawn).not.toContain(plain(FILES[lang].admin.activity.noteReal));
   });
 });
 

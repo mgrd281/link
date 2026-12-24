@@ -12,7 +12,6 @@ import { supabaseEnabled } from "@/lib/supabase/config";
 import { bdi, isolate } from "./bidi";
 import { parseClientErrors, type ClientErrorRow, type ClientErrorsAnswer } from "./client-errors-answer";
 import { timeAgo } from "./format";
-import { inTime } from "./live";
 import { mfaRefusal } from "./mfa/answers";
 import { backToGate } from "./mfa/step-up";
 import { useLoad } from "./orders/load";
@@ -24,7 +23,7 @@ const SHOWN = 10;
 
 /** The last seven days' failures, or a throw: the panel then stays away, and the System card has its own line. */
 export async function readClientErrors(): Promise<{ answer: ClientErrorsAnswer; now: number }> {
-  const { data, error } = await inTime(browserSupabase().rpc("admin_client_errors", { days: DAYS }));
+  const { data, error } = await browserSupabase().rpc("admin_client_errors", { days: DAYS });
   if (mfaRefusal(error) === "mfaRequired") await backToGate();
   const answer = error === null ? parseClientErrors(data) : null;
   if (answer === null) throw new Error("client errors: no answer");

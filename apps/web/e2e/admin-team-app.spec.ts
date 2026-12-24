@@ -5,7 +5,6 @@ import de from "../src/messages/de.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
 import { applyCell, axe, capture, type Cell } from "./matrix";
-import { fill, fillPlain, plain } from "./stub-team";
 
 /**
  * The team's own screens in the demo (D6): a role changes only after a question that names what the person gains and
@@ -16,6 +15,10 @@ const TEAM_CODE = "linkyo-team-4827";
 const WORDS = { de, ar } as const;
 type Lang = keyof typeof WORDS;
 const STORE = "linkyo.admin.v1";
+
+/** Arabic texts carry <bdi> tags; on screen they read without them. */
+const plain = (text: string) => text.replace(/<\/?bdi>/g, "");
+const fill = (text: string, values: Record<string, string>) => Object.entries(values).reduce((all, [name, value]) => all.replace(`{${name}}`, value), plain(text));
 
 let counter = 0;
 const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
@@ -45,7 +48,7 @@ async function withSara(page: Page, lang: Lang = "de") {
   await sheet.locator("#member-name").fill("Sara");
   await sheet.locator("#member-email").fill(email);
   await sheet.getByRole("button", { name: words.addSheet.submit, exact: true }).click();
-  await expect(page.getByText(fillPlain(words.addSheet.added, { name: "Sara" }), { exact: true })).toBeVisible();
+  await expect(page.getByText(fill(words.addSheet.added, { name: "Sara" }), { exact: true })).toBeVisible();
   await expect(sheet).toBeHidden();
   // Not by its role: an open question hides the page behind it from getByRole().
   const role = page.locator("section[aria-labelledby='members-title'] li").filter({ hasText: email }).locator("select");
@@ -53,7 +56,7 @@ async function withSara(page: Page, lang: Lang = "de") {
   return { email, role };
 }
 
-const question = (page: Page, lang: Lang = "de") => page.getByRole("alertdialog", { name: fillPlain(WORDS[lang].admin.team.roleDialog.title, { name: "Sara" }), exact: true });
+const question = (page: Page, lang: Lang = "de") => page.getByRole("alertdialog", { name: fill(WORDS[lang].admin.team.roleDialog.title, { name: "Sara" }), exact: true });
 const stored = (page: Page, email: string) =>
   page.evaluate(([key, who]) => (JSON.parse(localStorage.getItem(key) ?? "{}") as { members?: { email: string; role: string }[] }).members?.find((member) => member.email === who)?.role, [STORE, email] as const);
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

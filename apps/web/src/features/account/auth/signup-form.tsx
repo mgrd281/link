@@ -180,10 +180,12 @@ export function SignupForm() {
   const [email, setEmail] = useState("");
   const early = useEarlyInput();
   const [errors, setErrors] = useState<Errors>({});
-  const [banner, setBanner] = useState<AuthError | null>(null);
+  const [banner, setBanner] = useState<AuthError | "invitedTaken" | null>(null);
   const [busy, setBusy] = useState(false);
   const [request, setRequest] = useState<CodeRequest | null>(null);
   const [demoCode, setDemoCode] = useState<string | undefined>(undefined);
+  // The sign-up this form has made: when only its e-mail address was wrong, the page's address moves to the right one.
+  const [made, setMade] = useState<{ username: string; email: string; held: string } | null>(null);
   const leaving = useLeaveWhenSignedIn();
 
   const status = useUsernameStatus(username);
@@ -196,7 +198,11 @@ export function SignupForm() {
 
   const showError = (error: AuthError) => {
     const field = FIELD_OF[error];
-    if (field) {
+    // On an invite link the address is a line and no field: what is wrong with it is said by the form.
+    if (field === "username" && locked) {
+      setBanner(error === "usernameTaken" ? "invitedTaken" : error);
+      focusLater("signup-error");
+    } else if (field) {
       setErrors({ [field]: error } satisfies Errors);
       if (field === "username") setEditing(true);
       focusLater(`signup-${field}`);
@@ -212,6 +218,11 @@ export function SignupForm() {
     // prepared belongs to its owner's e-mail address, whatever the check of the name said).
     if (username) {
       const local = localUsernameStatus(username);
+      if (local !== "ok" && locked) {
+        setErrors(next);
+        showError(local);
+        return;
+      }
       if (local !== "ok") next.username = local;
     }
     next.email = emailError(email);
@@ -253,6 +264,7 @@ export function SignupForm() {
         // Any well-formed code, even while the inviter lookup is on its way or failed: the server keeps
         // it only if it belongs to someone. The lookup only decides the "invited by" line.
         ref: isReferralCode(ref) ? ref : undefined,
+        earlier: made?.username === address ? { email: made.email, held: made.held } : undefined,
       },
     });
     const chosen = prepared.kind === "match" ? prepared.username : username;
@@ -267,6 +279,9 @@ export function SignupForm() {
     if (result.ok) {
       setDemoCode(result.demoCode);
       setRequest(codeRequest);
+      const address = codeRequest.signUp?.username ?? "";
+      // Asked again with the same two, the sign-up stands already, and only its first answer says that this form made it.
+      if (result.held && (made?.username !== address || made.email !== codeRequest.email)) setMade({ username: address, email: codeRequest.email, held: result.held });
     } else showError(result.error);
   };
 
@@ -298,7 +313,7 @@ export function SignupForm() {
       {/* The page built in "Try it", in sight while signing up (only when there is one). */}
       {draft && !invite ? <DraftThumbnail /> : null}
       <form method="dialog" noValidate onSubmit={(event) => void submit(event)} className="grid grid-cols-1 gap-4">
-        <FormError message={banner ? t(`errors.${banner}`) : null} />
+        <FormError id="signup-error" message={banner ? t(`errors.${banner}`) : null} />
         {username && !showField ? (
           // The address claimed on the homepage (or reserved by an invite), as one quiet line.
           <div className="flex min-h-control-lg items-center gap-3 rounded-lg border border-line px-4 py-2 text-small" data-claimed-address>

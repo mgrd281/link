@@ -77,11 +77,7 @@ export async function POST(request: Request) {
     await recordSignIn(service, { email, result: "failed", place, device: input });
     return fail("suspended");
   }
-  // false: whether a prepared page waits could not be told (H3.4); as for a failed read above.
-  if (!(await ensureFirstSite(service, data.user))) {
-    await service.auth.admin.signOut(data.session.access_token, "local").catch(() => undefined);
-    return fail("serverError", 502);
-  }
+  await ensureFirstSite(service, data.user);
   await recordSignIn(service, {
     email,
     result: "success",

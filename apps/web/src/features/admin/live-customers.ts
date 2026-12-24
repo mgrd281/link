@@ -12,7 +12,7 @@ import { customerAccess, type CustomerAccess } from "./customers/access";
 import type { Customer } from "./customers/model";
 import type { BlockedIp } from "./customers/overrides";
 import { listMode } from "./customers/questions";
-import { FORBIDDEN, inTime, liveStore, named, withTeam } from "./live";
+import { FORBIDDEN, liveStore, withTeam } from "./live";
 import { mfaPassed } from "./mfa/answers";
 
 /**
@@ -72,33 +72,27 @@ const customers = liveStore<LiveCustomers>(NO_CUSTOMERS, async (shown) => {
   };
   try {
     const supabase = browserSupabase();
-    const { data: session, error: unread } = await inTime(supabase.auth.getSession());
+    const { data: session, error: unread } = await supabase.auth.getSession();
     if (unread) return failure();
     account = session.session?.user.id ?? null;
     // First the member's role and the database's permissions: on a database without
     // 20261124100100_admin_money.sql, admin_customers() would hand editors people (customers/access.ts).
-    const me = await inTime(supabase.rpc("admin_me"));
+    const me = await supabase.rpc("admin_me");
     if (me.error) return failure();
     // Without the second step the permissions are empty, which would read as an old database below; the gate is up.
     if (!mfaPassed(me.data)) return { ...NO_CUSTOMERS, ready: true, now: Date.now() };
     const access = customerAccess(me.data);
     if (access.withheld) return { ...NO_CUSTOMERS, ready: true, now: Date.now(), access };
-    const [list, blocked, stats] = await inTime(
-      Promise.all([
-        supabase.rpc("admin_customers"),
-        supabase.rpc("admin_blocked_ips"),
-        // Page views and taps (20261125100000_page_stats.sql).
-        supabase.rpc("admin_page_stats", { days: 30 }),
-      ]),
-    );
+    const [list, blocked, stats] = await Promise.all([
+      supabase.rpc("admin_customers"),
+      supabase.rpc("admin_blocked_ips"),
+      // Page views and taps (20261125100000_page_stats.sql).
+      supabase.rpc("admin_page_stats", { days: 30 }),
+    ]);
     // Without "security.view" the database refuses; the console then shows no blocked addresses. Any other error would
     // read as "nobody is blocked".
     if (list.error || !Array.isArray(list.data) || (blocked.error && blocked.error.code !== FORBIDDEN)) return failure();
-    const rows = fromJson<(Omit<Customer, "source" | "name"> & { name?: string | null })[]>(list.data).map((row) => ({
-      ...row,
-      name: named(row.name, row.username),
-      source: "live" as const,
-    }));
+    const rows = fromJson<Omit<Customer, "source">[]>(list.data).map((row) => ({ ...row, source: "live" as const }));
     // A database without the statistics refuses too (function not found): views stay "not measured", as before.
     const viewsFailed = stats.error !== null && !missingFunction(stats.error);
     const pageViews = stats.error ? null : parseConsoleStats(stats.data);

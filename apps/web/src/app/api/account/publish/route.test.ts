@@ -81,7 +81,7 @@ vi.mock("@/lib/flags", async (importOriginal) => ({
     return state.flag;
   },
 }));
-vi.mock("next/cache", () => ({ revalidatePath: (path: string) => state.revalidated.push(path) }));
+vi.mock("next/cache", () => ({ revalidatePath: (path: string) => state.revalidated.push(path), revalidateTag: () => undefined }));
 vi.mock("@/lib/supabase/server", () => ({
   serviceSupabase: () => ({ rpc: (name: string) => Promise.resolve({ data: name === "is_ip_blocked" ? state.blocked : null, error: null }) }),
 }));

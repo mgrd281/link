@@ -7,6 +7,12 @@ budget at this revision" no longer holds.
 **Amended (2026-12-23).** The hero's words settle in without fading too, and `/de/preise` has the same 60 KB for its HTML:
 [0132](0132-prices-and-promises.md).
 
+**Amended (2026-12-24).** [0137](0137-what-a-page-loads-first.md) goes on from here; three sentences below read differently now.
+Decision 3: once the first picture is there, only the two hidden pages about to come into view fetch theirs; the other four of
+the nine wait until a pointer, a finger or the keyboard reaches the deck. Decision 4: the code of the playground's phone comes
+with the visitor's first scroll. Decision 1: `Picture` is drawn by `picture-markup.tsx`, which a server component may use
+itself for a picture that loads lazily. What the page weighs today is under "What stops 0.9".
+
 **Context.** After WP4.3 and WP4.2 (`614fab6`), `/de` was 72.2 KB of HTML (gzip) in the demo build and 73.4 KB
 in the build with real accounts, against 60 KB; Lighthouse mobile gave it 0.75 on WP4.3's run (LCP 5.8 s). About
 half of the HTML was markup and half the React Server Components payload, and both carried the same heavy parts: a
@@ -66,6 +72,14 @@ scripts (260 KB: 136 KB framework, 124 KB page code). That gives an LCP of 3.4 t
 of about 24 KB and creator renderer parts of about 21 KB; the playground's own chunk is about 11 KB, so hydrating
 it on visibility alone would not get there) or a smaller site typeface, which belongs to the site's fonts, not to
 this package.
+
+*Since phase H1 (2026-12-24, [0137](0137-what-a-page-loads-first.md)):* the first load is 249.5 KB of script, 136.3 of them
+the framework, and all script of the first five seconds is 258.0 KB on a laptop and 258.0 on a phone, from 573.9 and 556.0.
+The page answers sooner: 150 ms of blocking time instead of 317. **The largest picture does not come sooner** in Lighthouse's
+simulation, which still charges that picture with every script that was there by then. In runs on a line that is really slow
+the picture stands there with the first paint (2.0 s on a slow line, 0.95 s on a middling one). ADR 0137, "Lighthouse", has the
+runs, what else was tried, and the place for the numbers `lighthouserc.json` will hold; until they are in, `/de` and
+`/de/templates` are warnings there.
 
 **Consequences.**
 

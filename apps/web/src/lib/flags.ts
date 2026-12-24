@@ -78,13 +78,3 @@ export const errorReportsEnabled: boolean = readErrorReports(process.env.NEXT_PU
 export function analyticsEnabled(): boolean {
   return process.env.LINKYO_ANALYTICS === "on";
 }
-
-/**
- * Loading times of real visits (H3.2): a server switch like `analyticsEnabled`. Only the exact value "on", and only with
- * real accounts, turns it on; production leaves it unset until the Datenschutz has the owner's passage on it. The pages
- * under a language are prerendered, so a change needs a new deployment. Off: no page carries the script and
- * /api/collect stores no loading time.
- */
-export function webVitalsEnabled(): boolean {
-  return process.env.LINKYO_WEB_VITALS === "on" && supabaseEnabled;
-}

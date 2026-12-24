@@ -18,9 +18,8 @@ export function changed(): void {
 }
 
 withTeam({
-  refresh: (opening) => {
-    // What opens with the console asks by itself, in the same moment.
-    if (!opening) changed();
+  refresh: () => {
+    changed();
     return Promise.resolve();
   },
   // Every hook starts anew with the screen it stands on.
@@ -34,23 +33,6 @@ const subscribe = (listener: () => void) => {
   };
 };
 const current = () => revision;
-
-/**
- * One question for all who ask it in the same moment: the number in the shell and the screen below it open together, and
- * read again together. An answer that is on its way since before is nobody else's: something may have changed after it.
- */
-export function atOnce<Args extends readonly string[], T>(read: (...args: Args) => Promise<T>): (...args: Args) => Promise<T> {
-  const asked = new Map<string, Promise<T>>();
-  return (...args) => {
-    const key = args.join(" ");
-    const under = asked.get(key);
-    if (under) return under;
-    const answer = read(...args);
-    asked.set(key, answer);
-    queueMicrotask(() => asked.delete(key));
-    return answer;
-  };
-}
 
 /** A reason to read again: put it among the dependencies of the read. */
 export const useRevision = (): number => useSyncExternalStore(subscribe, current, current);

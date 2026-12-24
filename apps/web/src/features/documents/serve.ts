@@ -6,7 +6,7 @@ import type { Page } from "@linkyo/blocks";
 import { resolveCreatorTheme, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 
 import { loadPublicPage, type PublicPage } from "@/features/creator/public-page";
-import { loadPreview } from "@/features/previews/server/load";
+import { previewPage } from "@/features/previews/registry";
 import { pageAddress } from "@/lib/page-url";
 
 import { onlineLine, renderDocument } from "./build";
@@ -23,14 +23,12 @@ import { fetchPhoto } from "./photo";
 
 const NO_INDEX = "noindex, nofollow";
 
-type Found = { page: Page; preview: { theme: CreatorThemeConfig } } | null;
-
 export interface ServeDeps {
   now?: () => Date;
   /** The public page's loader (tests inject one; demo builds have no public pages). */
   load?: (username: string) => Promise<PublicPage | null>;
   /** The prepared page's lookup. */
-  find?: (slug: string, locale: string, now: Date) => Found | Promise<Found>;
+  find?: (slug: string, locale: string, now: Date) => { page: Page; preview: { theme: CreatorThemeConfig } } | null;
   /** The owner's uploaded portrait as a JPEG (tests inject bytes). */
   photo?: (page: Page, now: Date) => Promise<Jpeg | null>;
 }
@@ -69,7 +67,7 @@ const body = (bytes: Uint8Array): ArrayBuffer => bytes.buffer.slice(bytes.byteOf
 export async function servePreviewDocument(kind: DocumentKind, locale: string, slug: string, deps: ServeDeps = {}): Promise<Response> {
   try {
     const now = deps.now?.() ?? new Date();
-    const found = await (deps.find ?? loadPreview)(slug, locale, now);
+    const found = (deps.find ?? previewPage)(slug, locale, now);
     if (found?.page.profile.locale !== locale || !offered(kind, found.page, found.preview.theme, now)) return notFound();
     const photo = await (deps.photo ?? fetchPhoto)(found.page, now);
     const bytes = await renderDocument(kind, found.page, found.preview.theme, { now, asOf: null, online: null, photo });

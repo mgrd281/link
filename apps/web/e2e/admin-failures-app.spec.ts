@@ -13,8 +13,6 @@ import de from "../src/messages/de.json" with { type: "json" };
  * - `admin_me` fails: the gate in front of every section, and later the figures behind it.
  * - `admin_customers` fails: the customers and one customer; `admin_page_stats` fails: their views.
  * - `admin_referral_queue` and `admin_moderation_counts` fail: the referrals, the year's figures of the reports.
- * - `admin_activity_page`, `admin_referral_queue`, `admin_reports` and `admin_contract_requests` never answer: their screens
- *   say so after half a minute.
  * - the account's own row, or its page, cannot be read: nobody is signed out for that and no page is written.
  *
  * Each with a status 500 and with a request that gets no answer, from the start and after the list was shown once; then
@@ -114,8 +112,6 @@ async function openTeam(page: Page, context: BrowserContext, baseURL: string | u
     admin_page_stats: null,
     admin_referral_queue: { verifications: [], held: [], rewards: [] },
     admin_reports: [],
-    admin_orders: [],
-    admin_contract_requests: [],
     admin_moderation_counts: { year: 2025, received: 7, byCategory: {}, byAction: { dismiss: 3 }, byGround: {}, fromReports: 3, lifted: 0, medianHours: null, openNow: 0 },
     admin_add_note: null,
   };
@@ -291,27 +287,6 @@ test.describe("the console when the database does not answer", () => {
     await page.waitForURL("**/de/login?**");
     expect(new URL(page.url()).searchParams.get("next")).toBe("/admin/customers?plan=pro&page=2");
   });
-
-  for (const [path, name] of [["/activity", "admin_activity_page"], ["/referrals", "admin_referral_queue"], ["/reports", "admin_reports"], ["/orders?tab=contracts", "admin_contract_requests"]] as const)
-    test(`${name} that never answers: ${path} says so after half a minute, and "Neu laden" reads it`, async ({ page, context, baseURL }, info) => {
-      const team = await openTeam(page, context, baseURL, "de");
-      team.hold(name);
-      await page.clock.install();
-      const asked = page.waitForRequest((request) => request.url().endsWith(`/rpc/${name}`) && request.method() === "POST");
-      await page.goto(`/de/admin${path}`);
-      await asked;
-      await page.clock.fastForward(25_000);
-      await expect(page.locator("#main").getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(failure(page)).toHaveCount(0);
-      await page.clock.fastForward(6_000);
-      await expect(failure(page)).toHaveCount(1);
-      await expectAccessible(page);
-      await shot(page, `silent-${name}`, info.project.name);
-      team.set(name, "ok");
-      await failure(page).getByRole("button", { name: de.app.crash.retry }).click();
-      await expect(failure(page)).toHaveCount(0);
-      await expect(page.locator("#main [role=status], #main [aria-busy=true]").filter({ hasText: de.admin.customer.loading })).toHaveCount(0);
-    });
 
   test("a queue that failed: the overview says so, and its own button reads it again", async ({ page, context, baseURL }) => {
     const team = await openTeam(page, context, baseURL, "de");

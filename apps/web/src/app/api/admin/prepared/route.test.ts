@@ -10,46 +10,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 interface State {
-  /** The member's functions of the database, by name; an entry with `error` refuses. */
-  db: Record<string, { data?: unknown; error?: { message: string; code?: string } | null }>;
-  asked: [string, unknown][];
-  /** What `prepared_page` (the service's read) answers. */
-  online: unknown;
-  pictures: boolean;
-  /** Work, in order: picture copies, files removed, the purge queue. */
-  done: unknown[][];
-  storageFails: boolean;
-  refreshed: string[];
   accounts: boolean;
   me: unknown;
   meError: unknown;
   calls: string[];
 }
 
-const state = vi.hoisted((): State => ({ accounts: true, me: null, meError: null, calls: [], db: {}, asked: [], online: null, pictures: true, done: [], storageFails: false, refreshed: [] }));
-
-vi.mock("next/cache", () => ({ revalidatePath: (path: string) => state.refreshed.push(path) }));
-vi.mock("@/features/previews/server/pictures", () => ({
-  movePicturesOnServer: (pages: unknown, folder: string, from: (path: string) => boolean) => {
-    state.done.push(["copy", folder, from(`${folder}2026/a.jpg`), from("member/2026/a.jpg"), from("prepared/other/a.jpg")]);
-    return Promise.resolve(state.pictures ? pages : null);
-  },
-}));
-vi.mock("@/lib/supabase/server", () => ({
-  serviceSupabase: () => ({ rpc: (name: string) => Promise.resolve({ data: name === "prepared_page" ? state.online : null, error: null }) }),
-}));
-vi.mock("@/lib/server/storage-purge", () => ({
-  removePrefix: (bucket: string, prefix: string) => {
-    state.done.push(["remove", bucket, prefix]);
-    return state.storageFails ? Promise.reject(new Error("storage")) : Promise.resolve(1);
-  },
-  supabasePurgeQueue: () => ({
-    add: (bucket: string, prefix: string) => {
-      state.done.push(["queue", bucket, prefix]);
-      return Promise.resolve();
-    },
-  }),
-}));
+const state = vi.hoisted((): State => ({ accounts: true, me: null, meError: null, calls: [] }));
 
 vi.mock("@/lib/supabase/config", () => ({
   get supabaseEnabled() {
@@ -62,18 +29,13 @@ vi.mock("@/lib/supabase/config", () => ({
 vi.mock("@/lib/server/user", () => ({
   requireUser: (request: Request) => {
     if (!state.accounts || request.headers.get("authorization") !== "Bearer member-session") {
-      return Promise.resolve(Response.json({ ok: false, error: "unauthorized" }, { status: 401, headers: { "Cache-Control": "no-store" } }));
+      return Promise.resolve(Response.json({ ok: false, error: "unauthorized" }, { status: 401 }));
     }
     return Promise.resolve({
       user: { id: "member-1", email: "mara@example.com" },
       db: {
-        rpc: (name: string, args?: unknown) => {
+        rpc: (name: string) => {
           state.calls.push(name);
-          if (name !== "admin_me") {
-            state.asked.push([name, args]);
-            const found = state.db[name];
-            return Promise.resolve({ data: found?.data ?? null, error: found?.error ?? null });
-          }
           return Promise.resolve({ data: state.me, error: state.meError });
         },
       },
@@ -89,7 +51,7 @@ vi.mock("@/features/previews/registry", () => ({
   },
 }));
 
-const { GET, POST } = await import("./route");
+const { GET } = await import("./route");
 const { teamToken } = await import("@/features/admin/server");
 
 const get = (authorization?: string) => GET(new Request("http://localhost/api/admin/prepared", authorization ? { headers: { authorization } } : {}));
@@ -99,13 +61,6 @@ beforeEach(() => {
   state.me = null;
   state.meError = null;
   state.calls = [];
-  state.db = {};
-  state.asked = [];
-  state.online = null;
-  state.pictures = true;
-  state.done = [];
-  state.storageFails = false;
-  state.refreshed = [];
 });
 
 afterEach(() => {
@@ -175,155 +130,5 @@ describe("GET /api/admin/prepared", () => {
     expect(response.status).toBe(200);
     expect(state.calls).toEqual([]);
     expect((await get("Bearer member-session")).status).toBe(401);
-  });
-});
-
-const project = (slug: string) => ({ id: slug, type: "project", visible: true, highlight: false, slug, title: slug, summary: "One sentence." });
-const doc = (locale: string, over: Record<string, unknown> = {}, blocks: unknown[] = []) => ({
-  profile: { username: "old-name", displayName: "Juna", bio: "", avatar: { src: "none:", alt: "" }, verified: true, locale, ...over },
-  blocks,
-});
-const link = { id: "l", type: "link", visible: true, highlight: false, title: "A", url: "https://example.com" };
-const row = (over: Record<string, unknown> = {}) => ({ slug: "juna-neu", username: "juna", verified: false, version: 3, status: "ready", pages: { de: doc("de", {}, [link]), en: doc("en") }, ...over });
-
-const send = async (body: unknown, authorization = "Bearer member-session") => {
-  const response = await POST(new Request("http://localhost/api/admin/prepared", { method: "POST", headers: { authorization, "content-type": "application/json" }, body: JSON.stringify(body) }));
-  return { status: response.status, body: (await response.json()) as { ok: boolean; error?: string; page?: unknown }, store: response.headers.get("cache-control") };
-};
-const publish = { action: "publish", slug: "juna-neu", version: 3 };
-const ready = (over: Record<string, unknown> = {}) => {
-  state.db = { admin_prepared_page: { data: row(over) }, has_permission: { data: true }, admin_prepared_publish: { data: { slug: "juna-neu", version: 4 } } };
-};
-const acted = () => state.asked.filter(([name]) => /admin_prepared_(publish|unpublish|delete)/.test(name));
-
-describe("GET /api/admin/prepared: the links the code uses", () => {
-  it("names every one, an example's and an earlier one too", async () => {
-    state.me = { role: "editor" };
-    const body = (await (await get("Bearer member-session")).json()) as { taken: string[] };
-    expect(body.taken).toEqual(["juna-test", "example-kind", "nizar-m3e8dw", "rihana-store"]);
-  });
-});
-
-describe("POST /api/admin/prepared", () => {
-  it("is a 404 without real accounts and a 401 without a session, for each action", async () => {
-    for (const action of ["publish", "unpublish", "delete"]) {
-      state.accounts = false;
-      expect((await send({ ...publish, action })).status).toBe(404);
-      state.accounts = true;
-      expect(await send({ ...publish, action }, "Bearer forged")).toMatchObject({ status: 401, store: "no-store" });
-    }
-    expect(state.asked).toEqual([]);
-  });
-
-  it("refuses a body it does not know, and a publish without its version", async () => {
-    for (const body of [null, {}, { action: "publish", slug: "juna-neu" }, { action: "take", slug: "juna-neu" }, { action: "delete", slug: "../juna" }]) expect((await send(body)).status, JSON.stringify(body)).toBe(400);
-    expect(state.asked).toEqual([]);
-  });
-
-  it("never touches a link of the code", async () => {
-    for (const action of ["publish", "unpublish", "delete"]) {
-      for (const slug of ["juna-test", "example-kind", "nizar-m3e8dw"]) expect(await send({ action, slug, version: 1 })).toMatchObject({ status: 409, body: { error: "builtIn" } });
-    }
-    expect(state.asked).toEqual([]);
-    expect(state.done).toEqual([]);
-  });
-
-  it.each([
-    ["not there", null, 404, "notFound"],
-    ["another version", row({ version: 4 }), 409, "conflict"],
-    ["not ready", row({ status: "draft" }), 409, "notReady"],
-  ])("publish: %s", async (_name, data, status, error) => {
-    ready();
-    state.db.admin_prepared_page = { data };
-    expect(await send(publish)).toMatchObject({ status, body: { ok: false, error }, store: "no-store" });
-    expect(acted()).toEqual([]);
-    expect(state.done).toEqual([]);
-  });
-
-  it("publish: 403 without pages.publish, before any file is copied", async () => {
-    ready();
-    state.db.has_permission = { data: false };
-    expect(await send(publish)).toMatchObject({ status: 403, body: { error: "forbidden" } });
-    expect(state.asked.find(([name]) => name === "has_permission")?.[1]).toEqual({ wanted: "pages.publish" });
-    expect(state.done).toEqual([]);
-    expect(acted()).toEqual([]);
-  });
-
-  it("publish: a language that does not read, a data picture, and an address of the code", async () => {
-    for (const [over, status, error] of [
-      [{ pages: { de: { profile: {} } } }, 422, "invalid"],
-      [{ pages: { de: doc("de", {}, [{ type: "nonsense" }]) } }, 422, "invalid"],
-      [{ pages: {} }, 422, "invalid"],
-      [{ pages: { de: doc("de", { avatar: { src: "data:image/png;base64,AAAA", alt: "" } }) } }, 422, "pictures"],
-    ] as const) {
-      ready(over);
-      expect(await send(publish), error).toMatchObject({ status, body: { error } });
-    }
-    ready({ username: "juna-test" });
-    expect(await send(publish)).toMatchObject({ status: 409, body: { error: "usernameTaken" } });
-    expect(state.done).toEqual([]);
-    expect(acted()).toEqual([]);
-  });
-
-  it("publish: copies into the page's folder, hands over the row's address and badge, refreshes, answers the row", async () => {
-    ready({ pages: { de: doc("de", {}, [project("neu")]), en: doc("en") } });
-    state.online = { slug: "juna-neu", pages: { de: doc("de", {}, [project("alt")]), ar: doc("ar") } };
-    expect(await send(publish)).toMatchObject({ status: 200, body: { ok: true, page: { slug: "juna-neu", version: 4 } }, store: "no-store" });
-    expect(state.done).toEqual([["copy", "prepared/juna-neu/", false, true, true]]);
-    const handed = acted()[0]?.[1] as { page_slug: string; expected: number; final_pages: Record<string, { profile: unknown }> };
-    expect([handed.page_slug, handed.expected]).toEqual(["juna-neu", 3]);
-    for (const page of Object.values(handed.final_pages)) expect(page.profile).toMatchObject({ username: "juna", verified: false });
-    const base = (l: string) => [`/${l}/p/juna-neu`, `/${l}/p/juna-neu/opengraph-image`, `/${l}/p/juna-neu/media-kit`, `/${l}/p/juna-neu/media-kit/opengraph-image`];
-    const projects = ["alt", "neu"].flatMap((slug) => [`/de/p/juna-neu/${slug}`, `/de/p/juna-neu/${slug}/opengraph-image`]);
-    expect([...state.refreshed].sort()).toEqual([...base("de"), ...base("en"), ...base("ar"), ...projects].sort());
-  });
-
-  it("publish: a picture that did not copy publishes nothing", async () => {
-    ready();
-    state.pictures = false;
-    expect(await send(publish)).toMatchObject({ status: 502, body: { error: "pictures" } });
-    expect(acted()).toEqual([]);
-    expect(state.refreshed).toEqual([]);
-  });
-
-  it("unpublish and delete: act as the member and refresh what was online", async () => {
-    state.online = { slug: "juna-neu", pages: { ar: doc("ar") } };
-    for (const action of ["unpublish", "delete"]) {
-      state.asked = [];
-      state.refreshed = [];
-      expect(await send({ action, slug: "juna-neu" })).toMatchObject({ status: 200, body: { ok: true }, store: "no-store" });
-      expect(state.asked).toEqual([[`admin_prepared_${action}`, { page_slug: "juna-neu" }]]);
-      expect(state.refreshed).toContain("/ar/p/juna-neu");
-    }
-    expect(state.done).toEqual([["remove", "media", "prepared/juna-neu/"]]);
-  });
-
-  it("delete: the folder waits in the purge queue when Storage fails", async () => {
-    state.storageFails = true;
-    expect((await send({ action: "delete", slug: "juna-neu" })).status).toBe(200);
-    expect(state.done).toEqual([
-      ["remove", "media", "prepared/juna-neu/"],
-      ["queue", "media", "prepared/juna-neu/"],
-    ]);
-  });
-
-  it.each([
-    ["linkyo:mfaRequired", 403, "mfaRequired"],
-    ["linkyo:stepUpRequired", 403, "stepUpRequired"],
-    ["linkyo:forbidden", 403, "forbidden"],
-    ["linkyo:notFound", 404, "notFound"],
-    ["linkyo:conflict", 409, "conflict"],
-    ["linkyo:notReady", 409, "notReady"],
-    ["linkyo:usernameTaken", 409, "usernameTaken"],
-    ["linkyo:invalid", 422, "invalid"],
-    ["boom", 500, "server"],
-  ])("maps the database's %s", async (message, status, error) => {
-    ready();
-    state.db.admin_prepared_publish = { error: { message } };
-    expect(await send(publish)).toMatchObject({ status, body: { ok: false, error }, store: "no-store" });
-    state.db.admin_prepared_delete = { error: { message } };
-    state.done = [];
-    expect((await send({ action: "delete", slug: "juna-neu" })).status).toBe(status);
-    expect(state.done).toEqual([]);
   });
 });

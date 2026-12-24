@@ -2,7 +2,7 @@ import { browserSupabase } from "@/lib/supabase/browser";
 import type { Database } from "@/lib/supabase/database.types";
 
 import { missingFunction } from "../billing";
-import { FORBIDDEN, inTime, liveStore, refreshLive, withTeam } from "../live";
+import { FORBIDDEN, liveStore, refreshLive, withTeam } from "../live";
 import { mfaRefusal } from "../mfa/answers";
 import { backToGate } from "../mfa/step-up";
 
@@ -81,6 +81,17 @@ export interface Answer<T> {
 
 /** The same list, another page of it: a question for one says which (`page`). */
 const samePages = (a: object, b: object) => JSON.stringify({ ...a, page: 0 }) === JSON.stringify({ ...b, page: 0 });
+
+/** How long somebody waits for an answer before it counts as not readable: a line that went dead would hold them for minutes. */
+const WAIT = 30_000;
+
+export function inTime<T>(answer: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error("console: too late")), WAIT);
+  });
+  return Promise.race([answer, late]).finally(() => clearTimeout(timer));
+}
 
 /** How many answers are kept, looked at or not. */
 const KEPT = 20;

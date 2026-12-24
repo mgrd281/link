@@ -1,7 +1,6 @@
 import { localUsernameStatus, normalizeUsername } from "@/features/account/username";
 import type { UsernameStatus } from "@/features/account/types";
 import { findPrepared } from "@/features/previews/claim";
-import { claimInDatabase } from "@/features/previews/server/claim-anywhere";
 import { addressKey, MINUTE, rateLimit, retryHeaders } from "@/lib/rate-limit";
 import { requestPlace } from "@/lib/request-context";
 import { supabaseEnabled } from "@/lib/supabase/config";
@@ -29,9 +28,8 @@ const answer = (status: number, body: { status: UsernameStatus } | { error: stri
  *
  * Page addresses are public (a taken one answers 200 at `linkyo.app/<name>`), so this tells nothing new; the limit keeps
  * it from being a fast list. A page the team prepared for someone reads as taken, with no word that it is one; its
- * owner signs up with their e-mail address, which the server knows it by. For every name that passes the local check the
- * database is asked both things at once (is the name taken, and is it kept for a prepared page), under one limit, so the
- * time the answer takes does not say it either. Without real accounts the route does not exist (404): the
+ * owner signs up with their e-mail address, which the server knows it by. The database is asked about its name all the
+ * same, so the time the answer takes does not say it either. Without real accounts the route does not exist (404): the
  * demo cannot know. Nothing is stored or logged. 502 when the database does not answer within `DATABASE_MS`.
  */
 export async function GET(request: Request) {
@@ -41,12 +39,8 @@ export async function GET(request: Request) {
   const name = normalizeUsername(new URL(request.url).searchParams.get("name") ?? "");
   const local = localUsernameStatus(name);
   if (local !== "ok") return answer(200, { status: local });
-  const signal = AbortSignal.timeout(DATABASE_MS);
-  const wanted = { email: "", username: name, locale: "de" };
-  const [{ data, error }, prepared] = await Promise.all([anonServerSupabase().rpc("username_status", { candidate: name }).abortSignal(signal), claimInDatabase(wanted, signal)]);
+  const { data, error } = await anonServerSupabase().rpc("username_status", { candidate: name }).abortSignal(AbortSignal.timeout(DATABASE_MS));
   if (error || (data !== "ok" && data !== "usernameTaken" && data !== "reservedUsername" && data !== "invalidUsername")) return answer(502, { error: "unavailable" });
-  if (data === "ok" && (findPrepared(wanted).kind === "reserved" || prepared.kind === "reserved")) return answer(200, { status: "usernameTaken" });
-  // Nobody knows whether the name is kept for somebody: no answer, never "free".
-  if (data === "ok" && prepared.kind === "unanswered") return answer(502, { error: "unavailable" });
+  if (data === "ok" && findPrepared({ email: "", username: name, locale: "de" }).kind === "reserved") return answer(200, { status: "usernameTaken" });
   return answer(200, { status: data });
 }

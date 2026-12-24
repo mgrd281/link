@@ -1,4 +1,3 @@
-import { missingInDatabase } from "../supabase/missing";
 import { serviceSupabase, type Db } from "../supabase/server";
 
 /**
@@ -142,23 +141,6 @@ export async function drainStoragePurge(limit = 100, deps: PurgeDeps = {}): Prom
     }
   }
   return { removed, failed };
-}
-
-/**
- * Folders of prepared pages without a page, for over a day: an import that stopped half way, a deleted page whose folder
- * could not be queued (H3.4). The database puts them into the queue, at most `most` of them. Answers how many; none on a
- * database without the prepared pages; null when it could not look.
- */
-export async function queuePreparedOrphans(most: number, db: Pick<Db, "rpc"> = serviceSupabase()): Promise<number | null> {
-  try {
-    const { data, error } = await db.rpc("queue_prepared_orphans", { most });
-    if (!error) return data;
-    if (missingInDatabase(error)) return 0;
-    console.error("queue_prepared_orphans", error.message);
-  } catch (error) {
-    console.error("queue_prepared_orphans", errorText(error));
-  }
-  return null;
 }
 
 /**

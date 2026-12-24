@@ -69,13 +69,10 @@ export async function GET(request: NextRequest) {
   }
 
   if (data.user.email && type !== "email_change") {
-    // false: whether a prepared page waits could not be told (H3.4). As for a failed read above: only this session
-    // ends, nothing is logged, and the login page asks to try again.
-    if (!(await ensureFirstSite(service, data.user))) {
-      if (data.session) await service.auth.admin.signOut(data.session.access_token, "local").catch(() => undefined);
-      await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
-      return back(`/${locale}/login?link=retry`);
-    }
+    // The link carries the friend's code of the request it answers (`ref`, see /api/auth/code): somebody who came again with
+    // another friend's has a newer one than the account was made with.
+    const ref = cleanRef(url.searchParams.get("ref"));
+    await ensureFirstSite(service, data.user, { ref });
     await recordSignIn(service, {
       email: data.user.email,
       result: "success",
@@ -83,9 +80,8 @@ export async function GET(request: NextRequest) {
       device,
       sessionId: data.session ? sessionIdOf(data.session.access_token) : null,
     });
-    // A new account from an invite link, confirmed by the emailed link instead of the code: the link
-    // carries the code of the sign-up that asked for it (`ref`, see /api/auth/code).
-    await settleReferral(service, data.user.id, cleanRef(url.searchParams.get("ref")));
+    // A new account from an invite link, confirmed by the emailed link instead of the code.
+    await settleReferral(service, data.user.id, ref);
   }
   return back(safePath(url.searchParams.get("next"), `/${locale}/app`));
 }

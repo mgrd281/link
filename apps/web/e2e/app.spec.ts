@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
-import { enterDemoCode } from "./auth";
+import { enterDemoCode, loginStands } from "./auth";
 
 /**
  * Accounts + dashboard, end to end (demo mode: everything lives in this browser's storage).
@@ -165,6 +165,7 @@ test.describe("accounts", () => {
     await page.goto("/en/app/settings");
     await page.getByRole("button", { name: "Log out" }).last().click();
     await page.waitForURL("**/en/login?next=*");
+    await loginStands(page);
     await page.goto("/en/app/design");
     await page.waitForURL("**/en/login?next=%2Fapp%2Fdesign");
     await page.waitForLoadState("networkidle");
@@ -552,6 +553,10 @@ test.describe("accessibility", () => {
         for (const path of ["", "/editor", "/design", "/analytics", "/settings", "/settings/account", "/settings/address", "/settings/legal", "/invite", "/preview"]) {
           await page.goto(`/${locale}/app${path}`);
           await page.locator("#main, .poster-scope").first().waitFor();
+          // Cards of Home fade in, with less motion too: measured in the middle of it, their words are pale.
+          await expect
+            .poll(() => page.evaluate(() => document.getAnimations().filter((one) => one.playState === "running" && one.effect?.getComputedTiming().iterations !== Infinity).length))
+            .toBe(0);
           expect(await axe(page), `/${locale}/app${path}`).toEqual([]);
         }
         await page.goto(`/${locale}/app/editor`);
@@ -737,6 +742,32 @@ test.describe("prepared pages for creators", () => {
     await page.goto("/de/app/preview");
     await expect(page.getByText("Jetzt live")).toHaveCount(0);
   });
+
+  for (const [locale, words, signIn] of [
+    ["de", "Zu dieser Adresse gibt es schon ein Konto.", "Anmelden"],
+    ["ar", "يوجد حساب بهذا العنوان بالفعل.", "تسجيل الدخول"],
+  ] as const) {
+    test(`an invite link opened again when its address has an account leads to the sign-in (${locale})`, async ({ page }) => {
+      // The address is held by an account; the demo knows only this browser's, so one is put there. The page itself is
+      // taken over already, so the server has none for this e-mail address any more.
+      await page.route("**/api/prepared", (route) => route.fulfill({ json: { kind: "none" } }));
+      await page.addInitScript(() => {
+        const account = { id: "held", email: "held@example.com", username: "nizarals9", createdAt: new Date().toISOString() };
+        localStorage.setItem("linkyo.demo.v1", JSON.stringify({ version: 1, accounts: [account], sites: {}, session: null }));
+      });
+      await page.goto(`/${locale}/signup?name=nizarals9&invite=nizar`);
+      await page.waitForLoadState("networkidle");
+      await page.locator("#signup-email").fill("invited@example.com");
+      await page.locator("form button[type=submit]").click();
+      const said = page.locator("form").getByRole("alert").filter({ hasText: words });
+      await expect(said).toBeVisible();
+      await expect(said).toBeFocused();
+      await expect(page.locator("[data-claimed-address]")).toBeVisible();
+      await expect(page.locator("#signup-username")).toHaveCount(0);
+      await expect(page.getByRole("link", { name: signIn, exact: true })).toHaveAttribute("href", `/${locale}/login`);
+      expect(await axe(page)).toEqual([]);
+    });
+  }
 
   test("an invite link with another email, or the reserved address, is explained", async ({ page }) => {
     await page.goto("/de/signup?name=nizarals9&invite=nizar");

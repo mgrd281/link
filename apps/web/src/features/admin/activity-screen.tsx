@@ -67,7 +67,7 @@ const FIELDS = { kind: oneOf(Object.keys(ACTIVITY_GROUPS) as ActivityGroup[], "a
  */
 export function ActivityScreen() {
   const t = useTranslations("admin.activity");
-  const { can, membersFailed, prepared } = useAdmin();
+  const { can, membersFailed } = useAdmin();
   const { busy, refresh } = useRefresh();
   const now = useNow();
   const [address, setAddress] = useUrlState(FIELDS);
@@ -104,7 +104,7 @@ export function ActivityScreen() {
       <Foot shown={status === "ready" ? events.length : null} more={more} loadMore={loadMore} end={partial !== null || events.length === 0 ? null : chosen ? t("endFiltered") : t("end")} />
       <div className="grid gap-1 text-caption text-fg-tertiary">
         {partial === null ? null : <p>{t.rich("notePartial", { count: partial, bdi })}</p>}
-        <p>{t.rich(prepared === "team" ? "noteTeam" : supabaseEnabled ? "noteReal" : "note", { bdi })}</p>
+        <p>{t.rich(supabaseEnabled ? "noteReal" : "note", { bdi })}</p>
       </div>
     </Screen>
   );
