@@ -23,17 +23,19 @@ vi.mock("@linkyo/ui", () => ({ toast: (what: unknown) => void drawn.toasts.push(
 const { sheetFile, useSheetAhead, useSheetFile } = await import("./sheet-file");
 
 class Tag {
-  constructor(private readonly name: string) {}
+  constructor(private readonly name: string, private readonly inside = "main") {}
   closest(selector: string) {
-    return selector.split(", ").includes(this.name) ? this : null;
+    return selector.split(", ").some((one) => one === this.name || one === this.inside) ? this : null;
   }
 }
 let page: EventTarget & { readyState: string };
 let view: EventTarget & { requestIdleCallback?: (run: () => void) => number; cancelIdleCallback?: () => void; setTimeout: (run: () => void) => number; clearTimeout: () => void };
 let idle: (() => void)[];
-const does = (type: string, name: string) => {
+/** `from`: what the focus left, null when nothing had it. */
+const does = (type: string, name: string, from?: Tag | null, inside?: string) => {
   const event = new Event(type);
-  Object.defineProperty(event, "target", { value: new Tag(name) });
+  Object.defineProperty(event, "target", { value: new Tag(name, inside) });
+  if (from !== undefined) Object.defineProperty(event, "relatedTarget", { value: from });
   page.dispatchEvent(event);
 };
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -102,21 +104,33 @@ describe("a sheet that is wanted", () => {
     ["click", "button"],
     ["click", "a"],
     ["click", "[role=menuitem]"],
-    ["focusin", "textarea"],
+    ["focusin", "textarea", new Tag("button")],
     ["input", "input"],
-  ])("is given up when somebody goes on with something else (%s, %s)", async (type, name) => {
+  ])("is given up when somebody goes on with something else (%s, %s)", async (type, name, from?: Tag) => {
     const { asked, file } = net();
     const giveUp = vi.fn();
     useSheetFile(file, true, giveUp);
-    does(type, name);
+    does(type, name, from);
     expect(giveUp).toHaveBeenCalledTimes(1);
     // The screen draws again without it: nothing listens any more, and a refusal is nobody's business.
     for (const cleanup of drawn.cleanups) cleanup();
-    does(type, name);
+    does(type, name, from);
     asked[0]?.refuse();
     await settled();
     expect(giveUp).toHaveBeenCalledTimes(1);
     expect(drawn.toasts).toEqual([]);
+  });
+
+  it("stays wanted when the focus only goes back to a field, as after the ⌘K palette that asked for it", () => {
+    const giveUp = vi.fn();
+    useSheetFile(net().file, true, giveUp);
+    does("focusin", "input", null);
+    expect(giveUp).not.toHaveBeenCalled();
+    // The field of a dialog that opens meanwhile: the sheet would come over it.
+    does("focusin", "input", null, "[role=dialog]");
+    expect(giveUp).toHaveBeenCalledTimes(1);
+    does("input", "input");
+    expect(giveUp).toHaveBeenCalledTimes(2);
   });
 
   it("stays wanted while somebody only reads or moves on with the keyboard", () => {

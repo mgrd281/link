@@ -52,6 +52,8 @@ export function sheetFile<M>(fetchFile: () => Promise<M>): SheetFile<M> {
 const FIELD = "input, textarea, select, [contenteditable]";
 const CONTROL = `a, button, label, summary, [role=menuitem], [role=option], ${FIELD}`;
 const on = (event: Event, what: string) => event.target instanceof Element && event.target.closest(what) !== null;
+/** The focus only goes back to where it was (the ⌘K palette that asked for the sheet closes): nobody went on to write. */
+const comesBack = (event: Event) => event.type === "focusin" && (event as FocusEvent).relatedTarget === null && !on(event, "[role=dialog]");
 
 /** The file of a sheet that is `wanted`; null until it is there. `giveUp`: the sheet is not wanted any more. */
 export function useSheetFile<M>(file: SheetFile<M>, wanted: boolean, giveUp: () => void): M | null {
@@ -73,7 +75,7 @@ export function useSheetFile<M>(file: SheetFile<M>, wanted: boolean, giveUp: () 
     const away = new AbortController();
     const listen = (type: "click" | "input" | "focusin", what: string) => {
       const other = (event: Event) => {
-        if (on(event, what)) leave();
+        if (on(event, what) && !comesBack(event)) leave();
       };
       document.addEventListener(type, other, { capture: true, signal: away.signal });
     };

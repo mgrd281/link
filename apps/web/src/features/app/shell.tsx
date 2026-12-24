@@ -17,7 +17,6 @@ import type { AddDoor } from "./add-sheet";
 import type { AddEntry } from "./add-search";
 import { useHasUnsavedDraft } from "./drafts";
 import { useKitRefresh } from "./media-kit/use-kit-refresh";
-// The Add and Edit sheets load the first time one opens (ADR 0008).
 import { useOwnerPictureSrc } from "./owner-picture";
 import { AddSheet, EditSheet } from "./sheets-lazy";
 import { isPaletteKey, isShortcutsKey, isTyping, openDialog } from "./keys";
