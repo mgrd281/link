@@ -3,7 +3,7 @@
 import { addPersonIcon, Button, Card, Icon, icons, Skeleton } from "@linkyo/ui";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useSyncExternalStore, type ReactNode } from "react";
 
 import { Link } from "@/i18n/navigation";
 
@@ -136,9 +136,8 @@ export function CheckoutSignIn({ next }: { next: string }) {
   );
 }
 
-function GermanLink({ query }: { query: string }) {
+function GermanLink({ path, query }: { path: string; query: string }) {
   const t = useTranslations("checkout.germanOnly");
-  const path = usePathname().replace(/^\/(?:en|ar)(?=\/|$)/, "");
   return (
     <Button asChild variant="primary" size="cta" className="group justify-self-start">
       {/* A plain link: the target is another language's page (a full load sets its lang and dir). */}
@@ -150,20 +149,30 @@ function GermanLink({ query }: { query: string }) {
   );
 }
 
-function GermanLinkHere() {
-  return <GermanLink query={useSearchParams().toString()} />;
+function GermanLinkAsked({ path }: { path: string }) {
+  return <GermanLink path={path} query={useSearchParams().toString()} />;
+}
+
+const never = () => () => undefined;
+function GermanLinkAhead({ path }: { path: string }) {
+  const query = useSyncExternalStore(never, () => window.location.search.slice(1), () => "");
+  return <GermanLink path={path} query={query} />;
 }
 
 /**
  * English and Arabic visitors: orders, contracts and legal texts are German for now (plan §0.3 #6).
- * The link continues with the same checkout (path and query) under /de. The page is built ahead, and only the browser
- * knows the query: until the script runs the same button leads there without it, so it is never missing and nothing below
- * it moves.
+ * The link continues with the same checkout (path and query) under /de.
+ *
+ * Pro's checkout is built ahead, where nobody knows the query: the button stands there without it, and is given it once
+ * the script runs. It stays the same element, so whoever already stands on it with the keyboard keeps their place. The
+ * other two are drawn for each request: the server knows the query and sends the button with it.
  */
 export function GermanOnlyLink() {
+  const path = usePathname().replace(/^\/(?:en|ar)(?=\/|$)/, "");
+  if (path === "/checkout/pro") return <GermanLinkAhead path={path} />;
   return (
-    <Suspense fallback={<GermanLink query="" />}>
-      <GermanLinkHere />
+    <Suspense fallback={<GermanLink path={path} query="" />}>
+      <GermanLinkAsked path={path} />
     </Suspense>
   );
 }

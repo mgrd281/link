@@ -1,6 +1,6 @@
 import { NextIntlClientProvider } from "next-intl";
 import { use } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import ar from "@/messages/ar.json";
@@ -17,8 +17,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 const FILES = { en, ar } as const;
-const draw = (locale: keyof typeof FILES) =>
-  renderToStaticMarkup(
+const draw = (locale: keyof typeof FILES, render = renderToStaticMarkup) =>
+  render(
     <NextIntlClientProvider locale={locale} messages={FILES[locale]} timeZone="Europe/Berlin">
       <GermanOnlyLink />
     </NextIntlClientProvider>,
@@ -29,9 +29,9 @@ beforeEach(() => {
 });
 
 describe("the way to the German checkout", () => {
-  for (const locale of ["en", "ar"] as const)
-    for (const path of ["/checkout/pro", "/checkout/service", "/checkout/done"])
-      it(`/${locale}${path}: is there before the script runs, the same button with the query once it does`, () => {
+  for (const locale of ["en", "ar"] as const) {
+    for (const path of ["/checkout/service", "/checkout/done"])
+      it(`/${locale}${path}: is there at once, the same button with the query once the server knows it`, () => {
         world.path = `/${locale}${path}`;
         const ahead = draw(locale);
         expect(ahead).toContain(`href="/de${path}"`);
@@ -41,4 +41,16 @@ describe("the way to the German checkout", () => {
         expect(here).toContain(`href="/de${path}?package=start&amp;from=home"`);
         expect(here.replace("?package=start&amp;from=home", "")).toBe(ahead);
       });
+
+    // One element from the page built ahead to the running script (e2e/stub-app.spec.ts): never a boundary's fallback,
+    // which React throws away with the focus on it.
+    it(`/${locale}/checkout/pro: is there in the page built ahead, and waits for nothing`, () => {
+      world.path = `/${locale}/checkout/pro`;
+      // With React's own marks of a boundary, which the other form leaves out.
+      const ahead = draw(locale, renderToString);
+      expect(ahead).toContain('href="/de/checkout/pro"');
+      expect(ahead).toContain(FILES[locale].checkout.germanOnly.cta);
+      expect(ahead).not.toMatch(/<!--\$/);
+    });
+  }
 });
