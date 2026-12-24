@@ -14,6 +14,8 @@ export const OWNER_PERMISSIONS = ["activity.view", "analytics.view", "billing.ma
 /** Arabic texts carry <bdi> tags; on screen they read without them. */
 export const plain = (text: string) => text.replace(/<\/?bdi>/g, "");
 export const fill = (text: string, values: Record<string, string>) => Object.entries(values).reduce((all, [name, value]) => all.replace(`{${name}}`, value), plain(text));
+/** The same where only plain text fits (a toast, a dialog's title, a button's name): in Arabic isolates stand for the tags. */
+export const fillPlain = (text: string, values: Record<string, string>) => fill(text.replace(/<bdi>(.*?)<\/bdi>/g, "\u2068$1\u2069"), values);
 
 /** An owner's account at the stand-in, signed in in this browser. */
 export async function signInOwner(context: BrowserContext, baseURL: string | undefined, lang: "de" | "en" | "ar") {

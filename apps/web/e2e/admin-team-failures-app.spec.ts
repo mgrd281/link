@@ -6,7 +6,7 @@ import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 
 import { applyCell, axe, capture, type Cell } from "./matrix";
-import { database as teamDatabase, fill, OWNER_PERMISSIONS, plain, signInOwner, stubEnabled } from "./stub-team";
+import { database as teamDatabase, fill, fillPlain, OWNER_PERMISSIONS, plain, signInOwner, stubEnabled } from "./stub-team";
 
 /**
  * The team's own screens with real accounts when an answer does not come (D6): a member list or an activity log that
@@ -231,7 +231,7 @@ test.describe("the team's screens when an answer does not come", () => {
       await expect(card).toHaveCount(0);
       account = true;
       await add.click();
-      await expect(page.getByText(fill(sheetWords.addedEmail, { email: "lena@example.com" }), { exact: true })).toBeVisible();
+      await expect(page.getByText(fillPlain(sheetWords.addedEmail, { email: "lena@example.com" }), { exact: true })).toBeVisible();
       await expect(sheet).toBeHidden();
     });
   }

@@ -8,9 +8,11 @@ import { browserSupabase } from "@/lib/supabase/browser";
 import type { Json } from "@/lib/supabase/database.types";
 import { signPaths, type PrivateBucket } from "@/lib/supabase/signed";
 
+import { inTime } from "../live";
 import { mfaRefusal } from "../mfa/answers";
 import { refusalWord } from "../mfa/route-refusal";
 import { backToGate, STEP_UP_CANCELLED, withStepUp } from "../mfa/step-up";
+import { atOnce } from "../revision";
 
 /**
  * The team console's orders, proposals and contract requests on real data: reads go through the
@@ -348,14 +350,14 @@ async function refuse(error: { message: string }): Promise<never> {
 
 // ─── Reads ──────────────────────────────────────────────────────────────────────────────────
 
-export async function loadQueue(scope: OrderScope): Promise<QueueOrder[]> {
-  const { data, error } = await browserSupabase().rpc("admin_orders", { scope });
+export const loadQueue = atOnce(async (scope: OrderScope): Promise<QueueOrder[]> => {
+  const { data, error } = await inTime(browserSupabase().rpc("admin_orders", { scope }));
   if (error) return refuse(error);
   return readQueue(data);
-}
+});
 
 export async function loadOrder(id: string): Promise<TeamOrder | null> {
-  const { data, error } = await browserSupabase().rpc("admin_order", { target: id });
+  const { data, error } = await inTime(browserSupabase().rpc("admin_order", { target: id }));
   if (error) {
     if (error.message.includes("linkyo:notFound")) return null;
     return refuse(error);
@@ -363,11 +365,11 @@ export async function loadOrder(id: string): Promise<TeamOrder | null> {
   return readOrder(data);
 }
 
-export async function loadContracts(): Promise<ContractRequest[]> {
-  const { data, error } = await browserSupabase().rpc("admin_contract_requests");
+export const loadContracts = atOnce(async (): Promise<ContractRequest[]> => {
+  const { data, error } = await inTime(browserSupabase().rpc("admin_contract_requests"));
   if (error) return refuse(error);
   return readContracts(data);
-}
+});
 
 export interface AiStatus {
   enabled: boolean;
@@ -376,7 +378,7 @@ export interface AiStatus {
 }
 
 export async function loadAiStatus(): Promise<AiStatus> {
-  const { data, error } = await browserSupabase().rpc("admin_ai_status");
+  const { data, error } = await inTime(browserSupabase().rpc("admin_ai_status"));
   if (error) return refuse(error);
   const row = obj(data);
   const today = obj(row.today);

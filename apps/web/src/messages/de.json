@@ -6342,6 +6342,7 @@
       "noAccessTitle": "Kunden sind für deine Rolle nicht sichtbar",
       "noAccessLead": "Deine Rolle baut Seiten und bearbeitet Aufträge, ohne Kundendaten wie E-Mail-Adressen. Brauchst du Zugriff, frag eine Inhaberin oder einen Inhaber.",
       "stale": "Das sind die Zahlen von vorhin. Neu laden hat nicht geklappt.",
+      "pageFailed": "Die gewünschte Seite ließ sich nicht laden. Das ist noch die von vorhin.",
       "viewsFailed": "Aufrufe ließen sich nicht laden",
       "rewardsFailed": "Die Belohnungen aus dem Einladungsprogramm ließen sich nicht laden. Wer „Pro für immer“ hat, ist gerade nicht zu sehen.",
       "exportFailed": "Der Export ließ sich nicht protokollieren, darum wurde keine Datei erstellt.",
