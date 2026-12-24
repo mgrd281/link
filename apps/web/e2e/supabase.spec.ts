@@ -75,6 +75,32 @@ test("sign up with the code from the email, build the page; it is saved on the s
   await expect(page.getByLabel("Vollständiger Name oder Firma")).toHaveValue("Rea Lund");
 });
 
+test("while signing up a new code can be sent, and the newest one opens the account", async ({ page }) => {
+  const late = `late-${name}`;
+  const lateEmail = `${late}@example.com`;
+  await clearMail(page, lateEmail);
+  await page.clock.install();
+  await page.goto(`/de/signup?name=${late}`);
+  await page.locator("#signup-email").fill(lateEmail);
+  await page.locator("form button[type=submit]").click();
+  await expect(page.getByRole("heading", { name: "Gib deinen Code ein" })).toBeVisible();
+  const first = await profileOf(lateEmail);
+  expect(first?.confirmed).toBe(false);
+  await mail(page, lateEmail);
+  await clearMail(page, lateEmail);
+
+  // The first code has made the account and taken the name: the second one must not stumble over it.
+  await page.clock.fastForward("00:31");
+  await page.getByRole("button", { name: "Neuen Code senden" }).click();
+  const { code } = await mail(page, lateEmail);
+  await expect(page.getByText("Diese Adresse ist schon vergeben")).toHaveCount(0);
+  await page.getByLabel("Anmeldecode").fill(code);
+  await page.waitForURL("**/de/app/welcome");
+  expect(await profileOf(lateEmail)).toEqual({ id: first?.id, confirmed: true });
+  const { data } = await admin().from("profiles").select("username").eq("id", first?.id ?? "").single();
+  expect(data?.username).toBe(late);
+});
+
 test("a wrong code is logged as failed; the right one signs in and is logged with the device", async ({ page }) => {
   const account = await profileOf(email);
   await logIn(page, email, { enter: false });

@@ -6,7 +6,7 @@ import { startSchema } from "@/features/account/server/first-site";
 import { localUsernameStatus, normalizeEmail, normalizeUsername } from "@/features/account/username";
 import { findPrepared } from "@/features/previews/claim";
 import { supabaseEnabled } from "@/lib/supabase/config";
-import { anonServerSupabase, serviceSupabase } from "@/lib/supabase/server";
+import { anonServerSupabase, serviceSupabase, type Db } from "@/lib/supabase/server";
 import { addressKey, MINUTE, rateLimit, retryHeaders, valueKey, type Verdict } from "@/lib/rate-limit";
 import { requestPlace } from "@/lib/request-context";
 
@@ -33,6 +33,22 @@ const EMAIL_LIMIT = rateLimit({ name: "auth-code-email", max: 10, windowMs: 15 *
 /** The sign-in screens already say "too many attempts, wait a few minutes" for this error. */
 const tooMany = (verdict: Extract<Verdict, { ok: false }>) =>
   Response.json({ ok: false, error: "tooManyAttempts" }, { status: 429, headers: retryHeaders(verdict) });
+
+/**
+ * Whether a taken name is held by this e-mail address's own sign-up that was never finished. The first code already makes
+ * the account with its name, so "send a new code", or the form filled in once more, meets one's own name. Only an account
+ * without a page counts: a finished one keeps the answer "taken", so nobody learns which address stands behind a name.
+ * Null: the database could not say.
+ */
+async function ownUnfinished(service: Db, username: string, email: string): Promise<boolean | null> {
+  const holder = await service.from("profiles").select("id").eq("username", username).maybeSingle();
+  if (holder.error) return null;
+  if (!holder.data) return false;
+  const { id } = holder.data;
+  const [site, account] = await Promise.all([service.from("sites").select("profile_id").eq("profile_id", id).maybeSingle(), service.auth.admin.getUserById(id)]);
+  if (site.error || account.error) return null;
+  return site.data === null && normalizeEmail(account.data.user.email ?? "") === email;
+}
 
 /**
  * Sends a 6-digit code and a one-click link (valid 10 minutes). Someone new is checked first (blocked
@@ -69,7 +85,14 @@ export async function POST(request: Request) {
     const { data: status, error: unknown } = await service.rpc("username_status", { candidate: username });
     // No answer is not "taken": nobody should give up their name because the database was busy.
     if (unknown) return fail("serverError");
-    if (status !== "ok") return fail(status === "reservedUsername" || status === "invalidUsername" ? status : "usernameTaken");
+    let known = false;
+    if (status !== "ok") {
+      if (status === "reservedUsername" || status === "invalidUsername") return fail(status);
+      const own = await ownUnfinished(service, username, email);
+      if (own === null) return fail("serverError");
+      if (!own) return fail("usernameTaken");
+      known = true;
+    }
 
     // An invite link's code: a malformed one is dropped and never fails the sign-up. The database
     // attributes the account only if the code belongs to someone (handle_new_user).
@@ -77,8 +100,9 @@ export async function POST(request: Request) {
     const { error } = await auth.signInWithOtp({
       email,
       options: {
-        shouldCreateUser: true,
-        data: { username, locale: input.locale, invite: input.signUp.invite, start: input.signUp.start, ref },
+        // An account that waits for its first code gets another one; its name and its start are kept from the first time.
+        shouldCreateUser: !known,
+        ...(known ? {} : { data: { username, locale: input.locale, invite: input.signUp.invite, start: input.signUp.start, ref } }),
         // The emailed link carries the code too: the invite settles only where it was asked for.
         emailRedirectTo: `${origin}/api/auth/confirm?next=/${input.locale}/app/welcome${ref ? `&ref=${ref}` : ""}`,
       },
