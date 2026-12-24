@@ -35,6 +35,8 @@ interface World {
   log: ActivityState;
   published: "loading" | "ready" | "error";
   prepared: "device" | "loading" | "failed" | "team";
+  /** The team's pages could not be read again. */
+  old: boolean;
   drafts: Record<string, PreparedDraft>;
 }
 const world = vi.hoisted(() => ({}) as World);
@@ -84,6 +86,7 @@ vi.mock("./session", () => ({
     me: { name: "Mara Team", email: "mara@example.com", role: world.role, addedAt: "" },
     role: world.role,
     prepared: world.prepared,
+    preparedOld: world.old,
     can: (permission: Permission) => ROLE_PERMISSIONS[world.role].includes(permission),
   }),
 }));
@@ -150,6 +153,7 @@ beforeEach(() => {
     log: { status: "ready", events: [], more: "none", partial: null },
     published: "ready",
     prepared: "device",
+    old: false,
     drafts: {},
   } satisfies World);
 });
@@ -447,6 +451,13 @@ describe("the team's latest work", () => {
     expect(drawn).not.toContain(de.admin.overview.draftsHere);
     // Online are two, one of them with changes that are not; that one is a draft as well.
     expect(drawn).toContain(`${de.admin.overview.published} 2 ${de.admin.overview.ready} 1 ${de.admin.overview.drafts} 1`);
+  });
+
+  it("says that the numbers are from before when the team's pages could not be read again", async () => {
+    world.prepared = "team";
+    expect(text(await work())).not.toContain(de.admin.team.stale);
+    world.old = true;
+    expect(text(await work())).toContain(`${de.admin.overview.drafts} 0 ${de.admin.team.stale}`);
   });
 
   it("counts nothing before the team's pages are read, or when they cannot be", async () => {

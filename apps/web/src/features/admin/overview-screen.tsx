@@ -119,9 +119,10 @@ export function OverviewScreen() {
   const tc = useTranslations("admin.customers");
   const ts = useTranslations("admin.security");
   const tNav = useTranslations("admin.nav");
+  const tTeam = useTranslations("admin.team");
   const ui = useTranslations("ui");
   const locale = useLocale();
-  const { db, me, can, role, prepared } = useAdmin();
+  const { db, me, can, role, prepared, preparedOld } = useAdmin();
   const [rangeKey, setRange] = useState<(typeof RANGES)[number]>("30");
   // `now` is the figures' own: 0 until they are read. Everything else takes this browser's clock.
   const { value, now, ready, failed, busy, withheld, viewsMeasured, viewsFailed } = useFigures({ range: Number(rangeKey), months: MONTHS });
@@ -266,6 +267,7 @@ export function OverviewScreen() {
         </dl>
       </div>
       {prepared === "device" ? <p className="text-caption text-fg-secondary">{t("draftsHere")}</p> : null}
+      {preparedOld ? <p className="text-caption text-fg-secondary">{tTeam("stale")}</p> : null}
       {log.status === "loading" ? (
         <div aria-busy className="grid grid-cols-1 gap-3">
           {[0, 1, 2].map((line) => (
