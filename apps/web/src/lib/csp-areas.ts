@@ -28,6 +28,12 @@ const PAGES: Readonly<Record<CspArea, readonly string[]>> = {
 const AREAS = Object.keys(PAGES) as CspArea[];
 const LOCALES = routing.locales.join("|");
 
+/**
+ * Whether this is a build's server. Next's development server needs eval for its error overlay, so nothing is enforced
+ * there. Read here: next.config.ts may read no variable that turbo.json does not declare (features/legal/build-env.test.ts).
+ */
+export const isProductionBuild = (): boolean => process.env.NODE_ENV === "production";
+
 /** The addresses whose documents carry the enforced policy, as `source` patterns for next.config.ts. */
 export function enforcedSources(on: Readonly<Record<CspArea, boolean>> = CSP_ENFORCED): string[] {
   return AREAS.filter((area) => on[area]).flatMap((area) => [
@@ -46,7 +52,7 @@ const addresses = (areas: readonly CspArea[]): string =>
  * website, also while the website only reports, because a sign-up must not load twice for everybody who came from the home
  * page. The checkout: not under the enforced policy, which names no payment provider.
  */
-export function fittingStart(area: "signIn" | "team" | "checkout", on: Readonly<Record<CspArea, boolean>> = CSP_ENFORCED, production = process.env.NODE_ENV === "production"): string | null {
+export function fittingStart(area: "signIn" | "team" | "checkout", on: Readonly<Record<CspArea, boolean>> = CSP_ENFORCED, production = isProductionBuild()): string | null {
   const strict = AREAS.filter((name) => on[name]);
   if (!production || strict.length === 0) return null;
   if (area === "checkout") return `^(?!${addresses(strict)}$)`;

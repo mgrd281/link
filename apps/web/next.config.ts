@@ -9,7 +9,7 @@ import { assertLiveReady } from "./src/features/legal/live-guard";
 import { localizedSlugRedirects } from "./src/i18n/pathnames";
 import { routing } from "./src/i18n/routing";
 import { CSP_ENFORCED_HEADER, CSP_HEADER, CSP_REPORT_GROUP, CSP_REPORT_PATH, contentSecurityPolicy, cspHeaderName } from "./src/lib/csp";
-import { enforcedSources } from "./src/lib/csp-areas";
+import { enforcedSources, isProductionBuild } from "./src/lib/csp-areas";
 import { SUPABASE_URL, supabaseEnabled } from "./src/lib/supabase/config";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
@@ -79,9 +79,8 @@ const securityHeaders = [
  */
 const BOOKING_CSP_SOURCES: readonly string[] = ["/:username/termin", `/${languages}/termin`, `/${languages}/p/:slug/termin`, "/b/:path*"];
 const bookingPolicy = { enforce: true, connectSelfOnly: true } as const;
-// The areas where the site's own policy also blocks (lib/csp-areas.ts). Next's development server needs eval for its
-// error overlay: the policy is enforced in builds only.
-const enforced = process.env.NODE_ENV === "production" ? enforcedSources() : [];
+// The areas where the site's own policy also blocks (lib/csp-areas.ts), in builds only.
+const enforced = isProductionBuild() ? enforcedSources() : [];
 
 const headers: Awaited<ReturnType<NonNullable<NextConfig["headers"]>>> = [
   { source: "/:path*", headers: securityHeaders },
