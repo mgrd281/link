@@ -60,6 +60,10 @@ had no count of what waits (A-17).
    database without a deploy. The footer's legal links carry "Inhalt melden" in every build; `/kontakt`
    leads there.
 
+   **Update (2026-12-24, [0139](0139-limits-for-the-whole-site.md)).** Both limits below count once for the whole site: a check value
+   of the client address and of the e-mail address is kept for a day at most, nothing else. The e-mail address counts only once the
+   form is complete. A request from another website gets 403 before anything counts.
+
 3. **The route** `POST /api/reports`: 10 per address and 5 per e-mail address an hour (`lib/rate-limit.ts`
    unchanged, the keys HMACs held in memory), a 32 KB body cap (413), the checks of the form, then
    `submit_report` as the server and the receipt to the reporter's own address. 201 / 400 with the fields /
