@@ -16,12 +16,10 @@ const FOLDERS = ["apps/web/src", "packages/blocks/src", "packages/tokens/src", "
 
 const NAMED = ['import { z } from "zod";'];
 /**
- * The last ones, and how each takes it. The three screens of the team and the demo's account store ask Zod one question, whether
- * an address is one, and leave it for `isEmail` (lib/is-email.ts); the store asks later and in the demo only. The fifth is one
- * customer's page, read on the server, which is not touched.
+ * The last ones, and how each takes it. The three screens of the team ask Zod one question, whether an address is one, and
+ * leave it for `isEmail` (lib/is-email.ts). The fourth is one customer's page, read on the server, which is not touched.
  */
 const KNOWN: Readonly<Record<string, readonly string[]>> = {
-  "apps/web/src/features/account/local-store.ts": ['import("zod")'],
   "apps/web/src/features/admin/creator-screen.tsx": NAMED,
   "apps/web/src/features/admin/creators-screen.tsx": NAMED,
   "apps/web/src/features/admin/team-screen.tsx": NAMED,
