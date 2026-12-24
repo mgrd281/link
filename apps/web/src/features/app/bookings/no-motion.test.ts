@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 /*
  * Plan B6 (DW14): the setup sheet, Home's booking task and card, the booking block's fields and the preview's renderer
  * add no motion of their own. What moves is the kit's (the sheet, the tabs' fade in `features/app/tabs.tsx`); these
- * files may change colour on hover, nothing more.
+ * files may change colour on hover, nothing more. What Home itself does so that nothing jumps when the answer about
+ * bookings comes is not theirs: ../home/steady.ts, measured in e2e/home-steady-app.spec.ts.
  */
 
 const FILES = ["./setup-sheet.tsx", "./booking-fields.tsx", "../home/booking-home.tsx", "../home/next-step.tsx", "../preview-renderer.tsx"];

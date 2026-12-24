@@ -4,7 +4,7 @@ import type { CreatorKind } from "@linkyo/blocks";
 import { addImageIcon, Badge, bioIcon, handleIcon, Icon, icons, legalIcon, Skeleton } from "@linkyo/ui";
 import { type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { lazy, Suspense, useMemo, useState, type ComponentType, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 
 import { AiHomeCard } from "@/features/ai/home-card";
 import { useAppMode } from "@/features/app-mode/use-app-mode";
@@ -15,7 +15,9 @@ import { bookingsEnabled } from "@/lib/flags";
 import { blankBlock } from "./blocks";
 import type { HomeRequest } from "./bookings/lapsing";
 import { clickedLabel } from "./clicked-label";
+import { CardPlace, NoticePlace, useHeldBookings, type HeldBookings } from "./home/booking-held";
 import type { BookingHomeProps } from "./home/booking-home";
+import { bookingsOffered } from "./home/booking-places";
 import { ChangesNotice, PreparedNotice, ProposalNotice, RequestNotice } from "./home/home-notices";
 import { LinkCard } from "./home/link-card";
 import { NextStep, TaskRow, type HomeTask } from "./home/next-step";
@@ -36,7 +38,20 @@ import { useSite } from "./site-context";
 import { statsSource, useLiveStats, type StatsDay } from "./stats";
 import { weekdayLong, weekdayName } from "./weekday";
 
-const PlainHome = ({ tasks, ready }: { tasks: readonly HomeTask[]; ready: boolean }) => (ready ? null : <NextStep tasks={tasks} />);
+const PlainHome = ({ steps, children }: { steps: readonly HomeTask[]; children?: ReactNode }) => (
+  <>
+    {steps.length > 0 ? <NextStep tasks={steps} /> : null}
+    {children}
+  </>
+);
+
+/** Buchungen's file did not load: Home is what it is without bookings, and holds no place for them any more. */
+function HomeWithoutBookings({ steps, onRequest }: BookingHomeProps) {
+  useEffect(() => {
+    onRequest(null);
+  }, [onRequest]);
+  return <PlainHome steps={steps(null)} />;
+}
 
 // Buchungen on Home (plan B6 item 4): the booking step and the card, in their own chunk and only with the flag on. If
 // that file does not load, Home is what it is without bookings, never an error page.
@@ -44,10 +59,12 @@ const BookingHome = bookingsEnabled
   ? lazy<ComponentType<BookingHomeProps>>(() =>
       import("./home/booking-home").then(
         (module) => ({ default: module.BookingHome }),
-        () => ({ default: PlainHome }),
+        () => ({ default: HomeWithoutBookings }),
       ),
     )
   : null;
+/** Their places until they answer (H1): what this device knows from the last visit. Null with the flag off. */
+const useHeld: (...account: Parameters<typeof useHeldBookings>) => HeldBookings | null = bookingsEnabled ? useHeldBookings : () => null;
 
 /**
  * Home answers one question: what is my next step to get visitors? While the page is being built,
@@ -86,6 +103,10 @@ export function HomeScreen() {
   });
   const name = doc.profile.displayName;
   const kind = site.kind as CreatorKind | undefined;
+  const held = useHeld(account.id, kind, doc.blocks);
+  const [pressed, setPressed] = useState(false);
+  // A request's notice may still come, and something says so: its place stands from the first drawing.
+  const noticePlace = request === undefined && notice === null ? (held?.places.notice ?? 0) : 0;
 
   const isDone = homeTasksDone(doc, site);
   // Started already: the step says how many of the three are there instead of what they could be.
@@ -119,11 +140,19 @@ export function HomeScreen() {
   const tasks: HomeTask[] = homeTasks(site).map((key) => ({ key, done: isDone[key], ...steps[key] }));
   const { ready, complete, done, total } = homeProgress(doc, site);
   const open = tasks.filter((task) => !task.done);
+  // Home's one next step: with a booking step it comes second, after the content, so a page gets its links first; on a
+  // page that is ready it stands alone while it is open.
+  const withBooking = (booking: HomeTask | null): readonly HomeTask[] => {
+    if (ready) return booking && !booking.done ? [booking] : [];
+    return booking ? [...tasks.slice(0, 1), booking, ...tasks.slice(1)] : tasks;
+  };
+  const first = withBooking(held?.places.step ? held.step(held.places.step, held.places.done, () => setPressed(true)) : null);
+  const cardPlace = held && held.places.card > 0 ? <CardPlace height={held.places.card} /> : null;
 
   // While the next-step card is showing, it already says how far along the page is ("2 of 6"): the
   // line under the title would only repeat it, so it is left out until the page is ready. A notice
   // takes its place.
-  const lead = notice ? undefined : complete ? t("leadComplete") : ready ? t("leadReady") : undefined;
+  const lead = notice || noticePlace ? undefined : complete ? t("leadComplete") : ready ? t("leadReady") : undefined;
 
   return (
     <Screen title={t("title", { name })} lead={lead} preview wide>
@@ -135,20 +164,33 @@ export function HomeScreen() {
         <PreparedNotice />
       ) : notice === "changes" ? (
         <ChangesNotice />
+      ) : noticePlace ? (
+        <NoticePlace height={noticePlace} />
       ) : null}
       {/* The Add sheet a shortcut of the installed app or a share asked for (install/intents.ts). */}
       <HomeIntents />
-      <div className="@container">
+      <div data-home-cards className="@container">
         <div className="-mb-6 *:mb-6 *:break-inside-avoid @prose:columns-2 @prose:gap-6">
-      {BookingHome ? (
-        <Suspense fallback={<PlainHome tasks={tasks} ready={ready} />}>
-          <BookingHome tasks={tasks} ready={ready} NextStep={NextStep} kind={kind} blocks={doc.blocks} onRequest={setRequest} />
+      {BookingHome && held ? (
+        <Suspense fallback={<PlainHome steps={first}>{cardPlace}</PlainHome>}>
+          <BookingHome
+            steps={withBooking}
+            NextStep={NextStep}
+            held={held}
+            before={{ steps: first, card: cardPlace, notice: noticePlace > 0 }}
+            pressed={pressed}
+            onPressed={setPressed}
+            offered={bookingsOffered(kind)}
+            blocks={doc.blocks}
+            request={request}
+            onRequest={setRequest}
+          />
         </Suspense>
       ) : (
-        <PlainHome tasks={tasks} ready={ready} />
+        <PlainHome steps={first} />
       )}
       {/* `undefined`: an answer that could still bring a notice. */}
-      <HomeOffers quiet={notice !== null} pending={proposal === undefined || request === undefined} />
+      <HomeOffers quiet={notice !== null || (noticePlace > 0 && held?.known === true)} pending={proposal === undefined || request === undefined} />
       {ready ? null : <AiHomeCard ready={false} />}
       <div className={ready ? undefined : "@prose:break-before-column"}>
         <LinkCard username={account.username} ready={ready} />

@@ -1,10 +1,10 @@
 "use client";
 
-import type { Block, CreatorKind } from "@linkyo/blocks";
+import type { Block } from "@linkyo/blocks";
 import { Badge, Icon, icons } from "@linkyo/ui";
 import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useId, useLayoutEffect, useSyncExternalStore, type ComponentType } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore, type ComponentType, type ReactNode, type Ref } from "react";
 
 import { bookingLocale } from "@/features/bookings/format";
 import { Link } from "@/i18n/navigation";
@@ -14,7 +14,10 @@ import { BOOKINGS_HREF } from "../bookings/panes";
 import { lapsingMoment, lapsingRequest, type HomeRequest } from "../bookings/lapsing";
 import { refreshBookings, useBookingsLive, type BookingsLive } from "../bookings/live";
 import type { BookingRow, BookingsState, NextBooking, OwnerLocale } from "../bookings/types";
+import type { HeldBookings } from "./booking-held";
+import type { BookingStep } from "./booking-places";
 import type { HomeTask } from "./next-step";
+import { Steady } from "./steady";
 
 /*
  * Buchungen on Home (ADR 0110 §14, plan B6 item 4), loaded only with the flag on: the one NextStep task "Buchungen
@@ -24,14 +27,15 @@ import type { HomeTask } from "./next-step";
  * link, shown while a booking starts within 7 days or a request waits), and for Home's notice the request that lapses
  * first. The task and the card read only `my_bookings_state()`; the list of requests is read only while it counts one.
  * The setup sheet opens from the task and from the welcome flow (`/app?bookings=setup`), in its own chunk.
+ *
+ * Until the answer is there Home holds the places of all three (booking-held.tsx); what the answer changes about them
+ * glides (steady.ts), and its shape is kept for the next visit.
  */
 
 const BookingSetupSheet = dynamic(() => import("../bookings/setup-sheet").then((module) => module.BookingSetupSheet), { ssr: false });
 
-/** The kinds whose welcome flow asks how people book (plan B6 item 7): the task is offered to them from the start. */
-const BOOKING_KINDS: ReadonlySet<CreatorKind> = new Set(["business", "lawyer", "marketing", "coach", "shop"]);
-
-type SetupRequest = "setup" | "health" | "waiting" | null;
+/** What the setup sheet was opened for; null while it is closed. */
+type SetupRequest = BookingStep | null;
 let request: SetupRequest = null;
 const listeners = new Set<() => void>();
 const ask = (next: SetupRequest) => {
@@ -52,24 +56,15 @@ const useRequest = () =>
 /** Whether the page carries the outside booking link a health "Ja" leaves it with (a link with the calendar icon). */
 const hasOutsideLink = (blocks: readonly Block[]) => blocks.some((block) => block.type === "link" && block.icon === "calendar");
 
-/** The booking step for NextStep, or null where it does not apply (yet). */
-function useBookingTask(state: BookingsState | null, kind: CreatorKind | undefined, blocks: readonly Block[]): HomeTask | null {
-  const t = useTranslations("app.bookings.home");
-  if (!state) return null;
-  const offered = state.settings.revision > 0 || (kind !== undefined && BOOKING_KINDS.has(kind));
-  if (!offered) return null;
-  if (state.settings.healthAnswer === "yes") {
-    return { key: "bookings", icon: icons.booking, done: hasOutsideLink(blocks), run: () => ask("health"), title: t("healthTask.title"), hint: t("healthTask.hint"), action: t("healthTask.action") };
-  }
+/** The booking step and whether it is done, or null where it does not apply. */
+function bookingStep(state: BookingsState, offered: boolean, blocks: readonly Block[]): { what: BookingStep; done: boolean } | null {
+  if (state.settings.revision === 0 && !offered) return null;
+  if (state.settings.healthAnswer === "yes") return { what: "health", done: hasOutsideLink(blocks) };
   // Set up already (a bookable service): never the draft again, which would add the service a second time and switch
   // bookings back on. The sheet opens on what still keeps visitors from booking. Switched off on purpose (nothing else
   // missing, e.g. for a holiday): done, Home does not ask again.
-  if (!state.reasons.includes("services")) {
-    const done = state.open || (state.reasons.length > 0 && state.reasons.every((reason) => reason === "disabled"));
-    // A finished step says what was done, never "noch nicht offen" with a tick.
-    return { key: "bookings", icon: icons.booking, done, run: () => ask("waiting"), title: t(done ? "task.title" : "waitingTask.title"), hint: t("waitingTask.hint"), action: t("waitingTask.action") };
-  }
-  return { key: "bookings", icon: icons.booking, done: state.open, run: () => ask("setup"), title: t("task.title"), hint: t("task.hint"), action: t("task.action") };
+  if (!state.reasons.includes("services")) return { what: "waiting", done: state.open || (state.reasons.length > 0 && state.reasons.every((reason) => reason === "disabled")) };
+  return { what: "setup", done: state.open };
 }
 
 /** The open requests by the state they were read for: Home, opened again, has its notice in the first picture. */
@@ -124,12 +119,24 @@ function useLapsingRequest({ client, state, failed }: BookingsLive, lang: OwnerL
   }, [client, state, unreadable, lang, onRequest]);
 }
 
+/** How high something stands on Home now, to the fraction of a pixel; 0 when it is not there. */
+const heightOf = (element: Element | null) => element?.getBoundingClientRect().height ?? 0;
+
 export interface BookingHomeProps {
-  tasks: readonly HomeTask[];
-  ready: boolean;
+  /** Home's steps with the booking step among them (null: without one). */
+  steps: (booking: HomeTask | null) => readonly HomeTask[];
   NextStep: ComponentType<{ tasks: readonly HomeTask[] }>;
-  kind: CreatorKind | undefined;
+  /** The booking step in its words, and where the shape of the answer is kept. */
+  held: HeldBookings;
+  /** What stands in Home until the answer is there: the steps, the card's place, and whether the notice has one. */
+  before: { steps: readonly HomeTask[]; card: ReactNode; notice: boolean };
+  /** The booking step was pressed before the answer was there: it opens as soon as it is. */
+  pressed: boolean;
+  onPressed: (pressed: boolean) => void;
+  /** This kind of page is offered the setup from the start. */
+  offered: boolean;
   blocks: readonly Block[];
+  request: HomeRequest | null | undefined;
   onRequest: (request: HomeRequest | null | undefined) => void;
 }
 
@@ -137,14 +144,19 @@ export interface BookingHomeProps {
  * Buchungen on Home: NextStep with the booking step (second, after the content step, so a page gets its links first; on
  * a page that is ready it stands alone while it is open), "Nächste Buchungen", and the setup sheet's door (the task, the
  * welcome flow's `?bookings=setup`). A fragment, so each is a card of its own in Home's columns. Home hands in its
- * NextStep, the page's kind and blocks: this chunk importing NextStep or the site context would make the bundler cut
- * Home's first load into more, smaller chunks (ADR 0104, Budgets), which costs more than the code itself.
+ * NextStep, the step's words and the page's blocks: this chunk importing NextStep or the site context would make the
+ * bundler cut Home's first load into more, smaller chunks (ADR 0104, Budgets), which costs more than the code itself.
  */
-export function BookingHome({ tasks, ready, NextStep, kind, blocks, onRequest }: BookingHomeProps) {
+export function BookingHome({ steps, NextStep, held, before, pressed, onPressed, offered, blocks, request: lapsing, onRequest }: BookingHomeProps) {
   const lang = useLocale() as OwnerLocale;
   const live = useBookingsLive(lang);
-  const task = useBookingTask(live.state, kind, blocks);
+  const { state } = live;
+  const waiting = state === null && !live.failed;
+  const step = state && bookingStep(state, offered, blocks);
+  const what = step?.what ?? null;
+  const done = step?.done ?? false;
   const wanted = useRequest();
+  const card = useRef<HTMLElement>(null);
   useLapsingRequest(live, lang, onRequest);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -154,18 +166,39 @@ export function BookingHome({ tasks, ready, NextStep, kind, blocks, onRequest }:
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
     ask("setup");
   }, []);
-  const { state } = live;
-  const steps = ready ? (task && !task.done ? [task] : []) : task ? [...tasks.slice(0, 1), task, ...tasks.slice(1)] : tasks;
+  // Pressed while its place was all there was: what opens is what the answer says, never the draft of a second setup.
+  useEffect(() => {
+    if (!pressed || waiting) return;
+    onPressed(false);
+    if (what && !done) ask(what);
+  }, [pressed, waiting, what, done, onPressed]);
+  // For the next visit, once everything Home asked for is there and drawn.
+  const { remember } = held;
+  useEffect(() => {
+    if (!state || lapsing === undefined) return;
+    if (state.settings.revision === 0) remember(null);
+    else remember({ step: what, done, notice: lapsing ? heightOf(document.querySelector("[data-home-notice=request]")) : 0, until: lapsing ? Date.parse(lapsing.expiresAt) : 0, card: heightOf(card.current) });
+  }, [state, lapsing, what, done, remember]);
+  const tasks = waiting ? before.steps : steps(what && held.step(what, done, () => ask(what)));
+  const booked = state !== null && (state.next.length > 0 || state.counts.requested > 0);
+  // What of all this is on Home now: empty from first to last for an account without bookings.
+  const mine = tasks.find((task) => task.key === "bookings");
+  const said = [
+    mine ? `${String(mine.title)} ${String(mine.done)}` : "",
+    waiting ? (before.card ? "place" : "") : booked ? `${String(state.next.length)} ${String(state.counts.requested > 0)}` : "",
+    lapsing ? lapsing.id : lapsing === undefined && before.notice ? "place" : "",
+  ].join("|");
   return (
     <>
-      {steps.length > 0 ? <NextStep tasks={steps} /> : null}
-      {state && (state.next.length > 0 || state.counts.requested > 0) ? <NextBookings state={state} lang={lang} /> : null}
+      <Steady said={said} />
+      {tasks.length > 0 ? <NextStep tasks={tasks} /> : null}
+      {waiting ? before.card : booked ? <NextBookings ref={card} state={state} lang={lang} /> : null}
       {wanted ? <BookingSetupSheet open start={wanted === "setup" ? undefined : wanted} onClose={() => ask(null)} /> : null}
     </>
   );
 }
 
-function NextBookings({ state, lang }: { state: BookingsState; lang: OwnerLocale }) {
+function NextBookings({ state, lang, ref }: { state: BookingsState; lang: OwnerLocale; ref: Ref<HTMLElement> }) {
   const t = useTranslations("app.bookings.home.next");
   const titleId = useId();
   const zone = state.settings.timeZone;
@@ -183,7 +216,7 @@ function NextBookings({ state, lang }: { state: BookingsState; lang: OwnerLocale
   // Compact on purpose (plan B6 item 4): a one-line row per booking. On a touch screen the rows and "Alle Buchungen" are
   // 44 px high (the header drops its top padding for it); a mouse keeps the 32 px link.
   return (
-    <section aria-labelledby={titleId} className="grid grid-cols-1 overflow-hidden rounded-lg bg-group lg:border lg:border-line" data-home-bookings>
+    <section ref={ref} aria-labelledby={titleId} className="grid grid-cols-1 overflow-hidden rounded-lg bg-group lg:border lg:border-line" data-home-bookings>
       {/* On a narrow phone the link takes a line of its own instead of running into the badge. */}
       <div className="flex items-center justify-between gap-x-3 px-4 max-xs:flex-wrap pt-2 pointer-coarse:pt-0">
         <h2 id={titleId} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption font-semibold text-fg-secondary pointer-coarse:py-2">
