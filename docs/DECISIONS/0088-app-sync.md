@@ -143,7 +143,7 @@ view cannot share one session.
      carry the version check: the row is read only at `baseUpdatedAt` and written only while it still has it. A newer
      row answers 409 `{ error: "conflict", updatedAt }` and nothing is written.
    - A successful write drops the cached public page (and the project pages it touches), so visitors see a native
-     change at once. Web saves keep the one-minute window (ADR 0067); a native operation is a single deliberate act.
+     change at once. A web save is told by the dashboard after a quiet moment (`features/account/visitor-news.ts`).
    - No dry run (`preview?` in PLAN.md W4 was left out: nothing needs it yet).
    - **Input limits** (else 422 `invalidBody` with the `path` of the first problem, e.g. `ops`,
      `baseUpdatedAt`, `ops.0.alt`): `baseUpdatedAt` a timestamp string of at most 40 characters (never null);

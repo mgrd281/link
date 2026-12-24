@@ -60,8 +60,8 @@ reach them, in the page's own look, phone first, and a real A4 PDF from the brow
 3. **Moderation:** the team hides a kit like a block, target id `profile.mediaKit` (`MEDIA_KIT_TARGET`,
    `features/moderation/types.ts`); `pageSchema` refuses block ids that start with `profile.`. The creator's dashboard
    reads the decision from `my_moderation()` (`features/app/media-kit/moderation.ts`).
-4. **Cache:** `creatorPaths` names `/u/<n>/media-kit` and its card; `useKitRefresh` (mounted in the shell) drops them
-   after a saved change of `on` or `footerLink`, an undo included. Demo accounts send nothing.
+4. **Cache:** `creatorPaths` names `/u/<n>/media-kit` and its card; the account store drops them after a
+   saved change visitors can see (`features/account/visitor-news.ts`), an undo included. Demo accounts send nothing.
 
 ## Routes
 
