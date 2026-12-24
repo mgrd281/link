@@ -53,7 +53,32 @@ test.describe("the policy header", () => {
       // Only the example pages may be framed (by the templates gallery, on our own origin).
       expect(policy, path).toContain(path.startsWith("/de/p/") ? "frame-ancestors 'self'" : "frame-ancestors 'none'");
       expect(policy, path).toContain("frame-src 'self' https://www.youtube-nocookie.com");
+      expect(policy, path).toContain("script-src-attr 'none'");
+      expect(policy, path).toContain("base-uri 'none'");
+      // A creator's own clip plays where the owner and the team look at the page (ADR 0024), nowhere else.
+      expect(policy.includes("media-src 'self' https:;"), path).toBe(path === "/de/login" || path === "/de/admin");
     }
+  });
+
+  test("one page has one spelling: any other leads to it once, its query kept, and is no way around the policy (ADR 0138)", async ({ request, baseURL = "" }) => {
+    for (const [address, plain] of [
+      ["/de/%6Cogin?next=%2Fapp%2Fsettings", "/de/login?next=%2Fapp%2Fsettings"],
+      ["/de/login%09", "/de/login"],
+      ["/%64%65/%61dmin/customers", "/de/admin/customers"],
+      ["/de/%61dmin/customers/x.y", "/de/admin/customers/x.y"],
+      ["/de/termi%6E", "/de/termin"],
+      ["/mira/termi%6e?lang=en", "/mira/termin?lang=en"],
+      ["/ar/%6E%D8%B5", "/ar/n%D8%B5"],
+      ["/%09/host", "/host"],
+    ] as const) {
+      const response = await request.get(address, { maxRedirects: 0 });
+      expect(response.status(), address).toBe(308);
+      const to = new URL(response.headers().location ?? "", baseURL);
+      expect(`${to.pathname}${to.search}`, address).toBe(plain);
+      expect(to.host, address).toBe(new URL(baseURL).host);
+      expect((await request.get(plain, { maxRedirects: 0 })).status(), `${plain} is where it ends`).not.toBe(308);
+    }
+    for (const address of ["/de/%D8%B5%D9%81%D8%AD%D8%A9", "/de/a%2Fb", "/de/100%25", "/de/app?source=app", "/api/auth/confirm?code=%61%62", "/media/motion/f%C3%BCr.jpg", "/media/my%20clip.mp4"]) expect((await request.get(address, { maxRedirects: 0 })).status(), address).not.toBe(308);
   });
 
   test("the booking addresses enforce their own policy: our own routes only, no frames, no base (ADR 0110 §17); the report-only policy stays beside it", async ({ request }) => {
