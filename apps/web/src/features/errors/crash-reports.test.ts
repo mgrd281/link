@@ -26,6 +26,8 @@ vi.mock("@/lib/flags", async (original) => ({
 }));
 vi.mock("@/features/app-mode/use-app-mode", () => ({ useAppMode: () => false, useKeepAppSignal: () => undefined }));
 vi.mock("@/i18n/navigation", () => ({ usePathname: () => view.pathname, Link: "a" }));
+// next/font only works inside Next's compiler.
+vi.mock("@/fonts", () => ({ fontVariables: "" }));
 vi.mock("./client-error/report", () => {
   view.loaded += 1;
   return { report: (...args: unknown[]) => view.reported.push(args) };

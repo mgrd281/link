@@ -5,6 +5,9 @@
  * mode. The global error page then offers only "try again" and the way back to the dashboard, never
  * the website (it shows the prices); a browser keeps the way to the home page.
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { NextIntlClientProvider } from "next-intl";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -81,6 +84,22 @@ describe("its full screen (features/errors/global-error-screen.tsx)", () => {
       const browser = renderToStaticMarkup(createElement(GlobalErrorScreen, { copy: GLOBAL_COPY[locale], locale, retry: () => undefined, app: false, error: new Error("x") }));
       expect(links(browser), locale).toEqual([{ href: `/${locale}`, words: GLOBAL_COPY[locale].home, hidden: true }]);
     }
+  });
+});
+
+/**
+ * Next.js asks for the root error page's style sheets with every page (programme H1): one that brings the website's sheet
+ * makes every creator's visitor load it for nothing. So the sheet and the typefaces come with the full screen, which
+ * loads only after a failure (e2e/creator-css-app.spec.ts reads both in a browser).
+ */
+describe("what the error page costs every other page", () => {
+  const imports = (file: string) => [...readFileSync(path.join(import.meta.dirname, file), "utf8").matchAll(/^import (?:[^;]*? from )?"([^"]+)";$/gm)].map(([, from]) => from);
+
+  it("no style sheet and no typeface: the full screen brings them", () => {
+    const page = imports("../../app/global-error.tsx");
+    expect(page).toContain("@/features/errors/global-copy");
+    expect(page.filter((from) => /\.css$|fonts$/.test(from ?? ""))).toEqual([]);
+    expect(imports("global-error-screen.tsx")).toEqual(expect.arrayContaining(["@/fonts", "@/app/globals.css"]));
   });
 });
 

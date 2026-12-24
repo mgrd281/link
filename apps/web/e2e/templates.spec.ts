@@ -547,15 +547,17 @@ test.describe("template gallery", () => {
 });
 
 test.describe("moving pictures", () => {
-  test("a hero clip loops silently over the photo and stays still for reduced motion", async ({ page }) => {
+  test("a hero clip loops silently over the photo and stays still for reduced motion", async ({ page }, testInfo) => {
+    // A phone plays the clip's smaller file (H1).
+    const file = `/media/motion/timo${testInfo.project.name === "mobile" ? "-phone" : ""}.mp4`;
     await page.goto("/de/p/timo-lacht");
     const clip = page.locator("header video").first();
-    await expect(clip).toHaveAttribute("src", "/media/motion/timo.mp4");
+    await expect(clip).toHaveAttribute("src", file);
     await expect(clip).toHaveAttribute("aria-hidden", "true");
     expect(await clip.evaluate((video: HTMLVideoElement) => [video.muted, video.loop, video.playsInline])).toEqual([true, true, true]);
     // The photo stays underneath as poster and still version.
     await expect(page.locator("header img").first()).toBeVisible();
-    const response = await page.request.get("/media/motion/timo.mp4");
+    const response = await page.request.get(file);
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toContain("video/mp4");
 

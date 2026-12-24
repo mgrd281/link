@@ -77,7 +77,7 @@ describe("the signal after React took <html> over", () => {
 describe("the CSS and the code agree on what the app is", () => {
   // The chrome hides through CSS, the purchase links through inAppMode(): a value only one of them knew
   // (an Android shell's "android") would hide the bars and still show every way to buy.
-  const css = readFileSync(path.resolve(import.meta.dirname, "../../app/globals.css"), "utf8");
+  const css = ["globals.css", "styles/dashboard.css", "styles/base.css", "styles/poster.css", "styles/marketing.css"].map((file) => readFileSync(path.resolve(import.meta.dirname, "../../app", file), "utf8")).join("\n");
   const selectors = [...css.matchAll(/:root\[data-app(?:="([^"]*)")?\]/g)].map(([, value]) => value ?? "(any value)");
 
   it("keys every app-mode rule on a platform inAppMode() knows", () => {

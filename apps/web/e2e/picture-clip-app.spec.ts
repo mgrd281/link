@@ -18,7 +18,8 @@ const LOCALES = ["de", "ar"] as const;
 type Locale = (typeof LOCALES)[number];
 const MESSAGES = { de, ar } as const;
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
-const CLIP = "/media/motion/lina.mp4";
+/** The clip's smaller file: every window here is a phone's. */
+const CLIP = "/media/motion/lina-phone.mp4";
 const PAGE = (locale: Locale) => `/${locale}/directions/poster?chrome=0&page=picture-clip`;
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 

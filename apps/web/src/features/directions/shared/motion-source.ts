@@ -15,3 +15,24 @@ export function resolveMotion(src: string): string | null {
   }
   return src.startsWith("https://") ? src : null;
 }
+
+/** The sample clips over 250,000 B: each has a smaller file for phones beside it (`<key>-phone.mp4`, scripts/clips-phone.sh). */
+export const PHONE_CLIPS: ReadonlySet<string> = new Set([
+  "barcode-scannen",
+  "buchan-fleece",
+  "buchan-puffer",
+  "buchan-rain",
+  "clara",
+  "lagerarbeit",
+  "lina",
+  "mara",
+  "palette-packen",
+  "timo",
+  "ware-scannen",
+]);
+
+/** The address of a clip's smaller file for phones, or nothing: a clip without one, and a creator's own link, play as they are. */
+export function phoneMotion(src: string): string | undefined {
+  const key = src.startsWith(SAMPLE_PREFIX) ? src.slice(SAMPLE_PREFIX.length) : "";
+  return PHONE_CLIPS.has(key) ? `/media/motion/${key}-phone.mp4` : undefined;
+}

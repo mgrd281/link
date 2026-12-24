@@ -1,0 +1,7 @@
+/* The booking pages (/b/<name>): the creator sheet and the classes of the booking flow. The same rule: a new folder needs a line. */
+@import "../../creator.css";
+
+@source ".";
+@source "../../../features/bookings/visitor";
+@source "../../../../../../packages/ui/src/{banner,calendar,card,icon-button,sheet,stepper,tooltip}.tsx";
+@source "../../../../../../packages/ui/src/lib/console-surface.ts";

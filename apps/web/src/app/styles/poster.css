@@ -1,0 +1,691 @@
+/* What creator pages move and draw with beyond the tokens' classes: in globals.css, for examples and previews, and in creator.css. */
+
+/*
+ * Poster: scroll-driven hero (progressive enhancement, zero JavaScript). The hero names a view
+ * timeline; its photo fades and sinks a little as it leaves the screen. Browsers without scroll-driven
+ * animations keep the static layout. Reduced motion: opacity only, no movement. No blur (programme D1.3): a
+ * filter on the hero's picture, its largest paint, made it re-raster on every frame and painted it late. The
+ * compact bar is not tied to the scroll (poster-bar, below).
+ */
+@keyframes poster-hero-leave {
+  to {
+    opacity: 0;
+    translate: 0 15%;
+  }
+}
+
+@keyframes poster-hero-leave-still {
+  to {
+    opacity: 0;
+  }
+}
+
+@utility poster-scope {
+  timeline-scope: --poster-hero;
+}
+
+@utility poster-hero-timeline {
+  view-timeline: --poster-hero block;
+
+  /* Measured against the whole window, not the band the page keeps clear for its bars (scroll padding, ADR 0094):
+     a hero still at the top of the screen is not leaving it, so its photo is sharp at load. */
+  view-timeline-inset: 0;
+}
+
+/* stylelint-disable no-invalid-position-declaration -- Tailwind @utility bodies are the scoping root. */
+@utility poster-hero-fade {
+  @supports (animation-timeline: view()) {
+    animation: poster-hero-leave linear both;
+    animation-timeline: --poster-hero;
+    animation-range: exit 0% exit 70%;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation-name: poster-hero-leave-still;
+    }
+  }
+}
+
+/* A canvas page's photo beside the words (ADR 0093) stays as it is while the hero leaves, from layout.work on: only
+   the phone's photo, above the words, fades away. */
+@utility poster-hero-hold {
+  @variant @work {
+    animation: none;
+  }
+}
+
+/* stylelint-disable nesting-selector-no-missing-scoping-root -- Tailwind @utility bodies are the scoping root. */
+
+/* The compact bar of a Poster page (ADR 0094, audit item 21), as an app's navigation bar: away while the
+   hero is on screen, there once the hero's end has passed under it (BarRevealIsland sets data-bar-shown from
+   an IntersectionObserver, the same in every browser). It fades in and settles over a short, fixed time,
+   never tied to the scroll, so it is never caught half there when the page stops; with reduced motion it
+   simply appears. It stays while focus is inside it. Without the script it stays away. */
+@utility poster-bar {
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 calc(var(--spacing-2) * -1);
+  transition:
+    opacity var(--duration-standard) var(--ease-standard),
+    translate var(--duration-standard) var(--ease-standard),
+    visibility 0s linear var(--duration-standard),
+    background-color 0s linear var(--duration-standard);
+
+  /* A phone's bar over a portrait photo with its top colour paints that colour while away (PosterBar, ./browser-top.ts):
+     it changes with `visibility`, once the bar has faded out, and back at once when it comes, so its fill never changes
+     while it can be seen. */
+
+  /* Its own controls sit inside the band the page keeps clear for it (its scroll padding), where the
+     browser would scroll the page to "reveal" them on every focus, in vain: a negative scroll margin as
+     deep as that band exempts them. */
+  & :is(a, button) {
+    scroll-margin-block-start: calc((var(--spacing-control-xl) + var(--spacing-2)) * -1);
+  }
+
+  &:is([data-bar-shown], :focus-within) {
+    visibility: visible;
+    opacity: 1;
+    translate: 0 0;
+    transition-delay: 0s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    translate: none;
+    transition: none;
+  }
+}
+
+/* stylelint-enable nesting-selector-no-missing-scoping-root */
+
+/*
+ * The five newer Poster templates (Studio, Aura, Folio, Signal, Bloom) each move in their own way:
+ * the cinema still settles like a slow camera move, the aurora drifts, the halo turns, the corner
+ * marks lock onto the picture, the arch rises, the folio picture uncovers. Sections rise in as they
+ * scroll into view (scroll-driven, no JavaScript). With prefers-reduced-motion nothing moves; browsers
+ * without scroll-driven animations show the sections as they are.
+ *
+ * Readable at rest (programme D1): what is tied to the scroll only moves (poster-reveal), so wherever the page stops
+ * its words are whole; the hero's entrance (poster-rise) is over within 400 ms and never holds the actions back; the
+ * ambient motion makes one pass and rests within five seconds (the still's settle, the aurora, the halo's turn and the
+ * grid in 4.2 s; the caret's four blinks; the live dot's three pulses): creator pages have no pause control, so what
+ * moves by itself stops before WCAG 2.2.2 asks for one (ADR 0036).
+ */
+@keyframes poster-settle {
+  from {
+    scale: 1.12;
+  }
+}
+
+@keyframes poster-rise {
+  from {
+    opacity: 0;
+    translate: 0 var(--spacing-6);
+  }
+}
+
+/* A section as it scrolls in: it only moves, never fades, so it is never caught half there. */
+@keyframes poster-reveal {
+  from {
+    translate: 0 var(--spacing-6);
+  }
+}
+
+@keyframes poster-uncover {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+}
+
+@keyframes poster-arch-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--spacing-8);
+    scale: 0.94;
+  }
+}
+
+@keyframes poster-lock {
+  from {
+    opacity: 0;
+    translate: var(--poster-from-x, 0) var(--poster-from-y, 0);
+  }
+}
+
+@keyframes poster-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes poster-drift {
+  50% {
+    translate: var(--poster-drift-x, 0) var(--poster-drift-y, 0);
+    scale: 1.15;
+  }
+}
+
+@keyframes poster-pan {
+  to {
+    background-position: var(--spacing-8) var(--spacing-8);
+  }
+}
+
+@keyframes poster-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@utility poster-settle {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: poster-settle calc(var(--duration-reveal) * 6) var(--ease-emphasized) both;
+  }
+}
+
+/*
+ * Load entrance for the hero's name and lines; --poster-i staggers them in at most three steps, 40 ms apart, so the
+ * whole entrance is over within 400 ms (programme D1.5). The actions never take part: they are there from the start.
+ */
+@utility poster-rise {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: poster-rise var(--duration-slow) var(--ease-emphasized) both;
+    animation-delay: calc(min(var(--poster-i, 0), 2) * var(--duration-micro) / 3);
+  }
+}
+
+@utility poster-uncover {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: poster-uncover var(--duration-reveal) var(--ease-emphasized) both;
+  }
+}
+
+@utility poster-arch-in {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: poster-arch-in var(--duration-reveal) var(--ease-emphasized) both;
+  }
+}
+
+/* Sections rise in once, as they enter the screen: moving only, fully opaque all the way (programme D1.2). */
+@utility poster-reveal {
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: poster-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 50%;
+    }
+  }
+}
+
+/* Aura: soft color fields along the page, each drifting once along its own path, then resting: within five seconds,
+   as everything on a creator page that moves by itself (WCAG 2.2.2; creator pages have no pause control). */
+@utility poster-glow {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: var(--radius-full);
+  pointer-events: none;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: poster-drift calc(var(--duration-reveal) * 6) ease-in-out calc(var(--duration-reveal) * 6 * var(--poster-phase, 0)) 1;
+  }
+}
+
+/* The aurora's three fields: where each sits, how large it is, its color and its path. */
+@utility poster-glow-1 {
+  --poster-drift-x: 14%;
+  --poster-drift-y: 10%;
+
+  inset-block-start: -8%;
+  inset-inline-start: -30%;
+  inline-size: 95%;
+  background: radial-gradient(closest-side, var(--creator-glow-1), transparent);
+}
+
+@utility poster-glow-2 {
+  --poster-drift-x: -16%;
+  --poster-drift-y: 8%;
+  --poster-phase: -0.33;
+
+  inset-block-start: 22%;
+  inset-inline-end: -35%;
+  inline-size: 100%;
+  background: radial-gradient(closest-side, var(--creator-glow-2), transparent);
+}
+
+@utility poster-glow-3 {
+  --poster-drift-x: 10%;
+  --poster-drift-y: -12%;
+  --poster-phase: -0.66;
+
+  inset-block-start: 55%;
+  inset-inline-start: -25%;
+  inline-size: 90%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--creator-accent) 28%, transparent), transparent);
+}
+
+/* Aura: the halo ring turns once around the portrait as the page opens (within five seconds), then rests. */
+@utility poster-halo {
+  background: conic-gradient(from 0turn, var(--creator-accent), var(--creator-glow-1), var(--creator-glow-2), var(--creator-accent));
+  border-radius: var(--radius-full);
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: poster-turn calc(var(--duration-reveal) * 6) var(--ease-standard) 1;
+  }
+}
+
+/* Signal: a fine grid in the page's line color, panning one cell, once, within five seconds. */
+@utility poster-grid {
+  background-image:
+    linear-gradient(to right, var(--creator-line) var(--border-width-hairline), transparent var(--border-width-hairline)),
+    linear-gradient(to bottom, var(--creator-line) var(--border-width-hairline), transparent var(--border-width-hairline));
+  background-size: var(--spacing-8) var(--spacing-8);
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: poster-pan calc(var(--duration-reveal) * 6) var(--ease-standard) 1;
+  }
+}
+
+/* Signal: the four corner marks around the picture, locking on as the page opens. */
+@utility poster-corner {
+  position: absolute;
+  inline-size: var(--spacing-6);
+  block-size: var(--spacing-6);
+  border: 0 solid var(--creator-accent);
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: poster-lock var(--duration-reveal) var(--ease-emphasized) both;
+    animation-delay: var(--duration-standard);
+  }
+}
+
+@utility poster-corner-ts {
+  --poster-from-x: calc(var(--spacing-3) * -1);
+  --poster-from-y: calc(var(--spacing-3) * -1);
+
+  inset-block-start: calc(var(--spacing-2) * -1);
+  inset-inline-start: calc(var(--spacing-2) * -1);
+  border-block-start-width: var(--border-width-focus);
+  border-inline-start-width: var(--border-width-focus);
+}
+
+@utility poster-corner-te {
+  --poster-from-x: var(--spacing-3);
+  --poster-from-y: calc(var(--spacing-3) * -1);
+
+  inset-block-start: calc(var(--spacing-2) * -1);
+  inset-inline-end: calc(var(--spacing-2) * -1);
+  border-block-start-width: var(--border-width-focus);
+  border-inline-end-width: var(--border-width-focus);
+}
+
+@utility poster-corner-bs {
+  --poster-from-x: calc(var(--spacing-3) * -1);
+  --poster-from-y: var(--spacing-3);
+
+  inset-block-end: calc(var(--spacing-2) * -1);
+  inset-inline-start: calc(var(--spacing-2) * -1);
+  border-block-end-width: var(--border-width-focus);
+  border-inline-start-width: var(--border-width-focus);
+}
+
+@utility poster-corner-be {
+  --poster-from-x: var(--spacing-3);
+  --poster-from-y: var(--spacing-3);
+
+  inset-block-end: calc(var(--spacing-2) * -1);
+  inset-inline-end: calc(var(--spacing-2) * -1);
+  border-block-end-width: var(--border-width-focus);
+  border-inline-end-width: var(--border-width-focus);
+}
+
+/* Signal: a cursor after the line under the name. It blinks four times (about four seconds), then stays solid. */
+@utility poster-caret {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: poster-blink calc(var(--duration-reveal) * 1.5) steps(1) 4;
+  }
+}
+
+/* A live dot (a stream that is on now): it pulses three times as the page opens (under five seconds), then stays lit. */
+@keyframes poster-pulse {
+  50% {
+    opacity: var(--opacity-secondary);
+  }
+}
+
+@utility poster-pulse {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: poster-pulse calc(var(--duration-reveal) * 2) var(--ease-standard) 3;
+  }
+}
+
+/* Bloom: the outline arch behind the photo, offset up and toward the reading end (logical, so RTL mirrors). */
+@utility poster-arch-line {
+  position: absolute;
+  inset-block-start: calc(var(--spacing-3) * -1);
+  inset-inline-start: var(--spacing-3);
+  inline-size: 100%;
+  block-size: 100%;
+  border: var(--border-width-focus) solid var(--creator-accent);
+}
+
+/*
+ * A project's code sample: each line (`data-line`) is numbered by a counter in a pseudo-element, so
+ * the numbers are never selected, copied or read aloud, and the sample's text stays exactly the
+ * owner's. The numbers stand at the line's start (always left: code reads left to right).
+ */
+@utility poster-code-lines {
+  counter-reset: poster-line;
+
+  /* stylelint-disable-next-line nesting-selector-no-missing-scoping-root -- Tailwind @utility bodies are the scoping root. */
+  & > [data-line]::before {
+    display: inline-block;
+    min-inline-size: var(--spacing-6);
+    margin-inline-end: var(--spacing-4);
+    color: var(--creator-fg-muted);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    user-select: none;
+    content: counter(poster-line);
+    counter-increment: poster-line;
+  }
+}
+
+/*
+ * Laufbahn (ADR 0069): sections that stand still as the page scrolls (as in an app); a career whose rail
+ * fills as it is read, the only scroll-linked motion (round 6 took the head's parallax away). Transform
+ * and opacity only (nothing shifts the layout), all of it off with prefers-reduced-motion, and absent
+ * where scroll-driven animations are not supported: there the page is complete as it stands (the rail
+ * drawn in full).
+ */
+
+@keyframes lb-fill {
+  from {
+    scale: 1 0;
+  }
+}
+
+/* The contents sheet: up from the bottom edge on phones, settling in the middle on wider screens. */
+@keyframes lb-sheet-in {
+  from {
+    translate: 0 100%;
+  }
+}
+
+@keyframes lb-sheet-in-card {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+@keyframes lb-veil-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Ink at the secondary opacity at the foot of a picture, easing out above it (the template picker's card). */
+@utility lb-scrim {
+  --lb-ink: color-mix(in oklab, var(--color-ink) calc(var(--opacity-secondary) * 100%), transparent);
+
+  background: linear-gradient(to top, var(--lb-ink) 0%, color-mix(in oklab, var(--lb-ink) 75%, transparent) 45%, transparent 80%);
+}
+
+/* Laufbahn's ink (round 6): the head, the app bar and the closing Kontakt band. Ink whatever the page's
+   or the device's colour scheme, so the soft fills and hairlines on it (`bg-hover-inverse`,
+   `border-hover-inverse`) keep the light value they have on a dark surface: the device's dark mode
+   would otherwise turn them into ink on ink. */
+@utility lb-ground {
+  --color-hover-inverse: color-mix(in oklab, var(--color-white) calc(var(--opacity-pressed) * 100%), transparent);
+
+  background-color: var(--color-ink);
+}
+
+/* Secondary text on ink: white at the secondary opacity, mixed solid (about 8 : 1 on ink, ADR 0069). */
+@utility lb-ink-muted {
+  color: color-mix(in oklab, var(--color-white) calc(var(--opacity-secondary) * 100%), var(--color-ink));
+}
+
+/* Hyphenation for short labels in narrow columns (the head's figures): only a long word (12 letters
+   or more, at least 5 on each side of the break) hyphenates, in the language of the page, and only
+   where it does not fit its line whole, so "Pickgenauigkeit" breaks at 320 px and "licence" or
+   "Staplerschein" never do. Lines are not balanced: balancing would hyphenate a word that fits. */
+@utility lb-hyphens {
+  hyphens: auto;
+  hyphenate-limit-chars: 12 5 5;
+}
+
+/* Kept on paper whether or not the print dialog's "Background graphics" is ticked: only the media kit's
+   audience bars and its availability chip, whose fill is what they say (ADR 0095). Nothing else uses it. */
+@utility print-exact {
+  print-color-adjust: exact;
+}
+
+/* A button whose words take a second line and grow it; its arrow gives them its room. With `tight:`, for the website's
+   large buttons: at twice the text size "Kostenlos registrieren" ran out of its button on both sides. */
+@utility control-wrap {
+  height: auto;
+  min-width: 0;
+  min-height: var(--spacing-control-xl);
+  padding-block: var(--spacing-2);
+  padding-inline: var(--spacing-3);
+  white-space: normal;
+  text-align: center;
+
+  /* stylelint-disable-next-line nesting-selector-no-missing-scoping-root -- Tailwind @utility bodies are the scoping root. */
+  & svg {
+    display: none;
+  }
+}
+
+/* The focus ring on ink: white (the page's accent ring is about 2.3 : 1 there). */
+@utility focus-ring-inverse {
+  outline: var(--border-width-focus) solid var(--color-white);
+  outline-offset: var(--border-width-focus-offset);
+}
+
+/* The focus ring over a moving picture, whose colours change under it as it plays (a creator's own clip's button,
+   ADR 0094): two tones, white outside and ink inside, each the focus width. A ring of one colour falls under 3 : 1
+   wherever the picture turns that colour (white on a candle's flame); white and ink stand 19 : 1 apart, so one of
+   them always stands at least 3 : 1 against what lies beside it (WCAG 1.4.11, technique C40). The inner tone is the
+   control's own border, widened, and the outline sits right on it: no shadow, and the control keeps its size. */
+@utility focus-ring-duo {
+  outline: var(--border-width-focus) solid var(--color-white);
+  outline-offset: 0;
+  border-width: var(--border-width-focus);
+  border-color: var(--color-ink);
+}
+
+/* A signposted section (the page's scroll padding below keys on it). On the wide canvas its title
+   hangs beside it and sticks at top-24 (the 64 px bar and 32 px of air): a jump from the contents, the
+   hero or an address lands the section there too (the document's scroll padding, control-xl + 4, and
+   this margin, the rest), so the title and the content's first line arrive level. */
+@utility lb-section {
+  position: relative;
+
+  @variant @work {
+    scroll-margin-block-start: calc(var(--spacing-24) - var(--spacing-control-xl) - var(--spacing-4));
+  }
+}
+
+/* A Laufbahn page keeps what is focused or jumped to clear of its fixed chrome: the app bar at the top
+   (control-xl) and a preview's or example's dock at the bottom. Sections, the hero's last row of links
+   and anything reached by Tab or by an anchor stop below them, never under them (WCAG 2.4.11). Scoped
+   to pages that have a signposted section, so every other template scrolls as before. Jumps glide
+   unless the visitor prefers less motion. While the contents sheet is open the page holds still, as
+   under a sheet in an app. */
+:root:has(.lb-section) {
+  scroll-padding-block: calc(var(--spacing-control-xl) + var(--spacing-4)) calc(var(--spacing-control-xl) + var(--spacing-8));
+
+  @media (prefers-reduced-motion: no-preference) {
+    scroll-behavior: smooth;
+  }
+}
+
+:root:has(.lb-sheet[open]) {
+  overflow: hidden;
+}
+
+/* stylelint-disable nesting-selector-no-missing-scoping-root -- Tailwind @utility bodies are the scoping root. */
+
+/* Laufbahn's app bar (PosterBar, solid), as an app's navigation bar: away while the large name is on
+   screen, there once the name has passed under it (BarReveal sets data-lb-shown). It fades in and settles
+   over a short, fixed time, never tied to the scroll, so it is never caught half there when the page
+   stops; with reduced motion it simply appears. Without the script it stays away. */
+@utility lb-bar {
+  /* The bar's own controls sit inside the band the document keeps clear for the bar (its scroll
+     padding), where the browser would scroll the page to "reveal" them on every focus, in vain: a
+     negative scroll margin as deep as that band exempts them, so Tab into the bar never moves the page.
+     Laufbahn's band is deeper than the other Poster pages' (poster-bar's own rule, ADR 0094), so this one
+     outranks it on the same bar. */
+  &:is(.poster-bar) :is(a, button) {
+    scroll-margin-block-start: calc((var(--spacing-control-xl) + var(--spacing-4)) * -1);
+  }
+
+  &:is(.poster-bar) {
+    animation: none;
+    visibility: hidden;
+    opacity: 0;
+    translate: 0 calc(var(--spacing-2) * -1);
+    transition:
+      opacity var(--duration-standard) var(--ease-standard),
+      translate var(--duration-standard) var(--ease-standard),
+      visibility 0s linear var(--duration-standard);
+  }
+
+  &:is(.poster-bar)[data-lb-shown] {
+    visibility: visible;
+    opacity: 1;
+    translate: 0 0;
+    transition-delay: 0s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &:is(.poster-bar) {
+      translate: none;
+      transition: none;
+    }
+  }
+}
+
+/* The contents as a sheet (a native modal dialog). Phones: from the bottom edge, the page's full
+   width, rounded at the top, at most 85 % of the screen tall (its list scrolls inside), sliding up
+   as it opens. From tablet widths on: a card in the middle, as wide as a phone. The page behind is
+   veiled with ink at the secondary opacity and holds still. Flat: a hairline, no shadow. It stays
+   visible whatever the bar it opens from is doing (the bar fades with the scroll). */
+@utility lb-sheet {
+  visibility: visible;
+  inset-block: auto 0;
+  margin: auto 0 0;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  max-block-size: 85dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+  border: 0;
+  border-block-start: var(--border-width-hairline) solid var(--creator-line);
+  border-start-start-radius: var(--radius-xl);
+  border-start-end-radius: var(--radius-xl);
+  background-color: var(--creator-bg);
+  color: var(--creator-fg);
+
+  &::backdrop {
+    background-color: color-mix(in oklab, var(--color-ink) calc(var(--opacity-secondary) * 100%), transparent);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &[open] {
+      animation: lb-sheet-in var(--duration-standard) var(--ease-emphasized);
+    }
+
+    &[open]::backdrop {
+      animation: lb-veil-in var(--duration-standard) var(--ease-standard);
+    }
+  }
+
+  @variant @prose {
+    inset-block: 0;
+    margin: auto;
+    inline-size: min(100% - 2 * var(--spacing-creator-gutter), var(--container-preview));
+    border: var(--border-width-hairline) solid var(--creator-line);
+    border-radius: var(--radius-xl);
+
+    @media (prefers-reduced-motion: no-preference) {
+      &[open] {
+        animation-name: lb-sheet-in-card;
+      }
+    }
+  }
+}
+
+/* A soft square in the accent behind an icon (skills, notes): the accent at the pressed opacity over the surface. */
+@utility lb-soft {
+  background-color: color-mix(in oklab, var(--creator-accent) calc(var(--opacity-pressed) * 100%), var(--creator-surface));
+}
+
+/* The career's rail (round 6), one item of the grid per step: the line itself (its width, in the line
+   colour), beside the years and the words on phones and between them from tablet widths on. The accent
+   is drawn over it as the step scrolls through, a pseudo-element painted under the rail's own child, so
+   the step's dot stays on top. Without scroll-driven animations, and with reduced motion, the accent is
+   drawn in full. */
+@utility lb-step {
+  position: relative;
+  view-timeline: --lb-step block;
+
+  &::before {
+    position: absolute;
+    inset: 0;
+    background-color: var(--creator-accent);
+    transform-origin: top;
+    content: "";
+  }
+
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      &::before {
+        animation: lb-fill linear both;
+        animation-timeline: --lb-step;
+        animation-range: entry 40% cover 55%;
+      }
+    }
+  }
+}
+
+/* A step's dot, centred on the rail (the rail is its container: half the dot's size beyond each side)
+   and on the step's first line: on phones the years (text-small), in the table the role (text-title,
+   text-h3 on the wide canvas). Written here and not as an arbitrary class: Tailwind reads an
+   underscore inside a nested var() of an arbitrary calc() as a space, and the rule that held this
+   offset was dropped (round 6 review). */
+@utility lb-node {
+  position: absolute;
+  inset-inline-start: calc((var(--spacing-0_5) - var(--spacing-dot)) / 2);
+  inset-block-start: calc((var(--text-small) * var(--text-small--line-height) - var(--spacing-dot)) / 2);
+
+  @variant @prose {
+    inset-block-start: calc((var(--text-title) * var(--text-title--line-height) - var(--spacing-dot)) / 2);
+  }
+
+  @variant @work {
+    inset-block-start: calc((var(--text-h3) * var(--text-h3--line-height) - var(--spacing-dot)) / 2);
+  }
+}
+
+/* stylelint-enable nesting-selector-no-missing-scoping-root */
+
+/* stylelint-enable no-invalid-position-declaration */
+
+/* A still template picker (the dashboard's Design screen): the thumbnails keep their look, without
+   the ambient loops, so nothing moves while the creator compares them. */
+[data-still] :is(.poster-grid, .poster-glow, .poster-halo) {
+  animation: none;
+}
+
+/* A swipeable row without a scrollbar (the cards themselves show there is more). The sideways rails of creator pages wear
+   it, so it stands here and not with the website's own `mk-` rules, which creator pages do not load. */
+@utility mk-no-scrollbar {
+  scrollbar-width: none;
+
+  /* stylelint-disable-next-line nesting-selector-no-missing-scoping-root -- Tailwind @utility bodies are the scoping root. */
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

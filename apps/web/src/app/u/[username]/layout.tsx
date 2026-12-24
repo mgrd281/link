@@ -11,8 +11,7 @@ import { isRtl } from "@/i18n/routing";
 import { analyticsEnabled } from "@/lib/flags";
 import { siteUrl } from "@/lib/site-url";
 
-import "../../globals.css";
-import "../../creator-motion.css";
+import "../../creator.css";
 
 /** Absolute addresses for the link preview image, also on the 404 page. */
 export function generateMetadata(): Metadata {
