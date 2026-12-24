@@ -3,7 +3,7 @@
 import { addPersonIcon, Button, Card, Icon, icons, Skeleton } from "@linkyo/ui";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import { Link } from "@/i18n/navigation";
 
@@ -136,24 +136,35 @@ export function CheckoutSignIn({ next }: { next: string }) {
   );
 }
 
-/**
- * English and Arabic visitors: orders, contracts and legal texts are German for now (plan §0.3 #6).
- * The link continues with the same checkout (path and query) under /de.
- */
-export function GermanOnlyLink() {
+function GermanLink({ query }: { query: string }) {
   const t = useTranslations("checkout.germanOnly");
-  const pathname = usePathname();
-  const search = useSearchParams().toString();
-  const path = pathname.replace(/^\/(?:en|ar)(?=\/|$)/, "");
-  const href = `/de${path}${search ? `?${search}` : ""}`;
+  const path = usePathname().replace(/^\/(?:en|ar)(?=\/|$)/, "");
   return (
     <Button asChild variant="primary" size="cta" className="group justify-self-start">
       {/* A plain link: the target is another language's page (a full load sets its lang and dir). */}
-      <a href={href} hrefLang="de">
+      <a href={`/de${path}${query ? `?${query}` : ""}`} hrefLang="de">
         {t("cta")}
         <Icon icon={icons.forward} size="md" />
       </a>
     </Button>
+  );
+}
+
+function GermanLinkHere() {
+  return <GermanLink query={useSearchParams().toString()} />;
+}
+
+/**
+ * English and Arabic visitors: orders, contracts and legal texts are German for now (plan §0.3 #6).
+ * The link continues with the same checkout (path and query) under /de. The page is built ahead, and only the browser
+ * knows the query: until the script runs the same button leads there without it, so it is never missing and nothing below
+ * it moves.
+ */
+export function GermanOnlyLink() {
+  return (
+    <Suspense fallback={<GermanLink query="" />}>
+      <GermanLinkHere />
+    </Suspense>
   );
 }
 

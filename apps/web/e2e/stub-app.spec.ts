@@ -489,6 +489,27 @@ test.describe("the checkouts with a payment form (stub)", () => {
 
   const orderButton = (page: Page) => page.getByRole("button", { name: "Zahlungspflichtig bestellen" });
 
+  for (const locale of ["ar", "en"] as const)
+    test(`the way to the German checkout is there before the script runs, and nothing moves when it does (${locale})`, async ({ page, browser, baseURL }, info) => {
+      const { viewport, isMobile } = info.project.use;
+      const still = await browser.newContext({ javaScriptEnabled: false, baseURL: baseURL ?? "", ...(viewport ? { viewport } : {}), isMobile: isMobile ?? false });
+      for (const path of ["/checkout/pro", "/checkout/service"]) {
+        const ahead = await still.newPage();
+        const german = (on: Page) => on.locator('main a[hreflang="de"]');
+        const boxes = async (on: Page) => [await german(on).boundingBox(), await on.locator("footer").boundingBox()];
+        await ahead.goto(`/${locale}${path}?package=start`);
+        await expect(german(ahead)).toHaveAttribute("href", `/de${path}`);
+        await page.goto(`/${locale}${path}?package=start`);
+        await expect(german(page)).toHaveAttribute("href", `/de${path}?package=start`);
+        await page.evaluate(() => document.fonts.ready);
+        await ahead.waitForLoadState("load");
+        expect(await boxes(page)).toEqual(await boxes(ahead));
+        await expectAccessible(page);
+        await shot(page, `checkout-${locale}${path.replaceAll("/", "-")}`, true);
+      }
+      await still.close();
+    });
+
   test("a declined payment says so, in the provider's words, and never tells to reload", async ({ page, context, baseURL }) => {
     const who = await account("pay");
     await signIn(context, baseURL, who);
