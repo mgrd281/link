@@ -189,6 +189,8 @@ for (const path of ["/de", "/en", "/de/p/elijahbuchan"]) {
 
 for (const path of ["/de", "/en", "/de/login", "/nirgendwo/hier"]) {
   test(`${path} preloads Geist and nothing else, the file its @font-face rule names, and fetches it once`, async ({ page }) => {
+    // With real accounts the first part of an address is a creator's name, and its 404 has the creator's faces.
+    test.skip(path === "/nirgendwo/hier" && (Boolean(process.env.E2E_SUPABASE) || process.env.E2E_STUB === "1"), "Linkyo's own 404: the demo build.");
     const requested = watchFonts(page);
     await page.goto(path);
     await page.waitForLoadState("networkidle");

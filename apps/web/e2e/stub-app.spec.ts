@@ -21,9 +21,11 @@ import { breakLegalScreen, CRASH_ROUTE, crashWord, watchReports } from "./client
  *   export PORT=3103 STUB_SUPABASE_PORT=55103
  *   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:$STUB_SUPABASE_PORT NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_stub \
  *     NEXT_PUBLIC_PAYMENTS=test NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_stub npx next build
- *   node e2e/stub/supabase-stub.mjs &
  *   E2E_STUB=1 SUPABASE_SECRET_KEY=stub-secret NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:$STUB_SUPABASE_PORT \
  *     npx playwright test stub-app.spec.ts --project desktop --project mobile
+ *
+ * Playwright starts the stand-in. CI's job `e2e-stub` runs every spec that needs it (e2e/stub/specs.json, `pnpm e2e:stub`)
+ * on a build with bookings and failure reports on.
  *
  * What the database itself must do (row-level security, the SQL functions) is covered by pgTAP and
  * the `@real` specs; this spec is about what the browser and the page cache do. `STUB_SHOTS=<dir>`

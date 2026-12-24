@@ -15,8 +15,9 @@
 // table does not exist (404, PGRST205).
 //
 // The team console's own reads (20261230100000_console_reads.sql) answer as a database without them, from the start
-// and after every reset: the console then counts from admin_customers(), as it does until the migration has run. A seed
-// with `{ "answers": { "<name>": <value> } }` gives a function an answer, and with it these are there too.
+// and after every reset: the console then counts from admin_customers(), as it does until the migration has run. So does
+// `public_page_extras`: a build with bookings asks for it first and then takes `public_event_feeds`. A seed with
+// `{ "answers": { "<name>": <value> } }` gives a function an answer, and with it these are there too.
 //
 //   STUB_SUPABASE_PORT=55103 node e2e/stub/supabase-stub.mjs
 import { randomUUID } from "node:crypto";
@@ -28,11 +29,11 @@ const PORT = Number(process.env.STUB_SUPABASE_PORT ?? 55103);
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const WEBP = Buffer.from("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==", "base64");
 
-/** The console's reads the hosted database does not have before 20261230100000_console_reads.sql has run there. */
-const CONSOLE_READS = ["admin_customers_page", "admin_customer", "admin_customer_lookup", "admin_overview", "admin_analytics", "admin_sign_ins_page"];
+/** What this database does not have from the start: the console's reads, and the bookings' part of a public page. */
+const MISSING = ["admin_customers_page", "admin_customer", "admin_customer_lookup", "admin_overview", "admin_analytics", "admin_sign_ins_page", "public_page_extras"];
 
 /** @returns {{ users: Record<string, { id: string, email: string }>, profiles: Record<string, any>, sites: Record<string, any>, orders: Record<string, any>, entitlements: Record<string, any>, roles: Record<string, string>, answers: Record<string, any>, missing: string[], calls: string[] }} */
-const empty = () => ({ users: {}, profiles: {}, sites: {}, orders: {}, entitlements: {}, roles: {}, answers: {}, missing: [...CONSOLE_READS], calls: [] });
+const empty = () => ({ users: {}, profiles: {}, sites: {}, orders: {}, entitlements: {}, roles: {}, answers: {}, missing: [...MISSING], calls: [] });
 let state = empty();
 
 const CORS = {

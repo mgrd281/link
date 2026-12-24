@@ -112,6 +112,48 @@ jobs:
           path: apps/web/playwright-report
           retention-days: 7
 
+  e2e-stub:
+    # Real accounts, payments, bookings and the team area as a browser sees them, without a database: a stand-in answers
+    # for Supabase (e2e/stub/supabase-stub.mjs, started by playwright.config.ts). With a build of its own; nothing here
+    # is a secret. Its specs are listed in e2e/stub/specs.json; src/lib/stub-specs.test.ts fails when one is missing.
+    # Bookings on needs what their build guard asks for: dummies, as in real-e2e-bookings; no mail goes out.
+    name: E2E with a stand-in for Supabase (public pages, checkouts, team area)
+    needs: quality
+    runs-on: ubuntu-latest
+    env:
+      STUB_SUPABASE_PORT: "55103"
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:55103
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_stub
+      NEXT_PUBLIC_PAYMENTS: test
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_stub
+      NEXT_PUBLIC_BOOKINGS: "1"
+      NEXT_PUBLIC_ERROR_REPORTS: "1"
+      SUPABASE_SECRET_KEY: stub-secret
+      BOOKING_TOKEN_SECRET: ci-booking-token-secret-of-at-least-32-bytes-0001
+      BOOKING_EMAIL_FROM: termine@linkyo.test
+      MAINTENANCE_SECRET: local-maint
+      AI_IP_SALT_SECRET: local-test
+      EMAIL_TRANSPORT: capture
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build with real accounts, payments and bookings on
+        run: pnpm --filter @linkyo/web... build
+      - run: pnpm --filter @linkyo/web exec playwright install --with-deps chromium
+      - name: Every spec that needs the stand-in, desktop and mobile
+        run: pnpm --filter @linkyo/web e2e:stub
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-stub
+          path: apps/web/playwright-report
+          retention-days: 7
+
   production-shape:
     name: Production shape (nothing that needs a missing backend shows)
     needs: quality
