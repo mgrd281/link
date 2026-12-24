@@ -31,6 +31,7 @@ interface Watched {
 async function watch(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const seen: { shifts: { value: number; at: number; what: string; beside: boolean }[]; tops: number[]; steps: number[] } = { shifts: [], tops: [], steps: [] };
+    Object.assign(window, { linkyoSteady: seen });
     const name = (element: Element | null | undefined) => (element ? `${element.tagName.toLowerCase()}: ${(element.getAttribute("class") ?? element.textContent).slice(0, 80)}` : "gone");
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean; sources?: { node?: Node | null }[] })[]) {
