@@ -10,8 +10,8 @@ import { clientAs, createRealAccount, expect, realEnabled, signIn, test, uniqueN
 
 /**
  * "Alle anderen Geräte abmelden" in Einstellungen › Konto (programme H2.5). With real accounts: this device stays signed
- * in, the others do not; a device that is signed out itself is told so, never "done"; a server that does not answer is a
- * message, and the button works again. The demo and Linkyo's iPhone app do not offer it.
+ * in, the others do not; a device that is signed out itself is told so, never "done"; a server that fails or does not answer
+ * is a message, and the button works again. The demo and Linkyo's iPhone app do not offer it.
  */
 
 const MESSAGES = { de, en, ar } as const;
@@ -59,8 +59,8 @@ async function otherDevice(browser: Browser, person: RealAccount, next: string):
   return page;
 }
 
-/** What an hour does: this browser's session has to be renewed when it is needed next. Answers how the renewal went. */
-async function renewal(page: Page): Promise<number> {
+/** What an hour does: this browser's session has to be renewed when it is needed next. */
+async function expire(page: Page): Promise<void> {
   const context = page.context();
   const parts = (await context.cookies()).filter((cookie) => /^sb-.*-auth-token(\.\d+)?$/.test(cookie.name)).sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
   const before = parts.map((cookie) => cookie.value).join("");
@@ -70,7 +70,12 @@ async function renewal(page: Page): Promise<number> {
   expect(after).toHaveLength(before.length);
   let from = 0;
   const changed = parts.map((cookie) => ({ ...cookie, value: after.slice(from, (from += cookie.value.length)) }));
-  const [answer] = await Promise.all([page.waitForResponse(/\/auth\/v1\/token\?grant_type=refresh_token/), context.addCookies(changed).then(() => page.reload())]);
+  await context.addCookies(changed);
+}
+
+/** Lets the session run out and opens the page again. Answers how the renewal went. */
+async function renewal(page: Page): Promise<number> {
+  const [answer] = await Promise.all([page.waitForResponse(/\/auth\/v1\/token\?grant_type=refresh_token/), expire(page).then(() => page.reload())]);
   return answer.status();
 }
 
@@ -121,6 +126,23 @@ test.describe("real accounts", () => {
     await other.context().close();
   });
 
+  for (const locale of LOCALES) {
+    test(`${locale}: at twice the text size the button stays inside the screen, all its words in it @real`, async ({ page }) => {
+      const person = await account(locale);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await signIn(page, person.email, path(locale));
+      await expect(button(page, locale)).toBeVisible();
+      const height = (await button(page, locale).boundingBox())?.height ?? 0;
+      expect(height).toBeGreaterThanOrEqual(40);
+      await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+      await button(page, locale).scrollIntoViewIfNeeded();
+      const box = await button(page, locale).boundingBox();
+      expect((box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 999) <= 390, `inside the screen: ${JSON.stringify(box)}`).toBe(true);
+      expect(await button(page, locale).evaluate((element) => element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight)).toBe(true);
+      await page.screenshot({ path: test.info().outputPath(`text-200-${locale}.png`) });
+    });
+  }
+
   test("a device that was signed out itself is told so, by the server's own answer, and can sign in again @real", async ({ page }) => {
     const person = await account();
     await signIn(page, person.email, path("de"));
@@ -138,6 +160,24 @@ test.describe("real accounts", () => {
     await expect(page.locator("#login-email")).toBeVisible();
     // The faster device was not touched.
     expect((await faster.auth.refreshSession()).error).toBeNull();
+  });
+
+  test("signed out from elsewhere and with a token that has run out: the login it lands on says why @real", async ({ page }) => {
+    const person = await account();
+    await signIn(page, person.email, path("de"));
+    await expect(button(page, "de")).toBeVisible();
+    const faster = await clientAs(person.email);
+    expect((await faster.auth.signOut({ scope: "others" })).error).toBeNull();
+    await expire(page);
+    // The renewal is refused, the library forgets the session, and the gate leaves for the login before a dialog could open.
+    const [answer] = await Promise.all([page.waitForResponse(/\/auth\/v1\/token\?grant_type=refresh_token/), press(page, "de")]);
+    expect(answer.status()).toBe(400);
+    await page.waitForURL(/\/de\/login\?next=/);
+    await expect(page.locator("#login-email")).toBeVisible();
+    await expect(page.getByText(words("de").signInAgainTitle).first()).toBeVisible();
+    await expect(page.getByText(words("de").signInAgainBody).first()).toBeVisible();
+    await expect(done(page, "de")).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath("login-says-why.png") });
   });
 
   for (const locale of LOCALES) {
@@ -168,7 +208,23 @@ test.describe("real accounts", () => {
     });
   }
 
-  test("a server that does not answer is a message, and the button works again @real", async ({ page }) => {
+  test("a server that never answers: a message after eight seconds, and the button works again @real", async ({ page }) => {
+    const person = await account();
+    await signIn(page, person.email, path("de"));
+    await expect(button(page, "de")).toBeVisible();
+    // Taken and left without an answer.
+    await page.route(LOGOUT, () => undefined);
+    await press(page, "de");
+    await expect(button(page, "de")).toHaveAttribute("aria-busy", "true");
+    await expect(page.getByText(de.auth.errors.serverError).first()).toBeVisible({ timeout: 12_000 });
+    await expect(button(page, "de")).not.toHaveAttribute("aria-busy", "true");
+    await expect(over(page, "de")).toHaveCount(0);
+    await page.unroute(LOGOUT);
+    await press(page, "de");
+    await expect(done(page, "de").first()).toBeVisible();
+  });
+
+  test("a server that fails is a message, and the button works again @real", async ({ page }) => {
     const person = await account();
     await signIn(page, person.email, path("de"));
     await expect(button(page, "de")).toBeVisible();

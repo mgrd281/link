@@ -1,7 +1,7 @@
-import { createClient } from "@supabase/supabase-js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { endOtherSessions } from "./sign-out-others";
+import { endOtherSessions, type SignedOutOthers } from "./sign-out-others";
 
 /**
  * "Alle anderen Geräte abmelden" (programme H2.5) with the real Supabase client: the library's own `signOut({ scope: "others" })`
@@ -84,19 +84,12 @@ describe("endOtherSessions", () => {
     expect(sent).toEqual([]);
   });
 
-  it("a session whose renewal is refused is over; one that could not be renewed for now is not", async () => {
+  it("a session whose renewal is refused is gone, and the library has forgotten it: another answer, because the page is left", async () => {
     // The library writes what it could not renew to the console itself.
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const over = client(() => refused(400, "refresh_token_not_found"), { expired: true });
-    expect(await endOtherSessions(over.auth)).toEqual({ ok: false, error: "signedOutHere" });
-    // It tries a server that does not answer again for half a minute.
-    vi.useFakeTimers();
-    const away = client(() => refused(503), { expired: true });
-    const answer = endOtherSessions(away.auth);
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(await answer).toEqual({ ok: false, error: "serverError" });
-    expect(away.sent.length).toBeGreaterThan(1);
-    expect(away.sent.every((request) => request.url.includes("/token?"))).toBe(true);
+    expect(await endOtherSessions(over.auth)).toEqual({ ok: false, error: "sessionGone" });
+    expect(over.kept.has("session")).toBe(false);
   });
 
   it.each([
@@ -106,6 +99,66 @@ describe("endOtherSessions", () => {
     ["no connection", () => Promise.reject(new TypeError("Failed to fetch"))],
   ])("anything else is a server that did not answer, to be tried again: %s", async (_name, answer) => {
     expect(await endOtherSessions(client(answer).auth)).toEqual({ ok: false, error: "serverError" });
+  });
+
+  describe("the button is busy for eight seconds at most", () => {
+    /** What `endOtherSessions` has answered after so many milliseconds; undefined: nothing yet. */
+    const after = async (auth: SupabaseClient["auth"], ...times: number[]) => {
+      let said: SignedOutOthers | undefined;
+      void endOtherSessions(auth).then((answer) => (said = answer));
+      const seen: (SignedOutOthers | undefined)[] = [];
+      for (const ms of times) {
+        await vi.advanceTimersByTimeAsync(ms);
+        seen.push(said);
+      }
+      return seen;
+    };
+    const late = { ok: false, error: "serverError" };
+    /** A server that is back: it renews the session and ends the others. */
+    const renewing = (url: string) =>
+      url.includes("/token?")
+        ? Response.json({ access_token: "renewed", refresh_token: "next", token_type: "bearer", expires_in: 3600, user: { id: "u1", aud: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-11-01T00:00:00Z" } })
+        : new Response(null, { status: 204 });
+    beforeEach(() => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      vi.useFakeTimers();
+    });
+
+    it("a server that takes the request and never answers", async () => {
+      const { auth, sent } = client(() => new Promise<Response>(() => undefined));
+      expect(await after(auth, 7_900, 100)).toEqual([undefined, late]);
+      expect(sent.map((request) => request.url)).toEqual([`${URL_BASE}/auth/v1/logout?scope=others`]);
+    });
+
+    it("no connection and a token that has run out: the library goes on trying for half a minute, the button does not", async () => {
+      let online = false;
+      const { auth, sent } = client((url) => (online ? renewing(url) : Promise.reject(new TypeError("Failed to fetch"))), { expired: true });
+      expect(await after(auth, 7_900, 100)).toEqual([undefined, late]);
+      expect(sent.length).toBeGreaterThan(1);
+      expect(sent.every((request) => request.url.includes("/token?"))).toBe(true);
+      // The connection comes back while it still tries: the next press works.
+      online = true;
+      expect(await after(auth, 8_000)).toEqual([{ ok: true }]);
+      expect(sent.at(-1)).toMatchObject({ url: `${URL_BASE}/auth/v1/logout?scope=others`, authorization: "Bearer renewed" });
+    });
+
+    it("after that half minute the library asks nobody for another one (look here again when it does), then a press works", async () => {
+      let online = false;
+      const { auth, sent } = client((url) => (online ? renewing(url) : Promise.reject(new TypeError("Failed to fetch"))), { expired: true });
+      expect(await after(auth, 30_000)).toEqual([late]);
+      online = true;
+      const asked = sent.length;
+      expect(await after(auth, 0)).toEqual([late]);
+      expect(sent).toHaveLength(asked);
+      vi.setSystemTime(Date.now() + 60_000);
+      expect(await after(auth, 0)).toEqual([{ ok: true }]);
+    });
+
+    it("an answer that comes in time is the answer, and nothing is left running", async () => {
+      const { auth } = client(() => new Promise<Response>((resolve) => setTimeout(() => resolve(new Response(null, { status: 204 })), 7_000)));
+      expect(await after(auth, 6_900, 100)).toEqual([undefined, { ok: true }]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 
   it("the library's own way still says that all is well where nothing was done (look here again when it does not)", async () => {
