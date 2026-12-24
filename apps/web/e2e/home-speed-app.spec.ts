@@ -188,6 +188,31 @@ for (const path of ["/de/preise", "/de/signup", "/de/login"]) {
   });
 }
 
+// The two forms of the contracts are pages of a build with payments (the one for the stand-in has them); there and on a
+// page this short the footer is on the screen from the start, so its links would all be fetched at once.
+for (const { path, link, leadsTo } of [
+  { path: "/de/templates", link: "#main a[href='/de/signup']", leadsTo: "/de/signup" },
+  { path: "/de/melden", link: "footer a[href='/de/hilfe']", leadsTo: "/de/hilfe" },
+  { path: "/de/kuendigen", link: "header a[href='/de']", leadsTo: "/de" },
+  { path: "/de/widerruf", link: "footer a[href='/de/templates']", leadsTo: "/de/templates" },
+]) {
+  test(`${path}: no page is fetched for a click nobody made, down to the footer; one is once somebody is about to open it`, async ({ page }) => {
+    const ahead = pagesFetchedAhead(page);
+    const response = await page.goto(path);
+    test.skip(response?.status() === 404, "This build has no contracts (NEXT_PUBLIC_PAYMENTS).");
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => {
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+    });
+    // Next fetches what comes into view after a moment; the window is the measure itself.
+    await page.waitForTimeout(2_000);
+    expect(ahead).toEqual([]);
+    await page.locator(link).last().focus();
+    await expect.poll(() => ahead).toContain(leadsTo);
+    expect([...new Set(ahead)]).toEqual([leadsTo]);
+  });
+}
+
 for (const path of ["/de/melden", "/de"]) {
   test(`${path}: a page fetched ahead of a click brings none of its pictures`, async ({ page }) => {
     const ahead = pagesFetchedAhead(page);
@@ -204,6 +229,7 @@ for (const path of ["/de/melden", "/de"]) {
     await page.locator("footer").last().evaluate((element) => {
       element.scrollIntoView({ block: "end", behavior: "instant" });
     });
+    await page.locator("footer a[href='/de/templates']").focus();
     await expect.poll(() => ahead.includes("/de/templates")).toBe(true);
     await page.waitForLoadState("networkidle");
     // The pictures come a moment after the page's data.
