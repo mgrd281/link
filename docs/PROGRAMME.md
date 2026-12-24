@@ -1909,8 +1909,8 @@ pages flow in demo and real mode with pgTAP and e2e, hidden on a production-like
 `LINKYO_WEB_VITALS`, the team's prepared pages for their migration, and the live database has no backup to restore. What is
 still to do, in this order:
 
-1. The gates on the joined tree: the whole suites, the real specs on a phone as well, a look at the new screens in English and
-   in Arabic on a phone. The release changes nothing for visitors.
+1. The whole browser suites on the joined tree, Safari and Firefox, and a look at the new Arabic by a person who reads it every
+   day. The unit tests, the database's and the specs of the changed screens are run. The release changes nothing for visitors.
 2. The two migrations, steps 25 and 26 of `docs/SUPABASE_SETUP.md`, in their turn with the ones that wait before them. The site
    works without both. After step 26 each member presses "Für das Team speichern" once in the browser with their drafts.
 3. The owner's switch for loading times (O.7e3). After a week of visits the 75th percentile of LCP and INP goes into the table in

@@ -115,7 +115,8 @@ Owner decision 24 of the programme (run `storage-purge` by itself) matters more 
 | Analysen | 2.2 KB more, the new panel |
 | Local drill | 10.8 seconds with the two migrations: 791 lines, 2,313 entries, 77 checks; 21.3 before them, on a busier machine |
 
-The sizes are gzip, by the builders on their own builds.
+The sizes are gzip, by the builders on their own builds. The repairs after the parts were joined add up to 1.0 KB to the first
+load of the team area's screens and 0.1 KB to the dashboard's; the website and the creator pages stay as they were.
 
 ## Rejected
 
@@ -143,17 +144,23 @@ The sizes are gzip, by the builders on their own builds.
 By the builders, the closers and the readers of the parts (24 December 2026, Chromium and the local stack; nothing touched the
 hosted project):
 
-- **Database:** `db:reset`, then 27 files and 3,715 checks (3,723 with the parts joined), all green; lint clean. The rollback of
+- **Database:** `db:reset`, then 27 files and 3,727 checks on the joined tree, all green; lint clean. The rollback of
   `prepared_pages` leaves the catalog as it was, compared once by a dump.
 - **Prepared pages:** 57 deliberate faults in the web code, 55 noticed, the other two without an effect anybody can see; 20 in the
-  SQL, all noticed. The real specs 12 of 12 on the desktop. The stand-in's specs on desktop and phone, green after one repair
-  of a spec.
+  SQL, all noticed. The real specs 12 of 12, in the size of a laptop and of a phone. The stand-in's specs on desktop and
+  phone, green after one repair of a spec.
 - **Loading times:** the 75th percentile equals the database's own in 14 of 14 samples; the specs 6 of 6 on desktop and phone;
   no address of 22 breaks the enforced policy. The reader found that the home page was not measured and that a limit per kind lost
   the slow values; both are repaired.
 - **The drill** with both migrations in: every line and entry equal, each of 29 damages noticed.
-- **Unit tests:** 3,003 green on the joined tree.
+- **Unit tests** of the whole website on the joined tree: 8,136 of 8,143 green, 6 skipped, and one that stopped at its limit of
+  five seconds on a busy machine and is green by itself.
+- **The joined tree with real accounts and the switch on:** the sizes within their budgets, and green: the loading times, the
+  counter, the prepared pages, the test in which the second step is a must, and the upkeep with real files.
+  With faults put between the site and Storage: an upkeep that runs while a page is made leaves the new page its pictures, a
+  deletion that Storage never answers ends after 30 seconds and its folder waits for the next run, and a file Storage refuses to
+  give up keeps its entry and its link.
+- **The states of a prepared page** that did not go as it should: looked at in pictures of a phone, in English and Arabic.
 
-**Not run:** the whole browser suites on the joined tree, Safari and Firefox for the loading times, the real spec of the
-prepared pages on a phone, the upkeep route with real files in Storage (its parts are tested one by one), a look at the new Arabic
-screens on a phone and at the English ones by a person, and everything on the hosted project.
+**Not run:** the whole browser suites on the joined tree (only the specs of the screens it changes), Safari and Firefox, a look
+at the Arabic by a person who reads it every day, and everything on the hosted project.
