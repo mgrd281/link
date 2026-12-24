@@ -10,7 +10,8 @@ const stubEnabled = process.env.E2E_STUB === "1";
 const STUB = `http://127.0.0.1:${process.env.STUB_SUPABASE_PORT ?? "55103"}`;
 
 test.skip(!stubEnabled, "Needs the stub build and the Supabase stand-in (E2E_STUB=1).");
-test.describe.configure({ mode: "serial" });
+// One after another (they share the stand-in), and a failing one does not skip the rest.
+test.describe.configure({ mode: "default" });
 
 const seed = async (data: unknown) => expect((await fetch(`${STUB}/__stub/seed`, { method: "POST", body: JSON.stringify(data) })).ok).toBe(true);
 const reset = async () => expect((await fetch(`${STUB}/__stub/reset`, { method: "POST" })).ok).toBe(true);
