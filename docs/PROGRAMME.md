@@ -212,7 +212,8 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       `team_settings.mfa_required` switch (off); it locks nobody out. Look at the last check of go-live row 16: O.7e
       waits for it.
       *Check:* the launch check (`docs/SUPABASE_SETUP.md`, "The launch check": make its key now, it serves every step
-      below) prints "ok" for "Migrations: all …". The lines of the later steps still say "FIX".
+      below) prints "ok" for "Migrations: all …". Until step 24 has run that line may still say "FIX", for that one
+      migration alone; it must be gone before O.7h. The lines of the later steps still say "FIX".
 - [ ] **O.7c** In Vercel add `BOOKING_EMAIL_FROM` (`termine@mail.<domain>`), `BOOKING_TOKEN_SECRET` and
       `BOOKING_WORKER_SECRET` (each its own `openssl rand -base64 48`, never one of the secrets of O.5). Redeploy. To
       rotate the token secret later, move the old value to `BOOKING_TOKEN_SECRET_PREVIOUS` and set a new one; links
@@ -243,10 +244,11 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       into the live list), and redeploy. Before that nothing is sent and the live page says nothing about it.
       *Check:* `/de/datenschutz` shows "Fehlerberichte aus dem Dashboard", and the owner's Übersicht says "In den
       letzten 7 Tagen hat kein Browser einen Fehler gemeldet." (or lists what was reported).
-- [ ] **O.7e3 Loading times** (bookings do not wait for it). In this order, nothing is measured before the last step:
+- [ ] **O.7e3 Loading times.** Bookings do not wait for the switch. In this order, nothing is measured before the last step:
       1. have the lawyer look at `docs/drafts/datenschutz-ladezeiten.md` with O.2 (Art. 6 Abs. 1 lit. f DSGVO; § 25 TDDDG for
          reading the browser's own timing), then ask the build team to put the approved text on the site;
-      2. `20261231100000_web_vitals.sql`, step 25 of the go-live table in `docs/SUPABASE_SETUP.md`;
+      2. `20261231100000_web_vitals.sql`, step 25 of the go-live table in `docs/SUPABASE_SETUP.md`, if O.7b has not run it yet;
+         it needs no approved text, and O.7h needs it;
       3. `LINKYO_WEB_VITALS=on` in Vercel, for Production only, and redeploy.
       *Check:* `curl -s https://<the live site>/de/preise | grep -c '/api/collect'` prints 1 or more (0 before), and after the
       first visits "Wie schnell Seiten laden" in the team area's Analysen lists kinds of pages. After a week the build team

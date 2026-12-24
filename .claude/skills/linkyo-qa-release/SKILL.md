@@ -251,9 +251,12 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   `real-e2e` job has it: `e2e/vitals-real-app.spec.ts` skips itself without, and the budgets are then measured with the script
   in the pages. Leave it out everywhere else. The production shape drops it and has a row that no page carries the
   script; the forced run sets it.
-- **Prepared pages (ADR 0141).** `e2e/prepared-pages-real.spec.ts` (`@real`, one case `@global`) runs in `real-e2e`.
-  `e2e/admin-prepared-app.spec.ts` and `e2e/prepared-pages-app.spec.ts` need the stub build and no CI job runs them: by
-  hand (head of `stub-app.spec.ts`) after a change to `features/admin/prepared`, `features/previews/server` or `/p`.
+- **Prepared pages (ADR 0141).** `e2e/prepared-pages-real.spec.ts` (`@real`, one case `@global`) and
+  `e2e/storage-upkeep-real.spec.ts` (`@real`: the upkeep's sweep with files in Storage) run in `real-e2e`.
+  `e2e/admin-prepared-app.spec.ts`, `e2e/admin-prepared-states.spec.ts` (desktop alone: it sets its own widths) and
+  `e2e/prepared-pages-app.spec.ts` need the stub build and no CI job runs them: by hand (head of `stub-app.spec.ts`)
+  after a change to `features/admin/prepared`, `features/previews/server` or `/p`. `ADMIN_SHOTS=<folder>` keeps the pictures of
+  the states.
 
 ## The enforced policy (ADR 0138)
 

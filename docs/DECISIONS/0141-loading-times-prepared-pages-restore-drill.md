@@ -51,9 +51,9 @@ phase 1 of ADR 0016.
     this browser. One list, one editor. Where the database has no such functions, every screen works as before.
 11. **D11. The working copy and the page online are two things.** Typing changes the first; "Veröffentlichen" makes it the
     second. Visitors and whoever takes the page over only ever get what is online.
-12. **D12. Every change names the version it started from.** Somebody else's change in between is an answer, never lost words:
-    the screen keeps what was typed and offers the newest version. The same change sent twice, because its answer got lost, is
-    one. An action waits until what was typed is stored.
+12. **D12. Saving, the status, the badge and publishing name the version they started from.** Somebody else's change in
+    between is an answer, never lost words: the screen keeps what was typed and offers the newest version. The same change
+    sent twice, because its answer got lost, is one. An action waits until what was typed is stored.
 13. **D13. Approval is for a text, not for a page.** When a member who may not publish changes a page that is "Bereit", it is a
     draft again, and the screen says so.
 14. **D14. Address and badge are columns.** Whatever the document inside says, visitors see the address and the badge the
@@ -66,9 +66,12 @@ phase 1 of ADR 0016.
 17. **D17. Pictures are copied, twice.** Publishing copies them into `media/prepared/<link>/`, a takeover into the account's own
     folder. So a member who leaves takes no picture along, and deleting the prepared page takes none from the creator. Each
     copy has one limit for all pictures (30 seconds), and after it nothing is published or written.
-18. **D18. A deleted page takes its folder with it,** through the Storage API. The daily upkeep removes folders below `prepared/`
-    that have had no page for a day, which is what an import that stopped half way leaves. A link cannot be used again while its
-    folder still waits.
+18. **D18. A deleted page takes its folder with it,** through the Storage API. The database queues the folder in the same step
+    that deletes the page, and the entry goes when the files are gone: until then the link cannot be used again, so nobody's new
+    pictures lie in a folder that is being emptied. The daily upkeep removes folders below `prepared/` that have had no page for a
+    day, which is what an import that stopped half way leaves. Whoever empties a folder takes its entry first, so two runs never
+    work on one. A new page whose own pictures are not there any more is refused, and the import takes another link. One
+    folder has 30 seconds, then it waits for the next run.
 19. **D19. The name of a page that is online with an invite is kept by our own screens and routes,** for the code's pages and the
     database's alike. Whether the database itself should keep it as well is the owner's (question 5).
 20. **D20. Five hundred pages.** The list reads all of them, without their blocks.
