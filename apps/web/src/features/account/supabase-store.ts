@@ -318,6 +318,13 @@ export class SupabaseAccountStore implements AccountStore {
   /** Counts the published copies this tab set itself (publish, switch): a refresh that started before keeps out. */
   private releaseSets = 0;
 
+  /**
+   * "Log out all other devices" is being asked, or has found this session gone: the end of the session does not close the
+   * dashboard then (`gone` remembers it), so that the screen can say what happened first. `logOut` closes it.
+   */
+  private staying = false;
+  private gone = false;
+
   constructor(
     private readonly client: () => Client,
     private readonly device: DeviceContext,
@@ -340,6 +347,14 @@ export class SupabaseAccountStore implements AccountStore {
     for (const listener of this.listeners) listener();
   }
 
+  private leave() {
+    this.gone = false;
+    this.loadedFor = null;
+    // Nothing of this session's saves may carry over to the next account signed in in this tab.
+    this.resetSaves();
+    this.set(SIGNED_OUT);
+  }
+
   private start() {
     if (this.started || typeof window === "undefined") return;
     this.started = true;
@@ -349,12 +364,12 @@ export class SupabaseAccountStore implements AccountStore {
       // Never await Supabase inside this callback (it holds the auth lock): continue right after.
       window.setTimeout(() => {
         if (event === "SIGNED_OUT" || !session) {
-          this.loadedFor = null;
-          // Nothing of this session's saves may carry over to the next account signed in in this tab.
-          this.resetSaves();
-          this.set(SIGNED_OUT);
+          if (this.staying) this.gone = true;
+          else this.leave();
           return;
         }
+        // Signed in again in another tab: nothing is over any more.
+        this.staying = this.gone = false;
         if (event === "USER_UPDATED" && this.snapshot.status === "signedIn") {
           this.set({ ...this.snapshot, account: { ...this.snapshot.account, email: session.user.email ?? this.snapshot.account.email } });
           return;
@@ -560,6 +575,7 @@ export class SupabaseAccountStore implements AccountStore {
   }
 
   logOut(): void {
+    this.staying = false;
     // The editor's change from the last moment (its autosave delay) first, then everything waiting is
     // saved, a refused save of this tab's own included; one that cannot be saved goes with the session.
     handOverPendingEdits();
@@ -568,8 +584,14 @@ export class SupabaseAccountStore implements AccountStore {
       .finally(() => void this.client().auth.signOut({ scope: "local" }));
   }
 
-  signOutOthers(): Promise<SignedOutOthers> {
-    return endOtherSessions(this.client().auth);
+  async signOutOthers(): Promise<SignedOutOthers> {
+    this.staying = true;
+    const done = await endOtherSessions(this.client().auth);
+    if (done.ok || done.error !== "sessionGone") {
+      this.staying = false;
+      if (this.gone) this.leave();
+    }
+    return done;
   }
 
   async changeEmail(input: string): Promise<Result> {
