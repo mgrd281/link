@@ -9,13 +9,16 @@ import { keepBack } from "./late-files";
  * The phone beside a screen draws its page with a file of its own (features/app/preview-renderer.tsx, the media kit's
  * media-kit/kit-preview-renderer.tsx). The screen does not wait for it: the phone stands in its size, the page comes into
  * it, goes to the block that is open by then, and nothing jumps. A file that does not come takes the page in the phone
- * with it and nothing else. On the demo; the boundary alone: src/features/app/preview.test.tsx.
+ * with it and nothing else, and is asked for again with the phone's button or by the next preview; so does a part that a
+ * template brings in a file of its own (Laufbahn's index). On the demo; the frame alone: src/features/app/preview.test.tsx.
  */
 
 const { app } = de;
 /** What only the files that draw a page, or a kit, say. */
 const PAGE = /"data-block-ids":/;
 const KIT = /"data-media-kit":/;
+/** And the file with Laufbahn's own parts (features/directions/poster/laufbahn-index.tsx). */
+const LAUFBAHN = /"lb-sheet"/;
 const FAR = "Der letzte Link";
 
 let counter = 0;
@@ -23,8 +26,11 @@ const heading = (page: Page) => page.locator("#main h1").first();
 /** The phone's screen in the column beside the screen; by its attribute, because an open sheet takes it from the roles. */
 const phone = (page: Page) => page.locator("[data-preview-aside] [role=region]");
 
+const crashed = (page: Page) => page.getByRole("heading", { name: app.crash.title });
+const template = (page: Page, id: string) => page.locator("#main label").filter({ has: page.locator(`input[type="radio"][value="${id}"]`) }).first();
+
 /** An account of the demo with thirteen links on its page: the last one is far below the phone's edge. */
-async function signedIn(page: Page): Promise<string> {
+async function signedIn(page: Page, look?: string): Promise<string> {
   const name = `lp-${Date.now().toString(36)}${(counter++).toString(36)}`;
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(`/de/signup?name=${name}`);
@@ -37,14 +43,15 @@ async function signedIn(page: Page): Promise<string> {
   await page.waitForURL("**/de/app");
   // A new account's manual publishing goes on by itself (ADR 0098): not cut off half-way.
   await page.waitForFunction(() => (window.localStorage.getItem("linkyo.demo.v1") ?? "").includes('"release":'));
-  await page.evaluate((last) => {
-    const db = JSON.parse(window.localStorage.getItem("linkyo.demo.v1") ?? "{}") as { session: { accountId: string }; sites: Record<string, { page: { blocks: unknown[] } }> };
+  await page.evaluate(([last, chosen]) => {
+    const db = JSON.parse(window.localStorage.getItem("linkyo.demo.v1") ?? "{}") as { session: { accountId: string }; sites: Record<string, { page: { blocks: unknown[] }; theme: { template: string } }> };
     const site = db.sites[db.session.accountId];
     if (!site) throw new Error("no site");
     const link = (id: string, title: string) => ({ id, type: "link", title, url: `https://example.com/${id}`, visible: true, highlight: false });
     site.page.blocks = [...Array.from({ length: 12 }, (_, at) => link(`l-${String(at)}`, `Link ${String(at + 1)}`)), link("l-last", last)];
+    if (chosen) site.theme = { ...site.theme, template: chosen };
     window.localStorage.setItem("linkyo.demo.v1", JSON.stringify(db));
-  }, FAR);
+  }, [FAR, look ?? ""] as const);
   return name;
 }
 
@@ -107,11 +114,46 @@ test.describe("on a laptop", () => {
       const away = await keepBack(page, file, "refuse");
       await page.goto(path);
       await expect.poll(() => away.kept.length).toBeGreaterThan(0);
-      await expect(phone(page)).toHaveText(app.crash.title);
+      await expect(phone(page).getByText(app.crash.title, { exact: true })).toBeVisible();
       await expect(heading(page)).toBeVisible();
-      await expect(page.getByRole("heading", { name: app.crash.title })).toHaveCount(0);
+      await expect(crashed(page)).toHaveCount(0);
+      // Its button asks again, right there: nothing is loaded anew, and the keyboard stays in the phone.
+      await page.evaluate(() => Object.assign(window, { linkyoStays: true }));
+      const again = phone(page).getByRole("button", { name: app.crash.retry, exact: true });
+      const before = away.kept.length;
+      await again.click();
+      await expect.poll(() => away.kept.length).toBeGreaterThan(before);
+      await expect(again).toBeEnabled();
+      away.release();
+      await again.press("Enter");
+      await expect(inside(page)).toBeVisible();
+      await expect(phone(page)).toBeFocused();
+      expect(await page.evaluate(() => "linkyoStays" in window)).toBe(true);
     });
   }
+
+  test("a file that did not come is asked for again by the next screen with a phone", async ({ page }) => {
+    await signedIn(page);
+    const away = await keepBack(page, PAGE, "refuse");
+    await page.goto("/de/app/editor");
+    await expect(phone(page).getByText(app.crash.title, { exact: true })).toBeVisible();
+    away.release();
+    await page.locator('a[href="/de/app/design"]').locator("visible=true").first().click();
+    await page.waitForURL("**/de/app/design");
+    await expect(phone(page).getByText("Link 1", { exact: true })).toBeVisible();
+  });
+
+  for (const path of ["/de/app", "/de/app/editor"])
+    test(`a template's own part that does not come takes the phone's page with it, and the screen stays (${path})`, async ({ page }) => {
+      await signedIn(page, "laufbahn");
+      const away = await keepBack(page, LAUFBAHN, "refuse");
+      await page.goto(path);
+      await expect.poll(() => away.kept.length).toBeGreaterThan(0);
+      await expect(phone(page).getByText(app.crash.title, { exact: true })).toBeVisible();
+      await expect(phone(page).getByText(app.crash.body, { exact: true })).toBeVisible();
+      await expect(heading(page)).toBeVisible();
+      await expect(crashed(page)).toHaveCount(0);
+    });
 
   test("a block opened before the page is there: the page comes with that block in view, outlined", async ({ page }) => {
     await signedIn(page);
@@ -138,6 +180,42 @@ test.describe("on a laptop", () => {
     await expect(phone(page).locator("#mkp-reach-title")).toBeInViewport();
     expect(await phone(page).evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
   });
+});
+
+test("Design, a template whose own part does not come: the phone says so, and the next template stands there", async ({ page, isMobile }) => {
+  await signedIn(page);
+  const away = await keepBack(page, LAUFBAHN, "refuse");
+  await page.goto("/de/app/design");
+  // Phones have a small copy pinned under the bar.
+  const screen = isMobile ? page.locator("#main [role=region]").filter({ visible: true }).first() : phone(page);
+  await expect(screen.getByText("Link 1", { exact: true })).toBeVisible();
+  // On a laptop the grid shows its first looks until somebody asks for all of them.
+  const all = page.locator("#main fieldset button[aria-expanded=false]").filter({ visible: true });
+  if (!isMobile) await all.first().click();
+  await template(page, "laufbahn").click();
+  await expect.poll(() => away.kept.length).toBeGreaterThan(0);
+  await expect(screen.getByText(app.crash.title, { exact: true })).toBeVisible();
+  await expect(heading(page)).toBeVisible();
+  await expect(crashed(page)).toHaveCount(0);
+  await template(page, "nocturne").click();
+  await expect(screen.getByText("Link 1", { exact: true })).toBeVisible();
+});
+
+test("the preview of a phone that did not come: closed and opened again, it asks again", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "The button is there where no phone stands beside the screen.");
+  await signedIn(page);
+  const away = await keepBack(page, PAGE, "refuse");
+  await page.goto("/de/app/editor");
+  await page.locator("[data-row-edit]").first().click();
+  const show = page.getByRole("dialog").getByRole("button", { name: app.preview.show, exact: true });
+  await show.click();
+  const screen = page.getByRole("dialog").locator("[role=region]");
+  await expect(screen.getByText(app.crash.title, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: app.preview.close, exact: true }).click();
+  await expect(screen).toHaveCount(0);
+  away.release();
+  await show.click();
+  await expect(screen.getByText("Link 1", { exact: true })).toBeVisible();
 });
 
 test("the preview over a sheet on a phone: its frame stands at once, and its X closes it alone", async ({ page, isMobile }) => {

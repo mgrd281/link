@@ -11,6 +11,7 @@ import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
 import { breakLegalScreen, CRASH_ROUTE, crashWord, watchReports } from "./client-errors";
+import { keepBack } from "./late-files";
 
 /**
  * Real-mode screens driven in a browser without the local database stack: public creator pages,
@@ -74,7 +75,7 @@ async function seed(data: Record<string, unknown>): Promise<void> {
 }
 
 /** An active, onboarded account with a page, known to the stand-in. */
-async function account(prefix: string, locale: Locale = "de", page?: { profile: Record<string, unknown>; blocks: unknown[] }, status = "active"): Promise<Account> {
+async function account(prefix: string, locale: Locale = "de", page?: { profile: Record<string, unknown>; blocks: unknown[] }, status = "active", template = "nocturne"): Promise<Account> {
   const id = randomUUID();
   const username = `${prefix}-${randomUUID().replaceAll("-", "").slice(0, 8)}`;
   const email = `${username}@example.com`;
@@ -88,7 +89,7 @@ async function account(prefix: string, locale: Locale = "de", page?: { profile: 
         onboarded: true,
         prepared: null,
         page: page ? { ...page, profile: { ...page.profile, username } } : { profile: profilePage(username, locale, "Mila Berg"), blocks: [] },
-        theme: { template: "nocturne" },
+        theme: { template },
         legal: { name: "", address: "", email, phone: "" },
         updated_at: "2026-11-20T10:00:00Z",
       },
@@ -512,6 +513,27 @@ test.describe("the checkouts with a payment form (stub)", () => {
       await still.close();
     });
 
+  for (const path of ["/checkout/pro", "/checkout/service", "/checkout/done"])
+    test(`the way to the German checkout stays the button somebody already stands on when the script has run (${path})`, async ({ page }) => {
+      let go: () => void = () => undefined;
+      const wait = new Promise<void>((resolve) => (go = resolve));
+      await page.route("**/_next/static/chunks/*.js", async (route) => {
+        await wait;
+        await route.continue().catch(() => undefined);
+      });
+      await page.goto(`/en${path}?package=start`, { waitUntil: "commit" });
+      const german = page.locator('main a[hreflang="de"]');
+      await german.focus();
+      await german.evaluate((link) => Object.assign(window, { linkyoEarly: link }));
+      go();
+      await page.waitForLoadState("networkidle");
+      await expect(german).toHaveAttribute("href", `/de${path}?package=start`);
+      expect(await page.evaluate(() => {
+        const { linkyoEarly } = window as unknown as { linkyoEarly: Element };
+        return { there: linkyoEarly.isConnected, focused: document.activeElement === linkyoEarly };
+      })).toEqual({ there: true, focused: true });
+    });
+
   test("a declined payment says so, in the provider's words, and never tells to reload", async ({ page, context, baseURL }) => {
     const who = await account("pay");
     await signIn(context, baseURL, who);
@@ -785,4 +807,26 @@ test.describe("texts where contracts can be made (stub)", () => {
     expect(await recorded(), "the database was asked, and has no such function").toBeGreaterThan(before);
     expect(said).toEqual([]);
   });
+
+  // Nobody sees these two on a crash screen: the phone alone says it, so only the report tells the team.
+  for (const [what, words, template] of [
+    ["the file that draws the page in the phone", /"data-block-ids":/, "nocturne"],
+    ["a part of the template in it", /"lb-sheet"/, "laufbahn"],
+  ] as const)
+    test(`${what} does not come: the screen stays, and one report says so`, async ({ page, context, baseURL }) => {
+      test.skip(process.env.NEXT_PUBLIC_ERROR_REPORTS !== "1", "Needs a build with NEXT_PUBLIC_ERROR_REPORTS=1.");
+      const blocks = [{ id: "l-1", type: "link", title: "Tickets", url: "https://example.com/tickets", visible: true, highlight: false }];
+      const who = await account("late", "de", { profile: profilePage("late", "de", "Mila Berg"), blocks }, "active", template);
+      await signIn(context, baseURL, who);
+      const away = await keepBack(page, words, "refuse");
+      const reports = watchReports(page);
+      await page.goto("/de/app/design");
+      await expect.poll(() => away.kept.length).toBeGreaterThan(0);
+      await expect.poll(() => reports.length).toBe(1);
+      expect(reports[0]?.postDataJSON()).toMatchObject({ k: "chunk", p: "/app/design", l: "de" });
+      await expect(page.locator("#main h1").first()).toBeVisible();
+      await expect(page.getByText(de.app.crash.title, { exact: true }).filter({ visible: true })).toHaveCount(1);
+      await expect(page.getByRole("heading", { name: de.app.crash.title })).toHaveCount(0);
+      expect(reports).toHaveLength(1);
+    });
 });
