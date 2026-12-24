@@ -251,7 +251,9 @@ describe("who holds no session (ADR 0137)", () => {
     const store = new DeferredAccountStore();
     store.subscribe(() => undefined);
     const signUp = { username: "mila", invite: "inv", ref: "abcdefgh" };
-    expect(await store.requestCode({ ...newcomer, signUp })).toEqual({ ok: true, pending: "code" });
+    // `held` goes back to the form, which needs it when the e-mail address was mistyped.
+    asks.code = { ok: true, pending: "code", held: "word" };
+    expect(await store.requestCode({ ...newcomer, signUp })).toEqual({ ok: true, pending: "code", held: "word" });
     expect(asks.calls).toEqual([["/api/auth/code", { ...newcomer, signUp: { ...signUp, start: undefined } }]]);
     expect(loads.client).toBe(1);
     await settle();

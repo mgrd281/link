@@ -67,7 +67,7 @@ vi.mock("@/lib/supabase/config", () => ({
   SUPABASE_URL: "http://127.0.0.1:54321",
   SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
 }));
-vi.mock("next/cache", () => ({ revalidatePath: (path: string) => state.revalidated.push(path) }));
+vi.mock("next/cache", () => ({ revalidatePath: (path: string) => state.revalidated.push(path), revalidateTag: () => undefined }));
 
 const ANSWERS: Record<string, keyof State> = { event_feed_claim_one: "claim", event_feed_quota_take: "quota", event_feed_store: "store", event_feed_failed: "failed" };
 

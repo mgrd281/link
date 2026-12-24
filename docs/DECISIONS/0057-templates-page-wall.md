@@ -15,7 +15,8 @@ Until now:
 **Decision.**
 
 - **One wall for both.**
-  - `marketing/page-wall.tsx` (`PageWall`) is the sign-in wall, extracted unchanged.
+  - `marketing/page-wall.tsx` (`PageWall`) is the sign-in wall, extracted unchanged. (Since 2026-12-24 the frame is
+    `marketing/tilted-wall.tsx`; see the update at the end.)
   - The sign-in screens use it `moving`, so they look and behave as before.
   - The templates page uses it **standing still**:
     - on wide screens, a framed panel beside the intro;
@@ -74,4 +75,9 @@ reduced-motion e2e caught it running, and on html and body (the background fadin
 colours). Now only elements with a transition class are shortened; the stylesheet's own transitions
 already handle reduced motion. The sheet goes straight back instead of springing with reduced motion,
 and the test names any animation it finds.
+
+**Update (2026-12-24, [0137](0137-what-a-page-loads-first.md)).** One wall still, in two fillings: `marketing/tilted-wall.tsx` is
+the frame with its cards and its drift; `PageWall` (`marketing/page-wall.tsx`) fills it with the browser's pictures for the
+templates page, `AuthWall` (`account/auth/auth-wall.tsx`) with pictures the server draws, for sign-up and login. The cards have no
+blurred preview any more: each is a quiet fill (`bg-tint-teal`) until its picture is there.
 

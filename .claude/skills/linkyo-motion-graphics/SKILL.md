@@ -24,7 +24,7 @@ For an exported reel or video, use the project's `motion-effects` and `reel-expo
 
 Keep a mirrored SVG's existing `transform` intact. A clip uses the drawing's local coordinates before mirroring. Check the original and mirrored poses. Trigger hover feedback only on hover-capable pointers. Keep the existing touch feedback and focus ring.
 
-Use `linkyo-design-tokens` for timing, colours and spacing. Read `apps/web/src/app/globals.css` for the Poster motion rules and `docs/DECISIONS/0036-motion-without-pause-buttons.md` for automatic movement. Keep the name entrance within 400 ms and stop automatic decoration within five seconds, including delays. Use a single pass. Avoid flashes, blur, shadows and layout changes.
+Use `linkyo-design-tokens` for timing, colours and spacing. Read `apps/web/src/app/styles/poster.css` for the Poster motion rules and `docs/DECISIONS/0036-motion-without-pause-buttons.md` for automatic movement. Keep the name entrance within 400 ms and stop automatic decoration within five seconds, including delays. Use a single pass. Avoid flashes, blur, shadows and layout changes.
 
 For a single studio use its CSS module. The Chili Massage example in `apps/web/src/features/previews/chili.module.css` keeps the phone, map and booking links in their original markup. Preserve the still images, focus states and video controls.
 
@@ -41,6 +41,7 @@ node .agents/skills/linkyo-motion-graphics/scripts/frames.mjs \
 The first selector identifies one element and its pseudo-elements. The second selects controls whose position must stay fixed. Use selectors specific to the page. The script replays finite CSS entrances in an isolated browser tab, samples the start, middle and finish, then checks the reduced-motion state. It writes phone and desktop screenshots to the chosen folder. It never clicks a link.
 
 - Compare the frames. Check reveal direction, clipping, the resting angle, mobile edges, contrast and the position of every control. Look for an unexpected blank first frame or a visible jump at the end.
+- A clip (`.mp4`) over 250,000 B needs a smaller file for phones: `apps/web/scripts/clips-phone.sh`, skill `linkyo-media-assets`.
 - Test keyboard focus, pointer exit, repeated hovers and touch. Check at 320 px as well as 390 px and desktop. Repeat in de, en and ar.
 - Check normal playback separately. The frame tool measures poses and layout. Use the browser performance timeline for dropped frames.
 - Run the page's Playwright tests and the web package's `src/app/motion-at-rest.test.ts`. Follow `linkyo-qa-release` for release checks.

@@ -28,22 +28,26 @@ const STUB = `http://127.0.0.1:${process.env.STUB_SUPABASE_PORT ?? "55103"}`;
 const AUTH_JS_5S = 200_000;
 /** The name the account library gives itself in its own messages: whichever script holds it is that library. */
 const LIBRARY = "GoTrueClient";
+/** What only one kind of account store holds: the address real accounts ask for a code at, and where the demo keeps its own. */
+const [OWN_STORE, OTHER_STORE] = stub || realEnabled ? ["/api/auth/code", "linkyo.demo.v1"] : ["linkyo.demo.v1", "/api/auth/code"];
 
 const codeField = (page: Page) => page.locator('input[autocomplete="one-time-code"]');
 const submit = (page: Page) => page.locator("form button[type=submit]");
 
-/** Whether a script with the account library has come, from now on. */
-function watchLibrary(page: Page): () => boolean {
+/** Whether a script that holds these words has come, from now on. */
+function watchScripts(page: Page, words: string): () => boolean {
   let here = false;
   page.on("response", (response) => {
     if (!new URL(response.url()).pathname.endsWith(".js")) return;
     void response.text().then(
-      (code) => (here ||= code.includes(LIBRARY)),
+      (code) => (here ||= code.includes(words)),
       () => undefined,
     );
   });
   return () => here;
 }
+
+const watchLibrary = (page: Page) => watchScripts(page, LIBRARY);
 
 /** The scripts a page's own HTML names: its first load. Whatever else it asks for comes later. */
 async function firstScripts(page: Page, path: string): Promise<Set<string>> {
@@ -73,6 +77,17 @@ for (const path of ["/de/signup", "/de/login", "/ar/signup"]) {
     report(info, "auth-js-5s", `${String(within.count)} scripts, ${String(within.gzip)} B gzip`);
     expect(within.gzip, `${String(within.count)} scripts`).toBeLessThanOrEqual(AUTH_JS_5S);
     expect(library()).toBe(false);
+  });
+}
+
+for (const path of ["/de/signup", "/de/login", "/de/app"]) {
+  test(`${path}: only this build's kind of account store comes with it (features/account/other-store.ts)`, async ({ page }) => {
+    const own = watchScripts(page, OWN_STORE);
+    const other = watchScripts(page, OTHER_STORE);
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    await expect.poll(own).toBe(true);
+    expect(other()).toBe(false);
   });
 }
 

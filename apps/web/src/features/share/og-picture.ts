@@ -28,6 +28,9 @@ export function isDrawableHeader(header: string | null): boolean {
   return type === "image/jpeg" || type === "image/png";
 }
 
+/** Whether an answer says "not now" and not "no": a request that took too long, too many of them, or trouble of its own. */
+export const isPassing = (status: number): boolean => status === 408 || status === 429 || status >= 500;
+
 /**
  * A fetched photo as a data URL for the card, or null: the card then shows the initials. Both the
  * named type and the bytes must be JPEG or PNG (a mislabelled WebP is left out too), up to 1.5 MB.

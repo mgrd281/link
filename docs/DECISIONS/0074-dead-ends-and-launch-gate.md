@@ -27,7 +27,9 @@ boundary was not involved.
 - **Error pages.** `app/[locale]/error.tsx`, `admin/(shell)/error.tsx`, `app/welcome/error.tsx`,
   `app/build/error.tsx` and `app/global-error.tsx` show Linkyo's page with "try again" and the way back. The global
   error page carries its few words itself (the message provider is gone when it shows, and its code is sent with every
-  page); a unit test keeps them equal to `errors.*` in the message files.
+  page); a unit test keeps them equal to `errors.*` in the message files. For the same reason it names no style sheet and no
+  typeface (since 2026-12-24, [0137](0137-what-a-page-loads-first.md)): Next asks for whatever it names on every page. It keeps or
+  puts on the sheets of the page that failed; the screen with the logo is a file of its own, loaded only then.
 - **`app/global-not-found.tsx`** (with `experimental.globalNotFound`) is for addresses no route matches at all,
   German by default with the three languages. It reads no request, so it stays static. Today no address reaches it:
   every first segment matches `[locale]` (the proxy adds a language, and the rest fall into `[locale]/[...rest]`),

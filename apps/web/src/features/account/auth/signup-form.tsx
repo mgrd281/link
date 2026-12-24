@@ -184,6 +184,8 @@ export function SignupForm() {
   const [busy, setBusy] = useState(false);
   const [request, setRequest] = useState<CodeRequest | null>(null);
   const [demoCode, setDemoCode] = useState<string | undefined>(undefined);
+  // The sign-up this form has made: when only its e-mail address was wrong, the page's address moves to the right one.
+  const [made, setMade] = useState<{ username: string; email: string; held: string } | null>(null);
   const leaving = useLeaveWhenSignedIn();
 
   const status = useUsernameStatus(username);
@@ -253,6 +255,7 @@ export function SignupForm() {
         // Any well-formed code, even while the inviter lookup is on its way or failed: the server keeps
         // it only if it belongs to someone. The lookup only decides the "invited by" line.
         ref: isReferralCode(ref) ? ref : undefined,
+        earlier: made?.username === address ? { email: made.email, held: made.held } : undefined,
       },
     });
     const chosen = prepared.kind === "match" ? prepared.username : username;
@@ -267,6 +270,9 @@ export function SignupForm() {
     if (result.ok) {
       setDemoCode(result.demoCode);
       setRequest(codeRequest);
+      const address = codeRequest.signUp?.username ?? "";
+      // Asked again with the same two, the sign-up stands already, and only its first answer says that this form made it.
+      if (result.held && (made?.username !== address || made.email !== codeRequest.email)) setMade({ username: address, email: codeRequest.email, held: result.held });
     } else showError(result.error);
   };
 

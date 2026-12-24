@@ -429,6 +429,9 @@ describe.each(CASES.map((item, index) => ({ ...item, index })))("$name", ({ name
   });
 });
 
+/** The usual answer. A sign-up's has a word for its form as well (server/held-name.ts), always there and never the same twice. */
+const usual = (signUp: boolean) => ({ ok: true, pending: "code", ...(signUp ? { held: expect.stringMatching(/^[A-Za-z0-9_-]{64}$/) as string } : {}) });
+
 describe("a stranger who types somebody else's e-mail address (programme H2.7)", () => {
   const code = (email: string, from: string, more: object = {}) => authCode.POST(post("/api/auth/code", { email, locale: "de", ...more }, from));
 
@@ -450,7 +453,7 @@ describe("a stranger who types somebody else's e-mail address (programme H2.7)",
     for (let n = 0; n < 25; n += 1) {
       const response = await code(email, `192.0.2.${String(n + 10)}`, more(n));
       // The last e-mail's code is still good, so nobody is told to wait, and a stranger learns nothing.
-      expect([response.status, await response.json()]).toEqual([200, { ok: true, pending: "code" }]);
+      expect([response.status, await response.json()]).toEqual([200, usual("signUp" in more(n))]);
     }
     expect(state.codes).toEqual(Array.from({ length: 20 }, () => email));
     const lines = vi.mocked(console.warn).mock.calls.map((words) => words.join(" "));
@@ -515,17 +518,18 @@ describe("whether an e-mail address has an account is nobody's business", () => 
 
   it("nor by asking to sign in and then to sign up, which sends the second e-mail only without an account", async () => {
     const { POST } = await import("./auth/code/route");
-    const answers: unknown[] = [];
+    const answers: [number, { held?: string }][] = [];
     for (const [index, email] of both.entries()) {
       state.codes = [];
       state.refusal = (asked, signUp) => (state.codes.length > 0 ? WAIT : state.accounts.has(asked) || signUp ? null : NO_ACCOUNT);
       for (const [n, more] of [{}, { signUp: { username: "miranew" } }, { signUp: { username: "miranew" } }].entries()) {
         const response = await POST(post("/api/auth/code", { email, locale: "de", ...more }, `192.0.2.${String(index * 10 + n)}`));
-        answers.push([response.status, await response.json()]);
+        answers.push([response.status, (await response.json()) as { held?: string }]);
       }
       expect(state.codes).toEqual([email]);
     }
-    expect(answers).toEqual(Array.from({ length: 6 }, () => [200, { ok: true, pending: "code" }]));
+    expect(answers).toEqual([false, true, true, false, true, true].map((signUp) => [200, usual(signUp)]));
+    expect(new Set(answers.flatMap(([, { held }]) => held ?? [])).size).toBe(4);
     // An ordinary wait is nothing for the log.
     expect(vi.mocked(console.error)).not.toHaveBeenCalled();
   });
