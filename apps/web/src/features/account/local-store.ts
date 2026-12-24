@@ -14,6 +14,7 @@ import type {
 } from "@/features/referrals/types";
 import { isEmail } from "@/lib/is-email";
 
+import { STORAGE_KEY } from "./demo-key";
 import { handOverPendingEdits } from "./pending-edits";
 import type { SignedOutOthers } from "./sign-out-others";
 import { firstSite } from "./site-builders";
@@ -44,7 +45,7 @@ export { preparedSite, starterSite } from "./site-builders";
  * Nothing is sent anywhere: no cookies, no network.
  */
 
-export const STORAGE_KEY = "linkyo.demo.v1";
+export { STORAGE_KEY };
 
 export interface StorageLike {
   getItem(key: string): string | null;
