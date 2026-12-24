@@ -1,4 +1,4 @@
-import { briefingSchema } from "@/features/app/orders/briefing-rules";
+import { briefingSchema } from "@/features/app/orders/server/briefing-schema";
 import { dueOnBriefing } from "@/features/payments/delivery";
 import { json, paymentsOff, readJson, serviceBooking } from "@/features/payments/server/get-payments";
 import { requireUser } from "@/lib/server/user";

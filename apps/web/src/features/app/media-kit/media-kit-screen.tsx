@@ -11,8 +11,7 @@ import { UndoRedo } from "../undo-redo";
 import { useSite } from "../site-context";
 
 import { AudiencePanel } from "./audience-panel";
-import { AudienceSheet } from "./audience-sheet";
-import { CollabSheet, type CollabEditing } from "./collab-sheet";
+import type { CollabEditing } from "./collab-sheet";
 import { CollabsList } from "./collabs-list";
 import { ContactGroup } from "./contact-group";
 import { IntroGroup } from "./intro-group";
@@ -20,16 +19,14 @@ import type { KitMessages } from "./kit-messages";
 import { KitMessagesContext, KitPreviewAside, KitPreviewButton, type KitFocus } from "./kit-preview";
 import { useKitHidden } from "./moderation";
 import { OfferList } from "./offer-list";
-import { OfferSheet, type OfferEditing } from "./offer-sheet";
+import type { OfferEditing } from "./offer-sheet";
 import { KitOverview } from "./overview";
 import { foldedAtOpen, KIT_PARTS, partsDone, type KitPart } from "./parts-done";
 import { QuotesRow } from "./quotes-row";
 import { ReachList, type ReachEditing } from "./reach-list";
-import { ReachSheet } from "./reach-sheet";
+import { AudienceSheet, CollabSheet, OfferSheet, ReachSheet, UpdateNumbersSheet, WorkSheet } from "./sheets-lazy";
 import { KitAddressGroup, KitOnPageGroup, KitStatusGroup } from "./status-panel";
-import { UpdateNumbersSheet } from "./update-numbers-sheet";
 import { WorkList } from "./work-list";
-import { WorkSheet } from "./work-sheet";
 
 /** The sheet that is open, if any: one at a time. */
 type Open =

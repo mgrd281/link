@@ -7,12 +7,12 @@ import en from "@/messages/en.json";
 import { mediaKitAudienceSchema } from "@linkyo/blocks";
 import { handleFromUrl } from "@linkyo/blocks/media-kit";
 
+import { contactEmailError } from "./kit-errors";
 import {
   audienceDraft,
   audienceFromDraft,
   collabDraft,
   collabFromDraft,
-  contactEmailError,
   draftHandle,
   emptyCollabDraft,
   emptyOfferDraft,

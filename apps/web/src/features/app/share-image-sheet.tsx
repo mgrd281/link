@@ -9,11 +9,11 @@ import { useEffect, useMemo, useState } from "react";
 import { bridgeAvailable } from "@/features/app-mode/bridge";
 import { appDownload, appShare } from "@/features/app-mode/bridge-files";
 import { themeStyle } from "@/features/creator/theme";
-import { resolveMedia } from "@/features/directions/shared/media";
 import { drawShareArt, initials, loadFaces, SHARE_SIZES, type ShareFormat } from "@/features/share/story-card";
 import { haptic } from "@/lib/haptics";
 import { pageAddress, pageUrl } from "@/lib/page-url";
 
+import { ownerPictureFile } from "./owner-picture";
 import { useSite } from "./site-context";
 
 const loadImage = (src: string) =>
@@ -60,8 +60,8 @@ export function ShareImageSheet({ open, onOpenChange, onAddPhoto }: { open: bool
       const displayWeight = getComputedStyle(probe).fontWeight;
       await loadFaces(display, displayWeight, body);
       const photoSource = profile.hero ?? profile.avatar;
-      const resolved = hasImage(photoSource) ? resolveMedia(photoSource.src) : null;
-      const photo = resolved ? await loadImage(typeof resolved === "string" ? resolved : resolved.src) : null;
+      const file = hasImage(photoSource) ? await ownerPictureFile(photoSource.src) : undefined;
+      const photo = file ? await loadImage(file) : null;
       if (run.signal.aborted) return;
       const { palette } = theme;
       drawShareArt(target, format, {

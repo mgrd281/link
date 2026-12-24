@@ -16,7 +16,7 @@ vi.mock("./site-context", () => ({ useSite: () => ({ doc: { blocks: [] }, site: 
 
 import { BlockForm } from "./block-form";
 import { canCopyShow, pastShowsRemoval, showDateHint, withShowCopy } from "./shows";
-import type { FieldErrors } from "./validate";
+import type { FieldErrors } from "./page-rules";
 
 const FILES = { de, en, ar } as const;
 /** A missing word or an ICU error fails the test, as it would show a key on the page. */

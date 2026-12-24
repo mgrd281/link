@@ -8,11 +8,11 @@ import { useId, useState, type Ref } from "react";
 
 import { TextInput } from "@/features/app/form";
 import { ImageError, pickFiles, type PreparedImage } from "@/features/app/images";
-import { mediaSizes, PlatformGlyph } from "@/features/directions/shared/creator-kit";
+import { mediaSizes, PlatformGlyph } from "@/features/directions/shared/platforms";
 
+import { ABOUT_MAX, SOURCES_MAX } from "./limits";
 import { photoColors, type PhotoColors } from "./photo-colors";
 import type { AiQuota } from "./quota";
-import { ABOUT_MAX, SOURCES_MAX } from "./request";
 import { sourceChip, splitSources, type SourceChip } from "./source-lines";
 
 /** Everything the owner gave for a draft; kept when they start again ("New draft" keeps the inputs). */

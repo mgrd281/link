@@ -205,7 +205,7 @@ describe("import", () => {
   });
 
   it("brings the file's kit with the page's own switch, or keeps the page's kit when the file has none", async () => {
-    const { importedKit } = await import("./import");
+    const { importedKit } = await import("./imported-kit");
     const reach = [{ id: "ig", platform: "instagram" as const, handle: "@nizar", metric: "followers" as const, value: 1000 }];
     const current = { on: true, reach: [], intro: "Old" };
     expect(importedKit({ on: true, reach }, { reach: [] })).toEqual({ reach });

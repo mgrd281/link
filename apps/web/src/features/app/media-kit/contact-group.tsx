@@ -12,11 +12,10 @@ import { FieldGroup } from "../list";
 import { NAV_ANCHORS } from "../routes";
 import { useSite } from "../site-context";
 
+import { contactEmailError, useKitErrorText } from "./kit-errors";
 import { PageWords, type KitFocus } from "./kit-preview";
 import { pagePart } from "./kit-words";
-import { useKitErrorText } from "./reach-sheet";
 import { KIT_EMAIL_FIELD, useKitChange } from "./status-panel";
-import { contactEmailError } from "./validate-kit";
 
 /** The contact fields as typed: every one a text, empty when not given. */
 type ContactFields = Record<"email" | "representedBy" | "reply" | "status" | "statusUntil", string>;

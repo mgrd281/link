@@ -12,7 +12,6 @@ import { desktopQrFit, type DesktopQrFit } from "@/features/creator/desktop-qr";
 import { refreshPublicPage } from "@/features/creator/refresh";
 import { searchTexts } from "@/features/creator/visibility";
 import { themeStyle } from "@/features/creator/theme";
-import { plainImageSrc } from "@/features/directions/shared/media";
 import type { Locale } from "@/i18n/routing";
 import { CREATOR_DOMAIN, pageAddress } from "@/lib/page-url";
 
@@ -21,6 +20,7 @@ import type { DesktopQrMessages } from "../desktop-qr-messages";
 import { previewQrValue } from "../desktop-qr-owner";
 import { TextAreaInput, TextInput } from "../form";
 import { FieldGroup, ListGroup } from "../list";
+import { useOwnerPictureSrc } from "../owner-picture";
 import { usePublishing } from "../publishing/publishing-context";
 import { SETTINGS_HREF } from "../routes";
 import { ColumnGroups, Screen } from "../screen";
@@ -172,6 +172,7 @@ export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages
   const texts = searchTexts({ ...doc.profile, visibility: { ...visibility, title, description } });
   const theme = useMemo(() => resolveCreatorTheme(doc.theme, { rtlScript: doc.profile.locale === "ar" }), [doc.theme, doc.profile.locale]);
   const avatar = doc.profile.avatar;
+  const avatarSrc = useOwnerPictureSrc(hasImage(avatar) ? avatar.src : undefined);
   const address = pageAddress(account.username);
   // The QR code on computers: on unless switched off. Its note follows the account, the pause and the template, in
   // that order, never this switch (so it is no live region).
@@ -260,7 +261,7 @@ export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages
           {/* The card a message app shows for the link: our picture (in the page's colours) and its texts. */}
           <div className="overflow-hidden rounded-md border border-line">
             <div lang={doc.profile.locale} dir={doc.profile.locale === "ar" ? "rtl" : "ltr"} style={themeStyle(theme)} className="flex aspect-og items-center gap-4 bg-creator-bg p-4 text-creator-fg">
-              <Avatar name={doc.profile.displayName} src={hasImage(avatar) ? plainImageSrc(avatar.src) : undefined} size="lg" className="shrink-0" />
+              <Avatar name={doc.profile.displayName} src={avatarSrc} size="lg" className="shrink-0" />
               <span className="grid min-w-0 gap-1">
                 <span className="line-clamp-2 font-creator-display text-title break-words">
                   <bdi>{texts.title}</bdi>

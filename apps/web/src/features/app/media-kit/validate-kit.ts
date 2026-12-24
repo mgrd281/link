@@ -1,9 +1,9 @@
 import { mediaKitCollabSchema, mediaKitOfferSchema, mediaKitReachSchema, type MediaKitAudience, type MediaKitCollab, type MediaKitOffer, type MediaKitReach } from "@linkyo/blocks";
 import { hasAudience } from "@linkyo/blocks/media-kit";
-import { AGE_BANDS, defaultMetric, isKitEmail, MEDIA_KIT_LIMITS, type MEDIA_KIT_EXTRAS, type MediaKitMetric, type MediaKitPlatform } from "@linkyo/blocks/rules";
+import { AGE_BANDS, defaultMetric, MEDIA_KIT_LIMITS, type MEDIA_KIT_EXTRAS, type MediaKitMetric, type MediaKitPlatform } from "@linkyo/blocks/rules";
 import type { z } from "zod";
 
-import { zodFieldErrors, type FieldErrors } from "../validate";
+import { zodFieldErrors, type FieldErrors } from "../page-rules";
 
 import { parseAmount, parseCount, parseShare, parseYear } from "./parse-count";
 
@@ -205,9 +205,6 @@ export function updatedReach(accounts: readonly MediaKitReach[], typed: TypedNum
   });
   return { reach: Object.keys(errors).length > 0 ? null : reach, errors };
 }
-
-/** The business e-mail as typed: fine when empty (the page's own is used) or well formed; else the error to show. */
-export const contactEmailError = (typed: string): string | null => (typed.trim() === "" || isKitEmail(typed.trim()) ? null : "invalidEmail");
 
 /** A schema's problems as the dashboard words them (`zodFieldErrors`), the path inside the entry. */
 function schemaProblems(issues: readonly z.core.$ZodIssue[], errors: FieldErrors): FieldErrors {

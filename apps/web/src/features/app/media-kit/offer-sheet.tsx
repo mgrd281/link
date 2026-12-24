@@ -10,14 +10,14 @@ import type { Locale } from "@/i18n/routing";
 
 import { TextAreaInput, TextInput } from "../form";
 import { useSite } from "../site-context";
-import type { FieldErrors } from "../validate";
+import type { FieldErrors } from "../page-rules";
 
 import { PageWords } from "./kit-preview";
 import { isolated, newKitId, useKitEntries, withEntry } from "./kit-list";
 import { pagePart } from "./kit-words";
 import { KitSheet, SEGMENTS_FILL, useKitDraft } from "./kit-sheet";
 import { parseAmount } from "./parse-count";
-import { useFocusFirstError, useKitErrorText } from "./reach-sheet";
+import { useFocusFirstError, useKitErrorText } from "./kit-errors";
 import { emptyOfferDraft, offerDraft, offerFromDraft, type OfferDraft } from "./validate-kit";
 
 /** Which service a sheet edits: a new one, or one of the kit's by id. */

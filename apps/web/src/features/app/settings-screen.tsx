@@ -31,12 +31,13 @@ import { browserSupabase } from "@/lib/supabase/browser";
 
 import { useLegalDraft } from "./drafts";
 import { pickFiles } from "./images";
-import { importedKit, parseImport, type ImportedSite } from "./import";
+import type { ImportedSite } from "./import";
+import { importedKit } from "./imported-kit";
 import { InstallRow } from "./install/install-row";
 import { legalStatus } from "./legal";
 import { ListGroup, ListRow, PickerRow, SegmentedRow } from "./list";
 import { KitDoor } from "./media-kit/kit-door";
-import { ProfileSheet } from "./profile-form";
+import { ProfileSheet } from "./profile-sheet-lazy";
 import { usePublishing } from "./publishing/publishing-context";
 import { helpLink, INVITE_HREF } from "./routes";
 import { Screen } from "./screen";
@@ -126,7 +127,13 @@ function DataGroup() {
   const chooseImport = async () => {
     const [file] = await pickFiles({ accept: "application/json,.json" });
     if (!file) return;
-    const parsed = parseImport(await file.text());
+    // The page's whole rule book (Zod): loaded only by who brings a file.
+    const rules = await import("./import").catch(() => null);
+    if (!rules) {
+      toast({ title: tApp("invite.sheet.errors.serverError"), tone: "danger" });
+      return;
+    }
+    const parsed = rules.parseImport(await file.text());
     if (parsed) setIncoming(parsed);
     else toast({ title: t("importInvalid"), tone: "danger" });
   };

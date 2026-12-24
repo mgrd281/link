@@ -1,3 +1,5 @@
+import type { StaticImageData } from "next/image";
+
 /**
  * Pictures that come from a creator's platforms (video thumbnails, release covers, app icons). They are served
  * through our own image optimizer, so a visitor's browser only ever talks to Linkyo: no request to
@@ -95,4 +97,9 @@ export function isProxiedImage(src: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** next/image props for pictures that stay on the creator's own platform: shown as they are, no referrer. */
+export function remoteImageProps(resolved: StaticImageData | string) {
+  return typeof resolved === "string" && /^https?:/.test(resolved) ? { unoptimized: true, referrerPolicy: "no-referrer" as const } : {};
 }

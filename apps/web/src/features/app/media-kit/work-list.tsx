@@ -7,10 +7,11 @@ import { allIcon, toast } from "@linkyo/ui";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 
-import { remoteImageProps, resolveMedia } from "@/features/directions/shared/media";
 import { platformName } from "@/features/directions/shared/platforms";
+import { remoteImageProps } from "@/features/directions/shared/remote-images";
 
 import { ListGroup, ListRow } from "../list";
+import { useOwnerPicture } from "../owner-picture";
 import { NAV_ANCHORS } from "../routes";
 import { useSite } from "../site-context";
 
@@ -32,11 +33,13 @@ export function useWorkPlace() {
 
 /** A work's picture as the kit crops it (4:5), small: 32 px wide and 40 tall, so the row's hairline still meets the text. */
 export function WorkThumb({ item }: { item: KitWorkItem }) {
-  const src = resolveMedia(item.image.src);
+  const src = useOwnerPicture(item.image.src);
   const [x = 0.5, y = 0.5] = item.image.focal ?? [];
   return (
     <span className="relative block aspect-portrait w-8 shrink-0 overflow-hidden rounded-sm bg-canvas-muted">
-      <Image src={src} alt="" fill sizes={`${String(tokens.spacing["8"])}px`} className="object-cover" style={{ objectPosition: `${String(x * 100)}% ${String(y * 100)}%` }} {...remoteImageProps(src)} />
+      {src ? (
+        <Image src={src} alt="" fill sizes={`${String(tokens.spacing["8"])}px`} className="object-cover" style={{ objectPosition: `${String(x * 100)}% ${String(y * 100)}%` }} {...remoteImageProps(src)} />
+      ) : null}
     </span>
   );
 }

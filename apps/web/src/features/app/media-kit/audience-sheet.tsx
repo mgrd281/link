@@ -12,10 +12,10 @@ import { ageBand, countryName } from "@/features/media-kit/format";
 import type { Locale } from "@/i18n/routing";
 
 import { TextInput } from "../form";
-import type { FieldErrors } from "../validate";
+import type { FieldErrors } from "../page-rules";
 
 import { KitSheet, useKitDraft } from "./kit-sheet";
-import { useFocusFirstError, useKitErrorText } from "./reach-sheet";
+import { useFocusFirstError, useKitErrorText } from "./kit-errors";
 import { useKitChange } from "./status-panel";
 import { audienceDraft, audienceFromDraft, type AudienceDraft } from "./validate-kit";
 
