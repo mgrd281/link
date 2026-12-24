@@ -350,9 +350,8 @@ function DraftEditor({ draft, server, published }: { draft: PreparedDraft; serve
             </Link>
             <div className="grid min-w-0 gap-0.5 md:flex-1">
               <p className="flex min-w-0 items-center gap-2">
-                <span className="truncate text-body-lg font-semibold">
-                  <bdi>{name}</bdi>
-                </span>
+                {/* The box takes the name's own direction: a Latin name loses its end in Arabic too, not its beginning. */}
+                <bdi className="min-w-0 truncate text-body-lg font-semibold">{name}</bdi>
                 {draft.verified ? <Icon icon={icons.verified} size="sm" label={t("verified")} className="shrink-0 text-link" /> : null}
               </p>
               <p data-editor-status className="flex min-w-0 flex-wrap items-center gap-2 text-caption text-fg-secondary">
@@ -369,9 +368,10 @@ function DraftEditor({ draft, server, published }: { draft: PreparedDraft; serve
               </p>
             </div>
             <div className="col-span-full flex min-w-0 flex-wrap items-center gap-2 md:col-auto">
-              <TabStrip label={t("tabsLabel")} onValueChange={setTab} tabs={tabs} scroll className="max-md:flex-1 max-md:[&>*]:flex-1" />
+              {/* Phones: with several languages the switch goes below the tabs, before it takes one of them off the screen. */}
+              <TabStrip label={t("tabsLabel")} onValueChange={setTab} tabs={tabs} scroll className="max-md:grow max-md:[&>*]:flex-1" />
               {locales.length > 1 ? (
-                <Segmented size="sm" label={t("language")} value={locale} onValueChange={setChosen} options={locales.map((value) => ({ value, label: tLocales(value) }))} className={touchSegmented} />
+                <Segmented size="sm" label={t("language")} value={locale} onValueChange={setChosen} options={locales.map((value) => ({ value, label: tLocales(value) }))} className={cn(touchSegmented, "max-md:grow max-md:[&>button]:grow")} />
               ) : null}
             </div>
           </div>

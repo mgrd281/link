@@ -361,13 +361,16 @@ of it; reach for it before writing a one-off (`console-controls.test.ts` fails o
   `t.rich(…, { bdi })` or, where only text fits (a label, a toast, a placeholder), `t.markup(…, { bdi: isolate })`. Names in the greeting, city names (`Place` in
   `security-screen.tsx`) and customer names are isolated too. Back links are `min-h-touch-target`. An address with colons (IPv6) in a
   sentence goes through `isolateLtr` (`bidi.tsx`): isolation alone turns its groups around. A Latin value with a line of its own is
-  `dir="ltr"` with `rtl:text-end`.
+  `dir="ltr"` with `rtl:text-end`; a name that may take two lines gets `[[dir=rtl]_&]:text-right` on its `<bdi>`. A name that ends in "…" is cut
+  by the `<bdi>` itself (`truncate` on it, never on a box around it), or the Arabic line cuts its beginning
+  (`admin-prepared-states.spec.ts` measures all three with long names).
 
 ## Checklist before calling a console change done
 
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, the demo build, `e2e/admin.spec.ts`, `admin-phone-app`, `admin-place-app`,
   `admin-team-app` and `admin-fit-app` on desktop and mobile with axe; a new or changed read: `admin-failures-app` and
-  `admin-team-failures-app` on the stub build (`E2E_STUB=1`; no CI job runs them); anything of the bookings also `e2e/admin-bookings-app.spec.ts` with
+  `admin-team-failures-app` on the stub build (`E2E_STUB=1`; no CI job runs them); a prepared page's messages, badges and
+  questions: `admin-prepared-app` and `admin-prepared-states` there; anything of the bookings also `e2e/admin-bookings-app.spec.ts` with
   `NEXT_PUBLIC_BOOKINGS=1` in the build and the run; orders screens: `e2e/admin-orders-phone-app.spec.ts` on the stub
   build (E2E_STUB=1).
 - Database changes: `pnpm db:reset && pnpm db:test && pnpm db:lint`, `pnpm db:types`, then the `@real` specs that touch
