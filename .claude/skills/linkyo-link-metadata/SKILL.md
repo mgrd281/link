@@ -32,6 +32,12 @@ later the editor fills in the real details.
 - `next.config.ts` builds `images.remotePatterns` from it, and `MediaImage` sends those hosts
   through `/_next/image`. A visitor's browser never contacts YouTube or Spotify.
 - The route returns a picture only if `isProxiedImage()` accepts it.
+- A new picture host goes into `remote-images.ts` **and nowhere else**: not into the policy's `img-src` (`lib/csp.ts`),
+  because the dashboard and the team area ask our own address for it too (`remoteImageProps`, `useOwnerPictureSrc`,
+  `canvasImageSrc`; ADR 0138). A page under the enforced policy keeps it while people go on inside the site; what a page
+  needs from another host must be allowed where they came from, too, or the page loads itself anew (`OwnDocument`).
+- Whether an address is another server's is asked in one place, `onAnotherServer` (`foreign-address.ts`), with the browser's
+  own parser.
 
 ## Add a platform
 

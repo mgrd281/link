@@ -237,6 +237,37 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   and for Playwright (the first load of `/app` is measured with the listener in it), and leave it out of the production
   shape, which drops every `NEXT_PUBLIC_*` flag itself.
 
+## The enforced policy (ADR 0138)
+
+- `src/lib/csp-areas.ts` says where the site's Content-Security-Policy blocks: one word per area, all `false` for now. **A
+  new page of the website goes into its list** (`PAGES`; `csp-areas.test.ts` names one that is missing).
+- A page under the enforced policy keeps it while people go on inside the site; what a page needs from another host must be allowed
+  where they came from, too, or the page loads itself anew (`OwnDocument`).
+- **The walks:** `e2e/csp-enforced-app.spec.ts` (demo build, desktop and mobile), `e2e/csp-enforced-stub-app.spec.ts` (the
+  till, stub build, by hand) and `e2e/csp-enforced-real-app.spec.ts` (`@real`), with `e2e/csp.ts`: `collectViolations` and
+  `expectNone` see what the policy would block in every state of the words, `isEnforced(page)` proves that it does block,
+  `mark` and `sameDocument` say whether a way kept the document. A new screen of the team area, a new state of a form or a
+  new host gets a step in the first one.
+- **Safari's and Firefox' engines** have a workflow of their own, `.github/workflows/browsers.yml`; no other job runs them,
+  and this container has Chromium only. Start it by hand ("Run workflow" in Actions) or with a push to `claude/gate-…` whose
+  last commit message says `[browsers]`. It must be green on the commit that switches an area on. A case one engine cannot
+  run for a reason that is not the policy is skipped by name with the reason beside it.
+- **Releasing a switch:** the word, and nothing else in that release. Then the look: Vercel's live log for `csp-report`
+  during the first hour (our plan keeps no longer log), and the walk by hand with the console open, on a laptop and a real
+  iPhone: `/de`, `/en/pricing`, `/ar`, `/de/login`, `/de/signup`, `/de/admin`. Lines with `mode=enforce` **or**
+  `mode=unknown` count (an older Safari does not say); browser extensions do not; and a line is a hint, since anybody can
+  send one.
+- **The way back:**
+  1. Nothing else is released before the look has ended.
+  2. "Instant Rollback" in Vercel only while that release is the newest production deployment; otherwise go to step 3.
+  3. The word to `false`, and release.
+  4. Promote that deployment in Vercel by hand: after a rollback Vercel gives new deployments no production domain by itself.
+  5. `curl -sI https://link-web-one.vercel.app/de/login | grep -i content-security` shows the report-only header alone. A tab
+     that is open keeps its policy until its next full load.
+- A test that logs out waits for `#login-email`, not for the address: with sign-in enforced the login loads itself anew.
+- **One spelling per address:** `src/proxy.ts` answers any other spelling with one 308 (`src/lib/plain-path.ts`). A new kind
+  of address (a segment with signs of its own, a file with an encoded name) goes into the table of `plain-path.test.ts`.
+
 ## Picture baselines (existing pages never change)
 
 `e2e/portfolio-baseline.review.spec.ts` compares full-page captures byte for byte with a stored set
@@ -391,6 +422,8 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
   same from `zod/v4` and `import("zod")` bring all of it (`src/lib/zod-import.test.ts`); an e-mail field needs no Zod at
   all, `isEmail` (`src/lib/is-email.ts`) is the same rule.
   `firstLoad(page)` (`src/lib/client-closure.ts`, for tests) says what a page's first load reaches, and by which imports.
+- **HTML without handlers:** no event-handler attribute, no `javascript:` address and no base element in what we write
+  (`src/lib/csp-html.test.ts`); the policy refuses them.
 - **Accessibility:** WCAG 2.2 AA. Moving content can be paused, and reduced motion is respected.
 - **Decisions:** big decisions get an ADR in `docs/DECISIONS/` plus a row in its `README.md`.
 - **Scheduled jobs:** every `crons` entry in `apps/web/vercel.json` runs at most once a day while the Vercel plan is

@@ -21,13 +21,13 @@ the dashboard's black and grey. Never put `data-console` anywhere under
 | Who is signed in, "view as" | `features/admin/session.tsx` (`useAdmin().can` reads `ROLE_PERMISSIONS` of the role in view) |
 | Navigation | `features/admin/shell.tsx` (`GROUPS`: one `permission` per item; subscriptions only with `moneyShown`, `money-shown.ts`), ⌘K in `palette.tsx` (the same items, the templates and the dashboard; no customers) |
 | Every action | `features/admin/actions.ts` (`useConsoleActions()`); screens never write overrides or call RPCs directly |
-| Real-account reads | `features/admin/live.ts` (`admin_me`, `admin_team`); `live-customers.ts` (`admin_customers`, `admin_blocked_ips`), apart because every dashboard screen loads `live.ts` for `useOnTeam` and `/app`'s first load has no room; `activity/{read,use-activity}.ts` (`admin_activity_page`, or `admin_activity` where that is missing); `revision.ts` (every refresh reads the other hooks again) |
+| Real-account reads | `features/admin/live.ts` (`admin_me`, `admin_team`), which every dashboard screen loads for `useOnTeam`; `customers/questions.ts` and `queries.ts` (each screen asks for what it shows, below); `live-customers.ts` (`admin_customers`, the whole list, only while the database has no `console_reads`; `admin_blocked_ips`); `activity/{read,use-activity}.ts` (`admin_activity_page`, or `admin_activity` where that is missing); `revision.ts` (every refresh reads the other hooks again) |
 | A read that can fail | `customers/gate.tsx` (`CustomersGate`), `orders/load.tsx` (`useLoad`, `LoadFailed`), `gate-card.tsx` (`UnreadCard`, a whole page) |
 | The place in the address | `url-state.ts` (`useUrlState`, `useSearchText`, `lastAddress`, `returnPath`), `pager.tsx` (`Pager`, `focusLine`, `focusIfLost`) |
 | Second step (H2.1) | `features/admin/mfa/**`: `gate-step.ts` (which card), `gate.tsx` (the cards), `skip.ts`, `client.ts` (Supabase Auth), `step-up.tsx` (`withStepUp`), `step-up-host.tsx` (the dialog, once in `session.tsx`), `answers.ts`, `route-refusal.ts`; SQL `20261224100000_team_mfa.sql` |
 | Failure list (H3.1) | `features/admin/client-errors.tsx`, `client-errors-answer.ts`; what writes it: `features/errors/client-error/**`, `POST /api/client-error` |
 | System card (H3.3) | `features/admin/system/{state,sample,read,card,server}`, `GET /api/admin/system`, `admin_system_state()` |
-| Customers (one shape for demo and real) | `features/admin/customers/{model,data,stats,sample,overrides,ui}.ts(x)` |
+| Customers (one shape for demo and real) | `features/admin/customers/{model,data,stats,trends,pages,figures,questions,queries,sample,overrides,ui}.ts(x)` |
 | Money | `features/admin/billing.ts` (what may happen, the browser call, the server's orchestration) and `app/api/admin/customers/[id]/billing/{refund,cancel,resume}/route.ts` |
 | Orders, contracts, AI switch | `features/admin/orders/**`, `app/api/admin/orders/**`, `app/api/admin/contracts/**` |
 | Bookings (plan B8) | `features/admin/bookings/**` (`contract.ts` and `server.ts` for the route, `types.ts`, `read.ts`, `actions.ts`, `sample.ts`, the screens, `cancel-future.tsx`), `app/[locale]/admin/(shell)/bookings/**`, `POST /api/admin/bookings`; SQL `20261225100000_booking_team.sql`; the skill `linkyo-bookings` |
@@ -53,13 +53,38 @@ addresses, and every moderation decision), `customers.view` (owner, admin, viewe
 `customers.export` (owner, admin), `bookings.view` (owner, admin, viewer: numbers, one booking with the visitor masked,
 the log's lines about bookings; editors see none of it), `bookings.manage` (owner, admin: send again, and with a fresh
 code contact, search, cancel), `orders.view` (every role: the page-service queue, one order, Referrals),
-`analytics.view` (every role: the numbers; for roles without `customers.view`, `admin_customers()` returns the rows
-without name, e-mail, city and notes).
+`analytics.view` (every role: the numbers; what a role may not see is null in the answer, and `admin_customers()` returns the
+rows without name, e-mail, city and notes).
+
+## Each screen asks for what it shows (ADR 0140)
+
+| Screen | Hook (`customers/queries.ts`) | Function |
+|---|---|---|
+| Customers; the list in Subscriptions | `useCustomersPage` | `admin_customers_page` (25 a page) |
+| One customer | `useCustomer`, `useBlockedIps` | `admin_customer` |
+| Overview, the figures of Subscriptions | `useFigures` | `admin_overview` |
+| Analytics | `useAnalytics` | `admin_analytics` |
+| Security | `useSignInsPage`, `useBlockedIps` | `admin_sign_ins_page` |
+| Bookings: whose they are | `useCustomerLookup`, `useKnownCustomer` | `admin_customer_lookup` |
+| The CSV file | `useCustomersExport` | `admin_customers_page` with `after` |
+
+- **A new screen never calls `useCustomers()`**, the whole list: it takes one of these hooks or gets a function of its own
+  (`console-controls.test.ts`). The list stays for the demo and for a database without the migration (`listMode`).
+- The demo counts in the browser with the same rules (`pages.ts`, `figures.ts`). A rule changes on both sides:
+  `20261230100000_console_reads.sql` in a new migration, and there; `figures.test.ts` and `console_reads.test.sql` hold the numbers.
+- Prices stay in the web: the functions say who pays, `PLAN_PRICE` makes the money.
+- Only "this function does not exist" (`PGRST202`) switches to the whole list. A timeout (`57014`) or a refused argument
+  (`22023`) is a failure and is said on the screen.
+- A new migration that replaces `admin_customers()` starts from the body in `20261230100000_console_reads.sql`.
+- The way from the dashboard into the team area is a document link (`fullLoad`), never a router link. A page under the
+  enforced policy keeps it while people go on inside the site; what a page needs from another host must be allowed where they
+  came from, too, or the page loads itself anew (`OwnDocument`). The console's pictures come through our own address
+  (`useOwnerPictureSrc`).
 
 ## Reads that can fail (ADR 0136)
 
 - **Failed is a state, never a fact.** A read that can fail uses `CustomersGate` or `useLoad` + `LoadFailed`; no number without
-  `ready`; no time from `useCustomers()` outside its gate (`now` is 0 until the customers are there: take `useNow()`). A figure alone is
+  `ready`; no time from a hook outside its gate (`now` is 0 until the customers are there: take `useNow()`). A figure alone is
   "–" with its reason. Never "none", 0 or "kein Zugang" for an error.
 - **`42501` (`FORBIDDEN` in `live.ts`) is an answer:** ask who is signed in (`refreshLive()`), do not offer "Neu laden" for ever.
   `PGRST202` means that the database does not have the function yet: the way of before, asked for once a visit.
@@ -202,13 +227,15 @@ without name, e-mail, city and notes).
 ## Exports
 
 - Behind `customers.export`. Log first (`admin_customers_exported(row_count)`); no log, no file.
+- The rows come in pages of 100 **by id** (`after`: the last id of the page before, zeros to start), until a page has fewer;
+  the order is put on in the browser. One page that could not be read: no log, no file, and the screen says so. No route.
 - Every cell through `csvCell()` (`customers/stats.ts`): quoted, inner quotes doubled, and a leading apostrophe for
   `= + - @`, tab and carriage return.
 
 ## Honest numbers
 
 - No invented numbers. Real views and clicks exist only once the page statistics count (ADR 0081): read
-  `viewsMeasured` from `useCustomers()` (true for the demo's samples, `live.viewsMeasured` on real accounts, never a
+  `viewsMeasured` from the hook's answer (true for the demo's samples, the database's word on real accounts, never a
   build-time constant); while it is false show "not measured yet", hide the views column and sort, leave views out
   of the CSV. A funnel step never depends on an unmeasured number.
 - **Money is shown only with `moneyShown`** (payments on this deployment; always in the demo) and `billing.view`: no tile, chart, column or

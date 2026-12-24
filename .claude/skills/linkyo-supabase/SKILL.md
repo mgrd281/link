@@ -24,6 +24,8 @@ them the demo store runs. Both must keep working (ADR 0030).
 | System card (ADR 0128) | `20261224120000_system_state.sql`: `admin_system_state()` (owners; heartbeats, booking e-mails, calendars, failure counts, cron jobs; a part is null while its tables are missing); tests `system_state.test.sql` |
 | The team's side of bookings (ADR 0110 §15) | `20261225100000_booking_team.sql`: `bookings.view` (owner, admin, viewer) and `bookings.manage` (owner, admin); masked reads `admin_bookings_summary(days)`, `admin_bookings_account(customer)`, `admin_booking(ref)`; `admin_booking_resend(ref, notification)`; with a fresh code `admin_booking_contact(ref, reason)`, `admin_booking_find(email)`, `admin_booking_cancel(ref, reason)`, `admin_bookings_cancel_future(customer)`; the pseudo-target `profile.bookings` in `admin_moderation_target` and `admin_moderate`; replaced whole besides those two: `admin_activity`, `booking_profile_deleted`, `booking_cancel_all_future`; internal `booking_notify_cancelled(ended, moment, reason)` (the visitors' e-mails of many bookings in one statement); the reads are volatile (`booking_clock()`): `rpc()` without `{ get: true }`; tests `bookings_team.test.sql` |
 | The team's activity log (ADR 0136) | `20261228100000_activity_pages.sql`: `admin_activity_page(before_id, kinds, search_text, actors, about_id, max_rows)` → `{rows, next}` (keyset on the primary key, 1 to 100 entries; `kinds` are LIKE patterns, 40 at most; the search is plain text, 80 letters; bookings left out inside the condition without `bookings.view`); `admin_activity(integer)` stays for a console of before; tests `activity_page.test.sql` |
+| The console's reads (ADR 0140) | `20261230100000_console_reads.sql`: `admin_customers_page(…, after)`, `admin_customer(target)`, `admin_customer_lookup(target, page_name)`, `admin_overview(range_days, months)`, `admin_analytics()`, `admin_sign_ins_page(pane, page, size)`, each with its right first; internal helpers nobody may call; it **replaces** `admin_customers()` in one line (a `blocks` that is no list), so whatever replaces that function next starts from this body; tests `console_reads.test.sql` |
+| Limits for the whole site (ADR 0139) | `20261230110000_rate_limits.sql`: `rate_limits` (name, key, count, end), `rate_limit_take(limit_name, limit_key, max_count, window_seconds)` → `{ok, retryAfter}` for the service role only, `rate_limits_purge()` every 5 minutes. Names of a-z and hyphens up to 40 characters, keys of exactly 43 base64url characters, windows of 1 to 86,400 s, else `22023` or `23514`; an error's details repeat the value, so log the code alone. The web side is `sharedLimit()` (`lib/server/shared-limit.ts`); tests `rate_limits.test.sql`. **Hosted only once the privacy policy names the check values** |
 | DB tests (pgTAP) | `supabase/tests/access.test.sql`, run as customer, visitor, server, owner and viewer; `supabase/tests/referrals.test.sql` (codes, sign-up attribution, the abuse checks, counting, rewards, verification, team writes, privacy); one file per v7 migration: `public_pages.test.sql`, `media.test.sql`, `billing.test.sql`, `ai.test.sql`; `limits.test.sql` (ADR 0096, no migration: a hard-to-compress full gallery and full date list fit `site_size` and `proposal_size`, and `public_page()` passes them whole) |
 | Storage (v7, ADR 0067) | `features/app/media-upload.ts` (`uploadToBucket`, `storePreparedImage`), `features/account/media-migrate.ts` (data URLs → Storage on save), `lib/server/storage-purge.ts` (`removePrefix`, `drainStoragePurge`), `app/api/maintenance/storage-purge`, `app/api/account/delete`, `app/api/admin/customers/[id]/delete` |
 | Server helpers (v7) | `lib/server/user.ts` (`requireUser`: RPCs as the user, so SQL enforces team permissions), `lib/server/ip-hash.ts` (daily-salted HMAC) |
@@ -46,6 +48,14 @@ them the demo store runs. Both must keep working (ADR 0030).
 - `verifyCode` → `/api/auth/verify` → `verifyOtp({ type: "email" })`, then `ensureFirstSite` (the
   prepared page or a starter, from the metadata) and the security log.
 - The demo store mirrors this: the code comes back as `demoCode` and is shown on screen.
+- **Order in a route that counts** (ADR 0139): `fromAnotherSite` (`lib/server/other-site.ts`, 403) → the count per client
+  address → the form's rules → the count per e-mail address. An e-mail address counted alone never refuses a person for the
+  whole site: count it with the client address, in one server's memory, or by what was sent (`hold`).
+- Our limits hold for our routes. Supabase Auth also answers whoever asks it with the public key: there the project's own
+  numbers count.
+- **"Log out every other device"** goes through `endOtherSessions` (`features/account/sign-out-others.ts`), never through
+  `auth.signOut({ scope: "others" })`, which reports success also when this device is signed out already. Look again when
+  `@supabase/auth-js` goes past 2.119.0. Every account store has `signOutOthers`.
 - Real-account e2e reads codes from Mailpit (`clearMail` before asking, `mail()` to wait).
 
 ## Invite program (ADR 0064)
@@ -130,7 +140,7 @@ them the demo store runs. Both must keep working (ADR 0030).
   handed over (`story_handed_to_me`); a story picture taken out of a draft is deleted through the
   Storage API unless a delivered round still lists it (`storyRemovable`).
 - **Service-only tables** (`storage_purge`, `stripe_events`, `checkout_intents`, `ai_settings`,
-  `ai_budget_days`, `ai_usage`, `form_limits`, `service_settings`, `team_settings`, `team_mail_proofs`,
+  `ai_budget_days`, `ai_usage`, `form_limits`, `rate_limits`, `service_settings`, `team_settings`, `team_mail_proofs`,
   `client_errors`) have RLS on, no policy and
   `revoke all` from `authenticated` and `anon`. Billing and AI tables revoke insert, update and
   delete from everyone but the service role: writes go through functions.
