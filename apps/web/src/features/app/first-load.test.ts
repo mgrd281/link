@@ -31,7 +31,8 @@ const waysTo = (target: string, stopAt: readonly string[] = []) =>
     }),
   );
 
-describe("the first load of the dashboard and the team area", () => {
+// The first walk reads every file of 43 pages: more than the usual five seconds on a busy machine.
+describe("the first load of the dashboard and the team area", { timeout: 20_000 }, () => {
   it("knows its pages", () => {
     expect(PAGES.length).toBeGreaterThanOrEqual(43);
   });
