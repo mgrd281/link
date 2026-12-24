@@ -96,7 +96,7 @@ for (const path of ["/ar", "/ar/p/elijahbuchan"]) {
 
 // A look whose Arabic name has a face of its own (creator-font-preload.ts, ARABIC_FILES): asked for with Plex, or the
 // lines re-wrap when it arrives, and before Plex, or on a slow line it comes last (CLS 0.128 on /ar/p/elena-novak at
-// 1.6 Mbit/s, 0.0001 in this order). Amiri is cut to what Arabic pages write (53 KB, assets/fonts/amiri/subset.sh).
+// 1.6 Mbit/s, 0.0001 in this order). Amiri is cut to what Arabic pages write (58 KB, assets/fonts/amiri/subset.sh).
 for (const [path, faces] of [
   ["/ar/p/elena-novak", ["amiri_arabic_400_normal"]],
   // Its text is set in Readex Pro as well.
@@ -121,7 +121,9 @@ for (const [path, faces] of [
 }
 
 // Amiri's whole face (109 KB) stands behind the cut one for the characters that one leaves out: a page that writes none of
-// them never asks for it, and one that does draws them in Amiri as before, not in the next typeface.
+// them never asks for it. One that does (a Pashto letter) stays in Amiri too, not in the next typeface, but such a word comes
+// from two files and is drawn a little differently; so what Arabic pages write, a Quran quote's signs and Urdu's honorifics
+// among it, has to come from the cut face alone, and there every word is as wide as in the whole one.
 test("/ar/p/elena-novak loads Amiri's cut face alone, and the whole one only for a character it leaves out", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "The faces a text is drawn in are read over Chromium's protocol.");
   const requested = watchFonts(page);
@@ -147,12 +149,30 @@ test("/ar/p/elena-novak loads Amiri's cut face alone, and the whole one only for
     await client.detach();
     return [...new Set(fonts.map((font) => font.familyName))];
   };
-  // Its letters with vowel signs and digits: the cut face draws them all.
-  expect(await drawnIn("إيلينا نوفاك، حُبٌّ وَشِعْرٌ ٢٠٢٦")).toEqual(["Amiri"]);
+  // Its letters with vowel signs and digits, a verse in its brackets, names with their honorifics.
+  const words = ["إيلينا نوفاك، حُبٌّ وَشِعْرٌ ٢٠٢٦", "﴿ٱلۡحَمۡدُ لِلَّهِ رَبِّ ٱلۡعَٰلَمِينَ ۝ لَا رَيۡبَۛ فِيهِۛ هُدٗى رَحۡمَةٞۖ بَصِيرࣱ بِهِۦ﴾", "محمدؐ علیؓ عیسیٰؑ غزالیؒ"];
+  for (const text of words) expect(await drawnIn(text), text).toEqual(["Amiri"]);
   expect(amiri()).toEqual(["amiri_arabic_400"]);
-  // A pause sign of the Quran and a Pashto letter.
-  expect(await drawnIn("قُلۡ هُوَ ۖ ښه")).toEqual(["Amiri"]);
+  // A Pashto letter.
+  expect(await drawnIn("ښه ورځ")).toEqual(["Amiri"]);
   expect(amiri()).toEqual(["amiri_arabic_400", "amiri_full_400"]);
+
+  // Each word as the page draws it and in the whole face alone, both files there by now.
+  const drawn = await page.locator("h1").first().evaluate((element, list) => {
+    const stack = getComputedStyle(element).fontFamily.split(",").map((family) => family.trim().replaceAll(/["']/g, ""));
+    const width = (word: string, families: string[]) => {
+      const span = document.createElement("span");
+      span.textContent = word;
+      span.style.fontFamily = families.map((family) => JSON.stringify(family)).join(", ");
+      span.style.whiteSpace = "nowrap";
+      element.replaceChildren(span);
+      return span.getBoundingClientRect().width.toFixed(2);
+    };
+    const whole = stack.slice(stack.indexOf("arabicAmiriFull"));
+    return { stack, page: list.map((word) => `${word} ${width(word, stack)}`), whole: list.map((word) => `${word} ${width(word, whole)}`) };
+  }, words.flatMap((text) => text.split(" ")));
+  expect(drawn.stack.slice(0, 2)).toEqual(["arabicAmiri", "arabicAmiriFull"]);
+  expect(drawn.page).toEqual(drawn.whole);
 });
 
 for (const path of ["/de", "/en", "/de/p/elijahbuchan"]) {
