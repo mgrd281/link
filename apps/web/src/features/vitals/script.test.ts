@@ -137,6 +137,15 @@ describe("the loading-time script", () => {
     expect(page.bodies()).toEqual([{ t: "w", p: "/preise", l: LIMITS.lcp.most, i: LIMITS.inp.most, c: LIMITS.cls.most }]);
   });
 
+  it("tells no movement of a page without a main content: one that only sends on does not count as still", () => {
+    const page = browser({ path: "/de/app" });
+    page.location.pathname = "/de/login";
+    page.emit("largest-contentful-paint", { startTime: 400 });
+    page.hide();
+    page.leave();
+    expect(page.bodies()).toEqual([]);
+  });
+
   it("takes the third worst of 120 interactions", () => {
     const page = browser({ interactions: 120 });
     page.emit("event", ...Array.from({ length: 5 }, (_, at) => ({ interactionId: at + 1, duration: 100 * (at + 1) })));

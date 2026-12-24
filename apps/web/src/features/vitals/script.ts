@@ -7,7 +7,8 @@
  * an address nobody has. That last one is noted when the page has loaded too: a click to another page takes the mark
  * away, and the mistyped address must not travel with what is sent afterwards. The two marks it looks for
  * (`data-page-paused`, `data-missing`) belong to one file each (marks.test.ts): an attribute of the same name anywhere
- * else would silence that page and the one before it.
+ * else would silence that page and the one before it. A page left without a main content tells no movement either: an
+ * address that only sends on ("/app" without a session) would count as one that stands still.
  *
  * It holds no back-tick, no `${` and no backslash, so it goes into the template literal as it is; script.test.ts runs it.
  * `own` 1: a creator page (its address has no language in front, and every word of it is a name).
@@ -39,12 +40,10 @@ if(sent)return;
 sent=closing=true;
 watched.forEach(function(one){if(location.pathname===start)one[0].takeRecords().forEach(one[1]);one[0].disconnect()});
 closing=false;
-if(quiet())return;
-var event={t:"w",p:route},times=Object.keys(slow).map(function(id){return slow[id]}).sort(function(a,b){return b-a});
-if(lcp>=0)event.l=step(lcp,100,1e4);
+if(quiet()||lcp<0&&!met)return;
+var event={t:"w",p:route},times=Object.values(slow).sort(function(a,b){return b-a});
+if(lcp>=0){event.l=step(lcp,100,1e4);if(moves)event.c=step(cls*100,1,50)}
 if(met)event.i=step(times[Math.min(times.length-1,Math.floor((performance.interactionCount||times.length)/50))],25,1e3);
-if(moves)event.c=step(cls*100,1,50);
-if(Object.keys(event).length<3)return;
 try{fetch("/api/collect",{method:"POST",body:JSON.stringify(event),keepalive:true,credentials:"omit",referrerPolicy:"origin"}).catch(function(){})}catch(e){}
 }
 watch("largest-contentful-paint",paint);
