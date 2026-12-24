@@ -1,9 +1,10 @@
 # 0090 — A static Content-Security-Policy (report-only first), in-route rate limits, and consent that gates
 
 **Status.** Accepted (2026-11-28; Stage 4, WP4.4: E-05, E-06, E-09 and housekeeping; leftover 16); extended by
-[0138](0138-enforced-policy.md) (the policy is enforced) and [0139](0139-limits-for-the-whole-site.md) (limits for the whole site).
-Extends [0088](0088-app-sync.md) (the iPhone app's two routes get limits, a body cap and their own 405; the device binding
-was dropped after review) and [0008](0008-creator-page-performance.md) (creator pages stay ISR: no nonce).
+[0138](0138-enforced-policy.md) (the policy is enforced) and [0139](0139-limits-for-the-whole-site.md) (limits for the
+whole site). Extends [0088](0088-app-sync.md) (the iPhone app's two routes get limits, a body cap and their own 405; the
+device binding was dropped after review) and [0008](0008-creator-page-performance.md) (creator pages stay ISR: no
+nonce).
 
 **Note (2026-12-01).** Decision 5's words and the question changed ([0094](0094-creator-page-conversion.md),
 "Privacy notice and players"): the choices are "Immer fragen" and "YouTube erlauben"; after "Immer fragen" a tap turns
@@ -13,15 +14,17 @@ the corner; the large card says "Lädt erst beim Abspielen von YouTube."; one pl
 
 **Note (2026-12-24).** Two decisions go on elsewhere.
 
-- Decision 1: the policy is enforced area by area, and it gained `script-src-attr 'none'`, `base-uri 'none'` and, for sign-in and
-  the team area, clips from any https address ([0138](0138-enforced-policy.md)). "The one line `CSP_HEADER` after a clean week of
-  reports" does not hold any more: browser walks replace the week, and the switch is three words in `src/lib/csp-areas.ts`. A log
-  line now carries `mode=enforce`, `mode=report` or `mode=unknown`, and a report about another website is dropped.
-- Decision 2: "in memory per server instance" holds for the routes that send nothing and let nobody guess. Codes, passwords, the
-  hand-off, reports and the contact form count once for the whole site as well ([0139](0139-limits-for-the-whole-site.md)). In the
-  table below that changes the rows of `auth/code` (10 per e-mail address **together with** the client address, and 20 e-mails to
-  one address in 10 minutes), `auth/verify` and `auth/password` (**8** per e-mail address, not 10) and `contact` (100 a day for
-  the whole site, not per instance). A request from another website is refused with 403 before it counts on all of these routes.
+- Decision 1: the policy is enforced area by area, and it gained `script-src-attr 'none'`, `base-uri 'none'` and, for
+  sign-in and the team area, clips from any https address ([0138](0138-enforced-policy.md)). "The one line `CSP_HEADER`
+  after a clean week of reports" does not hold any more: browser walks replace the week, and the switch is three words
+  in `src/lib/csp-areas.ts`. A log line now carries `mode=enforce`, `mode=report` or `mode=unknown`, and a report about
+  another website is dropped.
+- Decision 2: "in memory per server instance" holds for the routes that send nothing and let nobody guess. Codes,
+  passwords, the hand-off, reports and the contact form count once for the whole site as well
+  ([0139](0139-limits-for-the-whole-site.md)). In the table below that changes the rows of `auth/code` (10 per e-mail
+  address **together with** the client address, and 20 e-mails to one address in 10 minutes), `auth/verify` and
+  `auth/password` (**8** per e-mail address, not 10) and `contact` (100 a day for the whole site, not per instance). A
+  request from another website is refused with 403 before it counts on all of these routes.
 
 **Context.** Pages that render user content had no Content-Security-Policy (E-05). The routes that cost something
 per request had no limit (E-06): `/api/import-links` fetches a page from another host, `/api/link-metadata` asks a
