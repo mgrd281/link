@@ -4,7 +4,7 @@ import { Button, Card, Icon, icons } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { Screen } from "@/features/app/screen";
+import { Screen } from "@/features/app/plain-screen";
 import { Link } from "@/i18n/navigation";
 
 /**

@@ -68,9 +68,11 @@ export function liveStore<T>(initial: T, load: (shown: T) => Promise<T>) {
   };
   const refresh = (): Promise<void> => {
     const read: Promise<void> = load(value).then(async (next) => {
-      if (newest === read) show(next);
-      // An answer from before the newest read (a code typed since, a sign-out) never covers it: wait for that one.
-      else await newest;
+      if (newest === read) {
+        newest = null;
+        show(next);
+        // An answer from before the newest read (a code typed since, a sign-out) never covers it: wait for that one.
+      } else await newest;
     });
     newest = read;
     return read;
@@ -89,6 +91,8 @@ export function liveStore<T>(initial: T, load: (shown: T) => Promise<T>) {
     get: () => value,
     initial: () => initial,
     refresh,
+    /** The read on its way, or null. */
+    reading: () => newest,
     /** Back to the start: whoever asks next reads anew, and a read still on its way is not shown. */
     forget: () => {
       started = false;
@@ -125,8 +129,12 @@ function forgetOnSignOut() {
   });
 }
 
+/** Whose session the team is being read with; undefined until the read has looked. */
+let asking: string | null | undefined;
+
 const team = withTeam(liveStore<LiveTeam>({ status: "loading" }, async (shown) => {
   forgetOnSignOut();
+  asking = undefined;
   let account: string | null | undefined;
   // The network was away for a moment, or the server failed: that says nothing about who is on the team. A member keeps
   // the screen they had, marked as old; whoever saw nothing yet is told that it failed. While the session itself cannot
@@ -140,6 +148,7 @@ const team = withTeam(liveStore<LiveTeam>({ status: "loading" }, async (shown) =
     const { data: session, error: unread } = await supabase.auth.getSession();
     if (unread) return kept();
     account = session.session?.user.id ?? null;
+    asking = account;
     const { data: meData, error } = await supabase.rpc("admin_me");
     if (error) return kept();
     if (!meData) return { status: "none" };
@@ -191,6 +200,21 @@ export async function refreshLive(): Promise<boolean> {
   await Promise.all(together.map((store) => store.refresh()));
   const now = team.get();
   return now.status === "ready" ? !now.old : now.status !== "failed";
+}
+
+/**
+ * The team for this account (the console's gate): a read on its way counts when it brings this account's team, so a first opening
+ * asks once. Anything else is asked for once more: an answer "not on the team" or a failure may belong to the person
+ * before. A read known to be for somebody else is not waited for, and so never shown.
+ */
+export async function readTeamFor(account: string): Promise<void> {
+  const under = team.reading();
+  if (under && (asking === undefined || asking === account)) {
+    await under;
+    const shown = team.get();
+    if (shown.status === "ready" && shown.account === account && !shown.old) return;
+  }
+  await refreshLive();
 }
 
 /** Back to nothing read: team, customers and second step of the session that ended. */

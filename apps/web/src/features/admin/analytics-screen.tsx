@@ -4,7 +4,7 @@ import { KpiTile } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import type { CSSProperties } from "react";
 
-import { Panel, Screen } from "@/features/app/screen";
+import { Panel, Screen } from "@/features/app/plain-screen";
 
 import { bdi, isolate } from "./bidi";
 import { CohortGrid, ColumnChart, RankedBars } from "./charts";

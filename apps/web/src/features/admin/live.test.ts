@@ -6,6 +6,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * newer one. The list of every customer is the way of a database without those reads: `fresh()` stands on one.
  */
 
+/** There is no screen here: React's store hook hands its subscription over, so a test can look as a screen does. */
+const screen = vi.hoisted(() => ({ drawn: (): void => undefined, leave: (): void => undefined }));
+vi.mock("react", async (original) => ({
+  ...(await original<object>()),
+  useSyncExternalStore: (subscribe: (listener: () => void) => () => void, read: () => unknown) => {
+    screen.leave = subscribe(() => {
+      screen.drawn();
+    });
+    return read();
+  },
+}));
+
 interface Answer { data: unknown; error: { code?: string; message: string } | null }
 const session = vi.hoisted(() => ({ status: "signedIn", listeners: new Set<() => void>() }));
 vi.mock("@/features/account/store", () => ({
@@ -395,6 +407,105 @@ describe("two reads at once", () => {
     await old;
     // The code was accepted: an answer from before it must not bring the code card back.
     expect(live.liveTeam()).toMatchObject({ status: "ready", mfa: { here: true } });
+  });
+});
+
+describe("the gate asks for one account's team (readTeamFor)", () => {
+  /** Each `admin_me` waits for its answer; everything else is answered at once. */
+  const held = () => {
+    const waiting: ((answer: Answer) => void)[] = [];
+    db.answer = (name) => (name === "admin_me" ? new Promise<Answer>((resolve) => waiting.push(resolve)) : fine(name === "admin_team" ? OLD_TEAM : []));
+    return waiting;
+  };
+  /** What a screen would have shown, one after the other. */
+  const watch = (live: Awaited<ReturnType<typeof fresh>>) => {
+    const seen: string[] = [];
+    screen.drawn = () => void seen.push(live.liveTeam().status);
+    // The first screen to look starts the read.
+    const look: () => unknown = live.useLiveTeam;
+    look();
+    return { seen, stop: screen.leave };
+  };
+  const asked = (name: string) => db.calls.filter((call) => call === name).length;
+
+  it("takes the read that is on its way: one question, not two", async () => {
+    const waiting = held();
+    const live = await fresh(false);
+    const { seen, stop } = watch(live);
+    const read = live.readTeamFor("u1");
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    waiting[0]?.(fine(me()));
+    await read;
+    expect(live.liveTeam()).toMatchObject({ status: "ready", account: "u1" });
+    expect(seen).toEqual(["ready"]);
+    expect([asked("admin_me"), asked("admin_team")]).toEqual([1, 1]);
+    stop();
+  });
+
+  it("asks once more when nothing is on its way: a screen opened later reads anew", async () => {
+    db.answer = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM) });
+    const live = await fresh(false);
+    await live.refreshLive();
+    await live.readTeamFor("u1");
+    expect([asked("admin_me"), asked("admin_team")]).toEqual([2, 2]);
+  });
+
+  it("does not take a read for another account, and never shows what that one brings", async () => {
+    const waiting = held();
+    const live = await fresh(false);
+    const { seen, stop } = watch(live);
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    // The person before was not on the team; a member signs in in another tab while that answer is on its way.
+    db.user = "u2";
+    const read = live.readTeamFor("u2");
+    await vi.waitFor(() => expect(waiting).toHaveLength(2));
+    waiting[0]?.(fine(null));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(live.liveTeam()).toEqual({ status: "loading" });
+    waiting[1]?.(fine(me({ email: "omar@example.com", role: "editor" })));
+    await read;
+    expect(live.liveTeam()).toMatchObject({ status: "ready", account: "u2", me: { name: "Omar" } });
+    expect(seen).toEqual(["ready"]);
+    stop();
+  });
+
+  it("reads again for a member after an answer that the person before is not on the team", async () => {
+    db.answer = answers({ admin_me: fine(null) });
+    const live = await fresh(false);
+    await live.readTeamFor("u9");
+    expect(live.liveTeam()).toEqual({ status: "none" });
+    db.answer = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM) });
+    await live.readTeamFor("u1");
+    expect(live.liveTeam()).toMatchObject({ status: "ready", account: "u1" });
+  });
+
+  it("asks once more after a read that failed on its way", async () => {
+    const waiting = held();
+    const live = await fresh(false);
+    const { stop } = watch(live);
+    const read = live.readTeamFor("u1");
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    waiting[0]?.(offline);
+    await vi.waitFor(() => expect(waiting).toHaveLength(2));
+    waiting[1]?.(fine(me()));
+    await read;
+    expect(live.liveTeam()).toMatchObject({ status: "ready", account: "u1", membersFailed: false });
+    stop();
+  });
+
+  it("an older answer never comes back once the newer one was shown", async () => {
+    const waiting = held();
+    const live = await fresh(false);
+    const old = live.refreshLive();
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    const recent = live.refreshLive();
+    await vi.waitFor(() => expect(waiting).toHaveLength(2));
+    waiting[1]?.(fine(me()));
+    await recent;
+    waiting[0]?.(fine(null));
+    // Nothing newer is on its way any more: whoever waited for the old one is done, and the newer answer stays.
+    await old;
+    expect(live.liveTeam()).toMatchObject({ status: "ready", account: "u1" });
   });
 });
 

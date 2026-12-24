@@ -28,7 +28,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { TextAreaInput } from "@/features/app/form";
-import { Panel, Screen } from "@/features/app/screen";
+import { Panel, Screen } from "@/features/app/plain-screen";
 import { GROUNDS, LIMITS, type Ground } from "@/features/moderation/types";
 import { referralTeam, useCustomerReferrals } from "@/features/referrals/team";
 import type { CustomerReferrals, ReferralState, RewardKind } from "@/features/referrals/types";

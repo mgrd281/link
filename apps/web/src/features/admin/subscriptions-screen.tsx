@@ -3,7 +3,7 @@
 import { Avatar, Badge, DataList, Icon, icons, KpiTile, recurringIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 
-import { Panel, Screen } from "@/features/app/screen";
+import { Panel, Screen } from "@/features/app/plain-screen";
 import { Link } from "@/i18n/navigation";
 
 import { bdi, isolate } from "./bidi";

@@ -7,7 +7,7 @@ import { useId, useState, type ReactNode } from "react";
 import { bdi, isolate } from "@/features/admin/bidi";
 import { count, timeAgo } from "@/features/admin/format";
 import { LoadFailed } from "@/features/admin/orders/load";
-import { Panel } from "@/features/app/screen";
+import { Panel } from "@/features/app/plain-screen";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { LevelWord, LOOK, Rows } from "./look";

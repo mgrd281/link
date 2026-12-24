@@ -1,6 +1,6 @@
 "use client";
 
-import { cn, Icon, icons, LogoSymbol, mediaKitIcon, Skeleton, Spinner } from "@linkyo/ui";
+import { cn, Icon, icons, LogoSymbol, mediaKitIcon, Skeleton } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import { useEffect, type ReactNode } from "react";
@@ -16,20 +16,6 @@ import { SiteProvider } from "./site-context";
 
 /** A chunk of its own: next to nobody ever sees it. */
 const AccountUnread = dynamic(() => import("@/features/account/unread").then((card) => card.AccountUnread), { loading: () => <AppSplash /> });
-
-/** The admin console's loading screen: the Linkyo symbol and a spinner (its layout is not the dashboard's). */
-export function BrandSplash() {
-  const t = useTranslations("app");
-  return (
-    <div className="grid min-h-dvh place-items-center bg-canvas">
-      <div className="grid justify-items-center gap-4" role="status">
-        <LogoSymbol className="size-control-xl" />
-        <Spinner className="size-icon-md text-fg-tertiary" />
-        <span className="sr-only">{t("loading")}</span>
-      </div>
-    </div>
-  );
-}
 
 /** The rail's places, as in the shell (nav.tsx `PLACES`): Buchungen only in a build with bookings on. */
 const SPLASH_NAV = [

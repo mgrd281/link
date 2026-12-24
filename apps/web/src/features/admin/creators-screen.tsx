@@ -1,18 +1,19 @@
 "use client";
 
-import { hasImage, profileSchema, RESERVED_USERNAMES } from "@linkyo/blocks";
+import { hasImage, RESERVED_USERNAMES } from "@linkyo/blocks";
+import { isUsernameFormat } from "@linkyo/blocks/rules";
 import { Avatar, Badge, Button, cn, EmptyState, Icon, icons, Segmented, Select, Sheet, Skeleton, TextField } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState, type ReactNode, type SubmitEvent } from "react";
-import { z } from "zod";
 
-import { Screen } from "@/features/app/screen";
-import { useNow } from "@/features/directions/poster/live";
-import { resolveMedia } from "@/features/directions/shared/media";
+import { useOwnerPictureSrc } from "@/features/app/owner-picture";
+import { Screen } from "@/features/app/plain-screen";
+import { useNow } from "@/features/directions/poster/live-island";
 import { Link, useRouter } from "@/i18n/navigation";
+import { haptic } from "@/lib/haptics";
+import { isEmail } from "@/lib/is-email";
 import { CREATOR_DOMAIN, pageAddress } from "@/lib/page-url";
 import { touchSegmented } from "@/lib/touch";
-import { haptic } from "@/lib/haptics";
 
 import { useCreatorRows, usePublished, type CreatorRow } from "./data";
 import { isolate } from "./bidi";
@@ -41,8 +42,8 @@ export function StatusBadge({ status }: { status: CreatorRow["status"] }) {
 function CreatorAvatar({ row }: { row: CreatorRow }) {
   const locale = useLocale();
   const avatar = row.page?.profile.avatar;
-  const src = hasImage(avatar) ? resolveMedia(avatar.src) : undefined;
-  return <Avatar name={nameIn(row.name, locale) || row.username} src={typeof src === "string" ? src : src?.src} size="md" />;
+  const src = useOwnerPictureSrc(hasImage(avatar) ? avatar.src : undefined);
+  return <Avatar name={nameIn(row.name, locale) || row.username} src={src} size="md" />;
 }
 
 function Row({ row, now }: { row: CreatorRow; now: number | null }) {
@@ -242,7 +243,7 @@ function NewPageSheet({ open, onOpenChange, taken, defaultLocale }: { open: bool
   const [tried, setTried] = useState(false);
 
   const address = slug ?? username;
-  const usernameError = !profileSchema.shape.username.safeParse(username).success
+  const usernameError = !isUsernameFormat(username)
     ? "invalid"
     : RESERVED_USERNAMES.has(username)
       ? "reserved"
@@ -250,7 +251,7 @@ function NewPageSheet({ open, onOpenChange, taken, defaultLocale }: { open: bool
         ? "taken"
         : null;
   const slugError = !slugPattern.test(address) ? "invalid" : taken.some((row) => row.slug === address) ? "taken" : null;
-  const emailError = email.trim() && !z.email().safeParse(email.trim()).success ? "invalid" : null;
+  const emailError = email.trim() && !isEmail(email) ? "invalid" : null;
   const nameError = name.trim() ? null : "missing";
 
   const reset = () => {

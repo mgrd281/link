@@ -7,9 +7,9 @@ import { flushSync } from "react-dom";
 
 import { StatusChip } from "@/features/app/bookings/status";
 import { mailStamp, mailWord } from "@/features/app/bookings/ui";
-import { Panel, Screen } from "@/features/app/screen";
+import { Panel, Screen } from "@/features/app/plain-screen";
 import { clockOptions, formatLongDay, formatMinutes, zoneLabel } from "@/features/bookings/format";
-import { useNow } from "@/features/directions/poster/live";
+import { useNow } from "@/features/directions/poster/live-island";
 import { Link } from "@/i18n/navigation";
 import { copyText } from "@/lib/clipboard";
 import { supabaseEnabled } from "@/lib/supabase/config";

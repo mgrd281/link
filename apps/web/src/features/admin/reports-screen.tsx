@@ -24,8 +24,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
 import { TextAreaInput } from "@/features/app/form";
-import { Panel, Screen } from "@/features/app/screen";
-import { useNow } from "@/features/directions/poster/live";
+import { Panel, Screen } from "@/features/app/plain-screen";
+import { useNow } from "@/features/directions/poster/live-island";
 import { moderationTeam, REPORTS_READ, useModerationTarget, useOpenReports, useReports, useYearCounts } from "@/features/moderation/team";
 import { BOOKINGS_TARGET, DECISIONS, dueAt, GROUNDS, isBookingReport, LIMITS, MEDIA_KIT_TARGET, overdue, preselectedBlock, PURGE_DAYS, REPORT_SLA_HOURS, type DecideError, type Decision, type Ground, type Report } from "@/features/moderation/types";
 import { Link } from "@/i18n/navigation";

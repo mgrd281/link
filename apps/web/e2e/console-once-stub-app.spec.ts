@@ -1,0 +1,97 @@
+import { randomUUID } from "node:crypto";
+
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+
+/**
+ * The team area asks once who somebody is (H1, item I): a first opening sends one `admin_me()` and one `admin_team()`,
+ * where the gate used to ask for both a second time beside the first read. The same on a database without the console's
+ * own reads (20261230100000_console_reads.sql), whose list of every customer is read once as well.
+ *
+ * The stand-in answers the session (e2e/stub/supabase-stub.mjs), this file the team's functions. Opt-in, with the stub
+ * build of stub-app.spec.ts (E2E_STUB=1). What the store does while a read is on its way, for another account and after
+ * a failure: src/features/admin/live.test.ts.
+ */
+const stubEnabled = process.env.E2E_STUB === "1";
+const STUB = `http://127.0.0.1:${process.env.STUB_SUPABASE_PORT ?? "55103"}`;
+const PERMISSIONS = ["activity.view", "analytics.view", "billing.view", "customers.view", "orders.view", "pages.edit", "reports.manage", "security.view", "team.manage"];
+const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+
+/** An owner of the team, signed in, known to the stand-in. */
+async function signIn(context: BrowserContext, baseURL: string | undefined): Promise<{ id: string; email: string }> {
+  const id = randomUUID();
+  const username = `team-${id.slice(0, 8)}`;
+  const email = `${username}@example.com`;
+  const page = { profile: { username, displayName: "Mara Team", bio: "", avatar: { src: "none:", alt: "" }, verified: false, locale: "de" }, blocks: [] };
+  const response = await fetch(`${STUB}/__stub/seed`, {
+    method: "POST",
+    body: JSON.stringify({
+      users: { [id]: { id, email } },
+      roles: { [id]: "owner" },
+      profiles: { [id]: { id, username, locale: "de", status: "active", created_at: "2026-11-01T00:00:00Z" } },
+      sites: { [id]: { profile_id: id, kind: null, onboarded: true, prepared: null, page, theme: { template: "nocturne" }, legal: { name: "", address: "", email, phone: "" }, updated_at: "2026-11-20T10:00:00Z" } },
+    }),
+  });
+  if (!response.ok) throw new Error(`stub seed failed: ${String(response.status)}`);
+  const session = {
+    access_token: `${b64({ alg: "none", typ: "JWT" })}.${b64({ sub: id, role: "authenticated", exp: 4_070_908_800 })}.stub`,
+    refresh_token: "stub-refresh",
+    token_type: "bearer",
+    expires_in: 3600,
+    expires_at: 4_070_908_800,
+    user: { id, aud: "authenticated", role: "authenticated", email, app_metadata: {}, user_metadata: {}, created_at: "2026-11-01T00:00:00Z" },
+  };
+  await context.addCookies([{ name: `sb-${new URL(STUB).hostname.split(".")[0] ?? "127"}-auth-token`, value: `base64-${b64(session)}`, url: baseURL ?? "http://localhost:3100" }]);
+  return { id, email };
+}
+
+/** Every database function the page asks, in order; the team's own are answered here, the rest by the stand-in. */
+async function watchReads(page: Page, who: { id: string; email: string }): Promise<string[]> {
+  const asked: string[] = [];
+  const answers: Record<string, unknown> = {
+    admin_me: { role: "owner", email: who.email, permissions: PERMISSIONS },
+    admin_team: [{ id: who.id, email: who.email, name: "Mara Team", role: "owner", addedAt: "2026-11-01T00:00:00Z" }],
+    admin_customers: [],
+    admin_blocked_ips: [],
+    admin_reports: [],
+    admin_activity_page: { rows: [], next: null },
+    admin_referral_queue: { verifications: [], held: [], rewards: [] },
+  };
+  await page.route(`${STUB}/rest/v1/rpc/**`, async (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.continue();
+    const name = new URL(request.url()).pathname.split("/").pop() ?? "";
+    asked.push(name);
+    if (!Object.hasOwn(answers, name)) return route.continue();
+    // As slow as a database across the country: a second question would leave while the first is on its way.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    await route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(answers[name]) });
+  });
+  return asked;
+}
+const count = (asked: readonly string[], name: string) => asked.filter((one) => one === name).length;
+
+test.describe("the team area asks once", () => {
+  test.skip(!stubEnabled, "Needs the stub build and the Supabase stand-in (E2E_STUB=1).");
+
+  for (const screen of ["", "/team", "/activity"])
+    test(`a first opening of /admin${screen} asks once who this is and who is on the team`, async ({ page, context, baseURL }, info) => {
+      const asked = await watchReads(page, await signIn(context, baseURL));
+      await page.goto(`/de/admin${screen}`);
+      await expect(page.locator("#main h1").first()).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      info.annotations.push({ type: "reads", description: asked.join(", ") });
+      expect({ me: count(asked, "admin_me"), team: count(asked, "admin_team") }).toEqual({ me: 1, team: 1 });
+    });
+
+  test("the list of every customer, where the database has nothing better, is read once too", async ({ page, context, baseURL }, info) => {
+    // The stand-in answers the console's own reads as a database without them.
+    const asked = await watchReads(page, await signIn(context, baseURL));
+    await page.goto("/de/admin/customers");
+    await expect(page.locator("#main h1").first()).toBeVisible();
+    await expect.poll(() => count(asked, "admin_customers")).toBe(1);
+    await page.waitForLoadState("networkidle");
+    info.annotations.push({ type: "reads", description: asked.join(", ") });
+    // The list asks once more who this is, for what their role may see (live-customers.ts): on such a database only.
+    expect({ customers: count(asked, "admin_customers"), team: count(asked, "admin_team"), me: count(asked, "admin_me") }).toEqual({ customers: 1, team: 1, me: 2 });
+  });
+});

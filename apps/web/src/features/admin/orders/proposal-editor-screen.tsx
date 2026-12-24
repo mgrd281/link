@@ -6,15 +6,14 @@ import { NextIntlClientProvider, useLocale, useMessages, useTranslations } from 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { Account, Result, Site } from "@/features/account/types";
-import { AddSheet } from "@/features/app/add-sheet";
-import { EditSheet } from "@/features/app/edit-sheet";
 import { EditorScreen } from "@/features/app/editor-screen";
 import { TextAreaInput } from "@/features/app/form";
 import { pickFiles } from "@/features/app/images";
 import { MediaOwnerProvider } from "@/features/app/media-owner";
 import { uploadToBucket } from "@/features/app/media-upload";
+import { Panel, Screen } from "@/features/app/plain-screen";
 import { PhonePreview } from "@/features/app/preview";
-import { Panel, Screen } from "@/features/app/screen";
+import { AddSheet, EditSheet } from "@/features/app/sheets-lazy";
 import { EditorProvider, useSite, type SiteDoc } from "@/features/app/site-context";
 import { Link, useRouter } from "@/i18n/navigation";
 

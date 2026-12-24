@@ -19,7 +19,7 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { Screen } from "@/features/app/screen";
+import { Screen } from "@/features/app/plain-screen";
 import { Link } from "@/i18n/navigation";
 
 import { useConsoleActions } from "./actions";

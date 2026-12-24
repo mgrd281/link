@@ -28,8 +28,8 @@ vi.mock("@/features/account/store", () => ({
   accountStore: { logOut: () => undefined, reload: () => Promise.resolve() },
   useAccount: () => world.account,
 }));
-vi.mock("@/features/app/gate", () => ({ BrandSplash: () => <i>splash</i> }));
-vi.mock("./live", () => ({ refreshLive: () => Promise.resolve(true), liveTeam: () => world.team, useLiveTeam: () => world.team, withTeam: (store: object) => store }));
+vi.mock("@/features/app/brand-splash", () => ({ BrandSplash: () => <i>splash</i> }));
+vi.mock("./live", () => ({ refreshLive: () => Promise.resolve(true), readTeamFor: () => Promise.resolve(), liveTeam: () => world.team, useLiveTeam: () => world.team, withTeam: (store: object) => store }));
 vi.mock("./store", () => ({ adminStore: {}, useAdminDb: () => ({ version: 1, members: [], drafts: [], activity: [] }) }));
 
 const { AdminGate, answerFor, useAdmin } = await import("./session");
@@ -66,6 +66,12 @@ beforeEach(() => {
 });
 
 describe("the gate of the console with real accounts", () => {
+  it("keeps the last account's \"no\" or failure from the next one, whose own answer is on its way", () => {
+    for (const status of ["none", "failed"] as const) {
+      expect([answerFor({ status }, "u1", "u9"), answerFor({ status }, "u1", "u1"), answerFor({ status }, "u1", null)]).toEqual(["loading", status, status]);
+    }
+  });
+
   it.each(LANGS)("says that it could not load, with the way to try again and the way back (%s)", (lang) => {
     const html = draw({ status: "failed" }, lang);
     const { crash } = FILES[lang].app;

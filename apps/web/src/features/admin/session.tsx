@@ -7,14 +7,14 @@ import { createContext, useContext, useEffect, useState, type ReactNode, type Su
 import { accountStore, useAccount } from "@/features/account/store";
 import type { Account } from "@/features/account/types";
 import { AccountUnread } from "@/features/account/unread";
-import { BrandSplash } from "@/features/app/gate";
+import { BrandSplash } from "@/features/app/brand-splash";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { supabaseEnabled } from "@/lib/supabase/config";
 
 import { bdi } from "./bidi";
 import { useRefresh } from "./customers/gate";
 import { GateCard, UnreadCard } from "./gate-card";
-import { refreshLive, useLiveTeam, type LiveTeam } from "./live";
+import { readTeamFor, useLiveTeam, type LiveTeam } from "./live";
 import { MfaGate } from "./mfa/gate";
 import { gateStep } from "./mfa/gate-step";
 import { useSkipped } from "./mfa/skip";
@@ -70,11 +70,12 @@ function LiveGate({ children }: { children: ReactNode }) {
 
 /**
  * What the team's answer says about this account. One read for the account before it (another tab signed in as somebody
- * else) says nothing yet: its own is on the way. Once it was asked for (`tried`) and the other one's is still there, it
- * could not be read, and the splash would stay for ever.
+ * else) says nothing yet, a "no" or a failure neither: its own is on the way. Once it was asked for (`tried`) and the
+ * other one's is still there, it could not be read, and the splash would stay for ever.
  */
 export function answerFor(team: LiveTeam, account: string, tried: string | null): LiveTeam["status"] {
-  if (team.status !== "ready" || team.account === account) return team.status;
+  if (team.status !== "ready") return tried === null || tried === account ? team.status : "loading";
+  if (team.account === account) return team.status;
   return tried === account ? "failed" : "loading";
 }
 
@@ -88,7 +89,7 @@ function LiveTeamGate({ account, children }: { account: Account; children: React
   // Another account signed in: read the team again.
   useEffect(() => {
     let current = true;
-    void refreshLive().then(() => {
+    void readTeamFor(account.id).then(() => {
       if (current) setTried(account.id);
     });
     return () => {

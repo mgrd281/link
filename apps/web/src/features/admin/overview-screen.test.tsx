@@ -56,8 +56,8 @@ vi.mock("@/i18n/navigation", () => ({
   usePathname: () => "/admin",
   useRouter: () => ({}),
 }));
-vi.mock("@/features/directions/poster/live", () => ({ useNow: () => world.clock }));
-vi.mock("@/features/app/screen", () => ({
+vi.mock("@/features/directions/poster/live-island", () => ({ useNow: () => world.clock }));
+vi.mock("@/features/app/plain-screen", () => ({
   Screen: ({ title, lead, actions, children }: { title: string; lead: ReactNode; actions: ReactNode; children: ReactNode }) => (
     <div>
       <h1>{title}</h1>

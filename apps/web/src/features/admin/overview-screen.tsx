@@ -5,8 +5,8 @@ import { type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { Panel, Screen } from "@/features/app/screen";
-import { useNow } from "@/features/directions/poster/live";
+import { Panel, Screen } from "@/features/app/plain-screen";
+import { useNow } from "@/features/directions/poster/live-island";
 import { Link } from "@/i18n/navigation";
 import { paymentsEnabled } from "@/lib/flags";
 import { supabaseEnabled } from "@/lib/supabase/config";
