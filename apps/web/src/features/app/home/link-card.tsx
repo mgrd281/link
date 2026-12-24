@@ -50,10 +50,12 @@ export function LinkCard({ username, ready }: { username: string; ready: boolean
       </div>
       <div className="grid grid-cols-1 gap-1">
         <div className="flex items-center gap-2">
-          {/* An address reads left to right in every language; in Arabic it still hugs the start (right). Never cut: a long one breaks. */}
-          <p dir="ltr" className="min-w-0 flex-1 text-start text-h3 wrap-anywhere rtl:text-right">
-            <span className="text-fg-secondary">{CREATOR_DOMAIN}/</span>
-            {username}
+          {/* An address reads left to right in every language; in Arabic it still hugs the start (right). It breaks after
+              the slash only: two boxes, never inside the name. A name longer than a line of its own is cut for the eyes;
+              the text stays whole for screen readers, and "Copy" copies all of it. */}
+          <p dir="ltr" className="min-w-0 flex-1 text-start text-h3 rtl:text-right">
+            <span className="inline-block align-bottom whitespace-nowrap text-fg-secondary">{CREATOR_DOMAIN}/</span>
+            <span className="inline-block max-w-full truncate align-bottom">{username}</span>
           </p>
           <CopyLinkButton username={username} />
         </div>
