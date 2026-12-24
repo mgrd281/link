@@ -185,7 +185,7 @@ function SignOutOthers() {
         variant="secondary"
         size="md"
         // At twice the text size the words need two lines (WCAG 1.4.4).
-        className="min-h-control-md pointer-coarse:min-h-control-lg h-auto max-w-full justify-self-start whitespace-normal text-start"
+        className="min-h-control-md pointer-coarse:min-h-control-lg h-auto max-w-full justify-self-start py-1 whitespace-normal text-start"
         loading={ending}
         // A busy button takes no tap, but it still takes Enter.
         onClick={() => {
