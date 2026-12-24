@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { endOtherSessions, type SignedOutOthers } from "./sign-out-others";
+import { SupabaseAccountStore } from "./supabase-store";
 
 /**
  * "Alle anderen Geräte abmelden" (programme H2.5) with the real Supabase client: the library's own `signOut({ scope: "others" })`
@@ -80,11 +81,11 @@ describe("endOtherSessions", () => {
 
   it("without a session it asks nobody", async () => {
     const { auth, sent } = client(() => new Response(null, { status: 204 }), { session: false });
-    expect(await endOtherSessions(auth)).toEqual({ ok: false, error: "signedOutHere" });
+    expect(await endOtherSessions(auth)).toEqual({ ok: false, error: "sessionGone" });
     expect(sent).toEqual([]);
   });
 
-  it("a session whose renewal is refused is gone, and the library has forgotten it: another answer, because the page is left", async () => {
+  it("a session whose renewal is refused is gone, and the library has forgotten it: another answer, because nothing can be saved any more", async () => {
     // The library writes what it could not renew to the console itself.
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const over = client(() => refused(400, "refresh_token_not_found"), { expired: true });
@@ -190,5 +191,84 @@ describe("signOutOthers of the stores", () => {
   it("the demo has one device: nothing to do, and no screen offers it", async () => {
     const { LocalAccountStore } = await import("./local-store");
     expect(await new LocalAccountStore(() => null).signOutOthers()).toEqual({ ok: true });
+  });
+});
+
+describe("the account store: a screen that has something to say is not closed before it said it", () => {
+  /** A database that never answers: this is about the session alone. */
+  const silent: unknown = new Proxy(() => undefined, { get: (_target, key) => (key === "then" ? () => undefined : silent), apply: () => silent });
+  /** The store on a page with a session that runs out right after it opened. */
+  async function opened(answer: (url: string) => Response | Promise<Response>) {
+    const { auth, kept } = client(answer);
+    const store = new SupabaseAccountStore(() => ({ auth, from: silent, rpc: silent }) as never, () => Promise.resolve({ device: { type: "desktop", os: "", browser: "" }, deviceId: "dev_000000000000" }));
+    store.subscribe(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    kept.set("session", JSON.stringify({ ...(JSON.parse(kept.get("session") ?? "{}") as object), expires_at: Math.floor(Date.now() / 1000) - 60 }));
+    return { auth, kept, store, status: () => store.getSnapshot().status };
+  }
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.useFakeTimers();
+    vi.stubGlobal("window", { setTimeout: (handler: () => void, delay: number) => setTimeout(handler, delay), clearTimeout: (timer: number) => clearTimeout(timer), addEventListener: () => undefined, location: { origin: "http://localhost" } });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("a renewal that is refused closes the dashboard at once, as ever, when nobody asked", async () => {
+    const { auth, status } = await opened(() => refused(400, "refresh_token_not_found"));
+    await auth.getSession();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(status()).toBe("signedOut");
+  });
+
+  it("refused while the button was asking: the screen stays for its dialog, and `logOut` closes it", async () => {
+    const { store, status } = await opened(() => refused(400, "refresh_token_not_found"));
+    const said = store.signOutOthers();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await said).toEqual({ ok: false, error: "sessionGone" });
+    expect(status()).not.toBe("signedOut");
+    store.logOut();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(status()).toBe("signedOut");
+  });
+
+  it("refused only after the button gave up waiting: the dashboard closes, as ever", async () => {
+    let answers: (response: Response) => void = () => undefined;
+    const { store, status } = await opened(() => new Promise<Response>((resolve) => (answers = resolve)));
+    const said = store.signOutOthers();
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(await said).toEqual({ ok: false, error: "serverError" });
+    expect(status()).not.toBe("signedOut");
+    answers(refused(400, "refresh_token_not_found"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(status()).toBe("signedOut");
+  });
+
+  it("logged out while the button was asking (another tab): the dashboard closes once the answer is there", async () => {
+    let answers: (response: Response) => void = () => undefined;
+    const { auth, kept, store, status } = await opened((url) => (url.includes("scope=others") ? new Promise<Response>((resolve) => (answers = resolve)) : new Response(null, { status: 204 })));
+    kept.set("session", JSON.stringify({ ...(JSON.parse(kept.get("session") ?? "{}") as object), expires_at: Math.floor(Date.now() / 1000) + 3600 }));
+    const said = store.signOutOthers();
+    await vi.advanceTimersByTimeAsync(0);
+    await auth.signOut({ scope: "local" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(status()).not.toBe("signedOut");
+    answers(new Response(null, { status: 204 }));
+    expect(await said).toEqual({ ok: true });
+    expect(status()).toBe("signedOut");
+  });
+
+  it("signed in again meanwhile, the next end of a session closes the dashboard as ever", async () => {
+    const { auth, store, status } = await opened((url) =>
+      url.includes("/verify") ? Response.json({ access_token: "new", refresh_token: "next", token_type: "bearer", expires_in: 3600, user: { id: "u2", aud: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-11-01T00:00:00Z" } }) : refused(400, "refresh_token_not_found"),
+    );
+    void store.signOutOthers();
+    await vi.advanceTimersByTimeAsync(0);
+    await auth.verifyOtp({ email: "mira@example.com", token: "123456", type: "email" });
+    await vi.advanceTimersByTimeAsync(0);
+    await auth.signOut({ scope: "local" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(status()).toBe("signedOut");
   });
 });

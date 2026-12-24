@@ -159,16 +159,25 @@ function SignOutOthers() {
   const tAuth = useTranslations("auth");
   const [asked, setAsked] = useState(false);
   const [ending, setEnding] = useState(false);
-  const [over, setOver] = useState(false);
+  const [over, setOver] = useState<"signedOutHere" | "sessionGone" | null>(null);
+  // With the session gone there is nothing to stay for: closing the dialog leads to the login, whichever way it is closed.
+  useEffect(() => (over === "sessionGone" ? () => accountStore.logOut() : undefined), [over]);
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
   const end = async () => {
     setEnding(true);
     const done = await accountStore.signOutOthers();
     setEnding(false);
     if (done.ok) toast({ title: t("signOutOthersDone"), tone: "success" });
-    else if (done.error === "signedOutHere") setOver(true);
-    // The gate is leaving for the login already and this screen goes with it: a message stays over the way there.
-    else if (done.error === "sessionGone") toast({ title: t("signInAgainTitle"), description: t("signInAgainBody") });
-    else toast({ title: tAuth(`errors.${done.error}`), tone: "danger" });
+    else if (done.error === "serverError") toast({ title: tAuth("errors.serverError"), tone: "danger" });
+    else if (shown.current) setOver(done.error);
+    // Somebody who went on to another screen meanwhile gets no dialog, and still does not stay without a session.
+    else if (done.error === "sessionGone") accountStore.logOut();
   };
   return (
     <>
@@ -196,15 +205,19 @@ function SignOutOthers() {
         onConfirm={() => void end()}
       />
       <ConfirmDialog
-        open={over}
-        onOpenChange={setOver}
+        open={over !== null}
+        onOpenChange={(open) => {
+          if (!open) setOver(null);
+        }}
         title={t("signInAgainTitle")}
         description={t("signInAgainBody")}
         confirmLabel={t("signInAgain")}
         cancelLabel={t("cancel")}
         destructive={false}
         // Forgets this browser's session; the gate leads to the login and, after the code, back here.
-        onConfirm={() => accountStore.logOut()}
+        onConfirm={() => {
+          if (over === "signedOutHere") accountStore.logOut();
+        }}
       />
     </>
   );

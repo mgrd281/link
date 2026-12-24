@@ -2,7 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * `signedOutHere`: this device is not signed in any more, so nothing was ended. `sessionGone`: the same, and the library has
- * already forgotten the session, so the gate is on its way to the login. `serverError`: nobody knows; try again.
+ * already forgotten the session, so nothing on the page can be saved: say so, then `logOut`. `serverError`: nobody knows; try
+ * again.
  */
 export type SignedOutOthers = { ok: true } | { ok: false; error: "signedOutHere" | "sessionGone" | "serverError" };
 
@@ -14,11 +15,9 @@ const ANSWER_MS = 8_000;
 async function ask(auth: SupabaseClient["auth"]): Promise<SignedOutOthers> {
   const { data, error: unread } = await auth.getSession();
   if (!data.session) {
-    // Nothing was kept here: nothing to ask with.
-    if (!unread) return { ok: false, error: "signedOutHere" };
-    // The token had to be renewed. The server was not reached: nobody knows. After half a minute without one the library
-    // answers so for another minute without asking, here as in the whole dashboard. Refused: the session is over.
-    return { ok: false, error: unread.name === "AuthRetryableFetchError" ? "serverError" : "sessionGone" };
+    // The token had to be renewed and the server was not reached: nobody knows. After half a minute without one the library
+    // answers so for another minute without asking, here as in the whole dashboard. Refused, or nothing kept here: over.
+    return { ok: false, error: unread?.name === "AuthRetryableFetchError" ? "serverError" : "sessionGone" };
   }
   // The member's own token and no key: the call behind `signOut`, without the word it puts over the answer.
   const { error } = await auth.admin.signOut(data.session.access_token, "others");

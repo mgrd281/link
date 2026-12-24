@@ -138,7 +138,14 @@ test.describe("real accounts", () => {
       await button(page, locale).scrollIntoViewIfNeeded();
       const box = await button(page, locale).boundingBox();
       expect((box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 999) <= 390, `inside the screen: ${JSON.stringify(box)}`).toBe(true);
-      expect(await button(page, locale).evaluate((element) => element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight)).toBe(true);
+      // The words themselves: on touch the button's hit area reaches past its edge, so its scroll size says nothing.
+      const outside = await button(page, locale).evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const edge = element.getBoundingClientRect();
+        return [...range.getClientRects()].filter((line) => line.left < edge.left || line.right > edge.right || line.top < edge.top || line.bottom > edge.bottom).length;
+      });
+      expect(outside, "lines of words outside the button").toBe(0);
       await page.screenshot({ path: test.info().outputPath(`text-200-${locale}.png`) });
     });
   }
@@ -162,23 +169,25 @@ test.describe("real accounts", () => {
     expect((await faster.auth.refreshSession()).error).toBeNull();
   });
 
-  test("signed out from elsewhere and with a token that has run out: the login it lands on says why @real", async ({ page }) => {
-    const person = await account();
-    await signIn(page, person.email, path("de"));
-    await expect(button(page, "de")).toBeVisible();
-    const faster = await clientAs(person.email);
-    expect((await faster.auth.signOut({ scope: "others" })).error).toBeNull();
-    await expire(page);
-    // The renewal is refused, the library forgets the session, and the gate leaves for the login before a dialog could open.
-    const [answer] = await Promise.all([page.waitForResponse(/\/auth\/v1\/token\?grant_type=refresh_token/), press(page, "de")]);
-    expect(answer.status()).toBe(400);
-    await page.waitForURL(/\/de\/login\?next=/);
-    await expect(page.locator("#login-email")).toBeVisible();
-    await expect(page.getByText(words("de").signInAgainTitle).first()).toBeVisible();
-    await expect(page.getByText(words("de").signInAgainBody).first()).toBeVisible();
-    await expect(done(page, "de")).toHaveCount(0);
-    await page.screenshot({ path: test.info().outputPath("login-says-why.png") });
-  });
+  for (const [way, name] of [["signInAgain", "sign in again"], ["cancel", "cancel"]] as const) {
+    test(`signed out from elsewhere and with a token that has run out: told so before the page goes, then the login (${name}) @real`, async ({ page }) => {
+      const person = await account();
+      await signIn(page, person.email, path("de"));
+      await expect(button(page, "de")).toBeVisible();
+      const faster = await clientAs(person.email);
+      expect((await faster.auth.signOut({ scope: "others" })).error).toBeNull();
+      await expire(page);
+      // The renewal is refused and the library forgets the session: the dashboard would close without a word.
+      const [answer] = await Promise.all([page.waitForResponse(/\/auth\/v1\/token\?grant_type=refresh_token/), press(page, "de")]);
+      expect(answer.status()).toBe(400);
+      await expect(over(page, "de")).toContainText(words("de").signInAgainBody);
+      await expect(done(page, "de")).toHaveCount(0);
+      await over(page, "de").getByRole("button", { name: words("de")[way], exact: true }).click();
+      await page.waitForURL(/\/de\/login\?next=/);
+      expect(new URL(page.url()).searchParams.get("next")).toBe("/app/settings/account");
+      await expect(page.locator("#login-email")).toBeVisible();
+    });
+  }
 
   for (const locale of LOCALES) {
     test(`${locale}: the question, and "signed out here" instead of "done"; axe, 320 px, flat @real`, async ({ page }) => {
