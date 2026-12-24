@@ -389,6 +389,8 @@ test.describe("accessibility", () => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await open(page, url(locale, template, "", "portfolio-long"));
         await page.locator("main details summary").click();
+        // The opened projects still fade in: axe would measure a colour in between.
+        await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.playState === "running" && animation.effect?.getComputedTiming().iterations !== Infinity).length)).toBe(0);
         const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
         expect(results.violations.map((violation) => `${violation.id} (${String(violation.impact)}): ${String(violation.nodes.length)}× — ${violation.nodes[0]?.target.join(" ") ?? ""}`)).toEqual([]);
       });
