@@ -36,6 +36,7 @@ import { bookingsEnabled } from "@/lib/flags";
 import { CREATOR_DOMAIN } from "@/lib/page-url";
 
 import { TextAreaInput, TextInput } from "./form";
+import { rememberLookChosen } from "./home/look-chosen";
 import { ImportBox, useImport } from "./import-box";
 import { KIND_ICONS } from "./kind-icons";
 import { usePublishing } from "./publishing/publishing-context";
@@ -302,6 +303,8 @@ export function WelcomeScreen() {
         return;
       }
     }
+    // Going on with a look is choosing it, also the one that was on; "skip" is not (Home's step "Design wählen").
+    if (step === "look") rememberLookChosen(account.id);
     // The last step with questions makes the page.
     if (step === steps[steps.length - 2]) {
       const who = kind ?? "other";

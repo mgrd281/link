@@ -82,6 +82,16 @@ describe("home progress", () => {
     expect(homeTasksDone(doc({ theme: { template: "marquee" } }), { legal: noLegal }).look).toBe(true);
   });
 
+  it("the look is done once somebody chose one, also when it is the preset one, and stays done", () => {
+    // Nocturne is what every page starts with: only the choice (look-chosen.ts) tells who wants it from who never looked.
+    expect(homeTasksDone(doc(), { legal: noLegal }, true).look).toBe(true);
+    expect(homeProgress(doc(), { legal: noLegal }, true)).toMatchObject({ done: 1, total: 6 });
+    // A look of their own counts without the mark, as before (another device, an account from before it).
+    expect(homeTasksDone(doc({ theme: { template: "marquee" } }), { legal: noLegal }, false).look).toBe(true);
+    // The mark is about the look alone.
+    expect({ ...homeTasksDone(doc(), { legal: noLegal }, true), look: false }).toEqual(homeTasksDone(doc(), { legal: noLegal }));
+  });
+
   it("matches the old inline logic for every combination of steps", () => {
     const options = {
       blocks: [[], [link("a"), link("b")], [link("a"), header("h"), link("b"), link("c")], [link("a"), link("b"), link("c"), socials("https://x.com/m")], [socials("https://x.com/m")]],

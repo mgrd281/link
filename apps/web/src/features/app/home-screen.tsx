@@ -21,6 +21,7 @@ import { LinkCard } from "./home/link-card";
 import { NextStep, TaskRow, type HomeTask } from "./home/next-step";
 import { homeNotice } from "./home/notice-order";
 import { HomeOffers } from "./home/offers";
+import { useLookChosen } from "./home/look-chosen";
 import { homeCounts, homeProgress, homeTasks, homeTasksDone, linkHint, type HomeTaskKey } from "./home/progress";
 import { useWaitingProposal } from "./home/use-waiting-proposal";
 import { HomeIntents } from "./install/home-intents";
@@ -87,7 +88,8 @@ export function HomeScreen() {
   const name = doc.profile.displayName;
   const kind = site.kind as CreatorKind | undefined;
 
-  const isDone = homeTasksDone(doc, site);
+  const lookChosen = useLookChosen(account.id);
+  const isDone = homeTasksDone(doc, site, lookChosen);
   // Started already: the step says how many of the three are there instead of what they could be.
   const counts = homeCounts(doc.blocks);
   const added = (count: number) => (count ? t("checklist.added", { count }) : undefined);
@@ -117,7 +119,7 @@ export function HomeScreen() {
     legal: { icon: legalIcon, run: () => router.push("/app/settings/legal") },
   };
   const tasks: HomeTask[] = homeTasks(site).map((key) => ({ key, done: isDone[key], ...steps[key] }));
-  const { ready, complete, done, total } = homeProgress(doc, site);
+  const { ready, complete, done, total } = homeProgress(doc, site, lookChosen);
   const open = tasks.filter((task) => !task.done);
 
   // While the next-step card is showing, it already says how far along the page is ("2 of 6"): the
