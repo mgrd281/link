@@ -9,7 +9,6 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 
 import { accountStore } from "@/features/account/store";
 import { desktopQrFit, type DesktopQrFit } from "@/features/creator/desktop-qr";
-import { refreshPublicPage } from "@/features/creator/refresh";
 import { searchTexts } from "@/features/creator/visibility";
 import { themeStyle } from "@/features/creator/theme";
 import type { Locale } from "@/i18n/routing";
@@ -50,24 +49,6 @@ export function storedVisibility(value: Visibility): Visibility | undefined {
 export function visibilityState(value: Visibility | undefined): "paused" | "hidden" | "public" {
   if (value?.paused) return "paused";
   return value?.search === false ? "hidden" : "public";
-}
-
-/**
- * Once a change of the pause or the texts has reached the database, the cached public page and its link
- * card are dropped (/api/account/revalidate), so the next visitor sees the change, not the copy cached
- * up to a minute ago. Demo accounts have no public page (no token: nothing is sent).
- */
-function useRefreshWhenSaved(): () => void {
-  const { save } = useSite();
-  const waiting = useRef(false);
-  useEffect(() => {
-    if (save !== "saved" || !waiting.current) return;
-    waiting.current = false;
-    void refreshPublicPage("");
-  }, [save]);
-  return () => {
-    waiting.current = true;
-  };
 }
 
 /** A line of the "Auf Computern" group's footer (`app.visibility`). */
@@ -140,12 +121,10 @@ export function VisibilityScreen({ qrMessages }: { qrMessages: DesktopQrMessages
   const publishing = usePublishing();
   const manual = publishing?.manual === true;
   const visibility = useMemo(() => doc.profile.visibility ?? {}, [doc.profile.visibility]);
-  const refreshSoon = useRefreshWhenSaved();
   const set = (patch: Visibility) => {
     const next = storedVisibility({ ...visibility, ...patch });
     if (JSON.stringify(next) === JSON.stringify(doc.profile.visibility)) return;
     dispatch({ type: "profile", patch: { visibility: next } });
-    refreshSoon();
   };
 
   // The texts as typed: the previews follow every key, the page is changed once the field is left.

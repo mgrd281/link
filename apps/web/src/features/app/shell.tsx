@@ -16,7 +16,6 @@ import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import type { AddDoor } from "./add-sheet";
 import type { AddEntry } from "./add-search";
 import { useHasUnsavedDraft } from "./drafts";
-import { useKitRefresh } from "./media-kit/use-kit-refresh";
 // The Add and Edit sheets load the first time one opens (ADR 0008).
 import { useOwnerPictureSrc } from "./owner-picture";
 import { AddSheet, EditSheet } from "./sheets-lazy";
@@ -420,8 +419,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => remember(LAST_APP_PATH_KEY, pathname), [pathname]);
   // A part of a screen named in the address (#…) is jumped to, panel or not.
   useJumpToHash(pathname);
-  // A saved change of the media kit's switch or footer link drops its cached copy at once (ADR 0095), from any screen.
-  useKitRefresh();
 
   // The door the Add sheet was opened at. Every other way in (the rail, the tab bar, a row's "Add
   // below") opens the whole sheet: the door is forgotten once the sheet has closed (the sheet keeps

@@ -2434,7 +2434,7 @@
         "howTo": "So kommt der Link in dein Profil",
         "howToBody": "Öffne dein Profil in der App und tippe auf „Profil bearbeiten“. Füg den Link bei „Links“ oder „Website“ ein. Fertig: Er steht jetzt unter deinem Namen.",
         "reserved": "Deine Adresse ist reserviert und geht mit dem Start online.",
-        "live": "Deine Seite ist öffentlich. Änderungen siehst du nach etwa einer Minute.",
+        "live": "Deine Seite ist öffentlich. Änderungen sehen Besucher nach wenigen Sekunden.",
         "liveManual": "Deine Seite ist öffentlich. Änderungen sehen Besucher, sobald du sie veröffentlichst."
       },
       "inviteSubtitle": "{verify, plural, one {# Person} other {# Personen}}: kostenlose Verifizierung · {pro, plural, one {# Person} other {# Personen}}: Pro für immer",
