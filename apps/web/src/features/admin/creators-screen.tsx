@@ -116,8 +116,9 @@ function Part({ title, lead, busy, action, children }: { title: string; lead?: s
 export function CreatorsScreen() {
   const t = useTranslations("admin.creators");
   const tStatus = useTranslations("admin.status");
+  const tTeam = useTranslations("admin.team");
   const locale = useLocale();
-  const { db, can, prepared } = useAdmin();
+  const { db, can, prepared, preparedOld } = useAdmin();
   const published = usePublished(db.token);
   const rows = useCreatorRows(db, published);
   const now = useNow();
@@ -189,6 +190,7 @@ export function CreatorsScreen() {
         />
       </div>
 
+      {preparedOld ? <Unread title={tTeam("stale")} onRetry={refreshPrepared} /> : null}
       {prepared === "failed" ? (
         <Unread title={t("teamError")} onRetry={refreshPrepared} />
       ) : prepared === "loading" ? (

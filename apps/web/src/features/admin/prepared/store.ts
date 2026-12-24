@@ -14,7 +14,7 @@ import { backToGate } from "../mfa/step-up";
 import type { PreparedDraft } from "../types";
 import { noteAbsent, wasAbsent } from "./absent";
 import { rekey } from "./device";
-import { inTime } from "./patience";
+import { inTime, READING } from "./patience";
 import { createSaver, type Changes, type Saving, type Sent, type Stored } from "./saver";
 
 /**
@@ -30,7 +30,8 @@ export type Prepared =
   /** The database has no prepared pages yet: everything stays in this browser, as in the demo. */
   | { status: "missing" }
   | { status: "failed" }
-  | { status: "team"; pages: Record<string, PreparedDraft> };
+  /** `old`: they are from before, and could not be read again. */
+  | { status: "team"; pages: Record<string, PreparedDraft>; old?: true };
 
 /** How the last change of a page stands, and whether it took the approval away (`status` went from "ready" to "draft"). */
 export interface SaveState {
@@ -62,6 +63,8 @@ const leaving = new Set<string>();
 /** Asked once: a database gets its migrations while nobody looks. */
 let missing = false;
 let lastRead = 0;
+/** The list on the screen is from before: the newest read of it failed. */
+let old = false;
 /** Counts the reads of the list, so the answer of one that is not the newest is known. */
 let turn = 0;
 /** Counts the sign-outs: what was asked before one says nothing to whoever comes next. */
@@ -72,7 +75,7 @@ const tell = () => {
 };
 function draw(): void {
   const status = list.get();
-  shown = status === "team" ? { status, pages } : { status };
+  shown = status === "team" ? { status, pages, ...(old ? { old } : {}) } : { status };
   tell();
 }
 function put(page: PreparedDraft): void {
@@ -116,7 +119,7 @@ export function lost(slug: string, version: number, change: Record<string, unkno
 async function landed(slug: string, version: number): Promise<"ours" | "other" | "unknown"> {
   const change = unheard.get(slug);
   if (change?.version !== version) return "other";
-  const { data, error } = await inTime((signal) => browserSupabase().rpc("admin_prepared_page", { page_slug: slug }).abortSignal(signal));
+  const { data, error } = await inTime((signal) => browserSupabase().rpc("admin_prepared_page", { page_slug: slug }).abortSignal(signal), READING);
   if (error) return "unknown";
   const row = data as Record<string, unknown> | null;
   if (row?.version !== version + 1) return "other";
@@ -305,10 +308,16 @@ const list = liveStore<Prepared["status"]>(START.status, async (before) => {
   if (missing) return "missing";
   turn += 1;
   const mine = turn;
-  // What was shown stays, and a database that had no prepared pages the last time is taken at its word.
-  const failure = () => (before === "loading" ? "failed" : before);
+  // What was shown stays, under a note, and a database that had no prepared pages the last time is taken at its word.
+  const failure = () => {
+    if (before === "team" && mine === turn) {
+      old = true;
+      draw();
+    }
+    return before === "loading" ? "failed" : before;
+  };
   try {
-    const { data, error } = await inTime((signal) => browserSupabase().rpc("admin_prepared_pages").abortSignal(signal));
+    const { data, error } = await inTime((signal) => browserSupabase().rpc("admin_prepared_pages").abortSignal(signal), READING);
     if (error && missingInDatabase(error)) {
       missing = true;
       noteAbsent(true);
@@ -323,7 +332,10 @@ const list = liveStore<Prepared["status"]>(START.status, async (before) => {
     if (rows === null) return failure();
     noteAbsent(false);
     // A newer read is on its way (`liveStore` waits for it), or somebody signed out.
-    if (mine === turn) take(rows);
+    if (mine === turn) {
+      old = false;
+      take(rows);
+    }
     return "team";
   } catch {
     return failure();
@@ -336,7 +348,7 @@ const list = liveStore<Prepared["status"]>(START.status, async (before) => {
 export async function look(slug: string): Promise<PreparedDraft | null | "failed"> {
   const mine = session;
   try {
-    const { data, error } = await inTime((signal) => browserSupabase().rpc("admin_prepared_page", { page_slug: slug }).abortSignal(signal));
+    const { data, error } = await inTime((signal) => browserSupabase().rpc("admin_prepared_page", { page_slug: slug }).abortSignal(signal), READING);
     if (mine !== session) return "failed";
     if (error) {
       if (mfaRefusal(error) === "mfaRequired") void backToGate();
@@ -437,6 +449,7 @@ withTeam({
     saves.clear();
     for (const part of [unheard, leaving, behind, moved]) part.clear();
     lastRead = 0;
+    old = false;
     list.forget();
     // Also while no screen listens: the next person in this tab must not see the last one's pages for a moment.
     shown = START;
@@ -461,7 +474,7 @@ export function subscribe(listener: () => void): () => void {
   if (listeners.size === 1) {
     const asked = lastRead > 0;
     const leave = list.subscribe(draw);
-    if (asked && (list.get() === "failed" || Date.now() - lastRead >= FRESH_FOR)) void list.refresh();
+    if (asked && (old || list.get() === "failed" || Date.now() - lastRead >= FRESH_FOR)) void list.refresh();
     document.addEventListener("visibilitychange", lookAgain);
     stop = () => {
       leave();

@@ -12,6 +12,8 @@ import { ROLE_PERMISSIONS, type Permission, type PreparedDraft, type Role } from
 
 interface World {
   prepared: "device" | "loading" | "failed" | "team";
+  /** The team's list could not be read again. */
+  old: boolean;
   drafts: Record<string, PreparedDraft>;
   role: Role;
   published: "loading" | "ready" | "error";
@@ -48,6 +50,7 @@ vi.mock("./session", () => ({
     me: { name: "Mara Team", email: "mara@example.com", role: "owner", addedAt: "" },
     role: world.role,
     prepared: world.prepared,
+    preparedOld: world.old,
     can: (permission: Permission) => ROLE_PERMISSIONS[world.role].includes(permission),
   }),
 }));
@@ -69,7 +72,7 @@ const draw = () =>
   );
 
 beforeEach(() => {
-  Object.assign(world, { prepared: "device", drafts: { "mira-k7": browserDraft, nizar: codeCopy }, role: "owner", published: "ready", unsaved: [] } satisfies World);
+  Object.assign(world, { prepared: "device", old: false, drafts: { "mira-k7": browserDraft, nizar: codeCopy }, role: "owner", published: "ready", unsaved: [] } satisfies World);
 });
 
 describe("the list of prepared pages, today", () => {
@@ -115,6 +118,17 @@ describe("the list once the team has its pages together", () => {
     expect(/href="\/admin\/creators\/lina-k3".*?<\/a>/.exec(html)?.[0]).toContain(words.live);
     expect(html).toContain("1 Einladung");
     expect(html).toContain(words.create.slugHintTeam);
+  });
+
+  it("says above the lists that they are from before when they could not be read again", () => {
+    expect(draw()).not.toContain("data-load-failed");
+    world.old = true;
+    const html = draw();
+    expect(html).toContain(de.admin.team.stale);
+    expect(html.indexOf(de.admin.team.stale)).toBeLessThan(html.indexOf(words.teamTitle));
+    // They stay, and so do their numbers.
+    expect(parts(html)[words.teamTitle]).toEqual(["lina-k3", "mira-k7"]);
+    expect(counts(html)).toContain("Alle 5");
   });
 
   it("marks a page whose last change is not stored: its editor is closed, and nothing else says so", () => {

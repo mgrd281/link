@@ -36,6 +36,8 @@ interface AdminValue {
    * Until the first answer nobody says that a page is not there.
    */
   prepared: "device" | "loading" | "failed" | "team";
+  /** The team's pages are from before: they could not be read again. */
+  preparedOld: boolean;
   me: Member;
   /** The role screens follow: the member's own, or the one an owner is previewing. */
   role: Role;
@@ -157,6 +159,7 @@ function TeamConsole({
     db,
     membersFailed: team.membersFailed,
     prepared: pages.status === "missing" ? "device" : pages.status,
+    preparedOld: pages.status === "team" && pages.old === true,
     me: team.me,
     role,
     viewAs: team.me.role === "owner" ? viewAs : null,
@@ -194,6 +197,7 @@ function DemoGate({ children }: { children: ReactNode }) {
     db,
     membersFailed: false,
     prepared: "device",
+    preparedOld: false,
     me,
     role,
     viewAs: me.role === "owner" ? viewAs : null,

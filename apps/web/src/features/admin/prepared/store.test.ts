@@ -69,6 +69,8 @@ const patience = () => {
     return end.signal;
   });
   return {
+    /** The limits asked for, in milliseconds. */
+    limits: () => spy.mock.calls.map(([limit]) => limit),
     over: () => {
       for (const end of ends.splice(0)) end.abort();
     },
@@ -127,6 +129,30 @@ describe("the list", () => {
     await refreshPrepared();
     expect(pageOf("mira-k7")).toBeDefined();
     expect(pageOf("broken")).toBeUndefined();
+  });
+
+  it("says that it is from before while it can not be read again, and asks as soon as somebody comes back to it", async () => {
+    const first = subscribe(() => undefined);
+    await vi.waitFor(() => {
+      expect(current()).toMatchObject({ status: "team" });
+    });
+    first();
+    expect(current()).not.toHaveProperty("old");
+    db.instead.push({ name: "admin_prepared_pages", answer: NO_LINE });
+    // Also when nobody looks at it in that moment.
+    await refreshPrepared();
+    expect(current()).toMatchObject({ status: "team", old: true, pages: { "mira-k7": { slug: "mira-k7" } } });
+    const leave = subscribe(() => undefined);
+    await vi.waitFor(() => {
+      expect(current()).not.toHaveProperty("old");
+    });
+    leave();
+    expect(db.asked("admin_prepared_pages")).toHaveLength(3);
+    db.instead.push({ name: "admin_prepared_pages", answer: NO_LINE });
+    await refreshPrepared();
+    for (const forget of world.forget) forget();
+    await refreshPrepared();
+    expect(current()).not.toHaveProperty("old");
   });
 
   it("refused for want of the second step hands over to the gate", async () => {
@@ -343,6 +369,8 @@ describe("a change whose answer was lost", () => {
     await vi.waitFor(() => {
       expect(db.calls.slice(-3).map(({ name }) => name).sort()).toEqual(["admin_prepared_page", "admin_prepared_pages", "admin_prepared_save"]);
     });
+    // What is read ends after 30 seconds, as everywhere in the console; what is saved has longer.
+    expect(waiting.limits().sort((a, b) => a - b)).toEqual([30_000, 30_000, 60_000]);
     waiting.over();
     expect(await saved).toBe(false);
     expect(await read).toBe("failed");
