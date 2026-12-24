@@ -31,7 +31,7 @@ const helpListed = HELP_SWITCHES.publishing === true;
  *   changes still private it asks first, since switching off publishes them.
  * - The switch moves at once and returns if the server says no (the toast says why). While anything of
  *   publishing is on its way it is `aria-disabled`. It is a setting, not a change of the page: no undo.
- * - The row says what the position means: private until published, or public once saved. The footer says which
+ * - The row says what the position means: private until published, or public within a minute. The footer says which
  *   version visitors see and what always applies at once (both only while on), and links to the help article.
  */
 export function ManualSwitch() {

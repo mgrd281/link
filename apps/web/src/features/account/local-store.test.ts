@@ -1,5 +1,5 @@
 import { NO_IMAGE } from "@linkyo/blocks";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { LocalAccountStore, sixDigits, STORAGE_KEY, type StorageLike } from "./local-store";
 import { registerPendingEdits } from "./pending-edits";
@@ -186,23 +186,6 @@ describe("LocalAccountStore: flush and reload, as real accounts have them", () =
     store.updateSite((site) => ({ ...site, page: { ...site.page, profile: { ...site.page.profile, bio: "Neu" } } }));
     const snapshot = store.getSnapshot();
     expect(await store.flush()).toEqual({ updatedAt: snapshot.status === "signedIn" ? snapshot.site.updatedAt : "" });
-  });
-
-  it("a change is told to nobody: the demo has no public page and sends no request", async () => {
-    const send = vi.fn();
-    vi.stubGlobal("fetch", send);
-    vi.useFakeTimers();
-    try {
-      const store = fresh();
-      await withCode(store, signUp);
-      store.updateSite((site) => ({ ...site, onboarded: true, page: { ...site.page, profile: { ...site.page.profile, avatar: { src: "data:image/png;base64,AA", alt: "" }, mediaKit: { on: true } } } }));
-      await store.refreshPublic();
-      await vi.advanceTimersByTimeAsync(120_000);
-      expect(send).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-      vi.unstubAllGlobals();
-    }
   });
 
   it("reload reads this browser's storage again and counts a new revision, so the editor starts over", async () => {

@@ -79,8 +79,6 @@ export function OwnPageScreen({ qrMessages }: { qrMessages: DesktopQrMessages })
   useEffect(() => {
     if (prepared && !prepared.seen) accountStore.updateSite((current) => ({ ...current, prepared: { at: prepared.at, seen: true } }));
   }, [prepared]);
-  // Whoever looks at the page goes on to the public one, or sends its address: what was just changed is told now.
-  useEffect(() => void accountStore.refreshPublic(), []);
   // The bar waits at the top while the privacy notice is open: it is measured then, so the notes above the page
   // and a control reached by Tab stay clear of it (WCAG 2.4.11).
   const barTop = noticeOpen && !app;

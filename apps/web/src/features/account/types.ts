@@ -252,12 +252,6 @@ export interface AccountStore {
    * over from it. Saves what is waiting first; rejects when that fails, so nothing is dropped silently.
    */
   reload(): Promise<void>;
-  /**
-   * What is on screen is what the next visitor gets: saves what is waiting and tells the server at once, where typing
-   * waits for a quiet moment (`./visitor-news.ts`). Before the way to the public page is shown. Never rejects and takes a
-   * few seconds at most: a page that could not be saved or told yet is told later. The demo has no public page.
-   */
-  refreshPublic(): Promise<void>;
   /** The account's sign-ins and failed attempts of the last 30 days, newest first. */
   signIns(): Promise<LoginEvent[]>;
   exportData(): Promise<string>;

@@ -2434,7 +2434,7 @@
         "howTo": "How to add it to your profile",
         "howToBody": "Open your profile in the app and tap “Edit profile”. Paste the link under “Links” or “Website”. Done: it now sits under your name.",
         "reserved": "Your address is reserved and goes live at launch.",
-        "live": "Your page is public. Visitors see changes after a few seconds.",
+        "live": "Your page is public. Changes show up after about a minute.",
         "liveManual": "Your page is public. Visitors see changes once you publish them."
       },
       "inviteSubtitle": "{verify, plural, one {# friend} other {# friends}}: free verification review · {pro, plural, one {# friend} other {# friends}}: Pro for life",

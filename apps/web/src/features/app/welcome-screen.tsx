@@ -21,7 +21,6 @@ import {
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { flushSync } from "react-dom";
 
 import { clearTryDraft, readTryDraft } from "@/features/account/try-draft";
 import { useUsernameStatus } from "@/features/account/auth/shared";
@@ -213,28 +212,21 @@ export function WelcomeScreen() {
   const detected = useMemo(() => detectMany(links), [links]);
   const labels = useMemo(() => ({ video: tTypes("video"), music: tTypes("music"), event: tTypes("events") }), [tTypes]);
 
-  // The page goes online: it is saved and the server has heard of it before a way to it is on screen. Who asked for
-  // the address a moment ago was told "not found", and that answer is kept (features/account/visitor-news.ts).
-  const [opening, setOpening] = useState(false);
-
-  const finish = async (to: "/app" | "/app/editor" | "/app/preview" | "/app?bookings=setup") => {
-    if (opening) return;
-    setOpening(true);
+  const finish = (to: "/app" | "/app/editor" | "/app/preview" | "/app?bookings=setup") => {
     accountStore.updateSite((site) => ({ ...site, onboarded: true }));
+    router.replace(to);
     // New accounts start with manual publishing on (ADR 0098, D1): once the link details still on their way are in,
     // visitors keep the page as the flow built it. Silent; it runs on in the provider, which outlives this screen.
     // Last, so it starts after every other save of the welcome flow. When the made step already switched it on,
     // finishDefault() publishes the link details that came in since (they would wait as "unpublished changes").
     publishing?.startByDefault();
     publishing?.finishDefault();
-    await accountStore.refreshPublic();
-    router.replace(to);
   };
 
   /** "Buchungen einrichten": Home opens the setup; the demo starts it from an account without bookings. */
   const setUpAfter = () => {
     if (!accountStore.demo) {
-      void finish("/app?bookings=setup");
+      finish("/app?bookings=setup");
       return;
     }
     // The preview beside the flow has read the sample already: replaced, and read again, before Home opens the setup.
@@ -274,7 +266,7 @@ export function WelcomeScreen() {
         // The draft's page goes public now, under the address just picked; Undo brings back the page
         // as it was before the draft (one step, or the whole page after more changes).
         const handoff = takeAppliedDraft();
-        await finish("/app");
+        finish("/app");
         toast({
           title: tAi("applied"),
           tone: "success",
@@ -351,13 +343,9 @@ export function WelcomeScreen() {
         },
       ).filter((block) => block.type !== "socials" || !doc.blocks.some((existing) => existing.type === "socials"));
       const contact = blocks.find((block): block is BlockOf<"contact"> => block.type === "contact");
-      // In the editor's document when this returns: `refreshPublic` below saves the whole page.
-      flushSync(() => {
-        setOpening(true);
-        blocks.filter((block) => block !== contact).forEach((block, i) => dispatch({ type: "add", block, index: i }));
-        // The contact block closes the page, below anything that was there before.
-        if (contact) dispatch({ type: "add", block: contact });
-      });
+      blocks.filter((block) => block !== contact).forEach((block, i) => dispatch({ type: "add", block, index: i }));
+      // The contact block closes the page, below anything that was there before.
+      if (contact) dispatch({ type: "add", block: contact });
       // The starter page is not a fresh addition: the editor opens without a highlight.
       dispatch({ type: "select", id: null });
       // Songs and videos get their real title and picture a moment later.
@@ -370,8 +358,6 @@ export function WelcomeScreen() {
       // done step by any other way (a link, the address bar) still has manual publishing on. finish() calls it again
       // (a no-op then: it is on, or already starting) and then finishDefault(), which publishes details that came late.
       publishing?.startByDefault();
-      await accountStore.refreshPublic();
-      setOpening(false);
     }
     const following = steps[index + 1];
     if (following) {
@@ -537,7 +523,7 @@ export function WelcomeScreen() {
           <div className="ms-auto flex items-center gap-2">
             <PreviewButton className="xl:hidden" />
             {step !== "done" ? (
-              <Button variant="ghost" onClick={() => void finish("/app")}>
+              <Button variant="ghost" onClick={() => finish("/app")}>
                 {t("skip")}
               </Button>
             ) : null}
@@ -795,11 +781,11 @@ export function WelcomeScreen() {
                     {tApp("bookings.welcome.setUp")}
                   </Button>
                 ) : null}
-                <Button variant={setUpBookings ? "tinted" : "primary"} size="cta" loading={opening} onClick={() => void finish("/app/editor")}>
+                <Button variant={setUpBookings ? "tinted" : "primary"} size="cta" onClick={() => finish("/app/editor")}>
                   {t("toEditor")}
                 </Button>
                 {setUpBookings ? null : (
-                  <Button variant="tinted" size="cta" onClick={() => void finish("/app")}>
+                  <Button variant="tinted" size="cta" onClick={() => finish("/app")}>
                     {t("toDashboard")}
                   </Button>
                 )}
@@ -815,9 +801,7 @@ export function WelcomeScreen() {
                   variant="primary"
                   size="cta"
                   className="ms-auto min-w-0 flex-1 sm:flex-none"
-                  loading={opening}
                   onClick={() => {
-                    if (opening) return;
                     if (!showStart) {
                       void next();
                       return;

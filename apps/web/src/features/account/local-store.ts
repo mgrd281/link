@@ -283,9 +283,6 @@ export class LocalAccountStore implements AccountStore {
     return Promise.resolve();
   };
 
-  /** No public page, nobody to tell. */
-  refreshPublic = (): Promise<void> => Promise.resolve();
-
   usernameStatus = (input: string): Promise<UsernameStatus> => Promise.resolve(this.usernameStatusNow(input));
 
   private usernameStatusNow(input: string): UsernameStatus {
