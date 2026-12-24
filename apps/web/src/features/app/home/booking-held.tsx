@@ -41,10 +41,10 @@ export function useHeldBookings(accountId: string, kind: CreatorKind | undefined
   return { places, known, remember, step };
 }
 
-/** The place of a request's notice above the next step: the notice's own frame, as high as it was. */
+/** The place of a request's notice above the next step: the notice's own frame, exactly as high as it was (1: its own height). */
 export function NoticePlace({ height }: { height: number }) {
   return (
-    <div aria-hidden data-home-place="notice" style={{ minHeight: height }} className="flex items-start gap-3 rounded-lg border border-line-strong bg-group p-3">
+    <div aria-hidden data-home-place="notice" style={height > 1 ? { height } : undefined} className="flex items-start gap-3 overflow-hidden rounded-lg border border-line-strong bg-group p-3">
       <Skeleton className="size-control-sm shrink-0" />
       <div className="grid min-w-0 flex-1 gap-2 py-1">
         <Skeleton className="h-4 w-1/2" />

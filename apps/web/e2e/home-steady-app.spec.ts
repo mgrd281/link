@@ -124,7 +124,7 @@ const withTimes = (page: Page) =>
 test.describe("Home stands still while it loads", () => {
   test.skip(!bookingsOn, "Needs a build and a run with NEXT_PUBLIC_BOOKINGS=1.");
 
-  for (const width of [390, 320]) {
+  for (const width of [390, 320, 1440]) {
     test.describe(`${String(width)} px`, () => {
       test.use({ viewport: { width, height: heightFor(width) } });
 
