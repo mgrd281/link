@@ -283,6 +283,22 @@ describe("a page the team prepared", () => {
     expect(site()?.page.profile).toMatchObject({ bio: "in ar", avatar: { src: "own.jpg" } });
   });
 
+  // The account may be older than the page: made with a typed name, and never signed in.
+  it.each([["the code", { locale: "de", username: "mila-from-before" }], ["the one-click link", undefined]] as const)("brings the address the team prepared to an account that has another one (%s)", async (_way, latest) => {
+    state.profiles[0] = { id: "u1", username: "mila-from-before", locale: "de", referral_code: "nnnnnnnn" };
+    expect(await ensureFirstSite(db, mila(), latest)).toBe(true);
+    expect(name()).toBe(PREPARED.username);
+    expect(site()?.page.profile).toMatchObject({ username: PREPARED.username, displayName: "Mila Berg", avatar: { src: "own.jpg" } });
+  });
+
+  it("stays at the account's own address when somebody else has the prepared one", async () => {
+    state.profiles[0] = { id: "u1", username: "mila-from-before", locale: "de", referral_code: "nnnnnnnn" };
+    state.profiles.push({ id: "u4", username: PREPARED.username, locale: "de", referral_code: "mmmmmmmm" });
+    expect(await ensureFirstSite(db, mila())).toBe(true);
+    expect(name()).toBe("mila-from-before");
+    expect(site()?.page.profile).toMatchObject({ username: "mila-from-before", displayName: "Mila Berg" });
+  });
+
   it("stays in the first language when the newer one could not be kept", async () => {
     listen();
     state.down = ["profiles update locale"];
