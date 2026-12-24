@@ -320,9 +320,11 @@ both at once: while the privacy policy lacks its sentence, step 23 goes through 
 file. Until both have run, the launch check of the bookings (below) marks what is missing with FIX and does not say `ready`,
 because it compares the project with the files here, as at step 22: so the sentence is needed before O.7h too.
 
-The check also calls the first missing file "out of order" once a later one is there, and says not to run it, because an old
-file could put its old functions back. So take step 23 in its turn, although it needs none of the steps above: it replaces
-`admin_customers()`. Step 24 replaces nothing: if later steps came first while the sentence was missing, run it all the same.
+The check also calls a missing file "out of order" once a later one is there, and says not to run it, because an old file
+could put its old functions back. So take step 23 in its turn, although it needs none of the steps above: it replaces
+`admin_customers()`. A missing file that only creates new names it calls "independent, any time after …" and names the last
+file it builds on: steps 7, 17, 18, 20, 22 and 24 put nothing old back, so they may come after later ones. What else a step
+waits for (step 24: the sentence in the privacy policy) is in its row above; the check cannot know it.
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
 fallback), server readers treat the release as absent, the route answers `unavailable`, and only the website's claims

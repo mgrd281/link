@@ -24,7 +24,8 @@
  *
  * What a migration leaves behind is read from supabase/migrations themselves (`expectedSchema`), so a new migration needs
  * no change here: the newest body of each function by its MD5, the tables, the pg_cron jobs and the reserved usernames.
- * An older body on the project means a file was skipped or applied out of order.
+ * An older body on the project means a file was skipped or applied out of order. A missing file that only creates new names
+ * (`independentFiles`) is never out of order: it can run any time after the last one it builds on, and its line says so.
  *
  * Exit: 0 ready · 1 not ready · 2 it could not check (usage, no key, no answer) · 3 waiting for the owner and a lawyer.
  */
@@ -98,10 +99,93 @@ export function migrationFiles(dir = MIGRATIONS_DIR) {
     .map((file) => [file, readFileSync(path.join(dir, file), "utf8")]);
 }
 
+const COMMENTS = /--[^\n]*|\/\*[\s\S]*?\*\//g;
+const STRINGS = /'(?:[^']|'')*'/g;
+/** A statement that makes something, by its first words: a table, a function, a pg_cron job. */
+const MAKES = [/^create table (?:if not exists )?public\.([a-z0-9_]+)/i, /^create (?:or replace )?function public\.([a-z0-9_]+)/i, /^select cron\.schedule\( ?'([^']+)'/i];
+/** A statement that changes something of a table or a function: what it names is in the group (a grant names several). */
+const CHANGES = [
+  /^create (?:unique )?index [a-z0-9_]+ on (public\.[a-z0-9_]+)/i,
+  /^create (?:policy "[^"]+"|trigger [a-z0-9_]+ .*?) on (public\.[a-z0-9_]+)/i,
+  /^alter table (?:only )?(public\.[a-z0-9_]+)/i,
+  /^insert into (public\.[a-z0-9_]+)/i,
+  /^comment on (?:table|function|column) (public\.[a-z0-9_]+)/i,
+  /^(?:grant|revoke) .*? on (?:table |function )?(public\..*) (?:to|from) /i,
+];
+/** Reserving a username again does no harm. */
+const RESERVES = /^insert into public\.reserved_usernames \(username\) values .* on conflict do nothing$/i;
+/** A `do` block without these words only looks and refuses: the guard at a file's start. */
+const DOES = /\b(?:create|alter|drop|insert|update|delete|truncate|grant|revoke|execute|perform)\b/i;
+/** The extensions the files make, by the schema their functions are called in. */
+const EXTENSIONS = { cron: /^create extension (?:if not exists )?pg_cron\b/i, net: /^create extension (?:if not exists )?pg_net\b/i };
+const names = (text) => [...text.matchAll(/\bpublic\.([a-z0-9_]+)/g)].map((match) => match[1]);
+
+/** A migration's statements, each on one line and without comments; a dollar-quoted body stands beside its statement. */
+function statementsOf(source) {
+  const all = [];
+  let now = { text: "", body: "" };
+  let from = 0;
+  const close = () => {
+    const text = now.text.replace(/\s+/g, " ").trim();
+    if (text !== "") all.push({ text, body: now.body });
+    now = { text: "", body: "" };
+  };
+  for (const { 0: token, 1: quote, index } of source.matchAll(/--[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*'|(\$[a-z_]*\$)[\s\S]*?\1|;/gi)) {
+    now.text += source.slice(from, index);
+    from = index + token.length;
+    if (token === ";") close();
+    else if (quote !== undefined) now = { text: `${now.text}$$`, body: now.body + token };
+    else now.text += token.startsWith("'") ? token : " ";
+  }
+  now.text += source.slice(from);
+  close();
+  return all;
+}
+
+/** What one migration makes (`own`), changes (`touched`) and needs (`uses`); `known`: every statement was understood. */
+function footprint([file, source]) {
+  const own = new Set();
+  const touched = new Set();
+  let known = true;
+  for (const { text, body: block } of statementsOf(source)) {
+    const made = MAKES.map((form) => form.exec(text)?.[1]).find((name) => name !== undefined);
+    if (made !== undefined) own.add(made);
+    else if (RESERVES.test(text)) continue;
+    else if (/^do \$\$$/i.test(text)) {
+      if (!DOES.test(block.replace(COMMENTS, " ").replace(STRINGS, " "))) continue;
+      known = false;
+      for (const name of names(block)) touched.add(name);
+    } else {
+      const changed = CHANGES.map((form) => form.exec(text)?.[1]).find((list) => list !== undefined);
+      if (changed === undefined) known = false;
+      for (const name of names(changed ?? text)) touched.add(name);
+      for (const [schema, form] of Object.entries(EXTENSIONS)) if (form.test(text)) touched.add(schema);
+    }
+  }
+  const code = source.replace(COMMENTS, " ");
+  const uses = [...names(code), ...Object.keys(EXTENSIONS).filter((schema) => new RegExp(`\\b${schema}\\.[a-z]`).test(code))];
+  return { file, own: [...own], touched: [...touched], uses, known };
+}
+
+/**
+ * The migrations that only create new names (tables, functions and jobs no other file makes, reserved usernames), with the
+ * last earlier file that made or changed something they use (null: none did). Any time after it will do, also when later
+ * files are there already: nothing old is put back. Careful on purpose: a file with a statement not known here, one that
+ * changes what an earlier file made, and one whose own things a later file changes keep their place in the order.
+ */
+export function independentFiles(files) {
+  const read = files.map(footprint);
+  const concerns = (entry, name) => entry.own.includes(name) || entry.touched.includes(name);
+  const onlyNew = (entry) => entry.known && entry.touched.every((name) => entry.own.includes(name)) && !read.some((other) => other !== entry && entry.own.some((name) => concerns(other, name)));
+  const before = (index) => read.slice(0, index).findLast((other) => read[index].uses.some((name) => concerns(other, name)))?.file ?? null;
+  return new Map(read.flatMap((entry, index) => (onlyNew(entry) ? [[entry.file, before(index)]] : [])));
+}
+
 /**
  * What the migrations leave behind, each thing under the last file that made it: `functions` (name → MD5 of the body as
  * `pg_proc.prosrc` holds it), `tables`, `jobs` (pg_cron) and `usernames` (reserved). A name has one function at the end:
- * where a file changes a signature it drops the old one, and the judge below refuses a leftover.
+ * where a file changes a signature it drops the old one, and the judge below refuses a leftover. `independent`: the files
+ * that can run out of their turn (`independentFiles`).
  */
 export function expectedSchema(files) {
   const functions = new Map();
@@ -128,34 +212,40 @@ export function expectedSchema(files) {
       functions.set(match[1], { file, md5: md5(rest.slice(start, rest.indexOf(quote[1], start))) });
     }
   }
-  return { files: files.map(([file]) => file), functions, tables, jobs, usernames };
+  return { files: files.map(([file]) => file), functions, tables, jobs, usernames, independent: independentFiles(files) };
 }
 
 /**
  * The migrations against what the project has (`catalog`: `functions` name → MD5s, `tables`, `jobs`, `usernames`).
- * `missing` names, per file, what is not there or is an older version; `outOfOrder` the files that are there although an
- * earlier one is not. A file whose every part was replaced by later ones cannot be told apart from them (`replaced`).
+ * `missing` names, per file, what is not there or is an older version. `after` stands with a gap that needs no turn: a file
+ * that only creates new names, none of them there, and the file it builds on (`independentFiles`). `outOfOrder` are the files
+ * that are there although an earlier one that does need its turn (`due`) is not. A file whose every part was replaced by
+ * later ones cannot be told apart from them (`replaced`).
  */
 export function judgeMigrations(expected, catalog) {
   const missing = new Map(expected.files.map((file) => [file, []]));
   const made = new Map(expected.files.map((file) => [file, 0]));
-  const note = (file, there, text) => {
+  const seen = new Set();
+  const note = (file, there, text, trace = there) => {
     made.set(file, made.get(file) + 1);
+    if (trace) seen.add(file);
     if (!there) missing.get(file).push(text);
   };
   for (const [name, { file, md5: body }] of expected.functions) {
     const found = catalog.functions[name] ?? [];
-    note(file, found.length === 1 && found[0] === body, found.length === 0 ? `function ${name} is missing` : found.includes(body) ? `function ${name} has an old version beside it` : `function ${name} is an older version`);
+    note(file, found.length === 1 && found[0] === body, found.length === 0 ? `function ${name} is missing` : found.includes(body) ? `function ${name} has an old version beside it` : `function ${name} is an older version`, found.length > 0);
   }
   for (const [name, file] of expected.tables) note(file, catalog.tables.includes(name), `table ${name} is missing`);
   for (const [name, file] of expected.jobs) note(file, catalog.jobs.includes(name), `the job ${name} is not scheduled`);
   for (const [name, file] of expected.usernames) note(file, catalog.usernames.includes(name), `the name ${name} is not reserved`);
   const gaps = expected.files.filter((file) => missing.get(file).length > 0);
-  const first = expected.files.indexOf(gaps[0]);
+  const anyTime = (file) => expected.independent.has(file) && !seen.has(file);
+  const due = gaps.find((file) => !anyTime(file)) ?? null;
   return {
-    gaps: gaps.map((file) => ({ file, missing: missing.get(file) })),
+    gaps: gaps.map((file) => ({ file, missing: missing.get(file), ...(anyTime(file) ? { after: expected.independent.get(file) } : {}) })),
     replaced: expected.files.filter((file) => made.get(file) === 0),
-    outOfOrder: gaps.length === 0 ? [] : expected.files.slice(first + 1).filter((file) => made.get(file) > 0 && missing.get(file).length === 0),
+    due,
+    outOfOrder: due === null ? [] : expected.files.slice(expected.files.indexOf(due) + 1).filter((file) => made.get(file) > 0 && missing.get(file).length === 0),
   };
 }
 
@@ -326,16 +416,21 @@ export function judge({ site, local, expected, database, legal }) {
   say("ok", local ? "Real accounts are on, and the site uses a stack on this machine" : "Real accounts are on, and the project checked is the one the site uses");
   say("note", site.bookings ? "Bookings are on" : "Bookings are off (NEXT_PUBLIC_BOOKINGS comes after this check, O.7h)");
 
-  const { gaps, replaced, outOfOrder } = judgeMigrations(expected, { ...catalog, jobs: state.jobs, usernames: state.usernames });
+  const { gaps, replaced, due, outOfOrder } = judgeMigrations(expected, { ...catalog, jobs: state.jobs, usernames: state.usernames });
   const newest = expected.files.at(-1) ?? "";
   if (gaps.length === 0) say("ok", `Migrations: all ${String(expected.files.length)}, the newest ${newest}${replaced.length > 0 ? ` (${String(replaced.length)} replaced whole by later ones)` : ""}`);
-  for (const [index, { file, missing }] of gaps.entries()) {
+  for (const { file, missing, after } of gaps) {
     const parts = `${missing.slice(0, 3).join("; ")}${missing.length > 3 ? `; and ${String(missing.length - 3)} more` : ""}`;
-    // Run again over later files, an old one would put its old functions back.
-    const late = index === 0 && outOfOrder.length > 0 ? `. Out of order: ${plural(outOfOrder.length, "later file is", "later files are")} there already, so do not run this one now; ask the build team` : "";
-    say("fix", `Migration ${file} (O.7b): ${parts}${late}`);
+    // Run again over later files, an old one would put its old functions back; one that only creates new names cannot.
+    const turn =
+      after !== undefined
+        ? `. Independent, any time${after === null ? "" : ` after ${after}`}: it only creates new names (its row in docs/SUPABASE_SETUP.md says what else it waits for)`
+        : file === due && outOfOrder.length > 0
+          ? `. Out of order: ${plural(outOfOrder.length, "later file is", "later files are")} there already, so do not run this one now; ask the build team`
+          : "";
+    say("fix", `Migration ${file} (O.7b): ${parts}${turn}`);
   }
-  const unseen = gaps.length === 0 ? [] : replaced.filter((file) => file > gaps[0].file);
+  const unseen = due === null ? [] : replaced.filter((file) => file > due);
   if (unseen.length > 0) say("note", `Whether ${unseen.join(" and ")} was applied cannot be seen, since later files replaced all it made: apply it in its turn, before the later ones`);
 
   const vault = (name) => state.vault.includes(name);
