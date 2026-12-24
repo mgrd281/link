@@ -134,7 +134,7 @@ the audits.
 | D6 | Team console | M | D5 | ADR 0083 |
 | H1 | Performance | M | D6 | — |
 | H2 rest | Security | M | H1 | ADR 0016 (roles) |
-| H3 rest | Reliability, prepared pages, backups drill | M | H2 rest | Supabase Pro (O.4), loading times (O.7e3) |
+| H3 rest | Reliability, prepared pages, backups drill | M | H2 rest | Supabase Pro (O.4) |
 | B9 | Google and Microsoft two-way sync (wave 2) | L | B8 | both OAuth apps verified (O.8) |
 
 ---
@@ -166,9 +166,6 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
 - [ ] **O.4 Supabase plan.** Upgrade the hosted project to Pro so it has daily backups. Under Authentication → Multi-Factor,
       make sure TOTP is enabled.
       *Check:* Database → Backups lists a backup from today.
-      Then do the drill on a real backup, [BACKUPS.md](BACKUPS.md) section 3, on a free morning, and again every half year.
-      Until this step is done the live database has no copy; the build team can make one by hand (section 1 there).
-      *Check:* the table at the end of its section 3 has a line with a date, the minutes and "deleted".
 - [ ] **O.5 First production keys** (Vercel → Project → Settings → Environment Variables → Production). Make each secret
       with `openssl rand -base64 48` on your computer and paste it only there: `CRON_SECRET`, `MAINTENANCE_SECRET`,
       `AI_IP_SALT_SECRET`; for e-mail `EMAIL_TRANSPORT=tem`, `SCW_SECRET_KEY`, `SCW_PROJECT_ID`, `SCW_REGION` (for
@@ -206,14 +203,12 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       each: the booking migrations, the scheduler, the calendars, the team's bookings migration, H2.1's team MFA
       migration (`20261224100000_team_mfa.sql`), H3.1's `20261224110000_client_errors.sql`, H3.3's
       `20261224120000_system_state.sql` and `<ts>_maintenance_jobs.sql` (owner decision 24), in whatever order their
-      timestamps give (ADR 0110 §26 step 2); and those after them, steps 20 to 26 of the go-live table (24 waits for a
-      sentence in the privacy policy). Never skip one to apply a later one first: `supabase db push` then refuses
+      timestamps give (ADR 0110 §26 step 2). Never skip one to apply a later one first: `supabase db push` then refuses
       the skipped one, and a later migration may depend on it. H2.1's migration only adds the aal2 checks and the
       `team_settings.mfa_required` switch (off); it locks nobody out. Look at the last check of go-live row 16: O.7e
       waits for it.
       *Check:* the launch check (`docs/SUPABASE_SETUP.md`, "The launch check": make its key now, it serves every step
-      below) prints "ok" for "Migrations: all …". Until step 24 has run that line may still say "FIX", for that one
-      migration alone; it must be gone before O.7h. The lines of the later steps still say "FIX".
+      below) prints "ok" for "Migrations: all …". The lines of the later steps still say "FIX".
 - [ ] **O.7c** In Vercel add `BOOKING_EMAIL_FROM` (`termine@mail.<domain>`), `BOOKING_TOKEN_SECRET` and
       `BOOKING_WORKER_SECRET` (each its own `openssl rand -base64 48`, never one of the secrets of O.5). Redeploy. To
       rotate the token secret later, move the old value to `BOOKING_TOKEN_SECRET_PREVIOUS` and set a new one; links
@@ -244,16 +239,6 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       into the live list), and redeploy. Before that nothing is sent and the live page says nothing about it.
       *Check:* `/de/datenschutz` shows "Fehlerberichte aus dem Dashboard", and the owner's Übersicht says "In den
       letzten 7 Tagen hat kein Browser einen Fehler gemeldet." (or lists what was reported).
-- [ ] **O.7e3 Loading times.** Bookings do not wait for the switch. In this order, nothing is measured before the last step:
-      1. have the lawyer look at `docs/drafts/datenschutz-ladezeiten.md` with O.2 (Art. 6 Abs. 1 lit. f DSGVO; § 25 TDDDG for
-         reading the browser's own timing), then ask the build team to put the approved text on the site;
-      2. `20261231100000_web_vitals.sql`, step 25 of the go-live table in `docs/SUPABASE_SETUP.md`, if O.7b has not run it yet;
-         it needs no approved text, and O.7h needs it;
-      3. `LINKYO_WEB_VITALS=on` in Vercel, for Production only, and redeploy.
-      *Check:* `curl -s https://<the live site>/de/preise | grep -c '/api/collect'` prints 1 or more (0 before), and after the
-      first visits "Wie schnell Seiten laden" in the team area's Analysen lists kinds of pages. After a week the build team
-      writes the figures into [ADR 0085](DECISIONS/0085-home-page-speed.md).
-      *Back:* remove the variable and redeploy.
 - [ ] **O.7f The launch check.** Run it as `docs/SUPABASE_SETUP.md` ("The launch check") says, or ask the build team to run
       it with you. Fix each line marked "FIX"; each names its step. Copy its line "Time zones" into the table there
       ("Recorded before the flag"), and record B5's client matrix and B1.4's TEM check in it.
@@ -1862,8 +1847,8 @@ SA-1, SA-6, SA-7.
 **Status (2026-12-24).** H2.2, H2.4, H2.5, H2.6 and H2.7 are built and reviewed:
 [0138](DECISIONS/0138-enforced-policy.md) (the enforced policy), [0139](DECISIONS/0139-limits-for-the-whole-site.md)
 (limits for the whole site) and [0140](DECISIONS/0140-console-asks-for-what-it-shows.md) (the console asks for what it
-shows). Release 0 is live since 2026-12-24; release 1 switches the policy on for sign-in and the team area
-(`CSP_ENFORCED`), the website still only reports. H2.3 waits for the owner.
+shows). Release 0 is live since 2026-12-24; release 1 switched the policy on for sign-in and the team area the same day
+(`CSP_ENFORCED`), release 2 for the website. The dashboard and creator pages still only report. H2.3 waits for the owner.
 What is still to do, in this order:
 
 1. The gates on the joined tree, with the walks through the till and real accounts (ADR 0138, "Not proven yet"), and the
@@ -1917,34 +1902,6 @@ pages flow in demo and real mode with pgTAP and e2e, hidden on a production-like
 
 **Owner.** The restore drill needs O.4.
 
-**Status (2026-12-24).** All three items are built and reviewed
-([0141](DECISIONS/0141-loading-times-prepared-pages-restore-drill.md)). Nobody meets any of it yet: loading times wait for
-`LINKYO_WEB_VITALS`, the team's prepared pages for their migration, and the live database has no backup to restore. What is
-still to do, in this order:
-
-1. The whole browser suites on the joined tree, Safari and Firefox, and a look at the new Arabic by a person who reads it every
-   day. The unit tests, the database's and the specs of the changed screens are run. The release changes nothing for visitors.
-2. The two migrations, steps 25 and 26 of `docs/SUPABASE_SETUP.md`, in their turn with the ones that wait before them. The site
-   works without both. After step 26 each member presses "Für das Team speichern" once in the browser with their drafts.
-3. The owner's switch for loading times (O.7e3). After a week of visits the 75th percentile of LCP and INP goes into the table in
-   ADR 0085; that line of the acceptance is open until then.
-4. The drill on a real backup, once O.4 is done; its time goes into `docs/BACKUPS.md`.
-5. Owner decision 24, so the upkeep of the files runs by itself.
-
-**Differs from the plan.**
-
-- H3.2: no `useReportWebVitals`. It is code in every page, and its reports carry an id and an address; a few inline lines do it,
-  and with the switch off they are not there. No sampling either: a closed list of kinds of pages, 30 reports a minute per
-  address and 5,000 rows a day hold a flood. The checkout stays out too, not only the booking pages.
-- H3.4: the pages of the code stay in the code and come first. The import is a button, not something that happens by itself, and
-  brings a draft's invites along only for members who may invite. There is no switch: a page of the team is one that the database
-  has.
-- H3.5: the drill runs on our own computers and is the build team's part. The owner's part, on a real backup, is written down and
-  open. The real database is never restored in CI: it holds real people.
-
-**Later work.** A copy of the Storage files, which no plan of Supabase makes. How long a prepared page may wait for its person
-(owner decision 21g).
-
 ---
 
 ## Phase B9 — Google and Microsoft two-way sync (wave 2, after O.8)
@@ -1977,7 +1934,7 @@ programme's decisions. Every **[owner]** item keeps the existing ADR's behaviour
 | 2 | Lawyer review: legal drafts, `/sicherheit` notes, booking texts, § 312j words, health professions in wave 1, 90-day retention | O.2, B8 | drafts stay marked; health services closed | review before the bookings flag |
 | 3 | Real celebrities in the hero and search (ADR 0043) | D3.1 | kept | replace with fictional examples |
 | 4 | Domain, mailboxes, TEM | O.3 | no delivering mail | do it this week |
-| 5 | Supabase Pro (backups) before real bookings (ADR 0110 decision 14) | O.4 | no real bookings, and no copy of the live database but one made by hand ([BACKUPS.md](BACKUPS.md)) | yes |
+| 5 | Supabase Pro (backups) before real bookings (ADR 0110 decision 14) | O.4 | no real bookings | yes |
 | 6 | Production keys and the waiting migrations 14–19 | O.5, O.6 | absent | yes |
 | 7 | Bookings free on every plan (ADR 0110 decision 12) | B8 | free, equal caps | keep |
 | 8 | Google and Microsoft apps (wave 2) | O.8, B9 | no control shown | later |
@@ -1999,12 +1956,9 @@ programme's decisions. Every **[owner]** item keeps the existing ADR's behaviour
 | 21c | Does `name+tag@…` count as `name@…` in the limits? ([0139](DECISIONS/0139-limits-for-the-whole-site.md)) | H2.7 | two addresses | leave it |
 | 21d | The moving header takes a link to one's own MP4, the previews play it, visitors never see it ([0024](DECISIONS/0024-moving-picture.md), [0138](DECISIONS/0138-enforced-policy.md)) | H2.2 | as today | say so at the field, or copy the clip to our storage |
 | 21e | Who looks at the site after releases 1 and 2 of the policy, on a real iPhone and in Vercel's live log, for the first hour? | H2.2 | whoever releases | the owner with the iPhone, whoever releases with the log |
-| 21f | May we measure how fast our pages open for real visitors, and may the [draft](drafts/datenschutz-ladezeiten.md) go into the privacy policy? ([0141](DECISIONS/0141-loading-times-prepared-pages-restore-drill.md)) | H3.2, O.7e3 | off, no page carries the script | yes, after the lawyer |
-| 21g | How long may a prepared page be kept that nobody takes over? It is about a person who has no account yet | H3.4 | until a team member deletes it, then with its pictures | six months; ask the lawyer about Art. 14 GDPR |
-| 21h | Should the database itself keep the names of prepared pages, besides our own screens and routes? | H3.4 | our screens and routes | yes, in a small migration of its own |
 | 22 | Reserved names already taken on the hosted project (ADR 0110 decision 15) | O.7a, B2 | migration stops | rename with a redirect |
 | 23 | Real accounts on production (ADR 0110 decision 26; `docs/SUPABASE_SETUP.md` step 2) | O.6b | demo mode, no bookings | yes, once O.3's domain sends sign-in codes |
-| 24 | Schedule `storage-purge` and `report-digest` through pg_cron (`<ts>_maintenance_jobs.sql`, after both routes answer 202; ADR 0110 decision 29) | B5.5, O.7b | the routes exist and never run | yes: files whose deletion failed or waits in the queue are otherwise never removed, nor the pictures of prepared pages that never came to be (H3.4) |
+| 24 | Schedule `storage-purge` and `report-digest` through pg_cron (`<ts>_maintenance_jobs.sql`, after both routes answer 202; ADR 0110 decision 29) | B5.5, O.7b | the routes exist and never run | yes: Storage files of deleted accounts are otherwise never removed |
 | 25 | Team MFA enforced by a setting, not a migration (ADR 0110 decision 30) | H2.1, O.7e | off until every member has enrolled | yes |
 
 ---

@@ -12,8 +12,7 @@ import { findProject, isAiProject, ProjectPage } from "@/features/directions/pos
 import { kitFooterLink } from "@/features/media-kit/entry";
 import { previewFooterLinks } from "@/features/previews/credit";
 import { previewChrome } from "@/features/previews/preview-chrome";
-import { PREVIEWS } from "@/features/previews/registry";
-import { loadPreview } from "@/features/previews/server/load";
+import { previewPage, PREVIEWS } from "@/features/previews/registry";
 import { NOINDEX } from "@/lib/seo";
 import { siteUrl } from "@/lib/site-url";
 
@@ -40,7 +39,7 @@ export const revalidate = 300;
 
 async function load(params: Props["params"]) {
   const { locale, slug, project: projectSlug } = await params;
-  const found = await loadPreview(slug, locale);
+  const found = previewPage(slug, locale);
   if (!found) return null;
   const lookup = findProject(found.page, projectSlug);
   if (!lookup) return null;

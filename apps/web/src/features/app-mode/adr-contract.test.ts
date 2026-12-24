@@ -130,11 +130,8 @@ describe("ADR 0088 answers what the two routes answer", () => {
   it("the confirm route never answers suspended for a failed read: ?link=retry, in de, en and ar", () => {
     const confirm = source("app/api/auth/confirm/route.ts");
     expect(confirm).toMatch(/if \(readError\) \{[\s\S]*?link=retry/);
-    // A code is taken once, a password as often as it is typed: only the first needs a new one (`codeSpent`).
-    expect(source("app/api/auth/verify/route.ts")).toMatch(/if \(readError\) \{[^}]*fail\("codeSpent", 502\)/);
-    expect(source("app/api/auth/password/route.ts")).toMatch(/if \(readError\) \{[^}]*fail\("serverError", 502\)/);
+    for (const route of ["verify", "password"]) expect(source(`app/api/auth/${route}/route.ts`), route).toMatch(/if \(readError\) \{[\s\S]*?fail\("serverError", 502\)/);
     const text = handoff();
-    expect(text).toMatch(/`\/api\/auth\/password` answers its generic server error\s+there \(502 `serverError`\); `\/api\/auth\/verify` answers 502 `codeSpent`/);
     expect(text).toContain("The confirm route never answers `suspended` for a\n     failed read");
     // A failed read ends only the session just opened (scope local), so the app's own session survives
     // `link=retry`; a suspended account loses every session (auth-js's default scope, global).
@@ -144,7 +141,7 @@ describe("ADR 0088 answers what the two routes answer", () => {
       expect(code, route).toMatch(/if \(profile\?\.status !== "active"\) \{[^}]*admin\.signOut\(data\.session\.access_token\)\./);
     }
     expect(text).toMatch(/it ends only the session the token just opened \(`admin\.signOut\(token, "local"\)`[^)]*\), so the account's other sessions, the app's own native session among them, stay/);
-    expect(text).toMatch(/Both end only the session just opened \(scope `local`\), so no other device of the account is signed\s+out/);
+    expect(text).toMatch(/only the session just opened ended, scope `local`, so\s+no other device of the account is signed out/);
     expect(text).toMatch(/it ends every session of the account \(`admin\.signOut\(token\)`, scope `global`: an account that is not\s+active loses every session\)/);
     expect(text).toContain("`/<locale>/login?link=retry`");
     expect(text).toContain("`auth.errors.linkRetry`");

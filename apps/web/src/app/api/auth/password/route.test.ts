@@ -18,11 +18,9 @@ interface State {
   /** Sessions ended on the server: "<token> <scope>". */
   revoked: string[];
   firstSites: number;
-  /** `ensureFirstSite` could not tell whether a page waits (H3.4): it wrote nothing. */
-  firstSiteFails: boolean;
 }
 
-const state = vi.hoisted((): State => ({ status: "active", readFails: false, logged: [], revoked: [], firstSites: 0, firstSiteFails: false }));
+const state = vi.hoisted((): State => ({ status: "active", readFails: false, logged: [], revoked: [], firstSites: 0 }));
 
 const session = { access_token: "a.e30.b", refresh_token: "r1" };
 const user = { id: "u1", email: "mira@example.com" };
@@ -63,7 +61,7 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/features/account/server/first-site", () => ({
   ensureFirstSite: () => {
     state.firstSites += 1;
-    return Promise.resolve(!state.firstSiteFails);
+    return Promise.resolve();
   },
 }));
 vi.mock("@/features/account/server/referrals", () => ({ cleanRef: () => null, settleReferral: () => Promise.resolve() }));
@@ -90,7 +88,6 @@ beforeEach(() => {
   state.logged = [];
   state.revoked = [];
   state.firstSites = 0;
-  state.firstSiteFails = false;
 });
 
 describe("POST /api/auth/password", () => {
@@ -106,13 +103,6 @@ describe("POST /api/auth/password", () => {
     expect(state.revoked).toEqual(["a.e30.b global"]);
     expect(state.logged).toEqual(["failed"]);
     expect(state.firstSites).toBe(0);
-  });
-
-  it("the first page could not be made: answers like a failed read, the session ended, nothing logged", async () => {
-    state.firstSiteFails = true;
-    expect(await signIn()).toEqual({ status: 502, body: { ok: false, error: "serverError" }, store: "no-store" });
-    expect(state.revoked).toEqual(["a.e30.b local"]);
-    expect(state.logged).toEqual([]);
   });
 
   it("the profile could not be read: the generic server error, never suspended; the session ended, nothing logged as failed", async () => {

@@ -182,7 +182,7 @@ function Subscriptions() {
                     count: states[value === "all" ? "pro" : value],
                   }))}
                 />
-                <CustomersGate ready={listed.ready} failed={lost} turned skeleton={loading}>
+                <CustomersGate ready={listed.ready} failed={lost} skeleton={loading}>
                   {() =>
                     searching || !list ? (
                       loading

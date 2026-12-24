@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { inTime, refreshLive } from "@/features/admin/live";
+import { refreshLive } from "@/features/admin/live";
 import { mfaRefusal } from "@/features/admin/mfa/answers";
 import { routeRefusal } from "@/features/admin/mfa/route-refusal";
 import { backToGate, STEP_UP_CANCELLED, type StepUpCancelled } from "@/features/admin/mfa/step-up";
-import { atOnce, changed, useRevision } from "@/features/admin/revision";
+import { changed, useRevision } from "@/features/admin/revision";
 import { adminStore } from "@/features/admin/store";
 import type { ActivityEvent } from "@/features/admin/types";
 import { accessToken } from "@/lib/supabase/access-token";
@@ -93,7 +93,7 @@ function useLoad<T>(load: (() => Promise<{ status: LoadStatus; data: T | null }>
 
 /** A team function's answer: ready with its JSON, `unavailable` on a database without it, or a thrown error. */
 async function rpc(call: PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>): Promise<{ status: LoadStatus; data: unknown }> {
-  const { data, error } = await inTime(call);
+  const { data, error } = await call;
   if (error) {
     if (missingFunction(error)) return { status: "unavailable", data: null };
     if (mfaRefusal(error) === "mfaRequired") await backToGate();
@@ -104,22 +104,14 @@ async function rpc(call: PromiseLike<{ data: unknown; error: { code?: string; me
 
 /** One read brings this many reports at most: of the open ones the oldest, of the decided ones the newest (`admin_reports`). */
 export const REPORTS_READ = 200;
-const liveReports = (state: "open" | "decided") => atOnce(async () => (await rpc(browserSupabase().rpc("admin_reports", { state, max_rows: REPORTS_READ }))) as Loaded<Report[]>);
-/** What real accounts read; each throws when it could not be read. Exported for their test. */
-export const liveReads = {
-  open: liveReports("open"),
-  decided: liveReports("decided"),
-  /** One account's blocks and restrictions. */
-  target: async (customer: string) => (await rpc(browserSupabase().rpc("admin_moderation_target", { customer }))) as Loaded<ModerationTarget>,
-  /** This year's figures. */
-  counts: async () => (await rpc(browserSupabase().rpc("admin_moderation_counts", {}))) as Loaded<YearCounts>,
-} as const;
+const liveReports = (state: "open" | "decided") => async () => (await rpc(browserSupabase().rpc("admin_reports", { state, max_rows: REPORTS_READ }))) as Loaded<Report[]>;
+const LIVE = { open: liveReports("open"), decided: liveReports("decided") } as const;
 const demoReports = (state: "open" | "decided") => async () => ({ status: "ready" as const, data: (await demoState()).reports.filter((report) => report.state === state) });
 const DEMO = { open: demoReports("open"), decided: demoReports("decided") } as const;
 
 /** The queue (`open`, oldest first) or the decided reports (newest first). `enabled` false asks nothing. */
 export function useReports(state: "open" | "decided", enabled = true): { status: LoadStatus; reports: Report[]; reload: () => void } {
-  const source = supabaseEnabled ? liveReads : DEMO;
+  const source = supabaseEnabled ? LIVE : DEMO;
   const { status, data, reload } = useLoad(enabled ? source[state] : null, state);
   return { status, reports: data ?? [], reload };
 }
@@ -128,13 +120,14 @@ export function useReports(state: "open" | "decided", enabled = true): { status:
 export function useModerationTarget(customerId: string | null): { status: LoadStatus; target: ModerationTarget | null; reload: () => void } {
   const load = useMemo(() => {
     if (!customerId) return null;
-    if (supabaseEnabled) return () => liveReads.target(customerId);
+    if (supabaseEnabled) return async () => (await rpc(browserSupabase().rpc("admin_moderation_target", { customer: customerId }))) as Loaded<ModerationTarget>;
     return async () => ({ status: "ready" as const, data: (await demoState()).targets.get(customerId) ?? null });
   }, [customerId]);
   const { status, data, reload } = useLoad(load, customerId ?? "");
   return { status, target: data, reload };
 }
 
+const liveCounts = async () => (await rpc(browserSupabase().rpc("admin_moderation_counts", {}))) as Loaded<YearCounts>;
 async function demoCounts(): Promise<{ status: LoadStatus; data: YearCounts }> {
   const { reports } = await demoState();
   const byAction: YearCounts["byAction"] = {};
@@ -162,7 +155,7 @@ async function demoCounts(): Promise<{ status: LoadStatus; data: YearCounts }> {
 
 /** This year's figures (the transparency count). */
 export function useYearCounts(enabled = true): { status: LoadStatus; counts: YearCounts | null; reload: () => void } {
-  const { status, data, reload } = useLoad(enabled ? (supabaseEnabled ? liveReads.counts : demoCounts) : null, "year");
+  const { status, data, reload } = useLoad(enabled ? (supabaseEnabled ? liveCounts : demoCounts) : null, "year");
   return { status, counts: data, reload };
 }
 

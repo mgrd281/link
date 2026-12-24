@@ -18,7 +18,7 @@ export type CspArea = "website" | "signIn" | "team";
  * 5. `curl -I` on `/de/login` shows the report-only header alone. A tab that is open keeps the policy it was loaded with
  *    until its next full load.
  */
-export const CSP_ENFORCED: Readonly<Record<CspArea, boolean>> = { website: false, signIn: true, team: true };
+export const CSP_ENFORCED: Readonly<Record<CspArea, boolean>> = { website: true, signIn: true, team: true };
 
 /**
  * The areas' pages, without the language; "/*" takes everything below as well. The website's are its fixed pages; the ones

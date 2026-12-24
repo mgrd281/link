@@ -719,7 +719,7 @@ The kit of a real creator, the way into it from the page, its link preview card,
 
 ### Counting
 
-The beacon (`features/analytics/beacon-script.ts`) stops at `[data-page-paused],[data-uncounted]`: the kit's root carries
+The beacon (`features/analytics/beacon-script.ts`) stops at `[data-paused],[data-uncounted]`: the kit's root carries
 `data-uncounted` (P4), so a kit counts no view and no tap, though the `/u` layout writes the counter into every page
 it serves. A brand that goes from the kit to the page is one visit: that view is a step inside the page (`s: "page"`,
 the referrer's first path segment is the page's). The script stays under 1 KB gzip (`beacon.test.ts`). This is also

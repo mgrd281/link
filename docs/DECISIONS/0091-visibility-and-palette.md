@@ -32,7 +32,7 @@ its shortcuts and no search over the Add sheet's 25 entries (D-15). At 1920 px S
      off limits here). The page renders `PausedPage`, a calm page in the creator's colours with "Diese Seite ist
      gerade pausiert." and Linkyo's privacy link, HTTP 200, `robots: noindex, nofollow`.
    - No counter: the layout (not ours to change in this step) still writes the counting script, which now returns at
-     once when the page carries `data-page-paused` (`features/analytics/beacon-script.ts`, one line, with a test).
+     once when the page carries `data-paused` (`features/analytics/beacon-script.ts`, one line, with a test).
    - The layout keeps reading the page's language from `loadPublicPage`, so `<html lang dir>` stay right.
    - "Auf Suchmaschinen zeigen" off: `robots: noindex, nofollow`. Creator pages are in no sitemap (`app/sitemap.ts`
      lists `PUBLIC_PATHS` only), so there is nothing to leave.

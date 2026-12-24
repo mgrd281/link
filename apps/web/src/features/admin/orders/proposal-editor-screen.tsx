@@ -354,7 +354,7 @@ export function ProposalEditorScreen({ orderId }: { orderId: string }) {
             <Icon icon={icons.back} size="md" />
           </Link>
           <p className="grid min-w-0 flex-1 gap-0.5">
-            <span className="truncate text-body-lg font-semibold">{t.rich("editor.title", { customer: `@${customer}`, bdi })}</span>
+            <span className="truncate text-body-lg font-semibold">{t("editor.title", { customer: `@${customer}` })}</span>
             <bdi className="text-caption text-fg-secondary tabular-nums">{order.number}</bdi>
           </p>
         </div>

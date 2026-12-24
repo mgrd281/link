@@ -1,7 +1,7 @@
 "use client";
 
 import { tokens } from "@linkyo/tokens";
-import { Avatar, Badge, cn, ConfirmDialog, Icon, icons, Kbd, Logo } from "@linkyo/ui";
+import { Avatar, Badge, cn, Icon, icons, Kbd, Logo } from "@linkyo/ui";
 import type { LucideIcon } from "lucide-react";
 import { NextIntlClientProvider, useLocale, useMessages, useTimeZone, useTranslations } from "next-intl";
 import { DropdownMenu } from "radix-ui";
@@ -18,7 +18,6 @@ import { othersPageMessages } from "./editor-words";
 import { EmailText } from "./email-text";
 import { moneyShown } from "./money-shown";
 import { TeamPalette } from "./palette";
-import { giveUp, storedInTime } from "./prepared/pages";
 import { countOf, QueuesProvider, useQueues, waitingContract } from "./queues";
 import { useAdmin } from "./session";
 import { ROLES, type Permission, type Role } from "./types";
@@ -149,10 +148,10 @@ function WaitingBadge({ waiting, id, className }: { waiting: Waiting | undefined
 }
 
 const MENU = "layer-popover grid min-w-menu gap-0.5 rounded-md border border-line-strong bg-surface-elevated p-1 text-fg motion-safe:animate-pop-in";
-/** On a low screen every entry can be reached: the menu scrolls inside the room it has. A long name makes it no wider than the screen. */
-const MENU_ROOM = "max-h-(--radix-dropdown-menu-content-available-height) max-w-(--radix-dropdown-menu-content-available-width) overflow-y-auto overscroll-contain";
+/** On a low screen every entry can be reached: the menu scrolls inside the room it has. */
+const MENU_ROOM = "max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto overscroll-contain";
 const MENU_LABEL = "flex items-center gap-2 px-3 py-1 text-caption font-semibold text-fg-secondary";
-const MENU_ITEM = "flex h-control-md pointer-coarse:h-touch-target cursor-default items-center gap-3 rounded-sm px-3 text-small outline-none data-highlighted:bg-hover";
+const MENU_ITEM = "flex h-control-md cursor-default items-center gap-3 rounded-sm px-3 text-small outline-none data-highlighted:bg-hover";
 
 /** One of several in the account menu: the chosen one carries a check and a semibold label, never colour alone. */
 function MenuChoice({ value, stay, children }: { value: string; /** Leave the menu open, so the change is seen. */ stay?: boolean; children: ReactNode }) {
@@ -218,65 +217,45 @@ function ViewAsItems() {
 function AccountMenu({ trigger }: { trigger: ReactNode }) {
   const t = useTranslations("admin.shell");
   const { me, role } = useAdmin();
-  const [asking, setAsking] = useState(false);
-  /** What was typed on a prepared page goes with the session: it is stored first, and what cannot be is asked about. */
-  const signOut = async () => {
-    if (await storedInTime()) accountStore.logOut();
-    else setAsking(true);
-  };
   return (
-    <>
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content
-            align="end"
-            sideOffset={tokens.spacing["2"]}
-            collisionPadding={tokens.spacing["2"]}
-            className={cn(MENU, MENU_ROOM)}
-          >
-            <DropdownMenu.Label className="grid grid-cols-1 gap-0.5 px-3 py-2">
-              <span className="text-small font-semibold wrap-anywhere">
-                <bdi>{me.name}</bdi>
-              </span>
-              <span dir="ltr" className="text-caption wrap-anywhere text-start text-fg-secondary rtl:text-end">
-                <EmailText>{me.email}</EmailText>
-              </span>
-              <span className="pt-1">
-                <RoleBadge role={role} />
-              </span>
-            </DropdownMenu.Label>
-            <DropdownMenu.Separator className="my-1 border-t border-line" />
-            <DropdownMenu.Item asChild className={MENU_ITEM}>
-              <Link href="/app">
-                <Icon icon={icons.switchArea} size="sm" />
-                {t("toApp")}
-              </Link>
-            </DropdownMenu.Item>
-            <DropdownMenu.Separator className="my-1 border-t border-line" />
-            <ThemeItems />
-            <ViewAsItems />
-            <DropdownMenu.Separator className="my-1 border-t border-line" />
-            <DropdownMenu.Item className={MENU_ITEM} onSelect={() => void signOut()}>
-              <Icon icon={icons.signOut} size="sm" />
-              {t("logout")}
-            </DropdownMenu.Item>
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
-      <ConfirmDialog
-        open={asking}
-        onOpenChange={setAsking}
-        title={t("unsavedTitle")}
-        description={t("unsavedBody")}
-        confirmLabel={t("unsavedConfirm")}
-        cancelLabel={t("unsavedCancel")}
-        onConfirm={() => {
-          giveUp();
-          accountStore.logOut();
-        }}
-      />
-    </>
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={tokens.spacing["2"]}
+          collisionPadding={tokens.spacing["2"]}
+          className={cn(MENU, MENU_ROOM)}
+        >
+          <DropdownMenu.Label className="grid grid-cols-1 gap-0.5 px-3 py-2">
+            <span className="text-small font-semibold">
+              <bdi>{me.name}</bdi>
+            </span>
+            <span dir="ltr" className="text-caption wrap-anywhere text-start text-fg-secondary rtl:text-end">
+              <EmailText>{me.email}</EmailText>
+            </span>
+            <span className="pt-1">
+              <RoleBadge role={role} />
+            </span>
+          </DropdownMenu.Label>
+          <DropdownMenu.Separator className="my-1 border-t border-line" />
+          <DropdownMenu.Item asChild className={MENU_ITEM}>
+            <Link href="/app">
+              <Icon icon={icons.switchArea} size="sm" />
+              {t("toApp")}
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Separator className="my-1 border-t border-line" />
+          <ThemeItems />
+          <ViewAsItems />
+          <DropdownMenu.Separator className="my-1 border-t border-line" />
+          <DropdownMenu.Item className={MENU_ITEM} onSelect={() => accountStore.logOut()}>
+            <Icon icon={icons.signOut} size="sm" />
+            {t("logout")}
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }
 
@@ -433,9 +412,10 @@ function Frame({ children }: { children: ReactNode }) {
               <button type="button" className="flex min-w-0 items-center gap-3 rounded-md border border-line bg-surface p-2 text-start hover:bg-surface-elevated focus-visible:focus-ring">
                 <Avatar name={me.name} size="sm" />
                 <span className="grid min-w-0 flex-1 justify-items-start gap-1">
-                  <span className="sr-only">{t("account")}: </span>
-                  {/* The box takes the name's own direction: a Latin name loses its end in Arabic too, not its beginning. */}
-                  <bdi className="max-w-full truncate text-small font-medium">{me.name}</bdi>
+                  <span className="max-w-full truncate text-small font-medium">
+                    <span className="sr-only">{t("account")}: </span>
+                    <bdi>{me.name}</bdi>
+                  </span>
                   <RoleBadge role={role} />
                 </span>
               </button>

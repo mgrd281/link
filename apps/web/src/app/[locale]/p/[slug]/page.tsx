@@ -20,12 +20,11 @@ import { resolvePreviewTheme } from "@/features/previews/chili-theme";
 import studio from "@/features/previews/chili.module.css";
 import { previewFooterLinks } from "@/features/previews/credit";
 import { previewChrome, sampleLabel } from "@/features/previews/preview-chrome";
-import { PREVIEWS } from "@/features/previews/registry";
+import { previewPage, PREVIEWS } from "@/features/previews/registry";
 import { rotationTurn, withRotationClip } from "@/features/previews/rotation";
 import { creatorCardImage } from "@/features/share/og-meta";
 import { RotationAddress } from "@/features/previews/rotation-address";
 import { ROTATION_PARAM } from "@/features/previews/rotation-param";
-import { loadPreview } from "@/features/previews/server/load";
 import { bookingsEnabled } from "@/lib/flags";
 import { siteUrl } from "@/lib/site-url";
 
@@ -65,7 +64,7 @@ function exampleHome(slug: string, locale: string): string | null {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
-  const found = await loadPreview(slug, locale);
+  const found = previewPage(slug, locale);
   if (!found) return {};
   const t = await getTranslations({ locale, namespace: "preview" });
   const sample = found.preview.sample;
@@ -96,7 +95,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export async function generateViewport({ params }: Props): Promise<Viewport> {
   const { locale, slug } = await params;
-  const found = await loadPreview(slug, locale);
+  const found = previewPage(slug, locale);
   if (!found) return {};
   const theme = resolvePreviewTheme(slug, found.preview.theme, locale);
   // The page's color, or on phones and tablets the bleed hero's own (features/directions/poster/browser-top.ts).
@@ -112,7 +111,7 @@ export default async function PreviewRoute({ params, searchParams }: Props) {
   // One instant per render: an example's show dates roll to it (ADR 0097), the renderer leaves out the shows that ended
   // by it, and its documents are dated by it.
   const now = new Date();
-  const found = await loadPreview(slug, locale, now);
+  const found = previewPage(slug, locale, now);
   if (!found) {
     const home = exampleHome(slug, locale);
     if (home) permanentRedirect(home);

@@ -2,7 +2,7 @@
 
 import { Button, Icon, icons, keyIcon, noAccessIcon, TextField } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode, type SubmitEvent } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 
 import { accountStore, useAccount } from "@/features/account/store";
 import type { Account } from "@/features/account/types";
@@ -20,7 +20,6 @@ import { MfaGate } from "./mfa/gate";
 import { gateStep } from "./mfa/gate-step";
 import { useSkipped } from "./mfa/skip";
 import { StepUpHost } from "./mfa/step-up-host";
-import { usePrepared } from "./prepared/pages";
 import { adminStore, useAdminDb } from "./store";
 import { can, type AdminDb, type Member, type Permission, type Role } from "./types";
 import { returnPath } from "./url-state";
@@ -30,14 +29,6 @@ interface AdminValue {
   db: AdminDb;
   /** The team's list could not be read: `db.members` are those shown before, or none, and nobody may act on them. */
   membersFailed: boolean;
-  /**
-   * Where the prepared pages are. "team": in the database, for everybody on the team, and `db.drafts` holds them beside the
-   * drafts of this browser. "device": in this browser alone (the demo, and a database that does not have them yet).
-   * Until the first answer nobody says that a page is not there.
-   */
-  prepared: "device" | "loading" | "failed" | "team";
-  /** The team's pages are from before: they could not be read again. */
-  preparedOld: boolean;
   me: Member;
   /** The role screens follow: the member's own, or the one an owner is previewing. */
   role: Role;
@@ -115,51 +106,19 @@ function LiveTeamGate({ account, children }: { account: Account; children: React
   // The second step (H2.1): a card in front of the console until this session has it, or "later" while it is no must.
   const step = gateStep(team.mfa, skipped);
   if (team.mfa && step !== "open") return <MfaGate step={step} mfa={team.mfa} owner={team.me.role === "owner"} accountId={account.id} />;
-  return (
-    <TeamConsole account={account} team={team} local={local} viewAs={viewAs} setViewAs={setViewAs}>
-      {children}
-    </TeamConsole>
-  );
-}
-
-/** The screens that show prepared pages, or their history: only there the team's pages are read. */
-const showsPages = (path: string) => path === "/admin" || ["/admin/creators", "/admin/preview", "/admin/activity"].some((area) => path === area || path.startsWith(`${area}/`));
-
-/** The console itself, once the gate is open: before that every read but the gate's own would be refused. */
-function TeamConsole({
-  account,
-  team,
-  local,
-  viewAs,
-  setViewAs,
-  children,
-}: {
-  account: Account;
-  team: Extract<LiveTeam, { status: "ready" }>;
-  local: AdminDb;
-  viewAs: Role | null;
-  setViewAs: (role: Role | null) => void;
-  children: ReactNode;
-}) {
-  const pages = usePrepared(showsPages(usePathname()));
-  const teamPages = pages.status === "team" ? pages.pages : null;
-  // No link stands in both: a draft of this browser gives way (prepared/store.ts).
-  const drafts = useMemo(() => (teamPages ? { ...local.drafts, ...teamPages } : local.drafts), [local.drafts, teamPages]);
   const role = team.me.role === "owner" && viewAs ? viewAs : team.me.role;
   const db: AdminDb = {
     version: 1,
     members: team.members,
-    drafts,
-    // What was done to the drafts of this browser. The database's log, with what was done to the team's pages, is read a
-    // page at a time by the screens that show it (activity/use-activity.ts).
+    drafts: local.drafts,
+    // Prepared pages are still kept in this browser and published by script; their history with them. The database's log
+    // is read a page at a time by the screens that show it (activity/use-activity.ts).
     activity: local.activity.filter((event) => event.action.startsWith("page.") || event.action.startsWith("invite.")),
   };
   const value: AdminValue = {
     account,
     db,
     membersFailed: team.membersFailed,
-    prepared: pages.status === "missing" ? "device" : pages.status,
-    preparedOld: pages.status === "team" && pages.old === true,
     me: team.me,
     role,
     viewAs: team.me.role === "owner" ? viewAs : null,
@@ -196,8 +155,6 @@ function DemoGate({ children }: { children: ReactNode }) {
     account: snapshot.account,
     db,
     membersFailed: false,
-    prepared: "device",
-    preparedOld: false,
     me,
     role,
     viewAs: me.role === "owner" ? viewAs : null,
@@ -249,7 +206,7 @@ function TeamSetup({ account }: { account: Account }) {
   };
 
   return (
-    <GateCard icon={keyIcon} title={t("setupTitle")} lead={<EmailText>{t.rich("setupLead", { email: account.email, bdi })}</EmailText>}>
+    <GateCard icon={keyIcon} title={t("setupTitle")} lead={<EmailText>{t("setupLead", { email: account.email })}</EmailText>}>
       <form noValidate onSubmit={(event) => void submit(event)} className="grid grid-cols-1 gap-5">
         <TextField
           id="team-name"
@@ -303,7 +260,7 @@ function TeamFailed() {
 function NoAccess({ account }: { account: Account }) {
   const t = useTranslations("admin.gate");
   return (
-    <GateCard icon={noAccessIcon} title={t("noAccessTitle")} lead={<EmailText>{t.rich("noAccessLead", { email: account.email, bdi })}</EmailText>}>
+    <GateCard icon={noAccessIcon} title={t("noAccessTitle")} lead={<EmailText>{t("noAccessLead", { email: account.email })}</EmailText>}>
       <div className="flex flex-wrap gap-2">
         <Link
           href="/app"

@@ -14,8 +14,8 @@ vi.mock("@/lib/supabase/browser", () => ({
     },
   }),
 }));
-vi.mock("../live", async (original) => ({
-  ...(await original<object>()),
+vi.mock("../live", () => ({
+  FORBIDDEN: "42501",
   refreshLive: () => {
     db.refreshed += 1;
     return Promise.resolve(true);
@@ -185,32 +185,5 @@ describe("a database without the function", () => {
     const readActivity = await fresh();
     await expect(readActivity({ before: "120" })).rejects.toThrow();
     expect(db.calls).toHaveLength(1);
-  });
-});
-
-describe("a line that went dead", () => {
-  it.each([
-    ["admin_activity_page", () => new Promise(() => undefined)],
-    ["admin_activity", (name: string) => (name === "admin_activity" ? new Promise(() => undefined) : MISSING)],
-  ] as const)("%s that never answers is a failure after 30 seconds, never an empty log", async (name, answer) => {
-    db.answer = answer;
-    const readActivity = await fresh();
-    vi.useFakeTimers();
-    try {
-      let over = "";
-      void readActivity({}).then(
-        () => (over = "read"),
-        () => (over = "failed"),
-      );
-      await vi.advanceTimersByTimeAsync(29_000);
-      expect([over, db.calls.at(-1)?.[0]]).toEqual(["", name]);
-      await vi.advanceTimersByTimeAsync(1_000);
-      expect(over).toBe("failed");
-      // Asked again: whatever the first one still brings changes nothing.
-      db.answer = () => fine(name === "admin_activity" ? [entry(1)] : { rows: [entry(1)], next: null });
-      expect((await readActivity({})).events.map((event) => event.id)).toEqual(["1"]);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 });

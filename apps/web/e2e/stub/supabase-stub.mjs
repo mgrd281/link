@@ -22,11 +22,6 @@
 // Storage answers every picture of the public bucket. `{ "late": { "<path after media/>": true } }` in a seed makes one
 // answer 503, as when Storage has trouble of its own, until a seed says `false`.
 //
-// Prepared pages (20261231110000_prepared_pages.sql) are missing the same way, all fourteen functions. A seed with
-// `{ "prepared": { "<slug>": <answer of prepared_page> } }` puts `prepared_page` and `prepared_claim` there: the first
-// answers from the seed (null for another slug), the second `{ kind: "none" }` unless the seed has a `claim`.
-// `{ "prepared": null }` takes both away again and leaves everybody else's data alone, which a reset does not.
-//
 //   STUB_SUPABASE_PORT=55103 node e2e/stub/supabase-stub.mjs
 import { randomUUID } from "node:crypto";
 import http from "node:http";
@@ -40,16 +35,8 @@ const WEBP = Buffer.from("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==", "ba
 /** What this database does not have from the start: the console's reads, and the bookings' part of a public page. */
 const MISSING = ["admin_customers_page", "admin_customer", "admin_customer_lookup", "admin_overview", "admin_analytics", "admin_sign_ins_page", "public_page_extras"];
 
-/** The functions of 20261231110000_prepared_pages.sql a caller may use; the hosted database has none before it has run. */
-const PREPARED = [
-  ...["pages", "page", "create", "save", "status", "verify", "invite", "uninvite", "publish", "unpublish", "delete"].map((name) => `admin_prepared_${name}`),
-  "prepared_page",
-  "prepared_claim",
-  "queue_prepared_orphans",
-];
-
-/** @returns {{ users: Record<string, { id: string, email: string }>, profiles: Record<string, any>, sites: Record<string, any>, orders: Record<string, any>, entitlements: Record<string, any>, roles: Record<string, string>, answers: Record<string, any>, late: Record<string, boolean>, prepared: Record<string, any>, claim: any, missing: string[], calls: string[] }} */
-const empty = () => ({ users: {}, profiles: {}, sites: {}, orders: {}, entitlements: {}, roles: {}, answers: {}, late: {}, prepared: {}, claim: null, missing: [...MISSING, ...PREPARED], calls: [] });
+/** @returns {{ users: Record<string, { id: string, email: string }>, profiles: Record<string, any>, sites: Record<string, any>, orders: Record<string, any>, entitlements: Record<string, any>, roles: Record<string, string>, answers: Record<string, any>, late: Record<string, boolean>, missing: string[], calls: string[] }} */
+const empty = () => ({ users: {}, profiles: {}, sites: {}, orders: {}, entitlements: {}, roles: {}, answers: {}, late: {}, missing: [...MISSING], calls: [] });
 let state = empty();
 
 const CORS = {
@@ -161,8 +148,6 @@ function forget(id) {
 }
 
 const RPC = {
-  prepared_page: (args) => (Object.hasOwn(state.prepared, args.page_slug) ? state.prepared[args.page_slug] : null),
-  prepared_claim: () => state.claim ?? { kind: "none" },
   public_page: (args) => publicPage(args.handle),
   public_event_feeds: (args) => publicEventFeeds(args.handle),
   username_status: () => "ok",
@@ -215,12 +200,6 @@ const server = http.createServer(async (req, res) => {
   if (path === "/__stub/seed" && req.method === "POST") {
     const seed = await readBody(req);
     for (const key of ["users", "profiles", "sites", "orders", "entitlements", "roles", "answers", "late"]) Object.assign(state[key], seed[key] ?? {});
-    if (seed.prepared === null) Object.assign(state, { prepared: {}, claim: null, missing: [...new Set([...state.missing, ...PREPARED])] });
-    if (seed.prepared) {
-      Object.assign(state.prepared, seed.prepared);
-      state.missing = state.missing.filter((name) => name !== "prepared_page" && name !== "prepared_claim");
-    }
-    if (seed.claim) state.claim = seed.claim;
     // Functions to answer as missing from the database (PGRST202) from now on, until a reset: "<name>" for every
     // call, "<name>@<handle>" only for calls about that page. An answer that was seeded comes first.
     if (Array.isArray(seed.missing)) state.missing = [...new Set([...state.missing, ...seed.missing.map(String)])];

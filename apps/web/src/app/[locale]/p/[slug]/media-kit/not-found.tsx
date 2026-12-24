@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
 import { KitNotFound } from "@/features/creator/kit-not-found-lazy";
-import { MarkMissing } from "@/features/vitals/missing-mark";
 import { routing } from "@/i18n/routing";
 import { NOINDEX } from "@/lib/seo";
 
@@ -25,9 +24,5 @@ export default async function ExampleKitNotFound() {
       }),
     ),
   );
-  return (
-    <MarkMissing>
-      <KitNotFound words={words} fallback={routing.defaultLocale} />
-    </MarkMissing>
-  );
+  return <KitNotFound words={words} fallback={routing.defaultLocale} />;
 }

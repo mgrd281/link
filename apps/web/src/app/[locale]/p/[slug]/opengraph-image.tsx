@@ -1,9 +1,9 @@
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
+import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { desktopQrAddress, exampleQrUrl } from "@/features/creator/desktop-qr";
-import { PREVIEWS } from "@/features/previews/registry";
-import { loadPreview } from "@/features/previews/server/load";
+import { previewPage, PREVIEWS } from "@/features/previews/registry";
 import { OG_SIZE, ogCard } from "@/features/share/og-card";
 import { siteUrl } from "@/lib/site-url";
 
@@ -21,16 +21,12 @@ export const alt = "Linkyo";
 export function generateStaticParams() {
   return Object.entries(PREVIEWS).flatMap(([slug, preview]) => Object.keys(preview.pages).map((locale) => ({ locale, slug })));
 }
-// A page the team has put online (H3.4) is drawn on its first visit; an unknown slug answers "not found" below.
-export const dynamicParams = true;
-// Drawn anew like the page. "Not found" is answered below, never thrown: Next keeps a thrown one for a year and without its
-// address, so neither the time nor the publish that drops this address would ever bring the card of a page online since.
-export const revalidate = 300;
+export const dynamicParams = false;
 
 export default async function Image({ params }: { params: Promise<{ locale: string; slug: string }> }) {
   const { locale, slug } = await params;
-  const found = await loadPreview(slug, locale);
-  if (!found) return new Response(null, { status: 404 });
+  const found = previewPage(slug, locale);
+  if (!found) notFound();
   const t = await getTranslations({ locale, namespace: "preview" });
   const name = found.page.profile.displayName;
   // Examples, concept pages and prepared previews say what they are, in the card too: a prepared page is ours, made

@@ -26,10 +26,8 @@ them the demo store runs. Both must keep working (ADR 0030).
 | The team's activity log (ADR 0136) | `20261228100000_activity_pages.sql`: `admin_activity_page(before_id, kinds, search_text, actors, about_id, max_rows)` → `{rows, next}` (keyset on the primary key, 1 to 100 entries; `kinds` are LIKE patterns, 40 at most; the search is plain text, 80 letters; bookings left out inside the condition without `bookings.view`); `admin_activity(integer)` stays for a console of before; tests `activity_page.test.sql` |
 | The console's reads (ADR 0140) | `20261230100000_console_reads.sql`: `admin_customers_page(…, after)`, `admin_customer(target)`, `admin_customer_lookup(target, page_name)`, `admin_overview(range_days, months)`, `admin_analytics()`, `admin_sign_ins_page(pane, page, size)`, each with its right first; internal helpers nobody may call; it **replaces** `admin_customers()` in one line (a `blocks` that is no list), so whatever replaces that function next starts from this body; tests `console_reads.test.sql` |
 | Limits for the whole site (ADR 0139) | `20261230110000_rate_limits.sql`: `rate_limits` (name, key, count, end), `rate_limit_take(limit_name, limit_key, max_count, window_seconds)` → `{ok, retryAfter}` for the service role only, `rate_limits_purge()` every 5 minutes. Names of a-z and hyphens up to 40 characters, keys of exactly 43 base64url characters, windows of 1 to 86,400 s, else `22023` or `23514`; an error's details repeat the value, so log the code alone. The web side is `sharedLimit()` (`lib/server/shared-limit.ts`); tests `rate_limits.test.sql`. **Hosted only once the privacy policy names the check values** |
-| Loading times (ADR 0141) | `20261231100000_web_vitals.sql`: `web_vitals` (day, kind of page, device, metric, rounded value, how often), `web_vitals_record(report)` (service only; 5,000 rows a day), `admin_web_vitals(days)` (`analytics.view`; the 75th percentile), `web_vitals_purge()` (90 days, cron `linkyo-purge-web-vitals`); tests `web_vitals.test.sql`; the skill `linkyo-analytics` |
-| Prepared pages (ADR 0141) | `20261231110000_prepared_pages.sql`: `prepared_pages` (the working copy, and `published` with the version online), `prepared_invites` (SHA-256 of the addresses); the team's `admin_prepared_{pages,page,create,save,status,verify,invite,uninvite,publish,unpublish,delete}`; for the server `prepared_page(slug)`, `prepared_claim(invite, email_sha256, wanted)`, `queue_prepared_orphans(most)`; the Storage policy `media insert prepared`. Save, status, badge and publish take the version they started from and answer `linkyo:conflict` for another; versions start at the seconds since 2026, so no test counts on 1. Tests `prepared_pages.test.sql`; the skill `linkyo-team-console` |
 | DB tests (pgTAP) | `supabase/tests/access.test.sql`, run as customer, visitor, server, owner and viewer; `supabase/tests/referrals.test.sql` (codes, sign-up attribution, the abuse checks, counting, rewards, verification, team writes, privacy); one file per v7 migration: `public_pages.test.sql`, `media.test.sql`, `billing.test.sql`, `ai.test.sql`; `limits.test.sql` (ADR 0096, no migration: a hard-to-compress full gallery and full date list fit `site_size` and `proposal_size`, and `public_page()` passes them whole) |
-| Storage (v7, ADR 0067) | `features/app/media-upload.ts` (`uploadToBucket`, `storePreparedImage`), `features/account/media-migrate.ts` (data URLs → Storage on save), `lib/server/storage-purge.ts` (`removePrefix`, `removeQueued`, `drainStoragePurge`, `queuePreparedOrphans`), `app/api/maintenance/storage-purge`, `app/api/account/delete`, `app/api/admin/customers/[id]/delete` |
+| Storage (v7, ADR 0067) | `features/app/media-upload.ts` (`uploadToBucket`, `storePreparedImage`), `features/account/media-migrate.ts` (data URLs → Storage on save), `lib/server/storage-purge.ts` (`removePrefix`, `drainStoragePurge`), `app/api/maintenance/storage-purge`, `app/api/account/delete`, `app/api/admin/customers/[id]/delete` |
 | Server helpers (v7) | `lib/server/user.ts` (`requireUser`: RPCs as the user, so SQL enforces team permissions), `lib/server/ip-hash.ts` (daily-salted HMAC) |
 | Public pages (v7) | `features/creator/public-page.ts`, `app/u/[username]/*`, `lib/creator-path.ts`, `proxy.ts` |
 | Real-mode e2e helpers | `apps/web/e2e/real.ts` (per-test IP and mock tag, `createRealAccount`, `signIn` without e-mail, `grantPro`, `addTeamMember`, `readCapturedMail`, `setAiEnabled`, for the team's second step `createTeamMember`, `enrolTeamMember`, `teamClientAs`, `teamTokenOf`, `signInTeam`, `totp` and `setMfaRequired`, `seedRelease` (a published copy of the page as it is, without its live settings)) |
@@ -139,11 +137,12 @@ them the demo store runs. Both must keep working (ADR 0030).
   Never trust page JSON for them.
 - **The secret key only in server routes** (`serviceSupabase()`), never `NEXT_PUBLIC_`.
 - **Optional function arguments get `default null`**, so generated types make them optional.
-- **Production has part of the migrations.** Which ones, and in what order the others go, stands in
-  `docs/SUPABASE_SETUP.md`; a new one gets its entry, its go-live row with a check, and its job there. **Never edit a
-  migration that is on the default branch**: every change is a new one. The site must work on a database without it
-  (`missingInDatabase()`, `lib/supabase/missing.ts`). Never run anything against the hosted project without the
-  founder's go-ahead. It has no backup while it is on the Free plan (`docs/BACKUPS.md`).
+- **Production has the migrations now.** The real project (Central EU, Frankfurt) got the first
+  eight migrations through the Management API on 2026-11-22; `20261123100400_review_fixes.sql` and
+  `20261123100500_team_fixes.sql` are local only until the founder says go. **Never edit a migration
+  in place any more**: every change is a new migration. The project is not connected to Vercel yet (Auth e-mails
+  need custom SMTP, which needs a domain; `docs/SUPABASE_SETUP.md`). Never run anything against the
+  hosted project without the founder's go-ahead.
 - **One version per migration.** A file is `<14-digit version>_<name>.sql`, and `schema_migrations` keys by the
   version alone: two files with the same version stop `db reset` and any hosted apply at the second. Lanes that work
   in parallel check the release's `supabase/migrations` before they merge and move the later file to a free version
@@ -151,15 +150,9 @@ them the demo store runs. Both must keep working (ADR 0030).
 - **Files are deleted only through the Storage API.** SQL never deletes from `storage.objects`;
   queue a folder or object in `public.storage_purge` (service only) and let
   `/api/maintenance/storage-purge` (bearer `MAINTENANCE_SECRET`) or the account-deletion routes
-  remove it with `removePrefix`. Paths start with the owner's account id
+  remove it with `removePrefix`. Paths always start with the owner's account id
   (`media/<uid>/…`, `briefing/<uid>/<order>/…`, `deliverables/<customer>/<order>/…`), which is what
-  the policies check. One exception: `media/prepared/<link>/…`, the pictures of a page the team prepares; who may edit
-  pages may add there, only the server removes.
-- **Whoever empties the purge queue takes a row first.** `drainStoragePurge` and `removeQueued` (`lib/server/storage-purge.ts`)
-  claim a row that is due for 15 minutes right before they remove its folder, so two runs never work on one, and neither removes
-  what somebody has put there since. One folder ends after 30 seconds (`REMOVE_MS`) and goes back into the queue.
-  Something that frees a name for the next one, as deleting a prepared page does, queues the folder in the same
-  transaction and removes the row last.
+  the policies check.
 - **A proposal's pictures are the customer's.** The team's proposal editor uploads page pictures
   into `media/<customer>/…` (`MediaOwnerProvider`, policy "media insert team for a customer's
   order"), never into the team member's folder: they are purged with the customer's account and
@@ -168,7 +161,7 @@ them the demo store runs. Both must keep working (ADR 0030).
   Storage API unless a delivered round still lists it (`storyRemovable`).
 - **Service-only tables** (`storage_purge`, `stripe_events`, `checkout_intents`, `ai_settings`,
   `ai_budget_days`, `ai_usage`, `form_limits`, `rate_limits`, `service_settings`, `team_settings`, `team_mail_proofs`,
-  `client_errors`, `web_vitals`, `prepared_pages`, `prepared_invites`) have RLS on, no policy and
+  `client_errors`) have RLS on, no policy and
   `revoke all` from `authenticated` and `anon`. Billing and AI tables revoke insert, update and
   delete from everyone but the service role: writes go through functions.
 - **Mirrored numbers:** `ai_settings` ↔ `features/ai/limits.ts`, `RESERVED_USERNAMES` ↔ the
@@ -226,13 +219,7 @@ pnpm db:reset        # apply migrations from scratch
 pnpm db:test         # pgTAP
 pnpm db:lint         # plpgsql_check (catches ambiguous names before they crash at runtime)
 pnpm db:types        # regenerate apps/web/src/lib/supabase/database.types.ts
-pnpm db:drill        # restores a copy of the local database and compares it (docs/BACKUPS.md, 20 seconds)
 ```
-
-- **The drill** (ADR 0141) runs after a change that adds an extension or a role, and gets a line in `docs/BACKUPS.md`. It
-  damages its copy by names of ours (`LOSSES` in `apps/web/scripts/restore-drill.mjs`): whoever renames one of them
-  changes the script too. A trigger or policy of ours in `auth` or `storage` must also be named in section 1 of that page: a
-  dump by hand leaves those schemas out.
 
 - **Storage now runs locally:** `db:start` no longer excludes `storage-api` (the bucket policies and
   uploads need it). `next.config.ts` allows the local `127.0.0.1:54321` Storage URL through
