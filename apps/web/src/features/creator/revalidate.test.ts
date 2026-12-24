@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST as deleteAccount } from "@/app/api/account/delete/route";
-import { POST as pageMoved } from "@/app/api/account/revalidate/route";
+import { LATE, POST as pageMoved } from "@/app/api/account/revalidate/route";
 import { POST as deleteCustomer } from "@/app/api/admin/customers/[id]/delete/route";
 import { POST as setStatus } from "@/app/api/admin/customers/[id]/status/route";
 
@@ -25,6 +25,8 @@ interface State {
   releaseError: { code: string; message: string } | null;
   /** The build's manual publishing flag (NEXT_PUBLIC_MANUAL_PUBLISHING with real accounts). */
   publishing: boolean;
+  /** Addresses that belong to somebody else (`username_status`). */
+  taken: string[];
   /** The error an RPC answers, by function name. */
   fail: Record<string, { code: string }>;
   service: boolean;
@@ -52,7 +54,7 @@ const RELEASED = {
   ],
 };
 
-const state = vi.hoisted((): State => ({ log: [], username: "mila", page: null, release: null, releaseError: null, publishing: true, fail: {}, service: true }));
+const state = vi.hoisted((): State => ({ log: [], username: "mila", page: null, release: null, releaseError: null, publishing: true, taken: [], fail: {}, service: true }));
 
 vi.mock("@/lib/flags", async (importOriginal) => ({
   ...(await importOriginal<typeof Flags>()),
@@ -85,13 +87,19 @@ const fakeDb = (who: string) => ({
     };
     return query;
   },
-  rpc: (name: string, args?: { next?: string }) => {
+  rpc: (name: string, args?: { next?: string; candidate?: string }) => {
+    if (name === "username_status") return Promise.resolve(state.fail[name] ? { data: null, error: state.fail[name] } : { data: state.taken.includes(args?.candidate ?? "") ? "usernameTaken" : "ok", error: null });
     state.log.push(`${who} rpc ${name}${args?.next ? ` ${args.next}` : ""}`);
     // A decision answers what the server needs for the e-mails (features/moderation/server/decide.ts).
     const data = name === "admin_moderate" ? { decision: "d1", customer: "22222222-2222-4222-8222-222222222222", username: "mila", locale: "de", decidedAt: "2026-11-28T12:00:00Z", report: null } : null;
     return Promise.resolve({ data: state.fail[name] ? null : data, error: state.fail[name] ?? null });
   },
 });
+
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  after: (work: () => Promise<void>) => void work(),
+}));
 
 vi.mock("@/lib/server/user", () => ({
   requireUser: (request: Request) =>
@@ -137,6 +145,7 @@ beforeEach(() => {
   state.release = null;
   state.releaseError = null;
   state.publishing = true;
+  state.taken = [];
   state.fail = {};
   state.service = true;
 });
@@ -303,18 +312,51 @@ describe("the team suspends a customer or lets them back in", () => {
   });
 });
 
-describe("the account changed its address", () => {
-  it("drops the cached page and project pages at the new address and at the one before", async () => {
+describe("the account saved its page, or changed its address", () => {
+  it("drops everything made from the page by its mark and reads nothing but the address", async () => {
+    const response = await pageMoved(post({}));
+    expect([response.status, response.headers.get("cache-control")]).toEqual([200, "no-store"]);
+    expect(state.log).toEqual(["user reads profiles", ...PAGE]);
+  });
+
+  it("drops the new address and the one before", async () => {
     state.username = "mila-aurel";
-    const response = await pageMoved(post({ previous: "mila" }));
-    expect(response.status).toBe(200);
-    expect(dropped()).toEqual([...under("mila-aurel"), ...under("mila")]);
+    expect((await pageMoved(post({ previous: "mila" }))).status).toBe(200);
+    expect(dropped()).toEqual([...own("mila-aurel"), ...PAGE]);
+  });
+
+  it("never drops somebody else's page, nor one it could not ask about", async () => {
+    state.taken = ["theirs"];
+    expect((await pageMoved(post({ previous: "theirs" }))).status).toBe(200);
+    expect(dropped()).toEqual(PAGE);
+    state.log = [];
+    state.fail.username_status = { code: "57014" };
+    expect((await pageMoved(post({ previous: "mila-old" }))).status).toBe(200);
+    expect(dropped()).toEqual(PAGE);
+  });
+
+  it("closed with a save on its way: drops now and once more when it has landed", async () => {
+    vi.useFakeTimers();
+    try {
+      expect((await pageMoved(post({ late: true }))).status).toBe(200);
+      expect(dropped()).toEqual(PAGE);
+      await vi.advanceTimersByTimeAsync(LATE);
+      expect(dropped()).toEqual([...PAGE, ...PAGE]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says so when the address could not be read, so that the dashboard asks again", async () => {
+    state.username = null;
+    expect((await pageMoved(post({}))).status).toBe(503);
+    expect(dropped()).toEqual([]);
   });
 
   it("needs a signed-in account and ignores a previous value that is not an address", async () => {
     expect((await pageMoved(post({ previous: "mila" }, "bad"))).status).toBe(401);
     expect(dropped()).toEqual([]);
     expect((await pageMoved(post({ previous: "../../de" }))).status).toBe(200);
-    expect(dropped()).toEqual(under("mila"));
+    expect(dropped()).toEqual(PAGE);
   });
 });

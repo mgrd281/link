@@ -12,7 +12,7 @@ import type * as Flags from "@/lib/flags";
  * development, the e2e run) go on. The routes' own work is stubbed: only the limits are under test.
  * Six routes count for the whole site as well (lib/server/shared-limit.ts, programme H2.7): their
  * table is the stand-in below, on only in the tests that give the server its key.
- * The tour-date routes (ADR 0104) count per signed-in account too; their sign-in is stubbed (the
+ * The tour-date routes (ADR 0104) and the page's refresh count per signed-in account too; their sign-in is stubbed (the
  * bearer token is the account id) and the provider is off, so they never call Ticketmaster.
  */
 
@@ -113,6 +113,7 @@ const authVerify = await import("./auth/verify/route");
 const authPassword = await import("./auth/password/route");
 const feedLookup = await import("./event-feeds/lookup/route");
 const feedConnect = await import("./event-feeds/route");
+const accountRevalidate = await import("./account/revalidate/route");
 const bookingCreate = await import("./bookings/[username]/route");
 const bookingSlots = await import("./bookings/[username]/slots/route");
 const bookingStatus = await import("./bookings/[username]/status/route");
@@ -291,6 +292,20 @@ const CASES: Case[] = [
     window: 3600,
     send: (from, n) => feedConnect.POST(signedIn("POST", "/api/event-feeds", "connect-account", from === null ? null : `${from}-${String(n)}`)),
     refusal: { ok: false, error: "rateLimited" },
+  },
+  {
+    name: "/api/account/revalidate (per address)",
+    max: 180,
+    window: 60,
+    send: (from, n) => accountRevalidate.POST(signedIn("POST", "/api/account/revalidate", `revalidate-${String(n)}`, from)),
+    refusal: { ok: false, error: "tooManyRequests" },
+  },
+  {
+    name: "/api/account/revalidate (per account)",
+    max: 30,
+    window: 60,
+    send: (from, n) => accountRevalidate.POST(signedIn("POST", "/api/account/revalidate", "revalidate-account", from === null ? null : `${from}-${String(n)}`)),
+    refusal: { ok: false, error: "tooManyRequests" },
   },
   // Bookings (ADR 0110 §10): the burst brakes per address and instance; the real limits are the database's.
   {

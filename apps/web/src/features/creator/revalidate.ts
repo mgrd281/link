@@ -11,8 +11,8 @@ import { creatorTag } from "./page-tag";
  * and a cached page is still served once after it went stale, however much later that visit comes. So
  * whatever takes a page off the web or moves it (the account is deleted or suspended, the address
  * changes), and a publish or the end of manual publishing (ADR 0098), drops the cached copies here,
- * from the server route that did it: the very next visit is rendered from the database. Saves keep
- * the one-minute window.
+ * from the server route that did it: the very next visit is rendered from the database. A save does too: the
+ * dashboard, which writes the page itself, tells (features/account/visitor-news.ts, /api/account/revalidate).
  *
  * Next.js tags a cached page with its own path only (`/u/mila/tidewatch` is not dropped with
  * `/u/mila`), so the routes read the page's project addresses before they act and each one is
