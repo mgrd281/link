@@ -4,7 +4,7 @@ import { deviceBody, fail, isBlocked, json } from "@/features/account/server/aut
 import { cleanRef } from "@/features/account/server/referrals";
 import { startSchema } from "@/features/account/server/first-site";
 import { localUsernameStatus, normalizeEmail, normalizeUsername } from "@/features/account/username";
-import { findPrepared } from "@/features/previews/claim";
+import { findPreparedAnywhere } from "@/features/previews/server/claim-anywhere";
 import { supabaseEnabled } from "@/lib/supabase/config";
 import { anonServerSupabase, serviceSupabase, type Db } from "@/lib/supabase/server";
 import { MINUTE, retryHeaders, type Verdict } from "@/lib/rate-limit";
@@ -103,7 +103,9 @@ export async function POST(request: Request) {
   if (input.signUp) {
     let username = normalizeUsername(input.signUp.username);
     // A page the team prepared for this address wins over the typed name (the email decides).
-    const claim = findPrepared({ email, username, invite: input.signUp.invite, locale: input.locale });
+    const claim = await findPreparedAnywhere({ email, username, invite: input.signUp.invite, locale: input.locale });
+    // Nobody knows whether a page waits for this address: nothing is sent, try again.
+    if (claim.kind === "unanswered") return fail("serverError");
     if (claim.kind === "mismatch") return fail("inviteMismatch");
     if (claim.kind === "reserved") return fail("reservedForCreator");
     if (claim.kind === "match") username = claim.username;

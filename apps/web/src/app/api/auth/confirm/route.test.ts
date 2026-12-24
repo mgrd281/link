@@ -23,9 +23,11 @@ interface State {
   revoked: string[];
   cookiesCleared: number;
   firstSites: number;
+  /** `ensureFirstSite` could not tell whether a page waits (H3.4): it wrote nothing. */
+  firstSiteFails: boolean;
 }
 
-const state = vi.hoisted((): State => ({ enabled: true, expired: false, logged: [], status: "active", readFails: false, revoked: [], cookiesCleared: 0, firstSites: 0 }));
+const state = vi.hoisted((): State => ({ enabled: true, expired: false, logged: [], status: "active", readFails: false, revoked: [], cookiesCleared: 0, firstSites: 0, firstSiteFails: false }));
 
 vi.mock("@/lib/supabase/config", () => ({
   get supabaseEnabled() {
@@ -76,7 +78,7 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/features/account/server/first-site", () => ({
   ensureFirstSite: () => {
     state.firstSites += 1;
-    return Promise.resolve();
+    return Promise.resolve(!state.firstSiteFails);
   },
 }));
 vi.mock("@/features/account/server/referrals", () => ({ cleanRef: () => null, settleReferral: () => Promise.resolve() }));
@@ -101,6 +103,7 @@ beforeEach(() => {
   state.revoked = [];
   state.cookiesCleared = 0;
   state.firstSites = 0;
+  state.firstSiteFails = false;
 });
 
 describe("GET /api/auth/confirm: the device in the security log", () => {
@@ -155,6 +158,18 @@ describe("GET /api/auth/confirm: the account could not be read", () => {
     expect(state.logged).toEqual([]);
     expect(state.firstSites).toBe(0);
     expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+});
+
+describe("GET /api/auth/confirm: the first page could not be made", () => {
+  it("ends the session and asks to try again, with nothing logged", async () => {
+    state.firstSiteFails = true;
+    const response = await open({ token_hash: "h", type: "magiclink", next: "/en/app" });
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(`${location.pathname}${location.search}`).toBe("/en/login?link=retry");
+    expect(state.revoked).toEqual(["a.e30.b local"]);
+    expect(state.cookiesCleared).toBe(1);
+    expect(state.logged).toEqual([]);
   });
 });
 

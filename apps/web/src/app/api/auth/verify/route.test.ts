@@ -21,6 +21,8 @@ interface State {
   /** Sessions ended on the server: "<token> <scope>". */
   revoked: string[];
   firstSites: number;
+  /** `ensureFirstSite` could not tell whether a page waits (H3.4): it wrote nothing. */
+  firstSiteFails: boolean;
   /** The code was wrong or expired. */
   wrongCode: boolean;
   /** What `team_mail_proof` was asked with (H2.1), and how it answers. */
@@ -28,7 +30,7 @@ interface State {
   proofError: { code: string; message: string } | null;
 }
 
-const state = vi.hoisted((): State => ({ status: "active", readFails: false, logged: [], revoked: [], firstSites: 0, wrongCode: false, proofs: [], proofError: null }));
+const state = vi.hoisted((): State => ({ status: "active", readFails: false, logged: [], revoked: [], firstSites: 0, firstSiteFails: false, wrongCode: false, proofs: [], proofError: null }));
 
 const SESSION_ID = "5e551011-7b4d-4e8a-9c2f-1a2b3c4d5e6f";
 const tokenWith = (claims: object) => `a.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.b`;
@@ -75,7 +77,7 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/features/account/server/first-site", () => ({
   ensureFirstSite: () => {
     state.firstSites += 1;
-    return Promise.resolve();
+    return Promise.resolve(!state.firstSiteFails);
   },
 }));
 vi.mock("@/features/account/server/referrals", () => ({ cleanRef: () => null, settleReferral: () => Promise.resolve() }));
@@ -106,6 +108,7 @@ beforeEach(() => {
   state.logged = [];
   state.revoked = [];
   state.firstSites = 0;
+  state.firstSiteFails = false;
   state.wrongCode = false;
   state.proofs = [];
   state.proofError = null;
@@ -128,6 +131,14 @@ describe("POST /api/auth/verify", () => {
     expect(state.revoked).toEqual([`${session.access_token} global`]);
     expect(state.logged).toEqual(["failed"]);
     expect(state.firstSites).toBe(0);
+  });
+
+  it("the first page could not be made: answers like a failed read, the session ended, nothing logged", async () => {
+    state.firstSiteFails = true;
+    const response = await signIn();
+    expect([response.status, response.body]).toEqual([502, { ok: false, error: "serverError" }]);
+    expect(state.revoked).toEqual([`${session.access_token} local`]);
+    expect(state.logged).toEqual([]);
   });
 
   it("the profile could not be read: the generic server error, never suspended; the session ended, nothing logged as failed", async () => {

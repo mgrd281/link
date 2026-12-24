@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { desktopQrAddress, exampleQrUrl } from "@/features/creator/desktop-qr";
-import { previewPage, PREVIEWS } from "@/features/previews/registry";
+import { PREVIEWS } from "@/features/previews/registry";
+import { loadPreview } from "@/features/previews/server/load";
 import { OG_SIZE, ogCard } from "@/features/share/og-card";
 import { siteUrl } from "@/lib/site-url";
 
@@ -21,11 +22,12 @@ export const alt = "Linkyo";
 export function generateStaticParams() {
   return Object.entries(PREVIEWS).flatMap(([slug, preview]) => Object.keys(preview.pages).map((locale) => ({ locale, slug })));
 }
-export const dynamicParams = false;
+// A page the team has put online (H3.4) is drawn on its first visit; an unknown slug answers "not found" below.
+export const dynamicParams = true;
 
 export default async function Image({ params }: { params: Promise<{ locale: string; slug: string }> }) {
   const { locale, slug } = await params;
-  const found = previewPage(slug, locale);
+  const found = await loadPreview(slug, locale);
   if (!found) notFound();
   const t = await getTranslations({ locale, namespace: "preview" });
   const name = found.page.profile.displayName;

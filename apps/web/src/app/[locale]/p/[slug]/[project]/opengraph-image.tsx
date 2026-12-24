@@ -5,7 +5,8 @@ import { getTranslations } from "next-intl/server";
 
 import { findProject } from "@/features/directions/poster/project-page";
 import { sampleLabel } from "@/features/previews/preview-chrome";
-import { previewPage, PREVIEWS } from "@/features/previews/registry";
+import { PREVIEWS } from "@/features/previews/registry";
+import { loadPreview } from "@/features/previews/server/load";
 import { OG_SIZE, ogProjectCard } from "@/features/share/og-card";
 import { pageAddress } from "@/lib/page-url";
 
@@ -25,7 +26,7 @@ export function generateStaticParams() {
 
 export default async function Image({ params }: { params: Promise<{ locale: string; slug: string; project: string }> }) {
   const { locale, slug, project: projectSlug } = await params;
-  const found = previewPage(slug, locale);
+  const found = await loadPreview(slug, locale);
   const lookup = found ? findProject(found.page, projectSlug) : null;
   if (!found || lookup?.kind !== "found") notFound();
   const sample = found.preview.sample;

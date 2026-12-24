@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { kitCard } from "@/features/media-kit/card";
-import { previewPage, PREVIEWS } from "@/features/previews/registry";
+import { PREVIEWS } from "@/features/previews/registry";
+import { loadPreview } from "@/features/previews/server/load";
 import { OG_SIZE } from "@/features/share/og-meta";
 import { kitAddress } from "@/lib/page-url";
 
@@ -27,11 +28,12 @@ export function generateStaticParams() {
     preview.concept ? [] : Object.entries(preview.pages).flatMap(([locale, page]) => (isKitOn(page.profile) ? [{ locale, slug }] : [])),
   );
 }
-export const dynamicParams = false;
+// A page the team has put online (H3.4) is drawn on its first visit; an unknown slug answers "not found" below.
+export const dynamicParams = true;
 
 export default async function Image({ params }: { params: Promise<{ locale: string; slug: string }> }) {
   const { locale, slug } = await params;
-  const found = previewPage(slug, locale);
+  const found = await loadPreview(slug, locale);
   if (!found || found.preview.concept || !isKitOn(found.page.profile)) notFound();
   // An example says what it is, in the card too, as the page's own card does (../opengraph-image.tsx).
   const sample = found.preview.sample;

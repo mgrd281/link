@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ enabled: true, rpc: vi.fn() }));
+const state = vi.hoisted(() => ({ enabled: true, rpc: vi.fn(), prepared: vi.fn() }));
 vi.mock("@/lib/supabase/config", () => ({
   get supabaseEnabled() {
     return state.enabled;
@@ -12,6 +12,8 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 vi.mock("@/features/previews/claim", () => ({ findPrepared: ({ username }: { username: string }) => ({ kind: username === "vorbereitet" ? "reserved" : "none" }) }));
 
+vi.mock("@/features/previews/server/claim-anywhere", () => ({ claimInDatabase: (input: unknown, signal: AbortSignal) => state.prepared(input, signal) as unknown }));
+
 const { GET } = await import("./route");
 const ask = async (name: string, from = "") => {
   const response = await GET(new Request(`http://localhost/api/username?name=${encodeURIComponent(name)}`, from ? { headers: { "x-forwarded-for": from } } : {}));
@@ -21,6 +23,7 @@ const ask = async (name: string, from = "") => {
 beforeEach(() => {
   state.enabled = true;
   state.rpc.mockReset().mockResolvedValue({ data: "ok", error: null });
+  state.prepared.mockReset().mockResolvedValue({ kind: "none" });
 });
 
 describe("GET /api/username", () => {
@@ -53,6 +56,32 @@ describe("GET /api/username", () => {
     const taken = await ask("vergeben");
     expect(prepared.body).toEqual(taken.body);
     expect(prepared.status).toBe(taken.status);
+  });
+
+  it("asks both functions for a taken, a reserved and a free name, under one limit", async () => {
+    for (const [name, status, kind] of [["vergeben", "usernameTaken", "none"], ["vorbereitet", "ok", "none"], ["frei", "ok", "none"], ["team-page", "ok", "reserved"]] as const) {
+      state.rpc.mockReset().mockResolvedValue({ data: status, error: null });
+      state.prepared.mockReset().mockResolvedValue({ kind });
+      await ask(name);
+      expect(state.rpc, name).toHaveBeenCalledTimes(1);
+      expect(state.prepared, name).toHaveBeenCalledTimes(1);
+      expect(state.prepared).toHaveBeenCalledWith({ email: "", username: name, locale: "de" }, state.rpc.mock.calls[0]?.[2]);
+    }
+  });
+
+  it("says taken for a name a page of the code or one of the team's keeps", async () => {
+    state.prepared.mockResolvedValue({ kind: "reserved" });
+    expect((await ask("team-page")).body).toEqual({ status: "usernameTaken" });
+    state.prepared.mockResolvedValue({ kind: "none" });
+    expect((await ask("vorbereitet")).body).toEqual({ status: "usernameTaken" });
+  });
+
+  it("never says free when the team's pages could not be asked, and still says taken", async () => {
+    state.prepared.mockResolvedValue({ kind: "unanswered" });
+    expect((await ask("mila")).status).toBe(502);
+    expect((await ask("vorbereitet")).body).toEqual({ status: "usernameTaken" });
+    state.rpc.mockResolvedValue({ data: "usernameTaken", error: null });
+    expect((await ask("mila")).body).toEqual({ status: "usernameTaken" });
   });
 
   it("is a 404 in the demo, a 502 when the database fails or answers something else", async () => {
