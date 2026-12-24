@@ -196,12 +196,16 @@ export function SignupForm() {
   // The address field only shows to change the claimed address or when it has a problem.
   const showField = !locked && (editing || Boolean(usernameError));
 
+  // Once it is on the page: unlike a field, it was not there to be focused when the answer came.
+  useEffect(() => {
+    if (locked && banner) document.getElementById("signup-error")?.focus();
+  }, [locked, banner]);
+
   const showError = (error: AuthError) => {
     const field = FIELD_OF[error];
     // On an invite link the address is a line and no field: what is wrong with it is said by the form.
     if (field === "username" && locked) {
       setBanner(error === "usernameTaken" ? "invitedTaken" : error);
-      focusLater("signup-error");
     } else if (field) {
       setErrors({ [field]: error } satisfies Errors);
       if (field === "username") setEditing(true);
