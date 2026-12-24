@@ -79,10 +79,8 @@ export function blankPreparedPage(name: string, username: string, locale: Locale
 }
 
 export const adminStore = {
-  /** Every draft of this browser, by its link. */
-  drafts(): AdminDb["drafts"] {
-    return snapshot().drafts;
-  },
+  /** All of it, as it is stored now. */
+  all: snapshot,
   /** The latest saved version of a draft (after an editor flush, fresher than a rendered prop). */
   draft(slug: string): PreparedDraft | undefined {
     return snapshot().drafts[slug];
@@ -115,10 +113,8 @@ export const adminStore = {
   deleteDraft(actor: string, slug: string) {
     return write((db) => log({ ...db, drafts: Object.fromEntries(Object.entries(db.drafts).filter(([key]) => key !== slug)) }, actor, "page.delete", slug));
   },
-  /** All drafts at once, without a word in the log: only where they lie changes (prepared/device.ts). */
-  moveDrafts(update: (drafts: AdminDb["drafts"]) => AdminDb["drafts"]) {
-    return write((db) => ({ ...db, drafts: update(db.drafts) }));
-  },
+  /** Without a word in the log: only where the drafts lie changes (prepared/device.ts). */
+  move: write,
   record(actor: string, action: ActivityEvent["action"], target: string) {
     return write((db) => log(db, actor, action, target));
   },

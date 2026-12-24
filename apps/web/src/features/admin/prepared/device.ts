@@ -9,30 +9,40 @@ import { withEnding } from "./ending";
  * somebody is on the team), so these stay out of it.
  */
 
+const change = (update: (draft: PreparedDraft) => PreparedDraft | null): boolean =>
+  adminStore.move((db) => ({
+    ...db,
+    drafts: Object.fromEntries(
+      Object.values(db.drafts).flatMap((draft) => {
+        const next = update(draft);
+        return next ? [[next.slug, next]] : [];
+      }),
+    ),
+  }));
+
 /**
  * The links of the team's pages: a draft made here that has one of them moves to a link of its own, because the screens
  * know a page by its link and the two would hide each other. Nothing else about it changes, and no link that somebody
- * was sent breaks: a draft of this browser never was online. A copy of a page of the code keeps the page's link.
+ * was sent breaks: a draft of this browser never was online. A copy of a page of the code keeps the page's link. Answers
+ * the new link of each that moved.
  */
-export function rekey(slugs: readonly string[]): void {
-  const drafts = adminStore.drafts();
+export function rekey(slugs: readonly string[]): Map<string, string> {
+  const { drafts } = adminStore.all();
   const moving = slugs.filter((slug) => drafts[slug] && drafts[slug].publishedInvites === undefined);
-  if (moving.length === 0) return;
-  adminStore.moveDrafts((all) =>
-    Object.fromEntries(
-      Object.entries(all).map(([slug, draft]) => {
-        if (!moving.includes(slug)) return [slug, draft];
-        const link = withEnding(slug);
-        return [link, { ...draft, slug: link }];
-      }),
-    ),
-  );
+  const links = new Map(moving.map((slug) => [slug, withEnding(slug)]));
+  if (links.size > 0) change((draft) => ({ ...draft, slug: links.get(draft.slug) ?? draft.slug }));
+  return links;
 }
 
+/**
+ * The link a draft goes to the team under is written on it before it is sent: whatever happens to the answer, the next
+ * try asks for that page first, and no second one is made. False: this browser keeps nothing more.
+ */
+export const sendUnder = ({ slug, updatedAt }: PreparedDraft, link: string): boolean =>
+  change((draft) => (draft.slug === slug ? { ...draft, sent: { link, at: updatedAt } } : draft));
+
 /** A draft that lies with the team now: it is gone here, and the log says nothing, because nobody deleted a page. */
-export function forgetDraft(slug: string): void {
-  adminStore.moveDrafts((all) => Object.fromEntries(Object.entries(all).filter(([key]) => key !== slug)));
-}
+export const forgetDraft = (slug: string): boolean => change((draft) => (draft.slug === slug ? null : draft));
 
 /** SHA-256 in the browser: invites leave the team area only as hashes. */
 export async function sha256(text: string): Promise<string> {

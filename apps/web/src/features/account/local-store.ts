@@ -406,7 +406,7 @@ export class LocalAccountStore implements AccountStore {
 
   logOut(): void {
     // The editor's change from the last moment (its autosave delay) is kept, as with real accounts.
-    handOverPendingEdits();
+    void handOverPendingEdits();
     this.write({ ...this.db(), session: null });
   }
 

@@ -5439,7 +5439,11 @@
         "team": "Mitglieder Rollen Rechte",
         "activity": "Protokoll Änderungen wer"
       },
-      "hiddenLead": "Dieser Bereich ist für deine Rolle nicht freigegeben. Brauchst du Zugriff, frag eine Inhaberin oder einen Inhaber."
+      "hiddenLead": "Dieser Bereich ist für deine Rolle nicht freigegeben. Brauchst du Zugriff, frag eine Inhaberin oder einen Inhaber.",
+      "unsavedTitle": "Nicht alles ist gespeichert",
+      "unsavedBody": "Deine letzte Änderung an einer vorbereiteten Seite ist nicht gespeichert. Meldest du dich jetzt ab, geht sie verloren.",
+      "unsavedConfirm": "Trotzdem abmelden",
+      "unsavedCancel": "Abbrechen"
     },
     "templates": {
       "title": "Vorlagen",
@@ -5870,7 +5874,9 @@
         "emailHint": "Mit dieser E-Mail übernimmt der Creator die Seite.",
         "emailInvalid": "Diese E-Mail sieht nicht richtig aus.",
         "failed": "Das Anlegen hat nicht geklappt. Versuch es noch einmal.",
-        "slugHintTeam": "Wird Teil des Links, den du schickst. Die Zeichen am Ende sorgen dafür, dass ihn niemand errät."
+        "slugHintTeam": "Wird Teil des Links, den du schickst. Die Zeichen am Ende sorgen dafür, dass ihn niemand errät.",
+        "limit": "Mehr als 500 Seiten gehen nicht. Lösche erst eine alte.",
+        "notLoaded": "Das Formular ließ sich nicht laden. Versuch es noch einmal."
       },
       "teamTitle": "In Arbeit",
       "teamLead": "Das ganze Team sieht diese Seiten und kann daran arbeiten.",
@@ -5878,7 +5884,8 @@
       "toTeam": "Für das Team speichern",
       "toTeamDone": "{count, plural, one {# Entwurf liegt jetzt beim Team.} other {# Entwürfe liegen jetzt beim Team.}}",
       "toTeamSome": "{done} von {all} gespeichert. Die anderen liegen weiter nur auf diesem Gerät. Versuch es noch einmal.",
-      "toTeamNoInvites": "Einladungen kommen nicht mit: Die fügt ein Admin hinzu."
+      "toTeamNoInvites": "Einladungen kommen nicht mit: Die fügt ein Admin hinzu.",
+      "unsaved": "Nicht gespeichert"
     },
     "creator": {
       "back": "Zurück zu den vorbereiteten Seiten",
@@ -6020,7 +6027,8 @@
         "newest": "Neueste Fassung laden",
         "tooLarge": "Die Seite ist zu groß zum Speichern. Lösche einen Teil des Inhalts.",
         "draftAgain": "Gespeichert. Durch deine Änderung ist die Seite wieder ein Entwurf. Ein Admin muss sie neu auf „Bereit“ setzen."
-      }
+      },
+      "moved": "Unter dem alten Link liegt jetzt eine Seite des Teams. Dein Entwurf hat einen neuen Link: {link}"
     },
     "editor": {
       "emptyTitle": "Diese Seite hat noch keinen Link",

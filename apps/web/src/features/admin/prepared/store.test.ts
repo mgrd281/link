@@ -1,7 +1,7 @@
 import type { Page } from "@linkyo/blocks";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { pageWith, rowOf, teamDatabase } from "./team.fixtures";
+import { pageWith, rowOf, START, teamDatabase } from "./team.fixtures";
 
 /*
  * The team's pages in this browser, against a stand-in for the database: nothing that is not stored is ever replaced, a
@@ -11,9 +11,13 @@ interface World {
   db: unknown;
   forget: (() => void)[];
   drafts: string[][];
+  /** The drafts of this browser that have one of those links, and the link each gets. */
+  moving: Record<string, string>;
   gate: number;
+  /** How often the whole console was read again. */
+  again: number;
 }
-const world = vi.hoisted((): World => ({ db: null, forget: [], drafts: [], gate: 0 }));
+const world = vi.hoisted((): World => ({ db: null, forget: [], drafts: [], moving: {}, gate: 0, again: 0 }));
 vi.mock("@/lib/supabase/browser", () => ({ browserSupabase: () => world.db }));
 vi.mock("../live", async (original) => ({
   ...(await original<object>()),
@@ -21,20 +25,58 @@ vi.mock("../live", async (original) => ({
     world.forget.push(part.forget);
     return part;
   },
+  refreshLive: () => Promise.resolve((world.again += 1)),
 }));
-vi.mock("./device", () => ({ rekey: (slugs: string[]) => world.drafts.push(slugs) }));
+vi.mock("./device", () => ({
+  rekey: (slugs: string[]) => {
+    world.drafts.push(slugs);
+    return new Map(Object.entries(world.moving).filter(([from]) => slugs.includes(from)));
+  },
+}));
 vi.mock("../mfa/step-up", () => ({ backToGate: () => Promise.resolve((world.gate += 1)) }));
 
 const listeners = new Map<string, Set<(event: Event) => void>>();
-vi.stubGlobal("window", {
+const events = {
   addEventListener: (name: string, listener: (event: Event) => void) => listeners.set(name, (listeners.get(name) ?? new Set()).add(listener)),
   removeEventListener: (name: string, listener: (event: Event) => void) => listeners.get(name)?.delete(listener),
+};
+const box = new Map<string, string>();
+vi.stubGlobal("window", {
+  ...events,
+  localStorage: { getItem: (key: string) => box.get(key) ?? null, setItem: (key: string, value: string) => void box.set(key, value), removeItem: (key: string) => void box.delete(key) },
 });
+const tab = { ...events, visibilityState: "visible" };
+vi.stubGlobal("document", tab);
+const happens = (name: string) => {
+  for (const listener of [...(listeners.get(name) ?? [])]) listener({} as Event);
+};
 afterAll(() => {
   vi.unstubAllGlobals();
 });
 
-const { editPage, deletePage, pageOf, readOf, readWhole, refreshPrepared, saver, takeRow, watchPage } = await import("./store");
+const { current, deletePage, dropAll, editPage, lost, movedTo, pageOf, readOf, readWhole, refreshPrepared, renew, saver, savesOf, storeAll, subscribe, takeRow, typeOn, watchPage } = await import("./store");
+/** What a colleague stored, one version after the one given. */
+const byTom = (version = START) => {
+  db.change("mira-k7", { version: version + 1, pages: { de: pageWith("Von Tom", "mira-k7") } });
+};
+const NO_LINE = { data: null, error: { message: "Failed to fetch" } };
+/** Nobody waits any longer for the request that is on its way. */
+const patience = () => {
+  const ends: AbortController[] = [];
+  const spy = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => {
+    const end = new AbortController();
+    ends.push(end);
+    return end.signal;
+  });
+  return {
+    over: () => {
+      for (const end of ends.splice(0)) end.abort();
+    },
+    back: () => {
+      spy.mockRestore();
+    },
+  };
+};
 
 let db = teamDatabase();
 const saves = () => db.asked("admin_prepared_save");
@@ -55,14 +97,17 @@ beforeEach(() => {
   db = teamDatabase();
   world.db = db;
   world.drafts = [];
+  world.moving = {};
   world.gate = 0;
+  world.again = 0;
+  tab.visibilityState = "visible";
   db.put(rowOf("mira-k7"));
 });
 
 describe("the list", () => {
   it("holds every page without its blocks, and moves the drafts of this browser out of its way first", async () => {
     await refreshPrepared();
-    expect(pageOf("mira-k7")).toMatchObject({ username: "mira-k7", server: { whole: false, version: 1 } });
+    expect(pageOf("mira-k7")).toMatchObject({ username: "mira-k7", server: { whole: false, version: START } });
     expect(world.drafts).toEqual([["mira-k7"]]);
   });
 
@@ -105,10 +150,10 @@ describe("a page that is open", () => {
     type("mira-k7", "Eins, zwei");
     type("mira-k7", "Eins, zwei, drei");
     expect(await saver.settled("mira-k7")).toBe(true);
-    expect(saves().map((args) => args.expected)).toEqual([1, 2]);
+    expect(saves().map((args) => args.expected)).toEqual([START, START + 1]);
     expect(bio(db.rows.get("mira-k7"))).toBe("Eins, zwei, drei");
-    // Its editor was filled from version 1 and goes on: a save of ours does not start it over.
-    expect(pageOf("mira-k7")?.server).toMatchObject({ version: 3, read: 1, changed: true });
+    // Its editor was filled from the first version and goes on: a save of ours does not start it over.
+    expect(pageOf("mira-k7")?.server).toMatchObject({ version: START + 2, read: START, changed: true });
   });
 
   it("sends only what differs, and nothing when nothing does", async () => {
@@ -116,18 +161,18 @@ describe("a page that is open", () => {
     editPage("mira-k7", (page) => ({ ...page }));
     editPage("mira-k7", (page) => ({ ...page, username: "mira-feld" }));
     await saver.settled("mira-k7");
-    expect(saves()).toEqual([{ page_slug: "mira-k7", expected: 1, changes: { username: "mira-feld" } }]);
+    expect(saves()).toEqual([{ page_slug: "mira-k7", expected: START, changes: { username: "mira-feld" } }]);
   });
 
   it("keeps what is not stored yet when the list is read again", async () => {
     await open("mira-k7");
-    db.instead.push({ name: "admin_prepared_save", answer: { data: null, error: { message: "Failed to fetch" } } });
+    db.instead.push({ name: "admin_prepared_save", answer: NO_LINE });
     type("mira-k7", "Noch nicht gespeichert");
     expect(await saver.settled("mira-k7")).toBe(false);
     db.change("mira-k7", { status: "ready" });
     await refreshPrepared();
     expect(bio(pageOf("mira-k7"))).toBe("Noch nicht gespeichert");
-    expect(pageOf("mira-k7")).toMatchObject({ status: "ready", server: { whole: true, version: 1, read: 1 } });
+    expect(pageOf("mira-k7")).toMatchObject({ status: "ready", server: { whole: true, version: START, read: START } });
     saver.retry("mira-k7");
     expect(await saver.settled("mira-k7")).toBe(true);
     expect(bio(db.rows.get("mira-k7"))).toBe("Noch nicht gespeichert");
@@ -135,7 +180,7 @@ describe("a page that is open", () => {
 
   it("is refused over a colleague's change, sends nothing more, and takes the newest version when asked", async () => {
     await open("mira-k7");
-    db.change("mira-k7", { version: 2, pages: { de: pageWith("Von Tom", "mira-k7") } });
+    byTom();
     type("mira-k7", "Von Mara");
     expect(await saver.settled("mira-k7")).toBe(false);
     type("mira-k7", "Von Mara, noch ein Wort");
@@ -143,17 +188,17 @@ describe("a page that is open", () => {
     expect(bio(pageOf("mira-k7"))).toBe("Von Mara, noch ein Wort");
     expect(await readWhole("mira-k7")).toBe("read");
     expect(bio(pageOf("mira-k7"))).toBe("Von Tom");
-    expect(readOf("mira-k7")).toBe(2);
+    expect(readOf("mira-k7")).toBe(START + 1);
     expect(saver.waiting()).toBe(false);
     expect(bio(db.rows.get("mira-k7"))).toBe("Von Tom");
   });
 
   it("takes a colleague's version by itself when nothing was typed here", async () => {
     await open("mira-k7");
-    db.change("mira-k7", { version: 2, pages: { de: pageWith("Von Tom", "mira-k7") } });
+    byTom();
     await refreshPrepared();
     await vi.waitFor(() => {
-      expect(readOf("mira-k7")).toBe(2);
+      expect(readOf("mira-k7")).toBe(START + 1);
     });
     expect(bio(pageOf("mira-k7"))).toBe("Von Tom");
   });
@@ -164,7 +209,7 @@ describe("a page that is open", () => {
       if (held) type("mira-k7", "Gerade getippt");
       held = false;
     });
-    db.change("mira-k7", { version: 2, pages: { de: pageWith("Von Tom", "mira-k7") } });
+    byTom();
     await refreshPrepared();
     expect(await saver.settled("mira-k7")).toBe(false);
     expect(bio(pageOf("mira-k7"))).toBe("Gerade getippt");
@@ -179,7 +224,7 @@ describe("a page that is open", () => {
     type("mira-k7", "Angekommen, und weiter");
     expect(await saver.settled("mira-k7")).toBe(true);
     expect(bio(db.rows.get("mira-k7"))).toBe("Angekommen, und weiter");
-    expect(pageOf("mira-k7")?.server?.version).toBe(3);
+    expect(pageOf("mira-k7")?.server?.version).toBe(START + 2);
   });
 
   it("stops being ready when somebody who may not publish changes it", async () => {
@@ -234,29 +279,381 @@ describe("a page that is open", () => {
   });
 });
 
+describe("a change whose answer was lost", () => {
+  it("twice in a row is still nobody else's", async () => {
+    await open("mira-k7");
+    db.instead.push({ name: "admin_prepared_save", answer: "lost" });
+    type("mira-k7", "Eins");
+    expect(await saver.settled("mira-k7")).toBe(false);
+    // The refusal shows that the first one is stored; the second one's answer is lost as well.
+    db.world.during = (name) => {
+      if (name === "admin_prepared_page") db.instead.push({ name: "admin_prepared_save", answer: "lost" });
+    };
+    type("mira-k7", "Eins, zwei");
+    expect(await saver.settled("mira-k7")).toBe(false);
+    expect(savesOf("mira-k7").state).toBe("failed");
+    db.world.during = () => undefined;
+    type("mira-k7", "Eins, zwei, drei");
+    expect(await saver.settled("mira-k7")).toBe(true);
+    expect(bio(db.rows.get("mira-k7"))).toBe("Eins, zwei, drei");
+  });
+
+  it("is nobody's fault while the page cannot be asked: it can be tried again", async () => {
+    await open("mira-k7");
+    db.instead.push({ name: "admin_prepared_save", answer: "lost" }, { name: "admin_prepared_page", answer: NO_LINE });
+    type("mira-k7", "Eins");
+    await saver.settled("mira-k7");
+    type("mira-k7", "Eins, zwei");
+    expect(await saver.settled("mira-k7")).toBe(false);
+    expect(savesOf("mira-k7").state).toBe("failed");
+    saver.retry("mira-k7");
+    expect(await saver.settled("mira-k7")).toBe(true);
+    expect(bio(db.rows.get("mira-k7"))).toBe("Eins, zwei");
+  });
+
+  it("does not make a colleague's version ours: that is a conflict", async () => {
+    await open("mira-k7");
+    db.instead.push({ name: "admin_prepared_save", answer: NO_LINE });
+    type("mira-k7", "Eins");
+    await saver.settled("mira-k7");
+    byTom();
+    type("mira-k7", "Eins, zwei");
+    expect(await saver.settled("mira-k7")).toBe(false);
+    expect(savesOf("mira-k7").state).toBe("conflict");
+    expect(bio(db.rows.get("mira-k7"))).toBe("Von Tom");
+  });
+
+  it("may have been the badge, which raises the version like a save", async () => {
+    await open("mira-k7");
+    db.change("mira-k7", { version: START + 1, verified: true });
+    lost("mira-k7", START, { verified: true });
+    type("mira-k7", "Danach");
+    expect(await saver.settled("mira-k7")).toBe(true);
+    expect(db.rows.get("mira-k7")).toMatchObject({ version: START + 2, verified: true });
+  });
+
+  it("is given up after a while when nothing answers at all, and so is a page that is read", async () => {
+    await open("mira-k7");
+    const waiting = patience();
+    db.instead.push({ name: "admin_prepared_save", answer: "never" }, { name: "admin_prepared_page", answer: "never" }, { name: "admin_prepared_pages", answer: "never" });
+    type("mira-k7", "Ins Leere");
+    const read = readWhole("mira-k7");
+    const listed = refreshPrepared();
+    const saved = saver.settled("mira-k7");
+    await vi.waitFor(() => {
+      expect(db.calls.slice(-3).map(({ name }) => name).sort()).toEqual(["admin_prepared_page", "admin_prepared_pages", "admin_prepared_save"]);
+    });
+    waiting.over();
+    expect(await saved).toBe(false);
+    expect(await read).toBe("failed");
+    await listed;
+    expect(savesOf("mira-k7").state).toBe("failed");
+    waiting.back();
+    saver.retry("mira-k7");
+    expect(await saver.settled("mira-k7")).toBe(true);
+  });
+
+  it.each(["online", "visibilitychange"])("goes out by itself once more when the line or somebody is back (%s)", async (event) => {
+    await open("mira-k7");
+    db.instead.push({ name: "admin_prepared_save", answer: NO_LINE });
+    type("mira-k7", "Unterwegs im Tunnel");
+    expect(await saver.settled("mira-k7")).toBe(false);
+    tab.visibilityState = "hidden";
+    happens("visibilitychange");
+    expect(saves()).toHaveLength(1);
+    tab.visibilityState = "visible";
+    happens(event);
+    expect(await saver.settled("mira-k7")).toBe(true);
+    expect(bio(db.rows.get("mira-k7"))).toBe("Unterwegs im Tunnel");
+  });
+
+  it("because the role may not change the page any more is said, and the team is read again", async () => {
+    await open("mira-k7");
+    db.instead.push({ name: "admin_prepared_save", answer: { data: null, error: { message: "linkyo:forbidden", code: "42501" } } });
+    type("mira-k7", "Nicht mehr meine Aufgabe");
+    expect(await saver.settled("mira-k7")).toBe(false);
+    expect(savesOf("mira-k7").state).toBe("forbidden");
+    expect(world.again).toBe(1);
+    // The one way on: the page as it is stored.
+    expect(await readWhole("mira-k7")).toBe("read");
+    expect(savesOf("mira-k7").state).toBe("saved");
+    expect(bio(pageOf("mira-k7"))).toBe("Keramik");
+  });
+});
+
+describe("a colleague's version", () => {
+  it("does not slip in under an open sheet: what is saved there is refused instead of going over it", async () => {
+    await open("mira-k7");
+    const through = typeOn("mira-k7");
+    byTom();
+    await refreshPrepared();
+    await renew("mira-k7");
+    expect(readOf("mira-k7")).toBe(START);
+    expect(bio(pageOf("mira-k7"))).toBe("Keramik");
+    // "Speichern" in the sheet: the whole profile goes to the page, and the sheet closes.
+    type("mira-k7", "Das ganze Profil, wie es beim Öffnen war");
+    through();
+    expect(await saver.settled("mira-k7")).toBe(false);
+    expect(savesOf("mira-k7").state).toBe("conflict");
+    expect(bio(db.rows.get("mira-k7"))).toBe("Von Tom");
+  });
+
+  it("comes as soon as the sheet is closed without a change, however many are open", async () => {
+    await open("mira-k7");
+    const [sheet, form] = [typeOn("mira-k7"), typeOn("mira-k7")];
+    byTom();
+    await refreshPrepared();
+    sheet();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(readOf("mira-k7")).toBe(START);
+    form();
+    await vi.waitFor(() => {
+      expect(readOf("mira-k7")).toBe(START + 1);
+    });
+    expect(bio(pageOf("mira-k7"))).toBe("Von Tom");
+  });
+
+  it("is not taken when something is typed while it is on its way", async () => {
+    await open("mira-k7");
+    byTom();
+    db.world.during = (name) => {
+      if (name === "admin_prepared_page") type("mira-k7", "Im selben Augenblick");
+    };
+    await renew("mira-k7");
+    expect(readOf("mira-k7")).toBe(START);
+    expect(await saver.settled("mira-k7")).toBe(false);
+    expect(bio(pageOf("mira-k7"))).toBe("Im selben Augenblick");
+  });
+
+  it("nor when a sheet was opened while it is on its way", async () => {
+    await open("mira-k7");
+    byTom();
+    let through: () => void = () => undefined;
+    db.world.during = (name) => {
+      if (name === "admin_prepared_page") through = typeOn("mira-k7");
+    };
+    await renew("mira-k7");
+    db.world.during = () => undefined;
+    expect(readOf("mira-k7")).toBe(START);
+    through();
+    await vi.waitFor(() => {
+      expect(readOf("mira-k7")).toBe(START + 1);
+    });
+  });
+
+  it("asks the editor for what it holds back after it was read, too", async () => {
+    let held = false;
+    await open("mira-k7", () => {
+      if (held) type("mira-k7", "Vor einem Augenblick");
+      held = false;
+    });
+    byTom();
+    held = true;
+    await renew("mira-k7");
+    expect(await saver.settled("mira-k7")).toBe(false);
+    expect(bio(pageOf("mira-k7"))).toBe("Vor einem Augenblick");
+  });
+
+  it("read before our own last save does not take that save off the screen", async () => {
+    await open("mira-k7");
+    const before = structuredClone([...db.rows.values()]);
+    type("mira-k7", "Schon gespeichert");
+    await saver.settled("mira-k7");
+    db.instead.push({ name: "admin_prepared_pages", answer: { data: before.map((row) => ({ ...row, whole: false })), error: null } });
+    await refreshPrepared();
+    expect(pageOf("mira-k7")).toMatchObject({ server: { whole: true, version: START + 1 } });
+    expect(bio(pageOf("mira-k7"))).toBe("Schon gespeichert");
+  });
+
+  it("nor off a page that was closed since", async () => {
+    const close = watchPage("mira-k7");
+    await refreshPrepared();
+    await readWhole("mira-k7");
+    const before = structuredClone([...db.rows.values()]);
+    editPage("mira-k7", (page) => ({ ...page, name: { de: "Mira Sommer" } }));
+    await saver.settled("mira-k7");
+    close();
+    db.instead.push({ name: "admin_prepared_pages", answer: { data: before.map((row) => ({ ...row, whole: false })), error: null } });
+    await refreshPrepared();
+    expect(pageOf("mira-k7")).toMatchObject({ name: { de: "Mira Sommer" }, server: { version: START + 1 } });
+  });
+});
+
+describe("a draft of this browser whose link goes to a page of the team", () => {
+  it("is told where it went while it is open, and nothing is told of the others", async () => {
+    world.moving = { "mira-k7": "mira-k7-ab12cd", nova: "nova-ef34gh" };
+    db.put(rowOf("nova"));
+    const close = watchPage("mira-k7");
+    await refreshPrepared();
+    expect(movedTo("mira-k7")).toBe("mira-k7-ab12cd");
+    expect(movedTo("nova")).toBeUndefined();
+    close();
+    expect(movedTo("mira-k7")).toBeUndefined();
+  });
+
+  it("keeps its link while somebody types on it, and gives way afterwards", async () => {
+    world.moving = { "mira-k7": "mira-k7-ab12cd" };
+    db.put(rowOf("nova"));
+    opened.push(watchPage("mira-k7"));
+    const through = typeOn("mira-k7");
+    await refreshPrepared();
+    expect(world.drafts).toEqual([["nova"]]);
+    expect([pageOf("mira-k7"), pageOf("nova")?.slug]).toEqual([undefined, "nova"]);
+    through();
+    await vi.waitFor(() => {
+      expect(movedTo("mira-k7")).toBe("mira-k7-ab12cd");
+    });
+    expect(pageOf("mira-k7")).toBeDefined();
+  });
+});
+
 describe("the answer of an action", () => {
+  const online = { at: "2026-12-24T10:00:00+00:00", by: null, username: "mira-k7", locales: ["de"] };
+
   it("goes in without starting the open editor over", async () => {
     await open("mira-k7");
-    await takeRow(rowOf("mira-k7", { version: 5, changed: false, published: { at: "2026-12-24T10:00:00+00:00", by: null, username: "mira-k7", locales: ["de"] } }));
-    expect(pageOf("mira-k7")?.server).toMatchObject({ version: 5, read: 1, changed: false, online: { by: null } });
+    type("mira-k7", "Eins");
+    await saver.settled("mira-k7");
+    await takeRow({ ...db.rows.get("mira-k7"), changed: false, published: online });
+    expect(pageOf("mira-k7")?.server).toMatchObject({ version: START + 1, read: START, changed: false, online: { by: null } });
   });
 
   it("does not replace what was typed while it was on its way", async () => {
     await open("mira-k7");
-    saver.hold("mira-k7");
+    const fence = saver.fence("mira-k7", START);
     type("mira-k7", "Währenddessen");
-    await takeRow(rowOf("mira-k7", { changed: false, published: { at: "2026-12-24T10:00:00+00:00", by: null, username: "mira-k7", locales: ["de"] } }));
+    await takeRow(rowOf("mira-k7", { changed: false, published: online }));
     expect(bio(pageOf("mira-k7"))).toBe("Währenddessen");
     expect(pageOf("mira-k7")?.server).toMatchObject({ changed: true });
-    saver.release("mira-k7", 1);
+    fence.release(START);
     expect(await saver.settled("mira-k7")).toBe(true);
+  });
+
+  it("with what a colleague stored right after it does not hide that from the editor", async () => {
+    await open("mira-k7");
+    byTom();
+    await takeRow({ ...db.rows.get("mira-k7"), published: online });
+    // The document and its version come together, and the editor starts over from them.
+    await vi.waitFor(() => {
+      expect(readOf("mira-k7")).toBe(START + 1);
+    });
+    expect(bio(pageOf("mira-k7"))).toBe("Von Tom");
   });
 });
 
-it("a sign-out leaves nothing: what comes back afterwards is not shown", async () => {
-  await refreshPrepared();
-  const late = readWhole("mira-k7");
-  for (const forget of world.forget) forget();
-  await late;
-  expect(pageOf("mira-k7")).toBeUndefined();
+describe("a sign-out", () => {
+  const signOut = () => {
+    for (const forget of world.forget) forget();
+  };
+
+  it("leaves nothing: what comes back afterwards is not shown", async () => {
+    await refreshPrepared();
+    const late = readWhole("mira-k7");
+    signOut();
+    await late;
+    expect(pageOf("mira-k7")).toBeUndefined();
+  });
+
+  it("shows none of the last person's pages to the next one, not for a moment", async () => {
+    const leave = subscribe(() => undefined);
+    await refreshPrepared();
+    expect(current()).toMatchObject({ status: "team", pages: { "mira-k7": { slug: "mira-k7" } } });
+    leave();
+    signOut();
+    expect(current()).toEqual({ status: "loading" });
+  });
+
+  it("and the list is read anew for whoever comes next", async () => {
+    subscribe(() => undefined)();
+    await vi.waitFor(() => {
+      expect(pageOf("mira-k7")).toBeDefined();
+    });
+    signOut();
+    const before = db.asked("admin_prepared_pages").length;
+    const leave = subscribe(() => undefined);
+    await vi.waitFor(() => {
+      expect(current().status).toBe("team");
+    });
+    expect(db.asked("admin_prepared_pages")).toHaveLength(before + 1);
+    leave();
+  });
+
+  it("a list that was on its way is not taken", async () => {
+    const late = refreshPrepared();
+    signOut();
+    await late;
+    expect(pageOf("mira-k7")).toBeUndefined();
+  });
+
+  it("a save that was on its way says nothing about the next person's pages", async () => {
+    await open("mira-k7");
+    let comes: () => void = () => undefined;
+    db.instead.push({ name: "admin_prepared_save", answer: new Promise((resolve) => (comes = () => resolve({ data: null, error: { message: "linkyo:notFound" } }))) });
+    type("mira-k7", "Zu spät");
+    expect(saver.waiting()).toBe(true);
+    signOut();
+    expect(saver.waiting()).toBe(false);
+    await refreshPrepared();
+    comes();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(pageOf("mira-k7")).toBeDefined();
+  });
+
+  it("stores what the editor holds back first, and tells when something is not going to be stored", async () => {
+    let held = "Der letzte Satz";
+    await open("mira-k7", () => {
+      if (held) type("mira-k7", held);
+      held = "";
+    });
+    expect(await storeAll()).toBe(true);
+    expect(bio(db.rows.get("mira-k7"))).toBe("Der letzte Satz");
+    db.instead.push({ name: "admin_prepared_save", answer: NO_LINE });
+    held = "Noch einer";
+    expect(await storeAll()).toBe(false);
+    dropAll();
+    expect(await storeAll()).toBe(true);
+  });
+
+  it("asks this store before it ends the session", async () => {
+    const { handOverPendingEdits } = await import("@/features/account/pending-edits");
+    let held = true;
+    await open("mira-k7", () => {
+      if (held) type("mira-k7", "Beim Abmelden");
+      held = false;
+    });
+    await handOverPendingEdits();
+    expect(bio(db.rows.get("mira-k7"))).toBe("Beim Abmelden");
+  });
+});
+
+describe("a database without prepared pages", () => {
+  /** This browser on its next visit: nothing of this file is loaded yet. */
+  const nextVisit = async () => {
+    vi.resetModules();
+    return import("./store");
+  };
+
+  it("is remembered, so the next visit starts as it goes on; and it is asked all the same", async () => {
+    box.clear();
+    db.instead.push({ name: "admin_prepared_pages", answer: { data: null, error: { message: "Could not find the function", code: "PGRST202" } } });
+    const first = await nextVisit();
+    expect(first.current().status).toBe("loading");
+    const leave = first.subscribe(() => undefined);
+    await vi.waitFor(() => {
+      expect(first.current().status).toBe("missing");
+    });
+    leave();
+    const second = await nextVisit();
+    expect(second.current().status).toBe("missing");
+    // No answer changes nothing about that; the migration does.
+    db.instead.push({ name: "admin_prepared_pages", answer: NO_LINE });
+    await second.refreshPrepared();
+    expect(second.current().status).toBe("missing");
+    const stay = second.subscribe(() => undefined);
+    await vi.waitFor(() => {
+      expect(second.current().status).toBe("team");
+    });
+    stay();
+    expect((await nextVisit()).current().status).toBe("loading");
+  });
 });

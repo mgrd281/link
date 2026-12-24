@@ -17,7 +17,8 @@ import type { PreparedDraft } from "../types";
 export function DeviceDrafts({ drafts, taken }: { drafts: readonly PreparedDraft[]; taken: readonly string[] | null }) {
   const t = useTranslations("admin.creators");
   const tErrors = useTranslations("admin.creator.publish.errors");
-  const { can } = useAdmin();
+  const tCreate = useTranslations("admin.creators.create");
+  const { can, me } = useAdmin();
   const [busy, setBusy] = useState(false);
   const withInvites = can("invites.manage");
 
@@ -28,10 +29,12 @@ export function DeviceDrafts({ drafts, taken }: { drafts: readonly PreparedDraft
     try {
       // With the uploading, the copying and the block rules in a file of its own: only this press needs it.
       const { importDrafts } = await import("./import");
-      const done = await importDrafts(drafts, { taken, withInvites });
+      const { done, full } = await importDrafts(drafts, { taken, withInvites, by: me.email });
       // The button goes with the last draft: the focus goes to what is still there.
       if (done === all) document.querySelector<HTMLElement>("#main h1")?.focus({ preventScroll: true });
-      toast(done === all ? { title: t.markup("toTeamDone", { count: done, bdi: isolate }), tone: "success" } : { title: t.markup("toTeamSome", { done, all, bdi: isolate }), tone: "danger" });
+      if (done === all) toast({ title: t.markup("toTeamDone", { count: done, bdi: isolate }), tone: "success" });
+      else if (full) toast({ title: tCreate.markup("limit", { bdi: isolate }), tone: "danger" });
+      else toast({ title: t.markup("toTeamSome", { done, all, bdi: isolate }), tone: "danger" });
     } catch {
       toast({ title: tErrors("failed"), tone: "danger" });
     } finally {

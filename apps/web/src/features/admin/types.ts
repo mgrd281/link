@@ -87,6 +87,8 @@ export interface PreparedDraft {
   status: "draft" | "ready";
   createdBy: string;
   updatedAt: string;
+  /** A draft of this browser on its way to the team: the link it was sent under, and its `updatedAt` then (prepared/import.ts). */
+  sent?: { link: string; at: string } | undefined;
   /** Kept in the database for the whole team (H3.4); absent: a draft of this browser. */
   server?: {
     /** The newest version this browser knows: of the last read, save, badge or publish. The next save starts from it. */
@@ -204,4 +206,6 @@ export interface AdminDb {
   members: Member[];
   drafts: Record<string, PreparedDraft>;
   activity: ActivityEvent[];
+  /** Pictures a page of the team still shows where a member had put them, because they could not be copied (prepared/import.ts). */
+  originals?: string[] | undefined;
 }

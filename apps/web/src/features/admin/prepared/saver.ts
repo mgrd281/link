@@ -1,7 +1,7 @@
 import type { PreparedDraft } from "../types";
 
 /** How the last change of a page stands: stored, on its way, or why it is not stored. */
-export type Saving = "saved" | "saving" | "failed" | "conflict" | "tooLarge";
+export type Saving = "saved" | "saving" | "failed" | "conflict" | "tooLarge" | "forbidden";
 
 /** What a save may change. `pages` is always the whole object of all languages: the database replaces the column. */
 export type Changes = Partial<Pick<PreparedDraft, "username" | "name" | "theme" | "pages">>;
@@ -12,14 +12,31 @@ export interface Stored {
   updatedAt: string;
 }
 
-/** `gone`: the page is not there any more. */
-export type Sent = { ok: true; stored: Stored } | { ok: false; why: "failed" | "conflict" | "tooLarge" | "gone" };
+/**
+ * `gone`: the page is not there any more. `version`: an earlier save turned out to be stored on the way to this answer, so
+ * the next try goes on from there.
+ */
+export type Sent = { ok: true; stored: Stored } | { ok: false; why: "failed" | "conflict" | "tooLarge" | "forbidden" | "gone"; version?: number };
 
+/** An action of the page (publishing, the badge): what was changed before it goes out first, what comes after it waits. */
+export interface Fence {
+  /** The version in which everything from before it is stored; null when that is not going to be without somebody's doing. */
+  stored: Promise<number | null>;
+  /** The action is through; `version` is the page's since then. What came meanwhile starts from it. */
+  release: (version?: number) => void;
+}
+
+interface Held {
+  changes: Changes | null;
+  tell: (version: number | null) => void;
+}
 interface Queue {
   /** The version the next request names. */
   version: number;
-  /** What is not on its way yet, later changes over earlier ones. */
+  /** What may go out and is not on its way yet, later changes over earlier ones. */
   waiting: Changes | null;
+  /** The actions on their way, in the order they were pressed, each with what was changed after it. */
+  fences: Held[];
   sending: boolean;
   state: Saving;
   /** Who waits for the page to be stored (`settled`). */
@@ -37,11 +54,13 @@ export interface Saver {
   drop: (slug: string) => void;
   /** Something is not stored: of this page, or of any. */
   waiting: (slug?: string) => boolean;
-  /** While an action of this page is on its way nothing is sent beside it: it may raise the version (the badge, publishing). */
-  hold: (slug: string) => void;
-  /** The action is through; `version` is the page's since then. What came meanwhile starts from it. */
-  release: (slug: string, version?: number) => void;
+  /** Before an action, at the moment of the press; `version` as with `change`. The actions of a page run one after the other. */
+  fence: (slug: string, version: number) => Fence;
 }
+
+/** Nothing of these goes out by itself: the page has to be read anew first. */
+const over = (state: Saving) => state === "conflict" || state === "forbidden";
+const open = (queue: Queue) => queue.sending || queue.waiting !== null || queue.fences.some(({ changes }) => changes !== null);
 
 /**
  * The queue between the editor and the database: for each page one request at a time, and what comes while it is on its
@@ -57,10 +76,19 @@ export function createSaver({
   onState: (slug: string, state: Saving) => void;
   onStored: (slug: string, stored: Stored) => void;
 }): Saver {
-  /** Only pages with something that is not stored have a queue. */
+  /** Only pages with something that is not stored, or with an action on its way, have a queue. */
   const queues = new Map<string, Queue>();
-  const held = new Set<string>();
 
+  const queueOf = (slug: string, version: number): Queue => {
+    const known = queues.get(slug);
+    if (known) {
+      if (!open(known)) known.version = version;
+      return known;
+    }
+    const queue: Queue = { version, waiting: null, fences: [], sending: false, state: "saved", waiters: [] };
+    queues.set(slug, queue);
+    return queue;
+  };
   const say = (slug: string, queue: Queue, state: Saving) => {
     if (queue.state === state) return;
     queue.state = state;
@@ -68,11 +96,20 @@ export function createSaver({
   };
   const tell = (queue: Queue, stored: boolean) => {
     for (const waiter of queue.waiters.splice(0)) waiter(stored);
+    if (!stored) for (const fence of queue.fences) fence.tell(null);
   };
 
   const next = (slug: string, queue: Queue): void => {
+    if (queue.sending || over(queue.state)) return;
     const changes = queue.waiting;
-    if (queue.sending || held.has(slug) || changes === null || queue.state === "conflict") return;
+    if (changes === null) {
+      queue.fences[0]?.tell(queue.version);
+      if (open(queue)) return;
+      if (queue.fences.length === 0) queues.delete(slug);
+      say(slug, queue, "saved");
+      tell(queue, true);
+      return;
+    }
     queue.waiting = null;
     queue.sending = true;
     say(slug, queue, "saving");
@@ -83,13 +120,7 @@ export function createSaver({
       if (answer.ok) {
         queue.version = answer.stored.version;
         onStored(slug, answer.stored);
-        if (queue.waiting !== null) {
-          next(slug, queue);
-          return;
-        }
-        queues.delete(slug);
-        say(slug, queue, "saved");
-        tell(queue, true);
+        next(slug, queue);
         return;
       }
       if (answer.why === "gone") {
@@ -97,10 +128,11 @@ export function createSaver({
         tell(queue, false);
         return;
       }
+      if (answer.version !== undefined) queue.version = answer.version;
       const newer = queue.waiting !== null;
       queue.waiting = { ...changes, ...queue.waiting };
       // What came meanwhile has not been tried yet: a page that was too large may fit now. Nothing goes over a colleague's.
-      if (newer && answer.why !== "conflict") {
+      if (newer && !over(answer.why)) {
         next(slug, queue);
         return;
       }
@@ -111,17 +143,19 @@ export function createSaver({
 
   return {
     change(slug, version, changes) {
-      const known = queues.get(slug);
-      const queue: Queue = known ?? { version, waiting: null, sending: false, state: "saved", waiters: [] };
-      if (!known) queues.set(slug, queue);
-      queue.waiting = { ...queue.waiting, ...changes };
-      if (queue.state === "conflict") return;
+      const queue = queueOf(slug, version);
+      const place = queue.fences.at(-1);
+      if (place) place.changes = { ...place.changes, ...changes };
+      else queue.waiting = { ...queue.waiting, ...changes };
+      if (over(queue.state)) return;
+      // Behind an action nothing is tried now: what could not be stored before it is still that.
+      if (place && queue.state !== "saved") return;
       say(slug, queue, "saving");
       next(slug, queue);
     },
     settled(slug) {
       const queue = queues.get(slug);
-      if (!queue) return Promise.resolve(true);
+      if (!queue || !open(queue)) return Promise.resolve(true);
       if (queue.state !== "saving") return Promise.resolve(false);
       return new Promise((resolve) => {
         queue.waiters.push(resolve);
@@ -135,19 +169,38 @@ export function createSaver({
       const queue = queues.get(slug);
       if (!queue) return;
       queues.delete(slug);
+      // An action goes on, and what is changed on the page read since still waits for it.
+      const fences = queue.fences.map((fence) => Object.assign(fence, { changes: null }));
+      if (fences.length > 0) queues.set(slug, { ...queue, waiting: null, fences, sending: false, state: "saved", waiters: [] });
       say(slug, queue, "saved");
       tell(queue, false);
     },
-    waiting: (slug) => (slug === undefined ? queues.size > 0 : queues.has(slug)),
-    hold: (slug) => {
-      held.add(slug);
-    },
-    release(slug, version) {
-      held.delete(slug);
-      const queue = queues.get(slug);
-      if (!queue) return;
-      if (version !== undefined && !queue.sending) queue.version = Math.max(queue.version, version);
-      next(slug, queue);
+    waiting: (slug) => [...queues].some(([key, queue]) => (slug === undefined || key === slug) && open(queue)),
+    fence(slug, version) {
+      const queue = queueOf(slug, version);
+      let tellIt: Held["tell"] = () => undefined;
+      const stored = new Promise<number | null>((resolve) => (tellIt = resolve));
+      const fence: Held = { changes: null, tell: tellIt };
+      queue.fences.push(fence);
+      if (queue.state === "saved") next(slug, queue);
+      else if (queue.state !== "saving") tellIt(null);
+      return {
+        stored,
+        release(since) {
+          const now = queues.get(slug);
+          const at = now?.fences.indexOf(fence) ?? -1;
+          if (!now || at < 0) return;
+          now.fences.splice(at, 1);
+          const before = now.fences[at - 1];
+          if (fence.changes !== null) {
+            if (before) before.changes = { ...before.changes, ...fence.changes };
+            else now.waiting = { ...now.waiting, ...fence.changes };
+          }
+          if (since !== undefined && !now.sending) now.version = Math.max(now.version, since);
+          // What failed is tried again with something new, or by hand.
+          if (now.state === "saved" || now.state === "saving" || fence.changes !== null) next(slug, now);
+        },
+      };
     },
   };
 }

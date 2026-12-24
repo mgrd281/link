@@ -9,7 +9,7 @@ import { createSaver, type Changes, type Saving, type Sent, type Stored } from "
  */
 const pages = (bio: string) => ({ de: { profile: { username: "mira", displayName: "Mira", bio, avatar: { src: "none:", alt: "" }, verified: false, locale: "de" }, blocks: [] } satisfies Page });
 const stored = (version: number, status: Stored["status"] = "draft"): Sent => ({ ok: true, stored: { version, status, updatedAt: "2026-12-24T10:00:00Z" } });
-const refused = (why: "failed" | "conflict" | "tooLarge" | "gone"): Sent => ({ ok: false, why });
+const refused = (why: "failed" | "conflict" | "tooLarge" | "forbidden" | "gone"): Sent => ({ ok: false, why });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function desk() {
@@ -155,19 +155,25 @@ describe("the queue of a page's saves", () => {
     expect(request(1).version).toBe(8);
   });
 
-  it("sends nothing beside an action, and goes on from the version the action left", async () => {
-    const { saver, sent, request } = desk();
-    saver.hold("mira");
+  it("goes on from the version an earlier save turned out to be stored in", async () => {
+    const { saver, states, request } = desk();
     saver.change("mira", 4, { username: "a" });
-    expect(sent).toHaveLength(0);
+    // The answer to the one before was lost: it is stored as version 5, and this one failed.
+    await request(0).answer({ ok: false, why: "failed", version: 5 });
+    expect(states.mira?.at(-1)).toBe("failed");
+    saver.retry("mira");
+    expect(request(1)).toMatchObject({ version: 5, changes: { username: "a" } });
+  });
+
+  it("a role that may not change the page: nothing more is sent, and nothing is forgotten", async () => {
+    const { saver, sent, states, request } = desk();
+    saver.change("mira", 4, { username: "a" });
+    await request(0).answer(refused("forbidden"));
+    saver.change("mira", 4, { username: "b" });
+    saver.retry("mira");
+    expect(sent).toHaveLength(1);
+    expect(states.mira).toEqual(["saving", "forbidden"]);
     expect(saver.waiting("mira")).toBe(true);
-    saver.release("mira", 5);
-    expect(request(0)).toMatchObject({ version: 5, changes: { username: "a" } });
-    await request(0).answer(stored(6));
-    saver.hold("mira");
-    saver.change("mira", 6, { username: "b" });
-    saver.release("mira");
-    expect(request(1).version).toBe(6);
   });
 
   it("a page that is gone has no queue any more", async () => {
@@ -177,5 +183,107 @@ describe("the queue of a page's saves", () => {
     await request(0).answer(refused("gone"));
     await expect(waiting).resolves.toBe(false);
     expect(saver.waiting()).toBe(false);
+  });
+});
+
+describe("an action between the saves", () => {
+  const told = (fence: { stored: Promise<number | null> }) => {
+    const answer: { version: number | null | undefined } = { version: undefined };
+    void fence.stored.then((version) => (answer.version = version));
+    return answer;
+  };
+
+  it("starts at once when everything is stored, in the version of the page", async () => {
+    const { saver, sent } = desk();
+    await expect(saver.fence("mira", 4).stored).resolves.toBe(4);
+    expect(sent).toEqual([]);
+    expect(saver.waiting()).toBe(false);
+  });
+
+  it("waits for what was changed before it, and sends what comes after only once it is through", async () => {
+    const { saver, sent, states, request } = desk();
+    saver.change("mira", 4, { username: "a" });
+    saver.change("mira", 4, { username: "before" });
+    const fence = saver.fence("mira", 4);
+    const start = told(fence);
+    saver.change("mira", 4, { username: "after" });
+    await request(0).answer(stored(5));
+    expect(start.version).toBeUndefined();
+    expect(request(1).changes).toEqual({ username: "before" });
+    await request(1).answer(stored(6));
+    expect(start.version).toBe(6);
+    await settle();
+    expect(sent).toHaveLength(2);
+    expect(saver.waiting("mira")).toBe(true);
+    let all: boolean | null = null;
+    void saver.settled("mira").then((is) => (all = is));
+    // The badge raised the version.
+    fence.release(7);
+    expect(request(2)).toMatchObject({ version: 7, changes: { username: "after" } });
+    await request(2).answer(stored(8));
+    expect(all).toBe(true);
+    expect(states.mira).toEqual(["saving", "saved"]);
+    expect(saver.waiting()).toBe(false);
+  });
+
+  it("two run one after the other, each with what was changed before its own press", async () => {
+    const { saver, request } = desk();
+    const ready = saver.fence("mira", 4);
+    saver.change("mira", 4, { username: "between" });
+    const online = saver.fence("mira", 4);
+    const start = told(online);
+    saver.change("mira", 4, { username: "after" });
+    await expect(ready.stored).resolves.toBe(4);
+    await settle();
+    expect(start.version).toBeUndefined();
+    ready.release(4);
+    expect(request(0).changes).toEqual({ username: "between" });
+    await request(0).answer(stored(5));
+    expect(start.version).toBe(5);
+    online.release(5);
+    expect(request(1)).toMatchObject({ version: 5, changes: { username: "after" } });
+  });
+
+  it("does not start when something is not stored: what was changed since is tried once more with it", async () => {
+    const { saver, sent, states, request } = desk();
+    saver.change("mira", 4, { pages: pages("a") });
+    const first = saver.fence("mira", 4);
+    saver.change("mira", 4, { username: "after" });
+    await request(0).answer(refused("failed"));
+    await expect(first.stored).resolves.toBeNull();
+    await expect(saver.fence("mira", 4).stored).resolves.toBeNull();
+    expect(sent).toHaveLength(1);
+    first.release(4);
+    expect(request(1)).toMatchObject({ version: 4, changes: { pages: pages("a"), username: "after" } });
+    await request(1).answer(refused("conflict"));
+    const late = saver.fence("mira", 4);
+    await expect(late.stored).resolves.toBeNull();
+    late.release(4);
+    expect(sent).toHaveLength(2);
+    expect(states.mira?.at(-1)).toBe("conflict");
+  });
+
+  it("goes on while the page is read anew: what is changed on it since waits all the same", () => {
+    const { saver, sent, request } = desk();
+    const fence = saver.fence("mira", 4);
+    saver.change("mira", 4, { username: "dropped" });
+    saver.drop("mira");
+    expect(saver.waiting()).toBe(false);
+    saver.change("mira", 9, { username: "new" });
+    expect(sent).toHaveLength(0);
+    fence.release(9);
+    expect(request(0)).toMatchObject({ version: 9, changes: { username: "new" } });
+  });
+
+  it("released twice, or after its page is gone, changes nothing", async () => {
+    const { saver, sent, request } = desk();
+    saver.change("mira", 4, { username: "a" });
+    const fence = saver.fence("mira", 4);
+    await request(0).answer(refused("gone"));
+    await expect(fence.stored).resolves.toBeNull();
+    fence.release();
+    fence.release(12);
+    expect(saver.waiting()).toBe(false);
+    expect(sent).toHaveLength(1);
   });
 });

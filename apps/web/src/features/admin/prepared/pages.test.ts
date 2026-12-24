@@ -6,12 +6,15 @@ import type { Prepared } from "./store";
  * The door to the team's pages: their store is loaded where they are shown and nowhere else, and a file that did not come
  * is said like a list that could not be read, never like "there are none".
  */
-const world = vi.hoisted((): { loads: number; broken: boolean; shown: unknown; listening: Set<() => void>; asked: number; hook: { subscribe: (listener: () => void) => () => void; now: () => unknown; start: () => unknown } | null } => ({
+const world = vi.hoisted((): { loads: number; broken: boolean; shown: unknown; listening: Set<() => void>; asked: number; stored: Promise<boolean>; saves: string; dropped: number; hook: { subscribe: (listener: () => void) => () => void; now: () => unknown; start: () => unknown } | null } => ({
   loads: 0,
   broken: false,
   shown: { status: "loading" },
   listening: new Set(),
   asked: 0,
+  stored: Promise.resolve(true),
+  saves: "saved",
+  dropped: 0,
   hook: null,
 }));
 vi.mock("react", async (original) => ({
@@ -35,6 +38,9 @@ const fresh = async () => {
         return () => world.listening.delete(listener);
       },
       refreshPrepared: () => Promise.resolve((world.asked += 1)),
+      savesOf: () => ({ state: world.saves }),
+      storeAll: () => world.stored,
+      dropAll: () => void (world.dropped += 1),
     };
   });
   return import("./pages");
@@ -46,7 +52,7 @@ const hook = () => {
 const team: Prepared = { status: "team", pages: {} };
 
 beforeEach(() => {
-  Object.assign(world, { loads: 0, broken: false, shown: { status: "loading" }, asked: 0, hook: null });
+  Object.assign(world, { loads: 0, broken: false, shown: { status: "loading" }, asked: 0, stored: Promise.resolve(true), saves: "saved", dropped: 0, hook: null });
   world.listening.clear();
 });
 
@@ -104,6 +110,52 @@ describe("the door to the team's pages", () => {
     await expect(refreshPrepared()).resolves.toBeUndefined();
     expect(hook().now()).toEqual({ status: "failed" });
     expect([world.loads > 1, world.asked]).toEqual([true, 0]);
+  });
+
+  it("until the store is here, a browser that met no prepared pages the last time shows none", async () => {
+    vi.stubGlobal("window", { localStorage: { getItem: () => "1" } });
+    const { usePrepared } = await fresh();
+    expect(usePrepared(true)).toEqual({ status: "missing" });
+    vi.unstubAllGlobals();
+  });
+
+  it("marks a page whose last change waits for somebody's doing, and no page that is just being stored", async () => {
+    const { usePrepared, useUnsaved } = await fresh();
+    usePrepared(true);
+    hook().subscribe(() => undefined);
+    await vi.waitFor(() => {
+      expect(world.listening.size).toBe(1);
+    });
+    const marks = ["saved", "saving", "failed", "conflict", "forbidden"].map((state) => {
+      world.saves = state;
+      return [state, useUnsaved("mira-k7", true)];
+    });
+    expect(marks).toEqual([["saved", false], ["saving", false], ["failed", true], ["conflict", true], ["forbidden", true]]);
+    // A draft of this browser is never unsaved.
+    expect(useUnsaved("mira-k7", false)).toBe(false);
+  });
+
+  it("a sign-out asks nothing where no page was shown, and waits a moment for what is on its way", async () => {
+    const { giveUp, storedInTime, usePrepared } = await fresh();
+    expect(await storedInTime()).toBe(true);
+    giveUp();
+    expect([world.loads, world.dropped]).toEqual([0, 0]);
+    usePrepared(true);
+    hook().subscribe(() => undefined);
+    await vi.waitFor(() => {
+      expect(world.listening.size).toBe(1);
+    });
+    expect(await storedInTime()).toBe(true);
+    world.stored = Promise.resolve(false);
+    expect(await storedInTime()).toBe(false);
+    vi.useFakeTimers();
+    world.stored = new Promise(() => undefined);
+    const late = storedInTime();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(await late).toBe(false);
+    vi.useRealTimers();
+    giveUp();
+    expect(world.dropped).toBe(1);
   });
 
   it("the server draws nothing but that it is loading", async () => {

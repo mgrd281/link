@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { browserDraft, codeCopy } from "../prepared-today.fixtures";
 import type { AdminDb, PreparedDraft } from "../types";
-import { exportPrepared, forgetDraft, rekey, sha256 } from "./device";
+import { exportPrepared, forgetDraft, rekey, sendUnder, sha256 } from "./device";
 
 /*
  * The drafts of this browser beside the team's pages (H3.4): a draft whose link a page of the team has moves to a link of
@@ -31,11 +31,13 @@ describe("the drafts of this browser beside the team's pages", () => {
   it("a draft made here moves to a link of its own when a page of the team has its link", () => {
     const other = { ...browserDraft, slug: "nova", username: "nova" };
     keep(browserDraft, other);
-    rekey(["mira-k7", "somebody-else"]);
+    const links = rekey(["mira-k7", "somebody-else"]);
     const { drafts, activity } = kept();
     const [moved, stayed] = Object.keys(drafts);
     expect(moved).toMatch(/^mira-k7-[a-z0-9]{6}$/);
     expect(stayed).toBe("nova");
+    // Its open editor goes along.
+    expect([...links]).toEqual([["mira-k7", moved]]);
     // Nothing else about it changes, not even its time, and the log has no word of it.
     expect(drafts[moved ?? ""]).toEqual({ ...browserDraft, slug: moved });
     expect(drafts.nova).toEqual(other);
@@ -52,6 +54,15 @@ describe("the drafts of this browser beside the team's pages", () => {
   it("nothing is written while no link is shared", () => {
     rekey(["mira"]);
     expect(box.has(KEY)).toBe(false);
+  });
+
+  it("the link a draft is sent under is written on it, and stays when the draft moves", () => {
+    keep(browserDraft);
+    expect(sendUnder(browserDraft, "mira-k7")).toBe(true);
+    rekey(["mira-k7"]);
+    const [draft] = Object.values(kept().drafts);
+    expect(draft).toEqual({ ...browserDraft, slug: draft?.slug, sent: { link: "mira-k7", at: browserDraft.updatedAt } });
+    expect(draft?.slug).not.toBe("mira-k7");
   });
 
   it("a draft that lies with the team now is gone here, and nobody deleted a page", () => {

@@ -18,9 +18,10 @@ interface World {
   storage: unknown;
   forget: (() => void)[];
   drafts: Record<string, unknown>;
+  originals: string[] | undefined;
   site: unknown;
 }
-const world = vi.hoisted((): World => ({ rpc: null, storage: null, forget: [], drafts: {}, site: null }));
+const world = vi.hoisted((): World => ({ rpc: null, storage: null, forget: [], drafts: {}, originals: undefined, site: null }));
 vi.mock("@/lib/supabase/config", () => ({ supabaseEnabled: true, SUPABASE_URL: "https://abcd.supabase.co", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" }));
 vi.mock("@/lib/supabase/browser", () => ({
   browserSupabase: () => ({
@@ -41,10 +42,10 @@ vi.mock("../mfa/step-up", () => ({ STEP_UP_CANCELLED: "stepUpCancelled", backToG
 vi.mock("../store", async (original) => ({
   ...(await original<object>()),
   adminStore: {
-    drafts: () => world.drafts,
-    draft: (slug: string): unknown => world.drafts[slug],
-    moveDrafts: (update: (drafts: typeof world.drafts) => typeof world.drafts) => {
-      world.drafts = update(world.drafts);
+    all: () => ({ drafts: world.drafts, originals: world.originals }),
+    move: (update: (db: Pick<World, "drafts" | "originals">) => Pick<World, "drafts" | "originals">) => {
+      Object.assign(world, update({ drafts: world.drafts, originals: world.originals }));
+      return true;
     },
   },
 }));
@@ -80,7 +81,12 @@ const keep = (...drafts: PreparedDraft[]) => {
   world.drafts = Object.fromEntries(drafts.map((one) => [one.slug, one]));
   return drafts;
 };
-const go = (drafts: PreparedDraft[], options: Partial<Parameters<typeof importDrafts>[1]> = {}) => importDrafts(drafts, { taken: [], withInvites: true, ...options });
+const all = (drafts: PreparedDraft[], options: Partial<Parameters<typeof importDrafts>[1]> = {}) => importDrafts(drafts, { taken: [], withInvites: true, by: "mara@example.com", ...options });
+/** How many went. */
+const go = async (...args: Parameters<typeof all>) => (await all(...args)).done;
+/** What lies in this browser now. */
+const mine = () => Object.values(world.drafts) as PreparedDraft[];
+const NO_LINE = { data: null, error: { message: "Failed to fetch" } };
 const only = <T,>(items: Iterable<T>): T => {
   const [first, ...others] = items;
   if (first === undefined || others.length > 0) throw new Error("not exactly one");
@@ -111,6 +117,7 @@ beforeEach(async () => {
   };
   world.site = { page: page([]) };
   world.drafts = {};
+  world.originals = undefined;
   await refreshPrepared();
 });
 afterAll(() => {
@@ -119,8 +126,8 @@ afterAll(() => {
 
 describe("a draft of this browser", () => {
   it("lies with the team afterwards, its pictures in the page's own folder, and is gone here", async () => {
-    const mine = stored(`${OWN}/2026/a.webp`);
-    const drafts = keep(draft("mira-k7", { de: page([PNG, mine]), en: page([PNG, mine]) }));
+    const one = stored(`${OWN}/2026/a.webp`);
+    const drafts = keep(draft("mira-k7", { de: page([PNG, one]), en: page([PNG, one]) }));
     expect(await go(drafts)).toBe(1);
     const row = only(db.rows.values());
     expect(row.slug).toBe("mira-k7");
@@ -143,8 +150,16 @@ describe("a draft of this browser", () => {
     expect(await go(drafts)).toBe(0);
     db.instead.push({ name: "admin_prepared_create", answer: { data: null, error: { message: "Failed to fetch" } } });
     expect(await go(drafts)).toBe(0);
-    expect(world.drafts).toEqual({ "mira-k7": drafts[0] });
+    // Only the link it was sent under is written on it.
+    expect(world.drafts).toEqual({ "mira-k7": { ...drafts[0], sent: { link: "mira-k7", at: drafts[0]?.updatedAt } } });
     expect(files.removed).toEqual([]);
+  });
+
+  it("is told apart from the limit of the team: there nothing more is tried", async () => {
+    db.world.room = 1;
+    expect(await all(keep(draft("eins", { de: page([]) }), draft("zwei", { de: page([]) }), draft("drei", { de: page([]) })))).toEqual({ done: 1, full: true });
+    expect(db.asked("admin_prepared_create")).toHaveLength(2);
+    expect(Object.keys(world.drafts)).toEqual(["zwei", "drei"]);
   });
 
   it("stops at a picture that does not go up", async () => {
@@ -169,6 +184,18 @@ describe("a draft of this browser", () => {
     const [first] = keep(draft("mira-k7", { de: page([shared, own, alone]) }), draft("nova", { de: page([shared]) }));
     expect(await go(first ? [first] : [])).toBe(1);
     expect(files.removed).toEqual([`${OWN}/2026/alone.webp`]);
+  });
+
+  it("leaves an original that a page of the team still shows, because it could not be copied for a moment", async () => {
+    const shared = stored(`${OWN}/2026/shared.webp`);
+    files.refuse = () => ({ statusCode: "503" });
+    expect(await go(keep(draft("mira-k7", { de: page([shared]) })))).toBe(1);
+    files.refuse = () => null;
+    // Another draft with the same picture, today or in a month: its copy works, and the first page still needs the original.
+    expect(await go(keep(draft("nova", { de: page([shared]) })))).toBe(1);
+    expect(files.copied).toHaveLength(1);
+    expect(files.removed).toEqual([]);
+    expect(sources(db.rows.get("mira-k7")?.pages.de)).toContain(shared);
   });
 
   it("that was changed in another tab meanwhile stays beside the team's page", async () => {
@@ -216,4 +243,108 @@ it("one after the other, without the invites for a role that may not add them", 
   expect(await go(drafts, { withInvites: false })).toBe(2);
   expect(db.asked("admin_prepared_create").map((args) => (args.draft as { invites: string[] }).invites)).toEqual([[], [], []]);
   expect(Object.keys(world.drafts)).toEqual(["eins"]);
+});
+
+describe("a draft whose answer got lost", () => {
+  const one = () => draft("mira", { de: page([PNG]) });
+
+  it("lies with the team all the same: the page itself says so", async () => {
+    db.instead.push({ name: "admin_prepared_create", answer: "lost" });
+    expect(await go(keep(one()))).toBe(1);
+    expect([...db.rows.keys()]).toEqual(["mira"]);
+    expect(world.drafts).toEqual({});
+  });
+
+  it("is not sent twice when even that could not be asked: the next press finds it", async () => {
+    db.instead.push({ name: "admin_prepared_create", answer: "lost" }, { name: "admin_prepared_page", answer: NO_LINE });
+    expect(await go(keep(one()))).toBe(0);
+    expect(Object.keys(world.drafts)).toEqual(["mira"]);
+    // The list comes meanwhile: the draft gives its link to the page, which is itself.
+    await refreshPrepared();
+    const [moved] = mine();
+    expect(moved?.slug).toMatch(/^mira-[a-z0-9]{6}$/);
+    expect(await go(mine())).toBe(1);
+    expect([...db.rows.keys()]).toEqual(["mira"]);
+    expect(world.drafts).toEqual({});
+  });
+
+  it("and stays when that cannot be asked again either", async () => {
+    db.instead.push({ name: "admin_prepared_create", answer: "lost" }, { name: "admin_prepared_page", answer: NO_LINE }, { name: "admin_prepared_page", answer: NO_LINE });
+    keep(one());
+    expect([await go(mine()), await go(mine())]).toEqual([0, 0]);
+    expect(db.asked("admin_prepared_create")).toHaveLength(1);
+    expect(Object.keys(world.drafts)).toEqual(["mira"]);
+  });
+
+  it("goes out under the same link when it never arrived", async () => {
+    db.put(rowOf("mira"));
+    await refreshPrepared();
+    db.instead.push({ name: "admin_prepared_create", answer: NO_LINE });
+    expect(await go(keep(one()))).toBe(0);
+    expect(await go(mine())).toBe(1);
+    const [first, second] = db.asked("admin_prepared_create").map((args) => (args.draft as { slug: string }).slug);
+    expect(second).toBe(first);
+    expect(first).not.toBe("mira");
+  });
+
+  it("goes out as a page of its own when it was changed since: nothing typed is lost", async () => {
+    db.instead.push({ name: "admin_prepared_create", answer: "lost" }, { name: "admin_prepared_page", answer: NO_LINE });
+    await go(keep(one()));
+    const [kept] = mine();
+    if (kept) keep({ ...kept, updatedAt: "2026-12-24T10:00:00Z", name: { de: "Mira Feld-Sommer" } });
+    expect(await go(mine())).toBe(1);
+    expect([...db.rows.values()].map(({ name }) => (name as { de: string }).de)).toEqual(["Mira Feld", "Mira Feld-Sommer"]);
+  });
+
+  it.each([
+    ["a colleague's", { createdBy: "tom@example.com" }],
+    ["another one of this member", { username: "somebody" }],
+  ])("is not taken for a page that has its link since: %s", async (_, other) => {
+    db.instead.push({ name: "admin_prepared_create", answer: NO_LINE }, { name: "admin_prepared_page", answer: NO_LINE });
+    await go(keep(one()));
+    db.put(rowOf("mira", other));
+    expect(await go(mine())).toBe(1);
+    expect(db.rows.size).toBe(2);
+    expect(world.drafts).toEqual({});
+  });
+
+  it("does not hold the others up for ever", async () => {
+    const ends: AbortController[] = [];
+    const patience = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => {
+      const end = new AbortController();
+      ends.push(end);
+      return end.signal;
+    });
+    db.instead.push({ name: "admin_prepared_create", answer: "never" }, { name: "admin_prepared_page", answer: NO_LINE });
+    const both = go(keep(draft("eins", { de: page([]) }), draft("zwei", { de: page([]) })));
+    await vi.waitFor(() => {
+      expect(db.asked("admin_prepared_create")).toHaveLength(1);
+    });
+    for (const end of ends.splice(0)) end.abort();
+    expect(await both).toBe(1);
+    patience.mockRestore();
+    expect(Object.keys(world.drafts)).toEqual(["eins"]);
+  });
+});
+
+describe("two at the same time", () => {
+  it("send each draft once: the second waits, and finds it gone", async () => {
+    let queue: Promise<unknown> = Promise.resolve();
+    const request = vi.fn((_: string, run: () => Promise<unknown>) => (queue = queue.then(run)));
+    vi.stubGlobal("navigator", { locks: { request } });
+    const drafts = keep(draft("mira", { de: page([]) }));
+    expect(await Promise.all([go(drafts), go(drafts)])).toEqual([1, 1]);
+    vi.unstubAllGlobals();
+    expect(new Set(request.mock.calls.map(([name]) => name)).size).toBe(1);
+    expect(db.asked("admin_prepared_create")).toHaveLength(1);
+  });
+
+  it("the list is read while a draft is on its way: the draft is found under its new link, and goes", async () => {
+    const drafts = keep(draft("mira", { de: page([]) }));
+    db.world.during = (name) => {
+      if (name === "admin_prepared_create") world.drafts = { "mira-ab12cd": { ...(world.drafts.mira as object), slug: "mira-ab12cd" } };
+    };
+    expect(await go(drafts)).toBe(1);
+    expect(world.drafts).toEqual({});
+  });
 });
