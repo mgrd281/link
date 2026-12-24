@@ -1,8 +1,8 @@
 # 0138 — The Content-Security-Policy is enforced, area by area
 
 **Status.** Accepted (2026-12-24), for H2.2 of [the programme](../PROGRAMME.md). It extends
-[0090](0090-csp-and-limits.md), whose decision 1 sent the policy report-only. Built and switched off: the three words of
-`CSP_ENFORCED` are `false` until release 1 (below).
+[0090](0090-csp-and-limits.md), whose decision 1 sent the policy report-only. Release 0 went live on 2026-12-24. With
+release 1 (below) `signIn` and `team` are `true` in `CSP_ENFORCED`; `website` is `false` until release 2.
 
 **Context.** The policy of ADR 0090 only reports. It was to be enforced after a clean week of reports. That week cannot
 be had: the reports are lines in Vercel's log, our plan keeps the log for an hour, and a report shows only what visitors
