@@ -32,24 +32,25 @@ export interface LatestChoices {
 }
 
 /**
- * Gives an account whose first page was just made the address chosen last, after the checks of a sign-up. False, and the
- * first one stays: it is no address, reserved, waiting for its creator, gone by now, or nobody could say.
+ * Gives an account whose first page was just made another address, after the checks of a sign-up. False, and the first one
+ * stays: it is no address, reserved, waiting for its creator (`waits`), gone by now, or nobody could say.
  */
-async function takeUsername(service: Db, user: { id: string; email: string }, wanted: string, latest: LatestChoices, locale: string): Promise<boolean> {
+async function takeUsername(service: Db, id: string, wanted: string, waits: () => Promise<boolean>): Promise<boolean> {
   if (localUsernameStatus(wanted) !== "ok") return false;
-  // Also when the database could not say whether it waits for somebody.
-  if ((await findPreparedAnywhere({ email: user.email, username: wanted, invite: latest.invite, locale })).kind !== "none") return false;
+  if (await waits()) return false;
   const { data: status, error: unknown } = await service.rpc("username_status", { candidate: wanted });
   if (unknown) console.error("latest address not checked", unknown.code);
   if (status !== "ok") return false;
-  const { error } = await service.from("profiles").update({ username: wanted }).eq("id", user.id);
+  const { error } = await service.from("profiles").update({ username: wanted }).eq("id", id);
   // Somebody took it since the check.
   if (error && error.code !== UNIQUE_VIOLATION) console.error("latest address not taken", error.code);
   return !error;
 }
 
 type Language = "de" | "en" | "ar";
-type Waiting = Partial<Record<Language, NonNullable<Parameters<typeof firstSite>[0]["prepared"]>>>;
+type Prepared = NonNullable<Parameters<typeof firstSite>[0]["prepared"]>;
+/** The prepared page, and the address the team keeps for its owner. */
+type Waiting = Partial<Record<Language, Prepared & { username: string }>>;
 
 /**
  * The page the team prepared for this person, in each of `languages`: empty for everybody else. Pictures of a page kept in
@@ -61,7 +62,7 @@ async function preparedFor(person: { email: string; invite: string | undefined; 
   const claims = await Promise.all(asked.map(async (locale) => [locale, await findPreparedAnywhere({ ...person, locale })] as const));
   if (claims.some(([, claim]) => claim.kind === "unanswered")) return null;
   const waiting: Waiting = {};
-  for (const [locale, claim] of claims) if (claim.kind === "match") waiting[locale] = { page: claim.page, theme: claim.theme };
+  for (const [locale, claim] of claims) if (claim.kind === "match") waiting[locale] = { page: claim.page, theme: claim.theme, username: claim.username };
   const pages = Object.fromEntries(Object.entries(waiting).map(([locale, { page }]) => [locale, page]));
   if (Object.keys(pages).length === 0) return waiting;
   const own: Partial<Record<string, Page>> | null = await movePicturesOnServer(pages, folder, (path) => path.startsWith("prepared/"));
@@ -95,9 +96,12 @@ async function takeLocale(service: Db, id: string, locale: string): Promise<bool
  * from what the account has, and only the request that made it goes on to change the account and that page. Another
  * request that was faster (the code and the link of one e-mail at once) changes nothing.
  *
+ * An invited person gets the address the team prepared, whatever they had typed: also with an account from before the page
+ * was prepared, whose first sign-in this is.
+ *
  * `false`: the account or whether a page waits for this person could not be read, its pictures could not be copied, or
- * the prepared page could not be written. Nothing is changed then, and the sign-in asks to try again (H3.4): an invited
- * person never gets an empty page. `true` otherwise, also when a starter page's insert failed (logged): the dashboard
+ * the prepared page could not be written. There is no page then, and the sign-in asks to try again (H3.4): an invited
+ * person never gets an empty one. Copied pictures and the badge may be there already; the next code goes on from them. `true` otherwise, also when a starter page's insert failed (logged): the dashboard
  * makes the same one.
  */
 export async function ensureFirstSite(service: Db, user: User, latest?: LatestChoices): Promise<boolean> {
@@ -149,10 +153,12 @@ export async function ensureFirstSite(service: Db, user: User, latest?: LatestCh
 
   const { username, locale } = account;
   if (latest?.locale && latest.locale !== locale && (await takeLocale(service, user.id, latest.locale))) account.locale = latest.locale;
-  const wanted = normalizeUsername(latest?.username ?? "");
+  const wanted = normalizeUsername(invited?.username ?? latest?.username ?? "");
   // The form sends a random address for somebody who chose none: that is no other choice.
-  const renamed = latest !== undefined && !invited && wanted !== "" && wanted !== username && !isProvisionalUsername(wanted);
-  if (renamed && (await takeUsername(service, { id: user.id, email }, wanted, latest, account.locale))) account.username = wanted;
+  const renamed = wanted !== "" && wanted !== username && !isProvisionalUsername(wanted);
+  // Their own page's address waits for nobody else. Any other does when somebody's page is prepared there, or nobody could say.
+  const waits = async () => !invited && (await findPreparedAnywhere({ email, username: wanted, invite: latest?.invite, locale: account.locale })).kind !== "none";
+  if (renamed && (await takeUsername(service, user.id, wanted, waits))) account.username = wanted;
   if (account.username !== username || account.locale !== locale) {
     const { error: behind } = await service.from("sites").update({ page: toJson(siteNow().page) }).eq("profile_id", user.id);
     if (behind) console.error("first site left as it was", behind.code);
