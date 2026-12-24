@@ -69,11 +69,12 @@ export function isForeignImage(src: string): boolean {
 }
 
 /**
- * An SVG address (by its path, before `?` and `#`). Our optimizer does not re-serve SVG
- * (`dangerouslyAllowSVG` stays off), and next/image hands such an address to the browser as it is,
- * so it would load from the other host: never treat it as ours.
+ * An SVG address: by its path, or by next/image's own test, which reads everything before the first "?", so also what
+ * stands behind a "#". Our optimizer does not re-serve SVG (`dangerouslyAllowSVG` stays off), and next/image hands such an
+ * address to the browser as it is, so it would load from the other host: never treat it as ours.
  */
 function isSvgAddress(src: string): boolean {
+  if (src.split("?", 1)[0]?.endsWith(".svg")) return true;
   try {
     return new URL(src).pathname.toLowerCase().endsWith(".svg");
   } catch {
