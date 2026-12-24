@@ -199,7 +199,7 @@ function Item({ item, now, onChanged }: { item: ContractRequest; now: Date; onCh
           <Icon icon={icons.account} size="sm" className="shrink-0 text-fg-secondary" />
           <bdi className="truncate">{item.name}</bdi>
           <span dir="ltr" className="truncate text-fg-secondary">
-            <EmailText>{item.kind === "withdrawal" ? item.email : item.accountEmail}</EmailText>
+            {item.kind === "withdrawal" ? item.email : item.accountEmail}
           </span>
         </dd>
         {item.kind === "cancellation" && item.reason ? (

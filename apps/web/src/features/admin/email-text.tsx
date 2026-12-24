@@ -27,10 +27,12 @@ function breakable(text: string): ReactNode {
 /**
  * Text of the team area that is or holds an e-mail address: a line ends after "@" or "." and not inside a word
  * ("…@example.c / om"). A part that alone is wider than its line still breaks: the element around it says
- * `wrap-anywhere`. `<wbr>` adds nothing to what is copied, searched or read out.
+ * `wrap-anywhere`. `<wbr>` adds nothing to what is copied or searched.
  *
- * Every address that stands on a team screen goes through this (email-text.test.tsx holds it); an address in a field,
- * a toast, a title or an `aria-label` is plain text and stays as it is.
+ * Every address that stands on a team screen goes through this (email-text.test.tsx holds it), but for one that ends in
+ * an ellipsis: a browser breaks at a `<wbr>` there too. A box that truncates at every width holds the plain address; one
+ * that truncates from a width on hides the break points there (`xl:truncate xl:[&_wbr]:hidden`). An address in a field, a
+ * toast, a title or an `aria-label` is plain text as well.
  */
 export function EmailText({ children }: { children: ReactNode }) {
   return Children.map(children, (child) => (typeof child === "string" ? breakable(child) : child));

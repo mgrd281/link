@@ -18,7 +18,7 @@ describe("an e-mail address on a team screen", () => {
     expect(html(<EmailText>a+b-c_d@sub.example.com</EmailText>)).toBe("a+b-c_d@<wbr/>sub.<wbr/>example.<wbr/>com");
   });
 
-  it("keeps its letters: what is copied, searched and read out is the address", () => {
+  it("keeps its letters: what is copied and searched is the address", () => {
     for (const address of ["mila.kovac@example.com", "..odd..@x.y.", "m…@example.com"]) {
       expect(html(<EmailText>{address}</EmailText>).replaceAll("<wbr/>", "")).toBe(address);
     }
@@ -37,19 +37,31 @@ describe("an e-mail address on a team screen", () => {
 /** The words that hold an address where the team area prints one. */
 const HOLDS_ONE = /^(?:[\w.]*\.)?(?:email|accountEmail|reporterEmail)$|^(?:item\.kind === "withdrawal" \? item\.email : item\.accountEmail|event\.actor|order\.assignee\.label|invite|subject)$/;
 
+/** The widths from which an element keeps its text on one line with an ellipsis: "" (always), "xl:". */
+const truncatesFrom = (tag: string): string[] => [...tag.matchAll(/(?<=[\s"])((?:[\w-]+:)*)truncate(?=[\s"])/g)].map(([, from = ""]) => from);
+
 describe("every team screen prints an address through EmailText", () => {
-  it("no element prints one itself", () => {
+  it("no element prints one itself, unless it keeps it on one line at every width", () => {
     const bare: string[] = [];
     let through = 0;
     for (const file of screens) {
       for (const [, before = "", value = ""] of source(file).matchAll(/(<\w+(?:[^<>]|=>)*>)\s*\{([^{}]+)\}\s*</g)) {
         if (!HOLDS_ONE.test(value.trim())) continue;
         if (before.startsWith("<EmailText")) through++;
+        else if (truncatesFrom(before).includes("")) continue;
         else bare.push(`${file}: {${value.trim()}}`);
       }
     }
     expect(bare).toEqual([]);
-    expect(through).toBeGreaterThanOrEqual(12);
+    expect(through).toBeGreaterThanOrEqual(9);
+  });
+
+  // A browser takes a `<wbr>` also where the text may not wrap: with the break points left in, the address stood on two
+  // lines instead of ending in an ellipsis, and its column in the customers list was only as wide as its longest part.
+  it("an address that is kept on one line has no break points there", () => {
+    const boxes = screens.flatMap((file) => [...source(file).matchAll(/(<\w+(?:[^<>]|=>)*>)\s*<EmailText>/g)].flatMap(([, box = ""]) => truncatesFrom(box).map((from) => ({ file, from, box }))));
+    expect(boxes.filter(({ from, box }) => from === "" || !box.includes(`${from}[&_wbr]:hidden`))).toEqual([]);
+    expect(boxes.map(({ file, from }) => `${from}${file}`)).toEqual(["xl:customers-list-screen.tsx"]);
   });
 
   it("a sentence with one in it goes through it whole", () => {

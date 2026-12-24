@@ -11,7 +11,8 @@ import { enterDemoCode } from "./auth";
  *
  * - K1: the sign-in log on laptops: no two cells overlap, chips keep a gap, and text that does not
  *   fit ends in an ellipsis, has a title and keeps its start (Latin names in Arabic rows).
- * - K2: the customers list uses the room it has: no name, e-mail or country is cut at 1440 or 1920.
+ * - K2: the customers list uses the room it has: no name, e-mail or country is cut at 1440 or 1920, and an e-mail stands
+ *   on one line wherever the list has columns.
  * - K3: the block button of a sign-in row says what it does on a phone (and nothing runs under it),
  *   and opening a sheet pops no tooltip up.
  * - K4: a customer's header leaves the first screen to the content, tile labels are whole, the
@@ -245,6 +246,19 @@ test.describe("K1: a sign-in's place and device", () => {
   }
 });
 
+/** Runs in the page. The e-mail addresses of the customers list that take more than one line, or reach past their box. */
+const brokenAddresses = (): string[] => {
+  const out: string[] = [];
+  for (const email of document.querySelectorAll("main ul[aria-label] > li span[dir=ltr]")) {
+    if (!email.textContent.includes("@")) continue;
+    const range = document.createRange();
+    range.selectNodeContents(email);
+    const lines = new Set([...range.getClientRects()].filter((box) => box.width > 0).map((box) => Math.round(box.top)));
+    if (lines.size !== 1 || email.scrollWidth > email.clientWidth) out.push(`${String(lines.size)} lines: ${email.textContent}`);
+  }
+  return out;
+};
+
 /** Runs in the page. Names, e-mail addresses and countries of the customers list that are cut. */
 const cutCustomerCells = (country: string): string[] => {
   const list = document.querySelector("main ul[aria-label] > li dl")?.closest("ul");
@@ -280,6 +294,11 @@ test.describe("K2: the customers list on laptops", () => {
         await expect(list.locator("> li")).toHaveCount(25);
         expect(await page.evaluate(cutCustomerCells, MESSAGES[locale].admin.customers.columns.country), `${locale} ${size}`).toEqual([]);
         widths.push((await list.boundingBox())?.width ?? 0);
+        // From xl the list has columns: an address stands whole on one line, also in the narrowest of them.
+        for (const width of size === "laptop" ? [1440, 1366, 1280] : [1920]) {
+          await page.setViewportSize({ width, height: 900 });
+          expect(await page.evaluate(brokenAddresses), `${locale} ${String(width)}`).toEqual([]);
+        }
         await context.close();
       }
       // The column grows at 1920: the list is not held at the laptop's width with 300 px left on each side.

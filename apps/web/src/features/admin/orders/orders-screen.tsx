@@ -113,7 +113,7 @@ function Queue({ scope, now, page, onStep }: { scope: OrderScope; now: Date; pag
   const assignee = (order: QueueOrder) =>
     order.assignee ? (
       <span dir="ltr" className="truncate">
-        <EmailText>{order.assignee.label}</EmailText>
+        {order.assignee.label}
       </span>
     ) : (
       <span className="text-fg-tertiary">{t("unassigned")}</span>
