@@ -43,16 +43,20 @@ describe("the mark of a chosen look", () => {
 describe("who sets it", () => {
   it("Design does for every template, colour and typeface, also the one that is on already", () => {
     const design = source("design-screen.tsx");
-    // A radio that is on fires no change when it is tapped: the tap itself counts.
+    // A radio that is on fires no change when it is picked again: the tap and the key themselves count (radio-tap.ts).
     expect(design).toMatch(/<TemplatePicker [^>]*onTap=\{chosen\}/);
-    for (const input of design.match(/<input type="radio"[^>]*>/g) ?? []) expect(input).toContain("onClick={onTap}");
+    const radios = [design, readFileSync(path.resolve(import.meta.dirname, "../../directions/poster/template-picker.tsx"), "utf8")].flatMap((text) => text.match(/<input type="radio".*\/>/g) ?? []);
+    expect(radios).toHaveLength(3);
+    for (const input of radios) expect(input).toContain("{...radioTap(onTap)}");
     // Only the dashboard: the team's creator view changes a page for somebody else.
     expect(design).toMatch(/if \(inShell\) rememberLookChosen\(account\.id\)/);
   });
 
-  it("the welcome flow does when its look step is passed, not when it is skipped", () => {
+  it("the welcome flow does for a tap on a look and when its look step is passed, not when it is skipped untouched", () => {
     const welcome = source("welcome-screen.tsx");
     expect(welcome).toMatch(/if \(step === "look"\) rememberLookChosen\(account\.id\)/);
-    expect(welcome.match(/rememberLookChosen\(/g)).toHaveLength(1);
+    // Tapped and then skipped: the look is kept, so it was chosen.
+    expect(welcome).toMatch(/<TemplatePicker[^/]*onTap=\{\(\) => rememberLookChosen\(account\.id\)\}/);
+    expect(welcome.match(/rememberLookChosen\(/g)).toHaveLength(2);
   });
 });

@@ -303,7 +303,8 @@ export function WelcomeScreen() {
         return;
       }
     }
-    // Going on with a look is choosing it, also the one that was on; "skip" is not (Home's step "Design wählen").
+    // Going on with a look is choosing it, also the one that was on (Home's step "Design wählen"); so is a tap on one, and
+    // "skip" alone is not.
     if (step === "look") rememberLookChosen(account.id);
     // The last step with questions makes the page.
     if (step === steps[steps.length - 2]) {
@@ -687,6 +688,7 @@ export function WelcomeScreen() {
                 profile={doc.profile}
                 order={kind ? lookOrder(kind) : undefined}
                 onChange={(template) => dispatch({ type: "theme", theme: { template } })}
+                onTap={() => rememberLookChosen(account.id)}
               />
               {kind && doc.theme.template === STARTERS[kind].theme.template ? (
                 <p className="flex items-center gap-2 text-small font-medium text-link">

@@ -32,7 +32,10 @@ export function lookChosen(accountId: string): boolean {
   }
 }
 
-/** A tap on a template, a colour or a typeface in Design, any change there, or the welcome flow's look step passed. */
+/**
+ * A tap (or Space, Enter) on a template, a colour or a typeface in Design, any change there, a tap on a look in the welcome
+ * flow, or its look step passed.
+ */
 export function rememberLookChosen(accountId: string): void {
   if (lookChosen(accountId)) return;
   try {

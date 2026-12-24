@@ -20,6 +20,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { startTransition, useId, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 
+import { radioTap } from "@/components/radio-tap";
 import { autoFits } from "@/features/creator/auto-mode";
 import { themeStyle } from "@/features/creator/theme";
 import { linkStyleClasses } from "@/features/creator/link-button";
@@ -63,7 +64,7 @@ interface Pickable {
 function Swatch({ name, hex, checked, label, onChange, onTap }: Pickable & { hex: string }) {
   return (
     <label className="relative grid size-control-lg cursor-pointer place-items-center rounded-full transition-[scale] duration-micro has-[:focus-visible]:focus-ring active:scale-pressed motion-reduce:active:scale-none">
-      <input type="radio" name={name} checked={checked} onChange={onChange} onClick={onTap} className="sr-only" aria-label={label} />
+      <input type="radio" name={name} checked={checked} onChange={onChange} {...radioTap(onTap)} className="sr-only" aria-label={label} />
       <span
         aria-hidden
         style={{ "--swatch": hex } as CSSProperties}
@@ -89,7 +90,7 @@ function Choice({ name, checked, onChange, onTap, children, label }: Pickable & 
         checked ? "border-focus bg-selected" : "border-line bg-surface hover:border-line-input",
       )}
     >
-      <input type="radio" name={name} checked={checked} onChange={onChange} onClick={onTap} className="sr-only" />
+      <input type="radio" name={name} checked={checked} onChange={onChange} {...radioTap(onTap)} className="sr-only" />
       {children}
       <span className="flex items-center justify-between gap-2 px-1 text-small font-medium">
         {label}

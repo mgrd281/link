@@ -8,6 +8,7 @@ import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { radioTap } from "@/components/radio-tap";
 import { themeStyle } from "@/features/creator/theme";
 
 import { displayStyle } from "./styles";
@@ -56,7 +57,8 @@ export function foldedCard(index: number, chosen: boolean): string | undefined {
  *   puts it first. On phones and tablets the row stays, and its cards follow the room it has, not the window.
  *   Each picture is the look in the reader's language.
  *
- * `onTap`: any look was picked, also the chosen one again, which changes nothing (`onChange` stays silent then).
+ * `onTap`: any look was picked, with a finger or a key, also the chosen one again, which changes nothing (`onChange` stays
+ * silent then).
  *
  * `profile` decides the script the colours are resolved for (cards without a capture fall back to
  * the template's colours and its display face).
@@ -166,7 +168,7 @@ export function TemplatePicker({
                   folded && foldedCard(index, selected),
                 )}
               >
-                <input type="radio" name="poster-template" value={id} checked={selected} onChange={() => onChange(id)} onClick={onTap} className="sr-only" />
+                <input type="radio" name="poster-template" value={id} checked={selected} onChange={() => onChange(id)} {...radioTap(onTap)} className="sr-only" />
                 <span aria-hidden className={cn("relative block aspect-short overflow-hidden rounded-md border", selected ? "border-focus border-emphasis" : "border-line")}>
                   {preview ? (
                     <Image src={preview} alt="" fill sizes={capped ? TEMPLATE_PREVIEW_SIZES_CAPPED : TEMPLATE_PREVIEW_SIZES} className="object-cover object-top" />

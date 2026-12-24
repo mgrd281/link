@@ -55,6 +55,9 @@ async function expectLook(page: Page, done: boolean) {
   await expect(step(page).getByRole("button", { name: `${title} ${de.app.home.checklist.isDone}`, exact: true })).toBeVisible();
 }
 
+/** How many accounts of this browser have the mark of a chosen look (features/app/home/look-chosen.ts). */
+const chosenLooks = (page: Page) => page.evaluate(() => Object.keys(window.localStorage).filter((key) => key.startsWith("linkyo.app.lookChosen.")).length);
+
 const template = (page: Page, id: string) => page.locator("main label").filter({ has: page.locator(`input[name=poster-template][value=${id}]`) });
 
 test.describe("the step \"Design wählen\"", () => {
@@ -93,21 +96,57 @@ test.describe("the step \"Design wählen\"", () => {
     });
   }
 
+  for (const key of ["Space", "Enter"] as const) {
+    for (const [what, tab, radio] of [
+      ["look", "", "input[name=poster-template]:checked"],
+      ["colour", "?tab=color", "[role=tabpanel] input[type=radio]:checked"],
+      ["typeface", "?tab=fonts", "[role=tabpanel] input[type=radio]:checked"],
+    ] as const) {
+      test(`${key} on the ${what} that is on already is a choice too`, async ({ page }) => {
+        await signUp(page, "de");
+        await skip(page, "de");
+        await page.goto(`/de/app/design${tab}`);
+        const chosen = page.locator(radio).first();
+        // Coming to it with Tab is no choice yet.
+        await chosen.focus();
+        expect(await chosenLooks(page)).toBe(0);
+        await page.keyboard.press(key);
+        await expect(chosen).toBeChecked();
+        await expect.poll(() => chosenLooks(page)).toBe(1);
+        await expectLook(page, true);
+      });
+    }
+  }
+
+  /** The look step of the welcome flow, for a page that starts with `suggested`. */
+  async function atTheLooks(page: Page, kind: "youtube" | "tiktok", suggested: string) {
+    const words = de.app.welcome;
+    await signUp(page, "de");
+    const next = page.locator("footer").getByRole("button", { name: words.continue, exact: true });
+    await page.locator("label").filter({ has: page.locator(`input[name=kind][value=${kind}]`) }).click();
+    await next.click();
+    await page.getByLabel(words.kinds[kind].name, { exact: true }).fill("Mila Aurel");
+    await next.click();
+    await expect(page.locator("#welcome-step")).toHaveText(words.steps.look.title);
+    await expect(page.locator("input[name=poster-template]:checked")).toHaveAttribute("value", suggested);
+    return next;
+  }
+
+  test("a tap on Nocturne in the welcome flow is a choice, also when the rest is skipped", async ({ page }) => {
+    await atTheLooks(page, "tiktok", "pulse");
+    await template(page, "nocturne").click();
+    await expect(page.locator("input[name=poster-template]:checked")).toHaveAttribute("value", "nocturne");
+    await skip(page, "de");
+    await expectLook(page, true);
+  });
+
   for (const goesOn of [true, false]) {
     test(`in the welcome flow ${goesOn ? "going on with the suggested Nocturne is the choice" : "leaving at the looks is none"}`, async ({ page }) => {
-      const words = de.app.welcome;
-      await signUp(page, "de");
-      const next = page.locator("footer").getByRole("button", { name: words.continue, exact: true });
       // Nocturne is the look a YouTube page starts with.
-      await page.locator("label").filter({ has: page.locator("input[name=kind][value=youtube]") }).click();
-      await next.click();
-      await page.getByLabel(words.kinds.youtube.name, { exact: true }).fill("Mila Aurel");
-      await next.click();
-      await expect(page.locator("#welcome-step")).toHaveText(words.steps.look.title);
-      await expect(page.locator("input[name=poster-template]:checked")).toHaveAttribute("value", "nocturne");
+      const next = await atTheLooks(page, "youtube", "nocturne");
       if (goesOn) {
         await next.click();
-        await expect(page.locator("#welcome-step")).toHaveText(words.steps.links.title);
+        await expect(page.locator("#welcome-step")).toHaveText(de.app.welcome.steps.links.title);
       }
       await skip(page, "de");
       await expectLook(page, goesOn);
