@@ -114,14 +114,58 @@ describe("telling the server that visitors get something new", () => {
   it("past the server's limit it waits as long as it is told, and the last change still arrives", async () => {
     const { heard, news, answer } = server();
     news.saved(true);
+    news.saved(true);
     await answer({ ok: false, again: 20_000 });
-    await vi.advanceTimersByTimeAsync(19_000);
+    // Saved, switched and asked for meanwhile: the server would refuse those words too.
+    await vi.advanceTimersByTimeAsync(15_000);
+    news.saved(false);
+    news.saved(true);
+    await news.now();
+    await vi.advanceTimersByTimeAsync(4_000);
     expect(heard).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(heard).toHaveLength(2);
     await answer();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(heard).toHaveLength(2);
+    // Past it, everything goes as before.
+    news.saved(true);
+    expect(heard).toHaveLength(3);
+  });
+
+  it("past the server's limit a page that goes away says its word all the same, and another account need not wait", async () => {
+    const { heard, news, answer } = server();
+    news.saved(true);
+    await answer({ ok: false, again: 20_000 });
+    news.leave(false);
+    expect(heard).toHaveLength(2);
+    await answer({ ok: false, again: 10_000 });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(heard).toHaveLength(3);
+    await answer({ ok: false, again: 20_000 });
+    news.forget();
+    news.saved(true);
+    expect(heard).toHaveLength(4);
+  });
+
+  it("asked for, or saved, while a word hangs that then gets lost (the line was gone and is back): another goes at once", async () => {
+    const { heard, news, answer } = server();
+    news.saved(true);
+    void news.now();
+    await answer({ ok: false });
+    expect(heard).toHaveLength(2);
+    // Once for each time it was asked for: a line that is still gone is not asked again and again.
+    await answer({ ok: false });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(heard).toHaveLength(2);
+    void news.now();
+    news.saved(true);
+    await answer({ ok: false });
+    expect(heard).toHaveLength(4);
+    // Heard: what was asked for meanwhile was said with it.
+    void news.now();
+    await answer();
+    expect(heard).toHaveLength(4);
   });
 
   it("the page goes away: what waits leaves in the same moment, also beside one on its way", async () => {
@@ -142,10 +186,31 @@ describe("telling the server that visitors get something new", () => {
     const { heard, news, answer } = server();
     news.saved(false);
     news.leave(true);
+    // Hidden, then closed.
+    news.leave(true);
     expect(heard.map(({ late }) => late)).toEqual([true]);
     await answer();
     await vi.advanceTimersByTimeAsync(10 * QUIET);
+    void news.now();
     expect(heard).toHaveLength(1);
+    // Hidden again later, with the next save on its way.
+    news.leave(true);
+    expect(heard).toHaveLength(2);
+    // That save's answer comes while the page is still there: never two on their way.
+    news.saved(true);
+    expect(heard).toHaveLength(2);
+    await answer();
+    expect(heard.map(({ late }) => late)).toEqual([true, true, false]);
+  });
+
+  it("hidden beside a word on its way, then closed: the save is spoken for until its own word is answered", async () => {
+    const { heard, news } = server();
+    news.saved(true);
+    news.leave(true);
+    heard[0]?.answer({ ok: true });
+    await vi.advanceTimersByTimeAsync(0);
+    news.leave(true);
+    expect(heard.map(({ late }) => late)).toEqual([false, true]);
   });
 
   it("back from the back/forward cache with a lost word: it still waits", async () => {
@@ -162,14 +227,35 @@ describe("telling the server that visitors get something new", () => {
     news.saved(true);
     news.saved(false);
     news.forget();
+    void news.now();
     await vi.advanceTimersByTimeAsync(10 * QUIET);
     expect(heard).toHaveLength(1);
     news.saved(true);
     expect(heard).toHaveLength(2);
-    // The last account's answer comes late, and it failed: not this one's business.
+    news.saved(true);
+    // The last account's answer comes late, and it failed: not this one's business, whose own word is still on its way.
     heard[0]?.answer({ ok: false });
+    await vi.advanceTimersByTimeAsync(0);
+    void news.now();
+    expect(heard).toHaveLength(2);
+    await answer();
+    expect(heard).toHaveLength(3);
     await answer();
     void news.now();
+    expect(heard).toHaveLength(3);
+  });
+
+  it("another account in this tab has its own quiet moment, and its own word when it leaves", async () => {
+    const { heard, news } = server();
+    news.saved(false);
+    await vi.advanceTimersByTimeAsync(QUIET - 1_000);
+    news.forget();
+    news.saved(false);
+    await vi.advanceTimersByTimeAsync(QUIET - 1);
+    expect(heard).toHaveLength(0);
+    news.leave(true);
+    news.forget();
+    news.leave(true);
     expect(heard).toHaveLength(2);
   });
 });

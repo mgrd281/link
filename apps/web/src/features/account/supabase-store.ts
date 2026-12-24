@@ -407,8 +407,11 @@ export class SupabaseAccountStore implements AccountStore {
     // The server hears what waits whenever the tab is hidden or back, another window takes over (a chat, where the
     // address is pasted next), or the line is back.
     window.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") this.saveWhenHidden();
-      else void this.refreshRelease();
+      if (document.visibilityState === "hidden") {
+        this.saveWhenHidden();
+        // A phone may freeze the page before that save is answered: the word leaves beside it.
+        if (this.untold()) this.news.leave(true);
+      } else void this.refreshRelease();
       void this.news.now();
     });
     window.addEventListener("blur", () => void this.news.now());
@@ -418,8 +421,7 @@ export class SupabaseAccountStore implements AccountStore {
     });
     window.addEventListener("pagehide", () => {
       this.saveOnExit(this.sending.size > 0 || this.lostOpen());
-      // The word leaves beside a save that visitors will see and that is still on its way (the one just sent included).
-      this.news.leave(this.lostNews || [...this.sending].some((content) => this.toVisitors(content) !== "nothing"));
+      this.news.leave(this.untold());
     });
   }
 
@@ -1216,6 +1218,17 @@ export class SupabaseAccountStore implements AccountStore {
     this.lostNews = false;
   }
 
+  /** A save that visitors will see is still on its way (one just sent included), or got no answer. */
+  private untold(): boolean {
+    return this.lostNews || [...this.sending].some((content) => this.toVisitors(content) !== "nothing");
+  }
+
+  /** Visitors get the page itself, not a published copy: also what was saved here while this tab held it to be private. */
+  private tellHeldBack() {
+    if (this.heldBack) this.news.saved(true);
+    this.heldBack = false;
+  }
+
   /** The server took a write: its version is the one the next save builds on (unless a later write's answer came first). */
   private confirm(updatedAt: string, content: SiteContent, write: number) {
     if (write < this.confirmedWrite) return;
@@ -1556,9 +1569,9 @@ export class SupabaseAccountStore implements AccountStore {
     const now = this.snapshot;
     if (this.releaseSets !== sets || now.status !== "signedIn" || now.account.id !== id) return;
     const release = releaseFrom(data.release);
-    // Switched off elsewhere, and saved here since: visitors got those saves, and only this tab knows of them.
-    if (this.heldBack && release === undefined) this.news.saved(true);
-    this.heldBack = false;
+    // Switched off elsewhere: only this tab knows of its saves since then. Still on: they were private when this was read.
+    if (release === undefined) this.tellHeldBack();
+    else this.heldBack = false;
     if (sameRelease(now.site.release, release)) return;
     this.set({ ...now, site: withRelease(now.site, release) });
   };
@@ -1629,8 +1642,8 @@ export class SupabaseAccountStore implements AccountStore {
   /** This tab published or switched: the snapshot's published copy is what the server now holds. */
   private setRelease(id: string, release: Release | undefined) {
     this.releaseSets += 1;
-    // The route dropped the copies with it.
-    this.heldBack = false;
+    // The route dropped the copies, but maybe before a save that landed while its answer was on its way.
+    if (release === undefined) this.tellHeldBack();
     const now = this.snapshot;
     if (now.status !== "signedIn" || now.account.id !== id) return;
     this.set({ ...now, site: withRelease(now.site, release) });
