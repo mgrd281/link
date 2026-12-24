@@ -12,6 +12,8 @@
  *   small inline scripts before hydration (lib/theme-script.ts, nav-panel-script.ts and others). With
  *   no nonce (static headers) and no fixed content (no hashes), only `'unsafe-inline'` lets them
  *   run. Every script file still has to come from this origin: no host is allowed besides 'self'.
+ * - `script-src-attr 'none'` and `base-uri 'none'`: no page of ours writes an event handler into its HTML or has a base
+ *   element (csp-html.test.ts), so the inline scripts above are all that `'unsafe-inline'` allows.
  * - `style-src 'unsafe-inline'`: React's `style` attributes (creator colours, the hero's focal point)
  *   and the small `<style>` blocks of the creator routes (page background).
  * - `img-src data: blob:`: pictures made in the browser (the QR code and inline sample pictures as
@@ -19,6 +21,9 @@
  *   Storage pictures go through our own image optimizer (/_next/image), so no picture host is listed,
  *   except this deployment's Supabase project where the browser shows a Storage file itself (signed
  *   addresses of order photos in the team area).
+ * - `media-src 'self'`: our own clips. A creator may also enter the address of a clip of their own (ADR 0024), which only
+ *   the owner and the team ever see, in the previews: sign-in, whose document goes on into the dashboard, and the team area
+ *   allow clips from any https address (`ownClips`). Creator pages never load one.
  * - `connect-src`: our own routes, and this deployment's Supabase project (the dashboard and the team
  *   area talk to it from the browser with real accounts).
  * - `frame-src 'self' https://www.youtube-nocookie.com`: our own pages in a frame (the templates
@@ -33,8 +38,8 @@
  * break, so next.config.ts sends `contentSecurityPolicy({ enforce: true, connectSelfOnly: true })` as
  * `Content-Security-Policy` (`cspHeaderName`) on `/:username/termin`, `/:locale/termin`,
  * `/:locale/p/:slug/termin` and `/b/:path*`: `connect-src 'self'` only (the flow talks to its own routes,
- * never to Supabase), no frames in either direction (`frame-src 'none'`, `frame-ancestors 'none'`) and
- * `base-uri 'none'`. `script-src` keeps `'unsafe-inline'` there too, for the reason above.
+ * never to Supabase) and no frames in either direction (`frame-src 'none'`, `frame-ancestors 'none'`).
+ * `script-src` keeps `'unsafe-inline'` there too, for the reason above.
  */
 
 export const CSP_HEADER = "Content-Security-Policy-Report-Only";
@@ -63,9 +68,11 @@ export interface CspOptions {
   framable?: boolean;
   /**
    * An enforced policy (the booking routes): sent as `Content-Security-Policy` (`cspHeaderName`), with no frames in
-   * either direction and `base-uri 'none'`; `framable` does not apply.
+   * either direction; `framable` does not apply.
    */
   enforce?: boolean;
+  /** Clips from any https address: where the owner and the team see a creator's own clip in a preview (ADR 0024). */
+  ownClips?: boolean;
   /** `connect-src 'self'` only: pages whose browser code talks to our own routes and nothing else. */
   connectSelfOnly?: boolean;
 }
@@ -87,22 +94,24 @@ function originOf(url: string | undefined): string | null {
 }
 
 /** The policy as one header value: directives in a fixed order, sources once each. */
-export function contentSecurityPolicy({ supabaseUrl, checkout = false, framable = false, enforce = false, connectSelfOnly = false }: CspOptions = {}): string {
+export function contentSecurityPolicy({ supabaseUrl, checkout = false, framable = false, enforce = false, ownClips = false, connectSelfOnly = false }: CspOptions = {}): string {
   const supabase = originOf(supabaseUrl);
   const own = supabase ? [supabase] : [];
   const directives: [string, string[]][] = [
     ["default-src", ["'self'"]],
     ["script-src", ["'self'", "'unsafe-inline'", ...(checkout ? STRIPE.script : [])]],
+    // The booking routes' policy blocks from the first day, so it takes a new rule only once the site's has reported it.
+    ...(enforce ? [] : [["script-src-attr", ["'none'"]] satisfies [string, string[]]]),
     ["style-src", ["'self'", "'unsafe-inline'"]],
     ["img-src", ["'self'", "data:", "blob:", ...own, ...(checkout ? STRIPE.img : [])]],
     ["font-src", ["'self'"]],
     ["connect-src", connectSelfOnly ? ["'self'"] : ["'self'", ...own, ...(checkout ? STRIPE.connect : [])]],
-    ["media-src", ["'self'"]],
+    ["media-src", ["'self'", ...(ownClips ? ["https:"] : [])]],
     ["frame-src", enforce ? ["'none'"] : ["'self'", YOUTUBE_FRAME, ...(checkout ? STRIPE.frame : [])]],
     ["worker-src", ["'self'"]],
     ["manifest-src", ["'self'"]],
     ["object-src", ["'none'"]],
-    ["base-uri", [enforce ? "'none'" : "'self'"]],
+    ["base-uri", ["'none'"]],
     ["form-action", ["'self'"]],
     ["frame-ancestors", [framable && !enforce ? "'self'" : "'none'"]],
     ["report-uri", [CSP_REPORT_PATH]],

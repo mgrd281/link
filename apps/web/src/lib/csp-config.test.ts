@@ -1,3 +1,4 @@
+import { unstable_getResponseFromNextConfig as headersOf } from "next/experimental/testing/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type * as Areas from "./csp-areas";
@@ -43,7 +44,7 @@ async function rules(mode: "production" | "development", areas?: Record<"website
   if (areas) {
     vi.doMock("./csp-areas", async (original) => {
       const actual = await original<typeof Areas>();
-      return { ...actual, enforcedSources: () => actual.enforcedSources(areas) };
+      return { ...actual, enforcedSources: (on = areas) => actual.enforcedSources(on) };
     });
   }
   const { default: config } = await import("../../next.config");
@@ -64,11 +65,47 @@ describe("the enforced policy of a build (lib/csp-areas.ts)", () => {
   it("sends the report-only value under the enforcing name on every listed address, and on no other", async () => {
     const list = await rules("production", ALL);
     const { enforcedSources } = await vi.importActual<typeof Areas>("./csp-areas");
-    const everywhere = list.find((rule) => rule.source === "/:path*")?.headers.find((header) => header.key === "Content-Security-Policy-Report-Only")?.value;
     const enforced = enforcedOf(list);
-    for (const source of enforcedSources(ALL)) expect(enforced.get(source), source).toBe(everywhere);
+    for (const source of enforcedSources(ALL)) {
+      // What a browser gets there: the last rule for this address wins, else the one for every address.
+      const reported = list.filter((rule) => rule.source === "/:path*" || rule.source === source).flatMap((rule) => rule.headers.filter((header) => header.key === "Content-Security-Policy-Report-Only")).at(-1);
+      expect(enforced.get(source), source).toBe(reported?.value);
+      expect(enforced.get(source), source).toContain("script-src-attr 'none'; ");
+      expect(enforced.get(source), source).toContain("; base-uri 'none'; ");
+    }
     expect([...enforced.keys()].sort()).toEqual([...enforcedSources(ALL), ...booking].sort());
     for (const source of enforced.keys()) expect(source).not.toMatch(/\/(app|checkout|:username$)/);
+  });
+
+  it.each([
+    ["as the words stand", undefined],
+    ["everything on", ALL],
+  ])("allows a creator's own clip where the owner and the team see one, and nowhere else: %s", async (_name, areas) => {
+    const list = await rules("production", areas);
+    const clip = "media-src 'self' https:;";
+    for (const address of ["/de/login", "/ar/signup", "/en/admin", "/de/admin/creators/ronja-feldkamp"]) {
+      const { headers } = await headersOf({ url: `https://linkyo.app${address}`, nextConfig: { headers: () => Promise.resolve(list) } });
+      expect(headers.get("content-security-policy-report-only"), address).toContain(clip);
+      expect(headers.get("content-security-policy"), address).toBe(areas ? headers.get("content-security-policy-report-only") : null);
+    }
+    for (const address of ["/de", "/mila", "/de/p/ronja-feldkamp", "/de/checkout/pro", "/mila/termin", "/de/i/abc"]) {
+      const { headers } = await headersOf({ url: `https://linkyo.app${address}`, nextConfig: { headers: () => Promise.resolve(list) } });
+      for (const name of ["content-security-policy-report-only", "content-security-policy"]) expect(headers.get(name) ?? "", address).not.toContain(clip);
+      expect(headers.get("content-security-policy-report-only"), address).toContain("media-src 'self';");
+    }
+  });
+
+  it("refuses the checkout a start on exactly the addresses that get an enforced policy, whatever is switched on", async () => {
+    const { fittingStart } = await vi.importActual<typeof Areas>("./csp-areas");
+    const addresses = ["", "/login", "/admin/customers", "/app", "/checkout/pro", "/preise", "/widerruf", "/termin", "/termin/", "/p/ronja-feldkamp", "/p/ronja-feldkamp/termin", "/p/ronja-feldkamp/termin/slots", "/nothing-here"].map((page) => `/de${page}`).concat("/mila", "/mila/termin", "/b/mila", "/b/mila/termine", "/bernd", "/u/mila/hafenlicht");
+    for (const areas of [undefined, { ...ALL, website: false }, ALL]) {
+      const list = await rules("production", areas);
+      const fits = new RegExp(fittingStart("checkout", areas, true) ?? "", "i");
+      for (const address of addresses) {
+        const { headers } = await headersOf({ url: `https://linkyo.app${address}`, nextConfig: { headers: () => Promise.resolve(list) } });
+        expect(fits.test(address), `${JSON.stringify(areas)} ${address}`).toBe(!headers.has("content-security-policy"));
+      }
+    }
   });
 
   it("enforces nothing in development, and only the booking routes with the words as they stand", async () => {

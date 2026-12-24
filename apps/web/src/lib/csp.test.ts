@@ -24,11 +24,25 @@ describe("contentSecurityPolicy", () => {
     expect(policy["connect-src"]).toEqual(["'self'"]);
     expect(policy["frame-src"]).toEqual(["'self'", "https://www.youtube-nocookie.com"]);
     expect(policy["object-src"]).toEqual(["'none'"]);
-    expect(policy["base-uri"]).toEqual(["'self'"]);
+    expect(policy["base-uri"]).toEqual(["'none'"]);
+    expect(policy["media-src"]).toEqual(["'self'"]);
     expect(policy["form-action"]).toEqual(["'self'"]);
     expect(policy["frame-ancestors"]).toEqual(["'none'"]);
     expect(policy["report-uri"]).toEqual(["/api/csp-report"]);
     expect(policy["report-to"]).toEqual(["csp"]);
+  });
+
+  it("runs no event handler written into the HTML, on any page of the site (csp-html.test.ts: we write none)", () => {
+    for (const options of [{}, { checkout: true }, { framable: true }, { ownClips: true }]) expect(parse(contentSecurityPolicy(options))["script-src-attr"]).toEqual(["'none'"]);
+    // Not yet on the booking routes: their policy blocks from the first release on, and this rule is to be reported first.
+    expect(parse(contentSecurityPolicy({ enforce: true }))["script-src-attr"]).toBeUndefined();
+  });
+
+  it("allows a creator's own clip from any https address only where it is asked for", () => {
+    expect(parse(contentSecurityPolicy({ ownClips: true }))["media-src"]).toEqual(["'self'", "https:"]);
+    for (const options of [{}, { checkout: true }, { framable: true }, { enforce: true }]) expect(parse(contentSecurityPolicy(options))["media-src"]).toEqual(["'self'"]);
+    // Clips and nothing else.
+    expect(contentSecurityPolicy({ ownClips: true }).replace("media-src 'self' https:", "media-src 'self'")).toBe(contentSecurityPolicy());
   });
 
   it("names Stripe only on checkout pages", () => {
