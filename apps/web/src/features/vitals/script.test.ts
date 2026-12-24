@@ -146,6 +146,16 @@ describe("the loading-time script", () => {
     expect(page.bodies()).toEqual([]);
   });
 
+  it("adds up jumps less than a second apart for five seconds from the first one, not from the start of the page", () => {
+    const jumps = (count: number) => Array.from({ length: count }, (_, at) => ({ startTime: 900 * (at + 1), value: 0.05 }));
+    const page = browser();
+    page.emit("largest-contentful-paint", { startTime: 500 });
+    // 900 to 5,400 ms are one window of 0.30; the seventh, 5,400 ms after the first, opens the next one.
+    page.emit("layout-shift", ...jumps(7));
+    page.hide();
+    expect(page.bodies()[0]).toMatchObject({ c: 30 });
+  });
+
   it("takes the third worst of 120 interactions", () => {
     const page = browser({ interactions: 120 });
     page.emit("event", ...Array.from({ length: 5 }, (_, at) => ({ interactionId: at + 1, duration: 100 * (at + 1) })));

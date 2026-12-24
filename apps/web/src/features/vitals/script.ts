@@ -19,7 +19,7 @@ var parts=start.split("/").slice(own?1:2).filter(Boolean),known=Observer&&Observ
 if(nav.globalPrivacyControl===true||nav.doNotTrack==="1"||doc.visibilityState!=="visible")return;
 if(!own&&parts[0]==="checkout"||parts.indexOf("termin",own)>-1)return;
 var route=(own?"/u/":"/")+parts.map(function(part,at){return part==="media-kit"||!own&&(!at||at<2&&/^(app|admin)$/.test(parts[0]))?part:"*"}).join("/");
-var lcp=-1,slow={},met=false,moves=false,cls=0,shift=0,first=0,last=0,watched=[],sent=false,closing=false;
+var lcp=-1,slow={},met=false,moves=false,cls=0,shift,first,last=-1e4,watched=[],sent=false,closing=false;
 function watch(type,take,least){
 if(known.indexOf(type)<0)return false;
 try{var one=new Observer(function(list){list.getEntries().forEach(take)});
