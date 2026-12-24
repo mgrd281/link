@@ -3,21 +3,21 @@
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useMemo, useRef, type ReactNode } from "react";
+import { useId, useMemo, useRef, type ReactNode } from "react";
 
 import { themeStyle } from "@/features/creator/theme";
 import { pageUrl } from "@/lib/page-url";
 
-import { PhoneFrame, PreviewButton, PreviewColumn } from "../preview";
+import { PhoneFrame, PreviewButton, PreviewColumn, PreviewUnloaded } from "../preview";
 import { useSite } from "../site-context";
 
-import { KitWords, PageWordsOf, previewHeadingId, type KitFocus, type PageWords } from "./kit-words";
+import { PageWordsOf, type KitFocus, type PageWords } from "./kit-words";
 
 export { KitMessagesContext, KitWords, type KitFocus } from "./kit-words";
 
-// The kit's renderer comes in its own chunk, loaded when a preview first shows: the dashboard's first load does
-// not carry it (ADR 0008, the page preview's precedent).
-const MediaKitPage = dynamic(() => import("@/features/media-kit/page").then((module) => module.MediaKitPage));
+// The kit's renderer comes in its own chunk, loaded when a preview first shows, behind a boundary: as the page's own
+// (../preview.tsx).
+const PreviewKit = dynamic(() => import("./kit-preview-renderer").then((module) => module.PreviewKit, () => PreviewUnloaded), { loading: () => null });
 
 /** Where the owner's full view of the kit lives: outside the shell, exactly as brands see it. */
 export const OWNER_KIT_HREF = "/app/preview/media-kit";
@@ -43,17 +43,6 @@ export function KitPhone({ className, hint = false, frame, focus }: { className?
   const theme = useMemo(() => resolveCreatorTheme(doc.theme, { rtlScript: locale === "ar" }), [doc.theme, locale]);
   const scroller = useRef<HTMLDivElement>(null);
   const hintId = useId();
-  useEffect(() => {
-    const box = scroller.current;
-    if (!box || !focus) return;
-    const heading = focus.section ? box.querySelector<HTMLElement>(`#${previewHeadingId(focus.section)}`) : null;
-    // A part the kit does not draw (testimonials not chosen yet): the kit stays where it is.
-    if (focus.section && !heading) return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // The part a little below the kit's own bar (64 px), or the top.
-    const top = heading ? heading.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight / 4 : 0;
-    box.scrollTo({ top: Math.max(0, top), behavior: reduced ? "auto" : "smooth" });
-  }, [focus]);
   return (
     <PhoneFrame className={className} {...(frame ? { frame } : {})}>
       <div
@@ -66,11 +55,7 @@ export function KitPhone({ className, hint = false, frame, focus }: { className?
         aria-label={t("mediaKit.preview.owner")}
         aria-describedby={hint ? hintId : undefined}
       >
-        <div inert className="grid min-h-full">
-          <KitWords locale={locale}>
-            <MediaKitPage page={previewPage} theme={theme} mode="owner" base={pageUrl(account.username)} updatedAt={site.updatedAt} inDashboard />
-          </KitWords>
-        </div>
+        <PreviewKit page={previewPage} theme={theme} base={pageUrl(account.username)} updatedAt={site.updatedAt} scroller={scroller} focus={focus} />
       </div>
       {hint ? (
         <p id={hintId} className="sr-only">
