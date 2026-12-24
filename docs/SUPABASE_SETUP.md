@@ -214,21 +214,22 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     or the account, for about a day and not readable back without the server's key. Until it is applied each server
     counts alone, as before. Rollback: the three statements in the file's header (unschedule the job, drop the two
     functions, drop the table), no web release.
-36. `20261231100000_web_vitals.sql` (programme H3.2: how fast pages open, counted without cookies and without anything about
-    a person. The table `web_vitals` (a day, a kind of page, a class of device, three figures), which nobody reads directly,
+36. `20261231100000_web_vitals.sql` ([ADR 0141](DECISIONS/0141-loading-times-prepared-pages-restore-drill.md), programme H3.2:
+    how fast pages open, counted without cookies and without anything about a person. The table `web_vitals` (a row per day,
+    kind of page, class of device and rounded value, with how often it came), which nobody reads directly,
     `web_vitals_record()` and `web_vitals_purge()` for the server, `admin_web_vitals()` for the team's Analysen, and the
-    pg_cron job `linkyo-purge-web-vitals`) — local only. Needs `20261119100200_team.sql` and pg_cron, so it may come before or
-    after any other. Nothing is sent until the web's switch `LINKYO_WEB_VITALS` is on, and that waits for the privacy text.
-    Rollback: the statements in the file's header, no web release.
-37. `20261231110000_prepared_pages.sql` (programme H3.4, phase 1 of [ADR 0016](DECISIONS/0016-team-area.md): prepared pages
-    kept for the whole team, published with one button and taken over by the invited creator. The tables `prepared_pages` and
+    pg_cron job `linkyo-purge-web-vitals`) — local only. At most 5,000 rows a day are kept for 90 days, about 75 MB. Needs
+    `20261119100200_team.sql`, `20261123100300_ai.sql` (`berlin_today()`) and pg_cron, nothing later. Nothing is sent until the web's switch
+    `LINKYO_WEB_VITALS` is on, and that waits for the privacy text. Rollback: the statements in the file's header, no web release.
+37. `20261231110000_prepared_pages.sql` ([ADR 0141](DECISIONS/0141-loading-times-prepared-pages-restore-drill.md), programme
+    H3.4, phase 1 of [ADR 0016](DECISIONS/0016-team-area.md): prepared pages kept for the whole team, published with one button and taken over by the invited creator. The tables `prepared_pages` and
     `prepared_invites` (hashes of e-mail addresses, never the addresses), the team's `admin_prepared_*` functions,
     `prepared_page()`, `prepared_claim()` and `queue_prepared_orphans()` for the server, and one Storage policy for
     `media/prepared/<link>/`) — local only. `POST /api/maintenance/storage-purge` calls the last one first: folders there
     without a page, untouched for a day, go into the purge queue. Needs what its guard names (`core`, `team`, `media`,
-    `team_mfa`), so it runs after step 16. It changes no table, function or
-    policy that exists, and until it is applied drafts stay in the browser, as before. Rollback: the statements in the file's
-    header; they delete every page prepared there (download them and empty `media/prepared/` first).
+    `team_mfa`), so it runs after step 16. It changes no table, function or policy that exists. Until it is applied drafts
+    stay in the browser, as before; afterwards the team area offers "Für das Team speichern" for each browser's own. Rollback:
+    the statements in the file's header; they delete every page prepared there (download them and empty `media/prepared/` first).
 
 #### The Vault entries of the bookings job (O.7d)
 
@@ -318,8 +319,8 @@ check fails stops the order.
 | 22 | `20261228100000_activity_pages.sql` (programme D6.7); it adds one function that reads and waits for nothing but the team's first migration. Until it has been run, the launch check of the bookings (below) names it as missing, because it compares the project with the files here | `select has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute') from (select 'public.admin_activity_page(bigint, text[], text, text[], uuid, integer)'::regprocedure as f) x;`; then the console's Aktivität offers "Mehr laden" and no longer says that only the last entries are shown |
 | 23 | `20261230100000_console_reads.sql` ([ADR 0140](DECISIONS/0140-console-asks-for-what-it-shows.md)), with a backup first. It adds functions that read and mends one line of `admin_customers()`, so it may run while the site is in use, and it needs nothing from the steps above. Before it, note how many customers the console's Kunden shows | `select bool_and(has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute')) from unnest(array['public.admin_customers_page(text, text[], text[], text, text, integer, integer, uuid)', 'public.admin_customer(uuid)', 'public.admin_customer_lookup(uuid, text)', 'public.admin_overview(integer, integer)', 'public.admin_analytics()', 'public.admin_sign_ins_page(text, integer, integer)']) f;` and `select prosrc like '%jsonb_typeof(s.page -> ''blocks'')%' from pg_proc where oid = 'public.admin_customers()'::regprocedure;`; then the console's Kunden shows the same number of customers as before |
 | 24 | `20261230110000_rate_limits.sql` ([ADR 0139](DECISIONS/0139-limits-for-the-whole-site.md)), **only when `/datenschutz` on the live site names the check values against abuse** (the text is the owner's); until then leave it out, no later step waits for it. It only adds, so it may run while the site is in use | `select has_function_privilege('service_role', 'public.rate_limit_take(text, text, integer, integer)', 'execute') and not has_function_privilege('anon', 'public.rate_limit_take(text, text, integer, integer)', 'execute');`, `select not has_table_privilege('service_role', 'public.rate_limits', 'select') and not has_table_privilege('authenticated', 'public.rate_limits', 'select');` and `select count(*) = 1 from cron.job where jobname = 'linkyo-purge-rate-limits';` |
-| 25 | `20261231100000_web_vitals.sql` (programme H3.2). It only adds, so it may run while the site is in use; nothing is counted until the web's switch is on | `select has_function_privilege('service_role', 'public.web_vitals_record(jsonb)', 'execute') and not has_function_privilege('anon', 'public.web_vitals_record(jsonb)', 'execute');`, `select not has_table_privilege('authenticated', 'public.web_vitals', 'select');`, `select has_function_privilege('authenticated', 'public.admin_web_vitals(integer)', 'execute') and not has_function_privilege('anon', 'public.admin_web_vitals(integer)', 'execute');` and `select count(*) = 1 from cron.job where jobname = 'linkyo-purge-web-vitals';` |
-| 26 | `20261231110000_prepared_pages.sql` (programme H3.4), after step 16. It only adds, so it may run while the site is in use | `select has_function_privilege('authenticated', 'public.admin_prepared_pages()', 'execute') and not has_function_privilege('anon', 'public.admin_prepared_pages()', 'execute');`, `select has_function_privilege('service_role', 'public.prepared_claim(text, text, text)', 'execute') and not has_function_privilege('authenticated', 'public.prepared_claim(text, text, text)', 'execute');`, `select not has_table_privilege('authenticated', 'public.prepared_pages', 'select') and not has_table_privilege('service_role', 'public.prepared_invites', 'select');` and `select count(*) = 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'media insert prepared';` |
+| 25 | `20261231100000_web_vitals.sql` ([ADR 0141](DECISIONS/0141-loading-times-prepared-pages-restore-drill.md), programme H3.2). It only adds, so it may run while the site is in use; nothing is counted until the web's switch is on (O.7e3) | `select has_function_privilege('service_role', 'public.web_vitals_record(jsonb)', 'execute') and not has_function_privilege('anon', 'public.web_vitals_record(jsonb)', 'execute');`, `select not has_table_privilege('authenticated', 'public.web_vitals', 'select');`, `select has_function_privilege('authenticated', 'public.admin_web_vitals(integer)', 'execute') and not has_function_privilege('anon', 'public.admin_web_vitals(integer)', 'execute');` and `select count(*) = 1 from cron.job where jobname = 'linkyo-purge-web-vitals';` |
+| 26 | `20261231110000_prepared_pages.sql` (ADR 0141, programme H3.4), after step 16. It only adds, so it may run while the site is in use | `select has_function_privilege('authenticated', 'public.admin_prepared_pages()', 'execute') and not has_function_privilege('anon', 'public.admin_prepared_pages()', 'execute');`, `select has_function_privilege('service_role', 'public.prepared_claim(text, text, text)', 'execute') and not has_function_privilege('authenticated', 'public.prepared_claim(text, text, text)', 'execute');`, the same with `'public.queue_prepared_orphans(integer)'`, `select not has_table_privilege('authenticated', 'public.prepared_pages', 'select') and not has_table_privilege('service_role', 'public.prepared_invites', 'select');` and `select count(*) = 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'media insert prepared';`; then "Vorbereitete Seiten" in the team area shows "In Arbeit" |
 
 Steps 13 to 15 come before `NEXT_PUBLIC_BOOKINGS=1` on production. Without 13 and 14 no booking e-mail leaves, not even
 a hold's code: `siteState().bookings` probes `booking_job_fresh()` (step 13) besides `booking_offer()` and keeps every
@@ -338,10 +339,17 @@ both at once: while the privacy policy lacks its sentence, step 23 goes through 
 file. Until both have run, the launch check of the bookings (below) marks what is missing with FIX and does not say `ready`,
 because it compares the project with the files here, as at step 22: so the sentence is needed before O.7h too.
 
+Steps 25 and 26 do not know each other either, and the site and the team area work without them. The launch check misses them in
+the same way, so they are due before O.7h as well.
+
+"With a backup first" (step 23): on the Free plan there is none. Until Supabase Pro is booked that is the copy by hand of
+[BACKUPS.md](BACKUPS.md), section 1.
+
 The check also calls a missing file "out of order" once a later one is there, and says not to run it, because an old file
 could put its old functions back. So take step 23 in its turn, although it needs none of the steps above: it replaces
 `admin_customers()`. A missing file that only creates new names it calls "independent, any time after …" and names the last
-file it builds on: steps 7, 17, 18, 20, 22 and 24 put nothing old back, so they may come after later ones. What else a step
+file it builds on: steps 7, 17, 18, 20, 22, 24 and 25 put nothing old back, so they may come after later ones. Step 26 does
+not either, but the check cannot tell (the file adds a policy to Storage's own table): take it in its turn. What else a step
 waits for (step 24: the sentence in the privacy policy) is in its row above; the check cannot know it.
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
@@ -470,7 +478,7 @@ table is there since the first eight. Check them under Database → Cron Jobs, o
 | `linkyo-booking-calendars` (migration 26) | every 15 minutes | busy calendars (ADR 0110 §13): `worker_call('booking-calendars')` posts to `/api/maintenance/booking-calendars` with the same worker secret (5 s timeout; the route answers 202, reads the due calendars of accounts with bookings on, stores their busy times and writes the heartbeat `booking-calendars`); posts nothing until the Vault entries above exist |
 | `linkyo-purge-client-errors` (migration 28) | daily 04:07 | failure reports (ADR 0128): deletes the rows of 30 days ago and older, by Berlin days |
 | `linkyo-purge-rate-limits` (migration 35) | every 5 minutes | the limits of the whole site (ADR 0139): deletes the counters whose window has ended |
-| `linkyo-purge-web-vitals` (migration 36) | daily 04:17 | loading times (programme H3.2): deletes what was counted 90 days ago and earlier |
+| `linkyo-purge-web-vitals` (migration 36) | daily 04:17 | loading times (ADR 0141): deletes what was counted 90 days ago and earlier |
 
 The System card on the console's Übersicht (owners only, migration 29) shows the last run of each and says when one is
 late, switched off or failed last time.
@@ -481,19 +489,26 @@ The media migration creates three buckets with their policies (no dashboard step
 
 | Bucket | Public | Limit | For |
 |---|---|---|---|
-| `media` | yes | 5 MB; JPEG, WebP, PNG | page pictures, `media/<uid>/<yyyy>/<uuid>.<ext>` |
+| `media` | yes | 5 MB; JPEG, WebP, PNG | page pictures, `media/<uid>/<yyyy>/<uuid>.<ext>`; those of pages the team prepares, `media/prepared/<link>/<yyyy>/<uuid>.<ext>` (migration 37) |
 | `briefing` | no | 10 MB; JPEG, WebP, PNG, HEIC | photos a customer sends with an order |
 | `deliverables` | no | 10 MB; JPEG, WebP, PNG | Premium story pictures |
 
 Pictures are shown through the app's image optimizer (`/_next/image`); `next.config.ts` allows the
 project's `/storage/v1/object/public/media/**` path from `NEXT_PUBLIC_SUPABASE_URL`.
 
+Everybody puts pictures into the folder of their own account only. Migration 37 adds one policy, `media insert prepared`:
+whoever may edit prepared pages may also put pictures below `prepared/<link>/`. Nobody changes or deletes one there from a
+browser; the server does.
+
 **Files are deleted only through the Storage API**, never with SQL. SQL puts what should go into
 `public.storage_purge`; `POST /api/maintenance/storage-purge` drains it. The route answers 404
 unless `MAINTENANCE_SECRET` is set (server only, a long random value) and the request carries
-`Authorization: Bearer <MAINTENANCE_SECRET>`. Phase 1 has no scheduler for it: at go-live, add a
-daily Vercel Cron that calls it with the secret. Deleting an account removes its three folders at
-once and queues only what failed.
+`Authorization: Bearer <MAINTENANCE_SECRET>`. First it queues the folders below `media/prepared/` that
+have had no page for a day (none without migration 37), then it drains the queue, 100 of each at the most. It answers
+`{ ok, orphans, removed, failed }`, or 500 when it could not look or could not read the queue.
+**Nothing calls it yet.** It is due once a day, from pg_cron like the booking jobs (owner decision 24 in
+[PROGRAMME.md](PROGRAMME.md); Vercel Cron sends a GET, which this route does not take). Deleting an account or a prepared
+page removes its folders at once and queues only what failed.
 
 ### Daily refresh of creator pages (Vercel Cron)
 

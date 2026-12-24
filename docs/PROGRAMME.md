@@ -92,10 +92,10 @@ the audits.
 
 | Measure | Now | Target | Phase |
 |---|---|---|---|
-| PSI mobile `/de` perf / a11y | 99–100 / 100 (TBT up to 3.4 s on a weak CPU) | ≥ 95 / 100, TBT ≤ 300 ms in local throttled Lighthouse | H1 |
-| JS on `/de` (incl. prefetch) | 35 requests / 607 KB gzip | ≤ 300 KB gzip | H1 |
-| `/signup` JS | 565 KB gzip | ≤ 200 KB gzip | H1 |
-| `/app/editor`, `/design`, `/media-kit`, `/settings` first load | 503 / 475 / 478 / 467 KB gzip, no budget | ≤ 420 KB each, budgeted | G (ratchet), H1 |
+| PSI mobile `/de` perf / a11y | 99–100 / 100 (TBT up to 3.4 s on a weak CPU); on 24 December 2026 150 ms TBT in local throttled Lighthouse | ≥ 95 / 100, TBT ≤ 300 ms in local throttled Lighthouse | H1 |
+| JS on `/de` (incl. prefetch) | 35 requests / 607 KB gzip; since 24 December 2026 258 KB on a laptop, 258 KB on a phone | ≤ 300 KB gzip | H1 |
+| `/signup` JS | 565 KB gzip; since 24 December 2026 199.4 KB | ≤ 200 KB gzip | H1 |
+| `/app/editor`, `/design`, `/media-kit`, `/settings` first load | 503 / 475 / 478 / 467 KB gzip, no budget; since 24 December 2026 372 / 341 / 344 / 324 KB | ≤ 420 KB each, budgeted | G (ratchet), H1 |
 | Laufbahn creator page JS | 28 scripts / 499 KB (`/de/p/sevag-ghazarian-2131af`) | ≤ 200 KB, no Zod | L |
 | Home on a phone | 11,296 px (13.4 screens); no action in the first viewport | ≤ 8 screens; an action above 844 px at 390×844 and 667 px at 375×667 | D3 |
 | axe at rest with motion on | fails on `/de/funktionen` (3 of 4 runs), Signal and Aura templates | 0 violations, motion both ways | D1 |
@@ -134,7 +134,7 @@ the audits.
 | D6 | Team console | M | D5 | ADR 0083 |
 | H1 | Performance | M | D6 | — |
 | H2 rest | Security | M | H1 | ADR 0016 (roles) |
-| H3 rest | Reliability, prepared pages, backups drill | M | H2 rest | Supabase Pro (O.4) |
+| H3 rest | Reliability, prepared pages, backups drill | M | H2 rest | Supabase Pro (O.4), loading times (O.7e3) |
 | B9 | Google and Microsoft two-way sync (wave 2) | L | B8 | both OAuth apps verified (O.8) |
 
 ---
@@ -166,6 +166,9 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
 - [ ] **O.4 Supabase plan.** Upgrade the hosted project to Pro so it has daily backups. Under Authentication → Multi-Factor,
       make sure TOTP is enabled.
       *Check:* Database → Backups lists a backup from today.
+      Then do the drill on a real backup, [BACKUPS.md](BACKUPS.md) section 3, on a free morning, and again every half year.
+      Until this step is done the live database has no copy; the build team can make one by hand (section 1 there).
+      *Check:* the table at the end of its section 3 has a line with a date, the minutes and "deleted".
 - [ ] **O.5 First production keys** (Vercel → Project → Settings → Environment Variables → Production). Make each secret
       with `openssl rand -base64 48` on your computer and paste it only there: `CRON_SECRET`, `MAINTENANCE_SECRET`,
       `AI_IP_SALT_SECRET`; for e-mail `EMAIL_TRANSPORT=tem`, `SCW_SECRET_KEY`, `SCW_PROJECT_ID`, `SCW_REGION` (for
@@ -203,7 +206,8 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       each: the booking migrations, the scheduler, the calendars, the team's bookings migration, H2.1's team MFA
       migration (`20261224100000_team_mfa.sql`), H3.1's `20261224110000_client_errors.sql`, H3.3's
       `20261224120000_system_state.sql` and `<ts>_maintenance_jobs.sql` (owner decision 24), in whatever order their
-      timestamps give (ADR 0110 §26 step 2). Never skip one to apply a later one first: `supabase db push` then refuses
+      timestamps give (ADR 0110 §26 step 2); and those after them, steps 20 to 26 of the go-live table (24 waits for a
+      sentence in the privacy policy). Never skip one to apply a later one first: `supabase db push` then refuses
       the skipped one, and a later migration may depend on it. H2.1's migration only adds the aal2 checks and the
       `team_settings.mfa_required` switch (off); it locks nobody out. Look at the last check of go-live row 16: O.7e
       waits for it.
@@ -239,6 +243,15 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       into the live list), and redeploy. Before that nothing is sent and the live page says nothing about it.
       *Check:* `/de/datenschutz` shows "Fehlerberichte aus dem Dashboard", and the owner's Übersicht says "In den
       letzten 7 Tagen hat kein Browser einen Fehler gemeldet." (or lists what was reported).
+- [ ] **O.7e3 Loading times** (bookings do not wait for it). In this order, nothing is measured before the last step:
+      1. have the lawyer look at `docs/drafts/datenschutz-ladezeiten.md` with O.2 (Art. 6 Abs. 1 lit. f DSGVO; § 25 TDDDG for
+         reading the browser's own timing), then ask the build team to put the approved text on the site;
+      2. `20261231100000_web_vitals.sql`, step 25 of the go-live table in `docs/SUPABASE_SETUP.md`;
+      3. `LINKYO_WEB_VITALS=on` in Vercel, for Production only, and redeploy.
+      *Check:* `curl -s https://<the live site>/de/preise | grep -c '/api/collect'` prints 1 or more (0 before), and after the
+      first visits "Wie schnell Seiten laden" in the team area's Analysen lists kinds of pages. After a week the build team
+      writes the figures into [ADR 0085](DECISIONS/0085-home-page-speed.md).
+      *Back:* remove the variable and redeploy.
 - [ ] **O.7f The launch check.** Run it as `docs/SUPABASE_SETUP.md` ("The launch check") says, or ask the build team to run
       it with you. Fix each line marked "FIX"; each names its step. Copy its line "Time zones" into the table there
       ("Recorded before the flag"), and record B5's client matrix and B1.4's TEM check in it.
@@ -1768,17 +1781,35 @@ pictures; SA-3 unchanged.
 
 **Owner.** Nothing.
 
-**Status (2026-12-23).** The first package, `base`, is built on `work/h1-base` (from `03772c17`) and goes out alone, because the
-example page stood 54 B under its 35 KB. [ADR 0137](DECISIONS/0137-what-a-page-loads-first.md) has the numbers: page code
-`/u/[username]` 32.1 → 23.3 KB, `/[locale]/p/[slug]` 34.9 → 26.1 KB; first load `/app` 335.1 → 326.0 KB, `/app/editor`,
-`/design`, `/settings` and `/media-kit` 517 / 468 / 480 / 492 → 457 / 407 / 420 / 431 KB, `/signup` 340.2 → 281.2 KB, `/login`
-309.0 → 245.9 KB, `/de` 262.0 → 249.1 KB and its first 5 s 573.9 → 531.1 KB on a laptop, 556.0 → 505.1 KB on a phone. The packages
-for the dashboard, the public pages and the creator pages follow, then the closing one.
+**Status (2026-12-24).** Items 1 to 7 are built, in four packages: `base` first, then the dashboard with the team area, the
+website with sign-up, and the creator pages. [ADR 0137](DECISIONS/0137-what-a-page-loads-first.md) has the decisions, what was
+dropped and every number. Against `03772c17` of 23 December, gzip: page code `/u/[username]` 32.1 → 22.7 KB and
+`/[locale]/p/[slug]` 34.9 → 25.6 KB; first load `/signup` 340.2 → 199.4 KB, `/login` 309.0 → 195.9 KB, `/app` 335.1 →
+300.1 KB, `/app/editor`, `/design`, `/settings` and `/media-kit` 517 / 468 / 480 / 492 → 372 / 341 / 324 / 344 KB;
+the first 5 s of `/de` 573.9 → 258.0 KB on a laptop, 556.0 → 258.0 KB on a phone. The style sheet of a creator page weighs
+19.6 KB in brotli instead of 38.0, the booking flow's 20.9 KB. No page carries Zod in its first load. Pages are lighter and answer
+sooner (blocking time of `/de` 317 → 150 ms); the largest picture does not come sooner.
 
-**Differs from the text above** (contract of 2026-12-23; the rest of the list comes with the later packages). Added: the browser
-formats messages with a small formatter of our own, and the creator designs left the shared token file. Item 1: no `zod/mini`; the
-rules a page needs stand apart from the schemas, Zod is taken as a namespace, and `lib/client-closure.ts` is ready for the tests that
-keep it out of a first load. Item 8: the example page has no page-code ratchet any more, only the 35 KB of every creator page.
+Open: item 8 for `/de` and `/de/templates`. Their Lighthouse entries stay as they were until the runs on a quiet machine are in; the
+rule for the limits stands in ADR 0137 under "Lighthouse". Chili Massage's page was not measured again after this phase.
+
+**Differs from the text above.**
+
+- Item 1: no `zod/mini`. The rules a page needs stand apart from the schemas, Zod is taken as a namespace, checks while somebody
+  types are plain functions, and the browser formats messages with a small formatter of our own.
+- Item 2: no new server routes, they existed. No library of accounts without a session cookie. `?look=`, `?kind=` and `?template=`
+  stay in the browser, in a file that comes only with one of them: on the server they would make two static pages anew for every
+  visitor.
+- Item 3: nothing on the home page is fetched ahead for a click nobody made; hover, focus or a touch fetches the page.
+- Item 4: the deck asks for five of nine pictures and the try-out phone's code comes with the first scroll. The pictures keep their
+  quality, the playground is not split further (blocking time is far under its limit), and the Arabic word stays text.
+- Item 5: creator pages and the booking flow have sheets of their own; `globals.css` stays whole for the rest. Two Tailwind sheets
+  under one layout overrule each other, so there is no `marketing.css` that a page loads. New: the last error page names no sheet
+  and no typefaces, because Next asks for those on every page.
+- Item 6: phones get the small file, held sideways too. Amiri, the Arabic display face, is half as heavy.
+- Item 7: no `admin_bootstrap()`; the doubled questions were the browser's. Five lists stay under 1.0 MB before compression; the
+  overview, the reports, the bookings and the templates are held at what they weighed plus 15 KB.
+- Item 8: the example page has no page-code ratchet any more, only the 35 KB of every creator page.
 
 ---
 
@@ -1871,6 +1902,34 @@ pages flow in demo and real mode with pgTAP and e2e, hidden on a production-like
 
 **Owner.** The restore drill needs O.4.
 
+**Status (2026-12-24).** All three items are built and reviewed
+([0141](DECISIONS/0141-loading-times-prepared-pages-restore-drill.md)). Nobody meets any of it yet: loading times wait for
+`LINKYO_WEB_VITALS`, the team's prepared pages for their migration, and the live database has no backup to restore. What is
+still to do, in this order:
+
+1. The gates on the joined tree: the whole suites, the real specs on a phone as well, a look at the new screens in English and
+   in Arabic on a phone. The release changes nothing for visitors.
+2. The two migrations, steps 25 and 26 of `docs/SUPABASE_SETUP.md`, in their turn with the ones that wait before them. The site
+   works without both. After step 26 each member presses "Für das Team speichern" once in the browser with their drafts.
+3. The owner's switch for loading times (O.7e3). After a week of visits the 75th percentile of LCP and INP goes into the table in
+   ADR 0085; that line of the acceptance is open until then.
+4. The drill on a real backup, once O.4 is done; its time goes into `docs/BACKUPS.md`.
+5. Owner decision 24, so the upkeep of the files runs by itself.
+
+**Differs from the plan.**
+
+- H3.2: no `useReportWebVitals`. It is code in every page, and its reports carry an id and an address; a few inline lines do it,
+  and with the switch off they are not there. No sampling either: a closed list of kinds of pages, 30 reports a minute per
+  address and 5,000 rows a day hold a flood. The checkout stays out too, not only the booking pages.
+- H3.4: the pages of the code stay in the code and come first. The import is a button, not something that happens by itself, and
+  brings a draft's invites along only for members who may invite. There is no switch: a page of the team is one that the database
+  has.
+- H3.5: the drill runs on our own computers and is the build team's part. The owner's part, on a real backup, is written down and
+  open. The real database is never restored in CI: it holds real people.
+
+**Later work.** A copy of the Storage files, which no plan of Supabase makes. How long a prepared page may wait for its person
+(owner decision 21g).
+
 ---
 
 ## Phase B9 — Google and Microsoft two-way sync (wave 2, after O.8)
@@ -1903,7 +1962,7 @@ programme's decisions. Every **[owner]** item keeps the existing ADR's behaviour
 | 2 | Lawyer review: legal drafts, `/sicherheit` notes, booking texts, § 312j words, health professions in wave 1, 90-day retention | O.2, B8 | drafts stay marked; health services closed | review before the bookings flag |
 | 3 | Real celebrities in the hero and search (ADR 0043) | D3.1 | kept | replace with fictional examples |
 | 4 | Domain, mailboxes, TEM | O.3 | no delivering mail | do it this week |
-| 5 | Supabase Pro (backups) before real bookings (ADR 0110 decision 14) | O.4 | no real bookings | yes |
+| 5 | Supabase Pro (backups) before real bookings (ADR 0110 decision 14) | O.4 | no real bookings, and no copy of the live database but one made by hand ([BACKUPS.md](BACKUPS.md)) | yes |
 | 6 | Production keys and the waiting migrations 14–19 | O.5, O.6 | absent | yes |
 | 7 | Bookings free on every plan (ADR 0110 decision 12) | B8 | free, equal caps | keep |
 | 8 | Google and Microsoft apps (wave 2) | O.8, B9 | no control shown | later |
@@ -1925,9 +1984,12 @@ programme's decisions. Every **[owner]** item keeps the existing ADR's behaviour
 | 21c | Does `name+tag@…` count as `name@…` in the limits? ([0139](DECISIONS/0139-limits-for-the-whole-site.md)) | H2.7 | two addresses | leave it |
 | 21d | The moving header takes a link to one's own MP4, the previews play it, visitors never see it ([0024](DECISIONS/0024-moving-picture.md), [0138](DECISIONS/0138-enforced-policy.md)) | H2.2 | as today | say so at the field, or copy the clip to our storage |
 | 21e | Who looks at the site after releases 1 and 2 of the policy, on a real iPhone and in Vercel's live log, for the first hour? | H2.2 | whoever releases | the owner with the iPhone, whoever releases with the log |
+| 21f | May we measure how fast our pages open for real visitors, and may the [draft](drafts/datenschutz-ladezeiten.md) go into the privacy policy? ([0141](DECISIONS/0141-loading-times-prepared-pages-restore-drill.md)) | H3.2, O.7e3 | off, no page carries the script | yes, after the lawyer |
+| 21g | How long may a prepared page be kept that nobody takes over? It is about a person who has no account yet | H3.4 | until a team member deletes it, then with its pictures | six months; ask the lawyer about Art. 14 GDPR |
+| 21h | Should the database itself keep the names of prepared pages, besides our own screens and routes? | H3.4 | our screens and routes | yes, in a small migration of its own |
 | 22 | Reserved names already taken on the hosted project (ADR 0110 decision 15) | O.7a, B2 | migration stops | rename with a redirect |
 | 23 | Real accounts on production (ADR 0110 decision 26; `docs/SUPABASE_SETUP.md` step 2) | O.6b | demo mode, no bookings | yes, once O.3's domain sends sign-in codes |
-| 24 | Schedule `storage-purge` and `report-digest` through pg_cron (`<ts>_maintenance_jobs.sql`, after both routes answer 202; ADR 0110 decision 29) | B5.5, O.7b | the routes exist and never run | yes: Storage files of deleted accounts are otherwise never removed |
+| 24 | Schedule `storage-purge` and `report-digest` through pg_cron (`<ts>_maintenance_jobs.sql`, after both routes answer 202; ADR 0110 decision 29) | B5.5, O.7b | the routes exist and never run | yes: files whose deletion failed or waits in the queue are otherwise never removed, nor the pictures of prepared pages that never came to be (H3.4) |
 | 25 | Team MFA enforced by a setting, not a migration (ADR 0110 decision 30) | H2.1, O.7e | off until every member has enrolled | yes |
 
 ---

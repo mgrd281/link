@@ -69,7 +69,7 @@ reach them, in the page's own look, phone first, and a real A4 PDF from the brow
 |---|---|---|
 | `/<username>/media-kit` | `app/u/[username]/media-kit/page.tsx` (the proxy rewrites; `lib/creator-path.ts`) | `revalidate = 60`, `public` mode, a 404 when off, paused or hidden, `noindex, nofollow`, canonical `kitUrl`, the page's language |
 | `/<username>/kit`, `/presse`, … | `creatorRedirect` | the six `MEDIA_KIT_ALIASES`: a permanent redirect; reserved as project addresses |
-| `/<locale>/p/<slug>/media-kit` | `app/[locale]/p/[slug]/media-kit/page.tsx` | static params for prepared and example pages whose kit is on; `preview` mode for a page prepared for a person |
+| `/<locale>/p/<slug>/media-kit` | `app/[locale]/p/[slug]/media-kit/page.tsx` | static params for the code's prepared and example pages whose kit is on, a page from the database (ADR 0141) on request; `preview` mode for a page prepared for a person |
 | card | `opengraph-image.tsx` beside each page; `features/media-kit/card.ts`, `features/share/og-card.tsx` | at most three figures as the kit writes them, never a total; card files import server code only |
 | `/app/media-kit` | `app/[locale]/app/(shell)/media-kit/page.tsx` | the editor; passes `kitMessages` (the kit's words in all three languages) |
 | `/app/preview/media-kit` | `app/[locale]/app/preview/media-kit/page.tsx` | the owner's full view, `public` mode, outside the shell |
@@ -124,7 +124,9 @@ language's two lines to `KitNotFound` (`features/creator/kit-not-found.tsx`, loa
   and shape). Finished parts are folded; a tap there, or an address with the part's id, opens one for the visit. "Stimmen", the
   address and "Auf deiner Seite" never fold, and laptops keep every part open (ADR 0135).
 - Sheets use `KitSheet` (`kit-sheet.tsx`: discard question, the kit beside it, error summary, first invalid field
-  focused, Enter saves) and show their draft live (`useKitDraft` → `setProfileDraft`). Lists use `KitItemRow` and
+  focused, Enter saves) and show their draft live (`useKitDraft` → `setProfileDraft`). The six are one file, `sheets.tsx`,
+  which `sheets-lazy.tsx` fetches once the screen stands (`../sheet-file.ts`, ADR 0137); a new sheet joins `OpenKitSheet` and
+  `sheets.tsx`, never the screen's own imports. Lists use `KitItemRow` and
   `useKitEntries` (`kit-list.tsx`: ⋯ menu to move and remove, Undo in the toast). A move is announced
   (`useAnnounceMove`, the page editor's words); a removal through the ⋯ menu moves focus on (`focusAfterRemoval`);
   a row's ⋯ is named so that two rows never share a name (accounts: handle and platform). Every kit row (accounts

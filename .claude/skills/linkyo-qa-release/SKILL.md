@@ -120,21 +120,30 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
 
 ## Programme gates (phase G of docs/PROGRAMME.md)
 
-- **Route budgets and ratchets.** `node scripts/check-route-budgets.mjs` also holds first-load ratchets for
-  `/[locale]/app`, its `/editor`, `/design`, `/settings` and `/media-kit`, and `/[locale]/signup`
-  (`FIRST_LOAD_RATCHETS`, the size on 2026-12-19 plus 2 %; since D2 `/design` and `/signup` the size on 2026-12-23 plus
-  2 %, and since ADR 0137 Home its size of that day plus 2 %) and one for the page code of the public page
-  (`PAGE_CODE_RATCHETS`, `/u/[username]`: its size plus 100 B; the example page has the 35 KB of every creator page
-  alone), and prints, per route, its first load and the dynamic chunks that first load can still fetch through
-  `import()`. Lower a ratchet when a route gets lighter; never raise one without an ADR. Since phase L it also reads the
-  scripts `/de/p/jonas-brandt`'s prerendered HTML names (script tags, preloads, flight data; the `noModule` polyfills
-  left out) and fails above 200 KB gzip or on a chunk carrying zod, the `@linkyo/blocks` barrel or the tokens
-  (`laufbahnPageScripts`, 172.7 KB on 2026-12-20). `RAW_BUDGETS` holds a first load before compression, which is what a
-  weak phone has to read: `/[locale]/melden` at 750,000 B (655.2 KB on 2026-12-24, printed as "(uncompressed)"). Lint
-  keeps the dashboard's code out of the pages strangers open (`packages/config/eslint/visitor-imports.js`:
-  `features/moderation`, `features/legal`, `features/bookings/visitor`). `e2e/home-speed-app.spec.ts` ratchets the
-  JavaScript `/de` fetches in its first 5 s (prefetches included) and runs the interaction probe of `e2e/perf.ts` (an
-  INP proxy from Event Timing), which later phases reuse.
+- **Route budgets and ratchets.** `node scripts/check-route-budgets.mjs` reads a finished build and fails on any limit; its head
+  says what is counted, ADR 0008 which limits there are and why. In short:
+  - a page's code (creator pages, the booking flow) and first load (`FIRST_LOAD_BUDGETS`), gzip;
+  - ratchets: `FIRST_LOAD_RATCHETS` stand 2 % and `PAGE_CODE_RATCHETS` 100 B over what was measured, never above the route's own
+    limit. `/[locale]/p/[slug]` has none, its code grows with the pages the team prepares;
+  - `RAW_BUDGETS`: the first load before compression, which a weak phone has to read (`/melden`, the team area's overview and lists);
+  - **no Zod in any route's first load**; the row names the routes that carry it;
+  - the style sheets of `/u/…` and `/b/…`, in brotli (`STYLE_PAGES`);
+  - the HTML of `/de` and `/de/preise`, a Laufbahn page's scripts, no Supabase code in the demo.
+
+  A limit counts for both builds CI makes, the demo and the one with real accounts: measure both (`--json <file>`) and take the
+  larger. Lower a ratchet when a route gets lighter; never raise one without an ADR. Lint keeps the dashboard's code out of the pages
+  strangers open (`packages/config/eslint/visitor-imports.js`: `features/moderation`, `features/legal`, `features/bookings/visitor`).
+- **What loads when (ADR 0137).** Demo build unless said otherwise, desktop and mobile:
+  - `e2e/home-speed-app.spec.ts`: the JavaScript `/de` fetches in its first 5 s, no page fetched ahead for a click nobody made, and the
+    interaction probe of `e2e/perf.ts` (an INP proxy from Event Timing);
+  - `e2e/auth-speed-app.spec.ts`: sign-up and login under 200,000 B in 5 s and without the account library (its cases with accounts:
+    the stub build);
+  - `e2e/clips-phone-app.spec.ts`: a phone plays the small clip, after the page has loaded;
+  - `e2e/home-steady-app.spec.ts` (build and run with `NEXT_PUBLIC_BOOKINGS=1`): Home stands still while the bookings' answer comes;
+  - `e2e/creator-css-app.spec.ts` and `e2e/console-once-stub-app.spec.ts` (stub build): a creator page asks for its own sheet alone, its
+    error page too; the team area asks who somebody is once.
+  - `keepBack(page, /words/, "hold" | "refuse")` in `e2e/late-files.ts` holds back or refuses the script that has these words. Every
+    part that loads later gets such a case: its file is late, and its file never comes.
 - **The screen matrix.** `e2e/matrix.ts` is the one helper for SA-2 to SA-4: widths 320 to 1920, de/en/ar, light and
   dark, motion both ways, forced colours and the 360 × 640 "keyboard open" cell; captures go to
   `test-results/matrix/<phase>/`. `e2e/a11y.spec.ts` runs through it: the reduced-motion pass and the motion pass,
@@ -149,7 +158,7 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   components, its four islands behind `signposted-bar.tsx`). A KNOWN entry that starts
   passing fails its test (axe's motion pass excepted: a KNOWN page there would fail in some runs only, so it records
   what axe finds as an annotation), so the lists only shrink.
-- **Readable at rest (phase D1).** `src/app/motion-at-rest.test.ts` reads `globals.css` and the creator renderers: no
+- **Readable at rest (phase D1).** `src/app/motion-at-rest.test.ts` reads the style sheets and the creator renderers: no
   `infinite` and no endless utility (`animate-pulse`, `-spin`, `-ping`, `-bounce`) on creator pages; the templates'
   time-based motion is over within 5 s (duration × iterations + delay: settle, aurora, halo, grid, caret, live dot); nothing the scroll
   drives into view fades (only a hero's `exit`), no keyframes animate a `filter`, and the hero's entrance is over
@@ -173,7 +182,6 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
     (head of `stub-app.spec.ts`).
   - `e2e/contact-real-app.spec.ts` (ADR 0131): the bookings job, the only build with a transport (`EMAIL_TRANSPORT=capture` for the
     build and the run). It skips itself where the page has no form.
-  - `check-route-budgets.mjs` holds the HTML of `/de` and `/de/preise` at 60,000 B gzip each (`SITE_HTML`).
 - **Production shape (SA-7).** A build made the way production is made today (no `NEXT_PUBLIC_*` flag; Supabase
   variables as production has them, since production's client carries its hosted project's URL and publishable key
   (live check of 2026-12-20): dummies that point at nothing, `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:9` and
@@ -239,6 +247,13 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
 - **Failure reports (ADR 0128).** CI builds and runs with `NEXT_PUBLIC_ERROR_REPORTS=1`; export it for every gate build
   and for Playwright (the first load of `/app` is measured with the listener in it), and leave it out of the production
   shape, which drops every `NEXT_PUBLIC_*` flag itself.
+- **Loading times (ADR 0141).** `LINKYO_WEB_VITALS=on` belongs in the build **and** the run with real accounts, as CI's
+  `real-e2e` job has it: `e2e/vitals-real-app.spec.ts` skips itself without, and the budgets are then measured with the script
+  in the pages. Leave it out everywhere else. The production shape drops it and has a row that no page carries the
+  script; the forced run sets it.
+- **Prepared pages (ADR 0141).** `e2e/prepared-pages-real.spec.ts` (`@real`, one case `@global`) runs in `real-e2e`.
+  `e2e/admin-prepared-app.spec.ts` and `e2e/prepared-pages-app.spec.ts` need the stub build and no CI job runs them: by
+  hand (head of `stub-app.spec.ts`) after a change to `features/admin/prepared`, `features/previews/server` or `/p`.
 
 ## The enforced policy (ADR 0138)
 
@@ -348,7 +363,7 @@ pnpm db:start && pnpm db:reset && pnpm db:test && pnpm db:lint
 cd apps/web && fuser -k "$PORT/tcp"
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local> \
   SUPABASE_SECRET_KEY=<local> NEXT_PUBLIC_PAYMENTS=test NEXT_PUBLIC_MANUAL_PUBLISHING=1 \
-  TICKETMASTER_API_KEY=tm-local-test NEXT_PUBLIC_ERROR_REPORTS=1 \
+  TICKETMASTER_API_KEY=tm-local-test NEXT_PUBLIC_ERROR_REPORTS=1 LINKYO_WEB_VITALS=on \
   npx next build                                     # keep NEXT_PUBLIC_CREATOR_DOMAIN unset
 mkdir -p .mail
 
@@ -360,13 +375,15 @@ REAL="E2E_SUPABASE=1 E2E_MOCKS=1 SUPABASE_SECRET_KEY=<local> AI_ENABLED=1 ANTHRO
   ANTHROPIC_BASE_URL=http://127.0.0.1:$MOCK_ANTHROPIC_PORT AI_IP_SALT_SECRET=local-test AI_ENRICH_OFF=1 \
   STRIPE_SECRET_KEY=sk_test_local STRIPE_WEBHOOK_SECRET=whsec_local_test STRIPE_API_HOST=127.0.0.1 \
   STRIPE_API_PORT=$MOCK_STRIPE_PORT STRIPE_API_PROTOCOL=http EMAIL_TRANSPORT=capture EMAIL_CAPTURE_DIR=$PWD/.mail \
-  MAINTENANCE_SECRET=local-maint CRON_SECRET=local-cron LINKYO_ADMIN_CODE_SHA256=<sha256 of a local-only team code> \
+  MAINTENANCE_SECRET=local-maint CRON_SECRET=local-cron LINKYO_WEB_VITALS=on LINKYO_ADMIN_CODE_SHA256=<sha256 of a local-only team code> \
   TICKETMASTER_API_KEY=tm-local-test MOCK_TICKETMASTER_PORT=$MOCK_TICKETMASTER_PORT \
   TICKETMASTER_API_BASE=http://127.0.0.1:$MOCK_TICKETMASTER_PORT/discovery/v2"
 env $REAL npx playwright test --grep @real --grep-invert @global --project desktop --project mobile
 env $REAL npx playwright test --grep @global --workers=1 --project desktop   # global state: the AI switch, the team's second step
 ```
 
+- **A migration that adds an extension or a role** also runs `pnpm db:drill` (a copy of the local database brought back
+  and compared, 20 seconds, docker; no CI job runs it) and gets a line in the table of `docs/BACKUPS.md`.
 - `<local>` keys come from `db:start` (or `npx supabase status -o env`); they are the CLI's fixed
   development keys. The team-code hash is of a local-only code (CI uses `linkyo-team-local-e2e`),
   never the demo code's: with real accounts the demo code must fail.
@@ -427,10 +444,10 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
   `''`), `{n, number}`, dates or times inside a message, `selectordinal`, `offset`, `<br/>` or a choice without `other`:
   format a number or a date first and hand it over as text. `src/i18n/format-message-browser.test.ts` reads the whole
   catalogue through both and names the key of a message one of them cannot read.
-- **Zod in the browser (ADR 0137):** `import * as z from "zod"` and nothing else: `import { z }`, a default import, the
-  same from `zod/v4` and `import("zod")` bring all of it (`src/lib/zod-import.test.ts`); an e-mail field needs no Zod at
-  all, `isEmail` (`src/lib/is-email.ts`) is the same rule.
-  `firstLoad(page)` (`src/lib/client-closure.ts`, for tests) says what a page's first load reaches, and by which imports.
+- **Zod in the browser (ADR 0137):** never in a first load, and where a sheet needs it, `import * as z from "zod"`: `import { z }`,
+  a default import, the same from `zod/v4` and `import("zod")` bring all of it (`src/lib/zod-import.test.ts`). A check while
+  somebody types is a plain function (`features/app/page-rules.ts`, `isEmail` in `src/lib/is-email.ts`). `firstLoad(page)`
+  (`src/lib/client-closure.ts`, for tests) says what a page's first load reaches, and by which imports.
 - **HTML without handlers:** no event-handler attribute, no `javascript:` address and no base element in what we write
   (`src/lib/csp-html.test.ts`); the policy refuses them.
 - **Accessibility:** WCAG 2.2 AA. Moving content can be paused, and reduced motion is respected.

@@ -60,7 +60,7 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
 | Calendar file | `lib/ics.ts` (`buildCalendar`, also with `METHOD:PUBLISH` for the feed, `bookingInvite`, `parseCalendar`, `foldLine`, `escapeText`), `lib/ics.test.ts`; kit `AddToCalendar` in `packages/ui/src/add-to-calendar.tsx` |
 | Flag and guard | `lib/flags.ts` (`readBookings`, `bookingsEnabled`, `readBookingsLive`), `features/bookings/build-guard.ts` in `BUILD_GUARDS` (`next.config.ts`), `features/marketing/site-state.ts` (`bookings: await bookingsLive()`); `next.config.ts` `BOOKING_CSP_SOURCES` (enforced CSP and `Referrer-Policy: strict-origin`) |
 | Messages | `src/messages/{de,en,ar}.json`: `booking.*` (flow, ics, action, block, steps, status, submit, example, manage) and `app.bookings.*`; `messages/booking-words.test.ts` (no booking string equals a checkout string, and more) |
-| Budgets | `scripts/check-route-budgets.mjs`: `BOOKING_PAGES` (page code ≤ 35 KB; each step's island, the entry and that step's chunk, ≤ 12 KB; before a tap no zod, blocks barrel, tokens or date library, and no `import()` chunk after it with zod, the barrel or a date library), `BOOKINGS_ROUTES` (each pane ≤ 420 KB first load), the ratchets `FIRST_LOAD_RATCHETS` (`/[locale]/app` 339,228 B: ADR 0110 §24's +600 B over the first load before bookings, which since 22 Dec holds Chili's 30 B of clip stills) and `PAGE_CODE_RATCHETS` (the creator page's +0 B: `/u/[username]` 32,100 B, `/[locale]/p/[slug]` 33,900 B); `features/directions/poster/client-imports.test.ts` walks the booking pages' import graphs for date libraries |
+| Budgets | `scripts/check-route-budgets.mjs`: `BOOKING_PAGES` (page code ≤ 35 KB; each step's island, the entry and that step's chunk, ≤ 12 KB; before a tap no zod, blocks barrel, tokens or date library, and no `import()` chunk after it with zod, the barrel or a date library), `BOOKINGS_ROUTES` (each pane ≤ 420 KB first load), the flow's style sheet (`STYLE_PAGES`: ≤ 21 KB in brotli), the ratchets `FIRST_LOAD_RATCHETS` (Home) and `PAGE_CODE_RATCHETS` (the creator page), which bookings may not grow (ADR 0110 §24); `features/directions/poster/client-imports.test.ts` walks the booking pages' import graphs for date libraries |
 | E2E | `e2e/bookings.ts` (SQL-seeded accounts, `formStartFor`, `manageCodeFor`, `receiptFor`, `ownPage`, `outboxOf`), `e2e/bookings-dashboard.ts`, `e2e/bookings-setup.ts`, `e2e/calendars.ts`; specs listed under "Local stack and tests" |
 
 ## The database
@@ -606,14 +606,8 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
   one run of the job reads about 50 calendars at 2 s each.
 - `manage`, `ics` and `owner` usernames unreserved (above); without JavaScript a failing flow render is a 500 with an
   empty page; step 3's island is 10.9 KB of 12 (step 2's 9.5, the manage page's 9.4).
-- `/[locale]/app`'s first load after the merge with the release (`rel-b5`, 22 Dec) is 339,160 B on the demo build with
-  bookings on, 339,177 B without them and 339,198 B on the production shape (about 20 B heavier than the demo build),
-  against its 339,228 B ratchet (ADR 0110 §24 explains the ratchet; B5's own flag builds measured 339,139 B demo and
-  339,143 B real against 339,198 B, before Chili's stills): a change that grows it needs a measured raise there first,
-  and the production shape (`NEXT_DIST_DIR=.next-production node scripts/check-route-budgets.mjs`) is the tightest
-  build. After B8 (23 Dec) it is 338.5 KB on the demo builds with bookings on and off. **Since D2 (ADR 0127, 23 Dec)
-  the ratchet is 335,500 B:** the adoption of the kit took 3.7 KB out of Home, and its limit went down with it; since ADR 0137
-  (the browser's own message formatter) it is 332,600 B.
+- What bookings add to Home comes after its first load, in a place Home holds for it (`features/app/home/booking-places.ts`,
+  ADR 0137). A change that grows `/[locale]/app`'s first load past its ratchet needs a measured raise in ADR 0110 §24 first.
 - The real-send check through TEM (`text/calendar; method=REQUEST`, From name, Reply-To) waits for O.3.
 
 ## Acceptance for a change here

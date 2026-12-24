@@ -1,7 +1,20 @@
 /** Types of the parts of check-route-budgets.mjs that TypeScript code reads (the e2e checks). */
 
-/** The budgets, in bytes (gzip for code and HTML, the file itself for pictures). */
-export declare const BUDGETS: Readonly<{ creatorPageCode: number; appFirstLoad: number; siteHtml: number; ogImage: number; laufbahnPageScripts: number; bookingPageCode: number; bookingIsland: number; bookingsFirstLoad: number }>;
+/** The budgets, in bytes (gzip for code and HTML, brotli for style sheets, the file itself for pictures). */
+export declare const BUDGETS: Readonly<{
+  creatorPageCode: number;
+  appFirstLoad: number;
+  authFirstLoad: number;
+  editorFirstLoad: number;
+  creatorCss: number;
+  bookingCss: number;
+  siteHtml: number;
+  ogImage: number;
+  laufbahnPageScripts: number;
+  bookingPageCode: number;
+  bookingIsland: number;
+  bookingsFirstLoad: number;
+}>;
 
 /** gzip size of a buffer at zlib's default level (what `next start` sends). */
 export declare function gzipSize(buffer: Uint8Array): number;
@@ -12,20 +25,42 @@ export declare function frameworkFiles(appDir: string): Set<string>;
 /** Buchungen's four panes in the dashboard (plan B6), each budgeted at `BUDGETS.bookingsFirstLoad`. */
 export declare const BOOKINGS_ROUTES: readonly string[];
 
-/** First-load ratchets in bytes (gzip), by route (programme phase G.1; Home's from ADR 0110, lower since ADR 0137). */
+/** The first loads with a limit in bytes (gzip), by route: sign-up and login, Home, the heavy dashboard screens, Buchungen. */
+export declare const FIRST_LOAD_BUDGETS: Readonly<Record<string, number>>;
+
+/** First-load ratchets in bytes (gzip), by route: what a route measured, and 2 % (ADR 0137). */
 export declare const FIRST_LOAD_RATCHETS: Readonly<Record<string, number>>;
 
 /** Page-code ratchets in bytes (gzip), by route: the public page's +0 B of ADR 0110. */
 export declare const PAGE_CODE_RATCHETS: Readonly<Record<string, number>>;
 
-/** First-load budgets before compression, in bytes, by route (programme H2.6: the report form). */
+/** First-load budgets before compression, in bytes, by route: the report form (programme H2.6) and the team's screens. */
 export declare const RAW_BUDGETS: Readonly<Record<string, number>>;
 
-/**
- * The ratchets' rows for the routes as read: first load against `FIRST_LOAD_RATCHETS`, page code against
- * `PAGE_CODE_RATCHETS`, and the first load before compression against `RAW_BUDGETS`.
- */
-export declare function ratchetResults(routes: Readonly<Record<string, { total: { raw: number; gzip: number }; page: { gzip: number } }>>): { name: string; value: number; budget: number; ok: boolean; detail?: string }[];
+/** A row of the report: what was measured, against its budget. */
+export interface BudgetRow {
+  name: string;
+  value: number;
+  budget: number;
+  ok: boolean;
+  count?: boolean;
+  detail?: string;
+}
+
+/** The rows of the first loads: limits (gzip and uncompressed) and ratchets. */
+export declare function firstLoadResults(routes: Readonly<Record<string, { total: { raw: number; gzip: number }; page: { gzip: number } }>>): BudgetRow[];
+
+/** The row about Zod: the routes whose first load carries it, budgeted at none. */
+export declare function zodResults(routes: Readonly<Record<string, Pick<RouteStats, "zodChunks">>>): BudgetRow[];
+
+/** The pages whose style sheets are budgeted: a creator's page, a project, the media kit, the booking flow. */
+export declare const STYLE_PAGES: readonly Readonly<{ route: string; appPath: string; budget: number }>[];
+
+/** The style sheets those pages load, with their size in brotli; `brotli` is null for a page whose manifest names none. */
+export declare function readStyles(appDir: string): { route: string; budget: number; files: string[]; brotli: number | null }[];
+
+/** Their rows; a page without a style sheet fails. */
+export declare function styleResults(pages: ReturnType<typeof readStyles>): BudgetRow[];
 
 /** The chunks the given first-load files can load later through dynamic imports, followed to the end (absolute paths). */
 export declare function dynamicChunks(distDir: string, files: string[], textOf: (file: string) => string): string[];
@@ -34,6 +69,8 @@ export declare function dynamicChunks(distDir: string, files: string[], textOf: 
 export interface RouteStats {
   total: { raw: number; gzip: number };
   page: { raw: number; gzip: number };
+  /** The first-load files that carry Zod. */
+  zodChunks: string[];
   /** The first-load files that carry the failure reports' crash event and address (`FAILURE_REPORT_MARKERS`). */
   failureChunks: { crash: string[]; send: string[] };
 }
