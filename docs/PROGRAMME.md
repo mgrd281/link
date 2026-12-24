@@ -1862,8 +1862,8 @@ SA-1, SA-6, SA-7.
 **Status (2026-12-24).** H2.2, H2.4, H2.5, H2.6 and H2.7 are built and reviewed:
 [0138](DECISIONS/0138-enforced-policy.md) (the enforced policy), [0139](DECISIONS/0139-limits-for-the-whole-site.md)
 (limits for the whole site) and [0140](DECISIONS/0140-console-asks-for-what-it-shows.md) (the console asks for what it
-shows). Release 0 is live since 2026-12-24; release 1 switches the policy on for sign-in and the team area
-(`CSP_ENFORCED`), the website still only reports. H2.3 waits for the owner.
+shows). Release 0 is live since 2026-12-24; release 1 switched the policy on for sign-in and the team area the same day
+(`CSP_ENFORCED`), release 2 for the website. The dashboard and creator pages still only report. H2.3 waits for the owner.
 What is still to do, in this order:
 
 1. The gates on the joined tree, with the walks through the till and real accounts (ADR 0138, "Not proven yet"), and the
