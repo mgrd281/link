@@ -67,8 +67,11 @@ async function signIn(context: BrowserContext, baseURL: string | undefined): Pro
   return { id, email };
 }
 
-/** Every database function the page asks, in order; the team's own are answered here, the rest by the stand-in. */
-async function watchReads(page: Page, who: { id: string; email: string }): Promise<string[]> {
+/**
+ * Every database function the page asks, in order; the team's own are answered here, the rest by the stand-in. `broken`
+ * fails the first time it is asked.
+ */
+async function watchReads(page: Page, who: { id: string; email: string }, broken?: string): Promise<string[]> {
   const asked: string[] = [];
   const answers: Record<string, unknown> = {
     admin_me: { role: "owner", email: who.email, permissions: PERMISSIONS },
@@ -88,6 +91,7 @@ async function watchReads(page: Page, who: { id: string; email: string }): Promi
     if (!Object.hasOwn(answers, name)) return route.continue();
     // As slow as a database across the country: a second question would leave while the first is on its way.
     await new Promise((resolve) => setTimeout(resolve, 150));
+    if (name === broken && count(asked, name) === 1) return route.fulfill({ status: 503, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: '{"message":"unavailable"}' });
     await route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(answers[name]) });
   });
   return asked;
@@ -123,4 +127,26 @@ test.describe("the team area asks once", () => {
     // The list asks once more who this is, for what their role may see (live-customers.ts): on such a database only.
     expect({ customers: count(asked, "admin_customers"), team: count(asked, "admin_team"), me: count(asked, "admin_me") }).toEqual({ customers: 1, team: 1, me: 2 });
   });
+
+  for (const broken of ["admin_me", "admin_team"])
+    test(`${broken} fails once: it is asked again, and nothing says so in between`, async ({ page, context, baseURL }) => {
+      const asked = await watchReads(page, await signIn(context, baseURL), broken);
+      // Every heading and every notice that was on the screen, however short.
+      await page.addInitScript(() => {
+        const seen = new Set<string>();
+        Object.assign(window, { linkyoSeen: seen });
+        const look = () => {
+          for (const element of document.querySelectorAll("h1, [data-load-failed]")) seen.add(element.hasAttribute("data-load-failed") ? "failed" : element.textContent);
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await page.goto("/de/admin/team");
+      await expect(page.locator("#main h1").first()).toBeVisible();
+      await expect(page.getByText("Mara Team").locator("visible=true").first()).toBeVisible();
+      await settled(page, asked);
+      expect(count(asked, broken)).toBe(2);
+      const seen = await page.evaluate(() => [...(window as unknown as { linkyoSeen: Set<string> }).linkyoSeen]);
+      expect(seen).toEqual([await page.locator("#main h1").first().textContent()]);
+    });
 });

@@ -6,6 +6,7 @@ import { PeopleSearch } from "@/features/search/people-search";
 import { Link } from "@/i18n/navigation";
 import { sitePath } from "@/i18n/pathnames";
 
+import { IntentLink } from "./intent-link";
 import { HeaderAuth, HeaderPhoneAction, MobileMenu, type MenuItem } from "./mobile-menu";
 
 /**
@@ -45,6 +46,18 @@ export function MarketingHeader({
   ];
   const cta = { href: `/${locale}/signup`, label: t("nav.start") };
   const login = { href: `/${locale}/login`, label: t("nav.login") };
+  // On the home page the logo leads to the page itself; elsewhere home comes as soon as somebody is about to open it.
+  const home = {
+    href: "/",
+    className: "relative rounded-xs before:absolute before:inset-x-0 before:-inset-y-3 focus-visible:focus-ring",
+    "aria-label": "Linkyo",
+    children: (
+      <>
+        <Logo className="h-6 tight:hidden" title="Linkyo" />
+        <LogoSymbol className="hidden tight:block" />
+      </>
+    ),
+  };
   return (
     <header data-app-hide className={cn("layer-sticky sticky top-0 bg-canvas", edge && "mk-stuck-band")}>
       {edge ? <span aria-hidden className="mk-stuck-edge pointer-events-none absolute inset-x-0 bottom-0 border-b border-transparent" /> : null}
@@ -56,10 +69,7 @@ export function MarketingHeader({
       </a>
       <div className={cn("mx-auto flex h-16 max-w-content items-center gap-2 px-5 md:px-10", wide && "xl:max-w-content-wide")}>
         {/* The logo is 24 px tall: its link reaches 12 px above and below it (invisible), 48 px in all, inside the 64 px bar. */}
-        <Link href="/" prefetch={false} className="relative rounded-xs before:absolute before:inset-x-0 before:-inset-y-3 focus-visible:focus-ring" aria-label="Linkyo">
-          <Logo className="h-6 tight:hidden" title="Linkyo" />
-          <LogoSymbol className="hidden tight:block" />
-        </Link>
+        {wide ? <Link prefetch={false} {...home} /> : <IntentLink {...home} />}
         <nav aria-label={t("nav.label")} className="ms-6 hidden items-center gap-1 lg:flex">
           {items.map((item) => (
             <a

@@ -203,16 +203,20 @@ export async function refreshLive(): Promise<boolean> {
 }
 
 /**
- * The team for this account (the console's gate): a read on its way counts when it brings this account's team, so a first opening
- * asks once. Anything else is asked for once more: an answer "not on the team" or a failure may belong to the person
- * before. A read known to be for somebody else is not waited for, and so never shown.
+ * The team for this account (the console's gate): a read on its way counts when it brings this account's whole team, so a first
+ * opening asks once. Anything else is asked for once more: an answer "not on the team" or a failure may belong to the person
+ * before, and a list that did not come gets its second chance. A read known to be for somebody else is not waited for, and so
+ * never shown. Nobody asks for an account that signed out while the read was on its way.
  */
 export async function readTeamFor(account: string): Promise<void> {
   const under = team.reading();
   if (under && (asking === undefined || asking === account)) {
     await under;
+    const now = accountStore.getSnapshot();
+    if (now.status === "signedOut" || (now.status === "signedIn" && now.account.id !== account)) return;
     const shown = team.get();
-    if (shown.status === "ready" && shown.account === account && !shown.old) return;
+    // `membersFailed` is also what a team from before says of itself (`old`).
+    if (shown.status === "ready" && shown.account === account && !shown.membersFailed) return;
   }
   await refreshLive();
 }

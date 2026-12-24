@@ -7,6 +7,7 @@ import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
+import { keepBack } from "./late-files";
 
 /**
  * The media kit's editor (ADR 0095, P6) in the demo: its place in the rail and in ⌘K, the switch gated by what
@@ -691,31 +692,6 @@ test.describe("the media kit's editor, part two (ADR 0095, P7)", () => {
 });
 
 test.describe("the media kit's editor loads its forms and our own pictures later (ADR 0137)", () => {
-  /** The scripts whose text has a word of `words`: held back until `release`, or refused while `away`. */
-  async function keepBack(page: Page, words: RegExp, how: "hold" | "refuse") {
-    let away = true;
-    let release: () => void = () => undefined;
-    const released = new Promise<void>((resolve) => (release = resolve));
-    const kept: string[] = [];
-    await page.route("**/_next/static/chunks/*.js", async (route) => {
-      const response = await route.fetch();
-      const body = await response.text();
-      if (words.test(body) && away) {
-        kept.push(route.request().url());
-        if (how === "refuse") return route.abort();
-        await released;
-      }
-      return route.fulfill({ response, body });
-    });
-    return {
-      kept,
-      release: () => {
-        away = false;
-        release();
-      },
-    };
-  }
-
   test("a piece of work has its frame before the list of our own pictures is there, and nothing moves when it comes", async ({ page, isMobile }) => {
     // Below the desk width: beside the editor the kit's preview needs the list as well, and the screen waits for it.
     if (!isMobile) await page.setViewportSize({ width: 900, height: 900 });
@@ -774,26 +750,6 @@ test.describe("the media kit's editor loads its forms and our own pictures later
       await expect(sheet).toHaveCount(0);
       await expect(door, title).toBeFocused();
     }
-  });
-
-  test("a form whose file is refused says so, and \"Neu laden\" brings the screen back with everything saved", async ({ page }) => {
-    const m = await signedIn(page, "de");
-    const k = m.app.mediaKit;
-    await seed(page, { pageLocale: "de", kit: TWO_ACCOUNTS });
-    await page.goto("/de/app/media-kit");
-    await expect(heading(page)).toHaveText(m.app.nav.mediaKit);
-    await page.waitForLoadState("networkidle");
-    const add = page.locator("#main").getByRole("button", { name: k.collabs.add, exact: true });
-    const form = await keepBack(page, /data-kit-|kit-collab/, "refuse");
-    await add.click();
-    await expect(page.getByRole("heading", { level: 1, name: m.app.crash.title })).toBeVisible();
-    expect(form.kept.length).toBeGreaterThan(0);
-    form.release();
-    await page.getByRole("button", { name: m.app.crash.retry }).click();
-    await expect(heading(page)).toHaveText(m.app.nav.mediaKit);
-    await expect.poll(async () => ((await storedKit(page))?.reach as unknown[] | undefined)?.length).toBe(2);
-    await add.click();
-    await expect(page.getByRole("dialog", { name: k.collabs.addTitle })).toBeVisible();
   });
 });
 

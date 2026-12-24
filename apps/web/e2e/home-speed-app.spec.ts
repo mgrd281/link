@@ -167,6 +167,101 @@ test("/de: no page is fetched for a click nobody made; sign-up comes once somebo
   expect(ahead).not.toContain("/de/login");
 });
 
+test("/de: whoever is in the field for the page's name has sign-up fetched meanwhile", async ({ page }) => {
+  const ahead = pagesFetchedAhead(page);
+  await page.goto("/de");
+  await page.waitForLoadState("networkidle");
+  expect(ahead).toEqual([]);
+  await page.locator("main form input[inputmode=url]").first().focus();
+  await expect.poll(() => ahead.includes("/de/signup")).toBe(true);
+  expect(ahead).not.toContain("/de/login");
+});
+
+for (const path of ["/de/preise", "/de/signup", "/de/login"]) {
+  test(`${path}: the logo has the home page fetched once somebody is about to press it, not before`, async ({ page }) => {
+    const ahead = pagesFetchedAhead(page);
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    expect(ahead).not.toContain("/de");
+    await page.locator("header a[href='/de']").first().focus();
+    await expect.poll(() => ahead.includes("/de")).toBe(true);
+  });
+}
+
+for (const path of ["/de/melden", "/de"]) {
+  test(`${path}: a page fetched ahead of a click brings none of its pictures`, async ({ page }) => {
+    const ahead = pagesFetchedAhead(page);
+    const downloaded = new Set<string>();
+    page.on("request", (request) => {
+      const { pathname, search } = new URL(request.url());
+      if (pathname === "/_next/image") downloaded.add(pathname + search);
+    });
+    // The deck stands still, so every picture it asked for is still on the page at the end.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    // Down to the footer, whose link has the templates page fetched: that page begins with a wall of pictures.
+    await page.locator("footer").last().evaluate((element) => {
+      element.scrollIntoView({ block: "end", behavior: "instant" });
+    });
+    await expect.poll(() => ahead.includes("/de/templates")).toBe(true);
+    await page.waitForLoadState("networkidle");
+    // The pictures come a moment after the page's data.
+    await page.waitForTimeout(1_000);
+    const own = await page.evaluate(() =>
+      [...document.images].flatMap((image) => {
+        const listed = image.srcset.split(", ").map((entry) => entry.split(" ")[0] ?? "");
+        return [...listed, image.src].filter(Boolean).map((address) => {
+          const { pathname, search } = new URL(address, location.href);
+          return pathname + search;
+        });
+      }),
+    );
+    expect([...downloaded].filter((address) => !own.includes(address))).toEqual([]);
+  });
+}
+
+test("/de: the page a finger chooses in the deck gets its picture first and alone, then the others come", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "A finger: the mouse says early that it comes (home.spec.ts).");
+  await page.goto("/de");
+  const slides = page.locator('[data-deck] [role="tabpanel"]');
+  const pictures = slides.locator("img");
+  await expect(pictures).toHaveCount(5);
+  await page.waitForLoadState("networkidle");
+  let open: () => void = () => undefined;
+  const held = new Promise<void>((done) => {
+    open = done;
+  });
+  await page.route("**/_next/image?*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  // The sixth: as far away as a page can be, and none of its neighbours is there either.
+  await page.locator('[data-deck] [role="tab"]').nth(5).tap();
+  const chosen = slides.nth(5);
+  await expect(chosen).toHaveAttribute("data-slot", "front");
+  await expect(chosen.locator("img")).toHaveAttribute("fetchpriority", "high");
+  // The five that were there stay (the pages leaving the screen are still seen), and one is new.
+  await expect(pictures).toHaveCount(6);
+  open();
+  await expect(pictures).toHaveCount(10);
+  await expect.poll(() => chosen.locator("img").evaluate((picture: HTMLImageElement) => picture.complete && picture.naturalWidth > 0)).toBe(true);
+});
+
+test("/de: a browser that saves data gets the picture chosen in the deck and its neighbours', no more", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData: true } });
+  });
+  await page.goto("/de");
+  const deck = page.locator("[data-deck]");
+  const pictures = deck.locator('[role="tabpanel"] img');
+  await expect(pictures).toHaveCount(5);
+  await deck.locator('[role="tab"]').nth(5).click();
+  for (const slot of ["front", "next", "prev"]) await expect(deck.locator(`[data-slot="${slot}"] img`), slot).toHaveCount(1);
+  await expect.poll(() => deck.locator('[data-slot="front"] img').evaluate((picture: HTMLImageElement) => picture.complete && picture.naturalWidth > 0)).toBe(true);
+  await expect(pictures).toHaveCount(5);
+});
+
 test("/de: the try-out phone's code comes with the first scroll", async ({ page }) => {
   let phone = false;
   page.on("response", (response) => {
@@ -185,15 +280,41 @@ test("/de: the try-out phone's code comes with the first scroll", async ({ page 
 
 test("/de: the first screen answers a tap within 200 ms (interaction probe)", async ({ page }, info) => {
   await installInteractionProbe(page);
-  await page.goto("/de");
-  await page.waitForLoadState("load");
-  // The deck's second page by a click, then two presses of Tab: what a visitor does first.
-  const tab = page.locator('[data-deck] [role="tab"]').nth(1);
-  await tab.click();
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
-  const measured = await interactions(page);
-  report(info, "interactions", `${String(measured.count)}, worst ${measured.worst.toFixed(0)} ms`);
-  expect(measured.count).toBeGreaterThan(0);
+  // What else the machine does while it measures only ever adds to these times, so the quickest of three visits comes
+  // closest to the page's own. A page that is slow by itself is slow in all three; so is any page on a machine that is
+  // overloaded all the while.
+  let measured = { count: 0, worst: Number.POSITIVE_INFINITY };
+  for (let visit = 1; visit <= 3 && measured.worst > INP_GOOD; visit += 1) {
+    await page.goto("/de");
+    await page.waitForLoadState("load");
+    // The deck's second page by a click, then two presses of Tab: what a visitor does first.
+    const tab = page.locator('[data-deck] [role="tab"]').nth(1);
+    await tab.click();
+    // Each of the three did something: the click chose the page, the keys moved the focus on, twice.
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(tab).toBeFocused();
+    await page.keyboard.press("Tab");
+    const next = page.locator(":focus");
+    await expect(tab).not.toBeFocused();
+    const first = await next.evaluate((element) => element.outerHTML);
+    await page.keyboard.press("Tab");
+    expect(await next.evaluate((element) => element.outerHTML)).not.toBe(first);
+    measured = await interactions(page);
+    report(info, "interactions", `visit ${String(visit)}: ${String(measured.count)}, worst ${measured.worst.toFixed(0)} ms`);
+  }
   expect(measured.worst).toBeLessThanOrEqual(INP_GOOD);
+  // Event Timing leaves out an answer that took less than 16 ms (e2e/perf.ts), so three very quick ones can leave nothing to
+  // count. That is good news only while the probe works: a press that is slow on purpose must show up in it.
+  await page.evaluate(() => {
+    const slowly = () => {
+      const end = performance.now() + 100;
+      let now = 0;
+      do now = performance.now();
+      while (now < end);
+    };
+    addEventListener("keydown", slowly, { once: true });
+  });
+  await page.keyboard.press("Tab");
+  await expect.poll(async () => (await interactions(page)).count).toBeGreaterThan(measured.count);
+  expect((await interactions(page)).worst).toBeGreaterThanOrEqual(100);
 });

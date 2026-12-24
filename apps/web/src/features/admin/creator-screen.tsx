@@ -1,7 +1,6 @@
 "use client";
 
-import { RESERVED_USERNAMES, type Page } from "@linkyo/blocks";
-import { isUsernameFormat } from "@linkyo/blocks/rules";
+import type { Page } from "@linkyo/blocks";
 import { resolveCreatorTheme, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import {
   Badge,
@@ -36,7 +35,6 @@ import { SwitchRow } from "@/features/app/switch-row";
 import { PosterRenderer } from "@/features/directions/poster/renderer";
 import { Link, useRouter } from "@/i18n/navigation";
 import { copyText } from "@/lib/clipboard";
-import { isEmail } from "@/lib/is-email";
 import { CREATOR_DOMAIN, pageAddress } from "@/lib/page-url";
 import { touchSegmented } from "@/lib/touch";
 
@@ -45,6 +43,7 @@ import { onlineAsIs, usePublished, type PublishedPage } from "./data";
 import { useOrigin } from "./format";
 import { STEP_UP_CANCELLED } from "./mfa/step-up";
 import { LoadFailed } from "./orders/load";
+import { inviteProblem, usernameProblem } from "./page-checks";
 import { usePageActions } from "./prepared/actions";
 import { exportPrepared } from "./prepared/device";
 import { TeamInvitesPanel } from "./prepared/invites-panel";
@@ -538,8 +537,9 @@ function InvitesPanel({ draft }: { draft: PreparedDraft }) {
   const add = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const value = email.trim().toLowerCase();
-    if (!isEmail(value) || draft.invites.includes(value)) {
-      setError(draft.invites.includes(value) ? "duplicate" : "invalid");
+    const problem = inviteProblem(value, draft.invites);
+    if (problem) {
+      setError(problem);
       return;
     }
     void actions.invite(draft.slug, value);
@@ -613,14 +613,10 @@ function IdentityPanel({ draft, locale }: { draft: PreparedDraft; locale: Locale
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const allowed = can("pages.edit");
-  const usernameError = !isUsernameFormat(username)
-    ? "invalid"
-    : RESERVED_USERNAMES.has(username)
-      ? "reserved"
-      : // A draft that lies on this device alone never stops anybody from saving the team's page, nor the other way round.
-        Object.values(db.drafts).some((other) => other.slug !== draft.slug && other.username === username && Boolean(other.server) === Boolean(draft.server))
-        ? "taken"
-        : null;
+  // A draft that lies on this device alone never stops anybody from saving the team's page, nor the other way round.
+  const usernameError = usernameProblem(username, (wanted) =>
+    Object.values(db.drafts).some((other) => other.slug !== draft.slug && other.username === wanted && Boolean(other.server) === Boolean(draft.server)),
+  );
   const changed = name.trim() !== (draft.name[locale] ?? "") || username !== draft.username;
   // What is typed here is no part of the page yet: no newer version slips in under it.
   useEffect(() => (changed ? typeOn(draft.slug) : undefined), [changed, draft.slug]);

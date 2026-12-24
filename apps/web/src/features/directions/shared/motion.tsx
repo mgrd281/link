@@ -25,8 +25,8 @@ function useMotionNames(): { play: string; pause: string } {
 
 const glyphsFor = (size: "sm" | "md") => ({ pause: <Icon icon={icons.pause} size={size} solid />, play: <Icon icon={icons.play} size={size} solid className="translate-x-px" /> });
 
-/** A window as narrow as a phone's: there a clip plays its smaller file, where it has one. */
-const PHONE = `(width < ${String(tokens.breakpoint.md / 16)}rem)`;
+/** A phone's window, upright (narrow) or held sideways (short): there a clip plays its smaller file, where it has one. */
+const PHONE = `(width < ${String(tokens.breakpoint.md / 16)}rem), (height <= ${String(tokens.viewport.short / 16)}rem)`;
 
 /** The island's `phone` and `media`, only for a clip that has a smaller file: every other clip's markup stays as it is. */
 const phoneFile = (src: string): { phone?: string; media?: string } => {

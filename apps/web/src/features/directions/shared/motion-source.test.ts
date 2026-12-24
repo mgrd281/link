@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -57,5 +57,13 @@ describe("phoneMotion", () => {
     const large = files.filter((file) => !file.startsWith("chili-") && !file.endsWith("-phone.mp4") && size(file) > LIMIT);
     expect(large.map((file) => file.replace(/\.mp4$/, "")).sort()).toEqual([...PHONE_CLIPS].sort());
     for (const file of small) expect(size(file), file).toBeLessThanOrEqual(LIMIT);
+  });
+
+  it("the credits say whose work the small files are: each stands on the row of its own clip", () => {
+    const credits = readFileSync(path.resolve(FOLDER, "../../../src/assets/examples/CREDITS.md"), "utf8");
+    const [introduction = ""] = credits.split("\n| ");
+    expect(introduction).toContain("-phone.mp4");
+    expect(introduction).toContain("scripts/clips-phone.sh");
+    for (const key of PHONE_CLIPS) expect(credits, key).toContain(`public/media/motion/${key}.mp4`);
   });
 });

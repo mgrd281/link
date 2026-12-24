@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
 
 import { GLOBAL_COPY } from "../src/features/errors/global-copy";
 
@@ -123,8 +123,8 @@ test.describe("the style sheet of a creator's pages (stub)", () => {
     });
   }
 
-  // The root layout's error page (app/global-error.tsx) comes with every page, its sheet and typefaces only when it is drawn.
-  test("when the page cannot be read, Linkyo's error page brings the global sheet and is never seen without it", async ({ page }) => {
+  // The root layout's error page (app/global-error.tsx) comes with every page and stands in the sheets of the one that failed.
+  test("when the page cannot be read, Linkyo's error page stands in the creator's sheet, asks for no other and is never seen without it", async ({ page }) => {
     const username = await creator();
     await seed({ missing: [`public_page@${username}`] });
     await page.addInitScript(() => {
@@ -139,13 +139,60 @@ test.describe("the style sheet of a creator's pages (stub)", () => {
     const loaded = await sheets(page, `/${username}`, 500);
     const title = page.getByRole("heading", { level: 1, name: GLOBAL_COPY.de.title });
     await expect(title).toBeVisible();
-    await expect(page.getByRole("button", { name: GLOBAL_COPY.de.retry })).toBeVisible();
-    expect(loaded.filter((text) => websiteClasses(text).length > 1).length, "the global sheet").toBe(1);
+    // The full screen: Linkyo's logo and two large buttons, the first in the brand's colour.
+    await expect(page.getByRole("img", { name: "Linkyo" })).toBeVisible();
+    const retry = page.getByRole("button", { name: GLOBAL_COPY.de.retry });
+    expect((await retry.boundingBox())?.height).toBeCloseTo(56, 1);
+    expect(await retry.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+    expect(loaded.length, "the creator's sheet and the typefaces, as on a page that works").toBe(2);
+    expect(websiteClasses(loaded.join("\n"))).toEqual(["mk-no-scrollbar"]);
     // Its own words in the size and the face of the tokens, from the first moment on.
     const size = await title.evaluate((element) => getComputedStyle(element).fontSize);
     expect(Number.parseFloat(size)).toBeGreaterThan(20);
     expect(await page.evaluate(() => (window as unknown as { __firstSize: string }).__firstSize)).toBe(size);
     expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?geist/i);
+    // A second failure, after "try again", looks the same.
+    await retry.click();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("img", { name: "Linkyo" })).toBeVisible();
+    expect(await title.evaluate((element) => getComputedStyle(element).fontSize)).toBe(size);
+  });
+
+  // The files of that page's full screen can be refused as well (a visitor just gone offline, a file of an older release):
+  // the same words then stand in the page's own style, never as a browser draws a page without one.
+  test("when the error page's own files are refused too, its words stand in the style of the page that failed", async ({ page }) => {
+    const works = await creator();
+    const broken = await creator();
+    await seed({ missing: [`public_page@${broken}`] });
+    const known = new Set<string>();
+    const learn = (request: Request) => known.add(new URL(request.url()).pathname);
+    page.on("request", learn);
+    await page.goto(`/${works}`);
+    await page.waitForLoadState("networkidle");
+    page.off("request", learn);
+    const refused: string[] = [];
+    await page.route("**/_next/static/**", (route) => {
+      const { pathname } = new URL(route.request().url());
+      if (known.has(pathname)) return route.continue();
+      refused.push(pathname);
+      return route.abort();
+    });
+    expect((await page.goto(`/${broken}`))?.status()).toBe(500);
+    const title = page.getByRole("heading", { level: 1, name: GLOBAL_COPY.de.title });
+    await expect(title).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(refused.length, "files only the error page's full screen asks for").toBeGreaterThan(0);
+
+    const retry = page.getByRole("button", { name: GLOBAL_COPY.de.retry });
+    const home = page.getByRole("link", { name: GLOBAL_COPY.de.home });
+    // Linkyo's face or, without its file, the system's; a heading in a size of the tokens; fingers' targets; no line under a link.
+    expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/geist.*system-ui/i);
+    const size = await title.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+    expect(size).toBeGreaterThan(20);
+    expect(size).toBeLessThan(30);
+    for (const control of [retry, home]) expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect(await home.evaluate((element) => getComputedStyle(element).textDecorationLine)).toBe("none");
+    expect(await retry.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
   });
 
   test("a sideways row of clips has no scrollbar", async ({ page }) => {

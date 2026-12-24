@@ -1,30 +1,24 @@
 "use client";
 
-import { RESERVED_USERNAMES } from "@linkyo/blocks";
-import { isUsernameFormat } from "@linkyo/blocks/rules";
 import { Button, icons, Select, Sheet, TextField, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useRef, useState, type SubmitEvent } from "react";
 
 import { useRouter } from "@/i18n/navigation";
 import { haptic } from "@/lib/haptics";
-import { isEmail } from "@/lib/is-email";
 import { CREATOR_DOMAIN } from "@/lib/page-url";
 
 import { isolate } from "./bidi";
 import type { CreatorRow } from "./data";
 import { STEP_UP_CANCELLED } from "./mfa/step-up";
+import { newPageProblems } from "./page-checks";
 import { usePageActions } from "./prepared/actions";
 import { newEnding, withEnding } from "./prepared/ending";
 import { useAdmin } from "./session";
 import { blankPreparedPage } from "./store";
 import { LOCALES, type Locale } from "./types";
 
-const slugPattern = /^[a-z0-9](?:[a-z0-9-]{1,62}[a-z0-9])$/;
 const clean = (value: string) => value.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 64);
-
-/** What is wrong with a link; `used` are the links that are taken. */
-export const slugProblem = (link: string, used: readonly string[]): "invalid" | "taken" | null => (!slugPattern.test(link) ? "invalid" : used.includes(link) ? "taken" : null);
 
 export interface NewPageSheetProps {
   open: boolean;
@@ -61,16 +55,11 @@ export function NewPageSheet({ open, onOpenChange, taken, team, links, defaultLo
   const closed = useRef(0);
 
   const address = slug ?? (team ? withEnding(username, ending) : username);
-  const usernameError = !isUsernameFormat(username)
-    ? "invalid"
-    : RESERVED_USERNAMES.has(username)
-      ? "reserved"
-      : taken.some((row) => row.username === username)
-        ? "taken"
-        : null;
-  const slugError = slugProblem(address, [...taken.map((row) => row.slug), ...(team ? links : []), ...(refused === null ? [] : [refused])]);
-  const emailError = email.trim() && !isEmail(email) ? "invalid" : null;
-  const nameError = name.trim() ? null : "missing";
+  const { name: nameError, username: usernameError, slug: slugError, email: emailError } = newPageProblems(
+    { name, username, address, email },
+    taken,
+    [...(team ? links : []), ...(refused === null ? [] : [refused])],
+  );
 
   const reset = () => {
     setName("");

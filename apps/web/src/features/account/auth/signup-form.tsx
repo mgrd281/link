@@ -23,8 +23,8 @@ import { FormError } from "./fields";
 import { useLeaveWhenSignedIn, useSearchParam, useUsernameStatus } from "./shared";
 import type { Asked, Start } from "./start-from";
 
-/** The page from "Try it", small: loaded only for a visitor who brings one. */
-const DraftThumbnail = dynamic(() => import("./draft-thumbnail").then((module) => module.DraftThumbnail), { ssr: false });
+/** The page from "Try it", small: loaded only for a visitor who brings one. When its file does not come, the form stands without it. */
+const DraftThumbnail = dynamic(() => import("./draft-thumbnail").then((module) => module.DraftThumbnail, () => () => null), { ssr: false });
 const noop = () => () => undefined;
 
 type Field = "username" | "email";
@@ -125,17 +125,18 @@ function useInviter(ref: string): { name: string | null } | null | undefined {
 }
 
 /**
- * Whether the look in the address is one of ours: known once the list of them is here, which is loaded only when the address
- * names something to start from (and is then there when the form is sent). Until then any plain word counts.
+ * Whether the look in the address is one of ours: said once the list of them says so, never before, because an old link can
+ * name a page that is gone. The list is loaded only when the address names something to start from (and is then there when
+ * the form is sent); when it does not come, the form keeps the sentence that is true for everybody.
  */
 function useKnownLook(look: string, wanted: boolean): boolean {
-  const [checked, setChecked] = useState<{ look: string; known: boolean } | null>(null);
+  const [known, setKnown] = useState<string | null>(null);
   useEffect(() => {
     if (!wanted) return;
     let live = true;
     import("./start-from").then(
       ({ startFrom }) => {
-        if (live) setChecked({ look, known: startFrom({ kind: "", look, template: "", accent: "" })?.example === true });
+        if (live && startFrom({ kind: "", look, template: "", accent: "" })?.example) setKnown(look);
       },
       () => undefined,
     );
@@ -143,7 +144,7 @@ function useKnownLook(look: string, wanted: boolean): boolean {
       live = false;
     };
   }, [look, wanted]);
-  return checked?.look === look ? checked.known : /^[a-z0-9-]{1,64}$/.test(look);
+  return known === look;
 }
 
 /**

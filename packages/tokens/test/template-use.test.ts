@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { orderTemplates, suggestedTemplates, TEMPLATE_IDS, templatesFor, templateUses } from "../src/creator";
+import { isTemplate, orderTemplates, suggestedTemplates, TEMPLATE_IDS, templatesFor, templateUses } from "../src/creator";
 import { creatorTokens } from "../src/generated/creator-tokens";
 
 // The page kinds of @linkyo/blocks (KINDS), copied: this package does not depend on blocks.
@@ -14,6 +14,11 @@ const KINDS = [
 ];
 
 describe("template use and suggestions", () => {
+  it("knows a template by its name, and nothing every object has by the name of one", () => {
+    for (const id of TEMPLATE_IDS) expect(isTemplate(id), id).toBe(true);
+    for (const word of [undefined, "", "nope", "constructor", "toString", "hasOwnProperty", "__proto__"]) expect(isTemplate(word), word).toBe(false);
+  });
+
   it("gives every template a use and at least one kind, and names only real kinds", () => {
     for (const id of TEMPLATE_IDS) {
       const t = creatorTokens.templates[id] as { use?: readonly string[]; suggestFor?: readonly string[] };

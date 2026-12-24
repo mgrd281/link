@@ -11,6 +11,7 @@
 
 @source "./u";
 @source "./global-error.tsx";
+@source "../features/errors/global-error-screen.tsx";
 @source "../features/directions/poster";
 @source "../features/directions/shared";
 @source "../features/creator";

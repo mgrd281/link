@@ -17,7 +17,6 @@ import type { BookingRow, BookingsState, NextBooking, OwnerLocale } from "../boo
 import type { HeldBookings } from "./booking-held";
 import type { BookingStep } from "./booking-places";
 import type { HomeTask } from "./next-step";
-import { Steady } from "./steady";
 
 /*
  * Buchungen on Home (ADR 0110 §14, plan B6 item 4), loaded only with the flag on: the one NextStep task "Buchungen
@@ -126,6 +125,8 @@ export interface BookingHomeProps {
   /** Home's steps with the booking step among them (null: without one). */
   steps: (booking: HomeTask | null) => readonly HomeTask[];
   NextStep: ComponentType<{ tasks: readonly HomeTask[] }>;
+  /** What the answer changes about the places comes without a jump (steady.ts). */
+  Steady: ComponentType<{ said: string }>;
   /** The booking step in its words, and where the shape of the answer is kept. */
   held: HeldBookings;
   /** What stands in Home until the answer is there: the steps, the card's place, and whether the notice has one. */
@@ -144,10 +145,11 @@ export interface BookingHomeProps {
  * Buchungen on Home: NextStep with the booking step (second, after the content step, so a page gets its links first; on
  * a page that is ready it stands alone while it is open), "Nächste Buchungen", and the setup sheet's door (the task, the
  * welcome flow's `?bookings=setup`). A fragment, so each is a card of its own in Home's columns. Home hands in its
- * NextStep, the step's words and the page's blocks: this chunk importing NextStep or the site context would make the
- * bundler cut Home's first load into more, smaller chunks (ADR 0104, Budgets), which costs more than the code itself.
+ * NextStep, its Steady, the step's words and the page's blocks: this chunk importing NextStep or the site context would
+ * make the bundler cut Home's first load into more, smaller chunks (ADR 0104, Budgets), which costs more than the code
+ * itself. Steady is there also when this file is not (HomeWithoutBookings).
  */
-export function BookingHome({ steps, NextStep, held, before, pressed, onPressed, offered, blocks, request: lapsing, onRequest }: BookingHomeProps) {
+export function BookingHome({ steps, NextStep, Steady, held, before, pressed, onPressed, offered, blocks, request: lapsing, onRequest }: BookingHomeProps) {
   const lang = useLocale() as OwnerLocale;
   const live = useBookingsLive(lang);
   const { state } = live;
@@ -172,13 +174,13 @@ export function BookingHome({ steps, NextStep, held, before, pressed, onPressed,
     onPressed(false);
     if (what && !done) ask(what);
   }, [pressed, waiting, what, done, onPressed]);
-  // For the next visit, once everything Home asked for is there and drawn.
+  // For the next visit, once everything Home asked for is there and drawn. Whatever Home ended with: also the nothing of an
+  // account that never set its bookings up, or of a read that failed. Without a note the same guess would be wrong each time.
   const { remember } = held;
   useEffect(() => {
-    if (!state || lapsing === undefined) return;
-    if (state.settings.revision === 0) remember(null);
-    else remember({ step: what, done, notice: lapsing ? heightOf(document.querySelector("[data-home-notice=request]")) : 0, until: lapsing ? Date.parse(lapsing.expiresAt) : 0, card: heightOf(card.current) });
-  }, [state, lapsing, what, done, remember]);
+    if (waiting || lapsing === undefined) return;
+    remember({ step: what, done, notice: lapsing ? heightOf(document.querySelector("[data-home-notice=request]")) : 0, until: lapsing ? Date.parse(lapsing.expiresAt) : 0, card: heightOf(card.current) });
+  }, [waiting, state, lapsing, what, done, remember]);
   const tasks = waiting ? before.steps : steps(what && held.step(what, done, () => ask(what)));
   const booked = state !== null && (state.next.length > 0 || state.counts.requested > 0);
   // What of all this is on Home now: empty from first to last for an account without bookings.

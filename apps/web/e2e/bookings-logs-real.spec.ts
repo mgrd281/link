@@ -184,7 +184,7 @@ test("no e-mail address, name, token or code of a visitor reaches the server's l
   const lines = output.split("\n").filter((line) => line.trim() !== "");
   console.warn(`[bookings] the log server wrote ${String(lines.length)} lines; ${String(secret.length)} values looked for:\n${lines.map((line) => `[bookings]   ${line}`).join("\n")}`);
   expect(output, "the server started (the capture works)").toMatch(/Ready in/);
-  expect(output, "a line written while a route answered is in the capture").toContain(`csp-report script-src-elem blocked=https://elsewhere.example/x.js page=${BASE}/${account.username}/termin`);
+  expect(output, "a line written while a route answered is in the capture").toContain(`csp-report script-src-elem mode=unknown blocked=https://elsewhere.example/x.js page=${BASE}/${account.username}/termin`);
   for (const value of secret) expect(output.includes(value), `a visitor's value in the server's log: ${value.slice(0, 4)}…`).toBe(false);
 });
 

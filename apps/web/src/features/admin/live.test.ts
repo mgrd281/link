@@ -22,7 +22,7 @@ interface Answer { data: unknown; error: { code?: string; message: string } | nu
 const session = vi.hoisted(() => ({ status: "signedIn", listeners: new Set<() => void>() }));
 vi.mock("@/features/account/store", () => ({
   accountStore: {
-    getSnapshot: () => ({ status: session.status }),
+    getSnapshot: () => (session.status === "signedIn" ? { status: "signedIn", account: { id: db.user } } : { status: session.status }),
     subscribe: (listener: () => void) => {
       session.listeners.add(listener);
       return () => session.listeners.delete(listener);
@@ -490,6 +490,72 @@ describe("the gate asks for one account's team (readTeamFor)", () => {
     waiting[1]?.(fine(me()));
     await read;
     expect(live.liveTeam()).toMatchObject({ status: "ready", account: "u1", membersFailed: false });
+    stop();
+  });
+
+  it("asks once more when the list of the team did not come with the first answer", async () => {
+    const lists = [offline, fine(OLD_TEAM)];
+    db.answer = (name) => (name === "admin_me" ? fine(me()) : name === "admin_team" ? lists.shift() : fine([]));
+    const live = await fresh(false);
+    const { stop } = watch(live);
+    await live.readTeamFor("u1");
+    expect(live.liveTeam()).toMatchObject({ status: "ready", account: "u1", membersFailed: false, members: [{ name: "Elke" }, { name: "Omar" }] });
+    expect([asked("admin_me"), asked("admin_team")]).toEqual([2, 2]);
+    stop();
+  });
+
+  it("asks once more when the read on its way brought only what was there before", async () => {
+    db.answer = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM) });
+    const live = await fresh(false);
+    await live.refreshLive();
+    const waiting = held();
+    const under = live.refreshLive();
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    const read = live.readTeamFor("u1");
+    waiting[0]?.(offline);
+    await under;
+    expect(live.liveTeam()).toMatchObject({ status: "ready", old: true });
+    await vi.waitFor(() => expect(waiting).toHaveLength(2));
+    waiting[1]?.(fine(me({ role: "admin" })));
+    await read;
+    expect(live.liveTeam()).toMatchObject({ me: { role: "admin" }, membersFailed: false });
+    expect(live.liveTeam()).not.toHaveProperty("old");
+  });
+
+  it("asks once more when the read on its way turns out to be another account's", async () => {
+    // Nobody knows yet whose session that read finds: it looks only when it is under way.
+    const live = await fresh(false);
+    const waiting = held();
+    db.user = "u2";
+    const { stop } = watch(live);
+    const read = live.readTeamFor("u1");
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    db.user = "u1";
+    waiting[0]?.(fine(me({ email: "omar@example.com", role: "editor" })));
+    await vi.waitFor(() => expect(waiting).toHaveLength(2));
+    waiting[1]?.(fine(me()));
+    await read;
+    expect(live.liveTeam()).toMatchObject({ status: "ready", account: "u1", me: { name: "Elke" } });
+    stop();
+  });
+
+  it.each([
+    ["nobody is signed in any more", "signedOut", "u1"],
+    ["somebody else signed in", "signedIn", "u2"],
+  ])("asks nothing more for an account that is gone: %s", async (_what, status, user) => {
+    const waiting = held();
+    const live = await fresh(false);
+    const { stop } = watch(live);
+    const read = live.readTeamFor("u1");
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    session.status = status;
+    db.user = user;
+    for (const listener of session.listeners) listener();
+    waiting[0]?.(status === "signedOut" ? offline : fine(null));
+    await Promise.race([read, new Promise((resolve) => setTimeout(resolve, 20))]);
+    expect(asked("admin_me")).toBe(1);
+    // Signed out: nothing is known, so whoever signs in next starts from the splash, not from a failure.
+    if (status === "signedOut") expect(live.liveTeam()).toEqual({ status: "loading" });
     stop();
   });
 

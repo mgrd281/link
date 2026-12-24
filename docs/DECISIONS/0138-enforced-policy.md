@@ -1,8 +1,8 @@
 # 0138 — The Content-Security-Policy is enforced, area by area
 
 **Status.** Accepted (2026-12-24), for H2.2 of [the programme](../PROGRAMME.md). It extends
-[0090](0090-csp-and-limits.md), whose decision 1 sent the policy report-only. Built and switched off: the three words of
-`CSP_ENFORCED` are `false` until release 1 (below).
+[0090](0090-csp-and-limits.md), whose decision 1 sent the policy report-only. Release 0 went live on 2026-12-24. With
+release 1 (below) `signIn` and `team` are `true` in `CSP_ENFORCED`; `website` is `false` until release 2.
 
 **Context.** The policy of ADR 0090 only reports. It was to be enforced after a clean week of reports. That week cannot
 be had: the reports are lines in Vercel's log, our plan keeps the log for an hour, and a report shows only what visitors
@@ -122,7 +122,9 @@ take the field away, or copy the clip to our storage?
   a phone and a laptop: whole with all three words on; in the state of release 1 without the tour of every listed
   address and the walk past the waiting login; in the state of release 0 the newest walks. The till (stub build) and
   real accounts have not run on these commits.
-- Safari's and Firefox' engines: `browsers.yml` has not run so far, and its first run may ask for repairs of the spec.
+- Safari's and Firefox' engines: the first run of `browsers.yml` (2026-12-24, on release 1) asked for two repairs of the
+  spec, none of the site. A real iPhone has not been tried.
 - The redirect of decision 3 was measured on Next's own server, with the words as they stand and with sign-in and the
   team area on: none of 266 ordinary addresses was sent on for its spelling, and 984 odd spellings got one 308 each to
-  the plain address. Confirm it once on a Vercel preview with `curl -I`.
+  the plain address. On the live site `/de/%6Cogin` and `/de//login` get one
+  308 to `/de/login` as well (2026-12-24).

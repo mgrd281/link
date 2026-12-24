@@ -431,7 +431,7 @@ export function SettingsScreen() {
       </div>
       </div>
 
-      <ProfileSheet open={profileOpen} onOpenChange={setProfileOpen} />
+      <ProfileSheet open={profileOpen} onOpenChange={setProfileOpen} ahead />
     </Screen>
   );
 }

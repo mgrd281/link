@@ -59,7 +59,7 @@ vi.mock("./new-page-lazy", () => import("./new-page-sheet"));
 vi.mock("./prepared/pages", async (original) => ({ ...(await original<object>()), useUnsaved: (slug: string, wanted: boolean) => wanted && world.unsaved.includes(slug) }));
 
 const { CreatorsScreen } = await import("./creators-screen");
-const { slugProblem } = await import("./new-page-sheet");
+const { slugProblem } = await import("./page-checks");
 
 const draw = () =>
   renderToStaticMarkup(
