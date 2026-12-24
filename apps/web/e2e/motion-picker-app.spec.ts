@@ -137,8 +137,9 @@ test.describe("profile: moving header from Linkyo's clips", () => {
     await expect(group.getByRole("radio", { name: "None" })).toBeChecked();
     await expect(group.getByRole("radio", { name: "Own link" })).toHaveCount(1);
     // No empty grid above them: the two tiles start where the group starts.
-    const [box, tile] = [await group.boundingBox(), await group.locator("label").first().boundingBox()];
-    expect(Math.abs((tile?.y ?? 0) - (box?.y ?? Infinity))).toBeLessThan(2);
+    // Both read in one go: the sheet may still be moving.
+    const above = await group.evaluate((element) => (element.querySelector("label")?.getBoundingClientRect().top ?? Infinity) - element.getBoundingClientRect().top);
+    expect(Math.abs(above)).toBeLessThan(2);
     await expect(sheet.getByRole("button", { name: /^Watch / })).toHaveCount(0);
 
     // A clip chosen before the page said what it is for stays, also after a tap on "None" while the sheet is open.

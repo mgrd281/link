@@ -214,6 +214,8 @@ async function axeBoth(page: Page, label: string) {
     await expect
       .poll(() => page.locator("html").evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-primary").trim().toLowerCase()), `${label} ${scheme}`)
       .toBe(consoleColor[scheme]);
+    // The colours move for a moment after the switch: axe would measure one in between.
+    await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation instanceof CSSTransition).length), `${label} ${scheme}: at rest`).toBe(0);
     expect(await axe(page), `${label} ${scheme}`).toEqual([]);
   }
 }
