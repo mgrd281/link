@@ -30,13 +30,26 @@ interface Asked {
   key: string;
   args: { limit_name: string; limit_key: string; max_count: number; window_seconds: number };
 }
-interface Answer { status: number; body: unknown }
+interface Answer { status: number; body: unknown; /** How long the database takes, in milliseconds. */ after?: number }
 const taken: Answer = { status: 200, body: { ok: true, retryAfter: 0 } };
 
 let database: Server;
 let asked: Asked[] = [];
 let answer: (args: Asked["args"]) => Answer = () => taken;
 let warnings: string[] = [];
+
+/** The table itself, for a test with several servers: `rate_limit_take` as the migration has it. */
+function table(): typeof answer {
+  const rows = new Map<string, { count: number; endsAt: number }>();
+  return ({ limit_name: name, limit_key: key, max_count: max, window_seconds: seconds }) => {
+    const known = rows.get(`${name} ${key}`);
+    const row = known && known.endsAt > Date.now() ? known : { count: 0, endsAt: Date.now() + seconds * 1000 };
+    rows.set(`${name} ${key}`, row);
+    if (row.count >= max) return { status: 200, body: { ok: false, retryAfter: Math.ceil((row.endsAt - Date.now()) / 1000) } };
+    row.count += 1;
+    return taken;
+  };
+}
 
 const listening = (server: Server | NetServer) =>
   new Promise<string>((resolve) => server.listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${String((server.address() as AddressInfo).port)}`)));
@@ -66,8 +79,10 @@ beforeEach(() => {
     request.on("end", () => {
       const args = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Asked["args"];
       asked.push({ path: request.url ?? "", key: String(request.headers.apikey), args });
-      const { status, body } = answer(args);
-      response.writeHead(status, { "content-type": "application/json" }).end(typeof body === "string" ? body : JSON.stringify(body));
+      const { status, body, after = 0 } = answer(args);
+      const send = () => response.writeHead(status, { "content-type": "application/json" }).end(typeof body === "string" ? body : JSON.stringify(body));
+      if (after > 0) setTimeout(send, after);
+      else send();
     });
   });
 });
@@ -113,6 +128,23 @@ describe("a limit counted for the whole site", () => {
     expect(asked).toHaveLength(3);
   });
 
+  it("told to wait by one server, a person is let through by every server afterwards, with the whole share", async () => {
+    const url = await listening(database);
+    answer = table();
+    const options = { name: "handoff-account", max: 10, windowMs: 8_000 };
+    const one = (await load(url)).sharedLimit(options);
+    const two = (await load(url)).sharedLimit(options);
+    expect((await one.take("account", "a")).ok).toBe(true);
+    // Five seconds later the other server counts for the first time: its own window would end five seconds after the table's.
+    vi.setSystemTime(T0 + 5_000);
+    for (let n = 0; n < 9; n += 1) expect((await two.take("account", "a")).ok, `request ${String(n + 1)}`).toBe(true);
+    expect(await two.take("account", "a")).toEqual({ ok: false, retryAfter: 3 });
+    vi.setSystemTime(T0 + 8_000);
+    for (let n = 0; n < 9; n += 1) expect((await two.take("account", "a")).ok, `request ${String(n + 1)} of the next window`).toBe(true);
+    expect((await one.take("account", "a")).ok).toBe(true);
+    expect(await two.take("account", "a")).toEqual({ ok: false, retryAfter: 8 });
+  });
+
   it("never makes anybody wait longer than the limit's own window, whatever the answer says", async () => {
     const { sharedLimit } = await load(await listening(database));
     const limit = sharedLimit({ name: "t", max: 3, windowMs: MINUTE });
@@ -152,6 +184,59 @@ describe("a limit counted for the whole site", () => {
     expect(asked).toEqual([]);
     expect((await limit.take("address", "2001:db8:1:2::3")).ok).toBe(true);
     expect((await limit.take("address", "2001:db8:1:2:ffff::4")).ok).toBe(false);
+  });
+});
+
+describe("what counts only once it has happened (an e-mail that went out)", () => {
+  const options = { name: "auth-code-email", max: 3, windowMs: 10 * MINUTE };
+
+  it("a place given back was never counted, here or in the database", async () => {
+    const { sharedLimit } = await load(await listening(database));
+    const limit = sharedLimit(options);
+    for (let n = 0; n < 9; n += 1) limit.hold("email", "mila@example.com")?.release();
+    expect(asked).toEqual([]);
+    for (let n = 0; n < 3; n += 1) {
+      const place = limit.hold("email", "mila@example.com");
+      expect(place, `e-mail ${String(n + 1)}`).not.toBeNull();
+      await place?.count();
+    }
+    expect(asked).toHaveLength(3);
+    expect(limit.hold("email", "mila@example.com")).toBeNull();
+    expect(limit.hold("email", "kai@example.com")).not.toBeNull();
+    vi.setSystemTime(T0 + 10 * MINUTE);
+    expect(limit.hold("email", "mila@example.com")).not.toBeNull();
+  });
+
+  it("a place is taken while it is held, so that many at the same moment never get more than there are", async () => {
+    const { sharedLimit } = await load(await listening(database));
+    const limit = sharedLimit(options);
+    const held = Array.from({ length: 5 }, () => limit.hold("email", "mila@example.com"));
+    expect(held.map((place) => place !== null)).toEqual([true, true, true, false, false]);
+    held[0]?.release();
+    held[0]?.release();
+    expect([limit.hold("email", "mila@example.com") !== null, limit.hold("email", "mila@example.com") !== null]).toEqual([true, false]);
+  });
+
+  it("used up by other servers: this one learns it with its next e-mail and sends none after that, until the seconds are over", async () => {
+    const { sharedLimit } = await load(await listening(database));
+    const limit = sharedLimit(options);
+    answer = () => ({ status: 200, body: { ok: false, retryAfter: 120 } });
+    await limit.hold("email", "mila@example.com")?.count();
+    expect(limit.hold("email", "mila@example.com")).toBeNull();
+    vi.setSystemTime(T0 + 119_000);
+    expect(limit.hold("email", "mila@example.com")).toBeNull();
+    expect(asked).toHaveLength(1);
+    vi.setSystemTime(T0 + 120_000);
+    expect(limit.hold("email", "mila@example.com")).not.toBeNull();
+  });
+
+  it("without an answer from the database this server's own count holds", async () => {
+    const { sharedLimit } = await load(await listening(database));
+    const limit = sharedLimit(options);
+    answer = () => MISSING;
+    for (let n = 0; n < 3; n += 1) await limit.hold("email", "mila@example.com")?.count();
+    expect(limit.hold("email", "mila@example.com")).toBeNull();
+    expect(asked).toHaveLength(1);
   });
 });
 
@@ -260,6 +345,33 @@ describe("no answer: this server's own count decides, and nobody is kept waiting
       for (const socket of sockets) socket.destroy();
       await new Promise((resolve) => silent.close(resolve));
     }
+  });
+
+  it("a slow database is left alone after the second slow answer in a row: a request waits for it now and then, not every one three times", async () => {
+    const { sharedLimit } = await load(await listening(database));
+    const limit = sharedLimit({ name: "auth-code-address", max: 9, windowMs: 15 * MINUTE });
+    const timed = async () => {
+      const start = performance.now();
+      expect((await limit.take("address", CLIENT)).ok).toBe(true);
+      return performance.now() - start;
+    };
+    const slow = { ...taken, after: 600 };
+    // One slow answer is a server that has just started, not a slow database.
+    for (const next of [slow, taken, slow, taken]) {
+      answer = () => next;
+      await timed();
+    }
+    expect([asked.length, warnings]).toEqual([4, []]);
+    answer = () => slow;
+    const waits = [await timed(), await timed(), await timed(), await timed()];
+    expect(waits.map((ms) => ms > 500)).toEqual([true, true, false, false]);
+    expect(asked).toHaveLength(6);
+    expect(warnings).toEqual(["shared limit: slow answers from the database; each server counts alone"]);
+    // Asked again after 30 seconds. What a slow answer says still holds.
+    vi.setSystemTime(T0 + 30_000);
+    answer = () => ({ status: 200, body: { ok: false, retryAfter: 60 }, after: 600 });
+    expect(await limit.take("address", CLIENT)).toEqual({ ok: false, retryAfter: 60 });
+    expect(warnings).toHaveLength(1);
   });
 
   it("nobody listening at all: the same, and at once", async () => {
