@@ -99,7 +99,8 @@ export function isProxiedImage(src: string): boolean {
   }
 }
 
-/** next/image props for pictures that stay on the creator's own platform: shown as they are, no referrer. */
+/** next/image props for a picture in the dashboard: a platform's goes through our optimizer, as on the creator page; Storage and any other address as it is, without a referrer. */
 export function remoteImageProps(resolved: StaticImageData | string) {
-  return typeof resolved === "string" && /^https?:/.test(resolved) ? { unoptimized: true, referrerPolicy: "no-referrer" as const } : {};
+  if (typeof resolved !== "string" || !/^https?:/.test(resolved)) return {};
+  return isProxiedImage(resolved) && !isStorageImage(resolved) ? {} : { unoptimized: true, referrerPolicy: "no-referrer" as const };
 }
