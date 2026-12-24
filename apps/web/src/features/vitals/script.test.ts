@@ -22,6 +22,8 @@ interface Options {
   dnt?: string;
   visibility?: string;
   marks?: string[];
+  /** The browser drew the document itself and ran the script afterwards (lib/use-head-script.ts), so the page is there already. */
+  drawn?: boolean;
   interactions?: number;
   /** What the browser had measured before the script ran. */
   before?: Record<string, Entry[]>;
@@ -30,7 +32,7 @@ type Entry = Record<string, unknown>;
 const ALL = ["largest-contentful-paint", "event", "first-input", "layout-shift"];
 
 /** The script in a small stand-in for the browser (contract H3, appendix G). */
-function browser({ path: pathname = "/de/preise", own = 0, types = ALL, gpc, dnt, visibility = "visible", marks = [], interactions, before = {} }: Options = {}) {
+function browser({ path: pathname = "/de/preise", own = 0, types = ALL, gpc, dnt, visibility = "visible", marks = [], drawn = false, interactions, before = {} }: Options = {}) {
   const observers = new Map<string, (entries: Entry[]) => void>();
   const listeners: Record<string, () => void> = {};
   const pending: Record<string, Entry[]> = {};
@@ -58,9 +60,11 @@ function browser({ path: pathname = "/de/preise", own = 0, types = ALL, gpc, dnt
       observers.delete(this.type);
     }
   }
+  // In the head of an ordinary document the script runs before there is a page.
+  let there = drawn;
   const document = {
     visibilityState: visibility,
-    querySelector: (selector: string) => (marks.some((mark) => selector.split(",").includes(`[${mark}]`)) ? {} : null),
+    querySelector: (selector: string) => (there && marks.some((mark) => selector.split(",").includes(`[${mark}]`)) ? {} : null),
     addEventListener: (type: string, listener: () => void) => {
       listeners[type] = listener;
     },
@@ -84,6 +88,7 @@ function browser({ path: pathname = "/de/preise", own = 0, types = ALL, gpc, dnt
     JSON,
   };
   vm.runInNewContext(vitalsScript(own), context);
+  there = true;
   return {
     sent,
     bodies: () => sent.map(([, body]) => body),
@@ -246,11 +251,14 @@ describe("the loading-time script", () => {
     expect(left(options)).toEqual([]);
   });
 
-  it("never sends a mistyped name, also after a click from the not-found page to another one", () => {
+  it.each([
+    ["in the server's HTML", { path: "/de/mira" }],
+    ["drawn by the browser, whose document had loaded before", { path: "/de/p/mira", drawn: true }],
+  ])("never sends a mistyped name, also after a click from the not-found page to another one: %s", (_, options) => {
     const marks = ["data-missing"];
-    const page = browser({ path: "/de/mira", marks });
+    const page = browser({ ...options, marks });
     page.emit("largest-contentful-paint", { startTime: 900 });
-    page.loaded();
+    if (!options.drawn) page.loaded();
     marks.length = 0;
     page.location.pathname = "/de/templates";
     page.emit("layout-shift", { startTime: 100, value: 0.2 });

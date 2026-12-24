@@ -157,13 +157,16 @@ test.describe("loading times @real", () => {
       await loaded(page, address);
       await leave(page);
     }
-    // From the not-found page on to another one by a link: the mistyped name still travels nowhere.
-    await loaded(page, "/de/mira-gibt-es-nicht");
-    await page.getByRole("link", { name: "Vorlagen ansehen" }).click();
-    await page.waitForURL("**/de/templates");
-    await page.waitForLoadState("networkidle");
-    await page.mouse.wheel(0, 600);
-    await leave(page);
+    // From the not-found page on to another one by a link: the mistyped name still travels nowhere. The second address is
+    // drawn by the browser, which runs the script when the page is there.
+    for (const address of ["/de/mira-gibt-es-nicht", "/de/p/gibt-es-nicht"]) {
+      await loaded(page, address);
+      await page.getByRole("link", { name: "Vorlagen ansehen" }).click();
+      await page.waitForURL("**/de/templates");
+      await page.waitForLoadState("networkidle");
+      await page.mouse.wheel(0, 600);
+      await leave(page);
+    }
     expect(sent.map((request) => request.postData())).toEqual([]);
 
     // Without a session the dashboard and the team area only send on to the log-in: nothing is said about them.
