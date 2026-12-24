@@ -11,7 +11,7 @@ import path from "node:path";
 import { NextIntlClientProvider } from "next-intl";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import de from "@/messages/de.json";
 
@@ -76,6 +76,46 @@ describe("the root layout's error page (app/global-error.tsx)", () => {
   });
 });
 
+/**
+ * The page has no style sheet of its own (it would come with every page): it stands in what the failed page left. A page
+ * that failed on the server has drawn nothing, but has asked the browser for its sheets (e2e/creator-css-app.spec.ts).
+ */
+describe("the style it stands in until the full screen is there, and for good when that cannot load", () => {
+  /** The page's first drawing (a fresh copy: once loaded, the full screen would be there at once), over what the failed one left. */
+  const draw = async (faces: string, asked: string[]) => {
+    vi.resetModules();
+    const { default: Fresh } = await import("@/app/global-error");
+    vi.stubGlobal("document", {
+      documentElement: { className: faces },
+      querySelectorAll: () => asked.map((href) => ({ getAttribute: () => href })),
+    });
+    return renderToStaticMarkup(createElement(Fresh, { error: new Error("x"), retry: () => undefined }));
+  };
+  const sheets = (markup: string) => [...markup.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(([, href]) => href);
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("a page that failed on the server: the sheets it had asked for, and the words at once", async () => {
+    const markup = await draw("", ["/_next/static/chunks/creator.css", "/_next/static/chunks/fonts.css"]);
+    expect(sheets(markup)).toEqual(["/_next/static/chunks/creator.css", "/_next/static/chunks/fonts.css"]);
+    expect(markup).toContain(GLOBAL_COPY.de.title);
+  });
+
+  it("a page that failed before it asked for any: nothing, rather than words without a style", async () => {
+    const markup = await draw("", []);
+    expect(sheets(markup)).toEqual([]);
+    expect(markup).not.toContain("<h1");
+  });
+
+  it("a page that was drawn keeps its own: no second sheet, whatever else the browser has fetched ahead", async () => {
+    const markup = await draw("geist_variable plex_variable", ["/_next/static/chunks/other.css"]);
+    expect(sheets(markup)).toEqual([]);
+    expect(markup).toContain('class="geist_variable plex_variable"');
+    expect(markup).toContain(GLOBAL_COPY.de.title);
+  });
+});
+
 describe("its full screen (features/errors/global-error-screen.tsx)", () => {
   it("in the app: only the dashboard; in a browser: the home page, hidden by the app's CSS", () => {
     for (const locale of ["de", "en", "ar"] as const) {
@@ -89,17 +129,21 @@ describe("its full screen (features/errors/global-error-screen.tsx)", () => {
 
 /**
  * Next.js asks for the root error page's style sheets with every page (programme H1): one that brings the website's sheet
- * makes every creator's visitor load it for nothing. So the sheet and the typefaces come with the full screen, which
- * loads only after a failure (e2e/creator-css-app.spec.ts reads both in a browser).
+ * makes every creator's visitor load it for nothing. And a page that fails costs no more than one that works: the full
+ * screen stands in the failed page's own sheet, which reads its classes (creator-sources.test.ts), and only the one for a
+ * page without any sheet brings the global one (e2e/creator-css-app.spec.ts reads both in a browser).
  */
-describe("what the error page costs every other page", () => {
+describe("what the error page costs every other page, and itself", () => {
   const imports = (file: string) => [...readFileSync(path.join(import.meta.dirname, file), "utf8").matchAll(/^import (?:[^;]*? from )?"([^"]+)";$/gm)].map(([, from]) => from);
 
-  it("no style sheet and no typeface: the full screen brings them", () => {
+  it("no style sheet and no typeface with every page, the global sheet only where there is none", () => {
     const page = imports("../../app/global-error.tsx");
     expect(page).toContain("@/features/errors/global-copy");
     expect(page.filter((from) => /\.css$|fonts$/.test(from ?? ""))).toEqual([]);
-    expect(imports("global-error-screen.tsx")).toEqual(expect.arrayContaining(["@/fonts", "@/app/globals.css"]));
+    const screen = imports("global-error-screen.tsx");
+    expect(screen).toContain("@/fonts");
+    expect(screen.filter((from) => from?.endsWith(".css"))).toEqual([]);
+    expect(imports("global-error-styled.tsx")).toEqual(["@/app/globals.css"]);
   });
 });
 
