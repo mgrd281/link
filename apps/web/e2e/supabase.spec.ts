@@ -171,6 +171,46 @@ test("a template and a friend's code that came later count too; an address gone 
   await expect(page.getByText(`linkyo.app/${before} gehört dir`)).toBeVisible();
 });
 
+test("a mistyped e-mail address put right keeps the page's address, which the sign-up with the wrong one lets go", async ({ page }) => {
+  const [wanted, wrong, right] = [`fuenf-${name}`, `tippfehlr-${name}@example.com`, `tippfehler-${name}@example.com`];
+  for (const address of [wrong, right]) await clearMail(page, address);
+  await askFor(page, `name=${wanted}`, wrong);
+  const first = (await profileOf(wrong))?.id ?? "";
+  expect(await madeFor(first)).toMatchObject({ username: wanted });
+
+  // A stranger who knows both gets nowhere: only this form has the word that its request made that sign-up.
+  const stranger = await page.request.post("/api/auth/code", { data: { email: `fremd-${name}@example.com`, locale: "de", signUp: { username: wanted, earlier: { email: wrong, held: "A".repeat(64) } } } });
+  expect(await stranger.json()).toEqual({ ok: false, error: "usernameTaken" });
+
+  await page.getByRole("button", { name: "Andere E-Mail verwenden" }).click();
+  await page.locator("#signup-email").fill(right);
+  await page.locator("form button[type=submit]").click();
+  await expect(page.getByRole("heading", { name: "Gib deinen Code ein" })).toBeVisible();
+  await page.getByLabel("Anmeldecode").fill((await mail(page, right)).code);
+  await page.waitForURL("**/de/app/welcome");
+  expect(await madeFor((await profileOf(right))?.id ?? "")).toMatchObject({ username: wanted, page: wanted });
+  expect(await madeFor(first)).toMatchObject({ username: `user-${first.replaceAll("-", "").slice(0, 10)}`, page: undefined });
+  expect((await profileOf(wrong))?.confirmed).toBe(false);
+});
+
+test("the one-click link carries the friend's code that came later, and keeps the first choices else", async ({ page }) => {
+  const wanted = `sechs-${name}`;
+  const theirs = `link-${name}@example.com`;
+  const [before, after] = [await account(`freund1-${name}@example.com`, `freund1-${name}`), await account(`freund2-${name}@example.com`, `freund2-${name}`)];
+  const codeOf = async (id: string) => (await admin().from("profiles").select("referral_code").eq("id", id).single()).data?.referral_code ?? "";
+  await clearMail(page, theirs);
+  await askFor(page, `name=${wanted}&kind=music&ref=${await codeOf(before)}`, theirs);
+  await mail(page, theirs);
+  await page.waitForTimeout(1_500);
+  await clearMail(page, theirs);
+  await askFor(page, `name=${wanted}&kind=music&ref=${await codeOf(after)}`, theirs);
+  await page.goto((await mail(page, theirs)).link);
+  await page.waitForURL("**/de/app/welcome");
+  const id = (await profileOf(theirs))?.id ?? "";
+  expect(await madeFor(id)).toMatchObject({ username: wanted, page: wanted, kind: "music" });
+  expect((await admin().from("referrals").select("inviter_id, state").eq("invitee_id", id).single()).data).toEqual({ inviter_id: after, state: "qualified" });
+});
+
 test("a wrong code is logged as failed; the right one signs in and is logged with the device", async ({ page }) => {
   const account = await profileOf(email);
   await logIn(page, email, { enter: false });
@@ -510,7 +550,7 @@ test("a sign-up someone else asked for with their invite code doesn't count when
   // Someone asks for a sign-up code for this address with their own invite code (the account is made unconfirmed).
   await clearMail(page, victimEmail);
   const asked = await page.request.post("/api/auth/code", { data: { email: victimEmail, locale: "en", signUp: { username: `vic-${stamp}`, ref: code } } });
-  expect(await asked.json()).toEqual({ ok: true, pending: "code" });
+  expect(await asked.json()).toMatchObject({ ok: true, pending: "code" });
   // That e-mail is delivered a moment after the answer. Wait until it is there: signing in below
   // empties the inbox first, and a sign-up e-mail arriving after that would be read as the sign-in
   // code (the newest e-mail is the one whose code is typed), which the second request has replaced.

@@ -532,7 +532,7 @@ export class SupabaseAccountStore implements AccountStore {
       if (error || !data.session) return { ok: false, error: "serverError" };
       await this.load(data.session);
     }
-    return result.pending ? { ok: true, pending: result.pending } : { ok: true };
+    return { ok: true, ...(result.pending ? { pending: result.pending } : {}), ...(result.held ? { held: result.held } : {}) };
   }
 
   /** "unknown" when nobody could say (no connection, past the limit): shown as nothing, decided on submit. */
