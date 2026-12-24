@@ -5,6 +5,7 @@ import { type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, type ReactNode } from "react";
 
+import { DocumentLink } from "@/components/document-link";
 import { Link } from "@/i18n/navigation";
 import { Tile } from "./tile";
 
@@ -87,6 +88,8 @@ interface ListRowCommon {
    * screen readers hear it (`app.newTab`).
    */
   external?: boolean;
+  /** With `href`: the page is loaded as a document of its own (the team area, the checkout; `DocumentLink`). */
+  fullLoad?: boolean;
   /** The row's control's id, so a message elsewhere can lead to it. */
   id?: string | undefined;
   className?: string;
@@ -101,7 +104,7 @@ export type ListRowProps = ListRowCommon &
  * as VoiceOver reads a Settings cell.
  */
 export function ListRow(props: ListRowProps) {
-  const { icon, leading, title, subtitle, subtitleDir, subtitleWrap = false, value, accessory, tone = "default", done = false, external = false, id, className } = props;
+  const { icon, leading, title, subtitle, subtitleDir, subtitleWrap = false, value, accessory, tone = "default", done = false, external = false, fullLoad = false, id, className } = props;
   const interactive = props.href !== undefined || props.onClick !== undefined;
   const end = accessory === undefined ? (interactive ? "chevron" : "none") : accessory;
 
@@ -119,6 +122,7 @@ export function ListRow(props: ListRowProps) {
     </>
   );
 
+  const Way = fullLoad ? DocumentLink : Link;
   const control = cn(
     rowBox,
     "transition-colors duration-micro hover:bg-hover active:bg-pressed focus-visible:focus-field",
@@ -133,9 +137,9 @@ export function ListRow(props: ListRowProps) {
             <NewTabNote />
           </a>
         ) : (
-          <Link id={id} href={props.href} className={control}>
+          <Way id={id} href={props.href} className={control}>
             {content}
-          </Link>
+          </Way>
         )
       ) : props.onClick !== undefined ? (
         <button id={id} type="button" onClick={props.onClick} className={control}>
