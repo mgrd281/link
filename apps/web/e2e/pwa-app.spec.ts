@@ -365,6 +365,8 @@ test.describe("share into Linkyo", () => {
     await page.goto("/de/app/settings");
     await page.getByRole("button", { name: "Abmelden" }).click();
     await page.waitForURL("**/de/login**");
+    // With sign-in enforced the login page loads itself anew (components/own-document.tsx); its form is drawn only then.
+    await expect(page.locator("#login-email")).toBeVisible();
 
     await page.goto(`/de/app/share?text=${encodeURIComponent(`Hör mal ${SPOTIFY}`)}`);
     await page.waitForURL("**/de/login?next=**");

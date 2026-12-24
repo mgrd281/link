@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { isForeignImage, isProxiedImage, isStorageImage } from "./remote-images";
+import { isForeignImage, isProxiedImage, isStorageImage, remoteImageProps } from "./remote-images";
 
 const HOSTED = "https://abcd.supabase.co";
 const LOCAL = "http://127.0.0.1:54321";
@@ -93,5 +93,20 @@ describe("pictures in a named shop's folder", () => {
     expect(isProxiedImage(`${folder}logo.svg?v=1`)).toBe(false);
     expect(isProxiedImage(`http://cdn.shopify.com/s/files/1/0625/3235/4307/files/a.jpg`)).toBe(false);
     expect(isForeignImage("https://cdn.shopify.com/s/files/1/9999/files/a.jpg")).toBe(true);
+  });
+});
+
+describe("next/image props for a picture in the dashboard", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("sends a platform's picture through our optimizer, and everything else as it is without a referrer", () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", HOSTED);
+    const asItIs = { unoptimized: true, referrerPolicy: "no-referrer" };
+    expect(remoteImageProps("https://yt3.googleusercontent.com/a")).toEqual({});
+    expect(remoteImageProps(`${HOSTED}/storage/v1/object/public/media/u/a.jpg`)).toEqual(asItIs);
+    expect(remoteImageProps("https://example.com/a.jpg")).toEqual(asItIs);
+    expect(remoteImageProps("/media/stage.webp")).toEqual({});
   });
 });

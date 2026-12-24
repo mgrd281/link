@@ -4,6 +4,7 @@ import type { StaticImageData } from "next/image";
 import { useEffect, useSyncExternalStore } from "react";
 
 import type * as media from "@/features/directions/shared/media";
+import { canvasImageSrc, ownImageSrc } from "@/features/directions/shared/own-image";
 
 type Table = Pick<typeof media, "resolveMedia">;
 
@@ -49,15 +50,16 @@ export function useOwnerPicture(src: string | undefined): StaticImageData | stri
   return typeof found === "string" ? undefined : found;
 }
 
-/** The same for a plain `<img>` (the avatar). */
+/** The same for a plain `<img>` (the avatar): a picture from another server comes through our own address (own-image.ts). */
 export function useOwnerPictureSrc(src: string | undefined): string | undefined {
   const found = useOwnerPicture(src);
-  return typeof found === "object" ? found.src : found;
+  if (found === undefined) return undefined;
+  return typeof found === "object" ? found.src : ownImageSrc(found);
 }
 
 /** The same for a canvas: the file behind a picture. Undefined when it is one of ours and the list cannot be loaded (offline). */
 export async function ownerPictureFile(src: string): Promise<string | undefined> {
-  if (!src.startsWith("sample:")) return src;
+  if (!src.startsWith("sample:")) return canvasImageSrc(src);
   const list = await import("@/features/directions/shared/media").catch(() => null);
   return list?.plainImageSrc(src);
 }

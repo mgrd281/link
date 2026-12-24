@@ -2,9 +2,9 @@
  * Linkyo's Content-Security-Policy (E-05, ADR 0090-csp-and-limits). Static: next.config.ts sends it as
  * a header, so creator pages stay cached (ISR). A nonce would need a fresh render per request.
  *
- * It ships as `Content-Security-Policy-Report-Only` first: browsers report what the policy would
- * block (to /api/csp-report) and block nothing. Enforcing it is the one-line switch `CSP_HEADER`
- * once a week of reports is clean.
+ * It is sent as `Content-Security-Policy-Report-Only` everywhere: browsers report what the policy would
+ * block (to /api/csp-report) and block nothing. On the areas that are switched on in ./csp-areas
+ * (`enforcedSources`) the same policy is sent as `Content-Security-Policy` as well, and blocks.
  *
  * Why each source is there:
  * - `script-src 'unsafe-inline'`: Next.js streams the page's React payload in inline scripts
@@ -134,21 +134,25 @@ export function reportedPlace(value: unknown): string {
 /** A directive's name as a log may hold it: letters, digits and dashes, at most 40 (a report is the sender's text). */
 const directiveName = (value: unknown): string => text(value).replace(/[^\w-]/g, "").slice(0, 40);
 
+/** Whether the browser blocked it or only reported it; anything else a sender writes is nothing. */
+const modeOf = (value: unknown): "enforce" | "report" | "" => (value === "enforce" || value === "report" ? value : "");
+
 /** The fields of one violation, from either format: `report-uri` (`csp-report`) or the Reporting API (`body`). */
-export function violation(report: unknown): { directive: string; blocked: string; page: string; source: string } | null {
+export function violation(report: unknown): { directive: string; mode: "enforce" | "report" | ""; blocked: string; page: string; source: string } | null {
   if (!isRecord(report)) return null;
   const legacy = isRecord(report["csp-report"]) ? report["csp-report"] : null;
   const modern = report.type === "csp-violation" && isRecord(report.body) ? report.body : null;
   if (legacy) {
     return {
       directive: directiveName(legacy["effective-directive"]) || directiveName(text(legacy["violated-directive"]).split(" ")[0]),
+      mode: modeOf(legacy.disposition),
       blocked: reportedPlace(legacy["blocked-uri"]),
       page: reportedPlace(legacy["document-uri"]),
       source: reportedPlace(legacy["source-file"]),
     };
   }
   if (modern) {
-    return { directive: directiveName(modern.effectiveDirective), blocked: reportedPlace(modern.blockedURL), page: reportedPlace(modern.documentURL), source: reportedPlace(modern.sourceFile) };
+    return { directive: directiveName(modern.effectiveDirective), mode: modeOf(modern.disposition), blocked: reportedPlace(modern.blockedURL), page: reportedPlace(modern.documentURL), source: reportedPlace(modern.sourceFile) };
   }
   return null;
 }

@@ -20,7 +20,7 @@ const done = () => new Response(null, { status: 204, headers: { "Cache-Control":
 
 /**
  * Collects Content-Security-Policy reports (ADR 0090-csp-and-limits). Logs one short line per
- * violation (the directive, what was blocked, on which page; never a query string, never the
+ * violation (the directive, whether it was blocked or only reported, what, on which page; never a query string, never the
  * reporter's address) and stores nothing. No cookie is read or set. Always 204, or 429 past its limit.
  */
 export async function POST(request: Request) {
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   const reports = (Array.isArray(parsed) ? parsed : [parsed]).slice(0, MAX_LINES);
   for (const report of reports) {
     const found = violation(report);
-    if (found) console.warn(`csp-report ${found.directive} blocked=${found.blocked} page=${found.page}${found.source ? ` source=${found.source}` : ""}`);
+    if (found) console.warn(`csp-report ${found.directive}${found.mode ? ` mode=${found.mode}` : ""} blocked=${found.blocked} page=${found.page}${found.source ? ` source=${found.source}` : ""}`);
   }
   return done();
 }

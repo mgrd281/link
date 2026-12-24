@@ -62,6 +62,12 @@ describe("useOwnerPicture", () => {
     expect(net.asked).toBe(0);
   });
 
+  it("asks our own address for a platform's picture, so the browser never asks the platform (H2.2)", async () => {
+    const { useOwnerPictureSrc } = await load();
+    expect(useOwnerPictureSrc("https://yt3.googleusercontent.com/a")).toBe("/_next/image?url=https%3A%2F%2Fyt3.googleusercontent.com%2Fa&w=256&q=75");
+    expect(net.asked).toBe(0);
+  });
+
   it("looks a picture of ours up in a list that comes later, once for the whole screen", async () => {
     const { useOwnerPicture, useOwnerPictureSrc } = await load();
     expect(useOwnerPicture("sample:mila-hero")).toBeUndefined();
@@ -99,9 +105,10 @@ describe("useOwnerPicture", () => {
 });
 
 describe("ownerPictureFile (the share picture's canvas)", () => {
-  it("answers an address without asking for the list", async () => {
+  it("answers an address without asking for the list: one on another server through our own, so the canvas can be saved", async () => {
     const { ownerPictureFile } = await load();
-    await expect(ownerPictureFile("https://media.example.com/a.webp")).resolves.toBe("https://media.example.com/a.webp");
+    await expect(ownerPictureFile("https://media.example.com/a.webp")).resolves.toBe("/_next/image?url=https%3A%2F%2Fmedia.example.com%2Fa.webp&w=1920&q=75");
+    await expect(ownerPictureFile("/media/stage.webp")).resolves.toBe("/media/stage.webp");
     expect(net.asked).toBe(0);
   });
 
