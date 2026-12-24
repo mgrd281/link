@@ -5820,7 +5820,8 @@
           "linkyo-purge-sign-ins": "Delete old sign-ins",
           "linkyo-purge-unconfirmed": "Delete unconfirmed accounts",
           "linkyo-service-maintenance": "Close and clean up orders",
-          "linkyo-settle-referrals": "Settle invites"
+          "linkyo-settle-referrals": "Settle invites",
+          "linkyo-purge-web-vitals": "Delete old loading times"
         }
       }
     },
@@ -5866,8 +5867,17 @@
         "locale": "Page language",
         "email": "Creator's email (optional)",
         "emailHint": "With this email the creator takes the page over.",
-        "emailInvalid": "This email doesn't look right."
-      }
+        "emailInvalid": "This email doesn't look right.",
+        "failed": "The page could not be created. Try again.",
+        "slugHintTeam": "Becomes part of the link you send. The letters at the end make sure nobody can guess it."
+      },
+      "teamTitle": "In progress",
+      "teamLead": "The whole team sees these pages and can work on them.",
+      "teamError": "The team’s pages could not be loaded.",
+      "toTeam": "Save for the team",
+      "toTeamDone": "{count, plural, one {# draft is now with the team.} other {# drafts are now with the team.}}",
+      "toTeamSome": "{done} of {all} saved. The others are still only on this device. Try again.",
+      "toTeamNoInvites": "Invites are not included: an admin adds them."
     },
     "creator": {
       "back": "Back to prepared pages",
@@ -5924,7 +5934,25 @@
         "copyFailed": "Couldn't copy. Please select and copy.",
         "step3": "3. Commit & deploy; then the preview and invite links are live.",
         "locked": "Admins and owners can approve and publish.",
-        "phase1": "With the database (Phase 1) this becomes one click on \"Publish\"."
+        "phase1": "With the database (Phase 1) this becomes one click on \"Publish\".",
+        "now": "Publish",
+        "again": "Publish the new version",
+        "online": "Online since {date}, published by {member}.",
+        "onlineUnknown": "Online since {date}.",
+        "current": "What is online is exactly what you see here.",
+        "pending": "There are changes that are not online yet.",
+        "done": "Published. The links work now.",
+        "offline": "Take offline",
+        "offlineTitle": "Take the page offline?",
+        "offlineBody": "Its links will then lead nowhere and nobody can take the page over. The draft stays.",
+        "offlineDone": "The page is offline.",
+        "errors": {
+          "conflict": "Someone else has changed the page in the meantime. Look at the new version and try again.",
+          "usernameTaken": "Someone else has this address by now. Choose another one under “Creator”.",
+          "pictures": "One picture could not be transferred. Try again.",
+          "builtIn": "A fixed page of Linkyo already uses this link. Create the page again under another link.",
+          "failed": "That did not work. Try again."
+        }
       },
       "invites": {
         "title": "Invites",
@@ -5937,10 +5965,18 @@
         "remove": "Remove {email}",
         "errors": {
           "invalid": "This email doesn't look right.",
-          "duplicate": "This email is already on the list."
+          "duplicate": "This email is already on the list.",
+          "limit": "No more than 20 invites are possible. Remove an old one first.",
+          "failed": "That did not work. Try again."
         },
         "locked": "Admins and owners can manage invites.",
-        "privacy": "Only checksums (SHA-256) are published, never the email itself."
+        "privacy": "Only checksums (SHA-256) are published, never the email itself.",
+        "at": "Added on {date} by {member}",
+        "atUnknown": "Added on {date}",
+        "removeAt": "Remove the invite of {date}",
+        "invited": "Invite added",
+        "effective": "Invites count as soon as the page is online. If it already is, they count at once.",
+        "privacyTeam": "We only store a checksum, never the e-mail address itself. That is why you only see when an invite was added."
       },
       "identity": {
         "title": "Creator",
@@ -5967,7 +6003,22 @@
         "buttonLive": "Discard draft",
         "confirmTitle": "Really delete?",
         "confirmBody": "The draft for linkyo.app/{name} will be deleted. This can't be undone.",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "bodyTeam": "Deletes the page with its pictures and invites for the whole team.",
+        "bodyTeamOnline": "Deletes the page for the whole team. Its links lead nowhere after that.",
+        "confirmBodyTeam": "The page for linkyo.app/{name} is deleted for everyone. This cannot be undone. If the creator has already taken it over, they keep their page.",
+        "failed": "The page could not be deleted. Try again."
+      },
+      "notFoundTeam": "This page no longer exists. Someone may have deleted it.",
+      "save": {
+        "saving": "Saving …",
+        "saved": "Saved",
+        "failed": "Your last change is not saved.",
+        "retry": "Try again",
+        "conflict": "Someone else has changed the page in the meantime. Your last change is not saved.",
+        "newest": "Load the newest version",
+        "tooLarge": "The page is too large to save. Remove some of the content.",
+        "draftAgain": "Saved. Your change made the page a draft again. An admin has to set it to “Ready” once more."
       }
     },
     "editor": {
@@ -6198,8 +6249,12 @@
         "booking_resend": "{actor} resent an email for booking {target}",
         "booking_contact_viewed": "{actor} viewed the contact details of booking {target}",
         "booking_cancel_future": "{actor} cancelled the future bookings of {target}",
-        "booking_find": "{actor} searched bookings by an email address"
-      }
+        "booking_find": "{actor} searched bookings by an email address",
+        "page_publish": "{actor} published {target}",
+        "page_unpublish": "{actor} took {target} offline",
+        "page_import": "{actor} saved the draft {target} for the team"
+      },
+      "noteTeam": "Creators’ e-mail addresses never appear here. Changes to drafts that are only on one device show only there."
     },
     "preview": {
       "label": "Preview",
@@ -6660,6 +6715,43 @@
         "visitedPages": "Pages with visitors",
         "window": "Last {days} days",
         "notMeasured": "Not measured yet"
+      },
+      "vitals": {
+        "title": "How fast pages open",
+        "lead": "Three out of four visits were at least this fast. We only count the kind of page, never who opens it.",
+        "device": {
+          "label": "Device",
+          "all": "All",
+          "mobile": "Phone",
+          "tablet": "Tablet",
+          "desktop": "Computer"
+        },
+        "metric": {
+          "lcp": "Main content visible",
+          "inp": "Answer to a tap",
+          "cls": "Page jumps"
+        },
+        "rating": {
+          "good": "Good",
+          "fair": "Could be better",
+          "poor": "Poor"
+        },
+        "few": "Too few measurements",
+        "samples": "{count, plural, one {# measurement} other {# measurements}}",
+        "empty": "Nothing was measured in the last {days} days.",
+        "failed": "The loading times could not be loaded.",
+        "more": "Show all {count} kinds of pages",
+        "less": "Show less",
+        "note": "Last 7 days. “Page jumps”: 0 means nothing moves while loading. Browsers that cannot measure something are missing here.",
+        "page": {
+          "home": "Home page",
+          "creator": "Creators’ pages",
+          "creatorProject": "Projects on creators’ pages",
+          "creatorKit": "Creators’ media kits",
+          "prepared": "Examples and prepared pages",
+          "preparedProject": "Projects on them",
+          "preparedKit": "Media kits on them"
+        }
       }
     },
     "orders": {

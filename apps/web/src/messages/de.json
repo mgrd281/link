@@ -5820,7 +5820,8 @@
           "linkyo-purge-sign-ins": "Alte Anmeldungen löschen",
           "linkyo-purge-unconfirmed": "Unbestätigte Konten löschen",
           "linkyo-service-maintenance": "Aufträge abschließen und aufräumen",
-          "linkyo-settle-referrals": "Einladungen abrechnen"
+          "linkyo-settle-referrals": "Einladungen abrechnen",
+          "linkyo-purge-web-vitals": "Alte Ladezeiten löschen"
         }
       }
     },
@@ -5866,8 +5867,17 @@
         "locale": "Sprache der Seite",
         "email": "E-Mail des Creators (optional)",
         "emailHint": "Mit dieser E-Mail übernimmt der Creator die Seite.",
-        "emailInvalid": "Diese E-Mail sieht nicht richtig aus."
-      }
+        "emailInvalid": "Diese E-Mail sieht nicht richtig aus.",
+        "failed": "Das Anlegen hat nicht geklappt. Versuch es noch einmal.",
+        "slugHintTeam": "Wird Teil des Links, den du schickst. Die Zeichen am Ende sorgen dafür, dass ihn niemand errät."
+      },
+      "teamTitle": "In Arbeit",
+      "teamLead": "Das ganze Team sieht diese Seiten und kann daran arbeiten.",
+      "teamError": "Die Seiten des Teams ließen sich nicht laden.",
+      "toTeam": "Für das Team speichern",
+      "toTeamDone": "{count, plural, one {# Entwurf liegt jetzt beim Team.} other {# Entwürfe liegen jetzt beim Team.}}",
+      "toTeamSome": "{done} von {all} gespeichert. Die anderen liegen weiter nur auf diesem Gerät. Versuch es noch einmal.",
+      "toTeamNoInvites": "Einladungen kommen nicht mit: Die fügt ein Admin hinzu."
     },
     "creator": {
       "back": "Zurück zu den vorbereiteten Seiten",
@@ -5924,7 +5934,25 @@
         "copyFailed": "Kopieren ging nicht – bitte markieren und kopieren.",
         "step3": "3. Committen & deployen – danach sind Vorschau- und Einladungslink aktiv.",
         "locked": "Freigeben und veröffentlichen dürfen Admins und Inhaber:innen.",
-        "phase1": "Mit der Datenbank (Phase 1) wird daraus ein Klick auf „Veröffentlichen“."
+        "phase1": "Mit der Datenbank (Phase 1) wird daraus ein Klick auf „Veröffentlichen“.",
+        "now": "Veröffentlichen",
+        "again": "Neue Fassung veröffentlichen",
+        "online": "Online seit {date}, veröffentlicht von {member}.",
+        "onlineUnknown": "Online seit {date}.",
+        "current": "Online ist genau die Fassung, die du hier siehst.",
+        "pending": "Es gibt Änderungen, die noch nicht online sind.",
+        "done": "Veröffentlicht. Die Links funktionieren jetzt.",
+        "offline": "Offline nehmen",
+        "offlineTitle": "Seite offline nehmen?",
+        "offlineBody": "Ihre Links führen dann ins Leere, und niemand kann sie übernehmen. Der Entwurf bleibt.",
+        "offlineDone": "Die Seite ist offline.",
+        "errors": {
+          "conflict": "Jemand anderes hat die Seite inzwischen geändert. Sieh dir die neue Fassung an und versuch es noch einmal.",
+          "usernameTaken": "Die Adresse hat inzwischen jemand anderes. Wähl unter „Creator“ eine andere.",
+          "pictures": "Ein Bild ließ sich nicht übertragen. Versuch es noch einmal.",
+          "builtIn": "Diesen Link nutzt schon eine feste Seite von Linkyo. Leg die Seite unter einem anderen Link neu an.",
+          "failed": "Das hat nicht geklappt. Versuch es noch einmal."
+        }
       },
       "invites": {
         "title": "Einladungen",
@@ -5937,10 +5965,18 @@
         "remove": "{email} entfernen",
         "errors": {
           "invalid": "Diese E-Mail sieht nicht richtig aus.",
-          "duplicate": "Diese E-Mail ist schon eingetragen."
+          "duplicate": "Diese E-Mail ist schon eingetragen.",
+          "limit": "Mehr als 20 Einladungen gehen nicht. Entferne erst eine alte.",
+          "failed": "Das hat nicht geklappt. Versuch es noch einmal."
         },
         "locked": "Einladungen verwalten dürfen Admins und Inhaber:innen.",
-        "privacy": "Veröffentlicht werden nur Prüfsummen (SHA-256), nie die E-Mail selbst."
+        "privacy": "Veröffentlicht werden nur Prüfsummen (SHA-256), nie die E-Mail selbst.",
+        "at": "Hinzugefügt am {date} von {member}",
+        "atUnknown": "Hinzugefügt am {date}",
+        "removeAt": "Einladung vom {date} entfernen",
+        "invited": "Einladung hinzugefügt",
+        "effective": "Einladungen gelten, sobald die Seite online ist. Ist sie es schon, gelten sie sofort.",
+        "privacyTeam": "Wir speichern nur eine Prüfsumme, nie die E-Mail selbst. Darum steht hier nur, wann eine Einladung dazukam."
       },
       "identity": {
         "title": "Creator",
@@ -5967,7 +6003,22 @@
         "buttonLive": "Entwurf verwerfen",
         "confirmTitle": "Wirklich löschen?",
         "confirmBody": "Der Entwurf für linkyo.app/{name} wird gelöscht. Das lässt sich nicht rückgängig machen.",
-        "cancel": "Abbrechen"
+        "cancel": "Abbrechen",
+        "bodyTeam": "Löscht die Seite mit Bildern und Einladungen für das ganze Team.",
+        "bodyTeamOnline": "Löscht die Seite für das ganze Team. Ihre Links führen danach ins Leere.",
+        "confirmBodyTeam": "Die Seite für linkyo.app/{name} wird für alle gelöscht. Das lässt sich nicht rückgängig machen. Hat der Creator sie schon übernommen, behält er seine Seite.",
+        "failed": "Das Löschen hat nicht geklappt. Versuch es noch einmal."
+      },
+      "notFoundTeam": "Diese Seite gibt es nicht mehr. Vielleicht hat sie jemand gelöscht.",
+      "save": {
+        "saving": "Wird gespeichert …",
+        "saved": "Gespeichert",
+        "failed": "Deine letzte Änderung ist nicht gespeichert.",
+        "retry": "Erneut versuchen",
+        "conflict": "Jemand anderes hat die Seite inzwischen geändert. Deine letzte Änderung ist nicht gespeichert.",
+        "newest": "Neueste Fassung laden",
+        "tooLarge": "Die Seite ist zu groß zum Speichern. Lösche einen Teil des Inhalts.",
+        "draftAgain": "Gespeichert. Durch deine Änderung ist die Seite wieder ein Entwurf. Ein Admin muss sie neu auf „Bereit“ setzen."
       }
     },
     "editor": {
@@ -6198,8 +6249,12 @@
         "booking_resend": "{actor} hat eine E-Mail zur Buchung {target} erneut gesendet",
         "booking_contact_viewed": "{actor} hat die Kontaktdaten zur Buchung {target} angesehen",
         "booking_cancel_future": "{actor} hat die künftigen Buchungen von {target} abgesagt",
-        "booking_find": "{actor} hat Buchungen nach einer E-Mail-Adresse durchsucht"
-      }
+        "booking_find": "{actor} hat Buchungen nach einer E-Mail-Adresse durchsucht",
+        "page_publish": "{actor} hat {target} veröffentlicht",
+        "page_unpublish": "{actor} hat {target} offline genommen",
+        "page_import": "{actor} hat den Entwurf {target} für das Team gespeichert"
+      },
+      "noteTeam": "E-Mails von Creators stehen hier nie. Änderungen an Entwürfen, die nur auf einem Gerät liegen, siehst du nur dort."
     },
     "preview": {
       "label": "Vorschau",
@@ -6660,6 +6715,43 @@
         "visitedPages": "Seiten mit Besuchern",
         "window": "Letzte {days} Tage",
         "notMeasured": "Noch nicht gemessen"
+      },
+      "vitals": {
+        "title": "Wie schnell Seiten laden",
+        "lead": "Drei von vier Besuchen waren mindestens so schnell. Gezählt wird nur die Art der Seite, nie wer sie öffnet.",
+        "device": {
+          "label": "Gerät",
+          "all": "Alle",
+          "mobile": "Handy",
+          "tablet": "Tablet",
+          "desktop": "Computer"
+        },
+        "metric": {
+          "lcp": "Hauptinhalt zu sehen",
+          "inp": "Antwort auf Tippen",
+          "cls": "Seite springt"
+        },
+        "rating": {
+          "good": "Gut",
+          "fair": "Geht besser",
+          "poor": "Zu schlecht"
+        },
+        "few": "Zu wenige Messungen",
+        "samples": "{count, plural, one {# Messung} other {# Messungen}}",
+        "empty": "In den letzten {days} Tagen wurde noch nichts gemessen.",
+        "failed": "Die Ladezeiten ließen sich nicht laden.",
+        "more": "Alle {count} Arten von Seiten zeigen",
+        "less": "Weniger zeigen",
+        "note": "Letzte 7 Tage. „Seite springt“: 0 heißt, beim Laden verrutscht nichts. Browser, die etwas nicht messen, fehlen hier.",
+        "page": {
+          "home": "Startseite",
+          "creator": "Seiten der Creator",
+          "creatorProject": "Projekte auf Creator-Seiten",
+          "creatorKit": "Media-Kits der Creator",
+          "prepared": "Beispiele und vorbereitete Seiten",
+          "preparedProject": "Projekte darauf",
+          "preparedKit": "Media-Kits darauf"
+        }
       }
     },
     "orders": {
