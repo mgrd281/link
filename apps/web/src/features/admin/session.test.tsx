@@ -11,9 +11,19 @@ import type { LiveTeam } from "./live";
 
 /*
  * The gate in front of the console on real accounts: what it shows for each answer to "is this account on the team",
- * and that a failure to ask is never "Kein Zugang". A static render runs no effect, so nothing here is asked again.
+ * and that a failure to ask is never "Kein Zugang". A static render runs no effect; the gate's one effect, which asks for
+ * the account's team, is run here by hand, and its question is answered at once (`asked`) or never.
  */
-const world = vi.hoisted((): { team: unknown; account: unknown } => ({ team: { status: "loading" }, account: null }));
+const world = vi.hoisted((): { team: unknown; account: unknown; answers: boolean; ran: boolean; asked: string[] } => ({ team: { status: "loading" }, account: null, answers: true, ran: false, asked: [] }));
+vi.mock("react", async (original) => ({
+  ...(await original<object>()),
+  // The gate's own: the only effect here that hangs on the account's id alone.
+  useEffect: (effect: () => void, deps?: readonly unknown[]) => {
+    if (world.ran || deps?.length !== 1 || deps[0] !== "u1") return;
+    world.ran = true;
+    effect();
+  },
+}));
 vi.mock("@/lib/supabase/config", () => ({ supabaseEnabled: true, SUPABASE_URL: "http://127.0.0.1:9", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test" }));
 vi.mock("@/i18n/navigation", () => ({
   Link: ({ href, className, children }: { href: string; className?: string; children: ReactElement }) => (
@@ -29,7 +39,14 @@ vi.mock("@/features/account/store", () => ({
   useAccount: () => world.account,
 }));
 vi.mock("@/features/app/brand-splash", () => ({ BrandSplash: () => <i>splash</i> }));
-vi.mock("./live", () => ({ refreshLive: () => Promise.resolve(true), readTeamFor: () => Promise.resolve(), liveTeam: () => world.team, useLiveTeam: () => world.team, withTeam: (store: object) => store }));
+const question = (name: string) => (account?: string) => {
+  world.asked.push(account === undefined ? name : `${name} ${account}`);
+  const then = (done: () => void) => {
+    if (world.answers) done();
+  };
+  return { then };
+};
+vi.mock("./live", () => ({ refreshLive: question("refreshLive"), readTeamFor: question("readTeamFor"), liveTeam: () => world.team, useLiveTeam: () => world.team, withTeam: (store: object) => store }));
 vi.mock("./store", () => ({ adminStore: {}, useAdminDb: () => ({ version: 1, members: [], drafts: [], activity: [] }) }));
 
 const { AdminGate, answerFor, useAdmin } = await import("./session");
@@ -51,6 +68,7 @@ function Console() {
 }
 const draw = (team: LiveTeam, lang: (typeof LANGS)[number] = "de") => {
   world.team = team;
+  world.ran = false;
   return renderToStaticMarkup(
     <NextIntlClientProvider locale={lang} messages={FILES[lang]} timeZone="Europe/Berlin">
       <AdminGate>
@@ -63,13 +81,34 @@ const draw = (team: LiveTeam, lang: (typeof LANGS)[number] = "de") => {
 beforeEach(() => {
   world.team = { status: "loading" };
   world.account = SIGNED_IN;
+  world.answers = true;
+  world.asked = [];
 });
 
 describe("the gate of the console with real accounts", () => {
-  it("keeps the last account's \"no\" or failure from the next one, whose own answer is on its way", () => {
+  it("asks for this account's team, and for nothing else beside it", () => {
+    draw(READY);
+    expect(world.asked).toEqual(["readTeamFor u1"]);
+  });
+
+  it("says no \"no\" and no failure before this account was asked for: that answer may be another's, or is asked for again", () => {
     for (const status of ["none", "failed"] as const) {
-      expect([answerFor({ status }, "u1", "u9"), answerFor({ status }, "u1", "u1"), answerFor({ status }, "u1", null)]).toEqual(["loading", status, status]);
+      expect([answerFor({ status }, "u1", "u9"), answerFor({ status }, "u1", null), answerFor({ status }, "u1", "u1")]).toEqual(["loading", "loading", status]);
     }
+  });
+
+  it("opens at once with this account's team, but waits for a list that did not come: it is asked for again", () => {
+    const listFailed: LiveTeam = { ...READY, membersFailed: true };
+    expect([answerFor(READY, "u1", null), answerFor(READY, "u1", "u9"), answerFor(READY, "u1", "u1")]).toEqual(["ready", "ready", "ready"]);
+    expect([answerFor(listFailed, "u1", null), answerFor(listFailed, "u1", "u9"), answerFor(listFailed, "u1", "u1")]).toEqual(["loading", "loading", "ready"]);
+  });
+
+  it("a first read that failed is not on the screen while the second one is on its way", () => {
+    world.answers = false;
+    expect(draw({ status: "failed" })).toBe("<i>splash</i>");
+    expect(draw({ status: "none" })).toBe("<i>splash</i>");
+    expect(draw({ ...READY, membersFailed: true })).toBe("<i>splash</i>");
+    expect(draw(READY)).toContain("<p>Elke, whole list</p>");
   });
 
   it.each(LANGS)("says that it could not load, with the way to try again and the way back (%s)", (lang) => {
@@ -93,6 +132,7 @@ describe("the gate of the console with real accounts", () => {
 
   it("shows the splash while it asks, and while the answer is still another account's", () => {
     expect(draw({ status: "loading" })).toBe("<i>splash</i>");
+    world.answers = false;
     expect(draw({ ...READY, account: "u9" })).toBe("<i>splash</i>");
   });
 
