@@ -29,16 +29,19 @@ vi.mock("@/features/account/store", () => ({
     },
   },
 }));
-// `unread`: the session could not be renewed, which the client answers; `broken`: reading it throws, which it does not.
-const db = vi.hoisted(() => ({ user: "u1", unread: null as object | null, broken: false, calls: [] as string[], answer: (_name: string): unknown => null }));
+// `unread`: the session could not be renewed, which the client answers; `broken`: reading it throws, which it does not;
+// `silent`: it never answers.
+const db = vi.hoisted(() => ({ user: "u1", unread: null as object | null, broken: false, silent: false, calls: [] as string[], answer: (_name: string): unknown => null }));
 vi.mock("@/lib/supabase/browser", () => ({
   loadBrowserSupabase: () => Promise.resolve({}),
   browserSupabase: () => ({
     auth: {
       getSession: () =>
-        db.broken
-          ? Promise.reject(new TypeError("Failed to fetch"))
-          : Promise.resolve({ data: { session: db.user && !db.unread ? { user: { id: db.user } } : null }, error: db.unread }),
+        db.silent
+          ? new Promise(() => undefined)
+          : db.broken
+            ? Promise.reject(new TypeError("Failed to fetch"))
+            : Promise.resolve({ data: { session: db.user && !db.unread ? { user: { id: db.user } } : null }, error: db.unread }),
     },
     rpc: (name: string) => {
       db.calls.push(name);
@@ -74,6 +77,7 @@ beforeEach(() => {
   db.user = "u1";
   db.unread = null;
   db.broken = false;
+  db.silent = false;
   db.calls = [];
   session.status = "signedIn";
   session.listeners.clear();
@@ -557,6 +561,62 @@ describe("the gate asks for one account's team (readTeamFor)", () => {
     // Signed out: nothing is known, so whoever signs in next starts from the splash, not from a failure.
     if (status === "signedOut") expect(live.liveTeam()).toEqual({ status: "loading" });
     stop();
+  });
+
+  describe("and never waits for good", () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+    const never = () => new Promise<Answer>(() => undefined);
+    /** The gate's question at the first opening, and whether it has come back. */
+    const open = async (live: Awaited<ReturnType<typeof fresh>>) => {
+      const { stop } = watch(live);
+      const gate = { back: false, stop };
+      void live.readTeamFor("u1").then(() => (gate.back = true));
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(gate.back).toBe(false);
+      expect(live.liveTeam()).toEqual({ status: "loading" });
+      await vi.advanceTimersByTimeAsync(1_000);
+      return gate;
+    };
+
+    it.each(["admin_me", "the session"])("%s that never answers is a failure after 30 seconds, not another 30 on the splash", async (what) => {
+      if (what === "admin_me") db.answer = (name) => (name === "admin_me" ? never() : fine([]));
+      else db.silent = true;
+      const live = await fresh(false);
+      const gate = await open(live);
+      expect(gate.back).toBe(true);
+      expect(live.liveTeam()).toEqual({ status: "failed" });
+      expect(asked("admin_me")).toBe(what === "admin_me" ? 1 : 0);
+      // "Neu laden" asks again, and lets go of its button whatever comes.
+      const again = live.refreshLive();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await again).toBe(false);
+      db.silent = false;
+      db.answer = answers({ admin_me: fine(me()), admin_team: fine(OLD_TEAM) });
+      expect(await live.refreshLive()).toBe(true);
+      expect(live.liveTeam()).toMatchObject({ status: "ready", account: "u1" });
+      gate.stop();
+    });
+
+    it("the list of the team that never answers leaves the console open: who this is was answered", async () => {
+      db.answer = (name) => (name === "admin_team" ? never() : fine(me()));
+      const live = await fresh(false);
+      const gate = await open(live);
+      expect(gate.back).toBe(true);
+      expect(live.liveTeam()).toMatchObject({ status: "ready", account: "u1", members: [], membersFailed: true });
+      expect([asked("admin_me"), asked("admin_team")]).toEqual([1, 1]);
+      gate.stop();
+    });
+
+    it("an answer that comes after all changes nothing any more", async () => {
+      const waiting = held();
+      const live = await fresh(false);
+      const gate = await open(live);
+      waiting[0]?.(fine(me()));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(live.liveTeam()).toEqual({ status: "failed" });
+      gate.stop();
+    });
   });
 
   it("an older answer never comes back once the newer one was shown", async () => {
