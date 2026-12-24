@@ -496,7 +496,7 @@ test.describe("the console asks for what it shows", () => {
         await expect(page.locator("#main").getByRole("link", { name: /^Kundin \d+$/ })).toHaveCount(12);
       }
       await expect(failure(page)).toHaveCount(0);
-      expect(team.of(list.ask).map((args) => args.page)).toEqual([0, 1, 0]);
+      await expect.poll(() => team.of(list.ask).map((args) => args.page)).toEqual([0, 1, 0]);
     });
 
   test("somebody who moved to the page before, because one of it was deleted, is found there", async ({ page, context, baseURL }) => {
