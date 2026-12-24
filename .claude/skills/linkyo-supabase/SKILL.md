@@ -48,14 +48,14 @@ them the demo store runs. Both must keep working (ADR 0030).
 - `verifyCode` → `/api/auth/verify` → `verifyOtp({ type: "email" })`, then `ensureFirstSite` (the
   prepared page or a starter, from the metadata) and the security log.
 - The demo store mirrors this: the code comes back as `demoCode` and is shown on screen.
-- **Order in a route that counts** (ADR 0139): `fromAnotherSite` (`lib/server/other-site.ts`, 403) → the count per client
-  address → the form's rules → the count per e-mail address. An e-mail address counted alone never refuses a person for the
-  whole site: count it with the client address, in one server's memory, or by what was sent (`hold`).
-- Our limits hold for our routes. Supabase Auth also answers whoever asks it with the public key: there the project's own
-  numbers count.
-- **"Log out every other device"** goes through `endOtherSessions` (`features/account/sign-out-others.ts`), never through
-  `auth.signOut({ scope: "others" })`, which reports success also when this device is signed out already. Look again when
-  `@supabase/auth-js` goes past 2.119.0. Every account store has `signOutOthers`.
+- **Order in a route that counts** (ADR 0139): `fromAnotherSite` (`lib/server/other-site.ts`, 403) → the count per
+  client address → the form's rules → the count per e-mail address. An e-mail address counted alone never refuses a
+  person for the whole site: count it with the client address, in one server's memory, or by what was sent (`hold`).
+- Our limits belong to our routes. Supabase Auth has its own, set in the project (`docs/SUPABASE_SETUP.md`, "Rate
+  limits").
+- **"Log out every other device"** goes through `endOtherSessions` (`features/account/sign-out-others.ts`), never
+  through `auth.signOut({ scope: "others" })`, which reports success also when this device is signed out already. Look
+  again when `@supabase/auth-js` goes past 2.119.0. Every account store has `signOutOthers`.
 - Real-account e2e reads codes from Mailpit (`clearMail` before asking, `mail()` to wait).
 
 ## Invite program (ADR 0064)

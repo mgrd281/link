@@ -36,8 +36,8 @@ later the editor fills in the real details.
   because the dashboard and the team area ask our own address for it too (`remoteImageProps`, `useOwnerPictureSrc`,
   `canvasImageSrc`; ADR 0138). A page under the enforced policy keeps it while people go on inside the site; what a page
   needs from another host must be allowed where they came from, too, or the page loads itself anew (`OwnDocument`).
-- Whether an address is another server's is asked in one place, `onAnotherServer` (`foreign-address.ts`), with the browser's
-  own parser.
+- Whether an address is another server's is asked in one place, `onAnotherServer` (`foreign-address.ts`), with the
+  browser's own parser.
 
 ## Add a platform
 
