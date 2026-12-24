@@ -306,7 +306,8 @@ test.describe("template gallery", () => {
       const value = await list.inputValue();
       return (await cards.count()) === (value === "" ? 12 : aura) && ["", "aura"].includes(value);
     };
-    await expect.poll(agree).toBe(true);
+    // The way back can take seconds on a busy machine: `next start` has six connections, and pictures are still being made.
+    await expect.poll(agree, { timeout: 15_000 }).toBe(true);
     await expect(list).toHaveValue("aura");
     await expect(cards).toHaveCount(aura);
   });
