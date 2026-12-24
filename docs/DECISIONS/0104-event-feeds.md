@@ -359,12 +359,14 @@ demo (`next build --experimental-build-mode=compile`, the same `/app` numbers as
   first-load module with 3.4 KB of code did not do this; one such import did, at about 1.3 KB.
 - **What moved.** The panel imports nothing of the first load: `FeedPanelLazy` hands it the page's blocks, the create
   index, the feeds and the client loader as props, and its placeholder is `panel-skeleton.tsx` (−1,260 B). The engine
-  imports nothing of it either: the provider hands in the account store and the session's token, and
-  `startFeedEngine` / `loadFeedClient` in `feed-engine.ts` pick the demo or the live client in that chunk. The
-  panel's disconnect icon comes straight from `lucide-react` instead of a new meaning in `@linkyo/ui`'s icon registry,
-  which every first load carries, and `ticketmasterArtist` moved from `detect.ts` to `event-feeds.ts` (together
-  −540 B). The provider's idle value (`READING`) went to `feed-panel-lazy.tsx`, its only reader: `useEventFeeds()` is
-  undefined until the engine is in (−125 B).
+  imports nothing of it either: the provider hands in the account store and the session's token, and `startFeedEngine`
+  / `loadFeedClient` in `feed-engine.ts` pick the demo or the live client in that chunk. The panel's disconnect icon
+  comes straight from `lucide-react` instead of a new meaning in `@linkyo/ui`'s icon registry, which every first load
+  carries, and `ticketmasterArtist` moved from `detect.ts` to `event-feeds.ts` (together −540 B). The provider's idle
+  value (`READING`) went to `feed-panel-lazy.tsx`, its only reader: `useEventFeeds()` is undefined until the engine is
+  in (−125 B). *Since 2026-12-24 ([0137](0137-what-a-page-loads-first.md)):* the panel comes with the form, in the one
+  file of the sheets that add and edit a block (`features/app/sheets.tsx`), and `SiteFeedPanel` (`site-feed-panel.tsx`)
+  hands it all of this. In a file of its own it was missing in a sheet opened offline, and took the whole view with it.
 - **What is left** (each module's share of its chunk: the chunk's gzip with and without it, against `3635fd7`):
   `EventFeedsProvider`, `useEventFeeds` and `useFeedMerge` 435 B (when feeds are wanted, the context); `detect.ts`
   119 B (every Ticketmaster country host, the artist id); `rules.ts` 93 B (`hasFeedBlock`, `feedKey` and

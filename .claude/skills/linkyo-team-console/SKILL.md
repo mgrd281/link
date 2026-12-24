@@ -72,6 +72,9 @@ returns the rows without name, e-mail, city and notes).
 
 - The overview and the lists have a limit before compression (`RAW_BUDGETS` in `scripts/check-route-budgets.mjs`): a chart, an
   editor or a dialog that only some visits need loads when it is opened (`next/dynamic`).
+- **Every read of the console's start has 30 s** (`inTime` in `live.ts`: the session, `admin_me`, `admin_team`, what
+  `live-customers.ts` reads), each judged by itself. A list of members that does not come leaves the console open; page views that
+  do not come are a failure, never a zero. A new read of the start goes through `inTime`.
 - **A new screen never calls `useCustomers()`**, the whole list: it takes one of these hooks or gets a function of its
   own (`console-controls.test.ts`). The list stays for the demo and for a database without the migration (`listMode`).
 - The demo counts in the browser with the same rules (`pages.ts`, `figures.ts`). A rule changes on both sides:
@@ -303,8 +306,8 @@ of it; reach for it before writing a one-off (`console-controls.test.ts` fails o
   `spacing-16`) and take a second line where that is not enough; Latin names sit in their own `<bdi>`
   (`admin-polish-app.spec.ts` measures it). Security must stay under about 2,500 px at 390 px, the demo's note not
   counted (`admin-phone-app.spec.ts`).
-- **Wide screens grow at 2xl** to `layout.content-wide` (`PlainScreen`), and the customers list sizes its columns to
-  its values from xl (`DataList sizing="content"`; the country is a `wrap` field), so nothing is cut at 1440 or 1920.
+- **Wide screens grow at 2xl** to `layout.content-wide` (the `Screen` of `plain-screen.tsx`), and the customers list sizes its
+  columns to its values from xl (`DataList sizing="content"`; the country is a `wrap` field), so nothing is cut at 1440 or 1920.
 - **Paging at 25** (`PAGE_SIZE` in `format.ts`) with `Pager`, also for the orders; reports by 20, their cards are high; the log has "Mehr laden".
 - **Filters in a `FilterSheet`** behind one button next to the search, with `FilterChip`s for few choices (plan,
   status) and the kit's `Select` for many (country, order); the filters that are on show above the list as
@@ -367,9 +370,9 @@ of it; reach for it before writing a one-off (`console-controls.test.ts` fails o
 
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, the demo build, `e2e/admin.spec.ts`, `admin-phone-app`, `admin-place-app`,
   `admin-team-app` and `admin-fit-app` on desktop and mobile with axe; a new or changed read: `admin-failures-app` and
-  `admin-team-failures-app` on the stub build (`E2E_STUB=1`; no CI job runs them); anything of the bookings also `e2e/admin-bookings-app.spec.ts` with
-  `NEXT_PUBLIC_BOOKINGS=1` in the build and the run; orders screens: `e2e/admin-orders-phone-app.spec.ts` on the stub
-  build (E2E_STUB=1).
+  `admin-team-failures-app` on the stub build (`pnpm e2e:stub`, CI's job `e2e-stub`); anything of the bookings also
+  `e2e/admin-bookings-app.spec.ts` with `NEXT_PUBLIC_BOOKINGS=1` in the build and the run; orders screens:
+  `e2e/admin-orders-phone-app.spec.ts` on the stub build (E2E_STUB=1).
 - Database changes: `pnpm db:reset && pnpm db:test && pnpm db:lint`, `pnpm db:types`, then the `@real` specs that touch
   the console (`admin-money-app`, `orders-app`, `team-fixes-app`, `contracts-app`, `team-mfa-app`, and
   `team-mfa-global-app` alone with one worker) as the `linkyo-qa-release` skill describes.

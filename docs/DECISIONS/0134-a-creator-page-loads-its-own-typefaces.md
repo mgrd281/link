@@ -27,9 +27,10 @@ gallery loaded the faces of all its cards on arrival: 518 KB for `/de/templates`
    - "not found" below a creator's address is Linkyo's own page. Next.js draws it in the browser, so the three pages under
      `/u/[username]` hint Geist where they call `notFound()`: the hint travels in that answer alone. On a slow phone the face is
      asked for after 1.2 to 1.5 s (2.0 to 2.3 s without the hint). In a `not-found.tsx` it would reach every creator page.
-2. **`font-mono` is for code.** On creator pages only the code box of a project names it (`features/directions/shared/code-box.tsx`),
-   and a look whose pairing names Geist Mono gets it from the pairing. Durations, codes and command lines stand in the page's own
-   body face with figures of one width (`tabular-nums`). `src/app/mono-latin-only.test.ts` holds it.
+2. **`font-mono` is for code.** On creator pages only the code box of a project names it
+   (`features/directions/poster/code-box.tsx`), and a look whose pairing names Geist Mono gets it from the pairing. Durations,
+   codes and command lines stand in the page's own body face with figures of one width (`tabular-nums`).
+   `src/app/mono-latin-only.test.ts` holds it.
 3. **The gallery's cards wait for the visitor.** The faces of the cards load after the first scroll, tap or key, and then only
    for cards near the screen; until then a card's name stands in Linkyo's face. Cards further down are drawn when they come near.
 

@@ -85,12 +85,19 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 Home, the editor, Design, Settings, the media kit and Buchungen have limits (`scripts/check-route-budgets.mjs`), Home's a tight
 one. `features/app/first-load.test.ts` names the import that brings Zod or the list of pictures into any screen:
 
-- **No Zod.** Checks while somebody types are plain functions in `page-rules.ts` (names, slugs, sizes, `zodFieldErrors`). The
-  check against the schema is `validateBlock` in `validate.ts`; only what loads later imports it (the edit sheets, the AI plan).
-- **A large sheet is a file of its own** through `sheet-file.ts`, as `profile-sheet-lazy.tsx` and `media-kit/sheets-lazy.tsx`:
+- **No Zod.** Checks while somebody types are plain functions in `page-rules.ts` (the addresses of project pages, how many blocks
+  and bytes a page holds, the sheets' error keys through `zodFieldErrors`), `isEmail` in `src/lib/is-email.ts`. The check against
+  the schema is `validateBlock` in `validate.ts`; only what loads later imports it (the edit sheets, the AI plan).
+- **A large sheet is a file of its own** through `sheet-file.ts`: the blocks' two sheets with every field they have (`sheets.tsx`,
+  asked for through `sheets-lazy.tsx`), `profile-sheet-lazy.tsx`, `media-kit/sheets-lazy.tsx`, `bookings/setup-sheet-lazy.tsx`.
   `sheetFile(() => import(…))`, `useSheetFile` where it opens, `useSheetAhead` on a screen whose button opens it. The file is
-  fetched once the page stands and the browser is idle (not with data saving on). A press before that waits; another press or
-  typing gives the sheet up; a file that does not come is a toast, and the next press asks again.
+  fetched once the page stands and the browser is idle (not with data saving on). A press before that waits. Another press,
+  writing in a field, Escape and the key for the list of shortcuts give the sheet up; a focus that only goes back to its field
+  does not. A file that does not come is a toast and a failure report, and the next press asks again. Never `next/dynamic` or
+  `lazy` for something that opens over a form: a file that is refused there takes the whole view with it, what was typed included.
+- **The page in the phone** is `previewFile` in `preview.tsx`: the frame (`phone-frame.tsx`) stands at once, the renderer and its
+  effects (`preview-renderer.tsx`, `media-kit/kit-preview-renderer.tsx`) come in a file of their own. A refused file leaves words
+  and "Noch einmal" in the phone; a page that fails while it is drawn is caught there (`preview-boundary.tsx`).
 - **Pictures** through `useOwnerPicture` (`next/image`), `useOwnerPictureSrc` (`<img>`) or `ownerPictureFile` (canvas) of
   `owner-picture.ts`. Never import `directions/shared/media.ts`, the list of Linkyo's own pictures, into a screen.
 - What only another screen needs gets a module of its own (`undo-redo.tsx`, `directions/editor/block-title.ts`), and a lazy
@@ -98,17 +105,16 @@ one. `features/app/first-load.test.ts` names the import that brings Zod or the l
 
 ## Widths on laptops and tablets
 
-- Single column: `max-w-prose lg:max-w-column-wide` (840 px from `lg`) only for screens not listed below.
-  Screens that have the room (`grow`: Page, Arbeiten, Design, Settings and every Settings pane; the list is
-  `isGrownPath` in `routes.ts`, which the loading frame reads too) take `layout.content` from `lg`, so they
-  start at Home's edge and leave no dead gutters at 1920. Settings and the form panes (Seitenadresse,
-  Impressum, Sichtbarkeit) stand in two columns there (`ColumnGroups`): the form, and beside it its help
-  article or previews, so no field gets wider than a form should be. A `wide` screen beside the section panel
+- Single column: `max-w-prose lg:max-w-column-wide` (840 px from `lg`) only for screens not listed below. Screens that have the
+  room (`grow`: Page, Arbeiten, Design, Settings and every Settings pane; the list is `isGrownPath` in `routes.ts`, which the
+  loading frame reads too) take `layout.content` from `lg`, so they start at Home's edge and leave no dead gutters at 1920.
+  Settings and the form panes (Seitenadresse, Impressum, Sichtbarkeit) stand in two columns there (`ColumnGroups`): the form, and
+  beside it its help article or previews, so no field gets wider than a form should be. A `wide` screen beside the section panel
   (Statistik, Einladen) may take `layout.content-wide` from 2xl (it reaches the window's end at 1920). Home and Invite: `wide`
   (`layout.content`) with two columns: Home from a container of 640 px (`@prose:columns-2`, so on tablets too), Invite from
-  `column-wide` (`@container` + `@column-wide:columns-2`; `ColumnGroups` in `screen.tsx` does it for independent groups,
-  as Plan and Konto use it). CSS columns keep the phone's order for reading and focus;
-  put `break-before-column` on the item that starts the second column, `break-inside-avoid` on items.
+  `column-wide` (`@container` + `@column-wide:columns-2`; `ColumnGroups` in `plain-screen.tsx` does it for independent groups, as
+  Plan and Konto use it). CSS columns keep the phone's order for reading and focus; put `break-before-column` on the item that
+  starts the second column, `break-inside-avoid` on items.
 - **Tablets (ADR 0135):** Page, Arbeiten and Design pass `preview="tablet"`: the live page stands beside them from `md`
   (`SIDE_PREVIEW_QUERY` in `use-media-query.ts`; not on a window of 480 px or less in height), Home, Settings and the media
   kit from `desk`. Inside those three the columns follow the room (`@creator:`, `@prose:`), never the window (`sm:`).
@@ -117,8 +123,8 @@ one. `features/app/first-load.test.ts` names the import that brings Zod or the l
   flex column and its arrows sit at its foot (`mt-auto`), so a row shows them on one line.
 - Beside the panel a column starts at the panel's edge (x = 288, folded 104); without a panel it is
   centred. `ShellChrome.panel` tells `Screen` which.
-- Check at 390, 768, 1024, 1440 and 1920: at 1920 the main column is at least 760 px, or Home is two
-  columns. The team area's `PlainScreen` does not change with these rules.
+- Check at 390, 768, 1024, 1440 and 1920: at 1920 the main column is at least 760 px, or Home is two columns. The team area's
+  screens (the `Screen` of `plain-screen.tsx`) do not change with these rules.
 
 ## Visibility, help, the palette (Stage 4, WP4.5)
 
@@ -286,10 +292,11 @@ one. `features/app/first-load.test.ts` names the import that brings Zod or the l
   the guard. A lost or refused answer is settled by reading the booking: cancelled by the owner means done (mailed when
   the visitor's `cancelled` row of this sequence exists); anything else is the error, and the sheet shows the booking
   as it now stands.
-- **Budgets (`/app` ≤ +0.6 KB, each pane ≤ 420 KB first load):** the place's layout must not import the account store,
-  the site context's module or `routes.ts` statically: each re-cuts the dashboard's shared chunks and grows `/app`.
-  `panes.ts` holds the addresses and `context.tsx` loads the store when the place opens. A form takes no schema of
-  `@linkyo/blocks` (it brings Zod): `form.tsx` takes `@linkyo/blocks/detect` and `/rules`.
+- **Budgets** (bookings add nothing to `/app`'s first load, each pane ≤ 420 KB; `/app`'s ratchet stands 2 % over what was measured
+  and does not notice a kilobyte, so compare the numbers of `check-route-budgets.mjs --json` before and after): the place's layout
+  must not import the account store, the site context's module or `routes.ts` statically: each re-cuts the dashboard's shared
+  chunks and grows `/app`. `panes.ts` holds the addresses and `context.tsx` loads the store when the place opens. A form takes no
+  schema of `@linkyo/blocks` (it brings Zod): `form.tsx` takes `@linkyo/blocks/detect` and `/rules`.
 - **Look:** console greys only (`e2e/console-theme-app.spec.ts` fails on a palette or `tint-*` class there); status
   chips carry a glyph and a word (`status.tsx`); the week (`time-grid.tsx`) tells its kinds apart by fill step,
   `hatch` and words. Tests: `e2e/bookings-dashboard-app.spec.ts` (demo, SA-2/3/4, SA-7) and
@@ -516,28 +523,27 @@ one. `features/app/first-load.test.ts` names the import that brings Zod or the l
 - Tests: `release-badge.test.ts`, the music cases in `block-form.test.ts`, and `e2e/release-countdown-app.spec.ts`
   (the sheet, the preview's words and button names, the row at 320 and 390 px in de and ar, axe, the sheet's own
   full-screen preview with taps and Escape). The browser's clock is installed before the first navigation.
-- **Lazy content in a dialog inside a sheet gets its own `Suspense` boundary inside that dialog** (`PreviewButton`
-  does). Without one, its first load suspends up to a boundary outside the sheet: React hides the sheet and shows it
-  again after the dialog opened, which puts the sheet above the dialog in Radix's layer stack. The dialog then takes
-  no pointer (`pointer-events: none`, its X cannot be pressed on a phone) and Escape closes the sheet (ADR 0099).
+- **Nothing in a dialog inside a sheet may suspend.** Up to a boundary outside the sheet, React hides the sheet and shows it again
+  after the dialog opened, which puts the sheet above the dialog in Radix's layer stack. The dialog then takes no pointer
+  (`pointer-events: none`, its X cannot be pressed on a phone) and Escape closes the sheet (ADR 0099). The previews ask for their
+  file through `previewFile` ("What a screen loads first"), which waits without suspending; do the same for anything else.
 
 ## Events: tour dates from a ticket provider (ADR 0104)
 
 The whole feature is in skill `linkyo-event-feeds`; what the dashboard owns:
 
-- **Lazy, twice.** `EventFeedsProvider` (`features/app/event-feeds/feed-context.tsx`, inside `SiteProvider`) is on the
-  first load and only decides when feeds are wanted (the page names one, an events sheet opens, a preview asks); then
-  it imports the engine (`feed-engine.ts`, which brings the blocks package's merge). The events sheet's panel is
-  `FeedPanelLazy` (`next/dynamic`, a `PanelSkeleton` of its height until it is in) at the top of `EventsFields`, so no
-  other sheet and not the first load carry it. Keep `/app`'s first load within +1 KB of ADR 0104's base (`3635fd7`;
-  the build lead's decision in ADR 0104 "The lane gate", recorded in ADR 0008's allowances).
-- **A lazy chunk imports no first-load module.** When it does, Turbopack cuts the first load's shared chunk into more,
-  smaller chunks, and that costs more than the code (about 1.3 KB for one import, ADR 0104 "The lane gate"). So the
-  panel gets the page's blocks, the feeds and the client loader as props from `FeedPanelLazy`, its placeholder is
-  `panel-skeleton.tsx`, the engine gets the account store and the session's token as arguments (`startFeedEngine`,
-  `loadFeedClient`), and the panel takes its disconnect icon as a single export of `packages/ui/src/glyphs.ts`
-  (`disconnectIcon`; a new meaning in `icons` would ride on every first load, and a direct `lucide-react` import is a
-  lint error). Measure with `check-route-budgets.mjs`, not by estimate.
+- **Lazy, twice.** `EventFeedsProvider` (`features/app/event-feeds/feed-context.tsx`, inside `SiteProvider`) is on the first load
+  and only decides when feeds are wanted (the page names one, an events sheet opens, a preview asks); then it imports the engine
+  (`feed-engine.ts`, which brings the blocks package's merge). The events sheet's panel is `SiteFeedPanel`
+  (`event-feeds/site-feed-panel.tsx`) at the top of `EventsFields`, part of the sheets' one file (ADR 0137), so the first load
+  does not carry it and a sheet opened offline has it. `/app`'s first load stays within its ratchet
+  (`scripts/check-route-budgets.mjs`); compare `--json` before and after.
+- **A lazy chunk imports no first-load module.** When it does, Turbopack cuts the first load's shared chunk into more, smaller
+  chunks, and that costs more than the code (about 1.3 KB for one import, ADR 0104 "The lane gate"). So the panel gets the page's
+  blocks, the feeds and the client loader as props from `SiteFeedPanel`, the engine gets the account store and the session's token
+  as arguments (`startFeedEngine`, `loadFeedClient`), and the panel takes its disconnect icon as a single export of
+  `packages/ui/src/glyphs.ts` (`disconnectIcon`; a new meaning in `icons` would ride on every first load, and a direct
+  `lucide-react` import is a lint error). Measure with `check-route-budgets.mjs`, not by estimate.
 - **Words** are `app.feeds.*` (de, en, ar). The provider's name is always `{provider}` inside `<bdi>`
   (`feedLabel` in `feed-messages.ts`); never write "Ticketmaster" into a sentence. With a feed the shows list is titled
   `ownTitle` with `ownHint`, and its minimum is 0 (a connected block may have no own show).

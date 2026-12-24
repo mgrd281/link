@@ -179,8 +179,8 @@ reports unknown classes.
 - **No face is preloaded where it is declared (ADR 0134).** `src/fonts.ts` says `preload: false` for every face, because next/font
   would put the hint into every page. Linkyo's own layouts call `preloadLinkyoFace()` (and `preloadArabicFace()`), a creator's
   pages `preloadCreatorFaces(theme, { only: "display" })`, the booking flow both of its faces.
-- **`font-mono` on creator pages is for code** (`shared/code-box.tsx`) or a pairing that names it. A duration, a price or a code
-  takes `tabular-nums` in the page's own face.
+- **`font-mono` on creator pages is for code** (`features/directions/poster/code-box.tsx`) or a pairing that names it. A
+  duration, a price or a code takes `tabular-nums` in the page's own face.
 
 ## When a general design or motion skill says otherwise
 

@@ -37,6 +37,19 @@ change.
 - The /portfolio card stays PNG (phones on teal, about 230 KB).
 - Every prerendered card stays under 300 KB: `scripts/check-route-budgets.mjs` fails the build otherwise (CI).
 
+## The cards under `/u` are kept (ADR 0137)
+
+- The page's, a project's and the kit's card say `revalidate = 60` with an empty `generateStaticParams`: drawn on the
+  first request, kept a minute, and dropped with the page (`creatorTag`, `revalidateCreatorPages`), once more six
+  seconds later for a card that was being drawn during the change. What goes out stays
+  `public, max-age=0, must-revalidate`.
+- An address without a page is **answered** (`return new Response(null, { status: 404 })`), never `notFound()` or a
+  thrown error: Next keeps a thrown one for a year.
+- `cardPhoto` tells "no photo" (null: the initials are drawn) from "not yet" (`LATE`: its server did not answer or is
+  busy). A card that is kept (`kept: true`) is not drawn without a late photo; it answers 500 and the next request
+  tries again. Prerendered cards draw the initials.
+- A test that mocks `next/cache` needs `revalidateTag` beside `revalidatePath`.
+
 ## Satori rules (learned the hard way)
 
 - **Fonts must be TTF or WOFF**, never WOFF2.

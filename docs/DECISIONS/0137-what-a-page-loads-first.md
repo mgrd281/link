@@ -29,11 +29,11 @@ before there was an account, the website's styles on creators' pages, and clips 
    languages too. A default import, `{ z }` from `zod/v4`, `export … from "zod"` and `import("zod")` bring the whole object just
    the same. `src/lib/zod-import.test.ts` refuses all of them but one: the server's part of one customer's page.
 4. **No first load carries Zod.** The checks a screen makes while somebody types are plain functions: `features/app/page-rules.ts`
-   (the names, links and dates of a page, with the sheets' error keys), `features/admin/page-checks.ts` (the team's forms),
-   `isEmail` of `@linkyo/blocks`. The schemas stay where something is saved: on the server, and in the sheets that open later. Two
-   unit tests walk every page's imports (`features/account/auth/first-load.test.ts`, `features/app/first-load.test.ts`, both with
-   `firstLoad()` of `lib/client-closure.ts`), and the budget script looks for Zod in the first load of every route of the finished
-   build.
+   (the addresses of project pages, how many blocks and bytes a page holds, the sheets' error keys),
+   `features/admin/page-checks.ts` (the team's forms), `isEmail` (`lib/is-email.ts`). The schemas stay where something is saved:
+   on the server, and in the sheets that open later. Two unit tests walk every page's imports
+   (`features/account/auth/first-load.test.ts`, `features/app/first-load.test.ts`, both with `firstLoad()` of
+   `lib/client-closure.ts`), and the budget script looks for Zod in the first load of every route of the finished build.
 5. **The tokens in two files**: `tokens.ts` and `creator-tokens.ts`, because `cn` reads the token names and brought every creator
    design with them. `TEMPLATE_IDS` and `isTemplate` stand in `creator/templates.ts`, without the colour engine. The package's own
    lint, type check and tests wait for its build (`packages/tokens/turbo.json`): git does not keep the generated files, and
@@ -47,12 +47,22 @@ before there was an account, the website's styles on creators' pages, and clips 
    later in the same frame. Eight screens that draw a whole page have the list in their first load, by name in the test.
 7. **The team's screens take their frame from `features/app/plain-screen.tsx`** (`Screen`, `Panel`, `ColumnGroups`, `BackLink`).
    The one in `screen.tsx` is the dashboard's, with undo and the page's draft behind it.
-8. **A large sheet is a file of its own, fetched ahead** (`features/app/sheet-file.ts`; the media kit's six sheets are one file,
-   the profile sheet another). It is fetched in the first idle moment after the page has loaded, not with data saving on. A press
-   before that waits for it, and another press or typing gives the late sheet up. A file that does not come gives the toast the
-   import has (`serverError`), and the next press asks again. The screen and what was typed stay.
+8. **A large sheet is a file of its own, fetched ahead** (`features/app/sheet-file.ts`): the blocks' "Hinzufügen" and "Bearbeiten"
+   with every field they have (`sheets.tsx`), the media kit's six, the profile sheet. The file is fetched in the first idle moment
+   after the page has loaded, not with data saving on; the bookings' setup only when somebody asks for it. A press before the file
+   is there waits for it. Another press, writing in a field, Escape and the key for the list of shortcuts give the late sheet up;
+   a focus that only goes back to where it was does not. A file that does not come gives the toast the import has (`serverError`)
+   and a failure report, and the next press asks again. The screen and what was typed stay.
+
+   **The page in the phone beside a screen comes the same way** (`previewFile` in `features/app/preview.tsx`; the kit's too): the
+   frame stands at once in its size and only its screen waits. A file that is refused leaves words and "Noch einmal" in the phone.
+   A page that fails while it is drawn is caught there, too (`preview-boundary.tsx`), and the next change draws it again. Neither
+   takes the screen with it, where words may stand that are not saved yet.
 9. **The team area asks who it is once** (`readTeamFor` in `features/admin/live.ts`). The gate shows its own question's answer or
    the splash, never another account's and never an error page before that answer; a list that failed is asked for once more.
+   **Every answer it waits for has 30 s** (`inTime`): the session, who somebody is, the list of members, and the customers on a
+   database without the console's own reads. A line that went dead then says so, with "Neu laden", where the splash had stood for
+   minutes. A list of members that does not come closes nothing: who somebody is was answered.
 10. **Home holds a place for what comes late.** The bookings' part of Home has a file and a read of its own.
     `home/booking-places.ts` keeps on the device what stood there last time (key `linkyo.app.homeBookings.<account>`: the step,
     whether it is done, two heights and until when; no name, no booking). Home draws that place empty and fills it. Where the
@@ -61,16 +71,24 @@ before there was an account, the website's styles on creators' pages, and clips 
 
 ### Links, sign-up and login
 
-11. **A page is fetched ahead when somebody is about to open it.** The home page fetches nothing for a click nobody made.
-    `IntentLink` (`features/marketing/intent-link.tsx`) fetches its page on hover, focus or the first touch: "Anmelden" and
-    sign-up in the header and the menu, "Alle Vorlagen", the logo outside the home page, the ways between sign-up and login. The
-    name field of the home page fetches sign-up on its first focus. **The price, by decision:** on a line of 4 Mbit/s "Alle
-    Vorlagen" opens after 1.2 to 1.4 s on a phone, where a page fetched for everybody had opened after 0.2 s. The logo gains from
-    about 400 ms of resting on it; a finger gains nothing there.
+11. **A page is fetched ahead when somebody is about to open it.** For a click nobody made the home page fetches nothing while its
+    first screen stands. `IntentLink` (`features/marketing/intent-link.tsx`) fetches its page on hover, focus or the first touch:
+    "Anmelden" and sign-up in the header and the menu, "Alle Vorlagen", the logo outside the home page, the ways between sign-up
+    and login, sign-up on `/templates`, the whole footer, and so everything on `/kuendigen` and `/widerruf`, where the footer is
+    on the screen from the start. The name field of the home page fetches sign-up on its first focus. **Some links further down
+    the home page are plain ones, on purpose,** and Next fetches their pages when they come into view: the prices
+    (`pricing-summary.tsx`), the questions (`faq.tsx`), the sections about bookings and portfolios (`bookings-section.tsx`,
+    `portfolio/band.tsx`) and the way on from the playground. Whoever scrolled there is reading about just that. **The price, by
+    decision:** on a line of 4 Mbit/s "Alle Vorlagen" opens after 1.2 to 1.4 s on a phone, where a page fetched for everybody had
+    opened after 0.2 s. The logo gains from about 400 ms of resting on it; a finger gains nothing there.
 12. **No account library without a session cookie.** `hasSessionCookie()` (`lib/supabase/session-cookie.ts`) says whether anybody
     can be signed in on this device. Without the cookie the account store is "signed out" at once and nothing is loaded
     (`account/deferred-store.ts`); the cookie is looked at again when the page comes back into view. Sign-up and login send their
-    requests with `fetch` (`account/auth/auth-requests.ts`) and fetch the library while the code is on its way.
+    requests with `fetch` (`features/account/auth-requests.ts`) and fetch the library while the code is on its way.
+    `accessToken()` (`lib/supabase/access-token.ts`) answers null without the cookie, and loads nothing either. **A build carries
+    one of the two account stores:** `next.config.ts` puts `features/account/other-store.ts` in the place of the one it never
+    makes, so a demo has nothing of the real one and the other way round. The two are imported by their full names, which the
+    build looks for (`other-store.test.ts`).
 13. **`?look=`, `?kind=` and `?template=` load their code only when the address has one of them** (`account/auth/start-from.ts`).
     "Deine Vorlage ist gewählt" stands there once the list has confirmed the look, not before: an old link may name one that is
     gone.
@@ -96,8 +114,10 @@ before there was an account, the website's styles on creators' pages, and clips 
 
 18. **A creator page has a style sheet of its own.** `app/creator.css` for `/u/…` and `app/b/[key]/booking.css` for the booking
     flow, both from the shared parts in `app/styles/`; `app/globals.css` for everything under a language, the examples
-    `/<locale>/p/…` included. The creator sheets say `source(none)` and name every folder they read with `@source`: Tailwind would
-    otherwise write the classes of the whole app. `creator-sources.test.ts` names a folder or a class that is missing.
+    `/<locale>/p/…` included: those still load the website's sheet, 30.6 KB in brotli. Older decisions that name a rule in
+    `globals.css` mean one of the parts in `app/styles/`. The creator sheets say `source(none)` and name every folder they read
+    with `@source`: Tailwind would otherwise write the classes of the whole app. `creator-sources.test.ts` names a folder or a
+    class that is missing.
 19. **The last error page brings no sheet and no typefaces** (`app/global-error.tsx`). Next asks for a sheet named there on
     *every* page. It puts on the sheets the failed page had asked for and shows its words at once; the full screen comes as a file
     of its own (`features/errors/global-error-screen.tsx`), and only a page that failed before it had asked for any sheet gets
@@ -107,12 +127,27 @@ before there was an account, the website's styles on creators' pages, and clips 
     no letter falls to another typeface. `assets/fonts/amiri/subset.sh` cuts it out of the whole one and `fonts.test.ts` holds the
     size and the characters. A page whose name has a typeface of its own is told about that one before Plex.
 
+### What the server keeps of a creator's page
+
+21. **The three link cards under `/u` are kept like the page** (`revalidate = 60`): the page's, a project's and the media kit's.
+    They were drawn anew for every messenger that asked. They carry the mark of their page (`features/creator/page-tag.ts`) and go
+    with it. What goes out is still `public, max-age=0, must-revalidate`. An address without a page answers 404 with `return`,
+    never by throwing, which Next would keep as an error. A card whose photo is only late answers 500 and is not kept: none goes
+    out without the face it should have ([0095](0095-media-kit.md), skill `linkyo-share-images`).
+22. **Whatever a visitor can see changes with the save.** The dashboard writes the page itself, so no server knew. Now the store
+    tells it (`features/account/visitor-news.ts`): after three quiet seconds, at once for a switch, a hidden tab or a way to the
+    public page. `revalidateCreatorPages` drops the page, its projects, the kit and all the cards, **and once more six seconds
+    later** (`DRAWN`): a card that was being drawn during the change had read the page before it and is kept only after the first
+    drop.
+
 **Limits.** `scripts/check-route-budgets.mjs` holds them (0008 has the list): sign-up and login 200 KB of first load, the four
-heavy screens of the dashboard 420 KB, the creator sheet 20 KB and the booking sheet 21 KB in brotli, no Zod in any first load,
-and what the team area's overview and lists weigh before compression. Its ratchets stand 2 % over what was measured (page code:
-100 B). The example page has no ratchet: its page code grows with the pages the team prepares there (Chili Massage's), and a
-ratchet failed for days for work that was wanted. The 35 KB of every creator page are its limit. `e2e/home-speed-app.spec.ts`
-holds the home page's first five seconds the same way (the programme asked for 300,000 B at most).
+heavy screens of the dashboard 420 KB, the creator sheet 20 KB and the booking sheet 21 KB in brotli (and the creator sheet has to
+be there: a page without it only looks light), no Zod in any first load, and what the team area's overview and lists weigh before
+compression. Its ratchets stand 2 % over what was measured (page code: 100 B), never above the route's own limit. Sign-up is so
+near its 200 KB that its ratchet is that limit. Growth inside the 2 % (4 to 7 KB) passes: whoever adds to a route compares the
+numbers of `--json` before and after. The example page has no ratchet: its page code grows with the pages the team prepares there
+(Chili Massage's), and a ratchet failed for days for work that was wanted. The 35 KB of every creator page are its limit.
+`e2e/home-speed-app.spec.ts` holds the home page's first five seconds the same way (the programme asked for 300,000 B at most).
 
 **Measured.** Bytes of the finished build, gzip at zlib's default level (1 KB = 1,000 bytes), demo build with
 `NEXT_PUBLIC_ERROR_REPORTS=1`, the way `scripts/check-route-budgets.mjs --json` counts them; the build with real accounts differs
@@ -157,8 +192,6 @@ without the fetch on focus).
 
 ### Lighthouse
 
-<!-- H1: the one place for the closing runs of /de and /de/templates (phone) and /de (desktop); see the rule below. -->
-
 On another machine, 24 December, nine runs each on the phone preset, the joined phase (`4adb2ca0`) and the live site (`e5622ce2`)
 in turn; medians, the live site's in brackets:
 
@@ -198,7 +231,22 @@ sheet kept between pages. Next's switch for it (`experimental.inlineCss`) is for
 **The rule for the limits in `lighthouserc.json`.** Five runs on a quiet machine with the job's own settings. A median of 0.92 or
 more gives the limit 0.9 as an error; less gives, after the gallery's cards on `/templates` lost their blurred previews, the
 median minus 0.04, rounded down to two digits, never under 0.8, and that number may only go up; under 0.84 the entry stays a
-warning at 0.9. Until those runs are in, the entries of `/de` and `/de/templates` are the ones of before this phase.
+warning at 0.9.
+
+The runs, on 24 December (`ca78e5f5`, another machine that did nothing else; phone, medians and their range): `/de` 88 (78 to 90),
+`/de/templates` 77 (75 to 88), `/de/preise` 99, `/de/p/ronja-feldkamp` 92 and its project page 91, `/ar/p/elena-novak` 99,
+`/de/p/taylor-swift` 84, `/de/p/jonas-brandt` 91, `/de/p/moritz-albrecht/termin` 98. With the desktop preset `/de` 99 and the
+booking flow 100. Accessibility and best practices are 100 everywhere. So the entries are:
+
+- `/de`: an error at 0.84, and a warning over 300 ms of blocking time. With the desktop preset an error at 0.9.
+- `/de/templates`: **a warning at 0.9, as before.** Accessibility and best practices are errors at 1.0, there and in the desktop
+  file.
+- **This differs from the rule's order:** the gallery's cards kept their blurred previews, and nothing was measured without them.
+  The late number is the simulation's, as the table above says: a browser on a really slow line draws the page's largest element
+  with the first paint. Google's own test (PageSpeed Insights, phone) gave the live site of that day 100 for `/de/templates`, 97
+  for `/de` and 99 for `/ar/p/elena-novak`; it was `73a03362`, without the last three packages of the phase.
+
+`lhci` compares the best of its three runs, not the median.
 
 **Dropped.**
 
@@ -225,12 +273,17 @@ warning at 0.9. Until those runs are in, the entries of `/de` and `/de/templates
   `page-rules.ts`.
 - Code drawn on a creator page from a folder that is new there needs an `@source` line, and a class of the last error page must be
   in the creator sheet too. The unit test names both.
-- A new link on a page of the website is an `IntentLink`, unless most people who see it press it.
+- A new link on a page of the website is an `IntentLink`, unless most people who see it press it (the plain links of item 11 were
+  looked at and stay).
+- A part that somebody opens in the dashboard goes through `sheet-file.ts` or `previewFile`, never through `next/dynamic` alone: a
+  file that is refused there takes the whole view with it.
+- A route or a job that changes what visitors see calls `revalidateCreatorPages`; the dashboard's store does it for every save.
 - A clip over 250,000 B needs its phone file, or `motion-source.test.ts` fails.
 
 **Open.**
 
-- The largest picture of `/de` and `/de/templates` comes no sooner than before; why, stands under "Lighthouse".
+- The largest picture of `/de` and `/de/templates` comes no sooner than before; why, stands under "Lighthouse". No limit fails
+  when `/de/templates` gets slower on phones, only a warning shows it.
 - The kit's own code is cut into nearly the same files for different routes. The part with the token names stands in 16 files, and
   somebody who goes from the home page to sign-up and on to the dashboard loads three of them (13.2, 11.0 and 11.6 KB). No single
   import was found that causes it.

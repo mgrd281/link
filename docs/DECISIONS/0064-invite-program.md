@@ -59,13 +59,19 @@ with its body unchanged plus one block) writes a `pending` referral for a **new*
 existing accounts are never attributed and nothing can attach an inviter later. One inviter per
 account (`referrals.invitee_id` is unique).
 
-**The confirming browser must carry the same code.** The metadata comes from whoever first asked
-for a sign-up code for an address, not necessarily its owner, and GoTrue keeps it when the owner
-asks later. So an invite settles only when the browser that confirms the mailbox shows the pending
-row's code: the code step sends `signUp.ref` to `/api/auth/verify`, the emailed link carries `ref`
-to `/api/auth/confirm`, and `settle_referral(invitee, ref)` compares it with the inviter's code. A
+**The confirming browser must carry the same code.** The metadata comes from whoever first asked for
+a sign-up code for an address, not necessarily its owner, and GoTrue keeps it when the owner asks
+later. So an invite settles only when the browser that confirms the mailbox shows the pending row's
+code: the code step sends `signUp.ref` to `/api/auth/verify`, the emailed link carries `ref` to
+`/api/auth/confirm`, and `settle_referral(invitee, ref)` compares it with the inviter's code. A
 missing or different code drops the pending row (no error, the sign-in goes on). The prepared-page
 `?invite=` flow is not affected.
+
+*Amended (2026-12-24):* the friend whose link came last counts. Somebody who asks for a code with one
+friend's link and then again with another's has the first code in the metadata and the second in the
+browser, so the invite counted for nobody. `ensureFirstSite` now notes the code the browser carries
+before `settleReferral` compares it, for an account without a page alone; the link in the newest
+e-mail carries the newest code and does the same.
 
 ### 2. States and checks
 

@@ -60,11 +60,15 @@ starts from the body in this migration. `admin_customers_page()` has one argumen
   recorded.
 - Known limits. When one account goes and another comes between two pages, the list is as long as before: until the next
   refresh one row can be missing or stand there twice. The activity log, contract requests, referrals and reports have
-  reads of their own, without the 30 seconds.
+  reads of their own, without the 30 seconds. *Since 2026-12-24 ([0137](0137-what-a-page-loads-first.md)):* the 30
+  seconds hold for every read of the console's start, too: the session, `admin_me`, `admin_team` and what
+  `live-customers.ts` reads. A list of members that does not come leaves the console open; page views that do not come
+  are a failure, not a zero.
 - `admin_customers()` and `admin_page_stats()` stay in the database as the way without the migration. They can go once
   step 23 has run and no console from before is open.
 - Tests: `customers/{questions,queries,queries-demo,figures,pages}.test`, `supabase/tests/console_reads.test.sql`,
-  `e2e/admin-reads-app.spec.ts` (stub build, by hand), `e2e/admin-reads-real-app.spec.ts` (`@real`).
+  `e2e/admin-reads-app.spec.ts` (stub build; since 2026-12-24 in CI's job `e2e-stub`),
+  `e2e/admin-reads-real-app.spec.ts` (`@real`).
 
 **Questions for the owner.** May members who only look see the customers' sign-in log with IP addresses, and their names
 and e-mail addresses (H2.3)? Until answered the rights are those of ADR 0016.

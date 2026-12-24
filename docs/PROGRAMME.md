@@ -1506,13 +1506,12 @@ and the addresses in English and Arabic ([0129](DECISIONS/0129-localized-slugs.m
 prices' summary and the booking section (hidden while bookings are); of item 6 the prices, the language and the look in
 the frame.
 
-**Waits for the owner's answer** (built defaults change nothing): the real people out of the hero, the search and the
-gallery (item 1, ADR 0043); the sign-up form under the first sentence on phones (item 2, ADR 0049); the bento, the
-portfolio band and the promise cards out of the home page, which brings it from about 11 to 7 phone screens (item 3, ADR
-0051); the people search out of the header (item 6, ADR 0047); a visible "E-Mail" label (ADR 0039). Before more people
-are sent to the sign-up: one sign-up with a private address, to see that the code arrives (`docs/SUPABASE_SETUP.md`
-step 4). Not reached: Lighthouse 0.9 for `/de` on a busy cloud machine (0.70 to 0.81 before and after; 0.99 on the live
-site), a warning until H1.
+**Waits for the owner's answer** (built defaults change nothing): the real people out of the hero, the search and the gallery
+(item 1, ADR 0043); the sign-up form under the first sentence on phones (item 2, ADR 0049); the bento, the portfolio band and the
+promise cards out of the home page, which brings it from about 11 to 7 phone screens (item 3, ADR 0051); the people search out of
+the header (item 6, ADR 0047); a visible "E-Mail" label (ADR 0039). Before more people are sent to the sign-up: one sign-up with a
+private address, to see that the code arrives (`docs/SUPABASE_SETUP.md` step 4). Not reached: Lighthouse 0.9 for `/de` on a busy
+cloud machine (0.70 to 0.81 before and after; 0.99 on the live site), a warning until H1, which made it an error at 0.84.
 
 ---
 
@@ -1661,8 +1660,8 @@ for the owner's answers (rows 17 and 18 of the owner table). No migration.
 - The pictures of the looks exist in English and Arabic too (32 files), except the one that belongs to Atelier.
 
 **Verified.** Unit tests, the phase's browser specs and the specs of the screens it changes, in the demo with bookings, on this
-branch. Still to come on the merged tree, their numbers belong here: the four gate builds with the byte budgets (Home at most
-335,500 B), the whole browser suites, the real-account specs, Lighthouse, the picture baselines and the whole matrix
+branch. Still to come on the merged tree, their numbers belong here: the four gate builds with the byte budgets (Home within its
+ratchet), the whole browser suites, the real-account specs, Lighthouse, the picture baselines and the whole matrix
 (`e2e/dashboard-matrix-app.spec.ts`).
 
 ---
@@ -1777,8 +1776,20 @@ the first 5 s of `/de` 573.9 → 258.0 KB on a laptop, 556.0 → 258.0 KB on a p
 19.6 KB in brotli instead of 38.0, the booking flow's 20.9 KB. No page carries Zod in its first load. Pages are lighter and answer
 sooner (blocking time of `/de` 317 → 150 ms); the largest picture does not come sooner.
 
-Open: item 8 for `/de` and `/de/templates`. Their Lighthouse entries stay as they were until the runs on a quiet machine are in; the
-rule for the limits stands in ADR 0137 under "Lighthouse". Chili Massage's page was not measured again after this phase.
+Joined into one tree on 24 December:
+
+- `work/h1-account`: the last choices of a sign-up count and not the first, the three cards of a creator's page are kept with the
+  page, a build carries one account store, the last links of the website wait for the finger;
+- `work/h1-small`: the sheets for blocks and the page in the phone survive a file that does not come, the team area's reads have
+  30 s, and CI has a job for the specs that need a stand-in for Supabase (`e2e-stub`);
+- `work/h1-fresh`: a saved change is told to the server, so the next visitor gets it, and what was being drawn meanwhile is
+  dropped again;
+- `work/invite-said`: an invite link opened again when its address has an account says so and leads to the log-in;
+- `work/h1-close`: the limits, the records and the last repairs.
+
+Item 8: `/de` is a Lighthouse error at 0.84 on phones and 0.9 with the desktop preset. **Open:** `/de/templates` stays a warning
+at 0.9 (77 of 100 in the simulation, 100 in Google's own test of the live site); why, stands in ADR 0137 under "Lighthouse". Chili
+Massage's page was not measured again after this phase.
 
 **Differs from the text above.**
 
@@ -1787,7 +1798,9 @@ rule for the limits stands in ADR 0137 under "Lighthouse". Chili Massage's page 
 - Item 2: no new server routes, they existed. No library of accounts without a session cookie. `?look=`, `?kind=` and `?template=`
   stay in the browser, in a file that comes only with one of them: on the server they would make two static pages anew for every
   visitor.
-- Item 3: nothing on the home page is fetched ahead for a click nobody made; hover, focus or a touch fetches the page.
+- Item 3: while its first screen stands, the home page fetches no page for a click nobody made; hover, focus or a touch does. The
+  same on `/templates`, `/kuendigen`, `/widerruf` and for the whole footer. A few links further down the home page are plain ones
+  on purpose (ADR 0137, item 11).
 - Item 4: the deck asks for five of nine pictures and the try-out phone's code comes with the first scroll. The pictures keep their
   quality, the playground is not split further (blocking time is far under its limit), and the Arabic word stays text.
 - Item 5: creator pages and the booking flow have sheets of their own; `globals.css` stays whole for the rest. Two Tailwind sheets

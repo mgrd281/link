@@ -44,8 +44,9 @@ distinctive and very modern, 10 of 10, the best possible level, user experience 
   - With the hero, five of nine pictures load: the page in front (preloaded), its two neighbours and the two about to
     come into view.
   - As soon as the first picture is there, the other four are fetched at low priority. A tap on any face then shows
-    its page at once, never a blurred placeholder. When the browser asks to save data (`saveData`), a picture only
-    loads when its page comes near.
+    its page at once, never a blurred placeholder. *Amended (2026-12-24, [0137](0137-what-a-page-loads-first.md)):*
+    the four wait until a pointer, a finger or the keyboard reaches the deck, and the chosen page's comes first. When
+    the browser asks to save data (`saveData`), a picture only loads when its page comes near.
   - Pages out of sight are `visibility: hidden` once they have faded, so the browser neither paints nor decodes them.
 
 **To undo.** `CONCEPT_SHOTS` in `apps/web/src/features/marketing/examples.ts` is the list and the order: remove a line
@@ -53,7 +54,8 @@ distinctive and very modern, 10 of 10, the best possible level, user experience 
 `marketing.hero.deck.auto`.
 
 **Status.** Applied. Tests:
-- nine face tabs, three pages in view, six waiting and hidden, all nine pictures fetched;
+- nine face tabs, three pages in view, six waiting and hidden, five of nine pictures fetched and the others once
+  somebody reaches the deck;
 - the front picture scrolls and then the next page comes forward;
 - a face brings its page forward and stops the deck;
 - arrow keys, Home and End walk the faces and wrap;
