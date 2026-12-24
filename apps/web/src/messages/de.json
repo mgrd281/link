@@ -6743,7 +6743,7 @@
         "failed": "Die Ladezeiten ließen sich nicht laden.",
         "more": "Alle {count} Arten von Seiten zeigen",
         "less": "Weniger zeigen",
-        "note": "Letzte 7 Tage. „Seite springt“: 0 heißt, beim Laden verrutscht nichts. Browser, die etwas nicht messen, fehlen hier.",
+        "note": "Letzte 7 Tage. „Seite springt“: 0 heißt, beim Laden verrutscht nichts. Browser, die etwas nicht messen, fehlen hier. Sie kommen aus den Browsern der Besucher und beweisen nichts: Jeder kann falsche Werte schicken.",
         "page": {
           "home": "Startseite",
           "creator": "Seiten der Creator",

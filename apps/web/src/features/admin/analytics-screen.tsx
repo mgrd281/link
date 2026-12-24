@@ -15,18 +15,19 @@ import { DemoNote, FiguresWithheld } from "./customers/ui";
 import { tileGrid } from "./fits";
 import { count, country, percent } from "./format";
 import { HiddenScreen } from "./hidden-screen";
+import { LoadingTimes } from "./loading-times";
 import { useAdmin } from "./session";
 
 const TILES = tileGrid(4);
 
 /** Growth, activation, retention and who the customers are: the numbers behind product decisions. */
-export function AdminAnalyticsScreen() {
+export function AdminAnalyticsScreen({ vitals = false }: { vitals?: boolean }) {
   const t = useTranslations("admin.analytics");
   const { can } = useAdmin();
-  return can("analytics.view") ? <Analytics /> : <HiddenScreen title={t("title")} />;
+  return can("analytics.view") ? <Analytics vitals={vitals} /> : <HiddenScreen title={t("title")} />;
 }
 
-function Analytics() {
+function Analytics({ vitals }: { vitals: boolean }) {
   const t = useTranslations("admin.analytics");
   const tc = useTranslations("admin.customers");
   const tk = useTranslations("app.welcome.kinds");
@@ -132,6 +133,8 @@ function Analytics() {
           }}
         </CustomersGate>
       )}
+      {/* Its own numbers: it does not wait for the customers' figures, and a role without them sees it too. */}
+      {vitals ? <LoadingTimes /> : null}
     </Screen>
   );
 }

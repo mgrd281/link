@@ -1,0 +1,217 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { gzipSync } from "node:zlib";
+
+import { describe, expect, it } from "vitest";
+
+import { installPromptInitScript } from "@/lib/install-prompt-script";
+import { launchQueueInitScript } from "@/lib/launch-queue-script";
+import { navPanelInitScript } from "@/lib/nav-panel-script";
+import { themeInitScript } from "@/lib/theme-script";
+
+import { LIMITS } from "./report";
+import { vitalsScript } from "./script";
+
+interface Options {
+  path?: string;
+  own?: 0 | 1;
+  /** null: no PerformanceObserver at all. */
+  types?: string[] | null;
+  gpc?: boolean;
+  dnt?: string;
+  visibility?: string;
+  marks?: string[];
+  interactions?: number;
+}
+type Entry = Record<string, unknown>;
+const ALL = ["largest-contentful-paint", "event", "first-input", "layout-shift"];
+
+/** The script in a small stand-in for the browser (contract H3, appendix G). */
+function browser({ path: pathname = "/de/preise", own = 0, types = ALL, gpc, dnt, visibility = "visible", marks = [], interactions }: Options = {}) {
+  const observers = new Map<string, (entries: Entry[]) => void>();
+  const listeners: Record<string, () => void> = {};
+  const pending: Record<string, Entry[]> = {};
+  const sent: [string, Record<string, unknown>, Record<string, unknown>][] = [];
+  class Observer {
+    static supportedEntryTypes = types ?? [];
+    type = "";
+    constructor(private cb: (list: { getEntries: () => Entry[] }) => void) {}
+    observe({ type }: { type: string }) {
+      this.type = type;
+      observers.set(type, (entries) => this.cb({ getEntries: () => entries }));
+    }
+    takeRecords() {
+      const waiting = pending[this.type] ?? [];
+      pending[this.type] = [];
+      return waiting;
+    }
+    disconnect() {
+      observers.delete(this.type);
+    }
+  }
+  const document = {
+    visibilityState: visibility,
+    querySelector: (selector: string) => (marks.some((mark) => selector.split(",").includes(`[${mark}]`)) ? {} : null),
+    addEventListener: (type: string, listener: () => void) => {
+      listeners[type] = listener;
+    },
+  };
+  const location = { pathname };
+  const context = {
+    document,
+    navigator: { globalPrivacyControl: gpc, doNotTrack: dnt },
+    location,
+    performance: { interactionCount: interactions },
+    fetch: (url: string, init: Record<string, unknown>) => {
+      sent.push([url, JSON.parse(init.body as string) as Record<string, unknown>, init]);
+      return Promise.resolve();
+    },
+    addEventListener: (type: string, listener: () => void) => {
+      listeners[type] = listener;
+    },
+    window: { PerformanceObserver: types === null ? undefined : Observer },
+    Object,
+    Math,
+    JSON,
+  };
+  vm.runInNewContext(vitalsScript(own), context);
+  return {
+    sent,
+    bodies: () => sent.map(([, body]) => body),
+    pending,
+    location,
+    marks,
+    emit: (type: string, ...entries: Entry[]) => observers.get(type)?.(entries),
+    loaded: () => listeners.DOMContentLoaded?.(),
+    hide: () => {
+      document.visibilityState = "hidden";
+      listeners.visibilitychange?.();
+    },
+    leave: () => listeners.pagehide?.(),
+  };
+}
+
+const left = (options: Options) => {
+  const page = browser(options);
+  page.loaded();
+  page.emit("largest-contentful-paint", { startTime: 900 });
+  page.hide();
+  page.leave();
+  return page.bodies();
+};
+
+describe("the loading-time script", () => {
+  it("sends the three values once, rounded, although two events end the page", () => {
+    const page = browser();
+    page.emit("largest-contentful-paint", { startTime: 800 });
+    page.emit("largest-contentful-paint", { startTime: 1234 });
+    page.emit("event", { interactionId: 1, duration: 48 }, { interactionId: 1, duration: 112 }, { interactionId: 0, duration: 900 });
+    page.emit("layout-shift", { startTime: 100, value: 0.05 }, { startTime: 900, value: 0.03 }, { startTime: 3000, value: 0.06 }, { startTime: 3100, value: 0.5, hadRecentInput: true });
+    page.hide();
+    page.leave();
+    expect(page.bodies()).toEqual([{ t: "w", p: "/preise", l: 1200, i: 100, c: 8 }]);
+    const [url, , init] = page.sent[0]!;
+    expect(url).toBe("/api/collect");
+    expect(init).toMatchObject({ method: "POST", keepalive: true, credentials: "omit", referrerPolicy: "origin" });
+    expect(Object.keys(init).sort()).toEqual(["body", "credentials", "keepalive", "method", "referrerPolicy"]);
+  });
+
+  it("names the kind of page, never the page", () => {
+    expect(left({ path: "/de" })[0]).toMatchObject({ p: "/" });
+    expect(left({ path: "/ar/app/orders/3f2a" })[0]).toMatchObject({ p: "/app/orders/*" });
+    expect(left({ path: "/de/p/ronja-feldkamp" })[0]).toMatchObject({ p: "/p/*" });
+    expect(left({ path: "/de/p/x/media-kit" })[0]).toMatchObject({ p: "/p/*/media-kit" });
+    expect(left({ path: "/mira", own: 1 })[0]).toMatchObject({ p: "/u/*" });
+    expect(left({ path: "/mira/projekt-1", own: 1 })[0]).toMatchObject({ p: "/u/*/*" });
+    expect(left({ path: "/mira/media-kit", own: 1 })[0]).toMatchObject({ p: "/u/*/media-kit" });
+    expect(JSON.stringify(left({ path: "/mira/projekt-1", own: 1 }))).not.toContain("mira");
+  });
+
+  it("takes an entry still waiting in the observer and stops at the limits", () => {
+    const page = browser();
+    page.pending["largest-contentful-paint"] = [{ startTime: 120_000 }];
+    page.emit("event", { interactionId: 1, duration: 9000 });
+    page.emit("layout-shift", { startTime: 10, value: 3 });
+    page.hide();
+    expect(page.bodies()).toEqual([{ t: "w", p: "/preise", l: LIMITS.lcp.most, i: LIMITS.inp.most, c: LIMITS.cls.most }]);
+  });
+
+  it("takes the third worst of 120 interactions", () => {
+    const page = browser({ interactions: 120 });
+    page.emit("event", ...Array.from({ length: 5 }, (_, at) => ({ interactionId: at + 1, duration: 100 * (at + 1) })));
+    page.hide();
+    expect(page.bodies()[0]).toMatchObject({ i: 300 });
+  });
+
+  it("ends the measurement at a step to another address", () => {
+    const page = browser();
+    page.emit("largest-contentful-paint", { startTime: 500 });
+    page.location.pathname = "/de/hilfe";
+    page.emit("layout-shift", { startTime: 9000, value: 0.4 });
+    page.emit("largest-contentful-paint", { startTime: 7000 });
+    page.hide();
+    expect(page.bodies()).toEqual([{ t: "w", p: "/preise", l: 500, c: 0 }]);
+  });
+
+  it.each<[string, Options]>([
+    ["Global Privacy Control", { gpc: true }],
+    ["Do Not Track", { dnt: "1" }],
+    ["a background tab", { visibility: "hidden" }],
+    ["a prerendered page", { visibility: "prerender" }],
+    ["the checkout", { path: "/de/checkout/pro" }],
+    ["the booking page", { path: "/de/termin" }],
+    ["a prepared page's booking page", { path: "/de/p/ronja-feldkamp/termin" }],
+    ["a creator's booking page", { path: "/mira/termin", own: 1 }],
+    ["a paused page", { marks: ["data-paused"] }],
+    ["an address nobody has", { path: "/de/mira", marks: ["data-missing"] }],
+  ])("sends nothing for %s", (_, options) => {
+    expect(left(options)).toEqual([]);
+  });
+
+  it("never sends a mistyped name, also after a click from the not-found page to another one", () => {
+    const marks = ["data-missing"];
+    const page = browser({ path: "/de/mira", marks });
+    page.loaded();
+    marks.length = 0;
+    page.location.pathname = "/de/templates";
+    page.emit("layout-shift", { startTime: 100, value: 0.2 });
+    page.hide();
+    page.leave();
+    expect(page.sent).toEqual([]);
+  });
+
+  it("sends only what the browser can measure, and nothing when it measures nothing", () => {
+    // An older Safari: no "event" entries, so no answer to a tap, and no layout shifts.
+    const old = browser({ types: ["largest-contentful-paint", "first-input"] });
+    old.emit("largest-contentful-paint", { startTime: 800 });
+    old.emit("first-input", { interactionId: 1, duration: 300 });
+    old.hide();
+    expect(old.bodies()).toEqual([{ t: "w", p: "/preise", l: 800 }]);
+    expect(left({ types: null })).toEqual([]);
+  });
+
+  it("cannot break the page's other scripts: each one before it ends its statement", () => {
+    for (const before of [themeInitScript, navPanelInitScript, installPromptInitScript, launchQueueInitScript]) expect(before.endsWith(";")).toBe(true);
+    for (const own of [0, 1] as const) {
+      expect(() => new vm.Script(themeInitScript + navPanelInitScript + installPromptInitScript + launchQueueInitScript + vitalsScript(own))).not.toThrow();
+    }
+  });
+
+  it("goes into a template literal as it is and stays small", () => {
+    for (const forbidden of ["</script", "`", "\\", "${"]) expect(vitalsScript(0), forbidden).not.toContain(forbidden);
+    expect(gzipSync(vitalsScript(0)).length).toBeLessThanOrEqual(1300);
+  });
+
+  it("rounds to the steps and limits the server and the table check", () => {
+    expect(vitalsScript(0)).toContain("step(lcp,100,1e4)");
+    expect(vitalsScript(0)).toContain("],25,1e3)");
+    expect(vitalsScript(0)).toContain("step(cls*100,1,50)");
+    expect(LIMITS).toEqual({ lcp: { step: 100, most: 10_000 }, inp: { step: 25, most: 1_000 }, cls: { step: 1, most: 50 } });
+    const migrations = path.resolve(import.meta.dirname, "../../../../../supabase/migrations");
+    const sql = readFileSync(path.join(migrations, readdirSync(migrations).find((name) => name.endsWith("_web_vitals.sql")) ?? ""), "utf8");
+    expect(sql).toContain("when 'lcp' then value between 0 and 10000 and value % 100 = 0");
+    expect(sql).toContain("when 'inp' then value between 0 and 1000 and value % 25 = 0");
+    expect(sql).toContain("else value between 0 and 50 end");
+  });
+});

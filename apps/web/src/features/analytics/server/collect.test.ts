@@ -29,7 +29,8 @@ vi.mock("@/lib/supabase/server", async () => {
         state.rpc.push({ name, args });
         // The database answers today's salt (its own Berlin day).
         if (name === "page_stats_salt") return Promise.resolve({ data: { day: berlinDay(), salt: SALT }, error: null });
-        return Promise.resolve({ data: "counted", error: null });
+        const answer = Promise.resolve({ data: "counted", error: null });
+        return Object.assign(answer, { abortSignal: () => answer });
       },
     }),
   };
@@ -145,6 +146,32 @@ describe("POST /api/collect", () => {
       await collect(beacon(body));
     await collect(beacon({ p: "mila", t: "v", r: "x".repeat(2000) }));
     expect(recorded()).toEqual([]);
+  });
+});
+
+describe("POST /api/collect with a loading time", () => {
+  const report = { t: "w", p: "/pricing", l: 1800, c: 4 };
+  const measured = () => state.rpc.filter((call) => call.name === "web_vitals_record");
+
+  it.each([
+    [undefined, undefined, 0, 0],
+    ["on", undefined, 1, 0],
+    [undefined, "on", 0, 1],
+    ["on", "on", 1, 1],
+  ])("counting %s, measuring %s: %i views and %i loading times", async (counting, measuring, views, times) => {
+    vi.stubEnv("LINKYO_ANALYTICS", counting);
+    vi.stubEnv("LINKYO_WEB_VITALS", measuring);
+    expect((await collect(beacon({ p: "mila", t: "v", r: "" }))).status).toBe(204);
+    expect((await collect(beacon(report))).status).toBe(204);
+    expect(recorded()).toHaveLength(views);
+    expect(measured()).toHaveLength(times);
+    if (times) expect(measured()[0]?.args).toEqual({ report: { route: "/preise", lcp: 1800, cls: 4, device: "mobile" } });
+  });
+
+  it("drops one with Do Not Track, Global Privacy Control, a bot or another site, like a view", async () => {
+    vi.stubEnv("LINKYO_WEB_VITALS", "on");
+    for (const extra of [{ "sec-gpc": "1" }, { dnt: "1" }, { "user-agent": "curl/8.5.0" }, { "sec-fetch-site": "cross-site", origin: "https://evil.example" }] as Record<string, string>[]) await collect(beacon(report, extra));
+    expect(state.rpc).toEqual([]);
   });
 });
 
