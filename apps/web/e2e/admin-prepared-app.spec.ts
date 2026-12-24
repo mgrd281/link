@@ -1,13 +1,14 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import type { Page as BlocksPage } from "@linkyo/blocks";
 
-import { pageWith, rowOf, START, teamDatabase } from "../src/features/admin/prepared/team.fixtures";
+import { pageWith, START } from "../src/features/admin/prepared/team.fixtures";
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 
 import { axe } from "./matrix";
-import { database, fill, signInOwner, stubEnabled, type Answer, type Args } from "./stub-team";
+import { later, preparedTeam as team, SLUG, type PreparedWorld as World } from "./stub-prepared";
+import { fill, stubEnabled } from "./stub-team";
 
 /**
  * The team's prepared pages on the screen when a colleague is faster, or an answer does not come (H3.4): nothing that is
@@ -18,34 +19,7 @@ import { database, fill, signInOwner, stubEnabled, type Answer, type Args } from
 const LIST = de.admin.creators;
 const PAGE = de.admin.creator;
 const PROFILE = de.app.profile;
-const SLUG = "mira-k7";
 const EDITOR = `/de/admin/creators/${SLUG}`;
-
-type Db = ReturnType<typeof teamDatabase>;
-interface World {
-  db: Db;
-  /** What a function answers instead of doing its work, for as long as it stands here. */
-  instead: Map<string, "down" | "away">;
-  /** What a function waits for before it answers. */
-  until: Map<string, Promise<void>>;
-}
-
-async function team(page: Page, context: BrowserContext, baseURL: string | undefined, lang: "de" | "ar" = "de"): Promise<World> {
-  const world: World = { db: teamDatabase(), instead: new Map(), until: new Map() };
-  world.db.put(rowOf(SLUG));
-  const who = await signInOwner(context, baseURL, lang);
-  const functions = ["pages", "page", "create", "save", "status", "verify", "invite", "uninvite"].map((name) => `admin_prepared_${name}`);
-  const answer = async (name: string, args: Args): Promise<Answer> => {
-    const instead = world.instead.get(name);
-    if (instead) return instead;
-    const { data, error } = await world.db.rpc(name, args);
-    await world.until.get(name);
-    return error ? { status: 400, error: { code: "P0001", details: null, hint: null, ...error } } : { value: data };
-  };
-  await database(page, who, Object.fromEntries(functions.map((name) => [name, (args: Args) => answer(name, args)])));
-  await page.route("**/api/admin/prepared", (route) => route.fulfill({ json: { pages: [], taken: [] } }));
-  return world;
-}
 
 const main = (page: Page) => page.locator("#main");
 const problem = (page: Page, which: "conflict" | "failed") => page.locator(`[data-save-problem='${which}']`);
@@ -60,20 +34,6 @@ async function open(page: Page, address = EDITOR): Promise<void> {
   await page.goto(address);
   await expect(page.getByRole("tab", { name: PAGE.tabs.settings, exact: true })).toBeVisible();
   await expect(main(page).getByRole("button", { name: new RegExp(`^${de.app.editor.editProfile}`) })).toBeEnabled();
-}
-
-/** Somebody comes back to this tab after a while: the list is read again. */
-async function later(page: Page, world: World): Promise<void> {
-  const before = world.db.asked("admin_prepared_pages").length;
-  await page.evaluate(() => {
-    const real = Date.now;
-    Date.now = () => real() + 61_000;
-    document.dispatchEvent(new Event("visibilitychange"));
-    Date.now = real;
-  });
-  await expect.poll(() => world.db.asked("admin_prepared_pages").length).toBeGreaterThan(before);
-  // The answer is on the screen, and with it whatever is read because of it.
-  await page.waitForTimeout(400);
 }
 
 const byTom = (change: Partial<BlocksPage> = {}): BlocksPage => ({ ...pageWith("Von Tom", SLUG), ...change });

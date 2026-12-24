@@ -52,7 +52,7 @@ function Row({ row, now }: { row: CreatorRow; now: number | null }) {
         <span className="grid min-w-0 flex-1 gap-1">
           <span className="flex min-w-0 items-center gap-1">
             {/* Whole, in its own direction: a Latin name in an Arabic row too. */}
-            <bdi className="min-w-0 text-body font-semibold wrap-anywhere">{name}</bdi>
+            <bdi className="min-w-0 text-body font-semibold wrap-anywhere [[dir=rtl]_&]:text-right">{name}</bdi>
             {row.verified ? <Icon icon={icons.verified} size="sm" label={t("verified")} className="shrink-0 text-link" /> : null}
           </span>
           <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small text-fg-secondary">
@@ -68,7 +68,7 @@ function Row({ row, now }: { row: CreatorRow; now: number | null }) {
                 {t("live")}
               </Badge>
             ) : null}
-            <span dir="ltr" className="min-w-0 wrap-anywhere">
+            <span dir="ltr" className="min-w-0 wrap-anywhere rtl:text-end">
               {pageAddress(row.username)}
             </span>
             <span className="inline-flex max-w-full items-center gap-1">

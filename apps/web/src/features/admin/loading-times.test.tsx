@@ -11,7 +11,7 @@ import type { LoadingTimes as Times, TimesRow } from "./loading-times-answer";
 interface World {
   load: { status: "loading" } | { status: "failed" } | { status: "ready"; data: Times };
   gate: number;
-  answer: { data: unknown; error: { code?: string; message?: string } | null };
+  answer: { data: unknown; error: { code?: string; message?: string } | null } | Promise<never>;
   calls: [string, unknown][];
 }
 const world = vi.hoisted((): World => ({ load: { status: "loading" }, gate: 0, answer: { data: null, error: null }, calls: [] }));
@@ -123,5 +123,17 @@ describe("reading the loading times", () => {
     await expect(readTimes()).rejects.toThrow();
     world.answer = { data: { nothing: true }, error: null };
     await expect(readTimes()).rejects.toThrow();
+  });
+
+  it("gives up on an answer that does not come within 30 seconds", async () => {
+    vi.useFakeTimers();
+    try {
+      world.answer = new Promise(() => undefined);
+      const read = expect(readTimes()).rejects.toThrow("too late");
+      await vi.advanceTimersByTimeAsync(30_000);
+      await read;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

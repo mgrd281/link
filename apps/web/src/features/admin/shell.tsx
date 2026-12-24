@@ -149,10 +149,10 @@ function WaitingBadge({ waiting, id, className }: { waiting: Waiting | undefined
 }
 
 const MENU = "layer-popover grid min-w-menu gap-0.5 rounded-md border border-line-strong bg-surface-elevated p-1 text-fg motion-safe:animate-pop-in";
-/** On a low screen every entry can be reached: the menu scrolls inside the room it has. */
-const MENU_ROOM = "max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto overscroll-contain";
+/** On a low screen every entry can be reached: the menu scrolls inside the room it has. A long name makes it no wider than the screen. */
+const MENU_ROOM = "max-h-(--radix-dropdown-menu-content-available-height) max-w-(--radix-dropdown-menu-content-available-width) overflow-y-auto overscroll-contain";
 const MENU_LABEL = "flex items-center gap-2 px-3 py-1 text-caption font-semibold text-fg-secondary";
-const MENU_ITEM = "flex h-control-md cursor-default items-center gap-3 rounded-sm px-3 text-small outline-none data-highlighted:bg-hover";
+const MENU_ITEM = "flex h-control-md pointer-coarse:h-touch-target cursor-default items-center gap-3 rounded-sm px-3 text-small outline-none data-highlighted:bg-hover";
 
 /** One of several in the account menu: the chosen one carries a check and a semibold label, never colour alone. */
 function MenuChoice({ value, stay, children }: { value: string; /** Leave the menu open, so the change is seen. */ stay?: boolean; children: ReactNode }) {
@@ -236,7 +236,7 @@ function AccountMenu({ trigger }: { trigger: ReactNode }) {
             className={cn(MENU, MENU_ROOM)}
           >
             <DropdownMenu.Label className="grid grid-cols-1 gap-0.5 px-3 py-2">
-              <span className="text-small font-semibold">
+              <span className="text-small font-semibold wrap-anywhere">
                 <bdi>{me.name}</bdi>
               </span>
               <span dir="ltr" className="text-caption wrap-anywhere text-start text-fg-secondary rtl:text-end">
@@ -433,10 +433,9 @@ function Frame({ children }: { children: ReactNode }) {
               <button type="button" className="flex min-w-0 items-center gap-3 rounded-md border border-line bg-surface p-2 text-start hover:bg-surface-elevated focus-visible:focus-ring">
                 <Avatar name={me.name} size="sm" />
                 <span className="grid min-w-0 flex-1 justify-items-start gap-1">
-                  <span className="max-w-full truncate text-small font-medium">
-                    <span className="sr-only">{t("account")}: </span>
-                    <bdi>{me.name}</bdi>
-                  </span>
+                  <span className="sr-only">{t("account")}: </span>
+                  {/* The box takes the name's own direction: a Latin name loses its end in Arabic too, not its beginning. */}
+                  <bdi className="max-w-full truncate text-small font-medium">{me.name}</bdi>
                   <RoleBadge role={role} />
                 </span>
               </button>

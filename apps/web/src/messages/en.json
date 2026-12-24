@@ -6342,6 +6342,7 @@
       "noAccessTitle": "Customers aren't visible to your role",
       "noAccessLead": "Your role builds pages and works on orders without customer data such as e-mail addresses. If you need access, ask an owner.",
       "stale": "These are the figures from earlier. Reloading didn't work.",
+      "pageFailed": "The page you asked for couldn't load. This is still the one from before.",
       "viewsFailed": "Views couldn't be loaded",
       "rewardsFailed": "Rewards from the invite program couldn't be loaded. Who has “Pro for life” can't be shown right now.",
       "exportFailed": "The export couldn't be logged, so no file was made.",

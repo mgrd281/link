@@ -236,7 +236,7 @@ function CustomersList() {
         {rewards === "error" ? <RewardsFailed /> : null}
       </div>
 
-      <CustomersGate ready={ready} failed={failed} skeleton={loading}>
+      <CustomersGate ready={ready} failed={failed} turned={value !== null && value.page !== page} skeleton={loading}>
         {() => (
           <div aria-busy={busy || undefined} className="grid min-w-0 grid-cols-1">
             {searching ? (
