@@ -5,8 +5,8 @@
  * flight, timed by the page token (motion.duration.page, as long as duration-standard); nothing at all
  * with reduced motion.
  *
- * Imported only by the creator routes (app/u/[username]/layout.tsx and the two example routes under
- * app/[locale]/p/[slug]), never by globals.css: sign-in, checkout and language changes do not fade.
+ * Imported only by the creator pages' sheet (creator.css, and booking.css with it) and by the example routes under
+ * app/[locale]/p/[slug], never by globals.css: sign-in, checkout and language changes do not fade.
  * Both documents must opt in, so leaving a creator page for the website never fades either.
  */
 @media (prefers-reduced-motion: no-preference) {

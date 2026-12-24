@@ -4,7 +4,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Readable at rest (programme D1): the motion in globals.css and on creator pages, checked in the CSS itself.
+ * Readable at rest (programme D1): the motion in the style sheets (globals.css is made of the parts under styles/, creator
+ * pages have two of them) and on creator pages, checked in the CSS itself.
  *
  * - No endless loop anywhere (WCAG 2.2.2; ADR 0036: decorative motion makes one pass and rests). Creator pages have no
  *   pause control, so everything on them that moves by itself is over within five seconds (duration × iterations +
@@ -16,7 +17,7 @@ import { describe, expect, it } from "vitest";
  */
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const css = readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
+const css = ["globals.css", "styles/dashboard.css", "styles/base.css", "styles/poster.css", "styles/marketing.css"].map((file) => readFileSync(path.join(ROOT, "app", file), "utf8")).join("\n");
 const theme = readFileSync(path.resolve(ROOT, "../../../packages/tokens/dist/tailwind/theme.css"), "utf8");
 
 /** A token's value in milliseconds (`--duration-slow: 320ms`). */
@@ -153,7 +154,7 @@ function timing(shorthand: string): { duration: number; delay: number; iteration
 }
 
 describe("no endless motion (WCAG 2.2.2, ADR 0036)", () => {
-  it("globals.css has no infinite animation", () => {
+  it("the style sheets have no infinite animation", () => {
     expect(code(css)).not.toMatch(/\binfinite\b/);
   });
 

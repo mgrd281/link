@@ -1,0 +1,977 @@
+/* The website's own classes: only in globals.css, so nothing drawn on a creator's address may wear one (creator-sources.test.ts). */
+
+/*
+ * Marketing site motion (tokens only). One orchestrated hero entrance and scroll-linked storytelling
+ * via view timelines; no endless loop (ADR 0036: decorative motion makes one pass and rests). What the
+ * scroll drives only moves or grows, never fades or blurs, so text is whole wherever the page stops
+ * (programme D1). Everything stops for prefers-reduced-motion; browsers without scroll-driven
+ * animations show the final state.
+ */
+@property --mk-n {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* A load entrance (mk-rise): it fades and rises, over within a moment. Never blurred (programme D1.1). */
+@keyframes mk-rise {
+  from {
+    opacity: 0;
+    translate: 0 var(--spacing-6);
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/*
+ * A section as it scrolls into view (mk-reveal): it only rises, never fades or blurs, so wherever the page stops its
+ * words are whole and at full contrast (programme D1.1, WCAG 1.4.3).
+ */
+@keyframes mk-reveal {
+  from {
+    translate: 0 var(--spacing-6);
+  }
+}
+
+/* The playground's demo cursor taps: a ring that opens from the tip and fades. */
+@keyframes mk-tap {
+  from {
+    opacity: var(--opacity-secondary);
+    scale: 0.3;
+  }
+
+  to {
+    opacity: 0;
+    scale: 1.6;
+  }
+}
+
+@keyframes mk-marquee-y {
+  to {
+    translate: 0 -50%;
+  }
+}
+
+/* Hero deck: the line under the chosen tab fills while its page is in front. */
+
+/*
+ * The page in front shows its top for two seconds, scrolls down to its end (100cqh is the screen's
+ * height), rests, and returns.
+ */
+@keyframes mk-deck-scroll {
+  0%,
+  22% {
+    translate: 0 0;
+  }
+
+  76%,
+  84% {
+    translate: 0 calc(100cqh - 100%);
+  }
+
+  100% {
+    translate: 0 0;
+  }
+}
+
+/* The ring around the face of the page in front fills from nothing (pathLength 1). */
+@keyframes mk-deck-ring {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* The people search: the screen rises a little as it fades in, and sinks a little as it leaves. */
+@keyframes mk-search-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--spacing-8);
+  }
+}
+
+@keyframes mk-search-out {
+  to {
+    opacity: 0;
+    translate: 0 var(--spacing-4);
+  }
+}
+
+@keyframes mk-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes mk-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes mk-search-row {
+  from {
+    opacity: 0;
+    translate: 0 var(--spacing-3);
+  }
+}
+
+/* A strip that grows to full size as it scrolls into view. */
+@keyframes mk-zoom {
+  from {
+    scale: var(--scale-zoom-from, 0.86);
+  }
+}
+
+/* Cards behind a lead card fan out as the panel scrolls in. */
+@keyframes mk-fan {
+  from {
+    translate: 0 var(--spacing-6);
+    rotate: 0deg;
+    scale: 0.9;
+  }
+}
+
+/* Tied to the scroll: it moves and grows, but never fades, so a card is readable wherever the page stops. */
+@keyframes mk-pop {
+  from {
+    translate: 0 var(--spacing-8);
+    scale: 0.94;
+  }
+}
+
+@keyframes mk-card-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--spacing-4);
+    scale: var(--scale-pressed);
+  }
+}
+
+@keyframes mk-grow {
+  from {
+    scale: 1 0;
+  }
+}
+
+@keyframes mk-step {
+  0%,
+  100% {
+    background-color: var(--color-selected);
+    color: var(--color-selected-fg);
+  }
+
+  40%,
+  60% {
+    background-color: var(--color-primary);
+    color: var(--color-primary-fg);
+    scale: var(--scale-lift);
+  }
+}
+
+@keyframes mk-story {
+  to {
+    translate: 0 var(--story-end, 0);
+  }
+}
+
+@keyframes mk-count {
+  from {
+    --mk-n: 0;
+  }
+
+  to {
+    --mk-n: var(--mk-to);
+  }
+}
+
+/* stylelint-disable no-invalid-position-declaration, nesting-selector-no-missing-scoping-root -- Tailwind @utility bodies are the scoping root. */
+@utility mk-rise {
+  animation: mk-rise var(--duration-reveal) var(--ease-standard) both;
+  animation-delay: calc(var(--i, 0) * var(--duration-micro));
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/*
+ * An entrance for a headline: it settles from a little below, but never fades. Text that starts
+ * transparent is not a Largest Contentful Paint candidate, so a faded hero headline makes the page
+ * measure (and feel) slower than it is.
+ */
+@keyframes mk-settle {
+  from {
+    translate: 0 var(--spacing-2);
+  }
+}
+
+@utility mk-settle {
+  animation: mk-settle var(--duration-slow) var(--ease-standard) both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility mk-tap {
+  animation: mk-tap var(--duration-slow) var(--ease-standard) both;
+}
+
+/*
+ * A column of cards drifting upwards (the walls beside sign-up and atop the gallery). Decorative:
+ * one pass and it rests; it holds under the mouse and while the keyboard moves through the page.
+ */
+@utility mk-marquee-y {
+  /* One slow pass (a minute or so), then the wall rests: it never runs for good. */
+  animation: mk-marquee-y var(--duration-marquee) linear 1 both;
+
+  &:is([data-marquee]:hover *),
+  &:is(body:has(:focus-visible) *),
+  &:is([data-paused="true"] *) {
+    animation-play-state: paused;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* Sign-up and sign-in: the wall of example pages leans back; its columns drift (mk-marquee-y). */
+@utility mk-wall {
+  rotate: -10deg;
+
+  &:is([dir="rtl"] *) {
+    rotate: 10deg;
+  }
+}
+
+/* The middle column drifts the other way, a little slower: the wall never moves as one block. */
+@utility mk-marquee-reverse {
+  animation-direction: reverse;
+  animation-duration: calc(var(--duration-marquee) * 1.25);
+}
+
+/* Cards arriving after a filter or search: a short rise, one after another (capped, so it stays quick). */
+@utility mk-card-in {
+  animation: mk-card-in var(--duration-slow) var(--ease-standard) both;
+  animation-delay: calc(min(var(--i, 0), 11) * var(--duration-micro) / 3);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/*
+ * The hero deck: three example pages. The one in front (data-slot="front") is the page you can
+ * open; the next one waits on the reading side, the previous one on the other. Cards share one box
+ * (the front card's) and glide between slots; mirrored for right-to-left. Reduced motion: they
+ * change places without moving.
+ */
+@utility mk-deck-card {
+  --deck-dir: 1;
+  --deck-x: 0%;
+  --deck-y: 0%;
+  --deck-scale: 1;
+  --deck-rotate: 0deg;
+
+  translate: calc(var(--deck-x) * var(--deck-dir)) var(--deck-y);
+  scale: var(--deck-scale);
+  rotate: calc(var(--deck-rotate) * var(--deck-dir));
+  z-index: var(--z-raised);
+  transition-property: translate, scale, rotate, opacity, visibility;
+  transition-duration: var(--duration-move);
+  transition-timing-function: var(--ease-emphasized);
+
+  &:is([dir="rtl"] *) {
+    --deck-dir: -1;
+  }
+
+  &[data-slot="front"]:is(:hover, :focus-within) {
+    --deck-y: calc(var(--spacing-2) * -1);
+  }
+
+  &[data-slot="next"],
+  &[data-slot="prev"] {
+    --deck-y: var(--spacing-6);
+    --deck-scale: 0.82;
+
+    cursor: pointer;
+  }
+
+  &[data-slot="next"] {
+    --deck-x: 64%;
+    --deck-rotate: 6deg;
+
+    z-index: calc(var(--z-raised) - 1);
+  }
+
+  &[data-slot="prev"] {
+    --deck-x: -64%;
+    --deck-rotate: -6deg;
+
+    z-index: var(--z-base);
+  }
+
+  &[data-slot="next"]:hover,
+  &[data-slot="prev"]:hover {
+    --deck-scale: 0.85;
+  }
+
+  /* Out of sight, behind the page it will follow (after) or has just left (before). */
+  &[data-slot="after"],
+  &[data-slot="before"] {
+    --deck-y: var(--spacing-12);
+    --deck-scale: 0.66;
+
+    z-index: calc(var(--z-base) - 1);
+    opacity: 0;
+
+    /* Hidden once it has faded: nothing to paint, nothing to hit. */
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  &[data-slot="after"] {
+    --deck-x: 112%;
+    --deck-rotate: 11deg;
+  }
+
+  &[data-slot="before"] {
+    --deck-x: -112%;
+    --deck-rotate: -11deg;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/*
+ * On wide screens the deck never grows taller than the screen: the front phone (390 × 844) gets at
+ * most the screen height minus the header, its address, the tabs, the note under them and some air
+ * (21rem).
+ */
+@utility mk-deck-fit {
+  max-width: calc((100svh - var(--spacing-32) * 2 - var(--spacing-20)) * 390 / 844);
+}
+
+/*
+ * The playground on wide screens: as tall as the screen allows under the header (with a margin), so
+ * the controls, the whole phone and "Keep this page" are seen at once, between 40 and 50 rem. A fixed
+ * height also means nothing on the page moves while the demo adds links or switches tabs.
+ */
+@utility mk-play {
+  --play-h: clamp(calc(var(--spacing-32) * 5), calc(100svh - var(--spacing-16) - var(--spacing-12)), calc(var(--spacing-32) * 6.25));
+
+  height: var(--play-h);
+}
+
+/* The playground's phone: as tall as the stage (less its padding), as wide as a phone that tall. */
+@utility mk-play-phone {
+  width: calc((var(--play-h) - var(--spacing-10) * 2 - var(--spacing-2) * 2) * 390 / 844 + var(--spacing-2) * 2);
+}
+
+/* Below lg: the stage above the editor, short enough that stage, controls and "Keep this page" fit
+   one phone screen under the header, so the demo plays in full view and the button is under the thumb. */
+@utility mk-play-stage {
+  --stage-h: clamp(calc(var(--spacing-32) * 2), 39svh, calc(var(--spacing-32) * 3.25));
+
+  height: var(--stage-h);
+}
+
+/* Below lg: the phone rises from the stage's lower edge; its screen shows the top of the page
+   (photo, name, line, icons) and scrolls to each change (stage pt-3, frame pt-2). */
+@utility mk-play-crop {
+  width: calc((var(--stage-h) - var(--spacing-3) - var(--spacing-2)) * 390 / 660 + var(--spacing-2) * 2);
+}
+
+/* Below lg: every panel is this tall, so switching tabs or adding links never moves the page. */
+@utility mk-play-panel {
+  height: calc(var(--spacing-32) + var(--spacing-12));
+}
+
+/* The playground's three tabs: one white thumb glides to the chosen one (--i), as in a native
+   segmented control. */
+@utility mk-play-tabs {
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block: var(--spacing-0_5);
+    inset-inline-start: var(--spacing-0_5);
+    width: calc(100% / 3 - var(--spacing-0_5) * 2);
+    border: var(--border-width-hairline) solid var(--color-line);
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+    translate: calc(var(--i, 0) * (100% + var(--spacing-0_5) * 2)) 0;
+    transition: translate var(--duration-slow) var(--ease-emphasized);
+  }
+
+  &:is([dir="rtl"] *)::before {
+    translate: calc(var(--i, 0) * (-100% - var(--spacing-0_5) * 2)) 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::before {
+      transition: none;
+    }
+  }
+}
+
+/* The soft disc and the thin ring behind the deck, centred on the front phone. */
+@utility mk-deck-halo {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: var(--radius-full);
+
+  &:is([dir="rtl"] *) {
+    translate: 50% -50%;
+  }
+}
+
+/*
+ * "Log in" and "Sign up" as one switch: a teal highlight rests on "Sign up" and slides to "Log in"
+ * while the pointer or keyboard focus is there. Both halves are equally wide. Mirrored in Arabic.
+ */
+@utility mk-auth-switch {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  padding: var(--spacing-1);
+  border-radius: var(--radius-full);
+  background: var(--color-canvas-muted);
+
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block: var(--spacing-1);
+    inset-inline-start: var(--spacing-1);
+    width: calc(50% - var(--spacing-1));
+    border-radius: var(--radius-full);
+    background: var(--color-primary);
+    translate: 100% 0;
+    transition: translate var(--duration-move) var(--ease-emphasized);
+    will-change: translate;
+  }
+
+  &:is([dir="rtl"] *)::before {
+    translate: -100% 0;
+  }
+
+  &:has([data-login]:is(:hover, :focus-visible))::before {
+    translate: 0 0;
+  }
+
+  & > a {
+    display: grid;
+    place-items: center;
+    color: var(--color-fg);
+    white-space: nowrap;
+    transition:
+      color var(--duration-slow) var(--ease-emphasized),
+      scale var(--duration-micro) var(--ease-standard);
+  }
+
+  & > [data-signup],
+  &:has([data-login]:is(:hover, :focus-visible)) > [data-login] {
+    color: var(--color-primary-fg);
+  }
+
+  &:has([data-login]:is(:hover, :focus-visible)) > [data-signup] {
+    color: var(--color-fg);
+  }
+
+  & > a:active {
+    scale: var(--scale-pressed);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::before,
+    & > a {
+      transition: none;
+    }
+  }
+}
+
+/* The first screen: the hero fills it (below the header) and centres its content. */
+@utility mk-hero-fit {
+  min-height: calc(100svh - var(--spacing-16));
+}
+
+/*
+ * The example strip moves with the page: scrolling down slides it along. It has no motion of its
+ * own, so there is nothing to pause. Wide screens only; phones get a plain swipeable row.
+ * Its first cards are pages in the visitor's language, so the row stands still while it comes in and
+ * starts from there: when it is in the middle of the window, the second to the sixth card are whole.
+ * The timeline is the strip's own box in the page (`mk-drift-view`, on the scroller), by name: the row's
+ * `view()` would take that scroller itself, which hides its overflow and never scrolls, and the row stood
+ * at its far end for good. No `exit 100%` here: the build minifies this file twice, and the second time it
+ * makes `exit 0%` of it (motion-at-rest.test.ts).
+ * Keyboard focus inside it stops the slide, and its scroller (strip.tsx) becomes a row that
+ * scrolls, so the focused card is always in view (programme D1.7, WCAG 2.4.7 and 2.4.11).
+ */
+@keyframes mk-drift {
+  to {
+    translate: var(--drift-to, -28%) 0;
+  }
+}
+
+@utility mk-drift-view {
+  view-timeline: --mk-drift block;
+}
+
+@utility mk-drift {
+  @variant md {
+    @supports (animation-timeline: view()) {
+      animation: mk-drift linear both;
+      animation-timeline: --mk-drift;
+      animation-range: cover 40% exit 90%;
+    }
+  }
+
+  &:is([dir="rtl"] *) {
+    --drift-to: 28%;
+  }
+
+  /* Keyboard focus only (ADR 0036's walls hold for `:focus-visible` too): a mouse press focuses a link on mousedown,
+     and a row that jumped back then would move the card from under the pointer before the click. */
+  &:has(:focus-visible) {
+    animation: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* A sticky band that shows its bottom hairline only while it is stuck under the header (scroll-state
+   queries). The band is the container; the edge is a child at its bottom. Without support: no line. */
+@utility mk-stuck-band {
+  container-type: scroll-state;
+}
+
+@utility mk-stuck-edge {
+  transition: border-color var(--duration-standard) var(--ease-standard);
+
+  @container scroll-state(stuck: top) {
+    border-bottom-color: var(--color-line);
+  }
+}
+
+/* What belongs to the page in front (its address): it arrives just after the card. */
+@utility mk-deck-chip {
+  animation: mk-card-in var(--duration-slow) var(--ease-emphasized) both;
+  animation-delay: calc(var(--duration-move) * 0.55 + var(--i, 0) * var(--duration-micro));
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/*
+ * The deck's screen and its page. The picture of the page in front is taller than the screen: it
+ * scrolls down by itself, rests at the end and returns to the top; when it is back, the next page
+ * comes forward (the scroll is the deck's clock, there is no timer line). It holds while the mouse is
+ * over the deck or keyboard focus is inside it, and it does not run for reduced motion.
+ */
+@utility mk-deck-screen {
+  container-type: size;
+}
+
+@utility mk-deck-scroll {
+  animation: mk-deck-scroll var(--duration-carousel) var(--ease-glide) both;
+  will-change: translate;
+
+  &:is([data-paused="true"] *),
+  &:is([data-deck]:has(:focus-visible) *) {
+    animation-play-state: paused;
+  }
+
+  @media (hover: hover) {
+    &:is([data-deck]:hover *) {
+      animation-play-state: paused;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/*
+ * The rings around the faces under the deck (SVG circles that start at the top). Every face has a
+ * quiet track. On the page in front a second circle is the deck's timer: it fills clockwise while
+ * the page's time runs, on the same clock as the page's own scroll (mk-deck-scroll) and holding
+ * with it under the mouse or keyboard focus. Once the deck has stopped, and for reduced motion,
+ * the ring is simply full.
+ */
+@utility mk-deck-track {
+  fill: none;
+  stroke-width: var(--border-width-focus);
+  transition: stroke var(--duration-micro) var(--ease-standard);
+}
+
+@utility mk-deck-ring {
+  fill: none;
+  stroke: var(--color-link);
+  stroke-width: var(--border-width-focus);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+
+  &[data-running] {
+    animation: mk-deck-ring var(--duration-carousel) linear both;
+
+    &:is([data-paused="true"] *),
+    &:is([data-deck]:has(:focus-visible) *) {
+      animation-play-state: paused;
+    }
+
+    @media (hover: hover) {
+      &:is([data-deck]:hover *) {
+        animation-play-state: paused;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+
+/*
+ * The people search, built like a screen in an app.
+ *
+ * - It arrives softly (a short rise and a fade) and leaves faster than it came; the page behind
+ *   dims with it. Nothing moves for reduced motion.
+ * - Phones (mk-search-sheet): the screen is exactly what is visible. The script sets the two
+ *   variables from the visual viewport, so the screen ends above the keyboard.
+ * - From tablets up (mk-search-fit): a panel as tall as its results, never taller than the screen
+ *   leaves room for (it starts under the header: top-24).
+ */
+@utility mk-search-panel {
+  &[data-state="open"] {
+    animation: mk-search-in var(--duration-slow) var(--ease-emphasized) both;
+  }
+
+  &[data-state="closed"] {
+    animation: mk-search-out var(--duration-standard) var(--ease-standard) both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &[data-state] {
+      animation: none;
+    }
+  }
+}
+
+@utility mk-search-scrim {
+  &[data-state="open"] {
+    animation: mk-fade-in var(--duration-slow) var(--ease-standard) both;
+  }
+
+  &[data-state="closed"] {
+    animation: mk-fade-out var(--duration-standard) var(--ease-standard) both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &[data-state] {
+      animation: none;
+    }
+  }
+}
+
+@utility mk-search-sheet {
+  top: var(--visible-top, 0);
+  height: var(--visible-height, 100dvh);
+}
+
+@utility mk-search-fit {
+  max-height: calc(100dvh - var(--spacing-24) * 2);
+}
+
+/* Room for the phone's home indicator under the last result. */
+@utility mk-safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/*
+ * The unseen field that takes the focus inside the tap, so a phone shows its keyboard before the
+ * search field has arrived (people-search.tsx). The text size keeps the phone from zooming in.
+ */
+@utility mk-keyboard-lender {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: var(--border-width-hairline);
+  height: var(--border-width-hairline);
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  font-size: var(--text-body);
+}
+
+/*
+ * The results: rows of one height, and one soft teal highlight behind the chosen row that glides
+ * to it (--active is the row's position) as the arrow keys or the mouse move. The same language as
+ * the header's log in / sign up switch. Only while something is being chosen (data-choosing): on a
+ * touch screen no row is marked until a finger taps it. Still for reduced motion.
+ */
+@utility mk-search-list {
+  --active: 0;
+
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-inline: 0;
+    top: 0;
+    height: var(--spacing-16);
+    border-radius: var(--radius-lg);
+    background: var(--color-selected);
+    opacity: 0;
+    translate: 0 calc(var(--active) * var(--spacing-16));
+    transition:
+      translate var(--duration-standard) var(--ease-emphasized),
+      opacity var(--duration-micro) var(--ease-standard);
+    will-change: translate;
+  }
+
+  &[data-choosing]::before {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::before {
+      transition: none;
+    }
+  }
+}
+
+/*
+ * The phone menu (a native popover), a full screen like an app's. It arrives with a short fade and
+ * settles from slightly above, and leaves quicker than it came; its rows follow one after the other
+ * (mk-menu-row, --i is the row's position). Nothing moves for reduced motion.
+ */
+@utility mk-menu-sheet {
+  opacity: 0;
+  translate: 0 calc(var(--spacing-2) * -1);
+  transition:
+    opacity var(--duration-standard) var(--ease-standard),
+    translate var(--duration-slow) var(--ease-emphasized),
+    display var(--duration-standard) allow-discrete,
+    overlay var(--duration-standard) allow-discrete;
+
+  &:popover-open {
+    opacity: 1;
+    translate: 0 0;
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 calc(var(--spacing-2) * -1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@utility mk-menu-row {
+  &:is(:popover-open *) {
+    animation: mk-search-row var(--duration-slow) var(--ease-standard) both;
+    animation-delay: calc(min(var(--i, 0), 8) * var(--duration-micro) / 3);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &:is(:popover-open *) {
+      animation: none;
+    }
+  }
+}
+
+/* Suggestions arrive one after the other (--i is the row's position). */
+@utility mk-search-row {
+  animation: mk-search-row var(--duration-slow) var(--ease-standard) both;
+  animation-delay: calc(min(var(--i, 0), 8) * var(--duration-micro) / 4);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/*
+ * An FAQ answer opens and closes smoothly in place, where the browser can animate the size of a
+ * details element; elsewhere it simply opens. Still for reduced motion.
+ */
+@utility mk-faq {
+  interpolate-size: allow-keywords;
+
+  &::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    transition:
+      block-size var(--duration-slow) var(--ease-emphasized),
+      content-visibility var(--duration-slow) allow-discrete;
+  }
+
+  &[open]::details-content {
+    block-size: auto;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::details-content {
+      transition: none;
+    }
+  }
+}
+
+@utility mk-zoom {
+  @supports (animation-timeline: view()) {
+    animation: mk-zoom linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 45%;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+
+/* A tinted panel names its own view timeline, so what is inside can move with it. */
+@utility mk-panel {
+  view-timeline: --mk-panel block;
+}
+
+@utility mk-fan {
+  @supports (animation-timeline: view()) {
+    animation: mk-fan linear both;
+    animation-timeline: --mk-panel;
+    animation-range: entry 25% cover 50%;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+
+@utility mk-pop {
+  @supports (animation-timeline: view()) {
+    animation: mk-pop linear both;
+    animation-timeline: --mk-panel;
+    animation-range: entry calc(30% + var(--i, 0) * 8%) cover calc(50% + var(--i, 0) * 6%);
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+
+@utility mk-tilt {
+  transform: perspective(90rem) rotateX(calc(var(--tilt-y, 0) * -4deg)) rotateY(calc(var(--tilt-x, 0) * 6deg));
+  transition: transform var(--duration-slow) var(--ease-standard);
+
+  @media (prefers-reduced-motion: reduce) {
+    transform: none;
+  }
+}
+
+/* Done once its first 160 px (2 × spacing-20) are in view, not three quarters of the block: a tall card settles early. */
+@utility mk-reveal {
+  @supports (animation-timeline: view()) {
+    animation: mk-reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry calc(var(--spacing-20) * 2);
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+
+@utility mk-grow {
+  transform-origin: bottom;
+
+  @supports (animation-timeline: view()) {
+    animation: mk-grow linear both;
+    animation-timeline: view();
+    animation-range: entry calc(20% + var(--i, 0) * 6%) cover 45%;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+
+@utility mk-step {
+  @supports (animation-timeline: view()) {
+    animation: mk-step linear both;
+    animation-timeline: view();
+    animation-range: cover 20% cover 80%;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+
+@utility mk-story-timeline {
+  view-timeline: --mk-story block;
+}
+
+@utility mk-story-screen {
+  @supports (animation-timeline: view()) {
+    animation: mk-story linear both;
+    animation-timeline: --mk-story;
+    animation-range: contain 0% contain 100%;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+
+@utility mk-count {
+  counter-reset: mk var(--mk-n);
+
+  &::after {
+    content: counter(mk);
+  }
+
+  @supports (animation-timeline: view()) {
+    animation: mk-count linear both;
+    animation-timeline: view();
+    animation-range: entry 10% cover 40%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    --mk-n: var(--mk-to);
+
+    animation: none;
+  }
+}
+/* stylelint-enable no-invalid-position-declaration, nesting-selector-no-missing-scoping-root */
+
+/*
+ * The gallery's cards show each page's own typeface. Those faces (eleven files, 360 KB) load only once the
+ * visitor has scrolled, tapped or pressed a key, and only for cards near the view: ExampleGallery takes
+ * data-fonts off such a card. Until then its words stand in the site's own face. The cards are pictures in
+ * fixed boxes, so nothing moves.
+ */
+[data-fonts="later"] :is(.font-creator-display, .font-creator-body) {
+  font-family: var(--font-sans);
+}
