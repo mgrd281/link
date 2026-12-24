@@ -148,6 +148,47 @@ test.describe("team area", () => {
     }
   });
 
+  test("the forms of a prepared page say beside the field what is wrong, and keep nothing of it", async ({ page }) => {
+    await owner(page);
+    const username = `nia-${unique()}`;
+    const create = page.getByRole("button", { name: "Create & edit" });
+    const wrong = (id: string) => expect(page.locator(id)).toHaveAttribute("aria-invalid", "true");
+    await nav(page).getByRole("link", { name: "Prepared pages" }).click();
+    await page.getByRole("button", { name: "New page" }).first().click();
+    await page.locator("#new-name").fill("Nia");
+    await page.locator("#new-username").fill("ni");
+    await page.locator("#new-slug").fill(username);
+    await page.locator("#new-email").fill("nia@");
+    await create.click();
+    await wrong("#new-username");
+    await wrong("#new-email");
+    await expect(page.locator("#new-username")).toBeFocused();
+    await page.locator("#new-username").fill(username);
+    await create.click();
+    await expect(page.locator("#new-email")).toBeFocused();
+    await wrong("#new-email");
+    await page.locator("#new-email").fill("nia@example.com");
+    await create.click();
+    await page.waitForURL(`**/admin/creators/${username}`);
+
+    await page.getByRole("tab", { name: "Invite & approval" }).click();
+    await expect(page.getByText("nia@example.com", { exact: true })).toBeVisible();
+    await page.locator("#invite-email").fill("nia.team@");
+    await page.getByRole("button", { name: "Invite", exact: true }).click();
+    await wrong("#invite-email");
+    await expect(page.getByText("nia.team@", { exact: true })).toHaveCount(0);
+    const address = page.locator("#identity-username");
+    const save = page.locator("form", { has: address }).getByRole("button", { name: "Save" });
+    await address.fill("ni");
+    await wrong("#identity-username");
+    await save.click();
+    await expect(page.getByText("Saved", { exact: true })).toHaveCount(0);
+    await address.fill(`${username}-x`);
+    await expect(address).not.toHaveAttribute("aria-invalid", "true");
+    await save.click();
+    await expect(page.getByText("Saved", { exact: true }).first()).toBeVisible();
+  });
+
   test("roles decide what each person can do; owners can check by viewing as another role", async ({ page }) => {
     await owner(page);
     await go(page, "Team");

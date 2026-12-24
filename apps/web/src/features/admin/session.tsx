@@ -70,14 +70,16 @@ function LiveGate({ children }: { children: ReactNode }) {
 }
 
 /**
- * What the team's answer says about this account. One read for the account before it (another tab signed in as somebody
- * else) says nothing yet, a "no" or a failure neither: its own is on the way. Once it was asked for (`tried`) and the
- * other one's is still there, it could not be read, and the splash would stay for ever.
+ * What the team's answer says about this account. Until its own question has come back (`tried`), only a whole answer for
+ * it counts: one read for the account before it (another tab signed in as somebody else) says nothing yet, a "no" or a
+ * failure neither, and a team whose list did not come is asked for again (`readTeamFor`), so none of that is on the
+ * screen for a moment. Once it came back and the other one's is still there, it could not be read, and the splash would
+ * stay for ever.
  */
 export function answerFor(team: LiveTeam, account: string, tried: string | null): LiveTeam["status"] {
-  if (team.status !== "ready") return tried === null || tried === account ? team.status : "loading";
-  if (team.account === account) return team.status;
-  return tried === account ? "failed" : "loading";
+  if (team.status === "ready" && team.account === account) return tried === account || !team.membersFailed ? "ready" : "loading";
+  if (tried !== account) return "loading";
+  return team.status === "ready" ? "failed" : team.status;
 }
 
 function LiveTeamGate({ account, children }: { account: Account; children: ReactNode }) {

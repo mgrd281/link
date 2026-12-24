@@ -11,6 +11,17 @@ const PAGES = [...pagesIn("app/[locale]/app"), ...pagesIn("app/[locale]/admin")]
 const PICTURES = "features/directions/shared/media.ts";
 /** The three files that draw a whole page of a creator with its pictures: a screen that shows one brings the list with it. */
 const DRAWS_A_PAGE = ["features/directions/poster/renderer.tsx", "features/media-kit/page.tsx", "features/examples/gallery-card.tsx"];
+/** The screens that show one. Any other that gets the list through one of the three files has a page in it for nothing. */
+const SHOWS_A_PAGE = [
+  "app/[locale]/admin/(shell)/creators/[slug]/page.tsx",
+  "app/[locale]/admin/(shell)/orders/[id]/page.tsx",
+  "app/[locale]/admin/(shell)/templates/page.tsx",
+  "app/[locale]/admin/preview/[slug]/page.tsx",
+  "app/[locale]/app/build/page.tsx",
+  "app/[locale]/app/preview/media-kit/page.tsx",
+  "app/[locale]/app/preview/page.tsx",
+  "app/[locale]/app/proposals/[id]/page.tsx",
+];
 
 const waysTo = (target: string, stopAt: readonly string[] = []) =>
   Object.fromEntries(
@@ -20,7 +31,8 @@ const waysTo = (target: string, stopAt: readonly string[] = []) =>
     }),
   );
 
-describe("the first load of the dashboard and the team area", () => {
+// The first walk reads every file of 43 pages: more than the usual five seconds on a busy machine.
+describe("the first load of the dashboard and the team area", { timeout: 20_000 }, () => {
   it("knows its pages", () => {
     expect(PAGES.length).toBeGreaterThanOrEqual(43);
   });
@@ -29,7 +41,14 @@ describe("the first load of the dashboard and the team area", () => {
     expect(waysTo("zod")).toEqual({});
   });
 
-  it("brings no list of Linkyo's own pictures, but where a screen draws a whole page", () => {
+  it("brings no list of Linkyo's own pictures, but where a screen shows a whole page", () => {
+    const ways = waysTo(PICTURES);
+    expect(Object.fromEntries(Object.entries(ways).filter(([page]) => !SHOWS_A_PAGE.includes(page)))).toEqual({});
+    // Each of the eight still needs its place here: one that brings the list no more has to leave it.
+    expect(Object.keys(ways).sort()).toEqual(SHOWS_A_PAGE);
+  });
+
+  it("brings the list on those screens only with the page they show", () => {
     expect(waysTo(PICTURES, DRAWS_A_PAGE)).toEqual({});
   });
 });

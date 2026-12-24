@@ -234,8 +234,8 @@ describe("Amiri's cut faces", () => {
     }
   });
 
-  it("the small one is at most 55 KB in each weight and holds the letters of six ways of writing, with their vowel signs", () => {
-    for (const file of small.files) expect(readFileSync(file).length, path.basename(file)).toBeLessThanOrEqual(55_000);
+  it("the small one is at most 60 KB in each weight and holds the letters of six ways of writing, with their vowel signs", () => {
+    for (const file of small.files) expect(readFileSync(file).length, path.basename(file)).toBeLessThanOrEqual(60_000);
     const texts = {
       arabic: "أبجد هوّز حُطِّيَ كَلِمَنٌ سعفصٍ قرشتَ ثخذًا ضظغٌ آمنة ٱلله مؤمن شيء، بطء؛ لماذا؟ ٠١٢٣٤٥٦٧٨٩ ١٢٫٥٪ ﷺ",
       persian: "پژوهش گربه‌ها چیست؟ خانهٔ ما، نامۀ او، کی و یک ۰۱۲۳۴۵۶۷۸۹ ۱٬۰۰۰",
@@ -243,6 +243,10 @@ describe("Amiri's cut faces", () => {
       kurdish: "ڕۆژی باش هەڤاڵ، ئێمە لە گوڵخانەین و چا دەخۆینەوە",
       uyghur: "ئۇيغۇرچە ئۆي، كۈن، ۋەتەن، ئېلان، ئىنسان، مېنىڭ گۈزەل ژۇرنىلىم، ھاۋا",
       maghrebi: "ڭادير وڤاس وڨفصة وݣلميم وپاريس وچا، ڢاس وڧسنطينة وڥيينا وڜراب",
+      // A verse as people copy it: its own sukun, open tanwin (two encodings), pause and madd signs, small letters, the end of
+      // a verse and the brackets around it. A sign from the whole face would leave the word joined and take its ligatures.
+      quran: "﴿ٱلۡحَمۡدُ لِلَّهِ رَبِّ ٱلۡعَٰلَمِينَ ۝ لَا رَيۡبَۛ فِيهِۛ هُدٗى وَعَلَىٰٓ أَبۡصَٰرِهِمۡ غِشَٰوَةٞ مَرَضٗاۖ عَلِيمُۢ بَصِيرࣱ بِهِۦ لَهُۥ يَبۡصُۜطُ وَٱلۡكِتَٰبِ ۗ ۚ ۘ ۙ ۩ ۞﴾",
+      honorifics: "محمدؐ علیؓ عیسیٰؑ غزالیؒ غالبؔ",
     };
     for (const [name, text] of Object.entries(texts)) expect([...new Set(text)].filter((char) => char !== "\n" && !inRange(small, char.codePointAt(0) ?? 0)), name).toEqual([]);
   });

@@ -77,7 +77,8 @@ export function HeroMotionIsland({
   useEffect(() => {
     const element = video.current;
     if (!element) return;
-    // A phone plays the small file: chosen before the first byte is asked for (`preload="none"`).
+    // A phone plays the small file: chosen once, before the first byte is asked for (`preload="none"`), so a phone that
+    // is turned afterwards fetches no second one.
     if (phone && media && window.matchMedia(media).matches) element.src = phone;
     let visible = false;
     const auto = startsOnItsOwn();

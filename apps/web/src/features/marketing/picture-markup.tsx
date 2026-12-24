@@ -18,8 +18,10 @@ export type PictureProps = Omit<ImageProps, "src" | "placeholder" | "blurDataURL
  * (`trimSrcSet`); a picture marked `preload` is preloaded the way next/image does it (`ReactDOM.preload`).
  *
  * Drawn wherever it is imported: from a server component it brings no code to the browser, and its
- * attributes travel in the page's data a second time (the wall beside the sign-up, `page-wall.tsx`).
- * `picture.tsx` is the same as a client module, for the home page.
+ * attributes travel in the page's data a second time (the wall beside the sign-up, `account/auth/auth-wall.tsx`).
+ * Only for pictures that load lazily: for any other `<img>` a server component draws, React puts a request into
+ * the page's data, and the picture is downloaded by whoever merely fetches the page ahead of a click.
+ * `picture.tsx` is the same as a client module, for the home page and the wall of the templates page.
  */
 export function PictureMarkup({ alt, ref, onLoad, ...image }: PictureProps) {
   // getImageProps leaves `onLoad` out (next/image's client component calls it itself): it goes onto the `<img>` here.
