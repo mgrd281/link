@@ -199,6 +199,7 @@ describe("the queue and Storage on the wire", () => {
       expect(asked).toHaveLength(1);
     });
     expect(timeout).toHaveBeenCalledWith(REMOVE_MS);
+    expect(REMOVE_MS).toBe(30_000);
     end(0);
     expect(await run).toEqual({ removed: 1, failed: 1 });
     expect(failed.mock.calls[0]?.[0]).toEqual(rows[0]);

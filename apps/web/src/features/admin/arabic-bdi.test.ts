@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
@@ -101,6 +101,57 @@ describe("Arabic team console strings", () => {
     const bare = filled.filter(([, message]) => typed.test(message.replace(/<bdi>[\s\S]*?<\/bdi>/g, ""))).map(([key]) => key);
     expect(bare.sort()).toEqual(Object.keys(byTheCaller).sort());
     for (const file of Object.values(byTheCaller)) expect(readFileSync(new URL(file, import.meta.url), "utf8")).toMatch(/\{ (name|release|job): isolate\(/);
+  });
+
+  /** The console's own files, the team's side of the reports and of the referrals among them. */
+  const sources = ["./", "../moderation/", "../referrals/"].flatMap((folder) => {
+    const at = new URL(folder, import.meta.url);
+    return readdirSync(at, { recursive: true, encoding: "utf8" })
+      .filter((file) => /\.tsx?$/.test(file) && !/\.(test|fixtures)\./.test(file))
+      .map((file) => ({ file: folder + file, code: readFileSync(new URL(file, at), "utf8") }));
+  });
+
+  it("are asked for with the tag wherever they have one: a plain call prints the name of the message instead", () => {
+    const tagged = arabic.filter(([, message]) => message.includes("<bdi>")).map(([key]) => key);
+    // Calls whose word is filled in, and what they never ask for: a new one says here which of its messages it cannot be.
+    const never = [
+      "./bookings/account-bookings.tsx: admin.bookings.tab.created",
+      "./bookings/booking-screen.tsx: admin.bookings.cancel.askTitle",
+      "./bookings/booking-screen.tsx: admin.bookings.contact.askTitle",
+      "./creator-screen.tsx: admin.creator.invites.errors.limit",
+      "./orders/contracts-panel.tsx: admin.orders.actions.finishWithdrawalHint",
+      "./orders/contracts-panel.tsx: admin.orders.actions.refundAmountHint",
+      "./orders/contracts-panel.tsx: admin.orders.actions.refundConfirm",
+      "./orders/contracts-panel.tsx: admin.orders.actions.scheduleHint",
+      "./system/card.tsx: admin.overview.system.mails.day",
+      "./system/card.tsx: admin.overview.system.mails.week",
+    ];
+    /** A file's own hook for a namespace: `useBookingWords()`. */
+    const hooks = new Map(sources.flatMap(({ code }) => [...code.matchAll(/const (use\w+) = \(\) => useTranslations\("([\w.]+)"\)/g)].map((found) => [found[1], found[2]] as const)));
+    let calls = 0;
+    const plainly = sources.flatMap(({ file, code }) => {
+      const words = [...code.matchAll(/const (\w+) = (?:await )?(?:(?:use|get)Translations\("([\w.]+)"\)|(use\w+)\(\))/g)].flatMap((found) => {
+        const namespace = found[2] ?? hooks.get(found[3] ?? "");
+        return namespace ? [{ name: found[1], namespace, from: found.index }] : [];
+      });
+      return [...code.matchAll(/(?<![\w.])(\w+)\(\s*(?:"([\w.]+)"|`([^`]+)`)/g)].flatMap((call) => {
+        // The one of its own component: the last above it.
+        const namespace = words.findLast(({ name, from }) => name === call[1] && from < call.index)?.namespace;
+        if (!namespace) return [];
+        calls += 1;
+        const key = `${namespace}.${call[2] ?? call[3] ?? ""}`.replace(/\$\{[^}]*\}|\./g, (part) => (part === "." ? "\\." : "\\w+"));
+        return tagged.filter((message) => new RegExp(`^${key}$`).test(message)).map((message) => `${file}: ${message}`);
+      });
+    });
+    expect(calls).toBeGreaterThan(500);
+    expect([...new Set(plainly)].sort()).toEqual(never);
+  });
+
+  it("cut a name that is too long inside its own <bdi>: in a box that reads from the right it would lose its beginning", () => {
+    const names = sources.flatMap(({ code }) => [...code.matchAll(/<bdi\b[^>]*\btruncate\b/g)]);
+    expect(names.length).toBeGreaterThan(3);
+    const around = sources.flatMap(({ file, code }) => [...code.matchAll(/<(?!bdi\b)\w+[^<>]*\btruncate\b[^<>]*>\s*(?:\{[^<>{}]*)?<bdi\b/g)].map(([found]) => `${file}: ${found}`));
+    expect(around).toEqual([]);
   });
 
   it("isolate an IP address, and the target of an entry about one: only signs and figures, it would turn around", () => {

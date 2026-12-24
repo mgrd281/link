@@ -29,14 +29,17 @@ vi.mock("@/features/account/store", () => ({
     },
   },
 }));
-// `unread`: the session could not be renewed, which the client answers; `broken`: reading it throws, which it does not.
-const db = vi.hoisted(() => ({ user: "u1", unread: null as object | null, broken: false, calls: [] as string[], answer: (_name: string): unknown => null }));
+// `unread`: the session could not be renewed, which the client answers; `broken`: reading it throws, which it does not;
+// `silent`: it never answers, because its token is renewed over a line that went dead.
+const db = vi.hoisted(() => ({ user: "u1", unread: null as object | null, broken: false, silent: false, calls: [] as string[], answer: (_name: string): unknown => null }));
 vi.mock("@/lib/supabase/browser", () => ({
   loadBrowserSupabase: () => Promise.resolve({}),
   browserSupabase: () => ({
     auth: {
       getSession: () =>
-        db.broken
+        db.silent
+          ? new Promise(() => undefined)
+          : db.broken
           ? Promise.reject(new TypeError("Failed to fetch"))
           : Promise.resolve({ data: { session: db.user && !db.unread ? { user: { id: db.user } } : null }, error: db.unread }),
     },
@@ -74,6 +77,7 @@ beforeEach(() => {
   db.user = "u1";
   db.unread = null;
   db.broken = false;
+  db.silent = false;
   db.calls = [];
   session.status = "signedIn";
   session.listeners.clear();
@@ -389,11 +393,12 @@ describe("looking one customer up by hand", () => {
     expect(live.liveCustomers().failed).toBe(false);
   });
 
-  it("gives up on an answer that never comes", async () => {
+  it.each(["the session", "admin_me", "admin_customers"])("gives up on an answer that never comes: %s", async (silent) => {
     vi.useFakeTimers();
     try {
       const table = answers({ admin_me: fine(me()) });
-      db.answer = (name) => (name === "admin_customers" ? new Promise<Answer>(() => undefined) : table(name));
+      db.silent = silent === "the session";
+      db.answer = (name) => (name === silent ? new Promise<Answer>(() => undefined) : table(name));
       const live = await fresh();
       const asked = live.askCustomers();
       await vi.advanceTimersByTimeAsync(30_000);

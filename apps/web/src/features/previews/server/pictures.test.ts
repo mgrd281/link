@@ -79,6 +79,8 @@ describe("a Storage that never answers", () => {
     state.answer.mockImplementation(silence);
     const copy = copyInMedia("member/a.jpg", "prepared/mira/a.jpg");
     expect(timeout).toHaveBeenCalledWith(COPY_MS);
+    // Before the console gives up on the step (60 seconds): the server answers first.
+    expect(COPY_MS).toBe(30_000);
     end();
     expect(await copy).toBe("failed");
   });

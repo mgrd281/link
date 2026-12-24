@@ -182,6 +182,8 @@ describe("the loading-time script", () => {
     expect(told(1000, 1900, 2800)).toBe(15);
     expect(told(1000, 2100, 3200)).toBe(5);
     expect(told(1000, 1900, 2800, 3700, 4600, 5500, 6400)).toBe(30);
+    // The five seconds of a later window count from its own first jump.
+    expect(told(1000, 7000, 7900, 8800)).toBe(15);
   });
 
   it("hears what the browser had measured before the script ran", () => {
