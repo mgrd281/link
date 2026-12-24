@@ -553,9 +553,10 @@ test.describe("accessibility", () => {
         for (const path of ["", "/editor", "/design", "/analytics", "/settings", "/settings/account", "/settings/address", "/settings/legal", "/invite", "/preview"]) {
           await page.goto(`/${locale}/app${path}`);
           await page.locator("#main, .poster-scope").first().waitFor();
-          // Cards of Home fade in, with less motion too: measured in the middle of it, their words are pale.
+          // Cards of Home fade in, with less motion too: measured in the middle of it, their words are pale. What moves
+          // with the scroll has another timeline and never ends.
           await expect
-            .poll(() => page.evaluate(() => document.getAnimations().filter((one) => one.playState === "running" && one.effect?.getComputedTiming().iterations !== Infinity).length))
+            .poll(() => page.evaluate(() => document.getAnimations().filter((one) => one.timeline === document.timeline && one.playState === "running" && one.effect?.getComputedTiming().iterations !== Infinity).length))
             .toBe(0);
           expect(await axe(page), `/${locale}/app${path}`).toEqual([]);
         }
