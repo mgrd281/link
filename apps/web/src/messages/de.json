@@ -1780,7 +1780,7 @@
       "change": "Andere E-Mail verwenden",
       "resend": "Neuen Code senden",
       "resendIn": "Neuer Code in {seconds} s",
-      "resent": "Ein neuer Code ist unterwegs. Nur der neueste gilt.",
+      "resent": "Nimm den Code aus der neuesten E-Mail. Nur der gilt.",
       "spam": "Nichts angekommen? Schau in deinen Spam-Ordner.",
       "demo": "Demo: Es wird keine E-Mail verschickt. Dein Code ist <strong>{code}</strong>."
     }

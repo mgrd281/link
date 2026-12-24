@@ -1780,7 +1780,7 @@
       "change": "Use a different email",
       "resend": "Send a new code",
       "resendIn": "New code in {seconds} s",
-      "resent": "A new code is on its way. Only the newest one works.",
+      "resent": "Use the code from the newest email. Only that one works.",
       "spam": "Nothing arrived? Check your spam folder.",
       "demo": "Demo: no email is sent. Your code is <strong>{code}</strong>."
     }
