@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { sameEmail, type DeliveryState, type EmailLister, type ListedEmail, type SentQuery } from "./lister";
@@ -48,7 +48,10 @@ export class CaptureEmailSender implements EmailSender {
       );
     }
     const record = { id, ...rest, ...(files ? { attachments: files } : {}) };
-    await writeFile(path.join(this.dir, `${base}.json`), `${JSON.stringify(record, null, 2)}\n`, "utf8");
+    // Under its own name only once it is whole: a test reads the folder while others still send.
+    const target = path.join(this.dir, `${base}.json`);
+    await writeFile(`${target}.part`, `${JSON.stringify(record, null, 2)}\n`, "utf8");
+    await rename(`${target}.part`, target);
     return { id };
   }
 }
