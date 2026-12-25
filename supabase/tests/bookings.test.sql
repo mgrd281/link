@@ -172,11 +172,12 @@ select has_extension('btree_gist', 'btree_gist is installed (for the exclusion c
 select is((select n.nspname::text from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'btree_gist'),
   'extensions', 'in schema extensions');
 select tables_are('public', array(
-  select t from unnest(array['booking_dpa_versions', 'booking_settings', 'booking_places', 'booking_services',
-    'booking_service_options', 'booking_hours', 'booking_day_overrides', 'booking_time_off', 'booking_holiday_overrides',
+  select t from unnest(array['booking_dpa_versions', 'booking_dpa_acceptances', 'booking_settings', 'booking_places',
+    'booking_services', 'booking_service_options', 'booking_hours', 'booking_day_overrides', 'booking_time_off', 'booking_holiday_overrides',
     'bookings', 'booking_events', 'booking_notifications', 'booking_limits', 'booking_heartbeat', 'booking_busy']) t
   union select c.relname::text from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
-    and c.relname::text not like 'booking%'), 'the fifteen booking tables exist beside the others (slice 7: booking_busy)');
+    and c.relname::text not like 'booking%'),
+  'the sixteen booking tables exist beside the others (slice 7: booking_busy; 20270101100000: booking_dpa_acceptances)');
 select is((select count(*)::int from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
     and (c.relname like 'booking%') and not c.relrowsecurity), 0, 'row level security is on for every booking table');
 select hasnt_column('public', 'bookings', 'ip_hash', 'bookings hold no IP hash (EW22)');
@@ -270,7 +271,8 @@ select is(
       'booking_time_problems', 'booking_notify', 'booking_snapshot', 'booking_forget', 'booking_settings_lock',
       'booking_expire_due', 'bookings_tick', 'booking_purge', 'booking_profile_deleted', 'booking_rename_project_slugs',
       'booking_owner_of', 'booking_mail_take', 'booking_owner_contact', 'booking_calendar_secret_clear',
-      'booking_calendars_outdated', 'booking_service_reads_further', 'booking_opening_days')
+      'booking_calendars_outdated', 'booking_service_reads_further', 'booking_opening_days', 'booking_dpa_until',
+      'booking_keep_days')
     and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))),
   0, 'the internal functions and the jobs run for nobody from outside');
 select is(
@@ -573,7 +575,7 @@ select ok(public.booking_offer_for(pg_temp.uid('chili'), public.public_page('chi
 select ok(public.booking_offer_for(pg_temp.uid('chili'), public.public_page('chili-b2'),
     '2027-02-01 00:00:00+00'::timestamptz + interval '30 days 1 minute') is null,
   'and no longer 30 days and 1 minute after');
-select ok(not public.booking_dpa_ok('2026-01-01', '2027-02-02 00:00:00+00'), 'a version older than the previous never counts');
+select ok(not public.booking_dpa_ok('2026-01-01', '2027-02-02 00:00:00+00'), 'an unknown version never counts (each earlier one: bookings_ready.test.sql)');
 delete from public.booking_dpa_versions where version = '2027-02-01';
 
 -- ── Mira's and Nova's offers (written directly) ─────────────────────────────────────────────
@@ -1586,11 +1588,6 @@ language sql stable as $$
     'global', b.email_global_hmac, 'zone', b.visitor_time_zone, 'request', nullif(b.request_hash, repeat('0', 64))))
   from public.bookings b where b.id = booking_id;
 $$;
-/** How many outbox rows of a booking still carry a snapshot. */
-create function pg_temp.snapshots_of(booking_id uuid) returns integer
-language sql stable as $$
-  select count(*)::int from public.booking_notifications n where n.booking_id = snapshots_of.booking_id and n.snapshot <> '{}'::jsonb;
-$$;
 select set_config('test.cancel_key', gen_random_uuid()::text, true);
 select pg_temp.keep('ref-1-off', public.booking_visitor_cancel(pg_temp.id('ref-1'), 1::smallint, '  Krank  ',
   current_setting('test.cancel_key')::uuid));
@@ -1620,7 +1617,8 @@ select is(public.booking_visitor_forget(pg_temp.id('ref-1'), 1::smallint), '{"fo
   '"Meine Angaben löschen" on a cancelled booking');
 select is(pg_temp.personal(pg_temp.id('ref-1')), '{}'::jsonb,
   'clears name, e-mail, phone, address, note, reason, both HMACs and zone, and zeroes the request hash (review 3)');
-select is(pg_temp.snapshots_of(pg_temp.id('ref-1')), 0, 'and every outbox snapshot');
+select is((select count(*)::int from public.booking_notifications n where n.booking_id = pg_temp.id('ref-1')), 0,
+  'and deletes every e-mail of it, snapshot and proof (20270101100000)');
 select is((pg_temp.booking(pg_temp.id('ref-1'))).token_version::int, 2, 'and ends the old links');
 select is(pg_temp.error_of(format($$ select public.booking_visitor_forget(%L, 1::smallint) $$, pg_temp.id('ref-1'))),
   'P0001 linkyo:notFound', 'so the old link cannot ask again');
@@ -1637,7 +1635,7 @@ select is(public.booking_owner_forget(pg_temp.id('rel'), true), '{"forgotten": 2
   'with all_of_visitor, every closed booking of the same address');
 reset role;
 select is(pg_temp.personal(pg_temp.id('ute')), '{}'::jsonb, 'the same fields are cleared');
-select is(pg_temp.snapshots_of(pg_temp.id('ute')), 0, 'and the snapshots');
+select is((select count(*)::int from public.booking_notifications n where n.booking_id = pg_temp.id('ute')), 0, 'and the e-mails deleted');
 select is((select array_agg(e.actor || ':' || e.action order by e.id) from public.booking_events e
     where e.booking_id = pg_temp.id('ute') and e.action = 'forgotten'), array['owner:forgotten'], 'the history says who forgot');
 select is((select array_agg(distinct pg_temp.personal(b.id)) from public.bookings b where b.id in (pg_temp.id('rel'), pg_temp.id('hnt'))),
@@ -1756,8 +1754,8 @@ select is(pg_temp.error_of($$ select public.booking_cancel_all_future(pg_temp.ui
   'the reason is a code, never free text');
 
 -- ── Row level security as a visitor, a customer, another customer and the owner (ADR §3) ────
-create temporary table booking_tables as select unnest(array['booking_dpa_versions', 'booking_settings', 'booking_places',
-  'booking_services', 'booking_service_options', 'booking_hours', 'booking_day_overrides', 'booking_time_off',
+create temporary table booking_tables as select unnest(array['booking_dpa_versions', 'booking_dpa_acceptances',
+  'booking_settings', 'booking_places', 'booking_services', 'booking_service_options', 'booking_hours', 'booking_day_overrides', 'booking_time_off',
   'booking_holiday_overrides', 'bookings', 'booking_events', 'booking_notifications', 'booking_limits',
   'booking_heartbeat']) as t;
 select is((select array_agg(r || ' ' || p || ' ' || t order by t, r, p) from pg_temp.booking_tables
@@ -1766,16 +1764,16 @@ select is((select array_agg(r || ' ' || p || ' ' || t order by t, r, p) from pg_
     where has_table_privilege(r, 'public.' || t, p)
       or (p in ('insert', 'update', 'references') and has_any_column_privilege(r, 'public.' || t, p))),
   null, 'no client role may insert, update, delete or truncate any booking table');
-select is((select array_agg(r || ' ' || q) from unnest(array['booking_events_id_seq', 'booking_limits_id_seq']) q
+select is((select array_agg(r || ' ' || q) from unnest(array['booking_events_id_seq', 'booking_limits_id_seq', 'booking_dpa_acceptances_id_seq']) q
     cross join unnest(array['anon', 'authenticated']) r
     where has_sequence_privilege(r, 'public.' || q, 'usage') or has_sequence_privilege(r, 'public.' || q, 'update')),
   null, 'nor draw from their sequences');
 select is((select array_agg(t order by t) from pg_temp.booking_tables where has_any_column_privilege('anon', 'public.' || t, 'select')),
   null, 'a visitor (anon) reads no booking table');
 select is((select array_agg(t order by t) from pg_temp.booking_tables where has_any_column_privilege('authenticated', 'public.' || t, 'select')),
-  array['booking_day_overrides', 'booking_dpa_versions', 'booking_events', 'booking_holiday_overrides', 'booking_hours',
-    'booking_places', 'booking_service_options', 'booking_services', 'booking_settings', 'booking_time_off', 'bookings'],
-  'signed-in people read the configuration, the bookings and their history, never the outbox, counters or heartbeat');
+  array['booking_day_overrides', 'booking_dpa_acceptances', 'booking_dpa_versions', 'booking_events', 'booking_holiday_overrides',
+    'booking_hours', 'booking_places', 'booking_service_options', 'booking_services', 'booking_settings', 'booking_time_off', 'bookings'],
+  'signed-in people read the configuration, their acceptances of the contract, the bookings and their history, never the outbox, counters or heartbeat');
 set local role anon;
 select throws_ok($$ select count(*) from public.bookings $$, '42501', null, 'as a visitor no booking can be read');
 select throws_ok($$ select count(*) from public.booking_settings $$, '42501', null, 'nor any settings');

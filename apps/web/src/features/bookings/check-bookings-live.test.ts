@@ -158,7 +158,7 @@ describe("what the migrations leave behind", () => {
     expect(judged.gaps).toEqual([]);
     expect(judged.outOfOrder).toEqual([]);
     // A new migration may join this list only when it truly leaves nothing of its own: then say so here.
-    expect(judged.replaced).toEqual(["20261123100100_media.sql", "20261201100000_media_kit.sql", "20261220110000_booking_engine.sql"].filter((file) => judged.replaced.includes(file)));
+    expect(judged.replaced).toEqual(["20261123100100_media.sql", "20261201100000_media_kit.sql", "20261220110000_booking_engine.sql", "20261221100000_booking_home.sql"].filter((file) => judged.replaced.includes(file)));
   });
 
   it("names a file that was skipped, an older body, a leftover version, and files applied before their turn", () => {
@@ -345,7 +345,7 @@ describe("the verdict", () => {
     expect(gone.out).not.toContain("cannot be seen");
     const first = [...expected.functions].find(([, { file }]) => file === "20261220100000_bookings.sql")?.[0] ?? "";
     const early = await check({ query: query({}, { [first]: [] }) });
-    expect(early.out).toMatch(/^ {8}Whether 20261220110000_booking_engine\.sql was applied cannot be seen, since later files replaced all it made: apply it in its turn/m);
+    expect(early.out).toMatch(/^ {8}Whether 20261220110000_booking_engine\.sql and 20261221100000_booking_home\.sql was applied cannot be seen, since later files replaced all it made: apply it in its turn/m);
     // A database without the second step has nobody who could be counted.
     const old = await check({ query: query({ mfa: null, members: null, withoutStep: null }) });
     expect(old.code).toBe(EXIT.notReady);

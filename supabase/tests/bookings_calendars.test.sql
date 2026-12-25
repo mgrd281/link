@@ -134,6 +134,18 @@ language sql as $$
   returning id;
 $$;
 
+/**
+ * The contract accepted and the health question answered "no", written directly (no revision used up): without both a
+ * calendar is refused (20270101100000_booking_ready.sql; bookings_ready.test.sql tests that).
+ */
+create function pg_temp.agrees(handle text) returns void
+language sql as $$
+  insert into public.booking_settings (profile_id, dpa_version, dpa_accepted_at, health_answer)
+    values (pg_temp.uid(handle), '2026-12-20', now(), 'no')
+  on conflict (profile_id) do update set dpa_version = excluded.dpa_version, dpa_accepted_at = excluded.dpa_accepted_at,
+    health_answer = excluded.health_answer;
+$$;
+
 -- Only this file's connections are claimable (a shared stack may hold others).
 update public.connections set claim = gen_random_uuid(), claimed_until = 'infinity';
 
@@ -182,6 +194,7 @@ select public.booking_settings_save('{"enabled": true}', 0);
 select pg_temp.act_as('olaf');
 select public.booking_settings_save('{"enabled": false}', 0);
 reset role;
+select pg_temp.agrees(h) from unnest(array['mona', 'olaf']) h;
 select is(jsonb_typeof(public.booking_offer('kalle-b7') -> 'offer'), 'object', 'fixture: Kalle''s offer is open');
 
 -- ── 1. Structure: two tables, nobody reaches them from a client ─────────────────────────────
@@ -434,6 +447,7 @@ update public.connections set created_at = pg_temp.berlin('2027-03-01 08:00'), l
 
 -- ── 5. Removing a calendar ────────────────────────────────────────────────────────────────
 select pg_temp.clock('2027-03-01 08:00');
+select pg_temp.agrees('gerd');
 set local role authenticated;
 select pg_temp.act_as('gerd');
 select public.booking_calendar_add('https://gerd.example.org/remove.ics', 'Weg');
@@ -1130,6 +1144,7 @@ language sql stable as $$
   from public.connections c where c.id = pg_temp.conn('nele', conn_label);
 $$;
 select pg_temp.nele_saves('{"enabled": true}');
+select pg_temp.agrees('nele');
 select public.booking_calendar_add('https://nele.example.org/a.ics', 'A');
 select pg_temp.clock('2027-04-01 08:01');
 select public.booking_calendar_add('https://nele.example.org/b.ics', 'B');
