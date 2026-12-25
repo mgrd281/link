@@ -7,8 +7,8 @@ description: Linkyo's selling flows under German law (service packages Start/Pre
 
 Decision record: ADR 0066 (selling in Germany), ADR 0067 (legal pages and the live gate). Phase 1 is
 **test mode**: no Stripe account, no publishable key, no live webhook, no real money, no real e-mail.
-Every Stripe call in tests goes to the local mock; the legal texts are German drafts for the lawyer.
-For legal questions also read the `gdpr-dsgvo` skill; for anything statutory, the lawyer decides.
+Every Stripe call in tests goes to the local mock; the legal texts are German, and the owner releases them ([ADR 0142](../../../docs/DECISIONS/0142-owner-releases-legal-texts.md)).
+For legal questions also read the `gdpr-dsgvo` skill; anything statutory is the owner's decision.
 
 ## Map
 
@@ -32,7 +32,7 @@ For legal questions also read the `gdpr-dsgvo` skill; for anything statutory, th
 | Stripe mock | `apps/web/e2e/mocks/stripe.handler.mjs` |
 | E2E | `e2e/checkout-app.spec.ts`, `e2e/contracts-app.spec.ts`, `e2e/legal-a11y.spec.ts` |
 
-## Rules that are law (never change without the lawyer)
+## Rules that are law (never change without the owner)
 
 - **Button labels, exactly:** "Zahlungspflichtig bestellen" (`checkout.submit`), "Vertrag widerrufen",
   "Widerruf bestätigen", "Verträge hier kündigen" (footer link to `/kuendigen`), "Jetzt kündigen".
@@ -69,7 +69,7 @@ For legal questions also read the `gdpr-dsgvo` skill; for anything statutory, th
   while `LEGAL_TEXT_LOCALES` lacks the locale. Contract e-mails use the order's locale.
 - **Company data** lives only in `features/legal/company.ts` (read by the Impressum, the texts and the
   e-mails). Never copy it into docs, tests or other files.
-- `NEXT_PUBLIC_PAYMENTS=live` fails the build without complete company data and `LEGAL_REVIEWED=1`.
+- `NEXT_PUBLIC_PAYMENTS=live` fails the build without complete company data and `LEGAL_RELEASED=1`.
 
 ## Technical rules
 

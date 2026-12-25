@@ -182,7 +182,9 @@ returns the rows without name, e-mail, city and notes).
   (`useCancelFuture()`, `features/admin/bookings/cancel-future.tsx`) asks, and says when the bookings still stand. Its
   switch "Künftige Buchungen absagen" is off for every stop, a suspension included (`CANCEL_FUTURE_DEFAULT`): cancelling
   people's appointments is the member's own decision, never a preset. While it runs a toast with `lasting: true` says
-  so; the caller takes it back for the result.
+  so; the caller takes it back for the result. The result also says whether the creator's own e-mail about it went out
+  (`creatorMailed`, `creatorWord()`): cancelled with the reason of the decision that stopped the account
+  (`features/admin/bookings/creator-mail.ts`), and where it did not go out the member is asked to write.
 - **One action at a time** on a booking: the other buttons are disabled while one runs, and every read of the bookings
   gives up after `TIMEOUT_MS` (`bookings/read.ts`), so none stays busy for good. A search by page asks `askCustomers()`
   (`features/admin/live-customers.ts`): "no such page" is said only once the customers were read.
