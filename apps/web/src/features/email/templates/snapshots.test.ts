@@ -8,6 +8,7 @@ import en from "@/messages/en.json";
 import type { EmailMessage } from "../types";
 
 import { bookingEmail } from "./booking-mail";
+import { bookingsCancelled } from "./bookings-cancelled";
 import { cancellationCombined, cancellationConfirmation } from "./cancellation-confirmation";
 import { cancellationReceipt } from "./cancellation-receipt";
 import { contractDecision, type ContractDecision } from "./contract-decision";
@@ -193,6 +194,16 @@ const TEMPLATES: Record<string, Template> = {
     ),
   "statement-of-reasons (suspend)": (locale, t) =>
     statementOfReasons({ to: "mila@example.com", locale, page: "linkyo.app/mila", action: "suspend", ground: "illegal", reason: "Wiederholte Verstöße.", decidedAt: due, site: SITE, contact: "hallo@linkyo.app" }, t),
+  "bookings-cancelled (three bookings, the terms)": (locale, t) =>
+    bookingsCancelled(
+      { to: "mila@example.com", locale, page: "linkyo.app/mila", count: 3, cancelledAt: summer, decidedAt: due, ground: "terms", reason: "Verkauft Termine, die es nicht gibt.", site: SITE, contact: "hallo@linkyo.app" },
+      t,
+    ),
+  "bookings-cancelled (one booking, the law)": (locale, t) =>
+    bookingsCancelled(
+      { to: "mila@example.com", locale, page: "linkyo.app/mila", count: 1, cancelledAt: summer, decidedAt: due, ground: "illegal", reason: "Behandlungen ohne die nötige Erlaubnis.", site: SITE, contact: "hallo@linkyo.app" },
+      t,
+    ),
   "booking-calendar-stale (times stay open)": calendarStale("open", false, "Privat"),
   "booking-calendar-stale (no times, discreet, an Arabic name)": calendarStale("closed", true, "تقويمي"),
   "team-digest": (locale, t) => teamDigest({ to: "team@example.com", locale, open: 3, overdue: 1, oldest: ordered, site: SITE }, t),

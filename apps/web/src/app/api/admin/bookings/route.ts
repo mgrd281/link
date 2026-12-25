@@ -24,7 +24,7 @@ const MAX_BODY = 1024;
  *
  *   POST { action: "resend", reference, notification }   200 { ok: true }
  *   POST { action: "cancel", reference, reason }         200 { ok: true, mailed }
- *   POST { action: "cancelFuture", customer }            200 { ok: true, cancelled }
+ *   POST { action: "cancelFuture", customer }            200 { ok: true, cancelled, creatorMailed }
  *
  * - Bearer only; every function runs as the member, so `bookings.manage` and the second factor are checked in SQL.
  *   403 `mfaRequired` or `stepUpRequired`: the console asks for the code and sends the same request again.
@@ -37,6 +37,8 @@ const MAX_BODY = 1024;
  * - The e-mails a call wrote are claimed by id before the answer and sent in `after()`; those of `cancelFuture` are
  *   not: the job sends them within 5 minutes. A claim that fails changes nothing of the answer: the booking is done, the
  *   rows stay unclaimed and the job sends them.
+ * - `creatorMailed` (left out when nothing was cancelled): whether the creator's own e-mail about a mass cancellation went
+ *   out. It is sent before the answer (creator-mail.ts); `false` is still a 200, for the bookings are cancelled.
  */
 export async function POST(request: Request) {
   if (!bookingRoutesOn()) return absent();

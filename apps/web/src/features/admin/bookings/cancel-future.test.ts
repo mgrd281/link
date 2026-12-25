@@ -10,7 +10,7 @@ import en from "@/messages/en.json";
 import { STEP_UP_CANCELLED } from "../mfa/step-up";
 import type { Loaded } from "../orders/load";
 import type * as Actions from "./actions";
-import { afterStop, CANCEL_FUTURE_DEFAULT, cancelField, finishStop, switchOn, useCancelFuture, type CancelField, type Stop } from "./cancel-future";
+import { afterStop, CANCEL_FUTURE_DEFAULT, cancelField, creatorWord, finishStop, switchOn, useCancelFuture, type CancelField, type Stop } from "./cancel-future";
 import type { AccountBookings } from "./types";
 
 // What the hook reads, set by each test; and what it does.
@@ -165,6 +165,14 @@ describe("after the stop (finishStop)", () => {
     expect(await told(true, () => Promise.resolve({ ok: true, cancelled: 0 }))).toEqual({ said: [["future.done", { count: 0 }]], calls: 1 });
   });
 
+  it("says with it whether the creator heard of it, and nothing more where the answer says nothing", async () => {
+    for (const [creatorMailed, why] of [[true, "future.creatorMailed"], [false, "future.creatorNotMailed"], [null, "future.creatorUnclear"]] as const) {
+      expect(creatorWord(creatorMailed)).toBe(why);
+      expect(await told(true, () => Promise.resolve({ ok: true, cancelled: 3, creatorMailed }))).toEqual({ said: [["future.done", { count: 3, why }]], calls: 1 });
+    }
+    expect(creatorWord(undefined)).toBeUndefined();
+  });
+
   it("says that they still stand when the code dialog was closed, and never \"Nichts geändert.\"", async () => {
     expect(await told(true, () => Promise.resolve(STEP_UP_CANCELLED))).toEqual({ said: [["future.notDone"]], calls: 1 });
   });
@@ -185,7 +193,7 @@ describe("after the stop (finishStop)", () => {
   it("has every word it says in German, English and Arabic", () => {
     for (const { admin } of [de, en, ar]) {
       const { future, errors } = admin.bookings;
-      for (const key of ["label", "hint", "counting", "unknown", "retry", "needsStep", "running", "done", "notDone", "unclear"] as const) expect(future[key], key).toBeTruthy();
+      for (const key of ["label", "hint", "counting", "unknown", "retry", "needsStep", "running", "done", "notDone", "unclear", "creatorMailed", "creatorNotMailed", "creatorUnclear"] as const) expect(future[key], key).toBeTruthy();
       for (const word of ["forbidden", "notStopped", "notYourself", "limit", "busy", "unavailable", "failed"] as const) expect(errors[word], word).toBeTruthy();
     }
   });
@@ -248,6 +256,15 @@ describe("in the dialog (useCancelFuture)", () => {
     await open("suspend", { turn: true }).hook.after();
     expect(now.cancelFuture.mock.calls).toEqual([[MILA, 3]]);
     expect(now.toast.mock.calls).toEqual([[{ title: "3 künftige Buchungen abgesagt", tone: "success" }]]);
+  });
+
+  it("puts whether the creator got the e-mail under how many are cancelled, in the same toast", async () => {
+    for (const [creatorMailed, description] of [[true, future.creatorMailed], [false, future.creatorNotMailed], [null, future.creatorUnclear]] as const) {
+      now.toast.mockClear();
+      now.cancelFuture.mockResolvedValue({ ok: true, cancelled: 3, creatorMailed });
+      await open("suspend", { turn: true }).hook.after();
+      expect(now.toast.mock.calls).toEqual([[{ title: "3 künftige Buchungen abgesagt", description, tone: "success" }]]);
+    }
   });
 
   it("says that it is on its way from the stop until the answer, and takes that back for the result", async () => {

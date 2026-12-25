@@ -65,6 +65,16 @@ async function viewAs(page: Page, role: keyof typeof T.roles): Promise<void> {
 /** The way back above a booking: "Zurück: Buchungen", drawn above the title on a phone and beside it on a laptop. */
 const backToPlace = (page: Page) => page.locator("#main").getByRole("link", { name: new RegExp(`: ${W.title}$`) }).filter({ visible: true });
 
+/**
+ * "3 künftige Buchungen abgesagt", and not a word of an e-mail to the creator: the demo sends none. With real accounts each
+ * of the three sentences stands under it (bookings-admin-real-app.spec.ts).
+ */
+async function saysOnlyHowMany(page: Page, count: number): Promise<void> {
+  const done = toasts(page).filter({ hasText: say("future.done", { count }) });
+  await expect(done).toBeVisible();
+  for (const sentence of [W.future.creatorMailed, W.future.creatorNotMailed, W.future.creatorUnclear]) await expect(done).not.toContainText(sentence);
+}
+
 /** What the demo's log holds of bookings, the newest last: `action target`. */
 const logged = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
@@ -464,7 +474,7 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     await expect(futureSwitch(page)).toBeChecked();
     await button(dialog, T.customer.actions.suspend).click();
     await expect(toasts(page).filter({ hasText: T.customer.toast.suspended })).toBeVisible();
-    await expect(toasts(page).filter({ hasText: say("future.done", { count: 3 }) })).toBeVisible();
+    await saysOnlyHowMany(page, 3);
     await customerTab(page, "bookings").click();
     await expect(fact(account(page), "upcoming")).toContainText("0");
     await expect(page.locator("[data-cancel-future]")).toHaveCount(0);
@@ -498,7 +508,7 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     await expect(question(page)).toContainText("Es sind 3 Buchungen.");
     await expect(button(question(page), say("future.keep", { count: 3 }))).toBeVisible();
     await button(question(page), say("future.confirm", { count: 3 })).click();
-    await expect(toasts(page).filter({ hasText: say("future.done", { count: 3 }) })).toBeVisible();
+    await saysOnlyHowMany(page, 3);
     await expect(fact(account(page), "upcoming")).toContainText("0");
     await expect(page.locator("[data-cancel-future]")).toHaveCount(0);
   });

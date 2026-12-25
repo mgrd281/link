@@ -30,7 +30,8 @@ import { renderEmail, type EmailBlock, type EmailLocale, type EmailT } from "./r
  *
  * - Visitor e-mails are in the visitor's language and zone (the zone is named), from "<Name> über Linkyo", with a
  *   Reply-To only when the creator verified and switched it on (else the creator's contact as their legal notice gives
- *   it); the reference in every one, the manage link and the manage code wherever the outbox gives them, §17's notice.
+ *   it); the reference in every one, the manage link and the manage code wherever the outbox gives them, §17's notice and
+ *   the way to the privacy policy's part about bookings: whoever a creator enters reads there first who has their data.
  * - E-mails to the creator are in `owner_locale` and the creator's zone, from "Linkyo", with the visitor's details and
  *   the dashboard link; never a manage link.
  * - Every creator text and the visitor's name go through `stripLinks`; the only creator address is a checked video
@@ -320,8 +321,8 @@ function attachment(ics: string, method: "REQUEST" | "CANCEL", locale: EmailLoca
 }
 
 /**
- * The visitor's closing parts: the reference, the manage link and code, the contact and §17's notice. `open`: the
- * button only opens the booking (it is over, or past the cut-off), never "change or cancel".
+ * The visitor's closing parts: the reference, the manage link and code, the contact, §17's notice and the privacy link.
+ * `open`: the button only opens the booking (it is over, or past the cut-off), never "change or cancel".
  */
 function visitorClose(input: { booking: Pick<Booking, "reference"> | null; owner: Owner; name: string; manage: ManageAccess | undefined; site: string; locale: EmailLocale; t: EmailT; open?: boolean }): EmailBlock[] {
   const { booking, owner, name, manage, site, locale, t } = input;
@@ -331,11 +332,11 @@ function visitorClose(input: { booking: Pick<Booking, "reference"> | null; owner
     blocks.push({ kind: "button", label: t(input.open === true ? "email.booking.manageOpen" : "email.booking.manage"), href: manage.link });
     blocks.push({ kind: "lines", lines: [t("email.booking.manageCode", { code: manage.code }), t("email.booking.manageWithout", { address: `${site.replace(/\/$/, "")}/${locale}/termin` })] });
   }
-  blocks.push(...contactBlocks(owner, name, locale, t));
+  blocks.push(...contactBlocks(owner, name, site, locale, t));
   return blocks;
 }
 
-function contactBlocks(owner: Owner, name: string, locale: EmailLocale, t: EmailT): EmailBlock[] {
+function contactBlocks(owner: Owner, name: string, site: string, locale: EmailLocale, t: EmailT): EmailBlock[] {
   const blocks: EmailBlock[] = [];
   if (owner.replyTo !== null && ADDRESS.test(owner.replyTo)) blocks.push({ kind: "text", text: t("email.booking.contactReply", { name }) });
   else if (owner.legal !== null) {
@@ -346,6 +347,7 @@ function contactBlocks(owner: Owner, name: string, locale: EmailLocale, t: Email
   }
   const address = owner.legal?.address ?? null;
   blocks.push({ kind: "note", text: address === null ? t("email.booking.notice", { name }) : t("email.booking.noticeAddress", { name, address: plain(address, locale) }) });
+  blocks.push({ kind: "link", label: t("email.booking.privacy"), href: `${site.replace(/\/$/, "")}/${locale}/datenschutz#terminbuchung` });
   return blocks;
 }
 
@@ -627,7 +629,7 @@ function linkMail(input: BookingMailInput, locale: EmailLocale, t: EmailT): Emai
   const first = listed[0];
   if (first !== undefined) blocks.push({ kind: "text", text: t("email.booking.zone", { zone: zoneName(dateAt(first, "startsAt") ?? new Date(0), locale, zone) }) });
   blocks.push({ kind: "text", text: t("email.booking.manageWithout", { address: `${input.site.replace(/\/$/, "")}/${locale}/termin` }) });
-  blocks.push(...contactBlocks(owner, name, locale, t));
+  blocks.push(...contactBlocks(owner, name, input.site, locale, t));
   const mail = renderEmail({ to, subject: t("email.booking.subject.link_resend", { name }), locale, tag: TAGS.link_resend, blocks, t, signature: t("email.booking.signature", { name }) });
   return { ...mail, ...visitorHeaders(owner, t) };
 }

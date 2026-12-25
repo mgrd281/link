@@ -69,6 +69,9 @@ function allowedLink(href: string, origin: string): boolean {
   return url.origin === origin || ["calendar.google.com", "outlook.live.com", "outlook.office.com"].includes(url.host);
 }
 
+/** Where a visitor's e-mail leads for the privacy policy: its part about bookings, on this site, in the e-mail's language. */
+const privacyLinks = (mail: CapturedMail | undefined) => hrefs(mail?.html ?? "").filter((href) => href.includes("datenschutz"));
+
 /** A session token of a seeded account, as the dashboard would send it (a magic link verified on the server). */
 async function ownerToken(email: string): Promise<string> {
   // An account seeded in SQL leaves GoTrue's token columns null, which its user lookup cannot read.
@@ -156,12 +159,14 @@ test.describe("booking e-mails @real", () => {
       expect(confirmation?.html).toMatch(locale === "ar" ? /<div lang="ar" dir="rtl"/ : new RegExp(`<div lang="${locale}" dir="ltr"`));
       expect(confirmation?.html).toContain('<meta name="color-scheme" content="light dark">');
       expect(confirmation?.html).not.toMatch(/underline/);
+      expect(privacyLinks(confirmation)).toEqual([`${origin}/${locale}/datenschutz#terminbuchung`]);
 
       // EW13: the creator's copy (the account's own language, German) has the dashboard link and no manage link.
       const owners = await mailOf((mails) => to(account.email, "booking-owner-new")(mails).filter((entry) => entry.text.includes(reference)));
       const ownerCopy = owners[0];
       expect(ownerCopy?.html).toContain(`${origin}/de/app/bookings`);
       expect(ownerCopy?.html).not.toMatch(/termin#/);
+      expect(privacyLinks(ownerCopy)).toEqual([]);
       const ownerInvite = invite(ownerCopy);
       expect(String(prop(ownerInvite.event, "DESCRIPTION")[0]?.value)).not.toContain("termin#");
       expect(prop(ownerInvite.event, "ATTENDEE")[0]?.value.toLowerCase()).toBe(`mailto:${account.email.toLowerCase()}`);
@@ -254,6 +259,7 @@ test.describe("booking e-mails @real", () => {
     const [resent] = await mailOf(to(visitor, "booking-link"));
     expect(resent?.text).toContain(created.booking.reference);
     expect(resent?.html).toMatch(/\/termin#/);
+    expect(privacyLinks(resent)).toHaveLength(1);
 
     const corrected = `neu-${randomUUID().slice(0, 8)}@example.org`;
     const answer = await request.post(`/api/bookings/${account.username}/email`, { headers: ownPage(baseURL, nextAddress()), data: { token: created.manageToken, email: corrected } });
@@ -285,6 +291,24 @@ test.describe("booking e-mails @real", () => {
     expect(cancel?.text).toContain("[Link entfernt]");
     expect(cancel?.text).not.toContain("evil.example");
     expect(cancel?.html).not.toContain("evil.example");
+  });
+
+  test("whoever a creator enters reads in the first e-mail who has the details, and gets the way to the privacy policy @real", async ({ request, baseURL }) => {
+    const origin = new URL(baseURL ?? "http://localhost:3100").origin;
+    const token = await ownerToken(account.email);
+    const words = { de: "Datenschutz bei der Terminbuchung", en: "Privacy when booking (in German)", ar: "حماية البيانات عند الحجز (بالألمانية)" };
+    for (const [nth, locale] of (["de", "en", "ar"] as const).entries()) {
+      const visitor = `eingetragen-${randomUUID().slice(0, 8)}@example.org`;
+      const added = await request.post("/api/bookings/owner", {
+        headers: { ...ownPage(baseURL, nextAddress()), authorization: `Bearer ${token}` },
+        data: { action: "add", optionId: account.option, startsAt: hourIn(3 + nth), name: "Paul Beispiel", email: visitor, locale, override: false, key: randomUUID() },
+      });
+      expect(added.status(), await added.text()).toBe(200);
+      const [first] = await mailOf(to(visitor, "booking-confirmation"));
+      expect(first?.locale).toBe(locale);
+      expect(privacyLinks(first)).toEqual([`${origin}/${locale}/datenschutz#terminbuchung`]);
+      expect(first?.text).toContain(words[locale]);
+    }
   });
 
   test("an Arabic dashboard's owner gets owner_new in Arabic on a German page @real", async ({ request, baseURL }) => {

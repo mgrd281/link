@@ -35,7 +35,9 @@ export type EmailTag =
   | "booking-owner-changed"
   | "booking-owner-cancelled"
   | "booking-notify-code"
-  | "booking-calendar-stale";
+  | "booking-calendar-stale"
+  // To a creator whose future bookings the team cancelled (features/admin/bookings/creator-mail.ts).
+  | "bookings-cancelled";
 
 /** A file sent with an e-mail (a booking's calendar invite). */
 export interface EmailAttachment {
