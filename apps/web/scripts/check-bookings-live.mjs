@@ -65,6 +65,9 @@ const LEGAL_WORD = "Terminbuchung";
 const DRAFT = /Entwurf: Dieser Text|\[vom Anwalt|noch nicht freigegeben\]/;
 /** What a legal page says while its build has bookings off (features/legal/options.ts). */
 const NOT_OPEN = "noch nicht freigeschaltet";
+/** What a creator accepts names its version: the contract and the part of the AGB (features/legal/avv.ts, booking-terms.ts). */
+const ACCEPTED = ["/de/avv", "/de/agb"];
+const VERSION = /\bFassung (\d{4}-\d{2}-\d{2})\b/;
 /** The legal texts the flag waits for (O.7g): the page each one is on, and what is said while nobody has written it. */
 export const LEGAL_TEXTS = [
   { page: "/de/avv", missing: "the AVV has no page (/avv)" },
@@ -387,7 +390,7 @@ export async function readSite(get) {
   };
   const home = await page("/de");
   const origin = projectOrigin(home.headers);
-  if (origin === null) return { origin, bookings: false, lines: [], draft: false, unpublished: [], notOpen: [] };
+  if (origin === null) return { origin, bookings: false, lines: [], draft: false, unpublished: [], notOpen: [], versions: {} };
   // The visitor's manage page exists only in a build with the bookings flag (a 404 without it).
   const bookings = (await page("/de/termin", [200, 404])).status === 200;
   const lines = [];
@@ -395,14 +398,16 @@ export async function readSite(get) {
   let draft = false;
   const unpublished = [];
   const notOpen = [];
+  const versions = {};
   for (const { page: path } of LEGAL_TEXTS) {
     // The AVV has no page until somebody writes it.
     const { status, html } = await page(path, path === "/de/avv" ? [200, 404] : [200]);
     if (status !== 200 || !(path === "/de/avv" || body(html).includes(LEGAL_WORD))) unpublished.push(path);
+    else if (ACCEPTED.includes(path)) versions[path] = VERSION.exec(body(html))?.[1] ?? null;
     if (status === 200 && DRAFT.test(shown(html))) draft = true;
     if (bookings && body(html).includes(NOT_OPEN)) notOpen.push(path);
   }
-  return { origin, bookings, lines, draft, unpublished, notOpen };
+  return { origin, bookings, lines, draft, unpublished, notOpen, versions };
 }
 
 // ── The verdict ─────────────────────────────────────────────────────────────────────────────
@@ -501,6 +506,9 @@ export function judge({ site, local, expected, database, legal, avv }) {
   // A creator accepts the database's newest version: its text must be the one of this checkout.
   if (avv !== null && state.avvNewest === avv) say("ok", `The contract's version ${avv} is the database's newest`);
   else say("fix", `The contract's newest version is ${state.avvNewest ?? "none"} in the database and ${avv ?? "none"} in this checkout: run go-live step 28, or merge and redeploy the text`);
+  // And the site must show that text, or its creators read another one than they accept.
+  const stale = avv === null ? [] : Object.entries(site.versions).filter(([, version]) => version !== avv);
+  if (stale.length > 0) say("fix", `The contract's version on the live site is ${[...new Set(stale.map(([, version]) => version ?? "none"))].join(" and ")} (${stale.map(([path]) => path).join(", ")}), in this checkout ${avv}: merge and redeploy without the build cache (O.7g)`);
 
   for (const text of legal) say("owner", text.charAt(0).toUpperCase() + text.slice(1));
   if (site.draft) say("owner", "The live legal pages still show the draft banner or an open mark (O.2, LEGAL_RELEASED)");
@@ -508,7 +516,7 @@ export function judge({ site, local, expected, database, legal, avv }) {
   const late = LEGAL_TEXTS.filter(({ page, missing }) => site.unpublished.includes(page) && !legal.includes(missing)).map(({ page }) => page);
   if (late.length > 0) say("fix", `This checkout has legal texts the live site does not show (${late.join(", ")}): merge them and redeploy without the build cache (O.7g)`);
   if (site.notOpen.length > 0) say("fix", `The site says that bookings are not open yet (${site.notOpen.join(", ")}): redeploy without the build cache`);
-  if (legal.length === 0 && !site.draft && late.length === 0 && site.notOpen.length === 0) say("ok", "The legal texts are on the live site and released by the owner");
+  if (legal.length === 0 && !site.draft && late.length === 0 && stale.length === 0 && site.notOpen.length === 0) say("ok", "The legal texts are on the live site and released by the owner");
   return lines;
 }
 

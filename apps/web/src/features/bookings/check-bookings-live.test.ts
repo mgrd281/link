@@ -112,7 +112,7 @@ const withoutTeam =
   };
 
 const page = (html: string, status = 200, supabaseUrl?: string): Page => ({ status, headers: new Headers({ [CSP_HEADER]: contentSecurityPolicy({ supabaseUrl }) }), html });
-/** `texts`: the pages that carry their legal text on bookings, `notOpen`: those that say they are not open; the menu names bookings on every page. */
+/** `texts`: the pages that carry their legal text on bookings, `version`: the one they name, `notOpen`: those that say they are not open; the menu names bookings on every page. */
 const site =
   ({
     project = HOSTED,
@@ -121,7 +121,8 @@ const site =
     draft = false,
     notOpen = [],
     texts = LEGAL_TEXTS.map((entry) => entry.page),
-  }: { project?: string | null; bookings?: boolean; lines?: boolean; draft?: boolean; notOpen?: string[]; texts?: string[] } = {}) =>
+    version = AVV_NEWEST,
+  }: { project?: string | null; bookings?: boolean; lines?: boolean; draft?: boolean; notOpen?: string[]; texts?: string[]; version?: string } = {}) =>
   (address: string) => {
     const origin = project ?? undefined;
     if (address === "/de/termin") return Promise.resolve(page("", bookings ? 200 : 404, origin));
@@ -129,7 +130,7 @@ const site =
     const legal = LEGAL_TEXTS.some((entry) => entry.page === address);
     const there = texts.includes(address);
     if (address === "/de/avv" && !there) return Promise.resolve(page("<main>404</main>", 404, origin));
-    const main = `${draft && legal ? de.legal.draft : ""}${lines && line ? `<p ${line.mark}>` : ""}${legal && there ? "<h2>Terminbuchung auf Creator-Seiten</h2>" : ""}${notOpen.includes(address) ? "<p>Die Terminbuchung ist noch nicht freigeschaltet; dieser Teil gilt ab ihrem Start.</p>" : ""}`;
+    const main = `${draft && legal ? de.legal.draft : ""}${lines && line ? `<p ${line.mark}>` : ""}${legal && there ? "<h2>Terminbuchung auf Creator-Seiten</h2>" : ""}${there && address !== "/de/datenschutz" ? `<p>Fassung ${version}</p>` : ""}${notOpen.includes(address) ? "<p>Die Terminbuchung ist noch nicht freigeschaltet; dieser Teil gilt ab ihrem Start.</p>" : ""}`;
     return Promise.resolve(page(`<header>Terminbuchung</header><main id="main">${main}</main><footer>Terminbuchung</footer><script>${de.legal.draft} Terminbuchung</script>`, 200, origin));
   };
 
@@ -327,6 +328,8 @@ describe("the verdict", () => {
     ["the daily zone check standing still", { get: site({ bookings: true }), query: query({ heartbeats: { ...state().heartbeats, "bookings-parity": { run: 49 * 60, ok: 49 * 60 } } }) }, /daily time zone check last ran 49 h ago \(at most 48\)/],
     ["an older version of the contract in the database", { query: query({ avvNewest: "2026-12-20" }) }, new RegExp(`newest version is 2026-12-20 in the database and ${AVV_NEWEST} in this checkout: run go-live step 28, or merge and redeploy the text`)],
     ["no version of the contract in the database", { query: query({ avvNewest: null }) }, /newest version is none in the database/],
+    ["an older version of the contract on the site", { get: site({ version: "2026-12-20" }) }, new RegExp(`version on the live site is 2026-12-20 \\(/de/avv, /de/agb\\), in this checkout ${AVV_NEWEST}: merge and redeploy without the build cache \\(O\\.7g\\)`)],
+    ["a contract on the site that names no version", { get: site({ version: "" }) }, /version on the live site is none \(\/de\/avv, \/de\/agb\)/],
     ["bookings on, the legal texts say they are not", { get: site({ bookings: true, notOpen: ["/de/agb", "/de/avv"] }) }, /The site says that bookings are not open yet \(\/de\/avv, \/de\/agb\): redeploy without the build cache/],
     ["texts the live site does not have", { get: site({ texts: [] }) }, /legal texts the live site does not show/],
   ])("is not ready (exit 1): %s", async (_name, ports, line) => {
