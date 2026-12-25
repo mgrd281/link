@@ -3315,7 +3315,7 @@
             "role": "Du bist verantwortlich, Linkyo verarbeitet in deinem Auftrag.",
             "purpose": "Die Angaben dienen nur dazu, Termine zu vereinbaren und zu verwalten.",
             "processors": "Weitere Unternehmen: Supabase und Vercel (Server in Frankfurt, Sitz außerhalb der EU) und Scaleway (Frankreich).",
-            "deletion": "Die Angaben werden nach deiner Aufbewahrungsfrist gelöscht, auf Wunsch früher."
+            "deletion": "Die Angaben werden nach deiner Aufbewahrungsfrist gelöscht, auf Wunsch früher. Nur der E-Mail-Dienst bewahrt E-Mail-Adresse, Betreff und Sendezeiten länger auf; Einzelheiten im Vertrag."
           },
           "readContract": "Ganzen Vertrag lesen",
           "readTerms": "Regeln in den AGB lesen",
@@ -8893,9 +8893,9 @@
         "summary": "Wo die Angaben stehen, wann sie gelöscht werden und wie du sie früher löschst.",
         "body": [
           "Name, E-⁠Mail-Adresse und alles, was du sonst abfragst, stehen bei der Buchung in deinem Dashboard, nie auf deiner Seite. Frag nur, was du brauchst, und bitte nicht nach der Gesundheit.",
-          "Linkyo löscht diese Angaben nach einer Frist, die du unter „Buchungen“ › „Optionen“ wählst: 30, 90 oder 365 Tage nach dem Termin, am Anfang 90. Der Termin bleibt ohne Namen in deiner Liste. Bei abgesagten Terminen und abgelehnten Anfragen sind die Angaben nach spätestens 30 Tagen gelöscht; danach verschwindet auch der Eintrag.",
+          "Linkyo löscht diese Angaben nach einer Frist, die du unter „Buchungen“ › „Optionen“ wählst: 30, 90 oder 365 Tage nach dem Termin, am Anfang 90. Der Termin bleibt ohne Namen in deiner Liste. Bei abgesagten Terminen und abgelehnten Anfragen sind die Angaben nach spätestens 30 Tagen gelöscht; danach verschwindet auch der Eintrag. Nur der E-⁠Mail-Dienst bewahrt Adresse, Betreff und Sendezeiten der E-⁠Mails länger auf.",
           "Ist der Termin vorbei oder abgesagt, geht es auch sofort: mit „Angaben löschen“ bei der Buchung. Wer gebucht hat, kann die eigenen Angaben dann ebenfalls löschen, über den Link in der E-⁠Mail.",
-          "In der „Übersicht“ findest du unter den drei Punkten („Mehr“) auch „Als CSV exportieren“: So lädst du deine Buchungen als Datei herunter. Löschst du dein Konto, sagt Linkyo alle künftigen Termine ab und schreibt allen, deren E-⁠Mail-Adresse bei der Buchung steht."
+          "In der „Übersicht“ findest du unter den drei Punkten („Mehr“) auch „Als CSV exportieren“: So lädst du deine Buchungen als Datei herunter. Löschst du dein Konto, sagt Linkyo alle künftigen Termine ab und schreibt allen, die zu ihrem Termin schon eine E-⁠Mail bekommen haben. Allen anderen sagst du bitte vorher selbst ab."
         ]
       },
       "teilen": {
@@ -9200,11 +9200,11 @@
         "object": "Dein Widerspruchsrecht: Du kannst jederzeit widersprechen, dass {name} dich an den Termin erinnern lässt, deine Angaben nach dem Termin aufbewahrt oder zählt, wie oft du nicht erschienen bist. Schreib dafür an {email}.",
         "controller": "Verantwortlich: {name}, {address}, {email}.",
         "processor": "Linkyo speichert und versendet deine Angaben im Auftrag von {name} (Auftragsverarbeitung nach Art. 28 DSGVO).",
-        "own": "Für den Schutz vor Missbrauch ist Linkyo selbst verantwortlich.",
+        "own": "Für den Schutz vor Missbrauch ist Linkyo selbst verantwortlich. Auch dem kannst du widersprechen, per E-Mail an {contact}.",
         "purpose": "Zweck: diesen Termin vereinbaren und durchführen (Art. 6 Abs. 1 lit. b DSGVO). Erinnerungen, Aufbewahrung nach dem Termin und Schutz vor Missbrauch: berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO).",
         "noShow": "Nach dem Termin sieht {name}, wie oft du nicht erschienen bist (Art. 6 Abs. 1 lit. f DSGVO). Dem kannst du widersprechen.",
-        "recipients": "Empfänger: {name}, Linkyo und dessen Dienstleister für Server, Datenbank und E-Mail-Versand. Zwei davon haben ihren Sitz außerhalb der EU; Einzelheiten in der Datenschutzerklärung von Linkyo.",
-        "retention": "Speicherdauer: {days} Tage nach dem Termin werden deine Angaben gelöscht, nach einer Absage oder Ablehnung nach 30 Tagen.",
+        "recipients": "Empfänger: {name}, Linkyo und dessen Dienstleister für Server, Datenbank und E-Mail-Versand. Zwei davon haben ihren Sitz außerhalb der EU, in den USA und in Singapur; Einzelheiten in der Datenschutzerklärung von Linkyo.",
+        "retention": "Speicherdauer: {days} Tage nach dem Termin werden deine Angaben gelöscht, nach einer Absage oder Ablehnung nach 30 Tagen. Der E-Mail-Dienst bewahrt deine E-Mail-Adresse, den Betreff und die Sendezeiten länger auf; Einzelheiten in der Datenschutzerklärung von Linkyo.",
         "rights": "Deine Rechte: Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit, Widerspruch und Beschwerde bei einer Aufsichtsbehörde.",
         "imprint": "Impressum von {name}",
         "privacy": "Datenschutzerklärung von Linkyo (auf Deutsch)"

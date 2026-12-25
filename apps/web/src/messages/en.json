@@ -3315,7 +3315,7 @@
             "role": "You are the controller; Linkyo processes on your behalf.",
             "purpose": "The details are used only to arrange and manage appointments.",
             "processors": "Other companies: Supabase and Vercel (servers in Frankfurt, based outside the EU) and Scaleway (France).",
-            "deletion": "The details are deleted after your retention period, or earlier on request."
+            "deletion": "The details are deleted after your retention period, or earlier on request. Only the email service keeps the email address, the subject and the sending times longer; details are in the agreement."
           },
           "readContract": "Read the whole agreement",
           "readTerms": "Read the rules in the terms and conditions",
@@ -8893,9 +8893,9 @@
         "summary": "Where the details are, when they are deleted and how to delete them sooner.",
         "body": [
           "The name, the email address and whatever else you ask for are with the booking in your dashboard, never on your page. Ask only for what you need, and please not about health.",
-          "Linkyo deletes these details after a period you choose under “Bookings” › “Options”: 30, 90 or 365 days after the appointment, 90 at first. The appointment stays in your list without a name. For cancelled appointments and declined requests the details are deleted after 30 days at the latest; after that the entry disappears too.",
+          "Linkyo deletes these details after a period you choose under “Bookings” › “Options”: 30, 90 or 365 days after the appointment, 90 at first. The appointment stays in your list without a name. For cancelled appointments and declined requests the details are deleted after 30 days at the latest; after that the entry disappears too. Only the email service keeps the address, subject and sending times of the emails longer.",
           "Once the appointment is over or cancelled, you can also do it right away with “Delete details” on the booking. The person who booked can then delete their own details too, with the link in the email.",
-          "In the “Overview” you also find “Export as CSV” behind the three dots (“More”): it downloads your bookings as a file. If you delete your account, Linkyo cancels all upcoming appointments and writes to everyone whose email address is with the booking."
+          "In the “Overview” you also find “Export as CSV” behind the three dots (“More”): it downloads your bookings as a file. If you delete your account, Linkyo cancels all upcoming appointments and writes to everyone who already got an email about theirs. Please cancel with all others yourself first."
         ]
       },
       "teilen": {
@@ -9200,11 +9200,11 @@
         "object": "Your right to object: you can object at any time to {name} having you reminded of the appointment, keeping your details after it or counting how often you did not turn up. Write to {email}.",
         "controller": "Controller: {name}, {address}, {email}.",
         "processor": "Linkyo stores and sends your details on behalf of {name} (processing under Art. 28 GDPR).",
-        "own": "Linkyo itself is responsible for the protection against abuse.",
+        "own": "Linkyo itself is responsible for the protection against abuse. You can object to that too, by e-mail to {contact}.",
         "purpose": "Purpose: arranging and holding this appointment (Art. 6(1)(b) GDPR). Reminders, keeping your details after the appointment and protection against abuse: legitimate interests (Art. 6(1)(f) GDPR).",
         "noShow": "After the appointment {name} sees how often you did not turn up (Art. 6(1)(f) GDPR). You can object to this.",
-        "recipients": "Recipients: {name}, Linkyo and its service providers for servers, database and e-mail delivery. Two of them are based outside the EU; details are in Linkyo's privacy policy.",
-        "retention": "Retention: your details are deleted {days} days after the appointment, or 30 days after it is cancelled or declined.",
+        "recipients": "Recipients: {name}, Linkyo and its service providers for servers, database and e-mail delivery. Two of them are based outside the EU, in the USA and in Singapore; details are in Linkyo's privacy policy.",
+        "retention": "Retention: your details are deleted {days} days after the appointment, or 30 days after it is cancelled or declined. The e-mail service keeps your e-mail address, the subject and the sending times longer; details are in Linkyo's privacy policy.",
         "rights": "Your rights: access, rectification, erasure, restriction, data portability, objection and a complaint to a supervisory authority.",
         "imprint": "Legal notice of {name}",
         "privacy": "Linkyo's privacy policy (in German)"

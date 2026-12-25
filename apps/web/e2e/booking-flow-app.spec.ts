@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { Browser, Locator, Page, Response } from "@playwright/test";
 
+import { COMPANY } from "../src/features/legal/company";
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
@@ -711,11 +712,27 @@ test.describe("the flow with JavaScript @real", () => {
         await expect(notice.locator("[data-booking-object]")).toContainText(words.notice.object.split(/[:：]/)[0] ?? "");
         // The rest is behind the summary, with the way to the part of the privacy policy about bookings.
         await notice.locator("summary").click();
-        await expect(notice.getByText(words.notice.own)).toBeVisible();
+        await expect(notice.getByText(words.notice.own.replace("{contact}", apart(COMPANY.email)))).toBeVisible();
         await expect(notice.getByRole("link", { name: words.notice.privacy })).toHaveAttribute("href", `/${lang}/datenschutz#terminbuchung`);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${lang}: no sideways scroll`).toBe(true);
         expect(await axe(page), `${lang} ${trader}`).toEqual([]);
       }
+    }
+  });
+
+  test("a long e-mail address breaks inside the notice at 320 px, in de, en and ar @real", async ({ page }) => {
+    const studio = await account();
+    const address = "terminvereinbarung@physiotherapie-am-stadtpark-winterhude.example.com";
+    await sql(`update public.sites set legal = legal || jsonb_build_object('email', ${literal(address)}) where profile_id = ${literal(studio.id)};`);
+    await page.setViewportSize({ width: 320, height: 568 });
+    for (const lang of ["de", "en", "ar"] as const) {
+      await page.goto(await step3Of(page, `/${studio.username}/termin?lang=${lang}`));
+      await hydrated(page, "form#booking-details");
+      const notice = page.locator("[data-booking-notice]");
+      await notice.locator("summary").click();
+      await expect(notice.locator("[data-booking-object]")).toContainText(address);
+      expect(await notice.evaluate((element) => [element, ...element.querySelectorAll("p")].filter((each) => each.scrollWidth > each.clientWidth + 1 || each.getBoundingClientRect().right > window.innerWidth).length), lang).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${lang}: no sideways scroll`).toBe(true);
     }
   });
 

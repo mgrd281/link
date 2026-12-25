@@ -20,6 +20,7 @@ import { autoDark, schemeStyle } from "@/features/creator/auto-mode";
 import { hasCreatorLegal } from "@/features/creator/creator-legal";
 import type { PublicPage } from "@/features/creator/public-page";
 import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
+import { COMPANY } from "@/features/legal/company";
 import { pageUrl } from "@/lib/page-url";
 import { addDays, dayIn, weekStart as weekStartOf } from "@/lib/time/zoned";
 
@@ -125,7 +126,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
   preloadCreatorFaces(theme);
   const locale = bookingLocale(lang);
   const comma = listComma(locale);
-  /** A name or an address inside an Arabic sentence, set apart so that its own direction ends with it. */
+  /** A name, an address or an e-mail address inside an Arabic sentence, set apart so that its own direction ends with it. */
   const apart = (text: string) => (lang === "ar" ? `\u2068${text}\u2069` : text);
   const offer = readFlowOffer(found.booking?.offer);
   const query = readFlowQuery(search);
@@ -487,9 +488,9 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
           ) : null}
         </section>
       );
-      const values = { name: apart(legal.name || name), address: apart(legal.address), email: legal.email };
+      const values = { name: apart(legal.name || name), address: apart(legal.address), email: apart(legal.email) };
       const notice = (
-        <div className="grid gap-1 text-small text-creator-fg-muted" data-booking-notice="">
+        <div className="grid min-w-0 gap-1 text-small wrap-anywhere text-creator-fg-muted" data-booking-notice="">
           {/* With whom the appointment is; with a price also that they trade by their own statement. */}
           <p className="text-pretty text-creator-fg" data-booking-trader="">
             {t(option.priceMode === "free" ? "details.traderFree" : "details.traderPaid", values)}
@@ -504,7 +505,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
             <div className="grid gap-1 pt-1 text-pretty">
               <p>{t("notice.controller", values)}</p>
               <p>{t("notice.processor", values)}</p>
-              <p>{t("notice.own")}</p>
+              <p>{t("notice.own", { contact: apart(COMPANY.email) })}</p>
               <p>{t("notice.purpose")}</p>
               <p>{t("notice.noShow", values)}</p>
               <p>{t("notice.recipients", values)}</p>

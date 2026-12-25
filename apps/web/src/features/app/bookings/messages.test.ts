@@ -194,6 +194,11 @@ describe("Buchungen's words", () => {
     }
   });
 
+  it("say in the contract's short points that the e-mail service keeps an address, a subject and times past the period", () => {
+    const said = { de: ["E-Mail-Dienst", "Betreff", "länger"], en: ["email service", "subject", "longer"], ar: ["خدمة البريد الإلكتروني", "الموضوع", "أطول"] } as const;
+    for (const locale of LOCALES) for (const word of said[locale]) expect(words[locale].get("app.bookings.options.dpa.points.deletion"), locale).toContain(word);
+  });
+
   it("call the legal notice in the setup what Einstellungen calls it", () => {
     for (const locale of LOCALES) {
       const { settings } = FILES[locale].app as { settings: { panes: { legal: string } } };

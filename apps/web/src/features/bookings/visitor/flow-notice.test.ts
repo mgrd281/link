@@ -2,6 +2,7 @@ import { createTranslator } from "next-intl";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { COMPANY } from "@/features/legal/company";
 import type * as Flags from "@/lib/flags";
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
@@ -53,6 +54,13 @@ afterAll(() => {
   vi.useRealTimers();
 });
 
+/** What a sentence says beside the creator's own particulars: where two service providers sit, and who keeps what longer. */
+const SAYS = {
+  de: { recipients: ["außerhalb der EU", "USA", "Singapur"], retention: ["E-Mail-Dienst", "E-Mail-Adresse", "Betreff", "länger"] },
+  en: { recipients: ["outside the EU", "USA", "Singapore"], retention: ["e-mail service", "e-mail address", "subject", "longer"] },
+  ar: { recipients: ["خارج الاتحاد الأوروبي", "الولايات المتحدة", "سنغافورة"], retention: ["خدمة البريد الإلكتروني", "عنوان بريدك الإلكتروني", "موضوع", "أطول"] },
+} as const;
+
 /** The notice of a paid or a free option, as the server draws it. */
 async function notice(lang: Lang, price: "free" | "fixed" | "from" | "on_request"): Promise<string> {
   const flow = exampleFlow(SLUG, "Sarah Neumann", null);
@@ -89,7 +97,7 @@ describe("step 3's notice on a creator's page", () => {
   for (const lang of LANGS) {
     const apart = (value: string) => (lang === "ar" ? `\u2068${value}\u2069` : value);
     const words = createTranslator({ locale: lang, messages: MESSAGES[lang], namespace: "booking.flow" });
-    const who = { name: apart(LEGAL.name), address: apart(LEGAL.address), email: LEGAL.email };
+    const who = { name: apart(LEGAL.name), address: apart(LEGAL.address), email: apart(LEGAL.email) };
 
     it(`${lang}: says with whom the appointment is, then the short word and the right to object, and the rest in its order`, async () => {
       const html = await notice(lang, "fixed");
@@ -100,7 +108,7 @@ describe("step 3's notice on a creator's page", () => {
         words("notice.more"),
         words("notice.controller", who),
         words("notice.processor", who),
-        words("notice.own"),
+        words("notice.own", { contact: apart(COMPANY.email) }),
         words("notice.purpose"),
         words("notice.noShow", who),
         words("notice.recipients", who),
@@ -113,6 +121,15 @@ describe("step 3's notice on a creator's page", () => {
       expect(html.slice(html.indexOf("data-booking-object"), html.indexOf("<details"))).toContain(LEGAL.email);
       expect(html).toContain(`href="/${lang}/datenschutz#terminbuchung"`);
       expect(html).not.toContain("creator-pages");
+    });
+
+    it(`${lang}: names the countries outside the EU, what the e-mail service keeps longer, and where to object to Linkyo`, async () => {
+      const said = sentences(await notice(lang, "free"));
+      const [own, recipients, retention] = [said[6], said[9], said[10]];
+      expect(own).toContain(apart(COMPANY.email));
+      for (const word of SAYS[lang].recipients) expect(recipients).toContain(word);
+      expect(retention).toContain(String(RETENTION));
+      for (const word of SAYS[lang].retention) expect(retention).toContain(word);
     });
 
     it(`${lang}: calls the provider a trader for every price, and only then`, async () => {
