@@ -51,4 +51,12 @@ describe("the first load of the dashboard and the team area", { timeout: 20_000 
   it("brings the list on those screens only with the page they show", () => {
     expect(waysTo(PICTURES, DRAWS_A_PAGE)).toEqual({});
   });
+
+  // The kit's own root is left out: where one of its names cannot be told, it stands for the whole kit.
+  it("brings the log-out's question only with the row in Settings, not with every page of the dashboard", () => {
+    const ways = waysTo("packages/ui/src/dialog.tsx", ["packages/ui/src/index.ts"]);
+    expect(Object.values(ways).filter((way) => way.includes("features/app/log-out.tsx"))).toEqual([]);
+    expect(Object.keys(ways)).not.toContain("app/[locale]/app/(shell)/page.tsx");
+    expect(Object.keys(ways)).toContain("app/[locale]/app/(shell)/settings/page.tsx");
+  });
 });

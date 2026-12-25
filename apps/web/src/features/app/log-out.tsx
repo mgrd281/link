@@ -1,6 +1,6 @@
 "use client";
 
-import { ConfirmDialog } from "@linkyo/ui";
+import type { ConfirmDialog } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
@@ -17,9 +17,15 @@ const conflicts = (): number => {
   return now.status === "signedIn" ? (now.conflicts ?? 0) : 0;
 };
 
-const LogOut = createContext<{ busy: boolean; press: () => void }>({ busy: false, press: () => undefined });
+/** The kit's dialog, from the row in Settings: it comes with that screen, not with every page of the dashboard. */
+type Dialog = typeof ConfirmDialog;
 
-/** "Abmelden" for the row in Settings: what a press does, and whether one is taking its time. */
+const LogOut = createContext<{ busy: boolean; press: (dialog: Dialog) => void }>({ busy: false, press: () => undefined });
+
+/**
+ * "Abmelden" for the row in Settings: what a press does, and whether one is taking its time. The row hands over the dialog of
+ * its question: where the row stands it is loaded, so no line is needed for it any more, on whatever screen it is asked.
+ */
 export const useLogOut = () => useContext(LogOut);
 
 /**
@@ -37,14 +43,16 @@ export function LogOutProvider({ children }: { children: ReactNode }) {
   const [slow, setSlow] = useState(false);
   /** `conflicts` at the press. */
   const [before, setBefore] = useState(0);
+  const [Question, setQuestion] = useState<Dialog | null>(null);
 
   const leave = (options?: { giveUp: boolean }) => {
     setStep("leaving");
     accountStore.logOut(options);
   };
-  const press = async () => {
+  const press = async (dialog: Dialog) => {
     // One press is enough: the row stays where it is, and a second one asks for nothing more.
     if (step !== "here") return;
+    setQuestion(() => dialog);
     setSlow(false);
     setBefore(conflicts());
     setStep("leaving");
@@ -84,26 +92,28 @@ export function LogOutProvider({ children }: { children: ReactNode }) {
   }, [waiting, before]);
 
   return (
-    <LogOut value={{ busy: step === "leaving" && slow, press: () => void press() }}>
+    <LogOut value={{ busy: step === "leaving" && slow, press: (dialog) => void press(dialog) }}>
       {children}
-      <ConfirmDialog
-        console
-        open={step === "asking"}
-        onOpenChange={(open) => {
-          if (!open) setStep((now) => (now === "asking" ? "here" : now));
-        }}
-        title={mayStillSave ? t("settings.logoutAsk.maybeTitle") : t("settings.logoutAsk.title")}
-        description={
-          <>
-            {/* A save whose answer is slow or lost may have arrived: nobody here knows, and the words say so. */}
-            {lost ? t("sync.conflict.body") : mayStillSave ? t("settings.logoutAsk.maybe") : t("settings.logoutAsk.body")}{" "}
-            {mayStillSave ? t("settings.logoutAsk.trying") : null}
-          </>
-        }
-        confirmLabel={t("settings.logoutAsk.confirm")}
-        cancelLabel={t("settings.logoutAsk.stay")}
-        onConfirm={() => leave({ giveUp: true })}
-      />
+      {Question ? (
+        <Question
+          console
+          open={step === "asking"}
+          onOpenChange={(open) => {
+            if (!open) setStep((now) => (now === "asking" ? "here" : now));
+          }}
+          title={mayStillSave ? t("settings.logoutAsk.maybeTitle") : t("settings.logoutAsk.title")}
+          description={
+            <>
+              {/* A save whose answer is slow or lost may have arrived: nobody here knows, and the words say so. */}
+              {lost ? t("sync.conflict.body") : mayStillSave ? t("settings.logoutAsk.maybe") : t("settings.logoutAsk.body")}{" "}
+              {mayStillSave ? t("settings.logoutAsk.trying") : null}
+            </>
+          }
+          confirmLabel={t("settings.logoutAsk.confirm")}
+          cancelLabel={t("settings.logoutAsk.stay")}
+          onConfirm={() => leave({ giveUp: true })}
+        />
+      ) : null}
     </LogOut>
   );
 }
