@@ -15,7 +15,7 @@ import { usePublishing } from "../publishing/publishing-context";
 import { SwitchRow } from "../switch-row";
 import { useSite } from "../site-context";
 
-import { acceptDpa, nameAcceptance } from "./accept-dpa";
+import { acceptDpa } from "./accept-dpa";
 import { reasonWord } from "./agreement";
 import { CalendarsGroup, useCalendars } from "./calendars-group";
 import { useBookings } from "./context";
@@ -237,7 +237,7 @@ function LegalFix() {
   const t = useTranslations("app.bookings.options");
   const tSettings = useTranslations("app.settings");
   const { site } = useSignedIn();
-  const { client, state, refresh } = useBookings();
+  const { refresh } = useBookings();
   const missing = missingLegalFields(site.legal);
   const [draft, setDraft] = useState(() => ({ name: site.legal.name, address: site.legal.address, email: site.legal.email }));
   const [tried, setTried] = useState(false);
@@ -256,10 +256,8 @@ function LegalFix() {
       return;
     }
     toast({ title: tSettings("legalSaved"), tone: "success" });
-    // Once it is saved: a contract accepted before gets the name and the address, and the place is read again. If that
-    // fails the notice is on its way as ever, and the acceptance keeps standing without them.
-    if (!client) refresh();
-    else void nameAcceptance(client, state?.dpa).then(refresh, refresh);
+    // The place is read again once the notice is saved; if that fails it is on its way as ever.
+    void accountStore.flush().then(refresh, refresh);
   };
   // Saved: the notice applies at once, also under manual publishing (`public_page`). Only this read is older.
   if (missing.length === 0) return <p className="text-small text-fg-secondary">{t("legal.wait")}</p>;
