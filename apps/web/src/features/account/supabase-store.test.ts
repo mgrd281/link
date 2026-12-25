@@ -2530,7 +2530,7 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104) and
     maybeSingle: () => Promise<Answer>;
   }
 
-  /** The store over `db`, with every table but the page's answered from `tables` (none: an empty list). */
+  /** The store over `db`, with every table but the page's, and a function of the database, answered from `tables` (none: an empty list, null). */
   async function exporting(db: FakeDb, tables: Record<string, Answer>) {
     const asked: Record<string, string> = {};
     const scoped: Record<string, [string, unknown][]> = {};
@@ -2566,7 +2566,11 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104) and
     };
     const client = () => {
       const base = db.client();
-      return { ...base, from: (table: string) => (table === "sites" || table === "profiles" ? base.from(table) : list(table)) };
+      return {
+        ...base,
+        from: (table: string) => (table === "sites" || table === "profiles" ? base.from(table) : list(table)),
+        rpc: (name: string) => (tables[name] ? Promise.resolve(tables[name]) : base.rpc(name)),
+      };
     };
     const store = new SupabaseAccountStore(() => client() as never, () => Promise.resolve({ device: { type: "desktop", os: "", browser: "" }, deviceId: "dev_000000000000" }));
     store.subscribe(() => undefined);
@@ -2617,6 +2621,14 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104) and
     const { exported } = await exporting(db, { event_feeds: { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.event_feeds' in the schema cache" } } });
     expect(exported.eventFeeds).toEqual([]);
     expect(exported.site).toBeTruthy();
+  });
+
+  it("makes no file when a part of it could not be read: it would say that there are no invoices", async () => {
+    for (const part of ["sign_ins", "subscriptions", "invoices", "event_feeds", "my_referrals", "my_verification_requests"]) {
+      await expect(exporting(new FakeDb(), { [part]: { data: null, error: { code: "", message: "TypeError: Failed to fetch" } } }), part).rejects.toThrow("export");
+      const { exported } = await exporting(new FakeDb(), { [part]: { data: null, error: { code: "PGRST205", message: "not in the schema cache" } } });
+      expect(exported.site, part).toBeTruthy();
+    }
   });
 
   it("while bookings are off loads nothing of them, and the file has no such part", async () => {
