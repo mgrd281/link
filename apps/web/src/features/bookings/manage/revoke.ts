@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { getTranslations } from "next-intl/server";
 
 import { bookingLocale, formatLongDay, formatTime, listComma } from "@/features/bookings/format";
+import { mayNameReference } from "@/features/bookings/reference";
 import { actionPost, type VisitorCall } from "@/features/bookings/server/guard";
 import { authorise, isRefusal } from "@/features/bookings/server/manage";
 import { isManageRefusal, runManage } from "@/features/bookings/server/manage-run";
@@ -24,6 +25,10 @@ import { readAuth, REVOKE_FIELDS, type ManageAuth, type ManageScreen, type Revok
  * without JavaScript, for a blocked address and whatever became of the page or the booking, and it answers the same
  * whether a booking was found or not. From a personal link it comes filled in; a link that opens nothing gives the empty
  * form, never an error.
+ *
+ * The brake per address and instance is for forms that cannot fit a booking surely. One that comes with a personal link
+ * or a booking number is neither counted nor held back here: wrong links and codes have their own limits (server/manage.ts),
+ * and `booking_withdraw` counts what fits no booking.
  */
 
 const ZONE = "Europe/Berlin";
@@ -127,10 +132,10 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** `op=revoke`: the form, filled in from the booking the link opens; from any other link the form for the page's name. */
 export async function openRevoke(lang: FlowLang, headers: Headers, form: FormData): Promise<ManageScreen> {
   const handle = handleIn(value(form, "handle"));
+  const auth = authOf(form);
   try {
-    const call = await actionPost(headers, "revoke", form);
+    const call = await actionPost(headers, "revoke", form, { unbraked: auth !== null });
     if ("ok" in call) return await revokeScreen(lang, handle, { notice: call.error === "rateLimited" ? "limit" : "failed" });
-    const auth = authOf(form);
     const viewed = auth === null ? null : await runManage(call, { ...authInput(auth), action: "view" });
     if (auth === null || viewed === null || isManageRefusal(viewed)) return await revokeScreen(lang, handle);
     const { row } = viewed;
@@ -204,7 +209,7 @@ export async function sendRevoke(lang: FlowLang, headers: Headers, form: FormDat
   const target = () => targetFor(call, opens, handle, typed.creator).catch(() => null);
   const again = async (state: Pick<FormState, "errors" | "notice">) => formScreen({ lang, handle, target: await target(), auth, typed, asksCreator, key, ...state });
   try {
-    const post = await actionPost(headers, "revoke", form);
+    const post = await actionPost(headers, "revoke", form, { unbraked: auth !== null || mayNameReference(typed.contract) });
     if ("ok" in post) return await again({ notice: post.error === "rateLimited" ? "limit" : "failed" });
     call = post;
     const errors = declarationErrors(typed, asksCreator);

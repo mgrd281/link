@@ -13,6 +13,9 @@ const state = vi.hoisted((): { page: unknown; sent: unknown[] } => ({ page: null
 vi.mock("@/features/creator/public-page", () => ({ loadPublicPage: () => Promise.resolve(state.page) }));
 vi.mock("./outbox", () => ({ sendInline: (answer: unknown) => state.sent.push(answer) }));
 
+// The site is served from a host of its own, not from the creators' domain.
+vi.mock("@/lib/site-url", () => ({ siteUrl: () => new URL("https://preview.linkyo.example") }));
+
 const { creatorNamed, declarationErrors, handleIn, withdraw } = await import("./withdraw");
 const { emailKeys } = await import("./keys");
 
@@ -66,6 +69,7 @@ describe("a declaration on its way to booking_withdraw", () => {
       name: "Vera Beispiel",
       contract: "LY-7K3M9Q",
       creator: "",
+      creator_handle: "",
       handle: "mila",
       email: "vera@example.org",
       locale: "de",
@@ -92,6 +96,16 @@ describe("a declaration on its way to booking_withdraw", () => {
     expect(hashes[1]).toBe(hashes[0]);
     expect(new Set(hashes).size).toBe(3);
     expect(asked[3]).toMatchObject({ manage_id: LINK.id, manage_version: LINK.version });
+  });
+
+  it("says whose page the typed address is on any host of ours, and passes the words on as they are", async () => {
+    answers.push({ data: ANSWER, error: null });
+    await withdraw(call(), { ...TYPED, creator: "https://preview.linkyo.example/u/kim?src=qr" }, null);
+    await withdraw(call(), { ...TYPED, creator: "https://elsewhere.example/kim" }, null);
+    expect(asked.map((input) => [input.creator, input.creator_handle])).toEqual([
+      ["https://preview.linkyo.example/u/kim?src=qr", "kim"],
+      ["https://elsewhere.example/kim", ""],
+    ]);
   });
 
   it("is asked twice more when nothing was written, then given up", async () => {
@@ -132,7 +146,7 @@ describe("the form's fields", () => {
   });
 
   it("reads a page name from what somebody typed or a link holds, as the database does", () => {
-    for (const typed of ["mila", " @Mila ", "linkyo.app/mila", "https://linkyo.app/mila?src=qr", "https://www.linkyo.app/de/mila/termin", "MILA#x"]) expect(handleIn(typed), typed).toBe("mila");
+    for (const typed of ["mila", " @Mila ", "linkyo.app/mila", "https://linkyo.app/mila?src=qr", "https://www.linkyo.app/de/mila/termin", "MILA#x", "https://preview.linkyo.example/mila/termin?lang=ar", "preview.linkyo.example/u/mila"]) expect(handleIn(typed), typed).toBe("mila");
     for (const typed of ["", "das Studio in Berlin", "https://example.org/mila", "a", "mila!"]) expect(handleIn(typed), typed).toBe("");
   });
 });

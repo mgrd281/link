@@ -291,6 +291,17 @@ describe("a sent declaration", () => {
     expect(await refused()).toEqual([words("de")("revoke.limit", { contact: line })]);
     expect(asked()).toHaveLength(before);
   });
+
+  it("never holds back or counts what may fit a booking surely: a personal link, a booking number however it is typed", async () => {
+    for (let sent = 0; sent < 2 * ROUTE_LIMITS.revoke.max; sent += 1) {
+      expect(said(expectKind(await send({ op: "revoke", token: TOKEN }), "revoke")).name).toBe("Vera Beispiel");
+      expectKind(await send({ ...FORM, contract: "Buchung ly 7k3-m9q, danke" }), "revoked");
+    }
+    // The forms with neither still have their whole share, and once it is used up the others go on.
+    for (let sent = 0; sent < ROUTE_LIMITS.revoke.max; sent += 1) expectKind(await send(FORM), "revoked");
+    expect(expectKind(await send(FORM), "revoke").messages).toHaveLength(1);
+    for (const fields of [{ token: TOKEN }, { contract: "LY-7K3M9Q" }, { contract: "رقم الحجز LY ٧K٣M٩Q" }]) expectKind(await send({ ...FORM, ...fields }), "revoked");
+  });
 });
 
 describe("'Dein Termin' while its contract may be withdrawn from", () => {

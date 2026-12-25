@@ -8,6 +8,7 @@ import * as z from "zod";
 import { REVOKE_FIELDS, REVOKE_MAX, type RevokeField } from "@/features/bookings/manage/model";
 import { loadPublicPage } from "@/features/creator/public-page";
 import { CREATOR_DOMAIN } from "@/lib/page-url";
+import { siteUrl } from "@/lib/site-url";
 import type { Db } from "@/lib/supabase/server";
 
 import type { VisitorCall } from "./guard";
@@ -83,6 +84,8 @@ export async function withdraw(call: VisitorCall, declared: Declaration, link: A
     name,
     contract,
     creator,
+    // A page of ours may also be typed with a host only this server knows (a preview, the site's own domain).
+    creator_handle: creator === "" ? "" : handleIn(creator),
     handle: declared.handle,
     email,
     locale: declared.locale,
@@ -127,10 +130,14 @@ export async function creatorNamed(client: Db, handle: string): Promise<NamedCre
   return { username: handle, name: found.page.profile.displayName, legal: found.legal };
 }
 
-/** The page address in what somebody typed as the creator, as booking_handle_in reads it; "" for anything else. */
+/**
+ * The page name in what somebody typed as the creator: as booking_handle_in reads it, and in an address on any host that
+ * serves creator pages (their domain, the site's own); "" for anything else.
+ */
 export function handleIn(typed: string): string {
   const address = typed.trim().toLowerCase().replace(/^(https?:\/\/)?(www\.)?/, "");
-  const path = address.startsWith(`${CREATOR_DOMAIN}/`) ? address.slice(CREATOR_DOMAIN.length + 1).replace(/^(de|en|ar)\//, "") : address;
+  const host = ["linkyo.app", CREATOR_DOMAIN, siteUrl().host.replace(/^www\./, "")].find((own) => address.startsWith(`${own}/`));
+  const path = host === undefined ? address : address.slice(host.length + 1).replace(/^(de|en|ar|u|b)\//, "");
   const name = path.replace(/^@/, "").replace(/[/?#].*$/, "");
   return isUsernameFormat(name) ? name : "";
 }
