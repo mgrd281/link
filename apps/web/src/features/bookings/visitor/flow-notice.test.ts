@@ -62,14 +62,14 @@ const SAYS = {
 } as const;
 
 /** The notice of a paid or a free option, as the server draws it. */
-async function notice(lang: Lang, price: "free" | "fixed" | "from" | "on_request"): Promise<string> {
+async function notice(lang: Lang, price: "free" | "fixed"): Promise<string> {
   const flow = exampleFlow(SLUG, "Sarah Neumann", null);
   const found = previewPage(SLUG, "de", NOW);
   if (!flow || !found) throw new Error("no example page");
   reads.live = rowReads(flow.rows, RETENTION);
   const raw = structuredClone(flow.offer) as { legal: typeof LEGAL; services: { id: string; options: { id: string; placeId: string; minutes: number; priceMode: string; priceCents: number | null }[] }[] };
   raw.legal = LEGAL;
-  for (const service of raw.services) for (const option of service.options) Object.assign(option, { priceMode: price, priceCents: price === "fixed" || price === "from" ? 9_000 : null });
+  for (const service of raw.services) for (const option of service.options) Object.assign(option, { priceMode: price, priceCents: price === "fixed" ? 9_000 : null });
   const service = readFlowOffer(raw)?.services[0];
   const option = service?.options[0];
   if (!service || !option) throw new Error("no option");
@@ -132,9 +132,9 @@ describe("step 3's notice on a creator's page", () => {
       for (const word of SAYS[lang].retention) expect(retention).toContain(word);
     });
 
-    it(`${lang}: calls the provider a trader for every price, and only then`, async () => {
+    it(`${lang}: calls the provider a trader for a price, and only then`, async () => {
       const line = (html: string) => text(/data-booking-trader=""[^>]*>(.*?)<\/p>/u.exec(html)?.[1] ?? "");
-      for (const price of ["fixed", "from", "on_request"] as const) expect(line(await notice(lang, price)), price).toBe(words("details.traderPaid", who));
+      expect(line(await notice(lang, "fixed"))).toBe(words("details.traderPaid", who));
       expect(line(await notice(lang, "free"))).toBe(words("details.traderFree", who));
     });
   }

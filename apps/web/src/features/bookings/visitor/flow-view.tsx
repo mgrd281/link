@@ -239,14 +239,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
   const zone = offer.timeZone;
   const today = dayIn(zone, now);
   const placeName = (place: FlowPlace | null | undefined) => (place ? place.label || block(`places.${place.kind}`) : "");
-  const priceOf = (option: FlowOption, currency: string) =>
-    option.priceMode === "free"
-      ? block("free")
-      : option.priceMode === "on_request" || option.priceCents === null
-        ? block("onRequest")
-        : option.priceMode === "from"
-          ? block("from", { price: priceText(lang, option.priceCents, currency) })
-          : priceText(lang, option.priceCents, currency);
+  const priceOf = (option: FlowOption, currency: string) => (option.priceMode === "free" || option.priceCents === null ? block("free") : priceText(lang, option.priceCents, currency));
   // A preview's third step is the business's own site ("Auf yipi") from step 1 on: it has no step that asks for details.
   const steps3 = [steps("service"), steps("time"), previewText ? previewText.step3 : steps("details")] as const;
   const stepLabel = t("chosen");

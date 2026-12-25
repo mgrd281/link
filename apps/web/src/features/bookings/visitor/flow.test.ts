@@ -27,8 +27,8 @@ const raw = {
       options: [
         { id: id(21), minutes: 60, placeId: STUDIO, priceMode: "fixed", priceCents: 6900, approval: "auto" },
         { id: id(22), minutes: 90, placeId: STUDIO, priceMode: "fixed", priceCents: 8900, approval: "auto" },
-        { id: id(23), minutes: 60, placeId: VISIT, priceMode: "from", priceCents: 9900, approval: "manual" },
-        { id: id(24), minutes: 90, placeId: VISIT, priceMode: "from", priceCents: 12900, approval: "manual" },
+        { id: id(23), minutes: 60, placeId: VISIT, priceMode: "fixed", priceCents: 9900, approval: "manual", withdrawal: "leisure", agreed: "0123456789abcdef" },
+        { id: id(24), minutes: 90, placeId: VISIT, priceMode: "fixed", priceCents: 12900, approval: "manual", withdrawal: "someday", agreed: 7 },
       ],
     },
     // A service whose only option sits at a place the offer does not list: left out.
@@ -38,7 +38,7 @@ const raw = {
     { id: STUDIO, kind: "studio", label: "Studio", detail: "Wexstraße 36, 20355 Hamburg", sendsLinkSelf: null, travel: false },
     { id: VISIT, kind: "visit", label: "Hausbesuch", detail: "bis 20 km um Hamburg", sendsLinkSelf: null, travel: true },
   ],
-  legal: { name: "Chili", address: "Wexstraße 36, 20355 Hamburg", email: "chili@example.com" },
+  legal: { name: "Chili", address: "Wexstraße 36, 20355 Hamburg", email: "chili@example.com", phone: "+49 40 123456" },
 };
 
 const offer = readFlowOffer(raw)!;
@@ -50,6 +50,25 @@ describe("readFlowOffer", () => {
     expect(offer.fields).toEqual({ phone: "optional", note: true });
     expect(offer.rules.paymentNote).toBe("Bar oder Karte");
     expect(offer.services[1]?.options[2]?.approval).toBe("manual");
+    expect(offer.legal).toEqual({ name: "Chili", address: "Wexstraße 36, 20355 Hamburg", email: "chili@example.com", phone: "+49 40 123456" });
+    expect(readFlowOffer({ ...raw, legal: { name: "Chili" } })?.legal).toEqual({ name: "Chili", address: "", email: "", phone: "" });
+  });
+
+  it("reads each paid option's right to withdraw and its digest; a right it does not know is the law's 14 days", () => {
+    const rights = offer.services.flatMap((service) => service.options.map((option) => [option.withdrawal, option.agreed]));
+    expect(rights).toEqual([["standard", null], ["standard", null], ["standard", null], ["leisure", "0123456789abcdef"], ["standard", null]]);
+  });
+
+  it("reads free and fixed prices only: consumers book a price they are told, or none", () => {
+    const options = [
+      { id: id(41), minutes: 30, placeId: STUDIO, priceMode: "from", priceCents: 3900, approval: "auto" },
+      { id: id(42), minutes: 45, placeId: STUDIO, priceMode: "on_request", priceCents: null, approval: "auto" },
+      { id: id(43), minutes: 60, placeId: STUDIO, priceMode: "fixed", priceCents: null, approval: "auto" },
+      { id: id(44), minutes: 90, placeId: STUDIO, priceMode: "free", priceCents: null, approval: "auto" },
+    ];
+    const read = (list: readonly unknown[]) => readFlowOffer({ ...raw, services: [{ id: id(4), title: "Beratung", options: list }] });
+    expect(read(options)?.services[0]?.options.map((option) => option.id)).toEqual([id(44)]);
+    expect(read(options.slice(0, 3))).toBeNull();
   });
 
   it("answers null for nothing bookable", () => {
@@ -120,9 +139,7 @@ describe("submitWord (ADR 0110 §8's § 312j table)", () => {
   it("chooses by price and approval", () => {
     expect(submitWord({ priceMode: "free", approval: "auto" })).toBe("book");
     expect(submitWord({ priceMode: "free", approval: "manual" })).toBe("request");
-    for (const priceMode of ["fixed", "from", "on_request"] as const) {
-      expect(submitWord({ priceMode, approval: "auto" })).toBe("bookPaid");
-      expect(submitWord({ priceMode, approval: "manual" })).toBe("requestPaid");
-    }
+    expect(submitWord({ priceMode: "fixed", approval: "auto" })).toBe("bookPaid");
+    expect(submitWord({ priceMode: "fixed", approval: "manual" })).toBe("requestPaid");
   });
 });
