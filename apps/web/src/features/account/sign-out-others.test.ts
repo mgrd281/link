@@ -143,15 +143,15 @@ describe("endOtherSessions", () => {
       expect(sent.at(-1)).toMatchObject({ url: `${URL_BASE}/auth/v1/logout?scope=others`, authorization: "Bearer renewed" });
     });
 
-    it("after that half minute the library asks nobody for another one (look here again when it does), then a press works", async () => {
+    it("after that half minute the library asks nobody for another one: a press asks all the same, and works once the line is back", async () => {
       let online = false;
       const { auth, sent } = client((url) => (online ? renewing(url) : Promise.reject(new TypeError("Failed to fetch"))), { expired: true });
       expect(await after(auth, 30_000)).toEqual([late]);
       online = true;
       const asked = sent.length;
-      expect(await after(auth, 0)).toEqual([late]);
+      // Look here again when this one asks by itself: then `ask` need not make the library forget.
+      expect((await auth.getSession()).error?.name).toBe("AuthRetryableFetchError");
       expect(sent).toHaveLength(asked);
-      vi.setSystemTime(Date.now() + 60_000);
       expect(await after(auth, 0)).toEqual([{ ok: true }]);
     });
 
