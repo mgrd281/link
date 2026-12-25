@@ -4120,3 +4120,24 @@ on `8bd8d13d`.
   `20270102100000_booking_release.sql`** a page with the earlier version takes a booking, and accepting is not offered.
   **Bookings off:** 130 passed.
 - **Production shape:** 115 of 115; with every flag forced on, 114 of 115 rows fail, as they should.
+
+**The same, after its review, 2026-12-25:** the notice, print, the team's toast, a newer version of the contract and the
+launch check.
+
+- **Red before, green after:** the notice's sentences in three languages, the contract's short points and the help article;
+  the refusal of an older version; the creator's e-mail whose answer got lost; the version on the live pages; the legal
+  pages' print layout on desktop and mobile, and on desktop the print button at 320 px with letters twice their size.
+- **On paper:** the contract, the Datenschutz and the AGB in three languages, on A4 and Letter: no line stands over another;
+  before, one did on the Datenschutz's sixth Letter page.
+- **Texts:** the contract, the AGB part and the Datenschutz section are word for word the released ones, compared by a script.
+- **Database:** `db:reset`, `db:test` 29 files and 3,856 tests, PASS; `db:lint` clean.
+- **Code:** lint, the token guard and types clean; `pnpm test`: web 8,496 passed and 7 skipped, blocks 643, config 166, ui
+  145, tokens 107.
+- **Budgets** hold in four builds: demo with bookings off and on, real accounts with bookings on, the production shape.
+- **Demo, bookings on,** desktop and mobile: the legal pages, the setup and the dashboard 204 passed; the team's bookings, the
+  calendars, the System page and the pickers 303; the design system, the console's theme and the palette 80; every `/app`
+  address on desktop 4. **Bookings off:** the legal pages and the website's pages and frame 133, the team's bookings and the dashboard 4.
+- **Real accounts, bookings on:** the flow on desktop and mobile 76 passed; the setup and the dashboard 28, the team's
+  bookings, the mail and the website's lines 42 on desktop; on a phone 55; the launch check and the second step 7; the
+  reminders switched on 1.
+- **Production shape:** 115 of 115.
