@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode, type RefCallback } from "react";
 
 import { Icon } from "./icon";
 import { icons } from "./icons";
@@ -27,6 +27,8 @@ export interface ChartTableProps<Row> {
   hideLabel: string;
   /** Start open (a screen that is all numbers). */
   defaultOpen?: boolean | undefined;
+  /** The app's cue for a table wider than its frame: `ref` notes which edge hides more, `className` draws it. */
+  cue?: { ref: RefCallback<HTMLElement>; className: string } | undefined;
   className?: string | undefined;
 }
 
@@ -36,11 +38,12 @@ export interface ChartTableProps<Row> {
  * disclosures with their triangle markers in both consoles. The table scrolls sideways inside its
  * frame on a phone instead of widening the page; the frame can take focus so the keyboard scrolls it.
  */
-export function ChartTable<Row>({ caption, columns, rows, rowKey, showLabel, hideLabel, defaultOpen = false, className }: ChartTableProps<Row>) {
+export function ChartTable<Row>({ caption, columns, rows, rowKey, showLabel, hideLabel, defaultOpen = false, cue, className }: ChartTableProps<Row>) {
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
   return (
-    <div className={cn("grid gap-2", className)}>
+    // One column no wider than the room: the frame below scrolls then, and never widens its card or the page.
+    <div className={cn("grid grid-cols-1 gap-2", className)}>
       <button
         type="button"
         aria-expanded={open}
@@ -62,7 +65,7 @@ export function ChartTable<Row>({ caption, columns, rows, rowKey, showLabel, hid
       </button>
       <div id={id} hidden={!open}>
         {/* A labelled region that takes focus, so a keyboard can scroll a wide table (axe: scrollable-region-focusable). */}
-        <div role="region" aria-label={caption} tabIndex={0} className="overflow-x-auto rounded-md border border-line focus-visible:focus-ring">
+        <div ref={cue?.ref} role="region" aria-label={caption} tabIndex={0} className={cn("overflow-x-auto rounded-md border border-line focus-visible:focus-ring", cue?.className)}>
           <table className="w-full border-collapse text-small">
             <caption className="sr-only">{caption}</caption>
             <thead>

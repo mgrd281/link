@@ -5,6 +5,7 @@ import { Badge, Button, ChartTable, cn, Icon, icons, KpiTile, Segmented, type Kp
 import { useLocale, useTranslations } from "next-intl";
 import { lazy, Suspense, useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
+import { scrollCue } from "@/components/scroll-cue";
 import type { KeyCount } from "@/features/analytics/answer";
 import { bridgeAvailable } from "@/features/app-mode/bridge";
 import { appDownload } from "@/features/app-mode/bridge-files";
@@ -55,6 +56,9 @@ interface ScreenStats {
   countries: { key: string; label: string; share: number }[];
   devices: { key: string; label: string; share: number }[];
 }
+
+/** The days' numbers with the visitors are wider than a small phone: the edge that hides a column fades. */
+const TABLE_CUE = { ref: scrollCue, className: "scroll-cue" };
 
 /**
  * Daily views as columns (one series, one hue, one axis). Hover or arrow keys show the day's
@@ -183,6 +187,7 @@ function ViewsChart({ days, label, visitors }: { days: StatsDay[]; label: string
         caption={t("dailyTable")}
         showLabel={tTable("show")}
         hideLabel={tTable("hide")}
+        cue={TABLE_CUE}
         rows={days}
         rowKey={(day) => day.date}
         columns={[
