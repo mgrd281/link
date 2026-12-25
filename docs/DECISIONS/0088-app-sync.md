@@ -271,7 +271,8 @@ view cannot share one session.
      by then is asked about on whatever screen is open (`features/app/log-out.tsx`), as the team area does, and the
      sign-out goes on by itself when the save still goes through; a session whose renewal takes more than 3 s is taken
      out of this browser by hand (`lib/supabase/drop-session.ts`), never by a sign-out left waiting for it, which would
-     end the session of whoever signs in here next. Where the request to end it did not get through, the server keeps
+     end the session of whoever signs in here next. A save without an answer may have arrived: the question says
+     "perhaps", and whoever logs out anyway leaves a word for the visitors' copy first. Where the request to end it did not get through, the server keeps
      the session, with no copy of its tokens left here, until "Alle anderen Geräte abmelden" ends it.
    - **A session's save state ends with it.** A change waiting, the retry timer, failures in a row, the writes whose
      answers were lost and a hidden tab's wait belong to one session: they are forgotten when the session ends and

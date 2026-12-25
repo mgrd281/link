@@ -92,10 +92,12 @@ export function LogOutProvider({ children }: { children: ReactNode }) {
         onOpenChange={(open) => {
           if (!open) setStep((now) => (now === "asking" ? "here" : now));
         }}
-        title={t("settings.logoutAsk.title")}
+        title={mayStillSave ? t("settings.logoutAsk.maybeTitle") : t("settings.logoutAsk.title")}
         description={
           <>
-            {lost ? t("sync.conflict.body") : t("settings.logoutAsk.body")} {mayStillSave ? t("settings.logoutAsk.trying") : null}
+            {/* A save whose answer is slow or lost may have arrived: nobody here knows, and the words say so. */}
+            {lost ? t("sync.conflict.body") : mayStillSave ? t("settings.logoutAsk.maybe") : t("settings.logoutAsk.body")}{" "}
+            {mayStillSave ? t("settings.logoutAsk.trying") : null}
           </>
         }
         confirmLabel={t("settings.logoutAsk.confirm")}

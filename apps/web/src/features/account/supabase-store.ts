@@ -623,9 +623,10 @@ export class SupabaseAccountStore implements AccountStore {
     const { ends } = this;
     void (giveUp ? Promise.resolve(false) : this.storedInTime())
       .then(async (stored) => {
-        const told = this.news.now();
-        // Where a save got no answer, nobody waits for this one.
-        if (stored) await within(NEWS_LIMIT, told);
+        if (stored) await within(NEWS_LIMIT, this.news.now());
+        // A save without an answer may reach the database all the same: the word leaves before the session ends and outlives
+        // the page. Where that save got no answer, nobody waits for this one.
+        else this.news.leave(this.untold());
       })
       .finally(() => void this.endSession(ends));
   }

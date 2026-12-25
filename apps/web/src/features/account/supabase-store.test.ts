@@ -1237,6 +1237,49 @@ describe("leaving the account on a bad line", () => {
     expect(ended(db, store)).toEqual(["signedOut", 1]);
     expect(server.told.length).toBeGreaterThan(0);
   });
+
+  it("log out anyway beside a save without an answer: it may land all the same, so the visitors' server hears of it before the session ends", async () => {
+    const db = new FakeDb();
+    const store = await signedIn(db);
+    let toldBefore: typeof server.told | undefined;
+    store.subscribe(() => {
+      if (store.getSnapshot().status === "signedOut") toldBefore ??= [...server.told];
+    });
+    db.hold = "apply";
+    addLink(store, "c");
+    asked(store);
+    await wait(STORED_LIMIT);
+    expect(server.told).toEqual([]);
+    store.logOut({ giveUp: true });
+    await wait(10);
+    expect(ended(db, store)).toEqual(["signedOut", 1]);
+    expect([toldBefore, server.told]).toEqual([[{ token: "token", late: true }], [{ token: "token", late: true }]]);
+  });
+
+  it("the same where the answer got lost, and nothing is said where no save can have arrived", async () => {
+    const db = new FakeDb();
+    const store = await signedIn(db);
+    // It lands, its answer does not, and the row cannot be read back either.
+    db.loseAnswers = db.failReads = true;
+    addLink(store, "c");
+    asked(store);
+    await wait(STORED_LIMIT);
+    store.logOut({ giveUp: true });
+    await wait(10);
+    expect([ended(db, store), db.blocks(), server.told]).toEqual([["signedOut", 1], ["a", "b", "c"], [{ token: "token", late: true }]]);
+
+    server.told = [];
+    const other = new FakeDb();
+    const offline = await signedIn(other);
+    vi.stubGlobal("navigator", { onLine: false });
+    other.failWrites = other.failReads = true;
+    addLink(offline, "c");
+    asked(offline);
+    await wait(0);
+    offline.logOut({ giveUp: true });
+    await wait(10);
+    expect([ended(other, offline), server.told]).toEqual([["signedOut", 1], []]);
+  });
 });
 
 describe("flush() and reload() for the iPhone app", () => {

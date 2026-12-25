@@ -3807,6 +3807,8 @@
       "logoutAsk": {
         "title": "Nicht alles ist gespeichert",
         "body": "Deine letzten Änderungen sind noch nicht gespeichert. Meldest du dich jetzt ab, gehen sie verloren.",
+        "maybeTitle": "Vielleicht ist nicht alles gespeichert",
+        "maybe": "Deine letzten Änderungen sind vielleicht nicht gespeichert. Meldest du dich jetzt ab, können sie verloren gehen.",
         "trying": "Wir versuchen es weiter: Sobald sie gespeichert sind, wirst du abgemeldet.",
         "confirm": "Trotzdem abmelden",
         "stay": "Angemeldet bleiben"

@@ -3807,6 +3807,8 @@
       "logoutAsk": {
         "title": "Not everything is saved",
         "body": "Your last changes are not saved yet. If you log out now, they are lost.",
+        "maybeTitle": "Some changes may not be saved",
+        "maybe": "Your last changes may not be saved. If you log out now, they may be lost.",
         "trying": "We keep trying: as soon as they are saved, you are logged out.",
         "confirm": "Log out anyway",
         "stay": "Stay logged in"
