@@ -199,8 +199,8 @@ describe("help articles", () => {
     says("buchungszeiten", { de: "wähle auch dein Bundesland: Dann ist an seinen Feiertagen geschlossen", en: "choose your German state too: you are then closed on its public holidays", ar: "فاختر ولايتك أيضًا: عندها يكون الحجز مغلقًا في عطلاتها الرسمية" });
     // date-times.tsx offers the switch to the visitor's own zone for video and phone only.
     says("zeitzonen", { de: "Bei Video und Telefon kann sie mit „In meiner Zeitzone anzeigen“", en: "For video and phone appointments they can switch", ar: "وفي مواعيد الفيديو والهاتف" });
-    // my_bookings_state's reasons: the health question has to be answered as well, not only the agreement accepted.
-    says("buchungen-einrichten", { de: "die Frage nach Gesundheitsleistungen beantwortet", en: "answered the question about health services", ar: "وأجبت عن سؤال الخدمات الصحية" });
+    // my_bookings_state's reasons: the question has to be answered as well, not only the agreement accepted.
+    says("buchungen-einrichten", { de: "die Frage nach Gesundheit und Schweigepflicht beantwortet", en: "answered the question about health and professional secrecy", ar: "وأجبت عن سؤال الصحة والسر المهني" });
   });
 
   it("lists the article about bookings and the own calendar only where bookings are live (ADR 0110 §13, plan B7)", () => {

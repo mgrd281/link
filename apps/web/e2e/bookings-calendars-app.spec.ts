@@ -502,7 +502,7 @@ test.describe("Before the contract for data processing and the health answer (§
     const add = addButton(page);
     await expect(add).toHaveAttribute("aria-disabled", "true");
     await expect(add).toHaveAccessibleDescription(
-      "Bevor du einen Kalender hinzufügst: Vertrag zur Auftragsverarbeitung (AVV) akzeptieren Frage nach Gesundheitsleistungen beantworten",
+      "Bevor du einen Kalender hinzufügst: Vertrag zur Auftragsverarbeitung (AVV) akzeptieren Frage nach Gesundheit und Schweigepflicht beantworten",
     );
     await add.focus();
     await page.keyboard.press("Enter");

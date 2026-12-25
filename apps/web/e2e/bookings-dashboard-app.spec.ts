@@ -774,7 +774,7 @@ test.describe("Buchungen with the demo's sample", () => {
     };
     let sheet = await open();
     await expect(gaps(sheet)).toHaveAttribute("data-agreement", "dpa health");
-    await expect(sheet.getByRole("listitem")).toHaveText(["Vertrag zur Auftragsverarbeitung (AVV) akzeptieren", "Frage nach Gesundheitsleistungen beantworten"]);
+    await expect(sheet.getByRole("listitem")).toHaveText(["Vertrag zur Auftragsverarbeitung (AVV) akzeptieren", "Frage nach Gesundheit und Schweigepflicht beantworten"]);
     await expect(sheet.locator("[data-add-booking]")).toHaveCount(0);
     await expect(sheet.getByRole("button", { name: "Eintragen", exact: true })).toHaveCount(0);
 
@@ -807,7 +807,7 @@ test.describe("Buchungen with the demo's sample", () => {
     await page.getByRole("tab", { name: "Übersicht" }).click();
     await ready(page, "overview");
     sheet = await open();
-    await expect(sheet).toContainText("Für Gesundheitsleistungen sind Buchungen noch nicht verfügbar.");
+    await expect(sheet).toContainText("Für Gesundheitsdaten, andere besonders geschützte Angaben und Berufe mit Schweigepflicht sind Buchungen zurzeit nicht verfügbar.");
     await expect(sheet.getByRole("listitem")).toHaveCount(0);
     await sheet.getByRole("link", { name: "Zu den Optionen" }).click();
     await ready(page, "options");
@@ -941,7 +941,7 @@ test.describe("Buchungen with the demo's sample", () => {
     await ready(page, "overview");
     await visibleButton(page.locator("#main"), "Buchung eintragen").click();
     const sheet = page.getByRole("dialog", { name: "Buchung eintragen" });
-    await expect(sheet).toContainText("Für Gesundheitsleistungen sind Buchungen noch nicht verfügbar.");
+    await expect(sheet).toContainText("Für Gesundheitsdaten, andere besonders geschützte Angaben und Berufe mit Schweigepflicht sind Buchungen zurzeit nicht verfügbar.");
     await sheet.getByRole("link", { name: "Zu den Optionen" }).click();
     await ready(page, "options");
     await atCard(page, "health");

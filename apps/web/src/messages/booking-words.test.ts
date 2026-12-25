@@ -64,6 +64,15 @@ describe("one spelling, one meaning (ADR 0110 §1)", () => {
     expect(flat.ar.get("app.welcome.blocks.booking")).toBe("احجز موعدًا");
   });
 
+  it("calls the question about health and secrecy the same everywhere, and says the same after a yes", () => {
+    for (const locale of LOCALES) {
+      const say = (key: string) => flat[locale].get(`app.bookings.${key}`);
+      expect(new Set(["options.health.label", "options.health.short", "setup.legal.health"].map(say)).size, locale).toBe(1);
+      expect(say("setup.health.why"), locale).toBe(say("options.health.closed"));
+      expect(say("home.healthTask.title"), locale).toBe(say("gate.reasons.health"));
+    }
+  });
+
   it("names both texts before they are accepted: the contract and the booking rules in the terms", () => {
     const both = { de: ["Regeln zur Terminbuchung in den AGB", "Vertrag zur Auftragsverarbeitung"], en: ["booking rules in the terms and conditions", "data processing agreement"], ar: ["قواعد حجز المواعيد في الشروط والأحكام", "اتفاقية معالجة البيانات"] } as const;
     for (const locale of LOCALES) {
