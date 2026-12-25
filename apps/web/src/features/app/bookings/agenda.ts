@@ -1,9 +1,10 @@
 import { holidayClosed, holidaysBetween, type HolidayName } from "@/features/bookings/holidays";
 import { isoWeekday, weekOf } from "@/features/bookings/week";
+import { lastWithdrawDay } from "@/features/bookings/withdraw-until";
 import { csvText } from "@/lib/csv";
 import { addDays, dayIn, formatterIn, startOfDayIn, wallClock, type Day, type IsoWeekday } from "@/lib/time/zoned";
 
-import type { BookingEvent, BookingMail, BookingRow, BookingStatus, CalendarData, ExportRow, TimeOff } from "./types";
+import type { Agreement, BookingEvent, BookingMail, BookingRow, BookingStatus, CalendarData, ExportRow, TimeOff } from "./types";
 import { mailStamp } from "./ui";
 
 /*
@@ -263,6 +264,8 @@ export const CSV_COLUMNS = [
   "visitorTimeZone",
   "history",
   "mails",
+  "withdrawUntil",
+  "withdrawnAt",
 ] as const;
 export type CsvColumn = (typeof CSV_COLUMNS)[number];
 
@@ -281,38 +284,44 @@ const amount = (cents: number | null) => (cents === null ? null : (cents / 100).
  * The account's bookings as CSV (ADR 0110 §14, Art. 15 and 20 GDPR): one row per booking, the columns of `CSV_COLUMNS`
  * named in the dashboard's language, times in the account's zone; the history and the e-mails are one cell each, their
  * entries joined with "; ". Every cell is formula-safe (lib/csv.ts), so a name typed as "=HYPERLINK(…)" is written as
- * text.
+ * text. The last day of the right to withdraw and the moment of a withdrawal come from the bookings' agreements.
  */
-export function bookingsCsv(rows: readonly ExportRow[], zone: string, words: CsvWords): string {
+export function bookingsCsv(rows: readonly ExportRow[], zone: string, words: CsvWords, agreements: readonly Pick<Agreement, "reference" | "withdrawUntil" | "withdrawnAt">[] = []): string {
+  const agreed = new Map(agreements.map((agreement) => [agreement.reference, agreement]));
   const head = CSV_COLUMNS.map((column) => words.header[column]);
   const time = (at: string | null) => csvTime(zone, at);
-  const body = rows.map((row) => [
-    row.reference,
-    words.status(row.status),
-    words.source(row.source),
-    csvTime(zone, row.startsAt),
-    csvTime(zone, row.endsAt),
-    zone,
-    row.minutes,
-    row.serviceTitle,
-    row.placeLabel,
-    words.place(row.placeKind),
-    words.price(row.priceMode),
-    amount(row.priceCents),
-    row.currency,
-    row.visitorName,
-    row.visitorEmail,
-    row.visitorPhone,
-    row.visitorAddress,
-    row.visitorNote,
-    row.cancelReason,
-    csvTime(zone, row.createdAt),
-    csvTime(zone, row.confirmedAt),
-    csvTime(zone, row.cancelledAt),
-    row.visitorLocale === null ? null : words.language(row.visitorLocale),
-    row.visitorTimeZone,
-    row.events.map((event) => `${time(event.at)} · ${words.event(event, time)}`).join("; "),
-    row.mails.map((mail) => `${time(mailStamp(mail).at)} · ${words.mail(mail)}`).join("; "),
-  ]);
+  const body = rows.map((row) => {
+    const agreement = agreed.get(row.reference);
+    return [
+      row.reference,
+      words.status(row.status),
+      words.source(row.source),
+      csvTime(zone, row.startsAt),
+      csvTime(zone, row.endsAt),
+      zone,
+      row.minutes,
+      row.serviceTitle,
+      row.placeLabel,
+      words.place(row.placeKind),
+      words.price(row.priceMode),
+      amount(row.priceCents),
+      row.currency,
+      row.visitorName,
+      row.visitorEmail,
+      row.visitorPhone,
+      row.visitorAddress,
+      row.visitorNote,
+      row.cancelReason,
+      csvTime(zone, row.createdAt),
+      csvTime(zone, row.confirmedAt),
+      csvTime(zone, row.cancelledAt),
+      row.visitorLocale === null ? null : words.language(row.visitorLocale),
+      row.visitorTimeZone,
+      row.events.map((event) => `${time(event.at)} · ${words.event(event, time)}`).join("; "),
+      row.mails.map((mail) => `${time(mailStamp(mail).at)} · ${words.mail(mail)}`).join("; "),
+      agreement?.withdrawUntil ? lastWithdrawDay(agreement.withdrawUntil) : null,
+      time(agreement?.withdrawnAt ?? null),
+    ];
+  });
   return csvText([head, ...body]);
 }

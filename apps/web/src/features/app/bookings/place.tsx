@@ -148,7 +148,8 @@ function useExport() {
     if (!client || busy) return;
     setBusy(true);
     try {
-      const rows = (await client.exportRows()).map((row) => ({ ...row, mails: exportedMails(row.mails, reminders) }));
+      const [all, agreements] = await Promise.all([client.exportRows(), client.agreements()]);
+      const rows = all.map((row) => ({ ...row, mails: exportedMails(row.mails, reminders) }));
       const languages = new Intl.DisplayNames([lang], { type: "language" });
       const now = Date.now();
       const csvWords: CsvWords = {
@@ -164,7 +165,7 @@ function useExport() {
         },
         mail: (mail) => `${words.mailKind(mail.kind)} · ${t(`mail.state.${mailWord(mail, now)}`)}`,
       };
-      saveFile(bookingsCsv(rows, zone, csvWords), `${t("csv.file")}-${dayIn(zone, new Date())}.csv`, "text/csv;charset=utf-8");
+      saveFile(bookingsCsv(rows, zone, csvWords, agreements), `${t("csv.file")}-${dayIn(zone, new Date())}.csv`, "text/csv;charset=utf-8");
       haptic();
       toast({ title: t("csv.saved", { count: rows.length }) });
     } catch (error) {

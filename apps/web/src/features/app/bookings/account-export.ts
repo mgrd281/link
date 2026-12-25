@@ -1,5 +1,5 @@
 import { loadBookingsClient } from "./client";
-import { BookingsError, type BookingsClient, type BookingSettings, type BookingsKept, type BookingsState, type BusySpan, type CalendarConnection, type CalendarData, type DpaAcceptance, type ExportRow, type Offer, type OwnerLocale } from "./types";
+import { BookingsError, type Agreement, type BookingsClient, type BookingSettings, type BookingsKept, type BookingsState, type BusySpan, type CalendarConnection, type CalendarData, type DpaAcceptance, type ExportRow, type Offer, type OwnerLocale, type Withdrawal } from "./types";
 
 /*
  * Buchungen in "Meine Daten exportieren" (ADR 0110 §17, Export): what Linkyo keeps about the account there, in one shape
@@ -24,6 +24,9 @@ export interface AccountBookings {
   busyTimes: BusySpan[];
   /** Every booking, read in one answer as the CSV reads it. */
   bookings: ExportRow[];
+  /** What visitors agreed to with paid bookings, and the declarations of withdrawal (ADR 0143), as the database answers them. */
+  bookingAgreements: Agreement[];
+  bookingWithdrawals: Withdrawal[];
 }
 
 const HOUR = 3_600_000;
@@ -63,13 +66,15 @@ function settingsOf(state: BookingsState, kept: BookingsKept): AccountBookings["
 
 export async function accountBookings(lang: OwnerLocale): Promise<AccountBookings> {
   const client = await loadBookingsClient(lang);
-  const [state, kept, offer, calendar, connected, bookings] = await Promise.all([
+  const [state, kept, offer, calendar, connected, bookings, bookingAgreements, bookingWithdrawals] = await Promise.all([
     orNone(client.state(), null),
     orNone(client.kept(), null),
     orNone(client.offer(), { places: [], services: [] }),
     orNone(client.calendar(), { hours: [], overrides: [], timeOff: [], holidayOverrides: [] }),
     orNone(client.calendars(), []),
     orNone(client.exportRows(), []),
+    orNone(client.agreements(), []),
+    orNone(client.withdrawals(), []),
   ]);
   const busy = new Map<string, BusySpan>();
   if (connected.length > 0) {
@@ -88,5 +93,7 @@ export async function accountBookings(lang: OwnerLocale): Promise<AccountBooking
     calendars: connected.map(({ label, createdAt, lastReadAt, lastOkAt }) => ({ label, createdAt, lastReadAt, lastOkAt })),
     busyTimes: [...busy.values()],
     bookings,
+    bookingAgreements,
+    bookingWithdrawals,
   };
 }

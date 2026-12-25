@@ -82,7 +82,7 @@ function memoryStorage(): Storage {
   return { get length() { return items.size; }, clear: () => items.clear(), getItem: (key) => items.get(key) ?? null, key: (index) => [...items.keys()][index] ?? null, removeItem: (key) => items.delete(key), setItem: (key, value) => items.set(key, value) };
 }
 
-const demoSite: DemoSite = { legalMissing: false, paused: false, notice: { name: "Mila Aurel", address: "Weg 1, 10115 Berlin" } };
+const demoSite: DemoSite = { legalMissing: false, paused: false, notice: { name: "Mila Aurel", address: "Weg 1, 10115 Berlin", phone: "+49 30 1234567", email: "mila@example.com" } };
 function demo({ empty = false }: { empty?: boolean } = {}): BookingsClient {
   const storage = memoryStorage();
   if (empty) startEmptyDemo("a", "de", storage);
@@ -101,7 +101,7 @@ function realAccount() {
       own({ id: 3, version: "2027-02-01", accepted_at: "2027-02-02T08:00:00+00:00", name: null, address: null }),
     ],
     booking_places: [own({ id: "p1", kind: "studio", label: "Studio", detail: "Weg 1, 10115 Berlin", travel_before: 0, travel_after: 0, approval: null, position: 0 }), own({ id: "p9", kind: "phone", label: "Fremder Ort" }, OTHER)],
-    booking_services: [own({ id: "s1", title: "Beratung", description: "", currency: "EUR", buffer_before: 0, buffer_after: 15, min_notice_minutes: null, max_days_ahead: null, approval: null, active: true, position: 0 })],
+    booking_services: [own({ id: "s1", title: "Beratung", description: "", currency: "EUR", buffer_before: 0, buffer_after: 15, min_notice_minutes: null, max_days_ahead: null, approval: null, active: true, withdrawal: "leisure", position: 0 })],
     booking_service_options: [own({ id: "o1", service_id: "s1", minutes: 60, place_id: "p1", price_mode: "fixed", price_cents: 9000, position: 0 })],
     booking_hours: [own({ weekday: 1, start_minute: 540, end_minute: 1020 })],
     booking_day_overrides: [own({ day: "2027-06-01", start_minute: 600, end_minute: 720 })],
@@ -121,6 +121,16 @@ function realAccount() {
         events: [{ at: AT, actor: "visitor", action: "created", old_starts_at: null, new_starts_at: "2027-05-20T08:00:00+00:00" }],
         mails: [{ id: "m1", kind: "reminder", recipient: "visitor", state: "failed", delivery: null, attempts: 4, last_error: "http_500", permanent: true, sequence: 0, nth: 2, due_at: AT, expires_at: AT, sent_at: null, finished_at: AT, created_at: AT }],
       },
+    ],
+    my_booking_agreements: [
+      {
+        id: "a1", bookingId: "b1", reference: "LY-K7M2QX", username: "mila", serviceTitle: "Beratung", place: "Studio", minutes: 60, priceCents: 9000, currency: "EUR", startsAt: "2027-05-20T08:00:00+00:00", withdrawal: "standard",
+        trader: { name: "Mila Aurel", address: "Weg 1, 10115 Berlin", phone: "+49 30 1234567", email: "mila@example.com" }, terms: { policy: "Bitte pünktlich.", paymentNote: "Bar", cancelUntilMinutes: 1440 }, noticeVersion: "2026-06-19",
+        earlyText: "Ich verlange …", earlyAt: AT, locale: "de", visitorName: "Lea Brandt", visitorEmail: "lea@example.com", agreedAt: AT, contractAt: AT, withdrawUntil: "2027-05-24T22:00:00+00:00", withdrawnAt: null,
+      },
+    ],
+    my_booking_withdrawals: [
+      { id: "w1", receivedAt: AT, name: "Lea Brandt", contract: "LY-K7M2QX", email: "lea@example.com", reference: "LY-K7M2QX", bookingId: "b1", serviceTitle: "Beratung", startsAt: "2027-05-20T08:00:00+00:00", sure: true, outcome: "cancelled", right: "standard", refundBy: "2027-05-24", doneAt: null },
     ],
     my_booking_calendars: [{ id: "c1", label: "Privat", host: "calendar.google.com", state: "ok", stale: false, last_read_at: AT, last_ok_at: AT, last_error: null, events: 2, created_at: "2027-03-01T08:00:00+00:00" }],
     // As the function: what touches the range, so a time across two ranges comes twice.
@@ -166,6 +176,9 @@ describe("the bookings of a real account's export", () => {
     expect(file.holidays).toEqual([{ day: "2027-10-03", open: true }]);
     expect(file.bookings).toHaveLength(1);
     expect(file.bookings[0]).toMatchObject({ reference: "LY-K7M2QX", visitorName: "Lea Brandt", visitorTimeZone: "Europe/Berlin", events: [{ action: "created" }] });
+    expect(file.services[0]?.withdrawal).toBe("leisure");
+    expect(file.bookingAgreements).toMatchObject([{ reference: "LY-K7M2QX", priceCents: 9000, trader: { phone: "+49 30 1234567" }, earlyText: "Ich verlange …", withdrawUntil: "2027-05-24T22:00:00.000Z" }]);
+    expect(file.bookingWithdrawals).toMatchObject([{ name: "Lea Brandt", contract: "LY-K7M2QX", outcome: "cancelled", refundBy: "2027-05-24", doneAt: null }]);
     // Every field of the e-mail's row, more than the dashboard shows.
     expect(file.bookings[0]?.mails).toEqual([
       { id: "m1", kind: "reminder", recipient: "visitor", state: "failed", delivery: null, sequence: 0, createdAt: AT, expiresAt: AT, dueAt: AT, sentAt: null, attempts: 4, lastError: "http_500", permanent: true, nth: 2, finishedAt: AT },
@@ -226,15 +239,17 @@ describe("the bookings of a real account's export", () => {
     db.state.account = ID;
     db.state.tables = Object.fromEntries(["booking_settings", "booking_dpa_acceptances", "booking_places", "booking_services", "booking_service_options", "booking_hours", "booking_day_overrides", "booking_time_off", "booking_holiday_overrides"].map((table) => [table, []]));
     db.state.functions = { my_bookings_state: { settings: null, notifyEmail: { address: null, verified: false } }, my_booking_export: [], my_booking_calendars: [] };
-    expect(await exportWith(realClient)).toEqual({ settings: null, acceptances: [], places: [], services: [], hours: [], otherHours: [], timeOff: [], holidays: [], calendars: [], busyTimes: [], bookings: [] });
+    expect(await exportWith(realClient)).toEqual({ settings: null, acceptances: [], places: [], services: [], hours: [], otherHours: [], timeOff: [], holidays: [], calendars: [], busyTimes: [], bookings: [], bookingAgreements: [], bookingWithdrawals: [] });
   });
 
   it("goes through on a database without the newest table, and on one without any of bookings", async () => {
     realAccount();
     delete db.state.tables.booking_dpa_acceptances;
     delete db.state.functions.my_booking_calendars;
+    delete db.state.functions.my_booking_agreements;
+    delete db.state.functions.my_booking_withdrawals;
     const older = await exportWith(realClient);
-    expect(older).toMatchObject({ acceptances: [], calendars: [], settings: { healthAnsweredAt: "2027-01-03T08:00:00.000Z" } });
+    expect(older).toMatchObject({ acceptances: [], calendars: [], bookingAgreements: [], bookingWithdrawals: [], settings: { healthAnsweredAt: "2027-01-03T08:00:00.000Z" } });
     expect(older.bookings).toHaveLength(1);
     db.state.tables = {};
     db.state.functions = {};
@@ -244,7 +259,7 @@ describe("the bookings of a real account's export", () => {
   it("still gives a suspended account, whose dashboard was open, what it can read", async () => {
     realAccount();
     const refused: Failure = { code: "P0001", message: "linkyo:forbidden" };
-    db.state.failing = { my_bookings_state: refused, my_booking_export: refused, my_booking_calendars: refused };
+    db.state.failing = { my_bookings_state: refused, my_booking_export: refused, my_booking_calendars: refused, my_booking_agreements: refused, my_booking_withdrawals: refused };
     expect(await exportWith(realClient)).toMatchObject({ settings: null, services: [{ title: "Beratung" }], acceptances: [{ name: "Mila Aurel" }, {}], bookings: [], calendars: [] });
   });
 
