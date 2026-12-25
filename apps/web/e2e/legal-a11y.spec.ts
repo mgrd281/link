@@ -1,11 +1,13 @@
 import { expect, test, type Locator } from "@playwright/test";
 
 import { AVV_NOT_OPEN } from "../src/features/legal/avv";
-import { AVV_NEWEST, avvHref } from "../src/features/legal/avv-versions";
+import { AVV_NEWEST, AVV_VERSIONS, avvHref, bookingTermsHref } from "../src/features/legal/avv-versions";
+import { BOOKING_TERMS_NOT_OPEN } from "../src/features/legal/booking-terms";
 import { legalReady } from "../src/features/legal/company";
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
+import { applyCell, axe, matrix } from "./matrix";
 import { ROUTES } from "./routes";
 
 /**
@@ -33,6 +35,9 @@ const PAGES = [
   { path: "agb", title: { de: "Allgemeine Geschäftsbedingungen", en: "Terms and conditions", ar: "الشروط والأحكام" }, text: "§ 1 Geltungsbereich", draft: true },
   { path: "avv", title: { de: "Vertrag zur Auftragsverarbeitung", en: "Data processing agreement", ar: "اتفاقية معالجة البيانات" }, text: "§ 1 Worum es geht", draft: false },
 ] as const;
+
+/** The part "Terminbuchung" of the AGB alone, in the version a creator accepts with the contract (ADR 0142). */
+const TERMS = `/agb/terminbuchung/${AVV_NEWEST}`;
 
 /** Every link in this part of the page shows no line under it, also on hover. */
 async function noUnderlines(scope: Locator) {
@@ -101,12 +106,59 @@ test.describe("the contract for data processing (/avv, ADR 0142)", () => {
     for (const version of ["2020-01-01", "2026-12-20", "x"]) expect((await page.goto(`/de/avv/${version}`))?.status(), version).toBe(404);
   });
 
-  for (const [locale, { legal }] of Object.entries({ de, en, ar })) {
-    test(`/${locale}/avv prints from its button, without the site around it`, async ({ page }) => {
+});
+
+test.describe("the part of the AGB on bookings, in one version (/agb/terminbuchung/<version>, ADR 0142)", () => {
+  /** In the version that had no way to withdraw, and only there. */
+  const BAN = "dürfen Sie Verbrauchern deshalb zurzeit nicht über die Terminbuchung anbieten";
+
+  test("every version stands alone at its own address, with the way to the whole AGB", async ({ page }) => {
+    for (const version of AVV_VERSIONS) {
+      const path = bookingTermsHref("de", version);
+      const response = await page.goto(path);
+      expect(response?.status(), path).toBe(200);
+      const main = page.getByRole("main");
+      const german = main.locator('[lang="de"]');
+      await expect(german.getByText(`Fassung ${version}, dieselbe wie beim Vertrag zur Auftragsverarbeitung.`, { exact: true })).toBeVisible();
+      await expect(german.getByText(BAN)).toHaveCount(version === "2026-12-25" ? 1 : 0);
+      await expect(main.getByText("§ 1 Geltungsbereich")).toHaveCount(0);
+      // Whether bookings are open is said above the part, not in it.
+      await expect(german.getByText(BOOKING_TERMS_NOT_OPEN, { exact: true })).toHaveCount(process.env.NEXT_PUBLIC_BOOKINGS === "1" ? 0 : 1);
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`${path}$`));
+    }
+    await page.getByRole("main").getByRole("link", { name: de.legal.wholeTerms }).click();
+    await expect(page).toHaveURL(/\/de\/agb$/);
+    await expect(page.getByRole("main").getByText("§ 1 Geltungsbereich")).toBeVisible();
+    for (const version of ["2020-01-01", "2026-12-20", "x"]) expect((await page.goto(`/de/agb/terminbuchung/${version}`))?.status(), version).toBe(404);
+  });
+
+  for (const cell of matrix({ schemes: ["light", "dark"], motions: ["reduce"] })) {
+    test(`axe: ${bookingTermsHref(cell.locale, AVV_NEWEST)} (${cell.scheme})`, async ({ page }) => {
+      const { legal } = { de, en, ar }[cell.locale];
+      await applyCell(page, cell);
+      await page.goto(bookingTermsHref(cell.locale, AVV_NEWEST));
+      const main = page.getByRole("main");
+      await expect(main.getByRole("heading", { level: 1, name: legal.titles.bookingTerms })).toBeVisible();
+      await expect(main.getByText(legal.german)).toHaveCount(cell.locale === "de" ? 0 : 1);
+      expect((await main.getByRole("link", { name: legal.wholeTerms }).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await noUnderlines(main);
+      expect(await axe(page)).toEqual([]);
+    });
+  }
+});
+
+test.describe("on paper", () => {
+  const texts = [
+    { path: "/avv", text: "§ 1 Worum es geht" },
+    { path: TERMS, text: `Fassung ${AVV_NEWEST}, dieselbe` },
+  ];
+  for (const { locale, legal, path, text } of Object.entries({ de, en, ar }).flatMap(([locale, { legal }]) => texts.map((each) => ({ locale, legal, ...each })))) {
+    test(`/${locale}${path} prints from its button, without the site around it`, async ({ page }) => {
       await page.addInitScript(() => {
         Object.assign(window, { prints: 0, print: () => ((window as unknown as { prints: number }).prints += 1) });
       });
-      await page.goto(`/${locale}/avv`);
+      await page.goto(`/${locale}${path}`);
       const main = page.getByRole("main");
       const button = main.getByRole("button", { name: legal.print });
       await expect(button).toBeVisible();
@@ -120,7 +172,8 @@ test.describe("the contract for data processing (/avv, ADR 0142)", () => {
       await expect(page.locator("footer")).toBeHidden();
       await expect(button).toBeHidden();
       await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(main.getByText("§ 1 Worum es geht")).toBeVisible();
+      await expect(main.getByText(text)).toBeVisible();
+      await expect(main.getByRole("link")).toHaveCount(0);
       // Dark words on white, also from a dark screen.
       const contrast = await main.evaluate((element) => {
         // The red part of "rgb(10, 10, 11)": enough to tell ink from paper.
@@ -184,7 +237,7 @@ test.describe("on a phone, no legal page scrolls sideways or clips its title", (
 
   for (const width of [320, 360, 390]) {
     for (const locale of ["de", "en", "ar"] as const) {
-      for (const route of LEGAL_ROUTES) {
+      for (const route of [...LEGAL_ROUTES, TERMS]) {
         test(`/${locale}${route} at ${String(width)} px`, async ({ page }) => {
           await page.setViewportSize({ width, height: 800 });
           const response = await page.goto(`/${locale}${route}`);

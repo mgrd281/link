@@ -7675,6 +7675,7 @@
       "imprint": "Impressum",
       "privacy": "Datenschutzerklärung",
       "terms": "Allgemeine Geschäftsbedingungen",
+      "bookingTerms": "AGB: Regeln zur Terminbuchung",
       "avv": "Vertrag zur Auftragsverarbeitung",
       "cancellationPolicy": "Widerrufsbelehrung"
     },
@@ -7682,6 +7683,7 @@
     "german": "Diesen Text gibt es vorerst nur auf Deutsch. Verbindlich ist die deutsche Fassung.",
     "testMode": "Testmodus: Es wird kein echtes Geld bewegt.",
     "print": "Als PDF speichern",
+    "wholeTerms": "Ganze AGB lesen",
     "errors": {
       "required": "Bitte füll dieses Feld aus.",
       "email": "Bitte gib eine gültige E-Mail-Adresse ein.",
@@ -7690,6 +7692,7 @@
     "withdraw": {
       "title": "Vertrag widerrufen",
       "lead": "Du kannst einen Vertrag, den du bei uns online geschlossen hast, innerhalb der Widerrufsfrist hier widerrufen. Einen Grund musst du nicht nennen.",
+      "appointment": "Einen Termin bei einem Creator gebucht? Hier widerrufst du das.",
       "name": "Dein Name",
       "contract": "Bestellnummer oder Vertrag",
       "contractHint": "z. B. LNK-2026-000123 oder „Linkyo Pro“",

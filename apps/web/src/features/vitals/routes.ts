@@ -8,7 +8,7 @@ import { internalPath } from "../../i18n/pathnames";
 export const VITALS_ROUTES: readonly string[] = [
   "/", "/admin", "/admin/activity", "/admin/analytics", "/admin/bookings", "/admin/bookings/*", "/admin/creators", "/admin/creators/*",
   "/admin/customers", "/admin/customers/*", "/admin/orders", "/admin/orders/*", "/admin/preview/*", "/admin/referrals",
-  "/admin/reports", "/admin/security", "/admin/subscriptions", "/admin/team", "/admin/templates", "/agb", "/app", "/app/analytics",
+  "/admin/reports", "/admin/security", "/admin/subscriptions", "/admin/team", "/admin/templates", "/agb", "/agb/terminbuchung/*", "/app", "/app/analytics",
   "/app/bookings", "/app/bookings/*", "/app/build", "/app/design", "/app/editor", "/app/invite", "/app/media-kit", "/app/orders/*",
   "/app/preview", "/app/preview/media-kit", "/app/proposals/*", "/app/settings", "/app/settings/*", "/app/welcome", "/app/work",
   "/avv", "/avv/*", "/changelog", "/datenschutz", "/funktionen", "/hilfe", "/i/*", "/impressum", "/kontakt", "/kuendigen", "/login", "/melden", "/p/*", "/p/*/*",
