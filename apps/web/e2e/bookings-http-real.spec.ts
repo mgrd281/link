@@ -365,7 +365,7 @@ test.describe("bookings off: nothing of them is reachable @real", () => {
     try {
       const name = account.username;
       // The visitor's manage page and the examples' flows too (plan B4 items 2 and 3), with real accounts as without.
-      const visitor = ["de", "en", "ar"].flatMap((locale) => [`/${locale}/termin`, `/${locale}/p/moritz-albrecht/termin`]);
+      const visitor = ["de", "en", "ar"].flatMap((locale) => [`/${locale}/termin`, `/${locale}/p/sarah-neumann/termin`]);
       for (const path of [`/${name}/termin`, `/${name}/termine`, `/${name}/termin?lang=en`, `/b/${name}`, `/b/${name}~en`, `/${renamed.username}/termine`, ...visitor]) {
         const response = await request.get(path, { maxRedirects: 0 });
         // The renamed project's old address is "termin": "termine" names nothing of it.

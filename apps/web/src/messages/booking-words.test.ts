@@ -60,7 +60,7 @@ describe("one spelling, one meaning (ADR 0110 §1)", () => {
   it("holds the reworded words of plan B6 items 8 and 9", () => {
     expect(LOCALES.map((locale) => flat[locale].get("creator.portfolio.contactCalendar"))).toEqual(["Termin buchen", "Book an appointment", "احجز موعدًا"]);
     expect(flat.de.get("app.welcome.kinds.business.description")).toBe("Leistungen, Terminbuchung, Kontakt");
-    expect(flat.de.get("app.welcome.kinds.lawyer.description")).toBe("Kanzlei, Beratung, Terminbuchung");
+    expect(flat.de.get("app.welcome.kinds.lawyer.description")).toBe("Kanzlei, Beratung, Fachbeiträge");
     expect(flat.ar.get("app.welcome.blocks.booking")).toBe("احجز موعدًا");
   });
 

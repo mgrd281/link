@@ -7,7 +7,7 @@ import { nextFontAddress } from "@/arabic-font-preload";
  * A creator theme's own Latin faces, preloaded by the pages set in them. A creator's page, a project's page and the
  * media kit hint the display face alone (`only: "display"`, D4): their first view is the name and a picture, and the
  * running text further down may swap. The booking flow hints both (review of B4 and B6: Lighthouse measured CLS 0.0025
- * on its phone and 0.0009 on its desktop on /de/p/moritz-albrecht/termin, where ADR 0110 §19 asks for 0). fonts.ts
+ * on its phone and 0.0009 on its desktop on an example's flow, where ADR 0110 §19 asks for 0). fonts.ts
  * declares these faces without a preload (a page fetches only the faces its theme sets), so the browser found the
  * pairing's display and body faces only once the CSS was in and the text laid out, drew the fallback first and swapped
  * them in after the first paint: the header's languages and the foot's links narrowed, the title's text moved up 3 px

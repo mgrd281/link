@@ -16,7 +16,7 @@ import { Shell } from "./section";
 import { SectionHeader } from "./section-header";
 
 /** The example whose booking flow the button opens: the page's own language where there is one (features/bookings/examples.ts). */
-const EXAMPLE = { de: "moritz-albrecht", en: "coach-yara", ar: "coach-yara" } as const;
+const EXAMPLE = { de: "sarah-neumann", en: "coach-yara", ar: "coach-yara" } as const;
 
 /**
  * Bookings on the home page (programme D3.3): only while they are live (`siteState().bookings`), else nothing of it is in

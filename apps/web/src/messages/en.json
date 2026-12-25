@@ -4127,7 +4127,7 @@
         },
         "lawyer": {
           "label": "Lawyer",
-          "description": "Practice, consultations, bookings",
+          "description": "Practice, consultations, articles",
           "name": "Your name or your firm",
           "taglineHint": "e.g. \"Employment lawyer · Cologne\".",
           "links": "Articles or reviews (optional)",
@@ -8363,7 +8363,7 @@
             "Times that are busy in up to three calendars of your own aren’t offered on your page"
           ],
           "action": "See examples",
-          "picture": "Moritz Albrecht’s example page on a phone, with a button to book"
+          "picture": "Sarah Neumann’s example page on a phone, with a button to book"
         },
         "portfolio": {
           "title": "Portfolio",

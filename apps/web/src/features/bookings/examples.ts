@@ -6,18 +6,18 @@ import { addDays, wallToInstant, type Day } from "@/lib/time/zoned";
 import { isoWeekday } from "./week";
 
 /**
- * The example flows (ADR 0110 §16, plan B4 item 3): `/<locale>/p/<slug>/termin` for the four example pages that already
- * carry a booking action (Moritz Albrecht, Coach Yara, Mira Sol, Sarah Neumann). Each runs the real three steps on a
- * fictional offer in the page's own language (the flow translates nothing a creator wrote) and on fictional hours: the
- * weekly hours below, closed over Christmas and New Year, with a few times taken on every day and one day in eleven
- * fully booked, all computed from the dates asked for, so the example never runs out of times. Nothing here is stored
- * and nothing reaches the database.
+ * The example flows (ADR 0110 §16, plan B4 item 3): `/<locale>/p/<slug>/termin` for three example pages that already
+ * carry a booking action (Coach Yara, Mira Sol, Sarah Neumann). Each runs the real three steps on a fictional offer in
+ * the page's own language (the flow translates nothing a creator wrote) and on fictional hours: the weekly hours below,
+ * closed over Christmas and New Year, with a few times taken on every day and one day in eleven fully booked, all
+ * computed from the dates asked for, so the example never runs out of times. Nothing here is stored and nothing reaches
+ * the database.
  *
  * `offer` has the shape `booking_offer_for` answers (read by `readFlowOffer`), `rows` the shape `booking_availability`
  * answers (read by the slot engine), so the example's steps are the flow's own.
  */
 
-export const EXAMPLE_FLOW_SLUGS = ["moritz-albrecht", "coach-yara", "mira-sol", "sarah-neumann"] as const;
+export const EXAMPLE_FLOW_SLUGS = ["coach-yara", "mira-sol", "sarah-neumann"] as const;
 export type ExampleFlowSlug = (typeof EXAMPLE_FLOW_SLUGS)[number];
 
 export const isExampleFlow = (slug: string): slug is ExampleFlowSlug => (EXAMPLE_FLOW_SLUGS as readonly string[]).includes(slug);
@@ -27,7 +27,6 @@ export const exampleFlowHref = (slug: ExampleFlowSlug, locale: string) => `/${lo
 
 /** The path of each example's own booking link under `https://example.com/<slug>/` (features/examples/catalog-*.ts). */
 const OWN_BOOKING_PATHS: Readonly<Record<ExampleFlowSlug, string>> = {
-  "moritz-albrecht": "termin",
   "coach-yara": "coaching",
   "mira-sol": "book",
   "sarah-neumann": "termin",
@@ -88,40 +87,6 @@ const STEP_MINUTES = 30;
 const WEEKDAYS = (days: number[], ranges: [number, number][]) => Object.fromEntries(days.map((day) => [day, ranges]));
 
 const SPECS: Record<ExampleFlowSlug, ExampleSpec> = {
-  "moritz-albrecht": {
-    n: 1,
-    timeZone: "Europe/Berlin",
-    currency: "EUR",
-    minNoticeMinutes: 120,
-    cancelUntilMinutes: 1440,
-    phone: "optional",
-    note: true,
-    legal: { name: "Moritz Albrecht", address: "Beispielstraße 12, 10115 Berlin", email: "kanzlei@example.com" },
-    hours: WEEKDAYS([1, 2, 3, 4, 5], [[540, 780], [840, 1080]]),
-    places: [
-      { key: "video", kind: "video", label: "Video", detail: null },
-      { key: "office", kind: "studio", label: "Kanzlei", detail: "Beispielstraße 12, 10115 Berlin" },
-    ],
-    services: [
-      { title: "Erstberatung", description: "Ihr Anliegen in 30 Minuten: Fristen, Chancen und die nächsten Schritte.", options: [[30, "video", "fixed", 9000]] },
-      {
-        title: "Arbeitsvertrag besprechen",
-        description: "Wir gehen Ihren Vertrag gemeinsam durch, Punkt für Punkt.",
-        options: [
-          [45, "video", "fixed", 19000],
-          [45, "office", "fixed", 19000],
-        ],
-      },
-      {
-        title: "Gründung und Beteiligungen",
-        description: "Gesellschaftsvertrag, Beteiligungen, erste Finanzierungsrunde.",
-        options: [
-          [60, "office", "on_request", null],
-          [90, "office", "on_request", null],
-        ],
-      },
-    ],
-  },
   "coach-yara": {
     n: 2,
     timeZone: "Europe/London",
@@ -182,7 +147,7 @@ const SPECS: Record<ExampleFlowSlug, ExampleSpec> = {
     hours: { ...WEEKDAYS([1, 2, 3, 4], [[540, 1020]]), 5: [[540, 780]] },
     places: [
       { key: "video", kind: "video", label: "Video", detail: null },
-      { key: "practice", kind: "studio", label: "Praxis Hamburg", detail: "Beispielweg 4, 20095 Hamburg" },
+      { key: "practice", kind: "studio", label: "Büro Hamburg", detail: "Beispielweg 4, 20095 Hamburg" },
     ],
     services: [
       { title: "Kennenlerngespräch", description: "Wir schauen, wo du stehst und ob wir zusammenpassen.", options: [[30, "video", "free", null]] },

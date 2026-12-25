@@ -4127,7 +4127,7 @@
         },
         "lawyer": {
           "label": "Anwält:in",
-          "description": "Kanzlei, Beratung, Terminbuchung",
+          "description": "Kanzlei, Beratung, Fachbeiträge",
           "name": "Dein Name oder deine Kanzlei",
           "taglineHint": "z. B. „Fachanwältin für Arbeitsrecht · Köln“.",
           "links": "Fachbeiträge oder Bewertungen (optional)",
@@ -8363,7 +8363,7 @@
             "Belegte Zeiten aus bis zu drei eigenen Kalendern bietet deine Seite nicht an"
           ],
           "action": "Beispiele ansehen",
-          "picture": "Die Beispielseite von Moritz Albrecht auf einem Handy, mit einem Button zum Buchen"
+          "picture": "Die Beispielseite von Sarah Neumann auf einem Handy, mit einem Button zum Buchen"
         },
         "portfolio": {
           "title": "Portfolio",

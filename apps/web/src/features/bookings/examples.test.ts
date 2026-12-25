@@ -11,8 +11,8 @@ import { readFlowOffer, readFlowQuery } from "./visitor/flow";
 const NOW = new Date("2026-12-21T08:00:00Z");
 
 describe("example flows (ADR 0110 §16)", () => {
-  it("are the four example pages that carry a booking action", () => {
-    expect([...EXAMPLE_FLOW_SLUGS].toSorted()).toEqual(["coach-yara", "mira-sol", "moritz-albrecht", "sarah-neumann"]);
+  it("are three of the example pages that carry a booking action", () => {
+    expect([...EXAMPLE_FLOW_SLUGS].toSorted()).toEqual(["coach-yara", "mira-sol", "sarah-neumann"]);
     expect(isExampleFlow("chilimassage")).toBe(false);
     expect(exampleFlow("ronja-feldkamp", "Ronja", null)).toBeNull();
   });
@@ -62,6 +62,15 @@ describe("example flows (ADR 0110 §16)", () => {
         expect(changed[0]).toMatchObject({ type: "link", url: exampleFlowHref(slug, own) });
       });
     }
+
+    it("a lawyer's page keeps the link of its own tool: no flow, no example of one", () => {
+      const found = previewPage("moritz-albrecht", "de", NOW);
+      if (!found) throw new Error("no page");
+      expect(isExampleFlow("moritz-albrecht")).toBe(false);
+      expect(exampleFlow("moritz-albrecht", "Moritz Albrecht", null)).toBeNull();
+      expect(withExampleFlowLink(found.page, "moritz-albrecht", "de")).toBe(found.page);
+      expect(found.page.blocks.some((block) => block.type === "link" && block.url === "https://example.com/moritz-albrecht/termin")).toBe(true);
+    });
 
     it("leaves every other page as it is (the same object): Chili Massage's booking link stays on yipi", () => {
       const found = previewPage("chilimassage", "de", NOW);

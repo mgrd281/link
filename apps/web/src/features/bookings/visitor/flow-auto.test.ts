@@ -38,11 +38,11 @@ const { readFlowOffer } = await import("./flow");
 const { BookingFlow } = await import("./flow-view");
 const { rowReads } = await import("./server/read");
 
-const SLUG = "moritz-albrecht";
+const SLUG = "sarah-neumann";
 /** Monday 1 March 2027, 8:00 in Berlin. */
 const NOW = new Date("2027-03-01T07:00:00Z");
 
-const flow = exampleFlow(SLUG, "Moritz Albrecht", null);
+const flow = exampleFlow(SLUG, "Sarah Neumann", null);
 const service = readFlowOffer(flow?.offer)?.services[0];
 const option = service?.options[0];
 if (!flow || !service || !option) throw new Error("the example has no offer");
