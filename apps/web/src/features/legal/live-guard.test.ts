@@ -124,11 +124,24 @@ describe("launch gate (LAUNCH=1)", () => {
 
   it("checks what the texts say on bookings, and every version of the contract for data processing (ADR 0142)", () => {
     const docs = legalDocs();
-    for (const version of AVV_VERSIONS) expect(docs, version).toContainEqual(avv(version));
-    expect(docs).toHaveLength(4 + AVV_VERSIONS.length);
+    for (const version of AVV_VERSIONS) {
+      expect(docs, version).toContainEqual(avv(version));
+      expect(docs, version).toContainEqual(bookingTerms(version));
+    }
+    // The Impressum, the Datenschutz, the AGB, Linkyo's own notice on withdrawal, and the one for visitors of a paid appointment.
+    expect(docs).toHaveLength(5 + 2 * AVV_VERSIONS.length);
     // Neither they nor the parts on bookings hold a mark: the owner has released them.
     expect(reviewMarkers(AVV_VERSIONS.flatMap((version) => [avv(version), bookingTerms(version)]))).toEqual([]);
     expect(reviewMarkers([bookingPrivacy(true), bookingPrivacy(false)])).toEqual([]);
+  });
+
+  it("checks the notice, the form and the words beside them that a visitor of a paid appointment gets", () => {
+    const notice = legalDocs().at(-1) ?? [];
+    const headings = notice.flatMap((block) => (block.kind === "h2" ? [block.text] : []));
+    expect(headings).toEqual(["Widerrufsbelehrung", "Muster-Widerrufsformular"]);
+    const text = JSON.stringify(notice);
+    for (const words of ["Vorzeitiges Erlöschen des Widerrufsrechts", "§ 312g Abs. 2 Nr. 9 BGB", "§ 312g Abs. 2 Nr. 11 BGB"]) expect(text).toContain(words);
+    expect(reviewMarkers([notice])).toEqual([]);
   });
 
   it("finds every bracketed text in headings, paragraphs, lists and lines, once each", () => {

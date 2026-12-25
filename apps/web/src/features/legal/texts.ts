@@ -263,6 +263,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
         ? ["Tourdaten von Ticketmaster: kommende Termine bis spätestens zwei Tage nach dem Termin, die Verbindung bis 7 Tage nach dem Trennen, die Zahl der Abfragen eines Kontos 30 Tage."]
         : []),
       "Alles Übrige aus Ihrem Konto, auch alle Bilder: bis Sie Ihr Konto löschen. Beim Löschen entfernen wir Ihre Bilder aus dem Dateispeicher.",
+      "Nehmen Sie bezahlte Termine an: Ihre Angaben aus dem Impressum im Nachweis über eine bezahlte Buchung, 13 Monate nach Vertragsschluss, auch wenn Sie Ihr Konto vorher löschen.",
     ),
 
     h2("Ihre Rechte"),

@@ -10,7 +10,7 @@ import { legalReady } from "./company";
 import { legalIsDraft, reviewMarkers } from "./live-guard";
 import { PrintButton } from "./print-button";
 
-export type LegalTitle = "imprint" | "privacy" | "terms" | "avv" | "cancellationPolicy";
+export type LegalTitle = "imprint" | "privacy" | "terms" | "bookingTerms" | "avv" | "cancellationPolicy";
 
 /** The title in the visitor's language; drafts are never indexed. */
 export async function legalMetadata(locale: string, title: LegalTitle, path: string): Promise<Metadata> {
@@ -69,6 +69,8 @@ interface Props {
   released?: boolean;
   /** A button that prints or saves the text. Every legal page prints without the site's header and footer. */
   print?: boolean;
+  /** Where the text this one is a part of stands, and the words of the link there. */
+  whole?: { href: string; label: string };
 }
 
 /**
@@ -87,7 +89,7 @@ interface Props {
  * Everything stands in block flow, never in a grid: where a printed page ends, Chromium draws the rows of a grid over
  * each other.
  */
-export async function LegalPage({ locale, title, doc, lead, released = false, print = false }: Props) {
+export async function LegalPage({ locale, title, doc, lead, released = false, print = false, whole }: Props) {
   const t = await getTranslations({ locale, namespace: "legal" });
   const draft = legalIsDraft({ legalReady, released: released ? "1" : process.env.LEGAL_RELEASED, markers: reviewMarkers([doc]) });
   const foreign = locale !== "de";
@@ -114,6 +116,13 @@ export async function LegalPage({ locale, title, doc, lead, released = false, pr
         </div>
       ) : null}
       {print ? <PrintButton>{t("print")}</PrintButton> : null}
+      {whole ? (
+        <p className="print:hidden">
+          <a href={whole.href} className="inline-flex min-h-touch-target items-center rounded-sm text-body font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring">
+            {whole.label}
+          </a>
+        </p>
+      ) : null}
       <div lang="de" dir="ltr" className="space-y-4 text-start wrap-break-word">
         {lead ? <p className="text-body text-fg font-semibold text-pretty">{lead}</p> : null}
         {doc.map((block, index) => (

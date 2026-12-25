@@ -1,7 +1,7 @@
 /**
  * The numbers of bookings (ADR 0110 §3, §5, §8, §10–§12, §17): caps, windows and lifetimes. The database enforces
  * them; its function public.booking_limit(name) holds the same table under the same names in snake_case
- * (supabase/migrations/20261220100000_bookings.sql, last replaced in 20261223100000_booking_calendars.sql). The app reads
+ * (supabase/migrations/20261220100000_bookings.sql, last replaced in 20270103100000_booking_withdrawal.sql). The app reads
  * them from here, never from a literal of its own: the forms' counters, the routes' limits that only the server counts
  * (`manageCodeTriesHour`), the words that name a time ("the code is valid for 10 minutes"). limits.test.ts compares
  * this table with the newest migration that defines booking_limit, so a change lands in both in one commit.
@@ -102,6 +102,21 @@ export const BOOKING_LIMITS = {
   calendarWindowExtraDays: 8,
   /** The feed holds everything upcoming and the bookings of this many past days. */
   feedPastDays: 30,
+  // "Vertrag widerrufen" (§§ 355, 356a BGB). The five limits a day count declarations that fit no booking surely.
+  /** The right to withdraw ends with this day after the contract, or the next working day (booking_withdraw_until). */
+  withdrawDays: 14,
+  /** Declarations from one IP key. */
+  withdrawIpDay: 20,
+  /** Wrong addresses for one booking number: after these nothing is sure by the number that day. */
+  withdrawNumberDay: 5,
+  /** Acknowledgements to one address that is not the booking's. */
+  withdrawReceiptEmailDay: 5,
+  /** E-mails to one creator; the others stand in the dashboard. */
+  withdrawOwnerUnsureDay: 10,
+  /** Declarations that no active account sees in its dashboard, all together. */
+  withdrawUnknownDay: 100,
+  /** What was agreed for a paid booking, and every withdrawal, is kept this long as proof. */
+  purgeProofMonths: 13,
 } as const satisfies Record<string, number>;
 
 export type BookingLimit = keyof typeof BOOKING_LIMITS;

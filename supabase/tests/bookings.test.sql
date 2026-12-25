@@ -73,6 +73,15 @@ language sql stable as $$
   where v.profile_id = pg_temp.uid(handle) and v.title = service_title and so.minutes = option_minutes;
 $$;
 
+/** What the page sends with a paid option: the digest its offer has now and the words beside the box; {} for a free one. */
+create function pg_temp.agreed(handle text, option_id uuid) returns jsonb
+language sql stable as $$
+  select coalesce((
+    select jsonb_build_object('agreed', o -> 'agreed', 'early_text', 'Bitte vor Ablauf der Widerrufsfrist beginnen, {name}.')
+    from public.profiles p, jsonb_path_query(public.booking_offer_for(p.id, public.public_page(handle)), '$.services[*].options[*]') o
+    where p.username = handle::citext and o ->> 'id' = agreed.option_id::text and o ? 'agreed'), '{}'::jsonb);
+$$;
+
 /** A visitor books as the create route would: both HMACs, the IP key, a fresh key and hash unless given. */
 create function pg_temp.book(handle text, option_id uuid, starts timestamptz, email text default 'vera@example.org',
   ip text default 'ip-a', extra jsonb default '{}'::jsonb) returns jsonb
@@ -80,7 +89,8 @@ language sql as $$
   select public.booking_create(jsonb_build_object('handle', handle, 'option_id', option_id, 'starts_at', starts,
     'name', 'Vera Besucherin', 'email', email, 'email_hmac', pg_temp.hex('account:' || email),
     'global_hmac', pg_temp.hex('global:' || email), 'ip_key', ip, 'locale', 'de', 'time_zone', 'Europe/Berlin',
-    'idempotency_key', gen_random_uuid(), 'request_hash', pg_temp.hex(gen_random_uuid()::text)) || extra);
+    'idempotency_key', gen_random_uuid(), 'request_hash', pg_temp.hex(gen_random_uuid()::text))
+    || pg_temp.agreed(handle, option_id) || extra);
 $$;
 
 create function pg_temp.booking(booking_id uuid) returns public.bookings
@@ -150,7 +160,8 @@ insert into public.sites (profile_id, onboarded, theme, page, legal)
 select pg_temp.uid(h), true, '{}', jsonb_build_object(
     'profile', jsonb_build_object('displayName', initcap(h) || ' Studio', 'visibility', jsonb_build_object('paused', false)),
     'blocks', jsonb_build_array(jsonb_build_object('id', 'web', 'type', 'link', 'title', 'Web', 'url', 'https://example.com/' || h))),
-  jsonb_build_object('name', initcap(h) || ' Muster', 'address', 'Musterstraße 1, 10115 Berlin', 'email', h || '@example.com')
+  jsonb_build_object('name', initcap(h) || ' Muster', 'address', 'Musterstraße 1, 10115 Berlin', 'email', h || '@example.com',
+    'phone', '030 1234567')
 from unnest(array['chili', 'mira', 'nova', 'vera', 'luis']) as t (h);
 
 -- Chili's page names a tour feed too (public_page_extras returns it exactly as public_event_feeds does).
@@ -174,10 +185,11 @@ select is((select n.nspname::text from pg_extension e join pg_namespace n on n.o
 select tables_are('public', array(
   select t from unnest(array['booking_dpa_versions', 'booking_dpa_acceptances', 'booking_settings', 'booking_places',
     'booking_services', 'booking_service_options', 'booking_hours', 'booking_day_overrides', 'booking_time_off', 'booking_holiday_overrides',
-    'bookings', 'booking_events', 'booking_notifications', 'booking_limits', 'booking_heartbeat', 'booking_busy']) t
+    'bookings', 'booking_events', 'booking_notifications', 'booking_limits', 'booking_heartbeat', 'booking_busy',
+    'booking_agreements', 'booking_withdrawals']) t
   union select c.relname::text from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
     and c.relname::text not like 'booking%'),
-  'the sixteen booking tables exist beside the others (slice 7: booking_busy; 20270101100000: booking_dpa_acceptances)');
+  'the eighteen booking tables exist beside the others (slice 7: booking_busy; 20270101100000: booking_dpa_acceptances; 20270103100000: booking_agreements and booking_withdrawals)');
 select is((select count(*)::int from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
     and (c.relname like 'booking%') and not c.relrowsecurity), 0, 'row level security is on for every booking table');
 select hasnt_column('public', 'bookings', 'ip_hash', 'bookings hold no IP hash (EW22)');
@@ -197,7 +209,10 @@ select is((select array_agg(conname::text order by conname) from pg_constraint
   'bookings, hours and date overrides have their exclusion constraints');
 select is((select pg_get_constraintdef(oid) from pg_constraint where conname = 'booking_notifications_once'),
   'UNIQUE (booking_id, kind, recipient, sequence, nth)', 'the outbox key is (booking_id, kind, recipient, sequence, nth)');
-select is((select array_agg(v.version) from public.booking_dpa_versions v), array['2026-12-25'], 'the AVV version whose text is on the site is there, and no other');
+select is((select array_agg(v.version order by v.published_at) from public.booking_dpa_versions v), array['2026-12-25', '2027-01-15'],
+  'the AVV versions whose text is on the site are there, and no other');
+-- The accounts of this file accept 2026-12-25; how one version follows another: bookings_ready.test.sql.
+delete from public.booking_dpa_versions where version = '2027-01-15';
 select is((select array_agg(u.username::text order by u.username) from public.reserved_usernames u
     where u.username::text in ('appointments', 'booking', 'bookings', 'termin', 'termine')),
   array['appointments', 'booking', 'bookings', 'termin', 'termine'], 'the five booking words are reserved usernames (ADR §1)');
@@ -225,7 +240,8 @@ select is(
     'booking_owner_cancel(uuid,uuid,text)', 'booking_owner_decide(uuid,uuid,boolean,text)', 'booking_owner_resend(uuid,uuid)',
     'booking_notify_email_start(uuid,text,text)', 'booking_calendars_claim(integer,integer,integer,text,uuid,uuid)',
     'booking_calendar_store(uuid,uuid,jsonb,text,text,timestamp with time zone,text)',
-    'booking_calendar_not_modified(uuid,uuid)', 'booking_calendar_failed(uuid,uuid,text,boolean)', 'booking_feed(text)']) f
+    'booking_calendar_not_modified(uuid,uuid)', 'booking_calendar_failed(uuid,uuid,text,boolean)', 'booking_feed(text)',
+    'booking_withdraw(jsonb)']) f
     where has_function_privilege('service_role', 'public.' || f, 'execute')
       and not has_function_privilege('anon', 'public.' || f, 'execute')
       and not has_function_privilege('authenticated', 'public.' || f, 'execute')),
@@ -242,8 +258,9 @@ select is(
     'booking_owner_cancel(uuid,uuid,text)', 'booking_owner_decide(uuid,uuid,boolean,text)', 'booking_owner_resend(uuid,uuid)',
     'booking_notify_email_start(uuid,text,text)', 'booking_calendars_claim(integer,integer,integer,text,uuid,uuid)',
     'booking_calendar_store(uuid,uuid,jsonb,text,text,timestamp with time zone,text)',
-    'booking_calendar_not_modified(uuid,uuid)', 'booking_calendar_failed(uuid,uuid,text,boolean)', 'booking_feed(text)']) f),
-  'the server''s functions run for the service role only, the owner''s writes that mail someone too (review 1), the calendar job''s and the feed''s too (slice 7)');
+    'booking_calendar_not_modified(uuid,uuid)', 'booking_calendar_failed(uuid,uuid,text,boolean)', 'booking_feed(text)',
+    'booking_withdraw(jsonb)']) f),
+  'the server''s functions run for the service role only, the owner''s writes that mail someone too (review 1), the calendar job''s and the feed''s too (slice 7), and the withdrawal');
 select is((select count(*)::int from unnest(array['booking_owner_add(jsonb)',
     'booking_owner_move(uuid,timestamp with time zone,uuid,uuid,boolean,text)', 'booking_owner_cancel(uuid,text)',
     'booking_owner_decide(uuid,boolean,text)', 'booking_owner_resend(uuid)', 'booking_notify_email_start(text)']) f
@@ -258,10 +275,11 @@ select is(
     'booking_owner_forget(uuid,boolean)', 'my_bookings_state()', 'my_bookings(text,text,timestamp with time zone,timestamp with time zone,text)',
     'my_booking(uuid)', 'my_booking_notifications(uuid)', 'my_booking_stats(date,date)', 'my_booking_export()',
     'booking_calendar_add(text,text)', 'booking_calendar_remove(uuid)', 'my_booking_calendars()',
-    'my_booking_busy(timestamp with time zone,timestamp with time zone)', 'booking_feed_stop()']) f
+    'my_booking_busy(timestamp with time zone,timestamp with time zone)', 'booking_feed_stop()', 'my_booking_withdrawals()',
+    'my_booking_agreements(uuid)', 'booking_withdrawal_done(uuid,boolean)']) f
     where has_function_privilege('authenticated', 'public.' || f, 'execute')
       and not has_function_privilege('anon', 'public.' || f, 'execute')),
-  25, 'the owner''s 25 functions run for signed-in people only (slice 7 adds the calendars'' and the feed''s 5)');
+  28, 'the owner''s 28 functions run for signed-in people only (slice 7 adds the calendars'' and the feed''s 5, the withdrawals 3)');
 select ok(has_function_privilege('anon', 'public.public_page_extras(text,integer)', 'execute')
     and has_function_privilege('anon', 'public.booking_offer(text)', 'execute'),
   'visitors read the page extras and the offer');
@@ -272,7 +290,8 @@ select is(
       'booking_expire_due', 'bookings_tick', 'booking_purge', 'booking_profile_deleted', 'booking_rename_project_slugs',
       'booking_owner_of', 'booking_mail_take', 'booking_owner_contact', 'booking_calendar_secret_clear',
       'booking_calendars_outdated', 'booking_service_reads_further', 'booking_opening_days', 'booking_dpa_until',
-      'booking_dpa_name', 'booking_keep_days')
+      'booking_dpa_name', 'booking_keep_days', 'legal_has_phone', 'booking_withdraw_until', 'booking_agreement_follows',
+      'booking_numbers', 'booking_numbered', 'booking_creators_named', 'booking_handle_in', 'booking_withdrawal_mail')
     and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))),
   0, 'the internal functions and the jobs run for nobody from outside');
 select is(
@@ -284,8 +303,8 @@ select is(
 select is(
   (select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace
     and (p.prosrc ~ 'booking_settings_lock\(' or p.prosrc ~ 'booking_settings x where x\.profile_id = \w+ for update')
-    and 'lock_timeout=3s' = any (p.proconfig)), 34,
-  'the 34 of them: 14 for the server (its 8, booking_link_resend since booking_ready, and the owner''s 6 that mail someone), 15 for the owner''s settings (slice 7: adding and removing a calendar, stopping the feed), 2 for the owner''s other writes and 3 for the team (B8: resend, cancel, cancel the future ones)');
+    and 'lock_timeout=3s' = any (p.proconfig)), 35,
+  'the 35 of them: 15 for the server (its 8, booking_link_resend since booking_ready, booking_withdraw, and the owner''s 6 that mail someone), 15 for the owner''s settings (slice 7: adding and removing a calendar, stopping the feed), 2 for the owner''s other writes and 3 for the team (B8: resend, cancel, cancel the future ones)');
 select is(
   (select array_agg(p.proname::text order by p.proname) from pg_proc p
     where p.pronamespace = 'public'::regnamespace
@@ -295,8 +314,8 @@ select is(
   null, 'every writer takes the profile in key share before the settings row, the order of an account''s deletion (review 4)');
 select is(
   (select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace
-    and p.prosrc ~ 'public\.booking_settings x where x\.profile_id = account for update'), 9,
-  'the 9 of them: booking_settings_lock, booking_create, booking_code, the visitor''s 4 writes, the link sent again and the team''s cancellation');
+    and p.prosrc ~ 'public\.booking_settings x where x\.profile_id = account for update'), 10,
+  'the 10 of them: booking_settings_lock, booking_create, booking_code, the visitor''s 4 writes, the link sent again, the withdrawal and the team''s cancellation');
 select ok((select strpos(p.prosrc, 'pg_timezone_names') between 1
       and strpos(p.prosrc, 'public.booking_settings x where x.profile_id = account for update')
     from pg_proc p where p.oid = 'public.booking_create(jsonb)'::regprocedure),
@@ -325,7 +344,7 @@ reset role;
 -- ── Configuration as the owner: revisions, merges, the visit place's approval ──────────────
 set local role authenticated;
 select pg_temp.act_as('chili');
-select is((public.booking_settings_save('{"enabled": true, "holiday_region": "DE-BE"}', 0) ->> 'revision')::int, 1,
+select is((public.booking_settings_save('{"enabled": true, "holiday_region": "DE-BE", "payment_note": "Bar oder mit Karte"}', 0) ->> 'revision')::int, 1,
   'the first save creates the settings and bumps the revision');
 select throws_ok($$ select public.booking_settings_save('{"enabled": false}', 0) $$, 'P0001', 'linkyo:conflict',
   'a save on an old revision is refused');
@@ -354,7 +373,7 @@ select set_config('test.services', jsonb_build_array(
     jsonb_build_object('title', 'Massage', 'options', jsonb_build_array(
       jsonb_build_object('minutes', 60, 'place_id', pg_temp.place('chili', 'Studio'), 'price_mode', 'fixed', 'price_cents', 6000),
       jsonb_build_object('minutes', 90, 'place_id', pg_temp.place('chili', 'Hausbesuch'), 'price_mode', 'fixed', 'price_cents', 12000),
-      jsonb_build_object('minutes', 120, 'place_id', pg_temp.place('chili', 'Studio'), 'price_mode', 'from', 'price_cents', 11000))),
+      jsonb_build_object('minutes', 120, 'place_id', pg_temp.place('chili', 'Studio'), 'price_mode', 'fixed', 'price_cents', 11000))),
     jsonb_build_object('title', 'Beratung', 'options', jsonb_build_array(
       jsonb_build_object('minutes', 30, 'place_id', pg_temp.place('chili', 'Video'), 'price_mode', 'free'))),
     jsonb_build_object('title', 'Sportmassage', 'buffer_before', 15, 'buffer_after', 15, 'options', jsonb_build_array(
@@ -408,7 +427,7 @@ select is(public.public_page_extras('chili-b2') -> 'feeds', public.public_event_
   'public_page_extras returns the tour dates exactly as public_event_feeds does');
 select is(public.public_page_extras('chili-b2') -> 'offer', public.booking_offer('chili-b2') -> 'offer',
   'and the same offer as booking_offer');
-select is(public.public_page_extras('nobody-b2'), '{"feeds": null, "offer": null, "hours": null}'::jsonb,
+select is(public.public_page_extras('nobody-b2'), '{"feeds": null, "offer": null, "hours": null, "withdraw": false}'::jsonb,
   'an unknown handle gets nulls');
 set local role anon;
 select isnt(public.public_page_extras('chili-b2') -> 'offer', null, 'a visitor reads it without an account');
@@ -417,7 +436,7 @@ reset role;
 -- Every reason the offer is null; `hours` stays when the reason is the account's own (EW4, EW24).
 update auth.users set email_confirmed_at = null where id = pg_temp.uid('chili');
 select is(public.booking_offer('chili-b2'), null, 'an unconfirmed account has no offer (public_page() is null) though enabled is true');
-select is(public.public_page_extras('chili-b2'), '{"feeds": null, "offer": null, "hours": null}'::jsonb, 'and no extras at all');
+select is(public.public_page_extras('chili-b2'), '{"feeds": null, "offer": null, "hours": null, "withdraw": false}'::jsonb, 'and no extras at all');
 update auth.users set email_confirmed_at = now() where id = pg_temp.uid('chili');
 update public.sites set onboarded = false where profile_id = pg_temp.uid('chili');
 select is(public.booking_offer('chili-b2'), null, 'an un-onboarded page has none');
@@ -1104,16 +1123,16 @@ select ok((select prosrc ~ 'clock_timestamp\(\)' and prosrc !~ 'now\(\)' from pg
   'booking_clock() is clock_timestamp(), not now()');
 select is(
   (select array_agg(p.proname::text order by p.proname) from pg_proc p
-    where p.pronamespace = 'public'::regnamespace and 'lock_timeout=3s' = any (p.proconfig)
+    where p.pronamespace = 'public'::regnamespace and 'lock_timeout=3s' = any (p.proconfig) and p.proname <> 'booking_withdraw'
       and strpos(p.prosrc, 'booking_clock()') > 0
       and strpos(p.prosrc, 'booking_clock()') < coalesce(nullif(strpos(p.prosrc, 'booking_settings_lock('), 0),
         nullif(strpos(p.prosrc, 'public.booking_settings x where x.profile_id = account for update'), 0))),
-  null, 'every function that takes the account''s lock reads the clock only after it');
+  null, 'every function that takes the account''s lock reads the clock only after it (booking_withdraw apart: a declaration has arrived before it waits, § 356a (4) BGB)');
 select is(
   (select count(*)::int from pg_proc p
     where p.pronamespace = 'public'::regnamespace and 'lock_timeout=3s' = any (p.proconfig)
       and strpos(p.prosrc, 'booking_clock()') > 0),
-  29, 'the 29 of them that judge by the time (booking_notification_start of the B5 review is the 23rd; slice 7 adds booking_calendar_add, booking_calendar_remove and booking_feed_rotate, B8 admin_booking_resend and admin_booking_cancel, booking_ready booking_link_resend)');
+  30, 'the 30 of them that judge by the time (booking_notification_start of the B5 review is the 23rd; slice 7 adds booking_calendar_add, booking_calendar_remove and booking_feed_rotate, B8 admin_booking_resend and admin_booking_cancel, booking_ready booking_link_resend, and booking_withdraw)');
 
 -- ── A hold and its code (EG8, ADR §8) ───────────────────────────────────────────────────────
 /** A code that is surely not the hold's. */

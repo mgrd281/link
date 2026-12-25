@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { avv, AVV_NOT_OPEN } from "./avv";
-import { AVV_NEWEST, AVV_VERSIONS, avvHref, isAvvVersion, type AvvVersion } from "./avv-versions";
+import { AVV_NEWEST, AVV_VERSIONS, avvHref, bookingTermsHref, isAvvVersion, type AvvVersion } from "./avv-versions";
 import type { LegalBlock } from "./blocks";
 import { bookingTerms } from "./booking-terms";
 import { COMPANY } from "./company";
@@ -15,6 +15,7 @@ const textOf = (doc: readonly LegalBlock[]): string => doc.map((block) => (block
 /** The text of each version as it went on the site: the contract, then the part "Terminbuchung" of the AGB. Never change a line here, add one. */
 const PUBLISHED: Readonly<Record<AvvVersion, string>> = {
   "2026-12-25": "a6c9c4cc36b5798179da1c9b9c6d5f1d91d442a6cb8c78b11fcab16d0fcaf37f",
+  "2027-01-15": "86b4668a3141e0c9a55a457ea81f5d22f5809cfbe1dbf49ac2b266d7b198b206",
 };
 
 describe("the contract for data processing (/avv, ADR 0142)", () => {
@@ -35,9 +36,33 @@ describe("the contract for data processing (/avv, ADR 0142)", () => {
     for (const version of ["2026-12-20", "", "constructor", null, undefined]) expect(isAvvVersion(version), String(version)).toBe(false);
   });
 
-  it("has one version while the part of the AGB has one address: a second needs /agb per version too, step 1 of ADR 0142", () => {
-    // The dashboard links /agb#terminbuchung next to the version it offers (features/app/bookings/dpa-terms.tsx).
-    expect(AVV_VERSIONS).toHaveLength(1);
+  it("has an address of its own for each version of the contract and of the AGB part, in every language", () => {
+    const addresses = AVV_VERSIONS.flatMap((version) => [avvHref(version), ...["de", "en", "ar"].map((locale) => bookingTermsHref(locale, version))]);
+    expect(addresses.slice(-4)).toEqual([`/avv/${AVV_NEWEST}`, `/de/agb/terminbuchung/${AVV_NEWEST}`, `/en/agb/terminbuchung/${AVV_NEWEST}`, `/ar/agb/terminbuchung/${AVV_NEWEST}`]);
+    expect(new Set(addresses).size).toBe(4 * AVV_VERSIONS.length);
+  });
+
+  it("forbids paid services with a right to withdraw in the version that had no way to withdraw, and in no later one", () => {
+    const ban = "dürfen Sie Verbrauchern deshalb zurzeit nicht über die Terminbuchung anbieten";
+    expect(AVV_VERSIONS.filter((version) => textOf(bookingTerms(version)).includes(ban))).toEqual(["2026-12-25"]);
+  });
+
+  it("says since 2027-01-15 who takes a withdrawal, what happens to it and how long both proofs stay", () => {
+    const [contract, terms] = [textOf(avv("2027-01-15")), textOf(bookingTerms("2027-01-15"))];
+    for (const words of [
+      "Sie weisen uns auch an, Widerrufe Ihrer Besucher für Sie entgegenzunehmen, den Eingang zu bestätigen, sie an Sie weiterzugeben",
+      "Nachweise über bezahlte Buchungen: 13 Monate nach Vertragsschluss; Widerrufe: 13 Monate nach Eingang.",
+      "behalten wir dann ohne Namen und E-Mail-Adresse Ihrer Besucher bis zu ihrer Frist",
+    ])
+      expect(contract).toContain(words);
+    for (const words of [
+      "Für bezahlte Leistungen brauchen Sie dort auch eine Telefonnummer.",
+      "Online buchbar sind nur Leistungen mit festem Preis und kostenlose Leistungen.",
+      "Diese Funktion stellen wir für Sie bereit, solange ein Widerruf möglich ist, auch wenn Sie keine Buchungen mehr annehmen.",
+      "Solange ein Verbraucher den Vertrag widerrufen kann, verlangen Sie für eine Absage keine Gebühr.",
+      "Ob der Widerruf wirksam ist, prüfen wir nicht.",
+    ])
+      expect(terms).toContain(words);
   });
 
   it.each([...AVV_VERSIONS])("version %s names itself first and has every section and annex", (version) => {

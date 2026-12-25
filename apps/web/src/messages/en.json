@@ -7675,6 +7675,7 @@
       "imprint": "Imprint",
       "privacy": "Privacy policy",
       "terms": "Terms and conditions",
+      "bookingTerms": "Terms and conditions: booking rules",
       "avv": "Data processing agreement",
       "cancellationPolicy": "Right of withdrawal"
     },
@@ -7682,6 +7683,7 @@
     "german": "This text is available in German only for now. The German version is the binding one.",
     "testMode": "Test mode: no real money moves.",
     "print": "Save as PDF",
+    "wholeTerms": "Read the whole terms and conditions",
     "errors": {
       "required": "Please fill in this field.",
       "email": "Please enter a valid email address.",
@@ -7690,6 +7692,7 @@
     "withdraw": {
       "title": "Withdraw from contract",
       "lead": "You can withdraw here from a contract you made with us online, within the withdrawal period. You don't need to give a reason.",
+      "appointment": "Booked an appointment with a creator? Withdraw from that here.",
       "name": "Your name",
       "contract": "Order number or contract",
       "contractHint": "e.g. LNK-2026-000123 or \"Linkyo Pro\"",

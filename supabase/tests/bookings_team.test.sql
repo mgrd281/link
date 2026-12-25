@@ -85,6 +85,8 @@ $$;
 select set_config('test.clock', pg_temp.berlin('2027-03-01 08:00')::text, true);
 
 -- ── People, pages, offers ───────────────────────────────────────────────────────────────────
+-- The version after 2026-12-25 (20270104100000) is not part of what this file tells.
+delete from public.booking_dpa_versions where version = '2027-01-15';
 delete from public.team_members;
 delete from public.bookings;
 delete from public.booking_notifications;
