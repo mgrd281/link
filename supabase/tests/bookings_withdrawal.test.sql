@@ -763,7 +763,7 @@ begin
     perform pg_temp.withdraw('c2', '{"email": "c2@example.org"}');
     answer := concat_ws(' | ', pg_temp.took('c'), pg_temp.of('c') #>> '{contact,name}', pg_temp.mail('c', 'owner') ->> 'dashboard', pg_temp.took('c2'),
       coalesce(pg_temp.of('c2') #>> '{contact,name}', 'no contact'), pg_temp.mails('c2'),
-      coalesce(public.public_page_extras('lena-wd') ->> 'withdraw', 'no page'));
+      public.public_page_extras('lena-wd') ->> 'withdraw');
     raise exception 'back';
   exception when raise_exception then
     return coalesce(answer, sqlerrm);
@@ -780,7 +780,7 @@ select is(pg_temp.lena_after(change), answer, what)
     ($$insert into public.moderation_decisions (profile_id, username, action, block_id, ground, reason) values (pg_temp.uid('lena'), 'lena-wd', 'hide_block', 'profile.bookings', 'terms', 'A fixture of this test.')$$,
       'sure cancelled | Lena Muster | true | unsure unmatched | Lena Muster | typed c2@example.org, owner lena@wd.example | true', 'the bookings hidden by the team'),
     ($$update public.profiles set status = 'suspended' where id = pg_temp.uid('lena')$$,
-      'sure cancelled | Lena Muster | false | unsure unmatched | no contact | typed c2@example.org, owner lena@wd.example | no page',
+      'sure cancelled | Lena Muster | false | unsure unmatched | no contact | typed c2@example.org, owner lena@wd.example | false',
       'the account suspended: with the link the trader of the agreement is named, without it nobody; the e-mails have no way to the dashboard'))
     t (change, answer, what);
 rollback to savepoint closed;
@@ -800,7 +800,8 @@ update public.booking_settings set enabled = true where profile_id = pg_temp.uid
 select is(public.public_page_extras('susi-wd') ->> 'withdraw', 'true', 'an open page with paid services has it');
 update public.booking_settings set payment_note = '' where profile_id = pg_temp.uid('susi');
 select is(public.public_page_extras('susi-wd') ->> 'withdraw', 'false', 'one with free ones alone has not');
-select is(public.public_page_extras('nobody-wd'), '{"feeds": null, "offer": null, "hours": null}'::jsonb, 'a page that is not there answers as before');
+select is(public.public_page_extras('nobody-wd'), '{"feeds": null, "offer": null, "hours": null, "withdraw": false}'::jsonb,
+  'a page that is not there has none, and says so');
 rollback to savepoint page_link;
 select pg_temp.clock('2027-03-01 08:00');
 
@@ -952,6 +953,26 @@ select is(pg_temp.left_at('2027-04-01 10:00'), '1 0 2', 'what was agreed for a r
 select is(pg_temp.left_at('2028-04-01 09:00'), '1 0 2', 'the proof of a contract and of a withdrawal stays 13 months');
 select is(pg_temp.left_at('2028-04-01 09:01'), '0 0 0', 'and then goes');
 rollback to savepoint purged;
+savepoint unconfirmed;
+select pg_temp.book('u1', 'lena', 'Massage', 60, '2027-03-10 10:00', 'uta@example.org', '{"escalate": true}');
+select pg_temp.book('u2', 'lena', 'Massage', 60, '2027-03-10 12:00', 'ute@example.org', '{"escalate": true}');
+select pg_temp.withdraw('u2-w', pg_temp.link('u2') || '{"email": "ute@example.org"}');
+/** What is left of both a moment later: the booking and what was agreed, u1 then u2. */
+create function pg_temp.holds_at(moment text) returns text
+language plpgsql as $$
+begin
+  perform pg_temp.clock(moment);
+  perform public.bookings_tick();
+  perform public.booking_purge();
+  return (select string_agg((select count(*) from public.bookings b where b.id = pg_temp.id(n)) || '-'
+    || (select count(*) from public.booking_agreements a where a.booking_id = pg_temp.id(n)), ' ' order by n) from unnest(array['u1', 'u2']) n);
+end;
+$$;
+select is(pg_temp.holds_at('2027-03-02 07:59'), '1-1 1-1', 'a booking whose code was never typed stays a day');
+select is(pg_temp.holds_at('2027-03-02 09:00'), '0-0 0-1', 'then it goes with what was agreed, unless somebody withdrew from it');
+select is(pg_temp.holds_at('2027-04-01 09:00'), '0-0 0-0', 'and that goes after 30 days, as no contract came about');
+select is((select w.reference from public.booking_withdrawals w where w.id = pg_temp.id('u2-w')), pg_temp.ref('u2'), 'the declaration stays');
+rollback to savepoint unconfirmed;
 savepoint counted;
 select pg_temp.clock('2028-04-03 08:00');
 select is((select array[(p ->> 'agreements')::int > 3, (p ->> 'withdrawals')::int > 3] from public.booking_purge() p), array[true, true], 'the job says how many');
@@ -963,6 +984,9 @@ select pg_temp.clock('2027-03-01 08:00');
 select pg_temp.book('su1', 'susi', 'Massage', 60, '2027-03-10 10:00', 'ina@example.org');
 select pg_temp.book('su2', 'susi', 'Massage', 60, '2027-03-11 10:00', 'ina@example.org');
 select pg_temp.withdraw('su1-w', pg_temp.link('su1') || '{"email": "ina@example.org", "handle": "susi-wd"}');
+select pg_temp.keep('su-form', jsonb_build_object('key', gen_random_uuid(), 'hash', repeat('5', 64), 'handle', 'susi-wd', 'email', 'ina@example.org'));
+select pg_temp.withdraw('su-1', pg_temp.of('su-form'));
+select pg_temp.withdraw('su-2', pg_temp.of('su-form') || jsonb_build_object('hash', repeat('6', 64), 'name', 'Ina Berg'));
 delete from auth.users where id = pg_temp.uid('susi');
 select is((select string_agg(n.kind || ' ' || n.state || ' ' || coalesce(n.snapshot ->> 'dashboard', '-'), ', ' order by n.kind) from public.booking_notifications n
     where n.dedupe_key like 'withdrawal:' || pg_temp.id('su1-w') || ':%'), 'owner_withdrawal queued false, withdrawal queued -',
@@ -973,6 +997,9 @@ select is((select array_agg(concat_ws(' ', a.profile_id, a.visitor_name, a.visit
   array['susi-wd susi@legal.example', 'susi-wd susi@legal.example'], 'the agreements stay without the account and without the visitor''s name and address');
 select is((select array[w.profile_id::text, w.name, w.contract, w.creator, w.email::text, w.outcome] from public.booking_withdrawals w where w.id = pg_temp.id('su1-w')),
   array[null, null, null, null, null, 'cancelled'], 'so does the declaration, without its words');
+select is((select count(*)::int from public.booking_withdrawals w where w.id in (pg_temp.id('su1-w'), pg_temp.id('su-1'), pg_temp.id('su-2'))
+    and w.request_hash = repeat('0', 64) and w.request_key <> (pg_temp.of('su-form') ->> 'key')::uuid), 3,
+  'and without the check value over them, also where a form came twice with other words');
 select pg_temp.withdraw('gone-1', jsonb_build_object('email', 'ina@example.org', 'contract', pg_temp.ref('su2'), 'handle', null));
 select is(array[pg_temp.took('gone-1'), pg_temp.mails('gone-1'), pg_temp.of('gone-1') ->> 'contact', pg_temp.mail('gone-1', 'owner') ->> 'dashboard'],
   array['unsure unmatched', 'typed ina@example.org, owner susi@legal.example', null, 'false'],

@@ -470,10 +470,11 @@ $$;
 
 /**
  * The creator page's one extra read (ADR §4): the account by username and public_page(handle) once; for a page that is
- * not public {feeds: null, offer: null, hours: null}; otherwise the tour dates exactly as public_event_feeds returns
- * them, the offer and the hours. Called by the page loader only while bookings are switched on.
+ * not public {feeds: null, offer: null, hours: null, withdraw: false}; otherwise the tour dates exactly as
+ * public_event_feeds returns them, the offer and the hours. Called by the page loader only while bookings are switched on.
  * `withdraw`: whether the page shows the way to withdraw from a contract: while it offers something paid, and as long as a
- * right to withdraw from a booking of this account may run, also when the offer is closed.
+ * right to withdraw from a booking of this account may run, also when the offer is closed. The key is always there: the web
+ * server tells by it that this file has run (features/bookings/server/migration.ts).
  */
 create or replace function public.public_page_extras(handle text, stale_days integer default 14) returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -481,7 +482,7 @@ language sql stable security definer set search_path = '' as $$
   account as (select p.id from public.profiles p where p.username = lower(trim(handle))::extensions.citext),
   offered as (select public.booking_offer_for(account.id, shown.v) as v from shown cross join account)
   select case
-    when shown.v is null or account.id is null then jsonb_build_object('feeds', null, 'offer', null, 'hours', null)
+    when shown.v is null or account.id is null then jsonb_build_object('feeds', null, 'offer', null, 'hours', null, 'withdraw', false)
     else jsonb_build_object(
       'feeds', (
         select coalesce(jsonb_agg(jsonb_build_object('provider', f.provider, 'id', f.external_id, 'items', f.items,
@@ -1855,8 +1856,8 @@ $$;
  * all of a calendar that has had no good read for 30 days (bookings are off, the account is suspended, the calendar is
  * broken), whose next read is then a full one; the team's log entries about bookings after 12 months, and blocked IP
  * addresses 6 months after they were last blocked; what was agreed for a paid booking 13 months after the contract, or,
- * where there never was one, 30 days after the booking has closed or its date is past; declarations of withdrawal 13 months
- * after they arrived.
+ * where there never was one, 30 days after the booking has closed or its date is past, and with a never-confirmed hold,
+ * unless somebody withdrew from it; declarations of withdrawal 13 months after they arrived.
  */
 create or replace function public.booking_purge() returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -1864,6 +1865,7 @@ declare
   moment timestamptz := public.booking_clock();
   closed_before timestamptz := moment - make_interval(hours => 24 * public.booking_limit('purge_closed_days'));
   ids uuid[];
+  unconfirmed uuid[];
   expired_rows integer;
   emptied integer;
   purged integer;
@@ -1903,13 +1905,13 @@ begin
   get diagnostics purged = row_count;
   delete from public.booking_notifications n where n.booking_id = any (coalesce(ids, '{}')) and n.state <> 'queued';
 
-  select array_agg(b.id) into ids
+  select coalesce(array_agg(b.id), '{}') into unconfirmed
     from public.bookings b
     where b.status = 'expired' and b.source = 'visitor' and b.confirmed_at is null
       and coalesce(b.expires_at, b.updated_at) < moment - make_interval(hours => 24 * public.booking_limit('purge_hold_days'))
       and not exists (select 1 from public.booking_events e where e.booking_id = b.id and e.action = 'code_confirmed');
-  delete from public.booking_notifications n where n.booking_id = any (coalesce(ids, '{}'));
-  delete from public.bookings b where b.id = any (coalesce(ids, '{}'));
+  delete from public.booking_notifications n where n.booking_id = any (unconfirmed);
+  delete from public.bookings b where b.id = any (unconfirmed);
   get diagnostics holds = row_count;
 
   select array_agg(b.id) into ids
@@ -1955,6 +1957,8 @@ begin
   get diagnostics withdrawals = row_count;
   delete from public.booking_agreements a
     where a.contract_at < moment - make_interval(months => public.booking_limit('purge_proof_months'))
+      or (a.contract_at is null and a.booking_id = any (unconfirmed)
+        and not exists (select 1 from public.booking_withdrawals w where w.agreement_id = a.id))
       or (a.contract_at is null and a.agreed_at < closed_before and not exists (
         select 1 from public.bookings b where b.id = a.booking_id and case
           when b.status in ('declined', 'expired', 'cancelled_visitor', 'cancelled_owner')
@@ -1983,7 +1987,8 @@ $$;
  *
  * E-mails about a withdrawal stay in the queue too, the creator's without its link to the dashboard: the receipt is owed
  * whatever becomes of the account. Agreements and declarations stay without the account until their 13 months are over, and
- * lose the visitors' names, addresses and words.
+ * lose the visitors' names, addresses and words; with them goes the check value over those words, which only told a form
+ * sent twice from a corrected one.
  */
 create or replace function public.booking_profile_deleted() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -2005,7 +2010,9 @@ begin
       where x.profile_id = old.id and x.status in ('requested', 'confirmed') and x.starts_at > moment
       order by x.starts_at), moment, 'account_deleted');
   update public.booking_agreements a set visitor_name = null, visitor_email = null where a.profile_id = old.id;
-  update public.booking_withdrawals w set name = null, contract = null, creator = null, email = null where w.profile_id = old.id;
+  update public.booking_withdrawals w set name = null, contract = null, creator = null, email = null,
+      request_key = gen_random_uuid(), request_hash = repeat('0', 64)
+    where w.profile_id = old.id;
   return old;
 end;
 $$;

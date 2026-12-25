@@ -427,7 +427,7 @@ select is(public.public_page_extras('chili-b2') -> 'feeds', public.public_event_
   'public_page_extras returns the tour dates exactly as public_event_feeds does');
 select is(public.public_page_extras('chili-b2') -> 'offer', public.booking_offer('chili-b2') -> 'offer',
   'and the same offer as booking_offer');
-select is(public.public_page_extras('nobody-b2'), '{"feeds": null, "offer": null, "hours": null}'::jsonb,
+select is(public.public_page_extras('nobody-b2'), '{"feeds": null, "offer": null, "hours": null, "withdraw": false}'::jsonb,
   'an unknown handle gets nulls');
 set local role anon;
 select isnt(public.public_page_extras('chili-b2') -> 'offer', null, 'a visitor reads it without an account');
@@ -436,7 +436,7 @@ reset role;
 -- Every reason the offer is null; `hours` stays when the reason is the account's own (EW4, EW24).
 update auth.users set email_confirmed_at = null where id = pg_temp.uid('chili');
 select is(public.booking_offer('chili-b2'), null, 'an unconfirmed account has no offer (public_page() is null) though enabled is true');
-select is(public.public_page_extras('chili-b2'), '{"feeds": null, "offer": null, "hours": null}'::jsonb, 'and no extras at all');
+select is(public.public_page_extras('chili-b2'), '{"feeds": null, "offer": null, "hours": null, "withdraw": false}'::jsonb, 'and no extras at all');
 update auth.users set email_confirmed_at = now() where id = pg_temp.uid('chili');
 update public.sites set onboarded = false where profile_id = pg_temp.uid('chili');
 select is(public.booking_offer('chili-b2'), null, 'an un-onboarded page has none');
