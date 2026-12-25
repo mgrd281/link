@@ -1,5 +1,6 @@
 import type { Block, BlockOf, Page } from "@linkyo/blocks";
 import { bookingView } from "@linkyo/blocks/booking";
+import { promisesTickets } from "@linkyo/blocks/feed-source";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FEED_STALE_DAYS } from "@/features/event-feeds/limits";
@@ -7,7 +8,20 @@ import { PREVIEWS } from "@/features/previews/registry";
 import { parseFeeds } from "@/features/event-feeds/rows";
 import type * as SupabaseConfig from "@/lib/supabase/config";
 
-import { cardPage, filterPublic, indexable, isOwnPicture, loadPublicPage, parseBlocks, parseLegal, parseTheme, searchTexts, toPublicPage, withoutThirdParties } from "./public-page";
+import {
+  cardPage,
+  filterPublic,
+  indexable,
+  isOwnPicture,
+  loadPublicPage,
+  parseBlocks,
+  parseLegal,
+  parseTheme,
+  searchTexts,
+  signUpBlocks,
+  toPublicPage,
+  withoutThirdParties,
+} from "./public-page";
 
 const NOW = new Date("2026-11-22T12:00:00Z");
 const link = (id: string, extra: Partial<Block> = {}): Block => ({ id, type: "link", title: id, url: `https://example.com/${id}`, visible: true, highlight: false, ...extra }) as Block;
@@ -59,6 +73,15 @@ describe("what visitors see", () => {
     expect(found?.theme).toEqual({ template: "nocturne", buttonShape: "pill", mode: "dark" });
     expect(found?.legal).toEqual({ name: "Mila", address: "", email: "", phone: "" });
     expect(found?.updatedAt).toBe("2026-11-22T10:00:00Z");
+  });
+
+  it("hides the credit only when the server says so (hideCredit, ADR 0121: Pro and the owner's switch)", () => {
+    const answer = { page: { profile: { username: "mila", displayName: "Mila", bio: "Hi", avatar: { src: "none:", alt: "" }, verified: false, locale: "de" }, blocks: [link("a")] } };
+    expect(toPublicPage(answer, NOW)).not.toHaveProperty("credit");
+    expect(toPublicPage({ ...answer, hideCredit: true }, NOW)?.credit).toBe(false);
+    // Anything but true keeps it: a Free page whose stored switch is off gets no hideCredit at all.
+    expect(toPublicPage({ ...answer, hideCredit: "true" }, NOW)).not.toHaveProperty("credit");
+    expect(toPublicPage({ ...answer, page: { ...answer.page, profile: { ...answer.page.profile, visibility: { credit: false } } } }, NOW)).not.toHaveProperty("credit");
   });
 
   it("knows no page without a profile it can show", () => {
@@ -133,6 +156,42 @@ describe("what visitors see", () => {
 // Past events leave the page by themselves (ADR 0097). filterPublic's steps, one case each (PLAN §3.2): newsletters
 // first, then blocksShownNow, then the confidential client (above). At NOW (2026-11-22T12:00Z) the show of 2026-11-20
 // has ended (at 2026-11-21T12:00Z); today's, 2026-11-22, has not (until 2026-11-23T12:00Z).
+describe("sign-up blocks (the fan list, ADR 0122)", () => {
+  const news = { id: "news", type: "newsletter", title: "Newsletter", visible: true, highlight: false } as Block;
+  const complete = { name: "Mila Hart", address: "Musterstraße 1, 10115 Berlin", email: "mila@example.com", phone: "" };
+  const answer = (legal: unknown, extra: Partial<Block> = {}) => ({
+    page: { profile: { username: "mila", displayName: "Mila", bio: "", avatar: { src: "none:", alt: "" }, verified: false, locale: "de" }, blocks: [link("a"), { ...news, ...extra }] },
+    theme: {},
+    legal,
+    updatedAt: "2026-11-22T10:00:00Z",
+  });
+
+  it("stay only while the fan list takes sign-ups", () => {
+    expect(filterPublic(page([link("a"), news]), NOW, { fans: true }).blocks.map((block) => block.id)).toEqual(["a", "news"]);
+    expect(filterPublic(page([link("a"), news]), NOW, { fans: false }).blocks.map((block) => block.id)).toEqual(["a"]);
+    expect(filterPublic(page([link("a"), news]), NOW).blocks.map((block) => block.id)).toEqual(["a"]);
+  });
+
+  it("stay only on a page whose legal notice names who receives the addresses", () => {
+    expect(signUpBlocks(toPublicPage(answer(complete), NOW, [], { fans: true })?.page ?? page([])).map((block) => block.id)).toEqual(["news"]);
+    for (const legal of [{}, { ...complete, address: "" }, { ...complete, email: "not-an-address" }, null]) {
+      expect(signUpBlocks(toPublicPage(answer(legal), NOW, [], { fans: true })?.page ?? page([])), JSON.stringify(legal)).toEqual([]);
+    }
+    expect(signUpBlocks(toPublicPage(answer(complete), NOW)?.page ?? page([]))).toEqual([]);
+  });
+
+  it("follow the block's own switch and schedule like any block", () => {
+    expect(signUpBlocks(toPublicPage(answer(complete, { visible: false }), NOW, [], { fans: true })?.page ?? page([]))).toEqual([]);
+    expect(signUpBlocks(toPublicPage(answer(complete, { schedule: { from: "2026-12-01T00:00:00Z" } }), NOW, [], { fans: true })?.page ?? page([]))).toEqual([]);
+  });
+
+  it("never show on a paused page", () => {
+    const paused = answer(complete);
+    const profile = { ...paused.page.profile, visibility: { paused: true } };
+    expect(signUpBlocks(toPublicPage({ ...paused, page: { ...paused.page, profile } }, NOW, [], { fans: true })?.page ?? page([]))).toEqual([]);
+  });
+});
+
 describe("shows that have ended", () => {
   type Show = Extract<Block, { type: "events" }>["items"][number];
   const show = (date: string, city: string): Show => ({ date, city, venue: "Halle", url: `https://tickets.example.com/${city}`, status: "onsale" });
@@ -456,6 +515,43 @@ describe("tour dates from a connected artist", () => {
     expect(cities(eventsOf(twice, "copy"))).toEqual(["Bern"]);
   });
 
+  it("hands the Poster an offsale show's mark through the whole visitor path, and only the merge sets it", () => {
+    // public_event_feeds() as stored: one show the provider lists as not on sale, one as rescheduled, one plain.
+    const feeds = parseFeeds([
+      {
+        ...feedsAnswer()[0],
+        items: [{ ...synced("e1", "2026-11-30", "Wien"), providerStatus: "offsale" }, { ...synced("e2", "2026-12-05", "Linz"), providerStatus: "rescheduled" }, synced("e3", "2026-12-07", "Graz")],
+      },
+    ]);
+    const found = toPublicPage(answer([tour("tour", [own("2026-12-01", "Bern")])]), NOW, feeds);
+    const items = eventsOf(found)?.items ?? [];
+    expect(items.map((item) => item.city)).toEqual(["Wien", "Bern", "Linz", "Graz"]);
+    // parseFeeds → withFeeds → filterPublic → withoutThirdParties keep the mark on the offsale show alone.
+    expect(items.map((item) => item.source)).toStrictEqual([
+      { provider: "ticketmaster", id: "e1", offsale: true },
+      undefined,
+      { provider: "ticketmaster", id: "e2" },
+      { provider: "ticketmaster", id: "e3" },
+    ]);
+    expect(items.map((item) => promisesTickets(item))).toEqual([false, true, true, true]);
+    // Every synced row stays on sale with its link; the provider's word itself never reaches the page.
+    expect(items.every((item) => item.status === "onsale")).toBe(true);
+    expect(items[0]?.url).toBe("https://www.ticketmaster.de/event/e1");
+    expect(JSON.stringify(found)).not.toMatch(/providerStatus|rescheduled|:"offsale"/);
+  });
+
+  it("drops a stored offsale mark with the rest of a stored `source`", () => {
+    // As a stored page could carry it (a type only: the schema has no such key).
+    const forged = own("2026-12-03", "Salzburg", { source: { provider: "ticketmaster", id: "forged", offsale: true } as Show["source"] });
+    for (const block of [tour("tour", [forged], null), tour("tour", [forged])]) {
+      const found = toPublicPage(answer([block]), NOW, parseFeeds(feedsAnswer()));
+      const shown = eventsOf(found)?.items.find((item) => item.city === "Salzburg");
+      expect(shown).toStrictEqual(own("2026-12-03", "Salzburg"));
+      expect(shown && promisesTickets(shown)).toBe(true);
+      expect(JSON.stringify(found)).not.toMatch(/forged|offsale/);
+    }
+  });
+
   it("drops a stored `source`: only the merge marks a show as synced", () => {
     const forged = own("2026-12-03", "Salzburg", { source: { provider: "ticketmaster", id: "forged" } });
     // On a block without a feed, and on one whose feed is read: the stored show stays, as an own date.
@@ -479,6 +575,32 @@ describe("tour dates from a connected artist", () => {
     expect(cities(eventsOf(toPublicPage(answer([tour("tour", [own("2026-12-01", "Graz")])]), NOW)))).toEqual(["Graz"]);
   });
 
+  it("leaves out a synced show whose day has ended at its venue, and keeps an own show on that day by the 36 hours", () => {
+    // NOW is 12:00 UTC on 22 November: that day ended in Kiritimati (UTC+14) at 10:00 UTC, in New York it runs until
+    // 05:00 UTC on the 23rd. The creator's own show in Kiritimati that day has no zone and stays until 12:00 UTC.
+    const feeds = parseFeeds([
+      {
+        provider: "ticketmaster",
+        id: FEED.id,
+        items: [
+          { ...synced("k1", "2026-11-22", "Kiritimati"), timezone: "Pacific/Kiritimati", country: "KI" },
+          { ...synced("n1", "2026-11-22", "New York"), timezone: "America/New_York", country: "US" },
+        ],
+        total: 2,
+        syncedAt: "2026-11-22T06:00:00+00:00",
+      },
+    ]);
+    expect(feeds[0]?.items.map((show) => show.timezone)).toEqual(["Pacific/Kiritimati", "America/New_York"]);
+    const syncedOnly = toPublicPage(answer([tour("tour", [])]), NOW, feeds);
+    expect(cities(eventsOf(syncedOnly))).toEqual(["New York"]);
+    expect(JSON.stringify(syncedOnly)).not.toMatch(/Kiritimati|"timezone"/);
+    const withOwn = toPublicPage(answer([tour("tour", [own("2026-11-22", "Kiritimati")])]), NOW, feeds);
+    expect(eventsOf(withOwn)?.items.map((item) => [item.city, item.source?.id ?? null])).toEqual([
+      ["Kiritimati", null],
+      ["New York", "n1"],
+    ]);
+  });
+
   it("never merges a paused page: name and photo only, no synced show", () => {
     const found = toPublicPage(answer([tour("tour", [own("2026-12-01", "Graz")])], { paused: true }), NOW, parseFeeds(feedsAnswer()));
     expect(found?.paused).toBe(true);
@@ -488,14 +610,23 @@ describe("tour dates from a connected artist", () => {
 
   describe("read beside public_page()", () => {
     /** The two RPCs as the anon client answers them; `feeds` is what public_event_feeds() gives, or a rejection. */
-    async function load(feeds: { data: unknown; error: unknown } | Error, page: { data: unknown; error: unknown } = { data: answer([tour("tour", [own("2026-12-01", "Graz")])]), error: null }) {
+    async function load(
+      feeds: { data: unknown; error: unknown } | Error,
+      page: { data: unknown; error: unknown } = { data: answer([tour("tour", [own("2026-12-01", "Graz")])]), error: null },
+      domain: { data: unknown; error: unknown } | Error = { data: null, error: null },
+      domainsOn = true,
+    ) {
       const rpc = vi.fn((name: string) => {
         if (name === "public_page") return Promise.resolve(page);
+        // The page's own domain (ADR 0125), read beside them.
+        if (name === "public_domain") return domain instanceof Error ? Promise.reject(domain) : Promise.resolve(domain);
         return feeds instanceof Error ? Promise.reject(feeds) : Promise.resolve(feeds);
       });
       vi.resetModules();
       vi.doMock("@/lib/supabase/config", async (importOriginal) => ({ ...(await importOriginal<typeof SupabaseConfig>()), supabaseEnabled: true }));
       vi.doMock("@/lib/supabase/server", () => ({ anonServerSupabase: () => ({ rpc }) }));
+      // Custom domains' switch (ADR 0125): the Vercel token and project, read by the server and the proxy alike.
+      vi.doMock("@/features/custom-domains/server/config", () => ({ domainsEnabled: () => domainsOn }));
       const { loadPublicPage: loadFresh } = await import("./public-page");
       return { found: loadFresh("mila"), rpc };
     }
@@ -507,14 +638,16 @@ describe("tour dates from a connected artist", () => {
       vi.useRealTimers();
       vi.doUnmock("@/lib/supabase/config");
       vi.doUnmock("@/lib/supabase/server");
+      vi.doUnmock("@/features/custom-domains/server/config");
       vi.resetModules();
     });
 
     it("asks for the feeds with the stale window (FEED_STALE_DAYS) and merges them", async () => {
       const { found, rpc } = await load({ data: feedsAnswer(), error: null });
       expect(cities(eventsOf(await found))).toEqual(["Wien", "Graz", "Linz"]);
-      expect(rpc).toHaveBeenCalledTimes(2);
+      expect(rpc).toHaveBeenCalledTimes(3);
       expect(rpc).toHaveBeenCalledWith("public_page", { handle: "mila" });
+      expect(rpc).toHaveBeenCalledWith("public_domain", { handle: "mila" });
       expect(rpc).toHaveBeenCalledWith("public_event_feeds", { handle: "mila", stale_days: FEED_STALE_DAYS });
       expect(FEED_STALE_DAYS).toBe(14);
     });
@@ -532,13 +665,30 @@ describe("tour dates from a connected artist", () => {
       expect(JSON.stringify(page)).not.toContain('"source"');
     });
 
+    it("names the page's own domain while it is its address (ADR 0125), and none on any error", async () => {
+      expect((await (await load({ data: [], error: null }, undefined, { data: "www.mila-musik.de", error: null })).found)?.domain).toBe("www.mila-musik.de");
+      expect((await (await load({ data: [], error: null })).found)?.domain).toBeNull();
+      for (const domain of [{ data: null, error: { code: "PGRST202", message: "Could not find the function" } }, { data: "<b>evil</b>", error: null }, new Error("fetch failed")]) {
+        const page = await (await load({ data: [], error: null }, undefined, domain)).found;
+        expect(page?.page.profile.username).toBe("mila");
+        expect(page?.domain).toBeNull();
+      }
+    });
+
+    it("names no domain and does not ask while custom domains are switched off (ADR 0125), even for an active one", async () => {
+      const { found, rpc } = await load({ data: [], error: null }, undefined, { data: "www.mila-musik.de", error: null }, false);
+      expect((await found)?.domain).toBeNull();
+      expect(rpc).not.toHaveBeenCalledWith("public_domain", expect.anything());
+      expect(rpc).toHaveBeenCalledTimes(2);
+    });
+
     it("fails as before when public_page() itself fails, whatever the feeds say", async () => {
       const { found } = await load({ data: feedsAnswer(), error: null }, { data: null, error: { code: "57014", message: "timeout" } });
       await expect(found).rejects.toThrow("public_page failed: timeout");
     });
 
     it("never asks for public_page_extras() while bookings are switched off: two calls, as before (ADR 0110 §4)", async () => {
-      const { found, rpc } = await load({ data: feedsAnswer(), error: null });
+      const { found, rpc } = await load({ data: feedsAnswer(), error: null }, undefined, undefined, false);
       expect((await found)?.booking).toBeUndefined();
       expect(rpc.mock.calls.map(([name]) => name).sort()).toEqual(["public_event_feeds", "public_page"]);
     });
@@ -589,6 +739,27 @@ describe("tour dates from a connected artist", () => {
       expect(page?.booking).toEqual({ offer: OFFER, hours: HOURS });
       expect(names(rpc).sort()).toEqual(["public_page", "public_page_extras"]);
       expect(rpc).toHaveBeenCalledWith("public_page_extras", { handle: "mila", stale_days: FEED_STALE_DAYS });
+    });
+
+    it("leads into the flow in the language a translated page is shown in, with that language's words (ADR 0124)", async () => {
+      const SERVICE = "11111111-1111-4111-8111-111111111111";
+      const offer = { pageAction: true, services: [{ id: SERVICE, title: "Beratung", currency: "EUR", options: [{ id: "o1", minutes: 60, placeId: "p1", priceMode: "fixed", priceCents: 6900 }] }], places: [{ id: "p1", kind: "studio", label: "Studio" }] };
+      const { loadFresh } = await loader({ extras: { data: { feeds: null, offer, hours: null }, error: null } });
+      const found = await loadFresh("mila");
+      if (!found) throw new Error("no page");
+      const { withBookingLanguage } = await import("./public-page");
+      const action = (page: typeof found) => page.page.blocks.find((block) => block.id === "booking-action") as { title: string; url: string } | undefined;
+      expect(new URL(action(found)?.url ?? "", "https://linkyo.app").search).toBe("");
+      const english = await withBookingLanguage(found, "en");
+      expect(new URL(action(english)?.url ?? "", "https://linkyo.app").searchParams.get("lang")).toBe("en");
+      expect(action(english)?.title).not.toBe(action(found)?.title);
+      // Drawn again it replaces the first: one action, never two.
+      expect(english.page.blocks.filter((block) => block.id === "booking-action")).toHaveLength(1);
+      // Without bookings, and on a paused page, nothing is drawn: the same object comes back.
+      const without = { ...found, booking: undefined };
+      expect(await withBookingLanguage(without, "en")).toBe(without);
+      const paused = { ...found, paused: true };
+      expect(await withBookingLanguage(paused, "en")).toBe(paused);
     });
 
     it("carries no offer where SQL gives none (bookings off for the account, the gate closed, a page not public)", async () => {
@@ -644,18 +815,18 @@ describe("appointments on the page (ADR 0110 §7)", () => {
 
   it("leaves a page with bookings switched off as it was, booking parts and all", () => {
     const raw = { page: page([link("a"), own, booking()]) };
-    expect(JSON.stringify(toPublicPage(raw, NOW))).toBe(JSON.stringify(toPublicPage(raw, NOW, [], undefined, context)));
+    expect(JSON.stringify(toPublicPage(raw, NOW))).toBe(JSON.stringify(toPublicPage(raw, NOW, [], { booking: undefined, bookingContext: context })));
     // The block is never drawn without a view: blocksShownNow drops it.
     expect(ids(toPublicPage(raw, NOW))).toEqual(["a", "termin"]);
   });
 
   it("gives a page without any booking part back byte-equal while there is no offer", () => {
     const raw = { page: page([link("a"), link("b")]) };
-    expect(JSON.stringify(toPublicPage(raw, NOW, [], { offer: null, hours: null }, context)?.page)).toBe(JSON.stringify(toPublicPage(raw, NOW)?.page));
+    expect(JSON.stringify(toPublicPage(raw, NOW, [], { booking: { offer: null, hours: null }, bookingContext: context })?.page)).toBe(JSON.stringify(toPublicPage(raw, NOW)?.page));
   });
 
   it("puts the derived action first and draws the block's rows while there is an offer", () => {
-    const found = toPublicPage({ page: page([link("a"), booking()]) }, NOW, [], { offer: OFFER, hours: HOURS }, context);
+    const found = toPublicPage({ page: page([link("a"), booking()]) }, NOW, [], { booking: { offer: OFFER, hours: HOURS }, bookingContext: context });
     expect(ids(found)).toEqual(["booking-action", "a", "book"]);
     expect(found?.page.profile.barAction).toBe("booking-action");
     const shown = found?.page.blocks.find((block) => block.id === "book") as { live?: { rows: { href: string }[]; all: string | null } } | undefined;
@@ -665,27 +836,27 @@ describe("appointments on the page (ADR 0110 §7)", () => {
   });
 
   it("takes every way into the flow away when the bookings are switched off, also the creator's own link", () => {
-    const found = toPublicPage({ page: { ...page([own, link("a"), booking()]), profile: { ...page([]).profile, barAction: "termin" } } }, NOW, [], { offer: null, hours: null }, context);
+    const found = toPublicPage({ page: { ...page([own, link("a"), booking()]), profile: { ...page([]).profile, barAction: "termin" } } }, NOW, [], { booking: { offer: null, hours: null }, bookingContext: context });
     expect(ids(found)).toEqual(["a"]);
     expect(found?.page.profile).not.toHaveProperty("barAction");
   });
 
   it("keeps the bar's derived action through the privacy filter when the hero is full", () => {
-    const found = toPublicPage({ page: page([link("a"), link("b"), link("c")]) }, NOW, [], { offer: OFFER, hours: null }, context);
+    const found = toPublicPage({ page: page([link("a"), link("b"), link("c")]) }, NOW, [], { booking: { offer: OFFER, hours: null }, bookingContext: context });
     expect(ids(found)).toEqual(["a", "b", "c"]);
     expect(found?.page.profile.barAction).toBe("booking-action");
     expect((found?.page as { bookingBar?: { url: string } } | undefined)?.bookingBar?.url).toBe("/mila/termin");
   });
 
   it("keeps a block's hours while the offer is null", () => {
-    const found = toPublicPage({ page: page([booking({ hours: true })]) }, NOW, [], { offer: null, hours: HOURS }, context);
+    const found = toPublicPage({ page: page([booking({ hours: true })]) }, NOW, [], { booking: { offer: null, hours: HOURS }, bookingContext: context });
     expect(ids(found)).toEqual(["book"]);
   });
 
   it("marks the week as opening hours where the answer lists the next real days, and only there (programme D4 item 3)", () => {
     const opening = [{ day: "2027-01-04", ranges: [[540, 1020]] }];
     const week = (hours: Record<string, unknown> | null, extra: Partial<BlockOf<"booking">> = { hours: true }) => {
-      const found = toPublicPage({ page: page([booking(extra)]) }, NOW, [], { offer: OFFER, hours }, context);
+      const found = toPublicPage({ page: page([booking(extra)]) }, NOW, [], { booking: { offer: OFFER, hours }, bookingContext: context });
       const block = found?.page.blocks.find((candidate) => candidate.id === "book");
       return block ? bookingView(block)?.hours : undefined;
     };
@@ -701,6 +872,51 @@ describe("appointments on the page (ADR 0110 §7)", () => {
 
   it("never touches a paused page", () => {
     const paused = { ...page([link("a"), booking()]), profile: { ...page([]).profile, visibility: { paused: true } } };
-    expect(toPublicPage({ page: paused }, NOW, [], { offer: OFFER, hours: HOURS }, context)?.page.blocks).toEqual([]);
+    expect(toPublicPage({ page: paused }, NOW, [], { booking: { offer: OFFER, hours: HOURS }, bookingContext: context })?.page.blocks).toEqual([]);
+  });
+});
+
+describe("the page's other languages (ADR 0124)", () => {
+  const answer = (translations: unknown, paused = false) => ({
+    page: {
+      profile: {
+        username: "mila",
+        displayName: "Mila",
+        bio: "Lieder und Konzerte",
+        avatar: { src: "none:", alt: "" },
+        verified: false,
+        locale: "de",
+        translations,
+        ...(paused ? { visibility: { paused: true } } : {}),
+      },
+      blocks: [link("Tickets"), link("Geheim", { visible: false })],
+    },
+    theme: {},
+    legal: {},
+    updatedAt: "2026-11-22T10:00:00Z",
+  });
+
+  it("keep only translations of texts visitors get: a hidden block's, an old text's and a broken entry go", async () => {
+    const { textKey } = await import("@linkyo/blocks/translations");
+    const found = toPublicPage(
+      answer({
+        en: {
+          profile: { [textKey("Lieder und Konzerte")]: "Songs and shows", [textKey("Alter Text")]: "Old text" },
+          blocks: { Tickets: { [textKey("Tickets")]: "Tickets!" }, Geheim: { [textKey("Geheim")]: "Secret" } },
+        },
+        fr: { profile: { x: "Bonjour" } },
+        ar: "broken",
+      }),
+      NOW,
+    );
+    expect(found?.page.profile.translations).toEqual({
+      en: { profile: { [textKey("Lieder und Konzerte")]: "Songs and shows" }, blocks: { Tickets: { [textKey("Tickets")]: "Tickets!" } } },
+    });
+  });
+
+  it("are gone on a paused page and on a page without any", () => {
+    expect(toPublicPage(answer({ en: { profile: { abc: "Songs" } } }, true), NOW)?.page.profile.translations).toBeUndefined();
+    expect(toPublicPage(answer(undefined), NOW)?.page.profile).not.toHaveProperty("translations");
+    expect(toPublicPage(answer({ en: { profile: { abc: "Not a text of the page" } } }), NOW)?.page.profile).not.toHaveProperty("translations");
   });
 });

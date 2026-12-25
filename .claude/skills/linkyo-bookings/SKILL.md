@@ -630,7 +630,7 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
 
 ## Open items (B8)
 
-- `docs/SUPABASE_SETUP.md` lists the booking migrations as entries 20 to 26, 30, 32 and 38, go-live steps 9 to 15, 19, 21
+- `docs/SUPABASE_SETUP.md` lists the booking migrations as entries 28 to 34, 38, 40 and 46, go-live steps 9 to 15, 19, 21
   and 27 (O.7b's window, pending); steps 13 to 15 and 27 come before `NEXT_PUBLIC_BOOKINGS=1`.
 - `booking_owner_resend` (`20261222100000_booking_send_review.sql`) sends a lapsed request's "declined" e-mail without the
   reason, so it reads as a refusal by the creator; the team's resend gives it (plan B8). To fix with the next change there.

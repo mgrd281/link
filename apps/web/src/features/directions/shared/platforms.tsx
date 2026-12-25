@@ -25,7 +25,7 @@ import {
   siYoutubemusic,
 } from "simple-icons";
 
-import { GLOBE_GLYPH, LINK_MARKS, LINKEDIN_GLYPH, LinkIconGlyph, MAIL_GLYPH, type LinkGlyphChoice } from "./link-icons";
+import { ANGHAMI_GLYPH, GLOBE_GLYPH, LINK_MARKS, LINKEDIN_GLYPH, LinkIconGlyph, MAIL_GLYPH, type LinkGlyphChoice } from "./link-icons";
 
 /**
  * Platform glyphs and names, and the `sizes` hints for pictures: small and free of the page
@@ -39,6 +39,8 @@ const SIMPLE: Partial<Record<Platform, SimpleIcon>> = {
   soundcloud: siSoundcloud,
   deezer: siDeezer,
   tidal: siTidal,
+  // Drawn for Linkyo (link-icons): Simple Icons has no Anghami mark.
+  anghami: ANGHAMI_GLYPH,
   bandcamp: siBandcamp,
   tiktok: siTiktok,
   instagram: siInstagram,

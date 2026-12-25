@@ -75,8 +75,8 @@ select is(public.username_status('service'), 'reservedUsername', 'service is res
 select is(public.username_status('preise'), 'reservedUsername', 'preise is reserved');
 reset role;
 
-select is((select count(*)::int from public.reserved_usernames), 75,
-  'the 33 first names, the 23 of v7, the 13 of Stage 1, the 5 of the bookings and the price page are reserved');
+select is((select count(*)::int from public.reserved_usernames), 76,
+  'the 33 first names, the 23 of v7, the 13 of Stage 1, the fan list''s, the 5 of the bookings and the price page are reserved');
 
 -- ── 5–6. The legal notice reaches visitors only when it is complete ─────────────────────────
 -- Every new page is seeded with the sign-up e-mail in its notice; the form saves unfinished entries.

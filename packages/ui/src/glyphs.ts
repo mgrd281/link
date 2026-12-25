@@ -186,3 +186,9 @@ export { Sun as themeLightIcon } from "lucide-react";
 export { Moon as themeDarkIcon } from "lucide-react";
 /** As the device is set. */
 export { SunMoon as themeAutoIcon } from "lucide-react";
+/** People who signed up to hear from the page's owner (the fan list). */
+export { HeartHandshake as fansIcon } from "lucide-react";
+/** An e-mail is on its way to you. */
+export { MailCheck as mailSentIcon } from "lucide-react";
+/** An AI assistant of your own that is connected (`icons.ai` is Linkyo's). */
+export { Bot as assistantIcon } from "lucide-react";

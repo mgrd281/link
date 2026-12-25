@@ -1,4 +1,5 @@
 import type { BlockOf } from "@linkyo/blocks";
+import { promisesTickets } from "@linkyo/blocks/feed-source";
 import { FEED_PROVIDER_NAMES, feedKey } from "@linkyo/blocks/rules";
 import { cn, Icon, icons, ticketIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
@@ -12,7 +13,12 @@ import { displayStyle, pageSide, pressable } from "./styles";
 
 type EventItem = BlockOf<"events">["items"][number];
 
-/** Sold-out dates are not links (nothing to do); everything else leads to tickets. */
+/**
+ * Sold-out dates are not links (nothing to do); everything else leads to the show's page. A row that promises tickets
+ * (promisesTickets) carries the ticket badge; a synced show the provider listed as not on sale keeps its link with a
+ * neutral arrow named "Details" instead, and the page says nothing about stock or a sale date (ADR 0104, follow-up
+ * "An offsale state").
+ */
 function EventLink({ href, className, children }: { href: string | null; className: string; children: ReactNode }) {
   return href ? (
     <a href={href} className={className}>
@@ -53,9 +59,13 @@ function EventRow({ event, surface }: { event: EventItem; surface: string }) {
           </span>
         ) : null}
       </span>
-      {soldOut ? null : (
+      {soldOut ? null : promisesTickets(event) ? (
         <span className="grid size-control-md shrink-0 place-items-center rounded-full bg-creator-accent text-creator-accent-fg">
           <Icon icon={ticketIcon} size="sm" label={t("tickets")} />
+        </span>
+      ) : (
+        <span className="grid size-control-md shrink-0 place-items-center rounded-full border border-creator-line-strong text-creator-fg">
+          <Icon icon={icons.external} size="sm" label={t("events.details")} />
         </span>
       )}
     </EventLink>

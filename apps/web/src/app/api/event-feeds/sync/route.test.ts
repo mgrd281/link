@@ -17,7 +17,7 @@ const CLAIM = "6b1f0d2e-aaaa-4bbb-8ccc-000000000002";
 const ID = "K8vZ9Tf0001";
 const SHOW: FeedShow = { id: "Z7Tf00001", date: "2027-05-14", time: "20:00", city: "Leipzig", venue: "Werk 2", country: "DE", url: "https://www.ticketmaster.de/event/Z7Tf00001", status: "onsale" };
 const ROW = { provider: "ticketmaster", external_id: ID, name: "Nachtfalter", url: null, items: [SHOW], upstream_total: 1, status: "ok", last_error: null, synced_at: "2027-03-01T12:00:00+00:00" };
-const FEED_STATE = { provider: "ticketmaster", id: ID, name: "Nachtfalter", url: null, items: [SHOW], total: 1, status: "ok", lastError: null, syncedAt: "2027-03-01T12:00:00.000Z" };
+const FEED_STATE = { provider: "ticketmaster", id: ID, name: "Nachtfalter", url: null, items: [SHOW], total: 1, status: "ok", lastError: null, syncedAt: "2027-03-01T12:00:00.000Z", fresh: [] };
 
 interface Failure {
   code: string;
@@ -35,6 +35,8 @@ interface State {
   store: Answer;
   failed: Answer;
   row: Answer;
+  /** The user client's read of event_feed_seen (the new shows). */
+  seen: Answer;
   shows: FeedShows | null | Error;
   artist: FeedArtist | null | Error;
   log: string[];
@@ -51,6 +53,7 @@ const state = vi.hoisted(
     store: { data: true, error: null },
     failed: { data: null, error: null },
     row: { data: null, error: null },
+    seen: { data: [], error: null },
     shows: null,
     artist: null,
     log: [],
@@ -94,6 +97,11 @@ function client(kind: "user" | "service") {
         maybeSingle: () => {
           state.log.push(`${kind} from ${table} ${reads.join(" ")}`);
           return Promise.resolve(state.row);
+        },
+        gte: (column: string, value: unknown) => {
+          reads.push(`gte ${column} ${String(value)}`);
+          state.log.push(`${kind} from ${table} ${reads.join(" ")}`);
+          return Promise.resolve(state.seen);
         },
       };
       return chain;
@@ -163,6 +171,7 @@ beforeEach(() => {
     store: { data: true, error: null },
     failed: { data: null, error: null },
     row: { data: ROW, error: null },
+    seen: { data: [], error: null },
     shows: { items: [SHOW], total: 1 },
     artist: new Error("read only when the provider lists no shows"),
     log: [],
@@ -269,15 +278,32 @@ describe("POST /api/event-feeds/sync: the provider and the store", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({ ok: true, feed: FEED_STATE, changed: true });
-    expect(state.log).toEqual([
+    expect(state.log.slice(0, -1)).toEqual([
       "service rpc event_feed_claim_one",
       "service rpc event_feed_quota_take",
       `provider shows ${ID}`,
       "service rpc event_feed_store",
       `user from event_feeds select provider, external_id, name, url, items, upstream_total, status, last_error, synced_at eq id ${FEED}`,
     ]);
+    // The new shows, read as the account (the time bound is checked below).
+    expect(state.log.at(-1)).toMatch(
+      new RegExp(String.raw`^user from event_feed_seen select show_id, event_feeds!inner\(provider, external_id\) eq event_feeds\.profile_id ${OWNER} eq at_connect false gte first_seen_at \d{4}-\d{2}-\d{2}T[\d:.]+Z$`),
+    );
     expect(state.rpc.find((call) => call.name === "event_feed_store")?.args).toMatchObject({ feed: FEED, feed_claim: CLAIM, feed_items: [SHOW], feed_total: 1, interval_hours: 6 });
     expect(state.revalidated).toContain("/u/mira");
+  });
+
+  it("answers the feed's new shows after the read, as the account reads them, and [] without the table", async () => {
+    const LATER = { ...SHOW, id: "Z7Tf00002", date: "2027-06-01" };
+    state.row = { data: { ...ROW, items: [SHOW, LATER], upstream_total: 2 }, error: null };
+    state.seen = { data: [{ show_id: LATER.id, event_feeds: { provider: "ticketmaster", external_id: ID } }], error: null };
+    const before = Date.now();
+    expect(await (await sync(BUTTON)).json()).toEqual({ ok: true, feed: { ...FEED_STATE, items: [SHOW, LATER], total: 2, fresh: [LATER.id] }, changed: true });
+    const since = Date.parse(String(state.log.at(-1)?.split(" ").at(-1)));
+    expect(since).toBeGreaterThanOrEqual(before - 7 * 86_400_000 - 1_000);
+    expect(since).toBeLessThanOrEqual(Date.now() - 7 * 86_400_000);
+    state.seen = { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.event_feed_seen' in the schema cache" } };
+    expect(await (await sync(BUTTON)).json()).toEqual({ ok: true, feed: { ...FEED_STATE, items: [SHOW, LATER], total: 2 }, changed: true });
   });
 
   it("answers changed false and drops nothing when the shows are the same", async () => {

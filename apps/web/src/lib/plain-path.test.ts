@@ -85,7 +85,8 @@ async function load(accounts: boolean): Promise<Loaded> {
   vi.doMock("./supabase/config", () => ({ supabaseEnabled: accounts, SUPABASE_URL: "", SUPABASE_PUBLISHABLE_KEY: "" }));
   const { default: proxy, config } = await import("../proxy");
   vi.doUnmock("./supabase/config");
-  return { proxy, config };
+  // Without the custom domains' switch (ADR 0125) the proxy answers at once, never with a promise.
+  return { proxy: proxy as Proxy, config };
 }
 
 /** A path as its single characters, an encoded one in one piece. */

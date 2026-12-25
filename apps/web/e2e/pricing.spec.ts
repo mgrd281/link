@@ -12,8 +12,8 @@ test.describe("the home page's prices and questions", () => {
     // The demo has manual publishing (ADR 0098) and counts pages, and has no Ticketmaster key (ADR 0104): that line is
     // planned, so it is on /funktionen and not here.
     const free = pricing.locator('[data-plan="free"]');
-    await expect(free.getByRole("listitem")).toHaveCount(6);
-    await expect(free.locator('li[data-when="now"]')).toHaveCount(6);
+    await expect(free.getByRole("listitem")).toHaveCount(7);
+    await expect(free.locator('li[data-when="now"]')).toHaveCount(7);
     await expect(pricing).not.toContainText(/iOS|soon|in the works|planned|Ticketmaster/i);
     await expect(pricing.getByRole("link", { name: "Sign up for free" })).toHaveAttribute("href", "/en/signup");
     // Nothing can be bought: the line names the prices and leads nowhere, the one other link opens /en/pricing.

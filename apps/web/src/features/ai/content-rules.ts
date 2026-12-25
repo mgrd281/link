@@ -73,7 +73,7 @@ const ASIDE = "\ue002";
  * year ranges stay as they are; prices (24,99) and short numbers have too few digits in one run.
  * The one definition of "a phone number" for what we send to the model and for what it answers.
  */
-export function replacePhones(text: string, replacement: () => string): string {
+export function replacePhones(text: string, replacement: (match: string) => string): string {
   const kept: string[] = [];
   const aside = text.replaceAll(ASIDE, "").replace(NOT_A_PHONE, (match) => {
     kept.push(match);

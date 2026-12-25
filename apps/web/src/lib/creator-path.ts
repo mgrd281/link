@@ -68,6 +68,9 @@ export function bookingRewrite(name: string, segment: BookingSegment, search: st
   return rest ? `${path}?${rest}` : path;
 }
 
+/** Whether an internal path (`creatorRewrite`) is the booking flow's, whose language is in its key already. */
+export const isBookingPath = (internal: string): boolean => internal.startsWith("/b/");
+
 /**
  * "/de/p/jonas-brandt/cv", "…/letter" and "…/application": a PDF of a prepared page (ADR 0089), an
  * attachment in one language rather than a page in three. The proxy drops the hreflang alternates

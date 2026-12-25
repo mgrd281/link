@@ -7,7 +7,7 @@ import en from "@/messages/en.json";
 import type { SiteState } from "./pricing";
 import { PROMISES, promiseBody } from "./promises";
 
-const state = (change: Partial<SiteState> = {}): SiteState => ({ payments: false, statistics: true, publishing: false, tourDates: false, bookings: false, ...change });
+const state = (change: Partial<SiteState> = {}): SiteState => ({ payments: false, statistics: true, publishing: false, tourDates: false, bookings: false, fans: false, ...change });
 
 describe("the three promises", () => {
   it("shows the three promises in one order, and names the statistics as free only where pages are counted", () => {

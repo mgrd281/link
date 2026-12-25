@@ -9,7 +9,7 @@ import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 
 import { CreatorFooter } from "./creator-footer";
-import { creatorFooterLinks, creditHref } from "./footer-links";
+import { creatorFooterLinks, creditHref, creditShown } from "./footer-links";
 
 const MESSAGES = { de, ar };
 
@@ -104,5 +104,38 @@ describe("the way into a media kit from the page's footer (ADR 0095)", () => {
     expect(classes.split(" ")).toEqual(expect.arrayContaining(["hover:text-white", "focus-visible:focus-ring-inverse", "font-semibold"]));
     expect(classes).not.toContain("text-creator-accent-text");
     expect(footer("de", creatorFooterLinks({ locale: "de" }))).not.toContain("data-kit-link");
+  });
+});
+
+/**
+ * "Mit Linkyo gemacht" (ADR 0121): visitors' pages follow the server (`credit`, from public_page's hideCredit, which only
+ * Pro gets); the dashboard's previews follow the owner's own switch, so the owner sees what they chose. The privacy
+ * links never depend on it.
+ */
+describe("whether the footer shows the credit", () => {
+  const off = { visibility: { credit: false } };
+  it("follows the server on a visitor's page, whatever the page stores", () => {
+    expect(creditShown({ credit: true, profile: off })).toBe(true);
+    expect(creditShown({ credit: false, profile: {} })).toBe(false);
+    expect(creditShown({ credit: true, preview: false, profile: off })).toBe(true);
+  });
+
+  it("follows the owner's switch in a preview", () => {
+    expect(creditShown({ credit: true, preview: true, profile: off })).toBe(false);
+    expect(creditShown({ credit: true, preview: true, profile: {} })).toBe(true);
+    expect(creditShown({ credit: true, preview: true, profile: { visibility: { credit: true } } })).toBe(true);
+  });
+
+  it("never shows it beside the dock, as before", () => {
+    expect(creditShown({ credit: true, dock: {}, profile: {} })).toBe(false);
+  });
+
+  it("keeps privacy and report in a footer without it", () => {
+    const html = renderToStaticMarkup(
+      createElement(NextIntlClientProvider, { locale: "de", messages: de, timeZone: "Europe/Berlin", children: createElement(CreatorFooter, { privacy: true, credit: false }) }),
+    );
+    expect(html).not.toContain(de.creator.madeWith);
+    expect(html).toContain(de.creator.privacy);
+    expect(html).toContain(de.creator.report);
   });
 });

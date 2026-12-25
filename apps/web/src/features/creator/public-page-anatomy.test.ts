@@ -46,6 +46,8 @@ const ANATOMY: readonly { feature: string; since: string; markers: readonly stri
   { feature: "reports: the team's unpublish and hide_block", since: "20261128100000_reports.sql", markers: ["d.action = 'unpublish'", "d.block_id = e.block ->> 'id'"] },
   { feature: "media kit (ADR 0095): the kit only while it is public", since: "20261201100000_media_kit.sql", markers: ["'{profile,mediaKit,on}'", "d.block_id = 'profile.mediaKit'"] },
   { feature: "drafts (ADR 0098): visitors see the published copy", since: "20261204100000_manual_publishing.sql", markers: ["shown_page(", "site_releases"] },
+  { feature: "hide credit (ADR 0121): only Pro, decided at the read", since: "20261212100100_hide_credit.sql", markers: ["public.has_pro(p.id)", "hideCredit"] },
+  { feature: "page languages (ADR 0124): translations only of the blocks it hands out", since: "20261212150000_page_languages.sql", markers: ["public.shown_translations(("] },
 ];
 
 describe("the newest public_page() keeps every landed feature (PLAN I-2)", () => {
@@ -94,8 +96,14 @@ describe("the newest pages_due_refresh() reads the published copy (drafts × pas
     }
   });
 
+  it("keeps the tour dates' part: a page whose synced show ended at its venue in the window (ADR 0104)", () => {
+    expect((newest?.file ?? "") >= "20261210100000_feed_show_zones.sql", newest?.file).toBe(true);
+    expect(newest?.body, `${newest?.file} lacks the synced shows`).toContain("public.feeds_turn_between(p.id, v.page, since, until)");
+  });
+
   it("finds the newest definition (the probe would pass on nothing)", () => {
     const named = migrations.filter(({ sql }) => /function\s+public\.pages_due_refresh\(/i.test(sql)).map(({ file }) => file);
+    expect(named).toContain("20261210100000_feed_show_zones.sql");
     expect(named[0]).toBe("20261203100000_past_events.sql");
     expect(newest?.file ?? null).toBe(named.at(-1) ?? null);
   });

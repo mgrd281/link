@@ -1,5 +1,6 @@
 import { detectLink } from "./detect";
-import { eventEnded, upcomingShows } from "./events";
+import { EVENT_END_HOURS, eventDayEnd, upcomingShows } from "./events";
+import type { MergedSource } from "./feed-source";
 import { blockActive } from "./project";
 import { EVENT_FEED_HIDDEN_MAX, EVENT_FEED_ID, EVENT_FEED_NAME_MAX, MAX_EVENT_DATES, type EventFeedProvider } from "./rules";
 import type { Block, BlockOf, EventFeedRef, Page } from "./schema";
@@ -8,7 +9,8 @@ import type { Block, BlockOf, EventFeedRef, Page } from "./schema";
  * Tour dates from ticket providers (ADR 0104): how a connected artist's shows join an events block's own shows. One
  * merge for every place that shows a page (creator pages on the server, the dashboard's preview and its events sheet).
  * The shows live in public.event_feeds and never in the page document; the block only names the feed
- * (`feed: { provider, id, name, hidden? }`).
+ * (`feed: { provider, id, name, hidden? }`). A synced show leaves at the end of its day at the venue, in the zone the
+ * provider names (feedShowEnd); own shows, and synced ones without a zone, keep ADR 0097's 36 hours (./events).
  *
  * Nothing here imports Zod (the schema types are type-only). It is published as the subpath
  * `@linkyo/blocks/event-feeds` only, never from the package's index, so no other import of `@linkyo/blocks` carries it.
@@ -29,7 +31,17 @@ export interface FeedShow {
   country?: string | undefined;
   url: string;
   status: Show["status"];
+  /**
+   * The provider's own word for a show it still lists, when that is one Linkyo passes on (ADR 0104, follow-up "An
+   * offsale state"): "offsale" (listed as not on sale when last checked: the page links to the show without promising
+   * tickets) or "rescheduled" (moved; the date is the new one, and the page changes nothing). Absent for every other
+   * show. It never reaches a page as a status: `status` stays "onsale" (asItem).
+   */
+  providerStatus?: "offsale" | "rescheduled" | undefined;
 }
+
+/** An events item as the merge answers it: a stored item, or a synced show whose `source` may carry `offsale`. */
+export type MergedShow = Omit<Show, "source"> & { source?: MergedSource | undefined };
 
 /** One connected artist's upcoming shows, as public_event_feeds() and GET /api/event-feeds answer them. */
 export interface EventFeed {
@@ -42,16 +54,150 @@ export interface EventFeed {
 
 /**
  * What the editor shows of a feed: the synced shows the page shows, those the owner hid, those that duplicate an own
- * show (the own one is shown), and how many of the rest fell past the page's cap (MAX_EVENT_DATES).
+ * show (the own one is shown), and how many of the rest fell past the page's cap (MAX_EVENT_DATES). A synced show that
+ * has ended at its venue (feedShowEnded) is in none of them. `ownDates` (only when there is one) names, by synced show
+ * id, the day of the own show a duplicate matched by its ticket address when no own show with that address is on the
+ * synced show's day: the owner's entry still has the old date of a show the provider moved.
  */
 export interface FeedView {
   shown: FeedShow[];
   hidden: FeedShow[];
   duplicates: FeedShow[];
   capped: number;
+  ownDates?: ReadonlyMap<string, string> | undefined;
 }
 
 export { feedKey, hasFeedBlock } from "./rules";
+// The render-only mark and the stored-source strip live in ./feed-source (a subpath of their own), so drawing code that
+// needs only them does not carry the merge.
+export { promisesTickets, withoutStoredSources, type MergedSource } from "./feed-source";
+
+// ─── When a synced show has ended (ADR 0104, follow-up "A show's own time zone") ─────────────────
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
+
+/**
+ * Hours from a day's UTC midnight until that day has ended in the earliest zone on Earth (UTC+14, Pacific/Kiritimati):
+ * no synced show ends before them, as none ends after EVENT_END_HOURS (the end of the day in UTC−12, ADR 0097).
+ * Mirrored in SQL: public.feed_show_end clamps to `interval '26 hours'` before event_day_end (EVENT_END_HOURS − this),
+ * and public.feeds_turn_between asks the days between `interval '36 hours'` and `interval '10 hours'` before its window
+ * (apps/web/src/features/creator/feed-end-sql.test.ts reads the newest migration that defines each).
+ */
+export const EARLIEST_END_HOURS = 10;
+
+/**
+ * The shape of a venue's time zone the end rule trusts: an IANA name with an area and at most two more parts
+ * ("Europe/Berlin", "America/Argentina/Buenos_Aires", "America/Port-au-Prince"), or a whole-hour offset as tzdata names
+ * it (Etc/GMT+0 to Etc/GMT+12, Etc/GMT-0 to Etc/GMT-14). No digit anywhere else, so Postgres never reads a name as a
+ * POSIX offset string ("Foo/ABC+15"), and no name without a slash, which Intl and Postgres read differently ("PST":
+ * Los Angeles with its summer time in Intl, a fixed UTC−8 in Postgres). One text that is both a JavaScript and a POSIX
+ * regular expression: public.feed_show_end holds it as it is (feed-end-sql.test.ts compares).
+ */
+export const VENUE_ZONE_PATTERN = String.raw`^(Etc/GMT(\+(1[0-2]|[0-9])|-(1[0-4]|[0-9]))|[A-Za-z_]+(/[A-Za-z_-]+){1,2})$`;
+const VENUE_ZONE = new RegExp(VENUE_ZONE_PATTERN);
+/** The longest zone name a show may carry (feedShowSchema's limit; public.feed_show_end checks the same). */
+const ZONE_MAX = 64;
+
+/**
+ * One formatter per zone, null for a zone this runtime does not know. Pinned to en-US with Latin digits, the Gregorian
+ * calendar and the hours 0–23, because the parts are read as numbers: a browser in Arabic or Persian would otherwise
+ * give Arabic-Indic digits or a Persian year. Zones come from stored shows, so the map stays small; it is emptied should
+ * it ever pass a few hundred names.
+ */
+const formats = new Map<string, Intl.DateTimeFormat | null>();
+
+function zoneFormat(zone: string): Intl.DateTimeFormat | null {
+  const known = formats.get(zone);
+  if (known !== undefined) return known;
+  let format: Intl.DateTimeFormat | null;
+  try {
+    format = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      calendar: "gregory",
+      numberingSystem: "latn",
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+  } catch {
+    format = null;
+  }
+  if (formats.size >= 512) formats.clear();
+  formats.set(zone, format);
+  return format;
+}
+
+/**
+ * The zone's offset from UTC at the instant `at` (ms, east of Greenwich positive), read from its wall clock. NaN when
+ * the parts do not read as numbers. formatToParts, not the `longOffset` name, which Safari knows only from 15.4.
+ */
+function offsetAt(at: number, format: Intl.DateTimeFormat): number {
+  const parts = format.formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes): number => Number(parts.find((candidate) => candidate.type === type)?.value);
+  const wall = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour") % 24, part("minute"), part("second"));
+  return wall - Math.floor(at / 1000) * 1000;
+}
+
+/**
+ * The instant the zone's clock shows `wall` (a wall-clock time written as if it were UTC), resolved as Postgres's
+ * `timestamp AT TIME ZONE` resolves it, so both sides agree: a time the clock skips takes the offset before the change
+ * (the moment of the change, for a skipped midnight); a time it shows twice is the later instant.
+ */
+function wallToInstant(wall: number, format: Intl.DateTimeFormat): number {
+  const before = offsetAt(wall - DAY_MS, format);
+  const after = offsetAt(wall + DAY_MS, format);
+  const fits = [wall - before, wall - after].filter((at) => at + offsetAt(at, format) === wall);
+  return fits.length > 0 ? Math.max(...fits) : wall - before;
+}
+
+/** The zone when the end rule trusts it: a string of VENUE_ZONE_PATTERN's shape, at most 64 characters, that this runtime knows; else null. */
+export function venueZone(zone: string | undefined): string | null {
+  return typeof zone === "string" && zone.length <= ZONE_MAX && VENUE_ZONE.test(zone) && zoneFormat(zone) !== null ? zone : null;
+}
+
+/**
+ * Local midnight after `day` in `zone` (ms), unclamped: when the day is over at the venue. Null for anything that is
+ * not a real YYYY-MM-DD day, a zone the rule does not trust (venueZone), and a result that is not a number.
+ */
+export function venueDayEnd(day: string, zone: string | undefined): number | null {
+  const latest = eventDayEnd(day);
+  const trusted = venueZone(zone);
+  const format = trusted === null ? null : zoneFormat(trusted);
+  if (latest === null || format === null) return null;
+  // The day after `day`, at 00:00 on the venue's clock: 12 hours before the 36-hour end, written as UTC.
+  const end = wallToInstant(latest - (EVENT_END_HOURS - 24) * HOUR_MS, format);
+  return Number.isFinite(end) ? end : null;
+}
+
+/**
+ * The instant (ms) a synced show has ended: at the end of its day at the venue (venueDayEnd), never later than ADR
+ * 0097's end (eventDayEnd, the end of the day in UTC−12) and never earlier than EARLIEST_END_HOURS after the day's UTC
+ * midnight (the end of the day in UTC+14). Without a zone the rule trusts, or when the zone's clock cannot be read:
+ * eventDayEnd, the 36 hours of a typed show. Null for anything that is not a real YYYY-MM-DD day. Mirrored by
+ * public.feed_show_end. Every input but the zone's data is arithmetic on instants, so the host's own time zone and
+ * language never change the result; the zone's data does: a browser whose time-zone data is older or newer than the
+ * server's may differ by a rule change (about an hour) in the dashboard's preview, never on the page visitors get.
+ */
+export function feedShowEnd(show: Pick<FeedShow, "date" | "timezone">): number | null {
+  const latest = eventDayEnd(show.date);
+  if (latest === null) return null;
+  const local = venueDayEnd(show.date, show.timezone);
+  if (local === null) return latest;
+  return Math.max(latest - (EVENT_END_HOURS - EARLIEST_END_HOURS) * HOUR_MS, Math.min(latest, local));
+}
+
+/** Whether a synced show has ended at `now` (default: the current time), by feedShowEnd. Not a real day: false. */
+export function feedShowEnded(show: Pick<FeedShow, "date" | "timezone">, now: Date = new Date()): boolean {
+  const end = feedShowEnd(show);
+  return end !== null && now.getTime() >= end;
+}
+
+// ─── The merge ─────────────────────────────────────────────────────────────────────────────────
 
 interface FeedId {
   provider: string;
@@ -100,10 +246,12 @@ function address(value: string): string | null {
   }
 }
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
 /** A real day and a city: the other way two rows name one show. Null when either is missing. */
 const dayAndCity = (show: Pick<Show, "date" | "city">): string | null => {
   const city = fold(show.city);
-  return /^\d{4}-\d{2}-\d{2}$/.test(show.date) && city !== "" ? `${show.date}|${city}` : null;
+  return DAY.test(show.date) && city !== "" ? `${show.date}|${city}` : null;
 };
 
 /**
@@ -188,11 +336,14 @@ const byTime = (a: Row, b: Row): number =>
   a.item.date < b.item.date ? -1 : a.item.date > b.item.date ? 1 : (a.item.time ?? "") < (b.item.time ?? "") ? -1 : (a.item.time ?? "") > (b.item.time ?? "") ? 1 : 0;
 
 /**
- * A synced show as an item of the block: no id, time zone or country, and `source` saying where it came from. Always
- * on sale, whatever the feed says: a provider does not report what is left reliably, so a synced row never says "few
- * left" or "sold out" and always keeps its ticket link (ADR 0104, spec §14 D4). This is the one way into a page.
+ * A synced show as an item of the block: no id, time zone, country or provider status, and `source` saying where it
+ * came from. Always on sale, whatever the feed says: a provider does not report what is left reliably, so a synced row
+ * never says "few left" or "sold out" and always keeps its link (ADR 0104, spec §14 D4). A show the provider listed as
+ * not on sale (`providerStatus: "offsale"`) adds `offsale: true` to `source`: the page keeps the row and its link but
+ * drops the ticket promise (promisesTickets), and says nothing about stock or a sale date (ADR 0104, follow-up "An
+ * offsale state"). "rescheduled" changes nothing here: the date is already the new one. This is the one way into a page.
  */
-function asItem(show: FeedShow, provider: EventFeedProvider): Show {
+function asItem(show: FeedShow, provider: EventFeedProvider): MergedShow {
   return {
     date: show.date,
     city: show.city,
@@ -201,29 +352,47 @@ function asItem(show: FeedShow, provider: EventFeedProvider): Show {
     status: "onsale",
     ...(show.name !== undefined ? { name: show.name } : {}),
     ...(show.time !== undefined ? { time: show.time } : {}),
-    source: { provider, id: show.id },
+    source: { provider, id: show.id, ...(show.providerStatus === "offsale" ? { offsale: true as const } : {}) },
   };
 }
 
 /** The block's own shows: every item no merge put there. */
 const ownShows = (items: readonly Show[]): Show[] => items.filter((item) => item.source === undefined);
 
-/** The merge itself, shared by `withFeed` (the items) and `feedView` (the editor's view of the same). */
+/**
+ * The merge itself, shared by `withFeed` (the items) and `feedView` (the editor's view of the same). Own shows that ended
+ * leave by ADR 0097's rule (upcomingShows: 36 hours), synced ones at the end of their day at the venue (feedShowEnded),
+ * which is never later. A synced show that ended is left out before it is matched, so an own show on its day and in its
+ * city stays (by its own rule) and is not marked as a duplicate of it.
+ */
 function merge(block: Events, feed: EventFeed, now: Date): { items: Show[]; view: FeedView } {
   const own = upcomingShows(ownShows(block.items), now);
-  const links = new Set(own.flatMap((item) => address(item.url) ?? []));
+  // Each own ticket address with the real days of the own shows that carry it (for FeedView.ownDates).
+  const links = new Map<string, string[]>();
+  for (const item of own) {
+    const link = address(item.url);
+    if (link !== null) links.set(link, [...(links.get(link) ?? []), ...(DAY.test(item.date) ? [item.date] : [])]);
+  }
   const days = new Set(own.flatMap((item) => dayAndCity(item) ?? []));
+  const ownDates = new Map<string, string>();
   const hidden = new Set(block.feed?.hidden ?? []);
   const view: FeedView = { shown: [], hidden: [], duplicates: [], capped: 0 };
   const seen = new Set<string>();
   const candidates: FeedShow[] = [];
   for (const show of feed.items) {
-    if (seen.has(show.id) || eventEnded(show, now)) continue;
+    // A synced show leaves at the end of its own day at the venue (feedShowEnded); own shows above keep ADR 0097's 36 h.
+    if (seen.has(show.id) || feedShowEnded(show, now)) continue;
     seen.add(show.id);
     const link = address(show.url);
     const day = dayAndCity(show);
-    if ((link !== null && links.has(link)) || (day !== null && days.has(day))) view.duplicates.push(show);
-    else if (hidden.has(show.id)) view.hidden.push(show);
+    const sameLink = link === null ? undefined : links.get(link);
+    const sameDay = day !== null && days.has(day);
+    if (sameLink !== undefined || sameDay) {
+      view.duplicates.push(show);
+      // Matched by address only, and no own show with it is on this day: the owner's entry has another date.
+      const ownDay = sameLink?.[0];
+      if (ownDay !== undefined && !sameDay && !sameLink?.includes(show.date)) ownDates.set(show.id, ownDay);
+    } else if (hidden.has(show.id)) view.hidden.push(show);
     else candidates.push(show);
   }
   // A stable sort over own rows first keeps the owner's order among equals and puts an own show before a synced one.
@@ -231,6 +400,7 @@ function merge(block: Events, feed: EventFeed, now: Date): { items: Show[]; view
   const kept = rows.slice(0, MAX_EVENT_DATES);
   view.shown = kept.flatMap((row) => (row.synced ? [row.synced] : []));
   view.capped = candidates.length - view.shown.length;
+  if (ownDates.size > 0) view.ownDates = ownDates;
   return { items: kept.map((row) => row.item), view };
 }
 
@@ -240,15 +410,10 @@ export function feedView(block: Events, feed: EventFeed | undefined, now: Date =
   return merge(block, feed, now).view;
 }
 
-/** A stored events block's items without `source` (only a merge may set it). Other blocks are returned as they are. */
-export function withoutStoredSources(block: Block): Block {
-  if (block.type !== "events" || block.items.every((item) => item.source === undefined)) return block;
-  return { ...block, items: block.items.map(({ source: _source, ...item }) => item) };
-}
-
 /**
  * The block as visitors see it. Without a feed: the block, own items unchanged and in their order. With a feed: own
- * upcoming shows plus the feed's upcoming shows that are neither hidden nor duplicates, each synced one carrying
+ * upcoming shows (ADR 0097's 36 hours) plus the feed's shows that have not ended at their venue (feedShowEnded) and are
+ * neither hidden nor duplicates, each synced one carrying
  * `source`, in date order (date, then time, own first on a tie), at most MAX_EVENT_DATES. A feed that is not given
  * (not loaded, unavailable, or shown by an earlier block) or is not the one the block names leaves only the own shows.
  * Pure; idempotent on its own output (items with `source` are a merge's and are merged anew). The result may have no

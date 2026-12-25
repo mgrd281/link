@@ -8,7 +8,7 @@ import type * as Flags from "@/lib/flags";
  * only sample artists, says "planned" (spec §14 D12), and so do its pricing, help and changelog. Bookings (ADR 0110 §16)
  * count only with real accounts, the flag and the bookings migration on the database.
  */
-const build = vi.hoisted(() => ({ accounts: false, feeds: false, bookings: false, migrated: true, probes: 0, fresh: false }));
+const build = vi.hoisted(() => ({ accounts: false, feeds: false, fans: false, bookings: false, migrated: true, probes: 0, fresh: false }));
 vi.mock("@/lib/supabase/config", () => ({
   get supabaseEnabled() {
     return build.accounts;
@@ -38,6 +38,8 @@ vi.mock("@/lib/supabase/server", () => ({
     }),
   }),
 }));
+// The fan list's own switch (accounts, LINKYO_FANS and a delivering transport) is tested in features/fans/server.
+vi.mock("@/features/fans/server/config", () => ({ fanListEnabled: () => build.fans }));
 
 async function stateOf(accounts: boolean, feeds: boolean, bookings = false, migrated = true) {
   build.accounts = accounts;
@@ -51,7 +53,7 @@ async function stateOf(accounts: boolean, feeds: boolean, bookings = false, migr
 
 describe("siteState", () => {
   afterEach(() => {
-    Object.assign(build, { accounts: false, feeds: false, bookings: false, migrated: true, probes: 0 });
+    Object.assign(build, { accounts: false, feeds: false, fans: false, bookings: false, migrated: true, probes: 0 });
     vi.resetModules();
   });
 
@@ -65,7 +67,25 @@ describe("siteState", () => {
 
   it("keeps the other switches as they were: the demo counts its sample pages and has manual publishing", async () => {
     const demo = await stateOf(false, true);
-    expect(demo).toEqual({ payments: false, statistics: true, publishing: true, tourDates: false, bookings: false, bookingReminders: false });
+    expect(demo).toEqual({ payments: false, statistics: true, publishing: true, tourDates: false, fans: false, domains: false, assistants: false, bookings: false, bookingReminders: false });
+  });
+
+  it("says the fan list runs exactly when fanListEnabled() does (ADR 0122): the demo, with sample forms, never", async () => {
+    expect((await stateOf(true, false)).fans).toBe(false);
+    build.fans = true;
+    expect((await stateOf(true, false)).fans).toBe(true);
+    // fanListEnabled() itself is false without accounts; the state only follows it.
+    build.fans = false;
+    expect((await stateOf(false, false)).fans).toBe(false);
+  });
+
+  it("says AI assistants connect only with real accounts and LINKYO_MCP=on, never in the demo (ADR 0126)", async () => {
+    vi.stubEnv("LINKYO_MCP", "on");
+    expect((await stateOf(false, false)).assistants).toBe(false);
+    expect((await stateOf(true, false)).assistants).toBe(true);
+    vi.stubEnv("LINKYO_MCP", "yes");
+    expect((await stateOf(true, false)).assistants).toBe(false);
+    vi.unstubAllEnvs();
   });
 
   it("says bookings are live only with real accounts, the flag and the bookings migration (ADR 0110 §16)", async () => {

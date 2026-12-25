@@ -20,7 +20,7 @@ describe("the switch", () => {
 
   it("is asked where the script goes into a creator page, which must exist, not be paused, and keep its name", () => {
     const source = read("u/[username]/layout.tsx");
-    expect(source).toContain("const vitals = found && !found.paused && webVitalsEnabled() ? <script data-vitals dangerouslySetInnerHTML={{ __html: vitalsScript(1) }} /> : null;");
+    expect(source).toContain("const vitals = view && !view.found.paused && webVitalsEnabled() ? <script data-vitals dangerouslySetInnerHTML={{ __html: vitalsScript(1) }} /> : null;");
     expect(source.match(/vitalsScript\(/g)).toHaveLength(1);
   });
 

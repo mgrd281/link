@@ -157,6 +157,38 @@ one. `features/app/first-load.test.ts` names the import that brings Zod or the l
   and `desktop-qr-inner.tsx` nests the provider; `desktop-qr-preview.test.ts` fails on any MISSING_MESSAGE. Their
   codes carry no `?src=qr` (`previewQrValue`; the demo's leads to Linkyo's start page). The address helpers live in
   `lib/desktop-qr-url.ts`, not `page-url.ts`, which is in the dashboard's first load.
+- **"Mit Linkyo gemacht" (ADR 0121):** `profile.visibility.credit` (`false` = hidden, only `false` stored; a live
+  setting). Its group "Fußzeile" (`CreditGroup`, `visibility-footer`) is the last one: everyone sees the switch
+  `visibility-credit`; `creditSwitch(plan, stored)` locks it on Free (`SwitchListRow locked`: `aria-disabled`, still
+  focusable, a press does nothing) with a note that names Pro and a standalone link to `/app/settings/plan` (in app
+  mode the note and link say nothing about Pro, `appMode.visibility.creditFree`). Visitors: `public_page()` adds
+  `hideCredit` only while `has_pro()`; renderers take a `credit` prop and `creditShown()` (`shared/footer-links.ts`)
+  drops only the credit, never Impressum, Datenschutz or "Melden". The dashboard's previews follow the stored switch.
+- **Settings › Versionen (ADR 0120):** `/app/settings/versions` (`features/app/versions/`, a route of its own, so
+  nothing of it joins the first load; a Settings pane in `SETTINGS_PANES`, a row after Sichtbarkeit, the palette's
+  `versions`). Lists the page's earlier versions (real: `site_versions` through RLS, newest 30; demo:
+  `linkyo.demo.v1`'s `versions`, read and written by `versions.ts`, never by the first-load store beyond its save),
+  opens one in a sheet with the dashboard's renderer (inert), and restores it after a `ConfirmDialog` into the working
+  copy: `flush()`, the page as it is now kept as a version (`keep_my_page_version()` / `keepDemoVersion`), then one
+  `replace` (`restoredDoc`: settings, address, verified and live status stay as now), so it is one undo step, autosaved
+  and waits for "Veröffentlichen" under manual publishing.
+- **Settings › KI-Assistenten (ADR 0126):** `/app/settings/assistants` (`features/app/assistants/`, a route of its
+  own; a Settings pane in `SETTINGS_PANES` after Versionen, a row in "Deine Seite", the palette's `assistants` with
+  the `Bot` icon). The page reads the server switch (`mcpEnabled()`, `LINKYO_MCP`) and the address to show; off: one
+  row "Kommt bald". It shows the MCP address (`dir="ltr"`, copy button), three generic steps, what an assistant may
+  do and never does, the connections (real: `mcp_grants` through RLS; each a row that opens a `ConfirmDialog`, then
+  `revoke_my_mcp_grant`) and the waiting suggestions (`mcp_suggestions`, each a link to the review). The demo shows a
+  sample assistant marked as one and nothing to end. Two full-screen tasks outside the shell, each with its own
+  `data-console="frame"` header: the consent screen `/app/connect/[id]` (`connect-screen.tsx`: the client's name in
+  `<bdi>` with the warning that Linkyo did not check it, Allow and Deny posted with the creator's bearer and the nonce
+  the GET handed out; never framed, `next.config.ts`) and the review `/app/suggestions/[id]` (`suggestion-screen.tsx`:
+  each change with a box, before and after in `DraftPhone`, Apply as one `replace` through `withSettings`, then the
+  editor's autosave; under manual publishing it waits for "Veröffentlichen"; Discard after a question). Names an
+  assistant gave itself are untrusted: `<bdi>` in markup, `isolate()` (FSI…PDI) in plain strings such as toasts and
+  dialog titles. Messages with `<bdi>` are read with `t.rich(key, bdi)` (`assistants-messages.test.ts`). Both pages
+  import their screen from one client entry, `assistants/task-screens.tsx`: with an entry each, Turbopack regrouped the
+  chunks all dashboard routes share and `/[locale]/app` grew by 373 B for 30 B of code (ADR 0126, "Budgets"). A new
+  full-screen task can do the same: measure `/[locale]/app` with `check-route-budgets.mjs` before and after.
 - **Help:** link to articles with `helpLink(locale, slug)` (`routes.ts`, from `helpHref`), same tab. `helpFor`
   maps a screen to its article (the rail's "?"); `HelpLink` / `HelpGroup` (`help-link.tsx`) on the screens.
 - **⌘K palette** (`command-palette.tsx`, lazy, kit `CommandPalette`): screens, the Add entries (`openAdd({ pick })`
@@ -358,6 +390,32 @@ one. `features/app/first-load.test.ts` names the import that brings Zod or the l
 - **Tests:** `e2e/publishing-app.spec.ts` (demo and `@real`). A spec that edits through the welcome flow and then
   checks the public page must publish first (or seed the account with `createRealAccount`, which has no release).
 
+## Settings › Eigene Domain (ADR 0125)
+
+- **A route of its own** (`/app/settings/domain`, `features/app/settings/domain-screen.tsx`): the pane, its client
+  (`features/custom-domains/client.ts`) and the hostname rules load with it. The first load carries only its row in
+  `routes.ts` (`ROUTES`, `SETTINGS_PANES`, `GROWN_PATHS`), the Settings row and the palette's icon (lazy palette).
+  Never import `features/custom-domains/*` from a first-load module.
+- **States:** loading, failed (retry), "kommt bald" (`available: false`), Free (one note and one row to the plan, no
+  dialog; in the iPhone app `appOnly`, never the word "Pro"), Pro (the form), then the domain (state in plain words,
+  "Jetzt prüfen" with a status region, the records until it is active and well, remove behind `ConfirmDialog console`),
+  forwarding after Pro (active, so no records).
+- **The demo is Free** and shows a sample marked "Beispiel" (`data-domain-sample`) that runs in the browser
+  (`SAMPLE_API`): it must never call `/api/domains` and never offer "open" (the domain is made up).
+- **Hostnames, record names and values** sit in `<bdi dir="ltr">`, `font-mono`, `wrap-anywhere`; copy buttons are
+  `IconButton`s named after the record ("Copy the value of the TXT record") and sit in the value's `<dd>`: a `<dl>`'s
+  `<div>` holds only its `<dt>` and `<dd>` (axe `definition-list`/`dlitem`). The state's badge follows the domain in
+  the row's title, so at 320 px it wraps under a long domain instead of squeezing it.
+- **Values inside sentences** (the example domain, the page's address, `https://`, `/`, `_linkyo.www`, the host) are
+  in a `<bdi>` tag in de, en and ar and render through `t.rich` with the pane's `bdi`: a left-to-right inline block,
+  so an Arabic sentence keeps its order and `www.your-name.com` moves to the next line whole instead of breaking at
+  its hyphen. The field's error takes rich text (`TextField` `error` is a `ReactNode`); a toast's plain title isolates
+  with U+2066 … U+2069 (`t.markup`). `src/messages/domain.test.ts` fails on a value outside the tag.
+- **Words** are `app.domain.*` and `app.settings.panes.domain` (de, en, ar); `app.settings.plan.includes.domain` shows
+  in the plan pane only while `domainsEnabled()`.
+- **Tests:** `e2e/domains-app.spec.ts` (demo, de and ar, desktop and mobile, axe, `DOMAINS_SHOTS`) and
+  `e2e/domains-real.spec.ts` (`@real`, desktop).
+
 ## Demo vs real
 
 - `accountStore.demo` is the browser demo; real accounts run on Supabase. Stats: the demo shows
@@ -365,8 +423,12 @@ one. `features/app/first-load.test.ts` names the import that brings Zod or the l
   `/api/collect`, ADR 0081, skill `linkyo-analytics`), and while the switch is off or the database
   has no statistics they keep the honest "kommt bald" state. Never invent numbers, dates or cities;
   never say "saved" when nothing was saved.
-- Real accounts have no newsletter backend: the Add sheet does not offer it, public pages drop it, and
-  the editor marks existing newsletter blocks "Noch nicht sichtbar".
+- The sign-up block (`newsletter`) reaches visitors only where it can take sign-ups (ADR 0122): always in the demo (a
+  sample that sends nothing), and on real accounts once the fan list is on (`GET /api/fans/status`,
+  `useFanListAvailable` in `features/app/fans/availability.ts`) and the legal notice is complete. Until then the Add
+  sheet and ⌘K do not offer it, public pages drop it, and the editor's row says why (`signUpsState`: "Noch nicht
+  sichtbar" while the list is off, `newsletterLegal` while only the legal notice is missing). Never read
+  `accountStore.demo` alone for it.
 
 - **Other devices:** Settings, Account ends every other session (`signOutOthers` of the account store; real accounts
   only). `signedOutHere` and `sessionGone` mean that this device is not signed in any more: a dialog says so before the
@@ -475,10 +537,14 @@ one. `features/app/first-load.test.ts` names the import that brings Zod or the l
 - The rule is `@linkyo/blocks/events` (`eventEnded`, `upcomingShows`, `blocksShownNow`): a show has ended 36 h after its
   date's UTC midnight. The editor reads it through `features/app/shows.ts` (`showsState`, `withoutEndedShows`,
   `reusedShow`, `headersOffPage`, `leavesSoon`); never test `item.date` against "today" in a screen.
+- The exception: a synced show (ADR 0104) whose provider names its venue's zone ends at local midnight there
+  (`feedShowEnded` in `@linkyo/blocks/event-feeds`, lazy). The preview and the feed panel get it through the merge
+  (`mergedPreview`, `feedView`); never import the end rule into `shows.ts` or anything else on `/app`'s first load.
 - Page list (`editor-screen.tsx`): an events row carries `app.shows.showsPast` ("1 show over") or `showsAllPast`
   right after "Hidden"; a header that `blocksShownNow` leaves out carries `headerShowsPast` on a line of its own,
   outlined (a header with a section action never does). `EditorScreen` reads `now` once per render and computes
-  `headersOffPage` once (newsletters dropped first on real accounts, as `filterPublic` does). The row's summary is
+  `headersOffPage` once (sign-up blocks dropped first while they do not reach visitors, `useSignUpsShown`, as
+  `filterPublic` does). The row's summary is
   `blockSummary(block, label, now)`: the cities of upcoming shows, all of them once none is upcoming. A mark
   (`ShowsMark`) is never cut: where even a line of its own is too narrow (German "Alle Shows vorbei" at 320 px) its
   words wrap inside it; only the summary truncates (`past-events-app.spec.ts` case 7).
@@ -497,6 +563,19 @@ one. `features/app/first-load.test.ts` names the import that brings Zod or the l
   ar, light and dark, and a folded list of 50 shows with 8 ended (limits × past events: the "Past" mark sits inside
   each folded row's toggle, and "Remove past shows" keeps the open show open, `removalOf` in `repeater-fold.ts`); seed
   shows with dates computed from the clock (`dayFromNow`), never a literal date.
+
+## Music: the smart music link (ADR 0123)
+
+- The music sheet opens with the lookup panel (`features/app/music-lookup/panel.tsx`), loaded by `lookup-lazy.tsx`
+  (`next/dynamic`, `ssr: false`) from `block-form.tsx`. The wrapper passes `accessToken` and `supabaseEnabled`; the
+  panel imports no first-load module (the dashboard's first load has almost no headroom). Keep it that way.
+- One field and "Links finden"; a pasted release link searches at once; Enter searches, never saves. Results are a
+  checkbox list (code matches ticked, name matches "Bitte prüfen", not ticked); "N Links hinzufügen" is one
+  `onChange` of the draft (`applyLookup` in `apply.ts`: at most 10 links, existing ones win, empty details filled, the
+  cover only where none is set), with an Undo that restores the block as it was. Nothing is saved by the panel.
+- Demo: `sample.ts` (no network, "Beispiel"); real accounts: `client.ts` → `/api/music-links`. Words: `app.musicLookup`
+  (store names in `<bdi>` or between U+2068/U+2069). Tests: `apply.test.ts`, `sample.test.ts`,
+  `e2e/music-link-app.spec.ts`, `e2e/music-link-real.spec.ts`. The server side is in the `linkyo-link-metadata` skill.
 
 ## Music: a release's countdown (ADR 0099)
 
@@ -546,6 +625,12 @@ The whole feature is in skill `linkyo-event-feeds`; what the dashboard owns:
   as arguments (`startFeedEngine`, `loadFeedClient`), and the panel takes its disconnect icon as a single export of
   `packages/ui/src/glyphs.ts` (`disconnectIcon`; a new meaning in `icons` would ride on every first load, and a direct
   `lucide-react` import is a lint error). Measure with `check-route-budgets.mjs`, not by estimate.
+- **A threshold, not only bytes.** Turbopack keeps a batch of modules shared by the same routes inside a bigger chunk
+  only while the batch is under `minChunkSize` (50,000 B of unminified code). The blocks package's `rules.ts`,
+  `detect.ts`, `project.ts` and `release.ts` with `editor/state.ts`, `app/blocks.ts` and `app/metadata.ts` are such a
+  batch (shared with the team console and `/design`), close to the line: a few bytes more split it off for about
+  +245 B gzip (ADR 0123 "Budgets"). When `/app` jumps by far more than the code added, compare the chunk lists of two
+  builds before looking for savings.
 - **Words** are `app.feeds.*` (de, en, ar). The provider's name is always `{provider}` inside `<bdi>`
   (`feedLabel` in `feed-messages.ts`); never write "Ticketmaster" into a sentence. With a feed the shows list is titled
   `ownTitle` with `ownHint`, and its minimum is 0 (a connected block may have no own show).
@@ -553,6 +638,24 @@ The whole feature is in skill `linkyo-event-feeds`; what the dashboard owns:
   `refreshed` in an `sr-only` status line (said only when something changed), problem notes as `role="alert"`
   (`tooSoon`, `tooMany`, `gone`), `error` and `stale` as `role="status"`, and `unavailable` with the "Bald" badge while
   the server has no key. The demo's sample provider is marked `sample` ("Beispieldaten").
+- **New shows** (ADR 0104, "Follow-up: new shows"): a shown row whose id is in `FeedState.fresh` gets a `Badge`
+  `tone="primary"` "Neu" (`app.feeds.fresh`), tied to its switch by `aria-describedby` so the switch's name stays the
+  show; the panel says how many with `freshCount` and the status line adds `freshArrived` after an "Update now" that
+  changed the shows (never beside `unchanged`). Only rows the merged list puts on the page, and only in the block that
+  shows the feed's dates (`freshOnPage(state, view, holdsFeed(…))`: a block switched off, scheduled or below the holder
+  marks nothing); never in the page list or the preview.
+- **Provider-status notes** (ADR 0104, "Follow-up: an offsale state"): a row whose show the provider lists as
+  `offsale` or `rescheduled` gets a small secondary note under its line (`text-small text-fg-secondary`,
+  an id the switch's `aria-describedby` names beside the "Neu" badge's; duplicate rows have no switch, the note stands
+  alone). Offsale says the provider listed it as not on sale when last checked, plus, only for a shown row the live
+  page shows now (`shownOnPage(live, block, state, note, now)`: `SiteFeedPanel`, in the sheet's chunk, passes
+  `livePage(doc, site.release, useMyModeration(…))` from `live-page.ts`, which is publishing's own `shownPage` (ADR
+  0098, "hide wins") without the blocks the team hid, and offline while the page is paused, taken off the web or the
+  team's answer is not in; the panel's chunk itself imports neither), that the page links to it without promising
+  tickets. Rescheduled says the date is the new one, or for a duplicate whose own entry has another
+  date, names that date (`FeedView.ownDates`). The page itself only loses the ticket badge (an arrow named "Mehr
+  Infos", `creator.events.details`, which every dashboard message group carries for the preview); never a word about
+  stock or sale timing on the page, the page list or the preview.
 - **The page list:** `useEventFeeds()?.markFor(block, blocks, now)` gives an events row a neutral badge with the
   provider's name and a refresh icon, or `feedProblem` ("<provider> prüfen", `tone="warning"`) when its feed is
   missing, failing, gone or too old to show. The badge keeps `ShowsMark`'s never-cut rules.
@@ -566,6 +669,51 @@ The whole feature is in skill `linkyo-event-feeds`; what the dashboard owns:
   a date visitors would not see (a hidden one, a gone feed, a feed older than 14 days).
 - **Black and grey:** the panel uses the semantic classes under `data-console` like every sheet; `console-theme-app`
   and `icons-rtl-app` check its colours, its arrows and the rows' direction in Arabic.
+
+## The fan list (`/app/fans`, ADR 0122)
+
+- **Its own route** (`app/[locale]/app/(shell)/fans/page.tsx`, `features/app/fans/fans-screen.tsx`): pushed over the tab
+  it was opened from (`ROUTES`: `parent: "origin"`, `section: "page"`). The ways in are `FansLink` (Stats, every
+  state), the sign-up block's form (`SignUpNote`: "Fan-Liste öffnen") and ⌘K (`go-fans`); each shows only while the
+  list is available. Nothing of it is on `/app`'s first load: `availability.ts`, `sign-up-state.ts`, `fans-link.tsx`
+  and `sign-up-note.tsx` are imported only by lazy sheets, the palette and other routes. Keep it that way.
+- **The screen:** three `KpiTile`s (confirmed of the cap, waiting with the 7 days, left in the last 30 days), the double
+  opt-in in two sentences, the confirmed list (address in `<bdi>`, date, the block's title or "Block entfernt"), 50 at
+  a time, delete behind a dialog with a toast, "Als CSV exportieren" (`fansCsv` in `features/fans/list.ts`: every
+  cell quoted, a leading `'` before `=`, `+`, `-`, `@`, tab or CR; the screen adds a BOM), and an empty state with
+  "Anmelde-Block hinzufügen". Data: `GET /api/fans` and `DELETE /api/fans?id=` as the creator (RLS).
+- **Demo:** six samples on `example.com` (`features/app/fans/sample.ts`) under a "Beispieldaten" notice; export and
+  delete work in memory. Never store or show a real-looking address there.
+- **The block's form** (`block-form.tsx`): title, a short promise (`description`, 200), the button's words
+  (`button`, 30) and `SignUpNote` (what happens to the addresses, by state).
+- **Plan screen** (`settings/plan-screen.tsx`, `IncludesGroup`): Free lists the fan list (`includes.fans`, the cap
+  in Latin digits) only while real creator pages take sign-ups; the demo never (its forms are samples, as the
+  website's pricing says "planned" there). The list is on every plan (ADR 0122, decision 9).
+- **Tests:** `e2e/fans-app.spec.ts` (demo, desktop and mobile, de and ar, axe light and dark) and
+  `e2e/fans-real.spec.ts` (`@real`, desktop). Words are `app.fans.*`, `app.fields.signUp.*` and `app.fields.newsletter*`.
+
+## Page languages (`/app/languages`, ADR 0124)
+
+- **Its own route** (`app/[locale]/app/(shell)/languages/page.tsx`, `features/app/languages/*`): pushed over its origin
+  (`ROUTES`: `parent: "origin"`, `section: "page"`, in `GROWN_PATHS`). Ways in: Settings › "Weitere Sprachen" (with
+  the count) and ⌘K (`go-languages`). `LANGUAGES_HREF` lives in `languages/href.ts` so the palette and Settings import
+  nothing else. Nothing of it is on `/app`'s first load; keep `@linkyo/blocks/translations` out of first-load modules.
+- **Data:** `profile.translations` through `@linkyo/blocks/translations` only (`withLanguage`, `withoutLanguage`,
+  `withTranslation(s)`, `translationProgress`, `blockTexts`/`profileTexts`). A text is keyed by the fingerprint of its
+  original, so changing an original empties its translation on purpose. Every change goes through
+  `dispatch({ type: "profile", patch })`: one undo step. Adding a translatable field to a block means a line in
+  `TRANSLATABLE` (with the field's maximum) and its word in `FIELD_WORDS` (`languages/texts.ts`, a test checks both).
+- **The screen:** the language list (main language with its address, added ones with "12 von 18 übersetzt", add rows),
+  removing behind a `ConfirmDialog` with a toast and Undo, the editor grouped by block with each original beside its
+  field (`TranslationField`: `lang` and `dir` of the target, commit on blur or Enter), the language's address in
+  `<bdi dir="ltr">`, and a preview that can switch language (`language-preview.tsx`, the renderer loaded lazily with
+  every locale's `creator` messages). A page with no text yet gets one empty state (`NoTexts`: add a bio or a block
+  first, a link to the editor) and never a progress bar, "0 of 0" or the AI panel (`languageStatus`).
+- **AI:** `AiPanel` reads `useAiQuota`; demo → "Beispiel zeigen" (`sampleSuggestions`, the own texts copied, labelled,
+  never marked `ai`); off → the honest note; on → `POST /api/ai/translate` with only the empty fields. Suggestions are
+  never stored; taking one (`withTaken`) fills only fields that are still empty and marks the language `ai`.
+- **Tests:** `features/app/languages/texts.test.tsx`, `e2e/languages-app.spec.ts` (demo, de and ar, desktop and
+  mobile, `LANG_SHOTS`) and `e2e/languages-real.spec.ts` (`@real`). Words are `app.languages.*`.
 
 ## A new block type: the silent places
 

@@ -55,7 +55,10 @@ const enforcedOf = (list: Awaited<ReturnType<typeof rules>>) =>
 
 describe("the enforced policy of a build (lib/csp-areas.ts)", () => {
   const ALL = { website: true, signIn: true, team: true };
-  const booking = ["/:username/termin", "/:locale(de|en|ar)/termin", "/:locale(de|en|ar)/p/:slug/termin", "/b/:path*"];
+  const booking = ["/:username/termin", "/termin", "/:locale(de|en|ar)/termin", "/:locale(de|en|ar)/p/:slug/termin", "/b/:path*"];
+
+  /** The consent for an AI assistant (ADR 0126): never in a frame, in every build; the rest of its policy only reports. */
+  const unframed = ["/:locale(de|en|ar)/app/connect/:path*"];
 
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -73,8 +76,8 @@ describe("the enforced policy of a build (lib/csp-areas.ts)", () => {
       expect(enforced.get(source), source).toContain("script-src-attr 'none'; ");
       expect(enforced.get(source), source).toContain("; base-uri 'none'; ");
     }
-    expect([...enforced.keys()].sort()).toEqual([...enforcedSources(ALL), ...booking].sort());
-    for (const source of enforced.keys()) expect(source).not.toMatch(/\/(app|checkout|:username$)/);
+    expect([...enforced.keys()].sort()).toEqual([...enforcedSources(ALL), ...booking, ...unframed].sort());
+    for (const source of enforced.keys()) if (!unframed.includes(source)) expect(source).not.toMatch(/\/(app|checkout|:username$)/);
   });
 
   /** Every page there may be behind an area's address, and some of ours that no area has. */
@@ -130,10 +133,10 @@ describe("the enforced policy of a build (lib/csp-areas.ts)", () => {
   });
 
   it("enforces nothing in development, and only the booking routes with the words as they stand", async () => {
-    expect([...enforcedOf(await rules("development", ALL)).keys()].sort()).toEqual([...booking].sort());
+    expect([...enforcedOf(await rules("development", ALL)).keys()].sort()).toEqual([...booking, ...unframed].sort());
     const { CSP_ENFORCED, enforcedSources } = await vi.importActual<typeof Areas>("./csp-areas");
     vi.doUnmock("./csp-areas");
-    expect([...enforcedOf(await rules("production")).keys()].sort()).toEqual([...enforcedSources(CSP_ENFORCED), ...booking].sort());
+    expect([...enforcedOf(await rules("production")).keys()].sort()).toEqual([...enforcedSources(CSP_ENFORCED), ...booking, ...unframed].sort());
   });
 });
 

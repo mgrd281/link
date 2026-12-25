@@ -17,8 +17,8 @@ const words = (locale: Locale) => (entry: AddEntry): string[] => {
   return [name, messages.app.add.desc[key], messages.app.add.keywords[key]];
 };
 
-const found = (locale: Locale, query: string, kind?: string, demo = true, bookings = false) =>
-  filterMenu(addMenu(kind, demo, bookings), query, words(locale)).flatMap((group) => group.entries.map(entryKey));
+const found = (locale: Locale, query: string, kind?: string, signUps = true, bookings = false) =>
+  filterMenu(addMenu(kind, signUps, bookings), query, words(locale)).flatMap((group) => group.entries.map(entryKey));
 
 describe("the Add sheet's entries", () => {
   it("are every type once, plus the presets, in the sheet's groups (26 in the demo with bookings on)", () => {
@@ -36,10 +36,11 @@ describe("the Add sheet's entries", () => {
       expect(addMenu(kind, true, false).flatMap((group) => group.entries.map(entryKey)), String(kind)).not.toContain("booking");
   });
 
-  it("leave out the newsletter for real accounts (no backend for it yet)", () => {
-    const real = addMenu(undefined, false, false).flatMap((group) => group.entries.map(entryKey));
-    expect(real).toHaveLength(24);
-    expect(real).not.toContain("newsletter");
+  it("leave out the sign-up block wherever it could take no sign-ups (real accounts while the fan list is off, ADR 0122)", () => {
+    const off = addMenu(undefined, false).flatMap((group) => group.entries.map(entryKey));
+    expect(off).toHaveLength(24);
+    expect(off).not.toContain("newsletter");
+    expect(addMenu(undefined, true).flatMap((group) => group.entries.map(entryKey))).toContain("newsletter");
   });
 
   it("each have search words in German, English and Arabic", () => {

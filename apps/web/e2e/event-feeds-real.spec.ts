@@ -1,7 +1,15 @@
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+
+import AxeBuilder from "@axe-core/playwright";
 import type { Block } from "@linkyo/blocks";
 import type { Locator, Page } from "@playwright/test";
 import { createTranslator } from "next-intl";
 
+import { FRESH_DAYS } from "../src/features/event-feeds/limits";
+import { articleKeys, HELP_ARTICLES } from "../src/features/help/articles";
+import ar from "../src/messages/ar.json" with { type: "json" };
+import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
 import { toJson } from "../src/lib/supabase/json";
 
@@ -24,6 +32,22 @@ import { createRealAccount, expect, realEnabled, seedPage, service, signIn, test
  * 5. "Update now" twice within five minutes: the second time says when it works again.
  * 6. Five artists connected: a sixth is refused; one disconnected and saved, the sixth connects.
  * 7. A paused page hands out no synced dates (`public_event_feeds` as a visitor reads it).
+ * 8. A show whose day has ended at its venue (ADR 0104, a show's own time zone) is neither stored nor drawn, though the
+ *    36-hour rule would still keep it; the row keeps each show's zone.
+ * 9. Help: the tour-dates paragraph of "Blöcke" (only in a build with the key), its last sentence on the venue's day,
+ *    in de, en and ar (Arabic mirrored, Ticketmaster in <bdi>), with axe at 320 and 1440 px. `TM_SHOTS=<dir>` saves
+ *    the article's screenshots.
+ * 10. A new show (ADR 0104, "Follow-up: new shows"): connected, no show is marked; the stand-in adds one after the +40
+ *    show and "Update now" reads it: exactly that row is marked "New" (the switch's description, its name unchanged),
+ *    the panel counts it, the status line says so, and event_feed_seen holds it as not seen at the connect. Then the
+ *    same sheet in de and ar (Arabic mirrored) at 320 and 1440 px: the mark, the switch's description and the count
+ *    line in that language, nothing past the window's edges, axe. `TM_SHOTS=<dir>` saves the sheet's screenshots.
+ * 11. An offsale show (ADR 0104, "Follow-up: an offsale state"): the stand-in lists one show on sale, one "offsale" and
+ *    one "rescheduled"; connected and saved, the row keeps the provider's word. The German creator page and the
+ *    dashboard's own-page preview keep the offsale show as a link with an arrow named "Mehr Infos" and no "Tickets",
+ *    the others keep "Tickets", and the page says nothing about stock; no word is missing in the browser. The sheet's
+ *    notes in de and ar at 320 and 1440 px (each the switch's description, its name unchanged), an Arabic creator page
+ *    with "التفاصيل", axe throughout. `TM_SHOTS=<dir>` saves the sheet's and the pages' screenshots.
  */
 
 const MOCK = `http://127.0.0.1:${process.env.MOCK_TICKETMASTER_PORT ?? "54397"}`;
@@ -34,6 +58,22 @@ const NAMES = { a: "Nachtfalter", b: "Mondkapelle", c: "Abendrot", d: "Nordlicht
 type Letter = keyof typeof NAMES;
 /** The stand-in's shows that a page draws: +5, +12 twice and +40 days (one cancelled, one on another host, one ended are not). */
 const SHOWN_DAYS = [5, 12, 12, 40];
+/**
+ * The stand-in's own list (ticketmaster.handler.mjs, EVENTS) without its numbers: posted back in this order, each keeps
+ * its id (`<artist>-e1` … `-e7`), so a show added after them is the only new id.
+ */
+const STAND_IN_SHOWS = [
+  { days: 5, time: "20:00", city: "Hamburg", venue: "Halle am Fluss" },
+  { days: 12, time: "15:00", city: "Wien", venue: "Saal Morgenrot", country: "AT" },
+  { days: 12, time: "20:00", city: "Wien", venue: "Saal Morgenrot", country: "AT" },
+  { days: 40, time: "19:30", city: "Zürich", venue: "Studio Weststrand", country: "CH" },
+  { days: 20, city: "Köln", venue: "Remise Funkenflug", status: "cancelled" },
+  { days: 30, city: "Leipzig", venue: "Speicher Nordlicht", host: "tickets.example.com" },
+  { days: -2, city: "Rostock", venue: "Kino Mondsichel" },
+] as const;
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const SHOTS = process.env.TM_SHOTS ?? "";
+const MESSAGES = { de, en, ar } as const;
 
 const feeds = createTranslator({ locale: "en", messages: en, namespace: "app.feeds" });
 type FeedKey = keyof typeof en.app.feeds;
@@ -59,9 +99,9 @@ const eventsBlock = (id: string, items: readonly Record<string, unknown>[], feed
   ...(feed ? { feed: { provider: "ticketmaster", id: feed.id, name: feed.name } } : {}),
 });
 
-async function account(prefix: string, blocks: readonly Record<string, unknown>[]): Promise<RealAccount> {
+async function account(prefix: string, blocks: readonly Record<string, unknown>[], locale: "de" | "en" | "ar" = "en"): Promise<RealAccount> {
   const { username, email } = uniqueName(prefix);
-  return createRealAccount({ email, username, locale: "en", onboarded: true, page: seedPage(username, "en", { displayName: "Mira Okafor" }, blocks as unknown as Block[]) });
+  return createRealAccount({ email, username, locale, onboarded: true, page: seedPage(username, locale, { displayName: "Mira Okafor" }, blocks as unknown as Block[]) });
 }
 
 /** A connected artist's row as the job left it (another time or another run), written by the service client. */
@@ -89,7 +129,7 @@ interface FeedRow {
   synced_at: string | null;
   attempted_at: string | null;
   fail_count: number;
-  items: { date: string; city: string; url: string }[];
+  items: { date: string; city: string; url: string; timezone?: string; providerStatus?: string }[];
 }
 
 /** This test's own row. */
@@ -154,6 +194,34 @@ const save = async (form: Locator) => {
   await form.getByRole("button", { name: en.app.edit.save, exact: true }).locator("visible=true").first().click();
   await expect(form).toBeHidden();
 };
+
+/** This test's feed's event_feed_seen rows (service client) as `show id: at connect`, by show id. */
+async function seenRows(profileId: string, externalId: string): Promise<string[]> {
+  const db = service();
+  const feed = await db.from("event_feeds").select("id").eq("profile_id", profileId).eq("external_id", externalId).single();
+  if (feed.error) throw new Error(`seenRows: ${feed.error.message}`);
+  const { data, error } = await db.from("event_feed_seen").select("show_id, at_connect").eq("feed_id", feed.data.id).order("show_id");
+  if (error) throw new Error(`seenRows: ${error.message}`);
+  return data.map((row) => `${row.show_id}: ${row.at_connect ? "connect" : "new"}`);
+}
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Nothing in the sheet reaches past the window's edges, and the page scrolls nowhere sideways (WCAG 1.4.10). */
+async function noSidewaysScroll(dialog: Locator, label: string) {
+  const found = await dialog.evaluate((sheet) => {
+    const width = window.innerWidth;
+    const outside = [...sheet.querySelectorAll("*")]
+      // Not a switch's hidden form input (opacity 0, aria-hidden, moved out of its box by design).
+      .filter((element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !element.closest("[aria-hidden=true]"))
+      .map((element) => ({ element, box: element.getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 1 && (box.left < -1 || box.right > width + 1))
+      .map(({ element, box }) => `${element.tagName.toLowerCase()} "${element.textContent.trim().slice(0, 40)}": ${String(Math.round(box.left))}..${String(Math.round(box.right))}`);
+    return { page: document.documentElement.scrollWidth, width, outside };
+  });
+  expect(found.outside, `${label}: past the window's edges`).toEqual([]);
+  expect(found.page, `${label}: page`).toBeLessThanOrEqual(found.width);
+}
 
 const drawnDays = (scope: Locator) => scope.locator("[data-events] time[datetime]").evaluateAll((times) => times.map((time) => (time.getAttribute("datetime") ?? "").slice(0, 10)));
 const attribution = (page: Page) => page.getByText(en.creator.events.feedSource.replace(/<\/?bdi>/g, "").replace("{name}", PROVIDER), { exact: true });
@@ -352,5 +420,292 @@ test.describe("tour dates with real accounts @real", () => {
     const { error: pauseError } = await db.from("sites").update({ page: toJson(paused) }).eq("profile_id", owner.id);
     if (pauseError) throw new Error(pauseError.message);
     expect(await visitor()).toEqual([]);
+  });
+
+  test("8. a show whose day has ended at its venue is neither stored nor drawn, 36 hours or not @real", async ({ page, tag }) => {
+    test.setTimeout(120_000);
+    const id = artistId(tag, "b");
+    // Ten hours ago's UTC date: over in Kiritimati (UTC+14) since 10:00 UTC on that date, never over yet in Pago Pago
+    // (UTC−11, until 11:00 UTC on the next). Under the 36-hour rule both would still be drawn.
+    await control(id, "shows", [
+      { days: -10 / 24, time: "", city: "Kiritimati", venue: "Lagunenbühne", country: "KI", timezone: "Pacific/Kiritimati" },
+      { days: -10 / 24, time: "", city: "Pago Pago", venue: "Hafenhalle", country: "AS", timezone: "Pacific/Pago_Pago" },
+      { days: 5, city: "Hamburg", venue: "Halle am Fluss" },
+    ]);
+    const owner = await account("tm-zone", [eventsBlock("ev-1", [own(8, "Bremen")])]);
+    await signIn(page, owner.email, "/en/app");
+    await page.waitForURL("**/en/app**");
+    const { form, panel } = await editSheet(page, "ev-1");
+    await searchAndConnect(form, panel, artistName(tag, "b"), artistName(tag, "b"));
+    await expect(form.getByRole("status").filter({ hasText: feedLabel("connected", { name: artistName(tag, "b"), count: 2 }) })).toHaveCount(1);
+    await save(form);
+
+    await expect.poll(async () => (await savedBlock(owner.id, "ev-1"))?.feed?.id, { timeout: 20_000 }).toBe(id);
+    const row = await feedRow(owner.id, id);
+    expect(row?.status).toBe("ok");
+    expect(row?.items.map((item) => [item.date, item.city, item.timezone ?? null])).toEqual([
+      [dayFromNow(-10 / 24), "Pago Pago", "Pacific/Pago_Pago"],
+      [dayFromNow(5), "Hamburg", "Europe/Berlin"],
+    ]);
+
+    const response = await page.goto(`/${owner.username}`);
+    expect(response?.status()).toBe(200);
+    const body = page.locator("body");
+    expect(await drawnDays(body)).toEqual([dayFromNow(-10 / 24), dayFromNow(5), dayFromNow(8)]);
+    for (const city of ["Pago Pago", "Hamburg", "Bremen"]) await expect(body).toContainText(city);
+    await expect(body).not.toContainText("Kiritimati");
+  });
+
+  test("9. help: the tour-dates paragraph of Blöcke says when a synced date leaves, in de, en and ar @real", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const blocks = HELP_ARTICLES.find((article) => article.slug === "bloecke");
+    if (!blocks) throw new Error("no help article bloecke");
+    for (const locale of ["de", "en", "ar"] as const) {
+      const words = MESSAGES[locale].help.articles.bloecke;
+      // Where the paragraph stands in this build (tour dates on; Blöcke has no counting paragraph).
+      const keys = articleKeys(blocks, words.body.length, { statistics: false, tourDates: true, bookings: false }).body;
+      const at = keys.indexOf("help.articles.bloecke.tourDates");
+      expect(at, "the paragraph follows the one on past dates").toBe(5);
+      const marked = words.tourDates;
+      const plain = marked.replace(/<\/?bdi>/g, "");
+      const names = marked.match(/<bdi>[^<]*<\/bdi>/g)?.map((name) => name.replace(/<\/?bdi>/g, "")) ?? [];
+      expect(names.length, `${locale}: Ticketmaster is named, each time in <bdi>`).toBeGreaterThanOrEqual(2);
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        // A fresh document each time: the same address again with only its #fragment would be a same-document
+        // navigation, which answers no response.
+        await page.goto("about:blank");
+        const response = await page.goto(`/${locale}/hilfe#bloecke`);
+        expect(response?.status()).toBe(200);
+        await expect(page.locator("html")).toHaveAttribute("lang", locale);
+        await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+        const article = page.locator('[data-help-article="bloecke"]');
+        await expect(article).toHaveAttribute("open", "");
+        const paragraph = article.locator("p").nth(at);
+        await expect(paragraph).toHaveText(plain);
+        await expect(paragraph).toBeVisible();
+        // Every Latin name keeps its own direction inside the sentence: a <bdi> each, isolated.
+        const bdis = paragraph.locator("bdi");
+        await expect(bdis).toHaveText(names);
+        expect(await bdis.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).unicodeBidi))).toEqual(names.map(() => "isolate"));
+        expect(await paragraph.evaluate((element) => getComputedStyle(element).direction)).toBe(locale === "ar" ? "rtl" : "ltr");
+        // The paragraph before it is the one on past dates (body[4]), so own dates keep their rule beside it.
+        await expect(article.locator("p").nth(at - 1)).toHaveText((words.body[4] ?? "").replace(/<\/?bdi>/g, ""));
+        // Nothing wider than the screen.
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${locale} at ${String(width)} px`).toBeLessThanOrEqual(0);
+        const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+        expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`), `${locale} at ${String(width)} px`).toEqual([]);
+        if (SHOTS) {
+          mkdirSync(SHOTS, { recursive: true });
+          await article.screenshot({ path: path.join(SHOTS, `help-bloecke-${locale}-${String(width)}.png`) });
+        }
+      }
+    }
+  });
+
+  test("10. a new show: Update now reads it, and only its row is marked New, as the switch's description @real", async ({ page, tag }) => {
+    test.setTimeout(240_000);
+    const id = artistId(tag, "f");
+    const name = artistName(tag, "f");
+    const owner = await account("tm-new", [eventsBlock("ev-1", [own(8, "Bremen")])]);
+    await signIn(page, owner.email, "/en/app");
+    await page.waitForURL("**/en/app**");
+    let { form, panel } = await editSheet(page, "ev-1");
+    await searchAndConnect(form, panel, name, name);
+    await expect(form.getByRole("status").filter({ hasText: feedLabel("connected", { name, count: SHOWN_DAYS.length }) })).toHaveCount(1);
+    await expect(panel.getByRole("switch")).toHaveCount(SHOWN_DAYS.length);
+    // The tour as it stood at the connect is never new.
+    await expect(panel.getByText(en.app.feeds.fresh, { exact: true })).toHaveCount(0);
+    await save(form);
+    await expect.poll(async () => (await savedBlock(owner.id, "ev-1"))?.feed?.id, { timeout: 20_000 }).toBe(id);
+    expect(await seenRows(owner.id, id)).toEqual(["e1", "e2", "e3", "e4"].map((n) => `${id}-${n}: connect`));
+
+    // The provider lists one more show, after the +40 one; the last read was ten minutes ago, so "Update now" may run.
+    await control(id, "shows", [...STAND_IN_SHOWS, { days: 50, time: "20:00", city: "Kiel", venue: "Bühne Lichtung" }]);
+    const { error } = await service().from("event_feeds").update({ attempted_at: ago(10 * 60_000) }).eq("profile_id", owner.id).eq("external_id", id);
+    if (error) throw new Error(error.message);
+    ({ form, panel } = await editSheet(page, "ev-1"));
+    await expect(panel.getByRole("switch")).toHaveCount(SHOWN_DAYS.length);
+    await panel.getByRole("button", { name: en.app.feeds.refresh, exact: true }).click();
+    const said = `${feedLabel("refreshed", { count: SHOWN_DAYS.length + 1 })} ${feedLabel("freshArrived", { count: 1 })}`;
+    await expect(form.getByRole("status").filter({ hasText: said })).toHaveCount(1);
+
+    // Exactly that row is marked, its switch described by the mark and named as before; the panel counts it.
+    await expect(panel.getByRole("switch")).toHaveCount(SHOWN_DAYS.length + 1);
+    await expect(panel.getByText(en.app.feeds.fresh, { exact: true })).toHaveCount(1);
+    const kiel = panel.getByRole("listitem").filter({ hasText: "Kiel" });
+    await expect(kiel.getByText(en.app.feeds.fresh, { exact: true })).toBeVisible();
+    const toggle = kiel.getByRole("switch");
+    await expect(toggle).toHaveAccessibleDescription(en.app.feeds.fresh);
+    await expect(toggle).toHaveAccessibleName(new RegExp(`Kiel .*${escape(en.app.feeds.showOnPage)}$`));
+    await expect(toggle).not.toHaveAccessibleName(new RegExp(`\\b${escape(en.app.feeds.fresh)}\\b`));
+    await expect(panel.getByRole("listitem").filter({ hasText: "Hamburg" }).getByRole("switch")).toHaveAccessibleDescription("");
+    await expect(panel.getByText(feedText("freshCount", { count: 1, days: FRESH_DAYS }), { exact: true })).toBeVisible();
+    await expect.poll(async () => seenRows(owner.id, id)).toEqual([...["e1", "e2", "e3", "e4"].map((n) => `${id}-${n}: connect`), `${id}-e8: new`]);
+
+    const results = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(WCAG).analyze();
+    expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
+
+    // The same sheet in German and in Arabic (mirrored), on a phone and on a desktop: the mark stays for FRESH_DAYS, so
+    // reopening shows it from event_feed_seen without another read.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const locale of ["de", "ar"] as const) {
+      const words = MESSAGES[locale].app.feeds;
+      const local = createTranslator({ locale, messages: MESSAGES[locale], namespace: "app.feeds" });
+      const plain = (key: FeedKey, values: Record<string, string | number> = {}) => local.markup(key, { provider: PROVIDER, ...values, bdi: (chunks) => chunks });
+      for (const width of [320, 1440]) {
+        const label = `${locale} at ${String(width)} px`;
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`/${locale}/app/editor?edit=ev-1`);
+        await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+        const sheet = page.getByRole("dialog", { name: MESSAGES[locale].app.edit.editTitle.replace("{type}", MESSAGES[locale].dashboard.types.events) });
+        await expect(sheet).toBeVisible();
+        const sheetPanel = sheet.locator("fieldset").filter({ has: page.locator("legend", { hasText: plain("title") }) }).last();
+        await expect(sheetPanel.getByRole("switch")).toHaveCount(SHOWN_DAYS.length + 1);
+        await expect(sheetPanel.getByText(words.fresh, { exact: true }), label).toHaveCount(1);
+        const row = sheetPanel.getByRole("listitem").filter({ hasText: "Kiel" });
+        await expect(row.getByText(words.fresh, { exact: true }), label).toBeVisible();
+        const marked = row.getByRole("switch");
+        await expect(marked, label).toHaveAccessibleDescription(words.fresh);
+        await expect(marked, label).toHaveAccessibleName(new RegExp(`Kiel .*${escape(words.showOnPage)}$`));
+        await expect(sheetPanel.getByRole("listitem").filter({ hasText: "Hamburg" }).getByRole("switch"), label).toHaveAccessibleDescription("");
+        await expect(sheetPanel.getByText(plain("freshCount", { count: 1, days: FRESH_DAYS }), { exact: true }), label).toBeVisible();
+        expect(await sheetPanel.evaluate((element) => getComputedStyle(element).direction), label).toBe(locale === "ar" ? "rtl" : "ltr");
+        await noSidewaysScroll(sheet, label);
+        const found = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(WCAG).analyze();
+        expect(found.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`), label).toEqual([]);
+        if (SHOTS) {
+          mkdirSync(SHOTS, { recursive: true });
+          await sheet.screenshot({ path: path.join(SHOTS, `new-show-${locale}-${String(width)}.png`) });
+        }
+      }
+    }
+  });
+
+  test("11. an offsale show: the page keeps its link without promising tickets, the sheet names the provider's word @real", async ({ page, tag }) => {
+    test.setTimeout(300_000);
+    const id = artistId(tag, "a");
+    const name = artistName(tag, "a");
+    // No word may be missing where the browser draws the Poster (the dashboard's preview, the sheet).
+    const missing: string[] = [];
+    page.on("console", (message) => {
+      if (message.text().includes("MISSING_MESSAGE")) missing.push(message.text());
+    });
+    // One show on sale, one the provider lists as not on sale, one rescheduled: <artist>-e1 … -e3.
+    await control(id, "shows", [
+      { days: 6, time: "20:00", city: "Hamburg", venue: "Halle am Fluss" },
+      { days: 9, time: "20:00", city: "Bremen", venue: "Kino Mondsichel", status: "offsale" },
+      { days: 14, time: "19:30", city: "Kiel", venue: "Speicher Nordlicht", status: "rescheduled" },
+    ]);
+    const owner = await account("tm-offsale", [eventsBlock("ev-1", [own(20, "Leipzig")])], "de");
+    await signIn(page, owner.email, "/en/app");
+    await page.waitForURL("**/en/app**");
+    const { form, panel } = await editSheet(page, "ev-1");
+    await searchAndConnect(form, panel, name, name);
+    await expect(form.getByRole("status").filter({ hasText: feedLabel("connected", { name, count: 3 }) })).toHaveCount(1);
+    await expect(panel.getByRole("switch")).toHaveCount(3);
+    await save(form);
+    await expect.poll(async () => (await savedBlock(owner.id, "ev-1"))?.feed?.id, { timeout: 20_000 }).toBe(id);
+    const row = await feedRow(owner.id, id);
+    expect(row?.items.map((item) => [item.city, item.providerStatus ?? null])).toEqual([
+      ["Hamburg", null],
+      ["Bremen", "offsale"],
+      ["Kiel", "rescheduled"],
+    ]);
+
+    /** The drawn rows of a page (the creator's or the dashboard's preview), in the page's language. */
+    const checkRows = async (scope: Locator, label: string, words: (typeof MESSAGES)["de" | "ar"]) => {
+      const rowOf = (city: string) => scope.locator("[data-events]").getByRole("listitem").filter({ hasText: city });
+      const offsale = rowOf("Bremen");
+      // The dashboard's preview merges once the account's feeds are read.
+      await expect(offsale, label).toBeVisible({ timeout: 20_000 });
+      await expect(offsale.getByRole("link"), label).toHaveAttribute("href", new RegExp(`/event/${escape(id)}-e2$`));
+      await expect(offsale.getByRole("img", { name: words.creator.events.details, exact: true }), label).toBeVisible();
+      await expect(offsale.getByRole("img", { name: words.creator.tickets, exact: true }), label).toHaveCount(0);
+      for (const city of ["Hamburg", "Kiel", "Leipzig"]) await expect(rowOf(city).getByRole("img", { name: words.creator.tickets, exact: true }), `${label}: ${city}`).toBeVisible();
+      // Nothing about stock, a sale date or the provider's word on the page.
+      for (const said of [words.creator.soldOut, words.creator.fewLeft, "offsale", "rescheduled"]) await expect(scope.locator("[data-events]"), `${label}: ${said}`).not.toContainText(said);
+    };
+    const pageAxe = async (label: string) => {
+      const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+      expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`), label).toEqual([]);
+    };
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const width of [320, 1440]) {
+      const label = `de page at ${String(width)} px`;
+      await page.setViewportSize({ width, height: 900 });
+      const response = await page.goto(`/${owner.username}`);
+      expect(response?.status()).toBe(200);
+      await expect(page.locator("html")).toHaveAttribute("lang", "de");
+      await checkRows(page.locator("body"), label, de);
+      await pageAxe(label);
+      if (SHOTS) {
+        mkdirSync(SHOTS, { recursive: true });
+        await page.screenshot({ path: path.join(SHOTS, `offsale-page-de-${String(width)}.png`), fullPage: true });
+      }
+    }
+
+    // The dashboard's own-page preview draws the merged Poster in the browser: the same rows, every word found.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/de/app/preview");
+    await checkRows(page.locator("body"), "de preview", de);
+
+    // The sheet's notes in German and Arabic (mirrored), on a phone and on a desktop.
+    for (const locale of ["de", "ar"] as const) {
+      const words = MESSAGES[locale].app.feeds;
+      const local = createTranslator({ locale, messages: MESSAGES[locale], namespace: "app.feeds" });
+      const plain = (key: FeedKey, values: Record<string, string | number> = {}) => local.markup(key, { provider: PROVIDER, ...values, bdi: (chunks) => chunks });
+      for (const width of [320, 1440]) {
+        const label = `${locale} sheet at ${String(width)} px`;
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`/${locale}/app/editor?edit=ev-1`);
+        await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");
+        const sheet = page.getByRole("dialog", { name: MESSAGES[locale].app.edit.editTitle.replace("{type}", MESSAGES[locale].dashboard.types.events) });
+        await expect(sheet).toBeVisible();
+        const sheetPanel = sheet.locator("fieldset").filter({ has: page.locator("legend", { hasText: plain("title") }) }).last();
+        await expect(sheetPanel.getByRole("switch"), label).toHaveCount(3);
+        const rowOf = (city: string) => sheetPanel.getByRole("listitem").filter({ hasText: city });
+        // On the page now: the provider's word and what the page does with the show.
+        const offsale = `${plain("offsaleRow")} ${plain("offsaleOnPage")}`;
+        await expect(rowOf("Bremen").getByText(offsale, { exact: true }), label).toBeVisible();
+        await expect(rowOf("Bremen").getByRole("switch"), label).toHaveAccessibleDescription(offsale);
+        await expect(rowOf("Bremen").getByRole("switch"), label).toHaveAccessibleName(new RegExp(`Bremen .*${escape(words.showOnPage)}$`));
+        await expect(rowOf("Kiel").getByText(plain("rescheduledRow"), { exact: true }), label).toBeVisible();
+        await expect(rowOf("Kiel").getByRole("switch"), label).toHaveAccessibleDescription(plain("rescheduledRow"));
+        await expect(rowOf("Kiel").getByRole("switch"), label).toHaveAccessibleName(new RegExp(`Kiel .*${escape(words.showOnPage)}$`));
+        await expect(rowOf("Hamburg").getByRole("switch"), label).toHaveAccessibleDescription("");
+        expect(await sheetPanel.evaluate((element) => getComputedStyle(element).direction), label).toBe(locale === "ar" ? "rtl" : "ltr");
+        await noSidewaysScroll(sheet, label);
+        const found = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(WCAG).analyze();
+        expect(found.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`), label).toEqual([]);
+        if (SHOTS) {
+          mkdirSync(SHOTS, { recursive: true });
+          await sheet.screenshot({ path: path.join(SHOTS, `offsale-sheet-${locale}-${String(width)}.png`) });
+        }
+      }
+    }
+    expect(missing, "MISSING_MESSAGE in the browser").toEqual([]);
+
+    // An Arabic page names the arrow in Arabic and mirrors it. Its block names the same artist; the job reads it.
+    const arabic = await account("tm-offsale-ar", [eventsBlock("ev-1", [own(20, "Leipzig")], { id, name })], "ar");
+    await seedFeed(arabic.id, tag, "a", { due: ago(60_000) });
+    await runJob(page);
+    await expect.poll(async () => (await feedRow(arabic.id, id))?.items.length ?? 0, { timeout: 30_000 }).toBe(3);
+    for (const width of [320, 1440]) {
+      const label = `ar page at ${String(width)} px`;
+      await page.setViewportSize({ width, height: 900 });
+      const response = await page.goto(`/${arabic.username}`);
+      expect(response?.status()).toBe(200);
+      await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+      await checkRows(page.locator("body"), label, ar);
+      await expect(page.locator("[data-events]").getByRole("listitem").filter({ hasText: "Bremen" }).locator("svg[data-icon-dir]"), label).toHaveAttribute("data-icon-dir", "mirror");
+      await pageAxe(label);
+      if (SHOTS) {
+        mkdirSync(SHOTS, { recursive: true });
+        await page.screenshot({ path: path.join(SHOTS, `offsale-page-ar-${String(width)}.png`), fullPage: true });
+      }
+    }
   });
 });

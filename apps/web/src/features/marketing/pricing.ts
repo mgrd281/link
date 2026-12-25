@@ -1,3 +1,4 @@
+import { FAN_LIST_CAP } from "@/features/fans/limits";
 import { formatEuro, PRICES, PRO_DRAFTS, REVISIONS, VAT_MODE } from "@/features/payments/prices";
 
 /**
@@ -30,6 +31,21 @@ export interface SiteState {
    * off (the states built before plan B5 do not name it).
    */
   bookingReminders?: boolean;
+  /**
+   * Creator pages take sign-ups to the creator's fan list (ADR 0122): only with real accounts, `LINKYO_FANS=on` and
+   * e-mail that goes out (`fanListEnabled()`), never in the demo (its forms are samples). On every plan.
+   */
+  fans: boolean;
+  /**
+   * Creators can connect their own domain (ADR 0125): real accounts with the Vercel token and project set. Absent counts
+   * as off, so the line says "planned".
+   */
+  domains?: boolean;
+  /**
+   * Creators can connect AI assistants over MCP (ADR 0126): only with real accounts and LINKYO_MCP=on
+   * (`mcpAvailable()`). Optional, so the website's own states (pricing, features) need not name it.
+   */
+  assistants?: boolean;
 }
 
 /** One switch of `SiteState`: what a help article may follow (`HelpArticle.requires`). */
@@ -61,14 +77,16 @@ export interface Plan {
 
 /**
  * Free, Pro and the page service side by side, each line marked "now", "launch" or "planned". Free
- * is there today. Pro (ADR 0066: AI drafts; its own domain, selling and the e-mail list are planned)
- * and the page service come with the start while payments are off. The cookie-free statistics are a
+ * is there today. Pro (ADR 0066: AI drafts; hiding "Mit Linkyo gemacht", ADR 0121; its own domain once the switch is
+ * on, ADR 0125; selling and sending e-mails to the fan list are planned) and the page service come with the start while
+ * payments are off. The cookie-free statistics are a
  * Free line that is there today wherever pages are counted; where they are not, the line says it is
- * planned instead of claiming it. Manual publishing and tour dates from Ticketmaster are Free lines the
- * same way (ADR 0098, ADR 0104; no plan gate): there today where the build has them, planned where not.
- * Appointment booking is a Free line too (ADR 0110 §22), but only where bookings are live: until then it is
+ * planned instead of claiming it. Manual publishing, tour dates from Ticketmaster and the fan list are Free lines
+ * the same way (ADR 0098, ADR 0104, ADR 0122; no plan gate): there today where the build has them, planned where
+ * not. Appointment booking is a Free line too (ADR 0110 §22), but only where bookings are live: until then it is
  * not listed at all, not even as planned.
- * Free's lines keep the program's order (PLAN I-13): templates, links, media, tourDates, bookings, publishing,
+ * Free's lines keep the program's order (PLAN I-13), the fan list beside tour dates (both come from the page's
+ * blocks): templates, links, media, languages (ADR 0124: on every build and plan), tourDates, fans, bookings, publishing,
  * statistics, imprint.
  */
 export function pricingPlans(state: SiteState): Plan[] {
@@ -81,7 +99,10 @@ export function pricingPlans(state: SiteState): Plan[] {
         { key: "pricing.free.lines.templates", when: "now" },
         { key: "pricing.free.lines.links", when: "now" },
         { key: "pricing.free.lines.media", when: "now" },
+        // One page in several languages (ADR 0124): every build, every plan, no switch.
+        { key: "pricing.free.lines.languages", when: "now" },
         { key: "pricing.free.lines.tourDates", when: state.tourDates ? "now" : "planned" },
+        { key: "pricing.free.lines.fans", when: state.fans ? "now" : "planned" },
         ...(state.bookings ? [{ key: "pricing.free.lines.bookings", when: "now" as const }] : []),
         { key: "pricing.free.lines.publishing", when: state.publishing ? "now" : "planned" },
         { key: "pricing.free.lines.statistics", when: state.statistics ? "now" : "planned" },
@@ -93,10 +114,14 @@ export function pricingPlans(state: SiteState): Plan[] {
       when: sold,
       lines: [
         { key: "pricing.pro.lines.drafts", when: sold },
+        // Hiding "Mit Linkyo gemacht" (ADR 0121): public_page() decides it from the entitlement, so it comes with Pro itself.
+        { key: "pricing.pro.lines.credit", when: sold },
         { key: "pricing.pro.lines.free", when: sold },
-        { key: "pricing.pro.lines.domain", when: "planned" },
+        // Its own domain (ADR 0125): a Pro line once domains can be connected here, planned until then.
+        { key: "pricing.pro.lines.domain", when: state.domains === true ? sold : "planned" },
         { key: "pricing.pro.lines.selling", when: "planned" },
-        { key: "pricing.pro.lines.list", when: "planned" },
+        // Collecting addresses is Free (`pricing.free.lines.fans`); writing to them from Linkyo is what Pro may add (ADR 0122).
+        { key: "pricing.pro.lines.broadcasts", when: "planned" },
       ],
     },
     {
@@ -112,8 +137,9 @@ export function pricingPlans(state: SiteState): Plan[] {
 
 /**
  * The values every pricing message may use, all from the price configuration (ADR 0066): the prices
- * (gross), Pro's AI drafts, the revision rounds of each service package, and how VAT is shown
- * (`vat`: "standard19" says "VAT included", a small business says nothing about VAT).
+ * (gross), Pro's AI drafts, the revision rounds of each service package, how VAT is shown
+ * (`vat`: "standard19" says "VAT included", a small business says nothing about VAT), and the fan list's cap
+ * (`fanCap`, FAN_LIST_CAP in Latin digits with the language's grouping, ADR 0122).
  */
 export function pricingValues(locale: "de" | "en" | "ar"): Record<string, string | number> {
   return {
@@ -124,6 +150,7 @@ export function pricingValues(locale: "de" | "en" | "ar"): Record<string, string
     startRounds: REVISIONS.start,
     premiumRounds: REVISIONS.premium,
     vat: VAT_MODE,
+    fanCap: new Intl.NumberFormat(locale, { numberingSystem: "latn" }).format(FAN_LIST_CAP),
   };
 }
 
@@ -209,11 +236,12 @@ const FAQ_MORE: Record<FaqKey, FaqMore> = {
 /**
  * The home page's FAQ. The first answer ("Is Linkyo really free?") carries what used to be asked again under the prices
  * (no payment details, when Pro comes and what it costs); it names the statistics as free only where pages are counted
- * (otherwise it says they are planned), and, where Pro can be bought, what Pro holds.
+ * (otherwise it says they are planned), and, where Pro can be bought, what Pro holds (its own domain once creators can
+ * connect one, ADR 0125; planned until then).
  */
 export function faqQuestions(state: SiteState, locale: "de" | "en" | "ar"): (QuestionRef & { key: FaqKey; more: FaqMore })[] {
   const values = pricingValues(locale);
-  const first = state.payments ? "real.faqFreePaid" : state.statistics ? "faq.items.free.a" : "real.faqFree";
+  const first = state.payments ? (state.domains === true ? "real.faqFreePaidDomains" : "real.faqFreePaid") : state.statistics ? "faq.items.free.a" : "real.faqFree";
   return FAQ_KEYS.map((key) => ({
     key,
     more: FAQ_MORE[key],

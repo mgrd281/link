@@ -29,7 +29,10 @@ export interface FeedProvider {
   search(query: string, options: { signal: AbortSignal }): Promise<FeedArtist[]>;
   /** One artist by id; null when the provider does not know it. */
   artist(id: string, options: { signal: AbortSignal }): Promise<FeedArtist | null>;
-  /** The artist's upcoming shows: not ended at `now`, in date order, at most MAX_EVENT_DATES; null when unknown. */
+  /**
+   * The artist's upcoming shows: not ended at `now` at their venue (feedShowEnded from @linkyo/blocks/event-feeds;
+   * without a zone, ADR 0097's 36 hours), in date order, at most MAX_EVENT_DATES; null when unknown.
+   */
   shows(id: string, options: { now: Date; signal: AbortSignal }): Promise<FeedShows | null>;
   /** A pasted address at this provider that names an artist: what to search for, and the id to match. */
   fromLink(url: string): { query: string; artistId: string } | null;

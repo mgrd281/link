@@ -51,7 +51,7 @@ describe("dashboard routes", () => {
   it("names the screens that take the content width on laptops (Screen `grow`)", () => {
     // Page, Arbeiten, Design, Settings and its panes start at Home's edge; the loading frame reads this
     // list. Settings and the form panes stand in two columns there (leftover 1: no dead band at 1920).
-    for (const path of ["/app/editor", "/app/work", "/app/design", "/app/settings", "/app/settings/plan", "/app/settings/account", "/app/settings/address", "/app/settings/legal", "/app/settings/visibility"]) {
+    for (const path of ["/app/editor", "/app/work", "/app/design", "/app/settings", "/app/settings/plan", "/app/settings/account", "/app/settings/address", "/app/settings/legal", "/app/settings/visibility", "/app/settings/domain"]) {
       expect(isGrownPath(path), path).toBe(true);
       expect(isGrownPath(`${path}/`), `${path}/`).toBe(true);
       // A place of its own, not the fallback an unknown path gets (Start).
@@ -64,12 +64,31 @@ describe("dashboard routes", () => {
     for (const path of ["/app", "/app/invite", "/app/analytics"]) expect(isGrownPath(path), path).toBe(false);
   });
 
+  it("pushes the fan list over the tab it came from, under the Page place (ADR 0122)", () => {
+    expect(routeInfo("/app/fans")).toEqual({ title: "nav.fans", tab: null, parent: "origin", section: "page" });
+    expect(routeInfo("/app/fans/")).toEqual(routeInfo("/app/fans"));
+    expect(markedTab("/app/fans")).toBeNull();
+    expect(isReturnPath("/app/fans")).toBe(true);
+    // Page has no section panel, so no part of another screen is listed beside the list.
+    expect(hasSectionPanel("page", true)).toBe(false);
+    for (const locale of [de, en, ar]) expect(locale.app.nav.fans.length).toBeGreaterThan(0);
+  });
+
+  it("pushes the page's languages over the tab they came from, under the Page place, at the content width (ADR 0124)", () => {
+    expect(routeInfo("/app/languages")).toEqual({ title: "nav.languages", tab: null, parent: "origin", section: "page" });
+    expect(routeInfo("/app/languages/")).toEqual(routeInfo("/app/languages"));
+    expect(markedTab("/app/languages")).toBeNull();
+    expect(isReturnPath("/app/languages")).toBe(true);
+    expect(isGrownPath("/app/languages")).toBe(true);
+    for (const locale of [de, en, ar]) expect(locale.app.nav.languages.length).toBeGreaterThan(0);
+  });
+
   it("pushes the Visibility pane over Settings, titled by its own message", () => {
     expect(routeInfo("/app/settings/visibility")).toEqual({ title: "settings.panes.visibility", tab: null, parent: SETTINGS_HREF, section: "settings" });
     expect(markedTab("/app/settings/visibility")).toBeNull();
     expect(isReturnPath("/app/settings/visibility")).toBe(true);
     // One order for the section panel, the palette and the list on the screen: what is about the page, then the account.
-    expect(SETTINGS_PANES).toEqual(["plan", "address", "legal", "visibility", "publishing", "account"]);
+    expect(SETTINGS_PANES).toEqual(["plan", "address", "domain", "legal", "visibility", "publishing", "versions", "assistants", "account"]);
     for (const locale of [de, en, ar]) for (const pane of SETTINGS_PANES) expect(locale.app.settings.panes[pane].length, pane).toBeGreaterThan(0);
   });
 
@@ -81,7 +100,34 @@ describe("dashboard routes", () => {
     // One switch and its explanation: the pane keeps the reading width.
     expect(isGrownPath("/app/settings/publishing")).toBe(false);
     expect(settingsPanes(true)).toEqual(SETTINGS_PANES);
-    expect(settingsPanes(false)).toEqual(["plan", "address", "legal", "visibility", "account"]);
+    expect(settingsPanes(false)).toEqual(["plan", "address", "domain", "legal", "visibility", "versions", "assistants", "account"]);
+  });
+
+  it("pushes the Versions pane over Settings, titled by its own message, with the room of the other panes (ADR 0120)", () => {
+    expect(routeInfo("/app/settings/versions")).toEqual({ title: "settings.panes.versions", tab: null, parent: SETTINGS_HREF, section: "settings" });
+    expect(markedTab("/app/settings/versions")).toBeNull();
+    expect(isReturnPath("/app/settings/versions")).toBe(true);
+    expect(isGrownPath("/app/settings/versions")).toBe(true);
+    for (const locale of [de, en, ar]) expect(locale.app.settings.panes.versions.length).toBeGreaterThan(0);
+  });
+
+  it("pushes the custom-domain pane over Settings (ADR 0125), titled by its own message", () => {
+    expect(routeInfo("/app/settings/domain")).toEqual({ title: "settings.panes.domain", tab: null, parent: SETTINGS_HREF, section: "settings" });
+    expect(markedTab("/app/settings/domain")).toBeNull();
+    expect(isReturnPath("/app/settings/domain")).toBe(true);
+    expect(isGrownPath("/app/settings/domain")).toBe(true);
+  });
+
+  it("pushes the AI assistants pane over Settings, titled by its own message, with the room of the other panes (ADR 0126)", () => {
+    expect(routeInfo("/app/settings/assistants")).toEqual({ title: "settings.panes.assistants", tab: null, parent: SETTINGS_HREF, section: "settings" });
+    expect(markedTab("/app/settings/assistants")).toBeNull();
+    expect(isReturnPath("/app/settings/assistants")).toBe(true);
+    expect(isGrownPath("/app/settings/assistants")).toBe(true);
+    for (const locale of [de, en, ar]) {
+      expect(locale.app.settings.panes.assistants.length).toBeGreaterThan(0);
+      expect(locale.app.settings.rows.assistants.length).toBeGreaterThan(0);
+      expect(locale.app.palette.words.assistants.length).toBeGreaterThan(0);
+    }
   });
 
   it("pushes the Plan pane over Settings, titled by its own message", () => {

@@ -13,6 +13,7 @@ import { bookingsEnabled } from "@/lib/flags";
 
 import { clickedLabel } from "./clicked-label";
 import { sampleStats, totals as sampleTotals } from "./sample-stats";
+import { FansLink } from "./fans/fans-link";
 import { HelpLink } from "./help-link";
 import { Panel, Screen } from "./screen";
 import { useSite } from "./site-context";
@@ -257,6 +258,7 @@ function AnalyticsEmpty() {
   return (
     <Screen title={t("title")} wide lead={t("leadReal")}>
       <Notice icon={icons.analytics} title={t("empty.title")} body={t("empty.body")} />
+      <FansLink />
       <HelpLink slug="statistik" />
     </Screen>
   );
@@ -340,6 +342,7 @@ function LiveAnalytics() {
           <Icon icon={icons.info} size="sm" className="mt-0.5 shrink-0" />
           {t("privacy")}
         </p>
+        <FansLink />
         <HelpLink slug="statistik" />
       </Screen>
     );
@@ -532,6 +535,7 @@ function StatsView({ data, range, onRange, busy }: { data: ScreenStats | null; r
           {t("privacy")}
         </p>
         {visitors && !data?.sample ? <p className="ps-6">{t("visitorsNote")}</p> : null}
+        <FansLink className="mt-2" />
         <HelpLink slug="statistik" className="mt-2" />
       </div>
     </Screen>

@@ -478,6 +478,25 @@ select is(public.event_feed_store(current_setting('test.k1')::uuid, current_sett
     '[]', repeat('e', 64), 0, 6), null, 'and a claim is good for one answer only');
 reset role;
 
+-- The provider's word on a show (ADR 0104, follow-up "An offsale state"): no SQL reads or drops a show's keys, so a show
+-- with `providerStatus` is stored and handed to visitors exactly as the server built it.
+select set_config('test.k1_claim', pg_temp.lease('ana', 'K1')::text, true);
+select set_config('test.k1_words', jsonb_build_array(
+    pg_temp.show('k1-c', pg_temp.today() + 12) || '{"providerStatus": "offsale"}'::jsonb,
+    pg_temp.show('k1-d', pg_temp.today() + 14) || '{"providerStatus": "rescheduled"}'::jsonb)::text, true);
+set local role service_role;
+select is(public.event_feed_store(current_setting('test.k1')::uuid, current_setting('test.k1_claim')::uuid,
+    current_setting('test.k1_words')::jsonb, repeat('c', 64), 3, 6), true,
+  'shows the provider lists as not on sale or rescheduled are stored like any other');
+reset role;
+select is((select items from pg_temp.feed('ana', 'K1')), current_setting('test.k1_words')::jsonb,
+  'each with the provider''s word as the server wrote it');
+set local role anon;
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+select is(public.public_event_feeds('ana-feeds') -> 0 -> 'items', current_setting('test.k1_words')::jsonb,
+  'and visitors'' feeds hand them out unchanged (the page drops the ticket promise, never the show)');
+reset role;
+
 -- ── 9. Recording a failed read ──────────────────────────────────────────────────────────────
 select set_config('test.k9', (select id::text from pg_temp.feed('ben', 'K9')), true);
 update public.event_feeds set fail_count = 0, status = 'ok' where id = current_setting('test.k9')::uuid;
@@ -613,7 +632,7 @@ update public.event_feeds set unreferenced_since = now() - interval '8 days' whe
 update public.event_feeds set unreferenced_since = now() - interval '6 days' where profile_id = pg_temp.uid('pia') and external_id = 'P8';
 update public.event_feeds set
     items = jsonb_build_array(pg_temp.show('two-days-ago', pg_temp.today() - 2), pg_temp.show('yesterday', pg_temp.today() - 1),
-      pg_temp.show('today', pg_temp.today()), pg_temp.show('soon', pg_temp.today() + 5)),
+      pg_temp.show('today', pg_temp.today()), pg_temp.show('soon', pg_temp.today() + 5) || '{"providerStatus": "offsale"}'::jsonb),
     items_hash = repeat('f', 64)
   where profile_id = pg_temp.uid('ana') and external_id = 'K1';
 insert into public.event_feed_calls (day, bucket, calls) values (pg_temp.today() - 31, 'sync', 5), (pg_temp.today() - 30, 'sync', 5);
@@ -632,6 +651,8 @@ select ok((select unreferenced_since is null from pg_temp.feed('pia', 'P3')), 'n
 select is((select array_agg(i ->> 'id' order by p) from pg_temp.feed('ana', 'K1') f, jsonb_array_elements(f.items) with ordinality as e (i, p)),
   array['yesterday', 'today', 'soon'], 'shows dated before yesterday (UTC) leave the list: a show of day D goes with the sweep of D+2');
 select is((select items_hash from pg_temp.feed('ana', 'K1')), null, 'and the hash is cleared, so the next read counts as a change');
+select is((select f.items -> 2 from pg_temp.feed('ana', 'K1') f), pg_temp.show('soon', pg_temp.today() + 5) || '{"providerStatus": "offsale"}'::jsonb,
+  'a show the sweep keeps keeps every key, the provider''s word too');
 select is((select items_hash from pg_temp.feed('ana', 'K2')), repeat('d', 64), 'a feed with nothing ended keeps its hash');
 select is((select array_agg(day order by day) from public.event_feed_calls where bucket = 'sync' and day < pg_temp.today() - 1),
   array[pg_temp.today() - 30], 'share counts older than 30 days go');

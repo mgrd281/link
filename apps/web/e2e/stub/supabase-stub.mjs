@@ -6,13 +6,14 @@
 // browser behaviour of public pages, the order screen and the checkouts can be driven end to end.
 //
 // Tour dates (ADR 0104): there is no event_feeds table here. `public_event_feeds` answers [] for every
-// page except one whose events block names the stub's one sample artist (STUB_FEED below, fictional, with
-// shows dated from now so they never end): that page gets the sample feed, as SQL would hand it out. A
+// page except one whose events blocks name the stub's sample artists (STUB_FEED below, fictional, with
+// shows dated from now so they never end; STUB_ZONE_FEED, whose shows carry their venue's zone and one of
+// which has always ended there): that page gets those feeds, as SQL would hand them out. A
 // paused page gets [] (as in SQL). A run that seeds `{ "missing": ["public_event_feeds"] }` gets the answer
 // of a database without that function (404, PGRST202), as the hosted database answers before the
 // migration; `"public_event_feeds@<username>"` answers so for that page only, so one test's missing function
-// never reaches a page another worker opens meanwhile. Reads of the event_feeds table always answer that the
-// table does not exist (404, PGRST205).
+// never reaches a page another worker opens meanwhile. Reads of the event_feeds and event_feed_seen tables
+// always answer that the table does not exist (404, PGRST205).
 //
 // The team console's own reads (20261230100000_console_reads.sql) answer as a database without them, from the start
 // and after every reset: the console then counts from admin_customers(), as it does until the migration has run. So does
@@ -112,7 +113,23 @@ function publicPage(handle) {
   const profile = Object.values(state.profiles).find((row) => row.username === String(handle).trim().toLowerCase());
   const site = profile ? state.sites[profile.id] : null;
   if (!profile || !site || profile.status !== "active" || !site.onboarded) return null;
-  return { page: site.page, theme: site.theme ?? {}, legal: site.legal ?? {}, updatedAt: site.updated_at };
+  // "Mit Linkyo gemacht" (ADR 0121): hidden only when the owner switched it off and has Pro, as public_page() decides.
+  const hideCredit = site.page?.profile?.visibility?.credit === false && hasPro(profile.id);
+  return { page: site.page, theme: site.theme ?? {}, legal: site.legal ?? {}, updatedAt: site.updated_at, ...(hideCredit ? { hideCredit: true } : {}) };
+}
+
+/**
+ * public.has_pro(), for the stub's seeded entitlements: a running Pro (active or past due) inside its period. The
+ * invite program's Pro for life and the team's `subscriptions` are not part of the stub.
+ */
+function hasPro(id) {
+  return Object.values(state.entitlements).some(
+    (row) =>
+      row.profile_id === id &&
+      row.product === "pro" &&
+      (row.status === "active" || row.status === "past_due") &&
+      (!row.current_period_end || Date.parse(row.current_period_end) > Date.now()),
+  );
 }
 
 /**
@@ -134,16 +151,39 @@ function stubShows() {
   ];
 }
 
+/**
+ * The second sample artist (fictional), whose shows end at their venue (ADR 0104, a show's own time zone): two on the
+ * UTC date of ten hours ago, one in Kiritimati (UTC+14), whose day ended there at 10:00 UTC on that date, so always
+ * before now, and one in Pago Pago (UTC−11), whose day ends at 11:00 UTC on the next date, so at least an hour after
+ * now; and one in Hamburg in five days. As the server stores them, so with a `timezone` each.
+ */
+const STUB_ZONE_FEED = { provider: "ticketmaster", id: "stub-zonen" };
+
+function zoneShows() {
+  const day = (days) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
+  const show = (n, days, city, venue, timezone, extra = {}) => ({ id: `stub-z-${String(n)}`, date: day(days), city, venue, url: `https://example.com/tickets/zonen/${String(n)}`, status: "onsale", timezone, ...extra });
+  return [
+    show(1, -10 / 24, "Kiritimati", "Lagunenbühne", "Pacific/Kiritimati", { time: "20:00", country: "KI" }),
+    show(2, -10 / 24, "Pago Pago", "Hafenhalle", "Pacific/Pago_Pago", { time: "20:00", country: "AS" }),
+    show(3, 5, "Hamburg", "Halle am Fluss", "Europe/Berlin", { time: "20:00", country: "DE" }),
+  ];
+}
+
 /** Whether a page's events blocks name this feed (public.page_names_feed). */
 const namesFeed = (page, feed) => Array.isArray(page?.blocks) && page.blocks.some((block) => block?.type === "events" && block.feed?.provider === feed.provider && block.feed?.id === feed.id);
 
-/** What `public_event_feeds()` answers: the sample feed for a shown, unpaused page that names it, else []. */
+/** What `public_event_feeds()` answers: the sample feeds a shown, unpaused page names, in provider and id order; else []. */
 function publicEventFeeds(handle) {
   const page = publicPage(handle)?.page;
-  if (!page || page.profile?.visibility?.paused === true || !namesFeed(page, STUB_FEED)) return [];
+  if (!page || page.profile?.visibility?.paused === true) return [];
   const syncedAt = new Date(Date.now() - 3_600_000).toISOString();
-  const items = stubShows();
-  return [{ ...STUB_FEED, items, total: items.length, syncedAt }];
+  return [
+    [STUB_FEED, stubShows()],
+    [STUB_ZONE_FEED, zoneShows()],
+  ]
+    .filter(([feed]) => namesFeed(page, feed))
+    .sort(([a], [b]) => (a.id < b.id ? -1 : 1))
+    .map(([feed, items]) => ({ ...feed, items, total: items.length, syncedAt }));
 }
 
 /** PostgREST's answers for a function or a table the database does not have. */
@@ -251,8 +291,8 @@ const server = http.createServer(async (req, res) => {
 
   if (path.startsWith("/rest/v1/")) {
     const table = path.slice("/rest/v1/".length);
-    // Tour dates live in a table the stub does not have (ADR 0104).
-    if (table === "event_feeds") return send(res, 404, missingTable(table));
+    // Tour dates live in tables the stub does not have (ADR 0104; event_feed_seen, its new shows, came after).
+    if (table === "event_feeds" || table === "event_feed_seen") return send(res, 404, missingTable(table));
     if (table === "profiles" && req.method === "GET") return rows(req, res, matching(Object.values(state.profiles), url));
     if (table === "sites") {
       const found = matching(Object.values(state.sites), url);

@@ -2586,22 +2586,48 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104) and
     eq: (column: string, value: unknown) => ListQuery;
     order: () => ListQuery;
     limit: () => ListQuery;
+    range: (from: number, to: number) => ListQuery;
     maybeSingle: () => Promise<Answer>;
   }
+
+  /** A select's top-level columns, an embedded table (`event_feeds!inner(provider, external_id)`) with its own. */
+  function selected(columns: string): [string, string[] | null][] {
+    const parts: string[] = [];
+    let depth = 0;
+    let part = "";
+    for (const char of columns) {
+      depth += char === "(" ? 1 : char === ")" ? -1 : 0;
+      if (char === "," && depth === 0) {
+        parts.push(part.trim());
+        part = "";
+      } else part += char;
+    }
+    if (part.trim() !== "") parts.push(part.trim());
+    return parts.map((column) => {
+      const embedded = /^(\w+)(?:!\w+)?\((.*)\)$/.exec(column);
+      return embedded ? [embedded[1] ?? "", (embedded[2] ?? "").split(",").map((inner) => inner.trim())] : [column, null];
+    });
+  }
+  /** A row's value at `column`, or at `table.column` inside an embedded table (a filter PostgREST takes on `!inner`). */
+  const valueAt = (row: Record<string, unknown>, column: string): unknown =>
+    column.split(".").reduce<unknown>((value, key) => (typeof value === "object" && value !== null ? (value as Record<string, unknown>)[key] : undefined), row);
+  const pick = (row: Record<string, unknown>, columns: [string, string[] | null][]): Record<string, unknown> =>
+    Object.fromEntries(columns.map(([column, inner]) => [column, inner ? pick((row[column] ?? {}) as Record<string, unknown>, inner.map((name) => [name, null])) : row[column]]));
 
   /** The store over `db`, with every table but the page's, and a function of the database, answered from `tables` (none: an empty list, null). */
   async function exporting(db: FakeDb, tables: Record<string, Answer>) {
     const asked: Record<string, string> = {};
     const scoped: Record<string, [string, unknown][]> = {};
+    const ranges: [string, number, number][] = [];
     const list = (table: string): ListQuery => {
       const answer = tables[table] ?? { data: [], error: null };
       const filters: [string, unknown][] = [];
       scoped[table] = filters;
       const read = (): Answer => {
         if (!Array.isArray(answer.data)) return answer;
-        const columns = (asked[table] ?? "*").split(",").map((column) => column.trim());
-        const rows = (answer.data as Record<string, unknown>[]).filter((row) => filters.every(([column, value]) => row[column] === value));
-        return { ...answer, data: columns.includes("*") ? rows : rows.map((row) => Object.fromEntries(columns.map((column) => [column, row[column]]))) };
+        const columns = selected(asked[table] ?? "*");
+        const rows = (answer.data as Record<string, unknown>[]).filter((row) => filters.every(([column, value]) => valueAt(row, column) === value));
+        return { ...answer, data: columns.some(([column]) => column === "*") ? rows : rows.map((row) => pick(row, columns)) };
       };
       const query: ListQuery = {
         select: (columns) => {
@@ -2614,6 +2640,10 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104) and
         },
         order: () => query,
         limit: () => query,
+        range: (from, to) => {
+          ranges.push([table, from, to]);
+          return query;
+        },
         maybeSingle: () => {
           const { data, error } = read();
           const first: unknown = Array.isArray(data) ? data[0] : data;
@@ -2638,16 +2668,71 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104) and
     const exported = store.exportData();
     exported.catch(() => undefined);
     await vi.advanceTimersByTimeAsync(0);
-    interface Exported { eventFeeds: { id: string; name: string }[]; site: unknown; invoices: unknown; subscription: unknown; signIns: { id: string }[]; bookings?: unknown }
-    return { exported: JSON.parse(await exported) as Exported, asked, scoped };
+    interface Exported {
+      eventFeeds: { id: string; name: string; seenShows: unknown[] }[];
+      fanList: unknown[];
+      customDomain: unknown;
+      site: unknown;
+      invoices: unknown;
+      subscription: unknown;
+      signIns: { id: string }[];
+      versions: { keptAt: string; savedAt: string | null; snapshot: unknown }[];
+      bookings?: unknown;
+      assistants: { connections: Record<string, unknown>[]; suggestions: Record<string, unknown>[] };
+    }
+    return { exported: JSON.parse(await exported) as Exported, asked, scoped, ranges };
   }
+
+  it("lists the confirmed fan list (address, form, language, times) of this account only, read in pages (ADR 0122)", async () => {
+    const OTHER = "7e1d2c3b-aaaa-4bbb-8ccc-ddddeeeeffff";
+    const db = new FakeDb();
+    const fan = (profile: string, email: string, status = "confirmed") => ({
+      profile_id: profile,
+      id: `f-${email}`,
+      email,
+      status,
+      source_block: "news",
+      locale: "de",
+      consented_at: "2026-12-10T09:00:00+00:00",
+      confirmed_at: status === "confirmed" ? "2026-12-10T09:05:00+00:00" : null,
+      confirm_hash: "a".repeat(64),
+    });
+    const { exported, asked, scoped, ranges } = await exporting(db, {
+      fan_subscribers: { data: [fan(ID, "lena@example.com"), fan(OTHER, "someone@example.com"), fan(ID, "late@example.com", "pending")], error: null },
+    });
+    expect(exported.fanList).toEqual([
+      { email: "lena@example.com", source: "news", locale: "de", signedUpAt: "2026-12-10T09:00:00+00:00", confirmedAt: "2026-12-10T09:05:00+00:00" },
+    ]);
+    // Scoped in the query, confirmed only, never a link's hash; the first page of 1,000 rows.
+    expect(scoped.fan_subscribers).toEqual([
+      ["profile_id", ID],
+      ["status", "confirmed"],
+    ]);
+    expect(asked.fan_subscribers).toBe("id, email, source_block, locale, consented_at, confirmed_at");
+    expect(asked.fan_subscribers).not.toMatch(/hash/);
+    expect(ranges).toEqual([["fan_subscribers", 0, 999]]);
+  });
+
+  it("lists no fans while the database has no fan list yet", async () => {
+    const db = new FakeDb();
+    const { exported } = await exporting(db, { fan_subscribers: { data: null, error: { code: "42P01", message: "relation does not exist" } } });
+    expect(exported.fanList).toEqual([]);
+  });
 
   it("lists the connection (provider, artist, name, address, times) and never the provider's shows", async () => {
     const db = new FakeDb();
     const row = { profile_id: ID, provider: "ticketmaster", external_id: "K8vZ917abc", name: "Nachtfalter", url: "https://www.ticketmaster.de/artist/123456", created_at: "2026-12-01T09:00:00+00:00", synced_at: "2026-12-03T04:17:00+00:00" };
     const { exported, asked } = await exporting(db, { event_feeds: { data: [row], error: null } });
     expect(exported.eventFeeds).toEqual([
-      { provider: "ticketmaster", id: "K8vZ917abc", name: "Nachtfalter", url: "https://www.ticketmaster.de/artist/123456", createdAt: "2026-12-01T09:00:00+00:00", syncedAt: "2026-12-03T04:17:00+00:00" },
+      {
+        provider: "ticketmaster",
+        id: "K8vZ917abc",
+        name: "Nachtfalter",
+        url: "https://www.ticketmaster.de/artist/123456",
+        createdAt: "2026-12-01T09:00:00+00:00",
+        syncedAt: "2026-12-03T04:17:00+00:00",
+        seenShows: [],
+      },
     ]);
     expect(asked.event_feeds).toBe("provider, external_id, name, url, created_at, synced_at");
     expect(asked.event_feeds).not.toMatch(/items/);
@@ -2667,12 +2752,97 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104) and
       invoices: { data: [invoice(OTHER, "in_other", 4_900), invoice(ID, "in_own", 900)], error: null },
       event_feeds: { data: [feed(OTHER, "K8vZ917xyz", "Fremde Band"), feed(ID, "K8vZ917abc", "Nachtfalter")], error: null },
     });
-    for (const table of ["sign_ins", "subscriptions", "invoices", "event_feeds"]) expect(scoped[table], table).toEqual([["profile_id", ID]]);
+    for (const table of ["sign_ins", "subscriptions", "invoices", "event_feeds", "custom_domains"]) expect(scoped[table], table).toEqual([["profile_id", ID]]);
+    expect(scoped.event_feed_seen).toEqual([["event_feeds.profile_id", ID]]);
     expect(exported.signIns.map((event) => event.id)).toEqual(["si_own"]);
     expect(exported.subscription).toEqual({ plan: "pro", status: "active", started_at: "2026-10-01T00:00:00+00:00", renews_at: null, trial_ends_at: null, canceled_at: null });
     expect(exported.invoices).toEqual([{ id: "in_own", at: "2026-11-01T00:00:00+00:00", amount_cents: 900, status: "paid" }]);
     expect(exported.eventFeeds.map((artist) => artist.name)).toEqual(["Nachtfalter"]);
     expect(JSON.stringify(exported)).not.toMatch(/in_other|si_other|Fremde Band|business/);
+  });
+
+  it("lists the earlier versions of the page (ADR 0120), only this account's, with when each was kept and saved", async () => {
+    const OTHER = "7e1d2c3b-aaaa-4bbb-8ccc-ddddeeeeffff";
+    const version = (profile: string, bio: string, savedAt: string | null) => ({ id: 1, profile_id: profile, created_at: "2026-12-10T09:00:00+00:00", saved_at: savedAt, snapshot: { page: { profile: { bio } }, theme: {}, legal: {} } });
+    const { exported, asked, scoped } = await exporting(new FakeDb(), {
+      site_versions: { data: [version(OTHER, "Fremd", null), version(ID, "Früher", "2026-12-10T08:50:00+00:00")], error: null },
+    });
+    expect(scoped.site_versions).toEqual([["profile_id", ID]]);
+    expect(asked.site_versions).toBe("created_at, saved_at, snapshot");
+    expect(exported.versions).toEqual([{ keptAt: "2026-12-10T09:00:00+00:00", savedAt: "2026-12-10T08:50:00+00:00", snapshot: { page: { profile: { bio: "Früher" } }, theme: {}, legal: {} } }]);
+    expect(JSON.stringify(exported)).not.toContain("Fremd");
+    // No such table yet (the migration not applied) lists none, and the export goes through.
+    const missing = await exporting(new FakeDb(), { site_versions: { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.site_versions' in the schema cache" } } });
+    expect(missing.exported.versions).toEqual([]);
+  });
+
+  it("names the account's own domain with its check state (ADR 0125), only this account's, and none without the table", async () => {
+    const OTHER = "7e1d2c3b-aaaa-4bbb-8ccc-ddddeeeeffff";
+    const row = (profile: string, hostname: string) => ({
+      id: `id-${hostname}`,
+      profile_id: profile,
+      hostname,
+      status: "active",
+      token: "0123456789abcdef0123456789abcdef",
+      vercel_records: [],
+      created_at: "2026-12-01T09:00:00+00:00",
+      verified_at: "2026-12-01T09:05:00+00:00",
+      active_at: "2026-12-01T09:30:00+00:00",
+      last_checked_at: "2026-12-02T04:41:00+00:00",
+      last_error: null,
+      updated_at: "2026-12-02T04:41:00+00:00",
+    });
+    const { exported, asked } = await exporting(new FakeDb(), { custom_domains: { data: [row(OTHER, "fremd.example.test"), row(ID, "mira.example.test")], error: null } });
+    expect(exported.customDomain).toEqual({
+      hostname: "mira.example.test",
+      status: "active",
+      token: "0123456789abcdef0123456789abcdef",
+      records: [],
+      createdAt: "2026-12-01T09:00:00+00:00",
+      verifiedAt: "2026-12-01T09:05:00+00:00",
+      activeAt: "2026-12-01T09:30:00+00:00",
+      lastCheckedAt: "2026-12-02T04:41:00+00:00",
+      lastError: null,
+    });
+    expect(asked.custom_domains).toBe("hostname, status, token, vercel_records, created_at, verified_at, active_at, last_checked_at, last_error");
+    expect(JSON.stringify(exported)).not.toMatch(/fremd\.example\.test/);
+
+    expect((await exporting(new FakeDb(), {})).exported.customDomain).toBeNull();
+    const missing = await exporting(new FakeDb(), { custom_domains: { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.custom_domains' in the schema cache" } } });
+    expect(missing.exported.customDomain).toBeNull();
+    expect(missing.exported.site).toBeTruthy();
+  });
+
+  it("lists the AI assistants connected and their waiting suggestions (ADR 0126), only this account's, never a token", async () => {
+    const OTHER = "7e1d2c3b-aaaa-4bbb-8ccc-ddddeeeeffff";
+    const grant = (profile: string, name: string, revoked: string | null) => ({
+      id: `grant-${name}`,
+      profile_id: profile,
+      client_id: "lkc_00000000000000000000000000000000",
+      client_name: name,
+      redirect_host: "assistant.example",
+      scopes: ["page:read", "page:suggest"],
+      created_at: "2026-12-10T09:00:00+00:00",
+      last_used_at: null,
+      revoked_at: revoked,
+    });
+    const suggestion = (profile: string, name: string) => ({ id: `s-${name}`, profile_id: profile, grant_id: null, client_name: name, ops: [{ kind: "remove", id: "b1" }], revision: 2, created_at: "2026-12-10T09:05:00+00:00", updated_at: "2026-12-10T09:06:00+00:00" });
+    const { exported, asked, scoped } = await exporting(new FakeDb(), {
+      mcp_grants: { data: [grant(OTHER, "Fremder Assistent", null), grant(ID, "Mein Assistent", null), grant(ID, "Alter Assistent", "2026-12-11T10:00:00+00:00")], error: null },
+      mcp_suggestions: { data: [suggestion(OTHER, "Fremder Assistent"), suggestion(ID, "Mein Assistent")], error: null },
+    });
+    expect(scoped.mcp_grants).toEqual([["profile_id", ID]]);
+    expect(scoped.mcp_suggestions).toEqual([["profile_id", ID]]);
+    expect(asked.mcp_grants).not.toMatch(/client_id|token/);
+    expect(exported.assistants.connections).toEqual([
+      { name: "Mein Assistent", returnsTo: "assistant.example", scopes: ["page:read", "page:suggest"], connectedAt: "2026-12-10T09:00:00+00:00", lastUsedAt: null, endedAt: null },
+      { name: "Alter Assistent", returnsTo: "assistant.example", scopes: ["page:read", "page:suggest"], connectedAt: "2026-12-10T09:00:00+00:00", lastUsedAt: null, endedAt: "2026-12-11T10:00:00+00:00" },
+    ]);
+    expect(exported.assistants.suggestions).toEqual([{ from: "Mein Assistent", changes: [{ kind: "remove", id: "b1" }], createdAt: "2026-12-10T09:05:00+00:00", updatedAt: "2026-12-10T09:06:00+00:00" }]);
+    expect(JSON.stringify(exported)).not.toContain("Fremder");
+    // A database without the tables lists none, and the export goes through.
+    const failed = await exporting(new FakeDb(), { mcp_grants: { data: null, error: { code: "PGRST205", message: "no table" } }, mcp_suggestions: { data: null, error: { code: "PGRST205", message: "no table" } } });
+    expect(failed.exported.assistants).toEqual({ connections: [], suggestions: [] });
   });
 
   it("lists none while the hosted database has no such table yet, and the export still goes through", async () => {
@@ -2682,8 +2852,56 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104) and
     expect(exported.site).toBeTruthy();
   });
 
+  it("lists, per artist, which of its shows were read and when first (ADR 0104, new shows), only this account's", async () => {
+    const OTHER = "7e1d2c3b-aaaa-4bbb-8ccc-ddddeeeeffff";
+    const db = new FakeDb();
+    const feed = (profile: string, id: string, name: string) => ({ profile_id: profile, provider: "ticketmaster", external_id: id, name, url: null, created_at: "2026-12-01T09:00:00+00:00", synced_at: null });
+    const seen = (profile: string, artist: string, show: string, atConnect: boolean) => ({
+      feed_id: `feed-${artist}`,
+      show_id: show,
+      show_date: "2027-02-14",
+      first_seen_at: "2026-12-02T06:00:00+00:00",
+      at_connect: atConnect,
+      event_feeds: { profile_id: profile, provider: "ticketmaster", external_id: artist },
+    });
+    const tables = {
+      event_feeds: { data: [feed(ID, "K8vZ917abc", "Nachtfalter"), feed(ID, "K8vZ917def", "Mira Sonnfeld"), feed(OTHER, "K8vZ917xyz", "Fremde Band")], error: null },
+      event_feed_seen: { data: [seen(ID, "K8vZ917abc", "Z7a1", true), seen(OTHER, "K8vZ917xyz", "Z7other", false), seen(ID, "K8vZ917abc", "Z7a2", false)], error: null },
+    };
+    const { exported, asked } = await exporting(db, tables);
+    expect(exported.eventFeeds.map(({ name, seenShows }) => [name, seenShows])).toEqual([
+      [
+        "Nachtfalter",
+        [
+          { id: "Z7a1", date: "2027-02-14", firstSeenAt: "2026-12-02T06:00:00+00:00", atConnect: true },
+          { id: "Z7a2", date: "2027-02-14", firstSeenAt: "2026-12-02T06:00:00+00:00", atConnect: false },
+        ],
+      ],
+      ["Mira Sonnfeld", []],
+    ]);
+    expect(asked.event_feed_seen).toBe("show_id, show_date, first_seen_at, at_connect, event_feeds!inner(provider, external_id)");
+    expect(JSON.stringify(exported)).not.toMatch(/Z7other|feed-K8vZ917/);
+
+    // No such table yet: every artist lists none, and the export goes through.
+    const missing = await exporting(new FakeDb(), { ...tables, event_feed_seen: { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.event_feed_seen' in the schema cache" } } });
+    expect(missing.exported.eventFeeds.map(({ seenShows }) => seenShows)).toEqual([[], []]);
+  });
+
   it("makes no file when a part of it could not be read: it would say that there are no invoices", async () => {
-    for (const part of ["sign_ins", "subscriptions", "invoices", "event_feeds", "my_referrals", "my_verification_requests"]) {
+    for (const part of [
+      "sign_ins",
+      "subscriptions",
+      "invoices",
+      "event_feeds",
+      "event_feed_seen",
+      "site_versions",
+      "fan_subscribers",
+      "custom_domains",
+      "mcp_grants",
+      "mcp_suggestions",
+      "my_referrals",
+      "my_verification_requests",
+    ]) {
       await expect(exporting(new FakeDb(), { [part]: { data: null, error: { code: "", message: "TypeError: Failed to fetch" } } }), part).rejects.toThrow("export");
       const { exported } = await exporting(new FakeDb(), { [part]: { data: null, error: { code: "PGRST205", message: "not in the schema cache" } } });
       expect(exported.site, part).toBeTruthy();

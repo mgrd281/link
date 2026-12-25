@@ -1,6 +1,7 @@
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 
+import { FAN_LIST_CAP } from "@/features/fans/limits";
 import { billingQuestions, faqQuestions, pricingPlans, pricingValues, type MessageRef, type SiteState } from "@/features/marketing/pricing";
 import { promiseBody } from "@/features/marketing/promises";
 import { REVISIONS, VAT_MODE } from "@/features/payments/prices";
@@ -45,13 +46,15 @@ const plain = (locale: Locale) => {
 /** Every combination of the build's switches. */
 const STATES: SiteState[] = [false, true].flatMap((payments) =>
   [true, false].flatMap((statistics) =>
-    [true, false].flatMap((publishing) => [true, false].map((tourDates) => ({ payments, statistics, publishing, tourDates, bookings: false }))),
+    [true, false].flatMap((publishing) =>
+      [true, false].flatMap((tourDates) => [true, false].map((fans) => ({ payments, statistics, publishing, tourDates, bookings: false, fans }))),
+    ),
   ),
 );
-/** A build with everything Free names: pages counted, manual publishing on, tour dates from Ticketmaster on. */
-const FULL = { statistics: true, publishing: true, tourDates: true, bookings: false } as const;
-/** Free's lines in the program's order (PLAN I-13). */
-const FREE_ORDER = ["templates", "links", "media", "tourDates", "publishing", "statistics", "imprint"];
+/** A build with everything Free names: pages counted, manual publishing on, tour dates from Ticketmaster on, the fan list on. */
+const FULL = { statistics: true, publishing: true, tourDates: true, bookings: false, fans: true } as const;
+/** Free's lines in the program's order (PLAN I-13), the page's languages after media (ADR 0124), the fan list beside tour dates (ADR 0122). */
+const FREE_ORDER = ["templates", "links", "media", "languages", "tourDates", "fans", "publishing", "statistics", "imprint"];
 
 /** Every sentence the home page's pricing, FAQ and trust card show in a state. */
 function sentences(locale: Locale, state: SiteState): string[] {
@@ -69,12 +72,40 @@ describe("the pricing comparison", () => {
       ["pro", "launch"],
       ["service", "launch"],
     ]);
-    // Pro ships AI drafts with the start; its own domain, selling and the list are planned (ADR 0066).
+    // Pro ships AI drafts with the start; its own domain, selling and sending e-mails to the fan list are planned
+    // (ADR 0066; the list itself is Free, ADR 0122).
     const pro = plans.find((plan) => plan.id === "pro");
-    expect(pro?.lines.filter((line) => line.when === "planned").map((line) => line.key)).toEqual(["pricing.pro.lines.domain", "pricing.pro.lines.selling", "pricing.pro.lines.list"]);
+    expect(pro?.lines.filter((line) => line.when === "planned").map((line) => line.key)).toEqual(["pricing.pro.lines.domain", "pricing.pro.lines.selling", "pricing.pro.lines.broadcasts"]);
     expect(pro?.lines.filter((line) => line.when !== "planned").every((line) => line.when === "launch")).toBe(true);
+    // Hiding "Mit Linkyo gemacht" (ADR 0121) is decided by the server from the entitlement: it comes with Pro itself.
+    expect(pro?.lines.find((line) => line.key === "pricing.pro.lines.credit")?.when).toBe("launch");
+    expect(pricingPlans({ payments: true, ...FULL }).find((plan) => plan.id === "pro")?.lines.find((line) => line.key === "pricing.pro.lines.credit")?.when).toBe("now");
+    // Free never claims it.
+    expect(plans[0]?.lines.map((line) => line.key)).not.toContain("pricing.pro.lines.credit");
     // Nothing of Free is "coming": every Free line is there today.
     expect(plans[0]?.lines.every((line) => line.when === "now")).toBe(true);
+  });
+
+  it("lists Pro's own domain as there only once domains can be connected here (ADR 0125)", () => {
+    const line = (state: SiteState) => pricingPlans(state)[1]?.lines.find((entry) => entry.key === "pricing.pro.lines.domain")?.when;
+    expect(line({ payments: false, ...FULL })).toBe("planned");
+    expect(line({ payments: false, ...FULL, domains: false })).toBe("planned");
+    expect(line({ payments: false, ...FULL, domains: true })).toBe("launch");
+    expect(line({ payments: true, ...FULL, domains: true })).toBe("now");
+    expect(line({ payments: true, ...FULL, domains: false })).toBe("planned");
+  });
+
+  it("says in the FAQ what Pro holds: its own domain as part of it only once domains can be connected (ADR 0125)", () => {
+    const first = (state: SiteState) => faqQuestions(state, "de").find((question) => question.key === "free")?.a.key;
+    expect(first({ payments: true, ...FULL })).toBe("real.faqFreePaid");
+    expect(first({ payments: true, ...FULL, domains: false })).toBe("real.faqFreePaid");
+    expect(first({ payments: true, ...FULL, domains: true })).toBe("real.faqFreePaidDomains");
+    for (const locale of LOCALES) {
+      const text = plain(locale);
+      const planned = { de: /eigene Domain, Verkauf/, en: /your own domain, selling/, ar: /النطاق الخاص والبيع/ }[locale];
+      expect(text({ key: "real.faqFreePaid", values: {} }), locale).toMatch(planned);
+      expect(text({ key: "real.faqFreePaidDomains", values: {} }), locale).not.toMatch(planned);
+    }
   });
 
   it("sells Pro and the page service now once payments are on", () => {
@@ -110,7 +141,30 @@ describe("the pricing comparison", () => {
       expect(pricingPlans(state).slice(1).flatMap((plan) => plan.lines.map((entry) => entry.key))).not.toContain("pricing.free.lines.tourDates");
     }
     // The live demo has no key (and its artists are samples): it says "planned", never "now" (spec §14 D12).
-    expect(line({ payments: false, statistics: true, publishing: true, tourDates: false, bookings: false })).toBe("planned");
+    expect(line({ payments: false, statistics: true, publishing: true, tourDates: false, bookings: false, fans: false })).toBe("planned");
+  });
+
+  it("lists the page's languages on Free in every state, there today on every build, never sold (ADR 0124)", () => {
+    for (const state of STATES) {
+      const plans = pricingPlans(state);
+      expect(plans[0]?.lines.find((entry) => entry.key === "pricing.free.lines.languages")?.when, JSON.stringify(state)).toBe("now");
+      expect(plans.slice(1).flatMap((plan) => plan.lines.map((entry) => entry.key))).not.toContain("pricing.free.lines.languages");
+    }
+  });
+
+  it("lists the fan list on Free right after tour dates, there today only where creator pages take sign-ups (ADR 0122)", () => {
+    const line = (state: SiteState) => pricingPlans(state)[0]?.lines.find((entry) => entry.key === "pricing.free.lines.fans")?.when;
+    for (const state of STATES) {
+      expect(pricingPlans(state)[0]?.lines.map((entry) => entry.key.split(".").at(-1)), JSON.stringify(state)).toEqual(FREE_ORDER);
+      expect(line(state), JSON.stringify(state)).toBe(state.fans ? "now" : "planned");
+      // On every plan: never a Pro or service line, never sold. Pro names only what it may add: sending to the list.
+      const paid = pricingPlans(state).slice(1).flatMap((plan) => plan.lines.map((entry) => entry.key));
+      expect(paid).not.toContain("pricing.free.lines.fans");
+      expect(paid).not.toContain("pricing.pro.lines.list");
+      expect(pricingPlans(state).find((plan) => plan.id === "pro")?.lines.find((entry) => entry.key === "pricing.pro.lines.broadcasts")?.when).toBe("planned");
+    }
+    // The live demo's forms are samples: it says "planned", never "now".
+    expect(line({ payments: false, statistics: true, publishing: true, tourDates: false, bookings: false, fans: false })).toBe("planned");
   });
 
   it("asks different questions before and after the start, and never promises Pro's checkout before it", () => {
@@ -157,6 +211,16 @@ describe("pricing messages", () => {
       for (const line of Object.values(FILES[locale].marketing.pricing.free.lines)) {
         expect(line).not.toMatch(/iOS|in Arbeit|قيد التطوير|\(coming\)/i);
       }
+    });
+
+    it(`${locale}: the fan list's line names the cap from limits.ts, and Pro's line is about sending, not collecting`, () => {
+      const values = pricingValues(locale);
+      const cap = new Intl.NumberFormat(locale, { numberingSystem: "latn" }).format(FAN_LIST_CAP);
+      expect(values.fanCap).toBe(cap);
+      expect(plain(locale)({ key: "pricing.free.lines.fans", values })).toContain(cap);
+      expect(FILES[locale].marketing.pricing.pro.lines).not.toHaveProperty("list");
+      // The FAQ's paid answer plans the sending, never "an e-mail list" as if collecting were not there.
+      expect(FILES[locale].marketing.real.faqFreePaid).not.toMatch(/E-Mail-Liste|email list|قائمة بريدية/i);
     });
 
     it(`${locale}: the tour dates line names Ticketmaster inside <bdi>, and formats as plain text`, () => {

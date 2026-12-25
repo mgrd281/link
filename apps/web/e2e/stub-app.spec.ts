@@ -43,6 +43,17 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 /** No axe violation (WCAG 2.2 AA) on the screen as it stands. */
 async function expectAccessible(page: Page): Promise<void> {
+  // Measured mid-fade, a sheet's text reads as too faint: wait for the open dialogs' own animations to end first
+  // (only theirs: a page may run a long animation of its own).
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')]
+          .flatMap((dialog) => dialog.getAnimations({ subtree: true }))
+          .filter((animation) => animation.playState === "running").length,
+      ),
+    )
+    .toBe(0);
   const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`)).toEqual([]);
 }
@@ -268,6 +279,40 @@ test.describe("public creator pages (stub)", () => {
     // The team deletes the customer: gone at once, too.
     expect((await page.request.post(`/api/admin/customers/${who.id}/delete`, { headers: { Authorization: `Bearer ${team.token}` } })).status()).toBe(200);
     expect((await page.goto(`/${who.username}`))?.status()).toBe(404);
+  });
+
+  test("“Mit Linkyo gemacht”: a Pro page that switched it off has none, a Free page with the same switch keeps it, and the privacy links stay on both (ADR 0121)", async ({ page }) => {
+    const off = (prefix: string) => account(prefix, "de", { profile: profilePage("x", "de", "Mila Berg", { visibility: { credit: false } }), blocks: [] });
+    const pro = await off("pro");
+    const free = await off("free");
+    const on = await account("pro-on");
+    for (const [who, product] of [
+      [pro, "pro"],
+      [on, "pro"],
+    ] as const) {
+      await seed({ entitlements: { [randomUUID()]: { profile_id: who.id, product, source: "stripe", status: "active", current_period_end: FAR } } });
+    }
+    const footerOf = async (who: Account) => {
+      expect((await page.goto(`/${who.username}`))?.status()).toBe(200);
+      return page.locator("footer").last();
+    };
+
+    let footer = await footerOf(pro);
+    await expect(footer.getByRole("link", { name: de.creator.madeWith })).toHaveCount(0);
+    await expect(page.locator("[data-credit]")).toHaveCount(0);
+    await expect(footer.getByRole("link", { name: de.creator.privacy })).toBeVisible();
+    await expect(footer.getByRole("link", { name: de.creator.report })).toBeVisible();
+    await expectAccessible(page);
+
+    // Free: the server ignores the stored switch.
+    footer = await footerOf(free);
+    await expect(footer.getByRole("link", { name: de.creator.madeWith })).toBeVisible();
+    await expect(footer.getByRole("link", { name: de.creator.privacy })).toBeVisible();
+    await expect(footer.getByRole("link", { name: de.creator.report })).toBeVisible();
+
+    // Pro that keeps the switch on: the credit stays.
+    footer = await footerOf(on);
+    await expect(footer.getByRole("link", { name: de.creator.madeWith })).toBeVisible();
   });
 
   test("after a change of address the old one stops and the new one works at once", async ({ page, context, baseURL }) => {
@@ -715,6 +760,33 @@ test.describe("tour dates (stub, no Ticketmaster key)", () => {
     await expectAccessible(page);
     await shot(page, "feed-page", true);
   });
+
+  // The stand-in's second sample artist (`stub-zonen`): ten hours ago's UTC date in Kiritimati (UTC+14, that day has
+  // ended there), the same date in Pago Pago (UTC−11, it has not), and Hamburg in five days, each with its zone.
+  for (const locale of ["de", "ar"] as const) {
+    test(`a synced show leaves when its day has ended at the venue, not 36 hours after (${locale})`, async ({ page }) => {
+      const ZONED = { provider: "ticketmaster", id: "stub-zonen", name: "Nachtfalter" };
+      const name = locale === "ar" ? "ميرا أوكافور" : "Mira Okafor";
+      const who = await account(`feed-zone-${locale}`, locale, { profile: profilePage("x", locale, name), blocks: [tour([], ZONED)] });
+      const response = await page.goto(`/${who.username}`);
+      expect(response?.status()).toBe(200);
+      const events = page.locator("[data-events]");
+      expect(await drawnDays(page)).toEqual([dayFromNow(-10 / 24), dayFromNow(5)]);
+      await expect(events).toContainText("Pago Pago");
+      await expect(events).toContainText("Hamburg");
+      // Under the 36-hour rule Kiritimati would still be drawn: its date is at most a day old.
+      await expect(events).not.toContainText("Kiritimati");
+      if (locale === "ar") {
+        await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+        // Latin city names keep their own direction inside the mirrored list.
+        const city = events.getByText("Pago Pago", { exact: true });
+        expect(await city.evaluate((element) => element.getAttribute("dir"))).toBe("auto");
+        expect(await city.evaluate((element) => getComputedStyle(element).direction)).toBe("ltr");
+      }
+      await expectAccessible(page);
+      await shot(page, `feed-zone-${locale}`, true);
+    });
+  }
 
   test("a database without the tour-dates function: the page still draws its own dates, and claims no source", async ({ page }) => {
     const who = await account("feed-old", "de", { profile: profilePage("x", "de", "Mira Okafor"), blocks: [tour([own(8, "Bremen")], ARTIST)] });

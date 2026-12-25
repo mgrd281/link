@@ -206,7 +206,9 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       each: the booking migrations, the scheduler, the calendars, the team's bookings migration, H2.1's team MFA
       migration (`20261224100000_team_mfa.sql`), H3.1's `20261224110000_client_errors.sql`, H3.3's
       `20261224120000_system_state.sql` and `<ts>_maintenance_jobs.sql` (owner decision 24), in whatever order their
-      timestamps give (ADR 0110 §26 step 2); and those after them, steps 20 to 27 of the go-live table (24 waits for a
+      timestamps give (ADR 0110 §26 step 2). Before the first of them the eight of the features merged on 2026-12-25 run,
+      steps 8a to 8l of the go-live table (`20261210100000_feed_show_zones.sql` … `20261212150000_page_languages.sql`);
+      and those after them, steps 20 to 27 of the go-live table (24 waits for a
       sentence in the privacy policy; 27 must be there before the flag). Never skip one to apply a later one first: `supabase db push` then refuses
       the skipped one, and a later migration may depend on it. H2.1's migration only adds the aal2 checks and the
       `team_settings.mfa_required` switch (off); it locks nobody out. Look at the last check of go-live row 16: O.7e
@@ -892,7 +894,8 @@ in the creator's look, on v3 kit pieces in the creator tone.
 - SA-7: with the flag off the example flows 404, no derived action, no block drawn.
 
 **Risks.** Example mode must never look like a working booking (the note on the last screen and in the button's
-description). Custom domains (ADR 0125) map `/termin` once that branch lands.
+description). Custom domains (ADR 0125) map `/termin` (done with the merge of
+25 December 2026).
 
 **Owner.** The § 312j words and the notice stay marked `[vom Anwalt zu prüfen]` (O.2); nothing blocks the merge.
 
@@ -1208,7 +1211,7 @@ route takes no key for a cancel). Proven on the flag builds, demo and `@real`, d
 **Merge with the release (2026-12-22).** Item 1's migration is
 `supabase/migrations/20261221110000_booking_scheduler.sql`: written as `20261221100000_…`, the version B6's
 `booking_home.sql` already had, it moved one version on, after `booking_home`, which neither builds on it nor is built
-on by it (`docs/SUPABASE_SETUP.md` entries 23 and 24, go-live steps 12 and 13).
+on by it (`docs/SUPABASE_SETUP.md` entries 31 and 32, go-live steps 12 and 13).
 
 ---
 
@@ -1260,7 +1263,7 @@ which is unset on the live site; item 5 is open. SA-7: the production-shape tabl
 the flags forced on. Where the build differs from the text, and the open risks, are in ADR 0110 (merge notes, plan B7);
 the runs are under "Verified" there.
 
-- **Item 1, built:** `supabase/migrations/20261223100000_booking_calendars.sql` (`docs/SUPABASE_SETUP.md` entry 26,
+- **Item 1, built:** `supabase/migrations/20261223100000_booking_calendars.sql` (`docs/SUPABASE_SETUP.md` entry 34,
   go-live step 15) and `bookings_calendars.test.sql`. Added to the plan: `booking_settings.busy_all_day` and
   `feed_rotated_at`, `booking_feed_stop()`, `my_booking_busy(from, to)` for the week view and
   `booking_feed(token_hash)`.
@@ -1325,20 +1328,20 @@ step is no must until the owner makes it one, the failure reports' switch is off
 the hosted project. The decisions, where the build differs from the text above, the measured bytes, the reviews, the
 gates and the risks are in [ADR 0128](DECISIONS/0128-before-the-bookings-flag.md).
 
-- **H2.1, built:** `20261224100000_team_mfa.sql` (entry 27, go-live row 16) with `team_mfa.test.sql`; the gate's cards
+- **H2.1, built:** `20261224100000_team_mfa.sql` (entry 35, go-live row 16) with `team_mfa.test.sql`; the gate's cards
   and the code dialog (`features/admin/mfa/**`); the key button on Team & Rechte; [TEAM_MFA.md](TEAM_MFA.md).
   Different from the text: only the member's **registered** factor counts, and registering it needs the code typed
   from the mailbox; `admin_me()` answers without the second step, with no permissions, so that the gate knows what to
   ask; the switch is `team_mfa_require(true)`, which refuses while anybody is missing; a fresh code is asked in 12
   functions, not for suspending or moderation. With the switch off nobody is kept out: every card can be skipped, and
   no action asks for a fresh code.
-- **H3.1, built:** `20261224110000_client_errors.sql` (entry 28, row 17) with `client_errors.test.sql`; the listener
+- **H3.1, built:** `20261224110000_client_errors.sql` (entry 36, row 17) with `client_errors.test.sql`; the listener
   in the layouts of `/app` and `/admin` (`features/errors/client-error/**`), `POST /api/client-error`, the owner's
   list "Fehler im Dashboard" on Übersicht. Different from the text: a listener in two layouts instead of
   `instrumentation-client.ts` (which every page would load), `fetch` without cookies instead of `sendBeacon`, and a
   switch of its own, `NEXT_PUBLIC_ERROR_REPORTS`, off until the owner's approved Datenschutz section is on the site (O.7e2).
   With the switch off the route answers 404; on, it answers 204 and drops the report while the migration is missing.
-- **H3.3, built:** `20261224120000_system_state.sql` (entry 29, row 18) with `system_state.test.sql`; the System card
+- **H3.3, built:** `20261224120000_system_state.sql` (entry 37, row 18) with `system_state.test.sql`; the System card
   (`features/admin/system/**`, `GET /api/admin/system`), for owners only. While bookings are off their parts are grey,
   or green where a rehearsal has just beaten.
 - **Added: the heartbeat before the flag.** Both booking jobs answered 404 while bookings were off, so O.7d's check
@@ -1579,7 +1582,7 @@ owner and change nothing until then.
 1. A lower picture on laptops ([0094](DECISIONS/0094-creator-page-conversion.md), "A lower picture on laptops").
 2. The hour of a show on its own line ([0096](DECISIONS/0096-bigger-galleries-and-date-lists.md), "The hour of a show").
 3. The opening line in the booking block and a white status dot ([0110](DECISIONS/0110-appointments.md) §7). It shows only once bookings
-   are on and `20261227100000_booking_opening.sql` has run on the hosted project (`docs/SUPABASE_SETUP.md` entry 32, go-live step 21); until
+   are on and `20261227100000_booking_opening.sql` has run on the hosted project (`docs/SUPABASE_SETUP.md` entry 40, go-live step 21); until
    it has, `scripts/check-bookings-live.mjs` says "FIX".
 4. Typefaces ([0134](DECISIONS/0134-a-creator-page-loads-its-own-typefaces.md)).
 6. The tab of an example names the person: "Lou Ferreira · Beispielseite für … · Linkyo".
@@ -1720,7 +1723,7 @@ de/en/ar, light/dark), SA-3, SA-4 for tabs; SA-6 real-mode console suite with TO
 
 **Status (2026-12-23).** Items 1 to 8 are built and reviewed ([0136](DECISIONS/0136-console-says-when-it-could-not-read.md)). Two things wait for the
 owner and change nothing until then: the phone's tabs with one inbox (item 2), and inviting somebody who has no account (item 6). The migration
-`20261228100000_activity_pages.sql` waits for its go-ahead (`docs/SUPABASE_SETUP.md` entry 33, go-live step 22); without it the log shows its last
+`20261228100000_activity_pages.sql` waits for its go-ahead (`docs/SUPABASE_SETUP.md` entry 41, go-live step 22); without it the log shows its last
 300 entries and says so.
 
 **Differs from the plan.**

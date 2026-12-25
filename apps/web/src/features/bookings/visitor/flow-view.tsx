@@ -21,6 +21,7 @@ import { hasCreatorLegal } from "@/features/creator/creator-legal";
 import type { PublicPage } from "@/features/creator/public-page";
 import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
 import { pageUrl } from "@/lib/page-url";
+import { siteUrl } from "@/lib/site-url";
 import { addDays, dayIn, weekStart as weekStartOf } from "@/lib/time/zoned";
 
 import { choiceQuery, durationsAt, flowHref, placeQuery, readFlowOffer, readFlowQuery, resolveFlow, serviceQuery, submitWord, type FlowLang, type FlowOption, type FlowPlace, type FlowQuery, type FlowService } from "./flow";
@@ -130,6 +131,8 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
   const href = (choices: FlowQuery) => (example ? exampleHref(example.slug, lang, choices) : flowHref(username, keyLang, choices));
   const langHref = (item: FlowLang, choices: FlowQuery) => (example ? exampleHref(example.slug, item, choices) : flowHref(username, item, choices));
   const home = example ? `/${example.pageLocale}/p/${example.slug}` : `/${username}`;
+  // Linkyo's own pages, by their full address: the flow answers on a creator's own domain too (ADR 0125), and they do not.
+  const site = example ? "" : siteUrl().origin;
   const reads = example?.reads ?? liveReads(username);
   const secrets = example ? null : bookingSecrets();
   const preview = example?.preview ?? null;
@@ -159,7 +162,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
     <FlowFoot
       linkAgain={offer && !example ? <LinkAgain action={linkAgain.bind(null, username)} words={{ title: t("link.title"), label: t("link.label"), send: t("link.send"), sent: t("link.sent") }} /> : null}
       links={(() => {
-        const links = creatorFooterLinks({ locale: lang, address: example ? `${home}/termin` : `${pageUrl(username)}/termin`, imprint: !example && hasCreatorLegal(found.legal) ? `${home}#imprint` : undefined, from: username });
+        const links = creatorFooterLinks({ site, locale: lang, address: example ? `${home}/termin` : `${pageUrl(username)}/termin`, imprint: !example && hasCreatorLegal(found.legal) ? `${home}#imprint` : undefined, from: username });
         return [
           ...(links.imprint ? [{ href: links.imprint, label: creator("imprint") }] : []),
           { href: links.privacy, label: creator("privacy") },
@@ -504,7 +507,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
                     {t("notice.imprint", values)}
                   </a>
                 ) : null}
-                <a href={`/${lang}/datenschutz#creator-pages`} className={LINK}>
+                <a href={`${site}/${lang}/datenschutz#creator-pages`} className={LINK}>
                   {t("notice.privacy")}
                 </a>
               </p>

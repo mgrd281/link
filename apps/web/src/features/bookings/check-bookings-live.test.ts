@@ -158,7 +158,7 @@ describe("what the migrations leave behind", () => {
     expect(judged.gaps).toEqual([]);
     expect(judged.outOfOrder).toEqual([]);
     // A new migration may join this list only when it truly leaves nothing of its own: then say so here.
-    expect(judged.replaced).toEqual(["20261123100100_media.sql", "20261201100000_media_kit.sql", "20261220110000_booking_engine.sql", "20261221100000_booking_home.sql"].filter((file) => judged.replaced.includes(file)));
+    expect(judged.replaced).toEqual(["20261123100100_media.sql", "20261201100000_media_kit.sql", "20261212100100_hide_credit.sql", "20261220110000_booking_engine.sql", "20261221100000_booking_home.sql"].filter((file) => judged.replaced.includes(file)));
   });
 
   it("names a file that was skipped, an older body, a leftover version, and files applied before their turn", () => {

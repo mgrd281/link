@@ -6,6 +6,7 @@ import { assertAnthropicBaseUrl } from "./config";
 import { costMicros, servedByFallback, tokenCounts, type CutOffCall, type TokenCounts } from "./cost";
 import { CATALOGUE_AND_EXAMPLE_V1, SYSTEM_CORE_V1, type PromptText } from "./prompts";
 import type { Effort } from "./repair";
+import { TRANSLATE_SYSTEM_V1, TRANSLATIONS_JSON_SCHEMA } from "./translate-prompt";
 
 /**
  * The one place that talks to the Claude API (the static guard keeps the SDK here). One streamed
@@ -81,6 +82,22 @@ export function planRequest(call: Pick<PlanCall, "effort" | "maxTokens" | "conte
   };
 }
 
+/**
+ * The AI translation's request (ADR 0124): the same model, refusal fallback and structured output as a draft, its own
+ * schema (the translated texts by number) and one system block. No thinking control, no tools.
+ */
+export function translateRequest(call: Pick<PlanCall, "effort" | "maxTokens" | "content">): BetaMessageStreamParams {
+  return {
+    model: MODEL,
+    max_tokens: call.maxTokens,
+    betas: [FALLBACK_BETA],
+    fallbacks: "default",
+    output_config: { effort: call.effort, format: { type: "json_schema", schema: TRANSLATIONS_JSON_SCHEMA } },
+    system: [{ type: "text", text: TRANSLATE_SYSTEM_V1 }],
+    messages: [{ role: "user", content: call.content }],
+  };
+}
+
 const nameOf = (error: unknown): string => (error instanceof Error ? error.constructor.name : typeof error);
 
 /** Maps a thrown error to the run's codes. Most specific class first. `cutOff`: what an aborted stream had reported. */
@@ -102,8 +119,8 @@ export interface PlanCaller {
   call: (call: PlanCall) => Promise<PlanCallResult>;
 }
 
-/** Streams one plan. Throws `ClaudeCallError`. */
-export function createPlanCaller(client?: Anthropic): PlanCaller {
+/** Streams one plan (or, with `request` = `translateRequest`, one translation). Throws `ClaudeCallError`. */
+export function createPlanCaller(client?: Anthropic, request: (call: PlanCall) => BetaMessageStreamParams = planRequest): PlanCaller {
   let made = client;
   return {
     async call(call) {
@@ -111,7 +128,7 @@ export function createPlanCaller(client?: Anthropic): PlanCaller {
       let cutOff: CutOffCall | null = null;
       try {
         made ??= createClaudeClient();
-        const stream = made.beta.messages.stream(planRequest(call), { signal: call.signal });
+        const stream = made.beta.messages.stream(request(call), { signal: call.signal });
         for await (const event of stream) {
           if (event.type === "content_block_delta" && event.delta.type === "text_delta") call.onText?.(event.delta.text);
           else if (event.type === "message_start") {

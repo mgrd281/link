@@ -6,6 +6,7 @@
   "admin-prepared-states.spec.ts",
   "admin-reads-app.spec.ts",
   "admin-team-failures-app.spec.ts",
+  "assistants-app.spec.ts",
   "auth-speed-app.spec.ts",
   "claim-stub-app.spec.ts",
   "console-once-stub-app.spec.ts",
@@ -23,5 +24,6 @@
   "rate-limit.spec.ts",
   "security-headers-app.spec.ts",
   "stub-app.spec.ts",
+  "versions-app.spec.ts",
   "visibility-app.spec.ts"
 ]

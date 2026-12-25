@@ -27,6 +27,8 @@ export const CSP_ENFORCED: Readonly<Record<CspArea, boolean>> = { website: true,
 const PAGES: Readonly<Record<CspArea, readonly string[]>> = {
   website: [
     "", "/portfolio", "/templates", "/changelog", "/service", "/melden", "/impressum", "/datenschutz", "/agb", "/i/*",
+    // A fan's confirm, thanks and unsubscribe pages (ADR 0122): a word or two and a form to our own route.
+    "/fans/confirm", "/fans/sent", "/fans/unsubscribe",
     ...new Set(Object.values(SITE_PATHNAMES).flatMap((names) => Object.values(names))),
   ],
   signIn: ["/login", "/signup"],

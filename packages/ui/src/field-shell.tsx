@@ -10,8 +10,11 @@ export type FieldTone = "default" | "creator";
 export interface FieldMessageProps {
   /** A line under the field that says what to type. An error takes its place. */
   hint?: ReactNode;
-  /** Error message. Says what happened and how to fix it (brand §2). */
-  error?: string | undefined;
+  /**
+   * Error message. Says what happened and how to fix it (brand §2). Rich text is allowed, e.g. an example value in a
+   * left-to-right <bdi> inside an Arabic sentence.
+   */
+  error?: ReactNode;
   /**
    * A line that follows what is typed ("Shown as 83.1K"): part of the field's description, outside the live
    * message, so it is not read out on every keystroke. An error takes its place.
@@ -38,7 +41,7 @@ export interface FieldDescription {
 export function describeField(id: string, { hint, error, note, live = false }: FieldMessageProps): FieldDescription {
   const messageId = `${id}-message`;
   const noteId = `${id}-note`;
-  const hasMessage = live || hint !== undefined || error !== undefined;
+  const hasMessage = live || hint !== undefined || (error !== undefined && error !== null);
   const showNote = note !== undefined && note !== null && !error;
   const describedBy = [hasMessage ? messageId : null, showNote ? noteId : null].filter(Boolean).join(" ") || undefined;
   return { messageId, noteId, hasMessage, showNote, describedBy };
@@ -98,7 +101,8 @@ export function FieldShell({ id, label, hideLabel = false, labelEnd, hint, error
           {error ? (
             <span className={cn("flex items-start gap-2", creator ? "font-medium text-creator-fg" : "text-danger-strong")}>
               <Icon icon={CircleAlert} size="sm" className="mt-0.5 shrink-0" />
-              {error}
+              {/* One flex item for the whole message, so rich text (a <bdi> in a sentence) flows inline with it. */}
+              <span className="min-w-0">{error}</span>
             </span>
           ) : hint ? (
             <span className={cn("block font-regular", creator ? "text-creator-fg-muted" : "text-fg-secondary")}>{hint}</span>

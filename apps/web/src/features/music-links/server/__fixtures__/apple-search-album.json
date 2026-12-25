@@ -1,0 +1,8 @@
+{
+  "resultCount": 3,
+  "results": [
+    { "wrapperType": "collection", "collectionType": "Album", "collectionId": 1900000299, "artistName": "Mila Aurel", "collectionName": "Glasland (Deluxe Edition)", "collectionViewUrl": "https://music.apple.com/de/album/glasland-deluxe/1900000299?uo=4", "artworkUrl100": "https://is2-ssl.mzstatic.com/image/thumb/Music/x/100x100bb.jpg", "releaseDate": "2025-12-01T08:00:00Z" },
+    { "wrapperType": "collection", "collectionType": "Album", "collectionId": "not-a-number", "collectionName": 7 },
+    { "wrapperType": "collection", "collectionType": "Album", "collectionId": 1900000200, "artistName": "Mila Aurel", "collectionName": "Glasland - EP", "collectionViewUrl": "https://itunes.apple.com/de/album/glasland/1900000200?uo=4&at=10l", "artworkUrl100": "https://is3-ssl.mzstatic.com/image/thumb/Music126/v4/a1/b2/source/100x100bb.jpg", "trackCount": 5, "releaseDate": "2025-06-13T07:00:00Z" }
+  ]
+}

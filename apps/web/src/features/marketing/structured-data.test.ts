@@ -44,20 +44,20 @@ const byType = (blocks: Record<string, unknown>[], type: string) => blocks.find(
 describe("home page structured data", () => {
   for (const locale of ["de", "en", "ar"] as const) {
     it(`${locale}: four blocks that parse, each in schema.org's context`, () => {
-      const { parsed } = build(locale, { payments: false, statistics: true, publishing: true, tourDates: true, bookings: false });
+      const { parsed } = build(locale, { payments: false, statistics: true, publishing: true, tourDates: true, bookings: false, fans: true });
       expect(parsed.map((block) => block["@type"])).toEqual(["Organization", "WebSite", "SoftwareApplication", "FAQPage"]);
       for (const block of parsed) expect(block["@context"]).toBe("https://schema.org");
     });
 
     it(`${locale}: the organization and the site name Linkyo and its addresses`, () => {
-      const { parsed } = build(locale, { payments: false, statistics: true, publishing: true, tourDates: true, bookings: false });
+      const { parsed } = build(locale, { payments: false, statistics: true, publishing: true, tourDates: true, bookings: false, fans: true });
       const organization = byType(parsed, "Organization");
       expect(organization).toMatchObject({ name: "Linkyo", url: "https://linkyo.example/", logo: "https://linkyo.example/apple-icon.png" });
       expect(byType(parsed, "WebSite")).toMatchObject({ name: "Linkyo", url: `https://linkyo.example/${locale}`, inLanguage: locale, publisher: { "@id": organization?.["@id"] } });
     });
 
     it(`${locale}: the FAQ is the page's own, question by question`, () => {
-      const { parsed, faq } = build(locale, { payments: false, statistics: true, publishing: true, tourDates: true, bookings: false });
+      const { parsed, faq } = build(locale, { payments: false, statistics: true, publishing: true, tourDates: true, bookings: false, fans: true });
       const page = byType(parsed, "FAQPage") as { mainEntity: { "@type": string; name: string; acceptedAnswer: { "@type": string; text: string } }[] };
       expect(page.mainEntity).toHaveLength(faq.length);
       expect(page.mainEntity.length).toBeLessThanOrEqual(5);
@@ -73,7 +73,7 @@ describe("home page structured data", () => {
   it("/preise: the home page's product with its offers, and the billing questions, none of which the home page asks", () => {
     for (const locale of ["de", "en", "ar"] as const)
       for (const payments of [false, true]) {
-        const { parsed, prices, faq, billing } = build(locale, { payments, statistics: true, publishing: false, tourDates: false, bookings: false });
+        const { parsed, prices, faq, billing } = build(locale, { payments, statistics: true, publishing: false, tourDates: false, bookings: false, fans: false });
         expect(prices.map((block) => block["@type"])).toEqual(["Organization", "SoftwareApplication", "FAQPage"]);
         expect(prices[0]).toEqual(byType(parsed, "Organization"));
         expect(prices[1]).toEqual(byType(parsed, "SoftwareApplication"));
@@ -83,14 +83,14 @@ describe("home page structured data", () => {
   });
 
   it("offers only the free plan while nothing can be bought", () => {
-    const { parsed } = build("de", { payments: false, statistics: true, publishing: true, tourDates: true, bookings: false });
+    const { parsed } = build("de", { payments: false, statistics: true, publishing: true, tourDates: true, bookings: false, fans: true });
     const application = byType(parsed, "SoftwareApplication") as { offers: Record<string, unknown>[]; name: string; operatingSystem: string; applicationCategory: string };
     expect(application).toMatchObject({ name: "Linkyo", operatingSystem: "Web", applicationCategory: "DesignApplication" });
     expect(application.offers).toEqual([{ "@type": "Offer", name: "Free", price: "0", priceCurrency: "EUR", url: "https://linkyo.example/de/signup" }]);
   });
 
   it("adds Pro's monthly offer, VAT included, once it can be bought", () => {
-    const { parsed } = build("de", { payments: true, statistics: true, publishing: true, tourDates: true, bookings: false });
+    const { parsed } = build("de", { payments: true, statistics: true, publishing: true, tourDates: true, bookings: false, fans: true });
     const application = byType(parsed, "SoftwareApplication") as { offers: Record<string, unknown>[] };
     expect(application.offers).toHaveLength(2);
     expect(application.offers[1]).toMatchObject({
@@ -106,7 +106,7 @@ describe("home page structured data", () => {
 
   it("claims nothing of bookings: the blocks are the same with bookings live and off (plan B8)", () => {
     for (const locale of ["de", "en", "ar"] as const) {
-      const off: SiteState = { payments: false, statistics: true, publishing: true, tourDates: false, bookings: false, bookingReminders: false };
+      const off: SiteState = { payments: false, statistics: true, publishing: true, tourDates: false, bookings: false, bookingReminders: false, fans: false };
       expect(build(locale, { ...off, bookings: true, bookingReminders: true }).parsed, locale).toEqual(build(locale, off).parsed);
       expect(JSON.stringify(build(locale, off).parsed), locale).not.toMatch(/Terminbuchung|[Aa]ppointment booking|حجز المواعيد/);
     }

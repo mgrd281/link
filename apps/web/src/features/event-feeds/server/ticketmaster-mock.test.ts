@@ -94,6 +94,44 @@ describe("the Ticketmaster stand-in", () => {
     expect(await callsOf(id)).toBe(2);
   });
 
+  it("dates a show in the zone a test names, so the app drops it when its day has ended at the venue", async () => {
+    const id = `tm${TAG}e`;
+    // Ten hours ago's UTC date: over in Kiritimati (UTC+14) since 10:00 UTC on that date, never over in Pago Pago (UTC−11).
+    const shows = [
+      { days: -10 / 24, time: "", city: "Kiritimati", venue: "Lagunenbühne", country: "KI", timezone: "Pacific/Kiritimati" },
+      { days: -10 / 24, time: "", city: "Pago Pago", venue: "Hafenhalle", country: "AS", timezone: "Pacific/Pago_Pago" },
+      { days: 5, city: "Hamburg", venue: "Halle am Fluss" },
+    ];
+    expect((await control(`${id}/shows`, shows)).status).toBe(200);
+    const items = (await tm.shows(id, { now: new Date(), signal }))?.items ?? [];
+    expect(items.map((show) => [show.date, show.city, show.timezone])).toEqual([
+      [day(-10 / 24), "Pago Pago", "Pacific/Pago_Pago"],
+      [day(5), "Hamburg", "Europe/Berlin"],
+    ]);
+    expect((await control(`${id}/shows`, [{ days: 1, city: "Bremen", timezone: 1 }])).status).toBe(400);
+  });
+
+  it("passes on the provider's offsale and rescheduled, drops a cancelled show, and keeps every show on sale (ADR 0104, follow-up)", async () => {
+    // Funkenflug: the one artist of the tag no other case here touches.
+    const id = `tm${TAG}f`;
+    const shows = [
+      { days: 6, city: "Hamburg", venue: "Halle am Fluss", status: "onsale" },
+      { days: 8, city: "Bremen", venue: "Kino Mondsichel", status: "offsale" },
+      { days: 10, city: "Kiel", venue: "Speicher Nordlicht", status: "rescheduled" },
+      { days: 12, city: "Köln", venue: "Remise Funkenflug", status: "cancelled" },
+    ];
+    expect((await control(`${id}/shows`, shows)).status).toBe(200);
+    const items = (await tm.shows(id, { now: new Date(), signal }))?.items ?? [];
+    expect(items.map((show) => [show.date, show.city, show.status, show.providerStatus ?? null])).toEqual([
+      [day(6), "Hamburg", "onsale", null],
+      [day(8), "Bremen", "onsale", "offsale"],
+      [day(10), "Kiel", "onsale", "rescheduled"],
+    ]);
+    // Every kept show still links to the provider's page.
+    expect(items.every((show) => show.url === `https://www.ticketmaster.de/event/${id}-e${String(items.indexOf(show) + 1)}`)).toBe(true);
+    expect(items[0]).not.toHaveProperty("providerStatus");
+  });
+
   it("replaces one artist's shows and fails one artist's next answers, leaving the others alone", async () => {
     const id = `tm${TAG}c`;
     const other = `tm${TAG}d`;

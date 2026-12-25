@@ -31,6 +31,8 @@ export const RESERVED_USERNAMES = new Set([
   "appointments", "booking", "bookings", "termin", "termine",
   // The price page's German word (D3); "pricing" is in the first group.
   "preise",
+  // The fan list's pages for visitors (/<locale>/fans/sent, /confirm, /unsubscribe; ADR 0122).
+  "fans",
 ]);
 
 /**
@@ -52,6 +54,7 @@ export const PLATFORMS = [
   "soundcloud",
   "deezer",
   "tidal",
+  "anghami",
   "bandcamp",
   "tiktok",
   "instagram",
@@ -105,6 +108,8 @@ export const RESERVED_PROJECT_SLUGS = new Set([
   "media-kit", "kit", "mediakit", "press-kit", "presskit", "presse", "pressemappe",
   // The booking flow (`BOOKING_SEGMENTS`, ADR 0110 §1). "book", "booking" and "buchen" stay free: a writer's "book".
   "termin", "termine",
+  // The page's languages (ADR 0124): on a creator's own domain "/en" is the page in English (ADR 0125), never a project.
+  "de", "en", "ar",
 ]);
 export const isProjectSlug = (value: string): boolean =>
   value.length >= PROJECT_SLUG_MIN && value.length <= PROJECT_SLUG_MAX && PROJECT_SLUG.test(value) && !RESERVED_PROJECT_SLUGS.has(value);

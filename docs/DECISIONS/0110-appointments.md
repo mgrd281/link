@@ -22,8 +22,10 @@ ends), [0081](0081-cookie-free-analytics.md) (counting), [0088](0088-app-sync.md
 [0090](0090-csp-and-limits.md) (CSP and limits), [0092](0092-notice-and-action.md) (moderation),
 [0095](0095-media-kit.md) (reserved words, sub-routes, pseudo-targets), [0098](0098-manual-publishing.md) (live data
 versus content) and [0104](0104-event-feeds.md) (feeds as data, read through `public_page()`, scheduler OD-8); and on
-ADR 0124 (page languages, the `~lang` key) and ADR 0125 (custom domains), which are on the branch
-`claude/ecstatic-bohr-7ontfa` and not yet on this one.
+ADR 0124 (page languages, the `~lang` key) and ADR 0125 (custom domains). Both were on a branch of their own until
+25 December 2026; merged with it, a translated page's ways into the flow carry `?lang=` and that language's words
+(`withBookingLanguage` in `features/creator/public-page.ts`), and `/termin` answers on a creator's own domain
+(`features/custom-domains/routing.ts`).
 
 **Context.**
 
@@ -2320,7 +2322,7 @@ documentation commit). Only the engine and its checks: no route, screen or strin
   definer`, `search_path` and grants; `database.types.ts` unchanged) and adds one key, `options` (`id`, `serviceId`,
   `minutes`, `before` = buffer before + travel before, `after`, `minNoticeMinutes`, `maxDaysAhead`, the service's
   values else the settings'). B2's migration is not edited. It sorts after the eight migrations of
-  `origin/claude/ecstatic-bohr-7ontfa` as well. Hosted: `docs/SUPABASE_SETUP.md` entry 21 and go-live step 10 (O.7b).
+  `origin/claude/ecstatic-bohr-7ontfa` as well. Hosted: `docs/SUPABASE_SETUP.md` entry 29 and go-live step 10 (O.7b).
 - **Where the build differs from the text above:**
   - the engine's API is `slotEngine(availability, {fromDay, toDay})` with `problems(optionId, start, now)` (the same
     reasons and order as `booking_slot_problems`: notice; hours, time off, holiday; window, cap, taken; plus `option`
@@ -2416,7 +2418,7 @@ page reads `public_event_feeds()` as before.
 `a4fe9e0` and the documentation commit). With `NEXT_PUBLIC_BOOKINGS` unset nothing new is reachable.
 
 - **A third migration**, `20261220120000_booking_review.sql` (B2's and slice 2's are not edited; hosted:
-  `docs/SUPABASE_SETUP.md` entry 22 and go-live step 11, in O.7b's window, pending):
+  `docs/SUPABASE_SETUP.md` entry 30 and go-live step 11, in O.7b's window, pending):
   - the six owner writes that send mail take the account first and run for the service role only (§4's row): they
     were granted to `authenticated`, so a signed-in account could call them from the browser with an HMAC of its
     choosing and mail any address past the per-address cap. Every owner mail to a visitor and every
@@ -2849,7 +2851,7 @@ job route answers 404 (a production-shape row says so), the inline sends run onl
 the flag.
 
 - **Where it lives:** `supabase/migrations/20261221110000_booking_scheduler.sql` (hosted: `docs/SUPABASE_SETUP.md`
-  entry 24 and the Vault snippet of O.7d) with `supabase/tests/bookings_scheduler.test.sql`;
+  entry 32 and the Vault snippet of O.7d) with `supabase/tests/bookings_scheduler.test.sql`;
   `features/bookings/server/outbox.ts` (inline, by id, the job; settling; delivery polling), `mail-transport.ts`,
   `reminders.ts` (`siteState().bookingReminders`), `zone-parity.ts`; `features/email/lister.ts` with
   `TemEmailLister` (`tem-sender.ts`) and `CaptureEmailLister` (`capture-sender.ts`);
@@ -2906,8 +2908,8 @@ the flag.
   `schema_migrations` by the version alone, so `db reset` and a hosted apply would have stopped at the second. The
   scheduler moved to `20261221110000_booking_scheduler.sql`, after `booking_home`. Neither builds on the other
   (`booking_home` replaces only `my_bookings_state()`, which the scheduler does not touch; the scheduler's precondition
-  names migrations 20 and 22), and no function, grant, trigger or cron job is defined in both, so no body had to be
-  joined. `docs/SUPABASE_SETUP.md` lists them as entries 23 and 24 and go-live steps 12 and 13 (their read-only checks
+  names migrations 28 and 30), and no function, grant, trigger or cron job is defined in both, so no body had to be
+  joined. `docs/SUPABASE_SETUP.md` lists them as entries 31 and 32 and go-live steps 12 and 13 (their read-only checks
   answer `true` on the local stack); `lib/supabase/migrations.test.ts` fails on a shared version. On the local stack:
   `db:reset` applies both in that order, `db:types` leaves `database.types.ts` unchanged, `db:test` passes 2145 tests in
   17 files (`ai.test.sql`'s 13 jobs are exactly what the migrations schedule), `db:lint` is clean; `pnpm typecheck` is
@@ -2990,7 +2992,7 @@ Google, Outlook and iCloud test calendars. With `NEXT_PUBLIC_BOOKINGS` unset not
 and the feed answer 404, and Buchungen with its Optionen is a 404 as before.
 
 - **Where it lives:** `supabase/migrations/20261223100000_booking_calendars.sql` (hosted: `docs/SUPABASE_SETUP.md` entry
-  26 and go-live step 15) with `supabase/tests/bookings_calendars.test.sql`; in `features/bookings/server/`
+  34 and go-live step 15) with `supabase/tests/bookings_calendars.test.sql`; in `features/bookings/server/`
   `calendar-fetch.ts` (one calendar over HTTP), `ical-import.ts` (the parser), `windows-zones.ts`, `calendars.ts` (the
   job, the refresh after a slot read, the owner's read) and `feed.ts`; the conditional request in
   `features/ai/server/safe-fetch.ts`; `app/api/maintenance/booking-calendars/route.ts` and

@@ -32,6 +32,7 @@ the dashboard's black and grey. Never put `data-console` anywhere under
 | Loading times | `features/admin/loading-times.tsx`, `loading-times-answer.ts`, `admin_web_vitals(days)`; the skill `linkyo-analytics` |
 | Prepared pages of the team | `features/admin/prepared/**` ("Prepared pages for the whole team" below), `features/admin/creator-*.tsx`, `POST` and `GET /api/admin/prepared`; what visitors get: `features/previews/server/{load,claim-anywhere,pictures}.ts`; SQL `20261231110000_prepared_pages.sql` |
 | Customers (one shape for demo and real) | `features/admin/customers/{model,data,stats,trends,pages,figures,questions,queries,sample,overrides,ui}.ts(x)` |
+| A customer's tour dates (ADR 0104) | `features/admin/customers/tour-dates.ts`: the connected artists on Overview, read under RLS (`customers.view`), read-only |
 | Money | `features/admin/billing.ts` (what may happen, the browser call, the server's orchestration) and `app/api/admin/customers/[id]/billing/{refund,cancel,resume}/route.ts` |
 | Orders, contracts, AI switch | `features/admin/orders/**`, `app/api/admin/orders/**`, `app/api/admin/contracts/**` |
 | Bookings (plan B8) | `features/admin/bookings/**` (`contract.ts` and `server.ts` for the route, `types.ts`, `read.ts`, `actions.ts`, `sample.ts`, the screens, `cancel-future.tsx`), `app/[locale]/admin/(shell)/bookings/**`, `POST /api/admin/bookings`; SQL `20261225100000_booking_team.sql`; the skill `linkyo-bookings` |

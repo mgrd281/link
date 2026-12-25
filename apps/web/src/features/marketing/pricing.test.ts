@@ -7,10 +7,10 @@ import en from "@/messages/en.json";
 import { comparisonRows, FAQ_KEYS, faqQuestions, plannedLines, pricingPlans, type SiteState } from "./pricing";
 
 /** What the plans claim, line by line (SA-7): a line whose part a build lacks says "planned", or is not there. */
-const state = (change: Partial<SiteState> = {}): SiteState => ({ payments: false, statistics: true, publishing: true, tourDates: false, bookings: false, ...change });
+const state = (change: Partial<SiteState> = {}): SiteState => ({ payments: false, statistics: true, publishing: true, tourDates: false, bookings: false, fans: false, ...change });
 const lines = (change?: Partial<SiteState>) => pricingPlans(state(change)).flatMap((plan) => plan.lines.map((line) => `${plan.id} ${line.key.split(".").at(-1) ?? ""} ${line.when}`));
 
-const FREE = ["free templates now", "free links now", "free media now", "free tourDates planned", "free publishing now", "free statistics now", "free imprint now"];
+const FREE = ["free templates now", "free links now", "free media now", "free languages now", "free tourDates planned", "free fans planned", "free publishing now", "free statistics now", "free imprint now"];
 
 describe("the plans' lines", () => {
   it("say nothing of bookings while they are off, not even as planned (ADR 0110 §22)", () => {
@@ -18,9 +18,9 @@ describe("the plans' lines", () => {
     for (const line of lines()) expect(line).not.toContain("bookings");
   });
 
-  it("list appointment booking in Free, after the tour dates, while bookings are live; nothing else changes", () => {
+  it("list appointment booking in Free, after the tour dates and the fan list, while bookings are live; nothing else changes", () => {
     const on = lines({ bookings: true });
-    expect(on.filter((line) => line.startsWith("free"))).toEqual([...FREE.slice(0, 4), "free bookings now", ...FREE.slice(4)]);
+    expect(on.filter((line) => line.startsWith("free"))).toEqual([...FREE.slice(0, 6), "free bookings now", ...FREE.slice(6)]);
     expect(on.filter((line) => line !== "free bookings now")).toEqual(lines());
     // Reminders are not a plan's line: they follow their own switch in help (§12).
     expect(lines({ bookings: true, bookingReminders: true })).toEqual(on);
@@ -42,12 +42,17 @@ describe("where a line is shown", () => {
       ["templates", true, true],
       ["links", true, true],
       ["media", true, true],
+      ["languages", true, true],
       ["statistics", true, true],
       ["imprint", true, true],
       ["drafts", false, true],
+      ["credit", false, true],
     ]);
     // Where Pro is sold its AI drafts run, and an account without Pro has one of its own.
-    expect(comparisonRows(state({ payments: true })).at(-1)).toEqual({ key: "pricing.pro.lines.drafts", free: "once", pro: true });
+    expect(comparisonRows(state({ payments: true })).slice(-2)).toEqual([
+      { key: "pricing.pro.lines.drafts", free: "once", pro: true },
+      { key: "pricing.pro.lines.credit", free: false, pro: true },
+    ]);
     expect(comparisonRows(state({ bookings: true })).map((row) => last(row.key))).toContain("bookings");
   });
 

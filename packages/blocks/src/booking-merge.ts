@@ -48,7 +48,7 @@ function rowPrice(service: OfferService): RowPrice {
   return { kind: "amount", cents, currency: service.currency, from };
 }
 
-function row(service: OfferService, offer: BookingOffer, href: string): BookingRow {
+function row(service: OfferService, offer: BookingOffer, ctx: Pick<BookingContext, "username" | "language">): BookingRow {
   const kinds = new Map(offer.places.map((place) => [place.id, place.kind]));
   const places = [...new Set(service.options.flatMap((option) => kinds.get(option.placeId) ?? []))];
   const [only] = service.options;
@@ -58,18 +58,22 @@ function row(service: OfferService, offer: BookingOffer, href: string): BookingR
     query.set("place", only.placeId);
     query.set("minutes", String(only.minutes));
   }
+  if (ctx.language) query.set("lang", ctx.language);
   return {
     id: service.id,
     title: service.title,
     minutes: [...new Set(service.options.map((option) => option.minutes))].sort((a, b) => a - b),
     price: rowPrice(service),
     places,
-    href: `${href}?${query.toString()}`,
+    href: `${bookingHref(ctx.username)}?${query.toString()}`,
   };
 }
 
-/** The flow's address on the page: `/<username>/termin`, relative, so it stays on whatever host serves the page. */
-export const bookingHref = (username: string): string => `/${username.toLowerCase()}/${BOOKING_PATH}`;
+/**
+ * The flow's address on the page: `/<username>/termin`, relative, so it stays on whatever host serves the page; with
+ * `language`, in that one (`?lang=en`, `BookingContext.language`).
+ */
+export const bookingHref = (username: string, language?: string): string => `/${username.toLowerCase()}/${BOOKING_PATH}${language ? `?lang=${language}` : ""}`;
 
 const hostOf = (host: string): string => host.toLowerCase().replace(/^www\./, "");
 
@@ -133,7 +137,7 @@ function openingSection(blocks: readonly Block[], now: Date): { end: number; lin
 export function withBookingOffer(page: Page, offer: BookingOffer | null, ctx: BookingContext): Page {
   const now = ctx.now ?? new Date();
   const leads = (url: string): boolean => isBookingAddress(url, ctx);
-  const href = bookingHref(ctx.username);
+  const href = bookingHref(ctx.username, ctx.language);
   const hours: BookingWeek | null = ctx.hours ? { zone: ctx.hours.timeZone, groups: hoursGroups(ctx.hours), ...(ctx.hours.opening ? { opening: true as const } : {}) } : null;
   let changed = false;
   const dropped = new Set<string>();
@@ -198,7 +202,7 @@ export function withBookingOffer(page: Page, offer: BookingOffer | null, ctx: Bo
     let drawn = false;
     blocks = blocks.map((block): Block => {
       if (block.type !== "booking" || drawn || !blockActive(block, now)) return block;
-      const view = viewOf(block, offer, hours, href, derived || ownLink);
+      const view = viewOf(block, offer, hours, ctx, derived || ownLink);
       if (view === null) return block;
       drawn = true;
       return { ...block, live: view } as ShownBooking;
@@ -222,12 +226,12 @@ function labelOf(before: Contact, band: Contact, ctx: BookingContext): string {
   return ctx.words.kinds[kind];
 }
 
-function viewOf(block: Booking, offer: BookingOffer | null, hours: BookingWeek | null, href: string, heroAction: boolean): BookingView | null {
+function viewOf(block: Booking, offer: BookingOffer | null, hours: BookingWeek | null, ctx: BookingContext, heroAction: boolean): BookingView | null {
   const drawnHours = block.hours === true ? hours : null;
   if (offer === null) return drawnHours ? { rows: [], hours: drawnHours, all: null } : null;
   const byId = new Map(offer.services.map((service) => [service.id, service]));
   const services = block.services === undefined ? offer.services : block.services.flatMap((id) => byId.get(id) ?? []);
-  const rows = services.map((service) => row(service, offer, href));
+  const rows = services.map((service) => row(service, offer, ctx));
   if (rows.length === 0 && drawnHours === null) return null;
-  return { rows, hours: drawnHours, all: heroAction ? null : href };
+  return { rows, hours: drawnHours, all: heroAction ? null : bookingHref(ctx.username, ctx.language) };
 }

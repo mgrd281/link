@@ -93,6 +93,22 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   `e2e/analytics-real.spec.ts` (`@real`, also with `LINKYO_ANALYTICS=off`). A spec that measures a creator page's
   end at desktop widths meets the box's band on `work` and `full` pages, and the 1440 baseline captures of the three
   `/p` pages include the box.
+- **Versions (ADR 0120):** `e2e/versions-app.spec.ts` (demo build, desktop and mobile, de and ar; it seeds versions
+  into `linkyo.demo.v1`): the list, the sheet's preview, the question and restore, Undo, axe on the screen, the sheet
+  and the alertdialog. Real accounts: `supabase/tests/version_history.test.sql` and the store's unit tests.
+- **AI assistants over MCP (ADR 0126):** `e2e/assistants-app.spec.ts` (demo build, desktop and mobile, de and ar:
+  the pane, the copied address, the sample assistant, the consent and review screens' demo state and their
+  `frame-ancestors 'none'`, the endpoint's and metadata's 503, no help article or Datenschutz passage; axe light and
+  dark; `MCP_SHOTS=<dir>` saves screenshots) and `e2e/mcp-real.spec.ts` (`@real`, desktop only by the mobile project's
+  `testMatch`: discovery, registration, consent with PKCE and a loopback callback, the code exchange with hashes only,
+  `tools/list`, `get_page` without contacts, a suggestion in the dashboard and not public until applied, the same
+  under manual publishing until published, refresh rotation and reuse, Trennen, Ablehnen, the Datenschutz passage).
+  Playwright's web server sets `LINKYO_MCP=on` unless the run sets it; the real build needs `LINKYO_MCP=on` too (the
+  help and the Datenschutz are built with it; CI's `real-e2e` build sets it) and no `NEXT_PUBLIC_SITE_URL` other than
+  the server under test (the issuer and the consent address follow it).
+- **Hiding the credit (ADR 0121):** the "Footer on Free" block of `e2e/visibility-app.spec.ts` (demo: always Free, the
+  switch locked) and the credit case in `e2e/stub-app.spec.ts`'s "public creator pages (stub)" (`E2E_STUB=1`: Pro
+  with the switch off has no credit and keeps Datenschutz and "Melden"); `supabase/tests/hide_credit.test.sql`.
 - **Tour dates (ADR 0104):** `e2e/event-feeds-app.spec.ts` (demo, desktop and mobile) with the extra cases in
   `icons-rtl-app` and `console-theme-app`: every state of the events sheet's panel with axe in en and ar, light and
   dark, nothing sideways at 390 px, and no request to any host but the app's. `e2e/event-feeds-real.spec.ts`
@@ -101,8 +117,18 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   attribution and the "Bald" panel; the stub's `missing` list can name one page with
   `"public_event_feeds@<username>"`, so a missing function never leaks into another worker's pages (prefer that form
   over a bare function name whenever the spec runs in parallel).
+- **Fan list (ADR 0122):** `e2e/fans-app.spec.ts` (demo, desktop and mobile): the sample form without JavaScript
+  (`javaScriptEnabled: false`: the post carries `sample=1` and no address, the result page `/<locale>/fans/sent`, no
+  cookie, axe) in de and ar, with JavaScript (no non-GET request), and the Fans screen (samples, CSV, delete, axe light
+  and dark, nothing sideways). `e2e/fans-real.spec.ts` (`@real`, desktop only) subscribes, reads the captured e-mail
+  (`readCapturedMail`), confirms, finds the fan in `/app/fans`, exports the CSV and unsubscribes through the e-mail's
+  link; it skips unless `LINKYO_FANS` is on (the default `playwright.config.ts` gives `next start`) and
+  `EMAIL_TRANSPORT=capture`. `public-page-app.spec.ts`'s Add-sheet case follows the same switch. The consent sentence's
+  hash is pinned (`features/fans/consent.test.ts`): a wording change in any language needs a new `CONSENT_VERSION`.
 - **Dates in tests never expire.** Shows leave the page 36 h after their date's UTC midnight, so a literal show date
-  is a time bomb. Unit tests pass an explicit `now` (renderers, `blockSummary`, `blocksShownNow`, the golden and
+  is a time bomb. A synced show with its venue's zone leaves earlier, at local midnight there (ADR 0104): a stand-in or
+  stub show dated today in Europe/Berlin is gone from 22:00 or 23:00 UTC, so seed synced shows at least a day ahead,
+  or use the fixed cases (`-10 / 24` days in Pacific/Kiritimati has always ended, in Pacific/Pago_Pago never). Unit tests pass an explicit `now` (renderers, `blockSummary`, `blocksShownNow`, the golden and
   `block-marks.test.ts` do); e2e specs compute dates from the clock (`dayFromNow(30)` for an upcoming show,
   `dayFromNow(-3)` for an ended one). `grep -rnE '"20[0-9]{2}-[0-9]{2}-[0-9]{2}"|Date.UTC\(20' apps/web/e2e` must list
   only the media kit's `asOf` dates. A spec that pins the browser's clock before its first navigation
@@ -111,8 +137,8 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   Sample pages roll their dates (weeks for examples, months for `/directions`):
   a spec that reads the sample's months mirrors the roll (`long-lists-app.spec.ts`, `sampleMonthsRolled`).
 - **Several lanes at once (the 2026-12 build program).** Lane N uses `PORT=3100+N`, `MOCK_ANTHROPIC_PORT=55100+N`,
-  `MOCK_STRIPE_PORT=55200+N`, `MOCK_TICKETMASTER_PORT=55300+N`, `MOCK_INSTAGRAM_PORT=55400+N` and, for the specs of
-  connected calendars, `MOCK_CALENDAR_PORT=55500+N` with `BOOKING_CALENDAR_TEST_PORT` set to the same port and
+  `MOCK_STRIPE_PORT=55200+N`, `MOCK_TICKETMASTER_PORT=55300+N`, `MOCK_INSTAGRAM_PORT=55400+N`, `MOCK_VERCEL_PORT=55600+N` (custom domains'
+  Vercel and DNS stand-in, default 54395) and, for the specs of connected calendars, `MOCK_CALENDAR_PORT=55500+N` with `BOOKING_CALENDAR_TEST_PORT` set to the same port and
   `E2E_MOCKS=1`; the defaults stay for CI. The local Supabase stack is one per machine: wrap every `pnpm db:*` command
   and every `@real`/`@global` run in `flock /tmp/linkyo-db.lock -c '<command>'`. A Playwright filter is a regular
   expression over file paths, so `app.spec` also matches every `*-app.spec.ts`; name a single file as
@@ -377,7 +403,7 @@ pnpm db:start && pnpm db:reset && pnpm db:test && pnpm db:lint
 cd apps/web && fuser -k "$PORT/tcp"
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<local> \
   SUPABASE_SECRET_KEY=<local> NEXT_PUBLIC_PAYMENTS=test NEXT_PUBLIC_MANUAL_PUBLISHING=1 \
-  TICKETMASTER_API_KEY=tm-local-test NEXT_PUBLIC_ERROR_REPORTS=1 LINKYO_WEB_VITALS=on \
+  TICKETMASTER_API_KEY=tm-local-test NEXT_PUBLIC_ERROR_REPORTS=1 LINKYO_WEB_VITALS=on LINKYO_MCP=on \
   npx next build                                     # keep NEXT_PUBLIC_CREATOR_DOMAIN unset
 mkdir -p .mail
 
@@ -413,6 +439,21 @@ env $REAL npx playwright test --grep @global --workers=1 --project desktop   # g
   `real-e2e` build step and the real-mode suite; the e-mail step, the `@global` step and the stub build get none.
   This is a test key for the local stand-in: never set `TICKETMASTER_API_KEY` anywhere real while E7 is open (skill
   `linkyo-event-feeds`). `e2e/event-feeds-real.spec.ts` runs on desktop only (the mobile project's `testMatch`).
+- **The fan list (ADR 0122) runs wherever `EMAIL_TRANSPORT=capture` is set off Vercel.** `fanListEnabled()` needs
+  `LINKYO_FANS=on` (`playwright.config.ts` passes it to `next start` unless the run sets it) and a delivering transport,
+  read at run time for pages, routes and the dashboard; the Datenschutz is static, so a build that should show its fan
+  list section needs `LINKYO_FANS=on` and `EMAIL_TRANSPORT=capture` too (no spec reads that section in a real build
+  today). A run that checks the off state sets `LINKYO_FANS=off`. Never set `LINKYO_FANS` on Vercel before the sending
+  domain works (`docs/SUPABASE_SETUP.md`, go-live step 8f).
+- **Custom domains (ADR 0125)** have their own `@real` run: the build and the run need `VERCEL_API_TOKEN=vercel-local-test
+  VERCEL_PROJECT_ID=prj_local VERCEL_API_BASE=http://127.0.0.1:$MOCK_VERCEL_PORT
+  LINKYO_FAKE_DNS=http://127.0.0.1:$MOCK_VERCEL_PORT/__dns` (and `MOCK_VERCEL_PORT`), never `LINKYO_DOMAIN_CNAME`;
+  `e2e/domains-real.spec.ts` skips itself without them and runs on desktop only. It sends requests with another
+  `Host` header to the app (node:http), so keep `NEXT_PUBLIC_CREATOR_DOMAIN` unset. The demo spec
+  `e2e/domains-app.spec.ts` runs on the plain demo build, desktop and mobile (`DOMAINS_SHOTS=<dir>` for pictures).
+  Every other `@real` run leaves the Vercel variables unset: the proxy then answers every host as before custom
+  domains (`proxy.test.ts` checks that). After a change to `proxy.ts`, run `proxy.test.ts`, `creator-path.test.ts`
+  (the matcher, unchanged: the API stays outside it) and the `@real` suites that read public pages.
 - `@real` specs import `test` from `e2e/real.ts` (a per-test `x-forwarded-for` and mock tag);
   `@global` tests change shared state and run alone with one worker. Use `--workers=2` if the machine
   swaps.
@@ -514,5 +555,5 @@ minutes before the live one). `gh api repos/mgrd281/link/commits/<sha>/statuses`
 
 - **Launch:** the launch build sets `LAUNCH=1` (with `LEGAL_REVIEWED=1` once the lawyer has
   reviewed the texts); it fails while the legal texts are drafts (ADR 0074).
-- **Build-time variables** (`LAUNCH`, `LEGAL_REVIEWED`, `EMAIL_TRANSPORT`) must be listed under
+- **Build-time variables** (`LAUNCH`, `LEGAL_REVIEWED`, `EMAIL_TRANSPORT`, `LINKYO_FANS`) must be listed under
   `tasks.build.env` in `turbo.json`, or Turborepo's strict env mode hides them from `next build`.

@@ -20,7 +20,8 @@ const LIST_ROW =
  *
  * `id` names the switch, so a message elsewhere can lead to it. `disabled`: it cannot be used here. `busy`: what the
  * switch started is still on its way; it says so (`aria-disabled`, never `disabled`, so focus stays) and a press does
- * nothing. A module of its own, so a screen with one switch loads neither the forms nor another's screen.
+ * nothing. `locked`: the account cannot change it (a Pro setting on Free, ADR 0121), said the same way, so the switch
+ * stays in the tab order and its description, which says why, is read with it. A module of its own, so a screen with one switch loads neither the forms nor another's screen.
  */
 export function SwitchRow({
   icon,
@@ -31,18 +32,21 @@ export function SwitchRow({
   id: given,
   disabled = false,
   busy = false,
+  locked = false,
 }: {
   icon?: LucideIcon | undefined;
-  label: string;
+  label: ReactNode;
   description?: ReactNode;
   checked: boolean;
   onChecked: (checked: boolean) => void;
   id?: string | undefined;
   disabled?: boolean | undefined;
   busy?: boolean | undefined;
+  locked?: boolean | undefined;
 }) {
   const auto = useId();
   const id = given ?? auto;
+  const inert = busy || locked;
   const listed = icon !== undefined;
   const Row = listed ? "li" : "div";
   const describes = listed && description ? `${id}-description` : undefined;
@@ -60,12 +64,12 @@ export function SwitchRow({
       <Switch
         id={id}
         aria-describedby={describes}
-        aria-disabled={busy ? true : undefined}
-        className={busy ? "opacity-disabled" : undefined}
+        aria-disabled={inert ? true : undefined}
+        className={inert ? "opacity-disabled" : undefined}
         checked={checked}
         disabled={disabled}
         onCheckedChange={(value) => {
-          if (busy) return;
+          if (inert) return;
           haptic();
           onChecked(value);
         }}

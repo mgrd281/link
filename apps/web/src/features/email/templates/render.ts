@@ -69,10 +69,12 @@ export type EmailBlock =
   | { kind: "list"; items: readonly string[] }
   /** Words the customer agreed to, repeated verbatim. */
   | { kind: "quote"; text: string }
-  /** A link that looks like a button. */
+  /** A link that looks like a button (the main action of an e-mail). */
   | { kind: "button"; label: string; href: string }
   /** A plain link in a line of its own, bold and coloured, never underlined (ADR 0041): "Videolink: meet.example.com". */
   | { kind: "link"; label: string; href: string; before?: string | undefined }
+  /** A quiet line with a link at its end (an unsubscribe link): small text, the link in bold. */
+  | { kind: "quietLink"; text: string; label: string; href: string }
   /** A highlighted note (test mode). */
   | { kind: "note"; text: string }
   /** One of our legal texts (features/legal/texts.ts), in full. */
@@ -183,6 +185,8 @@ function blockText(block: EmailBlock): string[] {
       return [`${block.label}: ${block.href}`, ""];
     case "link":
       return [`${block.before ?? ""}${block.label}${block.label === block.href ? "" : ` (${block.href})`}`, ""];
+    case "quietLink":
+      return [`${block.text} ${block.label}: ${block.href}`, ""];
     case "legal":
       return legalText(block.doc);
   }
@@ -206,6 +210,8 @@ function blockHtml(block: EmailBlock): string {
       return `<p style="${STYLE.text}"><a href="${escape(block.href)}" style="${STYLE.button}">${escape(block.label)}</a></p>`;
     case "link":
       return `<p style="${STYLE.text}">${escape(block.before ?? "")}<a href="${escape(block.href)}" style="${STYLE.link}">${escape(block.label)}</a></p>`;
+    case "quietLink":
+      return `<p style="${STYLE.small}">${escape(block.text)} <a href="${escape(block.href)}" style="${STYLE.link}">${escape(block.label)}</a></p>`;
     case "legal":
       return legalHtml(block.doc);
   }
@@ -237,6 +243,8 @@ export function renderEmail(input: {
    * no copy: it starts with the same lead.
    */
   preheader?: string | undefined;
+  /** The sender's display name (`EmailMessage.fromName`); cleaned by `senderName`. */
+  fromName?: string | undefined;
 }): EmailMessage {
   const closed = closing(input.t);
   const signature = input.signature ?? closed.signature;
@@ -260,5 +268,23 @@ export function renderEmail(input: {
     "</body>",
     "</html>",
   ].join("\n");
-  return { to: input.to, subject: input.subject, text: `${text}\n`, html, locale: input.locale, tag: input.tag };
+  const fromName = input.fromName === undefined ? "" : senderName(input.fromName);
+  return { to: input.to, subject: input.subject, text: `${text}\n`, html, locale: input.locale, tag: input.tag, ...(fromName ? { fromName } : {}) };
+}
+
+/**
+ * A display name a mail header can carry: no line breaks or other control characters, none of the characters that
+ * end a name in a header (quotes, angle brackets, a backslash), spaces collapsed, at most 64 characters.
+ */
+export function senderName(name: string): string {
+  const unsafe = (char: string) => {
+    const code = char.codePointAt(0) ?? 0;
+    return code < 0x20 || code === 0x7f || char === '"' || char === "<" || char === ">" || char === "\\";
+  };
+  return Array.from(name, (char) => (unsafe(char) ? " " : char))
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 64)
+    .trim();
 }

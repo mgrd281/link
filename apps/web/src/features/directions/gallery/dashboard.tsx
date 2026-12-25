@@ -10,6 +10,7 @@ import { useMemo, type KeyboardEvent } from "react";
 import { blockIcon } from "@/features/directions/shared/block-icons";
 import { copyText } from "@/lib/clipboard";
 
+import { remoteImageProps } from "../shared/remote-images";
 import { resolveMedia } from "../shared/media";
 import {
   AddTypeChips,
@@ -168,7 +169,7 @@ function Thumb({ block }: { block: Block }) {
     const resolved = resolveMedia(src);
     return (
       <span className="relative size-control-lg shrink-0 overflow-hidden rounded-md bg-canvas-muted">
-        <Image src={resolved} alt="" fill sizes={thumbSizes} className="object-cover" unoptimized={typeof resolved === "string"} />
+        <Image src={resolved} alt="" fill sizes={thumbSizes} className="object-cover" {...remoteImageProps(resolved)} />
       </span>
     );
   }

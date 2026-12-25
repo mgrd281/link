@@ -12,7 +12,7 @@ import { BROWSER_ONLY, HELP_QUESTIONS, type HelpQuestion } from "./questions";
 
 /** Help is the one place that holds every answer (D3.9): the home page's and /preise's questions stand in it once, with the same words. */
 const FILES = { de, en, ar } as const;
-const BASE: SiteState = { payments: false, statistics: true, publishing: true, tourDates: true, bookings: true, bookingReminders: true };
+const BASE: SiteState = { payments: false, statistics: true, publishing: true, tourDates: true, bookings: true, bookingReminders: true, fans: true };
 
 describe("the website's questions in the help articles", () => {
   it("each is answered by exactly one article", () => {

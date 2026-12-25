@@ -87,6 +87,9 @@ export const HELP_ARTICLES = [
   { slug: "impressum", group: "account" },
   // What of the bookings the data export holds (ADR 0110 §17): after the paragraph on the export.
   { slug: "konto-loeschen", group: "account", bookings: { after: 0 } },
+  // Editing from AI assistants over MCP (ADR 0126): only where creators can connect one (real accounts, LINKYO_MCP=on).
+  // Last, so no slug before it moves; it reads in the page group.
+  { slug: "ki-assistenten", group: "page", requires: "assistants" },
 ] as const satisfies readonly HelpArticle[];
 
 /** The build's switches an article's paragraphs follow (PLAN I-19: one object, so a later switch adds a field). */

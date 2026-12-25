@@ -50,10 +50,18 @@ export default defineConfig({
       reuseExistingServer: process.env.PW_REUSE_SERVER === "1",
       timeout: 120_000,
       // Cookie-free analytics is on in tests (lib/flags.ts); production leaves it unset, so it is off.
-      // A run that checks the off state sets LINKYO_ANALYTICS=off itself.
+      // A run that checks the off state sets LINKYO_ANALYTICS=off itself. The fan list (ADR 0122) likewise: on in
+      // tests, but it only takes sign-ups with real accounts and e-mail that goes out (EMAIL_TRANSPORT=capture). The
+      // same for AI assistants over MCP (ADR 0126).
       // The production-shape server's environment is the script's own (analytics on, as production has had since
       // 2026-11-25, ADR 0081; VERCEL=1 and VERCEL_ENV=production; dummy Supabase settings and secrets).
-      env: PRODUCTION_SHAPE ? {} : { LINKYO_ANALYTICS: process.env.LINKYO_ANALYTICS ?? "on" },
+      env: PRODUCTION_SHAPE
+        ? {}
+        : {
+            LINKYO_ANALYTICS: process.env.LINKYO_ANALYTICS ?? "on",
+            LINKYO_FANS: process.env.LINKYO_FANS ?? "on",
+            LINKYO_MCP: process.env.LINKYO_MCP ?? "on",
+          },
     },
     // The specs of e2e/stub/specs.json (E2E_STUB=1, a build of their own: e2e/stub-app.spec.ts) talk to the stand-in for
     // Supabase. One that was started by hand on this port is taken.

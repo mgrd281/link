@@ -1,3 +1,5 @@
+import type { MusicStore } from "@/features/music-links/types";
+
 import { COMPANY } from "./company";
 import type { LegalOptions } from "./options";
 
@@ -129,7 +131,9 @@ function statistik(): LegalBlock[] {
  * Facts to keep in step with features/event-feeds (server/ticketmaster.ts asks with the search term or the artist id
  * and the key only; limits.ts FEED_SWEEP_DAYS) and 20261207100000_event_feeds.sql (event_feeds_sweep keeps shows dated
  * yesterday, UTC, so a show leaves at the latest two days after its date; a connection no page names goes after 7 days,
- * with the account at once; the call counters after 30 days). Ticketmaster is a data source, not a processor.
+ * with the account at once; the call counters after 30 days). Which shows were read and when first (event_feed_seen,
+ * 20261211100000_event_feed_seen.sql: show id and date, the time, whether at the connect) leave by the same date rule,
+ * with the connection and with the account. Ticketmaster is a data source, not a processor.
  */
 function tourdaten(): LegalBlock[] {
   return [
@@ -139,12 +143,186 @@ function tourdaten(): LegalBlock[] {
         "An Ticketmaster gehen dabei nur der Suchbegriff oder die Kennung des Künstlers und unser Zugangsschlüssel, keine E-Mail-Adresse, keine IP-Adresse des Creators und nichts über Besucher.",
     ),
     p(
-      "Wir speichern die Verbindung (Anbieter, Kennung, Name und Ticketmaster-Seite des Künstlers) und die kommenden Termine (Name der Veranstaltung, Datum, Uhrzeit, Zeitzone, Ort, Veranstaltungsort, Land, Ticket-Link). " +
-        "Vergangene Termine löschen wir spätestens zwei Tage nach dem Termin. Trennt der Creator die Verbindung, löschen wir sie nach 7 Tagen; mit dem Konto sofort. " +
+      "Wir speichern die Verbindung (Anbieter, Kennung, Name und Ticketmaster-Seite des Künstlers) und die kommenden Termine (Name der Veranstaltung, Datum, Uhrzeit, Zeitzone, Ort, Veranstaltungsort, Land, Ticket-Link, Status der Veranstaltung). " +
+        "Vergangene Termine löschen wir spätestens zwei Tage nach dem Termin. " +
+        "Außerdem merken wir uns für jeden verbundenen Künstler, welche Termine wir schon abgerufen haben und wann zum ersten Mal (Kennung und Datum des Termins, Zeitpunkt des ersten Abrufs), damit der Creator neue Termine erkennt; auch das löschen wir spätestens zwei Tage nach dem Termin. " +
+        "Trennt der Creator die Verbindung, löschen wir sie nach 7 Tagen; mit dem Konto sofort. " +
         "Wie oft ein Konto am Tag Ticketmaster abfragt, zählen wir ohne weitere Angaben und löschen die Zahl nach 30 Tagen.",
     ),
     p("Besucher einer Creator-Seite laden dabei nichts von Ticketmaster. Erst ein Tipp auf einen Ticket-Link führt zu Ticketmaster; dort gilt deren Datenschutzerklärung."),
     p(`Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO). ${REVIEW.transfer}`),
+  ];
+}
+
+/** The services of the smart music link as the Datenschutz names them. Anghami is never asked (no public search). */
+const MUSIC_SERVICE_NAMES: Readonly<Record<MusicStore, string>> = {
+  spotify: "Spotify",
+  applemusic: "Apple (iTunes)",
+  youtubemusic: "YouTube (Google)",
+  deezer: "Deezer",
+  tidal: "TIDAL",
+  anghami: "Anghami",
+};
+
+/** "A, B und C" */
+const germanList = (items: readonly string[]): string => (items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} und ${items.at(-1) ?? ""}`);
+
+/**
+ * Details for a pasted link (/api/link-metadata, lib/link-metadata.ts), as the code does it: the editor asks our server,
+ * our server asks the platform's own public endpoint (oEmbed for YouTube, Spotify, Vimeo, SoundCloud and TikTok,
+ * Apple's lookup, GitHub's API) with the link or its id only; GitHub also with our token when one is set. Answers are
+ * kept a day in the Next data cache and at the CDN, an hour in the browser (route.ts: `cache-control`); the address
+ * only counts toward the per-minute limit in memory (rate-limit.ts). Platform pictures are re-served by our image
+ * optimizer on creator pages and in the dashboard (features/directions/shared/remote-images.ts: `remoteImageProps`).
+ * Always part of the statement: every account can paste a link.
+ */
+function linkDetails(): LegalBlock[] {
+  return [
+    h2("Angaben zu eingefügten Links", "link-details"),
+    p(
+      "Fügen Sie im Editor den Link zu einer Plattform ein (etwa YouTube, Spotify, Vimeo, SoundCloud, TikTok, den App Store oder GitHub), fragt unser Server die öffentliche Schnittstelle dieser Plattform nach Titel, Name und Vorschaubild zu diesem Link, damit Sie sie nicht abtippen müssen. " +
+        "An die Plattform gehen nur der eingefügte Link oder seine Kennung und, wo eine Plattform es verlangt, unser Zugangsschlüssel; keine E-Mail-Adresse, keine IP-Adresse und nichts über Besucher. " +
+        `Ihre IP-Adresse verarbeiten wir nur kurz im Arbeitsspeicher, um Missbrauch zu begrenzen; gespeichert wird sie nicht. ${REVIEW.check}`,
+    ),
+    p(
+      "Die Antworten halten wir bis zu einem Tag im Zwischenspeicher unseres Hosters, Ihr Browser behält sie bis zu einer Stunde; wer gefragt hat, speichern wir nicht. " +
+        "Vorschaubilder der Plattformen liefern wir über unseren eigenen Server aus, auf Creator-Seiten wie im Dashboard. " +
+        "Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO).",
+    ),
+  ];
+}
+
+/**
+ * The smart music link (ADR 0123), as the code does it: what our server sends the music services while a creator
+ * looks up a release, what it keeps and for how long. Part of the privacy statement only while the lookup runs
+ * (`musicStoresAsked()`: real accounts, MUSIC_LOOKUP not off), naming exactly the services this build asks.
+ * Facts to keep in step with features/music-links/server: the requests carry only the release (http.ts: no cookies,
+ * no referrer, no forwarded address; the keyed services also our key); answers are held in this instance's memory
+ * (cache.ts: 24 hours at most, searches 6 hours, "nothing found" 30 minutes); some, Apple's and Spotify's keyless
+ * oEmbed, also in the Next data cache for one day (apple.ts, oembed.ts: `revalidate`), hence "manche". Nothing is written per creator; the
+ * links become part of the page only when the creator adds them. The services are data sources, not processors.
+ */
+function musikLinks(stores: readonly MusicStore[]): LegalBlock[] {
+  const names = germanList(stores.map((store) => MUSIC_SERVICE_NAMES[store]));
+  return [
+    h2("Musik-Links", "musik-links"),
+    p(
+      "Fügt ein Creator im Musik-Block den Link zu einem Song oder Album ein, sucht unser Server dieselbe Veröffentlichung bei anderen Musikdiensten, damit der Creator die passenden Links übernehmen kann. " +
+        `Dafür fragt unser Server die öffentlichen Schnittstellen von ${names}. ${REVIEW.check} ` +
+        "An diese Dienste gehen nur Angaben zur Veröffentlichung (der eingefügte Link oder seine Kennung, Titel, Name des Künstlers, die Codes der Veröffentlichung ISRC und UPC) und, wo ein Dienst es verlangt, unser Zugangsschlüssel; " +
+        "keine E-Mail-Adresse, keine IP-Adresse des Creators und nichts über Besucher.",
+    ),
+    p(
+      "Die Antworten der Dienste (Titel, Künstler, Art und Datum der Veröffentlichung, ihre Codes, die Links und die Adresse des Covers) halten wir bis zu 24 Stunden im Arbeitsspeicher unseres Servers, damit dieselbe Frage nicht mehrmals gestellt wird, manche zusätzlich bis zu einem Tag im Zwischenspeicher unseres Hosters. " +
+        "Wer gesucht hat, speichern wir dabei nicht. Erst die Links, die der Creator auswählt, werden Teil seiner Seite; das Cover nur, wenn er es übernimmt, und wir liefern es über unseren eigenen Server aus.",
+    ),
+    p("Besucher einer Creator-Seite laden dabei nichts von diesen Diensten. Erst ein Tipp auf einen Musik-Link führt zum jeweiligen Dienst; dort gilt dessen Datenschutzerklärung."),
+    p(`Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO). ${REVIEW.transfer}`),
+  ];
+}
+
+/**
+ * The fan list (ADR 0122), as the code does it: the sign-up form on creator pages, the double opt-in mail, what is kept
+ * and for how long. The creator is the controller, Linkyo the processor (the AGB's annex, #avv); this section says what
+ * Linkyo does for them, so a visitor can read it before signing up (the creator page links here). Part of the privacy
+ * statement only while the fan list runs (`fanListEnabled()`). Facts to keep in step with features/fans (limits.ts:
+ * FAN_CONFIRM_DAYS, FAN_UNSUBSCRIBED_DAYS; server/subscribe.ts) and 20261212110000_fan_list.sql (the fan_subscribers
+ * columns; fans_sweep deletes expired sign-ups and, 30 days after a fan left, the row without an address).
+ */
+function fanListe(): LegalBlock[] {
+  return [
+    h2("Fan-Listen auf Creator-Seiten", "fan-list"),
+    p(
+      "Creator können auf ihrer Seite ein Formular zeigen, über das Besucher ihre E-Mail-Adresse in die Fan-Liste des Creators eintragen, um Neuigkeiten des Creators per E-Mail zu bekommen. " +
+        "Verantwortlich für eine Fan-Liste ist der Creator; sein Name steht am Formular, seine Angaben stehen im Impressum seiner Seite. " +
+        `Linkyo führt die Liste in seinem Auftrag und nach seinen Weisungen (Art. 28 DSGVO). ${REVIEW.check}`,
+    ),
+    p(
+      "Tragen Sie sich ein, speichern wir Ihre E-Mail-Adresse, den Zeitpunkt der Anmeldung, des Versands der Bestätigungs-E-Mail und der Bestätigung, über welches Formular der Seite Sie sich eingetragen haben, die Sprache der Seite " +
+        "und welche Fassung des Einwilligungstexts Sie gesehen haben (Versionsangabe und Prüfwert). Für die Links in den E-Mails speichern wir nur Prüfwerte, nie die Links selbst. " +
+        "Ihre IP-Adresse verarbeiten wir nur kurz im Arbeitsspeicher des Servers, um Missbrauch zu begrenzen, als Prüfwert für höchstens eine Stunde; gespeichert wird sie nicht. " +
+        "Das Formular setzt kein Cookie, speichert nichts auf Ihrem Gerät und lädt nichts von Dritten.",
+    ),
+    p(
+      "Danach schicken wir Ihnen über unseren E-Mail-Dienstleister mit Sitz in der EU eine E-Mail mit einem Bestätigungslink (Double-Opt-in). " +
+        "Erst wenn Sie ihn öffnen und bestätigen, steht Ihre Adresse in der Fan-Liste, und erst dann sieht der Creator sie. " +
+        "Bestätigen Sie nicht, löschen wir die Adresse, sobald der Link nach 7 Tagen abgelaufen ist.",
+    ),
+    p(
+      "Jede E-Mail und die Bestätigungsseite tragen einen Link zum Abmelden, der ohne Anmeldung wirkt. Melden Sie sich ab, löschen wir Ihre Adresse sofort; " +
+        "nur die Angabe, dass sich jemand abgemeldet hat, bleibt ohne Adresse 30 Tage, damit der Creator die Zahl sieht. " +
+        "Der Creator kann einzelne Adressen jederzeit löschen; mit seinem Konto löschen wir seine ganze Liste.",
+    ),
+    p(
+      "Ihre Adresse geben wir nicht an den KI-Anbieter und nicht in die Zählung der Besuche. Unser Team sieht nur die Zahl der Adressen einer Liste, nie die Adressen. " +
+        `Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die Sie jederzeit mit Wirkung für die Zukunft widerrufen können (Art. 7 Abs. 3 DSGVO). ${REVIEW.check}`,
+    ),
+  ];
+}
+
+/**
+ * Own domains for creator pages (ADR 0125), as the code does it: what is stored about a connected domain, the DNS
+ * checks and what Vercel receives. Part of the privacy statement only while the feature runs (VERCEL_API_TOKEN and
+ * VERCEL_PROJECT_ID with real accounts). Facts to keep in step with 20261212130000_custom_domains.sql (the row: domain,
+ * token, status, created/verified/active/checked times, last problem, the records Vercel asks for; one per account,
+ * removed by the creator or with the account) and features/custom-domains (server/check.ts reads TXT, CNAME and A
+ * records; server/vercel.ts sends Vercel the domain only; the daily re-check in app/api/maintenance/custom-domains).
+ * Vercel is already named as the host (processor); nothing new reaches a third party about visitors.
+ */
+function eigeneDomain(): LegalBlock[] {
+  return [
+    h2("Eigene Domain", "eigene-domain"),
+    p(
+      "Creator mit Linkyo Pro können ihre Seite unter einer eigenen Domain zeigen. Dafür speichern wir die Domain, einen zufälligen Prüfwert für den TXT-Eintrag, " +
+        "den Stand der Einrichtung, wann die Domain eingetragen, bestätigt, freigeschaltet und zuletzt geprüft wurde, den letzten Prüffehler und die DNS-Einträge, die unser Hosting-Anbieter für die Domain verlangt.",
+    ),
+    p(
+      "Zur Prüfung fragt unser Server das öffentliche DNS nach den Einträgen der Domain; bestätigte Domains prüfen wir einmal am Tag erneut. " +
+        "Ist der Prüfwert gefunden, melden wir die Domain bei Vercel an, damit Vercel die Seite unter ihr ausliefern und ein Zertifikat für sie ausstellen kann. " +
+        "Vercel erhält dabei nur die Domain, keine Angaben über den Creator oder über Besucher.",
+    ),
+    p(
+      "Besucher erreichen unter der Domain dieselbe Creator-Seite wie unter Linkyo; es gilt, was oben zu Hosting und Creator-Seiten steht. " +
+        "Die Domain selbst ist öffentlich: Sie steht in der Adresse und im DNS.",
+    ),
+    p(`Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO). ${REVIEW.check}`),
+  ];
+}
+
+/**
+ * Editing a page from AI assistants over MCP (ADR 0126), as the code does it: what an assistant receives, what we keep
+ * about a connection and for how long. Part of the privacy statement only while creators can connect one (LINKYO_MCP=on
+ * with real accounts). Facts to keep in step with features/mcp (server/page-view.ts: get_page leaves out photos, the
+ * legal notice, visibility and the media kit, and replaces e-mail addresses and phone numbers; config.ts: ACCESS_SECONDS
+ * one hour, REFRESH_SECONDS 30 days; server/limits.ts: per-address counts in memory) and 20261212140000_mcp.sql
+ * (mcp_purge: suggestions 30 days after their last change, ended connections after 30 days, sign-in requests and codes a
+ * day after they expired, the call counters after two days; everything with the account at once). The assistant's
+ * provider is the creator's own choice, not our processor.
+ */
+function kiAssistenten(): LegalBlock[] {
+  return [
+    h2("KI-Assistenten", "ki-assistenten"),
+    p(
+      "Sie können Ihre Seite mit einem KI-Assistenten Ihrer Wahl verbinden, der eigene Connectoren nach dem Model Context Protocol (MCP) unterstützt, zum Beispiel Claude oder ChatGPT. " +
+        "Die Verbindung richten Sie selbst in Ihrem Assistenten ein und erlauben sie in Ihrem Linkyo-Konto. " +
+        `Den Assistenten nutzen Sie bei seinem Anbieter; für dessen Verarbeitung gilt die Datenschutzerklärung dieses Anbieters. ${REVIEW.check}`,
+    ),
+    p("Fragt der Assistent danach, übermitteln wir ihm:"),
+    list(
+      "die Texte, Links und Blöcke Ihrer Seite und ihr Design,",
+      "falls Besuche Ihrer Seite gezählt werden, die Summen Ihrer Statistik der letzten 30 Tage.",
+    ),
+    p(
+      "E-Mail-Adressen und Telefonnummern entfernen wir vorher aus Texten und Links. Fotos, Ihr Impressum, Ihre E-Mail-Adresse und Angaben über Besucher übermitteln wir nicht; " +
+        "Bilder Ihrer Seite benennen wir dem Assistenten nur mit einer Kennung. Was der Assistent vorschlägt, wird erst Teil Ihrer Seite, wenn Sie es in Ihrem Konto übernehmen.",
+    ),
+    p(
+      "Wir speichern den Namen und die Rückkehradressen, die die App des Assistenten bei der Anmeldung selbst angibt, Ihre Erlaubnis (welche App, wann erteilt, wann zuletzt genutzt, wann getrennt), " +
+        "Zugangsschlüssel nur als Prüfwert (gültig eine Stunde, zum Erneuern 30 Tage) und die Änderungsvorschläge des Assistenten, bis Sie sie übernehmen oder verwerfen. " +
+        "Vorschläge löschen wir 30 Tage nach ihrer letzten Änderung, getrennte Verbindungen nach 30 Tagen, offene Anmeldeanfragen einen Tag nach ihrem Ablauf; mit dem Konto alles sofort. " +
+        "Um Missbrauch abzuwehren, zählen wir Anfragen je Verbindung ohne weitere Angaben und löschen die Zähler nach zwei Tagen; Anfragen je IP-Adresse zählen wir nur kurz im Arbeitsspeicher des Servers.",
+    ),
+    p(`Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO). Eine Verbindung können Sie jederzeit unter „Einstellungen“ › „KI-Assistenten“ trennen. ${REVIEW.check}`),
   ];
 }
 
@@ -153,12 +331,21 @@ function tourdaten(): LegalBlock[] {
  * `statistics`: the cookie-free counting of creator-page visits runs (the server switch), so the text
  * describes it; otherwise it says that no visits are counted. `publishing`: manual publishing ships, so
  * the text names the published copy it keeps, and for how long. `tourDates`: tour dates from Ticketmaster
- * run, so the text describes them (#ticketmaster, after the creator pages) and how long they are kept.
+ * run, so the text describes them (#ticketmaster, after the creator pages) and how long they are kept. `fans`: the fan
+ * list runs, so the text describes it (#fan-list, after the tour dates) and how long sign-ups are kept. `musicStores`:
+ * the smart music link runs, so the text names the services it asks and what it keeps (#musik-links, after the fan list).
+ * `domains`: creators can connect their own domain, so the text describes it (#eigene-domain, after the music link)
+ * and how long it is kept. `assistants`: creators can connect AI assistants over MCP, so the text says what they
+ * receive and what we keep (#ki-assistenten, after the AI functions).
  */
 export function datenschutz(options: LegalOptions = {}): LegalDoc {
   const counting = options.statistics === true;
   const publishing = options.publishing === true;
   const tourDates = options.tourDates === true;
+  const fans = options.fans === true;
+  const musicStores = options.musicStores ?? [];
+  const domains = options.domains === true;
+  const assistants = options.assistants === true;
   return [
     h2("Verantwortlicher"),
     lines(COMPANY.name, COMPANY.address, `E-Mail: ${COMPANY.email}`),
@@ -176,6 +363,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
       "Wenn Sie ein Konto anlegen, speichern wir Ihre E-Mail-Adresse, Ihre Seitenadresse, die Inhalte Ihrer Seite, Ihre Bilder und Ihre Einstellungen. " +
         (publishing ? `Nutzen Sie „Manuell veröffentlichen“, speichern wir zusätzlich die zuletzt veröffentlichte Fassung Ihrer Seite; Besucher sehen nur diese. ${REVIEW.check} ` : "") +
         "Die Datenbank und der Dateispeicher laufen bei der Supabase Inc. in der Region Frankfurt am Main. " +
+        `Damit Sie zu einem früheren Stand Ihrer Seite zurückkehren können, behalten wir frühere Fassungen ihrer Inhalte und ihres Designs (höchstens 30, mit dem Zeitpunkt, zu dem sie gespeichert wurden); Besucher sehen sie nie. ${REVIEW.check} ` +
         "Zur Sicherheit Ihres Kontos speichern wir Anmeldungen (Zeitpunkt, IP-Adresse, ungefährer Ort, Gerät) 30 Tage. " +
         "Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO), für die Anmeldeprotokolle unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).",
     ),
@@ -186,6 +374,8 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
       "Anmeldecodes, Bestellbestätigungen und Eingangsbestätigungen versenden wir über einen E-Mail-Dienstleister mit Sitz in der EU. " +
         "Dabei werden Ihre E-Mail-Adresse und der Inhalt der Nachricht verarbeitet. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.",
     ),
+
+    ...linkDetails(),
 
     h2("Zahlungen"),
     p(
@@ -203,19 +393,27 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
         `Auf Computern kann eine Creator-Seite einen QR-Code mit ihrer eigenen Adresse zeigen; unser Server zeichnet ihn mit der Seite, er lädt nichts nach und speichert nichts auf Ihrem Gerät. ${REVIEW.check} ` +
         (counting ? "Wie wir Besuche ohne Cookies zählen, steht im nächsten Abschnitt." : "Wir zählen derzeit keine Besuche."),
     ),
+    p(
+      "Bietet eine Creator-Seite mehrere Sprachen an, zeigen wir unter ihrer Adresse die Sprache, die Ihr Browser als bevorzugt mitsendet (Accept-Language); " +
+        "jede Sprache hat zudem eine eigene Adresse. Diese Angabe speichern wir nicht.",
+    ),
     p("Rechtswidrige Inhalte auf einer Creator-Seite können Sie uns über den im Impressum beschriebenen Weg melden."),
     ...(counting ? statistik() : []),
     ...(tourDates ? tourdaten() : []),
+    ...(fans ? fanListe() : []),
+    ...(musicStores.length > 0 ? musikLinks(musicStores) : []),
+    ...(domains ? eigeneDomain() : []),
 
     h2("KI-Funktionen"),
     p(
-      "Auf Ihren Wunsch entwirft eine KI eine Seite für Sie. Dafür nutzen wir die Claude-Modelle der Anthropic, PBC (San Francisco, USA). " +
+      "Auf Ihren Wunsch entwirft eine KI eine Seite für Sie oder schlägt Übersetzungen Ihrer Seitentexte vor. Dafür nutzen wir die Claude-Modelle der Anthropic, PBC (San Francisco, USA). " +
         "Anthropic verarbeitet die Daten in den USA; es handelt sich um eine Übermittlung in ein Drittland.",
     ),
     p("An Anthropic gehen:"),
     list(
       "Ihre Eingaben (der Satz über Sie, Ihre Links, die gewünschte Sprache),",
       "die Texte und Links, die wir auf den von Ihnen genannten Seiten finden,",
+      "bei einer Übersetzung die Texte Ihrer Seite, die in der gewählten Sprache noch fehlen, und die beiden Sprachen (der Vorschlag wird erst gespeichert, wenn Sie ihn übernehmen),",
       "bei einer Bestellung des Seitenservice „Start“ die Links und Wünsche aus Ihrem Briefing.",
     ),
     p("Fotos senden wir nie an Anthropic; Farben aus Ihrem Profilbild berechnet Ihr Browser. E-Mail-Adressen und Telefonnummern entfernen wir vor dem Senden aus den Texten."),
@@ -228,6 +426,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
       "Anthropic speichert Eingaben und Ausgaben nach eigenen Angaben standardmäßig nicht. Ausnahmen: bei Modellen, die Anthropic als „covered“ führt, bis zu 30 Tage, " +
         `und Inhalte, die für eine Prüfung auf Verstöße gegen die Nutzungsrichtlinien markiert werden, bis zu 2 Jahre. ${REVIEW.dpa}`,
     ),
+    ...(assistants ? kiAssistenten() : []),
 
     h2("Seitenservice"),
     p(
@@ -242,12 +441,30 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
       "Bestell- und Rechnungsdaten: 10 Jahre (§ 147 Abgabenordnung).",
       "KI-Entwürfe: 7 Tage; Protokoll der KI-Läufe ohne Inhalte: 30 Tage.",
       "Anmeldeprotokolle: 30 Tage.",
+      "Angaben zu eingefügten Links: bis zu einem Tag im Zwischenspeicher unseres Hosters, eine Stunde in Ihrem Browser; wer gefragt hat, speichern wir nicht.",
+      "Frühere Fassungen Ihrer Seite: die letzten 30; ältere löschen wir, sobald eine neue hinzukommt, alle beim Löschen Ihres Kontos.",
       ...(counting
         ? ["Zählung der Creator-Seiten: Prüfwerte und Tagesschlüssel bis zum Ende des jeweiligen Tages (Europe/Berlin); Tageszahlen je Seite, solange das Konto besteht."]
         : []),
       ...(publishing ? ["Die veröffentlichte Fassung bei „Manuell veröffentlichen“: bis Sie die Funktion ausschalten oder Ihr Konto löschen."] : []),
       ...(tourDates
-        ? ["Tourdaten von Ticketmaster: kommende Termine bis spätestens zwei Tage nach dem Termin, die Verbindung bis 7 Tage nach dem Trennen, die Zahl der Abfragen eines Kontos 30 Tage."]
+        ? [
+            "Tourdaten von Ticketmaster: kommende Termine und wann wir sie zuerst abgerufen haben bis spätestens zwei Tage nach dem Termin, die Verbindung bis 7 Tage nach dem Trennen, die Zahl der Abfragen eines Kontos 30 Tage.",
+          ]
+        : []),
+      ...(fans
+        ? [
+            "Fan-Listen: unbestätigte Anmeldungen bis zum Ablauf des Bestätigungslinks nach 7 Tagen; bestätigte Adressen, bis der Fan sich abmeldet, der Creator sie löscht oder sein Konto löscht; nach einer Abmeldung die Angabe ohne Adresse 30 Tage.",
+          ]
+        : []),
+      ...(musicStores.length > 0
+        ? ["Musik-Links: Antworten der Musikdienste bis zu 24 Stunden im Arbeitsspeicher unseres Servers, manche bis zu einem Tag im Zwischenspeicher unseres Hosters; wer gesucht hat, speichern wir nicht."]
+        : []),
+      ...(domains ? ["Eigene Domain: bis Sie sie entfernen oder Ihr Konto löschen; dann melden wir sie auch bei Vercel ab."] : []),
+      ...(assistants
+        ? [
+            "KI-Assistenten: Vorschläge bis 30 Tage nach ihrer letzten Änderung, getrennte Verbindungen 30 Tage, Zugangsschlüssel eine Stunde (zum Erneuern 30 Tage), Anmeldeanfragen und Codes einen Tag nach ihrem Ablauf.",
+          ]
         : []),
       "Alles Übrige, auch alle Bilder Ihres Kontos: bis Sie Ihr Konto löschen. Beim Löschen entfernen wir Ihre Bilder aus dem Dateispeicher.",
     ),
@@ -263,10 +480,12 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
 }
 
 /**
- * Allgemeine Geschäftsbedingungen: accounts, Pro, the page service, AI output. `publishing`: manual publishing ships,
+ * Allgemeine Geschäftsbedingungen: accounts, Pro, the page service, AI output, and the annex on processing for the fan
+ * list (#avv, in every build). `publishing`: manual publishing ships,
  * so the "Übernahme" says that visitors see an applied proposal only once it is published. § 3's paragraph on dates
  * from connected services (ADR 0104) stands in every build, whatever `tourDates` says: contract terms are mailed with
- * every order and must not change for existing customers the day the Ticketmaster key is set.
+ * every order and must not change for existing customers the day the Ticketmaster key is set. For the same reason
+ * § 4's item on an own domain (ADR 0125) stands in every build, whatever `domains` says, worded for when Pro offers it.
  */
 export function agb(options: LegalOptions = {}): LegalDoc {
   const publishing = options.publishing === true;
@@ -294,6 +513,10 @@ export function agb(options: LegalOptions = {}): LegalDoc {
     h2("§ 4 Linkyo Pro"),
     list(
       "Linkyo Pro kostet 8 € pro Monat inklusive Umsatzsteuer und enthält bis zu 5 KI-Entwürfe pro Kalendermonat (Zeitzone Europe/Berlin).",
+      `Mit Linkyo Pro können Sie den Hinweis „Mit Linkyo gemacht“ am Ende Ihrer Seite ausblenden. Impressum, Datenschutzhinweis und „Melden“ bleiben immer auf Ihrer Seite. Endet Pro, zeigt Ihre Seite den Hinweis wieder. ${REVIEW.check}`,
+      "Bietet Linkyo Pro eine eigene Domain an, bleibt die Domain Ihre: Sie besitzen sie bei Ihrem Anbieter und richten die nötigen DNS-Einträge dort selbst ein. " +
+        "Endet Pro, leiten wir Besucher der Domain auf Ihre Linkyo-Adresse weiter, bis Sie die Domain entfernen. " +
+        `Für die Einträge und die Erreichbarkeit der Domain bei Ihrem Anbieter stehen wir, soweit gesetzlich zulässig, nicht ein. ${REVIEW.check}`,
       "Der Vertrag läuft einen Monat und verlängert sich jeweils um einen weiteren Monat, wenn Sie nicht kündigen.",
       "Sie können jederzeit kündigen, auch über die Schaltfläche „Verträge hier kündigen“. Die Kündigung wirkt zum Ende des bezahlten Monats.",
       "Das Recht zur außerordentlichen Kündigung aus wichtigem Grund bleibt unberührt.",
@@ -350,6 +573,34 @@ export function agb(options: LegalOptions = {}): LegalDoc {
 
     h2("§ 10 Schlussbestimmungen"),
     p(`Es gilt deutsches Recht. Zwingende Verbraucherschutzvorschriften des Staates, in dem Sie Ihren gewöhnlichen Aufenthalt haben, bleiben unberührt. ${REVIEW.check}`),
+
+    ...auftragsverarbeitung(),
+  ];
+}
+
+/**
+ * The AGB's annex on processing for the fan list (ADR 0122, Art. 28 DSGVO): the creator is the controller of their fan
+ * list, Linkyo the processor. In every build, like § 3's paragraph on connected services: contract terms are mailed with
+ * every order and must not change for existing customers the day the fan list is switched on. A draft for the lawyer;
+ * the facts (what is stored, the EU mail provider, the deletion times) follow features/fans and its migration.
+ */
+function auftragsverarbeitung(): LegalBlock[] {
+  return [
+    h2("Anlage: Auftragsverarbeitung für die Fan-Liste (Art. 28 DSGVO)", "avv"),
+    p(
+      "Diese Anlage gilt, soweit Sie auf Ihrer Seite ein Formular für Ihre Fan-Liste zeigen. Für die Fan-Liste sind Sie Verantwortlicher im Sinne der DSGVO, wir verarbeiten die Daten Ihrer Fans in Ihrem Auftrag. " +
+        REVIEW.check,
+    ),
+    list(
+      "Gegenstand und Dauer: Wir nehmen Anmeldungen über das Formular entgegen, schicken die Bestätigungs-E-Mail (Double-Opt-in), speichern die Liste und stellen sie Ihnen zur Ansicht, zum Löschen und zum Export bereit, solange Ihr Konto besteht.",
+      "Art der Daten und betroffene Personen: E-Mail-Adressen der Besucher, die sich eintragen, mit Zeitpunkt der Anmeldung, des Versands und der Bestätigung, dem Formular, der Sprache der Seite und der Fassung des Einwilligungstexts.",
+      "Weisungen: Wir verarbeiten die Daten nur, um die Fan-Liste wie in Linkyo beschrieben zu führen, und nach Ihren Weisungen; Ihre Einstellungen und Aktionen in Linkyo sind Ihre Weisungen. Wir nutzen die Daten nicht für eigene Zwecke, nicht für Werbung und geben sie nicht an den KI-Anbieter.",
+      "Vertraulichkeit und Sicherheit: Wer bei uns Zugriff hat, ist zur Vertraulichkeit verpflichtet. Wir übertragen die Daten nur verschlüsselt und speichern sie in der EU (Region Frankfurt am Main); unser Team sieht nur die Zahl der Adressen einer Liste.",
+      `Unterauftragsverarbeiter: die Supabase Inc. (Datenbank, Region Frankfurt am Main), die Vercel Inc. (Hosting, Region Frankfurt am Main) und unser E-Mail-Dienstleister mit Sitz in der EU. Über einen Wechsel informieren wir Sie vorab; Sie können widersprechen. ${REVIEW.transfer}`,
+      "Unterstützung: Wir helfen Ihnen bei Anfragen Ihrer Fans (Auskunft, Löschung, Widerruf), bei Meldungen von Datenschutzverletzungen und Nachweisen; jede E-Mail trägt einen Link zum Abmelden, der sofort wirkt.",
+      "Löschung: Unbestätigte Anmeldungen löschen wir nach 7 Tagen, Adressen nach einer Abmeldung sofort, die ganze Liste mit Ihrem Konto. Vorher können Sie sie jederzeit exportieren.",
+      "Kontrollen: Wir stellen Ihnen die Informationen zur Verfügung, die Sie für den Nachweis der Pflichten aus Art. 28 DSGVO brauchen.",
+    ),
   ];
 }
 

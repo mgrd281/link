@@ -1,0 +1,9 @@
+{
+  "data": {
+    "id": "900000200",
+    "type": "albums",
+    "attributes": { "title": "Glasland", "barcodeId": "196922000017", "numberOfVolumes": 1, "numberOfItems": 5, "duration": "PT18M24S", "explicit": false, "releaseDate": "2025-06-13", "popularity": 0.1, "type": "EP" },
+    "relationships": { "artists": { "data": [{ "id": "900000001", "type": "artists" }] } }
+  },
+  "included": [{ "id": "900000001", "type": "artists", "attributes": { "name": "Mila Aurel", "popularity": 0.1 } }]
+}

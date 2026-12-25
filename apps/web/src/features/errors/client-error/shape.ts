@@ -26,9 +26,10 @@ export const FRAMES = /^(?:[\w.~-]{1,80}\.js:\d{1,6}:\d{1,7}(?:\n[\w.~-]{1,80}\.
 /** Every page under /app and /admin as its pattern (`:id` for a dynamic part); shape.test.ts compares it with the folders. */
 export const ROUTES: readonly string[] = [
   "/app", "/app/analytics", "/app/bookings", "/app/bookings/hours", "/app/bookings/options", "/app/bookings/services",
-  "/app/build", "/app/design", "/app/editor", "/app/invite", "/app/media-kit", "/app/orders/:id", "/app/preview",
+  "/app/build", "/app/connect/:id", "/app/design", "/app/editor", "/app/fans", "/app/invite", "/app/languages", "/app/media-kit", "/app/orders/:id", "/app/preview",
   "/app/preview/media-kit", "/app/proposals/:id", "/app/settings", "/app/settings/account", "/app/settings/address",
-  "/app/settings/legal", "/app/settings/plan", "/app/settings/publishing", "/app/settings/visibility", "/app/welcome", "/app/work",
+  "/app/settings/assistants", "/app/settings/domain", "/app/settings/legal", "/app/settings/plan", "/app/settings/publishing",
+  "/app/settings/versions", "/app/settings/visibility", "/app/suggestions/:id", "/app/welcome", "/app/work",
   "/admin", "/admin/activity", "/admin/analytics", "/admin/bookings", "/admin/bookings/:id", "/admin/creators", "/admin/creators/:id", "/admin/customers",
   "/admin/customers/:id", "/admin/orders", "/admin/orders/:id", "/admin/orders/:id/proposal", "/admin/preview/:id",
   "/admin/referrals", "/admin/reports", "/admin/security", "/admin/subscriptions", "/admin/team", "/admin/templates",

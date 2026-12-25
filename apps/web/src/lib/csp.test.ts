@@ -98,7 +98,7 @@ describe("the booking routes' enforced policy (ADR 0110 §17, EW20)", () => {
 
   it("is what next.config.ts sends on the four booking sources, beside the site's report-only policy", () => {
     const config = readFileSync(path.resolve(import.meta.dirname, "../../next.config.ts"), "utf8");
-    expect(config).toContain('const BOOKING_CSP_SOURCES: readonly string[] = ["/:username/termin", `/${languages}/termin`, `/${languages}/p/:slug/termin`, "/b/:path*"];');
+    expect(config).toContain('const BOOKING_CSP_SOURCES: readonly string[] = ["/:username/termin", "/termin", `/${languages}/termin`, `/${languages}/p/:slug/termin`, "/b/:path*"];');
     expect(config).toContain("const bookingPolicy = { enforce: true, connectSelfOnly: true } as const;");
     expect(config).toContain("...BOOKING_CSP_SOURCES.map((source) => ({ source, headers: [{ key: cspHeaderName(bookingPolicy), value: contentSecurityPolicy({ ...cspOptions, ...bookingPolicy }) }] })),");
     // The flow's addresses send only the origin as a Referer, after the site's rule, so it wins (plan B4 item 1).

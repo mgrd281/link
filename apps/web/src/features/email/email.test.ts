@@ -76,6 +76,14 @@ describe("e-mail senders", () => {
     });
   });
 
+  it("sends a message's own display name from Linkyo's address (the fan list's \"<name> via Linkyo\", ADR 0122)", async () => {
+    const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response(JSON.stringify({ emails: [{ id: "tem-2" }] }), { status: 200 })));
+    const sender = new TemEmailSender({ secretKey: "scw-secret", projectId: "project-1", region: "fr-par", from: "Linkyo <hello@example.com>" }, fetcher);
+    await sender.send({ ...message, fromName: "Mila Hart über Linkyo" });
+    const [, init] = fetcher.mock.calls[0] ?? [];
+    expect((JSON.parse(init?.body as string) as { from: unknown }).from).toEqual({ email: "hello@example.com", name: "Mila Hart über Linkyo" });
+  });
+
   it("TEM fails loudly on an error answer", async () => {
     const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response("{}", { status: 401 })));
     const sender = new TemEmailSender({ secretKey: "x", projectId: "p", region: "fr-par", from: "hello@example.com" }, fetcher);

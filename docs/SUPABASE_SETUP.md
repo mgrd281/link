@@ -8,7 +8,7 @@ can be done by Claude with an access token given through the secure form, never 
 | Step | State |
 |---|---|
 | 1. Project | **Done.** The real project exists in **Central EU (Frankfurt)**, on Supabase's Free plan for now. |
-| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown`, `event_feeds`, the seven booking migrations ([ADR 0110](DECISIONS/0110-appointments.md)), `team_mfa`, `client_errors` and `system_state` ([ADR 0128](DECISIONS/0128-before-the-bookings-flag.md)), `booking_team`, `reserved_preise` ([ADR 0132](DECISIONS/0132-prices-and-promises.md)), `activity_pages`, `console_reads`, `rate_limits`, `web_vitals`, `prepared_pages` and `booking_ready` are local only: they wait for the founder's go-ahead, in the go-live order below. `rate_limits` also waits for a sentence in the privacy policy (step 24). The first booking migration also waits for the read-only counts of O.7a (below). |
+| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown`, `event_feeds`, the eight of the features merged on 2026-12-25 (`feed_show_zones`, `event_feed_seen`, `version_history`, `hide_credit`, `fan_list`, `custom_domains`, `mcp`, `page_languages`), the seven booking migrations ([ADR 0110](DECISIONS/0110-appointments.md)), `team_mfa`, `client_errors` and `system_state` ([ADR 0128](DECISIONS/0128-before-the-bookings-flag.md)), `booking_team`, `reserved_preise` ([ADR 0132](DECISIONS/0132-prices-and-promises.md)), `activity_pages`, `console_reads`, `rate_limits`, `web_vitals`, `prepared_pages` and `booking_ready` are local only: they wait for the founder's go-ahead, in the go-live order below. `rate_limits` also waits for a sentence in the privacy policy (step 24). The first booking migration also waits for the read-only counts of O.7a (below). |
 | 4. Auth e-mails | **Open (owner, O.6b).** Whether custom SMTP is set up is not visible from outside. Sign-in needs our code e-mails, and those need **custom SMTP**: on the Free plan the e-mail templates cannot be edited while the default mailer is used, and the default mailer only reaches the project's team. Custom SMTP needs a sending **domain** (O.3). |
 | 2. Keys into Vercel | **Done**, seen from outside on 2026-12-21 and 2026-12-22: the live pages name the hosted project in their `connect-src`, and `/app` asks for a real sign-in. So production runs with real accounts; whether the server key is set too is seen in Vercel only. |
 | 5–6. First owner, deploy | **Open (owner, O.6b).** |
@@ -93,8 +93,59 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     `event_feed_account_calls`, `public_event_feeds` for visitors and the service functions of the connect, the job and
     the quota; pg_cron `linkyo-event-feeds-sweep`; `public_page()` unchanged) — local only. It refuses to run without
     migration 17 (`shown_page`, `site_releases`). Rollback: the header of the file lists it (unschedule the job, drop the
-    ten functions and the three tables);
-20. `20261220100000_bookings.sql` (appointment booking, slice 1 of [ADR 0110](DECISIONS/0110-appointments.md): the
+    ten functions and the three tables).
+20. `20261210100000_feed_show_zones.sql` (a synced show ends at the end of its own day at the venue, ADR 0104,
+    "Follow-up: a show's own time zone": the new `feed_show_end` and `feeds_turn_between`, and `pages_due_refresh`
+    replaced by manual publishing's body plus one call of `feeds_turn_between`; no table, `public_page()` and
+    `public_event_feeds()` unchanged) — local only. It refuses to run without migration 19. Rollback: create
+    `pages_due_refresh` again as `20261204100000_manual_publishing.sql` has it (same revoke and grant), then
+    `drop function public.feeds_turn_between(uuid, jsonb, timestamptz, timestamptz);` and
+    `drop function public.feed_show_end(text, text);`.
+21. `20261211100000_event_feed_seen.sql` (new shows, ADR 0104, "Follow-up: new shows": the table `event_feed_seen`, one
+    row per connected artist and show id with the date, when Linkyo first read it and whether that was the connect;
+    a one-time backfill of every existing feed's shows as seen at connect; `event_feed_connect`, `event_feed_store` and
+    `event_feeds_sweep` replaced with their whole body plus the rows they write or delete; no new function,
+    `public_page()` and `public_event_feeds()` unchanged) — local only. It refuses to run without migration 19 or on a
+    server older than Postgres 16.
+    Rollback: run the three functions from `20261207100000_event_feeds.sql` again (same revoke and grant), then
+    `drop table public.event_feed_seen;`.
+22. `20261212100000_version_history.sql` (earlier versions of a page the creator can restore, ADR 0120: the column
+    `site_versions.saved_at`, `sites_history()` replaced with its whole body plus that column (same rule: ten minutes,
+    30 versions), the new `keep_my_page_version()` for the signed-in caller, and visitors lose `select` on
+    `site_versions`; `public_page()` unchanged) — local only. Rollback: `drop function public.keep_my_page_version();`,
+    `sites_history()` again as `20261119100000_core.sql` has it, `alter table public.site_versions drop column
+    saved_at;` and `grant select on public.site_versions to anon;`.
+23. `20261212100100_hide_credit.sql` (Pro can hide "Mit Linkyo gemacht", ADR 0121: `public_page()` replaced with the
+    whole body of `20261204100000_manual_publishing.sql` plus `"hideCredit": true` while the page's switch is off and
+    `has_pro()` is true) — local only. It refuses to run without migration 17 or `has_pro`. Rollback: create
+    `public_page()` again as `20261204100000_manual_publishing.sql` has it (same grant); every page shows the credit
+    again.
+24. `20261212110000_fan_list.sql` (the fan list, [ADR 0122](DECISIONS/0122-fan-list.md): the table `fan_subscribers`
+    with RLS (owners read their confirmed rows through a column grant and delete; no client writes), the service
+    functions `fan_subscribe`, `fan_page_name`, `fan_link`, `fan_confirm` and `fan_unsubscribe`, `my_fan_counts()`,
+    `admin_fan_counts(customer)` (the team with `customers.view`: numbers only), `fans_sweep()` with the pg_cron job
+    `linkyo-fans-sweep` (`23 3 * * *`), and the page name `fans` reserved; `public_page()` unchanged) — local only. It
+    refuses to run without `public_page` and `require_permission`. Rollback (the migration's header):
+    `select cron.unschedule('linkyo-fans-sweep');`, drop the seven functions, then `drop table public.fan_subscribers;`
+    (the reserved name may stay).
+25. `20261212130000_custom_domains.sql` (custom domains for creator pages, ADR 0125: the table `custom_domains`,
+    `domain_hostname_ok`, `add_custom_domain`, `remove_custom_domain`, `custom_domain_checked` (service role),
+    `domain_page` and `public_domain` for visitors; no existing table or function changed; on its own it changes no
+    host's answers, the switch is the Vercel token) — local only. It needs `moderation_decisions` (migration of go-live
+    step 1), `has_pro` and `has_permission`. Rollback: the header of the file lists it (drop the six functions, then
+    the table and `domain_hostname_ok`).
+26. `20261212140000_mcp.sql` (editing a page from AI assistants over MCP, ADR 0126: the tables `mcp_clients`,
+    `mcp_requests`, `mcp_grants`, `mcp_codes`, `mcp_tokens`, `mcp_suggestions`, `mcp_limits` with RLS, the service
+    functions of our OAuth server and MCP endpoint, the owner's `revoke_my_mcp_grant()` and
+    `close_my_mcp_suggestion()`, and the daily job `linkyo-purge-mcp`; no existing function changes) — local only.
+    Rollback: `select cron.unschedule('linkyo-purge-mcp');`, drop the eleven functions, then the seven tables.
+27. `20261212150000_page_languages.sql` (one page in several languages, [ADR 0124](DECISIONS/0124-page-languages.md):
+    the pure helper `shown_translations(jsonb)` (no grant to `anon` or `authenticated`), and `public_page()` replaced
+    with the whole body of `20261212100100_hide_credit.sql` plus one call of it, so visitors get a block's translated
+    texts only with the block; no table, no column: translations live in the page document) — local only. It refuses
+    to run without migration 23. Rollback: create `public_page()` again as `20261212100100_hide_credit.sql` has it
+    (same grant), then `drop function public.shown_translations(jsonb);`.
+28. `20261220100000_bookings.sql` (appointment booking, slice 1 of [ADR 0110](DECISIONS/0110-appointments.md): the
     `btree_gist` extension, 14 tables (`booking_settings`, `bookings`, `booking_notifications` and the rest, RLS on, no
     client writes), the visitor, owner and service functions, a `before delete` trigger on `profiles` that cancels an
     account's future bookings, the reserved usernames `termin`, `termine`, `appointments`, `booking` and `bookings`,
@@ -103,39 +154,39 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     migrations 17 and 19, or while an account holds one of the five names (O.7a's counts come first). Rollback: the
     header of the file lists it (unschedule the two jobs, drop the trigger, the functions and the 14 tables;
     `btree_gist`, the reserved names and the renamed project addresses stay).
-21. `20261220110000_booking_engine.sql` (ADR 0110 §6, plan B3 slice 2: `booking_availability` also lists the options of
+29. `20261220110000_booking_engine.sql` (ADR 0110 §6, plan B3 slice 2: `booking_availability` also lists the options of
     the active services with their duration, buffers plus travel, notice and window, which the slot engine
-    `features/bookings/slots.ts` judges a start by; nothing else changes) — local only. Needs migration 20. Rollback:
-    run the definition of `booking_availability` from migration 20 again.
-22. `20261220120000_booking_review.sql` (the fixes of the B2 and B3 review, ADR 0110 "Merge notes": the six owner
+    `features/bookings/slots.ts` judges a start by; nothing else changes) — local only. Needs migration 28. Rollback:
+    run the definition of `booking_availability` from migration 28 again.
+30. `20261220120000_booking_review.sql` (the fixes of the B2 and B3 review, ADR 0110 "Merge notes": the six owner
     writes that send mail, `booking_owner_add`, `_move`, `_cancel`, `_decide`, `_resend` and
     `booking_notify_email_start`, take the account first and are granted to the service role only; `bookings` gains
     `email_global_hmac` and the partial index `bookings_visitor_created`, owners no longer select `idempotency_key` and
     `request_hash`; the per-address cap counts every owner mail, a booking's mails are resent at most 3 times a day;
     the visitor's move runs the offer gate and keeps its option; erasure zeroes the request hash; every writer takes the
     profile row before the settings row; the request margin of manual options in `booking_slot_allowed` and
-    `booking_availability`) — local only. Needs migrations 20 and 21. Rollback: the header of the file lists it, in
+    `booking_availability`) — local only. Needs migrations 28 and 29. Rollback: the header of the file lists it, in
     order.
-23. `20261221100000_booking_home.sql` (ADR 0110 §14, plan B6 item 4: `my_bookings_state()` gains `next`, Home's card
+31. `20261221100000_booking_home.sql` (ADR 0110 §14, plan B6 item 4: `my_bookings_state()` gains `next`, Home's card
     "Nächste Buchungen": the account's next two live bookings within 7 days; the function turns volatile, its grants
-    stay) — local only. Needs migration 20. Rollback: run the definition of `my_bookings_state()` from migration 20
+    stay) — local only. Needs migration 28. Rollback: run the definition of `my_bookings_state()` from migration 28
     again.
-24. `20261221110000_booking_scheduler.sql` (ADR 0110 §12, plan B5: `pg_net`, the enum `worker_job` and `worker_call(job)`
+32. `20261221110000_booking_scheduler.sql` (ADR 0110 §12, plan B5: `pg_net`, the enum `worker_job` and `worker_call(job)`
     that wakes `/api/maintenance/bookings` from the Vault entries below, the outbox's sender side
     (`booking_notification_done`, the state `unknown`, the attempt marker of MAIL-1b, delivery polling, the heartbeat,
     `booking_job_fresh`), `booking_limit('send_tries')`, and the pg_cron jobs `linkyo-booking-notify` and
-    `linkyo-cron-history`) — local only. Needs migrations 20 and 22; independent of 23 (it was written as
-    `20261221100000_…`, the same version as 23, and renamed at the merge, since `schema_migrations` keys by version).
+    `linkyo-cron-history`) — local only. Needs migrations 28 and 30; independent of 31 (it was written as
+    `20261221100000_…`, the same version as 31, and renamed at the merge, since `schema_migrations` keys by version).
     Rollback: the header of the file lists it, in order (`pg_net` stays). Supabase grants schema `net` to `anon` and
     `authenticated` itself (as `supabase_admin`); the migration cannot revoke that, and the Data API does not expose
     `net` (PGRST106).
-25. `20261222100000_booking_send_review.sql` (ADR 0110 §12, the B5 review: `booking_notification_start`, the sender's
+33. `20261222100000_booking_send_review.sql` (ADR 0110 §12, the B5 review: `booking_notification_start`, the sender's
     last word under the row's lock before each send; `sent_subject` and `previous_provider_ids` with
     `booking_notification_owned`, so settling matches the subject sent and never takes an earlier attempt's e-mail;
     the delivery polling's first minute; `booking_owner_resend` refuses an `unknown` row; the creator's copy of a
-    visitor's cancellation carries the reason) — local only. Needs migration 24. Rollback: the header of the file
+    visitor's cancellation carries the reason) — local only. Needs migration 32. Rollback: the header of the file
     lists it, in order.
-26. `20261223100000_booking_calendars.sql` (ADR 0110 §3, §5 step 7, §12, §13, §14, plan B7 items 1–4: busy calendars
+34. `20261223100000_booking_calendars.sql` (ADR 0110 §3, §5 step 7, §12, §13, §14, plan B7 items 1–4: busy calendars
     without credentials. The tables `connections` (one row per secret iCal address; the address itself lives only in
     Vault as `calendar:<id>`, and a trigger empties it when the row goes, also inside an account's deletion) and
     `booking_busy` (the start and end of each busy time, nothing else), both reachable through functions only;
@@ -144,10 +195,10 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     `booking_calendar_store`, `booking_calendar_not_modified`, `booking_calendar_failed` (with the 6-hour
     `calendar_stale` e-mail to the owner) and `booking_feed`; `busy` in `booking_slot_problems` and
     `booking_availability`; nine `booking_limit` names; the enum value `booking-calendars` and the pg_cron job
-    `linkyo-booking-calendars`) — local only. Needs migrations 24 and 25. It adds the enum value inside its own
+    `linkyo-booking-calendars`) — local only. Needs migrations 32 and 33. It adds the enum value inside its own
     transaction (fine on Postgres 12 or later, as nothing uses the value before the commit). Rollback: the header of the
     file lists it, in order (the enum value stays: Postgres cannot drop one).
-27. `20261224100000_team_mfa.sql` ([ADR 0128](DECISIONS/0128-before-the-bookings-flag.md), programme H2.1: the team's
+35. `20261224100000_team_mfa.sql` ([ADR 0128](DECISIONS/0128-before-the-bookings-flag.md), programme H2.1: the team's
     second step. The tables `team_settings` (one row, the switch `mfa_required`, **off**) and `team_mail_proofs` (who
     typed the code from their mailbox, when and in which session), `team_members.mfa_factor_id` and `mfa_since`, and
     13 functions, two of them for the SQL editor alone: `team_mfa_require(true or false)` and
@@ -159,28 +210,28 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     `auth.mfa_factors`: then never switch it on. Rollback: the header of the file lists it, in order (reset every
     member first, or their factor stays and Supabase refuses to change their address; the policy; the 15 functions as
     they were; then the 13 functions, the two tables and the two columns).
-28. `20261224110000_client_errors.sql` (ADR 0128, programme H3.1: failure reports of the dashboard and the team area.
+36. `20261224110000_client_errors.sql` (ADR 0128, programme H3.1: failure reports of the dashboard and the team area.
     The table `client_errors`, one row per kind of failure and Berlin day, `client_error_record()` and
     `client_errors_purge()` for the server, `admin_client_errors()` for the owner, and the pg_cron job
     `linkyo-purge-client-errors`) — local only. Needs `20261119100200_team.sql`, `20261123100300_ai.sql` and pg_cron.
     Nothing is sent before `NEXT_PUBLIC_ERROR_REPORTS=1` (O.7e2). Rollback: unschedule the job, drop the three functions
     and the table.
-29. `20261224120000_system_state.sql` (ADR 0128, programme H3.3: `admin_system_state()`, what the owner's System card on
+37. `20261224120000_system_state.sql` (ADR 0128, programme H3.3: `admin_system_state()`, what the owner's System card on
     the console's Übersicht reads: heartbeats, the booking e-mails by result, stale calendars, browser errors and the
     last run of every `linkyo-` job; counts and times only) — local only. Needs only `20261119100200_team.sql`: a part
     whose tables are missing is empty, so it may come before or after any other. Rollback: drop the function; the card
     then shows what the server knows by itself and says that the migration is missing.
-30. `20261225100000_booking_team.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §15, programme B8: the permissions
+38. `20261225100000_booking_team.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §15, programme B8: the permissions
     `bookings.view` and `bookings.manage`; what the team reads of bookings, with the visitor masked; opening a contact,
     cancelling and searching by address with a code of the last 10 minutes; the bookings as something the team can hide;
     a deleted account's visitors still get the team's cancellation; an account with 500 future bookings is deleted in a
     third of the time) — local only. Needs 14, 17 and 20 to 27; its guard names what is missing. Rollback: the block in
     the file's header.
-31. `20261226100000_reserved_preise.sql` ([ADR 0132](DECISIONS/0132-prices-and-promises.md): the reserved name `preise`, the
+39. `20261226100000_reserved_preise.sql` ([ADR 0132](DECISIONS/0132-prices-and-promises.md): the reserved name `preise`, the
     word of the page with the prices) — local only. Needs only the first migration's table and adds one name, so it may come before or
     after any other. Until it is applied the page works, but a sign-up that goes around the website's own check could take the name.
     Rollback: `delete from public.reserved_usernames where username = 'preise';`.
-32. `20261227100000_booking_opening.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §7, programme D4 item 3: a creator
+40. `20261227100000_booking_opening.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §7, programme D4 item 3: a creator
     page says whether the studio is open right now. New, for the database alone: `booking_opening_days()`, the real
     opening times of the next days, with holidays, days off, hours off and special days. Replaced whole, with the same
     name and rights: `booking_hours_for()`, which adds the next 14 days for an account that said its booking hours are
@@ -188,13 +239,13 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     handed out); every other answer is the one it was) — local only. Needs 20. The website
     works without it: the booking block then lists the week as before and has no such line. Rollback: the block in the
     file's header (two statements, no web release).
-33. `20261228100000_activity_pages.sql` (programme D6.7: `admin_activity_page()`, the team's whole activity log page by
+41. `20261228100000_activity_pages.sql` (programme D6.7: `admin_activity_page()`, the team's whole activity log page by
     page, with the search, the kinds of entry and one customer's entries asked of the database) — local only. Needs only
     `20261119100200_team.sql`, so it may come before or after any other. It adds one function that reads; no table, no
     right and no other function changes. Until it is applied the console shows the last 300 entries, searches and filters
     those, and says so. Rollback:
     `drop function public.admin_activity_page(bigint, text[], text, text[], uuid, integer);`.
-34. `20261230100000_console_reads.sql` ([ADR 0140](DECISIONS/0140-console-asks-for-what-it-shows.md), programme H2.4:
+42. `20261230100000_console_reads.sql` ([ADR 0140](DECISIONS/0140-console-asks-for-what-it-shows.md), programme H2.4:
     the console's lists page by page and its figures counted by the database: `admin_customers_page()`,
     `admin_customer()`, `admin_customer_lookup()`, `admin_overview()`, `admin_analytics()` and `admin_sign_ins_page()`,
     each with its own right, and six internal functions nobody may call) — local only. Needs `20261119100200_team.sql`
@@ -205,7 +256,7 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     today), copied from `admin_money` with one line changed: it counts the blocks of a page only where they are a list.
     No table and no right changes. Until it is applied the console reads the whole list of customers, as before.
     Rollback: the two statements in the file's header, no web release; `admin_customers()` keeps its new line.
-35. `20261230110000_rate_limits.sql` ([ADR 0139](DECISIONS/0139-limits-for-the-whole-site.md), programme H2.7: the
+43. `20261230110000_rate_limits.sql` ([ADR 0139](DECISIONS/0139-limits-for-the-whole-site.md), programme H2.7: the
     limits on codes, passwords, the app's hand-off, reports and messages counted once for the whole site. The table
     `rate_limits` (a limit's name, a key, a number and when its window ends), which nobody reads, `rate_limit_take()`
     and `rate_limits_purge()` for the server, and the pg_cron job `linkyo-purge-rate-limits`, every five minutes) —
@@ -214,14 +265,14 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     or the account, for about a day and not readable back without the server's key. Until it is applied each server
     counts alone, as before. Rollback: the three statements in the file's header (unschedule the job, drop the two
     functions, drop the table), no web release.
-36. `20261231100000_web_vitals.sql` ([ADR 0141](DECISIONS/0141-loading-times-prepared-pages-restore-drill.md), programme H3.2:
+44. `20261231100000_web_vitals.sql` ([ADR 0141](DECISIONS/0141-loading-times-prepared-pages-restore-drill.md), programme H3.2:
     how fast pages open, counted without cookies and without anything about a person. The table `web_vitals` (a row per day,
     kind of page, class of device and rounded value, with how often it came), which nobody reads directly,
     `web_vitals_record()` and `web_vitals_purge()` for the server, `admin_web_vitals()` for the team's Analysen, and the
     pg_cron job `linkyo-purge-web-vitals`) — local only. At most 5,000 rows a day are kept for 90 days, about 75 MB. Needs
     `20261119100200_team.sql`, `20261123100300_ai.sql` (`berlin_today()`) and pg_cron, nothing later. Nothing is sent until the web's switch
     `LINKYO_WEB_VITALS` is on, and that waits for the privacy text. Rollback: the statements in the file's header, no web release.
-37. `20261231110000_prepared_pages.sql` ([ADR 0141](DECISIONS/0141-loading-times-prepared-pages-restore-drill.md), programme
+45. `20261231110000_prepared_pages.sql` ([ADR 0141](DECISIONS/0141-loading-times-prepared-pages-restore-drill.md), programme
     H3.4, phase 1 of [ADR 0016](DECISIONS/0016-team-area.md): prepared pages kept for the whole team, published with one button and taken over by the invited creator. The tables `prepared_pages` and
     `prepared_invites` (hashes of e-mail addresses, never the addresses), the team's `admin_prepared_*` functions,
     `prepared_page()`, `prepared_claim()` and `queue_prepared_orphans()` for the server, and one Storage policy for
@@ -230,7 +281,7 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     `team_mfa`), so it runs after step 16. It changes no table, function or policy that exists. Until it is applied drafts
     stay in the browser, as before; afterwards the team area offers "Für das Team speichern" for each browser's own. Rollback:
     the statements in the file's header; they delete every page prepared there (download them and empty `media/prepared/` first).
-38. `20270101100000_booking_ready.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §9, §17: what the database must do before
+46. `20270101100000_booking_ready.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §9, §17: what the database must do before
     anybody may book. New: the table `booking_dpa_acceptances` (every acceptance of the contract for data processing, which
     only grows and goes with its account; the owner and the server read it, the team does not), `booking_dpa_until()`,
     `bookings.retention_days` with the trigger `booking_keep_days`, and the trigger `booking_dpa_name` on `sites` (an
@@ -247,10 +298,10 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
 
 #### The Vault entries of the bookings job (O.7d)
 
-Run once in the SQL editor of the hosted project, after migration 24, with the site's address (`https://…`, no path,
+Run once in the SQL editor of the hosted project, after migration 32, with the site's address (`https://…`, no path,
 no trailing slash) and the same `BOOKING_WORKER_SECRET` Vercel has (a value of its own, `openssl rand -base64 48`,
 never `MAINTENANCE_SECRET`: only the booking routes accept it, B5 review R8: `/api/maintenance/bookings` and, from
-migration 26 on, `/api/maintenance/booking-calendars`). Never add `worker_env` there:
+migration 34 on, `/api/maintenance/booking-calendars`). Never add `worker_env` there:
 only the local script (`apps/web/scripts/local-booking-vault.mjs`) writes it, and with it `worker_call` would post the
 secret to an `http` address.
 
@@ -259,7 +310,7 @@ Supabase grants `anon` and `authenticated` usage on schema `net` and select on i
 migration cannot revoke that). Only the Data API's exposed schemas keep clients out. Before the Vault entries go in,
 check in the dashboard (Project Settings › Data API › Exposed schemas) that `net` is not listed, and ask Supabase
 support (or run as `supabase_admin` where the plan allows) `revoke usage on schema net from anon, authenticated;`.
-A leaked worker secret opens the two booking jobs only (the outbox and, from migration 26 on, the calendars' reads).
+A leaked worker secret opens the two booking jobs only (the outbox and, from migration 34 on, the calendars' reads).
 
 ```sql
 select vault.create_secret('https://<site address>', 'worker_origin');
@@ -287,7 +338,7 @@ variable was added, or `worker_origin` is wrong. A run but no good one (`"ok":fa
 To change one later: `select vault.update_secret((select id from vault.decrypted_secrets where name = 'worker_origin'),
 'https://<new address>');`.
 
-Migration 26 needs nothing new in Vault: `linkyo-booking-calendars` wakes its route with the same `worker_origin` and
+Migration 34 needs nothing new in Vault: `linkyo-booking-calendars` wakes its route with the same `worker_origin` and
 `worker_secret`. Check it once after the migration with `select public.worker_call('booking-calendars');` (a request
 id; Database → Cron Jobs then shows `linkyo-booking-calendars` every 15 minutes). The creators' calendar addresses are
 Vault entries of their own, named `calendar:<connection id>`, written only by `booking_calendar_add` and emptied (renamed
@@ -317,6 +368,18 @@ check fails stops the order.
 | 6 | `20261205100000_release_countdown.sql` ([ADR 0099](DECISIONS/0099-release-countdown.md)); it refuses to run before step 3 or on a server older than Postgres 16 (its guard uses `pg_input_is_valid`), and it follows step 4 in name order | Before it: `select current_setting('server_version_num')::int >= 160000;` (true). After it: `select to_regprocedure('public.release_turns_between(jsonb,timestamptz,timestamptz)') is not null;` and `select prosrc like '%release_turns_between(%' from pg_proc where oid = 'public.block_turns_between(jsonb,timestamptz,timestamptz)'::regprocedure;` |
 | 7 | `20261207100000_event_feeds.sql` ([ADR 0104](DECISIONS/0104-event-feeds.md)); it refuses to run before step 4 | `select to_regclass('public.event_feeds') is not null;`, `select to_regprocedure('public.public_event_feeds(text,integer)') is not null;` and `select to_regprocedure('public.event_feeds_claim(integer,integer)') is not null;`; `select count(*) = 1 from cron.job where jobname = 'linkyo-event-feeds-sweep';` |
 | 8 | Only once E7 is answered (the provider's terms, `SETUP_ACCOUNTS.md`) and step 7's checks are true: Vercel (Production, server only) `TICKETMASTER_API_KEY`, then redeploy. Never `TICKETMASTER_API_BASE` (tests only) and no `NEXT_PUBLIC_` variable | `GET /api/event-feeds` (signed in) answers `available: true`; the events sheet searches instead of saying "Bald"; `/datenschutz#ticketmaster` is there |
+| 8a | `20261210100000_feed_show_zones.sql` ([ADR 0104](DECISIONS/0104-event-feeds.md), "a show's own time zone"); it refuses to run before step 7 and may come before step 8 (without it the refresh drops no page for a synced show; pages are still correct after their next render) | `select to_regprocedure('public.feed_show_end(text,text)') is not null;`, `select prosrc like '%feeds_turn_between(%' from pg_proc where oid = 'public.pages_due_refresh(timestamptz,timestamptz,text)'::regprocedure;` and `select public.feed_show_end('2026-12-05', 'Europe/Berlin') = '2026-12-05 23:00+00' and public.feed_show_end('2026-12-05', 'Pacific/Kiritimati') = '2026-12-05 10:00+00';`; then record the zone data (below the table) |
+| 8b | `20261211100000_event_feed_seen.sql` ([ADR 0104](DECISIONS/0104-event-feeds.md), "new shows"); it refuses to run before step 7 or on a server older than Postgres 16 (`event_feed_store` guards its date casts with `pg_input_is_valid`), does not need step 8a and may come before step 8 (the app reads a missing table as "nothing new"; the dashboard then marks no show "Neu") | Before it: `select current_setting('server_version_num')::int >= 160000;` (true). After it: `select to_regclass('public.event_feed_seen') is not null;`, `select prosrc like '%event_feed_seen%' from pg_proc where oid = 'public.event_feed_connect(uuid,text,text,text,jsonb,text,integer,integer,integer,integer,text)'::regprocedure;` and the same for `'public.event_feed_store(uuid,uuid,jsonb,text,integer,integer)'::regprocedure` (there also `prosrc like '%upstream_total, 0) > 100%'`: a list cut at the provider's 100) and `'public.event_feeds_sweep()'::regprocedure`; while step 8 is not done, also `select not exists (select 1 from public.event_feed_seen where not at_connect);` (the backfill marks every show it wrote as seen at connect, and without the key nothing reads) |
+| 8c | `20261212100000_version_history.sql` ([ADR 0120](DECISIONS/0120-version-history.md)); needs none of steps 1 to 8b (it changes only the core migration's history). Until it runs, the dashboard's Versionen screen cannot read its list (`saved_at` is missing: it shows its error with "Erneut versuchen" and restores nothing) and the data export lists no versions, so it goes before real accounts open | `select to_regprocedure('public.keep_my_page_version()') is not null;`, `select prosrc like '%saved_at%' from pg_proc where oid = 'public.sites_history()'::regprocedure;` and `select not has_table_privilege('anon', 'public.site_versions', 'select');` |
+| 8d | `20261212100100_hide_credit.sql` ([ADR 0121](DECISIONS/0121-hide-credit.md)); it refuses to run before step 4. Until it runs every page shows the credit, whatever Pro creators switched (the switch is stored and does nothing yet) | `select prosrc like '%hideCredit%' and prosrc like '%shown_page(%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` |
+| 8e | `20261212110000_fan_list.sql` ([ADR 0122](DECISIONS/0122-fan-list.md)); independent of steps 1 to 8d (it needs only the core and team migrations). Without it the app reads the fan list as not available, and with it nothing changes for visitors until step 8d | `select to_regclass('public.fan_subscribers') is not null;`, `select to_regprocedure('public.fan_subscribe(text,text,text,text,text,text,text,text,integer,integer,integer,integer)') is not null;`, `select to_regprocedure('public.fans_sweep()') is not null;`, `select count(*) = 1 from cron.job where jobname = 'linkyo-fans-sweep';` and `select exists (select 1 from public.reserved_usernames where username = 'fans');` |
+| 8f | Only once e-mail goes out from production (`EMAIL_TRANSPORT=tem` with a verified sending domain on Scaleway TEM: the domain the status table's step 4 waits for), the lawyer has reviewed the AGB annex, the Datenschutz section and the creator page's notice (ADR 0122, open points) and step 8e's checks are true: Vercel (Production, server only) `LINKYO_FANS=on`, then redeploy (the Datenschutz is built with it). Never a `NEXT_PUBLIC_` variable | `GET /api/fans/status` answers `available: true`; a creator page with a sign-up block and a complete legal notice shows the form and `#fan-privacy`; `/datenschutz#fan-list` and `/agb#avv` are there; `/preise` lists the fan list on Free without "geplant"; a test sign-up to an inbox you own arrives in the page's language, confirms, shows in `/app/fans` and unsubscribes through its link |
+| 8g | The smart music link ([ADR 0123](DECISIONS/0123-music-smart-link.md)): no migration and nothing to set for Deezer and Apple, which run keyless with real accounts. Vercel (Production, server only): `MUSIC_LOOKUP=off` only to switch it off. Each keyed store only after the founder has read its terms with the lawyer (ADR 0123, "Open points"): `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`, `YOUTUBE_API_KEY`, `TIDAL_CLIENT_ID` and `TIDAL_CLIENT_SECRET`; then redeploy (the Datenschutz names the stores asked when it is built). Never the `*_API_BASE`/`*_ACCOUNTS_BASE`/`*_OEMBED_BASE`/`TIDAL_AUTH_BASE` variables (tests only) and no `NEXT_PUBLIC_` variable | Signed in, `GET /api/music-links` answers `ok: true` and lists each store `on` (Deezer, Apple Music, and each store whose key is set), `off` or `manual` (Anghami); `/datenschutz#musik-links` names exactly the stores that are `on` (Spotify also while only its oEmbed reads pasted links) |
+| 8h | `20261212130000_custom_domains.sql` ([ADR 0125](DECISIONS/0125-custom-domains.md)); independent of steps 1 to 8g (it needs `moderation_decisions` from step 1, `has_pro` and `has_permission`). On its own it changes nothing for any host or account: the proxy looks at hosts only once step 8i sets the switch, and the pane says "kommt bald" until then | `select to_regclass('public.custom_domains') is not null;`, `select to_regprocedure('public.domain_page(text)') is not null;`, `select to_regprocedure('public.custom_domain_checked(uuid,uuid,boolean,boolean,text,jsonb)') is not null;`, `select not has_function_privilege('anon', 'public.custom_domain_checked(uuid,uuid,boolean,boolean,text,jsonb)', 'execute');` and `select not exists (select 1 from public.domain_page('nobody.example.test'));`; every own host still answers its pages |
+| 8i | Only once step 8h's checks are true and the founder says go. First: every alias of the production deployment (each host the site answers on besides `NEXT_PUBLIC_SITE_URL`'s and its www/apex sibling, the creator domain and Vercel's own `*.vercel.app` hosts) in `LINKYO_APP_HOSTS` (Vercel, Production, comma-separated), and Supabase Auth's Redirect URLs list names Linkyo's own hosts only (no pattern such as `https://**` that covers other hosts: the second fence behind `/api/auth/code`, which links sign-in e-mails asked for on a creator's domain to the site; ADR 0125, decision 5a). Then Vercel (Production, server only) `VERCEL_API_TOKEN` (a token scoped to the Linkyo team, for this project), `VERCEL_PROJECT_ID` and, for a team project, `VERCEL_TEAM_ID`, and redeploy: from then on any other host is a creator's domain or a 404. Never `VERCEL_API_BASE` or `LINKYO_FAKE_DNS` (tests only) and no `NEXT_PUBLIC_` variable | Every alias still answers its pages; an unconnected host pointed at the project answers a bare 404; `GET /api/domains` (signed in) answers `available: true`; Settings › Eigene Domain shows the form for a Pro account; the pricing lists the domain under Pro; `/datenschutz#eigene-domain` is there; one throw-away test domain goes from TXT to active and is removed again |
+| 8j | `20261212140000_mcp.sql` ([ADR 0126](DECISIONS/0126-mcp-server.md)); needs none of steps 1 to 8i. Harmless while `LINKYO_MCP` is unset (nothing reads the tables) | `select to_regclass('public.mcp_grants') is not null and to_regclass('public.mcp_suggestions') is not null;`, `select to_regprocedure('public.mcp_access(text,text)') is not null;`, `select count(*) = 1 from cron.job where jobname = 'linkyo-purge-mcp';` and `select not has_table_privilege('authenticated', 'public.mcp_tokens', 'select');` |
+| 8k | Only after step 8j, the lawyer's look at the Datenschutz passage "KI-Assistenten" (`REVIEW.check`) and a staging round trip with a real assistant (ADR 0126, "Open points"): Vercel (Production, server only) `LINKYO_MCP=on`, then redeploy (the help and the Datenschutz are built with it). `NEXT_PUBLIC_SITE_URL` must be the address assistants reach. Never `NEXT_PUBLIC_` for this switch | `GET /.well-known/oauth-authorization-server` answers 200 with `"issuer"` equal to the site address; `POST /api/mcp` without a token answers 401 with `WWW-Authenticate: Bearer resource_metadata=…`; Settings › KI-Assistenten shows the address; `/datenschutz#ki-assistenten` is there |
+| 8l | `20261212150000_page_languages.sql` ([ADR 0124](DECISIONS/0124-page-languages.md)); it refuses to run before step 8d. Until it runs, pages with a second language still work (the route prunes translations itself, `withShownTranslations`), but `public_page()` hands out a hidden block's translated texts to anyone who calls it directly, so it goes in with the deploy that offers languages. Before that deploy, run ADR 0089's read-only query with `'de', 'en', 'ar'` in place of its six words against `sites.page` and `site_releases.page`: `de`, `en` and `ar` become reserved project addresses (ADR 0124), so each project found must be renamed by its owner first (its next save would fail otherwise). No variable: the languages need no key; the AI suggestion follows the AI builder's `AI_ENABLED` and `ANTHROPIC_API_KEY` | `select to_regprocedure('public.shown_translations(jsonb)') is not null;`, `select prosrc like '%shown_translations(%' and prosrc like '%hideCredit%' from pg_proc where oid = 'public.public_page(text)'::regprocedure;` and `select not has_function_privilege('anon', 'public.shown_translations(jsonb)', 'execute');`; then a page with an English translation answers `/en/<name>` in English with hreflang, and `/<name>` with `Accept-Language: en` too, its `vary` naming `Accept-Language` (`curl -sI -H 'Accept-Language: en' https://linkyo.app/<name>`; if it does not, record it in ADR 0124: the pages stay correct, only caches outside Vercel are not told) |
 | 9 | `20261220100000_bookings.sql` ([ADR 0110](DECISIONS/0110-appointments.md)), only in O.7b's order (after phase B8, with every pending migration before it, in timestamp order); it refuses to run before steps 4 and 7 or while an account holds one of the five names. O.7a's counts (below) come first | Before it: O.7a's query answers `accounts = 0`. After it: `select to_regclass('public.bookings') is not null;`, `select to_regprocedure('public.booking_create(jsonb)') is not null;`, `select count(*) = 2 from cron.job where jobname in ('linkyo-booking-tick', 'linkyo-booking-purge');`, `select count(*) = 5 from public.reserved_usernames where username in ('termin', 'termine', 'appointments', 'booking', 'bookings');` and `select count(*) = 1 from pg_trigger where tgname = 'bookings_cancel_on_account_delete' and tgrelid = 'public.profiles'::regclass;`; O.7a's query then answers 0 for both kinds of projects |
 | 10 | `20261220110000_booking_engine.sql` (ADR 0110 §6), right after step 9 in the same O.7b window | `select prosrc like '%''options''%' from pg_proc where oid = 'public.booking_availability(text,date,date,uuid)'::regprocedure;` |
 | 11 | `20261220120000_booking_review.sql` (ADR 0110, the B2 and B3 review), right after step 10 in the same O.7b window; pending (phase O) | `select to_regprocedure('public.booking_owner_add(uuid,jsonb)') is not null;`, `select to_regprocedure('public.booking_owner_add(jsonb)') is null;`, `select not has_function_privilege('authenticated', 'public.booking_owner_add(uuid,jsonb)', 'execute');`, `select to_regclass('public.bookings_visitor_created') is not null;` and `select not has_column_privilege('authenticated', 'public.bookings', 'request_hash', 'select');` |
@@ -336,6 +399,15 @@ check fails stops the order.
 | 25 | `20261231100000_web_vitals.sql` ([ADR 0141](DECISIONS/0141-loading-times-prepared-pages-restore-drill.md), programme H3.2). It only adds, so it may run while the site is in use; nothing is counted until the web's switch is on (O.7e3) | `select has_function_privilege('service_role', 'public.web_vitals_record(jsonb)', 'execute') and not has_function_privilege('anon', 'public.web_vitals_record(jsonb)', 'execute');`, `select not has_table_privilege('authenticated', 'public.web_vitals', 'select');`, `select has_function_privilege('authenticated', 'public.admin_web_vitals(integer)', 'execute') and not has_function_privilege('anon', 'public.admin_web_vitals(integer)', 'execute');` and `select count(*) = 1 from cron.job where jobname = 'linkyo-purge-web-vitals';` |
 | 26 | `20261231110000_prepared_pages.sql` (ADR 0141, programme H3.4), after step 16. It only adds, so it may run while the site is in use | `select has_function_privilege('authenticated', 'public.admin_prepared_pages()', 'execute') and not has_function_privilege('anon', 'public.admin_prepared_pages()', 'execute');`, `select has_function_privilege('service_role', 'public.prepared_claim(text, text, text)', 'execute') and not has_function_privilege('authenticated', 'public.prepared_claim(text, text, text)', 'execute');`, the same with `'public.queue_prepared_orphans(integer)'`, `select not has_table_privilege('authenticated', 'public.prepared_pages', 'select') and not has_table_privilege('service_role', 'public.prepared_invites', 'select');` and `select count(*) = 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'media insert prepared';`. A look by hand once somebody has time, no reason to stop: make a page under "Vorbereitete Seiten" in the team area, or press "Für das Team speichern" on a draft; then it stands under "In Arbeit", in a colleague's browser too |
 | 27 | `20270101100000_booking_ready.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §9, §17), with a backup first, after step 15 and before `NEXT_PUBLIC_BOOKINGS=1`. It may run while the site is in use, best at a quiet hour: until it is through (well under a second, or up to 5 seconds each while a page or a booking is being saved) nobody can sign up, save a page, change a profile or delete an account, bookings or not; those wait and then go on, and reading is never held up but for bookings. If it stops with a lock timeout nothing has changed: run it again. From the next night on, blocked IP addresses end 6 months after they were last blocked, for the whole site; the console says so once bookings are on. First note how many that would be: `select count(*) from public.blocked_ips where created_at < now() - interval '6 months';` | `select has_table_privilege('authenticated', 'public.booking_dpa_acceptances', 'select') and not has_table_privilege('authenticated', 'public.booking_dpa_acceptances', 'insert,update,delete') and not has_table_privilege('anon', 'public.booking_dpa_acceptances', 'select') and not has_table_privilege('service_role', 'public.booking_dpa_acceptances', 'insert,update,delete,truncate');`, `select bool_and(prosrc like '%linkyo:agreement%') from pg_proc where oid in ('public.booking_owner_add(uuid,jsonb)'::regprocedure, 'public.booking_calendar_add(text,text)'::regprocedure);`, `select count(*) = 0 from public.bookings b join public.booking_settings s on s.profile_id = b.profile_id where b.retention_days is null;`, `select count(*) = 0 from public.booking_settings s where s.dpa_version is not null and not exists (select 1 from public.booking_dpa_acceptances a where a.profile_id = s.profile_id and a.version = s.dpa_version);` (false: somebody accepted the contract in the moment the file ran. Copy those acceptances too with `insert into public.booking_dpa_acceptances (profile_id, version, accepted_at) select s.profile_id, s.dpa_version, s.dpa_accepted_at from public.booking_settings s where s.dpa_version is not null and s.dpa_accepted_at is not null on conflict do nothing;`, which may run any number of times), `select prosrc like '%for key share%' from pg_proc where oid = 'public.booking_link_resend(text,text,text)'::regprocedure;`, `select count(*) = 1 from pg_trigger where tgname = 'booking_keep_days' and tgrelid = 'public.bookings'::regclass;`, `select count(*) = 1 from pg_trigger where tgname = 'booking_dpa_name' and tgrelid = 'public.sites'::regclass;` and `select prosrc like '%booking.\%%' from pg_proc where oid = 'public.booking_purge()'::regprocedure;` |
+
+**Step 8a also records the hosted zone data** (a note, not a check: no answer stops the order). Run
+`select public.feed_show_end('2026-12-05', 'America/Winnipeg');` and write the answer, with the date and the server
+version, into ADR 0104's "Parity, measured" next to the local measurement: the local image
+(`supabase/postgres:17.11.0.006`) answers `2026-12-06 06:00:00+00` (Winnipeg at UTC−6 in winter), Node 22.23.5 (ICU
+78.3, tz 2026e) `2026-12-06 05:00:00+00` (UTC−5 from 2026-11-01). Either answer is accepted: the refresh's 26-hour
+windows hold a one-hour skew (ADR 0104, "What holds instead"). The answer says only which zone data the hosted
+database has: where it differs from the server's Node, the refresh computes such a show's end an hour away from the
+end a render computes, and a later run still covers it.
 
 Steps 13 to 15 come before `NEXT_PUBLIC_BOOKINGS=1` on production. Without 13 and 14 no booking e-mail leaves, not even
 a hold's code: `siteState().bookings` probes `booking_job_fresh()` (step 13) besides `booking_offer()` and keeps every
@@ -473,7 +545,7 @@ The migration itself stays (its functions serve the working copy without a relea
 is step 5 above; new accounts then start with it on again, and existing ones get Home's offer where they have not
 used it on that device.
 
-### Scheduled jobs (17 once every migration has run)
+### Scheduled jobs (19 once every migration has run)
 
 The migrations schedule them with pg_cron (enabled by the security migration); a job without a migration's number in the
 table is there since the first eight. Check them under Database → Cron Jobs, or with
@@ -489,17 +561,19 @@ table is there since the first eight. Check them under Database → Cron Jobs, o
 | `linkyo-ai-cleanup` | every 5 minutes | fails AI runs stuck for 10 minutes and releases their budget, drops drafts after 7 days and the run log after 30 days, budget days after 90 |
 | `linkyo-purge-page-stats` (migration 13) | hourly at :05 | page statistics (ADR 0081): deletes every visitor hash and the day's salt once the Berlin day is over, so nobody can be recognised again; the daily counts stay |
 | `linkyo-purge-reports` (migration 14) | daily 03:53 | reports of pages (ADR 0092): 180 days after the decision the reporter's name, e-mail address, words and link are emptied; the row stays, so the counts do |
-| `linkyo-event-feeds-sweep` (migration 19) | daily 03:33 | tour dates (ADR 0104): deletes a connected artist no page has named for 7 days, drops past shows from the cached lists, and the quota counters after 30 days; pure SQL, it calls no provider |
-| `linkyo-booking-tick` (migration 20) | every minute | bookings (ADR 0110 §12): holds whose code was never confirmed expire, requests nobody answered in time are declined (with the visitor's e-mail queued), confirmed bookings that have ended become completed; pure SQL, it sends nothing itself |
-| `linkyo-booking-purge` (migration 20; its rules as migration 38 replaced them) | daily 03:57 | bookings (ADR 0110 §17). **Clears the personal fields** of bookings that ended longer ago than their retention period and of cancelled ones 30 days after the cancellation. The period is the account's setting when the booking was made (default 90 days); a longer setting later holds for new bookings only, a shorter one for all. **Deletes** holds that were never confirmed after 1 day, and declined and expired bookings 30 days after they closed; cancelled ones too, but only once their date is past: until then the empty row stays, because the creator's own calendar may still hold the event, known only by the booking's id. E-mail rows past their expiry stop waiting; the content of every finished one is emptied; those without a booking go 7 days after they finished, the limits' counters after 1 day. **Busy times** go 2 days after they ended, and all of a calendar's once it has had no good read for 30 days (bookings off, the account suspended or the calendar broken); its next read is then a full one. Outside bookings it **deletes** the team's log entries about bookings (`booking.…`) after 12 months, every other entry stays, and blocked IP addresses 6 months after they were last blocked |
-| `linkyo-booking-notify` (migration 24) | every 5 minutes | bookings (ADR 0110 §12): `worker_call('bookings')` posts to `/api/maintenance/bookings` (5 s timeout; the route answers 202 and sends the outbox, polls delivery and writes the heartbeat); posts nothing until the Vault entries above exist |
-| `linkyo-cron-history` (migration 24) | daily 04:13 | deletes `cron.job_run_details` rows older than 7 days (the tick alone writes 1,440 a day) |
-| `linkyo-booking-calendars` (migration 26) | every 15 minutes | busy calendars (ADR 0110 §13): `worker_call('booking-calendars')` posts to `/api/maintenance/booking-calendars` with the same worker secret (5 s timeout; the route answers 202, reads the due calendars of accounts with bookings on, stores their busy times and writes the heartbeat `booking-calendars`); posts nothing until the Vault entries above exist |
-| `linkyo-purge-client-errors` (migration 28) | daily 04:07 | failure reports (ADR 0128): deletes the rows of 30 days ago and older, by Berlin days |
-| `linkyo-purge-rate-limits` (migration 35) | every 5 minutes | the limits of the whole site (ADR 0139): deletes the counters whose window has ended |
-| `linkyo-purge-web-vitals` (migration 36) | daily 04:17 | loading times (ADR 0141): deletes what was counted 90 days ago and earlier |
+| `linkyo-event-feeds-sweep` (migration 19) | daily 03:33 | tour dates (ADR 0104): deletes a connected artist no page has named for 7 days, drops past shows from the cached lists and (migration 21) from the record of when each show was first read, and the quota counters after 30 days; pure SQL, it calls no provider |
+| `linkyo-fans-sweep` (migration 24) | daily 03:23 | the fan list (ADR 0122): deletes sign-ups nobody confirmed once their link expired, and unsubscribed rows after 30 days |
+| `linkyo-purge-mcp` (migration 26) | daily 03:43 | AI assistants (ADR 0126): deletes answered or expired authorizations and codes a day after they expire, expired tokens, connections revoked 30 days ago, suggestions untouched for 30 days, assistants without a connection for 90 days and the counters after two days |
+| `linkyo-booking-tick` (migration 28) | every minute | bookings (ADR 0110 §12): holds whose code was never confirmed expire, requests nobody answered in time are declined (with the visitor's e-mail queued), confirmed bookings that have ended become completed; pure SQL, it sends nothing itself |
+| `linkyo-booking-purge` (migration 28; its rules as migration 46 replaced them) | daily 03:57 | bookings (ADR 0110 §17). **Clears the personal fields** of bookings that ended longer ago than their retention period and of cancelled ones 30 days after the cancellation. The period is the account's setting when the booking was made (default 90 days); a longer setting later holds for new bookings only, a shorter one for all. **Deletes** holds that were never confirmed after 1 day, and declined and expired bookings 30 days after they closed; cancelled ones too, but only once their date is past: until then the empty row stays, because the creator's own calendar may still hold the event, known only by the booking's id. E-mail rows past their expiry stop waiting; the content of every finished one is emptied; those without a booking go 7 days after they finished, the limits' counters after 1 day. **Busy times** go 2 days after they ended, and all of a calendar's once it has had no good read for 30 days (bookings off, the account suspended or the calendar broken); its next read is then a full one. Outside bookings it **deletes** the team's log entries about bookings (`booking.…`) after 12 months, every other entry stays, and blocked IP addresses 6 months after they were last blocked |
+| `linkyo-booking-notify` (migration 32) | every 5 minutes | bookings (ADR 0110 §12): `worker_call('bookings')` posts to `/api/maintenance/bookings` (5 s timeout; the route answers 202 and sends the outbox, polls delivery and writes the heartbeat); posts nothing until the Vault entries above exist |
+| `linkyo-cron-history` (migration 32) | daily 04:13 | deletes `cron.job_run_details` rows older than 7 days (the tick alone writes 1,440 a day) |
+| `linkyo-booking-calendars` (migration 34) | every 15 minutes | busy calendars (ADR 0110 §13): `worker_call('booking-calendars')` posts to `/api/maintenance/booking-calendars` with the same worker secret (5 s timeout; the route answers 202, reads the due calendars of accounts with bookings on, stores their busy times and writes the heartbeat `booking-calendars`); posts nothing until the Vault entries above exist |
+| `linkyo-purge-client-errors` (migration 36) | daily 04:07 | failure reports (ADR 0128): deletes the rows of 30 days ago and older, by Berlin days |
+| `linkyo-purge-rate-limits` (migration 43) | every 5 minutes | the limits of the whole site (ADR 0139): deletes the counters whose window has ended |
+| `linkyo-purge-web-vitals` (migration 44) | daily 04:17 | loading times (ADR 0141): deletes what was counted 90 days ago and earlier |
 
-The System card on the console's Übersicht (owners only, migration 29) shows the last run of each and says when one is
+The System card on the console's Übersicht (owners only, migration 37) shows the last run of each and says when one is
 late, switched off or failed last time.
 
 ### Storage buckets
@@ -508,7 +582,7 @@ The media migration creates three buckets with their policies (no dashboard step
 
 | Bucket | Public | Limit | For |
 |---|---|---|---|
-| `media` | yes | 5 MB; JPEG, WebP, PNG | page pictures, `media/<uid>/<yyyy>/<uuid>.<ext>`; those of pages the team prepares, `media/prepared/<link>/<yyyy>/<uuid>.<ext>` (migration 37) |
+| `media` | yes | 5 MB; JPEG, WebP, PNG | page pictures, `media/<uid>/<yyyy>/<uuid>.<ext>`; those of pages the team prepares, `media/prepared/<link>/<yyyy>/<uuid>.<ext>` (migration 45) |
 | `briefing` | no | 10 MB; JPEG, WebP, PNG, HEIC | photos a customer sends with an order |
 | `deliverables` | no | 10 MB; JPEG, WebP, PNG | Premium story pictures |
 
@@ -516,14 +590,14 @@ Pictures are shown through the app's image optimizer (`/_next/image`); `next.con
 project's `/storage/v1/object/public/media/**` path from `NEXT_PUBLIC_SUPABASE_URL`.
 
 A creator puts pictures into the folder of their own account only; the team also into the folder of a customer whose order
-it works on (`team_may_upload_for`). Migration 37 adds one more policy, `media insert prepared`: whoever may edit prepared
+it works on (`team_may_upload_for`). Migration 45 adds one more policy, `media insert prepared`: whoever may edit prepared
 pages may also put pictures below `prepared/<link>/`. Nobody changes or deletes one there from a browser; the server does.
 
 **Files are deleted only through the Storage API**, never with SQL. SQL puts what should go into
 `public.storage_purge`; `POST /api/maintenance/storage-purge` drains it. The route answers 404
 unless `MAINTENANCE_SECRET` is set (server only, a long random value) and the request carries
 `Authorization: Bearer <MAINTENANCE_SECRET>`. First it queues the folders below `media/prepared/` that
-have had no page for a day (none without migration 37), then it drains the queue, 100 of each at the most. It answers
+have had no page for a day (none without migration 45), then it drains the queue, 100 of each at the most. It answers
 `{ ok, orphans, removed, failed }`, or 500 when it could not look or could not read the queue.
 **Nothing calls it yet.** It is due once a day, from pg_cron like the booking jobs (owner decision 24 in
 [PROGRAMME.md](PROGRAMME.md); Vercel Cron sends a GET, which this route does not take). Two runs at once never remove the
@@ -577,6 +651,13 @@ visitor after it went stale. A daily job closes that gap:
   pages with a music block whose words change at a Berlin midnight in the window (99 days before its release date to
   the day after). Without it, such a page is still correct after its next re-render; a quiet one may show its previous
   count once, to its first visitor after midnight.
+- **Tour dates:** migration 20 (`20261210100000_feed_show_zones.sql`) makes `pages_due_refresh` also list pages whose
+  synced show ended at its venue in the window: at local midnight after its date where the provider names the venue's
+  zone, else after the 36 hours (`feeds_turn_between`, [ADR 0104](DECISIONS/0104-event-feeds.md)). The 23:05 UTC run
+  catches a show at a venue from UTC+1 to about UTC+11 (Berlin in either season, Tokyo, Sydney) the day it ends;
+  venues at UTC+12 to UTC+14 end by 12:00 UTC on the date and the same day's 12:01 run catches them; venues at UTC+0
+  and west of it wait for the next day's 12:01 run. Without the migration, such a page is still correct after its next
+  re-render; a quiet one may show an ended synced show once, to its first visitor.
 
 ### Tour dates from Ticketmaster (Vercel Cron)
 
@@ -596,6 +677,40 @@ A connected artist's upcoming shows are read by our server only ([ADR 0104](DECI
   own dates, and synced shows leave them 14 days after the last successful read.
 - **Quota:** held in SQL per UTC day (sync 4,000, interactive 500, 100 per account). Check the day with
   `select share, calls from public.event_feed_calls where day = (now() at time zone 'UTC')::date;`.
+
+### The smart music link (ADR 0123)
+
+A pasted release is looked up on the other stores by our server, at edit time only ([ADR 0123](DECISIONS/0123-music-smart-link.md)):
+
+- **Route:** `/api/music-links` (GET: which stores are on; POST `{ url, artist? }`: the lookup), Bearer of a signed-in
+  account, 20 lookups per account and 40 per address in 10 minutes. 404 in a demo build, 503 with `MUSIC_LOOKUP=off`.
+- **Keys** (Vercel, Production, server only; go-live step 8g): none for Deezer and Apple. `SPOTIFY_CLIENT_ID` and
+  `SPOTIFY_CLIENT_SECRET` (Spotify search; without them a pasted Spotify link is read through Spotify's keyless oEmbed),
+  `YOUTUBE_API_KEY` (YouTube Music; a search costs 100 of the default 10,000 daily units), `TIDAL_CLIENT_ID` and
+  `TIDAL_CLIENT_SECRET`. Removing a key switches that store off; the sheet then lists it as not set up. Redeploy after
+  any change so the Datenschutz names the stores asked.
+- **No database:** answers are kept in each server instance's memory for at most a day; nothing per creator.
+### Custom domains (Vercel Cron)
+
+A creator's own domain is checked by our server only ([ADR 0125](DECISIONS/0125-custom-domains.md)):
+
+- **Route:** `/api/maintenance/custom-domains` (GET for Vercel Cron, POST by hand), bearer `CRON_SECRET` or
+  `MAINTENANCE_SECRET`. It checks every verified domain whose last check is older than 20 hours, 120 a run, four at a
+  time, no new one after 45 s. Answer `200 { ok, checked, active, failing, failed }`; without the Vercel token (or a
+  wrong secret) the route answers 404.
+- **Schedule:** `{ "path": "/api/maintenance/custom-domains", "schedule": "41 4 * * *" }` in `apps/web/vercel.json`,
+  daily like every entry while the plan is treated as Hobby.
+- **Token:** `VERCEL_API_TOKEN` with `VERCEL_PROJECT_ID` (Vercel, Production, server only) is the switch (go-live step
+  17), for the dashboard and for `proxy.ts` alike. Without it the proxy answers every host as before custom domains.
+  To switch off again, first remove the connected domains from the Vercel project (`select hostname from
+  public.custom_domains where verified_at is not null;`): Vercel keeps routing a domain that is on the project, and the
+  switched-off proxy would answer it like linkyo.app. Then unset the token and redeploy.
+- **Targets:** `LINKYO_DOMAIN_CNAME` (default `cname.vercel-dns.com`) and `LINKYO_DOMAIN_A` (default `76.76.21.21`,
+  comma-separated) only when Vercel names other targets for the project.
+- **Subdomains:** `mila.linkyo.app` needs `*.linkyo.app` on the project (Vercel's nameservers for the wildcard
+  certificate), every alias under `linkyo.app` in `LINKYO_APP_HOSTS`, then `LINKYO_SUBDOMAINS=on`. Off by default;
+  with it alone, hosts outside `linkyo.app` stay as before.
+- **Look at it:** `select status, count(*) from public.custom_domains group by status;`.
 
 ### Other settings
 

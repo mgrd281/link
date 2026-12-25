@@ -5,6 +5,7 @@ import { revalidateCreatorPages } from "@/features/creator/revalidate";
 import { ACCOUNT_DAILY_CALLS, FEED_INTERVAL_HOURS, INTERACTIVE_DAILY_CALLS, SYNC_DAILY_CALLS, SYNC_NOW_GAP_SECONDS } from "@/features/event-feeds/limits";
 import { FEED_COLUMNS, toFeedState } from "@/features/event-feeds/rows";
 import { eventFeedsEnabled } from "@/features/event-feeds/server/config";
+import { readFresh } from "@/features/event-feeds/server/fresh";
 import { FeedUnavailable, type FeedShows, providerFor, readShows } from "@/features/event-feeds/server/provider";
 import { RpcFailed, takeCalls } from "@/features/event-feeds/server/quota";
 import { absent, answer, databaseRefusal, quotaRefusal, readJson, refuse } from "@/features/event-feeds/server/respond";
@@ -23,6 +24,9 @@ export const dynamic = "force-dynamic";
  * refresh of an older feed on open.
  *
  *   POST { provider, id, reason: "button" | "open" }      200 { ok, feed: FeedState, changed }
+ *
+ * - The feed carries `fresh`, its new shows after this read (ADR 0104, "Follow-up: new shows": event_feed_store records
+ *   the ids a changed read lists for the first time), read as the account; a database without the table answers [].
  *
  * - Bearer only (`requireUser`); 404 in a demo build. The feed is the account's own and the account active
  *   (event_feed_claim_one checks both: a suspended account calls no provider), at most once per SYNC_NOW_GAP_SECONDS
@@ -131,9 +135,9 @@ export async function POST(request: Request) {
   }
   if (changed) revalidateCreatorPages([username]);
 
-  const row = await signedIn.db.from("event_feeds").select(FEED_COLUMNS).eq("id", feed).maybeSingle();
+  const [row, fresh] = await Promise.all([signedIn.db.from("event_feeds").select(FEED_COLUMNS).eq("id", feed).maybeSingle(), readFresh(signedIn.db, account)]);
   if (row.error) return databaseRefusal(row.error);
-  const state = toFeedState(row.data);
+  const state = toFeedState(row.data, fresh);
   if (!state) return refuse("failed", 502);
   return answer({ ok: true, feed: state, changed });
 }

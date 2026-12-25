@@ -27,7 +27,15 @@ import { helpFold, matchArticles, queryWords, type SearchableArticle } from "./s
 const FILES = { de, en, ar } as const;
 type Locale = keyof typeof FILES;
 
-function articlesIn(locale: Locale, statistics = true, publishing = true, tourDates = true, bookings = true, bookingReminders = bookings): SearchableArticle[] {
+function articlesIn(
+  locale: Locale,
+  statistics = true,
+  publishing = true,
+  tourDates = true,
+  bookings = true,
+  bookingReminders = bookings,
+  assistants = true,
+): SearchableArticle[] {
   const t = createTranslator({
     locale,
     messages: FILES[locale],
@@ -37,7 +45,7 @@ function articlesIn(locale: Locale, statistics = true, publishing = true, tourDa
   });
   const plain = (key: string) => t.markup(key as never, { ...SITE_NUMBERS, ...plainTags } as never);
   // As the help page lists them: an article that follows a switch (`requires`) shows only while it is on.
-  return HELP_ARTICLES.filter((article) => articleListed(article, { statistics, publishing, bookings, bookingReminders })).map((article) => {
+  return HELP_ARTICLES.filter((article) => articleListed(article, { statistics, publishing, bookings, bookingReminders, assistants })).map((article) => {
     const base = `help.articles.${article.slug}`;
     const { summary, body } = articleKeys(article, (t.raw(`${base}.body` as never) as string[]).length, { statistics, tourDates, bookings });
     const words = `${base}.words`;
@@ -74,6 +82,7 @@ describe("help articles", () => {
       "datenschutz-seite",
       "impressum",
       "konto-loeschen",
+      "ki-assistenten",
     ]);
     for (const slug of HELP_SLUGS) expect(slug).toMatch(/^[a-z][a-z-]*$/);
     expect(isHelpSlug("statistik")).toBe(true);
@@ -143,9 +152,9 @@ describe("help articles", () => {
     for (const entry of booking) expect(entry.requires, entry.slug).toBe(entry.slug === "erinnerungen" ? "bookingReminders" : "bookings");
     const listed = (bookings: boolean, bookingReminders = bookings) => HELP_ARTICLES.filter((entry) => articleListed(entry, { statistics: true, publishing: true, bookings, bookingReminders }));
     expect(listedGroups(listed(true))).toEqual([...HELP_GROUPS]);
-    // Off: the four groups and sixteen articles of the page, in the same order.
+    // Off: the four groups and sixteen articles of the page, in the same order (the assistants' has a switch of its own, ADR 0126).
     expect(listedGroups(listed(false))).toEqual(["start", "page", "share", "account"]);
-    expect(listed(false)).toEqual(HELP_ARTICLES.filter((entry) => entry.group !== "bookings"));
+    expect(listed(false)).toEqual(HELP_ARTICLES.filter((entry) => entry.group !== "bookings" && entry.slug !== "ki-assistenten"));
     expect(listed(false)).toHaveLength(16);
     expect(listed(true).filter((entry) => !listed(true, false).includes(entry)).map((entry) => entry.slug)).toEqual(["erinnerungen"]);
   });
@@ -308,6 +317,24 @@ describe("help articles", () => {
         expect(body(false).join(" "), locale).not.toContain(word);
       }
     }
+  });
+
+  it("lists the AI assistants article only where creators can connect one (ADR 0126), with every Latin name in <bdi> in Arabic", () => {
+    const article = HELP_ARTICLES.find((entry) => entry.slug === "ki-assistenten");
+    expect(article).toEqual({ slug: "ki-assistenten", group: "page", requires: "assistants" });
+    for (const locale of ["de", "en", "ar"] as const) {
+      const listed = (assistants: boolean) => articlesIn(locale, true, true, true, true, true, assistants).map((entry) => entry.slug);
+      expect(listed(true), locale).toContain("ki-assistenten");
+      expect(listed(false), locale).toEqual(listed(true).filter((slug) => slug !== "ki-assistenten"));
+      // Found by the protocol's name only while it is listed.
+      expect(matchArticles(articlesIn(locale), "MCP").map((entry) => entry.slug), locale).toEqual(["ki-assistenten"]);
+      expect(matchArticles(articlesIn(locale, true, true, true, true, true, false), "MCP"), locale).toEqual([]);
+    }
+    const raw = FILES.ar.help.articles["ki-assistenten"];
+    for (const text of [raw.title, raw.summary, ...raw.body]) expect(text.replace(/<bdi>[^<]*<\/bdi>/g, ""), text).not.toMatch(/[A-Za-z]/);
+    // The approval rule, in so many words.
+    expect(FILES.de.help.articles["ki-assistenten"].body.join(" ")).toContain("Live geht nichts, bevor du übernimmst");
+    expect(FILES.en.help.articles["ki-assistenten"].body.join(" ")).toContain("Nothing goes live before you apply it");
   });
 
   it("introduces the code a page shows on computers before the count names it (ADR 0101), in every language", () => {

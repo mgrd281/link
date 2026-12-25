@@ -1,17 +1,21 @@
-import { blockSchema, NO_IMAGE, profileSchema, type Block, type Page } from "@linkyo/blocks";
+import { blockSchema, NO_IMAGE, profileSchema, type Block, type BlockOf, type Page } from "@linkyo/blocks";
 import { readBookingHours, readBookingOffer, type BookingContext } from "@linkyo/blocks/booking";
 import { withBookingOffer } from "@linkyo/blocks/booking-merge";
 import { withEventFeeds, withoutStoredSources, type EventFeed } from "@linkyo/blocks/event-feeds";
 import { blocksShownNow } from "@linkyo/blocks/events";
+import { prunedTranslations } from "@linkyo/blocks/translations";
 import { BUTTON_SHAPES, BUTTON_STYLES, DESKTOP_STYLES, isTemplate, LINKS_STYLES, PAIRING_IDS, PRESET_IDS, PROJECTS_STYLES, type CreatorThemeConfig } from "@linkyo/tokens/creator";
 import { cache } from "react";
 
 import type { Legal } from "@/features/account/types";
+import { legalStatus } from "@/features/app/legal";
 import { bookingWords } from "@/features/bookings/page-words";
+import { domainsEnabled } from "@/features/custom-domains/server/config";
 import { isProxiedImage } from "@/features/directions/shared/remote-images";
 import { FEED_STALE_DAYS } from "@/features/event-feeds/limits";
 import { parseFeeds } from "@/features/event-feeds/rows";
-import { routing } from "@/i18n/routing";
+import { fanListEnabled } from "@/features/fans/server/config";
+import { routing, type Locale } from "@/i18n/routing";
 import { bookingsEnabled } from "@/lib/flags";
 import { siteUrl } from "@/lib/site-url";
 import { supabaseEnabled } from "@/lib/supabase/config";
@@ -51,6 +55,17 @@ export interface PublicPage {
    * bookings are switched on (`NEXT_PUBLIC_BOOKINGS`); absent with them off, so nothing of bookings is read or drawn.
    */
   booking?: PublicBooking | undefined;
+  /**
+   * false: the footer leaves out "Made with Linkyo" (ADR 0121). Only public_page() decides it (`hideCredit`: the owner's
+   * switch is off and the account has Pro at the read); the page's own `visibility.credit` is never read for visitors,
+   * so a Free account that stored it keeps the credit. Absent means shown.
+   */
+  credit?: false | undefined;
+  /**
+   * The page's own domain while it is its address (ADR 0125: active, and its owner has Pro now; `public_domain()`),
+   * else null: the canonical link, link preview, QR code and printed address name it instead of linkyo.app/<username>.
+   */
+  domain?: string | null | undefined;
 }
 
 /**
@@ -76,23 +91,37 @@ function withoutConfidentialClient(block: Block): Block {
   return rest;
 }
 
-/** Real accounts have no newsletter backend yet, so a sign-up form would promise something it cannot keep. */
+/**
+ * Sign-up blocks stay only where the fan list takes sign-ups (ADR 0122): with the list switched on
+ * (`fanListEnabled`) and the creator's legal notice complete (whoever receives the addresses must be named, Art. 13
+ * DSGVO). Anywhere else a sign-up form would promise something it cannot keep.
+ */
 function withoutNewsletters(blocks: readonly Block[]): Block[] {
   return blocks.filter((block) => block.type !== "newsletter");
+}
+
+export interface PublicOptions {
+  /** Sign-up blocks stay (the fan list is on and the page names its controller). Default false. */
+  fans?: boolean | undefined;
+  /** The offer and the hours (`PublicPage.booking`), only while bookings are switched on. */
+  booking?: PublicBooking | undefined;
+  /** What `booking` is drawn with; without it the page is left as it is. */
+  bookingContext?: BookingPageContext | undefined;
 }
 
 /**
  * What visitors see right now, step by step (one named step each, PLAN §3.2; public-page.test.ts holds one case per
  * step):
- * 1. no newsletter sign-ups (`withoutNewsletters`), first, so a section title is judged on what visitors really get;
+ * 1. no newsletter sign-ups (`withoutNewsletters`) unless the fan list takes them (`options.fans`), first, so a section
+ *    title is judged on what visitors really get;
  * 2. `blocksShownNow` (ADR 0097): switched-on blocks inside their schedule, events trimmed to the shows that have not
  *    ended at `now` (a block with none left is gone), and a section title gone whose section held nothing but such
  *    events, unless it carries a section action of its own;
  * 3. a confidential project loses its `client` (`withoutConfidentialClient`): the schema already refuses such a block
  *    and the editor clears the field, so this only matters for a page that reached this function unparsed.
  */
-export function filterPublic(page: Page, now: Date = new Date()): Page {
-  const blocks = blocksShownNow(withoutNewsletters(page.blocks), now);
+export function filterPublic(page: Page, now: Date = new Date(), options: PublicOptions = {}): Page {
+  const blocks = blocksShownNow(options.fans === true ? page.blocks : withoutNewsletters(page.blocks), now);
   return { ...page, blocks: blocks.map(withoutConfidentialClient) };
 }
 
@@ -230,7 +259,7 @@ function withFeeds(page: Page, feeds: readonly EventFeed[], now: Date): Page {
 }
 
 /** What the loader knows of the booking context beyond the page: Linkyo's hosts and the words in the page's language. */
-export type BookingPageContext = Pick<BookingContext, "hosts" | "domains" | "words">;
+export type BookingPageContext = Pick<BookingContext, "hosts" | "domains" | "language" | "words">;
 
 /**
  * Appointments on the page (ADR 0110 §7, `withBookingOffer`): only while bookings are switched on (`booking` given,
@@ -245,31 +274,47 @@ function withBooking(page: Page, booking: PublicBooking | undefined, ctx: Bookin
 }
 
 /**
+ * The page's other languages (ADR 0124), only for what visitors get: each translation read tolerantly (a broken entry
+ * drops alone) and kept only for a text the shown page still has, in a block it still shows. `public_page()` already
+ * leaves out the translations of hidden blocks; this also drops those of ended shows and left-out sign-ups, and is the
+ * second line of defence for an answer from elsewhere.
+ */
+function withShownTranslations(page: Page): Page {
+  if (!Object.hasOwn(page.profile, "translations")) return page;
+  const { translations: _stored, ...profile } = page.profile;
+  // A language added but not translated yet says nothing to visitors.
+  const kept = Object.entries(prunedTranslations(page) ?? {}).filter(([, entry]) => entry.profile !== undefined || entry.blocks !== undefined);
+  return { ...page, profile: kept.length > 0 ? { ...profile, translations: Object.fromEntries(kept) } : profile };
+}
+
+/**
  * The answer of `public_page()` as a page visitors may see, or null, with `feeds` (the answer of
  * `public_event_feeds()`, parsed) merged into its events blocks before the rest of the filtering. A paused page
- * keeps only its name and photo (`pausedPage`) and is never merged: SQL hands it no feeds either. `booking` (only
- * while bookings are switched on) is carried as it came and, with `bookingContext`, drawn into the page: the derived
- * action, the block's rows and hours, and no way into the flow while there is no offer (`withBookingOffer`).
+ * keeps only its name and photo (`pausedPage`) and is never merged: SQL hands it no feeds either. `options.booking`
+ * (only while bookings are switched on) is carried as it came and, with `options.bookingContext`, drawn into the page:
+ * the derived action, the block's rows and hours, and no way into the flow while there is no offer
+ * (`withBookingOffer`). Sign-up blocks stay only with `options.fans` and a complete legal notice (ADR 0122). Its
+ * translations stay for what is shown (`withShownTranslations`, ADR 0124); the routes put the one a visit asks for in
+ * place (page-language.ts).
  */
-export function toPublicPage(
-  raw: unknown,
-  now: Date = new Date(),
-  feeds: readonly EventFeed[] = [],
-  booking?: PublicBooking,
-  bookingContext?: BookingPageContext,
-): PublicPage | null {
+export function toPublicPage(raw: unknown, now: Date = new Date(), feeds: readonly EventFeed[] = [], options: PublicOptions = {}): PublicPage | null {
   if (!isRecord(raw)) return null;
   const page = parsePage(raw.page);
   if (!page) return null;
+  const legal = parseLegal(raw.legal);
+  const fans = options.fans === true && legalStatus(legal) === "complete";
   const paused = page.profile.visibility?.paused === true;
-  const shown = paused ? pausedPage(page) : withoutOffKit(filterPublic(withBooking(withFeeds(page, feeds, now), booking, bookingContext, now), now));
+  const { booking, bookingContext } = options;
+  const shown = paused ? pausedPage(page) : withShownTranslations(withoutOffKit(filterPublic(withBooking(withFeeds(page, feeds, now), booking, bookingContext, now), now, { fans })));
   return {
     page: withoutThirdParties(shown),
     theme: parseTheme(raw.theme),
-    legal: parseLegal(raw.legal),
+    legal,
     updatedAt: text(raw.updatedAt),
     paused,
     ...(booking ? { booking } : {}),
+    // Only a plain true hides it; a database without the migration never answers the key, so its pages keep the credit.
+    ...(raw.hideCredit === true ? { credit: false as const } : {}),
   };
 }
 
@@ -278,6 +323,9 @@ export function parseExtras(raw: unknown): { feeds: EventFeed[]; booking: Public
   const extras = isRecord(raw) ? raw : {};
   return { feeds: parseFeeds(extras.feeds), booking: { offer: isRecord(extras.offer) ? extras.offer : null, hours: isRecord(extras.hours) ? extras.hours : null } };
 }
+
+/** The page's sign-up blocks a visitor can use now (none unless the fan list is on for it, `toPublicPage`). */
+export const signUpBlocks = (page: Page): BlockOf<"newsletter">[] => page.blocks.filter((block): block is BlockOf<"newsletter"> => block.type === "newsletter");
 
 /**
  * The feeds the page's events blocks name, as `public_event_feeds()` hands them out (at most FEED_STALE_DAYS old).
@@ -295,7 +343,7 @@ async function readFeeds(client: Db, username: string): Promise<EventFeed[]> {
 
 /**
  * How long the loader goes straight to `public_event_feeds()` after `public_page_extras()` was found missing, so a
- * render keeps to two reads while the database lacks the bookings migration; then it asks again.
+ * render asks for nothing it cannot get while the database lacks the bookings migration; then it asks again.
  */
 const EXTRAS_MISSING_RETRY_MS = 5 * 60_000;
 let extrasMissingUntil = 0;
@@ -320,24 +368,51 @@ async function readExtras(client: Db, username: string): Promise<{ feeds: EventF
 }
 
 /**
- * One read per request (the layout, the page, its metadata and viewport share it): the page and its feeds side by
- * side, so the page waits only for the slower of the two. Two calls per render: `public_page()`, and beside it
- * `public_event_feeds()`, or `public_page_extras()` while bookings are switched on (flag off, the call stays as it
- * was). A demo build has no database: every name is unknown, so `/u/<anything>` is the 404 page rather than an error.
+ * The page's own domain (ADR 0125), or null. Never breaks a page: any error (the hosted database without the
+ * migration answers PGRST202) gives none, and the page keeps its Linkyo address.
+ */
+async function readDomain(client: Db, username: string): Promise<string | null> {
+  try {
+    const { data, error } = await client.rpc("public_domain", { handle: username });
+    return !error && typeof data === "string" && /^[a-z0-9.-]{4,253}$/.test(data) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * One read per request (the layout, the page, its metadata and viewport share it): the page, its feeds and, while
+ * custom domains are on, its own domain side by side, so the page waits only for the slowest. Calls per render:
+ * `public_page()`, beside it `public_event_feeds()`, or `public_page_extras()` while bookings are switched on (flag
+ * off, the call stays as it was), and `public_domain()` only while custom domains are on. A demo build has no database:
+ * every name is unknown, so `/u/<anything>` is the 404 page rather than an error.
  */
 export const loadPublicPage = cache(async (username: string): Promise<PublicPage | null> => {
   if (!supabaseEnabled) return null;
   const client = anonServerSupabase(creatorTag(username));
-  if (!bookingsEnabled) {
-    const [{ data, error }, feeds] = await Promise.all([client.rpc("public_page", { handle: username }), readFeeds(client, username)]);
-    if (error) throw new Error(`public_page failed: ${error.message}`);
-    return toPublicPage(data, new Date(), feeds);
-  }
-  const [{ data, error }, extras] = await Promise.all([client.rpc("public_page", { handle: username }), readExtras(client, username)]);
+  // The own domain only while the feature is on (ADR 0125): switched off, no page names one, as the proxy serves none.
+  const [{ data, error }, extras, domain] = await Promise.all([
+    client.rpc("public_page", { handle: username }),
+    bookingsEnabled ? readExtras(client, username) : readFeeds(client, username).then((feeds) => ({ feeds, booking: undefined })),
+    domainsEnabled() ? readDomain(client, username) : null,
+  ]);
   if (error) throw new Error(`public_page failed: ${error.message}`);
-  const context = { hosts: [siteUrl().hostname], words: await bookingWords(pageLocale(data)) };
-  return toPublicPage(data, new Date(), extras.feeds, extras.booking, context);
+  const bookingContext = extras.booking ? { hosts: [siteUrl().hostname], words: await bookingWords(pageLocale(data)) } : undefined;
+  const found = toPublicPage(data, new Date(), extras.feeds, { fans: fanListEnabled(), booking: extras.booking, bookingContext });
+  return found ? { ...found, domain } : null;
 });
+
+/**
+ * A translated page's ways into the booking flow in its language (ADR 0110 §2, ADR 0124): the derived action's own words,
+ * and `?lang=` on it and on the booking block's links, so the visitor stays in the language they were reading. `found.page`
+ * is already shown in `language` (page-language.ts). Drawing a second time replaces the first (`withBookingOffer`); with
+ * bookings off nothing was drawn, and the page stays as it is.
+ */
+export async function withBookingLanguage(found: PublicPage, language: Locale): Promise<PublicPage> {
+  if (!found.booking || found.paused) return found;
+  const context = { hosts: [siteUrl().hostname], language, words: await bookingWords(language) };
+  return { ...found, page: withBooking(found.page, found.booking, context, new Date()) };
+}
 
 /** The page's language before it is parsed (the words of the derived action are in it), else German. */
 function pageLocale(raw: unknown): string {

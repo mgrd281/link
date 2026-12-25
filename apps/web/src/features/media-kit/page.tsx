@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 
 import { themeStyle } from "@/features/creator/theme";
 import { CreatorFooter, type CreatorFooterLinks } from "@/features/directions/shared/creator-footer";
+import { creditShown } from "@/features/directions/shared/footer-links";
 import { platformName } from "@/features/directions/shared/creator-kit";
 import { Unblur } from "@/features/directions/shared/unblur";
 
@@ -59,6 +60,7 @@ export function MediaKitPage({
   paper,
   inDashboard = false,
   share = true,
+  credit = true,
   now = new Date(),
 }: {
   page: Page;
@@ -82,6 +84,8 @@ export function MediaKitPage({
   inDashboard?: boolean | undefined;
   /** The bar's Share: off in the owner's full view in the dashboard (ADR 0095), whose address is not the kit's. */
   share?: boolean | undefined;
+  /** "Made with Linkyo" (ADR 0121): the route's server decision; the dashboard's kit follows the owner's switch. */
+  credit?: boolean | undefined;
   now?: Date | undefined;
 }) {
   const t = useTranslations("mediaKit");
@@ -137,7 +141,7 @@ export function MediaKitPage({
           </p>
         </Main>
         {/* With a Linkyo bar at the bottom, the footer drops its own Linkyo credit (one is enough). */}
-        <CreatorFooter className={cn("px-creator-gutter print:hidden", dock ? "pb-24" : undefined)} credit={!dock} links={footerLinks} />
+        <CreatorFooter className={cn("px-creator-gutter print:hidden", dock ? "pb-24" : undefined)} credit={creditShown({ credit, dock, preview: inDashboard, profile: page.profile })} links={footerLinks} />
       </div>
       {dock ? <div className="print:hidden">{dock}</div> : null}
     </div>

@@ -1,8 +1,9 @@
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 
-import { cardPage, loadPublicPage } from "@/features/creator/public-page";
+import { loadCreatorView } from "@/features/creator/page-language";
+import { cardPage } from "@/features/creator/public-page";
 import { OG_SIZE, ogCard } from "@/features/share/og-card";
-import { pageAddress } from "@/lib/page-url";
+import { shownPageAddress } from "@/features/custom-domains/page-address";
 
 /**
  * The link preview of a creator's page: their photo, name, line and address in their own template. The
@@ -21,11 +22,12 @@ export function generateStaticParams(): { username: string }[] {
 }
 
 export default async function Image({ params }: { params: Promise<{ username: string }> }) {
-  const { username } = await params;
-  const found = await loadPublicPage(username);
+  // "mila" in the main language, "mila~en" in a translation (ADR 0124, `cardKey`): the card of the language shown.
+  const view = await loadCreatorView((await params).username);
   // Answered, never thrown: Next keeps a thrown one for a year and without its address, so neither the minute nor a publish
   // brought the card back.
-  if (!found) return new Response(null, { status: 404 });
+  if (!view || view.moved) return new Response(null, { status: 404 });
+  const { found } = view;
   const theme = resolveCreatorTheme(found.theme, { rtlScript: found.page.profile.locale === "ar" });
-  return ogCard({ page: cardPage(found), theme, address: pageAddress(username), kept: true });
+  return ogCard({ page: cardPage(found), theme, address: shownPageAddress(view.username, found.domain), kept: true });
 }

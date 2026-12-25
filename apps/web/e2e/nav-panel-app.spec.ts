@@ -149,7 +149,7 @@ test.describe("the section panel", () => {
 
     await place(page, "Settings").click();
     await expect(heading(page)).toHaveText("Settings");
-    await walkPanel(page, ["Plan", "Page address", "Legal notice", "Visibility", "Publishing", "Account"]);
+    await walkPanel(page, ["Plan", "Page address", "Custom domain", "Legal notice", "Visibility", "Publishing", "Versions", "AI assistants", "Account"]);
     // On a pane, the rail's Settings says "you are under here", the pane's item says "here".
     await expect(place(page, "Settings")).toHaveAttribute("aria-current", "true");
   });

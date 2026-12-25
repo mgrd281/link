@@ -36,11 +36,13 @@ import { STORE_NAMES } from "@/features/directions/shared/stores";
 
 import { BookingFields } from "./bookings/booking-fields";
 import { ChipsInput } from "./chips-input";
+import { SignUpNote } from "./fans/sign-up-note";
 import { feedLabel } from "./event-feeds/feed-messages";
 import { SiteFeedPanel } from "./event-feeds/site-feed-panel";
 import { FormSection, ImageInput, Repeater, TextAreaInput, TextInput, UrlInput } from "./form";
 import { GalleryFields } from "./gallery-fields";
 import { fetchLinkMetadata, installCommand } from "./metadata";
+import { MusicLookupLazy } from "./music-lookup/lookup-lazy";
 import { inPage, type FieldErrors } from "./page-rules";
 import { imageWithPicture, shortWithPoster } from "./picture-clip";
 import { ProjectForm } from "./project-form";
@@ -385,6 +387,8 @@ export function BlockForm({
       const upcoming = (releaseDaysLeft(block.releaseDate) ?? -1) >= 1;
       fields = (
         <>
+          {/* The smart music link (ADR 0123): one release link finds the others; loads with the first music sheet. */}
+          <MusicLookupLazy block={block} onChange={onChange} />
           <ImageInput label={t("cover")} image={block.cover} onImage={(cover) => set(block, { cover: cover ?? noImage })} />
           <TextInput label={t("releaseTitle")} value={block.title} onValue={(title) => set(block, { title })} maxLength={120} error={err("title")} />
           <TextInput label={t("artist")} value={block.artist} onValue={(artist) => set(block, { artist })} maxLength={120} error={err("artist")} />
@@ -457,11 +461,13 @@ export function BlockForm({
       );
       break;
     case "newsletter":
+      // The sign-up block (ADR 0122): its title, a short promise, the button's own words, and where the addresses go.
       fields = (
         <>
           <TextInput label={t("title")} value={block.title} onValue={(title) => set(block, { title })} maxLength={80} error={err("title")} />
-          <TextAreaInput label={t("description")} value={block.description ?? ""} onValue={(description) => set(block, { description: description || undefined })} max={200} />
-          <p className="rounded-md bg-canvas-muted p-3 text-small text-fg-secondary">{t("newsletterHint")}</p>
+          <TextAreaInput label={t("newsletterPromise")} hint={t("newsletterPromiseHint")} value={block.description ?? ""} onValue={(description) => set(block, { description: description || undefined })} max={200} />
+          <TextInput label={t("newsletterButton")} hint={t("newsletterButtonHint")} value={block.button ?? ""} onValue={(button) => set(block, { button: button || undefined })} maxLength={30} />
+          <SignUpNote />
         </>
       );
       break;

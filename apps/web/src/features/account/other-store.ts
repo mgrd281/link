@@ -17,3 +17,5 @@ export { STORAGE_KEY } from "./demo-key";
 
 /** The accounts the demo keeps in this browser: with real accounts there are none. */
 export const deviceAccounts = (): never[] => [];
+/** What the demo's versions and invites read its JSON with: asked for only behind `accountStore.demo`. */
+export { refuse as countedFor, refuse as filled, refuse as parseDb };

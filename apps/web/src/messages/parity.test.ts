@@ -79,7 +79,11 @@ const v7Keys = [...flat.de.keys()].filter(under(V7));
 const LATER = ["mediaKit"];
 /** Manual publishing's dashboard words (ADR 0098), held to the same checks. */
 const PUBLISHING = ["app.publishing", "app.save.unpublished", "app.preview.labelManual"];
-const checkedKeys = [...flat.de.keys()].filter(under([...V7, ...LATER, ...PUBLISHING]));
+/** The smart music link's sheet words (ADR 0123), formatted with the same checks. */
+const MUSIC_LOOKUP = ["app.musicLookup"];
+/** AI assistants over MCP (ADR 0126): the pane, the consent and review screens, their titles and the help article. */
+const ASSISTANTS = ["app.assistants", "app.meta.connect", "app.meta.suggestion", "app.settings.panes.assistants", "help.articles.ki-assistenten"];
+const checkedKeys = [...flat.de.keys()].filter(under([...V7, ...LATER, ...PUBLISHING, ...MUSIC_LOOKUP, ...ASSISTANTS]));
 
 type Value = string | number | Date | ((chunks: string) => string);
 
@@ -235,6 +239,17 @@ describe("manual publishing's words (ADR 0098)", () => {
         // The rest of the list is the same.
         expect(on.replace(button[locale], "").replace(/[,،\s]+/g, " ").length, `${locale} ${list}`).toBeGreaterThan(off.length * 0.8);
       }
+    }
+  });
+
+  it("name “Mit Linkyo gemacht” wherever they list what always applies at once: Pro's switch for it is a live setting (ADR 0121)", () => {
+    const credit = { de: /„Mit Linkyo gemacht“/, en: /“Made with Linkyo”/, ar: /«صُنعت باستخدام (<bdi>)?Linkyo(<\/bdi>)?»/ } as const;
+    for (const locale of LOCALES) {
+      const help = flat[locale].get("help.articles.veroeffentlichen.body");
+      const lists = [flat[locale].get("app.publishing.sheet.always"), flat[locale].get("app.publishing.setting.always"), Array.isArray(help) ? help[2] : undefined];
+      for (const [index, list] of lists.entries()) expect(String(list), `${locale} ${String(index)}`).toMatch(credit[locale]);
+      // The pane's footer group says it under manual publishing too, with the QR code's sentence.
+      expect(typeof flat[locale].get("app.visibility.creditHint"), locale).toBe("string");
     }
   });
 

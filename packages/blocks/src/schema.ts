@@ -44,6 +44,7 @@ import {
   VAT_NOTES,
   VIDEO_PLAYBACK,
 } from "./rules";
+import type { Translations } from "./translations";
 
 /**
  * Block schemas — shared by the editor, the renderer and the API (and mirrored in Swift).
@@ -117,17 +118,29 @@ export const eventItemSchema = z.object({
   name: z.string().max(120).optional(),
   /** Doors/start, local time "HH:MM". */
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
-  /** Where a merged-in show came from (provider and its show id, ADR 0104). Public pages strip it from stored items. */
+  /**
+   * Where a merged-in show came from (provider and its show id, ADR 0104). Public pages strip it from stored items. The
+   * merge may add `offsale: true` (MergedSource in ./event-feeds); it is no key here, so a parse drops it.
+   */
   source: z.object({ provider: z.enum(EVENT_FEED_PROVIDERS), id: z.string().regex(EVENT_FEED_ID) }).optional(),
 });
 
 /** A show as a provider lists it (ADR 0104): stored in public.event_feeds.items, never in the page document. */
 export const feedShowSchema = eventItemSchema.omit({ image: true, source: true }).extend({
   id: z.string().regex(EVENT_FEED_ID),
-  /** IANA zone of the venue (kept for a later end-of-show rule; not used in wave 1). */
+  /**
+   * IANA zone of the venue: a synced show leaves at local midnight after its date there (feedShowEnd in
+   * ./event-feeds, ADR 0104), when the zone has VENUE_ZONE_PATTERN's shape and the runtime knows it. Typed shows have
+   * none (eventItemSchema), and keep ADR 0097's 36 hours.
+   */
   timezone: z.string().regex(/^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+){0,2}$/).max(64).optional(),
   /** ISO 3166-1 alpha-2. */
   country: z.string().regex(/^[A-Z]{2}$/).optional(),
+  /**
+   * The provider's word for a show it still lists, when Linkyo passes it on (FeedShow.providerStatus, ADR 0104,
+   * follow-up "An offsale state"); any other value is dropped and the show kept.
+   */
+  providerStatus: z.enum(["offsale", "rescheduled"]).optional().catch(undefined),
 });
 
 export const blockSchema = z.discriminatedUnion("type", [
@@ -284,7 +297,10 @@ export const blockSchema = z.discriminatedUnion("type", [
   base.extend({
     type: z.literal("newsletter"),
     title: z.string().min(1).max(80),
+    /** A short promise under the title ("New songs first, once a month"). */
     description: z.string().max(200).optional(),
+    /** The button's own words (ADR 0122); without them the page's language says "Subscribe". */
+    button: z.string().max(30).optional(),
   }),
   base.extend({
     type: z.literal("brands"),
@@ -513,6 +529,12 @@ export const visibilitySchema = z.object({
    * the AI never writes it and applying a draft, a proposal or an imported page keeps the page's own (`withSettings`).
    */
   desktopQr: z.boolean().optional().catch(undefined),
+  /**
+   * false: the page's footer leaves out "Made with Linkyo" (ADR 0121). Absent means shown. A live setting like
+   * `desktopQr`, and only the owner's wish: visitors miss the credit only while the account has Pro, which
+   * public_page() decides on the server (`hideCredit`), never this field alone.
+   */
+  credit: z.boolean().optional().catch(undefined),
 });
 export type Visibility = z.infer<typeof visibilitySchema>;
 
@@ -724,6 +746,12 @@ export const profileSchema = z.object({
    * theirs to offer. Absent means the usual rule. A value that does not parse is dropped on its own.
    */
   documents: z.literal(false).optional().catch(undefined),
+  /**
+   * The page's texts in its other languages (ADR 0124). Kept as stored, never checked here (no parse can fail the
+   * profile over it, and the schema adds nothing to whoever loads it): every reader goes through `translationsOf` in
+   * `@linkyo/blocks/translations`, which keeps only what is sound and drops a bad entry alone.
+   */
+  translations: z.custom<Translations>().optional(),
 });
 export type Profile = z.infer<typeof profileSchema>;
 

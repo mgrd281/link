@@ -691,6 +691,9 @@
     "shareFailed": "Der Link konnte nicht kopiert werden.",
     "socialLabel": "{platform}",
     "menu": "Mehr",
+    "languages": {
+      "label": "Sprache"
+    },
     "upcoming": "Demnächst",
     "follow": "Folgen",
     "offline": "Offline",
@@ -886,11 +889,12 @@
     },
     "newsletter": {
       "exampleTitle": "Nur eine Vorschau",
-      "exampleBody": "Newsletter-Anmeldungen gibt es noch nicht: Hier wird nichts gesendet, und deine E-Mail-Adresse wurde nicht gespeichert."
+      "exampleBody": "In dieser Vorschau wird nichts gesendet, und deine E-Mail-Adresse wurde nicht gespeichert."
     },
     "events": {
       "showAll": "Alle {count} Termine zeigen",
-      "feedSource": "Termine von <bdi>{name}</bdi>"
+      "feedSource": "Termine von <bdi>{name}</bdi>",
+      "details": "Mehr Infos"
     },
     "release": {
       "soon": "Erscheint am {date} · noch {days, plural, one {{count} Tag} other {{count} Tage}}",
@@ -904,6 +908,27 @@
       "title": "Diese Seite auf dem Handy",
       "hint": "Mit der Handykamera scannen",
       "label": "QR-Code zu {address}"
+    },
+    "fans": {
+      "consent": "Deine Adresse geht an <name>{creator}</name>, für Neuigkeiten per E-Mail, sobald du sie über den Link in der Bestätigungs-E-Mail bestätigt hast. Abmelden geht jederzeit.",
+      "privacyLink": "Datenschutz der Fan-Liste",
+      "sentTitle": "Fast geschafft!",
+      "sentBody": "Schau in dein Postfach und bestätige deine Adresse mit dem Link in der E-Mail.",
+      "invalid": "Diese E-Mail-Adresse stimmt so nicht. Prüf die Schreibweise.",
+      "full": "Diese Liste nimmt gerade keine neuen Adressen an.",
+      "busy": "Gerade tragen sich sehr viele ein. Versuch es in einer Stunde noch einmal.",
+      "limited": "Zu viele Versuche von hier. Versuch es in einer Stunde noch einmal.",
+      "unavailable": "Anmeldungen sind auf dieser Seite gerade nicht möglich.",
+      "failed": "Das hat nicht geklappt. Versuch es gleich noch einmal.",
+      "privacy": {
+        "title": "Datenschutz der Fan-Liste",
+        "controller": "Verantwortlich für die Fan-Liste ist <name>{creator}</name> (Impressum unten). Linkyo führt die Liste im Auftrag und speichert sie in der EU.",
+        "stored": "Gespeichert werden deine E-Mail-Adresse, der Zeitpunkt deiner Anmeldung und Bestätigung, das Formular, über das du dich eingetragen hast, die Sprache der Seite und der Einwilligungstext, dem du zugestimmt hast. Keine IP-Adresse, kein Cookie.",
+        "purpose": "Wofür: Neuigkeiten von <name>{creator}</name> per E-Mail, weil du eingewilligt hast (Art. 6 Abs. 1 lit. a DSGVO).",
+        "retention": "Ohne Bestätigung wird deine Adresse nach {days} Tagen gelöscht. Bestätigt bleibt sie, bis du dich abmeldest oder <name>{creator}</name> sie löscht.",
+        "leave": "Abmelden kannst du dich jederzeit über den Link in jeder E-Mail. Deine Adresse wird dann sofort gelöscht.",
+        "more": "Mehr in der Datenschutzerklärung von Linkyo"
+      }
     },
     "opening": {
       "label": "Das sind auch die Öffnungszeiten",
@@ -1400,7 +1425,9 @@
           "templates": "Alle Vorlagen",
           "links": "Links und Abschnitte ohne Aufpreis",
           "media": "Musik, Shows, Videos, Shop-Links",
+          "languages": "Deine Seite auf Deutsch, Englisch und Arabisch zugleich",
           "tourDates": "Tourdaten von <bdi>Ticketmaster</bdi>, automatisch aktuell",
+          "fans": "Fan-Liste mit Double-Opt-in: bis zu {fanCap} Adressen, Export als CSV",
           "bookings": "Terminbuchung auf deiner Seite",
           "publishing": "Änderungen in Ruhe vorbereiten und selbst veröffentlichen",
           "statistics": "Statistik: Aufrufe, Klicks und Herkunft",
@@ -1414,7 +1441,8 @@
           "free": "Alles aus Free",
           "domain": "Eigene Domain",
           "selling": "Produkte und Downloads verkaufen",
-          "list": "E-⁠Mail-Liste"
+          "broadcasts": "E-⁠Mails an deine Fan-Liste senden",
+          "credit": "„Mit Linkyo gemacht“ ausblenden"
         }
       },
       "leadPaid": "Free kostet nichts. Ohne Kreditkarte, ohne Kündigungsfrist.",
@@ -1676,7 +1704,8 @@
       "metaDescription": "Die Creator-Seite, die in fünf Minuten nach Premium aussieht: Designs mit Charakter, Portfolios mit Projektseiten, Musik, Shows und Shop. Kostenlos starten, Daten in Frankfurt.",
       "analyticsBadge": "In Arbeit",
       "faqFree": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Zum Registrieren reicht deine E-⁠Mail-Adresse, ohne Zahlungsdaten. Eine Statistik ohne Cookies ist geplant.",
-      "faqFreePaid": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Pro enthält KI-Entwürfe; eigene Domain, Verkauf und E-⁠Mail-Liste sind geplant.",
+      "faqFreePaid": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Pro enthält KI-Entwürfe; eigene Domain, Verkauf und E-⁠Mails an deine Fan-Liste sind geplant.",
+      "faqFreePaidDomains": "Ja. Alle Vorlagen, Links und Abschnitte kosten nichts. Pro enthält KI-Entwürfe und deine eigene Domain; Verkauf und E-⁠Mails an deine Fan-Liste sind geplant.",
       "trustFree": "Vorlagen und Links kosten nichts. Es gibt keine Testphase, die abläuft."
     },
     "portfolio": {
@@ -1802,7 +1831,11 @@
       "preview": "Vorschau",
       "build": "Mit KI bauen",
       "order": "Seitenservice",
-      "proposal": "Seitenvorschlag"
+      "proposal": "Seitenvorschlag",
+      "fans": "Fan-Liste",
+      "languages": "Sprachen deiner Seite",
+      "connect": "Assistent verbinden",
+      "suggestion": "Vorschlag prüfen"
     },
     "loading": "Dein Dashboard wird geladen …",
     "skip": "Zum Inhalt springen",
@@ -1850,7 +1883,9 @@
       "add": "Hinzufügen",
       "panel": "Seitenleiste",
       "work": "Arbeiten",
-      "mediaKit": "Media-Kit"
+      "mediaKit": "Media-Kit",
+      "fans": "Fan-Liste",
+      "languages": "Sprachen"
     },
     "navPanel": {
       "sources": "Herkunft"
@@ -1986,7 +2021,6 @@
       "price": "Preis",
       "currency": "Währung",
       "shopUrl": "Shop-Link",
-      "newsletterHint": "Anmeldungen werden mit Double-Opt-in gesammelt, sobald es echte Konten gibt. In der Demo ist das Formular sichtbar, sendet aber nichts.",
       "newsletterDefault": "Hol dir meinen Newsletter",
       "columns": "Anordnung",
       "columns3": "3 pro Reihe (nur Logos)",
@@ -2086,7 +2120,19 @@
         "skill": "Skill (mit SKILL.md)",
         "repo": "Repository"
       },
-      "moreOptions": "Mehr Optionen"
+      "moreOptions": "Mehr Optionen",
+      "newsletterPromise": "Kurzes Versprechen (optional)",
+      "newsletterPromiseHint": "Zum Beispiel: Neue Songs zuerst, einmal im Monat.",
+      "newsletterButton": "Text auf dem Button (optional)",
+      "newsletterButtonHint": "Leer lassen für „Abonnieren“.",
+      "signUp": {
+        "demo": "In der Demo ist das Formular eine Vorschau und sendet nichts. Mit einem echten Konto bestätigen Fans ihre Adresse per E-Mail (Double-Opt-in) und stehen dann in deiner Fan-Liste.",
+        "on": "Fans bestätigen ihre Adresse per E-Mail (Double-Opt-in). Erst dann stehen sie in deiner Fan-Liste.",
+        "legal": "Deine Seite zeigt das Formular erst mit vollständigem Impressum: Fans müssen sehen, wer ihre Adresse bekommt.",
+        "off": "Noch nicht sichtbar: Fan-Listen starten, sobald Linkyo E-Mails verschicken kann. Bis dahin lässt deine Seite diesen Block weg.",
+        "openList": "Fan-Liste öffnen",
+        "completeLegal": "Impressum ergänzen"
+      }
     },
     "edit": {
       "addTitle": "{type} hinzufügen",
@@ -2282,7 +2328,8 @@
       "aiTag": "Von KI entworfen",
       "newsletterHidden": "Noch nicht sichtbar",
       "feedBadge": "{provider}",
-      "feedProblem": "<bdi>{provider}</bdi> prüfen"
+      "feedProblem": "<bdi>{provider}</bdi> prüfen",
+      "newsletterLegal": "Braucht Impressum"
     },
     "profile": {
       "title": "Profil",
@@ -3840,6 +3887,7 @@
         "address": "Seitenadresse",
         "legal": "Impressum deiner Seite",
         "pageLanguage": "Sprache der Seite",
+        "pageLanguages": "Weitere Sprachen",
         "account": "Konto",
         "appLanguage": "Sprache der App",
         "orders": "Meine Bestellungen",
@@ -3850,8 +3898,11 @@
         "terms": "AGB",
         "visibility": "Sichtbarkeit",
         "help": "Hilfe",
-        "helpSubtitle": "Anleitungen zu deiner Seite, zum Teilen und zu deinem Konto"
+        "helpSubtitle": "Anleitungen zu deiner Seite, zum Teilen und zu deinem Konto",
+        "versions": "Versionen",
+        "assistants": "KI-Assistenten"
       },
+      "pageLanguagesValue": "{count, plural, =0 {Noch keine} one {# weitere} other {# weitere}}",
       "footers": {
         "pageLanguage": "Für Besucher: Knöpfe, Daten und Hinweise auf deiner Seite erscheinen in dieser Sprache.",
         "app": "Gilt nur für dich, in diesem Browser.",
@@ -3869,6 +3920,9 @@
         "legal": "Impressum",
         "plan": "Plan",
         "visibility": "Sichtbarkeit",
+        "versions": "Versionen",
+        "domain": "Eigene Domain",
+        "assistants": "KI-Assistenten",
         "publishing": "Veröffentlichen"
       },
       "emailConfirmTitle": "E-Mail ändern?",
@@ -3929,9 +3983,12 @@
         "includes": {
           "page": "Deine Seite mit allen Designs",
           "blocks": "Links, Videos, Musik, Termine und Projekte",
+          "fans": "Fan-Liste: bis zu {cap} bestätigte Adressen, Export als CSV",
           "freeDrafts": "{count, plural, one {# KI-Entwurf} other {# KI-Entwürfe}} kostenlos, einmal pro Konto",
           "everything": "Alles aus „Kostenlos“",
-          "proDrafts": "Bis zu {count} KI-Entwürfe im Monat"
+          "proDrafts": "Bis zu {count} KI-Entwürfe im Monat",
+          "proCredit": "„Mit Linkyo gemacht“ ausblenden",
+          "domain": "Eigene Domain für deine Seite"
         },
         "ai": {
           "left": "Noch {left} von {allowance}",
@@ -5103,6 +5160,13 @@
       "hiddenRow": "Ausgeblendet",
       "duplicate": "Doppelt",
       "duplicateNote": "Steht schon bei deinen eigenen Terminen. Deine Fassung wird gezeigt.",
+      "offsaleRow": "Laut <bdi>{provider}</bdi> beim letzten Abruf nicht im Verkauf.",
+      "offsaleOnPage": "Deine Seite verlinkt die Show, verspricht aber keine Tickets.",
+      "rescheduledRow": "Laut <bdi>{provider}</bdi> verlegt; das Datum hier ist das neue.",
+      "rescheduledOwnDate": "Laut <bdi>{provider}</bdi> auf dieses Datum verlegt; dein eigener Eintrag nennt noch den {date}.",
+      "fresh": "Neu",
+      "freshCount": "{count, plural, one {Ein neuer Termin} other {# neue Termine}} in den letzten {days, plural, one {24 Stunden} other {# Tagen}}",
+      "freshArrived": "{count, plural, one {Ein Termin ist neu.} other {# Termine sind neu.}}",
       "removeDuplicates": "{count, plural, one {Eigene Doppelung entfernen} other {# eigene Doppelungen entfernen}}",
       "duplicatesRemoved": "{count, plural, one {Eine eigene Doppelung entfernt. <bdi>{provider}</bdi> hält den Termin aktuell.} other {# eigene Doppelungen entfernt. <bdi>{provider}</bdi> hält die Termine aktuell.}}",
       "capped": "<bdi>{provider}</bdi> hat {total, plural, one {einen kommenden Termin} other {# kommende Termine}}. Deine Seite zeigt {max, plural, one {den nächsten} other {die nächsten #}}.",
@@ -5131,6 +5195,60 @@
       "sample": "Beispieldaten",
       "sampleNote": "In der Demo gibt es nur Beispielkünstler: {names}.",
       "sampleDates": "Erfundene Beispieltermine, nicht von <bdi>{provider}</bdi>. Die Vorschau zeigt sie so, wie echte Termine auf deiner Seite stünden; hier blendest du einzelne aus."
+    },
+    "musicLookup": {
+      "title": "Release überall finden",
+      "lead": "Füge einen Link zu deinem Song oder Album ein. Linkyo sucht dasselbe Release in anderen Stores und schlägt dir die Links vor. Es sind nur Vorschläge: Auf deiner Seite ändert sich erst etwas, wenn du speicherst.",
+      "searched": "Gesucht wird bei: {stores}.",
+      "offStores": "Noch nicht bei Linkyo eingerichtet: {stores}.",
+      "field": "Füg den Link zu deinem Release ein",
+      "fieldHint": "Von {sources}.",
+      "find": "Links finden",
+      "searching": "Suche bei {stores} …",
+      "sample": "Beispiel",
+      "sampleNote": "In der Demo kennt die Suche nur ihre Beispiel-Links, und nichts verlässt deinen Browser.",
+      "trySample": "Beispiel-Link ausprobieren",
+      "sampleSong": "Beispiel-Song",
+      "sampleEp": "Beispiel-EP",
+      "resultsCount": "{count, plural, =0 {Noch in keinem anderen Store.} one {In einem weiteren Store gefunden.} other {In # weiteren Stores gefunden.}}",
+      "byName": "Nur über den Namen gefunden. Prüf bitte jeden Link, bevor du ihn hinzufügst.",
+      "listLabel": "Links zum Hinzufügen",
+      "yourLink": "Dein Link",
+      "check": "Bitte prüfen",
+      "already": "Schon in deinen Links",
+      "full": "Der Block hat schon 10 Links",
+      "useCover": "Cover von <bdi>{store}</bdi> verwenden",
+      "fills": "Füllt außerdem aus, was noch leer ist: {fields}.",
+      "fieldNames": {
+        "title": "Titel",
+        "artist": "Artist",
+        "kind": "Art",
+        "releaseDate": "Erscheinungsdatum"
+      },
+      "add": "{count, plural, =0 {Angaben ausfüllen} one {Einen Link hinzufügen} other {# Links hinzufügen}}",
+      "added": "{count, plural, =0 {Angaben ausgefüllt.} one {Ein Link hinzugefügt.} other {# Links hinzugefügt.}} Speichere, um es zu behalten.",
+      "undo": "Rückgängig",
+      "undone": "Rückgängig gemacht: Der Block ist wie vorher.",
+      "notFound": "Nicht gefunden bei: {stores}.",
+      "manual": "Anghami-Link selbst einfügen: <bdi>Anghami</bdi> hat keine öffentliche Suche.",
+      "addManual": "Zeile für <bdi>Anghami</bdi> hinzufügen",
+      "retry": "Erneut versuchen",
+      "errors": {
+        "invalid": "Füge die vollständige Adresse eines Songs oder Albums ein, beginnend mit https://.",
+        "shortLink": "Kurzlinks wie dieser lassen sich nicht lesen. Öffne ihn und kopiere die vollständige Adresse aus deinem Browser.",
+        "notRelease": "Dieser Link führt zu einem Artist oder einer Playlist. Füge den Link zu einem Song oder Album ein.",
+        "unsupportedStore": "Links von <bdi>{store}</bdi> lassen sich nicht durchsuchen. Füge dasselbe Release von {sources} ein.",
+        "unsupportedLink": "Das ist kein Store-Link, den Linkyo lesen kann. Füge einen Link von {sources} ein.",
+        "sourceOff": "Links von <bdi>{store}</bdi> kann Linkyo noch nicht lesen. Füge dasselbe Release von {sources} ein.",
+        "needArtist": "<bdi>{store}</bdi> nennt den Artist nicht. Trag ihn oben ein und such dann noch einmal.",
+        "notFound": "<bdi>{store}</bdi> kennt dieses Release nicht. Prüf bitte den Link.",
+        "notFoundSample": "Die Demo kennt nur ihre Beispiel-Links.",
+        "failed": "<bdi>{store}</bdi> antwortet gerade nicht. Versuch es in einer Minute noch einmal.",
+        "unavailable": "Die Suche ist gerade ausgeschaltet. Füge die Links unten von Hand hinzu.",
+        "rateLimited": "Das waren viele Suchen. Versuch es in ein paar Minuten noch einmal.",
+        "unauthorized": "Du bist abgemeldet. Melde dich wieder an und such dann noch einmal.",
+        "offline": "Keine Verbindung zu Linkyo. Prüf deine Internetverbindung und versuch es noch einmal."
+      }
     },
     "install": {
       "row": "Linkyo als App",
@@ -5199,8 +5317,13 @@
         "account": "E-Mail Anmeldung löschen",
         "address": "URL Link Name",
         "legal": "Impressum Anschrift",
-        "visibility": "pausieren Suchmaschinen SEO offline verstecken QR-Code Computer Handy",
+        "visibility": "pausieren Suchmaschinen SEO offline verstecken QR-Code Computer Handy Fußzeile Hinweis Mit Linkyo gemacht ausblenden",
         "help": "Anleitung Fragen FAQ",
+        "versions": "Verlauf früher Stand wiederherstellen zurück Version Sicherung",
+        "fans": "Fans Newsletter E-Mail Abonnenten Liste Export CSV",
+        "domain": "Domain URL Adresse DNS eigene Webadresse www",
+        "languages": "sprachen übersetzung übersetzen englisch deutsch arabisch mehrsprachig languages",
+        "assistants": "KI Assistent Assistenten ChatGPT Claude MCP Connector verbinden Vorschläge",
         "bookings": "Buchung Buchungen Termin buchen Terminbuchung Anfrage Anfragen Kalender booking bookings appointment",
         "publishing": "manuell automatisch privat live Änderungen"
       }
@@ -5225,7 +5348,8 @@
       "groups": {
         "page": "Deine Seite",
         "texts": "Suchergebnis und Link-Karte",
-        "computers": "Auf Computern"
+        "computers": "Auf Computern",
+        "footer": "Fußzeile"
       },
       "pause": "Seite pausieren",
       "pauseHint": "Besucher sehen nur deinen Namen, dein Foto und „Diese Seite ist gerade pausiert.“",
@@ -5270,7 +5394,114 @@
       },
       "previewDesktopQr": "So zeigt deine Seite den Code auf Computern",
       "previewDesktopQrOff": "Aus: Deine Seite zeigt keinen Code.",
-      "previewDesktopQrPaused": "Pausiert: Deine Seite zeigt keinen Code."
+      "previewDesktopQrPaused": "Pausiert: Deine Seite zeigt keinen Code.",
+      "credit": "„Mit Linkyo gemacht“ zeigen",
+      "creditHint": "Der kleine Hinweis am Ende deiner Seite. Impressum, Datenschutz und „Melden“ bleiben dort immer.",
+      "creditNote": {
+        "free": "Ausblenden ist in Pro enthalten. Bis dahin zeigt deine Seite den Hinweis.",
+        "failed": "Dein Plan konnte gerade nicht gelesen werden. Versuch es gleich noch einmal."
+      }
+    },
+    "domain": {
+      "introTitle": "Deine Seite unter deiner Domain",
+      "intro": "Zeig deine Seite unter einer Adresse, die dir gehört, etwa <bdi>www.dein-name.de</bdi>. <bdi>{address}</bdi> funktioniert weiter.",
+      "soon": "Eigene Domains kommen bald.",
+      "soonBody": "Sobald es so weit ist, verbindest du hier deine Domain.",
+      "proOnly": "Eigene Domains gibt es mit Pro.",
+      "proBody": "Mit Pro verbindest du hier deine Domain. Alles andere bleibt, wie es ist.",
+      "appOnly": "Eigene Domains sind für dieses Konto nicht verfügbar.",
+      "planLink": "Zu deinem Plan",
+      "groups": {
+        "connect": "Domain verbinden",
+        "domain": "Deine Domain",
+        "records": "DNS-Einträge"
+      },
+      "connectLead": "Du brauchst eine Domain und Zugang zu ihren DNS-Einstellungen bei deinem Anbieter.",
+      "field": "Deine Domain",
+      "placeholder": "www.dein-name.de",
+      "hint": "Am besten mit <bdi>www</bdi> davor. Ohne <bdi>https://</bdi> und ohne <bdi>/</bdi> am Ende.",
+      "connect": "Domain verbinden",
+      "connected": "Domain hinzugefügt. Setz jetzt die DNS-Einträge.",
+      "problems": {
+        "empty": "Gib deine Domain ein, etwa <bdi>www.dein-name.de</bdi>.",
+        "format": "Das ist keine gültige Domain. Beispiel: <bdi>www.dein-name.de</bdi>",
+        "ip": "Bitte eine Domain, keine IP-Adresse.",
+        "port": "Bitte ohne Doppelpunkt und Port.",
+        "path": "Nur die Domain, ohne <bdi>/</bdi> und was danach kommt.",
+        "linkyo": "Diese Adresse gehört zu Linkyo oder unserem Hosting. Nimm eine Domain, die dir gehört.",
+        "reserved": "Diese Endung gibt es im Internet nicht. Nimm eine öffentliche Domain.",
+        "long": "Diese Domain ist zu lang."
+      },
+      "errors": {
+        "unauthorized": "Du bist nicht mehr angemeldet. Melde dich neu an.",
+        "unavailable": "Eigene Domains sind gerade nicht verfügbar. Versuch es später noch einmal.",
+        "notPro": "Eigene Domains gibt es mit Pro.",
+        "inactive": "Dein Konto ist gesperrt. Schreib uns, wenn das ein Irrtum ist.",
+        "invalid": "Das ist keine gültige Domain.",
+        "exists": "Du hast schon eine Domain verbunden. Entfern sie zuerst.",
+        "taken": "Ein anderes Linkyo-Konto hat diese Domain schon bestätigt.",
+        "notFound": "Diese Domain ist nicht mehr verbunden.",
+        "rateLimited": "Zu viele Versuche. Warte ein paar Minuten.",
+        "failed": "Das hat nicht geklappt. Versuch es noch einmal."
+      },
+      "status": {
+        "pending": "Wartet auf DNS",
+        "verified": "Bestätigt",
+        "active": "Aktiv",
+        "failing": "Gestört",
+        "forwarding": "Leitet weiter"
+      },
+      "states": {
+        "pending": "Setz die Einträge unten und tipp dann auf „Jetzt prüfen“.",
+        "verified": "Die Domain gehört dir. Jetzt fehlt noch der Eintrag, der sie zu Linkyo leitet.",
+        "active": "Deine Seite ist unter dieser Adresse erreichbar.",
+        "failing": "Deine Domain zeigt nicht mehr auf Linkyo. Prüf die Einträge unten.",
+        "forwarding": "Ohne Pro leitet deine Domain zu <bdi>{address}</bdi> weiter. Mit Pro zeigt sie wieder deine Seite."
+      },
+      "problem": {
+        "txt": "Der TXT-Eintrag fehlt noch. Neue Einträge brauchen oft ein paar Minuten, manchmal bis zu einer Stunde.",
+        "route": "Deine Domain zeigt noch nicht auf Linkyo. Setz den CNAME- oder A-Eintrag unten.",
+        "vercel": "Unser Hosting braucht noch den Eintrag „Für unser Hosting“ unten.",
+        "vercelAdd": "Diese Domain ist schon bei einem anderen Hosting-Konto eingetragen. Entfern sie dort und prüf dann noch einmal.",
+        "dns": "Die DNS-Abfrage hat gerade nicht geklappt. Versuch es gleich noch einmal.",
+        "taken": "Ein anderes Linkyo-Konto hat diese Domain schon bestätigt."
+      },
+      "checked": "Zuletzt geprüft: {when}",
+      "never": "Noch nicht geprüft.",
+      "check": "Jetzt prüfen",
+      "checking": "Prüft …",
+      "checkedActive": "Geprüft: Deine Domain ist aktiv.",
+      "checkedMissing": "Geprüft: Es fehlt noch etwas.",
+      "recordsLead": "Trag diese Einträge bei deinem Domain-Anbieter ein, meist unter „DNS“.",
+      "recordsHint": "Manche Anbieter hängen deine Domain selbst an den Namen an. Dann trägst du nur den vorderen Teil ein, etwa <bdi>_linkyo.www</bdi>.",
+      "purpose": {
+        "verify": "Zeigt, dass die Domain dir gehört",
+        "route": "Leitet deine Domain zu Linkyo",
+        "vercel": "Für unser Hosting"
+      },
+      "name": "Name",
+      "value": "Wert",
+      "copyName": "Name des {type}-Eintrags kopieren",
+      "copyValue": "Wert des {type}-Eintrags kopieren",
+      "copied": "Kopiert.",
+      "copyFailed": "Kopieren hat nicht geklappt. Markier den Text und kopier ihn selbst.",
+      "open": "Seite unter deiner Domain öffnen",
+      "copyAddress": "Adresse kopieren",
+      "remove": "Domain entfernen",
+      "removeNote": "Deine Seite bleibt unter <bdi>{address}</bdi> erreichbar.",
+      "removeTitle": "Domain entfernen?",
+      "removeBody": "<bdi>{host}</bdi> zeigt dann nicht mehr deine Seite. Unter <bdi>{address}</bdi> bleibt sie erreichbar. Lösch danach auch die DNS-Einträge bei deinem Anbieter.",
+      "removeConfirm": "Entfernen",
+      "cancel": "Abbrechen",
+      "removed": "Domain entfernt.",
+      "loadFailed": "Deine Domain konnte nicht geladen werden.",
+      "retry": "Noch einmal versuchen",
+      "sample": {
+        "title": "So sieht es mit Pro aus",
+        "badge": "Beispiel",
+        "lead": "Probier es aus: Nichts wird gespeichert, nichts geht ins Internet.",
+        "connected": "Beispiel: Domain hinzugefügt."
+      }
     },
     "limits": {
       "galleryTooMany": "Eine Galerie fasst höchstens {max} Fotos. Entferne einige oder verteil sie auf eine zweite Galerie.",
@@ -5309,8 +5540,8 @@
         "profile": "Name, Foto oder Text oben geändert",
         "theme": "Design geändert",
         "none": "Alles ist veröffentlicht.",
-        "always": "Pause, Suchmaschinen, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke gelten immer sofort.",
-        "alwaysBookings": "Pause, Suchmaschinen, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“, Buchungsbutton und ausgeblendete Blöcke gelten immer sofort.",
+        "always": "Pause, Suchmaschinen, QR-Code auf Computern, „Mit Linkyo gemacht“, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke gelten immer sofort.",
+        "alwaysBookings": "Pause, Suchmaschinen, QR-Code auf Computern, „Mit Linkyo gemacht“, Impressum, Media-Kit, „Gerade live“, Buchungsbutton und ausgeblendete Blöcke gelten immer sofort.",
         "preview": "Vorschau ansehen",
         "discard": "Änderungen verwerfen",
         "confirm": "Veröffentlichen"
@@ -5363,8 +5594,8 @@
         "off": "Gespeicherte Änderungen sind nach wenigen Sekunden öffentlich.",
         "demo": "Demo: Eine öffentliche Seite gibt es hier nicht. Öffne deine Seite und wähle „Live“, dann siehst du sie wie ein Besucher.",
         "demoOff": "Demo: Eine öffentliche Seite gibt es hier nicht.",
-        "always": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke.",
-        "alwaysBookings": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, QR-Code auf Computern, Impressum, Media-Kit, „Gerade live“, Buchungsbutton und ausgeblendete Blöcke.",
+        "always": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, QR-Code auf Computern, „Mit Linkyo gemacht“, Impressum, Media-Kit, „Gerade live“ und ausgeblendete Blöcke.",
+        "alwaysBookings": "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, QR-Code auf Computern, „Mit Linkyo gemacht“, Impressum, Media-Kit, „Gerade live“, Buchungsbutton und ausgeblendete Blöcke.",
         "offTitle": "Manuell veröffentlichen ausschalten?",
         "offBody": "Deine Änderungen, die noch privat sind, werden dabei veröffentlicht. Möchtest du sie nicht, verwirf sie vorher.",
         "offConfirm": "Veröffentlichen und ausschalten",
@@ -5388,6 +5619,360 @@
       "badgeShort": "{days, plural, =0 {Heute} =1 {Morgen} other {In {count} Tagen}}",
       "badge": "{days, plural, =0 {Erscheint heute} =1 {Erscheint morgen} other {Erscheint in {count} Tagen}}",
       "badgeLater": "Erscheint am {date}"
+    },
+    "versions": {
+      "title": "Versionen",
+      "lead": "Frühere Stände deiner Seite. Während du bearbeitest, behält Linkyo höchstens alle 10 Minuten einen, die letzten 30.",
+      "groups": {
+        "list": "Gespeicherte Versionen"
+      },
+      "footer": "Eine Version enthält deine Seite und ihr Design. Impressum, Sichtbarkeit, dein Media-Kit und „Gerade live“ bleiben beim Wiederherstellen, wie sie jetzt sind.",
+      "empty": "Noch keine Versionen. Sobald du deine Seite änderst, behält Linkyo hier frühere Stände.",
+      "loading": "Versionen werden geladen …",
+      "failed": "Die Versionen konnten nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "restore": "Wiederherstellen",
+      "close": "Schließen",
+      "busy": "Version wird wiederhergestellt …",
+      "undo": "Rückgängig",
+      "sheet": {
+        "title": "Version vom {date}",
+        "description": "So sah deine Seite damals aus. Es ändert sich nichts, bis du sie wiederherstellst.",
+        "region": "Vorschau der Version vom {date}",
+        "same": "Deine Seite sieht gerade genau so aus.",
+        "failed": "Diese Version konnte nicht geladen werden.",
+        "unreadable": "Diese Version lässt sich nicht mehr anzeigen."
+      },
+      "confirm": {
+        "title": "Diese Version wiederherstellen?",
+        "body": "Deine Seite und ihr Design werden wieder wie am {date}. Deine Seite, wie sie jetzt ist, bleibt hier als Version, und du kannst es rückgängig machen.",
+        "live": "Besucher sehen es sofort.",
+        "manual": "Besucher sehen es erst, wenn du veröffentlichst.",
+        "cancel": "Abbrechen"
+      },
+      "toast": {
+        "restored": "Version wiederhergestellt",
+        "failed": "Die Version konnte nicht wiederhergestellt werden. Deine Seite ist unverändert."
+      }
+    },
+    "fans": {
+      "title": "Fan-Liste",
+      "lead": "Fans, die sich auf deiner Seite eingetragen und ihre Adresse per E-Mail bestätigt haben.",
+      "open": "Fan-Liste",
+      "sample": {
+        "title": "Beispieldaten",
+        "body": "Im Demo-Modus zeigt die Fan-Liste Beispiele. Echte Adressen werden hier nie gespeichert.",
+        "footer": "Beispiele, keine echten Adressen."
+      },
+      "counts": {
+        "confirmed": "Bestätigt",
+        "pending": "Wartet auf Bestätigung",
+        "left": "Abgemeldet",
+        "cap": "{count} von {cap} Plätzen",
+        "pendingNote": "Ohne Bestätigung nach {days} Tagen gelöscht",
+        "leftNote": "In den letzten {days} Tagen"
+      },
+      "list": {
+        "title": "Bestätigte Fans",
+        "row": "{date} · {source}",
+        "more": "{count} weitere zeigen"
+      },
+      "sourceGone": "Block entfernt",
+      "delete": {
+        "label": "{email} löschen",
+        "title": "Adresse löschen?",
+        "body": "<bdi>{email}</bdi> wird sofort und endgültig aus deiner Fan-Liste gelöscht.",
+        "confirm": "Löschen",
+        "cancel": "Abbrechen",
+        "done": "Adresse gelöscht",
+        "failed": "Löschen hat nicht geklappt. Versuch es noch einmal."
+      },
+      "csv": {
+        "action": "Als CSV exportieren",
+        "email": "E-Mail",
+        "confirmed": "Bestätigt am",
+        "source": "Formular",
+        "file": "linkyo-fans-{date}.csv",
+        "fileSample": "linkyo-fans-beispiel.csv"
+      },
+      "empty": {
+        "title": "Noch keine Fans",
+        "body": "Füge deiner Seite den Block „Newsletter“ hinzu. Wer sich dort einträgt und die Adresse bestätigt, steht dann hier.",
+        "bodyBlock": "Sobald sich jemand über deine Seite einträgt und die Adresse bestätigt, steht sie hier.",
+        "action": "Anmelde-Block hinzufügen"
+      },
+      "off": {
+        "title": "Noch nicht eingeschaltet",
+        "body": "Fan-Listen starten, sobald Linkyo E-Mails verschicken kann. Bis dahin zeigt deine Seite kein Anmelde-Formular."
+      },
+      "legal": {
+        "title": "Impressum fehlt",
+        "body": "Deine Seite zeigt das Anmelde-Formular erst mit vollständigem Impressum: Fans müssen sehen, wer ihre Adresse bekommt.",
+        "action": "Impressum ergänzen"
+      },
+      "error": {
+        "title": "Die Liste konnte nicht geladen werden",
+        "body": "Versuch es gleich noch einmal.",
+        "retry": "Nochmal versuchen"
+      },
+      "optIn": {
+        "title": "So kommt eine Adresse auf die Liste",
+        "form": "Ein Fan trägt sich über den Anmelde-Block deiner Seite ein.",
+        "mail": "Linkyo schickt in deinem Namen eine E-Mail mit einem Bestätigungslink (Double-Opt-in).",
+        "confirm": "Erst nach dem Klick steht die Adresse hier. Unbestätigte Adressen werden nach {days} Tagen gelöscht.",
+        "leave": "Jede E-Mail enthält einen Abmeldelink. Wer sich abmeldet, wird sofort gelöscht."
+      },
+      "privacy": "Du bist für deine Fan-Liste verantwortlich, Linkyo verarbeitet sie in deinem Auftrag (AGB, Anlage Auftragsverarbeitung). Schreib den Fans nur, wofür sie sich eingetragen haben."
+    },
+    "languages": {
+      "lead": "Zeig deine Seite in mehr als einer Sprache. Besucher bekommen die, nach der ihr Browser fragt, und können unten auf deiner Seite wechseln. Namen bleiben, wie sie sind.",
+      "names": {
+        "de": "Deutsch",
+        "en": "Englisch",
+        "ar": "Arabisch"
+      },
+      "list": {
+        "title": "Sprachen deiner Seite",
+        "main": "Hauptsprache",
+        "progress": "{done} von {total} übersetzt",
+        "waiting": "{done} von {total} übersetzt · noch nicht sichtbar",
+        "noTexts": "Noch keine Texte zum Übersetzen",
+        "remove": "{language} entfernen",
+        "add": "{language} hinzufügen",
+        "footer": "Eine Sprache erscheint auf deiner Seite, sobald ein Text übersetzt ist. Was nicht übersetzt ist, steht in der Hauptsprache da. Die Hauptsprache änderst du in den Einstellungen unter „Sprache der Seite“."
+      },
+      "added": "{language} hinzugefügt",
+      "removeDialog": {
+        "title": "{language} entfernen?",
+        "body": "Deine Seite wird nicht mehr auf {language} gezeigt, und {count, plural, =0 {ihre Texte werden} one {ihr übersetzter Text wird} other {ihre # übersetzten Texte werden}} entfernt. Du kannst das gleich danach rückgängig machen.",
+        "confirm": "Entfernen",
+        "cancel": "Abbrechen",
+        "done": "{language} entfernt"
+      },
+      "editor": {
+        "title": "Texte auf {language}",
+        "chooser": "Sprache zum Übersetzen",
+        "progress": "Übersetzt ({language})",
+        "progressValue": "{done} von {total}",
+        "address": "Adresse auf {language}",
+        "notLive": "Besucher sehen {language}, sobald du mindestens einen Text übersetzt hast.",
+        "profile": "Profil",
+        "original": "Original auf {language}",
+        "fieldIn": "{field} auf {language}",
+        "numbered": "{field} {number}",
+        "none": "Füg oben eine Sprache hinzu. Dann übersetzt du hier deine Texte, einen nach dem anderen, mit dem Original daneben."
+      },
+      "empty": {
+        "title": "Noch nichts zu übersetzen",
+        "body": "Deine Seite hat noch keine Texte. Füg zuerst eine Bio oder einen Block hinzu, dann übersetzt du sie hier, mit dem Original daneben.",
+        "action": "Seite bearbeiten"
+      },
+      "fields": {
+        "tagline": "Untertitel",
+        "bio": "Bio",
+        "location": "Ort",
+        "stat": "Kennzahl",
+        "pauseTitle": "Pausen-Titel",
+        "pauseText": "Pausen-Hinweis",
+        "title": "Titel",
+        "subtitle": "Untertitel",
+        "badge": "Hinweis",
+        "barLabel": "Leisten-Text",
+        "description": "Beschreibung",
+        "button": "Knopf",
+        "text": "Text",
+        "itemTitle": "Titel",
+        "event": "Termin",
+        "city": "Stadt",
+        "role": "Rolle",
+        "category": "Kategorie",
+        "summary": "Kurzfassung",
+        "tag": "Schlagwort",
+        "result": "Ergebnis",
+        "storyAbout": "Worum es ging",
+        "storyProblem": "Aufgabe",
+        "storySolution": "Lösung",
+        "storyResult": "Ergebnis",
+        "caption": "Bildtext",
+        "linkLabel": "Link-Text",
+        "factLabel": "Angabe",
+        "factValue": "Wert",
+        "item": "Eintrag",
+        "note": "Notiz",
+        "quote": "Zitat",
+        "status": "Status",
+        "step": "Schritt"
+      },
+      "ai": {
+        "title": "Mit KI übersetzen",
+        "body": "Die KI schlägt Texte für die Felder vor, die noch leer sind. Du prüfst jeden: Gespeichert oder veröffentlicht wird nichts, bevor du es übernimmst.",
+        "action": "Mit KI übersetzen",
+        "count": "Zählt als ein KI-Entwurf.",
+        "privacy": "Wir schicken die Texte an unseren KI-Anbieter Anthropic (USA). Nie Fotos; E-Mail-Adressen und Telefonnummern entfernen wir vorher.",
+        "nothingEmpty": "Alle Texte sind übersetzt. Leere ein Feld, um dafür einen Vorschlag zu bekommen.",
+        "off": "Die KI-Übersetzung ist gerade ausgeschaltet. Du kannst die Texte selbst übersetzen.",
+        "demo": "Die Demo fragt keine KI und schickt nichts weg. Ein Beispiel zeigt, wie ein Vorschlag aussieht.",
+        "sampleAction": "Beispiel zeigen",
+        "noneLeft": "Du hast gerade keine KI-Entwürfe mehr. Du kannst die Texte selbst übersetzen.",
+        "done": "{count, plural, =0 {Keine Vorschläge} one {# Vorschlag} other {# Vorschläge}} bereit. Prüf sie unten.",
+        "errors": {
+          "empty": "Die Antwort enthielt keinen brauchbaren Text. Es wurde nichts abgezogen. Versuch es noch mal.",
+          "quota": "Du hast gerade keine KI-Entwürfe mehr. Es wurde nichts abgezogen."
+        }
+      },
+      "suggestions": {
+        "title": "{count, plural, one {# Vorschlag} other {# Vorschläge}} der KI",
+        "sampleTitle": "Beispiel: Es wurde keine KI gefragt",
+        "body": "Übernimm, was passt; ändern kannst du es danach immer noch. Deine Seite kennzeichnet Texte, die eine KI geschrieben hat.",
+        "sampleBody": "In der Demo sind die Beispiele deine eigenen Texte, kopiert. Mit einem echten Konto schreibt die KI sie auf {language}.",
+        "label": "Vorschlag",
+        "sampleLabel": "Beispiel",
+        "take": "Übernehmen",
+        "takeLabel": "Vorschlag für {field} übernehmen",
+        "takeAll": "Alle übernehmen",
+        "discard": "Verwerfen",
+        "taken": "{count, plural, one {# Vorschlag übernommen} other {# Vorschläge übernommen}}"
+      },
+      "preview": {
+        "label": "Vorschau",
+        "chooser": "Sprache in der Vorschau",
+        "region": "Deine Seite auf {language}"
+      }
+    },
+    "assistants": {
+      "title": "KI-Assistenten",
+      "lead": "Verbinde einen KI-Assistenten mit deiner Seite. Er kann sie lesen und Änderungen vorschlagen; live geht nur, was du hier übernimmst.",
+      "unnamed": "Assistent ohne Namen",
+      "loading": "Wird geladen …",
+      "failed": "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+      "retry": "Erneut versuchen",
+      "soon": {
+        "title": "Kommt bald",
+        "body": "Bald verbindest du hier KI-Assistenten mit deiner Seite. Sie schlagen dann Änderungen vor, die du prüfst und selbst übernimmst."
+      },
+      "connect": {
+        "title": "Verbinden",
+        "copy": "Adresse kopieren",
+        "copied": "Adresse kopiert.",
+        "copyFailed": "Kopieren hat nicht geklappt. Markiere die Adresse und kopiere sie selbst.",
+        "step1": "Öffne in deinem KI-Assistenten die Einstellungen für Connectoren und füge einen eigenen Connector hinzu.",
+        "step2": "Gib dort die Adresse von oben ein. Einen Schlüssel brauchst du nicht.",
+        "step3": "Melde dich bei Linkyo an, wenn du gefragt wirst, und erlaube den Zugriff.",
+        "footer": "Das klappt mit Assistenten, die eigene MCP-Connectoren unterstützen, etwa Claude oder ChatGPT. Wo du die Einstellung findest, erklärt die Hilfe deines Assistenten.",
+        "demo": "In der Demo verbindet sich kein Assistent. Mit einem echten Konto funktioniert diese Adresse."
+      },
+      "may": {
+        "title": "Was ein Assistent darf",
+        "read": "Deine Seite lesen",
+        "readNote": "Texte, Blöcke, Design und die Summen deiner Statistik. Keine Fotos, E-Mail-Adressen, Telefonnummern und kein Impressum.",
+        "suggest": "Änderungen vorschlagen",
+        "suggestNote": "Vorschläge warten hier auf dich. Du wählst aus, was du übernimmst.",
+        "never": "Niemals veröffentlichen",
+        "neverNote": "Ein Assistent ändert deine Live-Seite nie selbst. Dein Konto, deine Anmeldung und deine Zahlungen sieht er nicht."
+      },
+      "connections": {
+        "title": "Verbundene Assistenten",
+        "empty": "Noch kein Assistent verbunden.",
+        "since": "Verbunden seit {date}",
+        "used": "zuletzt {time}",
+        "neverUsed": "noch nicht genutzt",
+        "revoke": "Trennen",
+        "footer": "Trennen beendet den Zugriff sofort. Offene Vorschläge bleiben, bis du sie übernimmst oder verwirfst."
+      },
+      "sample": {
+        "name": "Beispiel-Assistent",
+        "note": "Nur ein Beispiel in der Demo: So erscheint ein verbundener Assistent."
+      },
+      "suggestions": {
+        "title": "Vorschläge zur Prüfung",
+        "empty": "Keine offenen Vorschläge.",
+        "from": "Vorschlag von <bdi>{name}</bdi>",
+        "count": "{count, plural, one {# Änderung} other {# Änderungen}}",
+        "footer": "Ein Assistent sammelt seine Änderungen in einem Vorschlag. Vorschläge, die 30 Tage unverändert bleiben, löschen wir."
+      },
+      "confirm": {
+        "title": "{name} trennen?",
+        "body": "Der Assistent kann deine Seite dann nicht mehr lesen und nichts mehr vorschlagen. Du kannst ihn später wieder verbinden.",
+        "confirm": "Trennen",
+        "cancel": "Abbrechen"
+      },
+      "toast": {
+        "revoked": "{name} getrennt.",
+        "failed": "Das hat nicht geklappt. Bitte versuch es noch einmal."
+      },
+      "authorize": {
+        "title": "Verbinden nicht möglich",
+        "invalid": "Diese Anfrage ist ungültig oder abgelaufen. Starte das Verbinden in deinem Assistenten neu.",
+        "busy": "Gerade kommen zu viele Anfragen. Versuch es in ein paar Minuten noch einmal."
+      },
+      "consent": {
+        "title": "Assistent verbinden",
+        "loading": "Anfrage wird geladen …",
+        "demo": "In der Demo lässt sich kein Assistent verbinden. Dafür brauchst du ein echtes Konto.",
+        "off": "Assistenten verbinden kommt bald.",
+        "gone": "Diese Anfrage gibt es nicht mehr: Sie ist abgelaufen, schon beantwortet oder gehört zu einer anderen Anmeldung. Starte das Verbinden in deinem Assistenten neu.",
+        "failed": "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+        "unnamed": "Eine App ohne Namen",
+        "ask": "<bdi>{name}</bdi> möchte auf deine Seite <ltr>{account}</ltr> zugreifen.",
+        "returns": "Danach geht es zurück zu <ltr>{host}</ltr>.",
+        "read": "Deine Seite lesen",
+        "readNote": "Texte, Blöcke, Design und die Summen deiner Statistik. Keine Fotos, E-Mail-Adressen, Telefonnummern und kein Impressum.",
+        "suggest": "Änderungen vorschlagen",
+        "suggestNote": "Vorschläge landen in deinem Dashboard. Live geht nur, was du dort übernimmst.",
+        "never": "Niemals veröffentlichen",
+        "neverNote": "Die App ändert deine Live-Seite nie selbst. Dein Konto, deine Anmeldung und deine Zahlungen sieht sie nicht.",
+        "warning": "Den Namen hat die App selbst angegeben; Linkyo hat ihn nicht geprüft. Erlaube den Zugriff nur, wenn du das Verbinden gerade selbst in deinem Assistenten gestartet hast.",
+        "again": "Diese App ist schon verbunden. Erlaubst du erneut, bleibt es bei einer Verbindung.",
+        "allow": "Erlauben",
+        "deny": "Ablehnen"
+      },
+      "review": {
+        "title": "Vorschlag von <bdi>{name}</bdi>",
+        "titlePlain": "Vorschlag",
+        "lead": "Ein KI-Assistent hat diese Änderungen vorgeschlagen. Wähle aus, was du übernehmen willst; bis dahin ist nichts davon live.",
+        "changes": "Änderungen",
+        "hint": "Abgewählte Änderungen bleiben außen vor.",
+        "noLonger": "Passt nicht mehr zu deiner Seite und wird übersprungen.",
+        "apply": "Übernehmen",
+        "discard": "Verwerfen",
+        "later": "Später prüfen",
+        "applied": "Vorschlag übernommen.",
+        "discarded": "Vorschlag verworfen.",
+        "gone": "Diesen Vorschlag gibt es nicht mehr. Vielleicht hast du ihn schon übernommen oder verworfen.",
+        "demo": "In der Demo gibt es keine Vorschläge von Assistenten.",
+        "none": "Nichts ausgewählt",
+        "count": "{count, plural, one {# Änderung ausgewählt} other {# Änderungen ausgewählt}}",
+        "compare": "Vergleichen",
+        "before": "Jetzt",
+        "after": "Mit Vorschlag",
+        "phoneAfter": "Deine Seite mit den ausgewählten Änderungen",
+        "phoneBefore": "Deine Seite, wie sie jetzt ist",
+        "manualNote": "Du veröffentlichst selbst: Übernommene Änderungen sind erst nach „Veröffentlichen“ live.",
+        "liveNote": "Übernommene Änderungen gehen auf deiner Seite live: Besucher sehen sie meist sofort, spätestens nach einer Minute. Du kannst sie rückgängig machen wie jede Änderung.",
+        "ops": {
+          "add": "<bdi>{title}</bdi> hinzufügen",
+          "update": "<bdi>{title}</bdi> ändern",
+          "remove": "<bdi>{title}</bdi> entfernen",
+          "order": "Reihenfolge ändern",
+          "orderDetail": "{count, plural, one {# Block} other {# Blöcke}} neu angeordnet",
+          "profile": "Profil ändern",
+          "theme": "Design ändern",
+          "templateColor": "Farbe der Vorlage",
+          "accent": "Eigene Farbe"
+        },
+        "fields": {
+          "displayName": "Name",
+          "tagline": "Eine Zeile über dich",
+          "bio": "Kurze Bio",
+          "location": "Ort",
+          "avatarAlt": "Bildbeschreibung des Profilbilds"
+        },
+        "discardConfirm": {
+          "title": "Vorschlag verwerfen?",
+          "body": "Die Änderungen von {name} werden gelöscht. Deine Seite bleibt, wie sie ist.",
+          "cancel": "Behalten"
+        }
+      }
     }
   },
   "preview": {
@@ -5855,8 +6440,10 @@
           "linkyo-booking-tick": "Termine abschließen und Zeiten freigeben",
           "linkyo-cron-history": "Laufprotokoll kürzen",
           "linkyo-event-feeds-sweep": "Tourdaten aufräumen",
+          "linkyo-fans-sweep": "Unbestätigte Fans löschen",
           "linkyo-purge-client-errors": "Alte Browserfehler löschen",
           "linkyo-purge-form-limits": "Formularzähler löschen",
+          "linkyo-purge-mcp": "Alte Daten der KI-Assistenten löschen",
           "linkyo-purge-page-stats": "Alte Statistikdaten löschen",
           "linkyo-purge-rate-limits": "Zähler gegen Missbrauch löschen",
           "linkyo-purge-reports": "Alte Meldungsdaten löschen",
@@ -6491,6 +7078,7 @@
         "onboarded": "Einrichtung abgeschlossen",
         "views": "Aufrufe (30 Tage)",
         "clicks": "Klicks (30 Tage)",
+        "tourDates": "Tourdaten",
         "plan": "Plan",
         "status": "Status",
         "mrr": "Umsatz pro Monat",
@@ -6500,6 +7088,14 @@
         "canceled": "Gekündigt am",
         "planSource": "Pro über",
         "endsAt": "Endet am"
+      },
+      "tourDates": {
+        "loading": "Wird geladen …",
+        "failed": "Konnte nicht geladen werden",
+        "none": "Kein Künstler verbunden",
+        "ok": "{name}",
+        "error": "{name} (wird gerade nicht gelesen)",
+        "gone": "{name} (nicht mehr bei {provider})"
       },
       "subscription": "Abo",
       "month": "Monat",
@@ -6633,7 +7229,7 @@
       "mrrTitle": "Wiederkehrender Umsatz pro Monat",
       "plans": "Pläne",
       "freeHint": "Alles, was eine Seite braucht – dauerhaft",
-      "proHint": "Eigene Domain, Verkauf, E-Mail-Liste, erweiterte Analysen",
+      "proHint": "Eigene Domain, Verkauf, E-Mails an die Fan-Liste, erweiterte Analysen",
       "proForLife": "Pro für immer (Belohnungen): {count} · kein Umsatz",
       "month": "Monat",
       "conversion": "Free → Pro",
@@ -7777,7 +8373,7 @@
       "line": "Linkyo Pro · monatlich",
       "price": "{price} pro Monat ({vat}) · erste Abbuchung heute, dann monatlich am {day}.{short, select, yes { (in kürzeren Monaten am Monatsletzten)} other {}}",
       "term": "Laufzeit: 1 Monat, verlängert sich jeweils um 1 Monat. Kündigen jederzeit zum Ende des bezahlten Monats, auch ohne Anmeldung unter „Verträge hier kündigen“.",
-      "includes": "Enthält: KI-Entwürfe für deine Seite, bis zu {count} im Monat."
+      "includes": "Enthält: KI-Entwürfe für deine Seite, bis zu {count} im Monat. „Mit Linkyo gemacht“ kannst du ausblenden."
     },
     "features": "Das ist enthalten",
     "total": "Gesamtpreis",
@@ -7958,6 +8554,18 @@
       "overdue": "{count, plural, one {Eine davon ist} other {# davon sind}} über unserem Ziel.",
       "oldest": "Die älteste kam am {date}.",
       "action": "Meldungen öffnen"
+    },
+    "fans": {
+      "subject": "Bitte bestätigen: Neuigkeiten von {name}",
+      "fromName": "{name} über Linkyo",
+      "hello": "Hallo,",
+      "asked": "jemand, hoffentlich du, hat diese Adresse auf {page} eingetragen, um Neuigkeiten von {name} per E-Mail zu bekommen.",
+      "confirm": "Anmeldung bestätigen",
+      "expires": "Der Link gilt {days} Tage. Ohne deine Bestätigung wird die Adresse danach gelöscht, und du bekommst nichts.",
+      "notYou": "Warst du das nicht? Dann musst du nichts tun.",
+      "behalf": "Verantwortlich für die Fan-Liste ist {name}. Linkyo verschickt diese E-Mail im Auftrag.",
+      "leave": "Keine E-Mails mehr von dieser Liste?",
+      "unsubscribe": "Abmelden"
     },
     "booking": {
       "fromOwner": "Linkyo",
@@ -8729,7 +9337,7 @@
           "Erlaubt sind Kleinbuchstaben, Zahlen und Bindestriche, {min} bis {max} Zeichen. Manche Namen sind für Linkyo reserviert.",
           "Ändern kannst du die Adresse unter „Einstellungen“ › „Seitenadresse“. Danach funktioniert die alte Adresse nicht mehr; aktualisiere also den Link in deinen Profilen.",
           "Projekte mit eigener Seite liegen unter deiner Adresse, zum Beispiel {domain}/deinname/projekt.",
-          "Eine eigene Domain ist geplant."
+          "Eine eigene Domain gibt es mit Pro, sobald Linkyo sie anbietet. Ob es so weit ist, zeigt Einstellungen › Eigene Domain."
         ],
         "words": "Domain URL Benutzername Nutzername umbenennen"
       },
@@ -8743,9 +9351,10 @@
           "Ein Ticket-Link sagt nicht, wann und wo: Trag Datum und Stadt ein, dann erscheint der Termin auf deiner Seite. Ein Events-Block fasst bis zu {eventDates} Termine; deine Seite zeigt die ersten {datesShown}, alle weiteren nach einem Tipp.",
           "Vergangene Termine räumt Linkyo für dich weg: Ein Termin bleibt auf deiner Seite, bis sein Tag überall auf der Welt zu Ende ist, in Mitteleuropa also bis 13 Uhr am Tag danach (im Sommer bis 14 Uhr). Unter „Seite“ bleibt er gespeichert und als „Vorbei“ markiert, damit du ihn entfernen oder als neue Show kopieren kannst.",
           "Hat ein Release ein Erscheinungsdatum in der Zukunft, zeigt deine Seite bis dahin das Datum und die Tage bis zum Erscheinen, danach „Jetzt erhältlich“. Führen seine Links bis dahin zu Pre-Save-Seiten, schalte „Links führen zu Pre-Save-Seiten“ ein: Dann bietet deine Seite sie zum Vorab-Speichern an.",
+          "Im Musik-Block reicht ein Link: Füg den Link zu deinem Song oder Album ein und tipp auf „Links finden“. Linkyo sucht dasselbe Release bei den anderen Musikdiensten und zeigt dir die Treffer; was nur über den Namen gefunden wurde, ist mit „Bitte prüfen“ markiert und nicht vorausgewählt. Erst was du hinzufügst, kommt auf deine Seite, und „Rückgängig“ nimmt es in einem Schritt zurück. Dienste ohne öffentliche Suche wie <bdi>Anghami</bdi> fügst du selbst hinzu.",
           "Unter „Seite“ ordnest, bearbeitest und löschst du deine Blöcke. Eine Änderung nimmst du mit „Rückgängig“ zurück."
         ],
-        "tourDates": "Bist du bei <bdi>Ticketmaster</bdi> gelistet, verbindest du im Block „Events“ deinen Künstlernamen. Deine Termine kommen dann von selbst und bleiben aktuell; eigene Termine kannst du daneben weiter eintragen, und einzelne Termine von <bdi>Ticketmaster</bdi> blendest du aus.",
+        "tourDates": "Bist du bei <bdi>Ticketmaster</bdi> gelistet, verbindest du im Block „Events“ deinen Künstlernamen. Deine Termine kommen dann von selbst und bleiben aktuell; eigene Termine kannst du daneben weiter eintragen, und einzelne Termine von <bdi>Ticketmaster</bdi> blendest du aus. Nennt <bdi>Ticketmaster</bdi> die Zeitzone des Veranstaltungsorts, verschwindet ein Termin von <bdi>Ticketmaster</bdi> schon, sobald sein Tag dort zu Ende ist.",
         "words": "WhatsApp Facebook Shop Bilder"
       },
       "projekte": {
@@ -8785,14 +9394,17 @@
         "body": [
           "Unter „Einstellungen“ › „Veröffentlichen“ schaltest du „Manuell veröffentlichen“ ein oder aus. Ist es aus, ist jede gespeicherte Änderung nach wenigen Sekunden öffentlich. Ist es an, wird alles, was du änderst, gespeichert, bleibt aber privat.",
           "Unter „Meine Seite ansehen“ wechselst du zwischen „Mit Änderungen“ und „Live“. „Änderungen veröffentlichen“ zeigt Besuchern die neue Version sofort; „Änderungen verwerfen“ holt die veröffentlichte zurück.",
-          "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, der QR-Code auf Computern, Impressum, dein Media-Kit, „Gerade live“ und Blöcke, die du ausblendest. Das Veröffentlichen ist in jedem Plan enthalten."
+          "Sofort gelten immer: Pause, Suchmaschinen, Suchtexte, der QR-Code auf Computern, der Hinweis „Mit Linkyo gemacht“, Impressum, dein Media-Kit, „Gerade live“ und Blöcke, die du ausblendest. Das Veröffentlichen ist in jedem Plan enthalten."
         ]
       },
       "sprachen": {
         "title": "Sprachen: Deutsch, Englisch, Arabisch",
-        "summary": "Das Dashboard und deine Seite gibt es auf Deutsch, Englisch und Arabisch.",
+        "summary": "Das Dashboard und deine Seite gibt es auf Deutsch, Englisch und Arabisch, deine Seite auch in mehreren davon zugleich.",
         "body": [
           "„Sprache der Seite“ in den Einstellungen bestimmt, in welcher Sprache Knöpfe, Daten und Hinweise auf deiner Seite erscheinen. Deine eigenen Texte schreibst du in der Sprache, die du willst.",
+          "Unter „Weitere Sprachen“ in den Einstellungen zeigst du deine Seite zusätzlich in einer oder beiden anderen Sprachen. Du übersetzt jeden Text neben seinem Original; Namen bleiben, wie sie sind. Was nicht übersetzt ist, erscheint in der Hauptsprache.",
+          "Besucher bekommen die Sprache, nach der ihr Browser fragt, und wechseln unten auf deiner Seite. Jede Sprache hat ihre eigene Adresse, etwa linkyo.app/en/deinname. Cookies setzt das keine.",
+          "„Mit KI übersetzen“ schlägt Texte für die leeren Felder vor, wo die KI eingeschaltet ist; du prüfst sie, bevor etwas gespeichert wird, und es zählt als ein KI-Entwurf. Die Texte gehen an unseren KI-Anbieter, nie Fotos, und E-⁠Mail-Adressen und Telefonnummern entfernen wir vorher.",
           "Auf Arabisch liest sich die Seite von rechts nach links, mit einer arabischen Schrift, die zu ihrer Vorlage passt.",
           "„Sprache der App“ gilt nur für dich, in diesem Browser."
         ],
@@ -8926,12 +9538,23 @@
         "title": "Daten exportieren und Konto löschen",
         "summary": "In den Einstellungen lädst du deine Daten als JSON-Datei und löschst dein Konto.",
         "body": [
-          "„Meine Daten exportieren“ lädt eine JSON-Datei mit deinem Konto, deiner Seite und deinen letzten Anmeldungen, dazu, falls vorhanden, Abo, Rechnungen und Einladungen.",
-          "„Konto löschen“ findest du unter „Einstellungen“ › „Konto“. Zur Bestätigung gibst du den Namen aus deiner Seitenadresse ein. Gelöscht werden dein Konto, deine Seite, deine hochgeladenen Bilder und deine Statistik; das lässt sich nicht rückgängig machen.",
+          "„Meine Daten exportieren“ lädt eine JSON-Datei mit deinem Konto, deiner Seite und deinen letzten Anmeldungen, dazu, falls vorhanden, Abo, Rechnungen, Einladungen und deine Fan-Liste.",
+          "„Konto löschen“ findest du unter „Einstellungen“ › „Konto“. Zur Bestätigung gibst du den Namen aus deiner Seitenadresse ein. Gelöscht werden dein Konto, deine Seite, deine hochgeladenen Bilder, deine Statistik und deine Fan-Liste; das lässt sich nicht rückgängig machen.",
           "Danach ist deine Adresse nicht mehr erreichbar."
         ],
         "bookings": "Nimmst du Termine über Linkyo an, stehen in der Datei auch deine Buchungen mit den Angaben der Leute, die gebucht haben, deine Leistungen, Zeiten und Einstellungen, wann du den Vertrag zur Auftragsverarbeitung (AVV) akzeptiert hast, und die belegten Zeiten aus deinen Kalendern. Die geheime Adresse eines Kalenders steht nie darin.",
         "words": "kündigen Kündigung Account löschen entfernen DSGVO"
+      },
+      "ki-assistenten": {
+        "title": "Mit KI-Assistenten bearbeiten",
+        "summary": "Verbinde einen KI-Assistenten wie Claude oder ChatGPT: Er schlägt Änderungen vor, live geht nur, was du übernimmst.",
+        "body": [
+          "Unter „Einstellungen“ › „KI-Assistenten“ verbindest du deine Seite mit einem KI-Assistenten, der eigene MCP-Connectoren unterstützt, etwa Claude oder ChatGPT. Der Assistent kann deine Seite dann lesen und Änderungen vorschlagen.",
+          "Kopiere dort die Adresse und füge sie in deinem Assistenten als eigenen Connector hinzu. Danach meldest du dich bei Linkyo an. Linkyo zeigt dir, welche App Zugriff möchte und was sie darf; verbunden ist sie erst, wenn du „Erlauben“ wählst.",
+          "Was der Assistent ändern möchte, wartet als Vorschlag in deinem Dashboard. Du siehst deine Seite vorher und nachher, wählst einzelne Änderungen ab und übernimmst den Rest. Live geht nichts, bevor du übernimmst; veröffentlichst du selbst, erst nach „Veröffentlichen“. Rückgängig machen kannst du es wie jede Änderung.",
+          "Der Assistent bekommt keine Fotos, keine E-⁠Mail-Adressen oder Telefonnummern und nicht dein Impressum. Bilder kann er nur aus denen wählen, die schon auf deiner Seite sind.",
+          "Unter „Einstellungen“ › „KI-Assistenten“ siehst du jeden verbundenen Assistenten und trennst ihn mit einem Tipp. Vorschläge, die 30 Tage unverändert bleiben, löschen wir."
+        ]
       },
       "kosten": {
         "title": "Was Linkyo kostet",
@@ -8994,6 +9617,9 @@
     },
     "settings": {
       "legal": "Rechtliches"
+    },
+    "visibility": {
+      "creditFree": "Ausblenden ist für dieses Konto nicht verfügbar."
     }
   },
   "documents": {
@@ -9082,6 +9708,90 @@
       "anonymous": "Du hast keine E-Mail-Adresse angegeben, darum bekommst du keine Antwort von uns.",
       "duplicate": "Diese Meldung hattest du uns heute schon geschickt. Wir prüfen sie einmal.",
       "another": "Noch etwas melden"
+    }
+  },
+  "fans": {
+    "meta": {
+      "title": "Fan-Liste"
+    },
+    "home": "Linkyo-Startseite",
+    "back": "Zurück zur Seite",
+    "toPage": "Zur Seite von <name>{creator}</name>",
+    "unsubscribeLink": "Abmelden",
+    "wait": "Von hier kamen gerade zu viele Versuche. Bitte versuch es {minutes, plural, one {in einer Minute} other {in # Minuten}} noch einmal.",
+    "sent": {
+      "sent": {
+        "title": "Fast geschafft!",
+        "body": "Wir haben dir eine E-Mail geschickt. Klick auf den Link darin, dann stehst du auf der Liste. Der Link gilt {days} Tage."
+      },
+      "sample": {
+        "title": "Nur eine Vorschau",
+        "body": "In dieser Vorschau wird nichts gesendet, und deine E-Mail-Adresse wurde nicht gespeichert."
+      },
+      "invalid": {
+        "title": "Diese Adresse stimmt nicht",
+        "body": "Prüf die Schreibweise deiner E-Mail-Adresse und versuch es noch einmal."
+      },
+      "full": {
+        "title": "Die Liste ist voll",
+        "body": "Diese Liste nimmt gerade keine neuen Adressen an."
+      },
+      "busy": {
+        "title": "Gerade ist viel los",
+        "body": "Auf dieser Seite haben sich in der letzten Stunde sehr viele eingetragen. Versuch es später noch einmal."
+      },
+      "limited": {
+        "title": "Zu viele Versuche",
+        "body": "Von hier kamen in kurzer Zeit zu viele Anmeldungen. Versuch es in einer Stunde noch einmal."
+      },
+      "unavailable": {
+        "title": "Anmeldung nicht möglich",
+        "body": "Diese Seite nimmt gerade keine Anmeldungen an."
+      },
+      "failed": {
+        "title": "Das hat nicht geklappt",
+        "body": "Bei uns ist etwas schiefgegangen. Versuch es gleich noch einmal."
+      }
+    },
+    "confirm": {
+      "pending": {
+        "title": "Anmeldung bestätigen",
+        "body": "Du möchtest Neuigkeiten von <name>{creator}</name> per E-Mail bekommen. Bestätige das mit einem Klick.",
+        "action": "Ja, Anmeldung bestätigen",
+        "notYou": "Warst du das nicht? Dann schließ diese Seite einfach: Ohne Bestätigung wird die Adresse bald gelöscht.",
+        "remove": "Adresse jetzt löschen"
+      },
+      "confirmed": {
+        "title": "Du bist dabei",
+        "body": "Ab jetzt bekommst du Neuigkeiten von <name>{creator}</name>. Abmelden kannst du dich jederzeit, hier oder über den Link in jeder E-Mail."
+      },
+      "expired": {
+        "title": "Dieser Link ist abgelaufen",
+        "body": "Bestätigungslinks gelten {days} Tage. Trag dich auf der Seite von <name>{creator}</name> einfach noch einmal ein."
+      },
+      "unknown": {
+        "title": "Dieser Link funktioniert nicht",
+        "body": "Vielleicht wurde er durch einen neueren ersetzt, oder die Adresse ist schon gelöscht. Trag dich auf der Seite noch einmal ein."
+      }
+    },
+    "unsubscribe": {
+      "listed": {
+        "title": "Abmelden?",
+        "body": "Du bekommst dann keine Neuigkeiten von <name>{creator}</name> mehr, und deine Adresse wird sofort gelöscht.",
+        "action": "Ja, abmelden"
+      },
+      "done": {
+        "title": "Du bist abgemeldet",
+        "body": "Deine Adresse ist gelöscht. Von der Liste von <name>{creator}</name> bekommst du keine E-Mails mehr."
+      },
+      "unknown": {
+        "title": "Dieser Link funktioniert nicht",
+        "body": "Vielleicht bist du schon abgemeldet. Dann ist deine Adresse bereits gelöscht."
+      }
+    },
+    "unavailable": {
+      "title": "Gerade nicht verfügbar",
+      "body": "Fan-Listen sind gerade nicht erreichbar. Versuch es später noch einmal."
     }
   },
   "booking": {

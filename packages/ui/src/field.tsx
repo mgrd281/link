@@ -18,8 +18,11 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
    * An error takes its place.
    */
   note?: ReactNode;
-  /** Error message. Says what happened and how to fix it (brand §2). */
-  error?: string | undefined;
+  /**
+   * Error message. Says what happened and how to fix it (brand §2). Rich text is allowed, e.g. an example value in a
+   * left-to-right <bdi> inside an Arabic sentence.
+   */
+  error?: ReactNode;
   icon?: LucideIcon | undefined;
   /** Text before the value inside the box, e.g. "linkyo.app/". */
   leading?: ReactNode;

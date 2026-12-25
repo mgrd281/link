@@ -39,6 +39,12 @@ export interface FeedState {
   lastError: FeedErrorCode | null;
   /** The last successful read (ISO), or null. */
   syncedAt: string | null;
+  /**
+   * The ids of `items` that are new: a read after the connect listed them for the first time in the last FRESH_DAYS
+   * (event_feed_seen; ADR 0104, "Follow-up: new shows"). In the order of `items`, each once; [] when none or unknown.
+   * The dashboard marks only those the merged list shows (`freshOnPage`); nothing is ever sent from it.
+   */
+  fresh: string[];
 }
 
 /** GET /api/event-feeds/lookup: at most 10 artists, and the one a pasted artist link names, if any. */

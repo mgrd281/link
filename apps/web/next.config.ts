@@ -73,11 +73,12 @@ const securityHeaders = [
 ];
 
 /**
- * The booking routes enforce their policy from day one (ADR 0110 §17, EW20): the flow on a creator's address, the
- * manage page, the example flows and the flow's root behind the proxy. `connect-src 'self'` only, no frames either way,
- * `base-uri 'none'` (lib/csp.ts). The site's report-only policy stays beside it.
+ * The booking routes enforce their policy from day one (ADR 0110 §17, EW20): the flow on a creator's address and on
+ * their own domain ("/termin", ADR 0125), the manage page, the example flows and the flow's root behind the proxy.
+ * `connect-src 'self'` only, no frames either way, `base-uri 'none'` (lib/csp.ts). The site's report-only policy stays
+ * beside it.
  */
-const BOOKING_CSP_SOURCES: readonly string[] = ["/:username/termin", `/${languages}/termin`, `/${languages}/p/:slug/termin`, "/b/:path*"];
+const BOOKING_CSP_SOURCES: readonly string[] = ["/:username/termin", "/termin", `/${languages}/termin`, `/${languages}/p/:slug/termin`, "/b/:path*"];
 const bookingPolicy = { enforce: true, connectSelfOnly: true } as const;
 // The areas (lib/csp-areas.ts) have one policy, which also allows a creator's own clip (`ownClips` in lib/csp.ts): it
 // reports on all of them and blocks as well on those that are switched on, in builds only.
@@ -108,6 +109,15 @@ const headers: Awaited<ReturnType<NonNullable<NextConfig["headers"]>>> = [
   // its 4 h). Clips and other files in the folder keep the default. Next matches the source without regard to case
   // (experimental.caseSensitiveRoutes is off), so clip-stills.test.ts checks every file it takes, in any case.
   { source: "/media/motion/:still([a-z0-9-]+\\.[0-9a-f]{8}\\.jpg)", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+  // Connecting an AI assistant (ADR 0126): the consent screen is never shown inside another page, not even ours
+  // (clickjacking an "Allow"). Enforced, unlike the report-only policy the dashboard has.
+  {
+    source: `/${languages}/app/connect/:path*`,
+    headers: [
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+    ],
+  },
 ];
 
 /**

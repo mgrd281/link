@@ -42,6 +42,13 @@ export const FEED_KEYS = [
   "hiddenRow",
   "duplicate",
   "duplicateNote",
+  "offsaleRow",
+  "offsaleOnPage",
+  "rescheduledRow",
+  "rescheduledOwnDate",
+  "fresh",
+  "freshCount",
+  "freshArrived",
   "removeDuplicates",
   "duplicatesRemoved",
   "capped",
@@ -89,6 +96,8 @@ export interface FeedValues {
   date?: string | undefined;
   /** The demo's sample artists, already joined (`sampleNames`). */
   names?: string | undefined;
+  /** How many days a show counts as new (FRESH_DAYS). */
+  days?: number | undefined;
 }
 
 type Plain = Record<string, string | number | Date>;

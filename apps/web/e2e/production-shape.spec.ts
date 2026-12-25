@@ -239,11 +239,11 @@ test("the website has one plan, no contact form, and what is planned stands on /
   expect((await request.post("/api/contact", { data: {} })).status()).toBe(409);
   await page.goto("/de");
   await expect(page.locator("#pricing [data-plan]")).toHaveCount(1);
-  // Pages are counted there, manual publishing and Ticketmaster are not there yet: five lines, none of them planned.
-  await expect(page.locator('#pricing [data-plan="free"] li')).toHaveCount(5);
+  // Pages are counted there, manual publishing and Ticketmaster are not there yet: six lines, none of them planned.
+  await expect(page.locator('#pricing [data-plan="free"] li')).toHaveCount(6);
   await expect(page.locator("#bookings")).toHaveCount(0);
   await page.goto("/de/funktionen#geplant");
-  await expect(page.locator("[data-planned]")).toHaveCount(5);
+  await expect(page.locator("[data-planned]")).toHaveCount(6);
 });
 
 for (const row of MUST_NOT_SHOW) {

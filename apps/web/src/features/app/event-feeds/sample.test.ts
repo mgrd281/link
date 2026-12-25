@@ -1,5 +1,5 @@
 import { feedShowSchema } from "@linkyo/blocks";
-import { eventEnded } from "@linkyo/blocks/events";
+import { feedShowEnded } from "@linkyo/blocks/event-feeds";
 import { EVENT_FEED_ID } from "@linkyo/blocks/rules";
 import { describe, expect, it } from "vitest";
 
@@ -38,7 +38,11 @@ describe("the demo's sample provider (ADR 0104, spec §12.3)", () => {
         expect(feedShowSchema.safeParse(show).success).toBe(true);
         // On sale, as every synced show is: the demo never shows "few left" or "sold out" under a provider's name.
         expect(show.status).toBe("onsale");
+        // No provider's word either: the demo never says "not on sale" or "rescheduled" (ADR 0104, follow-up "An offsale state").
+        expect(show).not.toHaveProperty("providerStatus");
       }
+      // Nor after "update now".
+      for (const revision of [1, 2, 5]) for (const later of sampleShows(artist.id, NOW, revision)) expect(later).not.toHaveProperty("providerStatus");
     }
   });
 
@@ -61,10 +65,10 @@ describe("the demo's sample provider (ADR 0104, spec §12.3)", () => {
     }
   });
 
-  it("never has an ended show, at any moment", () => {
+  it("never has an ended show, at any moment (by the synced shows' rule: the end of the day at the venue)", () => {
     for (const now of MOMENTS) {
       for (const artist of SAMPLE_ARTISTS) {
-        for (const show of sampleShows(artist.id, now)) expect(eventEnded(show, now), `${artist.id} ${show.date} at ${now.toISOString()}`).toBe(false);
+        for (const show of sampleShows(artist.id, now)) expect(feedShowEnded(show, now), `${artist.id} ${show.date} at ${now.toISOString()}`).toBe(false);
       }
     }
   });

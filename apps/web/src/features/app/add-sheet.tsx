@@ -21,7 +21,6 @@ import {
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
-import { accountStore } from "@/features/account/store";
 import { showsFromTickets } from "@/features/directions/editor/state";
 import { blockIcon } from "@/features/directions/shared/block-icons";
 import { canReadClipboard, readText } from "@/lib/clipboard";
@@ -51,6 +50,7 @@ import {
 } from "./images";
 import { isPortfolioKind, titleKeys } from "./kinds";
 import { useMediaOwner } from "./media-owner";
+import { useFanListAvailable } from "./fans/availability";
 import { fetchLinkMetadata } from "./metadata";
 import { inPage } from "./page-rules";
 import { PreviewButton } from "./preview";
@@ -253,9 +253,11 @@ export function AddSheet({ entry = "all" }: { entry?: AddDoor } = {}) {
   // One profile on a social platform in the field: it can go to the Social icons row instead (D-16).
   const social = useMemo(() => (detectMany(value).length === 1 ? socialProfile(detection) : null), [value, detection]);
   const labels = useMemo(() => ({ video: tTypes("video"), music: tTypes("music"), event: tTypes("events") }), [tTypes]);
-  // Real accounts have no newsletter backend yet: the block is not offered (public pages drop it too).
-  // A group's presets (Portfolio: "Clients") stand right after its quotes, else at its end.
-  const menu = useMemo(() => addMenu(site.kind, accountStore.demo, bookingsEnabled), [site.kind]);
+  // The sign-up block only where it can take sign-ups (ADR 0122): the demo, and real accounts once the fan list is on
+  // (public pages drop it otherwise). A group's presets (Portfolio: "Clients") stand right after its quotes, else at
+  // its end.
+  const signUps = useFanListAvailable() === true;
+  const menu = useMemo(() => addMenu(site.kind, signUps, bookingsEnabled), [site.kind, signUps]);
   // The search over the entries (D-15): by name, by what the card says and by search words, in the
   // language of the dashboard (Arabic folded as people type it, `searchText`).
   const [query, setQuery] = useState("");

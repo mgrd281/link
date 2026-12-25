@@ -190,6 +190,17 @@ describe("page rules", () => {
     expect(isMediaKitSegment("kit")).toBe(false);
   });
 
+  it("keep the page's languages free of projects: on a creator's own domain /en is the page in English (ADR 0124, 0125)", () => {
+    for (const slug of ["de", "en", "ar"]) {
+      expect(RESERVED_PROJECT_SLUGS.has(slug), slug).toBe(true);
+      expect(isProjectSlug(slug), slug).toBe(false);
+      expect(pageOk([project({ slug })]), slug).toBe(false);
+    }
+    // Longer addresses that begin with one stay free.
+    expect(isProjectSlug("arbeit")).toBe(true);
+    expect(isProjectSlug("en-route")).toBe(true);
+  });
+
   it("refuse a reserved address", () => {
     for (const slug of ["work", "cv", "opengraph-image", "kontakt"]) {
       expect(RESERVED_PROJECT_SLUGS.has(slug), slug).toBe(true);

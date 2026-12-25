@@ -62,6 +62,8 @@ export type RouteTitle =
   | "nav.work"
   | "nav.mediaKit"
   | "nav.bookings"
+  | "nav.fans"
+  | "nav.languages"
   | "nav.settings"
   | "settings.panes.account"
   | "settings.panes.address"
@@ -69,6 +71,9 @@ export type RouteTitle =
   | "settings.panes.plan"
   | "settings.panes.visibility"
   | "settings.panes.publishing"
+  | "settings.panes.versions"
+  | "settings.panes.domain"
+  | "settings.panes.assistants"
   | "invite.title";
 
 export interface RouteInfo {
@@ -98,12 +103,22 @@ const ROUTES: Record<string, RouteInfo> = {
   "/app/settings/visibility": { title: "settings.panes.visibility", tab: null, parent: SETTINGS_HREF, section: "settings" },
   // The switch for manual publishing (ADR 0098); a build without it answers 404 (features/errors/gated-routes.ts).
   "/app/settings/publishing": { title: "settings.panes.publishing", tab: null, parent: SETTINGS_HREF, section: "settings" },
+  // Earlier versions of the page, one restored into the working copy (ADR 0120).
+  "/app/settings/versions": { title: "settings.panes.versions", tab: null, parent: SETTINGS_HREF, section: "settings" },
+  "/app/settings/domain": { title: "settings.panes.domain", tab: null, parent: SETTINGS_HREF, section: "settings" },
+  // AI assistants over MCP: connecting, connections, waiting suggestions (ADR 0126).
+  "/app/settings/assistants": { title: "settings.panes.assistants", tab: null, parent: SETTINGS_HREF, section: "settings" },
   // Phones reach Invite from a Settings row (always there), so back leads to Settings, like the
   // legal notice opened from Home. Wide screens reach it from the rail and show no back link.
   "/app/invite": { title: "invite.title", tab: null, parent: SETTINGS_HREF, section: "invite" },
   // Pushed over the tab it was opened from (Home's row, Settings › Your page, ⌘K), as Settings is: back
   // leads to that tab even when it came from Settings (ADR 0095, accepted). Wide screens: its own rail place.
   "/app/media-kit": { title: "nav.mediaKit", tab: null, parent: "origin", section: "mediaKit" },
+  // The fan list (ADR 0122), pushed over the tab it was opened from (Stats, the sign-up block's form, ⌘K). Its addresses
+  // come from the page's sign-up blocks: the rail keeps Page marked.
+  "/app/fans": { title: "nav.fans", tab: null, parent: "origin", section: "page" },
+  // The page's languages (ADR 0124), pushed over the tab it was opened from (Settings › Your page, ⌘K).
+  "/app/languages": { title: "nav.languages", tab: null, parent: "origin", section: "page" },
 };
 
 /**
@@ -182,7 +197,11 @@ const grownPaths = (bookings: boolean): ReadonlySet<string> => new Set([
   "/app/settings/address",
   "/app/settings/legal",
   "/app/settings/visibility",
+  "/app/settings/versions",
+  "/app/settings/domain",
+  "/app/settings/assistants",
   "/app/media-kit",
+  "/app/languages",
   // Buchungen (ADR 0110 §14): the agenda, the week and the lists take the width; only with bookings on.
   ...(bookings ? BOOKINGS_PANES.map(bookingsPaneHref) : []),
 ]);
@@ -233,7 +252,7 @@ export const NAV_ANCHORS = {
 } as const;
 
 /** The Settings panes in the one order the section panel, the palette and the list on the screen show them. */
-export const SETTINGS_PANES = ["plan", "address", "legal", "visibility", "publishing", "account"] as const;
+export const SETTINGS_PANES = ["plan", "address", "domain", "legal", "visibility", "publishing", "versions", "assistants", "account"] as const;
 export type SettingsPane = (typeof SETTINGS_PANES)[number];
 
 /** The panes to list: "Veröffentlichen" only where publishing by hand works (`usePublishing()?.available`, ADR 0098). */

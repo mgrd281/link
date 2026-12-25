@@ -3,11 +3,9 @@ import type { EventFeedProvider } from "@linkyo/blocks/rules";
 import { releaseCopy } from "@/features/publishing/release";
 import { emailIdentity, isReferralCode, newReferralCode, REFERRAL_RULES } from "@/features/referrals/rules";
 import type {
-  CustomerReferrals,
   DeclineReason,
   InvitedPerson,
   ReferralOverview,
-  ReferralQueue,
   RewardKind,
   VerificationInfo,
   VerificationResult,
@@ -77,7 +75,7 @@ export function sixDigits(): string {
  * an invite is settled at sign-up: it counts, or it is a self-invite or a mailbox this inviter already
  * had. The device and network checks can't apply when every demo account lives in one browser.
  */
-interface DemoReferral {
+export interface DemoReferral {
   id: string;
   inviterId: string;
   /** Null: the invited account was deleted after it counted. */
@@ -89,14 +87,14 @@ interface DemoReferral {
   at: string;
 }
 
-interface DemoReward {
+export interface DemoReward {
   at: string;
   source: "referrals" | "team";
   revokedAt?: string | undefined;
   reason?: string | undefined;
 }
 
-interface DemoVerification {
+export interface DemoVerification {
   id: string;
   state: VerificationInfo["state"];
   links: string[];
@@ -107,8 +105,8 @@ interface DemoVerification {
 }
 
 /**
- * An artist connected in the demo (ADR 0104): the connection only. Its shows come from the fictional sample provider
- * (`features/app/event-feeds/sample.ts`), derived from the clock, so nothing else needs keeping.
+ * An artist connected in the demo (ADR 0104): the connection, and which shows it has listed. Its shows come from the
+ * fictional sample provider (`features/app/event-feeds/sample.ts`), derived from the clock, so nothing else needs keeping.
  */
 export interface DemoFeed {
   provider: EventFeedProvider;
@@ -116,9 +114,38 @@ export interface DemoFeed {
   name: string;
   url: string | null;
   connectedAt: string;
+  /**
+   * The shows the feed has listed, as event_feed_seen keeps them for a real account (ADR 0104, "Follow-up: new shows"):
+   * written by the demo feed client (`demo-client.ts`). Missing in an entry from before it: read as all seen at connect.
+   */
+  seen?: DemoSeenShow[] | undefined;
 }
 
-interface Db {
+/** A show a demo feed has listed: its id and date, when it was first listed, and whether that was at the connect. */
+export interface DemoSeenShow {
+  id: string;
+  date: string;
+  firstSeenAt: string;
+  atConnect: boolean;
+}
+
+/**
+ * A kept state of a demo page (ADR 0120), as public.site_versions keeps one: the page and its look as they were before
+ * a save, at most one per ten minutes of editing, the newest 30 per account, newest first. `updateSite` keeps them;
+ * the lazy Versions screen (features/app/versions/demo.ts) lists them and keeps one before a restore, from this key's
+ * JSON. The legal notice is not kept: a restore never changes it, and the demo's storage is small.
+ */
+export interface DemoVersion {
+  /** When it was kept, in ms: unique per account. */
+  id: number;
+  createdAt: string;
+  /** When the kept state was saved. */
+  savedAt: string;
+  snapshot: { page: Site["page"]; theme: Site["theme"] };
+}
+
+/** Everything the demo keeps under STORAGE_KEY. */
+export interface Db {
   version: 1;
   accounts: StoredAccount[];
   /** Each account's site, with its published copy (`release`) while manual publishing is on. */
@@ -133,6 +160,8 @@ interface Db {
   verifications?: Record<string, DemoVerification[]>;
   /** Each account's connected artists (tour dates, ADR 0104): the demo feed client reads and writes them here. */
   eventFeeds?: Record<string, DemoFeed[]>;
+  /** Each account's earlier versions of its page (ADR 0120), newest first. */
+  versions?: Record<string, DemoVersion[]>;
 }
 
 const DAY = 86_400_000;
@@ -145,7 +174,7 @@ const PROFILE_LINK = /^https:\/\/[^\s/]+\.\S+$/;
 const DECLINE_REASONS: readonly DeclineReason[] = ["profileNotLinked", "identityUnclear", "impersonation", "other"];
 
 /** Counted invites: qualified (demo accounts are never suspended; a deleted invitee still counts). */
-const countedFor = (db: Db, inviterId: string) => (db.referrals ?? []).filter((entry) => entry.inviterId === inviterId && entry.state === "qualified").length;
+export const countedFor = (db: Db, inviterId: string) => (db.referrals ?? []).filter((entry) => entry.inviterId === inviterId && entry.state === "qualified").length;
 
 /** Gives the rewards an inviter has reached; one the team removed is never given again (it still exists). */
 function withRewards(db: Db, inviterId: string, at: string): Db {
@@ -165,7 +194,7 @@ function withRewards(db: Db, inviterId: string, at: string): Db {
 const latest = (requests: readonly DemoVerification[] | undefined) => [...(requests ?? [])].sort((a, b) => b.at.localeCompare(a.at))[0];
 
 /** A page name, or null when there is none (an empty name is no name). */
-const filled = (name: string | undefined): string | null => (name === undefined || name === "" ? null : name);
+export const filled = (name: string | undefined): string | null => (name === undefined || name === "" ? null : name);
 
 const retryAt = (request: DemoVerification) =>
   request.state === "declined" && request.decidedAt ? new Date(Date.parse(request.decidedAt) + REFERRAL_RULES.retryVerificationDays * DAY).toISOString() : null;
@@ -180,7 +209,8 @@ const SIGNED_OUT: AccountSnapshot = { status: "signedOut" };
 
 const now = () => new Date().toISOString();
 
-function parse(raw: string | null): Db {
+/** The demo's storage as read from its JSON: empty when there is none or it cannot be read. */
+export function parseDb(raw: string | null): Db {
   if (!raw) return EMPTY;
   try {
     const data = JSON.parse(raw) as Partial<Db>;
@@ -199,6 +229,16 @@ const failed = (error: PublishError): PublishResult => ({ ok: false, error });
 function withRelease(site: Site, release: Site["release"]): Site {
   const { release: _replaced, ...rest } = site;
   return release ? { ...rest, release } : rest;
+}
+
+/**
+ * `list` after a save from `site` to `next`, by the rule of the trigger sites_history (ADR 0120): a change of the page
+ * or its look keeps the state before it, unless a version is younger than ten minutes; the newest 30 stay.
+ */
+function withVersion(list: DemoVersion[] = [], site: Site, next: Site): DemoVersion[] {
+  const at = Date.now();
+  if (at - Date.parse(list[0]?.createdAt ?? "") < 6e5 || JSON.stringify([site.page, site.theme]) === JSON.stringify([next.page, next.theme])) return list;
+  return [{ id: at, createdAt: new Date(at).toISOString(), savedAt: site.updatedAt, snapshot: { page: site.page, theme: site.theme } }, ...list].slice(0, 30);
 }
 
 /** The working copy as visitors will see it from now on: without the live settings (release_copy), stamped now. */
@@ -261,7 +301,7 @@ export class LocalAccountStore implements AccountStore {
     const raw = this.read();
     if (raw === this.raw) return this.snapshot;
     this.raw = raw;
-    const db = parse(raw);
+    const db = parseDb(raw);
     const account = db.session ? db.accounts.find((candidate) => candidate.id === db.session?.accountId) : undefined;
     const site = account ? db.sites[account.id] : undefined;
     this.snapshot = account && site ? { status: "signedIn", account: publicAccount(account), site, ...(this.revision > 0 ? { revision: this.revision } : {}) } : SIGNED_OUT;
@@ -467,7 +507,12 @@ export class LocalAccountStore implements AccountStore {
     if (next === site) return { ok: true };
     // The published copy changes only by publishing (ADR 0098): whatever the callback did to it, the stored one stays.
     const kept = next.release === site.release ? next : withRelease(next, site.release);
-    return this.write({ ...db, sites: { ...db.sites, [id]: { ...kept, updatedAt: now() } } });
+    const sites = { ...db.sites, [id]: { ...kept, updatedAt: now() } };
+    // A full storage gives up the oldest versions first (half at a time); without any left the save fails as before.
+    for (let versions = withVersion(db.versions?.[id], site, kept); ; versions = versions.slice(0, versions.length >> 1)) {
+      const written = this.write({ ...db, sites, versions: { ...db.versions, [id]: versions } });
+      if (written.ok || written.error !== "storageFull" || !versions.length) return written;
+    }
   }
 
   // ── Manual publishing (ADR 0098): the demo keeps the published copy with the site ────────────
@@ -547,9 +592,9 @@ export class LocalAccountStore implements AccountStore {
     const db = this.db();
     const account = db.accounts.find((candidate) => candidate.id === this.currentId(db));
     if (!account) return "{}";
-    // Everything kept about the account, its sign-in log, invite program, published copy (`site.release`),
-    // connected artists (ADR 0104) and, while they are on, its bookings (ADR 0110 §17) included (GDPR Art. 15 and 20).
-    // The people it invited appear without names: those are other people's data.
+    // Everything kept about the account, its sign-in log, invite program, published copy (`site.release`), connected
+    // artists (ADR 0104), earlier versions of its page (ADR 0120) and, while they are on, its bookings (ADR 0110 §17)
+    // included (GDPR Art. 15 and 20). The people it invited appear without names: those are other people's data.
     const program = this.overviewOf(db, account.id);
     const referrals = program
       ? {
@@ -579,6 +624,7 @@ export class LocalAccountStore implements AccountStore {
         referrals,
         eventFeeds: db.eventFeeds?.[account.id] ?? [],
         bookings,
+        versions: db.versions?.[account.id] ?? [],
       },
       null,
       2,
@@ -605,6 +651,7 @@ export class LocalAccountStore implements AccountStore {
         rewards: without(db.rewards),
         verifications: without(db.verifications),
         eventFeeds: without(db.eventFeeds),
+        versions: without(db.versions),
         session: null,
       }),
     );
@@ -694,90 +741,7 @@ export class LocalAccountStore implements AccountStore {
   }
 
   // ── Demo team console (same browser; not part of AccountStore; features/referrals/team.ts) ──
-
-  /** Open verification requests (and 30 days of decisions), held invites (none in the demo), every reward. */
-  teamQueue(): ReferralQueue {
-    const db = this.db();
-    const since = Date.now() - 30 * DAY;
-    const label = (id: string) => db.accounts.find((account) => account.id === id)?.username ?? "";
-    const verifications = Object.entries(db.verifications ?? {})
-      .flatMap(([customerId, requests]) =>
-        requests
-          .filter((request) => request.state === "requested" || (request.decidedAt !== undefined && Date.parse(request.decidedAt) > since))
-          .map((request) => ({
-            id: request.id,
-            customerId,
-            username: label(customerId),
-            name: filled(db.sites[customerId]?.page.profile.displayName) ?? label(customerId),
-            verified: db.sites[customerId]?.page.profile.verified ?? false,
-            links: request.links,
-            note: request.note,
-            state: request.state,
-            at: request.at,
-            decidedAt: request.decidedAt ?? null,
-            declineReason: request.declineReason ?? null,
-            reviewer: null,
-            invites: countedFor(db, customerId),
-          })),
-      )
-      .sort((a, b) => a.at.localeCompare(b.at));
-    const rewards = Object.entries(db.rewards ?? {})
-      .flatMap(([customerId, owned]) =>
-        (Object.entries(owned) as [RewardKind, DemoReward][]).map(([kind, reward]) => ({
-          customerId,
-          username: label(customerId),
-          kind,
-          source: reward.source,
-          at: reward.at,
-          revokedAt: reward.revokedAt ?? null,
-          counted: countedFor(db, customerId),
-        })),
-      )
-      .sort((a, b) => b.at.localeCompare(a.at));
-    return { verifications, held: [], rewards };
-  }
-
-  /** One demo account's program, as the customer's Invites tab shows it; null for an unknown account. */
-  teamCustomer(accountId: string): CustomerReferrals | null {
-    const db = this.db();
-    if (!db.accounts.some((account) => account.id === accountId)) return null;
-    const label = (id: string | null) => (id ? (db.accounts.find((account) => account.id === id)?.username ?? null) : null);
-    const by = (db.referrals ?? []).find((entry) => entry.inviteeId === accountId);
-    const rewards: CustomerReferrals["rewards"] = {};
-    for (const [kind, reward] of Object.entries(db.rewards?.[accountId] ?? {}) as [RewardKind, DemoReward][])
-      rewards[kind] = { at: reward.at, source: reward.source, revokedAt: reward.revokedAt ?? null, reason: reward.reason ?? null };
-    return {
-      code: db.referralCodes?.[accountId] ?? "",
-      counted: countedFor(db, accountId),
-      invitedBy: by ? { id: by.inviterId, username: label(by.inviterId) ?? "", state: by.state, reason: by.reason ?? null, signals: {}, at: by.at } : null,
-      invited: (db.referrals ?? [])
-        .filter((entry) => entry.inviterId === accountId)
-        .sort((a, b) => b.at.localeCompare(a.at))
-        .map((entry) => ({
-          id: entry.id,
-          inviteeId: entry.inviteeId,
-          username: label(entry.inviteeId),
-          status: entry.inviteeId ? ("active" as const) : null,
-          state: entry.state,
-          reason: entry.reason ?? null,
-          signals: {},
-          at: entry.at,
-          settledAt: entry.at,
-        })),
-      rewards,
-      verifications: [...(db.verifications?.[accountId] ?? [])]
-        .sort((a, b) => b.at.localeCompare(a.at))
-        .map((request) => ({
-          id: request.id,
-          state: request.state,
-          links: request.links,
-          note: request.note,
-          at: request.at,
-          decidedAt: request.decidedAt ?? null,
-          declineReason: request.declineReason ?? null,
-        })),
-    };
-  }
+  // Its reads (the queue, a customer's program) are in features/referrals/demo-team.ts, out of the dashboard's first load.
 
   /**
    * Approve (the page gets the blue check) or decline (with a reason) an open request. Nobody reviews
@@ -839,7 +803,7 @@ export class LocalAccountStore implements AccountStore {
   }
 
   private db(): Db {
-    return parse(this.read());
+    return parseDb(this.read());
   }
 
   private currentId(db: Db): string | null {
@@ -872,7 +836,7 @@ export function deviceAccounts(storage: StorageLike | null): { account: Account;
   } catch {
     raw = null;
   }
-  const db = parse(raw);
+  const db = parseDb(raw);
   return db.accounts.flatMap((stored) => {
     const site = db.sites[stored.id];
     return site ? [{ account: publicAccount(stored), site, logins: db.logins?.[stored.id] ?? [] }] : [];

@@ -61,6 +61,8 @@ copy).
   `connected_at`; one row per `(profile_id, provider, external_id)`.
 - Two counter tables, `event_feed_calls` (the shares per UTC day) and `event_feed_account_calls` (per account and
   day), deleted after 30 days.
+- `event_feed_seen` (since `20261211100000_event_feed_seen.sql`): which shows each feed has listed and when first, for
+  the new-show mark and a later mailing (see "Follow-up: new shows").
 - **Not an account connection (I-8).** `event_feeds` is a cache of public tour data keyed by artist. It holds no
   credential: the key is Linkyo's own. Per-account OAuth connections to outside platforms (Instagram, later Twitch or a
   calendar) live in auto-dms' `public.connections`, with tokens in Vault. The dashboard calls this "Künstler verbinden";
@@ -72,8 +74,9 @@ copy).
 ### 2. One merge, at render
 
 - `withEventFeeds` merges own and synced shows: date order (own first on a tie), the own show wins on a duplicate (same
-  day and city), hidden ones out (`feed.hidden`), ended ones out by ADR 0097's rule, at most `MAX_EVENT_DATES` (100),
-  and a feed shown only by the first block that names it (`feedHolder`; a later block says `shownAbove`).
+  day and city), hidden ones out (`feed.hidden`), ended ones out (own shows by ADR 0097's rule; synced ones at the end
+  of their day at the venue, `feedShowEnded`, see "Follow-up: a show's own time zone"), at most `MAX_EVENT_DATES`
+  (100), and a feed shown only by the first block that names it (`feedHolder`; a later block says `shownAbove`).
 - `public_event_feeds` reads `public_page()`, so every rule of who and what is public applies unchanged (the published
   copy under manual publishing included), and adds the pause check `public_page()` leaves to the app. It hands out no
   `gone` feed and none whose last success is older than `stale_days` (the app passes `FEED_STALE_DAYS` = 14; SQL clamps
@@ -89,7 +92,9 @@ copy).
   `account_names_feed` (does the working copy or the account's `site_releases` row name the feed). Claims and leases
   make every write idempotent: an answer is stored only under its own claim, so overlapping runs never write over each
   other.
-- Owners read their own rows and the team (`customers.view`) reads a column list. No client writes.
+- Owners read their own rows and the team (`customers.view`) reads a column list. No client writes. The same holds for
+  `event_feed_seen`, which `event_feed_connect` and `event_feed_store` write and `event_feeds_sweep` trims (see
+  "Follow-up: new shows").
 - `event_feed_failed`: `notFound` makes a feed `gone`; three other failures in a row make it `error` (our own problems,
   `quota`, `rateLimited` and `unauthorized`, do not count); back-off 1, 2, 4, 8, 16, then 24 hours; after `quota`, the
   next UTC day.
@@ -98,7 +103,8 @@ copy).
 
 - `features/event-feeds/server/provider.ts` (server only) and `ticketmaster.ts`. The client sends only the search term
   or the artist id, normalises shows (no cancelled or postponed show, no ticket address on a foreign host unless the
-  artist's own page can stand in, the venue's zone kept for ADR 0097's follow-up), and hashes them.
+  artist's own page can stand in, no show that has ended at its venue, the venue's zone kept only when the end rule
+  trusts it: `venueZone`), and hashes them.
 - `readShows` (in `provider.ts`) is how the job and "update now" read: `shows`, and when that lists none at all, the
   artist lookup, since the Discovery API answers a removed artist's events with an empty page and only the lookup with
   404 (one more call from the same share; see "Review fixes").
@@ -140,10 +146,15 @@ copy).
 
 ### 8. What is shown
 
-- Only upcoming shows that are not cancelled or postponed, each as a ticket link; no sold-out claim from the provider:
-  `asItem`, the one way a feed's show reaches a page, sets every synced show "on sale", whatever the feed says (the
-  demo's sample shows too). Own dates keep their "few left" and "sold out".
+- Only upcoming shows that are not cancelled or postponed, each as a link to the provider's page; no stock claim from
+  the provider: `asItem`, the one way a feed's show reaches a page, sets every synced show "on sale", whatever the feed
+  says (the demo's sample shows too). Own dates keep their "few left" and "sold out".
   A text attribution under the list, "Termine von Ticketmaster" (`creator.events.feedSource`).
+  **Amended 2026-12-11** (decided by the build lead, carrying out the §13 follow-ups the owner asked for; see
+  "Follow-up: an offsale state"): a show the provider lists as `offsale` stays on the page with its link, but a neutral
+  arrow named "Mehr Infos" stands where the ticket badge stood. This reverses the literal wording of the `46ca385`
+  review fix ("each as a ticket link") only in that an offsale show loses the ticket symbol; it never adds a claim: the
+  page still says nothing about stock, a sale date or the provider's word, and the row's status stays "on sale".
 - Synced shows stop showing 14 days after the last successful read; a feed the provider no longer knows shows nothing.
 
 ### 9. Privacy
@@ -151,7 +162,8 @@ copy).
 - Nothing third-party on creator pages. The key is server only, never logged (errors never carry the URL), and the
   static guard and the bundle grep check it. Retention: upcoming shows only (past ones gone at the latest two days after
   their date), a feed deleted 7 days after no page names it, counters after 30 days; deleting an account deletes its
-  feeds at once.
+  feeds at once. Which shows a feed has listed and when first (`event_feed_seen`) go by the same date rule, with the
+  feed and with the account (see "Follow-up: new shows").
 - The Datenschutz section is shown while the feature runs (`tourDates`); the AGB paragraph is always there. Both carry
   review markers.
 
@@ -186,10 +198,18 @@ allowance is +1 KB over `3635fd7`**, the build lead's decision recorded in "The 
 ### 13. Consequences
 
 - Two RPCs per creator page render (the second calls `public_page` again inside); acceptable at current scale.
-- A new pg_cron job, a new Vercel Cron entry, three new tables and a new skill.
-- Follow-ups: the hourly schedule (OD-8), Eventim and Bandsintown (`feeds`), a per-show time zone for the end rule, an
-  `offsale` state, show pictures through our optimizer, a line in the team console's customer screen, a "new show"
-  trigger for mailings (from `event_feed_store` answering `true`, always through the merged list).
+- A new pg_cron job, a new Vercel Cron entry, three new tables and a new skill (a fourth table, `event_feed_seen`, came
+  with the new-show follow-up).
+- Follow-ups: the hourly schedule (OD-8), Eventim and Bandsintown (`feeds`), show pictures through our optimizer, a
+  "new show" trigger for mailings (always through the merged list). Done: the line in the team console's customer
+  screen, and a per-show time zone for the end rule (both below; the instant awaits the owner's confirmation). **Done:
+  the new-show signal (`event_feed_seen`) and the creator's mark; open: the mailing that reads it** (its contract is in
+  "Follow-up: new shows"; not from `event_feed_store` answering `true`, which a sweep, a moved show or an empty read
+  also makes true). **Done: an `offsale` state** (the page keeps the show and its link without the ticket promise; the
+  sheet names the provider's word, "rescheduled" too; see "Follow-up: an offsale state"); **open from it:** a sale's
+  start date on the page (`sales.public.startDateTime`, not read or stored), and what a rescheduled show does when the
+  creator's own entry still has the old date (today the own entry wins as a duplicate whenever the address matches; the
+  sheet says so, the page shows the own date).
 
 ## E7: the provider's terms (open)
 
@@ -215,7 +235,10 @@ learns availability only from `GET /api/event-feeds`.
   fallback to the artist's page for a show whose ticket address is on another host is covered there, not by the
   stand-in), config, quota, the job (fake time), the four routes, limits mirrored in SQL, the panel's states, the demo
   client, the stores. `ticketmaster-mock.test.ts` runs the client against the stand-in on an ephemeral port.
-- **pgTAP:** `event_feeds.test.sql`, 152 assertions (cases 1–14 and the drafts cases; `public_page` byte-equal).
+- **pgTAP:** `event_feeds.test.sql`, 156 assertions (cases 1–14 and the drafts cases; `public_page` byte-equal; four
+  for the provider's word on a stored show, "Follow-up: an offsale state");
+  `feed_show_zones.test.sql`, 136 assertions (a synced show's end in SQL and the refresh that follows it, below);
+  `event_feed_seen.test.sql`, 67 assertions (new shows, below).
 - **The stand-in** (`e2e/mocks/ticketmaster.handler.mjs`, started with the other mocks when `E2E_MOCKS=1`, port
   `MOCK_TICKETMASTER_PORT`, default 54397, key `tm-local-test`): isolated per test like the Messages API mock. A
   `@real` test's artists come from its own `tag` (`tm<tag>a` … `tm<tag>f`, "Nachtfalter <tag>" and five more), so the
@@ -223,7 +246,9 @@ learns availability only from `GET /api/event-feeds`.
   stand-in's clock: +5, +12 twice (a matinee and an evening show in one city), +40 days, and three the app must leave
   out: one cancelled, one with its tickets only on another host, one **two days back** (two days back has ended
   everywhere under the 36-hour rule; yesterday's could still run until 12:00 UTC today, which would make a test depend
-  on the hour). Controls per artist: `POST /__tm/:id/fail {status, count}`, `POST /__tm/:id/shows [...]`,
+  on the hour). Every event carries its venue's zone (`dates.timezone`: the country's unless a test names one, and a
+  fraction of a day is hours, so `-10 / 24` is the UTC date of ten hours ago). Controls per artist:
+  `POST /__tm/:id/fail {status, count}`, `POST /__tm/:id/shows [...]` (`timezone` a string or left out),
   `GET /__tm/:id/calls`.
 - **Demo e2e** (`event-feeds-app.spec.ts`, desktop and mobile): connect from the Add sheet, an own date among the
   synced ones and one hidden, a duplicate removed, disconnect with undo, a pasted artist link, Save rules, a duplicated
@@ -232,12 +257,15 @@ learns availability only from `GET /api/event-feeds`.
   black and grey.
 - **Real-mode e2e** (`event-feeds-real.spec.ts`, `@real`, desktop): connect through the sheet and the page's merged
   list; the job's 404 and 200; replaced shows reaching the row and the next visit; three failures (`error`); a gone
-  artist; `tooSoon`; `tooMany` and a place freed by disconnect and save; a paused page. Every assertion reads the test's
-  own `event_feeds` row, never the job's totals.
+  artist; `tooSoon`; `tooMany` and a place freed by disconnect and save; a paused page; a show whose day has ended at
+  its venue (Kiritimati) neither stored nor drawn beside one that has not (Pago Pago); a show the stand-in adds after
+  the connect marked "New" after "Update now" (case 10); an offsale and a rescheduled show (case 11). Every assertion
+  reads the test's own `event_feeds` row, never the job's totals.
 - **Stub e2e** (`stub-app.spec.ts`, a real-mode build without a key): merged dates with the attribution, a database
   without `public_event_feeds` still drawing own dates (the stub's `missing` can name one page:
-  `"public_event_feeds@<username>"`), and the Add sheet with a pasted artist link keeping today's undated row while the
-  panel says "Bald".
+  `"public_event_feeds@<username>"`), the Add sheet with a pasted artist link keeping today's undated row while the
+  panel says "Bald", and a page naming the second sample artist (`stub-zonen`) drawing Pago Pago and Hamburg but not
+  Kiritimati, in de and in ar (mirrored, the Latin city names in their own direction).
 - **CI:** the real-mode build gets `TICKETMASTER_API_KEY=tm-local-test` (the privacy policy, pricing and help read the
   switch when built); the real-mode suite gets the same key, `TICKETMASTER_API_BASE=http://127.0.0.1:54397/discovery/v2`,
   `MOCK_TICKETMASTER_PORT=54397` and `CRON_SECRET`. The e-mail step, the `@global` step and the stub build get none.
@@ -267,7 +295,8 @@ The lane's review (spec and rules lenses) found these; each has a test.
 - **A suspended account calls no provider.** `event_feed_claim_one` answers `inactive` (the route's 403) before it
   looks for the feed, as `event_feed_connect` refuses with `linkyo:inactive` and the job skips paused pages.
 - **No inventory claims under a provider's name**, in the merge (`asItem`) and the demo's sample (see "What is
-  shown"), and the demo's connected list says its dates are made up (see "Demo").
+  shown"), and the demo's connected list says its dates are made up (see "Demo"). Still true after "Follow-up: an
+  offsale state", which only takes the ticket symbol off a show the provider lists as not on sale.
 - **The panel and the search, at 320 px and in Arabic.** Their grids are `grid-cols-1`, so a long artist name or
   message wraps instead of widening the sheet (WCAG 1.4.10); wrapped button rows keep 16 px between them, so a small
   button's touch target (8 px beyond it, above and below) never overlaps the next row's. `event-feeds-app.spec.ts`
@@ -401,3 +430,423 @@ demo (`next build --experimental-build-mode=compile`, the same `/app` numbers as
   | Supabase chunks in a demo `/app` | 0 | 0 | 0 | |
 
   No `sk-ant-`, `sk_test_`, `whsec_` or `TICKETMASTER` in `.next/static` of the demo or the real build.
+
+## Follow-up: the team console's line (2026-12-10)
+
+A customer's Overview names, in the panel "Seite", the artists the account connected (`facts.tourDates`), in the
+order they were connected, each with its state when it is not being read: "(wird gerade nicht gelesen)" for
+`error`, "(nicht mehr bei Ticketmaster)" for `gone`. Support answers "my dates are missing" from it.
+
+- **Real accounts** read `public.event_feeds` in the browser under the policy that was already there ("team reads
+  event feeds", `customers.view`) and its column grant: `provider, external_id, name, status`, filtered by
+  `profile_id` and ordered by `created_at`. Never the shows, the error code or the job's bookkeeping
+  (`customers/tour-dates.ts`, `TEAM_FEED_COLUMNS`; its test compares the grant). No migration, no new function.
+- A role without `customers.view` asks nothing (the screen is closed to it anyway). A database without the table
+  (`missingInDatabase`) leaves the line out; any other failure shows a dash with "Konnte nicht geladen werden" for
+  screen readers, never "Kein Künstler verbunden".
+- **Demo:** the accounts in this browser (`deviceEventFeeds`, `db.eventFeeds`); a sample customer has none.
+- The line is read-only: the team neither connects nor disconnects an artist for a customer.
+- Tests: `customers/tour-dates.test.ts`; `e2e/admin.spec.ts` ("a customer's Overview names the artists …", en and ar
+  with axe).
+
+## Follow-up: a show's own time zone (2026-12-11)
+
+A synced show whose provider names its venue's IANA zone leaves visitors' pages at **local midnight after its date
+there**, not 36 hours after the date's UTC midnight: a Berlin show at 00:00 in Berlin (23:00 UTC in winter) rather
+than 13:00 the next day. Typed shows, and synced shows without a zone the rule trusts, keep
+[0097](0097-past-events.md)'s 36 hours unchanged. It ships switched off with the rest of the feature (E7 stays open; no
+key, no flag, no new variable).
+
+- **The instant is a recommendation awaiting the owner's confirmation.** Local midnight at the venue, no grace, typed
+  shows unchanged. It is one of OD-1's options ([0097](0097-past-events.md) §1, whose own answer still awaits the
+  owner), recorded here and next to OD-1 as the build's recommendation; the owner's confirmation and its date are to be
+  added to both lines. Reasons: 0097 has no grace (its extra hours are a cost of not knowing the zone); a ticket link
+  sells before the show; and a grace into the next morning would push zones west of UTC−12 + grace past the 36 hours
+  the refresh relies on.
+- **What depends on the instant** (to change together if the owner picks another one, such as a grace period, or
+  declines the zone):
+  - the rule: `feedShowEnd` and `EARLIEST_END_HOURS` in `event-feeds.ts`; `feed_show_end` and, if the earliest end
+    moves, `feeds_turn_between`'s band, in a new migration (never by editing `20261210100000_feed_show_zones.sql`);
+  - their tests: `feed-end.test.ts`, `event-feeds.test.ts`, `ticketmaster.test.ts`, `public-page.test.ts`,
+    `sample.test.ts`, `feed-end-sql.test.ts`, and `feed_show_zones.test.sql`'s literal cases and refresh windows;
+  - the words: the last sentence of `help.articles.bloecke.tourDates` in de, en and ar promises that a Ticketmaster
+    date leaves "as soon as its day has ended there": reword it for another instant, remove it if the owner declines;
+  - the go-live check: step 8a in `docs/SUPABASE_SETUP.md` (Berlin at 23:00 UTC, Kiritimati at 10:00 UTC);
+  - e2e: the cases that expect Kiritimati's show gone ten hours after its UTC date began (`stub-app.spec.ts` with the
+    stub's `stub-zonen` in `e2e/stub/supabase-stub.mjs`, de and ar; `event-feeds-real.spec.ts` case 8) and the help
+    paragraph's case (`event-feeds-real.spec.ts` case 9); the stand-in's notes in linkyo-event-feeds;
+  - the docs: [0097](0097-past-events.md) (OD-1's line, §2 and §6), [0099](0099-release-countdown.md)'s note on the
+    23:05 entry, `ARCHITECTURE.md`, `docs/SUPABASE_SETUP.md`'s refresh section, the `docs/DECISIONS/README.md` rows of
+    0097 and 0104, and the skills linkyo-event-feeds, linkyo-supabase, linkyo-qa-release, linkyo-creator-dashboard and
+    linkyo-poster-template.
+- **Midnights a clock change skips or repeats** resolve as Postgres' `timestamp AT TIME ZONE` does, on both sides: a
+  skipped midnight ends at the moment of the change (America/Santiago 2025-09-06 → 2025-09-07 04:00 UTC; the Azores
+  2025-03-29 → 2025-03-30 01:00 UTC; Samoa's skipped 2011-12-30: the 29th ends 2011-12-30 10:00 UTC), a repeated one at
+  the later instant (Havana 2025-11-01 → 2025-11-02 05:00 UTC, an hour after the first midnight; accepted and mirrored).
+- **The clamp.** The end is held to [`eventDayEnd` − 26 h, `eventDayEnd`], that is from 10:00 UTC on the day (the end
+  of the day in UTC+14) to 12:00 UTC the next day (UTC−12, 0097's 36 hours; `EARLIEST_END_HOURS` = 10). So a synced
+  show never ends later than under 0097. No real zone reaches the clamp: every zone Node lists, and every name of
+  Postgres' that the pattern lets through, ends inside it on every day of 2027 before clamping (both sweeps are tests).
+  It guards odd input only: local mean time before standard time (Manila before 1845, UTC−15:56, clamped to the late
+  bound; Metlakatla before 1867, UTC+15:13, to the early one).
+- **Which zones are trusted** (`VENUE_ZONE_PATTERN`, one text for JavaScript and POSIX regular expressions, at most 64
+  characters): `Etc/GMT+0` to `Etc/GMT+12`, `Etc/GMT-0` to `Etc/GMT-14`, or `Area/Location[/Sub]` of letters, `_` and
+  `-`. Not abbreviations (`PST`: Intl reads Los Angeles with its summer time, Postgres a fixed UTC−8), not POSIX
+  strings (`EST5EDT`, `Foo/ABC+15`, which Postgres reads as offsets), not `Etc/GMT+13` (tzdata has none). Beyond the
+  shape, TypeScript needs Intl to know the zone (`venueZone`), and SQL catches a name it does not know in an exception
+  block; either way the show keeps the 36 hours. The Ticketmaster client stores `dates.timezone` only when both
+  `feedShowSchema` and `venueZone` accept it. The stored schema's regex is unchanged, so an older row with a zone the
+  rule ignores keeps working, by the 36 hours.
+- **Locale and host zone play no part.** The formatter is pinned (`en-US`, Gregorian calendar, Latin digits, `h23`), so
+  an Arabic or Persian browser gets the same numbers; an answer that is not a finite number falls back to the 36 hours.
+  An explicit `timeZone` never reads the host's zone.
+- **Where it lives.** `feedShowEnd`, `feedShowEnded`, `venueDayEnd`, `venueZone`, `VENUE_ZONE_PATTERN` and
+  `EARLIEST_END_HOURS` in `@linkyo/blocks/event-feeds`, not in `events.ts`, which the dashboard loads first
+  (`shows.ts`, `block-form.tsx`); the upper bound is `eventDayEnd`, so 36 stays one constant. Not in the package's
+  index. Used by the merge (`withFeed`, `withEventFeeds`, `feedView`: visitors' pages, the dashboard preview, the feed
+  panel) and by `normalizeShows` (a show that ended at its venue is not stored, and the feed's hash changes when one
+  leaves). Merged items carry no zone, so the visitors' second trim (`blocksShownNow`, 36 hours) is never earlier and
+  never brings back what the merge left out. An own show on the day and in the city of a synced show that ended stays
+  by its own rule and is no longer a duplicate of it (by design: typed shows are unchanged).
+- **Who drops a synced show, and when:**
+
+  | Where | By | When |
+  |---|---|---|
+  | A visitor's render (`toPublicPage`) | the merge, at the render's `now` | every render (ISR 60 s / 300 s) |
+  | The cached copy of a page | `pages_due_refresh` → `feeds_turn_between` → `feed_show_end` | the 12:01 and 23:05 UTC runs, 26-hour window each: venues at UTC+1 to UTC+11 by the 23:05 run on the date, UTC+12 to UTC+14 by the 12:01 run on the date, UTC+0 and west by the 12:01 run the next day ([0099](0099-release-countdown.md)) |
+  | `event_feeds.items` | `normalizeShows` | the feed's next sync |
+  | The dashboard preview and the feed panel | the merge in the browser | every render, by the browser's zone data |
+
+  Before this change `pages_due_refresh` never looked at synced shows, not even under the 36 hours: a cached page lost
+  one only when it was rendered again for another reason. Now it also lists a page when a feed it names (the shown copy,
+  `page_names_feed`; not a `gone` feed) has a show whose end lies in the window. `feeds_turn_between` asks only the days
+  whose end can fall in it (from the UTC date of `since − 36 h` to that of `until − 10 h`) and computes each end once
+  (a lateral subquery with `offset 0`). Each `feed_show_end` opens a subtransaction (its exception block); measured
+  about 4.4 µs a call locally. `pg_timezone_names` was not used to validate names: it reads every zone file on each
+  call (about 10 ms).
+- **Parity, measured.** Node 22.23.5 (ICU 78.3, tz 2026e) against the image `supabase/config.toml` names
+  (`supabase/postgres:17.11.0.006`): the 552 names of `pg_timezone_names` that match the pattern, every day from
+  2026-01-01 to 2028-12-31, 604,992 pairs. **603,728 are identical; 1,264 differ by exactly one hour**, all in
+  America/Winnipeg, Canada/Central, America/Rainy_River and America/Inuvik from 2026-11-01, Postgres the later (Inuvik's
+  2026-11-01 ends 06:00 UTC in Node, 07:00 UTC in Postgres): a rule change one zone database has and the other not yet.
+  Intl knows every name Postgres lets through, and neither side has an unclamped end outside the range. The plan's
+  earlier figures (Postgres 16 with Debian's zone data, 418 zones identical, 18 legacy names unknown to Postgres) came
+  from the wrong image and are withdrawn, and with them the claim that SQL is never earlier than TypeScript.
+  The hosted database's side is recorded at go-live step 8a: `feed_show_end('2026-12-05', 'America/Winnipeg')`, locally
+  `2026-12-06 06:00:00+00` in Postgres and `05:00` in Node; hosted: _to be added with its date and server version_.
+  Either answer is accepted (below).
+- **What holds instead.** Every end, on either side, lies in [D 10:00 UTC, D+1 12:00 UTC]. The runs at 12:01 and
+  23:05 UTC (each anywhere in its hour on Hobby) are about 11 to 14 hours apart, any two in a row less than 26 hours,
+  and each looks back 26 hours, so every instant lies in the windows of the next two runs. A skew between the two zone
+  databases, in either direction, of up to the gap between two runs (about 11 hours at the least; the real ones are an
+  hour) is caught by a later run; the worst case stays what it was: a cached page showing an ended show until the run
+  after D+1 12:01 UTC. A visitor's render follows the server's Node, never the browser's data.
+- **The preview may differ from the page.** The dashboard preview and the feed rows use the browser's zone data. Where
+  it differs from the server's (a recent rule change, as Winnipeg's above), a synced show leaves the preview about an
+  hour before or after the page. [0097](0097-past-events.md)'s "server, browser and SQL agree to the millisecond" now
+  holds for typed shows only (`events.ts` says so).
+- **Help.** One sentence at the end of `help.articles.bloecke.tourDates` in de, en and ar, naming Ticketmaster's dates
+  (own dates keep the rule in `body[4]`); that paragraph shows only while tour dates run.
+- **Go-live.** A read-only check on the hosted project before the key is set (`docs/SUPABASE_SETUP.md`, step 8a), and a
+  note of the hosted Postgres' zone data (Winnipeg's end, recorded under "Parity, measured"; any answer is accepted).
+- **Tests.**
+  - `packages/blocks/test/feed-end.test.ts`: past and `Etc/GMT` cases under TZ=UTC, Pacific/Kiritimati and
+    America/Adak; fallbacks; the clamp reached; the end 1 ms before and at the instant; every Node zone × every day of
+    2027 before clamping; run again by `vitest.config.ts` with ar-EG and fa-IR as the default language (Arabic-Indic
+    digits, the Persian calendar).
+  - `event-feeds.test.ts` (the merge at the venue's end, the own show beside an ended synced one, no zone in merged
+    items, nothing new in the index), `schema-event-feed.test.ts`, `ticketmaster.test.ts` (Kiritimati at 10:00 UTC,
+    `Etc/GMT+12` at 12:00 UTC the next day, untrusted zones not stored, the hash), `ticketmaster-mock.test.ts` (the
+    stand-in's `timezone`), `public-page.test.ts`.
+  - `apps/web/src/features/creator/feed-end-sql.test.ts`: reads the newest `feed_show_end` and `feeds_turn_between`
+    (the pattern, the 26 hours, the 36- and 10-hour band) and runs `feed_show_zones.test.sql`'s literal cases through
+    `feedShowEnd`. Those cases are `Etc/GMT` or days before 2026, so a newer zone database on either side cannot break
+    CI. `public-page-anatomy.test.ts` holds the new call in the newest `pages_due_refresh`.
+  - `supabase/tests/feed_show_zones.test.sql` (136 assertions): the literal cases under the session zones UTC,
+    Pacific/Kiritimati and America/Los_Angeles; the fallbacks; the unclamped sweep; privileges; and
+    `pages_due_refresh`'s windows (a Berlin show, the same show without a zone, a Kiritimati one beside rows
+    that do not parse, a feed the page does not name, a `gone` one, a published copy, a suspended account).
+  - e2e (written; the lead runs them): `stub-app.spec.ts` (the `stub-zonen` sample artist, de and ar with axe),
+    `event-feeds-real.spec.ts` case 8, and its case 9 (the help paragraph with this sentence in de, en and ar, the
+    Arabic mirrored with Ticketmaster in `<bdi>`, axe, screenshots at 320 and 1440 px with `TM_SHOTS=<dir>`).
+- **Budgets.** Nothing was added to a module the dashboard loads first: `events.ts`, `rules.ts` and `schema.ts`
+  changed in comments only. The rule is in `event-feeds.ts`, which `/app` loads lazily (the edit sheet, the feed
+  engine). Measured with `check-route-budgets.mjs --json` on a full demo build (with the team console's tour-dates line,
+  2026-12-10): `/[locale]/app` **335,321 B** (page 199,068 B), 47 B inside the +1 KB over `3635fd7`. A first try that
+  put the console's demo reader in `local-store.ts` measured 335,380 B (12 B over) and moved it to the console's module. On the server, about 13 µs per synced show (Node 22, one formatter per zone), at most about 7 ms for five
+  feeds of 100 shows.
+- **Not changed:** `public_page()`, `public_event_feeds()`, `event_feeds_sweep`, `sites.page`, retention, the privacy
+  policy, and the time of a show (still ignored). Rollback: the migration's header (`pages_due_refresh` as
+  `20261204100000_manual_publishing.sql` has it, then drop the two functions) and `eventEnded` in place of
+  `feedShowEnded` in the merge and the client, plus the words, checks, cases and docs under "What depends on the
+  instant" above.
+
+## Follow-up: new shows (2026-12-11)
+
+When a read of a connected artist lists a show the feed never listed before, Linkyo remembers when it first read it,
+and the events sheet marks such a show **"Neu"** for a week. The same record is the signal a later mailing ("new show
+near you") will read; nothing here sends anything. It ships switched off with the rest of the feature (E7 stays open;
+no key, no flag, no new variable).
+
+- **Why a record of its own.** `event_feed_store` answering `true` says only that the stored list changed: a moved time
+  or venue does that, so does every sweep that trimmed an ended show (it clears `items_hash`), and so does an empty read
+  (a spent share, a lookup that failed after an empty page; `readShows` can store `[]`) followed by the full list
+  again. None of those is a new show. Only "an id this feed never listed" is.
+- **The table** (`20261211100000_event_feed_seen.sql`): `event_feed_seen` — `feed_id` (→ `event_feeds`, on delete
+  cascade), `show_id` (`EVENT_FEED_ID`'s pattern), `show_date` (`YYYY-MM-DD`), `first_seen_at`, `at_connect`; one row
+  per `(feed_id, show_id)`; an index on `show_date` for the sweep. Row-level security: owners read the rows of their own
+  feeds, the team with `customers.view` reads all; `select` on the five columns to `authenticated`; no client writes.
+  No fan data, no visitor data.
+- **Who writes it** (each function copied whole from `20261207100000_event_feeds.sql` and extended; signatures,
+  security definer, empty `search_path` and grants unchanged; no new function, so the eight entry points stay eight):
+  - `event_feed_connect`: every show of the connect read, `at_connect` true. The tour as it stands when an artist is
+    connected is never new.
+  - `event_feed_store`: only when the stored hash differs from the previous one (an unchanged read is the cheap path it
+    was), every listed show the feed never listed, `at_connect` false, first seen now.
+  - **A list cut at the provider's page.** The provider is asked for one page of 100 shows (`MAX_EVENT_DATES`, the
+    page's cap too). For an artist with more upcoming shows (a long-running musical, a comedian's big tour), each read
+    holds the next 100, and as the earliest end, a show on sale for months enters the list at its end: without a rule
+    it would be "new" almost every day, on the page (with no own dates every synced show is shown) and in a later
+    mailing. So when the previous read was cut (its `upstream_total` above 100), `event_feed_store` records every show
+    the feed never listed that is dated **on or after two days before that list's last date** as `at_connect` true
+    (never new): the provider may have listed it beyond the cut. Two days, not "after the last date": one day's shows
+    can be split at the cut (a matinee listed, the evening not), and the provider may order by an instant whose venue
+    days lie a day either side of UTC. A show added within the list's earlier dates is new as before. When the previous
+    list holds no date (an empty read between, which stores total 0, or a list the sweep emptied), the latest date the
+    feed's rows remember stands in for its end and this read's total says whether it is cut; with neither, every show
+    the read adds is never new. `at_connect` therefore means "never new", not only "listed at the connect". The `100`
+    is mirrored (`limits.test.ts` against `MAX_EVENT_DATES`; `ticketmaster.test.ts` pins the page size). The demo's
+    sample never has more than a few shows, so `noteSeen` has no such rule.
+  - A row that exists keeps `first_seen_at` and `at_connect` for good, on a store and on a reconnect alike; **only
+    `show_date` follows the provider** (a moved show). The design said "on conflict do nothing"; following the date
+    keeps a postponed show's row from being swept at its old date and the show from then reading as new.
+  - The migration's one-time backfill: every existing feed's stored shows as `at_connect` (first seen at the
+    migration's time).
+  - `event_feeds_sweep` deletes the rows of shows dated before its cutoff (yesterday, UTC), the one it trims stored
+    shows by, so a row is kept no longer than its show. Rows go with their feed (the 7-day orphan sweep, a disconnect)
+    and with the account (the foreign key). `FEED_SWEEP_DAYS` stays `interval '7 days'` once.
+- **What counts as new:** a row with `at_connect` false whose `first_seen_at` lies within `FRESH_DAYS` (7,
+  `limits.ts`). The routes pass the bound; SQL holds no copy (no mirror test). The mark goes after a week without any
+  write.
+- **The routes.** `GET` and `POST /api/event-feeds` and `POST /api/event-feeds/sync` answer each `FeedState` with
+  `fresh: string[]`, its new show ids in the order of its shows. `readFresh` (`server/fresh.ts`) reads them in the same
+  request with the client that acts as the signed-in account (row-level security), through the foreign key
+  (`SEEN_COLUMNS`: `show_id, event_feeds!inner(provider, external_id)`), filtered by the feed's `profile_id` (the team
+  may read every account's rows), `at_connect` false and `first_seen_at` ≥ now − `FRESH_DAYS`; `toFeedState(raw,
+  fresh)` keeps the feed's own ids that it still lists. Any error, a database without the table included
+  (`missingInDatabase`), answers `fresh: []`: the sheet shows no mark rather than no dates. `GET` reads both at once,
+  the sync route reads them beside the row, the connect after `event_feed_connect` (a reconnect within the week keeps
+  the shows that were new).
+- **Always through the merged list.** The panel marks only `freshOnPage(state, view, holds)`: the new shows `feedView`
+  puts on the page (kind "shown": not hidden, not a duplicate of an own show, not past the cap, not ended at the
+  venue), and only in the block that holds the feed (`holdsFeed`: `feedHolder` over the page with the draft in place,
+  so the block is switched on, within its schedule and the first shown one that names the artist). A block switched
+  off or scheduled for later still lists its rows (so they can be switched), unmarked and without the count line; a
+  later block shows `shownAbove` and no rows. A show marked new is a show a visitor sees.
+- **The mark** (feed panel, a lazy chunk): the `@linkyo/ui` Badge, `size="sm"`, `tone="primary"` (`bg-selected
+  text-selected-fg`, the console palette under `data-console`; no palette or `tint-*` class), in the row under its place.
+  It is the switch's accessible description (`aria-describedby`); the switch's name stays day, place and "auf deiner
+  Seite zeigen" (WCAG 2.5.3). Under the count line, `app.feeds.freshCount` ("Ein neuer Termin in den letzten 7 Tagen");
+  after "Jetzt aktualisieren" the status line adds `app.feeds.freshArrived` ("Ein Termin ist neu.") to `refreshed` when
+  the read changed the shows and brought new ones to the page (an unchanged read says only `unchanged`, even if the
+  daily job brought a new show meanwhile). In de, en and ar (Arabic with all six forms); no message names the provider.
+- **Demo.** Each `DemoFeed` keeps `seen` (`{ id, date, firstSeenAt, atConnect }`) in the demo store's own record, so
+  its export and account deletion cover it. The demo client writes it as the functions do (`noteSeen`: a connect as at
+  connect, a read adds unseen ids as not at connect, dates follow the listing, entries of shows dated before yesterday
+  go; only when something changed) and works out `fresh` the same way (`freshIn`). An entry from before counts as all
+  seen at connect. The sample tour never adds a show (its ids are fixed, only its dates follow the clock), so **the
+  demo marks none**: it never invents a new date to show the mark. The demo e2e checks there is none; real-mode case 10
+  shows the mark.
+- **The mailing's contract (open).** A later mailing reads `event_feed_seen` rows with `at_connect` false in its own
+  window (not necessarily `FRESH_DAYS`), checks each show again **through the merged public page at send time**
+  (`toPublicPage` / `withEventFeeds`: on the page now, not hidden, not a duplicate, not ended, the page public and not
+  paused), and keeps **its own record of what it sent**: `event_feed_seen` is not a send log, and nothing marks a row as
+  sent. It never mails a show from `event_feeds.items` directly. Consent, unsubscribing, fan data and the provider's
+  terms (E7) are its own decisions.
+- **Known limits.**
+  - A show Ticketmaster re-issues under a new id reads as new: to Linkyo it is a new id.
+  - A show moved to a later date more than a day after its old date had passed (the sweep forgot its row) reads as new
+    when it is listed again.
+  - A feed that cannot be read records nothing until it reads again; a show listed and withdrawn between two reads is
+    never seen.
+  - For an artist with more than 100 upcoming shows, a show announced after the end of the list Linkyo reads (or
+    within its last two days) is never marked new: it cannot be told from one that was listed beyond the cut. A show
+    beyond the cut that moves to an earlier date inside the list reads as new.
+- **Privacy and export.** The Datenschutz (`tourDates`, German only) says that Linkyo keeps, for each connected artist,
+  which dates it has read and when it first read them (the date's id and day, the time), so the creator sees new dates,
+  and deletes them at the latest two days after the date; the retention line says the same. The export of a real
+  account lists each connected artist's `seenShows` (`{ id, date, firstSeenAt, atConnect }`), scoped to the account
+  through the feed in the query; a database without the table lists none. The demo's export holds `seen` in its feeds.
+- **Go-live.** The migration sorts after `20261210100000_feed_show_zones.sql` and needs only
+  `20261207100000_event_feeds.sql` (its first statement refuses otherwise). App and database may go live in either
+  order: the routes read a missing table as nothing new, and the replaced functions keep their answers. A read-only
+  check is step 8b in `docs/SUPABASE_SETUP.md`.
+- **Tests.**
+  - `supabase/tests/event_feed_seen.test.sql` (82 assertions): the table, its checks and policies; a connect as at
+    connect; a store adds only ids never listed, as not at connect; a re-listed id keeps its first sighting while its
+    date follows; an unchanged read writes nothing; an empty read then the full list makes no old id new; a lost claim
+    and rows that do not parse write nothing; a reconnect keeps what was seen; who reads (owner, another owner, the
+    team with and without `customers.view`, a visitor) and that nobody but the server writes; the replaced functions'
+    contract; a cut list (100 of 150: the show that enters at its end is never new, one added in the middle is, the
+    two-day edge, an empty read between, then a whole list whose added show is new); the sweep (before yesterday gone; yesterday and today kept; the next read after the hash reset makes
+    nothing new); a feed's and an account's deletion. The backfill statement was run by hand on the local database in
+    a rolled-back transaction (two feeds, odd entries, a duplicate id, run twice); the test file cannot reach it.
+  - Unit: `rows.test.ts` (`freshByFeed`, `toFeedState` with `fresh`, `SEEN_COLUMNS` against the grants),
+    `server/fresh.test.ts`, the three routes' tests, `client.test.ts`, `demo-client.test.ts` (`noteSeen`, `freshIn`,
+    `seenOf`, the store), `feed-panel.test.ts` (`freshOnPage`, `holdsFeed`: a block switched off, scheduled for later
+    or over marks nothing), `feed-rows.test.tsx` (the badge and its `aria-describedby`, in German and Arabic),
+    `feed-messages.test.ts` (16 plurals), `limits.test.ts` (also the `100` of the cut rule), `supabase-store.test.ts`
+    (the export),
+    `legal/texts.test.ts`.
+  - e2e (written; the lead runs them): `event-feeds-real.spec.ts` case 10 (connect without a mark; the stand-in adds a
+    show after the +40 one; "Update now"; exactly that row marked, its switch described and named as before, the count
+    line, the status line, the rows in `event_feed_seen`, axe on the sheet; then the sheet again in de and ar at 320
+    and 1440 px: the mark, the description and the count line in that language, Arabic right to left, nothing past
+    the window's edges, axe, screenshots with `TM_SHOTS`) and `event-feeds-app.spec.ts` case 8 (no
+    mark in the demo). The stub's Supabase (`e2e/stub/supabase-stub.mjs`) answers `event_feed_seen` as a missing table,
+    like `event_feeds`.
+- **Budgets.** Nothing was added to a module the dashboard loads first but types (`DemoFeed.seen` and `DemoSeenShow` in
+  `local-store.ts`: 0 B of JavaScript). The mark, the count line, the announcement and `holdsFeed` are in the feed
+  panel's chunk (it uses `feedHolder`, which that chunk already imported from the `event-feeds` subpath), the
+  parsing of `fresh` in the live client's, the demo logic in the demo client's, `FRESH_DAYS` in `limits.ts` (imported by
+  lazy chunks and server code only), the export in the Supabase store's own chunk. Measured with
+  `check-route-budgets.mjs --json` on a full demo build (2026-12-11): `/[locale]/app` **335,319 B** (page 199,066 B),
+  2 B less than before, 49 B inside the +1 KB.
+- **Rollback:** the migration's header (the three functions as `20261207100000_event_feeds.sql` has them, then drop the
+  table), and in the app `fresh` out of `FeedState` with what reads and shows it.
+
+## Follow-up: an offsale state (2026-12-11)
+
+A show Ticketmaster lists as `offsale` stays on the page and keeps its link, but no longer promises tickets: a neutral
+arrow named "Mehr Infos" ("Details", "التفاصيل") stands where the ticket badge stood. The page never says anything
+about stock, a sale date or the provider's word. The events sheet tells the creator what the provider said, for
+`rescheduled` too. Decided by the build lead, carrying out the §13 follow-ups the owner asked for; it ships switched off
+with the rest of the feature (E7 stays open: no key, no flag, no new variable).
+
+- **What Ticketmaster says.** An event's `dates.status.code` is one of the words the Discovery API's documentation
+  lists (`onsale`, `offsale`, `canceled`, `postponed`, `rescheduled`) without defining them, and the answer carries no
+  figure of what is left. `offsale` can mean that the public sale has not started, that it has ended (sold out, closed
+  before the show), or that tickets are sold elsewhere; Linkyo cannot tell which. Linkyo reads no other field for this
+  (not `sales.public`, not a price range).
+- **What Linkyo says.** Nothing in words on the page. It keeps the show (it is a real date, and before a sale starts it
+  is the one fans look for) and its link (the provider's page states the real situation), and drops only what would be
+  untrue in some of those cases: the ticket symbol and the word "Tickets" as the link's picture. In the sheet, in the
+  creator's language and with the provider's name in `<bdi>`: "Laut Ticketmaster beim letzten Abruf nicht im
+  Verkauf." and, only for a shown row whose show the page visitors get shows now, "Deine Seite verlinkt die Show,
+  verspricht aber keine Tickets."; for a rescheduled show "Laut Ticketmaster verlegt; das Datum hier ist das neue." or,
+  for a duplicate whose own entry (matched by its ticket address) has another day, "Laut Ticketmaster auf dieses Datum
+  verlegt; dein eigener Eintrag nennt noch den 3. Dezember." (the day with its month written out: it closes the
+  sentence, and most short German months end in a full stop, which would end it in "3. Dez..").
+- **Options weighed.**
+  - Keep the ticket badge on every synced show (the `46ca385` wording): it promises tickets the provider says are not
+    on sale. Rejected.
+  - Leave an offsale show out: loses a real date, most often one whose sale is about to start. Rejected.
+  - Mark it "sold out" or "not on sale" on the page: a stock or sale claim under the provider's name, wrong for a sale
+    that has not started. Rejected (the "No inventory claims" review fix stands).
+  - Show the sale's start ("Vorverkauf ab …") from `sales.public.startDateTime`: a timing claim from data Linkyo neither
+    reads nor stores, which moves; left open as a follow-up.
+  - Chosen: keep show and link, take only the promise away. `rescheduled` changes nothing on the page: the date the
+    provider lists is the new one.
+- **Data.** `FeedShow` (`@linkyo/blocks/event-feeds`) has `providerStatus?: "offsale" | "rescheduled"`, set by the
+  Ticketmaster client only for those two codes, read in any letter case (cancelled and postponed are left out as
+  before, in any case too); `status` stays `"onsale"` for every stored show. `feedShowSchema` keeps the two words and
+  drops any other value (`.optional().catch(undefined)`), keeping the show; `rows.ts` and the live client's `asShow`
+  keep the key; the demo's sample never has it (`sample.test.ts`). **No migration:** `event_feeds.items` is `jsonb`, no
+  SQL function reads or rebuilds a show's keys beyond `id`, `date` and `timezone` (`event_feed_store`,
+  `public_event_feeds`, the sweep and `event_feed_seen` pass or read `id` and `date`; `feeds_turn_between`, which
+  `pages_due_refresh` calls, reads `date` and `timezone`), and pgTAP pins that a show with the word is stored, handed to visitors and kept by
+  the sweep unchanged.
+- **The hash.** `feedHash` reads `providerStatus` last and only when present, so every show without it hashes byte for
+  byte as before (`ticketmaster.test.ts` writes the old key order out): deploying makes no stored feed look changed. A
+  feed whose shows carry a word hashes differently at its next read, is stored once, and its pages are refreshed; until
+  that read its page shows the ticket badge as before.
+- **The mark.** `asItem` adds `offsale: true` to a synced item's `source` (type `MergedSource`; nothing else, the word
+  itself never reaches a page) only for an offsale show. `promisesTickets(item)` (`@linkyo/blocks/feed-source`, a
+  subpath of a few lines with type-only imports, re-exported by `@linkyo/blocks/event-feeds`): false for a sold-out
+  row and for a row whose `source.offsale` is true. The Poster's `EventRow` asks it; a row that promises
+  no tickets and is not sold out keeps `EventLink` with its address and its press feedback, and draws the arrow
+  (`ArrowUpRight`, mirrored in Arabic by the icon registry) in a `border-creator-line-strong` circle, `text-creator-fg`,
+  named `creator.events.details`. Gallery, Stage and Mosaic draw only the `/directions` sample pages (never a merged
+  feed) and carry a pointer to `promisesTickets`.
+- **Forging.** `offsale` is no key of `eventItemSchema`, so any parse of a stored page drops it, and
+  `withoutStoredSources` drops a stored `source` whole before every merge (public pages parse, then strip, then merge;
+  the dashboard's preview strips and merges when the page names a feed). The four places that draw a stored page
+  without that path: the team's full-screen preview and `StaticPhone` (a member's local draft or a prepared page) and
+  the AI review's phone (the working copy as "before") now drop stored sources (`withoutStoredSources`, from
+  `@linkyo/blocks/feed-source` like the Poster's `promisesTickets`, never from the merge); the sign-up's draft thumbnail builds its page from pasted links
+  (`buildTryPage`), which never makes an events item with a `source`, so it only says so in a comment. What a forged
+  mark could still do, on its owner's own screen only (an unparsed working copy whose page names no feed): take a
+  ticket badge away. It can never add a claim. `providerStatus` itself is written only by the server (`event_feeds`
+  has no client writes) from the provider's answer.
+- **The sheet.** `FeedRows` takes the feed's `provider` and `onPage`: the ids `shownOnPage` (`feed-panel.tsx`) finds
+  shown on the page visitors get now. That page is `livePage` (`live-page.ts`), which `SiteFeedPanel` reads in the
+  sheet's chunk and hands down: publishing's own `shownPage(doc, site.release)` (the published copy while manual
+  publishing is on, with a block switched off since hidden as ADR 0098's "hide wins" has it, else the saved page; the
+  rule itself, not a copy, since `release.ts` is on the first load already and the sheet's chunk reaches it), without
+  the blocks the team hid (`hide_block`, as `public_page()` drops them, so the next block naming the feed holds it),
+  and offline while the page is paused, the team took it off the web (`unpublish`, `suspend`) or the team's answer
+  (`useMyModeration`, asked only in the creator's own editor once the block names an artist) is not in: unknown counts
+  as hidden. `shownOnPage` answers none while offline or the feed is gone, never read or stale, none when the live
+  copy of the block is missing, does not name the feed or does not hold it (`feedHolder`), else what that copy's merge
+  shows. So an unsaved switch, an unpublished change, a paused page or a decision of the team never makes the sheet
+  say "your page links to it". A hidden or
+  duplicate row says only the provider's word. Each note (`text-small font-regular text-fg-secondary`, id `<row>-note`)
+  joins the new-show mark in the switch's `aria-describedby`; the switch's name stays day, place and "auf deiner Seite
+  zeigen" (WCAG 2.5.3); a duplicate has no switch. The own entry's day comes from `FeedView.ownDates` (the merge's
+  address match, set only when no own show with that address is on the synced show's day). Keys `offsaleRow`,
+  `offsaleOnPage`, `rescheduledRow`, `rescheduledOwnDate` after `duplicateNote` in `FEED_KEYS` and in all three
+  catalogues; no plurals (the Arabic count stays 16).
+- **Words in the browser.** `creator.events.details` reaches every group that draws a merged Poster in the browser
+  (`app`, `admin`, `design`, `directions`: `/app/preview`, the editor's phone, the team's screens); creator pages draw
+  rows on the server, and the `creator`, `site` and `auth` groups never carry it (`client-messages.test.ts`), which is
+  right because no row there has the mark.
+- **Privacy and terms.** The Datenschutz's list of a stored show's parts adds "Status der Veranstaltung"
+  (`texts.test.ts` maps `providerStatus` to it). The AGB's § 3 sentence ("zeigen wir sie so, wie der Dienst sie
+  liefert") stays: the page now follows the provider's listing more closely than before, and the sentence's
+  disclaimer is unchanged (the lawyer's review marker stays). The export of a real account lists connected artists
+  without their shows (as before), so there is nothing to add; the demo's sample has no word to export.
+- **Known limits.** Linkyo reads the word at each read: the daily job (`17 4 * * *`; hourly only after OD-8), the
+  refresh when the dashboard opens on a feed older than 8 hours (`STALE_REFRESH_HOURS`), and "Jetzt aktualisieren". So a
+  sale that starts between two reads keeps the arrow until the next one, up to about a day. A rescheduled show whose own entry keeps the old
+  date stays a duplicate when the ticket address matches, and the page shows the own (old) date; the sheet says so.
+  A rescheduled show matched only by day and city (another address) is not a duplicate once its day moves, so both
+  dates show. A failed read of the team's decisions counts as nothing decided (`useMyModeration`, as everywhere in the
+  dashboard), so after such a failure a block the team hid could still be called linked; the team's decision applies
+  to what visitors get either way. A decision taken while the sheet is open is read at the sheet's next opening.
+- **Tests.** `ticketmaster.test.ts` (the fixture's `offsale` and `rescheduled` keep their word; letter case; codes that
+  pass nothing; the hash identity and change), `ticketmaster-mock.test.ts` (the stand-in's artist `f`, the one no other
+  case there uses: on sale, offsale, rescheduled, cancelled), `packages/blocks` (`asItem` marks only an offsale show and
+  stays idempotent, `promisesTickets`, a parse and `withoutStoredSources` dropping a stored mark, `ownDates`; the schema
+  keeping the two words and dropping others), `rows.test.ts`, `client.test.ts`, `feed-rows.test.tsx` (each note by kind
+  and page, the description order with the new-show mark, the name unchanged, en and ar), `feed-panel.test.ts`
+  (`shownOnPage`; `livePage` against publishing's `shownPage` for working and published pairs, hide wins, a block the
+  team hid, a page taken off the web, an answer not in yet), `public-page.test.ts` (the mark through `toPublicPage`'s
+  whole path, on the offsale show alone, and a stored mark dropped), `poster/events.test.tsx` (the link kept, the arrow named in en, de and ar and mirrored, no
+  "Tickets", nothing about stock, other rows byte for byte as before), `sample.test.ts`, `client-messages.test.ts`,
+  `legal/texts.test.ts`, `feed-messages.test.ts` (the new keys in every language); pgTAP 4 in `event_feeds.test.sql`;
+  e2e (written; the lead runs it): `event-feeds-real.spec.ts` case 11 (the stand-in lists one show on sale, one offsale,
+  one rescheduled; connect and save; the row keeps the words; the German creator page and `/de/app/preview` keep the
+  offsale show as a link with "Mehr Infos" and no "Tickets", the others "Tickets", nothing about stock, no
+  `MISSING_MESSAGE`; the sheet's notes in de and ar at 320 and 1440 px as the switches' descriptions, names unchanged,
+  nothing past the window's edges, axe; an Arabic page with "التفاصيل" mirrored; axe on the pages; screenshots
+  `offsale-sheet-{de,ar}-{320,1440}.png` and `offsale-page-{de,ar}-{320,1440}.png` with `TM_SHOTS`).
+- **Budgets.** Nothing was added to a module the dashboard loads first. The merged types and `ownDates` are in
+  `@linkyo/blocks/event-feeds` (lazy). `promisesTickets` and `withoutStoredSources` moved to `@linkyo/blocks/feed-source`
+  (a few lines, type-only imports): the Poster (`poster/events.tsx`), `DraftPhone` and the team's two preview screens
+  import that, so no Poster carries the merge. The Poster is drawn in the browser in a lazy chunk on `/app` (the
+  editor's preview), statically in the first load of `/[locale]/app/preview` (`OwnPageScreen`), `/[locale]/app/build`
+  and `/[locale]/app/proposals/[id]` (`DraftPhone`), and in the lazy Poster chunks of the website's try-phone (idle
+  preloaded on the home page), sign-up's draft thumbnail and the `/directions` preview pane: each of these gains only
+  `feed-source` and the arrow's icon, never `event-feeds` (a static import walk from those routes no longer reaches it;
+  `/[locale]/app` reaches neither). `feedShowSchema`'s one line is in `schema.ts` (not on `/app`'s first load); the
+  notes and `shownOnPage` are in the feed panel's chunk; `livePage` (`live-page.ts`) and the team's decisions
+  (`moderation-state.ts`, not on `/app`'s first load; its own imports are) are in the sheet's chunk; the live client's
+  check in its own. The `app` group's words grow by the five new keys in the page's language (HTML, not JavaScript).
+  Creator pages draw the Poster on the server (+0 B of page code). Measured with `check-route-budgets.mjs --json` on a full demo build (2026-12-11),
+  against the new-show commit: `/[locale]/app` **335,322 B** (+3 B, 46 B inside the +1 KB over `3635fd7`); page code
+  `/u/[username]` 32,459 B and `/[locale]/p/[slug]` 34,224 B (−1 B each). Routes without a budget whose first load
+  draws the Poster: `/[locale]/app/preview` 494,060 B (+135 B), `/[locale]/app/build` 565,639 B (+178 B),
+  `/[locale]/app/proposals/[id]` 553,088 B (+176 B); the team's `/[locale]/admin/creators/[slug]` +722 B (its edit
+  sheet already reached the merge).
+- **Rollback:** take `providerStatus` out of `ordered()` and `normalizeShow` (stored shows keep the key harmlessly until
+  their next read; their hash changes once), and the arrow out of `EventRow`.

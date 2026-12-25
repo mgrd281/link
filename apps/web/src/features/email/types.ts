@@ -21,6 +21,8 @@ export type EmailTag =
   | "report-digest"
   // The contact form (/kontakt), to Linkyo itself.
   | "contact-message"
+  // Fan lists (ADR 0122; features/fans): the double opt-in e-mail a visitor of a creator page gets.
+  | "fan-confirm"
   // Bookings (ADR 0110 §11; features/email/templates/booking-mail.ts).
   | "booking-confirmation"
   | "booking-request"
@@ -53,7 +55,7 @@ export interface EmailMessage {
   html: string;
   locale: "de" | "en" | "ar";
   tag: EmailTag;
-  /** The sender's display name for this e-mail ("Mila Sol über Linkyo"); the address stays the transport's. */
+  /** The sender's display name for this e-mail ("Mila Sol über Linkyo", a fan list's or a booking's); the address stays the transport's. */
   fromName?: string | undefined;
   /** Where replies go (a creator's verified address), as a bare address. */
   replyTo?: string | undefined;

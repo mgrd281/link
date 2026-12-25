@@ -1,17 +1,19 @@
 "use client";
 
-import { CommandPalette, icons, Kbd, legalIcon, mediaKitIcon, type PaletteCommand, Sheet, shortcutsIcon, visibilityIcon } from "@linkyo/ui";
+import { assistantIcon, CommandPalette, fansIcon, icons, Kbd, languageIcon, legalIcon, mediaKitIcon, type PaletteCommand, Sheet, shortcutsIcon, visibilityIcon } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useSyncExternalStore } from "react";
 
-import { accountStore } from "@/features/account/store";
 import { blockIcon } from "@/features/directions/shared/block-icons";
 import { useRouter } from "@/i18n/navigation";
 import { bookingsEnabled } from "@/lib/flags";
 import { haptic } from "@/lib/haptics";
 
 import { addMenu, entryKey, searchText, type AddEntry } from "./add-search";
+import { useFanListAvailable } from "./fans/availability";
+import { FANS_HREF } from "./fans/href";
 import { shortcutKeys, SHORTCUTS, useApplePlatform, type ShortcutId } from "./keys";
+import { LANGUAGES_HREF } from "./languages/href";
 import { isPortfolioKind, type CreatorKind } from "./kinds";
 import { usePublishing } from "./publishing/publishing-context";
 import { useReturnFocus } from "./return-focus";
@@ -21,9 +23,12 @@ import { useSite } from "./site-context";
 const PANE_ICONS: Record<SettingsPane, typeof icons.settings> = {
   plan: icons.billing,
   address: icons.link,
+  domain: icons.website,
   legal: legalIcon,
   visibility: visibilityIcon,
   publishing: icons.live,
+  versions: icons.activity,
+  assistants: assistantIcon,
   account: icons.account,
 };
 
@@ -59,6 +64,8 @@ export function DashboardPalette({
   const { doc, site, edit, label } = useSite();
   const publishing = usePublishing()?.available === true;
   const fine = useFinePointer();
+  // The fan list (ADR 0122): its screen and the sign-up block once creator pages take sign-ups (the demo always).
+  const fans = useFanListAvailable() === true;
   useReturnFocus(open);
 
   const commands = useMemo<PaletteCommand[]>(() => {
@@ -73,9 +80,11 @@ export function DashboardPalette({
       ...(work ? [place("go-work", tApp("nav.work"), WORK_HREF, icons.portfolio)] : []),
       place("go-design", tApp("nav.design"), TAB_HREF.design, icons.design, [t("words.design")]),
       place("go-analytics", tApp("nav.analytics"), TAB_HREF.analytics, icons.analytics, [t("words.analytics")]),
+      ...(fans ? [place("go-fans", tApp("nav.fans"), FANS_HREF, fansIcon, [t("words.fans")])] : []),
       // Buchungen (ADR 0110 §14), only with bookings on; its words leave out "Agentur", the media kit's agency bookings.
       ...(bookingsEnabled ? [place("go-bookings", tApp("nav.bookings"), BOOKINGS_HREF, icons.booking, [t("words.bookings")])] : []),
       place("go-media-kit", tApp("nav.mediaKit"), MEDIA_KIT_HREF, mediaKitIcon, [t("words.mediaKit")]),
+      place("go-languages", tApp("nav.languages"), LANGUAGES_HREF, languageIcon, [t("words.languages")]),
       place("go-invite", tApp("nav.invite"), INVITE_HREF, icons.invite),
       place("go-settings", tApp("nav.settings"), SETTINGS_HREF, icons.settings),
       ...settingsPanes(publishing).map((pane) => place(`go-${pane}`, tApp(`settings.panes.${pane}`), `${SETTINGS_HREF}/${pane}`, PANE_ICONS[pane], [tApp("nav.settings"), t(`words.${pane}`)])),
@@ -83,7 +92,7 @@ export function DashboardPalette({
     ];
 
     const adding = t("groups.add");
-    for (const group of addMenu(site.kind, accountStore.demo, bookingsEnabled)) {
+    for (const group of addMenu(site.kind, fans, bookingsEnabled)) {
       for (const entry of group.entries) {
         const key = entryKey(entry);
         const name = entry.type ? tTypes(entry.type) : tAdd(`presets.${entry.preset}`);
@@ -111,7 +120,7 @@ export function DashboardPalette({
     // Touch-only devices have no keyboard to press them with: no list there.
     if (fine) list.push({ id: "shortcuts", label: t("shortcuts"), group: help, icon: shortcutsIcon, hint: "?", onSelect: onShortcuts });
     return list;
-  }, [doc.blocks, edit, fine, label, locale, onAdd, onShortcuts, publishing, router, site.kind, t, tAdd, tApp, tTypes]);
+  }, [doc.blocks, edit, fans, fine, label, locale, onAdd, onShortcuts, publishing, router, site.kind, t, tAdd, tApp, tTypes]);
 
   return (
     <CommandPalette

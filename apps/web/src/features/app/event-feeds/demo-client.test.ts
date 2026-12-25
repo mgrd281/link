@@ -1,10 +1,11 @@
+import type { FeedShow } from "@linkyo/blocks/event-feeds";
 import { describe, expect, it } from "vitest";
 
-import { LocalAccountStore, STORAGE_KEY, type DemoFeed, type StorageLike } from "@/features/account/local-store";
+import { LocalAccountStore, STORAGE_KEY, type DemoFeed, type DemoSeenShow, type StorageLike } from "@/features/account/local-store";
 import type { CodeRequest } from "@/features/account/types";
-import { FEEDS_PER_ACCOUNT } from "@/features/event-feeds/limits";
+import { FEEDS_PER_ACCOUNT, FRESH_DAYS } from "@/features/event-feeds/limits";
 
-import { createDemoFeedClient, type DemoFeedStore } from "./demo-client";
+import { createDemoFeedClient, freshIn, noteSeen, seenOf, type DemoFeedStore } from "./demo-client";
 import { SAMPLE_ARTISTS, sampleShows } from "./sample";
 
 const NOW = new Date("2026-12-03T10:00:00.000Z");
@@ -89,7 +90,16 @@ describe("the demo feed client: connected artists live in the demo store", () =>
     if (!connected.ok) return;
     expect(connected.value).toMatchObject({ provider: "ticketmaster", id: "sample-nachtfalter", name: "Nachtfalter", status: "ok", syncedAt: NOW.toISOString() });
     expect(connected.value.items).toEqual(sampleShows("sample-nachtfalter", NOW));
-    expect(store.eventFeeds()).toEqual([{ provider: "ticketmaster", id: "sample-nachtfalter", name: "Nachtfalter", url: "https://example.com/artists/nachtfalter", connectedAt: NOW.toISOString() }]);
+    expect(store.eventFeeds()).toEqual([
+      {
+        provider: "ticketmaster",
+        id: "sample-nachtfalter",
+        name: "Nachtfalter",
+        url: "https://example.com/artists/nachtfalter",
+        connectedAt: NOW.toISOString(),
+        seen: sampleShows("sample-nachtfalter", NOW).map((show) => ({ id: show.id, date: show.date, firstSeenAt: NOW.toISOString(), atConnect: true })),
+      },
+    ]);
     // One storage key for everything: the demo store's own.
     expect([...storage.data.keys()]).toEqual([STORAGE_KEY]);
     expect(await client.list()).toEqual({ ok: true, value: { available: true, feeds: [connected.value] } });
@@ -204,5 +214,141 @@ describe("the demo feed client: update now", () => {
     // Long ago: the refresh on open goes through at once.
     const opened = await client.sync("ticketmaster", "sample-mira-sonnfeld", "open");
     expect(opened.ok && opened.value.feed.syncedAt).toBe(NOW.toISOString());
+  });
+});
+
+describe("the demo feed client: new shows (ADR 0104, follow-up)", () => {
+  const DAY = 86_400_000;
+  const show = (id: string, date: string): FeedShow => ({ id, date, city: "Kiel", venue: "Bühne Lichtung", url: `https://example.com/tickets/${id}`, status: "onsale" });
+  const entry = (id: string, date: string, firstSeenAt: Date, atConnect: boolean): DemoSeenShow => ({ id, date, firstSeenAt: firstSeenAt.toISOString(), atConnect });
+
+  it("records the tour as seen at the connect, and never marks a sample show new, however long the demo runs", async () => {
+    const { client, store, clock } = await demo();
+    const connected = await client.connect("ticketmaster", "sample-nachtfalter");
+    expect(connected.ok && connected.value.fresh).toEqual([]);
+    for (const days of [1, 6, 12, 40]) {
+      clock.now = new Date(NOW.getTime() + days * DAY);
+      for (const reason of ["button", "open"] as const) {
+        const read = await client.sync("ticketmaster", "sample-nachtfalter", reason);
+        expect(read.ok && read.value.feed.fresh).toEqual([]);
+        clock.now = new Date(clock.now.getTime() + 6 * MINUTE);
+      }
+      const listed = await client.list();
+      expect(listed.ok && listed.value.feeds[0]?.fresh).toEqual([]);
+    }
+    // The sample's ids never change, only its dates follow the clock: every entry is still the connect's, dated as listed.
+    const [feed] = store.eventFeeds();
+    const listed = sampleShows("sample-nachtfalter", clock.now);
+    expect(feed?.seen).toEqual(listed.map((item) => ({ id: item.id, date: item.date, firstSeenAt: NOW.toISOString(), atConnect: true })));
+  });
+
+  it("marks a show a read after the connect listed first, for FRESH_DAYS, in the order of the shows", async () => {
+    const { client, store, clock } = await demo();
+    await client.connect("ticketmaster", "sample-mira-sonnfeld");
+    const [feed] = store.eventFeeds();
+    if (!feed) throw new Error("the connect stored the feed");
+    const tour = sampleShows("sample-mira-sonnfeld", NOW);
+    // As if the sample had listed its 2nd and 4th show only after the connect, two days ago.
+    const twoDaysAgo = new Date(NOW.getTime() - 2 * DAY);
+    const seen = (feed.seen ?? []).map((item) => (item.id === tour[1]?.id || item.id === tour[3]?.id ? { ...item, firstSeenAt: twoDaysAgo.toISOString(), atConnect: false } : item));
+    store.setEventFeeds([{ ...feed, seen }]);
+    const listed = await client.list();
+    expect(listed.ok && listed.value.feeds[0]?.fresh).toEqual([tour[1]?.id, tour[3]?.id]);
+    // Five days later they are a week old: no longer new.
+    clock.now = new Date(NOW.getTime() + 5 * DAY + 1);
+    const later = await client.list();
+    expect(later.ok && later.value.feeds[0]?.fresh).toEqual([]);
+  });
+
+  it("reads an entry from before the list was kept as all seen at the connect, and records it so at the next read", async () => {
+    const { client, store, clock } = await demo();
+    store.setEventFeeds([{ provider: "ticketmaster", id: "sample-kollektiv-ostwind", name: "Kollektiv Ostwind", url: null, connectedAt: "2026-11-20T08:00:00.000Z" }]);
+    const listed = await client.list();
+    expect(listed.ok && listed.value.feeds[0]?.fresh).toEqual([]);
+    const opened = await client.sync("ticketmaster", "sample-kollektiv-ostwind", "open");
+    expect(opened.ok && opened.value.feed.fresh).toEqual([]);
+    expect(store.eventFeeds()[0]?.seen?.map((item) => [item.id, item.atConnect, item.firstSeenAt])).toEqual(
+      sampleShows("sample-kollektiv-ostwind", clock.now).map((item) => [item.id, true, NOW.toISOString()]),
+    );
+  });
+
+  it("writes nothing when a read changes nothing it keeps", async () => {
+    const { client, store, clock } = await demo();
+    await client.connect("ticketmaster", "sample-nachtfalter");
+    let writes = 0;
+    const counting = createDemoFeedClient(
+      {
+        eventFeeds: () => store.eventFeeds(),
+        setEventFeeds: (next) => {
+          writes += 1;
+          store.setEventFeeds(next);
+        },
+      },
+      () => clock.now,
+    );
+    clock.now = new Date(NOW.getTime() + 10 * MINUTE);
+    expect((await counting.sync("ticketmaster", "sample-nachtfalter", "button")).ok).toBe(true);
+    expect(writes).toBe(0);
+    // A day on, the listed dates move: the record follows them once.
+    clock.now = new Date(NOW.getTime() + DAY);
+    expect((await counting.sync("ticketmaster", "sample-nachtfalter", "open")).ok).toBe(true);
+    expect(writes).toBe(1);
+  });
+
+  it("leaves out entries of a hand-edited list it cannot use", () => {
+    const feed = {
+      provider: "ticketmaster",
+      id: "sample-nachtfalter",
+      name: "Nachtfalter",
+      url: null,
+      connectedAt: NOW.toISOString(),
+      seen: [entry("ok-1", "2026-12-10", NOW, false), { id: "bad id", date: "2026-12-10", firstSeenAt: NOW.toISOString(), atConnect: false }, { id: "x2", date: "soon", firstSeenAt: NOW.toISOString(), atConnect: false }, { id: "x3", date: "2026-12-10", firstSeenAt: "yesterday", atConnect: false }, { id: "x4", date: "2026-12-10", firstSeenAt: NOW.toISOString(), atConnect: "no" }, null],
+    } as unknown as DemoFeed;
+    expect(seenOf(feed)).toEqual([entry("ok-1", "2026-12-10", NOW, false)]);
+    expect(seenOf({ ...feed, seen: undefined })).toBeUndefined();
+    expect(seenOf({ ...feed, seen: "all" } as unknown as DemoFeed)).toBeUndefined();
+  });
+
+  describe("noteSeen", () => {
+    const earlier = new Date(NOW.getTime() - 3 * DAY);
+
+    it("adds an id never listed, first seen now, at the connect or not", () => {
+      expect(noteSeen([], [show("a1", "2026-12-20")], NOW, true)).toEqual([entry("a1", "2026-12-20", NOW, true)]);
+      expect(noteSeen([entry("a1", "2026-12-20", earlier, true)], [show("a1", "2026-12-20"), show("a2", "2026-12-24")], NOW, false)).toEqual([
+        entry("a1", "2026-12-20", earlier, true),
+        entry("a2", "2026-12-24", NOW, false),
+      ]);
+    });
+
+    it("keeps an id listed before as it was, only its date follows the listing", () => {
+      expect(noteSeen([entry("a1", "2026-12-20", earlier, false)], [show("a1", "2026-12-28")], NOW, true)).toEqual([entry("a1", "2026-12-28", earlier, false)]);
+    });
+
+    it("keeps an id the read no longer lists until its date has passed, as the sweep does", () => {
+      const seen = [entry("gone", "2026-12-01", earlier, false), entry("yday", "2026-12-02", earlier, false), entry("today", "2026-12-03", earlier, true), entry("later", "2026-12-30", earlier, false)];
+      expect(noteSeen(seen, [], NOW, false).map((item) => item.id)).toEqual(["yday", "today", "later"]);
+      // A show whose old date passed but that is listed again (moved) is kept, with its new date: never new again.
+      expect(noteSeen([entry("moved", "2026-11-30", earlier, true)], [show("moved", "2027-01-15")], NOW, false)).toEqual([entry("moved", "2027-01-15", earlier, true)]);
+    });
+
+    it("lists each id once", () => {
+      expect(noteSeen([], [show("a1", "2026-12-20"), show("a1", "2026-12-21")], NOW, false)).toEqual([entry("a1", "2026-12-21", NOW, false)]);
+    });
+  });
+
+  describe("freshIn", () => {
+    it("answers the listed ids first seen after the connect in the last FRESH_DAYS, in the order of the shows", () => {
+      const edge = new Date(NOW.getTime() - FRESH_DAYS * DAY);
+      const seen = [
+        entry("b", "2026-12-20", NOW, false),
+        entry("a", "2026-12-10", edge, false),
+        entry("old", "2026-12-11", new Date(edge.getTime() - 1), false),
+        entry("connect", "2026-12-12", NOW, true),
+        entry("unlisted", "2026-12-13", NOW, false),
+      ];
+      const items = [show("a", "2026-12-10"), show("old", "2026-12-11"), show("connect", "2026-12-12"), show("b", "2026-12-20")];
+      expect(freshIn(seen, items, NOW)).toEqual(["a", "b"]);
+      expect(freshIn([], items, NOW)).toEqual([]);
+    });
   });
 });

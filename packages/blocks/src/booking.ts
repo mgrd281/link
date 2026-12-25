@@ -185,6 +185,11 @@ export interface BookingContext {
   hosts: readonly string[];
   /** The account's own domains (ADR 0125), where `/termin` alone is. */
   domains?: readonly string[] | undefined;
+  /**
+   * The language the page is shown in when it is not its main one (ADR 0124): the ways into the flow name it
+   * (`?lang=en`, ADR 0110 §2), so the visitor stays in the language they were reading.
+   */
+  language?: string | undefined;
   /** The weekly hours as SQL hands them out (`readBookingHours`), drawn by a block with `hours: true`. */
   hours: BookingHours | null;
   now?: Date | undefined;

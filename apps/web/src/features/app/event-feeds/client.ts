@@ -56,6 +56,8 @@ function asShow(raw: unknown): FeedShow | null {
   const name = optional(raw.name);
   const timezone = optional(raw.timezone);
   const country = optional(raw.country);
+  // The provider's word, only as one of the two Linkyo passes on (FeedShow.providerStatus); anything else is dropped.
+  const providerStatus = raw.providerStatus === "offsale" || raw.providerStatus === "rescheduled" ? raw.providerStatus : undefined;
   return {
     id,
     date,
@@ -67,6 +69,7 @@ function asShow(raw: unknown): FeedShow | null {
     ...(name !== undefined ? { name } : {}),
     ...(timezone !== undefined ? { timezone } : {}),
     ...(country !== undefined ? { country } : {}),
+    ...(providerStatus !== undefined ? { providerStatus } : {}),
   };
 }
 
@@ -77,17 +80,26 @@ export function asFeedState(raw: unknown): FeedState | null {
   if (typeof provider !== "string" || !isEventFeedProvider(provider) || typeof id !== "string" || typeof name !== "string") return null;
   if (typeof status !== "string" || !STATUSES.has(status) || !Array.isArray(raw.items)) return null;
   const lastError = text(raw.lastError);
+  const items = raw.items.flatMap((item) => asShow(item) ?? []);
   return {
     provider,
     id,
     name,
     url: text(raw.url),
-    items: raw.items.flatMap((item) => asShow(item) ?? []),
+    items,
     total: count(raw.total),
     status: status as FeedState["status"],
     lastError: lastError !== null && ERROR_CODES.has(lastError) ? (lastError as FeedErrorCode) : null,
     syncedAt: text(raw.syncedAt),
+    fresh: freshIds(raw.fresh, items),
   };
+}
+
+/** The new shows' ids (ADR 0104, "Follow-up: new shows"): those of the feed's own shows, each once; [] from an older server. */
+function freshIds(raw: unknown, items: readonly FeedShow[]): string[] {
+  if (!Array.isArray(raw)) return [];
+  const isNew = new Set(raw.filter((value): value is string => typeof value === "string"));
+  return items.filter((show) => isNew.has(show.id)).map((show) => show.id);
 }
 
 function asArtist(raw: unknown): FeedArtist | null {

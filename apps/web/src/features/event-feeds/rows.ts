@@ -86,13 +86,45 @@ const stateSchema = z.object({
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** The new shows of an account's feeds by feed (`freshByFeed`): `provider:id` to show ids. */
+export type FreshShows = ReadonlyMap<string, readonly string[]>;
+
+const freshKey = (provider: string, id: string) => `${provider}:${id}`;
+
+/**
+ * What server/fresh.ts reads (ADR 0104, "Follow-up: new shows"): event_feed_seen's show id with its feed's provider and
+ * artist id, through the foreign key. Every column is in the migrations' column grants to `authenticated` (rows.test.ts).
+ */
+export const SEEN_COLUMNS = "show_id, event_feeds!inner(provider, external_id)";
+
+const seenSchema = z.object({ show_id: feedId, event_feeds: z.object({ provider: z.enum(EVENT_FEED_PROVIDERS), external_id: feedId }) });
+
+/**
+ * The rows of SEEN_COLUMNS (the new shows of an account, as server/fresh.ts selects them) by feed: `provider:id` to the
+ * show ids, each once. A row that does not parse is dropped; anything that is not an array gives an empty map.
+ */
+export function freshByFeed(raw: unknown): Map<string, string[]> {
+  const byFeed = new Map<string, string[]>();
+  if (!Array.isArray(raw)) return byFeed;
+  for (const row of raw) {
+    const parsed = seenSchema.safeParse(row);
+    if (!parsed.success) continue;
+    const key = freshKey(parsed.data.event_feeds.provider, parsed.data.event_feeds.external_id);
+    const ids = byFeed.get(key) ?? [];
+    if (!ids.includes(parsed.data.show_id)) ids.push(parsed.data.show_id);
+    byFeed.set(key, ids);
+  }
+  return byFeed;
+}
+
 /**
  * One feed of an account as the dashboard reads it, from either shape: a table row (FEED_COLUMNS, snake case) or the
  * object event_feed_connect answers ({provider, id, name, url, items, total, status, lastError, syncedAt}). Null when
  * it is neither (unknown provider, a bad id, no name, an unknown status); a show that does not pass the schema is
- * dropped, an unknown error code reads as null.
+ * dropped, an unknown error code reads as null. `fresh` holds the account's new shows (`freshByFeed`); the feed keeps
+ * those of its own that it still lists, in the order of its shows.
  */
-export function toFeedState(raw: unknown): FeedState | null {
+export function toFeedState(raw: unknown, fresh: FreshShows = new Map()): FeedState | null {
   if (!isRecord(raw)) return null;
   const shaped =
     "external_id" in raw
@@ -111,5 +143,18 @@ export function toFeedState(raw: unknown): FeedState | null {
   const parsed = stateSchema.safeParse(shaped);
   if (!parsed.success) return null;
   const { provider, id, name, url, status, lastError, syncedAt } = parsed.data;
-  return { provider, id, name, url: url ?? null, items: parseShows(parsed.data.items), total: parsed.data.total ?? null, status, lastError: lastError ?? null, syncedAt };
+  const items = parseShows(parsed.data.items);
+  const isNew = new Set(fresh.get(freshKey(provider, id)) ?? []);
+  return {
+    provider,
+    id,
+    name,
+    url: url ?? null,
+    items,
+    total: parsed.data.total ?? null,
+    status,
+    lastError: lastError ?? null,
+    syncedAt,
+    fresh: items.filter((show) => isNew.has(show.id)).map((show) => show.id),
+  };
 }

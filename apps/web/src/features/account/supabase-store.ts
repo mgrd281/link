@@ -7,6 +7,7 @@ import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { mediaDepsFor, uploadDataUrl } from "@/features/app/media-upload";
 import { askAgain } from "@/features/admin/mfa/skip";
 import { tellServer } from "@/features/creator/refresh";
+import { FAN_LIST_CAP } from "@/features/fans/limits";
 import { type PublishAction, postPublishing } from "@/features/publishing/client";
 import { releaseCopy } from "@/features/publishing/release";
 import type { ReferralOverview, VerificationResult } from "@/features/referrals/types";
@@ -1462,7 +1463,7 @@ export class SupabaseAccountStore implements AccountStore {
     // Every table read here is scoped to this account in the query itself, never by row-level security alone: a team
     // member's role also reads other customers' sign-ins, subscriptions, invoices and connected artists (the security,
     // billing and customer read policies), and none of that is theirs to export (GDPR Art. 15 and 20 cover one's own data).
-    const [signIns, subscription, invoices, program, requests, feeds, bookings] = await Promise.all([
+    const [signIns, subscription, invoices, program, requests, feeds, bookings, seen, versions, fans, domain, connections, suggestions] = await Promise.all([
       this.readSignIns(account.id),
       supabase.from("subscriptions").select("plan, status, started_at, renews_at, trial_ends_at, canceled_at").eq("profile_id", account.id).maybeSingle(),
       supabase.from("invoices").select("id, at, amount_cents, status").eq("profile_id", account.id).order("at", { ascending: false }),
@@ -1472,8 +1473,35 @@ export class SupabaseAccountStore implements AccountStore {
       supabase.from("event_feeds").select("provider, external_id, name, url, created_at, synced_at").eq("profile_id", account.id).order("created_at"),
       // Buchungen (ADR 0110 §17): while they are off nothing is loaded or asked, and the file has no such part.
       bookingsEnabled ? import("@/features/app/bookings/account-export").then((part) => part.accountBookings(site.page.profile.locale)) : undefined,
+      // Which shows of each connected artist were read and when first (ADR 0104, "Follow-up: new shows"), through the
+      // artist's row, scoped to this account the same way. No table yet: every artist lists none (`kept`).
+      supabase
+        .from("event_feed_seen")
+        .select("show_id, show_date, first_seen_at, at_connect, event_feeds!inner(provider, external_id)")
+        .eq("event_feeds.profile_id", account.id)
+        .order("show_date"),
+      // Earlier versions of the page (ADR 0120), newest first, as Settings › Versionen lists them.
+      supabase.from("site_versions").select("created_at, saved_at, snapshot").eq("profile_id", account.id).order("created_at", { ascending: false }).order("id", { ascending: false }),
+      // The fan list (ADR 0122): the confirmed addresses, as the Fans screen lists them.
+      this.fanList(account.id),
+      // The account's own domain (ADR 0125), with its check state. No table yet: the export names none.
+      supabase
+        .from("custom_domains")
+        .select("hostname, status, token, vercel_records, created_at, verified_at, active_at, last_checked_at, last_error")
+        .eq("profile_id", account.id)
+        .maybeSingle(),
+      // AI assistants (ADR 0126): the connections, ended ones too while they are kept, and the waiting suggestions. Never
+      // a token: only their hashes are stored, and the owner cannot read those. No table yet: none.
+      supabase.from("mcp_grants").select("client_name, redirect_host, scopes, created_at, last_used_at, revoked_at").eq("profile_id", account.id).order("created_at"),
+      supabase.from("mcp_suggestions").select("client_name, ops, created_at, updated_at").eq("profile_id", account.id).order("created_at"),
     ]);
     const verifications = kept(requests) ?? [];
+    const seenShows = new Map<string, { id: string; date: string; firstSeenAt: string; atConnect: boolean }[]>();
+    for (const row of kept(seen) ?? []) {
+      const key = `${row.event_feeds.provider}:${row.event_feeds.external_id}`;
+      seenShows.set(key, [...(seenShows.get(key) ?? []), { id: row.show_id, date: row.show_date, firstSeenAt: row.first_seen_at, atConnect: row.at_connect }]);
+    }
+    const ownDomain = kept(domain);
     // The invite program: the people this account invited appear without names (other people's data).
     const overview = fromJson<ReferralOverview | null>(kept(program));
     const referrals = overview
@@ -1486,7 +1514,8 @@ export class SupabaseAccountStore implements AccountStore {
           invited: overview.invited.map(({ status, at }) => ({ status, at })),
         }
       : null;
-    // Everything kept about the account, its connected artists and its bookings included (GDPR Art. 15 and 20).
+    // Everything kept about the account, its connected artists, earlier versions of its page, its own domain, AI
+    // assistants and its bookings included (GDPR Art. 15 and 20).
     return JSON.stringify(
       {
         exportedAt: new Date().toISOString(),
@@ -1503,12 +1532,68 @@ export class SupabaseAccountStore implements AccountStore {
           url: feed.url,
           createdAt: feed.created_at,
           syncedAt: feed.synced_at,
+          seenShows: seenShows.get(`${feed.provider}:${feed.external_id}`) ?? [],
         })),
         bookings,
+        versions: (kept(versions) ?? []).map((version) => ({ keptAt: version.created_at, savedAt: version.saved_at, snapshot: version.snapshot })),
+        fanList: fans,
+        customDomain:
+          ownDomain === null
+            ? null
+            : {
+                hostname: ownDomain.hostname,
+                status: ownDomain.status,
+                token: ownDomain.token,
+                records: ownDomain.vercel_records,
+                createdAt: ownDomain.created_at,
+                verifiedAt: ownDomain.verified_at,
+                activeAt: ownDomain.active_at,
+                lastCheckedAt: ownDomain.last_checked_at,
+                lastError: ownDomain.last_error,
+              },
+        assistants: {
+          connections: (kept(connections) ?? []).map((row) => ({
+            name: row.client_name,
+            returnsTo: row.redirect_host,
+            scopes: row.scopes,
+            connectedAt: row.created_at,
+            lastUsedAt: row.last_used_at,
+            endedAt: row.revoked_at,
+          })),
+          suggestions: (kept(suggestions) ?? []).map((row) => ({ from: row.client_name, changes: row.ops, createdAt: row.created_at, updatedAt: row.updated_at })),
+        },
       },
       null,
       2,
     );
+  }
+
+  /**
+   * The account's fan list for the export (ADR 0122): every confirmed address with where and when it signed up. The
+   * creator is its controller, so it is theirs to take along; sign-ups not yet confirmed are not (the database never shows
+   * them to the owner). Read in pages, as PostgREST hands out at most 1,000 rows at a time, up to the list's cap. Scoped
+   * to this account in the query like every other table here. No table yet (the migration not applied): none.
+   */
+  private async fanList(account: string): Promise<{ email: string; source: string; locale: string; signedUpAt: string; confirmedAt: string | null }[]> {
+    const page = 1000;
+    const fans: { email: string; source: string; locale: string; signedUpAt: string; confirmedAt: string | null }[] = [];
+    for (let from = 0; from < FAN_LIST_CAP; from += page) {
+      const { data, error } = await this.client()
+        .from("fan_subscribers")
+        .select("id, email, source_block, locale, consented_at, confirmed_at")
+        .eq("profile_id", account)
+        .eq("status", "confirmed")
+        .order("confirmed_at")
+        .order("id")
+        .range(from, from + page - 1);
+      const rows = kept({ data, error });
+      if (rows === null) return fans;
+      for (const row of rows) {
+        if (row.email !== null) fans.push({ email: row.email, source: row.source_block, locale: row.locale, signedUpAt: row.consented_at, confirmedAt: row.confirmed_at });
+      }
+      if (rows.length < page) break;
+    }
+    return fans;
   }
 
   async deleteAccount(): Promise<Result> {

@@ -250,6 +250,7 @@ function MosaicTile({ block, size, theme }: { block: Block; size: TileSize; them
       );
 
     case "events": {
+      // Sample pages only (never merged feeds): a look drawing creator pages asks promisesTickets (@linkyo/blocks/feed-source).
       const next = block.items.filter((event) => event.status !== "soldout").slice(0, 3);
       return (
         <Tile size={size} className="grid gap-3 p-4">
@@ -354,7 +355,7 @@ function MosaicTile({ block, size, theme }: { block: Block; size: TileSize; them
             </h2>
             {block.description ? <p className="text-small text-creator-fg-muted">{block.description}</p> : null}
           </div>
-          <NewsletterForm />
+          <NewsletterForm label={block.button} />
         </Tile>
       );
 

@@ -1,6 +1,8 @@
 "use client";
 
+import { addedLanguages } from "@linkyo/blocks/translations";
 import {
+  assistantIcon,
   cancelContractIcon,
   ConfirmDialog,
   Icon,
@@ -36,6 +38,7 @@ import { importedKit } from "./imported-kit";
 import { InstallRow } from "./install/install-row";
 import { legalStatus } from "./legal";
 import { ListGroup, ListRow, PickerRow, SegmentedRow } from "./list";
+import { LANGUAGES_HREF } from "./languages/href";
 import { KitDoor } from "./media-kit/kit-door";
 import { ProfileSheet } from "./profile-sheet-lazy";
 import { usePublishing } from "./publishing/publishing-context";
@@ -340,6 +343,8 @@ export function SettingsScreen() {
             href="/app/settings/address"
             className={paneRow}
           />
+          {/* The page under the creator's own domain (ADR 0125): its pane says what the plan and this server allow. */}
+          <ListRow icon={icons.website} title={t("panes.domain")} href="/app/settings/domain" className={paneRow} />
           <ListRow
             icon={legalIcon}
             title={t("rows.legal")}
@@ -372,6 +377,10 @@ export function SettingsScreen() {
               className={paneRow}
             />
           ) : null}
+          {/* Earlier versions of the page, one restored as an edit (ADR 0120). */}
+          <ListRow icon={icons.activity} title={t("rows.versions")} href="/app/settings/versions" className={paneRow} />
+          {/* AI assistants over MCP: connect, see connections, review their suggestions (ADR 0126). */}
+          <ListRow icon={assistantIcon} title={t("rows.assistants")} href="/app/settings/assistants" className={paneRow} />
           {/* The media kit belongs to the page; on phones this row and Home's are its doors (ADR 0095). */}
           <KitDoor place="settings" className={railRow} />
           <PickerRow
@@ -381,6 +390,8 @@ export function SettingsScreen() {
             options={LANGUAGES}
             onValue={(next) => dispatch({ type: "profile", patch: { locale: next } })}
           />
+          {/* The page in more languages (ADR 0124): its own screen. */}
+          <ListRow icon={languageIcon} title={t("rows.pageLanguages")} value={t("pageLanguagesValue", { count: addedLanguages(doc.profile).length })} href={LANGUAGES_HREF} />
         </ListGroup>
 
         <ListGroup className={paneGroup}>

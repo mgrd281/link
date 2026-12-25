@@ -12,8 +12,9 @@ import type * as Flags from "@/lib/flags";
  * development, the e2e run) go on. The routes' own work is stubbed: only the limits are under test.
  * Six routes count for the whole site as well (lib/server/shared-limit.ts, programme H2.7): their
  * table is the stand-in below, on only in the tests that give the server its key.
- * The tour-date routes (ADR 0104) and the page's refresh count per signed-in account too; their sign-in is stubbed (the
- * bearer token is the account id) and the provider is off, so they never call Ticketmaster.
+ * The tour-date routes (ADR 0104), the smart music link (ADR 0123) and the page's refresh count per signed-in account
+ * too; their sign-in is stubbed (the bearer token is the account id) and the provider is off (or the link refused before
+ * any store is asked), so they never call Ticketmaster or a music store.
  */
 
 interface Take {
@@ -115,6 +116,7 @@ const authVerify = await import("./auth/verify/route");
 const authPassword = await import("./auth/password/route");
 const feedLookup = await import("./event-feeds/lookup/route");
 const feedConnect = await import("./event-feeds/route");
+const musicLinks = await import("./music-links/route");
 const accountRevalidate = await import("./account/revalidate/route");
 const bookingCreate = await import("./bookings/[username]/route");
 const bookingSlots = await import("./bookings/[username]/slots/route");
@@ -138,11 +140,11 @@ const post = (path: string, body: unknown, from: string | null) =>
   });
 
 /** A signed-in request of `account` to a tour-date route. */
-const signedIn = (method: "GET" | "POST", path: string, account: string, from: string | null) =>
+const signedIn = (method: "GET" | "POST", path: string, account: string, from: string | null, body: unknown = { provider: "ticketmaster", id: "K8vZ9Tf0001" }) =>
   new Request(`http://localhost${path}`, {
     method,
     headers: { "content-type": "application/json", authorization: `Bearer ${account}`, ...(from === null ? {} : { "x-forwarded-for": from }) },
-    ...(method === "POST" ? { body: JSON.stringify({ provider: "ticketmaster", id: "K8vZ9Tf0001" }) } : {}),
+    ...(method === "POST" ? { body: JSON.stringify(body) } : {}),
   });
 
 /** A POST from the booking flow's own page (the booking routes refuse every other origin first). */
@@ -279,6 +281,21 @@ const CASES: Case[] = [
     window: 600,
     // A new client address each time, so only the account limit is reached.
     send: (from, n) => feedLookup.GET(signedIn("GET", "/api/event-feeds/lookup?q=Nachtfalter", "lookup-account", from === null ? null : `${from}-${String(n)}`)),
+    refusal: { ok: false, error: "rateLimited" },
+  },
+  {
+    name: "/api/music-links (per address)",
+    max: 40,
+    window: 600,
+    // A short link: the route counts, then refuses it (400) without asking any store.
+    send: (from, n) => musicLinks.POST(signedIn("POST", "/api/music-links", `music-${String(n)}`, from, { url: "https://spotify.link/x" })),
+    refusal: { ok: false, error: "rateLimited" },
+  },
+  {
+    name: "/api/music-links (per account)",
+    max: 20,
+    window: 600,
+    send: (from, n) => musicLinks.POST(signedIn("POST", "/api/music-links", "music-account", from === null ? null : `${from}-${String(n)}`, { url: "https://spotify.link/x" })),
     refusal: { ok: false, error: "rateLimited" },
   },
   {
