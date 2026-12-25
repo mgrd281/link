@@ -36,8 +36,11 @@ export interface ShownState {
 export type CodeNotice = "wrong" | "resent" | "extended" | "noMore" | "expired";
 
 export type FlowOutcome =
-  /** Step 3 again: the fields kept, field errors or a notice, the key to send (fresh after key_reuse and busy_retry). */
-  | { kind: "details"; fields: Fields; key: string; errors: FieldName[]; notice: DetailsNotice | null }
+  /**
+   * Step 3 again: the fields kept, field errors or a notice, the key to send (fresh after key_reuse and busy_retry).
+   * `started`: the form start to go on with, so somebody who took their time is not asked for a code after one more tick.
+   */
+  | { kind: "details"; fields: Fields; key: string; errors: FieldName[]; notice: DetailsNotice | null; started?: string }
   /** The code screen of a `pending_code` hold: the token and the fields ride in hidden fields of its forms only. */
   | { kind: "code"; token: string; key: string; receipt: string; fields: Fields; booking: ShownState; notice: CodeNotice | null; triesLeft: number | null; extended: boolean }
   /**

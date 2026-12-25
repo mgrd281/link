@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { createBooking } from "@/features/bookings/server/create";
 import { actionPost, bookingRoutesOn } from "@/features/bookings/server/guard";
 import { isTimeRefusal, type Refusal } from "@/features/bookings/server/respond";
+import { bookingSecrets, formStartHuman } from "@/features/bookings/server/tokens";
 import { bookingStatus, correctEmail, holdCode, resendLink, type CodeAction } from "@/features/bookings/server/visitor-calls";
 import { loadPublicPage } from "@/features/creator/public-page";
 import { dayIn } from "@/lib/time/zoned";
@@ -165,6 +166,12 @@ async function submitDetails(username: string, lang: FlowLang | null, form: Form
   };
 }
 
+/** Step 3 drawn again goes on with the start of the form that was sent, once that counts as a person's (§10). */
+function goingOn(outcome: FlowOutcome, username: string, started: string): FlowOutcome {
+  const secrets = bookingSecrets();
+  return outcome.kind === "details" && secrets && formStartHuman(secrets, started, username) ? { ...outcome, started } : outcome;
+}
+
 const CODE_ACTIONS: readonly CodeAction[] = ["confirm", "resend", "extend", "release"];
 
 /** The code screen: confirm, a new code, more time, or another address (step 3 again, the hold released). */
@@ -229,7 +236,7 @@ export async function flowAction(username: string, lang: string | null, _previou
   const language = LANGS.find((item) => item === lang) ?? null;
   switch (value(form, "form")) {
     case "details":
-      return submitDetails(username, language, form);
+      return goingOn(await submitDetails(username, language, form), username, value(form, "formStart"));
     case "code":
       return codeScreen(username, language, form);
     case "success":

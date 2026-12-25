@@ -285,6 +285,24 @@ describe("step 3 of an appointment with a price", () => {
   }
 });
 
+describe("what Enter in a field of step 3 presses", () => {
+  /** Every button that sends step 3's form, in the document's order: the first is the one a browser presses. */
+  const buttons = (html: string) => [...html.matchAll(/<button\b[^>]*type="submit"[^>]*form="booking-details"[^>]*>/g)].map(([tag]) => tag);
+
+  it("sends a free appointment, does nothing where something is ordered, and is never a language", async () => {
+    for (const [price, disabled] of [["free", false], ["fixed", true]] as const) {
+      const [first = "", ...others] = buttons(await draw("de", { price }));
+      expect(first).toMatch(/\shidden=""/);
+      expect(first).not.toContain("name=");
+      expect(first.includes('disabled=""')).toBe(disabled);
+      // The same step anew, and the other languages: each a whole form, also from one the island drew.
+      expect(others.map((tag) => /value="([^"]+)"/.exec(tag)?.[1])).toEqual(["changed", "lang:en", "lang:ar", "lang:en", "lang:ar"]);
+      for (const tag of others) expect(tag).toMatch(/enctype="multipart\/form-data"/i);
+    }
+    expect(buttons(await draw("de", { example: true }))).toEqual([]);
+  });
+});
+
 describe("the way to the form 'Vertrag widerrufen'", () => {
   it("stands in the foot of every step and while nothing can be booked, never on an example", async () => {
     const link = { de: "Vertrag widerrufen", en: "Withdraw from contract", ar: "الانسحاب من العقد (Vertrag widerrufen)" } as const;

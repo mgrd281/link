@@ -23,8 +23,8 @@ export interface Switch {
   label: string;
   /** Each language's address: links, or on step 3 the same form posted to the other language's address. */
   hrefs: Record<FlowLang, string>;
-  /** Step 3's form: the switch submits it (`intent=lang:<code>`), so every field is kept. */
-  form: string | null;
+  /** Step 3's form: the switch submits it (`intent=lang:<code>`), so every field is kept. `paid`: it orders something. */
+  form: { id: string; paid: boolean } | null;
 }
 
 /** The language switch: the names from 640 px, a `<details>` below; never on the code screen or the success view. */
@@ -39,7 +39,7 @@ export function LanguageSwitch({ current, names, label, hrefs, form }: Switch) {
       );
     }
     return form ? (
-      <button type="submit" form={form} formAction={hrefs[lang]} formMethod="post" name="intent" value={`lang:${lang}`} lang={lang} className={cls}>
+      <button type="submit" form={form.id} formAction={hrefs[lang]} formMethod="post" formEncType="multipart/form-data" name="intent" value={`lang:${lang}`} lang={lang} className={cls}>
         {names[lang]}
       </button>
     ) : (
@@ -50,6 +50,15 @@ export function LanguageSwitch({ current, names, label, hrefs, form }: Switch) {
   };
   return (
     <nav aria-label={label} data-booking-hide-after="" className="shrink-0">
+      {form ? (
+        <>
+          {/* Enter in a field presses the first button of the form, which must not be a language: it sends a free
+              appointment, and does nothing where something is ordered, which only the button that says so does. */}
+          <button type="submit" form={form.id} disabled={form.paid} hidden />
+          {/* The same step drawn anew once the offer changed (the island presses it). */}
+          <button type="submit" form={form.id} formAction={hrefs[current]} formMethod="post" formEncType="multipart/form-data" name="intent" value="changed" hidden />
+        </>
+      ) : null}
       <ul className="hidden items-center sm:flex">
         {LANGS.map((lang, index) => (
           <li key={lang} className="flex items-center">
@@ -106,7 +115,8 @@ export interface ProgressProps {
 export function Progress({ label, steps, doneLabel, current, lines }: ProgressProps) {
   return (
     <div className="grid gap-2" data-booking-hide-after="">
-      <Stepper label={label} steps={steps} current={current} doneLabel={doneLabel} tone="creator" />
+      {/* With letters at twice their size the three do not fit beside each other on a phone. */}
+      <Stepper label={label} steps={steps} current={current} doneLabel={doneLabel} tone="creator" className="flex-wrap" />
       {lines.map((line) => (
         <SelectionSummary key={line.action.href} label={line.label} value={line.value} action={line.action} tone="creator" className="border-t border-creator-line pt-1" />
       ))}

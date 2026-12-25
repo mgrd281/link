@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CreateInput } from "@/features/bookings/server/create";
 import type * as Guard from "@/features/bookings/server/guard";
 import { refusal, type Refusal } from "@/features/bookings/server/respond";
+import { bookingSecrets, formStart } from "@/features/bookings/server/tokens";
 
 /**
  * Step 3 of an appointment with a price without JavaScript: the form's own action sends what the page showed (the offer's
@@ -58,6 +59,7 @@ const refuses = (outcome: Refusal) => {
 
 afterEach(() => {
   state.sent.length = 0;
+  vi.unstubAllEnvs();
 });
 
 describe("step 3's form without JavaScript, with a price", () => {
@@ -81,6 +83,17 @@ describe("step 3's form without JavaScript, with a price", () => {
     expect(await post({ early: "1", intent: "changed" })).toEqual({ kind: "details", fields: TYPED, key: KEY, errors: [], notice: "changed" });
     expect(await post({ early: "1", intent: "lang:en" })).toEqual({ kind: "details", fields: TYPED, key: KEY, errors: [], notice: null });
     expect(state.sent).toEqual([]);
+  });
+
+  it("goes on with the start of the form that was sent, so one more tick asks for no code; not with a hurried, foreign or old one", async () => {
+    vi.stubEnv("BOOKING_TOKEN_SECRET", "a-booking-secret-for-this-test-of-32-bytes-or-more");
+    const secrets = bookingSecrets();
+    if (!secrets) throw new Error("the test's secret is too short");
+    const ago = (seconds: number, username = "studio") => formStart(secrets, username, new Date(Date.now() - seconds * 1000));
+    const started = ago(60);
+    expect(await post({ early: "1", intent: "changed", formStart: started })).toMatchObject({ notice: "changed", started });
+    expect(await post({ intent: "lang:en", formStart: started })).toMatchObject({ started });
+    for (const other of [ago(1), ago(60, "somebody"), ago(25 * 3600), "made.up", ""]) expect(await post({ intent: "changed", formStart: other })).not.toHaveProperty("started");
   });
 
   it("asks for the box beside the other problems, and books nothing without it", async () => {

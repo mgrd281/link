@@ -108,7 +108,7 @@ export function OrderBlock({ title, rows, total, payment }: OrderBlockProps) {
       <h2 id="order-title" className="text-title">
         {title}
       </h2>
-      <dl className="grid gap-2 text-small">
+      <dl className="grid gap-2 text-small wrap-anywhere">
         {rows.map(([term, value]) => (
           <div key={term} className={row}>
             <dt className="text-creator-fg-muted">{term}</dt>

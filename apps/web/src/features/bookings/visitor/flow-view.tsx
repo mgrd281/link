@@ -35,7 +35,7 @@ import { LinkAgain } from "./island/link-again";
 import { shiftMonthOf, weekdayHeads, weekdayNames } from "./island/month-days";
 import { DateTimesIsland, DetailsIsland } from "./island/steps";
 import { NO_FIELDS, type FlowOutcome } from "./outcome";
-import { ChoiceRow, ContactWays, FlowFoot, FlowHeader, LANGS, LINK, MonthTable, Note, PreviewEnd, Progress, ServiceCards, type MonthCell } from "./parts";
+import { ChoiceRow, ContactWays, FlowFoot, FlowHeader, LANGS, LINK, MonthTable, Note, PreviewEnd, Progress, ServiceCards, type MonthCell, type Switch } from "./parts";
 import { flowAction, linkAgain } from "./server/actions";
 import { exampleAction } from "./server/example-action";
 import { liveReads, type FlowReads } from "./server/read";
@@ -180,7 +180,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
     />
   );
 
-  const frame = (kind: string, title: ReactNode, body: ReactNode, form: string | null = null, hrefs?: Record<FlowLang, string>) => (
+  const frame = (kind: string, title: ReactNode, body: ReactNode, form: Switch["form"] = null, hrefs?: Record<FlowLang, string>) => (
     <div data-booking-frame="" style={theme.cssVars} className="flex min-h-dvh flex-col bg-creator-bg font-creator-body text-creator-fg">
       {dark ? <style>{schemeStyle(theme, dark)}</style> : null}
       <FlowHeader
@@ -481,7 +481,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
           <h2 id="summary-title" className="text-title">
             {t("details.summary")}
           </h2>
-          <dl className="grid gap-2 text-small">
+          <dl className="grid gap-2 text-small wrap-anywhere">
             {rows.map(([term, value]) => (
               <div key={term} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
                 <dt className="text-creator-fg-muted">{term}</dt>
@@ -491,8 +491,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
           </dl>
           {option.priceMode === "free" ? null : (
             <p className="text-small">
-              {t("details.payment", { name })}
-              {offer.rules.paymentNote ? ` ${offer.rules.paymentNote}` : ""}
+              {t("details.payment", { name: apart(name) })} {offer.rules.paymentNote ? <bdi>{offer.rules.paymentNote}</bdi> : null}
             </p>
           )}
           <p className="text-small">{cutoffText}</p>
@@ -644,7 +643,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
           />
         </>,
         // An example's switch keeps nothing typed (its fields are fictional): links, never a POST.
-        exampleText ? null : formId,
+        exampleText ? null : { id: formId, paid },
         Object.fromEntries(LANGS.map((item) => [item, langHref(item, query)])) as Record<FlowLang, string>,
       );
     }

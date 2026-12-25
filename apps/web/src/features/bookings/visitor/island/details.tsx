@@ -155,20 +155,10 @@ async function post(url: string, body: unknown): Promise<{ status: number; json:
 }
 
 /**
- * Posts the form natively for a page drawn anew, as the language switch does: every typed field goes along and the answer
- * is this step with the offer as it is now. The box is not kept: it stood beside other words.
+ * Posts the form natively for a page drawn anew, as the language switch does (its hidden button): every typed field goes
+ * along and the answer is this step with the offer as it is now. The box is not kept: it stood beside other words.
  */
-function drawAnew(form: HTMLFormElement): void {
-  const button = document.createElement("button");
-  button.name = "intent";
-  button.value = "changed";
-  button.hidden = true;
-  button.formAction = window.location.pathname + window.location.search;
-  button.formMethod = "post";
-  button.formEnctype = "multipart/form-data";
-  form.append(button);
-  form.requestSubmit(button);
-}
+const drawAnew = () => document.querySelector<HTMLButtonElement>('button[value="changed"]')?.click();
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -247,6 +237,7 @@ export function DetailsStep(props: DetailsProps) {
   const summaryRef = useRef<HTMLDivElement>(null);
   const live = useRef<HTMLParagraphElement>(null);
   const outcome = local ?? state ?? props.initial;
+  const formStart = (state?.kind === "details" ? state.started : null) ?? props.hidden.formStart;
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
   // The visitor's zone: their clock for the code's validity and the answer's deadline, their time beside the creator's.
   const visitorZone = useSyncExternalStore(noop, browserZone, () => props.visitorZone ?? null);
@@ -292,6 +283,17 @@ export function DetailsStep(props: DetailsProps) {
     return () => window.clearTimeout(timer);
   }, [leaving]);
 
+  // Only the server draws into a form what lets Next.js answer its native post (the languages, a changed offer): a form
+  // this island draws later takes it over.
+  const root = useRef<HTMLDivElement>(null);
+  const native = useRef<Element[]>([]);
+  useEffect(() => {
+    const form = root.current?.querySelector("form");
+    const drawn = [...(form?.querySelectorAll('[name^="$ACTION"]') ?? [])];
+    if (drawn.length > 0) native.current = drawn;
+    else form?.append(...native.current);
+  }, [outcome.kind]);
+
   const focusSuccess = () => document.getElementById("success-title")?.focus();
 
   const showDetails = (fields: Fields, key: string, errors: FieldName[], notice: DetailsNotice | null) => {
@@ -319,8 +321,7 @@ export function DetailsStep(props: DetailsProps) {
     const { submitter } = event;
     if (submitter instanceof HTMLButtonElement && submitter.name === "intent") return;
     event.preventDefault();
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
+    const form = new FormData(event.currentTarget);
     const fields: Fields = { name: text(form, "name"), email: text(form, "email"), phone: text(form, "phone"), address: text(form, "address"), note: text(form, "note") };
     let key = text(form, "idempotencyKey") || newKey();
     const errors: FieldName[] = [];
@@ -355,7 +356,7 @@ export function DetailsStep(props: DetailsProps) {
       ...(props.paid ? { agreed: props.paid.agreed } : {}),
       ...(ticked ? { early: true } : {}),
       idempotencyKey,
-      formStart: props.hidden.formStart,
+      formStart,
       ...(text(form, "homepage") ? { homepage: text(form, "homepage") } : {}),
     });
     let answer = await post(props.routes.create, body(key));
@@ -398,7 +399,7 @@ export function DetailsStep(props: DetailsProps) {
     if (TIME_ERRORS.includes(error)) window.location.assign(props.addresses.time);
     else if (error === "service" || error === "option") window.location.assign(props.addresses.service);
     else if (error === "unavailable" || error === "notFound") window.location.assign(props.addresses.root);
-    else if (error === "changed") drawAnew(formElement);
+    else if (error === "changed") drawAnew();
     else if (error === "invalid" && field) showDetails(fields, key, [field], null);
     else if (error === "key_reuse" || error === "busy_retry") {
       key = newKey();
@@ -480,13 +481,13 @@ export function DetailsStep(props: DetailsProps) {
   const stateFields = (booking: ShownState) => hidden({ reference: booking.reference, status: booking.status, startsAt: booking.startsAt, endsAt: booking.endsAt, expiresAt: booking.expiresAt ?? "" });
 
   return (
-    <div className="grid gap-6">
+    <div ref={root} className="grid gap-6">
       <p ref={live} aria-live="polite" className="sr-only" />
       {outcome.kind === "details" ? (
         <>
           {props.summary}
           <form id={props.formId} action={formAction} onSubmit={(event) => void onDetails(event)} noValidate className="grid gap-5">
-            {hidden({ form: "details", optionId: props.hidden.optionId, serviceId: props.hidden.serviceId, startsAt: props.hidden.startsAt, formStart: props.hidden.formStart, idempotencyKey: outcome.key, ...(props.paid ? { agreed: props.paid.agreed } : {}) })}
+            {hidden({ form: "details", optionId: props.hidden.optionId, serviceId: props.hidden.serviceId, startsAt: props.hidden.startsAt, formStart, idempotencyKey: outcome.key, ...(props.paid ? { agreed: props.paid.agreed } : {}) })}
             {outcome.errors.length > 0 || outcome.notice ? (
               // The error summary takes focus after a sent form (GOV.UK pattern, §18): without JavaScript only `autofocus`
               // moves it there; it never shows on a first visit.
