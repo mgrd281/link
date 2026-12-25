@@ -98,7 +98,7 @@ export default async function ManagePage({ params, searchParams }: Props) {
         >
           {auth("skip")}
         </a>
-        <div className="mx-auto flex h-16 max-w-content items-center justify-between gap-3 px-5 md:px-10">
+        <div className="mx-auto flex min-h-16 max-w-content flex-wrap items-center justify-between gap-x-3 px-5 md:px-10">
           {/* A document of its own: this one keeps the booking flow's stricter policy (next.config.ts), under which nobody could sign in or pay. */}
           <a href={`/${lang}`} className="rounded-xs focus-visible:focus-ring" aria-label={auth("home")}>
             <Logo className="h-6" title="Linkyo" />

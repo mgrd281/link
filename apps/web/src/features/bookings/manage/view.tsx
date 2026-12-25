@@ -169,7 +169,7 @@ function RevokeText({ field, glyph }: { field: RevokeInput; glyph: ReactNode }) 
         </div>
       )}
       {field.hint || field.error ? (
-        <div id={`${id}-message`} className="grid gap-1 text-small">
+        <div id={`${id}-message`} className="grid gap-1 text-small wrap-anywhere">
           {field.error ? (
             <span className="flex items-start gap-2 text-danger-strong">
               {glyph}
@@ -243,7 +243,7 @@ function Creator({ creator }: { creator: ManageCreator }) {
           </span>
         )}
       </span>
-      <h1 id="manage-title" tabIndex={-1} className="min-w-0 text-h2 text-balance focus:outline-none">
+      <h1 id="manage-title" tabIndex={-1} className="min-w-0 scroll-mt-20 text-h2 text-balance focus:outline-none">
         {creator.title}
       </h1>
     </div>
@@ -305,7 +305,7 @@ export function ManageView({ screen, glyphs, pending = false }: { screen: Manage
     case "code":
       return (
         <Frame kind="code">
-          <h1 id="manage-title" tabIndex={-1} className="text-h1 text-balance focus:outline-none">
+          <h1 id="manage-title" tabIndex={-1} className="scroll-mt-20 text-h1 text-balance wrap-anywhere focus:outline-none">
             {screen.title}
           </h1>
           <p className="text-body text-pretty text-fg-secondary">{screen.intro}</p>
@@ -399,17 +399,17 @@ export function ManageView({ screen, glyphs, pending = false }: { screen: Manage
       const wrong = screen.fields.filter((field) => field.error !== null);
       return (
         <Frame kind="revoke">
-          <h1 id="manage-title" tabIndex={-1} className="text-h1 text-balance focus:outline-none">
+          <h1 id="manage-title" tabIndex={-1} className="scroll-mt-20 text-h1 text-balance wrap-anywhere focus:outline-none">
             {screen.title}
           </h1>
-          <p className="text-body text-pretty text-fg-secondary">{screen.intro}</p>
+          <p className="text-body text-pretty wrap-anywhere text-fg-secondary">{screen.intro}</p>
           <Messages messages={screen.messages} glyphs={glyphs} />
           {wrong.length > 0 ? (
             // Takes the focus after a sent form (island.tsx); without JavaScript `autofocus` can, as on step 3 of the flow.
             // eslint-disable-next-line jsx-a11y/no-autofocus -- the summary of a refused form, never an initial page
-            <div id="manage-errors" tabIndex={-1} role="alert" autoFocus className={`${BANNER} border-transparent bg-danger-subtle focus-visible:focus-ring`}>
+            <div id="manage-errors" tabIndex={-1} role="alert" autoFocus className={`${BANNER} scroll-mt-20 border-transparent bg-danger-subtle focus-visible:focus-ring`}>
               <p className="font-semibold text-danger-strong">{screen.errorsTitle}</p>
-              <ul className="grid w-full gap-1">
+              <ul className="grid w-full gap-1 wrap-anywhere">
                 {wrong.map((field) => (
                   <li key={field.name}>
                     <a href={`#field-${field.name}`} className={LINK}>
@@ -448,10 +448,10 @@ export function ManageView({ screen, glyphs, pending = false }: { screen: Manage
     case "revoked":
       return (
         <Frame kind="revoked">
-          <h1 id="manage-title" tabIndex={-1} className="text-h1 text-balance focus:outline-none">
+          <h1 id="manage-title" tabIndex={-1} className="scroll-mt-20 text-h1 text-balance wrap-anywhere focus:outline-none">
             {screen.title}
           </h1>
-          <div className="grid gap-2 text-body text-pretty">
+          <div className="grid gap-2 text-body text-pretty wrap-anywhere">
             <p className="font-medium" data-revoke-received="">
               {screen.received}
             </p>
@@ -468,7 +468,7 @@ export function ManageView({ screen, glyphs, pending = false }: { screen: Manage
           <h2 className="text-h3">{screen.content.title}</h2>
           <Facts facts={screen.content.facts} />
           <p className="text-body font-medium text-pretty">{screen.content.statement}</p>
-          <p className="text-small text-pretty text-fg-secondary">{screen.contact}</p>
+          <p className="text-small text-pretty wrap-anywhere text-fg-secondary">{screen.contact}</p>
         </Frame>
       );
     case "forget":

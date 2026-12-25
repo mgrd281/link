@@ -68,7 +68,10 @@ export function ManageIsland({ action, initial, loading, glyphs }: ManageIslandP
     if (screen !== initial) {
       root.current?.removeAttribute("data-hash");
       // The new screen's heading takes the focus, so a screen reader hears where it is; what is missing comes before it.
-      (document.getElementById("manage-errors") ?? document.getElementById("manage-title"))?.focus();
+      const start = document.getElementById("manage-errors") ?? document.getElementById("manage-title");
+      start?.focus();
+      // A shorter screen than the one before can leave it under the page's header.
+      start?.scrollIntoView({ block: "nearest" });
     }
   }, [screen, initial]);
 
