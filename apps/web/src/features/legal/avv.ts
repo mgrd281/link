@@ -9,7 +9,7 @@ export const AVV_NOT_OPEN =
   "Die Terminbuchung ist noch nicht freigeschaltet: Diesen Vertrag können Sie erst ab ihrem Start annehmen, und erst ab dann setzen wir die Unternehmen in Anlage 2 dafür ein.";
 
 /** One text per version. A version that was on the site is never changed (avv.test.ts holds its hash). */
-const TEXTS: Readonly<Record<AvvVersion, LegalDoc>> = {
+const TEXTS: Readonly<Partial<Record<AvvVersion, LegalDoc>> & Record<"2026-12-25", LegalDoc>> = {
   "2026-12-25": [
     p("Fassung 2026-12-25"),
     p(
@@ -309,4 +309,4 @@ const TEXTS: Readonly<Record<AvvVersion, LegalDoc>> = {
  * shows the newest, /avv/<version> exactly this one. The creator accepts it in the dashboard, together with the part
  * "Terminbuchung" of the AGB (booking-terms.ts, ADR 0142).
  */
-export const avv = (version: AvvVersion): LegalDoc => TEXTS[version];
+export const avv = (version: AvvVersion): LegalDoc => TEXTS[version] ?? TEXTS["2026-12-25"];

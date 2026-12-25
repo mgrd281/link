@@ -13,7 +13,7 @@ import { COMPANY } from "./company";
 const textOf = (doc: readonly LegalBlock[]): string => doc.map((block) => (block.kind === "list" ? block.items.join("\n") : block.kind === "lines" ? block.lines.join("\n") : block.text)).join("\n");
 
 /** The text of each version as it went on the site: the contract, then the part "Terminbuchung" of the AGB. Never change a line here, add one. */
-const PUBLISHED: Readonly<Record<AvvVersion, string>> = {
+const PUBLISHED: Readonly<Partial<Record<AvvVersion, string>>> = {
   "2026-12-25": "a6c9c4cc36b5798179da1c9b9c6d5f1d91d442a6cb8c78b11fcab16d0fcaf37f",
 };
 

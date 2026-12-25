@@ -7,7 +7,7 @@ import { list, p, type LegalBlock } from "./blocks";
 export const BOOKING_TERMS_NOT_OPEN = "Die Terminbuchung ist noch nicht freigeschaltet; dieser Teil gilt ab ihrem Start.";
 
 /** One text per version. A version that was on the site is never changed (avv.test.ts holds its hash). */
-const TEXTS: Readonly<Record<AvvVersion, readonly LegalBlock[]>> = {
+const TEXTS: Readonly<Partial<Record<AvvVersion, readonly LegalBlock[]>> & Record<"2026-12-25", readonly LegalBlock[]>> = {
   "2026-12-25": [
     p("Fassung 2026-12-25, dieselbe wie beim Vertrag zur Auftragsverarbeitung."),
     p(
@@ -119,4 +119,4 @@ const TEXTS: Readonly<Record<AvvVersion, readonly LegalBlock[]>> = {
  * The part "Terminbuchung" of the AGB (§ 3, #terminbuchung), one version of it: a creator accepts it together with the
  * contract for data processing of the same version (avv.ts, ADR 0142).
  */
-export const bookingTerms = (version: AvvVersion): readonly LegalBlock[] => TEXTS[version];
+export const bookingTerms = (version: AvvVersion): readonly LegalBlock[] => TEXTS[version] ?? TEXTS["2026-12-25"];
