@@ -1527,8 +1527,10 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   rest: keeping them would need a basis and a line in the privacy policy, as orders and reports have.
 - **Export** (Art. 15, 20). The bookings are in the CSV of Buchungen (`my_booking_export`): each with its history, the
   visitor's language and time zone and the proofs of its e-mails. "Meine Daten exportieren" under Einstellungen holds
-  neither the bookings nor their settings nor the acceptances of the contract; a text that promises them there waits for
-  that code (open, for `docs/drafts/avv.md`).
+  them too while bookings are on, under `bookings` (`features/app/bookings/account-export.ts`), beside what else Linkyo
+  keeps of the account there: the settings, places, services, hours and times off, the acceptances of the contract, the
+  busy times and that a calendar is connected (its name and its dates, never its secret address). Only the account's own
+  rows, by the query itself; what cannot be read makes no file, for a file that lacks something would look complete.
 - **No cookies, no storage, nothing third-party** on `/termin`, the manage page, the example flow and the creator page;
   `creator-privacy-app.spec.ts` covers all four. Calendar links are navigations the visitor starts.
 - **An enforced CSP from day one.** The site's policy ships report-only (`lib/csp.ts:33`) and its `connect-src` names the
@@ -3119,8 +3121,9 @@ and the feed answer 404, and Buchungen with its Optionen is a 404 as before.
   | The approval as a whole | Vercel: `LEGAL_REVIEWED=1` | the live pages show no draft banner |
 
 **What must hold before the first booking, the database (2026-12-25)**, branch `work/booking-ready`:
-`20270101100000_booking_ready.sql`, tests `bookings_ready.test.sql`. The drafts of the legal texts (`docs/drafts/`) list
-what the code did not do yet; seven of those points are the database's, and §3, §9, §12 and §17 say how each works now.
+`20270101100000_booking_ready.sql`, tests `bookings_ready.test.sql`. The legal texts are with the owner; writing them
+showed what the code did not do yet. Seven of those points are the database's, and §3, §9, §12 and §17 say how each
+works now.
 
 - **The counters of today outlive a deletion until the night.** Deleting them all, as first planned, would have lifted the
   caps on e-mails to one address: the answer to a booking carries the manage link, so a mailbox is not needed to cancel
@@ -3128,11 +3131,14 @@ what the code did not do yet; seven of those points are the database's, and §3,
   them.
 - **Acceptances keep name and address** beside version and time. The first review found the case this has to hold in: a new
   account types its legal notice in the setup sheet and accepts in the same breath, while the notice is saved 0.4 seconds
-  later. So the sheet saves first, and an acceptance without a name or an address gets them from the next acceptance of the
-  same version; its time and what stands never change. A trigger on `sites` would have caught every way to a complete
-  notice, at the price of a lock on each save of a page. What stays open: whoever accepts with an empty notice and then
-  completes it under Einstellungen › Rechtliches keeps a row without a name until the contract is accepted again. The rows
-  copied by the migration have neither, for nobody knows the legal notice of then.
+  later. So the sheet saves first, and an acceptance without a name or an address gets them as soon as the notice has
+  them, whatever screen saves it: the trigger `booking_dpa_name` on `sites`. Its time and what stands never change.
+  - Every save of a page sends the notice along, so the trigger looks at whether it changed and runs only then.
+  - It waits for nobody (`skip locked`), so no save of a page is held up and none can end in a deadlock. What it might
+    pass over is covered from the other side: `booking_dpa_accept` holds the notice from reading it to its end, so a
+    notice saved in the same moment is either read whole or finds the acceptance.
+  - The rows copied by the migration have neither, for nobody knows the legal notice of then; they get both when the
+    notice changes or the contract is accepted again.
 - **"Link erneut senden" takes the account's lock** (`booking_link_resend`), as every other write does: without it, one
   that ran while a deletion did could write an e-mail with the address that was being deleted.
 - **The copy of the acceptances comes last** in the file, after the wait for `bookings`. `booking_settings` is not locked
@@ -3161,6 +3167,12 @@ now.
   and "Nach 6 Monaten endet die Sperre von selbst." when an IP address is blocked, under Sicherheit and at a customer
   (`admin.bookings.blockEnds`, `useBlockEnds()`). So go-live step 27 comes before the flag; a deployment without the flag
   may come before the migration, for its words are true either way.
+- **"Meine Daten exportieren" goes through the place's client** (`account-export.ts` with `loadBookingsClient`), so a demo
+  and a real account make the same file and no field has two readers. Its code is loaded when somebody exports, and with
+  bookings off never. `real-client.ts` now names the account in every read of a table, not Row Level Security alone: a
+  team role may read other customers' rows one day, and those are not in anybody's own file. A table or function that is
+  missing counts as nothing kept there; any other failure ends the export with a sentence, instead of a file that looks
+  complete. Lists are read to their end in steps of 1000; the bookings come in one answer, as they do for the CSV.
 - **The demo follows the database:** both refusals, what "Angaben löschen" takes (the e-mails' proofs and the zone too),
   and the export. A forgotten booking keeps a mark that it was confirmed once, for the numbers alone.
 - **The console's switch is off for every stop.** Someone who suspends an account and leaves it off reads no reminder
@@ -3997,3 +4009,20 @@ true and repaired.
 - **Code:** eslint on the changed files and types clean; `pnpm test`: web 8,384 passed and 7 skipped, blocks 643, config 166,
   ui 144, tokens 107. The budgets hold in both demo builds, with bookings off and on.
 - **Not run:** a production-shape build, a screen reader, iOS, the web tests against the code before the repair.
+
+**What must hold before the first booking: the account's export and the acceptance's name, 2026-12-25**, the same branch,
+on `8bd8d13d`.
+
+- **Red before, green after:** 5 of the 100 tests in `bookings_ready.test.sql`; the export's halves of a full answer and
+  the suspended account. **Two connections:** without the lock on the notice 2 of the 3 new tests fail, without
+  `skip locked` the third ends in a deadlock; as written all 8 of `bookings-db-real.spec.ts` pass.
+- **Database:** `db:reset`, `db:test` 28 files and 3,827 tests, PASS; `db:lint` clean; `db:types` without a difference.
+- **Code:** eslint on the changed files, the token guard and types clean; the web's units 8,400 passed and 7 skipped.
+- **Budgets** hold with real accounts and in both demo builds. With bookings on the demo's `/app` starts with 303.0 KB of
+  304.3, its settings with 325.8 of 328.9; with bookings off they are the same.
+- **Real accounts, bookings on:** the export and the acceptance, desktop and mobile, 10 passed; the setup and the two
+  connections 18; the dashboard, the calendars and the website's lines on desktop 32 passed and 2 skipped.
+- **Demo:** the export, the setup and the CSV on desktop and mobile 47 passed, 6 skipped and 3 failed: twice this new test's
+  own count of busy times (corrected, passed on both), and once the phone app's share pictures, which came within 20 seconds
+  when the test ran alone. **Bookings off:** the file has no such part, desktop and mobile.
+- **Not run:** a production-shape build, a screen reader, iOS, the real store with bookings off (its units alone).
