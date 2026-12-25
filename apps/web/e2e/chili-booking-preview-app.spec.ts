@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 import { previewFlow } from "../src/features/bookings/previews";
-import { CHILI_BOOKING_URL } from "../src/features/previews/chili";
+import { CHILI_BOOKING_URL, chiliServiceUrl } from "../src/features/previews/chili";
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
@@ -12,9 +12,9 @@ import { axe } from "./matrix";
 
 /**
  * Chili Massage's booking preview (features/bookings/previews.ts): with bookings on, the preview note on his prepared
- * page links to `/<locale>/p/chilimassage/termin`, where his four services with a stated length can be walked through
+ * page links to `/<locale>/p/chilimassage/termin`, where his five services with a stated length can be walked through
  * in three steps under a "Vorschau von Linkyo" banner. The third step books nothing: no form, no field, no button that
- * sends, only his own booking page on yipi.life and the way back. His page's blocks still lead only to his listing, the
+ * sends, only the chosen treatment's own booking page on yipi.life and the way back. His page's blocks still lead only to his listing, the
  * map, his phone and Instagram. Nothing leaves for another host and no request other than GET is made. With bookings
  * off the preview and its slots are "not found" and the note has no link to it.
  *
@@ -30,8 +30,10 @@ const flowPath = (lang: Lang) => `/${lang}/p/${SLUG}/termin`;
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 /** Classic massage, 60 minutes in the studio: the first option (the ids are the same in every language). */
 const OPTION = "9c000000-0000-4000-8000-000000000001";
-/** Where a link on his page may lead: his listing, a map, his phone, his Instagram. */
-const HIS = /^(https:\/\/yipi\.life\/|https:\/\/maps\.|https:\/\/www\.google\.com\/maps|tel:|https:\/\/(www\.)?instagram\.com\/)/u;
+/** Its own entry on yipi, at the free times: where step 3 hands over once the first option is chosen. */
+const HANDOVER = chiliServiceUrl("classic", "studio", 60);
+/** Where a link on his page may lead: his listing, a map (with its licence), his phone, his Instagram. */
+const HIS = /^(https:\/\/yipi\.life\/|https:\/\/maps\.|https:\/\/www\.google\.com\/maps|https:\/\/www\.openstreetmap\.org\/copyright$|tel:|https:\/\/(www\.)?instagram\.com\/)/u;
 
 /** Waits until React has hydrated the element (it carries React's fiber): before that, a click is the browser's alone. */
 async function hydrated(page: Page, selector: string): Promise<void> {
@@ -99,7 +101,8 @@ test.describe("Chili Massage's booking preview with bookings on", () => {
       await expect(page.locator("#flow-title")).toHaveText(words.endTitle);
       await expect(banner).toContainText(words.banner);
       await expect(page.locator("main form, main input, main textarea, main select, main [type=submit]")).toHaveCount(0);
-      await expect(end.locator(`a[href="${CHILI_BOOKING_URL}"]`)).toBeVisible();
+      await expect(end.locator("[data-booking-outside]")).toHaveAttribute("href", HANDOVER);
+      await expect(end.locator("[data-booking-outside]")).toBeVisible();
       await expect(end.locator(`a[href="/${lang}/p/${SLUG}"]`)).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scrolling").toBe(true);
       expect(await axeSettled(page)).toEqual([]);
@@ -174,7 +177,7 @@ const WALK_SIZES = [
 ] as const;
 /** Words that would claim to know his calendar: a time "free", a day "booked out". */
 const CALENDAR_CLAIMS = /\bfrei|ausgebucht|\bfree\b|fully booked|متاح|محجوز/iu;
-/** Words that would say he is closed on a day (every weekday has hours in CHILI_HOURS), or state a notice rule he never gave. */
+/** Words that would say he is closed on a day (the preview knows only the hours his listing gives), or state a notice rule he never gave. */
 const CLOSED_CLAIMS = /geschlossen|\bclosed\b|مغلق|zu kurzfristig|too soon|لم يعد ممكنًا/iu;
 /** A page's words and the names of its parts (aria-label, as a screen reader announces a day), as one text. */
 const announced = (page: Page) =>
@@ -184,14 +187,14 @@ const NATIVE_DIGITS = /[\u0660-\u0669\u06F0-\u06F9]/u;
 /** Text as read: without no-break spaces, direction marks and isolates. */
 const plain = (text: string) => text.replaceAll("\u00A0", " ").replace(/[\u200E\u200F\u2066-\u2069]/gu, "").replace(/\s+/gu, " ");
 
-/** The next Sunday at least two days ahead (inside the preview's 60 days, past its two hours' notice), in Hamburg. */
-function nextSunday(): string {
+/** The next such weekday at least two days ahead (inside the preview's 60 days, past its two hours' notice), in Hamburg. */
+function nextDay(weekday: "Sat" | "Sun"): string {
   const day = new Date(Date.now() + 2 * 86_400_000);
   for (let step = 0; step < 7; step += 1) {
     const at = new Date(day.getTime() + step * 86_400_000);
-    if (new Intl.DateTimeFormat("en", { timeZone: "Europe/Berlin", weekday: "short" }).format(at) === "Sun") return new Intl.DateTimeFormat("sv", { timeZone: "Europe/Berlin" }).format(at);
+    if (new Intl.DateTimeFormat("en", { timeZone: "Europe/Berlin", weekday: "short" }).format(at) === weekday) return new Intl.DateTimeFormat("sv", { timeZone: "Europe/Berlin" }).format(at);
   }
-  throw new Error("no Sunday");
+  throw new Error(`no ${weekday}`);
 }
 
 /** What the steps must say and must not, from the flow's own data in each language. */
@@ -225,7 +228,7 @@ test.describe("Chili Massage's booking preview, the walk at 320, 390 and 1440 px
   for (const lang of ["de", "en", "ar"] as const) {
     for (const size of WALK_SIZES) {
       const at = `${lang} ${String(size.width)}`;
-      test(`${at}: his page's links stay his, the banner on every step, four services and the unstated note, possible times on a Sunday, an end without a form; nothing sent or kept; axe 0`, async ({ browser, baseURL }, testInfo) => {
+      test(`${at}: his page's links stay his, the banner on every step, five services and the unstated note, no time on his free Sunday, possible times on a Saturday, an end without a form; nothing sent or kept; axe 0`, async ({ browser, baseURL }, testInfo) => {
         const touch = size.width < 1024 ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {};
         const context = await browser.newContext({ viewport: size, ...touch, locale: lang, timezoneId: "Europe/Berlin", reducedMotion: "reduce" });
         const page = await context.newPage();
@@ -265,15 +268,15 @@ test.describe("Chili Massage's booking preview, the walk at 320, 390 and 1440 px
         expect(hisLinks.filter((href) => !HIS.test(href)), `${at}: links on his page that are not his`).toEqual([]);
         expect(await page.locator('a[href*="/termin"]').evaluateAll((links) => links.map((link) => Boolean(link.closest("#preview-info")))), at).toEqual([true]);
 
-        // Step 1: the banner and its yipi link, his four services with a stated length, and the note that names the three
-        // without one (Hot Stone, the Brazilian lymphatic massage, the 99 € lymphatic drainage), never offered here.
+        // Step 1: the banner and its yipi link, his five services with a stated length, and the note that names the three
+        // prices without one (the 99 € Hot Stone, the Brazilian lymphatic massage, the 99 € lymphatic drainage), never offered here.
         await page.goto(flowPath(lang));
         const banner = page.locator("[data-booking-preview]");
         await expect(banner, at).toContainText(words.banner);
         await expect(banner.locator(`a[href="${CHILI_BOOKING_URL}"]`), at).toBeVisible();
-        await expect(page.locator('main a[href*="service="]'), at).toHaveCount(4);
+        await expect(page.locator('main a[href*="service="]'), at).toHaveCount(5);
         const step1 = plain((await page.locator("main").textContent()) ?? "");
-        expect(want.services, at).toHaveLength(4);
+        expect(want.services, at).toHaveLength(5);
         for (const title of want.services) expect(step1, `${at}: card ${title}`).toContain(plain(title));
         expect(want.unstated.map((item) => item.prices.find((price) => price.place === "studio")?.cents), at).toEqual([9900, 9900, 9900]);
         for (const item of want.unstated) expect(step1, `${at}: unstated ${item.title}`).toContain(`${plain(item.title)} (`);
@@ -283,16 +286,24 @@ test.describe("Chili Massage's booking preview, the walk at 320, 390 and 1440 px
         expect(await axeSettled(page), `${at} step 1`).toEqual([]);
         await shot("step-1");
 
-        // Step 2 on a Sunday: his Sunday hours give times; no word claims a time is free or a day booked out.
+        // Step 2: his listing has no hours on a Sunday, so that day gives no time and is never called closed; a Saturday
+        // gives times; no word claims a time is free or a day booked out.
         await page.locator('main a[href*="service="]').first().click();
         await expect(page.locator("[data-booking-times]"), at).toBeVisible();
-        const sunday = nextSunday();
         const url = new URL(page.url());
+        const sunday = nextDay("Sun");
+        const slots = await page.request.get(`${flowPath(lang)}/slots?option=${OPTION}&from=${sunday}&days=1`);
+        expect(slots.status(), at).toBe(200);
+        expect(JSON.stringify(await slots.json()), `${at}: no time on Sunday ${sunday}`).not.toMatch(/"start":/u);
         url.searchParams.set("day", sunday);
         await page.goto(`${url.pathname}${url.search}`);
+        expect(plain(await announced(page)), `${at}: Sunday called closed`).not.toMatch(CLOSED_CLAIMS);
+        const saturday = nextDay("Sat");
+        url.searchParams.set("day", saturday);
+        await page.goto(`${url.pathname}${url.search}`);
         await hydrated(page, "[data-booking-times]");
-        await expect(page.locator('[data-booking-times] input[name="day"]'), at).toHaveValue(sunday);
-        await expect(page.locator("[data-booking-times] label").first(), `${at}: times on Sunday ${sunday}`).toBeVisible();
+        await expect(page.locator('[data-booking-times] input[name="day"]'), at).toHaveValue(saturday);
+        await expect(page.locator("[data-booking-times] label").first(), `${at}: times on Saturday ${saturday}`).toBeVisible();
         await expect(banner, at).toContainText(words.banner);
         expect(plain((await page.locator("main").textContent()) ?? ""), `${at} step 2`).not.toMatch(CALENDAR_CLAIMS);
         // No day he has hours on is announced as closed, in the strip or the month (TRUTH-1), and the strip draws no day
@@ -306,7 +317,7 @@ test.describe("Chili Massage's booking preview, the walk at 320, 390 and 1440 px
         expect(await axeSettled(page), `${at} step 2`).toEqual([]);
         await shot("step-2");
 
-        // Step 3: no form, no field, nothing that sends; no payment or cancellation line; the way on is his yipi page.
+        // Step 3: no form, no field, nothing that sends; no payment or cancellation line; the way on is the treatment's own yipi page.
         await page.locator("[data-booking-times] label").first().click();
         await page.locator("[data-booking-bar]").getByRole("button").click();
         const end = page.locator("[data-booking-preview-end]");
@@ -316,7 +327,8 @@ test.describe("Chili Massage's booking preview, the walk at 320, 390 and 1440 px
         const step3 = plain((await page.locator("main").textContent()) ?? "");
         // (Step 3 may say that yipi shows whether the time is free: that sends the reader to his calendar, claims nothing.)
         for (const absent of ["Bezahlt wird", "Absagen"]) expect(step3, `${at} step 3`).not.toContain(absent);
-        await expect(end.locator(`a[href="${CHILI_BOOKING_URL}"]`).first(), at).toBeVisible();
+        await expect(end.locator("[data-booking-outside]"), at).toHaveAttribute("href", HANDOVER);
+        await expect(end.locator("[data-booking-outside]"), at).toBeVisible();
         await sideways("step 3");
         expect(await rtl("step 3"), `${at}: step 3's glyphs`).toBeGreaterThan(0);
         expect(await axeSettled(page), `${at} step 3`).toEqual([]);
@@ -346,7 +358,7 @@ test.describe("Chili Massage's booking preview, the walk at 320, 390 and 1440 px
       expect(hisLinks.filter((href) => !HIS.test(href)), lang).toEqual([]);
       await page.goto(flowPath(lang));
       await expect(page.locator("[data-booking-preview]"), lang).toContainText(words.banner);
-      await expect(page.locator('main a[href*="service="]'), lang).toHaveCount(4);
+      await expect(page.locator('main a[href*="service="]'), lang).toHaveCount(5);
       await page.locator('main a[href*="service="]').first().click();
       await expect(page.locator("[data-booking-times]"), lang).toBeVisible();
       expect(plain((await page.locator("main").textContent()) ?? ""), lang).not.toMatch(CALENDAR_CLAIMS);
@@ -357,7 +369,7 @@ test.describe("Chili Massage's booking preview, the walk at 320, 390 and 1440 px
       await expect(page.locator("[data-booking-preview-end]"), lang).toBeVisible();
       await expect(page.locator("[data-booking-preview]"), lang).toContainText(words.banner);
       await expect(page.locator("main form, main input, main textarea, main select, main [type=submit]"), lang).toHaveCount(0);
-      await expect(page.locator(`[data-booking-preview-end] a[href="${CHILI_BOOKING_URL}"]`).first(), lang).toBeVisible();
+      await expect(page.locator("[data-booking-preview-end] [data-booking-outside]"), lang).toHaveAttribute("href", HANDOVER);
       expect(seen.nonGets, lang).toEqual([]);
       expect(seen.api, lang).toEqual([]);
       expect(seen.foreign, lang).toEqual([]);

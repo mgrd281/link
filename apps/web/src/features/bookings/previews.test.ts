@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CHILI_BOOKING_URL, CHILI_HOURS, CHILI_OFFER, chiliAr, chiliDe, chiliEn, type ChiliHours, type ChiliWeekday } from "@/features/previews/chili";
+import { CHILI_BOOKING_URL, CHILI_HOURS, CHILI_OFFER, chiliAr, chiliDe, chiliEn, chiliServiceUrl, type ChiliHours, type ChiliPlace, type ChiliTreatmentId, type ChiliWeekday } from "@/features/previews/chili";
 import { addDays } from "@/lib/time/zoned";
 
 import { isExampleFlow } from "./examples";
@@ -38,12 +38,12 @@ describe("booking previews (ADR 0110 owner decision 24: a real business, nothing
       const flow = flowOf(lang);
       const offer = readFlowOffer(flow.offer);
 
-      it("books his four treatments with a stated length, 11 options, every price his listing's", () => {
+      it("books his five treatments with a stated length, 12 options, every price his listing's", () => {
         expect(offer).not.toBeNull();
         if (!offer) return;
-        expect(offer.services).toHaveLength(4);
+        expect(offer.services).toHaveLength(5);
         const options = offer.services.flatMap((service) => service.options);
-        expect(options).toHaveLength(11);
+        expect(options).toHaveLength(12);
         const places = new Map(offer.places.map((place) => [place.id, place.kind]));
         const shown = options.map((option) => `${String(option.minutes)}:${places.get(option.placeId) ?? ""}:${String(option.priceCents)}`).toSorted();
         expect(shown).toEqual(stated);
@@ -83,6 +83,24 @@ describe("booking previews (ADR 0110 owner decision 24: a real business, nothing
         expect(flow.entries[back60?.id ?? ""]).toBe("60 min Kopie - Rücken-, Nacken- & Schultermassage");
       });
 
+      it("hands every option over to its own entry on yipi, the address his page's price opens", () => {
+        if (!offer) return;
+        const page = { de: chiliDe, en: chiliEn, ar: chiliAr }[lang];
+        const idByTitle = new Map(page.blocks.flatMap((block) => (block.type === "link" && block.id.startsWith("treatment-") ? [[block.title, block.id.replace("treatment-", "") as ChiliTreatmentId] as const] : [])));
+        const places = new Map(offer.places.map((place) => [place.id, place.kind]));
+        const want = offer.services.flatMap((service) =>
+          service.options.map((option) => {
+            const treatment = idByTitle.get(service.title);
+            if (!treatment) throw new Error(service.title);
+            return [option.id, chiliServiceUrl(treatment, places.get(option.placeId) as ChiliPlace, option.minutes)];
+          }),
+        );
+        expect(flow.links).toEqual(Object.fromEntries(want));
+        // None falls back to the list of all treatments, and no two options share an address.
+        for (const url of Object.values(flow.links)) expect(url).toContain("serviceId=");
+        expect(new Set(Object.values(flow.links)).size).toBe(12);
+      });
+
       it("offers the studio at his address and home visits within his radius, nothing else", () => {
         if (!offer) return;
         expect(offer.places.map((place) => place.kind)).toEqual(["studio", "visit"]);
@@ -106,8 +124,8 @@ describe("booking previews (ADR 0110 owner decision 24: a real business, nothing
       const offer = readFlowOffer(flowOf(lang).offer);
       return [...(offer?.places.map((place) => place.id) ?? []), ...(offer?.services.flatMap((service) => [service.id, ...service.options.map((option) => option.id)]) ?? [])];
     };
-    expect(ids("de")).toHaveLength(2 + 4 + 11);
-    expect(new Set(ids("de")).size).toBe(17);
+    expect(ids("de")).toHaveLength(2 + 5 + 12);
+    expect(new Set(ids("de")).size).toBe(19);
     for (const id of ids("de")) expect(id).toMatch(/^9[abc]000000-0000-4000-8000-\d{12}$/);
     expect(ids("en")).toEqual(ids("de"));
     expect(ids("ar")).toEqual(ids("de"));
@@ -144,7 +162,7 @@ describe("booking previews (ADR 0110 owner decision 24: a real business, nothing
     const thursday = days.find((day) => day.day === "2026-12-24");
     expect(thursday?.state).toBe("open");
     expect(thursday?.slots.map((slot) => slot.label)).toEqual(["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30"]);
-    // Sunday 27 Dec, 9–19.
-    expect(days.find((day) => day.day === "2026-12-27")?.slots.at(-1)?.label).toBe("17:30");
+    // Sunday 27 Dec: no hours on yipi, so no time.
+    expect(days.find((day) => day.day === "2026-12-27")?.slots).toEqual([]);
   });
 });

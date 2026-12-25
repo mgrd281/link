@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { isPreviewFlow, previewFlow } from "@/features/bookings/previews";
-import { CHILI_BOOKING_URL } from "@/features/previews/chili";
+import { CHILI_BOOKING_URL, chiliServiceUrl } from "@/features/previews/chili";
 import { previewPage } from "@/features/previews/registry";
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
@@ -53,7 +53,7 @@ async function render(lang: FlowLang, search: Record<string, string>): Promise<s
     lang,
     found: { page: found.page, theme: found.preview.theme, legal: flow.legal, booking: { offer: flow.offer, hours: null } },
     search,
-    example: { slug: "chilimassage", pageLocale: lang, reads: rowReads(flow.rows), preview: { outside: flow.outside, site: flow.site, unstated: flow.unstated, entries: flow.entries } },
+    example: { slug: "chilimassage", pageLocale: lang, reads: rowReads(flow.rows), preview: { outside: flow.outside, links: flow.links, site: flow.site, unstated: flow.unstated, entries: flow.entries } },
   });
   return renderToStaticMarkup(element);
 }
@@ -129,6 +129,8 @@ describe("the booking preview's steps (server-rendered, as without JavaScript)",
       expect(html).toContain('data-booking-preview-end=""');
       for (const absent of ["<form", "<input", "<textarea", 'type="submit"', "formAction", "Bezahlt wird", "Absagen", "You pay", "cancel", "يتم الدفع", "الإلغاء"]) expect(html, absent).not.toContain(absent);
       expect(html).toContain(`href="${CHILI_BOOKING_URL}"`);
+      // The button opens the chosen treatment's own free times there; the banner his listing.
+      expect(html).toContain(`href="${chiliServiceUrl("classic", "studio", 60).replaceAll("&", "&amp;")}" data-booking-outside=""`);
       expect(html).toContain('<bdi dir="ltr" class="text-small text-creator-fg-muted">yipi.life/p/vitaliiquandt</bdi>');
       expect(html).toContain('id="flow-title"');
       // The way back to his page in the address's language, and "Ändern" for both earlier steps.
@@ -140,7 +142,8 @@ describe("the booking preview's steps (server-rendered, as without JavaScript)",
   it("step 3 of a home visit names his radius and asks for the home visit on yipi", async () => {
     const html = await render("de", { ...classic("de", "visit", 90), start: START });
     expect(html).toContain("bis 20\u00A0km");
-    expect(html).toContain("als Hausbesuch");
+    expect(html).toContain("noch Hausbesuch wählen, Adresse angeben");
+    expect(html).toContain(`href="${chiliServiceUrl("classic", "visit", 90)}" data-booking-outside=""`);
     expect(html).toContain("119\u00A0€");
   });
 
@@ -215,14 +218,14 @@ describe("the preview's steps name its third step as it is (review TRUTH-5, W2) 
 
 describe("step 3 names his yipi entry (review TRUTH-4)", () => {
   it("de: the 90-minute lymphatic drainage is yipi's \u201e90 min Limpodrenage\u201c, the 60-minute back massage its copy entry", async () => {
-    const lymph = await render("de", { ...option("de", 3, "studio", 90), start: START });
-    expect(said(lymph)).toContain("Dort „90 min Limpodrenage“ im Studio und dieselbe Zeit wählen.");
+    const lymph = await render("de", { ...option("de", 4, "studio", 90), start: START });
+    expect(said(lymph)).toContain("Dort ist „90 min Limpodrenage“ im Studio schon ausgewählt: nur noch dieselbe Zeit wählen.");
     const back = await render("de", { ...option("de", 1, "visit", 60), start: START });
-    expect(said(back)).toContain("Dort „60 min Kopie - Rücken-, Nacken- & Schultermassage“ als Hausbesuch und dieselbe Zeit wählen.");
+    expect(said(back)).toContain("Dort ist „60 min Kopie - Rücken-, Nacken- & Schultermassage“ schon ausgewählt: noch Hausbesuch wählen, Adresse angeben und dieselbe Zeit wählen.");
   });
 
   it("ar: the entry stays one left-to-right run inside the Arabic line", async () => {
-    const html = await render("ar", { ...option("ar", 3, "studio", 90), start: START });
+    const html = await render("ar", { ...option("ar", 4, "studio", 90), start: START });
     expect(html).toContain("«\u206690 min Limpodrenage\u2069»");
   });
 });

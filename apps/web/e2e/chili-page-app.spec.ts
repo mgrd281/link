@@ -46,6 +46,7 @@ const SERVICES = [
   ["back", 30, "069f65e3a58c4ecd867b9c432716a0e9"],
   ["back", 60, "3976ba4801cb46f7ae10c043d57e08e1"],
   ["hot-stone", null, "b18b985efbc243508433461cff87a10a"],
+  ["hot-stone", 90, "fe8abaad2e934d19823013e221626079"],
   ["lomi-lomi", 60, "06f7d6d4e8b1412f81183307166610bd"],
   ["lomi-lomi", 90, "72c4fb429ed34a069786af35a8c9203d"],
   ["brazilian-lymph", null, "9f718d98e03c42d89b8af25fc68c0055"],
@@ -577,7 +578,7 @@ test.describe("Chili Massage's prepared page", () => {
     await page.context().close();
   });
 
-  test("the price list at 320, 360, 375, 390 and 1440 px (de, en, ar): six cards, every line whole, the wellness words visible, 15 direct booking links and one monthly plan enquiry", async ({ browser }) => {
+  test("the price list at 320, 360, 375, 390 and 1440 px (de, en, ar): six cards, every line whole, the wellness words visible, 16 direct booking links and one monthly plan enquiry", async ({ browser }) => {
     for (const locale of LOCALES) {
       for (const size of SIZES) {
         const at = `${locale} ${String(size.width)}`;
@@ -634,7 +635,7 @@ test.describe("Chili Massage's prepared page", () => {
           expect(right.x - left.x - left.width, at).toBeGreaterThanOrEqual(8);
         }
         await expect(rows.locator("table, a svg"), at).toHaveCount(0);
-        await expect(rows.locator("a[data-place]"), at).toHaveCount(15);
+        await expect(rows.locator("a[data-place]"), at).toHaveCount(RATES.length);
         const read = await page.evaluate((wellness) => {
           const inside = (inner: DOMRect, outer: DOMRect) =>
             inner.width > 0 && inner.left >= outer.left - 1 && inner.right <= outer.right + 1 && inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1;
@@ -747,11 +748,11 @@ test.describe("Chili Massage's prepared page", () => {
       await expect(menu.getByRole("radio")).toHaveCount(2);
       await expect(menu.locator('[value="studio"]')).toBeChecked();
       await expect(offer).toBeVisible();
-      await expect(menu.getByRole("link")).toHaveCount(11);
+      await expect(menu.getByRole("link")).toHaveCount(12);
       await expect(note).toBeVisible();
       const studioNote = plain(await note.innerText());
       expect(studioNote).toContain("yipi");
-      expect(await amounts()).toEqual([69, 89, 39, 69, 99, 79, 109, 99, 99, 109]);
+      expect(await amounts()).toEqual([69, 89, 39, 69, 99, 129, 79, 109, 99, 99, 109]);
       const studio = await cards.evaluateAll((items) => items.map((card) => card.getAttribute("data-block")));
       expect(studio).toEqual(["treatment-classic", "treatment-back", "treatment-hot-stone", "treatment-lomi-lomi", "treatment-brazilian-lymph", "treatment-lymph"]);
       await menu.locator('[value="visit"]').check();
@@ -776,7 +777,7 @@ test.describe("Chili Massage's prepared page", () => {
       await menu.locator('[value="studio"]').check();
       await expect(offer).toBeVisible();
       expect(plain(await note.innerText())).toBe(studioNote);
-      await expect(menu.getByRole("link")).toHaveCount(11);
+      await expect(menu.getByRole("link")).toHaveCount(12);
       expect(await cards.evaluateAll((items) => items.map((card) => card.getAttribute("data-block")))).toEqual(studio);
       await page.context().close();
     }
@@ -1362,7 +1363,7 @@ test.describe("Chili Massage's prepared page at 320, 360, 375, 390 and 1440 px, 
           expect(small, `${at} ${selector}`).toBeLessThan(motto.body);
         }
 
-        // The closing band (P6), the page's last block: his hours from CHILI_HOURS (Sunday too, P1), the booking first,
+        // The closing band (P6), the page's last block: his hours from CHILI_HOURS (P1), the booking first,
         // then his number and both Instagram accounts.
         const band = page.locator('[data-block="contact"]');
         await expect(band.locator("a").first(), at).toHaveText(labels.short);
@@ -1509,7 +1510,7 @@ test.describe("Chili Massage's section navigation", () => {
 
 /**
  * On the canvas Tab starts at the three section links. Both layouts then reach the preview's badge (language, about the preview), the
- * Google score, booking, calling him, directions, the venue selector and the ten visible studio rates. The three
+ * Google score, booking, calling him, directions, the venue selector and the eleven visible studio rates. The three
  * playback buttons follow the monthly enquiry, with a scroll region on a phone. The section action sits beside
  * the heading on a computer or just before the clips on a phone. Without review text, focus goes straight
  * from the clips to the map. The link to all reviews is inside the closed rating popover.
