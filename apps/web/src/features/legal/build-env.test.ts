@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
  * task only the variables turbo.json declares (and NEXT_PUBLIC_*, which it infers for Next.js). A
  * variable read while building that is not declared is silently undefined: the launch gate would
  * let a LAUNCH=1 build with draft legal texts through, and the "Entwurf" banner of the statically
- * rendered legal pages would never go away after the review. Declared in `env`, they also count in
+ * rendered legal pages would never go away after the release. Declared in `env`, they also count in
  * the cache key, so a cached build is never reused for a launch build.
  */
 const web = join(__dirname, "..", "..", "..");
@@ -22,7 +22,7 @@ describe("variables read while building", () => {
     const turbo = JSON.parse(source("../../turbo.json")) as { tasks: { build: { env?: string[] } } };
     const declared = new Set(turbo.tasks.build.env ?? []);
     const read = [...new Set(BUILD_TIME_FILES.flatMap((file) => envReads(source(file))))].filter((name) => !name.startsWith("NEXT_PUBLIC_"));
-    expect(read).toEqual(expect.arrayContaining(["EMAIL_TRANSPORT", "LAUNCH", "LEGAL_REVIEWED"]));
+    expect(read).toEqual(expect.arrayContaining(["EMAIL_TRANSPORT", "LAUNCH", "LEGAL_RELEASED"]));
     expect(read.filter((name) => !declared.has(name))).toEqual([]);
   });
 

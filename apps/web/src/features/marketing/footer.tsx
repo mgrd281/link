@@ -66,7 +66,7 @@ export function MarketingFooter({ wide = false }: { /** The home page: its foote
   const t = useTranslations("marketing.footer");
   const locale = useLocale();
   return (
-    <footer data-app-hide className={cn(container(wide), "grid gap-10 pt-12 pb-10 md:pt-24")}>
+    <footer data-app-hide className={cn(container(wide), "grid gap-10 pt-12 pb-10 md:pt-24 print:hidden")}>
       <div className="grid gap-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-16">
         <div className="grid content-start gap-3">
           <Logo className="h-8" title="Linkyo" />

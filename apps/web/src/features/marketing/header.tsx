@@ -59,7 +59,7 @@ export function MarketingHeader({
     ),
   };
   return (
-    <header data-app-hide className={cn("layer-sticky sticky top-0 bg-canvas", edge && "mk-stuck-band")}>
+    <header data-app-hide className={cn("layer-sticky sticky top-0 bg-canvas print:hidden", edge && "mk-stuck-band")}>
       {edge ? <span aria-hidden className="mk-stuck-edge pointer-events-none absolute inset-x-0 bottom-0 border-b border-transparent" /> : null}
       <a
         href="#main"

@@ -15,6 +15,7 @@ const PAGES = [
   { key: "imprint", href: "/impressum" },
   { key: "privacy", href: "/datenschutz" },
   { key: "terms", href: "/agb" },
+  { key: "avv", href: "/avv" },
 ] as const;
 
 /** The report form (DSA Art. 16): a link in every footer, also while the legal pages are drafts (it is no legal text). */
@@ -27,8 +28,8 @@ const CONTRACTS = [
 ] as const;
 
 /**
- * Linkyo's legal pages at the foot of the website and the sign-up screens. Impressum, Datenschutz
- * and AGB are links once the company data is real (or in a payments test build); until then they
+ * Linkyo's legal pages at the foot of the website and the sign-up screens. Impressum, Datenschutz, AGB and
+ * the contract for data processing are links once the company data is real (or in a payments test build); until then they
  * stay plain names, so no placeholder draft is published from a footer. "Inhalt melden" (/melden, the
  * DSA report form) is always a link. Where contracts can be made
  * (payments on, which needs visible legal links: live builds fail without real company data), the

@@ -28,7 +28,7 @@ const BUILD_GUARDS: readonly (() => void)[] = [
     assertLiveReady({
       payments: process.env.NEXT_PUBLIC_PAYMENTS,
       legalReady,
-      reviewed: process.env.LEGAL_REVIEWED,
+      released: process.env.LEGAL_RELEASED,
       emailTransport: process.env.EMAIL_TRANSPORT,
       launch: process.env.LAUNCH,
     });
