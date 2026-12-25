@@ -1,5 +1,5 @@
--- Appointment booking: what the database must do before anybody may book (ADR 0110 §3, §9, §12, §15, §17; the lists
--- "Zuerst im Code zu ändern" of docs/drafts/). Protections only; no text and no switch changes here.
+-- Appointment booking: what the database must do before anybody may book (ADR 0110 §3, §9, §12, §15, §17). The texts that
+-- promise it are with the owner. Protections only; no text and no switch changes here.
 --
 -- 1. A creator's own entries (booking_owner_add) and connected calendars (booking_calendar_add) only while the contract
 --    for data processing counts (booking_dpa_ok) and the health question is answered "no". Refused: 'linkyo:agreement',
@@ -7,9 +7,9 @@
 --    deletable, calendars removable; calendars that are there go on being read.
 -- 2. booking_dpa_acceptances: every acceptance of the contract (version, time, account, and the name and address of the
 --    legal notice at that moment), one row per version. It only grows, by rights: nobody inserts, updates or deletes,
---    the server included; booking_dpa_accept writes. A name or an address the notice did not have yet is added by the
---    next acceptance of the same version; what stands is never replaced. The account's owner and the server read it, the
---    team does not.
+--    the server included; booking_dpa_accept writes. A name or an address the notice did not have yet is added as soon as
+--    the notice has it, whatever screen saves it (the trigger booking_dpa_name on sites), or by the next acceptance of the
+--    same version; what stands is never replaced. The account's owner and the server read it, the team does not.
 -- 3. The 30 days of transition count for every earlier version, each from the day its successor came out
 --    (booking_dpa_until). A version once closed is never opened again by a newer one.
 -- 4. bookings.retention_days: the retention period as it was when the booking was made (the trigger booking_keep_days).
@@ -43,12 +43,13 @@
 -- grants; booking_link_resend gains the lock_timeout of every function that waits for the account's lock.
 --
 -- It may run while the site is in use: no table is rewritten, and what has to wait goes on once the file is through.
--- - profiles, from the first table to the end: read as ever, but nobody writes to it, so a sign-up, a changed profile or
---   an account's deletion waits, whether or not the account has bookings. That is the file's own time (well under a
---   second) plus the wait for bookings below, at most 5 seconds.
+-- - profiles, from the first table to the end, and sites, from the trigger booking_dpa_name to the end: read as ever, but
+--   nobody writes to them, so a sign-up, a changed profile, a saved page or an account's deletion waits, whether or not
+--   the account has bookings. That is the file's own time (well under a second) plus the wait for sites (while a page is
+--   being saved) and for bookings below, at most 5 seconds each.
 -- - bookings, from the step "the retention period" to the end: neither read nor written; a booking made in that moment
 --   waits (after 3 seconds: 503 busy_retry).
--- The table that refers to profiles comes first, since an account's deletion holds profiles before it wants bookings. If
+-- The table that refers to profiles comes first, since an account's deletion holds profiles before it wants the rest. If
 -- a lock is not free within 5 seconds the file stops and nothing has changed: run it again.
 --
 -- The acceptances of before are copied at the very end. One that the function of before writes between that copy and the
@@ -62,7 +63,8 @@
 --   copy public.booking_dpa_acceptances somewhere safe first: dropping it leaves only each account's last acceptance;
 --   run the nine functions' definitions from the files named above again, as "create or replace";
 --   drop trigger booking_keep_days on public.bookings;
---   drop function public.booking_keep_days(), public.booking_dpa_until(text, timestamptz);
+--   drop trigger booking_dpa_name on public.sites;
+--   drop function public.booking_keep_days(), public.booking_dpa_name(), public.booking_dpa_until(text, timestamptz);
 --   alter table public.bookings drop column retention_days;
 --   drop table public.booking_dpa_acceptances;
 
@@ -97,9 +99,8 @@ $$;
 
 -- ── 2. Every acceptance of the contract ─────────────────────────────────────────────────────
 -- One row per account and version, with the first time that version was accepted. name and address: the legal notice at
--- that moment, or null where it had none. Then the next acceptance of the same version adds them (booking_dpa_accept):
--- the setup and Optionen accept again once the notice is complete. Null too for the acceptances copied at the end of
--- this file, whose notice of then nobody knows, until they are accepted again.
+-- that moment, or null where it had none, until it has one (booking_dpa_name). Null too for the acceptances copied at the
+-- end of this file, whose notice of then nobody knows, until the notice changes or they are accepted again.
 create table public.booking_dpa_acceptances (
   id bigint generated always as identity primary key,
   profile_id uuid not null references public.profiles (id) on delete cascade,
@@ -147,12 +148,16 @@ $$;
  * Accepts the newest AVV version (ADR §17); any other: 'linkyo:invalid'. Each version's first acceptance is kept in
  * booking_dpa_acceptances with the name and the address of the legal notice. Accepting the same version again keeps the
  * first time and what stands, and adds a name or an address that the notice did not have then.
+ * The notice is held until the end: one that is being saved is read as it will be, and one saved after that finds this
+ * acceptance (booking_dpa_name). Locks: the profile, the settings, the notice; nothing that holds a page waits for the
+ * first two.
  */
 create or replace function public.booking_dpa_accept(accepted_version text) returns jsonb
 language plpgsql security definer set search_path = '' set lock_timeout = '3s' as $$
 declare
   me uuid := public.booking_owner_id();
   newest text;
+  notice jsonb;
   accepted_since timestamptz;
 begin
   select v.version into newest from public.booking_dpa_versions v where v.published_at <= now()
@@ -161,11 +166,9 @@ begin
     raise exception 'linkyo:invalid' using errcode = 'P0001', detail = 'version';
   end if;
   perform public.booking_settings_lock(me);
+  select si.legal into notice from public.sites si where si.profile_id = me for share;
   insert into public.booking_dpa_acceptances as a (profile_id, version, accepted_at, name, address)
-    select me, accepted_version, now(), nullif(left(btrim(si.legal ->> 'name'), 200), ''),
-        nullif(left(btrim(si.legal ->> 'address'), 500), '')
-      from public.profiles p left join public.sites si on si.profile_id = p.id
-      where p.id = me
+    values (me, accepted_version, now(), nullif(left(btrim(notice ->> 'name'), 200), ''), nullif(left(btrim(notice ->> 'address'), 500), ''))
   on conflict (profile_id, version) do update set name = coalesce(a.name, excluded.name), address = coalesce(a.address, excluded.address);
   select a.accepted_at into accepted_since from public.booking_dpa_acceptances a
     where a.profile_id = me and a.version = accepted_version;
@@ -173,6 +176,26 @@ begin
   return jsonb_build_object('revision', public.booking_revision_bump(me));
 end;
 $$;
+
+/**
+ * The legal notice changed, on whatever screen: acceptances of the account that have no name or no address get what the
+ * notice says now. What stands and the time never change. It waits for nobody, so it cannot take part in a deadlock: who
+ * accepts holds the notice first (booking_dpa_accept), and rows held by a deletion of the account go with it.
+ */
+create function public.booking_dpa_name() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.booking_dpa_acceptances a set name = coalesce(a.name, nullif(left(btrim(new.legal ->> 'name'), 200), '')),
+      address = coalesce(a.address, nullif(left(btrim(new.legal ->> 'address'), 500), ''))
+    where a.id in (select x.id from public.booking_dpa_acceptances x
+      where x.profile_id = new.profile_id and (x.name is null or x.address is null) for update skip locked);
+  return null;
+end;
+$$;
+revoke execute on function public.booking_dpa_name() from public, anon, authenticated;
+-- The dashboard sends the notice with every save of a page, so the function runs only when it has changed.
+create trigger booking_dpa_name after update of legal on public.sites
+  for each row when (new.legal is distinct from old.legal) execute function public.booking_dpa_name();
 
 /**
  * The bookings place's state (ADR §14; Home's card reads `next`). dpa.graceUntil: until when an earlier version that was

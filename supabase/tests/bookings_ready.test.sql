@@ -210,30 +210,36 @@ reset role;
 select is(pg_temp.acceptances('anke'), '2026-12-20|Anke Muster|Musterstraße 1, 10115 Berlin, 2026-12-21|-|-',
   '2 a newer version is a row beside it (no legal notice: no name), and a changed answer leaves both');
 select is((select s.dpa_version from public.booking_settings s where s.profile_id = pg_temp.uid('anke')), '2026-12-21', '2 the settings hold the last one');
--- She fills in her legal notice only now. An acceptance of the same version adds what the notice did not say then, once:
--- the first time stays, and a name or an address that stands is never replaced.
+-- She fills in her legal notice only now, on whatever screen: saving it adds to the acceptance what the notice did not say
+-- then, once. The first time stays, and a name or an address that stands is never replaced. Frida's acceptance, without a
+-- name too, is somebody else's.
 select pg_temp.val(format('update public.booking_dpa_acceptances set accepted_at = now() - interval ''2 hours'' where profile_id = %L
   and version = ''2026-12-21'' returning 1', pg_temp.uid('anke')));
+select pg_temp.val(format('insert into public.booking_dpa_acceptances (profile_id, version, accepted_at) values (%L, ''2026-12-20'', now()) returning 1',
+  pg_temp.uid('frida')));
 create function pg_temp.notice(name text, address text) returns void
 language sql as $$
   update public.sites set legal = jsonb_build_object('name', name, 'address', address, 'email', 'anke@br.example') where profile_id = pg_temp.uid('anke');
 $$;
-select pg_temp.notice('Anke Neu', '');
 set local role authenticated;
-select public.booking_dpa_accept('2026-12-21');
+select pg_temp.act_as('anke');
+select pg_temp.notice('  Anke Neu ', ' ');
 reset role;
 select is(pg_temp.acceptances('anke'), '2026-12-20|Anke Muster|Musterstraße 1, 10115 Berlin, 2026-12-21|Anke Neu|-',
-  '2 the name comes with the notice, by another acceptance of the same version; no other row changes');
+  '2 the name comes with the notice, nobody accepts again; no other row changes');
+set local role authenticated;
 select pg_temp.notice('Anke Anders', 'Neue Straße 2, 20095 Hamburg');
-set local role authenticated;
-select public.booking_dpa_accept('2026-12-21');
-reset role;
 select pg_temp.notice('Anke Zuletzt', 'Letzte Straße 3, 50667 Köln');
-set local role authenticated;
 select public.booking_dpa_accept('2026-12-21');
 reset role;
 select is(pg_temp.acceptances('anke'), '2026-12-20|Anke Muster|Musterstraße 1, 10115 Berlin, 2026-12-21|Anke Neu|Neue Straße 2, 20095 Hamburg',
-  '2 then the address, and what stands stays whatever the notice says later');
+  '2 then the address, and what stands stays whatever the notice says later, accepted again or not');
+select is(pg_temp.acceptances('frida'), '2026-12-20|-|-', '2 another account''s acceptance is not touched');
+-- A page is saved with the notice as it is every time: then there is nothing to do, and nothing is done.
+update public.sites set theme = '{"template": "nocturne"}', legal = legal where profile_id = pg_temp.uid('frida');
+select is(pg_temp.acceptances('frida'), '2026-12-20|-|-', '2 a save that does not change the notice does not look for acceptances');
+update public.sites set legal = legal || '{"phone": "030 123"}' where profile_id = pg_temp.uid('frida');
+select is(pg_temp.acceptances('frida'), '2026-12-20|Frida Muster|Musterstraße 1, 10115 Berlin', '2 the next one that does completes it');
 select is(pg_temp.val(format('select a.accepted_at = now() - interval ''2 hours'' and s.dpa_accepted_at = a.accepted_at from public.booking_dpa_acceptances a
     join public.booking_settings s on s.profile_id = a.profile_id where a.profile_id = %L and a.version = ''2026-12-21''', pg_temp.uid('anke'))), 'true',
   '2 with the time of the first acceptance');
@@ -517,11 +523,13 @@ reset role;
 
 -- ── The new functions: internal ─────────────────────────────────────────────────────────────
 select is((select array_agg(p.proname::text || ' ' || array_to_string(p.proconfig, ',') order by p.proname) from pg_proc p
-    where p.pronamespace = 'public'::regnamespace and p.proname in ('booking_dpa_until', 'booking_keep_days')
+    where p.pronamespace = 'public'::regnamespace and p.proname in ('booking_dpa_name', 'booking_dpa_until', 'booking_keep_days')
       and not has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('authenticated', p.oid, 'execute')),
-  array['booking_dpa_until search_path=""', 'booking_keep_days search_path=""'], 'the two new functions run for nobody from outside');
-select is((select count(*)::int from pg_trigger t where t.tgrelid = 'public.bookings'::regclass and t.tgname = 'booking_keep_days' and t.tgenabled = 'O'), 1,
-  'the trigger stands on public.bookings');
+  array['booking_dpa_name search_path=""', 'booking_dpa_until search_path=""', 'booking_keep_days search_path=""'],
+  'the three new functions run for nobody from outside');
+select is((select array_agg(t.tgrelid::regclass || ' ' || t.tgname order by t.tgname) from pg_trigger t
+    where t.tgname in ('booking_dpa_name', 'booking_keep_days') and t.tgenabled = 'O'),
+  array['sites booking_dpa_name', 'bookings booking_keep_days'], 'the two triggers stand on public.sites and public.bookings');
 
 select * from finish();
 rollback;
