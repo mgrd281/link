@@ -202,7 +202,8 @@ select is(pg_temp.val(format('select count(*) || '' '' || bool_and(a.accepted_at
     from public.booking_dpa_acceptances a join public.booking_settings s on s.profile_id = a.profile_id where a.profile_id = %L', pg_temp.uid('anke'))),
   '1 true', '2 the same version again adds nothing and keeps the first time');
 insert into public.booking_dpa_versions (version, published_at) values ('2026-12-21', '2026-12-21 00:00:00+00');
-update public.sites set legal = jsonb_build_object('name', ' ', 'email', 'anke@br.example') where profile_id = pg_temp.uid('anke');
+-- Her notice holds white space alone, a tab and a line break: the notice is not complete with it (legal_is_complete).
+update public.sites set legal = jsonb_build_object('name', E'\t', 'address', E'\n ', 'email', 'anke@br.example') where profile_id = pg_temp.uid('anke');
 set local role authenticated;
 select public.booking_dpa_accept('2026-12-21');
 select public.booking_health_answer('yes');
@@ -223,12 +224,12 @@ language sql as $$
 $$;
 set local role authenticated;
 select pg_temp.act_as('anke');
-select pg_temp.notice('  Anke Neu ', ' ');
+select pg_temp.notice(E'\t Anke Neu\n', E' \n\t');
 reset role;
 select is(pg_temp.acceptances('anke'), '2026-12-20|Anke Muster|Musterstraße 1, 10115 Berlin, 2026-12-21|Anke Neu|-',
   '2 the name comes with the notice, nobody accepts again; no other row changes');
 set local role authenticated;
-select pg_temp.notice('Anke Anders', 'Neue Straße 2, 20095 Hamburg');
+select pg_temp.notice('Anke Anders', E'\nNeue Straße 2, 20095 Hamburg \n');
 select pg_temp.notice('Anke Zuletzt', 'Letzte Straße 3, 50667 Köln');
 select public.booking_dpa_accept('2026-12-21');
 reset role;

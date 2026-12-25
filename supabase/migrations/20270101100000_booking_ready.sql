@@ -59,14 +59,20 @@
 -- bookings_calendars.test.sql. Hosted: docs/SUPABASE_SETUP.md entry 38, go-live step 27. Never apply it to the hosted
 -- project without the founder's go-ahead. The site works without it: points 2, 3, 5 and 6 are the database's alone.
 --
--- Rollback (in this order; no web release needed; deleted rows do not come back):
---   copy public.booking_dpa_acceptances somewhere safe first: dropping it leaves only each account's last acceptance;
+-- Rollback (in this order, as one transaction and at a quiet hour; no web release needed; deleted rows do not come back).
+-- Copy public.booking_dpa_acceptances somewhere safe first: dropping it leaves only each account's last acceptance. The
+-- tables in use are locked at the start, since bookings and saves take them in other orders. If it still ends with
+-- "deadlock detected" or a lock timeout, nothing has changed: run it again. Statement by statement it could stop halfway:
+--   begin;
+--   set local lock_timeout = '5s';
+--   lock table public.profiles, public.sites, public.bookings in access exclusive mode;
 --   run the nine functions' definitions from the files named above again, as "create or replace";
 --   drop trigger booking_keep_days on public.bookings;
 --   drop trigger booking_dpa_name on public.sites;
 --   drop function public.booking_keep_days(), public.booking_dpa_name(), public.booking_dpa_until(text, timestamptz);
 --   alter table public.bookings drop column retention_days;
 --   drop table public.booking_dpa_acceptances;
+--   commit;
 
 set local lock_timeout = '5s';
 
@@ -147,7 +153,8 @@ $$;
 /**
  * Accepts the newest AVV version (ADR §17); any other: 'linkyo:invalid'. Each version's first acceptance is kept in
  * booking_dpa_acceptances with the name and the address of the legal notice. Accepting the same version again keeps the
- * first time and what stands, and adds a name or an address that the notice did not have then.
+ * first time and what stands, and adds a name or an address that the notice did not have then. White space alone, a line
+ * break too, is no name and no address, as for legal_is_complete.
  * The notice is held until the end: one that is being saved is read as it will be, and one saved after that finds this
  * acceptance (booking_dpa_name). Locks: the profile, the settings, the notice; nothing that holds a page waits for the
  * first two.
@@ -168,7 +175,8 @@ begin
   perform public.booking_settings_lock(me);
   select si.legal into notice from public.sites si where si.profile_id = me for share;
   insert into public.booking_dpa_acceptances as a (profile_id, version, accepted_at, name, address)
-    values (me, accepted_version, now(), nullif(left(btrim(notice ->> 'name'), 200), ''), nullif(left(btrim(notice ->> 'address'), 500), ''))
+    values (me, accepted_version, now(), nullif(left(regexp_replace(notice ->> 'name', '^\s+|\s+$', '', 'g'), 200), ''),
+      nullif(left(regexp_replace(notice ->> 'address', '^\s+|\s+$', '', 'g'), 500), ''))
   on conflict (profile_id, version) do update set name = coalesce(a.name, excluded.name), address = coalesce(a.address, excluded.address);
   select a.accepted_at into accepted_since from public.booking_dpa_acceptances a
     where a.profile_id = me and a.version = accepted_version;
@@ -185,8 +193,9 @@ $$;
 create function public.booking_dpa_name() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  update public.booking_dpa_acceptances a set name = coalesce(a.name, nullif(left(btrim(new.legal ->> 'name'), 200), '')),
-      address = coalesce(a.address, nullif(left(btrim(new.legal ->> 'address'), 500), ''))
+  update public.booking_dpa_acceptances a
+    set name = coalesce(a.name, nullif(left(regexp_replace(new.legal ->> 'name', '^\s+|\s+$', '', 'g'), 200), '')),
+      address = coalesce(a.address, nullif(left(regexp_replace(new.legal ->> 'address', '^\s+|\s+$', '', 'g'), 500), ''))
     where a.id in (select x.id from public.booking_dpa_acceptances x
       where x.profile_id = new.profile_id and (x.name is null or x.address is null) for update skip locked);
   return null;
