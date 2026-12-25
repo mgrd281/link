@@ -21,5 +21,6 @@ export async function revokeLink(lang: string, username = "", site = ""): Promis
       {words}
     </bdi>
   );
-  return { href: `${site}${revokeHref(lang, username)}`, label: t.rich("link", { bdi: german }) };
+  // One piece, so a link that lays its parts out in a row keeps the words together.
+  return { href: `${site}${revokeHref(lang, username)}`, label: <span>{t.rich("link", { bdi: german })}</span> };
 }
