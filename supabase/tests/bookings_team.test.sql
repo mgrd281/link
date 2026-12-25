@@ -107,7 +107,7 @@ insert into public.sites (profile_id, onboarded, theme, page, legal)
     jsonb_build_object('name', initcap(h) || ' Muster', 'address', 'Musterstraße 1, 10115 Berlin', 'email', h || '@tt.example')
   from unnest(array['mira', 'nova', 'ben']) h;
 insert into public.booking_settings (profile_id, enabled, owner_locale, dpa_version, dpa_accepted_at, health_answer, min_notice_minutes, phone_field, note_field)
-  select pg_temp.who(h), true, case h when 'mira' then 'en' else 'de' end, '2026-12-20', now(), 'no', 0, 'optional', true
+  select pg_temp.who(h), true, case h when 'mira' then 'en' else 'de' end, '2026-12-25', now(), 'no', 0, 'optional', true
   from unnest(array['mira', 'nova']) h;
 insert into public.booking_places (profile_id, kind, label, detail)
   select pg_temp.who(h), 'studio', 'Studio', 'Hauptstraße 2, 80331 München' from unnest(array['mira', 'nova']) h;

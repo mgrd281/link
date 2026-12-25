@@ -141,7 +141,7 @@ $$;
 create function pg_temp.agrees(handle text) returns void
 language sql as $$
   insert into public.booking_settings (profile_id, dpa_version, dpa_accepted_at, health_answer)
-    values (pg_temp.uid(handle), '2026-12-20', now(), 'no')
+    values (pg_temp.uid(handle), '2026-12-25', now(), 'no')
   on conflict (profile_id) do update set dpa_version = excluded.dpa_version, dpa_accepted_at = excluded.dpa_accepted_at,
     health_answer = excluded.health_answer;
 $$;
@@ -187,7 +187,7 @@ select public.booking_services_save(current_setting('test.services')::jsonb, 2);
 -- Every day 06:00–22:00, so only notice, window and busy times close a start in these cases.
 select public.booking_hours_save((select jsonb_agg(jsonb_build_object('weekday', d, 'start', 360, 'end', 1320))
   from generate_series(1, 7) d), 3);
-select public.booking_dpa_accept('2026-12-20');
+select public.booking_dpa_accept('2026-12-25');
 select public.booking_health_answer('no');
 select pg_temp.act_as('mona');
 select public.booking_settings_save('{"enabled": true}', 0);

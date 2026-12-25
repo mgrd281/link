@@ -197,7 +197,7 @@ select is((select array_agg(conname::text order by conname) from pg_constraint
   'bookings, hours and date overrides have their exclusion constraints');
 select is((select pg_get_constraintdef(oid) from pg_constraint where conname = 'booking_notifications_once'),
   'UNIQUE (booking_id, kind, recipient, sequence, nth)', 'the outbox key is (booking_id, kind, recipient, sequence, nth)');
-select is((select version from public.booking_dpa_versions), '2026-12-20', 'the first AVV version is there');
+select is((select array_agg(v.version) from public.booking_dpa_versions v), array['2026-12-25'], 'the AVV version whose text is on the site is there, and no other');
 select is((select array_agg(u.username::text order by u.username) from public.reserved_usernames u
     where u.username::text in ('appointments', 'booking', 'bookings', 'termin', 'termine')),
   array['appointments', 'booking', 'bookings', 'termin', 'termine'], 'the five booking words are reserved usernames (ADR §1)');
@@ -386,7 +386,7 @@ select is((public.booking_hours_save((
       union all select jsonb_build_object('weekday', d, 'start', 840, 'end', 1200) from generate_series(1, 6) d) x), 4)
     ->> 'revision')::int, 5, 'and saved again without the extra Monday ranges');
 select throws_ok($$ select public.booking_dpa_accept('2026-01-01') $$, 'P0001', 'linkyo:invalid', 'only the newest AVV can be accepted');
-select is((public.booking_dpa_accept('2026-12-20') ->> 'revision')::int, 6, 'the AVV is accepted');
+select is((public.booking_dpa_accept('2026-12-25') ->> 'revision')::int, 6, 'the AVV is accepted');
 reset role;
 
 -- ── The offer and the page extras (EW4, EW24, EG18d) ───────────────────────────────────────
@@ -580,9 +580,9 @@ delete from public.booking_dpa_versions where version = '2027-02-01';
 
 -- ── Mira's and Nova's offers (written directly) ─────────────────────────────────────────────
 insert into public.booking_settings (profile_id, enabled, holiday_region, dpa_version, dpa_accepted_at, health_answer, min_notice_minutes)
-  values (pg_temp.uid('mira'), true, 'DE-BY', '2026-12-20', now(), 'no', 0),
-    (pg_temp.uid('nova'), true, null, '2026-12-20', now(), 'no', 0),
-    (pg_temp.uid('luis'), true, null, '2026-12-20', now(), 'no', 0);
+  values (pg_temp.uid('mira'), true, 'DE-BY', '2026-12-25', now(), 'no', 0),
+    (pg_temp.uid('nova'), true, null, '2026-12-25', now(), 'no', 0),
+    (pg_temp.uid('luis'), true, null, '2026-12-25', now(), 'no', 0);
 insert into public.booking_places (profile_id, kind, label, detail)
   select pg_temp.uid(h), 'studio', 'Studio', 'Hauptstraße 2, 80331 München' from unnest(array['mira', 'nova', 'luis']) h;
 insert into public.booking_services (profile_id, title) select pg_temp.uid(h), 'Termin' from unnest(array['mira', 'nova', 'luis']) h;

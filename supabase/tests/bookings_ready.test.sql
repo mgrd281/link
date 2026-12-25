@@ -115,7 +115,7 @@ insert into public.sites (profile_id, onboarded, theme, page, legal)
     jsonb_build_object('name', '  ' || initcap(h) || ' Muster ', 'address', 'Musterstraße 1, 10115 Berlin', 'email', h || '@br.example')
   from unnest(array['anke', 'bert', 'dirk', 'frida']) h;
 insert into public.booking_settings (profile_id, enabled, min_notice_minutes, dpa_version, dpa_accepted_at, health_answer)
-  select pg_temp.uid(h), true, 0, case when h <> 'anke' then '2026-12-20' end, case when h <> 'anke' then now() end, case when h <> 'anke' then 'no' end
+  select pg_temp.uid(h), true, 0, case when h <> 'anke' then '2026-12-25' end, case when h <> 'anke' then now() end, case when h <> 'anke' then 'no' end
   from unnest(array['anke', 'bert', 'frida']) h;
 insert into public.booking_places (profile_id, kind, label, detail)
   select pg_temp.uid(h), 'studio', 'Studio', 'Hauptstraße 2, 80331 München' from unnest(array['anke', 'bert', 'frida']) h;
@@ -138,7 +138,7 @@ select is(pg_temp.val($$select public.booking_calendar_add('not an address', nul
 reset role;
 select is(pg_temp.val(pg_temp.enter('anke', '2027-03-08 10:00')), 'P0001 linkyo:agreement dpa', '1 no entry of her own either');
 set local role authenticated;
-select public.booking_dpa_accept('2026-12-20');
+select public.booking_dpa_accept('2026-12-25');
 select is(pg_temp.val($$select public.booking_calendar_add('https://cal.example.org/a.ics', 'Privat')$$), 'P0001 linkyo:agreement health',
   '1 with the contract alone the health question is still open');
 reset role;
@@ -189,34 +189,34 @@ language sql as $$
   select pg_temp.val(format('select string_agg(concat_ws(''|'', a.version, coalesce(a.name, ''-''), coalesce(a.address, ''-'')), '', '' order by a.id)
     from public.booking_dpa_acceptances a where a.profile_id = %L', pg_temp.uid(handle)));
 $$;
-select is(pg_temp.acceptances('anke'), '2026-12-20|Anke Muster|Musterstraße 1, 10115 Berlin',
+select is(pg_temp.acceptances('anke'), '2026-12-25|Anke Muster|Musterstraße 1, 10115 Berlin',
   '2 an acceptance keeps its version with the name and the address of the legal notice');
 select is(pg_temp.val(format('select a.accepted_at = now() and s.dpa_accepted_at = a.accepted_at from public.booking_dpa_acceptances a
     join public.booking_settings s on s.profile_id = a.profile_id where a.profile_id = %L', pg_temp.uid('anke'))), 'true', '2 and its time');
 -- A day has passed since, and she presses "Akzeptieren" once more; then a newer version comes.
 select pg_temp.val(format('update public.booking_dpa_acceptances set accepted_at = now() - interval ''1 day'' where profile_id = %L returning 1', pg_temp.uid('anke')));
 set local role authenticated;
-select public.booking_dpa_accept('2026-12-20');
+select public.booking_dpa_accept('2026-12-25');
 reset role;
 select is(pg_temp.val(format('select count(*) || '' '' || bool_and(a.accepted_at = now() - interval ''1 day'' and s.dpa_accepted_at = a.accepted_at)
     from public.booking_dpa_acceptances a join public.booking_settings s on s.profile_id = a.profile_id where a.profile_id = %L', pg_temp.uid('anke'))),
   '1 true', '2 the same version again adds nothing and keeps the first time');
-insert into public.booking_dpa_versions (version, published_at) values ('2026-12-21', '2026-12-21 00:00:00+00');
+insert into public.booking_dpa_versions (version, published_at) values ('2026-12-26', now());
 -- Her notice holds white space alone, a tab and a line break: the notice is not complete with it (legal_is_complete).
 update public.sites set legal = jsonb_build_object('name', E'\t', 'address', E'\n ', 'email', 'anke@br.example') where profile_id = pg_temp.uid('anke');
 set local role authenticated;
-select public.booking_dpa_accept('2026-12-21');
+select public.booking_dpa_accept('2026-12-26');
 select public.booking_health_answer('yes');
 reset role;
-select is(pg_temp.acceptances('anke'), '2026-12-20|Anke Muster|Musterstraße 1, 10115 Berlin, 2026-12-21|-|-',
+select is(pg_temp.acceptances('anke'), '2026-12-25|Anke Muster|Musterstraße 1, 10115 Berlin, 2026-12-26|-|-',
   '2 a newer version is a row beside it (no legal notice: no name), and a changed answer leaves both');
-select is((select s.dpa_version from public.booking_settings s where s.profile_id = pg_temp.uid('anke')), '2026-12-21', '2 the settings hold the last one');
+select is((select s.dpa_version from public.booking_settings s where s.profile_id = pg_temp.uid('anke')), '2026-12-26', '2 the settings hold the last one');
 -- She fills in her legal notice only now, on whatever screen: saving it adds to the acceptance what the notice did not say
 -- then, once. The first time stays, and a name or an address that stands is never replaced. Frida's acceptance, without a
 -- name too, is somebody else's.
 select pg_temp.val(format('update public.booking_dpa_acceptances set accepted_at = now() - interval ''2 hours'' where profile_id = %L
-  and version = ''2026-12-21'' returning 1', pg_temp.uid('anke')));
-select pg_temp.val(format('insert into public.booking_dpa_acceptances (profile_id, version, accepted_at) values (%L, ''2026-12-20'', now()) returning 1',
+  and version = ''2026-12-26'' returning 1', pg_temp.uid('anke')));
+select pg_temp.val(format('insert into public.booking_dpa_acceptances (profile_id, version, accepted_at) values (%L, ''2026-12-25'', now()) returning 1',
   pg_temp.uid('frida')));
 create function pg_temp.notice(name text, address text) returns void
 language sql as $$
@@ -226,23 +226,23 @@ set local role authenticated;
 select pg_temp.act_as('anke');
 select pg_temp.notice(E'\t Anke Neu\n', E' \n\t');
 reset role;
-select is(pg_temp.acceptances('anke'), '2026-12-20|Anke Muster|Musterstraße 1, 10115 Berlin, 2026-12-21|Anke Neu|-',
+select is(pg_temp.acceptances('anke'), '2026-12-25|Anke Muster|Musterstraße 1, 10115 Berlin, 2026-12-26|Anke Neu|-',
   '2 the name comes with the notice, nobody accepts again; no other row changes');
 set local role authenticated;
 select pg_temp.notice('Anke Anders', E'\nNeue Straße 2, 20095 Hamburg \n');
 select pg_temp.notice('Anke Zuletzt', 'Letzte Straße 3, 50667 Köln');
-select public.booking_dpa_accept('2026-12-21');
+select public.booking_dpa_accept('2026-12-26');
 reset role;
-select is(pg_temp.acceptances('anke'), '2026-12-20|Anke Muster|Musterstraße 1, 10115 Berlin, 2026-12-21|Anke Neu|Neue Straße 2, 20095 Hamburg',
+select is(pg_temp.acceptances('anke'), '2026-12-25|Anke Muster|Musterstraße 1, 10115 Berlin, 2026-12-26|Anke Neu|Neue Straße 2, 20095 Hamburg',
   '2 then the address, and what stands stays whatever the notice says later, accepted again or not');
-select is(pg_temp.acceptances('frida'), '2026-12-20|-|-', '2 another account''s acceptance is not touched');
+select is(pg_temp.acceptances('frida'), '2026-12-25|-|-', '2 another account''s acceptance is not touched');
 -- A page is saved with the notice as it is every time: then there is nothing to do, and nothing is done.
 update public.sites set theme = '{"template": "nocturne"}', legal = legal where profile_id = pg_temp.uid('frida');
-select is(pg_temp.acceptances('frida'), '2026-12-20|-|-', '2 a save that does not change the notice does not look for acceptances');
+select is(pg_temp.acceptances('frida'), '2026-12-25|-|-', '2 a save that does not change the notice does not look for acceptances');
 update public.sites set legal = legal || '{"phone": "030 123"}' where profile_id = pg_temp.uid('frida');
-select is(pg_temp.acceptances('frida'), '2026-12-20|Frida Muster|Musterstraße 1, 10115 Berlin', '2 the next one that does completes it');
+select is(pg_temp.acceptances('frida'), '2026-12-25|Frida Muster|Musterstraße 1, 10115 Berlin', '2 the next one that does completes it');
 select is(pg_temp.val(format('select a.accepted_at = now() - interval ''2 hours'' and s.dpa_accepted_at = a.accepted_at from public.booking_dpa_acceptances a
-    join public.booking_settings s on s.profile_id = a.profile_id where a.profile_id = %L and a.version = ''2026-12-21''', pg_temp.uid('anke'))), 'true',
+    join public.booking_settings s on s.profile_id = a.profile_id where a.profile_id = %L and a.version = ''2026-12-26''', pg_temp.uid('anke'))), 'true',
   '2 with the time of the first acceptance');
 -- Who reads it: the account's owner and the server. Nobody writes.
 set local role authenticated;
@@ -252,7 +252,7 @@ select pg_temp.act_as('bert');
 select is(pg_temp.val(format('select count(*) from public.booking_dpa_acceptances a where a.profile_id = %L', pg_temp.uid('anke'))), '0', '2 another account none of hers');
 select pg_temp.act_as('egon');
 select is(pg_temp.val('select count(*) from public.booking_dpa_acceptances'), '0', '2 nor does an owner of the team');
-select is(pg_temp.val($$insert into public.booking_dpa_acceptances (profile_id, version, accepted_at) values (auth.uid(), '2026-12-20', now()) returning 1$$),
+select is(pg_temp.val($$insert into public.booking_dpa_acceptances (profile_id, version, accepted_at) values (auth.uid(), '2026-12-25', now()) returning 1$$),
   '42501 permission denied for table booking_dpa_acceptances', '2 nobody signed in writes one');
 reset role;
 set local role anon;
@@ -296,8 +296,8 @@ select ok(not pg_temp.counts('2028-05-01', '2028-04-30 23:59:00+00') and not pg_
 delete from public.booking_dpa_versions where version like '2028-%';
 -- What the dashboard says of it: the end of the accepted version, 30 days after its own successor. my_bookings_state()
 -- reads the real clock, so the versions are dated from today; the two of the blocks above lie far behind them.
-update public.booking_dpa_versions set published_at = now() - interval '200 days' where version = '2026-12-20';
-update public.booking_dpa_versions set published_at = now() - interval '190 days' where version = '2026-12-21';
+update public.booking_dpa_versions set published_at = now() - interval '200 days' where version = '2026-12-25';
+update public.booking_dpa_versions set published_at = now() - interval '190 days' where version = '2026-12-26';
 insert into public.booking_dpa_versions (version, published_at) values ('2028-01-01', now() - interval '20 days'), ('2028-01-02', now() - interval '5 days');
 update public.booking_settings set dpa_version = '2028-01-01' where profile_id = pg_temp.uid('bert');
 update public.booking_settings set dpa_version = (select v.version from public.booking_dpa_versions v where v.version < '2028' order by v.published_at desc limit 1)
@@ -323,7 +323,7 @@ reset role;
 -- From here on nothing reads the real clock: the versions get days of the tests' own (2027-03-01 and later), so what
 -- counts does not depend on the day the tests run.
 update public.booking_dpa_versions v set published_at = d.day::timestamptz
-  from (values ('2026-12-20', '2026-12-20 00:00:00+00'), ('2026-12-21', '2026-12-21 00:00:00+00'), ('2028-01-01', '2027-01-01 00:00:00+00'),
+  from (values ('2026-12-25', '2026-12-25 00:00:00+00'), ('2026-12-26', '2026-12-26 00:00:00+00'), ('2028-01-01', '2027-01-01 00:00:00+00'),
     ('2028-01-02', '2027-01-20 00:00:00+00')) d (version, day)
   where v.version = d.version;
 select is(pg_temp.val(pg_temp.enter('frida', '2027-03-08 10:00')), 'P0001 linkyo:agreement dpa', '3 and 1: an entry needs a version that still counts');
