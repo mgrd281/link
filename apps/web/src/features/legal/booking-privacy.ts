@@ -11,7 +11,8 @@ const NOT_OPEN = "Die Terminbuchung ist noch nicht freigeschaltet; dieser Abschn
  * long and who gets it. `open`: bookings are on in this build. It decides about the first sentence and nothing else.
  *
  * Facts to keep in step with the code: the newest `booking_purge`, `booking_forget` and `booking_link_resend` in
- * supabase/migrations (periods, what stays), features/bookings/limits.ts (the limits), features/bookings/server/tokens.ts and
+ * supabase/migrations (periods, what stays), `booking_withdraw` and `booking_profile_deleted` there (the proofs of paid
+ * bookings and withdrawals, what stays of them without an account), features/bookings/limits.ts (the limits), features/bookings/server/tokens.ts and
  * receipt.ts (check values, the receipt), features/bookings/server/invite.ts and feed.ts (calendar files), and
  * features/bookings/server/calendars.ts (connected calendars). It is one text with /avv, the contract with the creator: a
  * change here asks whether the contract still says the same.
@@ -56,6 +57,8 @@ export function bookingPrivacy(open: boolean): LegalBlock[] {
       "Ihre Nachricht an den Creator, nur wenn er dieses Feld anbietet und Sie etwas hineinschreiben;",
       "die Sprache der Seite und die Zeitzone Ihres Browsers;",
       "den Termin: Leistung, Dauer, Preis, Ort, Beginn, Ende, Buchungsnummer und Stand, zum Beispiel bestätigt, abgesagt oder nicht erschienen;",
+      "bei kostenpflichtigen Terminen einen Nachweis: was vereinbart war, die Angaben des Creators, Ihre Erklärung zum Beginn vor Ablauf der Widerrufsfrist mit Zeitpunkt " +
+        "und, wenn Sie widerrufen, Ihren Widerruf mit Name, E-Mail-Adresse, Angaben zum Vertrag und Zeitpunkt;",
       "den Grund einer Absage, wenn Sie einen nennen;",
       "den Verlauf: wann der Termin zum Beispiel gebucht, angenommen, verschoben oder abgesagt wurde und wann Angaben gelöscht wurden, und ob Sie, der Creator, " +
         "unser Team oder das System das getan hat;",
@@ -73,7 +76,7 @@ export function bookingPrivacy(open: boolean): LegalBlock[] {
     p(
       "Der Creator nutzt Ihre Angaben, um den Termin mit Ihnen zu vereinbaren und durchzuführen (Art. 6 Abs. 1 lit. b DSGVO). " +
         "In seinem Auftrag senden wir Ihnen dazu E-Mails: den Eingang einer Anfrage und die Antwort darauf, einen Code zur Bestätigung, die Bestätigung, Änderungen, " +
-        "eine Absage und auf Ihren Wunsch die Links zu Ihren Terminen.",
+        "eine Absage, die Eingangsbestätigung eines Widerrufs und auf Ihren Wunsch die Links zu Ihren Terminen.",
     ),
     p(
       "Erinnerungen senden wir nur, wenn wir sie freigeschaltet haben und der Creator sie eingestellt hat; voreingestellt ist eine am Tag vorher, " +
@@ -86,6 +89,13 @@ export function bookingPrivacy(open: boolean): LegalBlock[] {
         "wie oft Sie zu Terminen bei ihm nicht erschienen sind. Grundlage ist sein berechtigtes Interesse an verlässlichen Terminen (Art. 6 Abs. 1 lit. f DSGVO). " +
         "Vermerkt er, dass Sie nicht erschienen sind, senden wir Ihnen dazu keine E-Mail; Sie sehen es über den Link zu Ihrem Termin.",
     ),
+    p(
+      "Den Nachweis über eine kostenpflichtige Buchung und einen Widerruf bewahrt der Creator durch uns auf, um seine gesetzlichen Pflichten zu erfüllen " +
+        "und damit beide Seiten ihre Rechte belegen können (Art. 6 Abs. 1 lit. c und f DSGVO). " +
+        "Hat er sein Konto gelöscht, bewahren wir ihn ohne Ihren Namen und Ihre E-Mail-Adresse in eigener Verantwortung auf, um einen Widerruf noch weiterzugeben " +
+        "(Art. 6 Abs. 1 lit. f DSGVO). " +
+        "Nennt ein Widerruf keinen Creator, den wir erkennen, lesen wir ihn selbst, um ihn weiterzugeben (Art. 6 Abs. 1 lit. f DSGVO).",
+    ),
     h3("Schutz vor Missbrauch"),
     p(
       "Vor Missbrauch schützen wir die Buchungsseiten in eigener Verantwortung. " +
@@ -94,7 +104,8 @@ export function bookingPrivacy(open: boolean): LegalBlock[] {
         "Ist eine Grenze erreicht, verlangen wir einen Code aus einer E-Mail oder lehnen die Anfrage ab. " +
         "Ist die Grenze für E-Mails an eine Adresse an einem Tag erreicht, nehmen wir mit dieser Adresse an diesem Tag keine neue Buchung an. " +
         "Über eine Änderung oder Absage durch den Creator oder unser Team senden wir dann in der Regel keine E-Mail. " +
-        "Über Ihre eigenen Änderungen und Absagen und die Erinnerungen senden wir weiter.",
+        "Über Ihre eigenen Änderungen und Absagen und die Erinnerungen senden wir weiter. " +
+        "Widerrufe zählen wir nur, wenn sie zu keiner Buchung sicher passen. Ist dabei eine Grenze erreicht, nennt die Seite den direkten Weg zum Creator.",
     ),
     p(
       "Einen Code verlangen wir auch, wenn das Formular ungewöhnlich schnell oder erst nach mehr als einem Tag abgeschickt wird. " +
@@ -168,6 +179,7 @@ export function bookingPrivacy(open: boolean): LegalBlock[] {
       "Eine Anfrage, die der Creator ablehnt oder nicht rechtzeitig beantwortet: 30 Tage.",
       "Eine Reservierung, die Sie nicht mit dem Code bestätigen: ein Tag, nachdem sie verfallen ist.",
       "Eine Reservierung, die Sie bestätigen, die aber nicht mehr zustande kommt, weil dem Creator zu wenig Zeit für eine Antwort bleibt: 30 Tage.",
+      "Nachweis über eine kostenpflichtige Buchung: 13 Monate nach Vertragsschluss, bei einer Anfrage ohne Zusage 30 Tage. Widerruf: 13 Monate nach Eingang.",
       "Die Zähler gegen Missbrauch: 24 Stunden.",
       "Nachweise über E-Mails, die zu keiner Buchung mehr gehören, zum Beispiel wenn Sie Ihren Link anfordern: 7 Tage, ohne Inhalt, aber mit einem Prüfwert Ihrer E-Mail-Adresse.",
       "Beim E-Mail-Dienstleister Scaleway: Der Inhalt einer E-Mail wird gelöscht, sobald sie zugestellt oder endgültig gescheitert ist, normalerweise nach höchstens 36 Stunden, " +
@@ -181,7 +193,7 @@ export function bookingPrivacy(open: boolean): LegalBlock[] {
         "Er bleibt, bis der Creator sein Konto löscht.",
     ),
     p(
-      "Löscht der Creator sein Konto, löschen wir seine Buchungen sofort. " +
+      "Löscht der Creator sein Konto, löschen wir seine Buchungen sofort; vom Nachweis bleibt bis zu seiner Frist nur der Teil ohne Ihren Namen und Ihre E-Mail-Adresse. " +
         "Steht Ihr Termin noch bevor, senden wir eine Absage, wenn wir zu diesem Termin schon eine E-Mail gesendet haben. " +
         "Die Angaben dafür bleiben, bis diese E-Mail gesendet ist, längstens bis zum Ende des Termins.",
     ),
@@ -198,11 +210,13 @@ export function bookingPrivacy(open: boolean): LegalBlock[] {
     p(
       "Vieles geht auch ohne Anfrage. Über den Link in Ihrer E-Mail sehen Sie Ihren Termin (Stand, Leistung, Zeit, " +
         "Ort und Buchungsnummer) und können ihn verschieben oder absagen, solange und so oft der Creator es erlaubt. Der Link öffnet sich bis 30 Tage nach dem Termin. " +
+        "Widerrufen können Sie auch danach und ohne Link, über „Vertrag widerrufen“ auf der Buchungsseite. " +
         "Eine falsche E-Mail-Adresse können Sie einmal korrigieren, innerhalb von 15 Minuten nach der Buchung.",
     ),
     p(
       "Ist der Termin vorbei, abgesagt oder abgelehnt, können Sie dort „Meine Angaben löschen“ wählen. Das gilt für diesen Termin in unserer Datenbank. " +
         "Damit löschen wir auch unsere Nachweise über die E-Mails dazu. " +
+        "Nachweise über kostenpflichtige Buchungen und Widerrufe bleiben bis zu ihrer Frist (Art. 17 Abs. 3 lit. e DSGVO). " +
         "Die Zähler dieses Tages zählen ohne Bezug zur Buchung weiter, bis sie in der Nacht nach diesem Tag gelöscht werden.",
     ),
     p(
