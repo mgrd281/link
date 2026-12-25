@@ -9357,8 +9357,8 @@
       "step3": "Auf {site}",
       "chosen": "Auswahl",
       "endBody": "Hier wird nichts gebucht und nichts gesendet. {name} nimmt Buchungen auf {site} an; dort steht, ob die Zeit frei ist.",
-      "asksStudio": "Dort „{entry}“ im Studio und dieselbe Zeit wählen.",
-      "asksVisit": "Dort „{entry}“ als Hausbesuch und dieselbe Zeit wählen.",
+      "asksStudio": "Dort ist „{entry}“ im Studio schon ausgewählt: nur noch dieselbe Zeit wählen.",
+      "asksVisit": "Dort ist „{entry}“ schon ausgewählt: noch Hausbesuch wählen, Adresse angeben und dieselbe Zeit wählen.",
       "servicesTitle": "Leistung wählen",
       "timeTitle": "Tag und Uhrzeit wählen"
     },

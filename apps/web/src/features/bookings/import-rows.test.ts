@@ -43,7 +43,10 @@ describe("importRows", () => {
       { minutes: 60, place: "visit", priceMode: "fixed", priceCents: 9900 },
     ]);
     // No length on the row: asked in the setup. "nur im Studio" holds for the whole row.
-    expect(hotStone?.options).toEqual([{ minutes: null, place: "studio", priceMode: "fixed", priceCents: 9900 }]);
+    expect(hotStone?.options).toEqual([
+      { minutes: null, place: "studio", priceMode: "fixed", priceCents: 9900 },
+      { minutes: 90, place: "studio", priceMode: "fixed", priceCents: 12_900 },
+    ]);
     expect(lomi?.options).toEqual([
       { minutes: 60, place: "studio", priceMode: "fixed", priceCents: 7900 },
       { minutes: 90, place: "studio", priceMode: "fixed", priceCents: 10900 },

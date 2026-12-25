@@ -9357,8 +9357,8 @@
       "step3": "On {site}",
       "chosen": "Your choice",
       "endBody": "Nothing is booked or sent here. {name} takes bookings on {site}, which shows whether the time is free.",
-      "asksStudio": "There, choose “{entry}” at the studio, at the same time.",
-      "asksVisit": "There, choose “{entry}” as a home visit, at the same time.",
+      "asksStudio": "There, “{entry}” at the studio is already selected: just choose the same time.",
+      "asksVisit": "There, “{entry}” is already selected: choose the home visit, enter the address and choose the same time.",
       "servicesTitle": "What would you like to book?",
       "timeTitle": "When suits you?"
     },
