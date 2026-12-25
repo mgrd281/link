@@ -3,6 +3,7 @@
 **Status.** Accepted (v7 phase 1, test mode). No Stripe account, publishable key, live webhook or
 real payment exists yet; every test talks to a local Stripe mock. The legal texts are German drafts
 for the lawyer ([ADR 0067](0067-going-live.md)).
+*Since 2026-12-25 the owner releases the texts, and the variable of §8 is `LEGAL_RELEASED` ([0142](0142-owner-releases-legal-texts.md)).*
 
 **Context.** The founder decided:
 

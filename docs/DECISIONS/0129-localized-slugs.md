@@ -38,7 +38,8 @@ review markers and stood in the search engines with them.
 5. **`x-default` is the German address** in the `Link` header as on the page and in the sitemap. next-intl's header named
    the address without a language, which is a redirect.
 6. **`/sicherheit` waits outside the search engines:** `UNDER_REVIEW` in `lib/seo.ts` gives it `noindex, follow` and leaves
-   it out of the sitemap. It stays public and linked. When the lawyer has approved its promises (O.2), the list is emptied.
+   it out of the sitemap. It stays public and linked. When the owner has released its
+   promises (O.2, [0142](0142-owner-releases-legal-texts.md)), the list is emptied.
 
 **Consequences.**
 

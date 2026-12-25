@@ -30,7 +30,7 @@ sends nothing would be worse, and a form without a word about it in the privacy 
 **Consequences.**
 
 - Adding a "Kontakt" section to the policy opens the form wherever `tem` is set. The unit test that says the section is missing goes with
-  that text, and the lawyer names the period after which messages are deleted.
+  that text, and the owner names the period after which messages are deleted ([0142](0142-owner-releases-legal-texts.md)).
 - Two copies of one message sent past the form, straight to the route and at the same moment, are two e-mails: the form sends once, the
   limits hold the rest. The day's 100 also count an e-mail the service refused.
 

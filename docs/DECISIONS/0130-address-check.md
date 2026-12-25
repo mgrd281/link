@@ -29,8 +29,8 @@ the address pasted from the browser (`https://linkyo.app/nora`), was refused wit
    rules: an address is never guessed from them.
 8. **The password leaves the public sign-in.** 0035 decided "no passwords"; the button now shows only at
    `/login?next=/<locale>/admin…`, where the team's gate sends people. The route stays, for the team and the iPhone app.
-9. **The form has no room of its own for a legal sentence.** The sign-up's sentence about the terms is a draft for the lawyer: it
-   shows no mark on the page, but a `LAUNCH=1` build counts it (`features/marketing/pages/review.ts`).
+9. **The form has no room of its own for a legal sentence.** The sign-up's sentence about the terms is one the owner releases
+   ([0142](0142-owner-releases-legal-texts.md)): it shows no mark on the page, but a `LAUNCH=1` build counts it (`features/marketing/pages/review.ts`).
 10. **A public form works before the page's scripts do.** What a visitor or a password manager puts into a field that early is handed
     to React once it is awake (`useEarlyInput`, `src/lib/early-input.ts`): the address form, sign-up, sign-in, the help search, `/kontakt`,
     `/melden`, `/kuendigen`, `/widerruf`, and the times and the code of the booking flow (the playground does the same in its own effect).

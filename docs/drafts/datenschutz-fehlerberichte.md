@@ -1,8 +1,8 @@
-# Draft for the owner and a lawyer: failure reports in the Datenschutz
+# Draft for the owner: failure reports in the Datenschutz
 
-Not checked by a lawyer, not in the code and not on the site. It says what the code does (ADR 0128; the retention list
-would gain "Fehlerberichte aus dem Dashboard: 30 Tage."). The owner decides about the text (programme O.7e2); until an
-approved one is on the site, `NEXT_PUBLIC_ERROR_REPORTS` stays unset and no report is sent.
+Not in the code and not on the site. It says what the code does (ADR 0128; the retention list would gain "Fehlerberichte
+aus dem Dashboard: 30 Tage."). The owner releases the text ([ADR 0142](../DECISIONS/0142-owner-releases-legal-texts.md),
+programme O.7e2); until it is on the site, `NEXT_PUBLIC_ERROR_REPORTS` stays unset and no report is sent.
 
 ---
 

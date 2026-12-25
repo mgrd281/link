@@ -44,7 +44,8 @@ boundary was not involved.
 - **Launch gate.** `assertLiveReady` also takes `LAUNCH` (passed by `next.config.ts`). With `LAUNCH=1` a build fails
   while a bracketed marker is left in the legal texts, the company data is missing or `LEGAL_REVIEWED` is not `1`: the
   same three conditions that show the "Entwurf" banner on the legal pages. Preview builds pass. English and Arabic
-  pages say the German text is the binding one.
+  pages say the German text is the binding one. *Since 2026-12-25 the variable is `LEGAL_RELEASED`, the mark reads
+  `[noch nicht freigegeben]`, and the owner releases the texts ([0142](0142-owner-releases-legal-texts.md)).*
 
 **Consequences.**
 
