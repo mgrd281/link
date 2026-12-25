@@ -20,7 +20,11 @@ export function useNextFocus<Key extends string>(shown: readonly Key[], titleId:
     held.current = null;
     if (document.activeElement !== null && document.activeElement !== document.body) return;
     const next = old.slice(at + 1).find((key) => shown.includes(key)) ?? shown.at(-1);
-    document.getElementById(next === undefined ? fallbackId : titleId(next))?.focus({ preventScroll: true });
+    const title = document.getElementById(next === undefined ? fallbackId : titleId(next));
+    title?.focus({ preventScroll: true });
+    // What stood above the gone card may be off the screen. In the middle, for at the top a phone shows the toast that
+    // says the card is done, over whatever stands there.
+    title?.scrollIntoView({ block: "center" });
     // `order` stands for the list: a new array of the same cards is no change.
   }, [order]);
   return {

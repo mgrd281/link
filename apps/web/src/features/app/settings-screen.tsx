@@ -129,6 +129,7 @@ function DataGroup() {
   const { account, site, doc, dispatch, latest } = useSite();
   const manual = usePublishing()?.manual === true;
   const exportData = useExportData();
+  const [exporting, setExporting] = useState(false);
   const [legalDraft, setLegalDraft] = useLegalDraft(account.id);
   const [incoming, setIncoming] = useState<ImportedSite | null>(null);
   const chooseImport = async () => {
@@ -189,7 +190,16 @@ function DataGroup() {
   return (
     <>
       <ListGroup title={t("groups.data")} titleId="data" footer={t("footers.data")}>
-        <ListRow icon={icons.download} title={t("export")} accessory="none" onClick={() => void exportData()} />
+        <ListRow
+          icon={icons.download}
+          title={t("export")}
+          accessory="none"
+          busy={exporting}
+          onClick={() => {
+            setExporting(true);
+            void exportData().finally(() => setExporting(false));
+          }}
+        />
         <ListRow icon={icons.upload} title={t("import")} accessory="none" onClick={() => void chooseImport()} />
       </ListGroup>
       <ConfirmDialog

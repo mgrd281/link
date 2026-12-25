@@ -8,7 +8,7 @@ import en from "../src/messages/en.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
 import { bookingsOn } from "./bookings";
-import { actions, atCard, closeSheet, CSV_COLUMNS, csvCells, detailSheet, exportedData, fillAdd, focusAgain, fromMore, gaps, openAdd, openBooking, openDemo, PANE_PATH, PANES, PINNED, ready, rows, sideways, SKIP, smallTargets, toasts, unique, visibleButton, withoutAgreement } from "./bookings-dashboard";
+import { actions, atCard, closeSheet, CSV_COLUMNS, csvCells, detailSheet, exportedData, fillAdd, focusAgain, focusedOnScreen, fromMore, gaps, openAdd, openBooking, openDemo, PANE_PATH, PANES, PINNED, ready, rows, sideways, SKIP, smallTargets, toasts, unique, visibleButton, withoutAgreement } from "./bookings-dashboard";
 import { applyCell, axe, capture, MATRIX_LOCALES, MATRIX_SCHEMES, runningAnimations, settle, type Cell } from "./matrix";
 import { realEnabled } from "./real";
 
@@ -536,6 +536,28 @@ test.describe("Buchungen with the demo's sample", () => {
     expect(text).not.toMatch(/private-a1b2c3|calendar\.google/);
   });
 
+  test("Meine Daten exportieren says that it is at work, and a second tap meanwhile makes no second file", async ({ page }) => {
+    await openDemo(page);
+    await page.goto("/de/app/settings");
+    const row = page.getByRole("button", { name: "Meine Daten exportieren", exact: true });
+    await expect(row).toBeVisible();
+    let files = 0;
+    page.on("download", () => (files += 1));
+    // The bookings' part of the file is loaded with the first tap: that takes its time here.
+    await page.route(/\/_next\/static\/chunks\//, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+    const download = page.waitForEvent("download");
+    await row.click();
+    await expect(row).toHaveAttribute("aria-busy", "true");
+    await row.click({ force: true });
+    await download;
+    await expect(row).not.toHaveAttribute("aria-busy", "true");
+    await page.waitForTimeout(2000);
+    expect(files).toBe(1);
+  });
+
   test("search by name and by booking number; Gehe zu Datum starts the list at that day, or ends it there for a past day", async ({ page }) => {
     await openDemo(page);
     const search = page.getByRole("searchbox", { name: "Buchungen durchsuchen" });
@@ -859,7 +881,87 @@ test.describe("Buchungen with the demo's sample", () => {
     await ready(page, "options");
     await atCard(page, "dpa");
     await expect(page.locator("[data-gate-reason=dpa] h3")).toHaveText("Neue Fassung der AVV nicht akzeptiert");
+    // The row under "Rechtliches" says the same: that one was accepted, and that it is the new one that is missing.
+    const row = page.locator("[data-bookings-options] li").filter({ hasText: "Auftragsverarbeitung (AVV)Akzeptiert" });
+    await expect(row).toContainText(/Akzeptiert · Fassung \u20662025-01-01\u2069 · Neue Fassung der AVV nicht akzeptiert$/);
   });
+
+  test("§17: Home's task calls a new version one too, and each of its links ends at the card it stands on", async ({ page }) => {
+    await openDemo(page);
+    await withoutAgreement(page, "2025-01-01");
+    const waiting = page.locator('[data-setup-done="waiting"]');
+    const toCard = async (reason: "dpa" | "health") => {
+      await page.goto("/de/app");
+      const { action, title } = de.app.bookings.home.waitingTask;
+      await page.getByRole("button", { name: new RegExp(`^(${action}|${title})$`) }).first().click();
+      await expect(waiting.locator("[data-gate-reason=dpa]")).toContainText("Neue Fassung der AVV nicht akzeptiert");
+      await waiting.locator(`[data-gate-reason=${reason}]`).getByRole("link", { name: "Zu den Optionen" }).click();
+      await ready(page, "options");
+      await atCard(page, reason);
+      await expect(page).toHaveURL(/\/app\/bookings\/options$/);
+    };
+    await toCard("dpa");
+    await toCard("health");
+
+    // "Yes" with no contract that counts: the sheet speaks of the answer alone, and its link goes to the answer.
+    await page.locator("[data-gate-reason=health]").getByRole("radio", { name: "Ja" }).click();
+    await expect(toasts(page).filter({ hasText: "Antwort gespeichert" })).toBeVisible();
+    await page.getByRole("tab", { name: "Übersicht" }).click();
+    await ready(page, "overview");
+    await visibleButton(page.locator("#main"), "Buchung eintragen").click();
+    const sheet = page.getByRole("dialog", { name: "Buchung eintragen" });
+    await expect(sheet).toContainText("Für Gesundheitsleistungen sind Buchungen noch nicht verfügbar.");
+    await sheet.getByRole("link", { name: "Zu den Optionen" }).click();
+    await ready(page, "options");
+    await atCard(page, "health");
+  });
+
+  test("§17: on a slow processor the card keeps the focus that the sheet gives back only afterwards", async ({ page }) => {
+    await openDemo(page);
+    await withoutAgreement(page);
+    await page.reload();
+    await ready(page, "overview");
+    await visibleButton(page.locator("#main"), "Buchung eintragen").click();
+    const sheet = page.getByRole("dialog", { name: "Buchung eintragen" });
+    await expect(gaps(sheet)).toBeVisible();
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    await sheet.getByRole("link", { name: "Zu den Optionen" }).click();
+    await expect(page.locator("[data-gate-reason=dpa] h3")).toBeFocused();
+    // Whoever takes the focus from it does so in the moment after; nothing tells when that is over.
+    await page.waitForTimeout(500);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    await atCard(page, "dpa");
+  });
+
+  for (const width of [320, 412]) {
+    test(`§17: on a phone (${String(width)} px) the title that gets the focus once a card is done is on the screen, at the last one too`, async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 320 ? 568 : 839 });
+      await openDemo(page);
+      await withoutAgreement(page);
+      await page.goto("/de/app/bookings/options");
+      await ready(page, "options");
+      await page.locator("[data-gate-reason=health]").getByRole("radio", { name: "Nein" }).click();
+      await expect(page.locator("[data-gate-reason=health]")).toHaveCount(0);
+      await atCard(page, "dpa");
+      // Each step's own toast is up while the title is looked at; nobody reads and types so fast that they pile up.
+      const alone = () => expect(toasts(page)).toHaveCount(0, { timeout: 15_000 });
+      await alone();
+      const notice = page.locator("[data-legal-fix]");
+      await notice.getByLabel("Name").fill("Mira Anders");
+      await notice.getByLabel("Anschrift").fill("Lindenstraße 4, 10969 Berlin");
+      await notice.getByRole("button", { name: "Speichern" }).click();
+      await expect(page.locator("[data-gate-reason=legal]")).toHaveCount(0);
+      await atCard(page, "dpa");
+      await alone();
+      await page.locator("[data-gate-reason=dpa]").getByRole("button", { name: "Akzeptieren", exact: true }).click();
+      await expect(page.locator("[data-gate-reason]")).toHaveCount(0);
+      await expect(toasts(page)).toHaveCount(1);
+      // The switch above says whether somebody can book now.
+      await focusedOnScreen(page.locator("#bookings-accept"));
+      await expect(page.getByRole("switch", { name: "Buchungen annehmen" })).toBeInViewport();
+    });
+  }
 
   test("§17: meanwhile the bookings that are there are read, moved and deleted as before", async ({ page }) => {
     await openDemo(page);

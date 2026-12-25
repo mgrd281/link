@@ -25,7 +25,7 @@ import { bookingsPaneHref } from "./panes";
 import { PlaceLink } from "./place-link";
 import { RemindersGroup } from "./reminders-group";
 import { spanText } from "./span";
-import { MISSING_ANCHOR, MISSING_TITLE_ID, reasonTitleId, toMissing } from "./to-missing";
+import { cardAsked, MISSING_TITLE_ID, reasonTitleId, toMissing } from "./to-missing";
 import type { BookingSettings, BookingsState, CalendarConnection, GateReason } from "./types";
 import { dayWords } from "./ui";
 import { useNextFocus } from "./use-next-focus";
@@ -58,6 +58,8 @@ const DPA_TITLE_ID = "bookings-dpa";
 
 /** A sheet that closes gives focus back in a timer; what comes after it waits a little longer. */
 const FOCUS_MS = 60;
+/** By then a sheet that is gone has given it back, on a slow phone too. */
+const SETTLED_MS = 1000;
 
 /** A version stays in its own order in a right-to-left line ("2026-12-01"). */
 const ltr = (version: string) => `\u2066${version}\u2069`;
@@ -117,25 +119,30 @@ export function AcceptGroup({ state, calendars }: { state: BookingsState; calend
   const { settings } = state;
   const missing = state.reasons.filter((reason) => reason !== "disabled");
   const focus = useNextFocus(missing, reasonTitleId, ACCEPT_TITLE_ID);
-  // "Zu den Optionen" of a sheet that waits for the contract or the health answer: to their cards, with the focus.
+  // "Zu den Optionen" of a sheet that names the contract or the health answer: to that card, with the focus.
   useEffect(() => {
-    if (window.location.hash !== `#${MISSING_ANCHOR}`) return undefined;
-    let closing = false;
+    const card = cardAsked(window.location.hash);
+    if (card === null) return undefined;
+    const settled = new AbortController();
     let timer = 0;
     const jump = () => {
-      // The sheet the link stood in is still moving out, and gives the focus to the page once it is gone: only after that.
-      const before = closing;
-      closing = document.querySelector("[role=dialog][data-state=closed]") !== null;
-      if (closing || before) {
+      // The sheet the link stood in is still moving out.
+      if (document.querySelector("[role=dialog][data-state=closed]")) {
         timer = window.setTimeout(jump, FOCUS_MS);
         return;
       }
-      toMissing();
+      const title = toMissing(card);
+      // Once it is gone the sheet gives the focus to the page, on a slow phone only after this: the card takes it back.
+      document.getElementById("main")?.addEventListener("focus", () => title?.focus({ preventScroll: true }), { once: true, signal: settled.signal });
+      timer = window.setTimeout(() => settled.abort(), SETTLED_MS);
       // As the shell's jumps: a reload starts at the top again.
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
     };
     timer = window.setTimeout(jump, FOCUS_MS);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      settled.abort();
+    };
   }, []);
   // The gate knows nothing of it: open, and still no time to book (`busyClosed` in the slot engine).
   const unread = settings.busyStale === "closed" && (calendars?.some((calendar) => calendar.stale) ?? false);
@@ -663,6 +670,7 @@ function NotifyAddress({ state }: { state: BookingsState }) {
 
 function LegalGroup({ state }: { state: BookingsState }) {
   const t = useTranslations("app.bookings.options");
+  const tGate = useTranslations("app.bookings.gate");
   const { site } = useSignedIn();
   const status = legalStatus(site.legal);
   const dpa = state.dpa;
@@ -677,7 +685,10 @@ function LegalGroup({ state }: { state: BookingsState }) {
         <ListRow
           icon={icons.locked}
           title={t("legalGroup.dpa")}
-          subtitle={[dpa.accepted ? t("legalGroup.dpaAccepted", { version: ltr(dpa.accepted) }) : t("legalGroup.dpaOpen"), ...(dpa.ok ? [] : [t("legalGroup.dpaNeeded")])].join(" · ")}
+          subtitle={(dpa.accepted === null
+            ? [t("legalGroup.dpaOpen"), t("legalGroup.dpaNeeded")]
+            : [t("legalGroup.dpaAccepted", { version: ltr(dpa.accepted) }), ...(dpa.ok ? [] : [tGate(`reasons.${reasonWord("dpa", state)}`)])]
+          ).join(" · ")}
           subtitleWrap
         />
         {/* While the answer keeps bookings closed, the question stands with the reasons above. */}

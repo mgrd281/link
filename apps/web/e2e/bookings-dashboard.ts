@@ -165,9 +165,8 @@ export const withoutAgreement = (page: Page, accepted: string | null = null) =>
     localStorage.setItem(key, JSON.stringify(data));
   }, accepted);
 
-/** The title of a card under "Was noch fehlt", on the screen and not behind the bar at the top: focus has come to it. */
-export async function atCard(page: Page, reason: "dpa" | "health"): Promise<void> {
-  const title = page.locator(`[data-gate-reason=${reason}] h3`);
+/** Something focus has come to, on the screen and behind neither the bar at the top nor a toast. */
+export async function focusedOnScreen(title: Locator): Promise<void> {
   await expect(title).toBeFocused();
   await expect(title).toBeInViewport();
   expect(
@@ -177,6 +176,9 @@ export async function atCard(page: Page, reason: "dpa" | "health"): Promise<void
     }),
   ).toBe(true);
 }
+
+/** The title of a card under "Was noch fehlt", with the focus. */
+export const atCard = (page: Page, reason: "legal" | "dpa" | "health") => focusedOnScreen(page.locator(`[data-gate-reason=${reason}] h3`));
 
 /** What an own entry or a calendar still waits for (ADR 0110 §17): "dpa health". */
 export const gaps = (scope: Locator | Page) => scope.locator("[data-agreement]");

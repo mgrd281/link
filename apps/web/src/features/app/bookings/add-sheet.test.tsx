@@ -62,7 +62,7 @@ describe("the sheet while something is missing", () => {
       const html = draw(state(false, null), lang);
       expect(html, lang).toContain('data-agreement="dpa health"');
       for (const word of [agreement.title, agreement.entry, agreement.dpa, agreement.health]) expect(text(html), lang).toContain(word);
-      expect(html, lang).toMatch(new RegExp(`<a href="/app/bookings/options#fehlt">.*${gate.toOptions}`));
+      expect(html, lang).toMatch(new RegExp(`<a href="/app/bookings/options#fehlt-dpa">.*${gate.toOptions}`));
       expect(html, lang).not.toMatch(/<form|<input|<button/);
     }
   });
@@ -88,6 +88,11 @@ describe("the sheet while something is missing", () => {
     expect(text(html)).not.toContain(de.app.bookings.agreement.dpa);
     expect(text(html)).not.toContain(de.app.bookings.agreement.health);
     expect(html).not.toContain("<form");
+  });
+
+  it("leads to the card it names first: the question's when only that is open, or answered with yes", () => {
+    for (const value of [state(true, null), state(false, "yes"), state(true, "yes")]) expect(draw(value)).toContain('<a href="/app/bookings/options#fehlt-health">');
+    for (const value of [state(false, null), state(false, "no"), state(false, null, "2026-11")]) expect(draw(value)).toContain('<a href="/app/bookings/options#fehlt-dpa">');
   });
 });
 

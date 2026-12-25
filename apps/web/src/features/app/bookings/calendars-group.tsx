@@ -18,7 +18,7 @@ import { feedAddresses } from "./calendar-address";
 import { calendarSince, calendarStatus, feedSince, type CalendarStatus } from "./calendar-status";
 import { useBookings } from "./context";
 import { PlaceLink } from "./place-link";
-import { toMissing } from "./to-missing";
+import { firstCard, toMissing } from "./to-missing";
 import {
   BookingsError,
   errorCode,
@@ -502,7 +502,7 @@ export function BusyGroup({
                       </>
                     )}
                   </div>
-                  <Button size="sm" variant="secondary" onClick={toMissing}>
+                  <Button size="sm" variant="secondary" onClick={() => toMissing(firstCard(gaps))}>
                     {tPlace("agreement.go")}
                   </Button>
                 </div>

@@ -673,13 +673,21 @@ commit;`);
     expect(text).not.toMatch(/calendar\.example|private-|vault|Fremde/);
     expect(text).not.toContain(other.id);
 
-    // What cannot be read makes no file: it says so.
-    await page.route("**/rest/v1/rpc/my_booking_export", (route) => route.fulfill({ status: 500, contentType: "application/json", body: '{"code":"XX000","message":"boom"}' }));
+    // What cannot be read makes no file, whichever part it is: it says so.
+    let broken = "";
+    await page.route(/\/rest\/v1\//, (route) =>
+      new URL(route.request().url()).pathname === `/rest/v1/${broken}` ? route.fulfill({ status: 500, contentType: "application/json", body: '{"code":"XX000","message":"boom"}' }) : route.continue(),
+    );
     let files = 0;
     page.on("download", () => (files += 1));
-    await page.getByRole("button", { name: "Meine Daten exportieren", exact: true }).click();
-    await expect(toasts(page).filter({ hasText: "Das hat nicht geklappt. Versuch es gleich noch einmal." })).toBeVisible();
-    expect(files).toBe(0);
+    for (const part of ["rpc/my_booking_export", "invoices"]) {
+      broken = "";
+      await page.goto("/de/app/settings");
+      broken = part;
+      await page.getByRole("button", { name: "Meine Daten exportieren", exact: true }).click();
+      await expect(toasts(page).filter({ hasText: "Das hat nicht geklappt. Versuch es gleich noch einmal." }), part).toBeVisible();
+      expect(files, part).toBe(0);
+    }
   });
 
   test("search travels in the request body only; Gehe zu Datum starts the list at that day, or ends it there for a past day @real", async ({ page, request, baseURL }) => {

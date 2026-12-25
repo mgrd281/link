@@ -14,7 +14,7 @@ import { agreementGaps, type AgreementGap } from "./agreement";
 import { useBookings } from "./context";
 import { toFirstInvalid } from "./first-invalid";
 import { PlaceLink } from "./place-link";
-import { missingHref } from "./to-missing";
+import { firstCard, missingHref } from "./to-missing";
 import { errorCode, type Offer, type OwnerLocale, type OwnerWarning } from "./types";
 import { minutesOf, newKey } from "./ui";
 import { useDiscard } from "./use-discard";
@@ -59,7 +59,7 @@ function Missing({ gaps, onLeave }: { gaps: readonly AgreementGap[]; onLeave: ()
           </ul>
         </>
       )}
-      <PlaceLink href={missingHref} icon={icons.settings} onClick={onLeave}>
+      <PlaceLink href={missingHref(firstCard(gaps))} icon={icons.settings} onClick={onLeave}>
         {t("gate.toOptions")}
       </PlaceLink>
     </div>

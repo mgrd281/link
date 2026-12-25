@@ -25,13 +25,15 @@ import { useSite } from "../site-context";
 
 import { SwitchRow } from "../switch-row";
 import { acceptDpa } from "./accept-dpa";
+import { reasonWord } from "./agreement";
 import { BookingsProvider, useBookings } from "./context";
 import { refreshBookings } from "./live";
 import { takeBookingNotice } from "./notice";
 import { OpeningNote } from "./opening-note";
 import { bookingsPaneHref } from "./panes";
 import { centsOf } from "./services-pane";
-import { PLACE_KINDS, type CalendarData, type GateReason, type Offer, type PlaceInput, type PlaceKind, type PriceMode, type ServiceInput } from "./types";
+import { missingHref } from "./to-missing";
+import { PLACE_KINDS, type BookingsState, type CalendarData, type GateReason, type Offer, type PlaceInput, type PlaceKind, type PriceMode, type ServiceInput } from "./types";
 import { useBookingWords } from "./words";
 
 /*
@@ -730,7 +732,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
           </div>
         ) : null}
 
-        {step === "waiting" && state ? <Waiting reasons={left} on={state.settings.enabled} newBlock={newBlock} onClose={onClose} /> : null}
+        {step === "waiting" && state ? <Waiting reasons={left} state={state} newBlock={newBlock} onClose={onClose} /> : null}
 
         {step === "health" ? <HealthFinish onDone={onClose} /> : null}
       </div>
@@ -800,7 +802,7 @@ export function BookingNotice() {
  * Visitors cannot book yet: each reason with its action (the page not public first). Right after the setup bookings
  * are on; from Home's task they may be off too ("Buchungen annehmen ist aus", with the way to the switch).
  */
-function Waiting({ reasons, on, newBlock, onClose }: { reasons: readonly GateReason[]; on: boolean; newBlock: boolean; onClose: () => void }) {
+function Waiting({ reasons, state, newBlock, onClose }: { reasons: readonly GateReason[]; state: BookingsState; newBlock: boolean; onClose: () => void }) {
   const t = useTranslations("app.bookings.setup");
   const tGate = useTranslations("app.bookings.gate");
   const tOptions = useTranslations("app.bookings.options");
@@ -810,7 +812,7 @@ function Waiting({ reasons, on, newBlock, onClose }: { reasons: readonly GateRea
   const publish = manual && (newBlock || reasons.includes("not_public"));
   return (
     <div className="grid min-w-0 gap-4" data-setup-done="waiting">
-      <h3 className="text-title">{on ? t("waiting.title") : tGate("closed")}</h3>
+      <h3 className="text-title">{state.settings.enabled ? t("waiting.title") : tGate("closed")}</h3>
       <p className="text-small text-pretty text-fg-secondary">{t("waiting.lead")}</p>
       {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it */}
       <ul role="list" className="grid min-w-0 gap-3">
@@ -818,14 +820,14 @@ function Waiting({ reasons, on, newBlock, onClose }: { reasons: readonly GateRea
           <Card as="li" size="sm" key={reason} className="grid min-w-0 gap-2" data-gate-reason={reason}>
             <p className="flex items-start gap-2 text-body font-semibold">
               <Icon icon={icons.warning} size="sm" className="mt-1 shrink-0" />
-              {tGate(`reasons.${reason}`)}
+              {tGate(`reasons.${reasonWord(reason, state)}`)}
             </p>
             {reason === "not_public" ? <p className="text-small text-fg-secondary">{manual ? tOptions("reasons.notPublicManual") : `${tOptions("reasons.notPublic")} ${t("waiting.unconfirmedHint")}`}</p> : null}
             {reason === "legal" ? <LegalReason onClose={onClose} /> : null}
             {reason === "paused" ? <p className="text-small text-fg-secondary">{tOptions("reasons.paused")}</p> : null}
             {reason === "hidden" ? <p className="text-small text-fg-secondary">{tOptions("reasons.hidden")}</p> : null}
             {reason === "disabled" || reason === "dpa" || reason === "services" || reason === "health" ? (
-              <PlaceLink href={bookingsPaneHref("options")} icon={icons.settings} onClick={onClose}>
+              <PlaceLink href={reason === "dpa" || reason === "health" ? missingHref(reason) : bookingsPaneHref("options")} icon={icons.settings} onClick={onClose}>
                 {tGate("toOptions")}
               </PlaceLink>
             ) : null}
