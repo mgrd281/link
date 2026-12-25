@@ -3,7 +3,11 @@ import { randomUUID } from "node:crypto";
 import type { APIRequestContext } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
+import { EXCEPTION_LAW, withdrawalForm, withdrawalNotice } from "../src/features/legal/visitor-withdrawal";
 import { parseCalendar, type IcsComponent } from "../src/lib/ics";
+import ar from "../src/messages/ar.json" with { type: "json" };
+import de from "../src/messages/de.json" with { type: "json" };
+import en from "../src/messages/en.json" with { type: "json" };
 
 import { field, literal, session } from "./db";
 import {
@@ -92,6 +96,16 @@ async function sql(script: string): Promise<void> {
   const run = await session(script);
   expect(run.code, run.messages).toBe(0);
 }
+
+const WORDS = { de, en, ar } as const;
+/** A creator as the legal notice names them, once a price is in play (ADR 0143). */
+const PHONE = "089 1234567";
+/** The form "Vertrag widerrufen" in German; the law names its button (§ 356a (3) BGB). */
+const REVOKE = { name: "Dein Name", contract: "Welcher Termin?", email: "E-Mail-Adresse", submit: "Widerruf bestätigen", done: "Dein Widerruf ist angekommen" };
+/** Where an e-mail leads to "Vertrag widerrufen". */
+const revokeLinks = (mail: CapturedMail | undefined) => hrefs(mail?.html ?? "").filter((href) => href.includes("widerruf"));
+/** An e-mail's words in one line: neither its line breaks nor the marks around a name count. */
+const flat = (text: string | undefined) => (text ?? "").replace(/[\u2066-\u2069\u200c\u200f]/g, "").replace(/\s+/g, " ");
 
 interface Created {
   booking: { reference: string; status: string };
@@ -355,6 +369,128 @@ test.describe("booking e-mails @real", () => {
       expect(cancel?.html).not.toMatch(/termin#/);
       if (visitor === String(first.email)) expect(prop(off.event, "UID")[0]?.value).toBe(booking.id);
     }
+  });
+});
+
+/**
+ * A paid appointment (ADR 0143): the confirmation is the contract on a durable medium (§ 312f (2) BGB), with the notice
+ * and the form of the law, and a withdrawal has two e-mails, the visitor's receipt (§ 356a (4) BGB) and the creator's.
+ * The words themselves are the units' (booking-withdrawal.test.ts); here is what the database keeps and the server sends.
+ */
+test.describe("a paid appointment's e-mails @real", () => {
+  let account: BookingAccount;
+  test.beforeEach(async () => {
+    account = await seedBookingAccount({ prefix: "paid", title: "Beratung" });
+    await sql(`
+update public.sites set legal = legal || jsonb_build_object('phone', ${literal(PHONE)}) where profile_id = ${literal(account.id)};
+update public.booking_settings set payment_note = 'Bar oder mit Karte vor Ort.' where profile_id = ${literal(account.id)};
+update public.booking_service_options set price_mode = 'fixed', price_cents = 6000 where profile_id = ${literal(account.id)};`);
+  });
+  test.afterEach(async () => {
+    // What was agreed and declared outlives an account by months: here it goes with it.
+    const user = literal(account.id);
+    await sql(`delete from public.booking_withdrawals where profile_id = ${user}; delete from public.booking_agreements where profile_id = ${user};`);
+    await removeBookingAccount(account);
+  });
+
+  /** Books as step 3 does: with the digest of the offer as it stands, and the box where there is a right to withdraw. */
+  const book = async (request: APIRequestContext, baseURL: string | undefined, overrides: Record<string, unknown> = {}) => {
+    const offer = await session(`select 'agreed', public.booking_offer(${literal(account.username)}) #>> '{offer,services,0,options,0,agreed}';`);
+    const data = bookingRequest(account, { agreed: field(offer, "agreed"), early: true, ...overrides });
+    const answer = await request.post(`/api/bookings/${account.username}`, { headers: ownPage(baseURL, nextAddress()), data });
+    expect(answer.status(), await answer.text()).toBe(201);
+    const { booking, manageToken } = (await answer.json()) as Created;
+    return { reference: booking.reference, token: manageToken, visitor: String(data.email) };
+  };
+
+  for (const locale of ["de", "en", "ar"] as const) {
+    test(`the confirmation in ${locale} is the contract: the price, who it is with, what was agreed, the notice and the form in the law's words @real`, async ({ request, baseURL }) => {
+      const origin = new URL(baseURL ?? "http://localhost:3100").origin;
+      const { reference, token, visitor } = await book(request, baseURL, { locale });
+      const [mail] = await mailOf(to(visitor, "booking-confirmation"));
+      const text = flat(mail?.text);
+      const words = WORDS[locale].email.booking.agreement;
+      expect(text).toContain(reference);
+      expect(text).toContain(flat(words.contractNote));
+      for (const part of ["Mara Seebach", "Musterstraße 1, 10115 Berlin", account.email, "Bar oder mit Karte vor Ort."]) expect(text).toContain(part);
+      expect(text).toMatch(/089.?1234567/);
+      expect(text).toContain(flat(words.total.replace("{price}", locale === "en" ? "€60" : "60 €")));
+      // What the visitor ticked, word for word as it was kept, with the trader's name.
+      const kept = flat(field(await session(`select 'early', replace(early_text, chr(10), ' ') from public.booking_agreements where reference = ${literal(reference)};`), "early"));
+      expect(kept).toContain("Mara Seebach");
+      expect(text).toContain(kept);
+      // The notice and the form are the law's, in German in every language, and ask for nothing beyond the e-mail itself.
+      const trader = { name: "Mara Seebach", address: "Musterstraße 1, 10115 Berlin", phone: PHONE, email: account.email };
+      const link = `${origin}/de/termin?widerruf=${account.username}`;
+      for (const line of [...withdrawalNotice(trader, link), ...withdrawalForm(trader)]) expect(text, line.text).toContain(flat(line.text));
+      expect(mail?.html).toContain('lang="de"');
+      expect(revokeLinks(mail)).toEqual([`${origin}/${locale}/termin?widerruf=${account.username}#${token}`]);
+      for (const href of hrefs(mail?.html ?? "")) expect(allowedLink(href, origin), href).toBe(true);
+      expect(mail?.html).not.toMatch(/underline|<img|src=/i);
+      // The invite stays what it was: no price, no contract.
+      expect(String(prop(invite(mail).event, "DESCRIPTION")[0]?.value)).not.toMatch(/widerruf|€|EUR/i);
+    });
+  }
+
+  test("a service without a right to withdraw says so in the law's words, with no notice and no way to withdraw @real", async ({ request, baseURL }) => {
+    await sql(`update public.booking_services set withdrawal = 'leisure' where profile_id = ${literal(account.id)};`);
+    const { visitor } = await book(request, baseURL, { early: undefined });
+    const [mail] = await mailOf(to(visitor, "booking-confirmation"));
+    expect(flat(mail?.text)).toContain(flat(de.email.booking.agreement.noRightLeisure));
+    expect(flat(mail?.text)).not.toContain(flat(de.email.booking.agreement.noticeIntro));
+    expect(revokeLinks(mail)).toEqual([]);
+    expect(EXCEPTION_LAW.leisure).toContain("Freizeitbetätigungen");
+  });
+
+  test("a withdrawal through the link in the e-mail: the receipt says what arrived and when, the creator hears of it at once, both take the appointment out of the calendar @real", async ({ page, request, baseURL }) => {
+    const { reference, visitor } = await book(request, baseURL);
+    const booking = await bookingByReference(reference);
+    const [confirmation] = await mailOf(to(visitor, "booking-confirmation"));
+
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": nextAddress() });
+    await page.goto(revokeLinks(confirmation)[0] ?? "");
+    await expect(page.getByLabel(REVOKE.email)).toHaveValue(visitor);
+    await page.getByRole("button", { name: REVOKE.submit }).click();
+    await expect(page.getByRole("heading", { name: REVOKE.done })).toBeVisible();
+    expect((await bookingByReference(reference)).status).toBe("cancelled_visitor");
+
+    const [receipt] = await mailOf(to(visitor, "booking-withdrawal"));
+    const said = flat(receipt?.text);
+    for (const part of [de.email.booking.withdrawal.statementWords.de, "Vera Besucherin", reference, visitor, flat(de.email.booking.withdrawal.openCheck)]) expect(said).toContain(part);
+    expect(said).toMatch(/\b\d{1,2}:\d{2}\b/);
+    const [own] = await mailOf(to(account.email, "booking-owner-withdrawal"));
+    expect(own?.replyTo?.toLowerCase()).toBe(visitor.toLowerCase());
+    for (const part of [de.email.booking.withdrawal.statementWords.de, "Vera Besucherin", reference, flat(de.email.booking.withdrawal.ownerNoFee)]) expect(flat(own?.text)).toContain(part);
+    for (const mail of [receipt, own]) {
+      const off = invite(mail);
+      expect([off.method, prop(off.event, "UID")[0]?.value]).toEqual(["CANCEL", booking.id]);
+    }
+    // The withdrawal has its own two e-mails: no second pair says that the appointment is cancelled.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(await readCapturedMail({ to: visitor, tag: "booking-cancelled" })).toEqual([]);
+    expect(await readCapturedMail({ to: account.email, tag: "booking-owner-cancelled" })).toEqual([]);
+  });
+
+  test("a withdrawal whose words fit no booking changes none, and both hear of it in those words @real", async ({ page, request, baseURL }) => {
+    const { reference } = await book(request, baseURL);
+    const other = `andere-${randomUUID().slice(0, 8)}@example.org`;
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": nextAddress() });
+    await page.goto(`/de/termin?widerruf=${account.username}`);
+    await page.getByLabel(REVOKE.name).fill("Vera Besucherin");
+    await page.getByLabel(REVOKE.contract).fill("Massage nächste Woche");
+    await page.getByLabel(REVOKE.email).fill(other);
+    await page.getByRole("button", { name: REVOKE.submit }).click();
+    await expect(page.getByRole("heading", { name: REVOKE.done })).toBeVisible();
+    expect((await bookingByReference(reference)).status).toBe("confirmed");
+
+    const [receipt] = await mailOf(to(other, "booking-withdrawal"));
+    const [own] = await mailOf(to(account.email, "booking-owner-withdrawal"));
+    for (const mail of [receipt, own]) {
+      expect(flat(mail?.text)).toContain("Massage nächste Woche");
+      expect(flat(mail?.text)).not.toContain(reference);
+      expect(mail?.attachments).toEqual([]);
+    }
+    expect(flat(own?.text)).toContain("Eine sicher passende Buchung haben wir nicht gefunden.");
   });
 });
 
