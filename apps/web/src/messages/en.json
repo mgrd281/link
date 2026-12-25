@@ -8061,6 +8061,7 @@
       "contactLegal": "Contact {name}: {contact}",
       "notice": "Your details go to {name} to arrange this appointment. Linkyo stores and sends them on their behalf.",
       "noticeAddress": "Your details go to {name}, {address}, to arrange this appointment. Linkyo stores and sends them on their behalf.",
+      "privacy": "Privacy when booking (in German)",
       "visitorHeading": "Booked by",
       "visitorName": "Name: {name}",
       "visitorEmail": "Email: {email}",

@@ -8061,6 +8061,7 @@
       "contactLegal": "التواصل مع {name}: {contact}",
       "notice": "تصل بياناتك إلى {name} لترتيب هذا الموعد. يحفظها Linkyo ويرسلها نيابةً عنه.",
       "noticeAddress": "تصل بياناتك إلى {name}، {address}، لترتيب هذا الموعد. يحفظها Linkyo ويرسلها نيابةً عنه.",
+      "privacy": "حماية البيانات عند الحجز (بالألمانية)",
       "visitorHeading": "صاحب الحجز",
       "visitorName": "الاسم: {name}",
       "visitorEmail": "البريد الإلكتروني: {email}",

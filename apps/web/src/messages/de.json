@@ -8061,6 +8061,7 @@
       "contactLegal": "Kontakt zu {name}: {contact}",
       "notice": "Deine Angaben gehen an {name}, um diesen Termin zu vereinbaren. Linkyo speichert und versendet sie in deren Auftrag.",
       "noticeAddress": "Deine Angaben gehen an {name}, {address}, um diesen Termin zu vereinbaren. Linkyo speichert und versendet sie in deren Auftrag.",
+      "privacy": "Datenschutz bei der Terminbuchung",
       "visitorHeading": "Gebucht von",
       "visitorName": "Name: {name}",
       "visitorEmail": "E-Mail: {email}",

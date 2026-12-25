@@ -105,6 +105,8 @@ function inputFor(kind: BookingMailKind, locale: EmailLocale): BookingMailInput 
   return { kind, recipient: owner ? "owner" : "visitor", snapshot: snapshot(kind, owner ? "owner" : "visitor", locale, EXTRAS[kind]), ...(owner || kind === "code" ? {} : { manage: MANAGE }), site: SITE, sender: SENDER, ownHosts: ["linkyo.app"], now: NOW };
 }
 
+/** The part of the privacy policy about bookings, on the page's own address in the e-mail's language. */
+const privacy = (locale: EmailLocale) => `${SITE}/${locale}/datenschutz#terminbuchung`;
 const hrefs = (html: string) => [...html.matchAll(/href="([^"]*)"/g)].map((match) => (match[1] ?? "").replaceAll("&amp;", "&"));
 const vevent = (calendar: IcsComponent) => calendar.components.find((component) => component.name === "VEVENT");
 const prop = (component: IcsComponent | undefined, name: string) => component?.properties.find((property) => property.name === name);
@@ -130,7 +132,7 @@ describe("every booking e-mail kind in de, en and ar", () => {
         expect(mail.text + mail.html).not.toMatch(/\.ics\b(?!")/);
         for (const href of hrefs(mail.html)) {
           const url = new URL(href);
-          const allowed = href === MANAGE.link || href.startsWith(`${SITE}/${locale}/termin#`) || href === `${SITE}/${locale}/app/bookings?booking=${ID}` || href === `${SITE}/${locale}/app/bookings/options#kalender` || (CALENDAR_HOSTS as readonly string[]).includes(url.hostname);
+          const allowed = href === MANAGE.link || (input.recipient === "visitor" && href === privacy(locale)) || href.startsWith(`${SITE}/${locale}/termin#`) || href === `${SITE}/${locale}/app/bookings?booking=${ID}` || href === `${SITE}/${locale}/app/bookings/options#kalender` || (CALENDAR_HOSTS as readonly string[]).includes(url.hostname);
           expect(allowed, href).toBe(true);
         }
         // The subject is the same whenever the row is rendered (MAIL-1 searches TEM by it).
@@ -229,8 +231,42 @@ describe("visitor e-mails", () => {
   it("list each booking with its own link and code in the link e-mail", () => {
     const mail = bookingEmail(inputFor("link_resend", "ar"), t("ar"));
     expect(mail.to).toBe("ana@example.com");
-    expect(hrefs(mail.html)).toEqual([`${SITE}/ar/termin#${ID}.2`]);
+    expect(hrefs(mail.html)).toEqual([`${SITE}/ar/termin#${ID}.2`, privacy("ar")]);
     expect(mail.text).toContain("ZZZZ2345EF");
+  });
+
+  it("lead to the privacy policy's part about bookings, once, right after the notice, and nowhere else does an e-mail", () => {
+    const words = { de: "Datenschutz bei der Terminbuchung", en: "Privacy when booking (in German)", ar: "حماية البيانات عند الحجز (بالألمانية)" };
+    for (const kind of BOOKING_MAIL_KINDS) {
+      for (const locale of ["de", "en", "ar"] as const) {
+        const input = inputFor(kind, locale);
+        // With a slash at the end of the site's address too: never "//de/datenschutz".
+        for (const site of [SITE, `${SITE}/`]) {
+          const mail = bookingEmail({ ...input, site }, t(locale));
+          const links = hrefs(mail.html).filter((href) => href.includes("datenschutz"));
+          if (input.recipient === "owner") {
+            expect(links, `${kind} ${locale}`).toEqual([]);
+            expect(mail.text, `${kind} ${locale}`).not.toContain("datenschutz");
+            continue;
+          }
+          expect(links, `${kind} ${locale}`).toEqual([privacy(locale)]);
+          expect(mail.text, `${kind} ${locale}`).toContain(`${words[locale]} (${privacy(locale)})`);
+          // The way there says nothing about who follows it.
+          expect(new URL(links[0] ?? "").search).toBe("");
+          const said = mail.text.replace(/[\u2068\u2069]/g, "");
+          const [notice = ""] = MESSAGES[locale].email.booking.noticeAddress.split("{name}");
+          expect(said.indexOf(notice), `${kind} ${locale}`).toBeGreaterThan(-1);
+          expect(said.indexOf(words[locale]), `${kind} ${locale}`).toBeGreaterThan(said.indexOf(notice));
+        }
+      }
+    }
+  });
+
+  it("carry it for a person the creator entered, who hears of Linkyo here for the first time", () => {
+    for (const locale of ["de", "en", "ar"] as const) {
+      const mail = bookingEmail({ ...inputFor("confirmation", locale), snapshot: snapshot("confirmation", "visitor", locale, {}, {}, { source: "owner" }) }, t(locale));
+      expect(hrefs(mail.html)).toContain(privacy(locale));
+    }
   });
 
   it("refuse a snapshot without an address or a booking", () => {
