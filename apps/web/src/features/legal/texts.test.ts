@@ -396,6 +396,8 @@ describe("the texts on bookings (ADR 0142)", () => {
       expect(textOf(doc)).not.toMatch(/[{}]|\*\*|^#|undefined/m);
     }
     expect(textOf(datenschutz())).toContain("Supabase Pte. Ltd. (Singapur)");
+    // Two switches, not one: LINKYO_BOOKING_REMINDERS (features/bookings/server/reminders.ts) and the creator's own.
+    expect(textOf(bookingPrivacy(true))).toContain("Erinnerungen senden wir nur, wenn wir sie freigeschaltet haben und der Creator sie eingestellt hat;");
   });
 });
 

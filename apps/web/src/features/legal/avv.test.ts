@@ -35,6 +35,11 @@ describe("the contract for data processing (/avv, ADR 0142)", () => {
     for (const version of ["2026-12-20", "", "constructor", null, undefined]) expect(isAvvVersion(version), String(version)).toBe(false);
   });
 
+  it("has one version while the part of the AGB has one address: a second needs /agb per version too, step 1 of ADR 0142", () => {
+    // The dashboard links /agb#terminbuchung next to the version it offers (features/app/bookings/dpa-terms.tsx).
+    expect(AVV_VERSIONS).toHaveLength(1);
+  });
+
   it.each([...AVV_VERSIONS])("version %s names itself first and has every section and annex", (version) => {
     const doc = avv(version);
     expect(doc[0]).toEqual({ kind: "p", text: `Fassung ${version}` });

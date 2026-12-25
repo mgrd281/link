@@ -76,7 +76,7 @@ export function bookingPrivacy(open: boolean): LegalBlock[] {
         "eine Absage und auf Ihren Wunsch die Links zu Ihren Terminen.",
     ),
     p(
-      "Erinnerungen senden wir nur, wenn der Creator sie eingestellt hat; voreingestellt ist eine am Tag vorher, " +
+      "Erinnerungen senden wir nur, wenn wir sie freigeschaltet haben und der Creator sie eingestellt hat; voreingestellt ist eine am Tag vorher, " +
         "mehr als zwei je Termin gibt es nicht (wird der Termin verschoben, zählen sie neu). Sie sind für den Termin nicht nötig. " +
         "Grundlage ist das berechtigte Interesse des Creators, dass Termine nicht vergessen werden (Art. 6 Abs. 1 lit. f DSGVO). Sie können Erinnerungen jederzeit widersprechen.",
     ),
