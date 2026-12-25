@@ -370,7 +370,8 @@ one. `features/app/first-load.test.ts` names the import that brings Zod or the l
 
 - **Other devices:** Settings, Account ends every other session (`signOutOthers` of the account store; real accounts
   only). `signedOutHere` and `sessionGone` mean that this device is not signed in any more: a dialog says so before the
-  page goes. Never report success there.
+  page goes. Never report success there. Its way out is `logOut({ over: true })`: a session opened in another tab since
+  stays.
 
 ## Pictures from other hosts (ADR 0138)
 

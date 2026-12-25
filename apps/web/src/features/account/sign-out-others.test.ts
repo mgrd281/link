@@ -228,10 +228,28 @@ describe("the account store: a screen that has something to say is not closed be
     await vi.advanceTimersByTimeAsync(10_000);
     expect(await said).toEqual({ ok: false, error: "sessionGone" });
     expect(status()).not.toBe("signedOut");
-    store.logOut();
+    store.logOut({ over: true });
     await vi.advanceTimersByTimeAsync(10_000);
     expect(status()).toBe("signedOut");
   });
+
+  const signIn = (id: string) => Response.json({ access_token: `new-${id}`, refresh_token: "next", token_type: "bearer", expires_in: 3600, user: { id, aud: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-11-01T00:00:00Z" } });
+  for (const [id, name] of [["u1", "the same person"], ["u2", "somebody else"]] as const)
+    it(`told that the session is over, and ${name} signs in in another tab before the dialog closes: that session stays`, async () => {
+      const { auth, kept, store, status } = await opened((url) => (url.includes("/verify") ? signIn(id) : refused(400, "refresh_token_not_found")));
+      const said = store.signOutOthers();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(await said).toEqual({ ok: false, error: "sessionGone" });
+      const seen: string[] = [];
+      store.subscribe(() => seen.push(status()));
+      await auth.verifyOtp({ email: "mira@example.com", token: "123456", type: "email" });
+      await vi.advanceTimersByTimeAsync(0);
+      // Somebody else: what the screens kept of the one before is forgotten first, as with every log-out.
+      expect(seen).toEqual(id === "u1" ? [] : ["signedOut"]);
+      store.logOut({ over: true });
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(kept.get("session") ?? "").toContain(`new-${id}`);
+    });
 
   it("refused only after the button gave up waiting: the dashboard closes, as ever", async () => {
     let answers: (response: Response) => void = () => undefined;

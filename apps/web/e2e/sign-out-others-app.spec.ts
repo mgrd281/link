@@ -192,6 +192,38 @@ test.describe("real accounts", () => {
     });
   }
 
+  for (const [same, name] of [[true, "the same person"], [false, "somebody else"]] as const) {
+    test(`told that this device is signed out, and ${name} signs in in another tab before the dialog closes: they stay signed in @real`, async ({ page, context }) => {
+      const person = await account();
+      await signIn(page, person.email, path("de"));
+      await expect(button(page, "de")).toBeVisible();
+      const faster = await clientAs(person.email);
+      expect((await faster.auth.signOut({ scope: "others" })).error).toBeNull();
+      await page.waitForLoadState("networkidle");
+      await expire(page);
+      await press(page, "de");
+      await expect(over(page, "de")).toBeVisible();
+
+      const ended: string[] = [];
+      context.on("request", (request) => (LOGOUT.test(request.url()) ? ended.push(request.url()) : undefined));
+      const next = same ? person : await account();
+      const other = await context.newPage();
+      await signIn(other, next.email, "/de/app");
+      await expect(other.locator("#main h1").first()).toBeVisible();
+      await page.bringToFront();
+      if (same) await over(page, "de").getByRole("button", { name: words("de").cancel, exact: true }).click();
+      await expect(over(page, "de")).toHaveCount(0);
+      await page.waitForTimeout(2_000);
+      expect(ended).toEqual([]);
+      expect(new URL(other.url()).pathname).toBe("/de/app");
+      // This tab is theirs: what asked before asks for them now, and works.
+      await expect(page.locator("#main input[type=email]")).toHaveValue(next.email);
+      await press(page, "de");
+      await expect(done(page, "de").first()).toBeVisible();
+      expect(ended).toHaveLength(1);
+    });
+  }
+
   for (const locale of LOCALES) {
     test(`${locale}: the question, and "signed out here" instead of "done"; axe, 320 px, flat @real`, async ({ page }) => {
       const person = await account(locale);

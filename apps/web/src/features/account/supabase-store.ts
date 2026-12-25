@@ -412,7 +412,10 @@ export class SupabaseAccountStore implements AccountStore {
           return;
         }
         // Signed in again in another tab: nothing is over any more.
+        const { gone } = this;
         this.staying = this.gone = false;
+        // Somebody else this time: what the screens kept of the one before goes first, as with every log-out.
+        if (gone && this.loadedFor !== session.user.id) this.leave();
         if (event === "USER_UPDATED" && this.snapshot.status === "signedIn") {
           this.set({ ...this.snapshot, account: { ...this.snapshot.account, email: session.user.email ?? this.snapshot.account.email } });
           return;
@@ -618,7 +621,9 @@ export class SupabaseAccountStore implements AccountStore {
   };
 
   /** What cannot be saved in time goes with the session: whoever can ask about it first does (`storedInTime`), then gives it up. */
-  logOut({ giveUp = false }: { giveUp?: boolean } = {}): void {
+  logOut({ giveUp = false, over = false }: { giveUp?: boolean; over?: boolean } = {}): void {
+    // Somebody has signed in here since: that session is not the one that was over.
+    if (over && !this.staying) return;
     this.staying = false;
     const { ends } = this;
     void (giveUp ? Promise.resolve(false) : this.storedInTime())

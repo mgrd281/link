@@ -238,9 +238,10 @@ export interface AccountStore {
   storedInTime(): Promise<boolean>;
   /**
    * Ends the session in this browser within seconds, whatever the line does. What waits is saved first, for as long as
-   * `storedInTime` takes; with `giveUp` (the person was asked) nobody waits for it again.
+   * `storedInTime` takes; with `giveUp` (the person was asked) nobody waits for it again. With `over` it only closes what
+   * `signOutOthers` found over (`sessionGone`), and nothing where somebody has signed in in this browser since.
    */
-  logOut(options?: { giveUp?: boolean }): void;
+  logOut(options?: { giveUp?: boolean; over?: boolean }): void;
   /** Ends every other session of this account; this device stays signed in. Real accounts only. */
   signOutOthers(): Promise<SignedOutOthers>;
   /** Real accounts confirm the new address by email first (`pending: "confirmEmail"`). */
