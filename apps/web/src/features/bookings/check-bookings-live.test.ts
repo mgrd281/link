@@ -1,11 +1,10 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-
 import { describe, expect, it } from "vitest";
 
 import { FEATURE_GROUP_IDS } from "@/features/marketing/pages/feature-points";
 import { LIMITS } from "@/features/admin/system/state";
 import { HELP_ARTICLES } from "@/features/help/articles";
+import { AVV_NEWEST } from "@/features/legal/avv-versions";
+import { REVIEW } from "@/features/legal/texts";
 import { contentSecurityPolicy, CSP_HEADER } from "@/lib/csp";
 import de from "@/messages/de.json";
 
@@ -24,6 +23,7 @@ import {
   judgeMigrations,
   legalSupply,
   migrationFiles,
+  newestAvv,
   parityFailures,
   projectOrigin,
   projectRef,
@@ -38,7 +38,6 @@ import {
   type State,
 } from "../../../scripts/check-bookings-live.mjs";
 import { nodeTransitions } from "../../../scripts/check-zone-parity.mjs";
-import { REVIEWED_WORDS } from "./visitor/legal-words";
 
 /**
  * scripts/check-bookings-live.mjs without a network and without a database: what it reads from the migrations, what it
@@ -71,6 +70,7 @@ const state = (change: Partial<State> = {}): State => ({
   withoutStep: 0,
   heartbeats: { bookings: { run: 3, ok: 3 }, "booking-calendars": { run: 9, ok: 9 } },
   zones: ["Europe/Berlin", "Asia/Dubai"],
+  avvNewest: AVV_NEWEST,
   hidden: [],
   postgres: "17.6",
   ...change,
@@ -112,15 +112,16 @@ const withoutTeam =
   };
 
 const page = (html: string, status = 200, supabaseUrl?: string): Page => ({ status, headers: new Headers({ [CSP_HEADER]: contentSecurityPolicy({ supabaseUrl }) }), html });
-/** `texts`: the pages that carry their legal text on bookings; the menu names bookings on every page. */
+/** `texts`: the pages that carry their legal text on bookings, `notOpen`: those that say they are not open; the menu names bookings on every page. */
 const site =
   ({
     project = HOSTED,
     bookings = false,
     lines = true,
     draft = false,
+    notOpen = [],
     texts = LEGAL_TEXTS.map((entry) => entry.page),
-  }: { project?: string | null; bookings?: boolean; lines?: boolean; draft?: boolean; texts?: string[] } = {}) =>
+  }: { project?: string | null; bookings?: boolean; lines?: boolean; draft?: boolean; notOpen?: string[]; texts?: string[] } = {}) =>
   (address: string) => {
     const origin = project ?? undefined;
     if (address === "/de/termin") return Promise.resolve(page("", bookings ? 200 : 404, origin));
@@ -128,13 +129,15 @@ const site =
     const legal = LEGAL_TEXTS.some((entry) => entry.page === address);
     const there = texts.includes(address);
     if (address === "/de/avv" && !there) return Promise.resolve(page("<main>404</main>", 404, origin));
-    const main = `${draft && legal ? de.legal.draft : ""}${lines && line ? `<p ${line.mark}>` : ""}${legal && there ? "<h2>Terminbuchung auf Creator-Seiten</h2>" : ""}`;
+    const main = `${draft && legal ? de.legal.draft : ""}${lines && line ? `<p ${line.mark}>` : ""}${legal && there ? "<h2>Terminbuchung auf Creator-Seiten</h2>" : ""}${notOpen.includes(address) ? "<p>Die Terminbuchung ist noch nicht freigeschaltet; dieser Teil gilt ab ihrem Start.</p>" : ""}`;
     return Promise.resolve(page(`<header>Terminbuchung</header><main id="main">${main}</main><footer>Terminbuchung</footer><script>${de.legal.draft} Terminbuchung</script>`, 200, origin));
   };
 
 async function check(ports: Ports = {}, argv = ["--site=https://linkyo.example"], env: Record<string, string> = { SUPABASE_ACCESS_TOKEN: TOKEN }) {
   const out: string[] = [];
   const code = await run(argv, env, { print: (line) => out.push(line), now: NOW, get: site(), query: query(), legal: () => [], zones: ["Europe/Berlin"], ...ports });
+  // Whatever a test makes it say: the owner releases the texts, and nobody else is named.
+  expect(out.join("\n")).not.toMatch(/lawyer|anwalt/i);
   return { code, out: out.join("\n"), last: out.at(-1) };
 }
 
@@ -257,14 +260,16 @@ describe("the verdict", () => {
     const { code, last, out } = await check();
     expect({ code, last }).toEqual({ code: EXIT.ready, last: "ready" });
     expect(out).not.toContain("FIX");
-    expect(out).toMatch(/^ok +The legal texts are on the live site and reviewed$/m);
+    expect(out).toMatch(/^ok +The legal texts are on the live site and released by the owner$/m);
+    expect(out).toMatch(new RegExp(`^ok +The contract's version ${AVV_NEWEST} is the database's newest$`, "m"));
   });
 
-  it("waits (exit 3) while only the owner's and the lawyer's part is missing, and names it", async () => {
+  it("waits (exit 3) while only the owner's part is missing, and names it", async () => {
     const { code, last, out } = await check({ legal: () => ["the AVV has no page (/avv)"], get: site({ draft: true }) });
     expect(code).toBe(EXIT.waiting);
-    expect(last).toBe("waiting: everything technical is ready, 2 things only the owner and a lawyer supply");
+    expect(last).toBe("waiting: everything technical is ready, 2 things only the owner decides");
     expect(out).toContain("OWNER   The AVV has no page (/avv)");
+    expect(out).toContain("OWNER   The live legal pages still show the draft banner or an open mark (O.2, LEGAL_RELEASED)");
   });
 
   it("is never ready for texts that are written but not on the live site (O.7g)", async () => {
@@ -273,7 +278,7 @@ describe("the verdict", () => {
       expect(answer.out).not.toMatch(/^ok +The legal texts/m);
       return answer;
     };
-    // The checkout has all of them, the site none: that is a deployment, not the lawyer's work.
+    // The checkout has all of them, the site none: that is a deployment, not the owner's decision.
     const none = await seen([]);
     expect(none.code).toBe(EXIT.notReady);
     expect(none.out).toMatch(/^FIX +This checkout has legal texts the live site does not show \(\/de\/avv, \/de\/datenschutz, \/de\/agb\): .*redeploy.*O\.7g/m);
@@ -281,7 +286,7 @@ describe("the verdict", () => {
     // Not written yet: one line for the owner, and no second one about the site.
     const early = await seen([], LEGAL_TEXTS.map((entry) => entry.missing));
     expect(early.code).toBe(EXIT.waiting);
-    expect(early.last).toContain("3 things only the owner and a lawyer supply");
+    expect(early.last).toContain("3 things only the owner decides");
     // Some written and not deployed, some not written.
     const half = await seen(["/de/datenschutz"], ["the AVV has no page (/avv)"]);
     expect(half.code).toBe(EXIT.notReady);
@@ -320,6 +325,9 @@ describe("the verdict", () => {
     ["bookings on, the site silent", { get: site({ bookings: true, lines: false }) }, /redeploy without the build cache/],
     ["the daily zone check red", { get: site({ bookings: true }), query: query({ heartbeats: { ...state().heartbeats, "bookings-parity": { run: 60, ok: 1500 } } }) }, /daily time zone check found a difference/],
     ["the daily zone check standing still", { get: site({ bookings: true }), query: query({ heartbeats: { ...state().heartbeats, "bookings-parity": { run: 49 * 60, ok: 49 * 60 } } }) }, /daily time zone check last ran 49 h ago \(at most 48\)/],
+    ["an older version of the contract in the database", { query: query({ avvNewest: "2026-12-20" }) }, new RegExp(`newest version is 2026-12-20 in the database and ${AVV_NEWEST} in this checkout: run go-live step 28, or merge and redeploy the text`)],
+    ["no version of the contract in the database", { query: query({ avvNewest: null }) }, /newest version is none in the database/],
+    ["bookings on, the legal texts say they are not", { get: site({ bookings: true, notOpen: ["/de/agb", "/de/avv"] }) }, /The site says that bookings are not open yet \(\/de\/avv, \/de\/agb\): redeploy without the build cache/],
     ["texts the live site does not have", { get: site({ texts: [] }) }, /legal texts the live site does not show/],
   ])("is not ready (exit 1): %s", async (_name, ports, line) => {
     const { code, out, last } = await check(ports);
@@ -498,39 +506,59 @@ describe("what it reads", () => {
   });
 });
 
-describe("what only the owner and a lawyer supply", () => {
+describe("the legal texts on bookings", () => {
   const texts = (privacy: string, terms: string) => `${privacy}\nexport function agb(options) {\n${terms}\n}\nexport function widerrufsbelehrung(site) {}`;
   const supplied: Record<string, string> = {
-    "src/features/legal/texts.ts": texts('h2("Terminbuchung auf Creator-Seiten", "terminbuchung")', 'h2("§ 6 Terminbuchung")'),
+    "src/features/legal/texts.ts": texts("...bookingPrivacy(options.bookings === true),", "...bookingTerms(AVV_NEWEST),"),
+    "src/features/legal/booking-privacy.ts": "export function bookingPrivacy(open) {}",
+    "src/features/legal/booking-terms.ts": "export const bookingTerms = (version) => [];",
     "src/app/[locale]/(legal)/avv/page.tsx": "export default function Page() {}",
-    "src/features/bookings/visitor/legal-words.ts": "export const REVIEWED_WORDS = {};",
   };
+  const [NO_AVV, NO_PRIVACY, NO_TERMS] = LEGAL_TEXTS.map((entry) => entry.missing);
 
-  it("is nothing once all of it is there, and each missing part is named", () => {
+  it("are all in this repository", () => {
+    expect(legalSupply()).toEqual([]);
+  });
+
+  it("are complete once all of it is there, and each missing part is named", () => {
     expect(legalSupply((file) => supplied[file] ?? null)).toEqual([]);
     const without = (file: string, text: string | null) => legalSupply((name) => (name === file ? text : (supplied[name] ?? null)));
-    expect(without("src/app/[locale]/(legal)/avv/page.tsx", null)).toEqual(["the AVV has no page (/avv)"]);
-    expect(without("src/features/legal/texts.ts", texts("", "Terminbuchung"))).toEqual(['the Datenschutz has no section "Terminbuchung auf Creator-Seiten"']);
-    expect(without("src/features/legal/texts.ts", texts("Terminbuchung", ""))).toEqual(["the AGB have no paragraph on Terminbuchung"]);
+    expect(without("src/app/[locale]/(legal)/avv/page.tsx", null)).toEqual([NO_AVV]);
+    expect(without("src/features/legal/booking-privacy.ts", null)).toEqual([NO_PRIVACY]);
+    expect(without("src/features/legal/booking-terms.ts", null)).toEqual([NO_TERMS]);
+    // A text that is written and not on its page is missing; one that is only imported is on no page.
+    expect(without("src/features/legal/texts.ts", texts('import { bookingPrivacy } from "./booking-privacy";', "bookingTerms(AVV_NEWEST)"))).toEqual([NO_PRIVACY]);
+    expect(without("src/features/legal/texts.ts", texts("bookingPrivacy(open)", ""))).toEqual([NO_TERMS]);
+    expect(without("src/features/legal/texts.ts", texts("bookingPrivacy(open) bookingTerms(AVV_NEWEST)", ""))).toEqual([NO_TERMS]);
     // A file it cannot read, or cannot take apart any more, counts as missing, never as done.
-    expect(without("src/features/legal/texts.ts", 'h2("Terminbuchung")')).toHaveLength(2);
-    expect(without("src/features/legal/texts.ts", null)).toHaveLength(2);
-    expect(without("src/features/bookings/visitor/legal-words.ts", null)).toEqual(["the list of booking texts for the lawyer is not where it was (features/bookings/visitor/legal-words.ts)"]);
+    expect(without("src/features/legal/texts.ts", "bookingPrivacy(open) bookingTerms(AVV_NEWEST)")).toEqual([NO_PRIVACY, NO_TERMS]);
+    expect(without("src/features/legal/texts.ts", null)).toEqual([NO_PRIVACY, NO_TERMS]);
   });
 
-  it("counts every word still marked for the lawyer", () => {
-    const source = readFileSync(path.join(import.meta.dirname, "visitor/legal-words.ts"), "utf8");
-    const count = Object.keys(REVIEWED_WORDS).length;
-    const missing = legalSupply((file) => (file.endsWith("legal-words.ts") ? source : (supplied[file] ?? null)));
-    expect(missing).toEqual(count === 0 ? [] : [`${String(count)} booking texts are still marked for the lawyer (features/bookings/visitor/legal-words.ts)`]);
+  it("are named in the same words as by the live site's judge, or a missing one would be told twice", () => {
+    expect(legalSupply(() => null)).toEqual(LEGAL_TEXTS.map((entry) => entry.missing));
   });
 
-  it("names a missing text in the same words as the live site's judge, or it would be told twice", () => {
-    expect(legalSupply((file) => (file.endsWith("legal-words.ts") ? "" : null))).toEqual(LEGAL_TEXTS.map((entry) => entry.missing));
+  it("have their newest version taken from its own file, and none counts as none", () => {
+    expect(newestAvv()).toBe(AVV_NEWEST);
+    expect(newestAvv(() => null)).toBeNull();
+    expect(newestAvv(() => "export const AVV_VERSIONS = [];")).toBeNull();
   });
 
-  it("reads the draft banner's real words", async () => {
-    expect(de.legal.draft).toMatch(/^Entwurf: Dieser Text wird/);
+  it("are a draft by the banner's real words, by an open mark, and by the marks of an older deployment", async () => {
+    expect(de.legal.draft).toMatch(/^Entwurf: Dieser Text/);
     expect((await check({ get: site({ draft: true }) })).code).toBe(EXIT.waiting);
+    const marked = (mark: string) => async (address: string) => {
+      const answer = await site()(address);
+      return address === "/de/agb" ? { ...answer, html: answer.html.replace("</main>", `<p>Ein Satz. ${mark}</p></main>`) } : answer;
+    };
+    for (const mark of [...Object.values(REVIEW), "[vom Anwalt zu prüfen]"]) expect((await check({ get: marked(mark) })).code, mark).toBe(EXIT.waiting);
+    expect((await check({ get: marked("") })).code).toBe(EXIT.ready);
+  });
+
+  it("say that bookings are not open while they are off, and nothing is wrong with that", async () => {
+    const { code, out } = await check({ get: site({ notOpen: LEGAL_TEXTS.map((entry) => entry.page) }) });
+    expect(code).toBe(EXIT.ready);
+    expect(out).not.toContain("not open yet");
   });
 });

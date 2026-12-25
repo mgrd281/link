@@ -1,4 +1,6 @@
-import { LEGAL_TEXTS, legalSupply, run as check } from "../scripts/check-bookings-live.mjs";
+import { LEGAL_TEXTS, run as check } from "../scripts/check-bookings-live.mjs";
+import { reviewMarkers } from "../src/features/legal/live-guard";
+import { agb, datenschutz } from "../src/features/legal/texts";
 import { bookingsOn, setHeartbeat } from "./bookings";
 import { field, literal, session } from "./db";
 import { launchCheck } from "./launch-check";
@@ -80,50 +82,48 @@ test.describe("the launch check on the local stack @real @global", () => {
     expect(code).toBe(1);
   });
 
-  test("is content with a stack that has everything; only the owner's and the lawyer's part may be missing", async ({ baseURL }) => {
+  test("is content with a stack that has everything; only the owner's release may be missing", async ({ baseURL }) => {
     await setMfaRequired(true);
     const { code, out } = await launchCheck(baseURL);
     expect(out).not.toContain("FIX");
     expect(out).toContain("Migrations: all");
     expect(out).toContain("The team can handle bookings");
     if (bookingsOn) expect(out).toContain("The site's booking lines are there");
-    // Without LEGAL_REVIEWED=1 every legal page says "Entwurf" (live-guard.ts), so a test build waits for the owner.
-    const waiting = legalSupply().length > 0 || process.env.LEGAL_REVIEWED !== "1";
+    // Without LEGAL_RELEASED=1, or with a mark in its text, a legal page says "Entwurf" (live-guard.ts): a test build waits for the owner.
+    const waiting = process.env.LEGAL_RELEASED !== "1" || reviewMarkers([datenschutz(), agb()]).length > 0;
     expect({ code, last: out.trim().split("\n").at(-1)?.split(":")[0] }).toEqual(waiting ? { code: 3, last: "waiting" } : { code: 0, last: "ready" });
   });
 
-  /** The check with stand-ins for the owner's part: a checkout that has every text, on a site that shows them or not. */
-  const approved = async (baseURL: string | undefined, published: boolean) => {
+  /** The check with a stand-in for the owner's release: the live pages without their marks, `published` or as before the texts were there. */
+  const released = async (baseURL: string | undefined, published: boolean) => {
     const out: string[] = [];
     const code = await check(["--local", `--site=${baseURL ?? ""}`], process.env, {
       print: (line) => out.push(line),
-      legal: () => [],
       get: async (path) => {
         const response = await fetch(`${baseURL ?? ""}${path}`, { redirect: "manual" });
         const { status, headers } = response;
-        // The live pages without their draft banner and marks, as after LEGAL_REVIEWED=1.
-        const html = (await response.text()).replace(/Entwurf: Dieser Text wird|\[vom Anwalt/g, "");
-        if (!LEGAL_TEXTS.some((text) => text.page === path)) return { status, headers, html };
-        if (path === "/de/avv") return { status: published ? 200 : 404, headers, html: "" };
+        // The live pages without their draft banner and marks, as after LEGAL_RELEASED=1.
+        const html = (await response.text()).replace(/Entwurf: Dieser Text|noch nicht freigegeben\]/g, "");
+        if (published || !LEGAL_TEXTS.some((text) => text.page === path)) return { status, headers, html };
+        if (path === "/de/avv") return { status: 404, headers, html: "" };
         const main = html.indexOf("<main");
         expect(main, path).toBeGreaterThan(0);
-        const own = published ? html.slice(main).replace("</main>", "<h2>Terminbuchung</h2></main>") : html.slice(main).replaceAll("Terminbuchung", "");
-        return { status, headers, html: `${html.slice(0, main)}${own}` };
+        return { status, headers, html: `${html.slice(0, main)}${html.slice(main).replaceAll("Terminbuchung", "")}` };
       },
     });
     return { code, out: out.join("\n"), last: out.at(-1) };
   };
 
-  test("is ready once the texts are live too: stand-ins for the owner's part, everything else as it is", async ({ baseURL }) => {
+  test("is ready once the texts are released too: a stand-in for the owner's release, everything else as it is", async ({ baseURL }) => {
     await setMfaRequired(true);
-    const { code, out, last } = await approved(baseURL, true);
+    const { code, out, last } = await released(baseURL, true);
     expect({ code, last }, out).toEqual({ code: 0, last: "ready" });
-    expect(out).toContain("The legal texts are on the live site and reviewed");
+    expect(out).toContain("The legal texts are on the live site and released by the owner");
   });
 
-  test("is not ready while the approved texts are not on the live site, whatever its menu says", async ({ baseURL }) => {
+  test("is not ready while the texts are not on the live site, whatever its menu says", async ({ baseURL }) => {
     await setMfaRequired(true);
-    const { code, out, last } = await approved(baseURL, false);
+    const { code, out, last } = await released(baseURL, false);
     expect({ code, last }, out).toEqual({ code: 1, last: "not ready: 1 thing to fix" });
     expect(out).toContain("legal texts the live site does not show (/de/avv, /de/datenschutz, /de/agb)");
   });

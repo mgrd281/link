@@ -40,6 +40,8 @@ export interface State {
   /** Ages in minutes by the database's clock. */
   heartbeats: Record<string, { run: number | null; ok: number | null }>;
   zones: string[];
+  /** The newest version of the contract for data processing published by now; null without its table. */
+  avvNewest: string | null;
   /** Tables it read of which row level security shows this database user only a part. */
   hidden: string[];
   postgres: string;
@@ -52,6 +54,8 @@ export interface Site {
   draft: boolean;
   /** The pages of LEGAL_TEXTS that do not show their text on bookings. */
   unpublished: string[];
+  /** With bookings on: the pages of LEGAL_TEXTS that say bookings are not open yet. */
+  notOpen: string[];
 }
 
 export interface Page {
@@ -93,6 +97,7 @@ export declare function judgeMigrations(
   catalog: Pick<Catalog, "functions" | "tables"> & Pick<State, "jobs" | "usernames">,
 ): { gaps: { file: string; missing: string[]; after?: string | null }[]; replaced: string[]; due: string | null; outOfOrder: string[] };
 export declare function legalSupply(read?: (file: string) => string | null): string[];
+export declare function newestAvv(read?: (file: string) => string | null): string | null;
 export declare function stateSql(catalog: Catalog): string;
 export declare function zonesSql(zones: readonly string[], fromMs: number, days?: number): string;
 export declare function parityFailures(zones: readonly string[], sql: Record<string, OffsetRow[]>, fromMs: number, days?: number): string[];
@@ -105,6 +110,7 @@ export declare function judge(facts: {
   expected: Expected;
   database?: { catalog: Catalog; state: State; parity: { zones: number; failures: string[] } } | undefined;
   legal: string[];
+  avv: string | null;
 }): Line[];
 export declare function verdict(lines: readonly Line[]): { code: number; text: string };
 export declare function redact(text: string): string;
