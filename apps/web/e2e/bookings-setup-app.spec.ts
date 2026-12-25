@@ -192,6 +192,8 @@ test.describe("three set-ups from the welcome flow (DG7)", () => {
     await expect(setupSheet(page).locator("[data-setup-import]").getByRole("switch")).toHaveCount(7);
     // The rows without a place ("im Studio" or "Hausbesuch" on the row) need one: the studio.
     await taps.tap(chip(page, de.booking.block.places.studio));
+    // Every row costs something, so people have to know how to pay (ADR 0143).
+    await setupSheet(page).getByLabel(de.app.bookings.setup.service.payment).fill("Bar oder mit Karte im Studio.");
     await taps.tap(next(page));
     const studio = setupStep(page, "place").locator('[data-setup-place-kind="studio"]');
     await expect(studio.getByRole("textbox")).toHaveValue("Kastanienallee 12, 10435 Berlin");
@@ -201,9 +203,9 @@ test.describe("three set-ups from the welcome flow (DG7)", () => {
     await expect(visit.getByRole("switch", { name: de.app.bookings.services.places.confirmFirst })).toBeChecked();
     await taps.tap(next(page));
     await taps.tap(next(page));
-    // The legal notice is complete: only the AVV and the health question.
-    await expect(setupSheet(page).locator("[data-legal-fix]")).toHaveCount(0);
-    await legal(page, taps, {});
+    // The legal notice is complete but for the telephone number that paid appointments need: that, the AVV and the health question.
+    await expect(setupSheet(page).locator("[data-legal-fix]").getByRole("textbox")).toHaveCount(1);
+    await legal(page, taps, { phone: "+49 30 1234567" });
     await taps.tap(visibleButton(setupSheet(page), de.app.bookings.setup.turnOn));
     await expect(page.locator('[data-setup-done="ready"]')).toBeVisible();
     await ownPage(page, taps);
@@ -333,13 +335,89 @@ test.describe("the setup sheet's steps and finishes", () => {
     await expect(hint).toHaveCount(0);
     await price("fixed").click();
     await expect(hint).toHaveCount(1);
-    await expect(hint).toHaveText(words.priceHint);
+    await expect(hint.locator("p")).toHaveText([words.priceHint, words.withdrawal.setup]);
     const group = service.locator(`[aria-describedby~="${(await hint.getAttribute("id")) ?? "none"}"]`);
     await expect(group).toHaveCount(1);
-    await expect(group).toHaveAccessibleDescription(words.priceHint);
+    await expect(group).toHaveAccessibleDescription(`${words.priceHint} ${words.withdrawal.setup}`);
     await expectAccessible(page);
     await price("free").click();
     await expect(hint).toHaveCount(0);
+  });
+
+  test("a price asks for how people pay and, last, for the telephone number of the legal notice; the service is open and can be withdrawn from (ADR 0143)", async ({ page }) => {
+    await fromWelcome(page);
+    const words = de.app.bookings;
+    const service = setupStep(page, "service");
+    await setupSheet(page).getByLabel(words.services.name).fill("Beratung");
+    await chip(page, de.booking.block.places.phone).click();
+    await expect(service.getByRole("radiogroup").last().getByRole("radio")).toHaveText([words.services.priceModes.free, words.services.priceModes.fixed]);
+    await expect(service.getByLabel(words.setup.service.payment)).toHaveCount(0);
+    await service.getByRole("radio", { name: words.services.priceModes.fixed, exact: true }).click();
+    await next(page).click();
+    await expect(setupSheet(page).getByRole("alert").filter({ hasText: words.services.errors.amount })).toBeVisible();
+    await service.getByLabel(words.services.amount.replace("{currency}", "EUR")).fill("60");
+    await next(page).click();
+    await expect(setupSheet(page).getByRole("alert").filter({ hasText: words.setup.service.errors.payment })).toBeVisible();
+    await expect(service.getByLabel(words.setup.service.payment)).toBeFocused();
+    await service.getByLabel(words.setup.service.payment).fill("Per Überweisung nach dem Termin.");
+    await next(page).click();
+    await next(page).click();
+    await expect(setupStep(page, "hours")).toBeVisible();
+    await next(page).click();
+    const step = setupStep(page, "legal");
+    const phone = step.getByLabel(de.app.settings.legalPhone);
+    await expect(phone).toHaveAccessibleDescription(words.setup.legal.phoneWhy);
+    await legal(page, new Taps(), { address: "Lindenstraße 4, 10969 Berlin" });
+    for (const [typed, problem] of [["", words.options.legal.phone], ["123", words.options.legal.phone], ["1234567 Büro", de.app.settings.legalErrors.phone]] as const) {
+      await phone.fill(typed);
+      await visibleButton(setupSheet(page), words.setup.turnOn).click();
+      await expect(setupSheet(page).getByRole("alert").filter({ hasText: problem }), typed).toBeVisible();
+      await expect(phone).toBeFocused();
+    }
+    await expectAccessible(page);
+    await phone.fill("+49 30 1234567");
+    await visibleButton(setupSheet(page), words.setup.turnOn).click();
+    await expect(page.locator('[data-setup-done="ready"]')).toBeVisible();
+    const kept = await page.evaluate((key) => {
+      const demo = JSON.parse(localStorage.getItem(key) ?? "{}") as { session: { accountId: string } };
+      const data = JSON.parse(localStorage.getItem(`linkyo.demoBookings.${demo.session.accountId}`) ?? "{}") as { settings: { paymentNote: string }; services: { withdrawal: string; options: { priceMode: string; priceCents: number | null }[] }[] };
+      return { payment: data.settings.paymentNote, services: data.services.map(({ withdrawal, options }) => ({ withdrawal, options: options.map((option) => [option.priceMode, option.priceCents]) })) };
+    }, DEMO_KEY);
+    expect(kept).toEqual({ payment: "Per Überweisung nach dem Termin.", services: [{ withdrawal: "standard", options: [["fixed", 6000]] }] });
+  });
+
+  test("a row of the page without an exact price asks for the amount", async ({ page }) => {
+    await signUp(page);
+    const own = await page.evaluate((key) => {
+      const db = JSON.parse(localStorage.getItem(key) ?? "{}") as { session?: { accountId?: string }; sites: Record<string, { page: Record<string, unknown> }> };
+      return db.sites[db.session?.accountId ?? ""]?.page;
+    }, DEMO_KEY);
+    await patchSite(page, {
+      page: {
+        ...own,
+        blocks: [
+          { id: "one", type: "link", visible: true, highlight: false, title: "Coaching", subtitle: "60 Min. per Video · ab 120 €", url: "https://example.com/a" },
+          { id: "two", type: "link", visible: true, highlight: false, title: "Kennenlernen", subtitle: "20 Min. per Telefon · kostenlos", url: "https://example.com/b" },
+        ],
+      },
+    });
+    await kindNameLook(page, "coach", "Mira Sol");
+    await page.locator("[data-welcome-bookings]").getByRole("radio", { name: new RegExp(escape(de.app.bookings.welcome.linkyo)) }).check({ force: true });
+    await finishButton(page).click();
+    await page.locator("footer [data-welcome-setup]").click();
+    await page.waitForURL(/\/de\/app$/);
+    await chip(page, de.app.bookings.setup.service.import).click();
+    const asked = setupSheet(page).getByLabel(de.app.bookings.setup.service.askAmount.replace("{title}", "Coaching").replace("{currency}", "EUR"));
+    await expect(asked).toHaveValue("");
+    await expect(setupSheet(page).locator("[data-setup-import] input[inputmode=decimal]")).toHaveCount(1);
+    await setupSheet(page).getByLabel(de.app.bookings.setup.service.payment).fill("Per Überweisung.");
+    await next(page).click();
+    await expect(setupSheet(page).getByRole("alert").filter({ hasText: de.app.bookings.services.errors.amount })).toBeVisible();
+    await expect(asked).toBeFocused();
+    await expectAccessible(page);
+    await asked.fill("120");
+    await next(page).click();
+    await expect(setupStep(page, "place")).toBeVisible();
   });
 
   test("the legal step: both whole texts open beside it in a tab of their own, and what is typed stays; it says what \"Akzeptieren\" means", async ({ page }) => {

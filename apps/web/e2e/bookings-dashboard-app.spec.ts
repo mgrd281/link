@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 import { AVV_NEWEST } from "../src/features/legal/avv-versions";
+import { EXCEPTION_LAW } from "../src/features/legal/visitor-withdrawal";
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
@@ -25,7 +26,9 @@ import { realEnabled } from "./real";
  * The sample (de): Lea Brandt today 11:00 (Beratung, studio, with e-mail and phone), Mia Schulz today 09:00 (started),
  * Jonas Meier tomorrow 10:00 (home visit, a request with address and note), Ali Rahman Wednesday 15:00 (a video
  * request that lapses at about 09:30), Sara Haddad Thursday 14:00 (Erstgespräch by video, from Dubai), Tom Becker 19 May 11:00
- * (added by the owner, no e-mail), Nora Weiss yesterday 16:00 (past), Yusuf Kaya three days ago (cancelled by him).
+ * (added by the owner, no e-mail), Nora Weiss yesterday 16:00 (past), Yusuf Kaya three days ago (he withdrew from the
+ * contract, so it is cancelled). Every appointment that costs something and that a visitor booked has what was agreed; a
+ * second withdrawal names no booking for sure (ADR 0143).
  */
 
 test.skip(realEnabled, "Demo accounts: the real build signs up through Supabase (e2e/bookings-dashboard-real-app.spec.ts).");
@@ -926,11 +929,10 @@ test.describe("Buchungen with the demo's sample", () => {
     const hint = sheet.locator("[data-price-hint]");
     await expect(price).toHaveValue("free");
     await expect(hint).toHaveCount(0);
-    for (const mode of ["fixed", "from", "on_request"]) {
-      await price.selectOption(mode);
-      await expect(hint).toHaveText(words.priceHint);
-      await expect(price).toHaveAccessibleDescription(words.priceHint);
-    }
+    await expect(price.locator("option")).toHaveText([words.priceModes.fixed, words.priceModes.free]);
+    await price.selectOption("fixed");
+    await expect(hint).toHaveText(words.priceHint);
+    await expect(price).toHaveAccessibleDescription(words.priceHint);
     await visibleButton(sheet, words.addOption).click();
     await price.nth(1).selectOption("fixed");
     await expect(hint).toHaveCount(1);
@@ -941,6 +943,150 @@ test.describe("Buchungen with the demo's sample", () => {
     await expect(hint).toHaveCount(0);
     await expect(price.first()).not.toHaveAttribute("aria-describedby");
   });
+
+  test("Leistungen: with a price the creator says whether the contract can be withdrawn from; an exception shows the law, and the choice is kept (ADR 0143)", async ({ page }) => {
+    await openDemo(page, { pane: "services" });
+    const words = de.app.bookings.services;
+    const open = async (title: string) => {
+      await page.locator(`[data-service="${title}"]`).getByRole("button").first().click();
+      const sheet = page.getByRole("dialog").filter({ has: page.locator("[data-withdrawal]") });
+      await expect(sheet).toBeVisible();
+      return sheet;
+    };
+    let sheet = await open("Beratung");
+    const right = sheet.getByLabel(words.withdrawal.label, { exact: true });
+    await expect(right).toHaveValue("standard");
+    await expect(right.locator("option")).toHaveText([words.withdrawal.standard, words.withdrawal.leisure]);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    // The urgent repair is there only for a paid home visit.
+    sheet = await open("Hausbesuch");
+    await expect(right).toHaveValue("standard");
+    await expect(right.locator("option")).toHaveText([words.withdrawal.standard, words.withdrawal.leisure, words.withdrawal.urgent]);
+    await expect(right).toHaveAccessibleDescription(words.withdrawal.standardHint);
+    await expect(sheet.locator("[data-withdrawal-law]")).toHaveCount(0);
+    for (const kind of ["urgent", "leisure"] as const) {
+      await right.selectOption(kind);
+      await expect(right).toHaveAccessibleDescription(words.withdrawal[`${kind}Hint`]);
+      await expect(sheet.locator("[data-withdrawal-law]")).toHaveText(EXCEPTION_LAW[kind]);
+      await expect(sheet.locator("[data-withdrawal-warn]")).toHaveText(words.withdrawal.warn);
+    }
+    await settle(page);
+    expect(await axe(page)).toEqual([]);
+    expect(await sideways(page)).toEqual({ page: false, sheet: false });
+    await visibleButton(sheet, de.app.edit.save).click();
+    await expect(sheet).toBeHidden();
+    const kept = await page.evaluate(() => {
+      const demo = JSON.parse(localStorage.getItem("linkyo.demo.v1") ?? "{}") as { session?: { accountId?: string } };
+      const data = JSON.parse(localStorage.getItem(`linkyo.demoBookings.${demo.session?.accountId ?? ""}`) ?? "{}") as { services: { title: string; withdrawal: string }[] };
+      return data.services.find((entry) => entry.title === "Hausbesuch")?.withdrawal;
+    });
+    expect(kept).toBe("leisure");
+    sheet = await open("Hausbesuch");
+    await expect(sheet.getByLabel(words.withdrawal.label, { exact: true })).toHaveValue("leisure");
+    // Without a price there is no contract that costs something, and nothing to choose.
+    const prices = sheet.getByLabel(words.price, { exact: true });
+    for (let at = 0; at < (await prices.count()); at++) await prices.nth(at).selectOption("free");
+    await expect(sheet.locator("[data-withdrawal]")).toHaveCount(0);
+  });
+
+  test("ADR 0143: what a paid service still waits for stands on Übersicht and Leistungen, and the way leads to it", async ({ page }) => {
+    await openDemo(page);
+    const words = de.app.bookings;
+    const patch = (legalPhone: string, paymentNote: string) =>
+      page.evaluate(
+        ([phone, note]) => {
+          const demo = JSON.parse(localStorage.getItem("linkyo.demo.v1") ?? "{}") as { session?: { accountId?: string }; sites: Record<string, Record<string, unknown>> };
+          const id = demo.session?.accountId ?? "";
+          demo.sites[id] = { ...demo.sites[id], legal: { name: "Mira Anders", address: "Lindenstraße 4, 10969 Berlin", email: "mira@example.com", phone } };
+          localStorage.setItem("linkyo.demo.v1", JSON.stringify(demo));
+          const key = `linkyo.demoBookings.${id}`;
+          const data = JSON.parse(localStorage.getItem(key) ?? "{}") as { settings: { paymentNote: string } };
+          data.settings.paymentNote = note;
+          localStorage.setItem(key, JSON.stringify(data));
+        },
+        [legalPhone, paymentNote] as const,
+      );
+    const note = page.locator("[data-paid-note]");
+    await patch("", "Bar oder mit Karte.");
+    for (const pane of ["overview", "services"] as const) {
+      await page.goto(`/de/app/bookings${PANE_PATH[pane]}`);
+      await ready(page, pane);
+      await expect(note).toContainText(words.gate.paid.phone);
+      await expect(note.getByRole("link")).toHaveAttribute("href", "/de/app/settings/legal");
+    }
+    await settle(page);
+    expect(await axe(page)).toEqual([]);
+
+    await patch("+49 30 1234567", "");
+    await page.goto("/de/app/bookings");
+    await ready(page, "overview");
+    await expect(note).toContainText(words.gate.paid.payment);
+    await note.getByRole("link", { name: words.options.reasons.toTexts }).click();
+    await ready(page, "options");
+    const field = page.getByLabel(words.options.texts.payment, { exact: true });
+    await expect(field).toBeFocused();
+    await expect(field).toBeInViewport();
+    await expect(page).toHaveURL(/\/app\/bookings\/options$/);
+
+    await patch("+49 30 1234567", "Bar oder mit Karte.");
+    await page.goto("/de/app/bookings");
+    await ready(page, "overview");
+    await expect(note).toHaveCount(0);
+  });
+
+  for (const [lang, words] of [["de", de], ["en", en], ["ar", ar]] as const) {
+    test(`ADR 0143, ${lang}: Übersicht holds the withdrawals until each is marked as done; the booking says what was agreed; axe 0`, async ({ page }) => {
+      const { withdrawals, detail } = words.app.bookings;
+      await openDemo(page, { locale: lang });
+      const card = page.locator("[data-withdrawals]");
+      const open = card.locator("[data-withdrawal]:not([data-withdrawals-done] *)");
+      await expect(card.getByRole("heading", { level: 2 })).toHaveText(withdrawals.title);
+      await expect(open).toHaveCount(2);
+      const sure = card.locator("[data-withdrawal=cancelled]");
+      const unsure = card.locator("[data-withdrawal=unmatched]");
+      await expect(unsure).toContainText(withdrawals.unsure);
+      await expect(unsure.getByRole("button", { name: withdrawals.open })).toHaveCount(0);
+      await expect(sure.getByRole("link", { name: withdrawals.answer })).toHaveAttribute("href", /^mailto:[^?]+@example\.com$/);
+      await settle(page);
+      expect(await axe(page)).toEqual([]);
+      expect(await smallTargets(page)).toEqual([]);
+      expect(await sideways(page)).toEqual({ page: false, sheet: false });
+
+      await sure.getByRole("button", { name: withdrawals.open }).click();
+      const sheet = detailSheet(page);
+      await expect(sheet.locator("[data-withdrawn]")).toHaveText(detail.withdrawn);
+      // Booked on 2 May: the fourteenth day is a Sunday and the next one Whit Monday, so the period ends with the 18th.
+      await expect(sheet.locator("[data-withdraw-until]")).toContainText("18");
+      await expect(sheet.locator("[data-withdrawn-at]")).toContainText(detail.withdrawnAt);
+      await expect(sheet.locator("[data-early]")).toContainText(detail.early);
+      await settle(page);
+      expect(await axe(page)).toEqual([]);
+      expect(await sideways(page)).toEqual({ page: false, sheet: false });
+      await page.keyboard.press("Escape");
+      await expect(sheet).toBeHidden();
+
+      // Done: the focus goes on to the next one, and it can be taken back.
+      await sure.getByRole("button", { name: withdrawals.done }).click();
+      await expect(open).toHaveCount(1);
+      await expect(unsure.getByRole("heading")).toBeFocused();
+      await toasts(page).getByRole("button", { name: withdrawals.reopen }).click();
+      await expect(open).toHaveCount(2);
+      await sure.getByRole("button", { name: withdrawals.done }).click();
+      await card.getByRole("button", { name: withdrawals.showDone }).click();
+      await expect(card.locator("[data-withdrawals-done]").getByRole("button", { name: withdrawals.reopen })).toBeVisible();
+      // The news of it lies over the page for a moment.
+      await expect(toasts(page)).toHaveCount(0, { timeout: 15_000 });
+      // From the top: scrolled, the bar up there may lie across a target.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await settle(page);
+      expect(await axe(page)).toEqual([]);
+      // None open any more: the card is gone, and the focus is on the list.
+      await unsure.getByRole("button", { name: withdrawals.done }).click();
+      await expect(card).toHaveCount(0);
+      await expect(page.locator("#bookings-list")).toBeFocused();
+    });
+  }
 
   test("§17: Home's task calls a new version one too, and each of its links ends at the card it stands on", async ({ page }) => {
     await openDemo(page);
