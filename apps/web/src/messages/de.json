@@ -9192,7 +9192,8 @@
         "manyHolds": "Gerade sind viele Reservierungen offen · versuch es in ein paar Minuten noch einmal.",
         "emailLimit": "Mit dieser E-Mail-Adresse geht heute keine weitere Buchung.",
         "failed": "Das hat nicht geklappt. Bitte versuch es noch einmal.",
-        "sending": "Wird gesendet …"
+        "sending": "Wird gesendet …",
+        "changed": "Das Angebot hat sich gerade geändert. Es wurde noch nichts gebucht. Bitte prüfe es noch einmal."
       },
       "notice": {
         "short": "Deine Angaben gehen an {name}, {address}, um diesen Termin zu vereinbaren. Linkyo speichert und versendet sie in deren Auftrag.",
@@ -9207,7 +9208,9 @@
         "retention": "Speicherdauer: {days} Tage nach dem Termin werden deine Angaben gelöscht, nach einer Absage oder Ablehnung nach 30 Tagen. Der E-Mail-Dienst bewahrt deine E-Mail-Adresse, den Betreff und die Sendezeiten länger auf; Einzelheiten in der Datenschutzerklärung von Linkyo.",
         "rights": "Deine Rechte: Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit, Widerspruch und Beschwerde bei einer Aufsichtsbehörde.",
         "imprint": "Impressum von {name}",
-        "privacy": "Datenschutzerklärung von Linkyo (auf Deutsch)"
+        "privacy": "Datenschutzerklärung von Linkyo (auf Deutsch)",
+        "trader": "{name}, {address}, Telefon {phone}, E-Mail {email}",
+        "linkyo": "{name} nutzt Linkyo, um Buchungen und Widerrufe anzunehmen und die E-Mails dazu zu verschicken. Ansprüche aus dem Vertrag hast du nur gegen {name}, nicht gegen Linkyo."
       },
       "code": {
         "title": "Bestätige deine E-Mail-Adresse",
@@ -9265,7 +9268,30 @@
       },
       "close": "Schließen",
       "full": "ausgebucht",
-      "closed": "geschlossen"
+      "closed": "geschlossen",
+      "withdrawal": {
+        "title": "Widerruf",
+        "standard": "Du kannst diesen Vertrag 14 Tage lang ohne Grund widerrufen: online über „Vertrag widerrufen“ oder direkt bei {name}.",
+        "full": "Widerrufsbelehrung und Muster-Widerrufsformular lesen",
+        "leisure": "Diesen Vertrag kannst du nicht widerrufen: Es ist ein Freizeitangebot mit festem Termin (§ 312g Abs. 2 Nr. 9 BGB).",
+        "urgent": "Diesen Vertrag kannst du nicht widerrufen: Du bittest ausdrücklich um einen Besuch für eine dringende Reparatur (§ 312g Abs. 2 Nr. 11 BGB)."
+      },
+      "terms": {
+        "right": "Dein gesetzliches Widerrufsrecht bleibt unberührt."
+      },
+      "payWays": "So bezahlst du bei {name}: {note}",
+      "contractBook": "Mit dem Absenden bestellst du verbindlich. Der Vertrag steht, sobald dein Termin bestätigt ist; du bekommst ihn dann vollständig per E-Mail. Gespeichert wird er 13 Monate, online abrufen kannst du ihn nicht. Eingaben kannst du vorher oben ändern. Buchen kannst du auf Deutsch, Englisch und Arabisch.",
+      "contractRequest": "Mit dem Absenden fragst du verbindlich an. Der Vertrag kommt zustande, wenn {name} zusagt; du bekommst ihn dann vollständig per E-Mail. Gespeichert wird er 13 Monate, online abrufen kannst du ihn nicht. Eingaben kannst du vorher oben ändern. Anfragen kannst du auf Deutsch, Englisch und Arabisch.",
+      "early": {
+        "label": "Ich verlange ausdrücklich und stimme zu, dass {name} mit der Leistung am vereinbarten Termin beginnt, auch wenn die Widerrufsfrist dann noch läuft. Mir ist bekannt, dass mein Widerrufsrecht erlischt, wenn {name} die Leistung vollständig erbracht hat.",
+        "error": "Bitte setze den Haken. Ohne ihn lässt sich dieser Termin nicht online buchen."
+      },
+      "order": {
+        "title": "Das bestellst du",
+        "when": "Termin",
+        "total": "Preis insgesamt",
+        "included": "Alle Steuern und Kosten sind enthalten."
+      }
     },
     "ics": {
       "organizer": "{name} über Linkyo",
@@ -9362,6 +9388,42 @@
       "servicesTitle": "Leistung wählen",
       "timeTitle": "Tag und Uhrzeit wählen"
     },
+    "revoke": {
+      "link": "Vertrag widerrufen",
+      "title": "Vertrag widerrufen",
+      "metaTitle": "Vertrag widerrufen: Termin",
+      "intro": "Für einen kostenpflichtigen Termin bei {name}, auch wenn du noch nicht bezahlt hast. Einen Grund brauchst du nicht.",
+      "introOpen": "Für einen kostenpflichtigen Termin, den du auf einer Linkyo-Seite gebucht hast, auch wenn du noch nicht bezahlt hast. Einen Grund brauchst du nicht.",
+      "name": "Dein Name",
+      "contract": "Welcher Termin?",
+      "creator": "Bei wem?",
+      "email": "E-Mail-Adresse",
+      "contractHint": "Buchungsnummer (beginnt mit LY-) oder Leistung und Tag",
+      "creatorHint": "Name oder Adresse der Seite, auf der du gebucht hast",
+      "emailHint": "Dorthin geht die Eingangsbestätigung. Am besten die Adresse von der Buchung.",
+      "statement": "Hiermit widerrufe ich den Vertrag über diesen Termin.",
+      "submit": "Widerruf bestätigen",
+      "sending": "Wird gesendet …",
+      "errorName": "Bitte gib deinen Namen ein.",
+      "errorContract": "Bitte gib an, um welchen Termin es geht.",
+      "errorCreator": "Bitte gib an, bei wem du gebucht hast.",
+      "errorEmail": "Bitte gib eine gültige E-Mail-Adresse ein, z. B. name@beispiel.de.",
+      "limit": "Online geht das gerade nicht. Dein Widerruf gilt genauso per E-Mail oder Brief: {contact}.",
+      "failed": "Das hat nicht geklappt, dein Widerruf ist noch nicht angekommen. Versuche es noch einmal oder schreibe an {contact}.",
+      "doneTitle": "Dein Widerruf ist angekommen",
+      "received": "Eingegangen am {date} um {time} Uhr ({zone}).",
+      "content": "Das hast du erklärt",
+      "open": "Wir geben ihn sofort weiter. Ob er wirksam ist, ist damit noch nicht geprüft.",
+      "openUnknown": "Wir geben ihn weiter, sobald klar ist, wer gemeint ist. Ob er wirksam ist, ist damit noch nicht geprüft.",
+      "mailed": "Die Eingangsbestätigung geht an {email}.",
+      "notMailed": "An diese Adresse geht heute keine E-Mail mehr. Drucke oder speichere diese Seite als Nachweis.",
+      "cancelled": "Dein Termin ist abgesagt.",
+      "stays": "Dein Termin steht noch. Willst du nicht kommen, sag ihn auch ab.",
+      "contact": "Du kannst dich auch direkt an {name} wenden: {contact}.",
+      "contactMail": "die Kontaktdaten in deiner E-Mail zur Buchung",
+      "free": "Dein Termin ist kostenlos? Dann sag ihn einfach ab, über den Link in deiner E-Mail.",
+      "linkyo": "Etwas direkt bei Linkyo bestellt? Hier widerrufst du das."
+    },
     "manage": {
       "metaTitle": "Dein Termin",
       "codeTitle": "Deinen Termin öffnen",
@@ -9407,7 +9469,14 @@
       "forgetBody": "Name, E-Mail-Adresse, Telefonnummer, Adresse, Notiz und Absagegrund werden gelöscht. Das lässt sich nicht rückgängig machen.",
       "forgetYes": "Ja, löschen",
       "forgotten": "Deine Angaben sind gelöscht.",
-      "home": "Linkyo, zur Startseite"
+      "home": "Linkyo, zur Startseite",
+      "revokeMeans": "Widerrufen: Du beendest den Vertrag, ohne Grund. Die Frist läuft bis {date}. Vor dem Termin kostet es nichts; ist die Leistung vollständig erbracht, endet dein Widerrufsrecht schon dann.",
+      "revokeMeansLate": "Widerrufen: Du beendest den Vertrag, ohne Grund. Die Frist läuft bis {date}. Für das, was schon geleistet ist, kann {name} einen Teil des Preises verlangen; ist alles geleistet, gibt es kein Widerrufsrecht mehr.",
+      "revokeMeansOpen": "Widerrufen: Du beendest den Vertrag, ohne Grund und ohne Kosten.",
+      "cancelMeans": "Absagen: Du gibst nur diesen Termin auf. Dafür gelten die Bedingungen von {name}.",
+      "cancelRevoke": "Bis {date} kannst du stattdessen den Vertrag widerrufen. Solange der Termin nicht begonnen hat, darf {name} dafür nichts verlangen.",
+      "revokedAt": "Widerruf eingegangen am {time}",
+      "forgetProof": "Den Nachweis über deine kostenpflichtige Buchung und einen Widerruf bewahren wir trotzdem 13 Monate auf, damit beide Seiten ihre Rechte belegen können."
     }
   },
   "contact": {

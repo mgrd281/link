@@ -9192,7 +9192,8 @@
         "manyHolds": "Many reservations are open right now · please try again in a few minutes.",
         "emailLimit": "No further booking is possible with this e-mail address today.",
         "failed": "That did not work. Please try again.",
-        "sending": "Sending …"
+        "sending": "Sending …",
+        "changed": "The offer has just changed. Nothing has been booked yet. Please check it again."
       },
       "notice": {
         "short": "Your details go to {name}, {address}, to arrange this appointment. Linkyo stores and sends them on their behalf.",
@@ -9207,7 +9208,9 @@
         "retention": "Retention: your details are deleted {days} days after the appointment, or 30 days after it is cancelled or declined. The e-mail service keeps your e-mail address, the subject and the sending times longer; details are in Linkyo's privacy policy.",
         "rights": "Your rights: access, rectification, erasure, restriction, data portability, objection and a complaint to a supervisory authority.",
         "imprint": "Legal notice of {name}",
-        "privacy": "Linkyo's privacy policy (in German)"
+        "privacy": "Linkyo's privacy policy (in German)",
+        "trader": "{name}, {address}, phone {phone}, e-mail {email}",
+        "linkyo": "{name} uses Linkyo to take bookings and withdrawals and to send the e-mails about them. Claims from the contract you have only against {name}, not against Linkyo."
       },
       "code": {
         "title": "Confirm your e-mail address",
@@ -9265,7 +9268,30 @@
       },
       "close": "Close",
       "full": "fully booked",
-      "closed": "closed"
+      "closed": "closed",
+      "withdrawal": {
+        "title": "Withdrawal",
+        "standard": "You can withdraw from this contract for 14 days without giving a reason: online with “Withdraw from contract”, or directly with {name}.",
+        "full": "Read the full withdrawal notice and the model form (in German)",
+        "leisure": "You cannot withdraw from this contract: it is a leisure service on a fixed date (section 312g(2) no. 9 of the German Civil Code).",
+        "urgent": "You cannot withdraw from this contract: you expressly ask for a visit for an urgent repair (section 312g(2) no. 11 of the German Civil Code)."
+      },
+      "terms": {
+        "right": "Your statutory right of withdrawal is not affected."
+      },
+      "payWays": "How to pay {name}: {note}",
+      "contractBook": "Sending this places a binding order. The contract is made as soon as your appointment is confirmed; you then get it in full by e-mail. It is stored for 13 months, but you cannot open it online. You can change your entries above before that. You can book in German, English and Arabic.",
+      "contractRequest": "Sending this makes a binding request. The contract is made when {name} accepts; you then get it in full by e-mail. It is stored for 13 months, but you cannot open it online. You can change your entries above before that. You can send requests in German, English and Arabic.",
+      "early": {
+        "label": "I expressly request and agree that {name} starts the service at the agreed appointment, even if the withdrawal period is still running then. I know that my right of withdrawal ends once {name} has fully provided the service.",
+        "error": "Please tick the box. Without it this appointment cannot be booked online."
+      },
+      "order": {
+        "title": "What you are ordering",
+        "when": "Appointment",
+        "total": "Total",
+        "included": "All taxes and costs are included."
+      }
     },
     "ics": {
       "organizer": "{name} via Linkyo",
@@ -9362,6 +9388,42 @@
       "servicesTitle": "What would you like to book?",
       "timeTitle": "When suits you?"
     },
+    "revoke": {
+      "link": "Withdraw from contract",
+      "title": "Withdraw from contract",
+      "metaTitle": "Withdraw from contract: appointment",
+      "intro": "For an appointment with {name} that costs something, even if you have not paid yet. You do not need a reason.",
+      "introOpen": "For an appointment that costs something and that you booked on a Linkyo page, even if you have not paid yet. You do not need a reason.",
+      "name": "Your name",
+      "contract": "Which appointment?",
+      "creator": "With whom?",
+      "email": "E-mail address",
+      "contractHint": "Booking number (starts with LY-), or the service and the day",
+      "creatorHint": "Name or address of the page you booked on",
+      "emailHint": "The acknowledgement of receipt goes there. Best use the address from the booking.",
+      "statement": "I hereby withdraw from the contract for this appointment.",
+      "submit": "Confirm withdrawal",
+      "sending": "Sending …",
+      "errorName": "Please enter your name.",
+      "errorContract": "Please say which appointment this is about.",
+      "errorCreator": "Please say with whom you booked.",
+      "errorEmail": "Please enter a valid e-mail address, for example name@example.com.",
+      "limit": "This does not work online right now. Your withdrawal is just as valid by e-mail or letter: {contact}.",
+      "failed": "That did not work; your withdrawal has not arrived yet. Please try again or write to {contact}.",
+      "doneTitle": "Your withdrawal has arrived",
+      "received": "Received on {date} at {time} ({zone}).",
+      "content": "What you declared",
+      "open": "We pass it on right away. Whether it is effective has not been checked yet.",
+      "openUnknown": "We pass it on as soon as it is clear who is meant. Whether it is effective has not been checked yet.",
+      "mailed": "The acknowledgement of receipt goes to {email}.",
+      "notMailed": "No more e-mails go to this address today. Print or save this page as proof.",
+      "cancelled": "Your appointment is cancelled.",
+      "stays": "Your appointment still stands. If you do not want to come, cancel it too.",
+      "contact": "You can also contact {name} directly: {contact}.",
+      "contactMail": "the contact details in your booking e-mail",
+      "free": "Is your appointment free? Then simply cancel it with the link in your e-mail.",
+      "linkyo": "Ordered something from Linkyo itself? Withdraw from that here."
+    },
     "manage": {
       "metaTitle": "Your appointment",
       "codeTitle": "Open your appointment",
@@ -9407,7 +9469,14 @@
       "forgetBody": "Your name, e-mail address, phone number, address, note and reason for cancelling will be deleted. This cannot be undone.",
       "forgetYes": "Yes, delete",
       "forgotten": "Your details have been deleted.",
-      "home": "Linkyo, to the home page"
+      "home": "Linkyo, to the home page",
+      "revokeMeans": "Withdraw: you end the contract, no reason needed. The period runs until {date}. Before the appointment it costs nothing; once the service has been fully provided, your right ends even earlier.",
+      "revokeMeansLate": "Withdraw: you end the contract, no reason needed. The period runs until {date}. {name} may charge part of the price for what has already been done; once everything is done, the right no longer exists.",
+      "revokeMeansOpen": "Withdraw: you end the contract, with no reason and no cost.",
+      "cancelMeans": "Cancel: you only give up this appointment. The terms of {name} apply.",
+      "cancelRevoke": "Until {date} you can withdraw from the contract instead. As long as the appointment has not begun, {name} may not charge you for it.",
+      "revokedAt": "Withdrawal received on {time}",
+      "forgetProof": "We still keep the record of your booking with a price and of a withdrawal for 13 months, so that both sides can prove their rights."
     }
   },
   "contact": {
