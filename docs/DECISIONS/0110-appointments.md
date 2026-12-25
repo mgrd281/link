@@ -285,7 +285,7 @@ Four migrations, each sorting after the newest one at its merge (this branch end
 | `page_action` | boolean default true (the derived action of §7) |
 | `hours_are_opening` | boolean default false ("Sind deine Buchungszeiten deine Öffnungszeiten?", §7) |
 | `busy_stale` | text `open` \| `closed`, default `open` (§13); `busy_all_day` boolean default true (all-day events of connected calendars block their days, slice 7) |
-| `retention_days` | int in (30, 90, 365), default 90 |
+| `retention_days` | int in (30, 90, 365), default 90; each booking keeps the value of its making (`bookings.retention_days`, §17) |
 | `dpa_version` | text null, references `booking_dpa_versions(version)`; `dpa_accepted_at` timestamptz null |
 | `health_answer` | text null `no` \| `yes`; `health_answered_at` timestamptz null (§17) |
 | `feed_token_hash` | text null unique; `feed_includes_names` boolean default false; `feed_rotated_at` timestamptz null (since when this address is active, slice 7) |
@@ -435,6 +435,11 @@ day insert two rows; the deletion trigger's row carries `sequence + 1` in the ro
 
 **`booking_dpa_versions`** (`version` text pk, `published_at` timestamptz): one row per AVV text, written by the
 migration that ships that text (the bookings migration writes the first). §17's grace reads it.
+
+**`booking_dpa_acceptances`** (`profile_id`, `version`, `accepted_at`, `name` and `address` of the legal notice at that
+moment; `20270101100000_booking_ready.sql`): one row per account and version, written by `booking_dpa_accept` alone. It
+only grows: no role, the server included, may insert, update or delete. The owner (RLS) and the server read it; the rows
+go with the account (§17).
 
 **Service-only tables** (RLS on, no policy): `booking_limits` (`key` text, `profile_id` uuid null, `scope`, `at`; purged
 daily) and `booking_heartbeat` (`job` text pk, `last_run_at`, `last_ok_at`).
@@ -895,7 +900,11 @@ form with one e-mail field (§9).
 - **After the cut-off:** the creator's contact from their legal notice, no buttons. **After the end:** read-only, valid
   until 30 days after the end.
 - **"Meine Angaben löschen"** (`booking_visitor_forget`) for a cancelled or past booking: name, e-mail, phone, address,
-  note, `cancel_reason`, HMAC and zone set to null, outbox snapshots emptied.
+  note, `cancel_reason`, HMAC and zone set to null; the booking's outbox rows deleted, those of "Link erneut senden" to
+  the same address with this creator too, and the counters of earlier days (§10). The counters of the same Berlin day go
+  on until the next night's purge, without the booking and without their time: whoever books gets the manage link in the
+  answer, so without them anybody could book, cancel, delete and start again with a stranger's address
+  (`20270101100000_booking_ready.sql`).
 - **"Link erneut senden"** lives in the flow's foot, scoped to that creator (`POST /api/bookings/<username>/link`): one
   e-mail field and always the same answer ("Wenn es Buchungen mit dieser Adresse gibt, kommt gleich eine E-Mail"). It
   sends one e-mail listing that address's upcoming and recent bookings with this creator, each with its manage link and
@@ -1077,7 +1086,7 @@ form with one e-mail field (§9).
   existing row: state `queued`, attempts 0, `due_at` now, snapshot rebuilt from the booking, a new claim for an inline
   send. Neither inserts a second row (§3).
 - **Retention:** rows stay with `sent_at` and an emptied snapshot until the booking's personal fields are purged
-  (`retention_days` after its end), then go with the purge; rows whose booking or account is gone are deleted 7 days
+  (`retention_days` after its end) or forgotten (§9), then go with them; rows whose booking or account is gone are deleted 7 days
   after they were sent, failed or expired. The owner reads them through `my_booking_notifications(booking_id)` (kind,
   recipient, state, delivery, time, error code; never the snapshot).
 - **Waking the job on every plan.** pg_cron jobs, all run as `postgres`:
@@ -1444,14 +1453,20 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
 - **Roles.** The creator decides why and how visitors book: controller. Linkyo stores and sends for them: processor
   (Art. 28 GDPR). `app/[locale]/(legal)/avv/page.tsx` holds the AVV (TOMs; sub-processors Supabase Frankfurt, Vercel
   fra1, Scaleway TEM in the EU, and Google or Microsoft only if the creator connects them; a confidentiality clause for
-  professions under § 203 StGB and § 43e BRAO). Accepting stores `dpa_version` and `dpa_accepted_at`.
+  professions under § 203 StGB and § 43e BRAO). Accepting stores `dpa_version` and `dpa_accepted_at`, and a row in
+  `booking_dpa_acceptances` (§3) that a later answer or version leaves alone.
 - **The gate.** An offer exists only with a complete live legal notice and an accepted AVV. A new AVV version starts a
   30-day grace period: the previous acceptance counts, the dashboard shows a banner with "Lesen und akzeptieren", and
   only after the 30 days does the offer close until the new version is accepted. A version bump never switches every
   creator off at once. In SQL, over `booking_dpa_versions` (§3), whose rows the migration that ships each AVV text
-  writes: `dpa_version` must be the newest version, or the one before it while `now() < newest.published_at + 30
-  days`. pgTAP sets a newest version published 29 days and 23 hours ago (the previous acceptance still opens the offer)
-  and 30 days and 1 minute ago (it no longer does).
+  writes: `dpa_version` must be the newest version, or an earlier one within 30 days of the day its own successor was
+  published (`booking_dpa_until`, since `20270101100000_booking_ready.sql`; before, only the one directly before the
+  newest). So a version once closed is never opened again by a newer one, and `graceUntil` names the accepted version's
+  own end. pgTAP sets a newest version published 29 days and 23 hours ago (the previous acceptance still opens the offer)
+  and 30 days and 1 minute ago (it no longer does), and three versions within the 30 days. The creator's own entries
+  (`booking_owner_add`) and connected calendars (`booking_calendar_add`) ask for the same acceptance and the health answer
+  "no" ("Health data" below): else `linkyo:agreement`, detail `dpa` or `health`. What exists stays readable, movable,
+  cancellable and deletable.
 - **The notice in the creator's name** (Art. 13), in step 3 in the visitor's language, generated from the live legal
   notice: "Deine Angaben gehen an <Name>, <Anschrift>, um diesen Termin zu vereinbaren. Linkyo speichert und versendet
   sie in deren Auftrag." A disclosure (`<details>`, no JavaScript) gives the rest: controller and contact, processor,
@@ -1472,7 +1487,9 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
 - **Privacy by default** (Art. 25(2)): `reply_to_visible` off; `notify_email` used only after a code proves it; the
   creator's address never in an invite; feed names off.
 - **Retention.** Personal fields (name, e-mail, phone, address, note, `cancel_reason`, `email_hmac`,
-  `visitor_time_zone`) cleared `retention_days` (30, 90 default, 365) after `ends_at`. `cancel_reason` is the visitor's
+  `visitor_time_zone`) cleared `retention_days` (30, 90 default, 365) after `ends_at`: the period of the time of booking
+  (`bookings.retention_days`, written by the trigger `booking_keep_days`), or the account's of now where that is shorter,
+  which the next night's purge writes into the booking for good. `cancel_reason` is the visitor's
   free text (up to 300 characters, which can hold health or other private details), so it is personal and goes with
   every purge and forget path (pgTAP for each). Rows that expired without ever leaving `pending_code` (unverified, and
   the address may be a third party's typed by a squatter) are deleted after 1 day; declined and other expired rows
@@ -1482,17 +1499,21 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   `booking_events` hold no personal data and go with their booking; busy spans are replaced on each read, go 2 days
   after they are over, and all of a calendar's go when it has had no good read for 30 days (bookings off, the account
   suspended, the address gone), even where `busy_stale` is `open`: a copy that old says little about the days ahead. The
-  next read is then a full one. pg_cron `linkyo-booking-purge` daily at 03:57.
+  next read is then a full one. The same job deletes the team's log entries about bookings (`booking.%` in `audit_log`,
+  §15) after 12 months and `blocked_ips` 6 months after they were last blocked; every other entry of the log stays, also
+  `ip.block` and `ip.unblock`, which name the address. pg_cron `linkyo-booking-purge` daily at 03:57.
 - **Erasure.** The visitor: "Meine Angaben löschen" (§9). The creator, as controller, on a visitor's request before the
-  retention ends: `booking_owner_forget` (one booking, or every booking of that address with them), which also empties
-  matching outbox snapshots and clears `cancel_reason`. Linkyo's privacy contact: `admin_booking_find` (a lookup of
+  retention ends: `booking_owner_forget` (one booking, or every booking of that address with them), which clears and
+  deletes exactly what the visitor's own does (§9). Linkyo's privacy contact: `admin_booking_find` (a lookup of
   `visitor_email` by the address in clear, §15; `bookings.manage` with a fresh second factor, audited).
 - **Account deletion.** A `before delete` trigger on `profiles` enqueues a cancellation for every future booking, with a
   full snapshot, so every deletion path (`delete_my_account`, a team deletion) is covered. RFC 5546 wants a CANCEL with
   a higher SEQUENCE, and a booking being deleted cannot be updated, so the trigger writes `sequence + 1` into the
   outbox row and into its snapshot's invite (pgTAP and the parsed captured invite check it). `/api/account/delete`
   (`app/api/account/delete/route.ts:17-32`) sends nothing synchronously; it only wakes the job in `after()`. Snapshots
-  are emptied once sent and the rows deleted 7 days later. "Meine Daten exportieren" includes bookings.
+  are emptied once sent and the rows deleted 7 days later. The acceptances of the contract go with the account like the
+  rest: keeping them would need a basis and a line in the privacy policy, as orders and reports have. "Meine Daten
+  exportieren" includes bookings, each with its history, the visitor's language and time zone and the proofs of its e-mails.
 - **No cookies, no storage, nothing third-party** on `/termin`, the manage page, the example flow and the creator page;
   `creator-privacy-app.spec.ts` covers all four. Calendar links are navigations the visitor starts.
 - **An enforced CSP from day one.** The site's policy ships report-only (`lib/csp.ts:33`) and its `connect-src` names the
@@ -3081,6 +3102,20 @@ and the feed answer 404, and Buchungen with its Optionen is a 404 as before.
   | AGB: the paragraph on appointment booking (Linkyo is not a party to the appointment; what the creator owes the visitor) | `agb()` in `features/legal/texts.ts` | the same, in `agb()` |
   | The booking notice in the creator's name, and the 34 marked words | the messages `booking.*` listed in `features/bookings/visitor/legal-words.ts`; an approved key leaves that list | the list is empty |
   | The approval as a whole | Vercel: `LEGAL_REVIEWED=1` | the live pages show no draft banner |
+
+**What must hold before the first booking, the database (2026-12-25)**, branch `work/booking-ready`:
+`20270101100000_booking_ready.sql`, tests `bookings_ready.test.sql`. The drafts of the legal texts (`docs/drafts/`) list
+what the code did not do yet; seven of those points are the database's, and §3, §9, §12 and §17 say how each works now.
+
+- **The counters of today outlive a deletion until the night.** Deleting them all, as first planned, would have lifted the
+  caps on e-mails to one address: the answer to a booking carries the manage link, so a mailbox is not needed to cancel
+  and delete. They lose the booking and their time of day (`at` = the start of the Berlin day), and the next purge takes
+  them.
+- **Acceptances keep name and address** beside version and time: a table that only grows cannot be completed later. The
+  ones copied by the migration have neither, for nobody knows the legal notice of then.
+- **Shorter is final after one night.** A creator who shortens the period and lengthens it again after the purge does not
+  get the old one back; undone the same day it changes nothing.
+- **A block of an IP address ends after 6 months for the whole site**, sign-in included, unless it is renewed.
 
 ## Verified
 
