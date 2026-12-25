@@ -4176,3 +4176,24 @@ launch check.
   bookings, the mail and the website's lines 42 on desktop; on a phone 55; the launch check and the second step 7; the
   reminders switched on 1.
 - **Production shape:** 115 of 115.
+
+**Paid appointments and the withdrawal ([0143](0143-withdrawal-for-appointments.md)), 2026-12-25:**
+
+- **Database:** `db:reset`, `db:test` 30 files and 4,127 tests, PASS; `db:lint` clean; `db:types` without a difference.
+- **Code:** lint, the token guard and types clean; `pnpm test`: web 8,731 passed and 7 skipped, blocks 643, config 166, ui
+  145, tokens 107.
+- **Budgets** hold in every build: demo with bookings off and on, the stand-in, real accounts with bookings off and on, the
+  production shape.
+- **Real accounts, bookings on:** CI's booking list on desktop and a phone, `booking-withdraw-app` 17 on each, the launch
+  check, the second step and the System card 14, the examples 157. Three things took a second run: the keyboard walk, which
+  in a day's last hour found one time left and now chooses it with Space; the paused page, which the test had visited
+  before; and the gallery's colours, measured while they were still fading.
+- **Real accounts, bookings off:** CI's whole list on desktop and a phone 372, those that change global state 22. **On a
+  database without the two migrations of 0143:** the creator's page, its pictures, the settings, publishing, the export, the
+  legal pages and the team's lists 122; every address of bookings answers 404.
+- **The stand-in** 622 passed; **the production shape** 115 of 115.
+- **Demo, bookings off:** the legal pages, the creator's pages, the policy and the headers 525 passed; **bookings on:** the
+  setup, the dashboard, the calendars, the team's bookings, the console's theme, the legal pages 706.
+- **By hand,** on a phone and on desktop, in de, en and ar: a paid booking, its confirmation as HTML and as text, the
+  withdrawal by the link, by booking number and address, and in words alone, both e-mails, the card "Widerrufe" and "Dein
+  Termin" afterwards.
