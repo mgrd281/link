@@ -8925,8 +8925,8 @@
         "summary": "Leistung, Ort, Zeiten und Rechtliches: Dann kann man auf deiner Seite buchen.",
         "body": [
           "Unter „Buchungen“ in deinem Dashboard tippst du auf „Buchungen einrichten“ und gehst durch vier Schritte: Leistung, Ort, Zeiten, Rechtliches. Leistungen, die schon auf deiner Seite stehen, kannst du übernehmen. Am Ende tippst du auf „Buchungen einschalten“.",
-          "Eine Leistung hat eine Dauer von 5 bis 480 Minuten, einen Ort (Studio, Hausbesuch, Video oder Telefon) und einen Preis: Festpreis, Ab-Preis, kostenlos oder auf Anfrage. Mehrere Dauern oder Orte gehen auch. Bezahlt wird direkt bei dir, nicht über Linkyo. Einen Videolink zeigt deine Seite nie: Er kommt erst mit der Bestätigung per E-⁠Mail, oder du schickst ihn selbst.",
-          "Buchen kann man, sobald deine Seite öffentlich ist, dein Impressum vollständig ist und du den Vertrag zur Auftragsverarbeitung (AVV) und die Regeln zur Terminbuchung in den AGB akzeptiert und die Frage nach Gesundheit und Schweigepflicht beantwortet hast. Was noch fehlt, steht unter „Buchungen“ › „Optionen“. Für Gesundheitsdaten, andere besonders geschützte Angaben und Berufe mit Schweigepflicht ist die Buchung über Linkyo zurzeit nicht verfügbar.",
+          "Eine Leistung hat eine Dauer von 5 bis 480 Minuten, einen Ort (Studio, Hausbesuch, Video oder Telefon) und einen Preis: Festpreis oder kostenlos. Mehrere Dauern oder Orte gehen auch. Bei bezahlten Leistungen gibst du an, ob man widerrufen kann; fast immer gilt: ja, 14 Tage lang. Bezahlt wird direkt bei dir, nicht über Linkyo. Einen Videolink zeigt deine Seite nie: Er kommt erst mit der Bestätigung per E-⁠Mail, oder du schickst ihn selbst.",
+          "Buchen kann man, sobald deine Seite öffentlich ist, dein Impressum vollständig ist und du den Vertrag zur Auftragsverarbeitung (AVV) und die Regeln zur Terminbuchung in den AGB akzeptiert und die Frage nach Gesundheit und Schweigepflicht beantwortet hast. Für bezahlte Leistungen brauchst du im Impressum auch eine Telefonnummer, und unter Optionen › Texte steht, wie man bezahlen kann. Was noch fehlt, steht unter „Buchungen“ › „Optionen“. Für Gesundheitsdaten, andere besonders geschützte Angaben und Berufe mit Schweigepflicht ist die Buchung über Linkyo zurzeit nicht verfügbar.",
           "Unter „Optionen“ legst du auch fest, wie kurzfristig und wie weit im Voraus man buchen kann, wie viele Buchungen ein Tag höchstens hat und ob neue Buchungen sofort bestätigt sind oder erst als Anfrage kommen. Hausbesuche kommen am Anfang immer als Anfrage; das änderst du unter „Leistungen“ beim Ort. Eine Anfrage beantwortest du bis zu der Zeit, die dabeisteht, spätestens nach 24 Stunden. Sonst läuft sie ab."
         ]
       },
@@ -8954,7 +8954,7 @@
         "summary": "Drei Schritte, kein Konto, eine Bestätigung per E-⁠Mail.",
         "body": [
           "Wer bucht, wählt eine Leistung, dann Tag und Uhrzeit, und gibt zuletzt Name und E-⁠Mail-Adresse ein. Bei einem Hausbesuch kommt die Adresse dazu. Nach Telefonnummer und Notiz fragt die Seite nur, wenn du das unter „Optionen“ einschaltest. Die Schritte gibt es auf Deutsch, Englisch und Arabisch.",
-          "Danach kommt eine E-⁠Mail mit der Buchungsnummer und einem Link zum Verschieben und Absagen, bei einer bestätigten Buchung auch mit einem Eintrag für den Kalender. Kommen Buchungen bei dir erst als Anfrage an, steht dort, dass du noch antwortest.",
+          "Danach kommt eine E-⁠Mail mit der Buchungsnummer und einem Link zum Verschieben und Absagen, bei einer bestätigten Buchung auch mit einem Eintrag für den Kalender. Kommen Buchungen bei dir erst als Anfrage an, steht dort, dass du noch antwortest. Bei kostenpflichtigen Terminen stehen dort auch der Vertrag und die Widerrufsbelehrung.",
           "Kommt der Seite etwas ungewöhnlich vor, zum Beispiel viele Buchungen in kurzer Zeit, fragt sie erst nach einem Code aus einer E-⁠Mail, bevor eine Zeit gebucht ist. Das macht es schwer, deine Zeiten mit erfundenen Adressen zu blockieren.",
           "Zu deinen freien Zeiten führt „Termin buchen“ auf deiner Seite. Du kannst auch direkt dorthin verlinken: mit der Adresse deiner Seite und /termin am Ende."
         ]
@@ -8964,9 +8964,9 @@
         "summary": "Was du ändern kannst und was die Person, die gebucht hat, selbst ändert.",
         "body": [
           "Öffne die Buchung unter „Buchungen“. Dort verschiebst du sie, sagst sie ab oder beantwortest eine Anfrage. Hat die Person eine E-⁠Mail-Adresse angegeben, bekommt sie darüber eine E-⁠Mail.",
-          "Wer gebucht hat, öffnet den Termin über den Link in der E-⁠Mail und kann ihn dort selbst verschieben oder absagen. Bis wann und wie oft, legst du unter „Optionen“ fest: „Absagen möglich bis“ und „Selbst verschieben“. Danach geht es nur noch über dich.",
+          "Wer gebucht hat, öffnet den Termin über den Link in der E-⁠Mail und kann ihn dort selbst verschieben oder absagen. Bis wann und wie oft, legst du unter „Optionen“ fest: „Absagen möglich bis“ und „Selbst verschieben“. Danach geht Verschieben und Absagen nur noch über dich. Einen kostenpflichtigen Termin kann man außerdem widerrufen, meist 14 Tage lang: über „Vertrag widerrufen“ auf der Buchungsseite. Du bekommst dann eine E-⁠Mail; der Widerruf steht in der Übersicht, bis du ihn als erledigt markierst. Eine Absagegebühr darfst du dafür nicht verlangen.",
           "Ist der Link verloren, schickt ihn „Link erneut senden“ ganz unten auf der Buchungsseite noch einmal. Ohne Link geht es auch mit der Buchungsnummer, die mit LY- beginnt, und dem Code aus der E-⁠Mail. Die Adresse dafür steht in derselben E-⁠Mail.",
-          "Termine, die am Telefon oder vor Ort entstehen, trägst du mit „Buchung eintragen“ selbst ein. Dafür akzeptierst du vorher unter „Optionen“ den Vertrag zur Auftragsverarbeitung (AVV) und beantwortest die Frage nach Gesundheit und Schweigepflicht. Ist jemand nicht gekommen, wählst du „Nicht erschienen“; dazu geht keine Nachricht raus."
+          "Termine, die am Telefon oder vor Ort entstehen, trägst du mit „Buchung eintragen“ selbst ein. Kostet so ein Termin etwas, informierst du die Person selbst über Vertrag und Widerruf. Für solche Einträge akzeptierst du vorher unter „Optionen“ den Vertrag zur Auftragsverarbeitung (AVV) und beantwortest die Frage nach Gesundheit und Schweigepflicht. Ist jemand nicht gekommen, wählst du „Nicht erschienen“; dazu geht keine Nachricht raus."
         ]
       },
       "erinnerungen": {
@@ -8995,7 +8995,7 @@
         "body": [
           "Name, E-⁠Mail-Adresse und alles, was du sonst abfragst, stehen bei der Buchung in deinem Dashboard, nie auf deiner Seite. Frag nur, was du brauchst, und bitte nicht nach der Gesundheit.",
           "Linkyo löscht diese Angaben nach einer Frist, die du unter „Buchungen“ › „Optionen“ wählst: 30, 90 oder 365 Tage nach dem Termin, am Anfang 90. Der Termin bleibt ohne Namen in deiner Liste. Bei abgesagten Terminen und abgelehnten Anfragen sind die Angaben nach spätestens 30 Tagen gelöscht; danach verschwindet auch der Eintrag. Nur der E-⁠Mail-Dienst bewahrt Adresse, Betreff und Sendezeiten der E-⁠Mails länger auf.",
-          "Ist der Termin vorbei oder abgesagt, geht es auch sofort: mit „Angaben löschen“ bei der Buchung. Wer gebucht hat, kann die eigenen Angaben dann ebenfalls löschen, über den Link in der E-⁠Mail.",
+          "Ist der Termin vorbei oder abgesagt, geht es auch sofort: mit „Angaben löschen“ bei der Buchung. Wer gebucht hat, kann die eigenen Angaben dann ebenfalls löschen, über den Link in der E-⁠Mail. Nachweise über bezahlte Buchungen und Widerrufe bleiben 13 Monate, damit beide Seiten ihre Rechte belegen können.",
           "In der „Übersicht“ findest du unter den drei Punkten („Mehr“) auch „Als CSV exportieren“: So lädst du deine Buchungen als Datei herunter. Löschst du dein Konto, sagt Linkyo alle künftigen Termine ab und schreibt allen, die zu ihrem Termin schon eine E-⁠Mail bekommen haben. Allen anderen sagst du bitte vorher selbst ab."
         ]
       },
