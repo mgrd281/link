@@ -1,11 +1,20 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
 import { feedShowSchema } from "@linkyo/blocks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { contractTexts } from "@/features/email/templates/order-confirmation";
 import { emailTranslator } from "@/features/email/templates/render";
-import { manualPublishingEnabled } from "@/lib/flags";
+import { bookingsEnabled, manualPublishingEnabled } from "@/lib/flags";
+import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
+import en from "@/messages/en.json";
 
+import { avv, AVV_NOT_OPEN } from "./avv";
+import { AVV_NEWEST, AVV_VERSIONS } from "./avv-versions";
+import { bookingPrivacy } from "./booking-privacy";
+import { BOOKING_TERMS_NOT_OPEN, bookingTerms } from "./booking-terms";
 import { COMPANY } from "./company";
 import { legalOptions } from "./options";
 import { agb, ALLOWED_PLACEHOLDERS, datenschutz, impressum, LEGAL_TEXT_LOCALES, musterWiderrufsformular, REVIEW, widerrufsbelehrung, type LegalDoc } from "./texts";
@@ -29,7 +38,7 @@ const MUSTER_VERBATIM = [
 const TRADER_SLOT = "[hier ist der Name, die Anschrift und die E-Mail-Adresse des Unternehmers durch den Unternehmer einzufügen]";
 
 const SITE = "https://example.test";
-const DOCS: Record<string, LegalDoc> = { impressum: impressum(), datenschutz: datenschutz(), agb: agb(), widerrufsbelehrung: widerrufsbelehrung(SITE) };
+const DOCS: Record<string, LegalDoc> = { impressum: impressum(), datenschutz: datenschutz(), agb: agb(), widerrufsbelehrung: widerrufsbelehrung(SITE), avv: avv(AVV_NEWEST) };
 
 const textOf = (doc: LegalDoc): string =>
   doc
@@ -45,7 +54,7 @@ const textOf = (doc: LegalDoc): string =>
     })
     .join("\n");
 
-describe("legal texts (drafts)", () => {
+describe("legal texts", () => {
   it("has German texts only, for now", () => {
     expect(LEGAL_TEXT_LOCALES).toEqual(["de"]);
   });
@@ -57,7 +66,7 @@ describe("legal texts (drafts)", () => {
     expect(form?.kind === "lines" ? form.lines : []).toEqual(filled);
   });
 
-  it("takes every bracketed placeholder from COMPANY (or is a review note)", () => {
+  it("takes every bracketed placeholder from COMPANY (or is the mark of a sentence not released yet)", () => {
     for (const [name, doc] of Object.entries(DOCS)) {
       const brackets = textOf(doc).match(/\[[^\]]*\]/g) ?? [];
       for (const bracket of brackets) expect(ALLOWED_PLACEHOLDERS, `${name}: ${bracket}`).toContain(bracket);
@@ -73,8 +82,8 @@ describe("legal texts (drafts)", () => {
     expect(privacy).toContain("bis zu 30 Tage");
     expect(privacy).toContain("bis zu 2 Jahre");
     expect(privacy).toContain("Art. 6 Abs. 1 lit. b DSGVO");
-    expect(privacy).toContain("[Übermittlungsgrundlage: EU-US Data Privacy Framework / Standardvertragsklauseln – vom Anwalt zu prüfen]");
-    expect(privacy).toContain("[vom Anwalt mit dem DPA abzugleichen]");
+    expect(privacy).toContain("[Übermittlungsgrundlage: EU-US Data Privacy Framework / Standardvertragsklauseln – noch nicht freigegeben]");
+    expect(privacy).toContain("[Abgleich mit dem Vertrag zur Auftragsverarbeitung – noch nicht freigegeben]");
     expect(privacy).toContain("Fotos senden wir nie");
     expect(privacy).toContain("30 Tage nach Abschluss der Bestellung");
     expect(privacy).toContain("3 Jahre");
@@ -85,6 +94,14 @@ describe("legal texts (drafts)", () => {
   it("has the anchors the creator pages link to", () => {
     expect(DOCS.impressum?.some((block) => block.kind === "h2" && block.id === "melden")).toBe(true);
     expect(DOCS.datenschutz?.some((block) => block.kind === "h2" && block.id === "creator-pages")).toBe(true);
+    // What the booking form, its e-mails and the dashboard link to.
+    expect(DOCS.datenschutz?.some((block) => block.kind === "h2" && block.id === "terminbuchung")).toBe(true);
+    expect(DOCS.agb?.some((block) => block.kind === "h3" && block.id === "terminbuchung")).toBe(true);
+    // An anchor names one place.
+    for (const [name, doc] of Object.entries(DOCS)) {
+      const ids = doc.flatMap((block) => ("id" in block && block.id ? [block.id] : []));
+      expect(new Set(ids).size, name).toBe(ids.length);
+    }
   });
 
   it("says no visits are counted while the counting is off, and describes it fully while it runs", () => {
@@ -114,7 +131,7 @@ describe("legal texts (drafts)", () => {
     expect(doc.some((block) => block.kind === "h2" && block.id === "statistik")).toBe(true);
     // It never promises what the code does not do: no "anonym" for hashed values, no claim of no processing at all.
     expect(on).not.toMatch(/anonym|keinerlei|gar keine/i);
-    // Brackets in the counting text are review notes or company data only.
+    // Brackets in the counting text are marks or company data only.
     for (const bracket of on.match(/\[[^\]]*\]/g) ?? []) expect(ALLOWED_PLACEHOLDERS, bracket).toContain(bracket);
   });
 
@@ -131,7 +148,7 @@ describe("legal texts (drafts)", () => {
     expect(statistik).toContain(REVIEW.check);
 
     // The box itself is drawn by the server, whether pages are counted or not, so the Creator-Seiten paragraph
-    // names it in both texts, marked for the lawyer.
+    // names it in both texts, marked until it is released.
     const sentence = "Auf Computern kann eine Creator-Seite einen QR-Code mit ihrer eigenen Adresse zeigen; unser Server zeichnet ihn mit der Seite, er lädt nichts nach und speichert nichts auf Ihrem Gerät.";
     for (const statistics of [false, true]) {
       const creatorPages = datenschutz({ statistics }).find((block) => block.kind === "p" && block.text.startsWith("Creator-Seiten auf Linkyo"));
@@ -167,22 +184,22 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
     feeds.on = false;
   });
 
-  it("follow the build's switches: the counting only with LINKYO_ANALYTICS=on, manual publishing with its build flag, tour dates with eventFeedsEnabled()", () => {
+  it("follow the build's switches: the counting only with LINKYO_ANALYTICS=on, manual publishing with its build flag, tour dates with eventFeedsEnabled(), bookings with their flag", () => {
     vi.stubEnv("LINKYO_ANALYTICS", undefined);
-    expect(legalOptions()).toEqual({ statistics: false, publishing: manualPublishingEnabled, tourDates: false });
+    expect(legalOptions()).toEqual({ statistics: false, publishing: manualPublishingEnabled, tourDates: false, bookings: bookingsEnabled });
     vi.stubEnv("LINKYO_ANALYTICS", "on");
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: false });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: false, bookings: bookingsEnabled });
     feeds.on = true;
-    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true });
+    expect(legalOptions()).toEqual({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, bookings: bookingsEnabled });
   });
 
   it("render the Datenschutz and the AGB as before: no options is every switch off", () => {
-    expect(datenschutz({ statistics: false, publishing: false, tourDates: false })).toEqual(datenschutz());
-    expect(agb({ publishing: false, tourDates: false })).toEqual(agb());
+    expect(datenschutz({ statistics: false, publishing: false, tourDates: false, bookings: false })).toEqual(datenschutz());
+    expect(agb({ publishing: false, tourDates: false, bookings: false })).toEqual(agb());
     vi.stubEnv("LINKYO_ANALYTICS", "on");
-    expect(datenschutz(legalOptions())).toEqual(datenschutz({ statistics: true, publishing: manualPublishingEnabled }));
+    expect(datenschutz(legalOptions())).toEqual(datenschutz({ statistics: true, publishing: manualPublishingEnabled, bookings: bookingsEnabled }));
     feeds.on = true;
-    expect(datenschutz(legalOptions())).toEqual(datenschutz({ statistics: true, publishing: manualPublishingEnabled, tourDates: true }));
+    expect(datenschutz(legalOptions())).toEqual(datenschutz({ statistics: true, publishing: manualPublishingEnabled, tourDates: true, bookings: bookingsEnabled }));
   });
 
   it("name the published copy, its retention and when visitors see a proposal only while manual publishing ships (ADR 0098)", () => {
@@ -203,9 +220,9 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
     const retention = datenschutz({ publishing: true }).find((block) => block.kind === "list" && block.items.some((item) => item.startsWith("Alles Übrige")));
     const items = retention?.kind === "list" ? retention.items : [];
     expect(items.at(-2)).toBe(passages[1]);
-    // The AGB keep the sentence before it, and the new one is marked for the lawyer.
+    // The AGB keep the sentence before it, and the new one is marked.
     expect(textOf(agb({ publishing: true }))).toContain(`erst wenn Sie ihn übernehmen, wird er Ihre Seite. ${passages[2] ?? ""} ${REVIEW.check}`);
-    // Only review notes and company data in brackets; the rest of each document unchanged.
+    // Only marks and company data in brackets; the rest of each document unchanged.
     for (const bracket of on.match(/\[[^\]]*\]/g) ?? []) expect(ALLOWED_PLACEHOLDERS, bracket).toContain(bracket);
     expect(datenschutz({ publishing: true }).length).toBe(datenschutz().length);
     expect(agb({ publishing: true }).length).toBe(agb().length);
@@ -260,20 +277,19 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
     }
     // The section has four paragraphs and the retention list one line more; nothing else changes.
     expect(doc.length).toBe(datenschutz().length + 5);
-    // It stands after the creator pages (and their counting, while pages are counted), before the AI.
+    // It stands after the creator pages (and their counting, while pages are counted), before bookings.
     const full = datenschutz({ statistics: true, publishing: true, tourDates: true });
     const heading = (text: string) => full.findIndex((block) => block.kind === "h2" && (block.id === text || block.text === text));
     expect(heading("creator-pages")).toBeLessThan(heading("statistik"));
     expect(heading("statistik")).toBeLessThan(heading("ticketmaster"));
-    expect(heading("ticketmaster")).toBeLessThan(heading("KI-Funktionen"));
-    expect(full[heading("ticketmaster") + 5]).toEqual({ kind: "h2", text: "KI-Funktionen" });
+    expect(full[heading("ticketmaster") + 5]).toEqual({ kind: "h2", text: "Terminbuchung auf Creator-Seiten", id: "terminbuchung" });
     // The retention line comes last before "Alles Übrige", after manual publishing's.
     const list = full.find((block) => block.kind === "list" && block.items.some((item) => item.startsWith("Alles Übrige")));
     const items = list?.kind === "list" ? list.items : [];
     expect(items.at(-2)).toBe(retention);
     expect(items.at(-3)).toMatch(/^Die veröffentlichte Fassung/);
     expect(textOf(datenschutz())).not.toContain(retention);
-    // Its only brackets are the lawyer's notes: where it comes from, and the transfer.
+    // Its only brackets are the marks: where it comes from, and the transfer.
     for (const bracket of textOf(full).match(/\[[^\]]*\]/g) ?? []) expect(ALLOWED_PLACEHOLDERS, bracket).toContain(bracket);
     expect(on.match(/\[[^\]]*\]/g)).toEqual(expect.arrayContaining([REVIEW.provider, REVIEW.transfer]));
     expect(Object.values(REVIEW)).toContain(REVIEW.provider);
@@ -282,30 +298,125 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
 
   it("keep the AGB's § 3 paragraph on dates from connected services in every build, with or without tour dates (ADR 0104)", () => {
     const paragraph =
-      "Übernimmt Linkyo Termine aus verbundenen Diensten (etwa Ticketmaster), zeigen wir sie so, wie der Dienst sie liefert. " +
+      "Übernimmt Linkyo Veranstaltungstermine aus verbundenen Diensten (etwa Ticketmaster), zeigen wir sie so, wie der Dienst sie liefert. " +
       `Für ihre Richtigkeit und Vollständigkeit und für die Verfügbarkeit der Verbindung stehen wir, soweit gesetzlich zulässig, nicht ein. ${REVIEW.check}`;
     for (const options of [undefined, {}, { tourDates: false }, { tourDates: true }, { statistics: true, publishing: true, tourDates: true }]) {
       const doc = agb(options);
       const at = doc.findIndex((block) => block.kind === "p" && block.text === paragraph);
       expect(at, JSON.stringify(options)).toBeGreaterThan(-1);
-      // Inside § 3 Linkyo Free, after its first sentence and before § 4.
+      // Inside § 3 Linkyo Free, after its first sentence and before the part on bookings.
       expect(doc[at - 2]).toEqual({ kind: "h2", text: "§ 3 Linkyo Free" });
-      expect(doc[at + 1]).toEqual({ kind: "h2", text: "§ 4 Linkyo Pro" });
+      expect(doc[at + 1]).toEqual({ kind: "h3", text: "Terminbuchung", id: "terminbuchung" });
       expect(textOf(doc)).toContain("soweit gesetzlich zulässig");
     }
     // The switch never changes the contract terms: what a customer receives is the same before and after the key is set.
     expect(agb({ tourDates: true })).toEqual(agb());
     expect(agb({ publishing: true, tourDates: true })).toEqual(agb({ publishing: true }));
     feeds.on = true;
-    expect(agb(legalOptions())).toEqual(agb({ publishing: manualPublishingEnabled }));
+    expect(agb(legalOptions())).toEqual(agb({ publishing: manualPublishingEnabled, bookings: bookingsEnabled }));
   });
 
   it("give the contract e-mails the AGB the site shows with the same options (§ 312f BGB)", () => {
     const t = emailTranslator("de", de);
     feeds.on = true;
-    for (const options of [{}, { statistics: true }, { publishing: true }, { tourDates: true }, legalOptions()]) {
+    for (const options of [{}, { statistics: true }, { publishing: true }, { tourDates: true }, { bookings: true }, legalOptions()]) {
       const blocks = contractTexts(t, "de", SITE, options);
       expect(blocks.filter((block) => block.kind === "legal").at(-1)).toEqual({ kind: "legal", doc: agb(options) });
     }
+  });
+});
+
+describe("the texts on bookings (ADR 0142)", () => {
+  const FULL = { statistics: true, publishing: true, tourDates: true } as const;
+  const NOT_OPEN = "Die Terminbuchung ist noch nicht freigeschaltet; dieser Abschnitt gilt ab ihrem Start.";
+  /** The blocks from an anchor's heading to the next heading of its rank. */
+  const part = (doc: LegalDoc, kind: "h2" | "h3") => {
+    const start = doc.findIndex((block) => block.kind === kind && block.id === "terminbuchung");
+    const end = doc.findIndex((block, index) => index > start && (block.kind === "h2" || block.kind === kind));
+    return doc.slice(start, end);
+  };
+
+  it("stand in the Datenschutz and the AGB in every build, whole", () => {
+    for (const options of [{}, { bookings: true }, { ...FULL, bookings: true }]) {
+      expect(part(datenschutz(options), "h2"), JSON.stringify(options)).toEqual(bookingPrivacy("bookings" in options));
+      expect(part(agb(options), "h3").slice("bookings" in options ? 1 : 2), JSON.stringify(options)).toEqual(bookingTerms(AVV_NEWEST));
+    }
+    expect(part(agb(), "h3")[0]).toEqual({ kind: "h3", text: "Terminbuchung", id: "terminbuchung" });
+    expect(bookingTerms(AVV_NEWEST)[0]).toEqual({ kind: "p", text: `Fassung ${AVV_NEWEST}, dieselbe wie beim Vertrag zur Auftragsverarbeitung.` });
+    // The part of the AGB ends § 3.
+    const doc = agb();
+    expect(doc[doc.findIndex((block) => block === bookingTerms(AVV_NEWEST).at(-1)) + 1]).toEqual({ kind: "h2", text: "§ 4 Linkyo Pro" });
+  });
+
+  it("say at their head that bookings are not open while the flag is off, and nothing else depends on it", () => {
+    const without = (doc: LegalDoc, sentence: string) => doc.filter((block) => !(block.kind === "p" && block.text === sentence));
+    for (const [text, sentence] of [[datenschutz, NOT_OPEN], [agb, BOOKING_TERMS_NOT_OPEN]] as const) {
+      const off = text(FULL);
+      const on = text({ ...FULL, bookings: true });
+      const at = off.findIndex((block) => "id" in block && block.id === "terminbuchung");
+      expect(off[at + 1]).toEqual({ kind: "p", text: sentence });
+      expect(textOf(on)).not.toContain("noch nicht freigeschaltet");
+      expect(without(off, sentence)).toEqual(on);
+      expect(off.length).toBe(on.length + 1);
+    }
+    // The contract's own sentence stands above it, on the page (app/[locale]/(legal)/avv), never in a version.
+    expect(AVV_NOT_OPEN).toContain("noch nicht freigeschaltet");
+    for (const version of AVV_VERSIONS) expect(textOf([...avv(version), ...bookingTerms(version)]), version).not.toContain("noch nicht freigeschaltet");
+  });
+
+  it("come right before the AI in the Datenschutz, after everything on creator pages", () => {
+    const doc = datenschutz({ ...FULL, bookings: true });
+    const at = doc.findIndex((block) => "id" in block && block.id === "terminbuchung");
+    expect(doc[at + bookingPrivacy(true).length]).toEqual({ kind: "h2", text: "KI-Funktionen" });
+    for (const id of ["creator-pages", "statistik", "ticketmaster"]) expect(doc.findIndex((block) => "id" in block && block.id === id), id).toBeLessThan(at);
+  });
+
+  it("name every period in the list of retention periods, whose last item is what an account keeps", () => {
+    for (const options of [{}, { ...FULL, bookings: true }]) {
+      const list = datenschutz(options).find((block) => block.kind === "list" && block.items.some((item) => item.startsWith("Anmeldeprotokolle: ")));
+      const items = list?.kind === "list" ? list.items : [];
+      const at = items.indexOf("Anmeldeprotokolle: 30 Tage.");
+      expect(items.slice(at + 1, at + 5).map((item) => item.slice(0, 24))).toEqual([
+        "Prüfwerte gegen Missbrauch bei Anmeldung und Formularen".slice(0, 24),
+        "Terminbuchungen: Angaben von Besuchern".slice(0, 24),
+        "Protokoll darüber, was unser Team".slice(0, 24),
+        "Gesperrte IP-Adressen: 6 Monate".slice(0, 24),
+      ]);
+      expect(items.at(-1)).toBe("Alles Übrige aus Ihrem Konto, auch alle Bilder: bis Sie Ihr Konto löschen. Beim Löschen entfernen wir Ihre Bilder aus dem Dateispeicher.");
+      expect(items.filter((item) => item.startsWith("Alles Übrige"))).toHaveLength(1);
+    }
+  });
+
+  it("promise no more than the code does, and name the database's provider as it is", () => {
+    const everything = { ...FULL, bookings: true } as const;
+    for (const doc of [bookingPrivacy(false), bookingPrivacy(true), datenschutz(everything)]) expect(textOf(doc)).not.toMatch(/anonym|keinerlei|gar keine/i);
+    for (const doc of [...Object.values(DOCS), datenschutz(everything), agb(everything)]) {
+      expect(textOf(doc)).not.toContain("Supabase Inc.");
+      // A placeholder nobody filled in, or Markdown nobody took out.
+      expect(textOf(doc)).not.toMatch(/[{}]|\*\*|^#|undefined/m);
+    }
+    expect(textOf(datenschutz())).toContain("Supabase Pte. Ltd. (Singapur)");
+  });
+});
+
+describe("nobody but the owner releases a text", () => {
+  const LAWYER = /anwaltlich|vom Anwalt|kein Anwalt|by a lawyer|a lawyer review|محامٍ/;
+  /** Words on the profession: a page for a lawyer, and the question whether somebody is bound to secrecy by it. */
+  const PROFESSION = /^app\.(welcome\.kinds\.lawyer|bookings\.(options|setup)\.health)\./;
+
+  it("no message says that a lawyer checks or checked something", () => {
+    const strings = (node: unknown, key = ""): [string, string][] =>
+      typeof node === "string" ? [[key, node]] : typeof node === "object" && node !== null ? Object.entries(node).flatMap(([name, value]) => strings(value, key ? `${key}.${name}` : name)) : [];
+    for (const [locale, messages] of Object.entries({ de, en, ar })) {
+      const all = strings(messages);
+      expect(all.length, locale).toBeGreaterThan(3000);
+      expect(all.filter(([key, text]) => LAWYER.test(text) && !PROFESSION.test(key)), locale).toEqual([]);
+    }
+  });
+
+  it("nor does a file of the legal texts", () => {
+    const files = readdirSync(import.meta.dirname).filter((file) => /\.tsx?$/.test(file) && !file.includes(".test."));
+    expect(files).toEqual(expect.arrayContaining(["avv.ts", "booking-privacy.ts", "booking-terms.ts", "texts.ts"]));
+    for (const file of files) expect(readFileSync(path.join(import.meta.dirname, file), "utf8"), file).not.toMatch(/anwalt|lawyer/i);
   });
 });

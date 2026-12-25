@@ -7659,6 +7659,7 @@
       "imprint": "Imprint",
       "privacy": "Privacy",
       "terms": "Terms",
+      "avv": "Data processing",
       "cancellationPolicy": "Right of withdrawal",
       "withdraw": "Withdraw from contract",
       "cancel": "Cancel contracts here",
@@ -7668,9 +7669,10 @@
       "imprint": "Imprint",
       "privacy": "Privacy policy",
       "terms": "Terms and conditions",
+      "avv": "Data processing agreement",
       "cancellationPolicy": "Right of withdrawal"
     },
-    "draft": "Draft: a lawyer reviews this text before launch. Details in square brackets are still missing.",
+    "draft": "Draft: this text has not been fully released yet. Open points are in square brackets.",
     "german": "This text is available in German only for now. The German version is the binding one.",
     "testMode": "Test mode: no real money moves.",
     "print": "Save as PDF",
@@ -8613,7 +8615,7 @@
       "eyebrow": "Security & privacy",
       "title": "What Linkyo does with data.",
       "lead": "This page says what the code does today. The privacy policy is the legally binding text.",
-      "review": "Sentences marked <marker>{text}</marker> have not been checked by a lawyer yet.",
+      "review": "Sentences marked <marker>{text}</marker> have not been finally released by Linkyo yet.",
       "nav": "On this page",
       "sections": {
         "pages": {

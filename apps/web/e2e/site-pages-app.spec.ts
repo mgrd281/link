@@ -240,16 +240,16 @@ test.describe("contact and security", () => {
   });
 
   for (const locale of LOCALES) {
-    test(`/${locale}/sicherheit: every legal promise carries the lawyer's review marker, in German`, async ({ page }) => {
+    test(`/${locale}/sicherheit: every legal promise that is not released yet carries a mark, in German`, async ({ page }) => {
       await page.goto(`/${locale}${sitePath(locale, "/sicherheit")}`);
       const markers = page.locator("[data-review-marker]");
       await expect(markers).toHaveCount(LEGAL_PROMISES.security.length);
       for (const marker of await markers.all()) {
-        await expect(marker).toHaveText("[vom Anwalt zu prüfen]");
+        await expect(marker).toHaveText("[noch nicht freigegeben]");
         await expect(marker).toHaveAttribute("lang", "de");
       }
       // The note under the title says what the marker means.
-      await expect(page.locator("[data-review-note]")).toContainText("[vom Anwalt zu prüfen]");
+      await expect(page.locator("[data-review-note]")).toContainText("[noch nicht freigegeben]");
       // The counting is described as ADR 0081 does it: no cookie, a daily key, Do Not Track honoured.
       await expect(page.locator("#statistik")).toContainText("HMAC-SHA-256");
     });
@@ -270,7 +270,7 @@ test("search engines find the site pages in every language, each under its own a
   for (const locale of LOCALES) {
     for (const { key, path } of PAGES) {
       const listed = `/${locale}${sitePath(locale, path)}</loc>`;
-      // /sicherheit shows the lawyer's marks: out of the search engines until they are gone (`UNDER_REVIEW`, lib/seo.ts).
+      // /sicherheit shows marks: out of the search engines until they are gone (`UNDER_REVIEW`, lib/seo.ts).
       if (key === "security") expect(sitemap).not.toContain(listed);
       else expect(sitemap).toContain(listed);
     }

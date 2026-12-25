@@ -49,7 +49,7 @@ describe("ADR 0087 and 0088", () => {
     const mode = read("0087-app-mode.md");
     const decision = mode.slice(mode.indexOf("9. **The lead's decisions on the last review"), mode.indexOf("**Consequences.**"));
     expect(decision.length).toBeGreaterThan(100);
-    // The plan pane names the plan and its state only; the privacy policy is a note for the lawyer (W8).
+    // The plan pane names the plan and its state only; the privacy policy is a note of its own (W8).
     for (const words of ["Linkyo Pro", "3.1.3(b)", "past-due", "Stripe", "W8", "installOnApp"]) expect(decision, words).toContain(words);
     expect(mode).not.toContain("Open for the app and the lead");
     expect(mode).not.toMatch(/is the lead's call/);

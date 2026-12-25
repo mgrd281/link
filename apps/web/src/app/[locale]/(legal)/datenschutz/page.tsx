@@ -15,7 +15,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * Datenschutzerklärung, including creator pages (#creator-pages). A draft for the lawyer. It describes
+ * Datenschutzerklärung, including creator pages (#creator-pages) and bookings (#terminbuchung). A draft until the owner
+ * releases it. It describes
  * the cookie-free counting (#statistik) only while the counting runs (LINKYO_ANALYTICS), and tour dates from
  * Ticketmaster (#ticketmaster) only while they run (TICKETMASTER_API_KEY with real accounts, `eventFeedsEnabled()`);
  * both come from `legalOptions()`. So the page says what the site does: on Vercel an environment change comes with a

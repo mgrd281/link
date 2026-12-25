@@ -7659,6 +7659,7 @@
       "imprint": "Impressum",
       "privacy": "Datenschutz",
       "terms": "AGB",
+      "avv": "Auftragsverarbeitung",
       "cancellationPolicy": "Widerrufsbelehrung",
       "withdraw": "Vertrag widerrufen",
       "cancel": "Verträge hier kündigen",
@@ -7668,9 +7669,10 @@
       "imprint": "Impressum",
       "privacy": "Datenschutzerklärung",
       "terms": "Allgemeine Geschäftsbedingungen",
+      "avv": "Vertrag zur Auftragsverarbeitung",
       "cancellationPolicy": "Widerrufsbelehrung"
     },
-    "draft": "Entwurf: Dieser Text wird vor dem Start anwaltlich geprüft. Angaben in eckigen Klammern fehlen noch.",
+    "draft": "Entwurf: Dieser Text ist noch nicht vollständig freigegeben. Offene Stellen stehen in eckigen Klammern.",
     "german": "Diesen Text gibt es vorerst nur auf Deutsch. Verbindlich ist die deutsche Fassung.",
     "testMode": "Testmodus: Es wird kein echtes Geld bewegt.",
     "print": "Als PDF speichern",
@@ -8613,7 +8615,7 @@
       "eyebrow": "Sicherheit & Datenschutz",
       "title": "Was Linkyo mit Daten macht.",
       "lead": "Hier steht, was der Code heute tut. Rechtlich verbindlich ist die Datenschutzerklärung.",
-      "review": "Sätze mit dem Vermerk <marker>{text}</marker> hat noch kein Anwalt geprüft.",
+      "review": "Sätze mit dem Vermerk <marker>{text}</marker> hat Linkyo noch nicht endgültig freigegeben.",
       "nav": "Auf dieser Seite",
       "sections": {
         "pages": {

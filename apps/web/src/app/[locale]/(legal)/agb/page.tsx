@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return legalMetadata(locale, "terms", "/agb");
 }
 
-/** Allgemeine Geschäftsbedingungen, with this build's options (the contract e-mails carry the same). A draft for the lawyer. */
+/** Allgemeine Geschäftsbedingungen, with this build's options (the contract e-mails carry the same). A draft until the owner releases it. */
 export default async function AgbPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
