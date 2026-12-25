@@ -376,7 +376,7 @@ describe("the demo's deleted details and its export (Art. 15 to 17)", () => {
     // Booked and confirmed at once, then cancelled by its visitor: only its e-mail says that it was confirmed.
     const row = (await client.span("2027-01-01", "2028-01-01")).find((booking) => booking.status === "cancelled_visitor");
     const id = row?.id ?? "";
-    expect((await client.detail(id))?.mails).toHaveLength(2);
+    expect((await client.detail(id))?.mails).toHaveLength(1);
     await client.forget(id, true);
     const detail = await client.detail(id);
     expect(detail).toMatchObject({ visitorName: null, visitorEmail: null, visitorTimeZone: null, mailed: false, mails: [] });
@@ -417,6 +417,8 @@ describe("the demo's right to withdraw (ADR 0143)", () => {
     const booking = await client.detail(sure?.bookingId ?? "");
     expect(booking).toMatchObject({ status: "cancelled_visitor", reference: sure?.reference, agreement: { withdrawnAt: sure?.receivedAt } });
     expect(booking?.events.map((event) => event.action)).toEqual(["created", "cancelled", "withdrawn"]);
+    // As in the database: the e-mails of a withdrawal belong to no booking.
+    expect(booking?.mails.map((mail) => mail.kind)).toEqual(["confirmation"]);
   });
 
   it("puts one that is done behind the open ones, and takes it back", async () => {

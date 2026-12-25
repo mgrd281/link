@@ -227,8 +227,9 @@ function seed(now: number): SampleBooking[] {
     {
       ...base,
       ...third,
-      events: [...third.events, event(cancelled.ended, "visitor", "cancelled", null)],
-      mails: [...third.mails, mail("cancelled", cancelled.ended, { sequence: 1 }), mail("owner_cancelled", cancelled.ended, { sequence: 1 })],
+      // Cancelled by a withdrawal, whose own e-mails hang on no booking (ADR 0143).
+      events: [...third.events, event(cancelled.ended, "visitor", "cancelled", null), event(cancelled.ended, "visitor", "withdrawn")],
+      mails: third.mails,
       sequence: 1,
       reference: "LY-7G0SB3",
       page: noah,

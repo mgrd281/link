@@ -326,10 +326,8 @@ export function seedDemo(locale: OwnerLocale, now: number, trader: Trader = DEMO
   const received = withdrawn?.events.find((event) => event.action === "cancelled")?.at;
   if (withdrawn && received !== undefined) {
     withdrawn.events.push({ at: received, actor: "visitor", action: "withdrawn", oldStartsAt: null, newStartsAt: null });
-    withdrawn.mails = [
-      ...withdrawn.mails.map((mail): BookingMail => ({ ...mail, state: "superseded" })),
-      { id: newId(), kind: "withdrawal", recipient: "visitor", state: "queued", delivery: null, sequence: 0, createdAt: received, expiresAt: iso(Date.parse(received) + 7 * 24 * HOUR), dueAt: received, sentAt: null },
-    ];
+    // The e-mails of a withdrawal hang on no booking, so its list has none (booking_notifications, `bookingless_kinds`).
+    withdrawn.mails = withdrawn.mails.map((mail): BookingMail => ({ ...mail, state: "superseded" }));
     for (const agreement of agreements) if (agreement.bookingId === withdrawn.id) agreement.withdrawnAt = received;
     withdrawals.push({
       id: newId(), receivedAt: received, name: withdrawn.visitorName ?? "", contract: withdrawn.reference, email: withdrawn.visitorEmail ?? "", reference: withdrawn.reference, bookingId: withdrawn.id,
