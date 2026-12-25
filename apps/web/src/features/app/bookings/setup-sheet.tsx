@@ -36,7 +36,7 @@ import { bookingsPaneHref } from "./panes";
 import { PlaceLink } from "./place-link";
 import { centsOf } from "./services-pane";
 import { missingHref } from "./to-missing";
-import { PLACE_KINDS, type BookingsState, type CalendarData, type GateReason, type Offer, type PlaceInput, type PlaceKind, type PriceMode, type ServiceInput } from "./types";
+import { errorCode, PLACE_KINDS, type BookingsState, type CalendarData, type GateReason, type Offer, type PlaceInput, type PlaceKind, type PriceMode, type ServiceInput } from "./types";
 import { useBookingWords } from "./words";
 
 /*
@@ -430,6 +430,8 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
         go("waiting");
       }
     } catch (error) {
+      // Somebody saved meanwhile, or a newer version of the contract came: what the words say is loaded is loaded.
+      if (errorCode(error) === "conflict") refresh();
       setProblem(error instanceof Error && error.message === "legal" ? tSettings("saveFailed") : words.errorText(error));
     } finally {
       setBusy(false);
