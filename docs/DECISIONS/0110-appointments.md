@@ -4093,3 +4093,24 @@ on `8bd8d13d`.
 - **Real accounts, bookings on:** CI's booking list 156 passed and 6 skipped on desktop; on a phone, with the dashboard, 80
   passed and 2 skipped.
 - **Not run:** the rollback while others read and book, a production-shape build, a screen reader, iOS.
+
+**The texts, and the last points before the first booking, 2026-12-25**, branch `work/booking-legal` from `d999174c`.
+
+- **Texts:** the contract, the AGB part and the Datenschutz section are word for word the released ones, compared by a
+  script. A build with bookings on differs from one without in one sentence of each page, the head sentence, in every
+  language.
+- **Database:** `db:reset`, `db:test` 29 files and 3,856 tests, PASS; `db:lint` clean; `db:types` without a difference.
+- **Code:** lint, the token guard and types clean; `pnpm test`: web 8,487 passed and 7 skipped, blocks 643, config 166, ui
+  145, tokens 107.
+- **Budgets** hold in every build: demo with bookings off and on, the stand-in, real accounts with bookings off and on, the
+  production shape. `/app` starts with 300.2 KB of 304.3 in the demo. The contract's text is in none of the browser's files.
+- **Demo, bookings off,** desktop and mobile: the pages with motion, the website's pages and frame, the enforced policy, and
+  that nothing of bookings is there, 380 passed. **Bookings on:** the setup, the legal pages, the examples, the dashboard, the
+  calendars, the team's bookings, Home, the block and the policy 604 passed; every `/app` address at 320 px 4.
+- **The stand-in:** 301 passed; one check for tour dates failed on the phone, where axe measured a sheet that was still
+  fading in, and passed five times out of five when run again.
+- **Real accounts, bookings on:** CI's booking list 160 passed on desktop and 61 on a phone, the launch check, the System card
+  and the second step 13; the launch check tells "waiting" from "ready". **Before
+  `20270102100000_booking_release.sql`** a page with the earlier version takes a booking, and accepting is not offered.
+  **Bookings off:** 130 passed.
+- **Production shape:** 115 of 115; with every flag forced on, 114 of 115 rows fail, as they should.
