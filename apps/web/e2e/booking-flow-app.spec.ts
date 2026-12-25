@@ -719,6 +719,31 @@ test.describe("the flow with JavaScript @real", () => {
     }
   });
 
+  test("„Dein Termin“ reads nothing the browser keeps but the chosen look, and writes nothing @real", async ({ page, context }) => {
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      Object.assign(window, { __storage: seen });
+      for (const name of ["getItem", "setItem", "removeItem", "key"] as const) {
+        const real = Object.getOwnPropertyDescriptor(Storage.prototype, name)?.value as (this: Storage, ...values: unknown[]) => unknown;
+        Object.defineProperty(Storage.prototype, name, {
+          configurable: true,
+          value(this: Storage, ...values: unknown[]) {
+            seen.push(`${name} ${String(values[0])}`);
+            return real.apply(this, values);
+          },
+        });
+      }
+    });
+    for (const lang of ["de", "en", "ar"] as const) {
+      const response = await page.goto(`/${lang}/termin`);
+      expect(response?.status()).toBe(200);
+      await page.waitForLoadState("networkidle");
+      const seen = await page.evaluate(() => (window as unknown as { __storage: string[] }).__storage);
+      expect([...new Set(seen)], lang).toEqual(["getItem ly-theme"]);
+    }
+    expect(await context.cookies()).toEqual([]);
+  });
+
   test("step 3 asks for a phone number and a note when the creator does; errors stand beside their fields and the summary takes focus @real", async ({ page }) => {
     const studio = await account();
     await sql(`update public.booking_settings set phone_field = 'required', note_field = true, policy = 'Bitte 10 Minuten vorher da sein.' where profile_id = ${literal(studio.id)};`);
