@@ -43,7 +43,14 @@ export interface SeedOptions {
   place?: "studio" | "video" | "phone";
   /** The one service's title (at most 80 characters). */
   title?: string;
+  /** The option's price in cents; without one it is free. A paid booking makes a contract (`withdrawal`). */
+  price?: number;
+  /** Which right visitors have to withdraw from the service: the 14 days, or one of the law's exceptions. */
+  withdrawal?: "standard" | "leisure" | "urgent";
 }
+
+/** How the seeded creators are paid, as the flow says it and a paid offer needs it. */
+export const PAYMENT_NOTE = "Bar oder Karte, vor Ort";
 
 const PLACE_ROWS: Record<NonNullable<SeedOptions["place"]>, string> = {
   studio: "'studio', 'Studio', 'Hauptstraße 2, 80331 München'",
@@ -53,10 +60,10 @@ const PLACE_ROWS: Record<NonNullable<SeedOptions["place"]>, string> = {
 
 /**
  * An account whose page is public and whose bookings are open around the clock on every day (Europe/Berlin, no notice,
- * 60 days ahead), with one service of one free option (at a studio unless `place` says otherwise). The row's empty
+ * 60 days ahead), with one service of one option, free unless `price` says otherwise (at a studio unless `place` does). The row's empty
  * tokens are what Auth writes itself: one row without them and it cannot list the machine's accounts any more.
  */
-export async function seedBookingAccount({ prefix = "bk", minutes = 60, approval = "auto", blocks = [], place = "studio", title = "Beratung" }: SeedOptions = {}): Promise<BookingAccount> {
+export async function seedBookingAccount({ prefix = "bk", minutes = 60, approval = "auto", blocks = [], place = "studio", title = "Beratung", price, withdrawal = "standard" }: SeedOptions = {}): Promise<BookingAccount> {
   const id = randomUUID();
   const username = `${prefix}-${id.slice(0, 8)}`;
   const email = `${username}@example.com`;
@@ -74,14 +81,14 @@ insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, r
     jsonb_build_object('username', ${literal(username)}, 'locale', 'de'), '{}', now(), now(), now(), '', '', '', '');
 insert into public.sites (profile_id, onboarded, theme, page, legal)
   values (${user}, true, '{}', ${literal(JSON.stringify(page))}::jsonb,
-    jsonb_build_object('name', 'Mara Seebach', 'address', 'Musterstraße 1, 10115 Berlin', 'email', ${literal(email)}));
-insert into public.booking_settings (profile_id, enabled, approval, dpa_version, dpa_accepted_at, health_answer, min_notice_minutes)
+    jsonb_build_object('name', 'Mara Seebach', 'address', 'Musterstraße 1, 10115 Berlin', 'email', ${literal(email)}, 'phone', '+49 30 1234567'));
+insert into public.booking_settings (profile_id, enabled, approval, dpa_version, dpa_accepted_at, health_answer, min_notice_minutes, payment_note)
   values (${user}, true, ${literal(approval)}, (select v.version from public.booking_dpa_versions v where v.published_at <= now()
-    order by v.published_at desc, v.version desc limit 1), now(), 'no', 0);
+    order by v.published_at desc, v.version desc limit 1), now(), 'no', 0, ${literal(PAYMENT_NOTE)});
 insert into public.booking_places (profile_id, kind, label, detail) values (${user}, ${PLACE_ROWS[place]});
-insert into public.booking_services (profile_id, title) values (${user}, ${literal(title)});
-insert into public.booking_service_options (service_id, profile_id, minutes, place_id, price_mode)
-  select v.id, v.profile_id, ${String(minutes)}, p.id, 'free' from public.booking_services v
+insert into public.booking_services (profile_id, title, withdrawal) values (${user}, ${literal(title)}, ${literal(withdrawal)});
+insert into public.booking_service_options (service_id, profile_id, minutes, place_id, price_mode, price_cents)
+  select v.id, v.profile_id, ${String(minutes)}, p.id, ${price === undefined ? "'free', null" : `'fixed', ${String(price)}`} from public.booking_services v
   join public.booking_places p on p.profile_id = v.profile_id where v.profile_id = ${user};
 insert into public.booking_hours (profile_id, weekday, start_minute, end_minute) select ${user}, d, 0, 1440 from generate_series(1, 7) d;
 commit;
@@ -106,7 +113,7 @@ export type ChiliService = "classic" | "back" | "hotStone" | "lomiLomi" | "brazi
  * Chili Massage's offer as a test fixture (ADR 0110 §3; plan B4 item 3: "his six services and thirteen options are a
  * test fixture"): the six treatments of `features/previews/chili.ts` with the options §3 lists, the durations the page
  * does not state filled in as the import would ask them (hot stone 90 minutes, the Brazilian massage 60), and one option
- * more than §3's thirteen: the classic massage's 90 minutes as a home visit (ab 129 €), so the plan's path "Hausbesuch,
+ * more than §3's thirteen: the classic massage's 90 minutes as a home visit (129 €), so the plan's path "Hausbesuch,
  * then 90 Min." exists. The studio and the home visit (an area, 30 minutes of travel each way, approval by hand as
  * `booking_places_save` creates it); Monday to Saturday 9–13 and 14–20 (twelve rows), Berlin, no notice.
  */
@@ -118,21 +125,21 @@ export async function seedChiliAccount({ prefix = "chili" }: { prefix?: string }
   const page = seedPage(username, "de", { displayName: "Chili Massage" }, [
     { id: "web", type: "link", visible: true, highlight: false, title: "Web", url: "https://example.com/chili" },
   ]);
-  // [key, title, [minutes, place, mode, cents]…]
-  const services: [ChiliService, string, [number, "studio" | "visit", "fixed" | "from", number][]][] = [
-    ["classic", "Klassische Ganzkörpermassage", [[60, "studio", "fixed", 6900], [90, "studio", "fixed", 8900], [60, "visit", "from", 9900], [90, "visit", "from", 12900]]],
-    ["back", "Rücken, Nacken & Schultern", [[30, "studio", "fixed", 3900], [60, "studio", "fixed", 6900], [60, "visit", "fixed", 9900]]],
-    ["hotStone", "Hot-Stone-Massage", [[90, "studio", "fixed", 9900]]],
-    ["lomiLomi", "Lomi-Lomi-Massage", [[60, "studio", "fixed", 7900], [90, "studio", "fixed", 10900]]],
-    ["brazilian", "Brasilianische Lymphmassage – Wellness", [[60, "studio", "fixed", 9900], [60, "visit", "fixed", 12000]]],
-    ["lymph", "Lymphdrainage-Massage – Wellness", [[60, "studio", "fixed", 9900], [90, "studio", "fixed", 10900]]],
+  // [key, title, [minutes, place, cents]…]: every price a fixed one
+  const services: [ChiliService, string, [number, "studio" | "visit", number][]][] = [
+    ["classic", "Klassische Ganzkörpermassage", [[60, "studio", 6900], [90, "studio", 8900], [60, "visit", 9900], [90, "visit", 12900]]],
+    ["back", "Rücken, Nacken & Schultern", [[30, "studio", 3900], [60, "studio", 6900], [60, "visit", 9900]]],
+    ["hotStone", "Hot-Stone-Massage", [[90, "studio", 9900]]],
+    ["lomiLomi", "Lomi-Lomi-Massage", [[60, "studio", 7900], [90, "studio", 10900]]],
+    ["brazilian", "Brasilianische Lymphmassage – Wellness", [[60, "studio", 9900], [60, "visit", 12000]]],
+    ["lymph", "Lymphdrainage-Massage – Wellness", [[60, "studio", 9900], [90, "studio", 10900]]],
   ];
   const statements = services.flatMap(([key, title, options], position) => [
     `insert into public.booking_services (profile_id, title, position) values (${user}, ${literal(title)}, ${String(position)});`,
     ...options.map(
-      ([minutes, place, mode, cents], index) =>
+      ([minutes, place, cents], index) =>
         `insert into public.booking_service_options (service_id, profile_id, minutes, place_id, price_mode, price_cents, position)
-  select s.id, s.profile_id, ${String(minutes)}, p.id, '${mode}', ${String(cents)}, ${String(index)} from public.booking_services s
+  select s.id, s.profile_id, ${String(minutes)}, p.id, 'fixed', ${String(cents)}, ${String(index)} from public.booking_services s
   join public.booking_places p on p.profile_id = s.profile_id and p.kind = '${place}' where s.profile_id = ${user} and s.title = ${literal(title)};`,
     ),
     `select 'service:${key}', id from public.booking_services where profile_id = ${user} and title = ${literal(title)};`,
@@ -145,10 +152,10 @@ insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, r
     jsonb_build_object('username', ${literal(username)}, 'locale', 'de'), '{}', now(), now(), now(), '', '', '', '');
 insert into public.sites (profile_id, onboarded, theme, page, legal)
   values (${user}, true, '{}', ${literal(JSON.stringify(page))}::jsonb,
-    jsonb_build_object('name', 'Chili Massage', 'address', 'Lindenstraße 5, 10969 Berlin', 'email', ${literal(email)}));
-insert into public.booking_settings (profile_id, enabled, approval, dpa_version, dpa_accepted_at, health_answer, min_notice_minutes)
+    jsonb_build_object('name', 'Chili Massage', 'address', 'Lindenstraße 5, 10969 Berlin', 'email', ${literal(email)}, 'phone', '+49 30 7654321'));
+insert into public.booking_settings (profile_id, enabled, approval, dpa_version, dpa_accepted_at, health_answer, min_notice_minutes, payment_note)
   values (${user}, true, 'auto', (select v.version from public.booking_dpa_versions v where v.published_at <= now()
-    order by v.published_at desc, v.version desc limit 1), now(), 'no', 0);
+    order by v.published_at desc, v.version desc limit 1), now(), 'no', 0, ${literal(PAYMENT_NOTE)});
 insert into public.booking_places (profile_id, kind, label, detail, position) values (${user}, 'studio', 'Studio', 'Lindenstraße 5, 10969 Berlin', 0);
 insert into public.booking_places (profile_id, kind, label, detail, travel_before, travel_after, approval, position)
   values (${user}, 'visit', 'Hausbesuch', 'Berlin innerhalb des S-Bahn-Rings', 30, 30, 'manual', 1);
@@ -174,6 +181,8 @@ select 'offer', public.booking_offer(${literal(username)}) -> 'offer' is not nul
 export async function removeBookingAccount(account: BookingAccount): Promise<void> {
   const user = literal(account.id);
   const removed = await session(`
+delete from public.booking_withdrawals where profile_id = ${user};
+delete from public.booking_agreements where profile_id = ${user} or username = ${literal(account.username)};
 delete from auth.users where id = ${user};
 delete from public.booking_notifications where profile_id = ${user};
 delete from public.booking_limits where profile_id = ${user};
@@ -252,6 +261,28 @@ export function bookingRequest(account: BookingAccount, overrides: Record<string
     formStart: formStartFor(account.username),
     ...overrides,
   };
+}
+
+/** The digest of the account's paid offer as the page shows it now (`agreed`), which a paid booking sends back. */
+export async function agreedOf(account: BookingAccount): Promise<string> {
+  const read = await session(`select 'agreed', public.booking_offer(${literal(account.username)}) #>> '{offer,services,0,options,0,agreed}';`);
+  expect(read.code, read.messages).toBe(0);
+  return field(read, "agreed");
+}
+
+/** What a paid booking agreed, in one line: the right, the price in cents, whether its time to withdraw runs, whether it was used. */
+export async function agreementOf(reference: string): Promise<string> {
+  const read = await session(`select 'row', concat_ws('|', withdrawal, price_cents, withdraw_until > now(), withdrawn_at is not null, early_text is not null)
+  from public.booking_agreements where reference = ${literal(reference)};`);
+  expect(read.code, read.messages).toBe(0);
+  return field(read, "row");
+}
+
+/** The declarations that reached this creator, oldest first: `sure|outcome|name|contract|email`. */
+export async function withdrawalsOf(account: BookingAccount): Promise<string[]> {
+  const read = await session(`select 'row', concat_ws('~', sure, outcome, name, contract, email) from public.booking_withdrawals where profile_id = ${literal(account.id)} order by received_at;`);
+  expect(read.code, read.messages).toBe(0);
+  return read.rows.filter((line) => line.startsWith("row|")).map((line) => line.slice(4));
 }
 
 // Two random middle octets per runner process: the server's burst brakes and the database's per-address limits

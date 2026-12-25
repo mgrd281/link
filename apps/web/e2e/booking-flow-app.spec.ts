@@ -359,16 +359,18 @@ test.describe("the flow with JavaScript @real", () => {
     expect(await axe(page)).toEqual([]);
 
     await firstTime(page, taps);
-    // § 312j: a price from 129 € and the creator's approval.
+    // § 312j: a price of 129 € and the creator's approval.
     await expect(submitDetails(page)).toHaveText("Zahlungspflichtig anfragen");
     const address = page.locator("#field-address");
     await expect(page.locator("label[for=field-address]")).toHaveText("Adresse für den Hausbesuch");
     await expect(address).toHaveAttribute("autocomplete", "street-address");
     await expect(address).toHaveAttribute("dir", "auto");
-    await expect(page.locator("#summary-title + dl")).toContainText("ab 129");
-    await expect(page.getByText("Bezahlt wird direkt bei Chili Massage, nicht über Linkyo.")).toBeVisible();
+    await expect(page.locator("#summary-title + dl")).toContainText("129");
+    await expect(page.locator("[data-booking-order]").getByText("Bezahlt wird direkt bei Chili Massage, nicht über Linkyo.")).toBeVisible();
     expect(await axe(page)).toEqual([]);
     await fill(page, visitorEmail(), { address: "Kastanienallee 1, 10435 Berlin" });
+    // The early start is the visitor's own yes (§ 356 (5) BGB): one tap more than without a price.
+    await taps.on(page.locator("label", { has: page.locator("#field-early") }));
     await taps.on(submitDetails(page));
 
     await expect(page.locator("#success-title")).toHaveText("Anfrage gesendet, noch nicht bestätigt");
@@ -384,7 +386,7 @@ test.describe("the flow with JavaScript @real", () => {
     expect(await context.cookies()).toEqual([]);
   });
 
-  test("Chili at 360×640: the home visit of 90 minutes shows its first time without scrolling; step 3 asks for the address @real", async ({ page }) => {
+  test("Chili at 360×640: with the home visit of 90 minutes only the line about payment pushes the first time down; step 3 asks for the address @real", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 640 });
     const massage = await chili();
     await page.goto(`/${massage.username}/termin?service=${massage.services.classic}&place=${massage.places.visit}&minutes=90`);
@@ -394,7 +396,11 @@ test.describe("the flow with JavaScript @real", () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     const box = await times(page).first().boundingBox();
     expect(box, "a first time").not.toBeNull();
-    expect((box?.y ?? 0) + (box?.height ?? 0), "the first time ends inside the 640 px screen").toBeLessThanOrEqual(640);
+    // A price brings the ways to pay to the top of the step (§ 312j (1) BGB). Beside that line, and the 4 px over it, the
+    // first time still ends inside the screen, as without a price.
+    const pay = await page.locator("[data-booking-pay]").boundingBox();
+    expect(pay, "the line about payment").not.toBeNull();
+    expect((box?.y ?? 0) + (box?.height ?? 0) - (pay?.height ?? 0) - 4, "without that line the first time ends inside the 640 px screen").toBeLessThanOrEqual(640);
     await firstTime(page, new Taps());
     // Step 3 at 360 px: its summary comes first, so the field is a scroll away on the step that asks for it.
     await page.locator("#field-address").scrollIntoViewIfNeeded();
@@ -671,6 +677,30 @@ test.describe("the flow with JavaScript @real", () => {
     await page.getByRole("link", { name: "Weiteren Termin buchen" }).click();
     await expect(title(page)).toHaveText("Wann passt es dir?");
     expect(new URL(page.url()).search).toBe("");
+  });
+
+  test("Enter in a field sends a free appointment and never changes the language; the languages work on a form that came back from the code screen @real", async ({ page }) => {
+    const studio = await account();
+    await page.goto(await step3Of(page, `/${studio.username}/termin`));
+    await hydrated(page, "form#booking-details");
+    const email = visitorEmail();
+    await page.locator("#field-name").fill("Vera Besucherin");
+    await page.locator("#field-email").fill(email);
+    // Too fast for a person: the code. Then another address, and the same step in the other language, all kept.
+    await page.locator("#field-email").press("Enter");
+    await page.getByRole("button", { name: "Andere E-Mail-Adresse" }).click();
+    await expect(details(page)).toBeVisible();
+    const phone = (page.viewportSize()?.width ?? 0) < 640;
+    if (phone) await page.locator("header nav summary").click();
+    await page.locator('button[value="lang:en"]').locator("visible=true").click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.locator("#field-name")).toHaveValue("Vera Besucherin");
+    await expect(page.locator("#field-email")).toHaveValue(email);
+    await hydrated(page, "form#booking-details");
+    await page.waitForTimeout(3_000);
+    await page.locator("#field-email").press("Enter");
+    await expect(page.locator("[data-booking-success=confirmed]")).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
   });
 
   test("§ 312j: the button names what the visitor commits to, by price and approval, in de, en and ar @real", async ({ page }) => {

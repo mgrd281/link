@@ -1,7 +1,11 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
+import type { APIRequestContext } from "@playwright/test";
+
 import { field, literal, session } from "./db";
 import {
+  agreedOf,
+  agreementOf,
   bookingByReference,
   bookingRequest,
   bookingSecretKnown,
@@ -13,6 +17,7 @@ import {
   ownPage,
   removeBookingAccount,
   seedBookingAccount,
+  withdrawalsOf,
   type BookingAccount,
 } from "./bookings";
 import { expect, realEnabled, test } from "./real";
@@ -24,7 +29,9 @@ import { expect, realEnabled, test } from "./real";
  * with their outbox rows written claimed and sent in `after()` (plan B5; bookings-mail-real.spec.ts reads the e-mails); `booking_code` with a code from the test's own fixture
  * hash; twenty visitors on one time; one booking for a key sent twice; an unknown zone stored as null and a known one
  * by its primary name (EG15); a move after the option was deleted (410); status and ics as POST only; and the creator
- * address of the flow.
+ * address of the flow. A paid booking is made only with the offer and the box its page showed, and is withdrawn from
+ * through the form of /termin as a browser without JavaScript sends it: by the personal link, by its number and the
+ * address, and in words alone, each time with the same kind of answer.
  *
  * With the flag off (the CI job that builds real accounts without it), every booking address is a 404 except a renamed
  * project's 308, and the creator page asks `public_event_feeds()` only. Each test seeds an account of its own in SQL
@@ -66,6 +73,30 @@ interface CreateAnswer {
   manageToken?: string;
   receipt?: string;
   nearest?: { start: string }[];
+}
+
+/** The page's text between its tags, so a sentence can be looked for whatever stands around its words. */
+const textOf = (html: string) =>
+  html
+    .replace(/<script\b[\s\S]*?<\/script>/gi, "")
+    .replace(/<[^>]+>/g, " ")
+    .replaceAll("&quot;", '"')
+    .replace(/[\s\u2068\u2069]+/g, " ");
+
+/** Sends the form of `/de/termin?widerruf=<name>` as a browser without JavaScript does: its hidden values, and what is typed. */
+async function sendForm(request: APIRequestContext, headers: Record<string, string>, username: string, typed: Record<string, string>): Promise<{ html: string; text: string }> {
+  const path = `/de/termin?widerruf=${username}`;
+  const page = await (await request.get(path)).text();
+  const form = /<form\b[^>]*>(?:(?!<\/form>)[\s\S])*name="handle"[\s\S]*?<\/form>/.exec(page)?.[0] ?? "";
+  const hidden = [...form.matchAll(/<input\b[^>]*type="hidden"[^>]*>/g)].map(([tag]) => [/\bname="([^"]*)"/.exec(tag)?.[1] ?? "", (/\bvalue="([^"]*)"/.exec(tag)?.[1] ?? "").replaceAll("&quot;", '"').replaceAll("&amp;", "&")] as const);
+  expect(hidden.map(([name]) => name)).toEqual(expect.arrayContaining(["handle", "idempotencyKey"]));
+  // The form's own type, not the JSON of the routes.
+  const { "content-type": _json, ...own } = headers;
+  const answer = await request.post(path, { headers: own, multipart: { ...Object.fromEntries(hidden), ...typed } });
+  expect(answer.status()).toBe(200);
+  expect(answer.headers()["cache-control"]).toContain("no-store");
+  const html = await answer.text();
+  return { html, text: textOf(html) };
 }
 
 test.describe("bookings on: the visitor routes over HTTP @real", () => {
@@ -158,6 +189,82 @@ test.describe("bookings on: the visitor routes over HTTP @real", () => {
     // The booking now holds the new address.
     const stored = await session(`select 'email', visitor_email from public.bookings where id = ${literal(id)};`);
     expect(field(stored, "email")).toBe("neu@example.org");
+  });
+
+  test("a paid booking needs the offer and the box its page showed; without them nothing is booked and the answer says why @real", async ({ request, baseURL }) => {
+    const creator = await seedBookingAccount({ price: 6000 });
+    try {
+      const headers = ownPage(baseURL, nextAddress());
+      const agreed = await agreedOf(creator);
+      const send = (more: Record<string, unknown>) => request.post(`/api/bookings/${creator.username}`, { headers, data: bookingRequest(creator, more) });
+      const noBox = await send({ agreed });
+      expect(noBox.status()).toBe(400);
+      expect(await noBox.json()).toMatchObject({ ok: false, error: "invalid", field: "early" });
+      for (const body of [{ early: true }, { agreed: "0".repeat(64), early: true }]) {
+        const stale = await send(body);
+        expect(stale.status()).toBe(409);
+        expect(await stale.json()).toMatchObject({ ok: false, error: "changed" });
+      }
+      // No price is told: what counts is what the page showed.
+      expect((await send({ agreed, early: true, price: 1 })).status()).toBe(400);
+      const none = await session(`select 'count', count(*) from public.bookings where profile_id = ${literal(creator.id)};`);
+      expect(field(none, "count")).toBe("0");
+      const made = await send({ agreed, early: true });
+      expect(made.status()).toBe(201);
+      expect(await agreementOf(((await made.json()) as CreateAnswer).booking?.reference ?? "")).toBe("standard|6000|t|f|t");
+    } finally {
+      await removeBookingAccount(creator);
+    }
+  });
+
+  test("a paid booking is withdrawn from by the link, by its number and address, and in words alone; the time is free again where it is sure @real", async ({ request, baseURL }) => {
+    const creator = await seedBookingAccount({ price: 6000 });
+    try {
+      const headers = ownPage(baseURL, nextAddress());
+      const agreed = await agreedOf(creator);
+      const book = async (hour: number) => {
+        const email = `besuch-${randomUUID().slice(0, 8)}@example.org`;
+        const startsAt = hourIn(3, hour);
+        const made = await request.post(`/api/bookings/${creator.username}`, { headers, data: bookingRequest(creator, { startsAt, email, agreed, early: true }) });
+        expect(made.status()).toBe(201);
+        const answer = (await made.json()) as CreateAnswer;
+        return { email, startsAt, reference: answer.booking?.reference ?? "", token: answer.manageToken ?? "" };
+      };
+      const [byLink, byNumber, byWords] = [await book(9), await book(11), await book(13)];
+      const person = { name: "Vera Besucherin", op: "revokeYes" };
+
+      // The personal link: it is known who writes, so the page says what became of the time.
+      const linked = await sendForm(request, headers, creator.username, { ...person, contract: "Beratung", email: byLink.email, token: byLink.token });
+      expect(linked.html).toContain('data-manage-screen="revoked"');
+      expect(linked.text).toContain("Dein Widerruf ist angekommen");
+      expect(linked.text).toContain("Dein Termin ist abgesagt.");
+      expect((await bookingByReference(byLink.reference)).status).toBe("cancelled_visitor");
+
+      // Its number and the address, typed: as sure for the creator, and the page says no more than to anybody.
+      const numbered = await sendForm(request, headers, creator.username, { ...person, contract: `Beratung, ${byNumber.reference.toLowerCase()}`, email: byNumber.email });
+      expect((await bookingByReference(byNumber.reference)).status).toBe("cancelled_visitor");
+
+      // Words alone: kept for the creator, the booking stands.
+      const worded = await sendForm(request, headers, creator.username, { ...person, contract: "Die Beratung um eins", email: byWords.email });
+      expect((await bookingByReference(byWords.reference)).status).toBe("confirmed");
+      // The same page for both, but for what was typed and the moment.
+      const alike = (text: string, contract: string, email: string) => text.replaceAll(contract, "…").replaceAll(email, "…").replace(/\d{2}:\d{2}(:\d{2})?/g, "…");
+      expect(alike(numbered.text, `Beratung, ${byNumber.reference.toLowerCase()}`, byNumber.email)).toBe(alike(worded.text, "Die Beratung um eins", byWords.email));
+
+      expect((await withdrawalsOf(creator)).map((row) => row.split("~").slice(0, 2).join(" "))).toEqual(["t cancelled", "t cancelled", "f unmatched"]);
+      expect(await agreementOf(byLink.reference)).toBe("standard|6000|t|t|t");
+      expect(await agreementOf(byNumber.reference)).toBe("standard|6000|t|t|t");
+      expect(await agreementOf(byWords.reference)).toBe("standard|6000|t|f|t");
+
+      // Both times can be booked again; the one that stands cannot.
+      await book(9);
+      await book(11);
+      const taken = await request.post(`/api/bookings/${creator.username}`, { headers, data: bookingRequest(creator, { startsAt: byWords.startsAt, agreed, early: true }) });
+      expect(taken.status()).toBe(409);
+      expect(((await taken.json()) as CreateAnswer).error).toBe("taken");
+    } finally {
+      await removeBookingAccount(creator);
+    }
   });
 
   test("the flow's root runs under its enforced policy without one violation (ADR 0110 §17) @real", async ({ page }) => {
