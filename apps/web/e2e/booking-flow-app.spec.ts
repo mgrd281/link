@@ -512,8 +512,9 @@ test.describe("the flow with JavaScript @real", () => {
     await expect(title(page)).toHaveText("Wann passt es dir?");
     await hydrated(page);
     await tabTo("[data-booking-times] input[type=radio]");
-    // The arrows choose a time in the group (the radios' own keys); the bar's button follows in the order.
-    await page.keyboard.press("ArrowRight");
+    // The arrows choose a time in the group (the radios' own keys); the bar's button follows in the order. Late in the
+    // evening one time is left of the day, and Space chooses it.
+    await page.keyboard.press((await page.locator("[data-booking-times] input[type=radio]").count()) > 1 ? "ArrowRight" : "Space");
     await expect(bar(page)).toBeVisible();
     await tabTo("[data-booking-bar] button");
     await page.keyboard.press("Enter");
