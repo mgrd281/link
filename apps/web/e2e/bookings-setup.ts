@@ -73,13 +73,13 @@ export const chip = (page: Page, label: string) => setupSheet(page).getByRole("b
 
 /**
  * The two whole texts above "Akzeptieren" (ADR 0142), the contract in its newest version and the booking rules of the
- * AGB: each opens in a tab of its own at its address, so this page and what is typed in it stay.
+ * AGB: each opens in a tab of its own at its address and shows that text, so this page and what is typed in it stay.
  */
 export async function opensBothTexts(page: Page, place: Locator, words: Messages = de, lang = "de"): Promise<void> {
   const { readContract, readTerms } = words.app.bookings.options.dpa;
-  for (const [name, address] of [
-    [readContract, `/${lang}/avv/${AVV_NEWEST}`],
-    [readTerms, `/${lang}/agb#terminbuchung`],
+  for (const [name, address, start] of [
+    [readContract, `/${lang}/avv/${AVV_NEWEST}`, (tab: Page) => tab.getByRole("main").getByText(`Fassung ${AVV_NEWEST}`, { exact: true })],
+    [readTerms, `/${lang}/agb#terminbuchung`, (tab: Page) => tab.getByRole("main").locator("#terminbuchung")],
   ] as const) {
     const link = place.getByRole("link", { name: new RegExp(`^${escape(name)}`) });
     await expect(link).toHaveAttribute("href", address);
@@ -88,6 +88,8 @@ export async function opensBothTexts(page: Page, place: Locator, words: Messages
     await link.click();
     const tab = await opened;
     await expect(tab).toHaveURL(new RegExp(`${escape(address)}$`));
+    expect((await page.request.get(address)).status(), address).toBe(200);
+    await expect(start(tab), address).toBeInViewport();
     await tab.close();
   }
 }
