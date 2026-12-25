@@ -3,6 +3,7 @@ import { hasImage } from "@linkyo/blocks/rules";
 import type { ResolvedCreatorTheme } from "@linkyo/tokens/creator";
 import { getTranslations } from "next-intl/server";
 
+import type { RevokeLink } from "@/features/bookings/manage/revoke-link";
 import { mediaSizes, MediaImage, Monogram } from "@/features/directions/shared/creator-kit";
 
 import { themeStyle } from "./theme";
@@ -11,9 +12,10 @@ import { themeStyle } from "./theme";
  * What visitors see while the owner has paused the page (Settings › Sichtbarkeit): a calm page in the
  * page's own colours and language with the name, the photo and one sentence. No block, no link of the
  * creator's, no counter (`data-page-paused` stops the counting script, features/analytics/beacon-script.ts),
- * and the metadata says `noindex`. Server only: nothing here runs in the visitor's browser.
+ * and the metadata says `noindex`. Server only: nothing here runs in the visitor's browser. `revoke`: the way to
+ * "Vertrag widerrufen" while a visitor may still withdraw from an appointment booked here (§ 356a BGB).
  */
-export async function PausedPage({ page, theme, privacyHref }: { page: Page; theme: ResolvedCreatorTheme; privacyHref: string }) {
+export async function PausedPage({ page, theme, privacyHref, revoke }: { page: Page; theme: ResolvedCreatorTheme; privacyHref: string; revoke?: RevokeLink | undefined }) {
   const { profile } = page;
   const t = await getTranslations({ locale: profile.locale, namespace: "app.visibility.offline" });
   const tCreator = await getTranslations({ locale: profile.locale, namespace: "creator" });
@@ -32,7 +34,16 @@ export async function PausedPage({ page, theme, privacyHref }: { page: Page; the
         </h1>
         <p className="max-w-prose text-body text-creator-fg-muted">{t("title")}</p>
       </main>
-      <footer className="flex justify-center px-6 pb-8 text-small">
+      <footer className="flex flex-wrap items-center justify-center gap-x-6 px-6 pb-8 text-small">
+        {revoke ? (
+          <a
+            data-revoke-link
+            href={revoke.href}
+            className="inline-flex min-h-touch-target items-center rounded-xs font-semibold text-creator-accent-text transition-colors duration-micro hover:text-creator-fg focus-visible:focus-ring motion-reduce:transition-none"
+          >
+            {revoke.label}
+          </a>
+        ) : null}
         <a href={privacyHref} className="rounded-sm font-semibold text-creator-fg-muted transition-colors duration-micro hover:text-creator-fg focus-visible:focus-ring">
           {tCreator("privacy")}
         </a>

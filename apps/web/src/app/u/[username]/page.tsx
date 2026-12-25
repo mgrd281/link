@@ -106,12 +106,13 @@ export default async function CreatorRoute({ params }: Props) {
   // Its dark twin, when the owner switched "dark in dark mode" on: one CSS rule beside the light page (auto-mode.ts).
   const dark = autoDark(found.theme, { rtlScript: locale === "ar" });
   const site = siteUrl().origin;
+  const revoke = found.booking?.withdraw ? await revokeLink(locale, page.profile.username, site) : undefined;
   // Paused by its owner: the name, the photo and one calm sentence (no block, no counter, noindex above).
   if (found.paused) {
     return (
       <>
         <style>{rootBackground(page.profile, theme, dark)}</style>
-        <PausedPage page={page} theme={theme} privacyHref={`${site}/${locale}/datenschutz#creator-pages`} />
+        <PausedPage page={page} theme={theme} privacyHref={`${site}/${locale}/datenschutz#creator-pages`} revoke={revoke} />
       </>
     );
   }
@@ -131,7 +132,6 @@ export default async function CreatorRoute({ params }: Props) {
   });
   // "Media kit for brands" in the footer while the kit is public (ADR 0095): server HTML, no script.
   const kit = await kitFooterLink({ page, base: `/${name}`, locale });
-  const revoke = found.booking?.withdraw ? await revokeLink(locale, name, site) : undefined;
   // Whether the studio is open right now (ADR 0110 §7): the page is cached, so a few lines of its own script work it out
   // in the visitor's browser. Only a page whose booking block lists opening hours has them.
   const showsOpening = page.blocks.some((block) => bookingView(block)?.hours?.opening);

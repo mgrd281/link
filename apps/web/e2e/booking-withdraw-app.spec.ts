@@ -546,6 +546,15 @@ test.describe("the form 'Vertrag widerrufen' @real", () => {
       await page.goto(`/${creator.username}`);
       await expect(page.locator("footer a[data-revoke-link]").first()).toBeVisible({ timeout: 1_000 });
     }).toPass();
+    // Paused by its owner the page shows a name and one sentence, and still leads there.
+    await sql(`update public.sites set page = jsonb_set(page, '{profile,visibility}', '{"paused": true}') where profile_id = ${literal(creator.id)};`);
+    await expect(async () => {
+      await page.goto(`/${creator.username}`);
+      await expect(page.locator("[data-page-paused] footer a[data-revoke-link]")).toHaveText(LINK.de, { timeout: 1_000 });
+    }).toPass();
+    await expect(page.locator("[data-revoke-link]")).toHaveAttribute("href", new RegExp(`/de/termin\\?widerruf=${creator.username}$`));
+    expect((await page.locator("[data-revoke-link]").boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect(await axe(page)).toEqual([]);
     await sql(`update public.sites set theme = theme where profile_id = ${literal(creator.id)}; delete from public.booking_agreements where profile_id = ${literal(creator.id)};`);
     await page.goto(`/${creator.username}/termin`);
     await expect(page.locator("[data-booking-revoke]")).toHaveText(LINK.de);
