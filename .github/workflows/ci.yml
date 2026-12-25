@@ -465,7 +465,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # With bookings on, so the example flow /de/p/moritz-albrecht/termin exists (plan B4 item 6); a demo build, so no
+      # With bookings on, so the example flow /de/p/sarah-neumann/termin exists (plan B4 item 6); a demo build, so no
       # other page measured here changes (the flag adds booking parts only to pages with an offer).
       - run: pnpm --filter @linkyo/web... build
         env:
