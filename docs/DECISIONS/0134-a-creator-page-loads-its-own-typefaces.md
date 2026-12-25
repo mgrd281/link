@@ -54,6 +54,11 @@ gallery loaded the faces of all its cards on arrival: 518 KB for `/de/templates`
 
   The middling line is slower because the sheets now come before Plex: the first layout looks for another Arabic face, which
   took 348 ms on the Linux machine that measured, against 67 ms with Plex there. Phones were not measured.
+
+  A fast line (30 Mbit/s with 50 ms of delay, the same phone, on a server that honours the priorities) gains nothing either,
+  and one page loses there: `/ar/p/elijahbuchan` 680 → 898 ms (medians of 14 runs each). The other three stay within what their
+  runs differ by (five each): `/ar` 900 → 936, `/ar/p/elena-novak` 784 → 832, `/ar/hilfe` 844 → 784 ms. In the median all
+  of them stay under a second.
 - A new face in `src/fonts.ts` gets no hint by itself. A layout or page of Linkyo's that stands outside `[locale]` calls
   `preloadLinkyoFace()`; a new pairing goes into `FACE_FILES` (`src/creator-font-preload.ts`; its test compares the two).
 - A hint under another address than the `@font-face` rule's would load the face twice; `e2e/arabic-font-preload-app.spec.ts`
