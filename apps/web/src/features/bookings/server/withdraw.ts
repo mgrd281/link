@@ -3,7 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 
 import { isUsernameFormat } from "@linkyo/blocks/rules";
-import { z } from "zod";
+import * as z from "zod";
 
 import { REVOKE_FIELDS, REVOKE_MAX, type RevokeField } from "@/features/bookings/manage/model";
 import { loadPublicPage } from "@/features/creator/public-page";
