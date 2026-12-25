@@ -73,7 +73,7 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
 - The step "Design wählen" is done by a look of one's own, or by a choice (`home/look-chosen.ts`, per account on this device):
   any tap in Design, a tap on a look in the welcome flow, or its look step passed. A radio that is on fires no `change`, so
   those radios take `components/radio-tap.ts` (a click, and Space or Enter on the one that is on). The stored theme cannot tell
-  a chosen Nocturne from the preset.
+  a chosen Nocturne from the preset; the page's kind can where it brought another look (`home/progress.ts`), on every device.
 - **Places for what comes late.** The bookings' part of Home comes with a file and a read of its own (`home/booking-home.tsx`).
   `home/booking-places.ts` holds its places from the first drawing, by what stood there at the last visit on this device
   (`linkyo.app.homeBookings.<account>`: a step, two heights, a time; never a name or a booking). Where the answer is another

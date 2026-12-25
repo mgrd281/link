@@ -2,7 +2,7 @@ import { hasImage } from "@linkyo/blocks/rules";
 
 import type { Site } from "@/features/account/types";
 
-import { isPortfolioKind, type CreatorKind } from "../kinds";
+import { isKind, isPortfolioKind, STARTERS, type CreatorKind } from "../kinds";
 import { legalStatus } from "../legal";
 import type { SiteDoc } from "../site-context";
 
@@ -45,9 +45,10 @@ export function homeCounts(blocks: SiteDoc["blocks"]): { links: number; projects
 
 /**
  * Which steps are done, from the page as it is now (every step, whichever list the page is offered). `lookChosen`: this
- * account chose its look on this device (look-chosen.ts), which the page alone cannot say when it is the preset one.
+ * account chose its look on this device (look-chosen.ts), which the page alone cannot say when it is the preset one, unless
+ * its kind brought another look: then somebody chose the preset one over that.
  */
-export function homeTasksDone(doc: Pick<SiteDoc, "blocks" | "profile" | "theme">, site: Pick<Site, "legal">, lookChosen = false): Record<HomeTaskKey, boolean> {
+export function homeTasksDone(doc: Pick<SiteDoc, "blocks" | "profile" | "theme">, site: HomeSite, lookChosen = false): Record<HomeTaskKey, boolean> {
   const { links, projects } = homeCounts(doc.blocks);
   return {
     links: links >= 3,
@@ -56,7 +57,7 @@ export function homeTasksDone(doc: Pick<SiteDoc, "blocks" | "profile" | "theme">
     photo: hasImage(doc.profile.avatar) || hasImage(doc.profile.hero),
     bio: doc.profile.bio.trim().length > 0,
     socials: doc.blocks.some((block) => block.type === "socials" && block.items.some((item) => item.url)),
-    look: lookChosen || Object.keys(doc.theme).some((key) => key !== "template") || doc.theme.template !== "nocturne",
+    look: lookChosen || Object.keys(doc.theme).some((key) => key !== "template") || doc.theme.template !== "nocturne" || (isKind(site.kind) && STARTERS[site.kind].theme.template !== "nocturne"),
     legal: legalStatus(site.legal) === "complete",
   };
 }

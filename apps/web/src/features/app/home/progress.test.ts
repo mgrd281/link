@@ -92,6 +92,16 @@ describe("home progress", () => {
     expect({ ...homeTasksDone(doc(), { legal: noLegal }, true), look: false }).toEqual(homeTasksDone(doc(), { legal: noLegal }));
   });
 
+  it("Nocturne on a page whose kind brought another look was chosen: the page itself says so, on every device", () => {
+    expect(homeTasksDone(doc(), { legal: noLegal, kind: "instagram" }).look).toBe(true);
+    expect(homeProgress(doc(), { legal: noLegal, kind: "designer" })).toMatchObject({ done: 1, total: 6 });
+    // A kind that starts with it, none, and one nobody knows say nothing: there the mark decides.
+    for (const kind of ["youtube", "music", "other", undefined, "nobody-knows"]) {
+      expect(homeTasksDone(doc(), { legal: noLegal, kind }).look, kind).toBe(false);
+      expect(homeTasksDone(doc(), { legal: noLegal, kind }, true).look, kind).toBe(true);
+    }
+  });
+
   it("matches the old inline logic for every combination of steps", () => {
     const options = {
       blocks: [[], [link("a"), link("b")], [link("a"), header("h"), link("b"), link("c")], [link("a"), link("b"), link("c"), socials("https://x.com/m")], [socials("https://x.com/m")]],
@@ -139,9 +149,11 @@ describe("home progress on a page that shows work", () => {
 
   it("a designer's fresh page has exactly one first step: three pieces of work", () => {
     const site = { legal: noLegal, kind: "designer" };
-    const done = homeTasksDone(doc(), site);
+    const fresh = doc({ theme: { template: "werkbogen" } });
+    const done = homeTasksDone(fresh, site);
     expect(homeTasks(site).find((key) => !done[key])).toBe("projects");
-    expect(homeProgress(doc(), site)).toEqual({ ready: false, complete: false, done: 0, total: 6 });
+    // The look came with the kind.
+    expect(homeProgress(fresh, site)).toEqual({ ready: false, complete: false, done: 1, total: 6 });
   });
 
   it("counts three projects as the work and a contact block as the way in", () => {
@@ -161,7 +173,7 @@ describe("home progress on a page that shows work", () => {
     const almost = doc({ blocks: [project("a"), project("b"), project("c")], avatar: "/a.jpg", bio: "Hi" });
     expect(homeProgress(almost, site).ready).toBe(false);
     const ready = doc({ blocks: [project("a"), project("b"), project("c"), contact()], avatar: "/a.jpg", bio: "Hi" });
-    expect(homeProgress(ready, site)).toEqual({ ready: true, complete: false, done: 4, total: 6 });
+    expect(homeProgress(ready, site)).toEqual({ ready: true, complete: false, done: 5, total: 6 });
     const all = doc({ blocks: [project("a"), project("b"), project("c"), contact()], avatar: "/a.jpg", bio: "Hi", theme: { template: "werkbogen" } });
     expect(homeProgress(all, { legal: fullLegal, kind: "developer" })).toEqual({ ready: true, complete: true, done: 6, total: 6 });
     expect([...PORTFOLIO_ESSENTIALS]).toEqual(["projects", "contact", "photo", "bio"]);

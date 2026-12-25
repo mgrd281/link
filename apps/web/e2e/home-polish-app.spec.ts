@@ -139,6 +139,10 @@ test.describe("the step \"Design wählen\"", () => {
     await expect(page.locator("input[name=poster-template]:checked")).toHaveAttribute("value", "nocturne");
     await skip(page, "de");
     await expectLook(page, true);
+    // On another device, which has no mark: the kind brought another look, so the page itself says that this one was chosen.
+    await page.evaluate(() => Object.keys(window.localStorage).filter((key) => key.startsWith("linkyo.app.lookChosen.")).forEach((key) => window.localStorage.removeItem(key)));
+    expect(await chosenLooks(page)).toBe(0);
+    await expectLook(page, true);
   });
 
   for (const goesOn of [true, false]) {
