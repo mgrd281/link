@@ -421,9 +421,6 @@ export class LocalAccountStore implements AccountStore {
   }
 
   /** The demo lives in this browser alone: there is no other device, and the settings never offer this there. */
-  stay(): () => void {
-    return () => undefined;
-  }
   signOutOthers(): Promise<SignedOutOthers> {
     return Promise.resolve({ ok: true });
   }
