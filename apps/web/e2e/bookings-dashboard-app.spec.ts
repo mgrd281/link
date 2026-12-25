@@ -917,6 +917,31 @@ test.describe("Buchungen with the demo's sample", () => {
     });
   }
 
+  test("Leistungen: a price says what it means, once under the rows and on every price that is one", async ({ page }) => {
+    await openDemo(page, { pane: "services" });
+    const words = de.app.bookings.services;
+    await visibleButton(page.locator("#main"), words.add).click();
+    const sheet = page.getByRole("dialog", { name: words.new });
+    const price = sheet.getByLabel(words.price, { exact: true });
+    const hint = sheet.locator("[data-price-hint]");
+    await expect(price).toHaveValue("free");
+    await expect(hint).toHaveCount(0);
+    for (const mode of ["fixed", "from", "on_request"]) {
+      await price.selectOption(mode);
+      await expect(hint).toHaveText(words.priceHint);
+      await expect(price).toHaveAccessibleDescription(words.priceHint);
+    }
+    await visibleButton(sheet, words.addOption).click();
+    await price.nth(1).selectOption("fixed");
+    await expect(hint).toHaveCount(1);
+    await expect(price.nth(1)).toHaveAccessibleDescription(words.priceHint);
+    await settle(page);
+    expect(await axe(page)).toEqual([]);
+    for (const at of [0, 1]) await price.nth(at).selectOption("free");
+    await expect(hint).toHaveCount(0);
+    await expect(price.first()).not.toHaveAttribute("aria-describedby");
+  });
+
   test("§17: Home's task calls a new version one too, and each of its links ends at the card it stands on", async ({ page }) => {
     await openDemo(page);
     await withoutAgreement(page, "2025-01-01");

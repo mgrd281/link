@@ -3099,6 +3099,7 @@
           "on_request": "Auf Anfrage"
         },
         "amount": "Betrag in {currency}",
+        "priceHint": "Mit einem Preis bestätigst du, dass du Unternehmer bist; das sehen deine Besucher. Bezahlte Leistungen mit Widerrufsrecht darfst du Verbrauchern hier zurzeit nicht anbieten. Mehr dazu in den AGB.",
         "removeOption": "Entfernen",
         "removeOptionNamed": "Variante {number} entfernen",
         "addOption": "Weitere Dauer oder weiterer Ort",

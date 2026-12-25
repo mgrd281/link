@@ -322,6 +322,25 @@ test.describe("the setup sheet's steps and finishes", () => {
     await expect(opening).toHaveText(de.app.bookings.hours.opening.elsewhere);
   });
 
+  test("a price says what it means, on the price itself, and only while there is one", async ({ page }) => {
+    await fromWelcome(page);
+    const words = de.app.bookings.services;
+    const service = setupStep(page, "service");
+    const hint = service.locator("[data-price-hint]");
+    const price = (mode: "free" | "fixed") => service.getByRole("radio", { name: words.priceModes[mode], exact: true });
+    await price("free").click();
+    await expect(hint).toHaveCount(0);
+    await price("fixed").click();
+    await expect(hint).toHaveCount(1);
+    await expect(hint).toHaveText(words.priceHint);
+    const group = service.locator(`[aria-describedby~="${(await hint.getAttribute("id")) ?? "none"}"]`);
+    await expect(group).toHaveCount(1);
+    await expect(group).toHaveAccessibleDescription(words.priceHint);
+    await expectAccessible(page);
+    await price("free").click();
+    await expect(hint).toHaveCount(0);
+  });
+
   test("the legal step: both whole texts open beside it in a tab of their own, and what is typed stays; it says what \"Akzeptieren\" means", async ({ page }) => {
     await fromWelcome(page);
     await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Beratung");

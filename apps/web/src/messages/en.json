@@ -3099,6 +3099,7 @@
           "on_request": "On request"
         },
         "amount": "Amount in {currency}",
+        "priceHint": "By setting a price you confirm that you are a trader; your visitors see this. At the moment you may not offer consumers paid services here that come with a right of withdrawal. More in the terms and conditions.",
         "removeOption": "Remove",
         "removeOptionNamed": "Remove option {number}",
         "addOption": "Add another length or place",

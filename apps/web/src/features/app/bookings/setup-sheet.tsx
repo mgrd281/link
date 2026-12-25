@@ -3,7 +3,7 @@
 import type { Block } from "@linkyo/blocks";
 import { Banner, Button, Card, Combobox, FilterChip, Icon, icons, Segmented, Select, Sheet, Stepper } from "@linkyo/ui";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 
 import { accountStore, useSignedIn } from "@/features/account/store";
 import { isEmail, missingLegalFields } from "@/features/app/legal";
@@ -236,6 +236,8 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
   // Pressed for the version that stands there: a newer one that comes meanwhile is asked for again.
   const dpaPressed = draft.dpa !== null && draft.dpa === state?.dpa.newest;
   const isGerman = zoneCountry(draft.zone) === "DE";
+  const priceHintId = useId();
+  const priced = draft.mode === "manual" ? draft.priceMode !== "free" : kept.some((service) => service.options.some((option) => option.priceMode !== "free"));
 
   // ── Checks per step ──
   function check(at: DraftStep): Record<string, string> {
@@ -489,7 +491,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
               </div>
             ) : null}
             {draft.mode === "import" ? (
-              <fieldset className="grid min-w-0 gap-3" data-setup-import>
+              <fieldset className="grid min-w-0 gap-3" aria-describedby={priced ? priceHintId : undefined} data-setup-import>
                 <legend className="mb-2 text-small font-semibold">{t("service.importLead")}</legend>
                 {imported.services.map((service) => (
                   <div key={service.blockId} className="grid gap-2">
@@ -531,7 +533,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
                     className={touchSegmented}
                   />
                 </ChoiceGroup>
-                <ChoiceGroup label={tServices("price")}>
+                <ChoiceGroup label={tServices("price")} describedBy={priced ? priceHintId : undefined}>
                   <Segmented label={tServices("price")} value={draft.priceMode} onValueChange={(priceMode) => set({ priceMode })} options={PRICE_MODES.map((mode) => ({ value: mode, label: tServices(`priceModes.${mode}`) }))} className={touchSegmented} />
                 </ChoiceGroup>
                 {draft.priceMode === "fixed" || draft.priceMode === "from" ? (
@@ -539,6 +541,12 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
                 ) : null}
               </>
             )}
+            {/* What a price says about the owner, and what may not be offered here; the page's own prices too. */}
+            {priced ? (
+              <p id={priceHintId} className="text-caption text-pretty text-fg-secondary" data-price-hint="">
+                {tServices("priceHint")}
+              </p>
+            ) : null}
             {draft.mode === "manual" || kept.some((service) => service.options.some((option) => option.place === null)) ? (
               <fieldset className="grid min-w-0 gap-2" data-setup-places>
                 <legend className="mb-2 grid gap-0.5">
@@ -749,9 +757,9 @@ export function DpaStep({ version, pressed, onPress }: { version: string | null;
 }
 
 /** A labelled group around a control that names itself (Segmented): the words above it, the hint under them. */
-function ChoiceGroup({ label, hint, children }: { label: string; hint?: string | undefined; children: ReactNode }) {
+function ChoiceGroup({ label, hint, describedBy, children }: { label: string; hint?: string | undefined; describedBy?: string | undefined; children: ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="grid min-w-0 gap-2">
+    <div role="group" aria-label={label} aria-describedby={describedBy} className="grid min-w-0 gap-2">
       <p className="text-small font-semibold">{label}</p>
       {hint ? <p className="text-caption text-pretty text-fg-secondary">{hint}</p> : null}
       {children}
