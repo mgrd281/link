@@ -438,8 +438,9 @@ migration that ships that text (the bookings migration writes the first). §17's
 
 **`booking_dpa_acceptances`** (`profile_id`, `version`, `accepted_at`, `name` and `address` of the legal notice at that
 moment; `20270101100000_booking_ready.sql`): one row per account and version, written by `booking_dpa_accept` alone. It
-only grows: no role, the server included, may insert, update or delete. The owner (RLS) and the server read it; the rows
-go with the account (§17).
+only grows: no role, the server included, may insert, update or delete. Accepting the same version again keeps the first
+time and every word that stands, and adds a name or an address the notice did not have yet. The owner (RLS) and the server
+read it; the rows go with the account (§17).
 
 **Service-only tables** (RLS on, no policy): `booking_limits` (`key` text, `profile_id` uuid null, `scope`, `at`; purged
 daily) and `booking_heartbeat` (`job` text pk, `last_run_at`, `last_ok_at`).
@@ -1463,7 +1464,9 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   (Art. 28 GDPR). `app/[locale]/(legal)/avv/page.tsx` holds the AVV (TOMs; sub-processors Supabase Frankfurt, Vercel
   fra1, Scaleway TEM in the EU, and Google or Microsoft only if the creator connects them; a confidentiality clause for
   professions under § 203 StGB and § 43e BRAO). Accepting stores `dpa_version` and `dpa_accepted_at`, and a row in
-  `booking_dpa_acceptances` (§3) that a later answer or version leaves alone.
+  `booking_dpa_acceptances` (§3) that a later answer or version leaves alone. The row keeps the name and address of the
+  legal notice, so the dashboard saves the notice before it accepts (`features/app/bookings/accept-dpa.ts`), and accepts
+  the same version once more when Optionen completes the notice afterwards.
 - **The gate.** An offer exists only with a complete live legal notice and an accepted AVV. A new AVV version starts a
   30-day grace period: the previous acceptance counts, the dashboard shows a banner with "Lesen und akzeptieren", and
   only after the 30 days does the offer close until the new version is accepted. A version bump never switches every
@@ -1521,8 +1524,11 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   outbox row and into its snapshot's invite (pgTAP and the parsed captured invite check it). `/api/account/delete`
   (`app/api/account/delete/route.ts:17-32`) sends nothing synchronously; it only wakes the job in `after()`. Snapshots
   are emptied once sent and the rows deleted 7 days later. The acceptances of the contract go with the account like the
-  rest: keeping them would need a basis and a line in the privacy policy, as orders and reports have. "Meine Daten
-  exportieren" includes bookings, each with its history, the visitor's language and time zone and the proofs of its e-mails.
+  rest: keeping them would need a basis and a line in the privacy policy, as orders and reports have.
+- **Export** (Art. 15, 20). The bookings are in the CSV of Buchungen (`my_booking_export`): each with its history, the
+  visitor's language and time zone and the proofs of its e-mails. "Meine Daten exportieren" under Einstellungen holds
+  neither the bookings nor their settings nor the acceptances of the contract; a text that promises them there waits for
+  that code (open, for `docs/drafts/avv.md`).
 - **No cookies, no storage, nothing third-party** on `/termin`, the manage page, the example flow and the creator page;
   `creator-privacy-app.spec.ts` covers all four. Calendar links are navigations the visitor starts.
 - **An enforced CSP from day one.** The site's policy ships report-only (`lib/csp.ts:33`) and its `connect-src` names the
@@ -3120,8 +3126,18 @@ what the code did not do yet; seven of those points are the database's, and §3,
   caps on e-mails to one address: the answer to a booking carries the manage link, so a mailbox is not needed to cancel
   and delete. They lose the booking and their time of day (`at` = the start of the Berlin day), and the next purge takes
   them.
-- **Acceptances keep name and address** beside version and time: a table that only grows cannot be completed later. The
-  ones copied by the migration have neither, for nobody knows the legal notice of then.
+- **Acceptances keep name and address** beside version and time. The first review found the case this has to hold in: a new
+  account types its legal notice in the setup sheet and accepts in the same breath, while the notice is saved 0.4 seconds
+  later. So the sheet saves first, and an acceptance without a name or an address gets them from the next acceptance of the
+  same version; its time and what stands never change. A trigger on `sites` would have caught every way to a complete
+  notice, at the price of a lock on each save of a page. What stays open: whoever accepts with an empty notice and then
+  completes it under Einstellungen › Rechtliches keeps a row without a name until the contract is accepted again. The rows
+  copied by the migration have neither, for nobody knows the legal notice of then.
+- **"Link erneut senden" takes the account's lock** (`booking_link_resend`), as every other write does: without it, one
+  that ran while a deletion did could write an e-mail with the address that was being deleted.
+- **The copy of the acceptances comes last** in the file, after the wait for `bookings`. `booking_settings` is not locked
+  for it: whoever saves a booking holds it and may be waiting for `bookings`, and a call of the old function that is
+  already running would slip through all the same. Go-live step 27 counts what is missing and says how to copy it.
 - **Shorter is final after one night.** A creator who shortens the period and lengthens it again after the purge does not
   get the old one back; undone the same day it changes nothing.
 - **A block of an IP address ends after 6 months for the whole site**, sign-in included, unless it is renewed.
@@ -3134,9 +3150,17 @@ now.
   the state is not there yet, the database's `linkyo:agreement` (409 `agreement`, `reason` `dpa` or `health`) says it in
   the same words. A health answer "yes" is an answer: nobody is asked again, the screen says that bookings for health
   services are not available yet.
+- **What is typed stays.** If the contract or the answer goes missing while "Buchung eintragen" is being filled in (another
+  tab, a version whose time is over), the form stands with a note above it, a refusal keeps its sentence, and the draft is
+  there again after the way to Optionen. The bare list replaces the form only while nothing is typed. The link goes to the
+  card of the contract or the question itself (`to-missing.ts`): the legal notice's card stands first and fills a phone.
+- **A card that is done hands the focus on** (`use-next-focus.ts`): to the next one, else to the group's title.
+- **A new version is called one** (`dpaNew`) for whoever accepted an earlier one whose 30 days are over.
 - **On a database without the migration** nothing fails: the export's four new columns stay empty and nobody loses a
-  function. Two lines are true only once it has run: the retention line in Optionen and "höchstens 6 Monate" when an IP
-  address is blocked (`admin.security.confirmBody`). So the migration goes first.
+  function. Two lines are true only once it has run, and both show only with the flag on: the retention line in Optionen
+  and "Nach 6 Monaten endet die Sperre von selbst." when an IP address is blocked, under Sicherheit and at a customer
+  (`admin.bookings.blockEnds`, `useBlockEnds()`). So go-live step 27 comes before the flag; a deployment without the flag
+  may come before the migration, for its words are true either way.
 - **The demo follows the database:** both refusals, what "Angaben löschen" takes (the e-mails' proofs and the zone too),
   and the export. A forgotten booking keeps a mark that it was confirmed once, for the numbers alone.
 - **The console's switch is off for every stop.** Someone who suspends an account and leaves it off reads no reminder
@@ -3953,3 +3977,23 @@ only a repaired guard test for the Chili Massage page's foot and these lines:
   team's bookings 23 passed; of the dashboard's tests only the three fail that ask for what the migration adds.
 - **Not run:** the team's bookings at every width, the dashboard's and the calendars' in en and in the dark, a
   production-shape build, a screen reader, iOS.
+
+**What must hold before the first booking, after its first review, 2026-12-25**, the same branch: 19 points, all of them
+true and repaired.
+
+- **Database:** `db:reset` to `20270101100000`, `db:test` 28 files and 3,824 tests, PASS; `db:lint` clean; `db:types` without
+  a difference; the checks of go-live step 27 all true; the slot comparison with Postgres passes.
+- **The tests' own dates.** Fixtures dated from the real `now()` beside a fixed clock would have turned `db:test` red:
+  `bookings.test.sql` from 22 February 2027 (a test account counted as new), `bookings_scheduler.test.sql` from 4 March and
+  `bookings_ready.test.sql` from 6 March. The nine files with dates in 2027 pass with `now()` moved by 0, 60, 75 and 400 days
+  inside their transaction.
+- **Red before, green after:** an acceptance without a name (2 tests), and the link sent again while the visitor's
+  details are being deleted (two connections).
+- **Real accounts, bookings on:** CI's booking list 151 passed and 6 skipped on desktop; on a phone, with the dashboard, 78
+  passed and 2 skipped. Among them a setup over a connection that takes 2 seconds to save: the acceptance has the address.
+- **Demo, bookings on:** CI's booking list on desktop and mobile 447 passed and 89 skipped; the team's bookings at every
+  width 24 of 24 after one line of that test, left from the day the switch for future bookings was still on in a suspension;
+  the dashboard at 320 px 4. **Bookings off:** the team console and help 144 passed and 391 skipped.
+- **Code:** eslint on the changed files and types clean; `pnpm test`: web 8,384 passed and 7 skipped, blocks 643, config 166,
+  ui 144, tokens 107. The budgets hold in both demo builds, with bookings off and on.
+- **Not run:** a production-shape build, a screen reader, iOS, the web tests against the code before the repair.

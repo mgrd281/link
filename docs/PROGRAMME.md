@@ -206,8 +206,8 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       each: the booking migrations, the scheduler, the calendars, the team's bookings migration, H2.1's team MFA
       migration (`20261224100000_team_mfa.sql`), H3.1's `20261224110000_client_errors.sql`, H3.3's
       `20261224120000_system_state.sql` and `<ts>_maintenance_jobs.sql` (owner decision 24), in whatever order their
-      timestamps give (ADR 0110 §26 step 2); and those after them, steps 20 to 26 of the go-live table (24 waits for a
-      sentence in the privacy policy). Never skip one to apply a later one first: `supabase db push` then refuses
+      timestamps give (ADR 0110 §26 step 2); and those after them, steps 20 to 27 of the go-live table (24 waits for a
+      sentence in the privacy policy; 27 must be there before the flag). Never skip one to apply a later one first: `supabase db push` then refuses
       the skipped one, and a later migration may depend on it. H2.1's migration only adds the aal2 checks and the
       `team_settings.mfa_required` switch (off); it locks nobody out. Look at the last check of go-live row 16: O.7e
       waits for it.
