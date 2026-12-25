@@ -71,7 +71,7 @@ export interface FlowExample {
    * "Vorschau" banner with the business's own booking site on every step, the prices without a stated length listed
    * under step 1's cards, times called possible (never free), and a step 3 without a form that hands over to that site.
    */
-  preview?: { outside: string; site: string; unstated: UnstatedPrice[]; entries: Record<string, string> } | undefined;
+  preview?: { outside: string; links: Record<string, string>; site: string; unstated: UnstatedPrice[]; entries: Record<string, string> } | undefined;
 }
 
 /** An example flow's address with these choices: `/<lang>/p/<slug>/termin?…`. */
@@ -447,7 +447,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
             rows={rows}
             body={previewText.endBody}
             asks={(place.kind === "visit" ? previewText.asksVisit : previewText.asksStudio).replace("{entry}", entryName(preview.entries[option.id] ?? service.title, lang))}
-            outside={{ href: preview.outside, label: previewText.outside, address: preview.outside.replace(/^https:\/\//, ""), glyph: glyphs.outside }}
+            outside={{ href: preview.links[option.id] ?? preview.outside, label: previewText.outside, address: preview.outside.replace(/^https:\/\//, ""), glyph: glyphs.outside }}
             back={{ href: home, label: t("back", { name }), glyph: glyphs.back }}
           />,
           null,

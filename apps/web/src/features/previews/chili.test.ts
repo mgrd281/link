@@ -14,7 +14,7 @@ import { servePreviewDocument } from "@/features/documents/serve";
 import { clipStills } from "@/features/examples/clip-stills";
 import { exampleMedia } from "@/features/examples/media";
 
-import { CHILI_BOOKING_URL, CHILI_CLIPS, CHILI_HOURS, CHILI_OFFER, CHILI_PHONE, CHILI_THEME, CHILI_VISIT_KM, chiliHours, chiliMonthlyPlan, type ChiliTreatmentId } from "./chili";
+import { CHILI_BOOKING_URL, CHILI_CLIPS, CHILI_HOURS, CHILI_OFFER, CHILI_PHONE, CHILI_THEME, CHILI_VISIT_KM, chiliHours, chiliMonthlyPlan, chiliServiceUrl, type ChiliPlace, type ChiliTreatmentId } from "./chili";
 import { resolvePreviewTheme } from "./chili-theme";
 import { forClaim } from "./claim";
 import { previewMedia } from "./preview-media";
@@ -441,19 +441,19 @@ describe("Chili Massage's preview", () => {
     expect(prices(pages.de)).toEqual([
       "treatment-classic:69,99,89,119",
       "treatment-back:39,99,69,99",
-      "treatment-hot-stone:99",
+      "treatment-hot-stone:99,129",
       "treatment-lomi-lomi:79,109",
       "treatment-brazilian-lymph:99,120",
       "treatment-lymph:99,109",
     ]);
     expect(prices(pages.en)).toEqual(prices(pages.de));
-    // A length only where his listing names one: Hot Stone and the lymphatic massages show their price alone.
+    // A length only where his listing names one: the €99 Hot Stone, the Brazilian and the €99 lymphatic massage show their price alone.
     const lengths = (page: Page | undefined) =>
       (page?.blocks ?? []).flatMap((block) => (block.type === "link" && block.id.startsWith("treatment-") ? [`${block.id}:${(block.subtitle ?? "").match(/\d+(?=\u00A0(?:Min\.|min))/g)?.join(",") ?? ""}`] : []));
     expect(lengths(pages.de)).toEqual([
       "treatment-classic:60,90",
       "treatment-back:30,60",
-      "treatment-hot-stone:",
+      "treatment-hot-stone:90",
       "treatment-lomi-lomi:60,90",
       "treatment-brazilian-lymph:",
       "treatment-lymph:90",
@@ -470,32 +470,52 @@ describe("Chili Massage's preview", () => {
     expect(JSON.stringify(pages[locale])).not.toContain(monthly);
   });
 
-  it("keeps his facts in one exported source, as yipi listed them on 21 Dec 2026", () => {
+  it("keeps his facts in one exported source, as yipi listed them on 25 Dec 2026", () => {
     expect(CHILI_BOOKING_URL).toBe(BOOKING);
     expect(CHILI_PHONE).toBe("tel:+49%20176%2041412161");
     expect(CHILI_VISIT_KM).toBe(20);
-    // Monday to Saturday 9:00–13:00 and 14:00–20:00, Sunday 9:00–19:00 (minutes after midnight, ISO weekdays).
+    // Monday to Saturday 9:00–13:00 and 14:00–20:00, Sunday closed (minutes after midnight, ISO weekdays).
     for (const day of [1, 2, 3, 4, 5, 6] as const) expect(CHILI_HOURS[day], String(day)).toEqual([[540, 780], [840, 1200]]);
-    expect(CHILI_HOURS[7]).toEqual([[540, 1140]]);
+    expect(CHILI_HOURS[7]).toEqual([]);
     expect(Object.keys(CHILI_OFFER).sort()).toEqual(["back", "brazilian-lymph", "classic", "hot-stone", "lomi-lomi", "lymph"]);
     // The 90-minute classic massage at home is €119.
     expect(CHILI_OFFER.classic.stated).toContainEqual([90, "visit", 119]);
+    // Hot Stone has two entries: €99 without a length, and 90 minutes for €129, in the studio only.
+    expect(CHILI_OFFER["hot-stone"]).toEqual({ stated: [[90, "studio", 129]], unstated: { studio: 99 }, entries: { 90: "90 min Hot Stone Massage" } });
   });
 
-  it("derives the opening hours from CHILI_HOURS in every language: Monday to Saturday 9–13 and 14–20, Sunday 9–19", () => {
+  it("opens every price at its own entry on yipi: the free times in the studio, the address for a home visit", () => {
+    const urls = (Object.entries(CHILI_OFFER) as [ChiliTreatmentId, (typeof CHILI_OFFER)[ChiliTreatmentId]][]).flatMap(([id, offer]) => [
+      ...offer.stated.map(([minutes, place]) => ({ place, url: chiliServiceUrl(id, place, minutes) })),
+      ...(Object.keys(offer.unstated ?? {}) as ChiliPlace[]).map((place) => ({ place, url: chiliServiceUrl(id, place) })),
+    ]);
+    const entry = (url: string) => new URL(url).searchParams.get("serviceId") ?? "";
+    for (const { place, url } of urls) {
+      expect(url).toMatch(place === "studio" ? /^https:\/\/yipi\.life\/p\/vitaliiquandt\/booking\/date\?serviceId=[0-9a-f]{32}&serviceLocationType=STUDIO$/u : /^https:\/\/yipi\.life\/p\/vitaliiquandt\/booking\/location\?serviceId=[0-9a-f]{32}$/u);
+    }
+    // Eleven entries, each with its one studio price; a home visit books the entry of its studio length.
+    const studio = urls.filter(({ place }) => place === "studio").map(({ url }) => entry(url));
+    expect(studio).toHaveLength(11);
+    expect(new Set(studio).size).toBe(11);
+    for (const { url } of urls) expect(studio).toContain(entry(url));
+  });
+
+  it("derives the opening hours from CHILI_HOURS in every language: Monday to Saturday 9–13 and 14–20, a closed Sunday left out", () => {
     const plain = (text: string) => text.replaceAll(/[\u00A0]/gu, " ").replaceAll(/[\u200F\u2060\u2066-\u2069]/gu, "");
-    expect(plain(chiliHours("de"))).toBe("Mo–Sa 9–13 und 14–20 Uhr, So 9–19 Uhr");
+    expect(plain(chiliHours("de"))).toBe("Mo–Sa 9–13 und 14–20 Uhr");
     // A range's dash never ends a line (a word joiner after it), and "Uhr" keeps to its hours: on a 320 px phone the
     // band broke "9– / 13" and left "Uhr." alone.
     for (const locale of ["de", "en"] as const) expect(chiliHours(locale), locale).not.toMatch(/–(?!\u2060)/u);
     expect(chiliHours("de")).toContain("14–\u206020\u00A0Uhr");
-    expect(plain(chiliHours("en"))).toBe("Mon–Sat 9am–1pm and 2–8pm, Sun 9am–7pm");
-    expect(plain(chiliHours("ar"))).toBe("الاثنين–السبت من 9 إلى 13 ومن 14 إلى 20، والأحد من 9 إلى 19");
+    expect(plain(chiliHours("en"))).toBe("Mon–Sat 9am–1pm and 2–8pm");
+    expect(plain(chiliHours("ar"))).toBe("الاثنين–السبت من 9 إلى 13 ومن 14 إلى 20");
     // Each range stays on one line in Arabic, where an isolated "9–13" would read end first.
-    for (const range of ["من 9 إلى 13", "ومن 14 إلى 20", "من 9 إلى 19"]) expect(chiliHours("ar"), range).toContain(range.replaceAll(" ", "\u00A0"));
+    for (const range of ["من 9 إلى 13", "ومن 14 إلى 20"]) expect(chiliHours("ar"), range).toContain(range.replaceAll(" ", "\u00A0"));
     // Derived, not written out: another week gives other words.
     expect(plain(chiliHours("de", { ...CHILI_HOURS, 6: [[600, 960]], 7: [] }))).toBe("Mo–Fr 9–13 und 14–20 Uhr, Sa 10–16 Uhr");
+    expect(plain(chiliHours("de", { ...CHILI_HOURS, 7: [[540, 1140]] }))).toBe("Mo–Sa 9–13 und 14–20 Uhr, So 9–19 Uhr");
     expect(plain(chiliHours("en", { ...CHILI_HOURS, 7: [[570, 1110]] }))).toBe("Mon–Sat 9am–1pm and 2–8pm, Sun 9:30am–6:30pm");
+    expect(plain(chiliHours("ar", { ...CHILI_HOURS, 7: [[540, 1140]] }))).toBe("الاثنين–السبت من 9 إلى 13 ومن 14 إلى 20، والأحد من 9 إلى 19");
   });
 
   it("shows every price of his offer in its treatment's row, and no length his listing does not state, in every language", () => {
@@ -578,8 +598,8 @@ describe("Chili Massage's preview", () => {
 
   it("closes with a band that books him: his hours, the booking, then his number and both Instagram accounts", () => {
     const wanted = {
-      de: { title: "Termin bei Vitalii", text: "Öffnungszeiten: Mo–Sa 9–13 und 14–20 Uhr, So 9–19 Uhr.", primary: "Online buchen", call: "Anrufen" },
-      en: { title: "Book with Vitalii", text: "Opening hours: Mon–Sat 9am–1pm and 2–8pm, Sun 9am–7pm.", primary: "Book online", call: "Call" },
+      de: { title: "Termin bei Vitalii", text: "Öffnungszeiten: Mo–Sa 9–13 und 14–20 Uhr.", primary: "Online buchen", call: "Anrufen" },
+      en: { title: "Book with Vitalii", text: "Opening hours: Mon–Sat 9am–1pm and 2–8pm.", primary: "Book online", call: "Call" },
       ar: { title: "احجز موعدك مع فيتالي", text: `ساعات العمل: ${chiliHours("ar")}.`, primary: "احجز موعدًا", call: "اتصل" },
     };
     for (const locale of LOCALES) {
@@ -706,7 +726,7 @@ describe("Chili Massage's preview", () => {
   it("leads About with his motto as a paragraph of its own, then one paragraph that names his six languages, and says the opening hours once, with his number", () => {
     const leads = { de: "„Den Menschen zu dienen ist die höchste Belohnung.“", en: "“Serving people is the highest reward.”", ar: "«خدمة الناس هي أعظم مكافأة.»" };
     const languages = { de: "Deutsch, Englisch, Ukrainisch, Russisch, Polnisch und Spanisch", en: "German, English, Ukrainian, Russian, Polish and Spanish", ar: "الألمانية والإنجليزية والأوكرانية والروسية والبولندية والإسبانية" };
-    // Sunday included (yipi, 21 Dec 2026), in words derived from CHILI_HOURS.
+    // Without Sunday (yipi, 25 Dec 2026), in words derived from CHILI_HOURS.
     const hours = { de: chiliHours("de"), en: chiliHours("en"), ar: chiliHours("ar") };
     for (const locale of LOCALES) {
       const blocks = pages[locale]?.blocks ?? [];
