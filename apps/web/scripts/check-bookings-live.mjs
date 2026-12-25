@@ -190,7 +190,8 @@ export function independentFiles(files) {
 
 /**
  * What the migrations leave behind, each thing under the last file that made it: `functions` (name → MD5 of the body as
- * `pg_proc.prosrc` holds it), `tables`, `jobs` (pg_cron) and `usernames` (reserved). A name has one function at the end:
+ * `pg_proc.prosrc` holds it), `tables`, `jobs` (pg_cron), `usernames` (reserved) and `versions` (of the contract for data
+ * processing: version → the file with its row). A name has one function at the end:
  * where a file changes a signature it drops the old one, and the judge below refuses a leftover. `independent`: the files
  * that can run out of their turn (`independentFiles`). `rowsOnly`: the files that make none of these, only rows or changes
  * of what is there (the version of the contract has its own line).
@@ -200,6 +201,7 @@ export function expectedSchema(files) {
   const tables = new Map();
   const jobs = new Map();
   const usernames = new Map();
+  const versions = new Map();
   for (const [file, source] of files) {
     const plain = source.replace(/^\s*--.*$/gm, "");
     for (const [, name] of plain.matchAll(/^create table (?:if not exists )?public\.([a-z0-9_]+)/gim)) tables.set(name, file);
@@ -207,6 +209,7 @@ export function expectedSchema(files) {
     for (const [statement] of plain.matchAll(/^insert into public\.reserved_usernames\b[^;]*;/gim)) {
       for (const [, name] of statement.slice(statement.search(/\bvalues\b/i)).matchAll(/\('([^']+)'\)/g)) usernames.set(name, file);
     }
+    for (const [, version] of plain.matchAll(/^insert into public\.booking_dpa_versions \(version, published_at\) values \('([^']+)'/gim)) versions.set(version, file);
     // A drop takes away what earlier files made; what this file makes itself stands (it drops old signatures only).
     for (const [, list] of plain.matchAll(/^drop function (?:if exists )?([^;]+);/gim)) {
       for (const [, name] of list.matchAll(/public\.([a-z0-9_]+)\s*\(/g)) functions.delete(name);
@@ -221,7 +224,7 @@ export function expectedSchema(files) {
     }
   }
   const rowsOnly = files.filter((entry) => footprint(entry).own.length === 0 && ![...usernames.values()].includes(entry[0])).map(([file]) => file);
-  return { files: files.map(([file]) => file), functions, tables, jobs, usernames, independent: independentFiles(files), rowsOnly };
+  return { files: files.map(([file]) => file), functions, tables, jobs, usernames, versions, independent: independentFiles(files), rowsOnly };
 }
 
 /**
@@ -325,6 +328,8 @@ export function stateSql(catalog) {
   'heartbeats', ${has("booking_heartbeat") ? "(select coalesce(pg_catalog.jsonb_object_agg(h.job, pg_catalog.jsonb_build_object('run', extract(epoch from pg_catalog.now() - h.last_run_at) / 60, 'ok', extract(epoch from pg_catalog.now() - h.last_ok_at) / 60)), '{}'::jsonb) from public.booking_heartbeat h)" : "'{}'::jsonb"},
   'zones', ${has("booking_settings") ? "(select coalesce(pg_catalog.jsonb_agg(distinct s.time_zone), '[]'::jsonb) from public.booking_settings s)" : "'[]'::jsonb"},
   'avvNewest', ${has("booking_dpa_versions") ? "(select v.version from public.booking_dpa_versions v where v.published_at <= pg_catalog.now() order by v.published_at desc, v.version desc limit 1)" : "null"},
+  'avvNext', ${has("booking_dpa_versions") ? "(select pg_catalog.jsonb_build_object('version', v.version, 'day', pg_catalog.to_char(v.published_at at time zone 'UTC', 'YYYY-MM-DD')) from public.booking_dpa_versions v where v.published_at > pg_catalog.now() order by v.published_at desc, v.version desc limit 1)" : "null"},
+  'stopped', ${has("team_settings") ? "(select (pg_catalog.to_jsonb(t) ->> 'bookings_stopped')::boolean from public.team_settings t)" : "null"},
   'hidden', ${read.length > 0 ? `(select coalesce(pg_catalog.jsonb_agg(t.name), '[]'::jsonb) from pg_catalog.unnest(array[${read.map(literal).join(", ")}]::text[]) t(name) where pg_catalog.row_security_active(t.name))` : "'[]'::jsonb"},
   'postgres', pg_catalog.current_setting('server_version')) as facts;`;
 }
@@ -499,6 +504,8 @@ export function judge({ site, local, expected, database, legal, avv }) {
   else if (state.withoutStep !== 0) say("fix", `${plural(state.withoutStep, "member", "members")} who may handle bookings ${state.withoutStep === 1 ? "has" : "have"} no second step: they can neither cancel nor see a contact (O.7e, docs/TEAM_MFA.md)`);
   if (others.length === 0 && there.length === TEAM_FUNCTIONS.length && rows === "" && state.members > 0 && state.withoutStep === 0) say("ok", `The team can handle bookings: the functions are for signed-in members only, and ${state.members === 1 ? "the one who may use them has" : `all ${String(state.members)} who may use them have`} the second step`);
 
+  if (state.stopped === true) say("owner", "New bookings are stopped (team_settings.bookings_stopped), every booking page says closed. To open them: update public.team_settings set bookings_stopped = false;");
+
   if (parity.zones > 0 && parity.failures.length === 0) say("ok", `Time zones: ${String(parity.zones)} agree for ${String(PARITY_DAYS)} days (Node's tzdata ${process.versions.tz ?? "?"}, Postgres ${state.postgres})`);
   else say("fix", `Time zones: ${plural(parity.failures.length, "zone differs", "zones differ")}: ${parity.failures.slice(0, 5).join("; ")}. Ask the build team (O.7f)`);
 
@@ -506,8 +513,10 @@ export function judge({ site, local, expected, database, legal, avv }) {
   else if (site.bookings) say("ok", "The site's booking lines are there");
 
   // A creator accepts the database's newest version: its text must be the one of this checkout.
+  const row = expected.versions.get(avv);
   if (avv !== null && state.avvNewest === avv) say("ok", `The contract's version ${avv} is the database's newest`);
-  else say("fix", `The contract's newest version is ${state.avvNewest ?? "none"} in the database and ${avv ?? "none"} in this checkout: run go-live step 28, or merge and redeploy the text`);
+  else if (avv !== null && state.avvNext?.version === avv) say("owner", `The contract's version ${avv} counts from ${state.avvNext.day} on. Until then creators accept ${state.avvNewest ?? "none"}: open the bookings after that day`);
+  else say("fix", `The contract's newest version is ${state.avvNewest ?? "none"} in the database and ${avv ?? "none"} in this checkout: ${row !== undefined && (state.avvNewest ?? "") < avv ? `run ${row} once the live site shows the text (O.7b)` : "merge and redeploy the text"}`);
   // And the site must show that text, or its creators read another one than they accept.
   const stale = avv === null ? [] : Object.entries(site.versions).filter(([, version]) => version !== avv);
   if (stale.length > 0) say("fix", `The contract's version on the live site is ${[...new Set(stale.map(([, version]) => version ?? "none"))].join(" and ")} (${stale.map(([path]) => path).join(", ")}), in this checkout ${avv}: merge and redeploy without the build cache (O.7g)`);

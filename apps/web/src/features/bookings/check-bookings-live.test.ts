@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { FEATURE_GROUP_IDS } from "@/features/marketing/pages/feature-points";
 import { LIMITS } from "@/features/admin/system/state";
 import { HELP_ARTICLES } from "@/features/help/articles";
-import { AVV_NEWEST } from "@/features/legal/avv-versions";
+import { AVV_NEWEST, AVV_VERSIONS } from "@/features/legal/avv-versions";
 import { REVIEW } from "@/features/legal/texts";
 import { contentSecurityPolicy, CSP_HEADER } from "@/lib/csp";
 import de from "@/messages/de.json";
@@ -71,6 +71,8 @@ const state = (change: Partial<State> = {}): State => ({
   heartbeats: { bookings: { run: 3, ok: 3 }, "booking-calendars": { run: 9, ok: 9 } },
   zones: ["Europe/Berlin", "Asia/Dubai"],
   avvNewest: AVV_NEWEST,
+  avvNext: null,
+  stopped: false,
   hidden: [],
   postgres: "17.6",
   ...change,
@@ -155,6 +157,19 @@ describe("what the migrations leave behind", () => {
     expect(expected.jobs.get("linkyo-booking-notify")).toBe("20261221110000_booking_scheduler.sql");
     expect(expected.usernames.get("termin")).toBe("20261220100000_bookings.sql");
     expect(expected.tables.has("team_settings")).toBe(true);
+  });
+
+  it("asks for what a paid booking and a withdrawal need, and for the row of the contract's newest version", () => {
+    const withdrawal = "20270103100000_booking_withdrawal.sql";
+    for (const table of ["booking_agreements", "booking_withdrawals"]) expect(expected.tables.get(table), table).toBe(withdrawal);
+    for (const name of ["booking_withdraw", "my_booking_withdrawals", "my_booking_agreements", "booking_withdrawal_done", "booking_create", "booking_offer_for", "booking_purge"])
+      expect(expected.functions.get(name)?.file, name).toBe(withdrawal);
+    const judged = judgeMigrations(expected, without(withdrawal));
+    expect(judged.due).toBe(withdrawal);
+    expect(judged.gaps[0]?.missing).toEqual(expect.arrayContaining(["table booking_agreements is missing", "table booking_withdrawals is missing", "function booking_withdraw is missing"]));
+    // Every version this checkout has a text for has a row in a migration, and the newest one's is the last.
+    expect([...expected.versions.keys()]).toEqual(expect.arrayContaining([...AVV_VERSIONS]));
+    expect(expected.rowsOnly).toContain(expected.versions.get(AVV_NEWEST));
   });
 
   it("says nothing is missing on a project that has them, and which files later ones replaced whole", () => {
@@ -275,6 +290,23 @@ describe("the verdict", () => {
     expect(out).toContain("OWNER   The live legal pages still show the draft banner or an open mark (O.2, LEGAL_RELEASED)");
   });
 
+  it("waits for the day from which the contract's newest version counts", async () => {
+    const { code, out } = await check({ query: query({ avvNewest: "2026-12-25", avvNext: { version: AVV_NEWEST, day: "2099-01-01" } }) });
+    expect(code).toBe(EXIT.waiting);
+    expect(out).toMatch(new RegExp(`^OWNER +The contract's version ${AVV_NEWEST} counts from 2099-01-01 on\\. Until then creators accept 2026-12-25`, "m"));
+    // Another version that is to come says nothing about this one.
+    expect((await check({ query: query({ avvNewest: "2026-12-25", avvNext: { version: "2099-01-01", day: "2099-01-01" } }) })).code).toBe(EXIT.notReady);
+  });
+
+  it("says when new bookings are stopped, and how they open again: the owner's decision", async () => {
+    const stopped = await check({ query: query({ stopped: true }) });
+    expect(stopped.code).toBe(EXIT.waiting);
+    expect(stopped.out).toMatch(/^OWNER +New bookings are stopped.*set bookings_stopped = false/m);
+    expect((await check()).out).not.toContain("stopped");
+    // A project without the column: its migration is the line, not this one.
+    expect((await check({ query: query({ stopped: null }) })).out).not.toContain("stopped");
+  });
+
   it("is never ready for texts that are written but not on the live site (O.7g)", async () => {
     const seen = async (texts: string[], legal: string[] = []) => {
       const answer = await check({ get: site({ texts }), legal: () => legal });
@@ -328,8 +360,9 @@ describe("the verdict", () => {
     ["bookings on, the site silent", { get: site({ bookings: true, lines: false }) }, /redeploy without the build cache/],
     ["the daily zone check red", { get: site({ bookings: true }), query: query({ heartbeats: { ...state().heartbeats, "bookings-parity": { run: 60, ok: 1500 } } }) }, /daily time zone check found a difference/],
     ["the daily zone check standing still", { get: site({ bookings: true }), query: query({ heartbeats: { ...state().heartbeats, "bookings-parity": { run: 49 * 60, ok: 49 * 60 } } }) }, /daily time zone check last ran 49 h ago \(at most 48\)/],
-    ["an older version of the contract in the database", { query: query({ avvNewest: "2026-12-20" }) }, new RegExp(`newest version is 2026-12-20 in the database and ${AVV_NEWEST} in this checkout: run go-live step 28, or merge and redeploy the text`)],
+    ["an older version of the contract in the database", { query: query({ avvNewest: "2026-12-20" }) }, new RegExp(`newest version is 2026-12-20 in the database and ${AVV_NEWEST} in this checkout: run ${expected.versions.get(AVV_NEWEST) ?? "-"} once the live site shows the text \\(O\\.7b\\)`)],
     ["no version of the contract in the database", { query: query({ avvNewest: null }) }, /newest version is none in the database/],
+    ["a newer version in the database than here", { query: query({ avvNewest: "2099-01-01" }) }, /newest version is 2099-01-01 in the database and .* in this checkout: merge and redeploy the text$/m],
     ["an older version of the contract on the site", { get: site({ version: "2026-12-20" }) }, new RegExp(`version on the live site is 2026-12-20 \\(/de/avv, /de/agb\\), in this checkout ${AVV_NEWEST}: merge and redeploy without the build cache \\(O\\.7g\\)`)],
     ["a contract on the site that names no version", { get: site({ version: "" }) }, /version on the live site is none \(\/de\/avv, \/de\/agb\)/],
     ["bookings on, the legal texts say they are not", { get: site({ bookings: true, notOpen: ["/de/agb", "/de/avv"] }) }, /The site says that bookings are not open yet \(\/de\/avv, \/de\/agb\): redeploy without the build cache/],
