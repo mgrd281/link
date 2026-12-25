@@ -1,10 +1,10 @@
 "use client";
 
 import { icons } from "@linkyo/ui";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { avvHref, isAvvVersion, type AvvVersion } from "@/features/legal/avv-versions";
+import { avvHref, bookingTermsHref, isAvvVersion, type AvvVersion } from "@/features/legal/avv-versions";
 import { COMPANY } from "@/features/legal/company";
 
 import { PlaceLink } from "./place-link";
@@ -20,6 +20,7 @@ export const ltr = (text: string) => `\u2066${text}\u2069`;
  */
 export function DpaTerms({ version, children }: { version: string | null; children: (version: AvvVersion) => ReactNode }) {
   const t = useTranslations("app.bookings.options.dpa");
+  const locale = useLocale();
   if (!isAvvVersion(version))
     return (
       <p className="text-small text-pretty text-fg-secondary" data-dpa-unavailable="">
@@ -42,7 +43,8 @@ export function DpaTerms({ version, children }: { version: string | null; childr
         <PlaceLink href={avvHref(version)} icon={icons.external} external>
           {t("readContract")}
         </PlaceLink>
-        <PlaceLink href="/agb#terminbuchung" icon={icons.external} external>
+        {/* The rules of exactly this version, as the contract above; the link puts the language in front itself. */}
+        <PlaceLink href={bookingTermsHref(locale, version).slice(`/${locale}`.length)} icon={icons.external} external>
           {t("readTerms")}
         </PlaceLink>
       </div>

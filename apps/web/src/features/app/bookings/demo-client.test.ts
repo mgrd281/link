@@ -317,7 +317,7 @@ describe("what the demo keeps for the data export (ADR 0110 §17)", () => {
     const storage = memoryStorage();
     startEmptyDemo("a", "de", storage);
     const time = { now: PINNED };
-    const site: { legalMissing: boolean; paused: boolean; notice: { name: string; address: string } } = { legalMissing: true, paused: false, notice: { name: " ", address: "" } };
+    const site: { legalMissing: boolean; paused: boolean; notice: { name: string; address: string; phone: string; email: string } } = { legalMissing: true, paused: false, notice: { name: " ", address: "", phone: "", email: "" } };
     const client = createDemoClient({ account: "a", locale: "de", storage, clock: () => time.now, site: () => site });
     expect(await client.kept()).toEqual({ settings: true, healthAnsweredAt: null, acceptances: [] });
     const newest = (await client.state()).dpa.newest ?? "";
@@ -327,7 +327,7 @@ describe("what the demo keeps for the data export (ADR 0110 §17)", () => {
     await client.answerHealth("no");
     expect(await client.kept()).toEqual({ settings: true, healthAnsweredAt: new Date(PINNED + MINUTE).toISOString(), acceptances: [{ version: newest, acceptedAt: new Date(PINNED).toISOString(), name: null, address: null }] });
     // Completed later, on whatever screen: the acceptance has it, as in the database (booking_dpa_name).
-    site.notice = { name: " Mila Aurel ", address: "Weg 1, 10115 Berlin" };
+    site.notice = { name: " Mila Aurel ", address: "Weg 1, 10115 Berlin", phone: "", email: "" };
     expect((await client.kept()).acceptances).toMatchObject([{ name: "Mila Aurel", address: "Weg 1, 10115 Berlin" }]);
   });
 });
@@ -376,7 +376,7 @@ describe("the demo's deleted details and its export (Art. 15 to 17)", () => {
     // Booked and confirmed at once, then cancelled by its visitor: only its e-mail says that it was confirmed.
     const row = (await client.span("2027-01-01", "2028-01-01")).find((booking) => booking.status === "cancelled_visitor");
     const id = row?.id ?? "";
-    expect((await client.detail(id))?.mails).toHaveLength(1);
+    expect((await client.detail(id))?.mails).toHaveLength(2);
     await client.forget(id, true);
     const detail = await client.detail(id);
     expect(detail).toMatchObject({ visitorName: null, visitorEmail: null, visitorTimeZone: null, mailed: false, mails: [] });
@@ -396,5 +396,103 @@ describe("the demo's deleted details and its export (Art. 15 to 17)", () => {
     expect(abroad?.mails.map((mail) => mail.kind)).toEqual(["confirmation"]);
     // Entered by the creator without an address: a history, and no e-mail.
     expect(rows.find((row) => row.source === "owner")).toMatchObject({ mails: [], events: [{ actor: "owner", action: "created" }] });
+  });
+});
+
+describe("the demo's right to withdraw (ADR 0143)", () => {
+  const TRADER = { name: "Mila Aurel", address: "Weg 1, 10115 Berlin", phone: "+49 30 1234567", email: "mila@example.com" };
+  const withNotice = (notice: Partial<typeof TRADER>, legalMissing = false) => createDemoClient({ account: "a", locale: "de", storage: memoryStorage(), clock: () => PINNED, site: () => ({ legalMissing, paused: false, notice: { ...TRADER, ...notice } }) });
+  const booked = async (client: ReturnType<typeof pinned>["client"], name: string) => {
+    const row = (await client.exportRows()).find((entry) => entry.visitorName === name);
+    const { items } = await client.list({ filter: "upcoming", search: row?.reference ?? "", cursor: null });
+    return (await client.detail(items[0]?.id ?? "")) ?? expect.fail(name);
+  };
+
+  it("has one declaration that cancelled its appointment and one that names none for sure, each with the last day to pay back", async () => {
+    const { client } = pinned();
+    const [sure, unsure, ...rest] = await client.withdrawals();
+    expect(rest).toEqual([]);
+    expect(sure).toMatchObject({ name: "Yusuf Kaya", sure: true, outcome: "cancelled", right: "standard", receivedAt: "2027-05-07T03:00:00.000Z", refundBy: "2027-05-21", doneAt: null });
+    expect(unsure).toMatchObject({ sure: false, outcome: "unmatched", bookingId: null, right: null, refundBy: "2027-05-24" });
+    const booking = await client.detail(sure?.bookingId ?? "");
+    expect(booking).toMatchObject({ status: "cancelled_visitor", reference: sure?.reference, agreement: { withdrawnAt: sure?.receivedAt } });
+    expect(booking?.events.map((event) => event.action)).toEqual(["created", "cancelled", "withdrawn"]);
+  });
+
+  it("puts one that is done behind the open ones, and takes it back", async () => {
+    const { client } = pinned();
+    const [sure, unsure] = await client.withdrawals();
+    await client.withdrawalDone(sure?.id ?? "", true);
+    expect((await client.withdrawals()).map((entry) => [entry.id, entry.doneAt])).toEqual([[unsure?.id, null], [sure?.id, new Date(PINNED).toISOString()]]);
+    await client.withdrawalDone(sure?.id ?? "", false);
+    expect((await client.withdrawals())[0]).toMatchObject({ id: sure?.id, doneAt: null });
+    expect(await refusal(client.withdrawalDone("nope", true))).toBe("notFound:");
+  });
+
+  it("agrees something only for a visitor's paid booking, and ends the period on a working day", async () => {
+    const { client } = pinned();
+    const agreements = await client.agreements();
+    expect(agreements).toHaveLength(6);
+    expect(agreements.every((entry) => entry.priceCents > 0 && entry.earlyText?.includes("Mila Aurel"))).toBe(true);
+    // Booked on 2 May: 16 May is Whit Sunday and 17 May Whit Monday, so the last day is the 18th.
+    expect(agreements.find((entry) => entry.visitorName === "Yusuf Kaya")?.withdrawUntil).toBe("2027-05-18T22:00:00.000Z");
+    expect((await booked(client, "Sara Haddad")).agreement).toBeNull();
+    expect((await booked(client, "Tom Becker")).agreement).toBeNull();
+  });
+
+  it("starts the period with the yes to a request, and moves an agreed booking only in time", async () => {
+    const { client } = pinned();
+    const request = await booked(client, "Jonas Meier");
+    expect(request.agreement).toMatchObject({ contractAt: null, withdrawUntil: null });
+    await client.decide(request.id, true, null);
+    // 14 days on from 10 May: Monday 24 May.
+    expect((await client.detail(request.id))?.agreement).toMatchObject({ contractAt: new Date(PINNED).toISOString(), withdrawUntil: "2027-05-24T22:00:00.000Z" });
+    const consultation = await booked(client, "Lea Brandt");
+    const { services } = await client.offer();
+    const video = services[1]?.options[1]?.id ?? "";
+    const move = (optionId: string) => client.move({ booking: consultation.id, startsAt: "2027-05-18T08:00:00.000Z", optionId, key: "k", override: true });
+    expect(await refusal(move(services[0]?.options[0]?.id ?? ""))).toBe("agreed:");
+    expect(await move(video)).toMatchObject({ saved: true });
+    expect(await client.detail(consultation.id)).toMatchObject({ priceCents: 9000, agreement: { priceCents: 9000, startsAt: "2027-05-18T08:00:00.000Z" } });
+  });
+
+  it("takes only a fixed price or none, and keeps the choice", async () => {
+    const { client } = pinned();
+    const { services } = await client.offer();
+    const { revision } = (await client.state()).settings;
+    const priced = (priceMode: "from" | "on_request") => services.map((service, index) => (index === 1 ? { ...service, options: service.options.map((option) => ({ ...option, priceMode })) } : service));
+    expect(await refusal(client.saveServices(priced("from"), revision))).toBe("invalid:price");
+    expect(await refusal(client.saveServices(priced("on_request"), revision))).toBe("invalid:price");
+    await client.saveServices(services.map((service, index) => ({ ...service, withdrawal: index === 2 ? ("urgent" as const) : service.withdrawal })), revision);
+    expect((await client.offer()).services.map((service) => service.withdrawal)).toEqual(["standard", "standard", "urgent"]);
+  });
+
+  it("opens paid services only with a telephone number in the legal notice and the words on how to pay", async () => {
+    expect((await withNotice({}).state()).paid).toEqual({ open: true, reason: null });
+    const client = withNotice({ phone: "12 34 5" });
+    // The free first call can still be booked.
+    expect(await client.state()).toMatchObject({ open: true, reasons: [], paid: { open: false, reason: "phone" } });
+    const { settings } = await client.state();
+    await client.saveSettings({ paymentNote: " " }, settings.revision);
+    const { services } = await client.offer();
+    await client.saveServices(services.slice(1), settings.revision + 1);
+    expect(await client.state()).toMatchObject({ open: false, reasons: ["phone", "payment"], paid: { open: false, reason: "phone" } });
+    // While the rest of the notice is missing that comes first.
+    expect(await withNotice({ phone: "" }, true).state()).toMatchObject({ reasons: ["legal"], paid: { open: false, reason: null } });
+  });
+
+  it("reads a sample stored before the right to withdraw existed", async () => {
+    const storage = memoryStorage();
+    await pinned(storage).client.state();
+    const stored = JSON.parse(storage.getItem("linkyo.demoBookings.a") ?? "{}") as Record<string, unknown> & { services: { withdrawal?: string; options: { priceMode: string }[] }[] };
+    delete stored.agreements;
+    delete stored.withdrawals;
+    for (const service of stored.services) delete service.withdrawal;
+    for (const option of stored.services[2]?.options ?? []) option.priceMode = "from";
+    storage.setItem("linkyo.demoBookings.a", JSON.stringify(stored));
+    const { client } = pinned(storage);
+    expect(await client.withdrawals()).toEqual([]);
+    expect(await client.agreements()).toEqual([]);
+    expect((await client.offer()).services.map((service) => [service.withdrawal, service.options[0]?.priceMode])).toEqual([["standard", "free"], ["standard", "fixed"], ["standard", "fixed"]]);
   });
 });

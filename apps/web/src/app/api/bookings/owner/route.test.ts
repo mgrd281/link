@@ -313,13 +313,14 @@ describe("POST /api/bookings/owner: the actions", () => {
     expect((await route.POST(post({ action: "notifyEmail", email: "no address" }))).status).toBe(400);
   });
 
-  it("maps the database's refusals: taken 409, notice 409, state 409, too_late 409, option 410, notFound 404, key_reuse 422, forbidden 403", async () => {
+  it("maps the database's refusals: taken 409, notice 409, state 409, too_late 409, agreed 409, option 410, notFound 404, key_reuse 422, forbidden 403", async () => {
     const cases: [string, number, string][] = [
       ["taken", 409, "taken"],
       ["closed", 409, "taken"],
       ["notice", 409, "notice"],
       ["state", 409, "state"],
       ["too_late", 409, "too_late"],
+      ["agreed", 409, "agreed"],
       ["option", 410, "option"],
       ["service", 410, "option"],
       ["notFound", 404, "notFound"],

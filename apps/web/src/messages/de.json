@@ -2730,7 +2730,14 @@
           "dpa": "AVV nicht akzeptiert",
           "dpaNew": "Neue Fassung der AVV nicht akzeptiert",
           "health": "Bei Gesundheit oder Schweigepflicht zurzeit nicht verfügbar",
-          "services": "Noch keine buchbare Leistung"
+          "services": "Noch keine buchbare Leistung",
+          "phone": "Telefonnummer im Impressum fehlt",
+          "payment": "Angabe fehlt, wie man bezahlen kann",
+          "stopped": "Linkyo nimmt gerade keine Buchungen an"
+        },
+        "paid": {
+          "phone": "Bezahlte Leistungen sind noch nicht buchbar: Trag im Impressum deine Telefonnummer ein.",
+          "payment": "Bezahlte Leistungen sind noch nicht buchbar: Schreib unter Optionen › Texte, wie man bezahlen kann."
         }
       },
       "agreement": {
@@ -2808,7 +2815,14 @@
         "forgotten": "Die Angaben zur Person sind gelöscht.",
         "noName": "Ohne Namen",
         "copy": "{label} kopieren: {value}",
-        "copied": "{label} kopiert"
+        "copied": "{label} kopiert",
+        "withdrawUntil": "Widerrufsfrist bis",
+        "early": "Beginn vor Fristende",
+        "earlyValue": "Verlangt am {time}",
+        "right": "Widerruf",
+        "noRight": "Kein Widerrufsrecht",
+        "withdrawn": "Widerruf eingegangen",
+        "withdrawnAt": "Widerruf eingegangen am"
       },
       "dialogs": {
         "keep": "Nicht absagen",
@@ -2836,7 +2850,8 @@
           "title": "Angaben löschen?",
           "body": "Name, E-Mail, Telefon, Adresse und Notiz von {name} werden gelöscht. Die Buchung bleibt ohne Namen stehen.",
           "all": "Auch bei allen anderen Buchungen von {name} bei dir",
-          "confirm": "Löschen"
+          "confirm": "Löschen",
+          "proof": "Der Nachweis über die bezahlte Buchung und einen Widerruf bleibt 13 Monate."
         }
       },
       "toast": {
@@ -2866,6 +2881,7 @@
           "declined": "Abgelehnt",
           "expired": "Abgelaufen",
           "cancelled": "Abgesagt",
+          "withdrawn": "Widerruf eingegangen",
           "no_show": "Nicht erschienen",
           "completed": "Erledigt",
           "email_corrected": "E-Mail-Adresse korrigiert",
@@ -2914,6 +2930,8 @@
           "owner_request": "Neue Anfrage",
           "owner_changed": "Buchung geändert",
           "owner_cancelled": "Buchung abgesagt",
+          "withdrawal": "Eingangsbestätigung Widerruf",
+          "owner_withdrawal": "Widerruf eingegangen",
           "other": "E-Mail"
         }
       },
@@ -2922,6 +2940,7 @@
         "notice": "So kurzfristig lässt sich eine Anfrage nicht verschieben. Nimm sie zuerst an.",
         "state": "Diese Buchung hat sich inzwischen geändert.",
         "option": "Diese Leistung gibt es so nicht mehr.",
+        "agreed": "Leistung, Dauer und Preis sind vereinbart und bleiben beim Verschieben gleich. Für etwas anderes sag den Termin ab und lass neu buchen.",
         "limit": "Zu viele Versuche. Bitte versuch es später noch einmal.",
         "limitResend": "Die E-Mails dieser Buchung gingen heute schon dreimal erneut raus. Morgen geht es wieder.",
         "limitEmail": "An diese Adresse gehen heute keine E-Mails mehr. Morgen geht es wieder.",
@@ -2933,6 +2952,7 @@
         "too_late": "Dafür ist es jetzt zu spät.",
         "notFound": "Das gibt es nicht mehr.",
         "invalid": "Bitte prüfe deine Eingaben.",
+        "price": "Eine deiner Leistungen hat noch keinen festen Preis. Trag einen Betrag ein oder wähle „Kostenlos“.",
         "key_reuse": "Das ging nicht durch. Bitte speichere noch einmal.",
         "busy_retry": "Gerade ist viel los. Bitte versuch es gleich noch einmal.",
         "unavailable": "Buchungen sind hier gerade nicht verfügbar.",
@@ -3063,7 +3083,9 @@
           "language": "Sprache",
           "visitorTimeZone": "Zeitzone beim Buchen",
           "history": "Verlauf",
-          "mails": "E-Mails"
+          "mails": "E-Mails",
+          "withdrawUntil": "Widerrufsfrist bis",
+          "withdrawnAt": "Widerruf eingegangen am"
         }
       },
       "services": {
@@ -3071,6 +3093,7 @@
         "count": "{count} von {max}",
         "none": "Noch keine Leistung.",
         "inactive": "nicht buchbar",
+        "oldPrice": "Preis nicht fest, daher nicht buchbar",
         "noOptions": "Ohne Dauer und Preis",
         "up": "{title} nach oben",
         "down": "{title} nach unten",
@@ -3099,7 +3122,7 @@
           "on_request": "Auf Anfrage"
         },
         "amount": "Betrag in {currency}",
-        "priceHint": "Mit einem Preis bestätigst du, dass du Unternehmer bist; das sehen deine Besucher. Bezahlte Leistungen mit Widerrufsrecht darfst du Verbrauchern hier zurzeit nicht anbieten. Mehr dazu in den AGB.",
+        "priceHint": "Mit einem Preis bestätigst du, dass du Unternehmer bist; das sehen deine Besucher. Gib den Endpreis mit allen Steuern und Kosten an. Wie man bezahlen kann, schreibst du unter Optionen › Texte.",
         "removeOption": "Entfernen",
         "removeOptionNamed": "Variante {number} entfernen",
         "addOption": "Weitere Dauer oder weiterer Ort",
@@ -3171,6 +3194,18 @@
               "linkyo": "Ein Linkyo-Link ist kein Videoraum."
             }
           }
+        },
+        "withdrawal": {
+          "label": "Kann man den Vertrag widerrufen?",
+          "standard": "Ja, 14 Tage lang (gilt fast immer)",
+          "leisure": "Nein, Freizeitangebot mit festem Termin",
+          "urgent": "Nein, dringende Reparatur bei einem Hausbesuch",
+          "standardHint": "Die Buchungsseite zeigt die Widerrufsbelehrung mit deinen Angaben aus dem Impressum und holt die Zustimmung ein, dass du zum Termin beginnst.",
+          "leisureHint": "Zum Beispiel eine Kultur- oder Sportveranstaltung. Bei Führungen, Kursen und Workshops als Hobby ist das nicht geklärt.",
+          "urgentHint": "Nur wenn man dich ausdrücklich darum bittet zu kommen, und nur für die Reparatur selbst. Für Varianten ohne Hausbesuch bleibt es bei 14 Tagen.",
+          "law": "Das steht im Gesetz:",
+          "warn": "Ob das zutrifft, entscheidest und verantwortest du. Bei Haaren, Kosmetik, Massage, Beratung, Unterricht und Fotoshootings gilt das Widerrufsrecht. Im Zweifel wähle „Ja“.",
+          "setup": "Bei bezahlten Leistungen kann man 14 Tage lang widerrufen. Linkyo zeigt die Belehrung dazu. Ausnahmen stellst du später unter Leistungen ein."
         }
       },
       "hours": {
@@ -3298,13 +3333,16 @@
           "toVisibility": "Zur Sichtbarkeit",
           "hidden": "Das Linkyo-Team hat deine Seite ausgeblendet. Solange kann niemand buchen.",
           "services": "Lege eine buchbare Leistung mit Ort an.",
-          "toServices": "Zu den Leistungen"
+          "toServices": "Zu den Leistungen",
+          "stopped": "Das liegt nicht an deiner Seite. Bestehende Buchungen bleiben, und du kannst hier weiter alles einstellen.",
+          "toTexts": "Zu den Texten"
         },
         "legal": {
           "lead": "Für Buchungen braucht dein Impressum noch diese Angaben:",
           "name": "Gib deinen vollständigen Namen ein.",
           "address": "Gib eine Anschrift ein.",
           "email": "Gib eine gültige E-Mail-Adresse ein.",
+          "phone": "Gib eine Telefonnummer mit mindestens 6 Ziffern ein.",
           "save": "Im Impressum speichern",
           "all": "Ganzes Impressum",
           "wait": "Gespeichert. Es dauert einen Moment, bis es hier ankommt."
@@ -3556,12 +3594,16 @@
           "replace": "Die Zeilen unter „{header}“ durch den Buchungsblock ersetzen",
           "replaceHint": "Der Buchungsblock zeigt dieselben Leistungen, mit freien Zeiten.",
           "askMinutes": "Wie lange dauert „{title}“?",
+          "askAmount": "Festpreis für „{title}“ in {currency}",
           "places": "Wo findet es statt?",
           "placesHint": "Mehrere möglich.",
           "errors": {
             "places": "Wähle mindestens einen Ort.",
-            "none": "Wähle mindestens eine Leistung."
-          }
+            "none": "Wähle mindestens eine Leistung.",
+            "payment": "Schreib, wie man bei dir bezahlen kann."
+          },
+          "payment": "Wie kann man bei dir bezahlen?",
+          "paymentHint": "Zum Beispiel bar oder mit Karte vor Ort. Das steht auf der Buchungsseite."
         },
         "place": {
           "lead": "Was Besucher über den Ort wissen müssen.",
@@ -3584,7 +3626,8 @@
           "errors": {
             "dpa": "Akzeptiere die AVV, damit Besucher buchen können.",
             "health": "Beantworte die Frage."
-          }
+          },
+          "phoneWhy": "Für bezahlte Termine brauchst du im Impressum auch eine Telefonnummer."
         },
         "turnOn": "Buchungen einschalten",
         "saving": "Wird gespeichert …",
@@ -3681,6 +3724,21 @@
         "cancelled": "Abgesagt oder abgelehnt",
         "failed": "Dieser Zeitraum ließ sich gerade nicht laden.",
         "retry": "Noch einmal versuchen"
+      },
+      "withdrawals": {
+        "title": "Widerrufe",
+        "lead": "Prüfe jeden Widerruf und antworte. Geld, das du schon bekommen hast, zahlst du innerhalb von 14 Tagen zurück.",
+        "received": "Eingegangen am {time}",
+        "cancelled": "Termin abgesagt, Zeit wieder frei. Schon bezahlt? Zahle bis {date} zurück.",
+        "already": "Der Termin war schon vorher abgesagt oder die Anfrage nicht mehr offen. Ist der Widerruf rechtzeitig, zahle Geld bis {date} zurück.",
+        "stays": "Der Termin steht noch in deinen Buchungen.",
+        "unsure": "Die Angaben passen zu keiner Buchung sicher. Der Widerruf kann trotzdem gelten.",
+        "open": "Buchung öffnen",
+        "answer": "Antworten",
+        "done": "Als erledigt markieren",
+        "showDone": "Erledigte zeigen",
+        "reopen": "Wieder als offen markieren",
+        "marked": "Widerruf als erledigt markiert"
       }
     },
     "invite": {
@@ -7350,6 +7408,7 @@
           "expired": "Abgelaufen",
           "moved": "Verschoben",
           "cancelled": "Abgesagt",
+          "withdrawn": "Widerruf eingegangen",
           "no_show": "Nicht erschienen",
           "completed": "Erledigt",
           "email_corrected": "E-Mail-Adresse korrigiert",

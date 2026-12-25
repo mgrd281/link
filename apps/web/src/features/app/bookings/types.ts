@@ -1,4 +1,5 @@
 import type { AvailabilityRows } from "@/features/bookings/slots";
+import type { Trader, WithdrawalRight } from "@/features/legal/visitor-withdrawal";
 import type { Day } from "@/lib/time/zoned";
 
 /*
@@ -27,6 +28,10 @@ export type PlaceKind = "studio" | "visit" | "video" | "phone";
 export const PLACE_KINDS: readonly PlaceKind[] = ["studio", "visit", "video", "phone"];
 export type PriceMode = "fixed" | "from" | "free" | "on_request";
 export const PRICE_MODES: readonly PriceMode[] = ["fixed", "from", "free", "on_request"];
+/** What a service can cost: a price that is not fixed cannot be booked online (ADR 0143). Older bookings may still have one. */
+export type OfferPrice = Extract<PriceMode, "fixed" | "free">;
+export const OFFER_PRICES: readonly OfferPrice[] = ["fixed", "free"];
+export const RIGHTS: readonly WithdrawalRight[] = ["standard", "leisure", "urgent"];
 export type Approval = "auto" | "manual";
 export type Currency = "EUR" | "USD" | "GBP" | "CHF";
 export type OwnerLocale = "de" | "en" | "ar";
@@ -102,6 +107,60 @@ export interface BookingDetail extends BookingRow {
   mailed: boolean;
   events: BookingEvent[];
   mails: BookingMail[];
+  /** What was agreed when it was booked: only for a paid booking a visitor made (ADR 0143). */
+  agreement: Agreement | null;
+}
+
+/** What a visitor agreed to with a paid booking (`my_booking_agreements`), kept apart from the booking. */
+export interface Agreement {
+  id: string;
+  bookingId: string | null;
+  reference: string;
+  username: string;
+  serviceTitle: string;
+  place: string;
+  minutes: number;
+  priceCents: number;
+  currency: Currency;
+  startsAt: string;
+  withdrawal: WithdrawalRight;
+  trader: Trader;
+  terms: { policy: string; paymentNote: string; cancelUntilMinutes: number };
+  noticeVersion: string;
+  /** The person asked for a start before the period ends: their words, and when. */
+  earlyText: string | null;
+  earlyAt: string | null;
+  locale: string;
+  visitorName: string;
+  visitorEmail: string;
+  agreedAt: string;
+  /** When the contract came about: with a request only once it is accepted. */
+  contractAt: string | null;
+  /** The first moment after the right to withdraw; people see the day before it (`lastWithdrawDay`). */
+  withdrawUntil: string | null;
+  withdrawnAt: string | null;
+}
+
+/** A declaration of withdrawal (`my_booking_withdrawals`). */
+export interface Withdrawal {
+  id: string;
+  receivedAt: string;
+  /** As typed. */
+  name: string;
+  contract: string;
+  email: string;
+  reference: string | null;
+  /** Null once the booking is gone, or where none surely matches. */
+  bookingId: string | null;
+  serviceTitle: string | null;
+  startsAt: string | null;
+  sure: boolean;
+  /** The appointment was cancelled by it, was over before, still stands, or no booking surely matches. */
+  outcome: "cancelled" | "already" | "recorded" | "unmatched";
+  right: WithdrawalRight | null;
+  /** The last day to pay back what was paid. */
+  refundBy: Day;
+  doneAt: string | null;
 }
 
 export interface BookingSettings {
@@ -139,14 +198,17 @@ export interface BookingSettings {
 }
 
 /** Why visitors cannot book now (`my_bookings_state().reasons`), each with its action in Optionen. */
-export type GateReason = "disabled" | "not_public" | "paused" | "hidden" | "legal" | "dpa" | "health" | "services";
-export const GATE_REASONS: readonly GateReason[] = ["disabled", "not_public", "paused", "hidden", "legal", "dpa", "health", "services"];
+export type GateReason = "disabled" | "not_public" | "paused" | "hidden" | "stopped" | "legal" | "dpa" | "health" | "services" | "phone" | "payment";
+export const GATE_REASONS: readonly GateReason[] = ["disabled", "not_public", "paused", "hidden", "stopped", "legal", "dpa", "health", "services", "phone", "payment"];
+/** What a paid service still waits for, while free ones may be open: the phone number in the legal notice, the words on how to pay. */
+export type PaidReason = Extract<GateReason, "phone" | "payment">;
 
 export interface BookingsState {
   settings: BookingSettings;
   /** Visitors can book now. */
   open: boolean;
   reasons: GateReason[];
+  paid: { open: boolean; reason: PaidReason | null };
   dpa: { accepted: string | null; newest: string | null; ok: boolean; graceUntil: string | null };
   notifyEmail: { address: string | null; verified: boolean; codePending: boolean };
   counts: { requested: number; upcoming: number; flagged: number; holds: number };
@@ -197,6 +259,8 @@ export interface Service {
   maxDaysAhead: number | null;
   approval: Approval | null;
   active: boolean;
+  /** What the owner states about the right to withdraw from its paid options. */
+  withdrawal: WithdrawalRight;
   options: ServiceOption[];
 }
 
@@ -389,6 +453,8 @@ export type BookingsErrorCode =
   | "notice"
   | "state"
   | "option"
+  /** A move that would change what was agreed for a paid booking: service, length and price stay. */
+  | "agreed"
   | "limit"
   /** An own entry or a calendar before the contract for data processing ("dpa") and the health question ("health"). */
   | "agreement"
@@ -453,6 +519,11 @@ export interface BookingsClient {
   noShow(booking: string): Promise<void>;
   forget(booking: string, allOfVisitor: boolean): Promise<number>;
   exportRows(): Promise<ExportRow[]>;
+  /** The declarations of withdrawal, open ones first; "Als erledigt markieren", and back. */
+  withdrawals(): Promise<Withdrawal[]>;
+  withdrawalDone(withdrawal: string, done: boolean): Promise<void>;
+  /** What was agreed for the paid bookings, the newest first. */
+  agreements(): Promise<Agreement[]>;
   /** For "Meine Daten exportieren" alone (`account-export.ts`). */
   kept(): Promise<BookingsKept>;
   /** The visitors' bookings by the day they were made, both days included, at most 366; a day without one has no row. */

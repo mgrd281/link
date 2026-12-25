@@ -6,7 +6,7 @@ import { accessToken } from "@/lib/supabase/access-token";
 import { loadBrowserSupabase } from "@/lib/supabase/browser";
 import { missingInDatabase } from "@/lib/supabase/missing";
 
-import { defaultSettings, instant, readBusySpan, readCalendarRow, readDayStats, readDetail, readExportRow, readMail, readRow, readState } from "./read";
+import { defaultSettings, instant, readAgreement, readBusySpan, readCalendarRow, readDayStats, readDetail, readExportRow, readMail, readRow, readState, readWithdrawal } from "./read";
 import {
   BookingsError,
   type AddInput,
@@ -34,7 +34,7 @@ interface DatabaseError {
   details?: string | undefined;
 }
 
-const KNOWN: readonly BookingsErrorCode[] = ["taken", "notice", "state", "option", "limit", "agreement", "conflict", "too_late", "notFound", "invalid", "key_reuse", "busy_retry", "forbidden", "unavailable"];
+const KNOWN: readonly BookingsErrorCode[] = ["taken", "notice", "state", "option", "agreed", "limit", "agreement", "conflict", "too_late", "notFound", "invalid", "key_reuse", "busy_retry", "forbidden", "unavailable"];
 
 /** A database refusal (`linkyo:<code>`, P0001) as the screens word it; a lock wait or a deadlock is `busy_retry`. */
 export function databaseError(error: DatabaseError): BookingsError {
@@ -57,6 +57,13 @@ async function rpc<T>(name: string, args?: Record<string, unknown>): Promise<T> 
   if (error) throw databaseError(error);
   return data as T;
 }
+
+/** Nothing, on a database before 20270103100000_booking_withdrawal.sql, which has no such function. */
+const orNone = <T>(read: Promise<T>): Promise<T | null> =>
+  read.catch((error: unknown) => {
+    if (error instanceof BookingsError && error.code === "unavailable") return null;
+    throw error;
+  });
 
 interface TableQuery {
   eq: (column: string, value: string) => TableQuery;
@@ -207,7 +214,7 @@ export const realClient: BookingsClient = {
   mode: "real",
 
   async state() {
-    return readState(await rpc<unknown>("my_bookings_state")) ?? { settings: defaultSettings(), open: false, reasons: ["disabled"], dpa: { accepted: null, newest: null, ok: false, graceUntil: null }, notifyEmail: { address: null, verified: false, codePending: false }, counts: { requested: 0, upcoming: 0, flagged: 0, holds: 0 }, next: [] };
+    return readState(await rpc<unknown>("my_bookings_state")) ?? { settings: defaultSettings(), open: false, reasons: ["disabled"], paid: { open: false, reason: null }, dpa: { accepted: null, newest: null, ok: false, graceUntil: null }, notifyEmail: { address: null, verified: false, codePending: false }, counts: { requested: 0, upcoming: 0, flagged: 0, holds: 0 }, next: [] };
   },
 
   async list({ filter, search, from, to, cursor }) {
@@ -237,10 +244,14 @@ export const realClient: BookingsClient = {
   },
 
   async detail(id) {
-    const [booking, mails] = await Promise.all([rpc<unknown>("my_booking", { booking: id }), rpc<unknown>("my_booking_notifications", { booking: id })]);
+    const [booking, mails, agreements] = await Promise.all([rpc<unknown>("my_booking", { booking: id }), rpc<unknown>("my_booking_notifications", { booking: id }), orNone(rpc<unknown>("my_booking_agreements", { booking: id }))]);
     const detail = readDetail(booking);
     if (!detail) return null;
-    return { ...detail, mails: Array.isArray(mails) ? mails.map(readMail).filter((mail) => mail !== null) : [] };
+    return {
+      ...detail,
+      mails: Array.isArray(mails) ? mails.map(readMail).filter((mail) => mail !== null) : [],
+      agreement: Array.isArray(agreements) ? readAgreement(agreements[0]) : null,
+    };
   },
 
   async offer(): Promise<Offer> {
@@ -251,9 +262,9 @@ export const realClient: BookingsClient = {
         "position",
         "id",
       ),
-      select<{ id: string; title: string; description: string; currency: Offer["services"][number]["currency"]; buffer_before: number; buffer_after: number; min_notice_minutes: number | null; max_days_ahead: number | null; approval: "auto" | "manual" | null; active: boolean }>(
+      select<{ id: string; title: string; description: string; currency: Offer["services"][number]["currency"]; buffer_before: number; buffer_after: number; min_notice_minutes: number | null; max_days_ahead: number | null; approval: "auto" | "manual" | null; active: boolean; withdrawal: Offer["services"][number]["withdrawal"] }>(
         "booking_services",
-        "id, title, description, currency, buffer_before, buffer_after, min_notice_minutes, max_days_ahead, approval, active, position",
+        "id, title, description, currency, buffer_before, buffer_after, min_notice_minutes, max_days_ahead, approval, active, withdrawal, position",
         "position",
         "id",
       ),
@@ -277,6 +288,7 @@ export const realClient: BookingsClient = {
         maxDaysAhead: row.max_days_ahead,
         approval: row.approval,
         active: row.active,
+        withdrawal: row.withdrawal,
         options: options.filter((option) => option.service_id === row.id).map((option) => ({ id: option.id, minutes: option.minutes, placeId: option.place_id, priceMode: option.price_mode, priceCents: option.price_cents })),
       })),
     };
@@ -342,6 +354,20 @@ export const realClient: BookingsClient = {
     return Array.isArray(rows) ? rows.map(readExportRow).filter((row) => row !== null) : [];
   },
 
+  async withdrawals() {
+    const rows = await orNone(rpc<unknown>("my_booking_withdrawals"));
+    return Array.isArray(rows) ? rows.map(readWithdrawal).filter((row) => row !== null) : [];
+  },
+
+  async withdrawalDone(withdrawal, done) {
+    await rpc("booking_withdrawal_done", { withdrawal, done });
+  },
+
+  async agreements() {
+    const rows = await orNone(rpc<unknown>("my_booking_agreements"));
+    return Array.isArray(rows) ? rows.map(readAgreement).filter((row) => row !== null) : [];
+  },
+
   async kept() {
     const [settings, acceptances] = await Promise.all([
       select<{ health_answered_at: string | null }>("booking_settings", "health_answered_at", "profile_id"),
@@ -401,12 +427,13 @@ export const realClient: BookingsClient = {
       max_days_ahead: service.maxDaysAhead,
       approval: service.approval,
       active: service.active,
+      withdrawal: service.withdrawal,
       options: service.options.map((option) => ({
         ...(option.id ? { id: option.id } : {}),
         minutes: option.minutes,
         place_id: option.placeId,
         price_mode: option.priceMode,
-        price_cents: option.priceMode === "fixed" || option.priceMode === "from" ? option.priceCents : null,
+        price_cents: option.priceMode === "fixed" ? option.priceCents : null,
       })),
     }));
     const answer = await rpc("booking_services_save", { services: rows, expected_revision: revision });

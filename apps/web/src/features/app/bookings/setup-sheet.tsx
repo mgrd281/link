@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 
 import { accountStore, useSignedIn } from "@/features/account/store";
-import { isEmail, missingLegalFields } from "@/features/app/legal";
+import { isEmail, legalErrors, missingLegalFields } from "@/features/app/legal";
 import { formatMinutes, zoneLabel } from "@/features/bookings/format";
 import { HOLIDAY_REGIONS } from "@/features/bookings/holidays";
 import { importRows, type ImportedService } from "@/features/bookings/import-rows";
@@ -14,7 +14,7 @@ import { checkVideoLink } from "@/features/bookings/video-link";
 import { defaultWeek, presetHours, WEEK_PRESETS, type WeekPreset } from "@/features/bookings/week";
 import { canonicalZone } from "@/features/bookings/zones";
 import { zoneCountry, zoneOptions } from "@/features/bookings/zone-names";
-import type { AvvVersion } from "@/features/legal/avv-versions";
+import { isAvvVersion, type AvvVersion } from "@/features/legal/avv-versions";
 import { Link } from "@/i18n/navigation";
 import { haptic } from "@/lib/haptics";
 import { touchSegmented } from "@/lib/touch";
@@ -29,14 +29,16 @@ import { acceptDpa } from "./accept-dpa";
 import { reasonWord } from "./agreement";
 import { BookingsProvider, useBookings } from "./context";
 import { DpaTerms } from "./dpa-terms";
+import { hasPhone } from "./legal-phone";
 import { refreshBookings } from "./live";
 import { takeBookingNotice } from "./notice";
 import { OpeningNote } from "./opening-note";
 import { bookingsPaneHref } from "./panes";
+import { PaidWay } from "./paid-note";
 import { PlaceLink } from "./place-link";
-import { centsOf } from "./services-pane";
+import { centsOf, MAX_CENTS, priceOf } from "./services-pane";
 import { missingHref } from "./to-missing";
-import { errorCode, PLACE_KINDS, type BookingsState, type CalendarData, type GateReason, type Offer, type PlaceInput, type PlaceKind, type PriceMode, type ServiceInput } from "./types";
+import { errorCode, PLACE_KINDS, type BookingsState, type CalendarData, type GateReason, type Offer, type OfferPrice, type PlaceInput, type PlaceKind, type ServiceInput } from "./types";
 import { useBookingWords } from "./words";
 
 /*
@@ -45,6 +47,9 @@ import { useBookingWords } from "./words";
  * last button, so "Später" leaves bookings as they were. The finish depends on the state the save leaves: ready (the
  * one-time notice of §7, "Jetzt veröffentlichen" under manual publishing when the page got a new block), waiting (each
  * reason that still keeps visitors out, with its action) or health "Ja" (its own screen with the outside link).
+ *
+ * A price asks for what a paid service needs before it can be booked (ADR 0143): the words on how to pay beside it, and a
+ * telephone number in the legal notice in the last step. Its contract can be withdrawn from; exceptions are set later.
  */
 
 type Step = "service" | "place" | "hours" | "legal" | "ready" | "waiting" | "health";
@@ -53,7 +58,8 @@ type DraftStep = (typeof STEPS)[number];
 
 const DURATIONS = [15, 30, 45, 60, 90, 120] as const;
 const BUFFERS = [0, 10, 15, 20, 30, 45, 60] as const;
-const PRICE_MODES: readonly PriceMode[] = ["free", "fixed", "from", "on_request"];
+const PRICE_MODES: readonly OfferPrice[] = ["free", "fixed"];
+const MAX_PAYMENT = 200;
 const PLACE_ICON: Readonly<Record<PlaceKind, typeof icons.place>> = { studio: icons.place, visit: icons.home, video: icons.video, phone: icons.phone };
 
 interface PlaceDraft {
@@ -68,12 +74,16 @@ interface Draft {
   mode: "manual" | "import";
   title: string;
   minutes: string;
-  priceMode: PriceMode;
+  priceMode: OfferPrice;
   amount: string;
+  /** How people can pay (the settings' `paymentNote`). */
+  payment: string;
   places: PlaceKind[];
   /** The imported services the creator keeps (by block id), with a length for those the row did not name. */
   picked: string[];
   asked: Record<string, string>;
+  /** The amounts of the options whose price the page does not name exactly (by `amountKey`). */
+  amounts: Record<string, string>;
   replaceRows: boolean;
   details: Record<PlaceKind, PlaceDraft>;
   zone: string;
@@ -81,13 +91,18 @@ interface Draft {
   region: string;
   opening: "no" | "yes";
   replaceHours: boolean;
-  legal: { name: string; address: string; email: string };
+  legal: { name: string; address: string; email: string; phone: string };
   /** The version of the contract "Akzeptieren" was pressed for. */
   dpa: AvvVersion | null;
   health: "no" | "yes" | null;
 }
 
 const blankPlace = (): PlaceDraft => ({ detail: "", selfLink: false, travelBefore: "0", travelAfter: "0", confirmFirst: true });
+
+/** Why the last button waits for the contract: not accepted, or, like the card above it, a version this build has no text for. */
+export const dpaError = (newest: string | null) => (isAvvVersion(newest) ? ("setup.legal.errors.dpa" as const) : ("options.dpa.unavailable" as const));
+
+const amountKey = (service: ImportedService, index: number) => `amount-${service.blockId}-${String(index)}`;
 
 /** The browser's zone as a named zone the database knows, else Berlin. */
 function browserZone(): string {
@@ -134,6 +149,7 @@ export function BookingSetupSheet(props: BookingSetupProps) {
 
 function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
   const t = useTranslations("app.bookings.setup");
+  const tBookings = useTranslations("app.bookings");
   const tOptions = useTranslations("app.bookings.options");
   const tPlaces = useTranslations("app.bookings.services.places");
   const tServices = useTranslations("app.bookings.services");
@@ -166,9 +182,11 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
       minutes: "30",
       priceMode: "free",
       amount: "",
+      payment: "",
       places: [],
       picked: [],
       asked: {},
+      amounts: {},
       replaceRows: false,
       details: { studio: { ...blankPlace(), detail: legalAddress }, visit: blankPlace(), video: blankPlace(), phone: blankPlace() },
       zone,
@@ -176,7 +194,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
       region: "",
       opening: "no",
       replaceHours: false,
-      legal: { name: site.legal.name.trim() || doc.profile.displayName, address: legalAddress, email: site.legal.email.trim() || account.email },
+      legal: { name: site.legal.name.trim() || doc.profile.displayName, address: legalAddress, email: site.legal.email.trim() || account.email, phone: site.legal.phone.trim() },
       dpa: null,
       health: null,
     };
@@ -219,6 +237,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
         region: state.settings.holidayRegion ?? "",
         opening: state.settings.hoursAreOpening ? "yes" : "no",
         health: state.settings.healthAnswer,
+        payment: state.settings.paymentNote,
       }));
   }
 
@@ -231,13 +250,14 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
   const existing = (kind: PlaceKind) => offer?.places.find((place) => place.kind === kind) ?? null;
   const detailKinds = usedKinds.filter((kind) => !existing(kind));
   const hasHours = (calendar?.hours.length ?? 0) > 0;
-  const missingLegal = missingLegalFields(site.legal);
   const dpaNeeded = state ? !(state.dpa.ok && state.dpa.accepted === state.dpa.newest) : true;
   // Pressed for the version that stands there: a newer one that comes meanwhile is asked for again.
   const dpaPressed = draft.dpa !== null && draft.dpa === state?.dpa.newest;
   const isGerman = zoneCountry(draft.zone) === "DE";
   const priceHintId = useId();
   const priced = draft.mode === "manual" ? draft.priceMode !== "free" : kept.some((service) => service.options.some((option) => option.priceMode !== "free"));
+  const missingLegal: (keyof Draft["legal"])[] = [...missingLegalFields(site.legal), ...(priced && !hasPhone(site.legal.phone) ? (["phone"] as const) : [])];
+  const badAmount = (amount: string) => (centsOf(amount) ?? MAX_CENTS + 1) > MAX_CENTS;
 
   // ── Checks per step ──
   function check(at: DraftStep): Record<string, string> {
@@ -245,13 +265,19 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
     if (at === "service") {
       if (draft.mode === "manual") {
         if (draft.title.trim() === "") found.title = tServices("errors.title");
-        if (draft.priceMode === "fixed" || draft.priceMode === "from") if (centsOf(draft.amount) === null) found.amount = tServices("errors.amount");
+        if (draft.priceMode === "fixed" && badAmount(draft.amount)) found.amount = tServices("errors.amount");
         if (draft.places.length === 0) found.places = t("service.errors.places");
       } else {
         if (kept.length === 0) found.picked = t("service.errors.none");
+        for (const service of kept)
+          for (const [index, option] of service.options.entries()) {
+            const key = amountKey(service, index);
+            if (option.priceMode === "fixed" && option.priceCents === null && badAmount(draft.amounts[key] ?? "")) found[key] = tServices("errors.amount");
+          }
         const unplaced = kept.some((service) => service.options.some((option) => option.place === null));
         if (unplaced && draft.places.length === 0) found.places = t("service.errors.places");
       }
+      if (priced && draft.payment.trim() === "") found.payment = t("service.errors.payment");
     }
     if (at === "place") {
       for (const kind of detailKinds) {
@@ -269,8 +295,12 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
         if (field === "name" && value.trim().length < 2) found.name = tOptions("legal.name");
         if (field === "address" && value.trim() === "") found.address = tOptions("legal.address");
         if (field === "email" && !isEmail(value)) found.email = tOptions("legal.email");
+        if (field === "phone") {
+          if (!hasPhone(value)) found.phone = tOptions("legal.phone");
+          else if (legalErrors({ ...site.legal, phone: value }).phone) found.phone = tSettings("legalErrors.phone");
+        }
       }
-      if (dpaNeeded && !dpaPressed && draft.health !== "yes") found.dpa = t("legal.errors.dpa");
+      if (dpaNeeded && !dpaPressed && draft.health !== "yes") found.dpa = tBookings(dpaError(state?.dpa.newest ?? null));
       if (draft.health === null) found.health = t("legal.errors.health");
     }
     return found;
@@ -344,7 +374,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
         for (const place of places) placeIds.set(place.kind, place.id);
       }
       const firstKind = draft.places[0] ?? usedKinds[0] ?? "studio";
-      const base = { description: "", bufferBefore: 0, bufferAfter: 0, minNoticeMinutes: null, maxDaysAhead: null, approval: null, active: true } as const;
+      const base = { description: "", bufferBefore: 0, bufferAfter: 0, minNoticeMinutes: null, maxDaysAhead: null, approval: null, active: true, withdrawal: "standard" } as const;
       const services: ServiceInput[] =
         draft.mode === "manual"
           ? [
@@ -355,8 +385,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
                 options: draft.places.map((kind) => ({
                   minutes: Number(draft.minutes),
                   placeId: placeIds.get(kind) ?? "",
-                  priceMode: draft.priceMode,
-                  priceCents: draft.priceMode === "fixed" || draft.priceMode === "from" ? centsOf(draft.amount) : null,
+                  ...priceOf(draft.priceMode, draft.amount),
                 })),
               },
             ]
@@ -364,10 +393,11 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
               ...base,
               title: service.title.slice(0, 80),
               currency: service.currency,
-              options: service.options.flatMap((option) => {
+              options: service.options.flatMap((option, index) => {
                 const kinds = option.place ? [option.place] : draft.places.length > 0 ? draft.places : [firstKind];
                 const minutes = option.minutes ?? Number(draft.asked[service.blockId] ?? "60");
-                return kinds.map((kind) => ({ minutes, placeId: placeIds.get(kind) ?? "", priceMode: option.priceMode, priceCents: option.priceCents }));
+                const price = option.priceCents === null ? priceOf(option.priceMode, draft.amounts[amountKey(service, index)] ?? "") : { priceMode: option.priceMode, priceCents: option.priceCents };
+                return kinds.map((kind) => ({ minutes, placeId: placeIds.get(kind) ?? "", ...price }));
               }),
             }));
       // One option per length and place (two rows of the page can name the same).
@@ -389,6 +419,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
           holidayRegion: isGerman && draft.region !== "" ? draft.region : null,
           hoursAreOpening: draft.opening === "yes",
           ownerLocale: lang,
+          ...(priced ? { paymentNote: draft.payment.trim() } : {}),
           enabled: !healthYes,
         },
         revision,
@@ -499,7 +530,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
                   <div key={service.blockId} className="grid gap-2">
                     <SwitchRow
                       label={service.title}
-                      description={service.options.map((option) => [option.minutes ? formatMinutes(locale, option.minutes) : null, option.place ? words.placeKind(option.place) : null, words.priceOf(option.priceMode, option.priceCents, service.currency)].filter(Boolean).join(" · ")).join(" / ")}
+                      description={service.options.map((option) => [option.minutes ? formatMinutes(locale, option.minutes) : null, option.place ? words.placeKind(option.place) : null, option.priceMode === "fixed" && option.priceCents === null ? null : words.priceOf(option.priceMode, option.priceCents, service.currency)].filter(Boolean).join(" · ")).join(" / ")}
                       checked={draft.picked.includes(service.blockId)}
                       onChecked={(on) => set({ picked: on ? [...draft.picked, service.blockId] : draft.picked.filter((id) => id !== service.blockId) })}
                     />
@@ -512,6 +543,26 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
                         options={DURATIONS.map((minutes) => ({ value: String(minutes), label: formatMinutes(locale, minutes) }))}
                       />
                     ) : null}
+                    {draft.picked.includes(service.blockId)
+                      ? service.options.map((option, index) => {
+                          if (option.priceMode === "free" || option.priceCents !== null) return null;
+                          const key = amountKey(service, index);
+                          // With several options each names its own length and place.
+                          const which = service.options.length > 1 ? [option.minutes ? formatMinutes(locale, option.minutes) : null, option.place ? words.placeKind(option.place) : null] : [];
+                          return (
+                            <TextInput
+                              key={key}
+                              label={t("service.askAmount", { title: [service.title, ...which].filter(Boolean).join(" · "), currency: service.currency })}
+                              inputMode="decimal"
+                              value={draft.amounts[key] ?? ""}
+                              onValue={(amount) => set({ amounts: { ...draft.amounts, [key]: amount } })}
+                              error={errors[key]}
+                              ltr
+                              autoComplete="off"
+                            />
+                          );
+                        })
+                      : null}
                   </div>
                 ))}
                 {imported.replaceable ? (
@@ -538,16 +589,20 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
                 <ChoiceGroup label={tServices("price")} describedBy={priced ? priceHintId : undefined}>
                   <Segmented label={tServices("price")} value={draft.priceMode} onValueChange={(priceMode) => set({ priceMode })} options={PRICE_MODES.map((mode) => ({ value: mode, label: tServices(`priceModes.${mode}`) }))} className={touchSegmented} />
                 </ChoiceGroup>
-                {draft.priceMode === "fixed" || draft.priceMode === "from" ? (
+                {draft.priceMode === "fixed" ? (
                   <TextInput label={tServices("amount", { currency: "EUR" })} inputMode="decimal" value={draft.amount} onValue={(amount) => set({ amount })} error={errors.amount} ltr autoComplete="off" />
                 ) : null}
               </>
             )}
-            {/* What a price says about the owner, and what may not be offered here; the page's own prices too. */}
+            {/* What a price says about the owner, the right to withdraw it brings, and how people pay; the page's own prices too. */}
             {priced ? (
-              <p id={priceHintId} className="text-caption text-pretty text-fg-secondary" data-price-hint="">
-                {tServices("priceHint")}
-              </p>
+              <>
+                <div id={priceHintId} className="grid gap-2 text-caption text-pretty text-fg-secondary" data-price-hint="">
+                  <p>{tServices("priceHint")}</p>
+                  <p>{tServices("withdrawal.setup")}</p>
+                </div>
+                <TextAreaInput label={t("service.payment")} hint={t("service.paymentHint")} value={draft.payment} onValue={(payment) => set({ payment })} error={errors.payment} max={MAX_PAYMENT} rows={2} />
+              </>
             ) : null}
             {draft.mode === "manual" || kept.some((service) => service.options.some((option) => option.place === null)) ? (
               <fieldset className="grid min-w-0 gap-2" data-setup-places>
@@ -675,6 +730,18 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
                 {missingLegal.map((field) =>
                   field === "address" ? (
                     <TextAreaInput key={field} label={tSettings("legalAddress")} value={draft.legal.address} onValue={(address) => set({ legal: { ...draft.legal, address } })} max={300} rows={2} error={errors.address} />
+                  ) : field === "phone" ? (
+                    <TextInput
+                      key={field}
+                      label={tSettings("legalPhone")}
+                      hint={t("legal.phoneWhy")}
+                      value={draft.legal.phone}
+                      onValue={(phone) => set({ legal: { ...draft.legal, phone } })}
+                      error={errors.phone}
+                      type="tel"
+                      autoComplete="tel"
+                      ltr
+                    />
                   ) : (
                     <TextInput
                       key={field}
@@ -833,7 +900,13 @@ function Waiting({ reasons, state, newBlock, onClose }: { reasons: readonly Gate
             {reason === "not_public" ? <p className="text-small text-fg-secondary">{manual ? tOptions("reasons.notPublicManual") : `${tOptions("reasons.notPublic")} ${t("waiting.unconfirmedHint")}`}</p> : null}
             {reason === "legal" ? <LegalReason onClose={onClose} /> : null}
             {reason === "paused" ? <p className="text-small text-fg-secondary">{tOptions("reasons.paused")}</p> : null}
-            {reason === "hidden" ? <p className="text-small text-fg-secondary">{tOptions("reasons.hidden")}</p> : null}
+            {reason === "hidden" || reason === "stopped" ? <p className="text-small text-fg-secondary">{tOptions(`reasons.${reason}`)}</p> : null}
+            {reason === "phone" || reason === "payment" ? (
+              <>
+                <p className="text-small text-fg-secondary">{tGate(`paid.${reason}`)}</p>
+                <PaidWay reason={reason} onClick={onClose} />
+              </>
+            ) : null}
             {reason === "disabled" || reason === "dpa" || reason === "services" || reason === "health" ? (
               <PlaceLink href={reason === "dpa" || reason === "health" ? missingHref(reason) : bookingsPaneHref("options")} icon={icons.settings} onClick={onClose}>
                 {tGate("toOptions")}
