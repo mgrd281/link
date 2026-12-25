@@ -6661,7 +6661,8 @@
       "devices": {
         "mobile": "Phone",
         "tablet": "Tablet",
-        "desktop": "Computer"
+        "desktop": "Computer",
+        "unknown": "Device unknown"
       },
       "result": {
         "success": "Signed in",

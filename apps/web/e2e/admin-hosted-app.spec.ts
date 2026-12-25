@@ -256,11 +256,13 @@ test.describe("team console on the hosted database", () => {
     expect(asked()).toEqual([]);
   });
 
-  test("an answer without a name: the console calls the person by the page or the address, and no screen throws", async ({ page, context, baseURL }) => {
+  test("an answer without a name, or a sign-in without its device: the console calls the person by the page or the address, and no screen throws", async ({ page, context, baseURL }) => {
     const who = await member("de");
     await signIn(context, baseURL, who);
     const { name: _name, ...nameless } = customer("Lina Brandt", `lina-${randomUUID().slice(0, 6)}@example.com`, true);
-    await hostedDatabase(page, who, "owner", [nameless], null);
+    // What record_sign_in() keeps of a request that said nothing about its device.
+    const keptSignIn = { id: "s1", at: new Date(Date.now() - 60_000).toISOString(), result: "success", ip: "203.0.113.7", deviceId: "d1", device: {}, country: "DE" };
+    await hostedDatabase(page, who, "owner", [{ ...nameless, logins: [keptSignIn] }], null);
     // What a screen throws stays silent where the frame around it catches it: only the browser's console says so.
     const thrown: string[] = [];
     page.on("pageerror", (error) => thrown.push(error.message));
@@ -272,6 +274,8 @@ test.describe("team console on the hosted database", () => {
       ["/de/admin", main.getByRole("region", { name: de.admin.overview.newest }).getByRole("link", { name: "lina-brandt" })],
       ["/de/admin/customers", main.getByRole("link", { name: "lina-brandt" })],
       [`/de/admin/customers/${nameless.id}`, main.getByRole("heading", { level: 1, name: "lina-brandt" })],
+      [`/de/admin/customers/${nameless.id}?tab=security`, main.getByRole("listitem").filter({ hasText: de.admin.security.devices.unknown }).first()],
+      ["/de/admin/security", main.locator("[data-login]")],
       ["/de/admin/subscriptions", main.getByRole("link", { name: "lina-brandt" })],
       ["/de/admin/team", main.getByText(who.email).first()],
     ] as const) {

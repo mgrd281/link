@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { DeviceInfo } from "@/features/account/types";
 import type { ReferralQueue } from "@/features/referrals/types";
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
@@ -385,6 +386,23 @@ it.each(LANGS)("a sign-in's dots end a line and never begin one, and its browser
   expect(row).toMatch(/[^>\s]\u00a0·<\/span><bdi data-city[^>]*>Abu Dhabi<\/bdi>/);
   expect(row).toMatch(/<bdi[^>]*>Android\u00a0· Samsung Internet<\/bdi>/);
   expect(row).not.toMatch(/>\s*·/);
+});
+
+it.each(LANGS)("a sign-in keeps its row when its device is not known, or only in part (%s)", (lang) => {
+  const names = FILES[lang].admin.security.devices;
+  const row = (device: object) => {
+    world.data.customers = [customer(1, { logins: [{ id: "l1", at: new Date(NOW - 60_000).toISOString(), result: "success" as const, ip: "203.0.113.7", deviceId: "d", device: device as DeviceInfo }] })];
+    return /<li data-login=.*?<\/li>/.exec(draw("security", lang))?.[0] ?? "";
+  };
+  world.search = "";
+  // What stands in the column, and what the glyph of a phone's row is called.
+  const said = (markup: string) => [/<bdi[^>]*>([^<]*)<\/bdi><\/span>/.exec(markup)?.[1], /aria-label="([^"]*)"/.exec(markup)?.[1]];
+  for (const nothing of [{}, { type: "", os: "", browser: "" }, { type: "watch", os: null }]) expect(said(row(nothing)), JSON.stringify(nothing)).toEqual([names.unknown, names.unknown]);
+  // The server's own word for a device it could not read.
+  expect(said(row({ type: "desktop", os: "", browser: "" }))).toEqual([names.desktop, names.desktop]);
+  expect(said(row({ os: "Windows", browser: "Chrome" }))).toEqual(["Windows\u00a0· Chrome", "Windows · Chrome"]);
+  expect(said(row({ type: "mobile", os: "", browser: "Safari" }))).toEqual(["Safari", `${names.mobile} · Safari`]);
+  expect(said(row({ type: "mobile", os: "iOS", browser: "Safari" }))).toEqual(["iOS\u00a0· Safari", `${names.mobile} · iOS · Safari`]);
 });
 
 it("security that opens on the blocked addresses has the numbers of all sign-ins above them, and no row of the log", () => {

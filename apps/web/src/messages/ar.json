@@ -6661,7 +6661,8 @@
       "devices": {
         "mobile": "هاتف",
         "tablet": "جهاز لوحي",
-        "desktop": "حاسوب"
+        "desktop": "حاسوب",
+        "unknown": "الجهاز غير معروف"
       },
       "result": {
         "success": "دخل بنجاح",
