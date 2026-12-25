@@ -69,6 +69,8 @@ export function LogOutProvider({ children }: { children: ReactNode }) {
 
   const kept = snapshot.status === "signedIn" && (snapshot.conflicts ?? 0) === before;
   const mayStillSave = !draft && kept && !snapshot.syncError;
+  /** A save whose answer is slow or lost may have arrived: nobody here knows, and the words say so. Without a line none has. */
+  const maybe = mayStillSave && (snapshot.sync !== "error" || snapshot.mayHaveArrived);
   /** A newer page from elsewhere took the place of the change: nothing waits any more, and staying does not bring it back. */
   const lost = !draft && !kept && snapshot.status === "signedIn" && snapshot.sync === "saved";
   const waiting = step === "asking" && mayStillSave;
@@ -101,11 +103,10 @@ export function LogOutProvider({ children }: { children: ReactNode }) {
           onOpenChange={(open) => {
             if (!open) setStep((now) => (now === "asking" ? "here" : now));
           }}
-          title={mayStillSave ? t("settings.logoutAsk.maybeTitle") : t("settings.logoutAsk.title")}
+          title={maybe ? t("settings.logoutAsk.maybeTitle") : t("settings.logoutAsk.title")}
           description={
             <>
-              {/* A save whose answer is slow or lost may have arrived: nobody here knows, and the words say so. */}
-              {lost ? t("sync.conflict.body") : mayStillSave ? t("settings.logoutAsk.maybe") : t("settings.logoutAsk.body")}{" "}
+              {lost ? t("sync.conflict.body") : maybe ? t("settings.logoutAsk.maybe") : t("settings.logoutAsk.body")}{" "}
               {mayStillSave ? t("settings.logoutAsk.trying") : null}
             </>
           }

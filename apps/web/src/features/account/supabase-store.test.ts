@@ -1256,6 +1256,22 @@ describe("leaving the account on a bad line", () => {
     expect([toldBefore, server.told]).toEqual([[{ token: "token", late: true }], [{ token: "token", late: true }]]);
   });
 
+  it("a failed save says whether it may have arrived: the question before the log-out calls a change lost only where it is", async () => {
+    const db = new FakeDb();
+    const store = await signedIn(db);
+    vi.stubGlobal("navigator", { onLine: false });
+    db.failWrites = db.failReads = true;
+    addLink(store, "c");
+    asked(store);
+    await wait(0);
+    expect(snapshotOf(store)).toMatchObject({ sync: "error", mayHaveArrived: false });
+    // Tried again with a line that lets the save out and no answer back.
+    vi.stubGlobal("navigator", { onLine: true });
+    asked(store);
+    await wait(0);
+    expect(snapshotOf(store)).toMatchObject({ sync: "error", mayHaveArrived: true });
+  });
+
   it("the same where the answer got lost, and nothing is said where no save can have arrived", async () => {
     const db = new FakeDb();
     const store = await signedIn(db);

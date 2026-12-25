@@ -145,6 +145,9 @@ test.describe("logging out", () => {
       await change();
       await row.click();
       await expect(ask).toBeVisible({ timeout: 4_000 });
+      // Nothing left this browser: the change is not saved, and the question does not call that possible.
+      await expect(ask).toHaveAccessibleName(t.settings.logoutAsk.title);
+      await expect(ask).toContainText(`${t.settings.logoutAsk.body} ${t.settings.logoutAsk.trying}`);
       expect(await session(context)).toHaveLength(1);
       await ask.getByRole("button", { name: t.settings.logoutAsk.confirm, exact: true }).click();
       const heading = page.getByRole("heading", { level: 1, name: t.signedOut.title, exact: true });

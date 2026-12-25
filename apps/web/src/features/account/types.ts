@@ -124,6 +124,8 @@ export type AccountSnapshot =
        * over the database's size limit). The next change tries again.
        */
       syncError?: "tooLarge" | undefined;
+      /** Real accounts, with `sync: "error"`: whether a failed save may have reached the server all the same (its answer got lost). */
+      mayHaveArrived?: boolean | undefined;
       /**
        * Real accounts: the page's version on the server (the row's `updated_at`) as it was read or
        * last saved here. A save writes only over this version (ADR 0088).

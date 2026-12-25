@@ -1245,7 +1245,7 @@ export class SupabaseAccountStore implements AccountStore {
   private retry(now: Extract<AccountSnapshot, { status: "signedIn" }>) {
     const delay = RETRY_DELAYS[Math.min(this.retries, RETRY_DELAYS.length - 1)] ?? 30_000;
     this.retries += 1;
-    this.set({ ...now, sync: "error" });
+    this.set({ ...now, sync: "error", mayHaveArrived: this.uncertain() });
     this.schedule(delay);
   }
 
