@@ -437,10 +437,11 @@ day insert two rows; the deletion trigger's row carries `sequence + 1` in the ro
 migration that ships that text (the bookings migration writes the first). §17's grace reads it.
 
 **`booking_dpa_acceptances`** (`profile_id`, `version`, `accepted_at`, `name` and `address` of the legal notice at that
-moment; `20270101100000_booking_ready.sql`): one row per account and version, written by `booking_dpa_accept` alone. It
-only grows: no role, the server included, may insert, update or delete. Accepting the same version again keeps the first
-time and every word that stands, and adds a name or an address the notice did not have yet. The owner (RLS) and the server
-read it; the rows go with the account (§17).
+moment; `20270101100000_booking_ready.sql`): one row per account and version, written by `booking_dpa_accept`. It only
+grows: no role, the server included, may insert, update or delete. A name or an address the notice did not have yet comes
+with the save that completes the notice, on any screen (the trigger `booking_dpa_name` on `sites`), or with the next
+acceptance of the same version. The first time and every word that stands are kept. The owner (RLS) and the server read it;
+the rows go with the account (§17).
 
 **Service-only tables** (RLS on, no policy): `booking_limits` (`key` text, `profile_id` uuid null, `scope`, `at`; purged
 daily) and `booking_heartbeat` (`job` text pk, `last_run_at`, `last_ok_at`).
@@ -1465,8 +1466,8 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   fra1, Scaleway TEM in the EU, and Google or Microsoft only if the creator connects them; a confidentiality clause for
   professions under § 203 StGB and § 43e BRAO). Accepting stores `dpa_version` and `dpa_accepted_at`, and a row in
   `booking_dpa_acceptances` (§3) that a later answer or version leaves alone. The row keeps the name and address of the
-  legal notice, so the dashboard saves the notice before it accepts (`features/app/bookings/accept-dpa.ts`), and accepts
-  the same version once more when Optionen completes the notice afterwards.
+  legal notice, so the dashboard saves the notice before it accepts (`features/app/bookings/accept-dpa.ts`). What the
+  notice still lacks then, the database adds as soon as it is saved (the trigger `booking_dpa_name`, §3).
 - **The gate.** An offer exists only with a complete live legal notice and an accepted AVV. A new AVV version starts a
   30-day grace period: the previous acceptance counts, the dashboard shows a banner with "Lesen und akzeptieren", and
   only after the 30 days does the offer close until the new version is accepted. A version bump never switches every
@@ -3159,20 +3160,26 @@ now.
 - **What is typed stays.** If the contract or the answer goes missing while "Buchung eintragen" is being filled in (another
   tab, a version whose time is over), the form stands with a note above it, a refusal keeps its sentence, and the draft is
   there again after the way to Optionen. The bare list replaces the form only while nothing is typed. The link goes to the
-  card of the contract or the question itself (`to-missing.ts`): the legal notice's card stands first and fills a phone.
-- **A card that is done hands the focus on** (`use-next-focus.ts`): to the next one, else to the group's title.
-- **A new version is called one** (`dpaNew`) for whoever accepted an earlier one whose 30 days are over.
+  card of the contract or the question itself, whichever its words name first (`to-missing.ts`): the legal notice's card
+  stands first and fills a phone. The sheet gives the focus to the page once it is gone, on a slow phone after the card has
+  it: then the card takes it back.
+- **A card that is done hands the focus on** (`use-next-focus.ts`): to the next one, else to the group's title, and brings
+  that title to the middle of the screen (at the top a phone shows the toast), with the switch after the last card.
+- **A new version is called one** (`dpaNew`) for whoever accepted an earlier one whose 30 days are over: in the sheets, in
+  Übersicht, in Optionen with its row under "Rechtliches", and in Home's task.
 - **On a database without the migration** nothing fails: the export's four new columns stay empty and nobody loses a
   function. Two lines are true only once it has run, and both show only with the flag on: the retention line in Optionen
-  and "Nach 6 Monaten endet die Sperre von selbst." when an IP address is blocked, under Sicherheit and at a customer
-  (`admin.bookings.blockEnds`, `useBlockEnds()`). So go-live step 27 comes before the flag; a deployment without the flag
-  may come before the migration, for its words are true either way.
+  and "Nach 6 Monaten endet die Sperre von selbst." when an IP address is blocked, under Sicherheit (in the question and
+  in the form, which asks none) and at a customer (`admin.bookings.blockEnds`, `useBlockEnds()`). So go-live step 27 comes
+  before the flag; a deployment without the flag may come before the migration, for its words are true either way.
 - **"Meine Daten exportieren" goes through the place's client** (`account-export.ts` with `loadBookingsClient`), so a demo
   and a real account make the same file and no field has two readers. Its code is loaded when somebody exports, and with
   bookings off never. `real-client.ts` now names the account in every read of a table, not Row Level Security alone: a
   team role may read other customers' rows one day, and those are not in anybody's own file. A table or function that is
   missing counts as nothing kept there; any other failure ends the export with a sentence, instead of a file that looks
-  complete. Lists are read to their end in steps of 1000; the bookings come in one answer, as they do for the CSV.
+  complete. The parts from before the bookings (sign-ins, subscription, invoices, invites, artists) hold to the same rule
+  since, bookings on or off. Lists are read to their end in steps of 1000; the bookings come in one answer, as they do for
+  the CSV. With a calendar connected that can take seconds on a slow line: the row says so and takes no second tap.
 - **The demo follows the database:** both refusals, what "Angaben löschen" takes (the e-mails' proofs and the zone too),
   and the export. A forgotten booking keeps a mark that it was confirmed once, for the numbers alone.
 - **The console's switch is off for every stop.** Someone who suspends an account and leaves it off reads no reminder
@@ -4026,3 +4033,19 @@ on `8bd8d13d`.
   own count of busy times (corrected, passed on both), and once the phone app's share pictures, which came within 20 seconds
   when the test ran alone. **Bookings off:** the file has no such part, desktop and mobile.
 - **Not run:** a production-shape build, a screen reader, iOS, the real store with bookings off (its units alone).
+
+**The same, after its second review, 2026-12-25:** 15 points, all of them true and repaired.
+
+- **Red before, green after:** 3 of the 100 tests in `bookings_ready.test.sql` (a tab or a line break around the name); the
+  export with one part that cannot be read; on desktop and mobile the slow processor, the title on a phone's screen, Home's
+  task and its links, the row under "Rechtliches", the busy export row.
+- **Database:** `db:reset`, `db:test` 28 files and 3,827 tests, PASS; `db:lint` clean; `db:types` without a difference. The
+  rollback as one transaction leaves the schema of `20261231110000`, compared dump against dump, on a database nobody used.
+- **Code:** lint, the token guard and types clean; `pnpm test`: web 8,402 passed and 7 skipped, blocks 643, config 166, ui
+  144, tokens 107. The budgets hold in both demo builds and with real accounts.
+- **Demo, bookings on,** desktop and mobile: the setup, the dashboard, the calendars, the flow, the manage page and the team's
+  bookings 221 passed and 145 skipped; the block and the examples 157 and 8; every `/app` address at 320 px 4. **Bookings
+  off:** 6 passed and 360 skipped.
+- **Real accounts, bookings on:** CI's booking list 156 passed and 6 skipped on desktop; on a phone, with the dashboard, 80
+  passed and 2 skipped.
+- **Not run:** the rollback while others read and book, a production-shape build, a screen reader, iOS.

@@ -109,10 +109,12 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
   asks first, with `agreementGaps(state)` (`features/app/bookings/agreement.ts`; `dpaNew` where an earlier version was
   accepted): the add sheet shows what is missing in place of its form, or above it once something is typed, and keeps
   the draft on the way to Optionen; "Kalender hinzufügen" is `aria-disabled` with the reason beside it. Both lead to the
-  card itself under "Was noch fehlt" (`to-missing.ts`, `#fehlt`), once the sheet they stood in has moved out: a closing
-  sheet gives the focus to the page. `state` null means it has not been read: show no gate, the refusal's words cover it
-  (409 `agreement`, `reason`). A new way to store another person's data asks the same helper. An earlier version counts 30 days from the
-  day its own successor came out (`booking_dpa_until`; `booking_dpa_ok` is that and nothing more).
+  card they name first under "Was noch fehlt" (`to-missing.ts`: `missingHref(firstCard(gaps))`, `#fehlt-dpa` or
+  `#fehlt-health`), as Home's setup sheet does from each reason, once the sheet they stood in has moved out: a closing sheet
+  gives the focus to the page, on a slow phone only after the card has it, so the card takes it back once. `state` null
+  means it has not been read: show no gate, the refusal's words cover it (409 `agreement`, `reason`). A new way to store
+  another person's data asks the same helper. An earlier version counts 30 days from the day its own successor came out
+  (`booking_dpa_until`; `booking_dpa_ok` is that and nothing more).
   Accept only through `acceptDpa()` (`features/app/bookings/accept-dpa.ts`): the acceptance keeps the name and the address
   of the legal notice as the database has it, and typing is saved 0.4 seconds late. What the notice lacked then comes with
   the save that completes it, on any screen: the trigger `booking_dpa_name` on `sites` runs when `legal` changed, fills

@@ -242,8 +242,8 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     `my_booking_export()` (history, language, time zone, proofs of the e-mails) and `booking_purge()` (the period of the time
     of booking; the team's log about bookings after 12 months, blocked IP addresses after 6)) — local only. Needs 26; its
     guard names what is missing. It deletes once: the e-mail rows of visitors whose details were deleted before it ran, and
-    in the first night after it what the two periods of the purge name. Rollback: the block in the file's header (copy
-    `booking_dpa_acceptances` first); what was deleted does not come back.
+    in the first night after it what the two periods of the purge name. Rollback: the block in the file's header, as one
+    transaction at a quiet hour (copy `booking_dpa_acceptances` first); what was deleted does not come back.
 
 #### The Vault entries of the bookings job (O.7d)
 
