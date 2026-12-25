@@ -328,7 +328,9 @@ function SignIns() {
                                 {entry.ip}
                               </span>
                               <span className="text-caption wrap-anywhere text-fg-tertiary">
-                                {entry.reason} · {timeAgo(entry.at, now, locale)}
+                                {entry.reason}
+                                {"\u00a0· "}
+                                {timeAgo(entry.at, now, locale)}
                               </span>
                             </span>
                             {can("security.manage") ? (

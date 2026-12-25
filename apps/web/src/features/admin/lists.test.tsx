@@ -416,6 +416,8 @@ it("security that opens on the blocked addresses has the numbers of all sign-ins
   expect(tiles).toContain(`${de.admin.security.kpi.failed} 30 `);
   expect(tiles).toContain(`${de.admin.security.kpi.blocked} 1 `);
   expect(drawn).toContain("198.51.100.7");
+  // The dot stays with the reason: a line may break after it, never before.
+  expect(drawn).toContain("Zu viele Versuche\u00a0· ");
   expect(drawn).not.toContain("data-login=");
 });
 
