@@ -31,7 +31,7 @@ export const PUBLIC_PATHS = ["", "/templates", "/portfolio", "/funktionen", "/pr
 
 /**
  * Public pages search engines leave out for now: open to every visitor and linked, but `noindex` and not in the sitemap.
- * /sicherheit shows the lawyer's review markers until its promises are approved (O.2); take it out of this list then.
+ * /sicherheit marks its legal promises until the owner releases them (O.2); take it out of this list then.
  */
 export const UNDER_REVIEW: readonly PublicPath[] = ["/sicherheit"];
 

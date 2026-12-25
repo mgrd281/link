@@ -2,12 +2,12 @@
 import { REVIEW } from "../../legal/texts";
 
 /**
- * Sentences of the informational pages that a lawyer must see before launch: legal promises, and every
- * sentence whose counterpart in the privacy policy (features/legal/texts.ts) is still under review.
- * Each one shows the lawyer's review marker (`REVIEW.check`, "[vom Anwalt zu prüfen]") right after
- * it, as the legal drafts do, and the launch guard counts them (`infoPageMarkers` in
+ * Sentences of the informational pages that the owner must release before launch: legal promises, and every
+ * sentence whose counterpart in the privacy policy (features/legal/texts.ts) is not released yet.
+ * Each one shows the mark (`REVIEW.check`, "[noch nicht freigegeben]") right after
+ * it, as the legal texts do, and the launch guard counts them (`infoPageMarkers` in
  * features/legal/live-guard.ts): a `LAUNCH=1` build fails while one is left. A key names the item
- * under `sitePages.<page>.sections`; remove it here once a lawyer has approved the sentence.
+ * under `sitePages.<page>.sections`; remove it here once the owner has released the sentence.
  *
  * Security & privacy: hosting and the transfer to Vercel (the policy's "Hosting", REVIEW.transfer);
  * that no data is sold; what the counting script sends and that it sends nothing with Do Not Track or
@@ -35,16 +35,16 @@ export type InfoPage = keyof typeof LEGAL_PROMISES;
 
 export const isLegalPromise = (page: InfoPage, key: string): boolean => (LEGAL_PROMISES[page] as readonly string[]).includes(key);
 
-/** The marker shown after a legal promise (German, like the legal drafts it belongs with). */
+/** The mark shown after a legal promise that is not released yet (German, like the legal texts it belongs with). */
 export const LEGAL_PROMISE_MARKER = REVIEW.check;
 
 /**
- * Sentences a lawyer must see as well, whose page shows no marker: a bracketed note in the one sentence under the
+ * Sentences the owner must release as well, whose page shows no mark: a bracketed note in the one sentence under the
  * sign-up button would read as a broken form. The launch guard counts them the same; a key is the whole message key.
  */
 export const UNMARKED_PROMISES: readonly string[] = ["auth.signup.terms"];
 
-/** The review markers still open: one per unreviewed legal promise, shown (`LEGAL_PROMISES`) or not (`UNMARKED_PROMISES`). */
+/** The marks still open: one per legal promise that is not released yet, shown (`LEGAL_PROMISES`) or not (`UNMARKED_PROMISES`). */
 export function infoPageMarkers(): string[] {
   return [...Object.values(LEGAL_PROMISES).flat(), ...UNMARKED_PROMISES].map(() => LEGAL_PROMISE_MARKER);
 }

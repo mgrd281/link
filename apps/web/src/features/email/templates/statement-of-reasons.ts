@@ -5,7 +5,7 @@ import type { EmailMessage } from "../types";
 
 import { greeting, renderEmail, shortDate, type EmailBlock, type EmailLocale, type EmailT } from "./render";
 
-/** A legal promise still waiting for the lawyer carries the review marker, as on the website. */
+/** A legal promise the owner has not released yet carries the mark, as on the website. */
 export const reviewed = (text: string, key: string): string => (isLegalPromise("report", key) ? `${text} ${LEGAL_PROMISE_MARKER}` : text);
 
 export interface StatementOfReasonsData {

@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return sitePageMetadata(locale, "security");
 }
 
-/** /sicherheit: what the code does with data. A legal promise carries the lawyer's review marker. */
+/** /sicherheit: what the code does with data. A legal promise that is not released yet carries a mark. */
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);

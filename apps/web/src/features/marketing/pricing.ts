@@ -194,7 +194,7 @@ export type FaqKey = (typeof FAQ_KEYS)[number];
 
 /**
  * Where an answer goes on: the full prices, or a help article (its anchor under /hilfe, its title as the link's words).
- * Not /sicherheit: that page shows the lawyer's review marks until they are settled (`UNDER_REVIEW`, lib/seo.ts).
+ * Not /sicherheit: that page marks its legal promises until the owner releases them (`UNDER_REVIEW`, lib/seo.ts).
  */
 export type FaqMore = { page: "/preise" } | { article: "willkommen" | "design" | "datenschutz-seite" };
 
