@@ -67,6 +67,7 @@ describe("the bookings", () => {
     expect(record("LY-5D1JK4")).toMatchObject({ source: "owner", visitorHears: false, mails: [] });
     expect(record("LY-5D1JK4").visitor?.email).toBeNull();
     expect(record("LY-2V9HC7").events.filter((event) => event.action === "moved")).toHaveLength(1);
+    expect(record("LY-7G0SB3").events.map((event) => event.action)).toEqual(["created", "code_confirmed", "cancelled", "withdrawn"]);
     expect(record("LY-2V9HC7").mails.some((mail) => mail.kind === "reminder" && mail.state === "queued")).toBe(true);
   });
 

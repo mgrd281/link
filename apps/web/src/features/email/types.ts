@@ -36,6 +36,8 @@ export type EmailTag =
   | "booking-owner-cancelled"
   | "booking-notify-code"
   | "booking-calendar-stale"
+  | "booking-withdrawal"
+  | "booking-owner-withdrawal"
   // To a creator whose future bookings the team cancelled (features/admin/bookings/creator-mail.ts).
   | "bookings-cancelled";
 

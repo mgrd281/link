@@ -261,6 +261,2412 @@ Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
 }
 `;
 
+exports[`every e-mail template (snapshot) > booking-confirmation (paid, 14 days to withdraw) · ar 1`] = `
+{
+  "fromName": "Mila عبر Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>تم تأكيد الموعد: ⁨Farbberatung⁩، ⁨الثلاثاء، 24 نوفمبر⁩</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">تم حجز موعدك لدى ⁨Mila⁩.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">الخدمة: ⁨Farbberatung⁩<br>الموعد: ⁨الثلاثاء، 24 نوفمبر 2026⁩، ⁨18:00⁩–⁨19:00⁩<br>المنطقة الزمنية: ⁨توقيت وسط أوروبا (UTC+1)⁩<br>المدة: ⁨ساعة واحدة⁩<br>لدى: ⁨Mila⁩</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">المكان: ⁨⁨Studio⁩، ⁨Lange Reihe 5, 20099 Hamburg⁩⁩</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">السعر الإجمالي: ⁨‏69 €⁩، شاملًا كل الضرائب والتكاليف<br>الدفع: ⁨Bar im Studio⁩<br>تدفع لدى ⁨Mila⁩ مباشرةً، لا عبر Linkyo.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">إضافة إلى التقويم:</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Farbberatung%20%C2%B7%20Mila&amp;dates=20261124T170000Z%2F20261124T180000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">تقويم Google</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://outlook.live.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&amp;rru=addevent&amp;subject=Farbberatung%20%C2%B7%20Mila&amp;startdt=2026-11-24T17%3A00%3A00.000Z&amp;enddt=2026-11-24T18%3A00%3A00.000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Outlook.com</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://outlook.office.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&amp;rru=addevent&amp;subject=Farbberatung%20%C2%B7%20Mila&amp;startdt=2026-11-24T17%3A00%3A00.000Z&amp;enddt=2026-11-24T18%3A00%3A00.000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Microsoft 365</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">دعوة التقويم مرفقة بهذه الرسالة.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">شروط ⁨Mila⁩:</p>
+<blockquote style="margin:0 0 12px;padding:12px 16px;border:1px solid #DFDDD8;border-radius:14px;font-size:16px;line-height:1.55">Absage bis 24 h vorher kostenlos.</blockquote>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">يمكنك التغيير أو الإلغاء حتى قبل البدء بـ⁨يوم واحد⁩.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">الطرف المتعاقد معك، وهو تاجر بحسب تصريحه: ⁨Mila Sol⁩، ⁨Lange Reihe 5, 20099 Hamburg⁩، الهاتف ⁨+49 40 1234567⁩، البريد الإلكتروني hallo@mila.example</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">تسري مدة الانسحاب حتى ⁨الاثنين، 7 ديسمبر 2026⁩. وإذا قُدّمت الخدمة كاملةً قبل ذلك، ينتهي حقك في الانسحاب حينها.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">ما أعلنته في ⁨الاثنين، 23 نوفمبر 2026⁩ الساعة ⁨10:15⁩: «⁨Ich verlange ausdrücklich, dass Mila am Termin beginnt.⁩»</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/termin?widerruf=mila#tok.en" style="color:#00454C;font-weight:600;text-decoration:none">الانسحاب من العقد (Vertrag widerrufen)</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">هذه الرسالة هي تأكيد العقد. يُرجى الاحتفاظ بها.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">رقم الحجز: ⁨LY-7K2M9Q⁩</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/termin#tok.en" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">تغيير الموعد أو إلغاؤه</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">رمز الإدارة: ⁨ABCD2345EF⁩<br>دون الرابط: افتح https://linkyo.app/ar/termin وأدخل رقم الحجز والرمز.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">التواصل مع ⁨Mila⁩: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example</p>
+<p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">تصل بياناتك إلى ⁨Mila⁩، ⁨Lange Reihe 5 20099 Hamburg⁩، لترتيب هذا الموعد. يحفظها Linkyo ويرسلها نيابةً عنه.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">حماية البيانات عند الحجز (بالألمانية)</a></p>
+<h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">تعليمات الانسحاب ونموذج الانسحاب (بالألمانية)</h2>
+<div lang="de" dir="ltr">
+<h3 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Widerrufsbelehrung</h3>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><strong>Widerrufsrecht</strong></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Um Ihr Widerrufsrecht auszuüben, müssen Sie uns (Mila Sol, Lange Reihe 5, 20099 Hamburg, Telefon: +49 40 1234567, E-Mail: hallo@mila.example) mittels einer eindeutigen Erklärung (z.B. ein mit der Post versandter Brief oder eine E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen, informieren. Sie können dafür das beigefügte Muster-Widerrufsformular verwenden, das jedoch nicht vorgeschrieben ist. Sie können Ihr Widerrufsrecht auch online unter https://linkyo.app/de/termin?widerruf=mila ausüben. Wenn Sie diese Online-Funktion nutzen, übermitteln wir Ihnen auf einem dauerhaften Datenträger (z. B. durch eine E-Mail) unverzüglich eine Eingangsbestätigung mit Informationen zum Inhalt der Widerrufserklärung sowie dem Datum und der Uhrzeit ihres Eingangs.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Zur Wahrung der Widerrufsfrist reicht es aus, dass Sie die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absenden.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><strong>Folgen des Widerrufs</strong></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wenn Sie diesen Vertrag widerrufen, haben wir Ihnen alle Zahlungen, die wir von Ihnen erhalten haben, einschließlich der Lieferkosten (mit Ausnahme der zusätzlichen Kosten, die sich daraus ergeben, dass Sie eine andere Art der Lieferung als die von uns angebotene, günstigste Standardlieferung gewählt haben), unverzüglich und spätestens binnen vierzehn Tagen ab dem Tag zurückzuzahlen, an dem die Mitteilung über Ihren Widerruf dieses Vertrags bei uns eingegangen ist. Für diese Rückzahlung verwenden wir dasselbe Zahlungsmittel, das Sie bei der ursprünglichen Transaktion eingesetzt haben, es sei denn, mit Ihnen wurde ausdrücklich etwas anderes vereinbart; in keinem Fall werden Ihnen wegen dieser Rückzahlung Entgelte berechnet.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Haben Sie verlangt, dass die Dienstleistungen während der Widerrufsfrist beginnen soll, so haben Sie uns einen angemessenen Betrag zu zahlen, der dem Anteil der bis zu dem Zeitpunkt, zu dem Sie uns von der Ausübung des Widerrufsrechts hinsichtlich dieses Vertrags unterrichten, bereits erbrachten Dienstleistungen im Vergleich zum Gesamtumfang der im Vertrag vorgesehenen Dienstleistungen entspricht.</p>
+</div>
+<div lang="de" dir="ltr">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Vorzeitiges Erlöschen des Widerrufsrechts: Ihr Widerrufsrecht erlischt, wenn Mila Sol die Dienstleistung vollständig erbracht hat und Sie vor Beginn ausdrücklich zugestimmt haben, dass vor Ablauf der Widerrufsfrist begonnen wird, und bestätigt haben, dass Sie den Verlust Ihres Widerrufsrechts kennen.</p>
+</div>
+<div lang="de" dir="ltr">
+<h3 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Muster-Widerrufsformular</h3>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">(Wenn Sie den Vertrag widerrufen wollen, dann füllen Sie bitte dieses Formular aus und senden Sie es zurück.)</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>An Mila Sol, Lange Reihe 5, 20099 Hamburg, hallo@mila.example:</li><li>Hiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen Vertrag über den Kauf der folgenden Waren (*)/die Erbringung der folgenden Dienstleistung (*)</li><li>Bestellt am (*)/erhalten am (*)</li><li>Name des/der Verbraucher(s)</li><li>Anschrift des/der Verbraucher(s)</li><li>Unterschrift des/der Verbraucher(s) (nur bei Mitteilung auf Papier)</li><li>Datum</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">(*) Unzutreffendes streichen.</p>
+</div>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">يرسل Linkyo هذه الرسالة نيابةً عن ⁨Mila⁩.</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "ar",
+  "subject": "تم تأكيد الموعد: ⁨Farbberatung⁩، ⁨الثلاثاء، 24 نوفمبر⁩",
+  "tag": "booking-confirmation",
+  "text": "تم حجز موعدك لدى ⁨Mila⁩.
+
+الخدمة: ⁨Farbberatung⁩
+الموعد: ⁨الثلاثاء، 24 نوفمبر 2026⁩، ⁨18:00⁩–⁨19:00⁩
+المنطقة الزمنية: ⁨توقيت وسط أوروبا (UTC+1)⁩
+المدة: ⁨ساعة واحدة⁩
+لدى: ⁨Mila⁩
+
+المكان: ⁨⁨Studio⁩، ⁨Lange Reihe 5, 20099 Hamburg⁩⁩
+
+السعر الإجمالي: ⁨‏69 €⁩، شاملًا كل الضرائب والتكاليف
+الدفع: ⁨Bar im Studio⁩
+تدفع لدى ⁨Mila⁩ مباشرةً، لا عبر Linkyo.
+
+إضافة إلى التقويم:
+
+تقويم Google (https://calendar.google.com/calendar/render?action=TEMPLATE&text=Farbberatung%20%C2%B7%20Mila&dates=20261124T170000Z%2F20261124T180000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Outlook.com (https://outlook.live.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Farbberatung%20%C2%B7%20Mila&startdt=2026-11-24T17%3A00%3A00.000Z&enddt=2026-11-24T18%3A00%3A00.000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Microsoft 365 (https://outlook.office.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Farbberatung%20%C2%B7%20Mila&startdt=2026-11-24T17%3A00%3A00.000Z&enddt=2026-11-24T18%3A00%3A00.000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+دعوة التقويم مرفقة بهذه الرسالة.
+
+شروط ⁨Mila⁩:
+
+„Absage bis 24 h vorher kostenlos.“
+
+يمكنك التغيير أو الإلغاء حتى قبل البدء بـ⁨يوم واحد⁩.
+
+الطرف المتعاقد معك، وهو تاجر بحسب تصريحه: ⁨Mila Sol⁩، ⁨Lange Reihe 5, 20099 Hamburg⁩، الهاتف ⁨+49 40 1234567⁩، البريد الإلكتروني hallo@mila.example
+
+تسري مدة الانسحاب حتى ⁨الاثنين، 7 ديسمبر 2026⁩. وإذا قُدّمت الخدمة كاملةً قبل ذلك، ينتهي حقك في الانسحاب حينها.
+
+ما أعلنته في ⁨الاثنين، 23 نوفمبر 2026⁩ الساعة ⁨10:15⁩: «⁨Ich verlange ausdrücklich, dass Mila am Termin beginnt.⁩»
+
+الانسحاب من العقد (Vertrag widerrufen) (https://linkyo.app/ar/termin?widerruf=mila#tok.en)
+
+هذه الرسالة هي تأكيد العقد. يُرجى الاحتفاظ بها.
+
+رقم الحجز: ⁨LY-7K2M9Q⁩
+
+تغيير الموعد أو إلغاؤه: https://linkyo.app/ar/termin#tok.en
+
+رمز الإدارة: ⁨ABCD2345EF⁩
+دون الرابط: افتح https://linkyo.app/ar/termin وأدخل رقم الحجز والرمز.
+
+التواصل مع ⁨Mila⁩: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example
+
+تصل بياناتك إلى ⁨Mila⁩، ⁨Lange Reihe 5 20099 Hamburg⁩، لترتيب هذا الموعد. يحفظها Linkyo ويرسلها نيابةً عنه.
+
+حماية البيانات عند الحجز (بالألمانية) (https://linkyo.app/ar/datenschutz#terminbuchung)
+
+تعليمات الانسحاب ونموذج الانسحاب (بالألمانية)
+
+Widerrufsbelehrung
+
+Widerrufsrecht
+
+Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.
+
+Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses.
+
+Um Ihr Widerrufsrecht auszuüben, müssen Sie uns (Mila Sol, Lange Reihe 5, 20099 Hamburg, Telefon: +49 40 1234567, E-Mail: hallo@mila.example) mittels einer eindeutigen Erklärung (z.B. ein mit der Post versandter Brief oder eine E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen, informieren. Sie können dafür das beigefügte Muster-Widerrufsformular verwenden, das jedoch nicht vorgeschrieben ist. Sie können Ihr Widerrufsrecht auch online unter https://linkyo.app/de/termin?widerruf=mila ausüben. Wenn Sie diese Online-Funktion nutzen, übermitteln wir Ihnen auf einem dauerhaften Datenträger (z. B. durch eine E-Mail) unverzüglich eine Eingangsbestätigung mit Informationen zum Inhalt der Widerrufserklärung sowie dem Datum und der Uhrzeit ihres Eingangs.
+
+Zur Wahrung der Widerrufsfrist reicht es aus, dass Sie die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absenden.
+
+Folgen des Widerrufs
+
+Wenn Sie diesen Vertrag widerrufen, haben wir Ihnen alle Zahlungen, die wir von Ihnen erhalten haben, einschließlich der Lieferkosten (mit Ausnahme der zusätzlichen Kosten, die sich daraus ergeben, dass Sie eine andere Art der Lieferung als die von uns angebotene, günstigste Standardlieferung gewählt haben), unverzüglich und spätestens binnen vierzehn Tagen ab dem Tag zurückzuzahlen, an dem die Mitteilung über Ihren Widerruf dieses Vertrags bei uns eingegangen ist. Für diese Rückzahlung verwenden wir dasselbe Zahlungsmittel, das Sie bei der ursprünglichen Transaktion eingesetzt haben, es sei denn, mit Ihnen wurde ausdrücklich etwas anderes vereinbart; in keinem Fall werden Ihnen wegen dieser Rückzahlung Entgelte berechnet.
+
+Haben Sie verlangt, dass die Dienstleistungen während der Widerrufsfrist beginnen soll, so haben Sie uns einen angemessenen Betrag zu zahlen, der dem Anteil der bis zu dem Zeitpunkt, zu dem Sie uns von der Ausübung des Widerrufsrechts hinsichtlich dieses Vertrags unterrichten, bereits erbrachten Dienstleistungen im Vergleich zum Gesamtumfang der im Vertrag vorgesehenen Dienstleistungen entspricht.
+
+Vorzeitiges Erlöschen des Widerrufsrechts: Ihr Widerrufsrecht erlischt, wenn Mila Sol die Dienstleistung vollständig erbracht hat und Sie vor Beginn ausdrücklich zugestimmt haben, dass vor Ablauf der Widerrufsfrist begonnen wird, und bestätigt haben, dass Sie den Verlust Ihres Widerrufsrechts kennen.
+
+Muster-Widerrufsformular
+
+(Wenn Sie den Vertrag widerrufen wollen, dann füllen Sie bitte dieses Formular aus und senden Sie es zurück.)
+
+- An Mila Sol, Lange Reihe 5, 20099 Hamburg, hallo@mila.example:
+- Hiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen Vertrag über den Kauf der folgenden Waren (*)/die Erbringung der folgenden Dienstleistung (*)
+- Bestellt am (*)/erhalten am (*)
+- Name des/der Verbraucher(s)
+- Anschrift des/der Verbraucher(s)
+- Unterschrift des/der Verbraucher(s) (nur bei Mitteilung auf Papier)
+- Datum
+
+(*) Unzutreffendes streichen.
+
+يرسل Linkyo هذه الرسالة نيابةً عن ⁨Mila⁩.
+
+--
+Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-confirmation (paid, 14 days to withdraw) · de 1`] = `
+{
+  "fromName": "Mila über Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="de" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Termin bestätigt: Farbberatung, Di., 24. Nov.</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Termin bei Mila ist gebucht.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Was: Farbberatung<br>Wann: Dienstag, 24. November 2026, 18:00–19:00<br>Zeitzone: Mitteleuropäische Zeit (UTC+1)<br>Dauer: 1 Stunde<br>Bei: Mila</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wo: Studio, Lange Reihe 5, 20099 Hamburg</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Gesamtpreis: 69 €, alle Steuern und Kosten enthalten<br>Bezahlung: Bar im Studio<br>Bezahlt wird direkt bei Mila, nicht über Linkyo.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Zum Kalender hinzufügen:</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Farbberatung%20%C2%B7%20Mila&amp;dates=20261124T170000Z%2F20261124T180000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Google Kalender</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://outlook.live.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&amp;rru=addevent&amp;subject=Farbberatung%20%C2%B7%20Mila&amp;startdt=2026-11-24T17%3A00%3A00.000Z&amp;enddt=2026-11-24T18%3A00%3A00.000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Outlook.com</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://outlook.office.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&amp;rru=addevent&amp;subject=Farbberatung%20%C2%B7%20Mila&amp;startdt=2026-11-24T17%3A00%3A00.000Z&amp;enddt=2026-11-24T18%3A00%3A00.000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Microsoft 365</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Die Kalendereinladung hängt an dieser E-Mail.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Bedingungen von Mila:</p>
+<blockquote style="margin:0 0 12px;padding:12px 16px;border:1px solid #DFDDD8;border-radius:14px;font-size:16px;line-height:1.55">Absage bis 24 h vorher kostenlos.</blockquote>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Ändern oder absagen kannst du bis 1 Tag vor Beginn.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Vertragspartner, nach eigener Angabe Unternehmer: Mila Sol, Lange Reihe 5, 20099 Hamburg, Telefon +49 40 1234567, E-Mail hallo@mila.example</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Die Widerrufsfrist läuft bis Montag, 7. Dezember 2026. Ist die Leistung vorher vollständig erbracht, endet dein Widerrufsrecht schon dann.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Das hast du am Montag, 23. November 2026 um 10:15 Uhr erklärt: „Ich verlange ausdrücklich, dass Mila am Termin beginnt.“</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/termin?widerruf=mila#tok.en" style="color:#00454C;font-weight:600;text-decoration:none">Vertrag widerrufen</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Diese E-Mail ist deine Vertragsbestätigung. Bewahre sie auf.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Buchungsnummer: LY-7K2M9Q</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/termin#tok.en" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Termin ändern oder absagen</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Code zum Verwalten: ABCD2345EF<br>Ohne Link: Öffne https://linkyo.app/de/termin und gib Buchungsnummer und Code ein.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Kontakt zu Mila: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example</p>
+<p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">Deine Angaben gehen an Mila, Lange Reihe 5 20099 Hamburg, um diesen Termin zu vereinbaren. Linkyo speichert und versendet sie in deren Auftrag.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">Datenschutz bei der Terminbuchung</a></p>
+<h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Widerrufsbelehrung und Muster-Widerrufsformular</h2>
+<div lang="de" dir="ltr">
+<h3 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Widerrufsbelehrung</h3>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><strong>Widerrufsrecht</strong></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Um Ihr Widerrufsrecht auszuüben, müssen Sie uns (Mila Sol, Lange Reihe 5, 20099 Hamburg, Telefon: +49 40 1234567, E-Mail: hallo@mila.example) mittels einer eindeutigen Erklärung (z.B. ein mit der Post versandter Brief oder eine E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen, informieren. Sie können dafür das beigefügte Muster-Widerrufsformular verwenden, das jedoch nicht vorgeschrieben ist. Sie können Ihr Widerrufsrecht auch online unter https://linkyo.app/de/termin?widerruf=mila ausüben. Wenn Sie diese Online-Funktion nutzen, übermitteln wir Ihnen auf einem dauerhaften Datenträger (z. B. durch eine E-Mail) unverzüglich eine Eingangsbestätigung mit Informationen zum Inhalt der Widerrufserklärung sowie dem Datum und der Uhrzeit ihres Eingangs.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Zur Wahrung der Widerrufsfrist reicht es aus, dass Sie die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absenden.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><strong>Folgen des Widerrufs</strong></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wenn Sie diesen Vertrag widerrufen, haben wir Ihnen alle Zahlungen, die wir von Ihnen erhalten haben, einschließlich der Lieferkosten (mit Ausnahme der zusätzlichen Kosten, die sich daraus ergeben, dass Sie eine andere Art der Lieferung als die von uns angebotene, günstigste Standardlieferung gewählt haben), unverzüglich und spätestens binnen vierzehn Tagen ab dem Tag zurückzuzahlen, an dem die Mitteilung über Ihren Widerruf dieses Vertrags bei uns eingegangen ist. Für diese Rückzahlung verwenden wir dasselbe Zahlungsmittel, das Sie bei der ursprünglichen Transaktion eingesetzt haben, es sei denn, mit Ihnen wurde ausdrücklich etwas anderes vereinbart; in keinem Fall werden Ihnen wegen dieser Rückzahlung Entgelte berechnet.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Haben Sie verlangt, dass die Dienstleistungen während der Widerrufsfrist beginnen soll, so haben Sie uns einen angemessenen Betrag zu zahlen, der dem Anteil der bis zu dem Zeitpunkt, zu dem Sie uns von der Ausübung des Widerrufsrechts hinsichtlich dieses Vertrags unterrichten, bereits erbrachten Dienstleistungen im Vergleich zum Gesamtumfang der im Vertrag vorgesehenen Dienstleistungen entspricht.</p>
+</div>
+<div lang="de" dir="ltr">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Vorzeitiges Erlöschen des Widerrufsrechts: Ihr Widerrufsrecht erlischt, wenn Mila Sol die Dienstleistung vollständig erbracht hat und Sie vor Beginn ausdrücklich zugestimmt haben, dass vor Ablauf der Widerrufsfrist begonnen wird, und bestätigt haben, dass Sie den Verlust Ihres Widerrufsrechts kennen.</p>
+</div>
+<div lang="de" dir="ltr">
+<h3 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Muster-Widerrufsformular</h3>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">(Wenn Sie den Vertrag widerrufen wollen, dann füllen Sie bitte dieses Formular aus und senden Sie es zurück.)</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>An Mila Sol, Lange Reihe 5, 20099 Hamburg, hallo@mila.example:</li><li>Hiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen Vertrag über den Kauf der folgenden Waren (*)/die Erbringung der folgenden Dienstleistung (*)</li><li>Bestellt am (*)/erhalten am (*)</li><li>Name des/der Verbraucher(s)</li><li>Anschrift des/der Verbraucher(s)</li><li>Unterschrift des/der Verbraucher(s) (nur bei Mitteilung auf Papier)</li><li>Datum</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">(*) Unzutreffendes streichen.</p>
+</div>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Linkyo sendet diese E-Mail im Auftrag von Mila.</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "de",
+  "subject": "Termin bestätigt: Farbberatung, Di., 24. Nov.",
+  "tag": "booking-confirmation",
+  "text": "Dein Termin bei Mila ist gebucht.
+
+Was: Farbberatung
+Wann: Dienstag, 24. November 2026, 18:00–19:00
+Zeitzone: Mitteleuropäische Zeit (UTC+1)
+Dauer: 1 Stunde
+Bei: Mila
+
+Wo: Studio, Lange Reihe 5, 20099 Hamburg
+
+Gesamtpreis: 69 €, alle Steuern und Kosten enthalten
+Bezahlung: Bar im Studio
+Bezahlt wird direkt bei Mila, nicht über Linkyo.
+
+Zum Kalender hinzufügen:
+
+Google Kalender (https://calendar.google.com/calendar/render?action=TEMPLATE&text=Farbberatung%20%C2%B7%20Mila&dates=20261124T170000Z%2F20261124T180000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Outlook.com (https://outlook.live.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Farbberatung%20%C2%B7%20Mila&startdt=2026-11-24T17%3A00%3A00.000Z&enddt=2026-11-24T18%3A00%3A00.000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Microsoft 365 (https://outlook.office.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Farbberatung%20%C2%B7%20Mila&startdt=2026-11-24T17%3A00%3A00.000Z&enddt=2026-11-24T18%3A00%3A00.000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Die Kalendereinladung hängt an dieser E-Mail.
+
+Bedingungen von Mila:
+
+„Absage bis 24 h vorher kostenlos.“
+
+Ändern oder absagen kannst du bis 1 Tag vor Beginn.
+
+Dein Vertragspartner, nach eigener Angabe Unternehmer: Mila Sol, Lange Reihe 5, 20099 Hamburg, Telefon +49 40 1234567, E-Mail hallo@mila.example
+
+Die Widerrufsfrist läuft bis Montag, 7. Dezember 2026. Ist die Leistung vorher vollständig erbracht, endet dein Widerrufsrecht schon dann.
+
+Das hast du am Montag, 23. November 2026 um 10:15 Uhr erklärt: „Ich verlange ausdrücklich, dass Mila am Termin beginnt.“
+
+Vertrag widerrufen (https://linkyo.app/de/termin?widerruf=mila#tok.en)
+
+Diese E-Mail ist deine Vertragsbestätigung. Bewahre sie auf.
+
+Buchungsnummer: LY-7K2M9Q
+
+Termin ändern oder absagen: https://linkyo.app/de/termin#tok.en
+
+Code zum Verwalten: ABCD2345EF
+Ohne Link: Öffne https://linkyo.app/de/termin und gib Buchungsnummer und Code ein.
+
+Kontakt zu Mila: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example
+
+Deine Angaben gehen an Mila, Lange Reihe 5 20099 Hamburg, um diesen Termin zu vereinbaren. Linkyo speichert und versendet sie in deren Auftrag.
+
+Datenschutz bei der Terminbuchung (https://linkyo.app/de/datenschutz#terminbuchung)
+
+Widerrufsbelehrung und Muster-Widerrufsformular
+
+Widerrufsbelehrung
+
+Widerrufsrecht
+
+Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.
+
+Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses.
+
+Um Ihr Widerrufsrecht auszuüben, müssen Sie uns (Mila Sol, Lange Reihe 5, 20099 Hamburg, Telefon: +49 40 1234567, E-Mail: hallo@mila.example) mittels einer eindeutigen Erklärung (z.B. ein mit der Post versandter Brief oder eine E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen, informieren. Sie können dafür das beigefügte Muster-Widerrufsformular verwenden, das jedoch nicht vorgeschrieben ist. Sie können Ihr Widerrufsrecht auch online unter https://linkyo.app/de/termin?widerruf=mila ausüben. Wenn Sie diese Online-Funktion nutzen, übermitteln wir Ihnen auf einem dauerhaften Datenträger (z. B. durch eine E-Mail) unverzüglich eine Eingangsbestätigung mit Informationen zum Inhalt der Widerrufserklärung sowie dem Datum und der Uhrzeit ihres Eingangs.
+
+Zur Wahrung der Widerrufsfrist reicht es aus, dass Sie die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absenden.
+
+Folgen des Widerrufs
+
+Wenn Sie diesen Vertrag widerrufen, haben wir Ihnen alle Zahlungen, die wir von Ihnen erhalten haben, einschließlich der Lieferkosten (mit Ausnahme der zusätzlichen Kosten, die sich daraus ergeben, dass Sie eine andere Art der Lieferung als die von uns angebotene, günstigste Standardlieferung gewählt haben), unverzüglich und spätestens binnen vierzehn Tagen ab dem Tag zurückzuzahlen, an dem die Mitteilung über Ihren Widerruf dieses Vertrags bei uns eingegangen ist. Für diese Rückzahlung verwenden wir dasselbe Zahlungsmittel, das Sie bei der ursprünglichen Transaktion eingesetzt haben, es sei denn, mit Ihnen wurde ausdrücklich etwas anderes vereinbart; in keinem Fall werden Ihnen wegen dieser Rückzahlung Entgelte berechnet.
+
+Haben Sie verlangt, dass die Dienstleistungen während der Widerrufsfrist beginnen soll, so haben Sie uns einen angemessenen Betrag zu zahlen, der dem Anteil der bis zu dem Zeitpunkt, zu dem Sie uns von der Ausübung des Widerrufsrechts hinsichtlich dieses Vertrags unterrichten, bereits erbrachten Dienstleistungen im Vergleich zum Gesamtumfang der im Vertrag vorgesehenen Dienstleistungen entspricht.
+
+Vorzeitiges Erlöschen des Widerrufsrechts: Ihr Widerrufsrecht erlischt, wenn Mila Sol die Dienstleistung vollständig erbracht hat und Sie vor Beginn ausdrücklich zugestimmt haben, dass vor Ablauf der Widerrufsfrist begonnen wird, und bestätigt haben, dass Sie den Verlust Ihres Widerrufsrechts kennen.
+
+Muster-Widerrufsformular
+
+(Wenn Sie den Vertrag widerrufen wollen, dann füllen Sie bitte dieses Formular aus und senden Sie es zurück.)
+
+- An Mila Sol, Lange Reihe 5, 20099 Hamburg, hallo@mila.example:
+- Hiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen Vertrag über den Kauf der folgenden Waren (*)/die Erbringung der folgenden Dienstleistung (*)
+- Bestellt am (*)/erhalten am (*)
+- Name des/der Verbraucher(s)
+- Anschrift des/der Verbraucher(s)
+- Unterschrift des/der Verbraucher(s) (nur bei Mitteilung auf Papier)
+- Datum
+
+(*) Unzutreffendes streichen.
+
+Linkyo sendet diese E-Mail im Auftrag von Mila.
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-confirmation (paid, 14 days to withdraw) · en 1`] = `
+{
+  "fromName": "Mila via Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Appointment confirmed: Farbberatung, Tue, Nov 24</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your appointment with Mila is booked.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">What: Farbberatung<br>When: Tuesday, November 24, 2026, 18:00–19:00<br>Time zone: Central European Time (UTC+1)<br>Duration: 1 hour<br>With: Mila</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Where: Studio, Lange Reihe 5, 20099 Hamburg</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Total price: €69, all taxes and costs included<br>Payment: Bar im Studio<br>You pay Mila directly, not through Linkyo.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Add to your calendar:</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Farbberatung%20%C2%B7%20Mila&amp;dates=20261124T170000Z%2F20261124T180000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Google Calendar</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://outlook.live.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&amp;rru=addevent&amp;subject=Farbberatung%20%C2%B7%20Mila&amp;startdt=2026-11-24T17%3A00%3A00.000Z&amp;enddt=2026-11-24T18%3A00%3A00.000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Outlook.com</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://outlook.office.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&amp;rru=addevent&amp;subject=Farbberatung%20%C2%B7%20Mila&amp;startdt=2026-11-24T17%3A00%3A00.000Z&amp;enddt=2026-11-24T18%3A00%3A00.000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Microsoft 365</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">The calendar invitation is attached to this email.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Terms of Mila:</p>
+<blockquote style="margin:0 0 12px;padding:12px 16px;border:1px solid #DFDDD8;border-radius:14px;font-size:16px;line-height:1.55">Absage bis 24 h vorher kostenlos.</blockquote>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">You can change or cancel up to 1 day before it starts.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your contract partner, a trader by their own statement: Mila Sol, Lange Reihe 5, 20099 Hamburg, phone +49 40 1234567, email hallo@mila.example</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">The withdrawal period runs until Monday, December 7, 2026. If the service has been fully provided before that, your right of withdrawal ends then.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">You declared on Monday, November 23, 2026 at 10:15: “Ich verlange ausdrücklich, dass Mila am Termin beginnt.”</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/termin?widerruf=mila#tok.en" style="color:#00454C;font-weight:600;text-decoration:none">Withdraw from contract</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">This email is your confirmation of the contract. Please keep it.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Booking number: LY-7K2M9Q</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/termin#tok.en" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Change or cancel the appointment</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Code to manage it: ABCD2345EF<br>Without the link: open https://linkyo.app/en/termin and enter the booking number and the code.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Contact Mila: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example</p>
+<p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">Your details go to Mila, Lange Reihe 5 20099 Hamburg, to arrange this appointment. Linkyo stores and sends them on their behalf.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">Privacy when booking (in German)</a></p>
+<h2 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Withdrawal notice and model form (in German)</h2>
+<div lang="de" dir="ltr">
+<h3 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Widerrufsbelehrung</h3>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><strong>Widerrufsrecht</strong></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Um Ihr Widerrufsrecht auszuüben, müssen Sie uns (Mila Sol, Lange Reihe 5, 20099 Hamburg, Telefon: +49 40 1234567, E-Mail: hallo@mila.example) mittels einer eindeutigen Erklärung (z.B. ein mit der Post versandter Brief oder eine E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen, informieren. Sie können dafür das beigefügte Muster-Widerrufsformular verwenden, das jedoch nicht vorgeschrieben ist. Sie können Ihr Widerrufsrecht auch online unter https://linkyo.app/de/termin?widerruf=mila ausüben. Wenn Sie diese Online-Funktion nutzen, übermitteln wir Ihnen auf einem dauerhaften Datenträger (z. B. durch eine E-Mail) unverzüglich eine Eingangsbestätigung mit Informationen zum Inhalt der Widerrufserklärung sowie dem Datum und der Uhrzeit ihres Eingangs.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Zur Wahrung der Widerrufsfrist reicht es aus, dass Sie die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absenden.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><strong>Folgen des Widerrufs</strong></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wenn Sie diesen Vertrag widerrufen, haben wir Ihnen alle Zahlungen, die wir von Ihnen erhalten haben, einschließlich der Lieferkosten (mit Ausnahme der zusätzlichen Kosten, die sich daraus ergeben, dass Sie eine andere Art der Lieferung als die von uns angebotene, günstigste Standardlieferung gewählt haben), unverzüglich und spätestens binnen vierzehn Tagen ab dem Tag zurückzuzahlen, an dem die Mitteilung über Ihren Widerruf dieses Vertrags bei uns eingegangen ist. Für diese Rückzahlung verwenden wir dasselbe Zahlungsmittel, das Sie bei der ursprünglichen Transaktion eingesetzt haben, es sei denn, mit Ihnen wurde ausdrücklich etwas anderes vereinbart; in keinem Fall werden Ihnen wegen dieser Rückzahlung Entgelte berechnet.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Haben Sie verlangt, dass die Dienstleistungen während der Widerrufsfrist beginnen soll, so haben Sie uns einen angemessenen Betrag zu zahlen, der dem Anteil der bis zu dem Zeitpunkt, zu dem Sie uns von der Ausübung des Widerrufsrechts hinsichtlich dieses Vertrags unterrichten, bereits erbrachten Dienstleistungen im Vergleich zum Gesamtumfang der im Vertrag vorgesehenen Dienstleistungen entspricht.</p>
+</div>
+<div lang="de" dir="ltr">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Vorzeitiges Erlöschen des Widerrufsrechts: Ihr Widerrufsrecht erlischt, wenn Mila Sol die Dienstleistung vollständig erbracht hat und Sie vor Beginn ausdrücklich zugestimmt haben, dass vor Ablauf der Widerrufsfrist begonnen wird, und bestätigt haben, dass Sie den Verlust Ihres Widerrufsrechts kennen.</p>
+</div>
+<div lang="de" dir="ltr">
+<h3 style="margin:24px 0 8px;font-size:22px;line-height:1.3;font-weight:600">Muster-Widerrufsformular</h3>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">(Wenn Sie den Vertrag widerrufen wollen, dann füllen Sie bitte dieses Formular aus und senden Sie es zurück.)</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>An Mila Sol, Lange Reihe 5, 20099 Hamburg, hallo@mila.example:</li><li>Hiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen Vertrag über den Kauf der folgenden Waren (*)/die Erbringung der folgenden Dienstleistung (*)</li><li>Bestellt am (*)/erhalten am (*)</li><li>Name des/der Verbraucher(s)</li><li>Anschrift des/der Verbraucher(s)</li><li>Unterschrift des/der Verbraucher(s) (nur bei Mitteilung auf Papier)</li><li>Datum</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">(*) Unzutreffendes streichen.</p>
+</div>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Linkyo sends this email on behalf of Mila.</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "en",
+  "subject": "Appointment confirmed: Farbberatung, Tue, Nov 24",
+  "tag": "booking-confirmation",
+  "text": "Your appointment with Mila is booked.
+
+What: Farbberatung
+When: Tuesday, November 24, 2026, 18:00–19:00
+Time zone: Central European Time (UTC+1)
+Duration: 1 hour
+With: Mila
+
+Where: Studio, Lange Reihe 5, 20099 Hamburg
+
+Total price: €69, all taxes and costs included
+Payment: Bar im Studio
+You pay Mila directly, not through Linkyo.
+
+Add to your calendar:
+
+Google Calendar (https://calendar.google.com/calendar/render?action=TEMPLATE&text=Farbberatung%20%C2%B7%20Mila&dates=20261124T170000Z%2F20261124T180000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Outlook.com (https://outlook.live.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Farbberatung%20%C2%B7%20Mila&startdt=2026-11-24T17%3A00%3A00.000Z&enddt=2026-11-24T18%3A00%3A00.000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Microsoft 365 (https://outlook.office.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Farbberatung%20%C2%B7%20Mila&startdt=2026-11-24T17%3A00%3A00.000Z&enddt=2026-11-24T18%3A00%3A00.000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+The calendar invitation is attached to this email.
+
+Terms of Mila:
+
+„Absage bis 24 h vorher kostenlos.“
+
+You can change or cancel up to 1 day before it starts.
+
+Your contract partner, a trader by their own statement: Mila Sol, Lange Reihe 5, 20099 Hamburg, phone +49 40 1234567, email hallo@mila.example
+
+The withdrawal period runs until Monday, December 7, 2026. If the service has been fully provided before that, your right of withdrawal ends then.
+
+You declared on Monday, November 23, 2026 at 10:15: “Ich verlange ausdrücklich, dass Mila am Termin beginnt.”
+
+Withdraw from contract (https://linkyo.app/en/termin?widerruf=mila#tok.en)
+
+This email is your confirmation of the contract. Please keep it.
+
+Booking number: LY-7K2M9Q
+
+Change or cancel the appointment: https://linkyo.app/en/termin#tok.en
+
+Code to manage it: ABCD2345EF
+Without the link: open https://linkyo.app/en/termin and enter the booking number and the code.
+
+Contact Mila: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example
+
+Your details go to Mila, Lange Reihe 5 20099 Hamburg, to arrange this appointment. Linkyo stores and sends them on their behalf.
+
+Privacy when booking (in German) (https://linkyo.app/en/datenschutz#terminbuchung)
+
+Withdrawal notice and model form (in German)
+
+Widerrufsbelehrung
+
+Widerrufsrecht
+
+Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.
+
+Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses.
+
+Um Ihr Widerrufsrecht auszuüben, müssen Sie uns (Mila Sol, Lange Reihe 5, 20099 Hamburg, Telefon: +49 40 1234567, E-Mail: hallo@mila.example) mittels einer eindeutigen Erklärung (z.B. ein mit der Post versandter Brief oder eine E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen, informieren. Sie können dafür das beigefügte Muster-Widerrufsformular verwenden, das jedoch nicht vorgeschrieben ist. Sie können Ihr Widerrufsrecht auch online unter https://linkyo.app/de/termin?widerruf=mila ausüben. Wenn Sie diese Online-Funktion nutzen, übermitteln wir Ihnen auf einem dauerhaften Datenträger (z. B. durch eine E-Mail) unverzüglich eine Eingangsbestätigung mit Informationen zum Inhalt der Widerrufserklärung sowie dem Datum und der Uhrzeit ihres Eingangs.
+
+Zur Wahrung der Widerrufsfrist reicht es aus, dass Sie die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absenden.
+
+Folgen des Widerrufs
+
+Wenn Sie diesen Vertrag widerrufen, haben wir Ihnen alle Zahlungen, die wir von Ihnen erhalten haben, einschließlich der Lieferkosten (mit Ausnahme der zusätzlichen Kosten, die sich daraus ergeben, dass Sie eine andere Art der Lieferung als die von uns angebotene, günstigste Standardlieferung gewählt haben), unverzüglich und spätestens binnen vierzehn Tagen ab dem Tag zurückzuzahlen, an dem die Mitteilung über Ihren Widerruf dieses Vertrags bei uns eingegangen ist. Für diese Rückzahlung verwenden wir dasselbe Zahlungsmittel, das Sie bei der ursprünglichen Transaktion eingesetzt haben, es sei denn, mit Ihnen wurde ausdrücklich etwas anderes vereinbart; in keinem Fall werden Ihnen wegen dieser Rückzahlung Entgelte berechnet.
+
+Haben Sie verlangt, dass die Dienstleistungen während der Widerrufsfrist beginnen soll, so haben Sie uns einen angemessenen Betrag zu zahlen, der dem Anteil der bis zu dem Zeitpunkt, zu dem Sie uns von der Ausübung des Widerrufsrechts hinsichtlich dieses Vertrags unterrichten, bereits erbrachten Dienstleistungen im Vergleich zum Gesamtumfang der im Vertrag vorgesehenen Dienstleistungen entspricht.
+
+Vorzeitiges Erlöschen des Widerrufsrechts: Ihr Widerrufsrecht erlischt, wenn Mila Sol die Dienstleistung vollständig erbracht hat und Sie vor Beginn ausdrücklich zugestimmt haben, dass vor Ablauf der Widerrufsfrist begonnen wird, und bestätigt haben, dass Sie den Verlust Ihres Widerrufsrechts kennen.
+
+Muster-Widerrufsformular
+
+(Wenn Sie den Vertrag widerrufen wollen, dann füllen Sie bitte dieses Formular aus und senden Sie es zurück.)
+
+- An Mila Sol, Lange Reihe 5, 20099 Hamburg, hallo@mila.example:
+- Hiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen Vertrag über den Kauf der folgenden Waren (*)/die Erbringung der folgenden Dienstleistung (*)
+- Bestellt am (*)/erhalten am (*)
+- Name des/der Verbraucher(s)
+- Anschrift des/der Verbraucher(s)
+- Unterschrift des/der Verbraucher(s) (nur bei Mitteilung auf Papier)
+- Datum
+
+(*) Unzutreffendes streichen.
+
+Linkyo sends this email on behalf of Mila.
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-confirmation (paid, a leisure offer) · ar 1`] = `
+{
+  "fromName": "Mila عبر Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>تم تأكيد الموعد: ⁨Farbberatung⁩، ⁨الثلاثاء، 24 نوفمبر⁩</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">تم حجز موعدك لدى ⁨Mila⁩.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">الخدمة: ⁨Farbberatung⁩<br>الموعد: ⁨الثلاثاء، 24 نوفمبر 2026⁩، ⁨18:00⁩–⁨19:00⁩<br>المنطقة الزمنية: ⁨توقيت وسط أوروبا (UTC+1)⁩<br>المدة: ⁨ساعة واحدة⁩<br>لدى: ⁨Mila⁩</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">المكان: ⁨⁨Studio⁩، ⁨Lange Reihe 5, 20099 Hamburg⁩⁩</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">السعر الإجمالي: ⁨‏69 €⁩، شاملًا كل الضرائب والتكاليف<br>الدفع: ⁨Bar im Studio⁩<br>تدفع لدى ⁨Mila⁩ مباشرةً، لا عبر Linkyo.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">إضافة إلى التقويم:</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Farbberatung%20%C2%B7%20Mila&amp;dates=20261124T170000Z%2F20261124T180000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">تقويم Google</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://outlook.live.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&amp;rru=addevent&amp;subject=Farbberatung%20%C2%B7%20Mila&amp;startdt=2026-11-24T17%3A00%3A00.000Z&amp;enddt=2026-11-24T18%3A00%3A00.000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Outlook.com</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://outlook.office.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&amp;rru=addevent&amp;subject=Farbberatung%20%C2%B7%20Mila&amp;startdt=2026-11-24T17%3A00%3A00.000Z&amp;enddt=2026-11-24T18%3A00%3A00.000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Microsoft 365</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">دعوة التقويم مرفقة بهذه الرسالة.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">شروط ⁨Mila⁩:</p>
+<blockquote style="margin:0 0 12px;padding:12px 16px;border:1px solid #DFDDD8;border-radius:14px;font-size:16px;line-height:1.55">Absage bis 24 h vorher kostenlos.</blockquote>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">يمكنك التغيير أو الإلغاء حتى قبل البدء بـ⁨يوم واحد⁩.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">الطرف المتعاقد معك، وهو تاجر بحسب تصريحه: ⁨Mila Sol⁩، ⁨Lange Reihe 5, 20099 Hamburg⁩، الهاتف ⁨+49 40 1234567⁩، البريد الإلكتروني hallo@mila.example</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">لا يمكنك الانسحاب من هذا العقد: إنها خدمة ترفيهية في موعد محدد (المادة 312g، الفقرة 2، رقم 9 من القانون المدني الألماني).</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">هذه الرسالة هي تأكيد العقد. يُرجى الاحتفاظ بها.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">رقم الحجز: ⁨LY-7K2M9Q⁩</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/termin#tok.en" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">تغيير الموعد أو إلغاؤه</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">رمز الإدارة: ⁨ABCD2345EF⁩<br>دون الرابط: افتح https://linkyo.app/ar/termin وأدخل رقم الحجز والرمز.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">التواصل مع ⁨Mila⁩: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example</p>
+<p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">تصل بياناتك إلى ⁨Mila⁩، ⁨Lange Reihe 5 20099 Hamburg⁩، لترتيب هذا الموعد. يحفظها Linkyo ويرسلها نيابةً عنه.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">حماية البيانات عند الحجز (بالألمانية)</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">يرسل Linkyo هذه الرسالة نيابةً عن ⁨Mila⁩.</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "ar",
+  "subject": "تم تأكيد الموعد: ⁨Farbberatung⁩، ⁨الثلاثاء، 24 نوفمبر⁩",
+  "tag": "booking-confirmation",
+  "text": "تم حجز موعدك لدى ⁨Mila⁩.
+
+الخدمة: ⁨Farbberatung⁩
+الموعد: ⁨الثلاثاء، 24 نوفمبر 2026⁩، ⁨18:00⁩–⁨19:00⁩
+المنطقة الزمنية: ⁨توقيت وسط أوروبا (UTC+1)⁩
+المدة: ⁨ساعة واحدة⁩
+لدى: ⁨Mila⁩
+
+المكان: ⁨⁨Studio⁩، ⁨Lange Reihe 5, 20099 Hamburg⁩⁩
+
+السعر الإجمالي: ⁨‏69 €⁩، شاملًا كل الضرائب والتكاليف
+الدفع: ⁨Bar im Studio⁩
+تدفع لدى ⁨Mila⁩ مباشرةً، لا عبر Linkyo.
+
+إضافة إلى التقويم:
+
+تقويم Google (https://calendar.google.com/calendar/render?action=TEMPLATE&text=Farbberatung%20%C2%B7%20Mila&dates=20261124T170000Z%2F20261124T180000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Outlook.com (https://outlook.live.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Farbberatung%20%C2%B7%20Mila&startdt=2026-11-24T17%3A00%3A00.000Z&enddt=2026-11-24T18%3A00%3A00.000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Microsoft 365 (https://outlook.office.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Farbberatung%20%C2%B7%20Mila&startdt=2026-11-24T17%3A00%3A00.000Z&enddt=2026-11-24T18%3A00%3A00.000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+دعوة التقويم مرفقة بهذه الرسالة.
+
+شروط ⁨Mila⁩:
+
+„Absage bis 24 h vorher kostenlos.“
+
+يمكنك التغيير أو الإلغاء حتى قبل البدء بـ⁨يوم واحد⁩.
+
+الطرف المتعاقد معك، وهو تاجر بحسب تصريحه: ⁨Mila Sol⁩، ⁨Lange Reihe 5, 20099 Hamburg⁩، الهاتف ⁨+49 40 1234567⁩، البريد الإلكتروني hallo@mila.example
+
+لا يمكنك الانسحاب من هذا العقد: إنها خدمة ترفيهية في موعد محدد (المادة 312g، الفقرة 2، رقم 9 من القانون المدني الألماني).
+
+هذه الرسالة هي تأكيد العقد. يُرجى الاحتفاظ بها.
+
+رقم الحجز: ⁨LY-7K2M9Q⁩
+
+تغيير الموعد أو إلغاؤه: https://linkyo.app/ar/termin#tok.en
+
+رمز الإدارة: ⁨ABCD2345EF⁩
+دون الرابط: افتح https://linkyo.app/ar/termin وأدخل رقم الحجز والرمز.
+
+التواصل مع ⁨Mila⁩: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example
+
+تصل بياناتك إلى ⁨Mila⁩، ⁨Lange Reihe 5 20099 Hamburg⁩، لترتيب هذا الموعد. يحفظها Linkyo ويرسلها نيابةً عنه.
+
+حماية البيانات عند الحجز (بالألمانية) (https://linkyo.app/ar/datenschutz#terminbuchung)
+
+يرسل Linkyo هذه الرسالة نيابةً عن ⁨Mila⁩.
+
+--
+Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-confirmation (paid, a leisure offer) · de 1`] = `
+{
+  "fromName": "Mila über Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="de" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Termin bestätigt: Farbberatung, Di., 24. Nov.</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Termin bei Mila ist gebucht.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Was: Farbberatung<br>Wann: Dienstag, 24. November 2026, 18:00–19:00<br>Zeitzone: Mitteleuropäische Zeit (UTC+1)<br>Dauer: 1 Stunde<br>Bei: Mila</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wo: Studio, Lange Reihe 5, 20099 Hamburg</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Gesamtpreis: 69 €, alle Steuern und Kosten enthalten<br>Bezahlung: Bar im Studio<br>Bezahlt wird direkt bei Mila, nicht über Linkyo.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Zum Kalender hinzufügen:</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Farbberatung%20%C2%B7%20Mila&amp;dates=20261124T170000Z%2F20261124T180000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Google Kalender</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://outlook.live.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&amp;rru=addevent&amp;subject=Farbberatung%20%C2%B7%20Mila&amp;startdt=2026-11-24T17%3A00%3A00.000Z&amp;enddt=2026-11-24T18%3A00%3A00.000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Outlook.com</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://outlook.office.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&amp;rru=addevent&amp;subject=Farbberatung%20%C2%B7%20Mila&amp;startdt=2026-11-24T17%3A00%3A00.000Z&amp;enddt=2026-11-24T18%3A00%3A00.000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Microsoft 365</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Die Kalendereinladung hängt an dieser E-Mail.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Bedingungen von Mila:</p>
+<blockquote style="margin:0 0 12px;padding:12px 16px;border:1px solid #DFDDD8;border-radius:14px;font-size:16px;line-height:1.55">Absage bis 24 h vorher kostenlos.</blockquote>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Ändern oder absagen kannst du bis 1 Tag vor Beginn.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Vertragspartner, nach eigener Angabe Unternehmer: Mila Sol, Lange Reihe 5, 20099 Hamburg, Telefon +49 40 1234567, E-Mail hallo@mila.example</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Diesen Vertrag kannst du nicht widerrufen: Es ist ein Freizeitangebot mit festem Termin (§ 312g Abs. 2 Nr. 9 BGB).</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Diese E-Mail ist deine Vertragsbestätigung. Bewahre sie auf.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Buchungsnummer: LY-7K2M9Q</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/termin#tok.en" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Termin ändern oder absagen</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Code zum Verwalten: ABCD2345EF<br>Ohne Link: Öffne https://linkyo.app/de/termin und gib Buchungsnummer und Code ein.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Kontakt zu Mila: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example</p>
+<p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">Deine Angaben gehen an Mila, Lange Reihe 5 20099 Hamburg, um diesen Termin zu vereinbaren. Linkyo speichert und versendet sie in deren Auftrag.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">Datenschutz bei der Terminbuchung</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Linkyo sendet diese E-Mail im Auftrag von Mila.</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "de",
+  "subject": "Termin bestätigt: Farbberatung, Di., 24. Nov.",
+  "tag": "booking-confirmation",
+  "text": "Dein Termin bei Mila ist gebucht.
+
+Was: Farbberatung
+Wann: Dienstag, 24. November 2026, 18:00–19:00
+Zeitzone: Mitteleuropäische Zeit (UTC+1)
+Dauer: 1 Stunde
+Bei: Mila
+
+Wo: Studio, Lange Reihe 5, 20099 Hamburg
+
+Gesamtpreis: 69 €, alle Steuern und Kosten enthalten
+Bezahlung: Bar im Studio
+Bezahlt wird direkt bei Mila, nicht über Linkyo.
+
+Zum Kalender hinzufügen:
+
+Google Kalender (https://calendar.google.com/calendar/render?action=TEMPLATE&text=Farbberatung%20%C2%B7%20Mila&dates=20261124T170000Z%2F20261124T180000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Outlook.com (https://outlook.live.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Farbberatung%20%C2%B7%20Mila&startdt=2026-11-24T17%3A00%3A00.000Z&enddt=2026-11-24T18%3A00%3A00.000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Microsoft 365 (https://outlook.office.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Farbberatung%20%C2%B7%20Mila&startdt=2026-11-24T17%3A00%3A00.000Z&enddt=2026-11-24T18%3A00%3A00.000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Die Kalendereinladung hängt an dieser E-Mail.
+
+Bedingungen von Mila:
+
+„Absage bis 24 h vorher kostenlos.“
+
+Ändern oder absagen kannst du bis 1 Tag vor Beginn.
+
+Dein Vertragspartner, nach eigener Angabe Unternehmer: Mila Sol, Lange Reihe 5, 20099 Hamburg, Telefon +49 40 1234567, E-Mail hallo@mila.example
+
+Diesen Vertrag kannst du nicht widerrufen: Es ist ein Freizeitangebot mit festem Termin (§ 312g Abs. 2 Nr. 9 BGB).
+
+Diese E-Mail ist deine Vertragsbestätigung. Bewahre sie auf.
+
+Buchungsnummer: LY-7K2M9Q
+
+Termin ändern oder absagen: https://linkyo.app/de/termin#tok.en
+
+Code zum Verwalten: ABCD2345EF
+Ohne Link: Öffne https://linkyo.app/de/termin und gib Buchungsnummer und Code ein.
+
+Kontakt zu Mila: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example
+
+Deine Angaben gehen an Mila, Lange Reihe 5 20099 Hamburg, um diesen Termin zu vereinbaren. Linkyo speichert und versendet sie in deren Auftrag.
+
+Datenschutz bei der Terminbuchung (https://linkyo.app/de/datenschutz#terminbuchung)
+
+Linkyo sendet diese E-Mail im Auftrag von Mila.
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-confirmation (paid, a leisure offer) · en 1`] = `
+{
+  "fromName": "Mila via Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Appointment confirmed: Farbberatung, Tue, Nov 24</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your appointment with Mila is booked.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">What: Farbberatung<br>When: Tuesday, November 24, 2026, 18:00–19:00<br>Time zone: Central European Time (UTC+1)<br>Duration: 1 hour<br>With: Mila</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Where: Studio, Lange Reihe 5, 20099 Hamburg</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Total price: €69, all taxes and costs included<br>Payment: Bar im Studio<br>You pay Mila directly, not through Linkyo.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Add to your calendar:</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Farbberatung%20%C2%B7%20Mila&amp;dates=20261124T170000Z%2F20261124T180000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Google Calendar</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://outlook.live.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&amp;rru=addevent&amp;subject=Farbberatung%20%C2%B7%20Mila&amp;startdt=2026-11-24T17%3A00%3A00.000Z&amp;enddt=2026-11-24T18%3A00%3A00.000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Outlook.com</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://outlook.office.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&amp;rru=addevent&amp;subject=Farbberatung%20%C2%B7%20Mila&amp;startdt=2026-11-24T17%3A00%3A00.000Z&amp;enddt=2026-11-24T18%3A00%3A00.000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Microsoft 365</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">The calendar invitation is attached to this email.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Terms of Mila:</p>
+<blockquote style="margin:0 0 12px;padding:12px 16px;border:1px solid #DFDDD8;border-radius:14px;font-size:16px;line-height:1.55">Absage bis 24 h vorher kostenlos.</blockquote>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">You can change or cancel up to 1 day before it starts.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your contract partner, a trader by their own statement: Mila Sol, Lange Reihe 5, 20099 Hamburg, phone +49 40 1234567, email hallo@mila.example</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">You cannot withdraw from this contract: it is a leisure service on a fixed date (section 312g(2) no. 9 of the German Civil Code).</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">This email is your confirmation of the contract. Please keep it.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Booking number: LY-7K2M9Q</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/termin#tok.en" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Change or cancel the appointment</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Code to manage it: ABCD2345EF<br>Without the link: open https://linkyo.app/en/termin and enter the booking number and the code.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Contact Mila: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example</p>
+<p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">Your details go to Mila, Lange Reihe 5 20099 Hamburg, to arrange this appointment. Linkyo stores and sends them on their behalf.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">Privacy when booking (in German)</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Linkyo sends this email on behalf of Mila.</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "en",
+  "subject": "Appointment confirmed: Farbberatung, Tue, Nov 24",
+  "tag": "booking-confirmation",
+  "text": "Your appointment with Mila is booked.
+
+What: Farbberatung
+When: Tuesday, November 24, 2026, 18:00–19:00
+Time zone: Central European Time (UTC+1)
+Duration: 1 hour
+With: Mila
+
+Where: Studio, Lange Reihe 5, 20099 Hamburg
+
+Total price: €69, all taxes and costs included
+Payment: Bar im Studio
+You pay Mila directly, not through Linkyo.
+
+Add to your calendar:
+
+Google Calendar (https://calendar.google.com/calendar/render?action=TEMPLATE&text=Farbberatung%20%C2%B7%20Mila&dates=20261124T170000Z%2F20261124T180000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Outlook.com (https://outlook.live.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Farbberatung%20%C2%B7%20Mila&startdt=2026-11-24T17%3A00%3A00.000Z&enddt=2026-11-24T18%3A00%3A00.000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Microsoft 365 (https://outlook.office.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Farbberatung%20%C2%B7%20Mila&startdt=2026-11-24T17%3A00%3A00.000Z&enddt=2026-11-24T18%3A00%3A00.000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+The calendar invitation is attached to this email.
+
+Terms of Mila:
+
+„Absage bis 24 h vorher kostenlos.“
+
+You can change or cancel up to 1 day before it starts.
+
+Your contract partner, a trader by their own statement: Mila Sol, Lange Reihe 5, 20099 Hamburg, phone +49 40 1234567, email hallo@mila.example
+
+You cannot withdraw from this contract: it is a leisure service on a fixed date (section 312g(2) no. 9 of the German Civil Code).
+
+This email is your confirmation of the contract. Please keep it.
+
+Booking number: LY-7K2M9Q
+
+Change or cancel the appointment: https://linkyo.app/en/termin#tok.en
+
+Code to manage it: ABCD2345EF
+Without the link: open https://linkyo.app/en/termin and enter the booking number and the code.
+
+Contact Mila: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example
+
+Your details go to Mila, Lange Reihe 5 20099 Hamburg, to arrange this appointment. Linkyo stores and sends them on their behalf.
+
+Privacy when booking (in German) (https://linkyo.app/en/datenschutz#terminbuchung)
+
+Linkyo sends this email on behalf of Mila.
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-confirmation (paid, an urgent repair) · ar 1`] = `
+{
+  "fromName": "Mila عبر Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>تم تأكيد الموعد: ⁨Farbberatung⁩، ⁨الثلاثاء، 24 نوفمبر⁩</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">تم حجز موعدك لدى ⁨Mila⁩.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">الخدمة: ⁨Farbberatung⁩<br>الموعد: ⁨الثلاثاء، 24 نوفمبر 2026⁩، ⁨18:00⁩–⁨19:00⁩<br>المنطقة الزمنية: ⁨توقيت وسط أوروبا (UTC+1)⁩<br>المدة: ⁨ساعة واحدة⁩<br>لدى: ⁨Mila⁩</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">المكان: ⁨⁨Studio⁩، ⁨Lange Reihe 5, 20099 Hamburg⁩⁩</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">السعر الإجمالي: ⁨‏69 €⁩، شاملًا كل الضرائب والتكاليف<br>الدفع: ⁨Bar im Studio⁩<br>تدفع لدى ⁨Mila⁩ مباشرةً، لا عبر Linkyo.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">إضافة إلى التقويم:</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Farbberatung%20%C2%B7%20Mila&amp;dates=20261124T170000Z%2F20261124T180000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">تقويم Google</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://outlook.live.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&amp;rru=addevent&amp;subject=Farbberatung%20%C2%B7%20Mila&amp;startdt=2026-11-24T17%3A00%3A00.000Z&amp;enddt=2026-11-24T18%3A00%3A00.000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Outlook.com</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://outlook.office.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&amp;rru=addevent&amp;subject=Farbberatung%20%C2%B7%20Mila&amp;startdt=2026-11-24T17%3A00%3A00.000Z&amp;enddt=2026-11-24T18%3A00%3A00.000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Microsoft 365</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">دعوة التقويم مرفقة بهذه الرسالة.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">شروط ⁨Mila⁩:</p>
+<blockquote style="margin:0 0 12px;padding:12px 16px;border:1px solid #DFDDD8;border-radius:14px;font-size:16px;line-height:1.55">Absage bis 24 h vorher kostenlos.</blockquote>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">يمكنك التغيير أو الإلغاء حتى قبل البدء بـ⁨يوم واحد⁩.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">الطرف المتعاقد معك، وهو تاجر بحسب تصريحه: ⁨Mila Sol⁩، ⁨Lange Reihe 5, 20099 Hamburg⁩، الهاتف ⁨+49 40 1234567⁩، البريد الإلكتروني hallo@mila.example</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">لا يمكنك الانسحاب من هذا العقد: لقد طلبت صراحةً زيارة لإصلاح عاجل (المادة 312g، الفقرة 2، رقم 11 من القانون المدني الألماني).</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">هذه الرسالة هي تأكيد العقد. يُرجى الاحتفاظ بها.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">رقم الحجز: ⁨LY-7K2M9Q⁩</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/termin#tok.en" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">تغيير الموعد أو إلغاؤه</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">رمز الإدارة: ⁨ABCD2345EF⁩<br>دون الرابط: افتح https://linkyo.app/ar/termin وأدخل رقم الحجز والرمز.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">التواصل مع ⁨Mila⁩: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example</p>
+<p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">تصل بياناتك إلى ⁨Mila⁩، ⁨Lange Reihe 5 20099 Hamburg⁩، لترتيب هذا الموعد. يحفظها Linkyo ويرسلها نيابةً عنه.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">حماية البيانات عند الحجز (بالألمانية)</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">يرسل Linkyo هذه الرسالة نيابةً عن ⁨Mila⁩.</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "ar",
+  "subject": "تم تأكيد الموعد: ⁨Farbberatung⁩، ⁨الثلاثاء، 24 نوفمبر⁩",
+  "tag": "booking-confirmation",
+  "text": "تم حجز موعدك لدى ⁨Mila⁩.
+
+الخدمة: ⁨Farbberatung⁩
+الموعد: ⁨الثلاثاء، 24 نوفمبر 2026⁩، ⁨18:00⁩–⁨19:00⁩
+المنطقة الزمنية: ⁨توقيت وسط أوروبا (UTC+1)⁩
+المدة: ⁨ساعة واحدة⁩
+لدى: ⁨Mila⁩
+
+المكان: ⁨⁨Studio⁩، ⁨Lange Reihe 5, 20099 Hamburg⁩⁩
+
+السعر الإجمالي: ⁨‏69 €⁩، شاملًا كل الضرائب والتكاليف
+الدفع: ⁨Bar im Studio⁩
+تدفع لدى ⁨Mila⁩ مباشرةً، لا عبر Linkyo.
+
+إضافة إلى التقويم:
+
+تقويم Google (https://calendar.google.com/calendar/render?action=TEMPLATE&text=Farbberatung%20%C2%B7%20Mila&dates=20261124T170000Z%2F20261124T180000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Outlook.com (https://outlook.live.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Farbberatung%20%C2%B7%20Mila&startdt=2026-11-24T17%3A00%3A00.000Z&enddt=2026-11-24T18%3A00%3A00.000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Microsoft 365 (https://outlook.office.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Farbberatung%20%C2%B7%20Mila&startdt=2026-11-24T17%3A00%3A00.000Z&enddt=2026-11-24T18%3A00%3A00.000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+دعوة التقويم مرفقة بهذه الرسالة.
+
+شروط ⁨Mila⁩:
+
+„Absage bis 24 h vorher kostenlos.“
+
+يمكنك التغيير أو الإلغاء حتى قبل البدء بـ⁨يوم واحد⁩.
+
+الطرف المتعاقد معك، وهو تاجر بحسب تصريحه: ⁨Mila Sol⁩، ⁨Lange Reihe 5, 20099 Hamburg⁩، الهاتف ⁨+49 40 1234567⁩، البريد الإلكتروني hallo@mila.example
+
+لا يمكنك الانسحاب من هذا العقد: لقد طلبت صراحةً زيارة لإصلاح عاجل (المادة 312g، الفقرة 2، رقم 11 من القانون المدني الألماني).
+
+هذه الرسالة هي تأكيد العقد. يُرجى الاحتفاظ بها.
+
+رقم الحجز: ⁨LY-7K2M9Q⁩
+
+تغيير الموعد أو إلغاؤه: https://linkyo.app/ar/termin#tok.en
+
+رمز الإدارة: ⁨ABCD2345EF⁩
+دون الرابط: افتح https://linkyo.app/ar/termin وأدخل رقم الحجز والرمز.
+
+التواصل مع ⁨Mila⁩: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example
+
+تصل بياناتك إلى ⁨Mila⁩، ⁨Lange Reihe 5 20099 Hamburg⁩، لترتيب هذا الموعد. يحفظها Linkyo ويرسلها نيابةً عنه.
+
+حماية البيانات عند الحجز (بالألمانية) (https://linkyo.app/ar/datenschutz#terminbuchung)
+
+يرسل Linkyo هذه الرسالة نيابةً عن ⁨Mila⁩.
+
+--
+Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-confirmation (paid, an urgent repair) · de 1`] = `
+{
+  "fromName": "Mila über Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="de" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Termin bestätigt: Farbberatung, Di., 24. Nov.</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Termin bei Mila ist gebucht.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Was: Farbberatung<br>Wann: Dienstag, 24. November 2026, 18:00–19:00<br>Zeitzone: Mitteleuropäische Zeit (UTC+1)<br>Dauer: 1 Stunde<br>Bei: Mila</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wo: Studio, Lange Reihe 5, 20099 Hamburg</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Gesamtpreis: 69 €, alle Steuern und Kosten enthalten<br>Bezahlung: Bar im Studio<br>Bezahlt wird direkt bei Mila, nicht über Linkyo.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Zum Kalender hinzufügen:</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Farbberatung%20%C2%B7%20Mila&amp;dates=20261124T170000Z%2F20261124T180000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Google Kalender</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://outlook.live.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&amp;rru=addevent&amp;subject=Farbberatung%20%C2%B7%20Mila&amp;startdt=2026-11-24T17%3A00%3A00.000Z&amp;enddt=2026-11-24T18%3A00%3A00.000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Outlook.com</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://outlook.office.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&amp;rru=addevent&amp;subject=Farbberatung%20%C2%B7%20Mila&amp;startdt=2026-11-24T17%3A00%3A00.000Z&amp;enddt=2026-11-24T18%3A00%3A00.000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Microsoft 365</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Die Kalendereinladung hängt an dieser E-Mail.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Bedingungen von Mila:</p>
+<blockquote style="margin:0 0 12px;padding:12px 16px;border:1px solid #DFDDD8;border-radius:14px;font-size:16px;line-height:1.55">Absage bis 24 h vorher kostenlos.</blockquote>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Ändern oder absagen kannst du bis 1 Tag vor Beginn.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Vertragspartner, nach eigener Angabe Unternehmer: Mila Sol, Lange Reihe 5, 20099 Hamburg, Telefon +49 40 1234567, E-Mail hallo@mila.example</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Diesen Vertrag kannst du nicht widerrufen: Du hast ausdrücklich um einen Besuch für eine dringende Reparatur gebeten (§ 312g Abs. 2 Nr. 11 BGB).</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Diese E-Mail ist deine Vertragsbestätigung. Bewahre sie auf.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Buchungsnummer: LY-7K2M9Q</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/termin#tok.en" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Termin ändern oder absagen</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Code zum Verwalten: ABCD2345EF<br>Ohne Link: Öffne https://linkyo.app/de/termin und gib Buchungsnummer und Code ein.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Kontakt zu Mila: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example</p>
+<p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">Deine Angaben gehen an Mila, Lange Reihe 5 20099 Hamburg, um diesen Termin zu vereinbaren. Linkyo speichert und versendet sie in deren Auftrag.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">Datenschutz bei der Terminbuchung</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Linkyo sendet diese E-Mail im Auftrag von Mila.</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "de",
+  "subject": "Termin bestätigt: Farbberatung, Di., 24. Nov.",
+  "tag": "booking-confirmation",
+  "text": "Dein Termin bei Mila ist gebucht.
+
+Was: Farbberatung
+Wann: Dienstag, 24. November 2026, 18:00–19:00
+Zeitzone: Mitteleuropäische Zeit (UTC+1)
+Dauer: 1 Stunde
+Bei: Mila
+
+Wo: Studio, Lange Reihe 5, 20099 Hamburg
+
+Gesamtpreis: 69 €, alle Steuern und Kosten enthalten
+Bezahlung: Bar im Studio
+Bezahlt wird direkt bei Mila, nicht über Linkyo.
+
+Zum Kalender hinzufügen:
+
+Google Kalender (https://calendar.google.com/calendar/render?action=TEMPLATE&text=Farbberatung%20%C2%B7%20Mila&dates=20261124T170000Z%2F20261124T180000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Outlook.com (https://outlook.live.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Farbberatung%20%C2%B7%20Mila&startdt=2026-11-24T17%3A00%3A00.000Z&enddt=2026-11-24T18%3A00%3A00.000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Microsoft 365 (https://outlook.office.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Farbberatung%20%C2%B7%20Mila&startdt=2026-11-24T17%3A00%3A00.000Z&enddt=2026-11-24T18%3A00%3A00.000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Die Kalendereinladung hängt an dieser E-Mail.
+
+Bedingungen von Mila:
+
+„Absage bis 24 h vorher kostenlos.“
+
+Ändern oder absagen kannst du bis 1 Tag vor Beginn.
+
+Dein Vertragspartner, nach eigener Angabe Unternehmer: Mila Sol, Lange Reihe 5, 20099 Hamburg, Telefon +49 40 1234567, E-Mail hallo@mila.example
+
+Diesen Vertrag kannst du nicht widerrufen: Du hast ausdrücklich um einen Besuch für eine dringende Reparatur gebeten (§ 312g Abs. 2 Nr. 11 BGB).
+
+Diese E-Mail ist deine Vertragsbestätigung. Bewahre sie auf.
+
+Buchungsnummer: LY-7K2M9Q
+
+Termin ändern oder absagen: https://linkyo.app/de/termin#tok.en
+
+Code zum Verwalten: ABCD2345EF
+Ohne Link: Öffne https://linkyo.app/de/termin und gib Buchungsnummer und Code ein.
+
+Kontakt zu Mila: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example
+
+Deine Angaben gehen an Mila, Lange Reihe 5 20099 Hamburg, um diesen Termin zu vereinbaren. Linkyo speichert und versendet sie in deren Auftrag.
+
+Datenschutz bei der Terminbuchung (https://linkyo.app/de/datenschutz#terminbuchung)
+
+Linkyo sendet diese E-Mail im Auftrag von Mila.
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-confirmation (paid, an urgent repair) · en 1`] = `
+{
+  "fromName": "Mila via Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Appointment confirmed: Farbberatung, Tue, Nov 24</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your appointment with Mila is booked.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">What: Farbberatung<br>When: Tuesday, November 24, 2026, 18:00–19:00<br>Time zone: Central European Time (UTC+1)<br>Duration: 1 hour<br>With: Mila</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Where: Studio, Lange Reihe 5, 20099 Hamburg</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Total price: €69, all taxes and costs included<br>Payment: Bar im Studio<br>You pay Mila directly, not through Linkyo.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Add to your calendar:</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Farbberatung%20%C2%B7%20Mila&amp;dates=20261124T170000Z%2F20261124T180000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Google Calendar</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://outlook.live.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&amp;rru=addevent&amp;subject=Farbberatung%20%C2%B7%20Mila&amp;startdt=2026-11-24T17%3A00%3A00.000Z&amp;enddt=2026-11-24T18%3A00%3A00.000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Outlook.com</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://outlook.office.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&amp;rru=addevent&amp;subject=Farbberatung%20%C2%B7%20Mila&amp;startdt=2026-11-24T17%3A00%3A00.000Z&amp;enddt=2026-11-24T18%3A00%3A00.000Z&amp;location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg" style="color:#00454C;font-weight:600;text-decoration:none">Microsoft 365</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">The calendar invitation is attached to this email.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Terms of Mila:</p>
+<blockquote style="margin:0 0 12px;padding:12px 16px;border:1px solid #DFDDD8;border-radius:14px;font-size:16px;line-height:1.55">Absage bis 24 h vorher kostenlos.</blockquote>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">You can change or cancel up to 1 day before it starts.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your contract partner, a trader by their own statement: Mila Sol, Lange Reihe 5, 20099 Hamburg, phone +49 40 1234567, email hallo@mila.example</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">You cannot withdraw from this contract: you expressly asked for a visit for an urgent repair (section 312g(2) no. 11 of the German Civil Code).</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">This email is your confirmation of the contract. Please keep it.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Booking number: LY-7K2M9Q</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/termin#tok.en" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Change or cancel the appointment</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Code to manage it: ABCD2345EF<br>Without the link: open https://linkyo.app/en/termin and enter the booking number and the code.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Contact Mila: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example</p>
+<p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">Your details go to Mila, Lange Reihe 5 20099 Hamburg, to arrange this appointment. Linkyo stores and sends them on their behalf.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">Privacy when booking (in German)</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Linkyo sends this email on behalf of Mila.</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "en",
+  "subject": "Appointment confirmed: Farbberatung, Tue, Nov 24",
+  "tag": "booking-confirmation",
+  "text": "Your appointment with Mila is booked.
+
+What: Farbberatung
+When: Tuesday, November 24, 2026, 18:00–19:00
+Time zone: Central European Time (UTC+1)
+Duration: 1 hour
+With: Mila
+
+Where: Studio, Lange Reihe 5, 20099 Hamburg
+
+Total price: €69, all taxes and costs included
+Payment: Bar im Studio
+You pay Mila directly, not through Linkyo.
+
+Add to your calendar:
+
+Google Calendar (https://calendar.google.com/calendar/render?action=TEMPLATE&text=Farbberatung%20%C2%B7%20Mila&dates=20261124T170000Z%2F20261124T180000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Outlook.com (https://outlook.live.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Farbberatung%20%C2%B7%20Mila&startdt=2026-11-24T17%3A00%3A00.000Z&enddt=2026-11-24T18%3A00%3A00.000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+Microsoft 365 (https://outlook.office.com/calendar/0/action/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Farbberatung%20%C2%B7%20Mila&startdt=2026-11-24T17%3A00%3A00.000Z&enddt=2026-11-24T18%3A00%3A00.000Z&location=Studio%2C%20Lange%20Reihe%205%2C%2020099%20Hamburg)
+
+The calendar invitation is attached to this email.
+
+Terms of Mila:
+
+„Absage bis 24 h vorher kostenlos.“
+
+You can change or cancel up to 1 day before it starts.
+
+Your contract partner, a trader by their own statement: Mila Sol, Lange Reihe 5, 20099 Hamburg, phone +49 40 1234567, email hallo@mila.example
+
+You cannot withdraw from this contract: you expressly asked for a visit for an urgent repair (section 312g(2) no. 11 of the German Civil Code).
+
+This email is your confirmation of the contract. Please keep it.
+
+Booking number: LY-7K2M9Q
+
+Change or cancel the appointment: https://linkyo.app/en/termin#tok.en
+
+Code to manage it: ABCD2345EF
+Without the link: open https://linkyo.app/en/termin and enter the booking number and the code.
+
+Contact Mila: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example
+
+Your details go to Mila, Lange Reihe 5 20099 Hamburg, to arrange this appointment. Linkyo stores and sends them on their behalf.
+
+Privacy when booking (in German) (https://linkyo.app/en/datenschutz#terminbuchung)
+
+Linkyo sends this email on behalf of Mila.
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-owner-withdrawal (cancelled) · ar 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>وصل انسحاب من عقد</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">وصل انسحاب من عقد باسم ⁨Ana Lima⁩ في ⁨الاثنين، 23 نوفمبر 2026⁩ الساعة ⁨10:15⁩ (⁨توقيت وسط أوروبا، UTC+1⁩).</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">مضمون الإعلان:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>«⁨أعلن بهذا انسحابي من العقد الخاص بهذا الموعد.⁩»</li><li>الاسم: ⁨Ana Lima⁩</li><li>الموعد: ⁨Farbberatung am Dienstag⁩</li><li>البريد الإلكتروني: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">رقم الحجز: ⁨LY-7K2M9Q⁩</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">أُلغي الموعد في ⁨الثلاثاء، 24 نوفمبر 2026⁩ الساعة ⁨18:00⁩، وأصبح الوقت متاحًا من جديد. إذا استلمت مالًا، فأعده حتى ⁨7 ديسمبر 2026⁩ بالطريقة نفسها.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">إذا كان الانسحاب ساريًا، فلا يحق لك طلب رسوم إلغاء.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/app/bookings" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">فتح في لوحة التحكم</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">فريق Linkyo</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "ar",
+  "replyTo": "ana@example.com",
+  "subject": "وصل انسحاب من عقد",
+  "tag": "booking-owner-withdrawal",
+  "text": "وصل انسحاب من عقد باسم ⁨Ana Lima⁩ في ⁨الاثنين، 23 نوفمبر 2026⁩ الساعة ⁨10:15⁩ (⁨توقيت وسط أوروبا، UTC+1⁩).
+
+مضمون الإعلان:
+
+- «⁨أعلن بهذا انسحابي من العقد الخاص بهذا الموعد.⁩»
+- الاسم: ⁨Ana Lima⁩
+- الموعد: ⁨Farbberatung am Dienstag⁩
+- البريد الإلكتروني: ana@example.com
+
+رقم الحجز: ⁨LY-7K2M9Q⁩
+
+أُلغي الموعد في ⁨الثلاثاء، 24 نوفمبر 2026⁩ الساعة ⁨18:00⁩، وأصبح الوقت متاحًا من جديد. إذا استلمت مالًا، فأعده حتى ⁨7 ديسمبر 2026⁩ بالطريقة نفسها.
+
+إذا كان الانسحاب ساريًا، فلا يحق لك طلب رسوم إلغاء.
+
+فتح في لوحة التحكم: https://linkyo.app/ar/app/bookings
+
+فريق Linkyo
+
+--
+Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de
+",
+  "to": "konto@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-owner-withdrawal (cancelled) · de 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="de" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Ein Widerruf ist eingegangen</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Ein Widerruf von Ana Lima ist eingegangen, am Montag, 23. November 2026 um 10:15 Uhr (Mitteleuropäische Zeit, UTC+1).</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Inhalt der Erklärung:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>„Hiermit widerrufe ich den Vertrag über diesen Termin.“</li><li>Name: Ana Lima</li><li>Termin: Farbberatung am Dienstag</li><li>E-Mail: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Buchungsnummer: LY-7K2M9Q</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Der Termin am Dienstag, 24. November 2026 um 18:00 Uhr ist abgesagt, die Zeit ist wieder frei. Hast du schon Geld bekommen, zahle es bis zum 7. Dezember 2026 zurück, auf demselben Weg.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Ist der Widerruf wirksam, darfst du keine Absagegebühr verlangen.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/app/bookings" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Im Dashboard öffnen</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Linkyo-Team</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "de",
+  "replyTo": "ana@example.com",
+  "subject": "Ein Widerruf ist eingegangen",
+  "tag": "booking-owner-withdrawal",
+  "text": "Ein Widerruf von Ana Lima ist eingegangen, am Montag, 23. November 2026 um 10:15 Uhr (Mitteleuropäische Zeit, UTC+1).
+
+Inhalt der Erklärung:
+
+- „Hiermit widerrufe ich den Vertrag über diesen Termin.“
+- Name: Ana Lima
+- Termin: Farbberatung am Dienstag
+- E-Mail: ana@example.com
+
+Buchungsnummer: LY-7K2M9Q
+
+Der Termin am Dienstag, 24. November 2026 um 18:00 Uhr ist abgesagt, die Zeit ist wieder frei. Hast du schon Geld bekommen, zahle es bis zum 7. Dezember 2026 zurück, auf demselben Weg.
+
+Ist der Widerruf wirksam, darfst du keine Absagegebühr verlangen.
+
+Im Dashboard öffnen: https://linkyo.app/de/app/bookings
+
+Dein Linkyo-Team
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "konto@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-owner-withdrawal (cancelled) · en 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>A withdrawal has arrived</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">A withdrawal from Ana Lima has arrived, on Monday, November 23, 2026 at 10:15 (Central European Time, UTC+1).</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Content of the declaration:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>“I hereby withdraw from the contract for this appointment.”</li><li>Name: Ana Lima</li><li>Appointment: Farbberatung am Dienstag</li><li>Email: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Booking number: LY-7K2M9Q</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">The appointment on Tuesday, November 24, 2026 at 18:00 is cancelled and the time is free again. If you have already been paid, pay it back by December 7, 2026, the same way.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">If the withdrawal is valid, you may not charge a cancellation fee.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/app/bookings" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Open in your dashboard</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your Linkyo team</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "en",
+  "replyTo": "ana@example.com",
+  "subject": "A withdrawal has arrived",
+  "tag": "booking-owner-withdrawal",
+  "text": "A withdrawal from Ana Lima has arrived, on Monday, November 23, 2026 at 10:15 (Central European Time, UTC+1).
+
+Content of the declaration:
+
+- “I hereby withdraw from the contract for this appointment.”
+- Name: Ana Lima
+- Appointment: Farbberatung am Dienstag
+- Email: ana@example.com
+
+Booking number: LY-7K2M9Q
+
+The appointment on Tuesday, November 24, 2026 at 18:00 is cancelled and the time is free again. If you have already been paid, pay it back by December 7, 2026, the same way.
+
+If the withdrawal is valid, you may not charge a cancellation fee.
+
+Open in your dashboard: https://linkyo.app/en/app/bookings
+
+Your Linkyo team
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "konto@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-owner-withdrawal (no sure match, the last of the day) · ar 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>وصل انسحاب من عقد</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">وصل انسحاب من عقد باسم ⁨Ana Lima⁩ في ⁨الاثنين، 23 نوفمبر 2026⁩ الساعة ⁨10:15⁩ (⁨توقيت وسط أوروبا، UTC+1⁩).</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">مضمون الإعلان:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>«⁨أعلن بهذا انسحابي من العقد الخاص بهذا الموعد.⁩»</li><li>الاسم: ⁨Ana Lima⁩</li><li>الموعد: ⁨Farbberatung am Dienstag⁩</li><li>البريد الإلكتروني: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">لم نجد حجزًا مطابقًا بشكل مؤكد. قد يكون الانسحاب ساريًا رغم ذلك. تحقق منه، وألغِ الموعد إذا كان هو المقصود، وأجب ⁨Ana Lima⁩.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">إذا كان الانسحاب ساريًا، فلا يحق لك طلب رسوم إلغاء.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">هذه آخر رسالة اليوم عن انسحابات لا تطابق حجزًا بشكل مؤكد. ستجد البقية في «نظرة عامة».</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/app/bookings" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">فتح في لوحة التحكم</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">فريق Linkyo</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "ar",
+  "replyTo": "ana@example.com",
+  "subject": "وصل انسحاب من عقد",
+  "tag": "booking-owner-withdrawal",
+  "text": "وصل انسحاب من عقد باسم ⁨Ana Lima⁩ في ⁨الاثنين، 23 نوفمبر 2026⁩ الساعة ⁨10:15⁩ (⁨توقيت وسط أوروبا، UTC+1⁩).
+
+مضمون الإعلان:
+
+- «⁨أعلن بهذا انسحابي من العقد الخاص بهذا الموعد.⁩»
+- الاسم: ⁨Ana Lima⁩
+- الموعد: ⁨Farbberatung am Dienstag⁩
+- البريد الإلكتروني: ana@example.com
+
+لم نجد حجزًا مطابقًا بشكل مؤكد. قد يكون الانسحاب ساريًا رغم ذلك. تحقق منه، وألغِ الموعد إذا كان هو المقصود، وأجب ⁨Ana Lima⁩.
+
+إذا كان الانسحاب ساريًا، فلا يحق لك طلب رسوم إلغاء.
+
+هذه آخر رسالة اليوم عن انسحابات لا تطابق حجزًا بشكل مؤكد. ستجد البقية في «نظرة عامة».
+
+فتح في لوحة التحكم: https://linkyo.app/ar/app/bookings
+
+فريق Linkyo
+
+--
+Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de
+",
+  "to": "konto@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-owner-withdrawal (no sure match, the last of the day) · de 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="de" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Ein Widerruf ist eingegangen</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Ein Widerruf von Ana Lima ist eingegangen, am Montag, 23. November 2026 um 10:15 Uhr (Mitteleuropäische Zeit, UTC+1).</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Inhalt der Erklärung:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>„Hiermit widerrufe ich den Vertrag über diesen Termin.“</li><li>Name: Ana Lima</li><li>Termin: Farbberatung am Dienstag</li><li>E-Mail: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Eine sicher passende Buchung haben wir nicht gefunden. Der Widerruf kann trotzdem gelten. Prüfe ihn, sag den Termin ab, wenn er gemeint ist, und antworte Ana Lima.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Ist der Widerruf wirksam, darfst du keine Absagegebühr verlangen.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Zu Widerrufen, die zu keiner Buchung sicher passen, ist das heute die letzte E-Mail. Weitere stehen in deiner Übersicht.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/app/bookings" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Im Dashboard öffnen</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Linkyo-Team</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "de",
+  "replyTo": "ana@example.com",
+  "subject": "Ein Widerruf ist eingegangen",
+  "tag": "booking-owner-withdrawal",
+  "text": "Ein Widerruf von Ana Lima ist eingegangen, am Montag, 23. November 2026 um 10:15 Uhr (Mitteleuropäische Zeit, UTC+1).
+
+Inhalt der Erklärung:
+
+- „Hiermit widerrufe ich den Vertrag über diesen Termin.“
+- Name: Ana Lima
+- Termin: Farbberatung am Dienstag
+- E-Mail: ana@example.com
+
+Eine sicher passende Buchung haben wir nicht gefunden. Der Widerruf kann trotzdem gelten. Prüfe ihn, sag den Termin ab, wenn er gemeint ist, und antworte Ana Lima.
+
+Ist der Widerruf wirksam, darfst du keine Absagegebühr verlangen.
+
+Zu Widerrufen, die zu keiner Buchung sicher passen, ist das heute die letzte E-Mail. Weitere stehen in deiner Übersicht.
+
+Im Dashboard öffnen: https://linkyo.app/de/app/bookings
+
+Dein Linkyo-Team
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "konto@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-owner-withdrawal (no sure match, the last of the day) · en 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>A withdrawal has arrived</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">A withdrawal from Ana Lima has arrived, on Monday, November 23, 2026 at 10:15 (Central European Time, UTC+1).</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Content of the declaration:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>“I hereby withdraw from the contract for this appointment.”</li><li>Name: Ana Lima</li><li>Appointment: Farbberatung am Dienstag</li><li>Email: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">We found no booking that surely matches. The withdrawal may still be valid. Check it, cancel the appointment if it is meant, and answer Ana Lima.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">If the withdrawal is valid, you may not charge a cancellation fee.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">This is today&#39;s last email about withdrawals that do not surely match a booking. Further ones are in your Overview.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/app/bookings" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Open in your dashboard</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your Linkyo team</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "en",
+  "replyTo": "ana@example.com",
+  "subject": "A withdrawal has arrived",
+  "tag": "booking-owner-withdrawal",
+  "text": "A withdrawal from Ana Lima has arrived, on Monday, November 23, 2026 at 10:15 (Central European Time, UTC+1).
+
+Content of the declaration:
+
+- “I hereby withdraw from the contract for this appointment.”
+- Name: Ana Lima
+- Appointment: Farbberatung am Dienstag
+- Email: ana@example.com
+
+We found no booking that surely matches. The withdrawal may still be valid. Check it, cancel the appointment if it is meant, and answer Ana Lima.
+
+If the withdrawal is valid, you may not charge a cancellation fee.
+
+This is today's last email about withdrawals that do not surely match a booking. Further ones are in your Overview.
+
+Open in your dashboard: https://linkyo.app/en/app/bookings
+
+Your Linkyo team
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "konto@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-owner-withdrawal (still stands) · ar 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>وصل انسحاب من عقد</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">وصل انسحاب من عقد باسم ⁨Ana Lima⁩ في ⁨الاثنين، 23 نوفمبر 2026⁩ الساعة ⁨10:15⁩ (⁨توقيت وسط أوروبا، UTC+1⁩).</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">مضمون الإعلان:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>«⁨أعلن بهذا انسحابي من العقد الخاص بهذا الموعد.⁩»</li><li>الاسم: ⁨Ana Lima⁩</li><li>الموعد: ⁨Farbberatung am Dienstag⁩</li><li>البريد الإلكتروني: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">رقم الحجز: ⁨LY-7K2M9Q⁩</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">ما زال الموعد في حجوزاتك، مثلًا لأنه بدأ أو لأن المدة انتهت أو لأنك حددت أن الخدمة بلا حق انسحاب. تحقق من الانسحاب وأجب ⁨Ana Lima⁩. وإذا لم تنتهِ المدة ولم تُقدَّم الخدمة، فهو سارٍ في الغالب.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">إذا كان الانسحاب ساريًا، فلا يحق لك طلب رسوم إلغاء.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/app/bookings" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">فتح في لوحة التحكم</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">فريق Linkyo</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "ar",
+  "replyTo": "ana@example.com",
+  "subject": "وصل انسحاب من عقد",
+  "tag": "booking-owner-withdrawal",
+  "text": "وصل انسحاب من عقد باسم ⁨Ana Lima⁩ في ⁨الاثنين، 23 نوفمبر 2026⁩ الساعة ⁨10:15⁩ (⁨توقيت وسط أوروبا، UTC+1⁩).
+
+مضمون الإعلان:
+
+- «⁨أعلن بهذا انسحابي من العقد الخاص بهذا الموعد.⁩»
+- الاسم: ⁨Ana Lima⁩
+- الموعد: ⁨Farbberatung am Dienstag⁩
+- البريد الإلكتروني: ana@example.com
+
+رقم الحجز: ⁨LY-7K2M9Q⁩
+
+ما زال الموعد في حجوزاتك، مثلًا لأنه بدأ أو لأن المدة انتهت أو لأنك حددت أن الخدمة بلا حق انسحاب. تحقق من الانسحاب وأجب ⁨Ana Lima⁩. وإذا لم تنتهِ المدة ولم تُقدَّم الخدمة، فهو سارٍ في الغالب.
+
+إذا كان الانسحاب ساريًا، فلا يحق لك طلب رسوم إلغاء.
+
+فتح في لوحة التحكم: https://linkyo.app/ar/app/bookings
+
+فريق Linkyo
+
+--
+Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de
+",
+  "to": "konto@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-owner-withdrawal (still stands) · de 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="de" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Ein Widerruf ist eingegangen</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Ein Widerruf von Ana Lima ist eingegangen, am Montag, 23. November 2026 um 10:15 Uhr (Mitteleuropäische Zeit, UTC+1).</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Inhalt der Erklärung:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>„Hiermit widerrufe ich den Vertrag über diesen Termin.“</li><li>Name: Ana Lima</li><li>Termin: Farbberatung am Dienstag</li><li>E-Mail: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Buchungsnummer: LY-7K2M9Q</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Der Termin steht weiter in deinen Buchungen, zum Beispiel weil er schon begonnen hat, die Frist vorbei ist oder du für die Leistung kein Widerrufsrecht angegeben hast. Prüfe den Widerruf und antworte Ana Lima. Ist die Frist nicht vorbei und hast du die Leistung nicht erbracht, gilt er in der Regel.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Ist der Widerruf wirksam, darfst du keine Absagegebühr verlangen.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/app/bookings" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Im Dashboard öffnen</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Linkyo-Team</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "de",
+  "replyTo": "ana@example.com",
+  "subject": "Ein Widerruf ist eingegangen",
+  "tag": "booking-owner-withdrawal",
+  "text": "Ein Widerruf von Ana Lima ist eingegangen, am Montag, 23. November 2026 um 10:15 Uhr (Mitteleuropäische Zeit, UTC+1).
+
+Inhalt der Erklärung:
+
+- „Hiermit widerrufe ich den Vertrag über diesen Termin.“
+- Name: Ana Lima
+- Termin: Farbberatung am Dienstag
+- E-Mail: ana@example.com
+
+Buchungsnummer: LY-7K2M9Q
+
+Der Termin steht weiter in deinen Buchungen, zum Beispiel weil er schon begonnen hat, die Frist vorbei ist oder du für die Leistung kein Widerrufsrecht angegeben hast. Prüfe den Widerruf und antworte Ana Lima. Ist die Frist nicht vorbei und hast du die Leistung nicht erbracht, gilt er in der Regel.
+
+Ist der Widerruf wirksam, darfst du keine Absagegebühr verlangen.
+
+Im Dashboard öffnen: https://linkyo.app/de/app/bookings
+
+Dein Linkyo-Team
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "konto@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-owner-withdrawal (still stands) · en 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>A withdrawal has arrived</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">A withdrawal from Ana Lima has arrived, on Monday, November 23, 2026 at 10:15 (Central European Time, UTC+1).</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Content of the declaration:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>“I hereby withdraw from the contract for this appointment.”</li><li>Name: Ana Lima</li><li>Appointment: Farbberatung am Dienstag</li><li>Email: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Booking number: LY-7K2M9Q</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">The appointment is still in your bookings, for example because it has already started, the period is over or you stated no right of withdrawal for the service. Check the withdrawal and answer Ana Lima. If the period is not over and you have not provided the service, it is usually valid.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">If the withdrawal is valid, you may not charge a cancellation fee.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/app/bookings" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Open in your dashboard</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your Linkyo team</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "en",
+  "replyTo": "ana@example.com",
+  "subject": "A withdrawal has arrived",
+  "tag": "booking-owner-withdrawal",
+  "text": "A withdrawal from Ana Lima has arrived, on Monday, November 23, 2026 at 10:15 (Central European Time, UTC+1).
+
+Content of the declaration:
+
+- “I hereby withdraw from the contract for this appointment.”
+- Name: Ana Lima
+- Appointment: Farbberatung am Dienstag
+- Email: ana@example.com
+
+Booking number: LY-7K2M9Q
+
+The appointment is still in your bookings, for example because it has already started, the period is over or you stated no right of withdrawal for the service. Check the withdrawal and answer Ana Lima. If the period is not over and you have not provided the service, it is usually valid.
+
+If the withdrawal is valid, you may not charge a cancellation fee.
+
+Open in your dashboard: https://linkyo.app/en/app/bookings
+
+Your Linkyo team
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "konto@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-owner-withdrawal (was over already) · ar 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>وصل انسحاب من عقد</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">وصل انسحاب من عقد باسم ⁨Ana Lima⁩ في ⁨الاثنين، 23 نوفمبر 2026⁩ الساعة ⁨10:15⁩ (⁨توقيت وسط أوروبا، UTC+1⁩).</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">مضمون الإعلان:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>«⁨أعلن بهذا انسحابي من العقد الخاص بهذا الموعد.⁩»</li><li>الاسم: ⁨Ana Lima⁩</li><li>الموعد: ⁨Farbberatung am Dienstag⁩</li><li>البريد الإلكتروني: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">رقم الحجز: ⁨LY-7K2M9Q⁩</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">كان الموعد ملغى من قبل أو لم يعد الطلب مفتوحًا. إذا كان الانسحاب ضمن المدة، فأعد ما استلمته من مال حتى ⁨7 ديسمبر 2026⁩.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">إذا كان الانسحاب ساريًا، فلا يحق لك طلب رسوم إلغاء.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/app/bookings" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">فتح في لوحة التحكم</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">فريق Linkyo</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "ar",
+  "replyTo": "ana@example.com",
+  "subject": "وصل انسحاب من عقد",
+  "tag": "booking-owner-withdrawal",
+  "text": "وصل انسحاب من عقد باسم ⁨Ana Lima⁩ في ⁨الاثنين، 23 نوفمبر 2026⁩ الساعة ⁨10:15⁩ (⁨توقيت وسط أوروبا، UTC+1⁩).
+
+مضمون الإعلان:
+
+- «⁨أعلن بهذا انسحابي من العقد الخاص بهذا الموعد.⁩»
+- الاسم: ⁨Ana Lima⁩
+- الموعد: ⁨Farbberatung am Dienstag⁩
+- البريد الإلكتروني: ana@example.com
+
+رقم الحجز: ⁨LY-7K2M9Q⁩
+
+كان الموعد ملغى من قبل أو لم يعد الطلب مفتوحًا. إذا كان الانسحاب ضمن المدة، فأعد ما استلمته من مال حتى ⁨7 ديسمبر 2026⁩.
+
+إذا كان الانسحاب ساريًا، فلا يحق لك طلب رسوم إلغاء.
+
+فتح في لوحة التحكم: https://linkyo.app/ar/app/bookings
+
+فريق Linkyo
+
+--
+Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de
+",
+  "to": "konto@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-owner-withdrawal (was over already) · de 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="de" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Ein Widerruf ist eingegangen</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Ein Widerruf von Ana Lima ist eingegangen, am Montag, 23. November 2026 um 10:15 Uhr (Mitteleuropäische Zeit, UTC+1).</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Inhalt der Erklärung:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>„Hiermit widerrufe ich den Vertrag über diesen Termin.“</li><li>Name: Ana Lima</li><li>Termin: Farbberatung am Dienstag</li><li>E-Mail: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Buchungsnummer: LY-7K2M9Q</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Der Termin war schon vorher abgesagt oder die Anfrage nicht mehr offen. Ist der Widerruf rechtzeitig, zahle Geld, das du schon bekommen hast, bis zum 7. Dezember 2026 zurück.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Ist der Widerruf wirksam, darfst du keine Absagegebühr verlangen.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/app/bookings" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Im Dashboard öffnen</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Linkyo-Team</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "de",
+  "replyTo": "ana@example.com",
+  "subject": "Ein Widerruf ist eingegangen",
+  "tag": "booking-owner-withdrawal",
+  "text": "Ein Widerruf von Ana Lima ist eingegangen, am Montag, 23. November 2026 um 10:15 Uhr (Mitteleuropäische Zeit, UTC+1).
+
+Inhalt der Erklärung:
+
+- „Hiermit widerrufe ich den Vertrag über diesen Termin.“
+- Name: Ana Lima
+- Termin: Farbberatung am Dienstag
+- E-Mail: ana@example.com
+
+Buchungsnummer: LY-7K2M9Q
+
+Der Termin war schon vorher abgesagt oder die Anfrage nicht mehr offen. Ist der Widerruf rechtzeitig, zahle Geld, das du schon bekommen hast, bis zum 7. Dezember 2026 zurück.
+
+Ist der Widerruf wirksam, darfst du keine Absagegebühr verlangen.
+
+Im Dashboard öffnen: https://linkyo.app/de/app/bookings
+
+Dein Linkyo-Team
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "konto@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-owner-withdrawal (was over already) · en 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>A withdrawal has arrived</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">A withdrawal from Ana Lima has arrived, on Monday, November 23, 2026 at 10:15 (Central European Time, UTC+1).</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Content of the declaration:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>“I hereby withdraw from the contract for this appointment.”</li><li>Name: Ana Lima</li><li>Appointment: Farbberatung am Dienstag</li><li>Email: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Booking number: LY-7K2M9Q</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">The appointment had already been cancelled, or the request was no longer open. If the withdrawal is in time, pay back money you have already received by December 7, 2026.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">If the withdrawal is valid, you may not charge a cancellation fee.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/app/bookings" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Open in your dashboard</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your Linkyo team</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "en",
+  "replyTo": "ana@example.com",
+  "subject": "A withdrawal has arrived",
+  "tag": "booking-owner-withdrawal",
+  "text": "A withdrawal from Ana Lima has arrived, on Monday, November 23, 2026 at 10:15 (Central European Time, UTC+1).
+
+Content of the declaration:
+
+- “I hereby withdraw from the contract for this appointment.”
+- Name: Ana Lima
+- Appointment: Farbberatung am Dienstag
+- Email: ana@example.com
+
+Booking number: LY-7K2M9Q
+
+The appointment had already been cancelled, or the request was no longer open. If the withdrawal is in time, pay back money you have already received by December 7, 2026.
+
+If the withdrawal is valid, you may not charge a cancellation fee.
+
+Open in your dashboard: https://linkyo.app/en/app/bookings
+
+Your Linkyo team
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "konto@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-reminder (paid) · ar 1`] = `
+{
+  "fromName": "Mila عبر Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>تذكير: ⁨Farbberatung⁩، ⁨الثلاثاء، 24 نوفمبر⁩</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">تذكير بموعدك لدى ⁨Mila⁩.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">الخدمة: ⁨Farbberatung⁩<br>الموعد: ⁨الثلاثاء، 24 نوفمبر 2026⁩، ⁨18:00⁩–⁨19:00⁩<br>المنطقة الزمنية: ⁨توقيت وسط أوروبا (UTC+1)⁩<br>المدة: ⁨ساعة واحدة⁩<br>لدى: ⁨Mila⁩</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">المكان: ⁨⁨Studio⁩، ⁨Lange Reihe 5, 20099 Hamburg⁩⁩</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">السعر: ⁨‏69 €⁩<br>الدفع: ⁨Bar im Studio⁩<br>تدفع لدى ⁨Mila⁩ مباشرةً، لا عبر Linkyo.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">شروط ⁨Mila⁩:</p>
+<blockquote style="margin:0 0 12px;padding:12px 16px;border:1px solid #DFDDD8;border-radius:14px;font-size:16px;line-height:1.55">Absage bis 24 h vorher kostenlos.</blockquote>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">يمكنك التغيير أو الإلغاء حتى قبل البدء بـ⁨يوم واحد⁩.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/termin?widerruf=mila#tok.en" style="color:#00454C;font-weight:600;text-decoration:none">الانسحاب من العقد (Vertrag widerrufen)</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">رقم الحجز: ⁨LY-7K2M9Q⁩</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/termin#tok.en" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">تغيير الموعد أو إلغاؤه</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">رمز الإدارة: ⁨ABCD2345EF⁩<br>دون الرابط: افتح https://linkyo.app/ar/termin وأدخل رقم الحجز والرمز.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">التواصل مع ⁨Mila⁩: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example</p>
+<p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">تصل بياناتك إلى ⁨Mila⁩، ⁨Lange Reihe 5 20099 Hamburg⁩، لترتيب هذا الموعد. يحفظها Linkyo ويرسلها نيابةً عنه.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">حماية البيانات عند الحجز (بالألمانية)</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">يرسل Linkyo هذه الرسالة نيابةً عن ⁨Mila⁩.</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "ar",
+  "subject": "تذكير: ⁨Farbberatung⁩، ⁨الثلاثاء، 24 نوفمبر⁩",
+  "tag": "booking-reminder",
+  "text": "تذكير بموعدك لدى ⁨Mila⁩.
+
+الخدمة: ⁨Farbberatung⁩
+الموعد: ⁨الثلاثاء، 24 نوفمبر 2026⁩، ⁨18:00⁩–⁨19:00⁩
+المنطقة الزمنية: ⁨توقيت وسط أوروبا (UTC+1)⁩
+المدة: ⁨ساعة واحدة⁩
+لدى: ⁨Mila⁩
+
+المكان: ⁨⁨Studio⁩، ⁨Lange Reihe 5, 20099 Hamburg⁩⁩
+
+السعر: ⁨‏69 €⁩
+الدفع: ⁨Bar im Studio⁩
+تدفع لدى ⁨Mila⁩ مباشرةً، لا عبر Linkyo.
+
+شروط ⁨Mila⁩:
+
+„Absage bis 24 h vorher kostenlos.“
+
+يمكنك التغيير أو الإلغاء حتى قبل البدء بـ⁨يوم واحد⁩.
+
+الانسحاب من العقد (Vertrag widerrufen) (https://linkyo.app/ar/termin?widerruf=mila#tok.en)
+
+رقم الحجز: ⁨LY-7K2M9Q⁩
+
+تغيير الموعد أو إلغاؤه: https://linkyo.app/ar/termin#tok.en
+
+رمز الإدارة: ⁨ABCD2345EF⁩
+دون الرابط: افتح https://linkyo.app/ar/termin وأدخل رقم الحجز والرمز.
+
+التواصل مع ⁨Mila⁩: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example
+
+تصل بياناتك إلى ⁨Mila⁩، ⁨Lange Reihe 5 20099 Hamburg⁩، لترتيب هذا الموعد. يحفظها Linkyo ويرسلها نيابةً عنه.
+
+حماية البيانات عند الحجز (بالألمانية) (https://linkyo.app/ar/datenschutz#terminbuchung)
+
+يرسل Linkyo هذه الرسالة نيابةً عن ⁨Mila⁩.
+
+--
+Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-reminder (paid) · de 1`] = `
+{
+  "fromName": "Mila über Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="de" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Erinnerung: Farbberatung, Di., 24. Nov.</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Eine Erinnerung an deinen Termin bei Mila.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Was: Farbberatung<br>Wann: Dienstag, 24. November 2026, 18:00–19:00<br>Zeitzone: Mitteleuropäische Zeit (UTC+1)<br>Dauer: 1 Stunde<br>Bei: Mila</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wo: Studio, Lange Reihe 5, 20099 Hamburg</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Preis: 69 €<br>Bezahlung: Bar im Studio<br>Bezahlt wird direkt bei Mila, nicht über Linkyo.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Bedingungen von Mila:</p>
+<blockquote style="margin:0 0 12px;padding:12px 16px;border:1px solid #DFDDD8;border-radius:14px;font-size:16px;line-height:1.55">Absage bis 24 h vorher kostenlos.</blockquote>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Ändern oder absagen kannst du bis 1 Tag vor Beginn.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/termin?widerruf=mila#tok.en" style="color:#00454C;font-weight:600;text-decoration:none">Vertrag widerrufen</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Buchungsnummer: LY-7K2M9Q</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/termin#tok.en" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Termin ändern oder absagen</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Code zum Verwalten: ABCD2345EF<br>Ohne Link: Öffne https://linkyo.app/de/termin und gib Buchungsnummer und Code ein.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Kontakt zu Mila: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example</p>
+<p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">Deine Angaben gehen an Mila, Lange Reihe 5 20099 Hamburg, um diesen Termin zu vereinbaren. Linkyo speichert und versendet sie in deren Auftrag.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">Datenschutz bei der Terminbuchung</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Linkyo sendet diese E-Mail im Auftrag von Mila.</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "de",
+  "subject": "Erinnerung: Farbberatung, Di., 24. Nov.",
+  "tag": "booking-reminder",
+  "text": "Eine Erinnerung an deinen Termin bei Mila.
+
+Was: Farbberatung
+Wann: Dienstag, 24. November 2026, 18:00–19:00
+Zeitzone: Mitteleuropäische Zeit (UTC+1)
+Dauer: 1 Stunde
+Bei: Mila
+
+Wo: Studio, Lange Reihe 5, 20099 Hamburg
+
+Preis: 69 €
+Bezahlung: Bar im Studio
+Bezahlt wird direkt bei Mila, nicht über Linkyo.
+
+Bedingungen von Mila:
+
+„Absage bis 24 h vorher kostenlos.“
+
+Ändern oder absagen kannst du bis 1 Tag vor Beginn.
+
+Vertrag widerrufen (https://linkyo.app/de/termin?widerruf=mila#tok.en)
+
+Buchungsnummer: LY-7K2M9Q
+
+Termin ändern oder absagen: https://linkyo.app/de/termin#tok.en
+
+Code zum Verwalten: ABCD2345EF
+Ohne Link: Öffne https://linkyo.app/de/termin und gib Buchungsnummer und Code ein.
+
+Kontakt zu Mila: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example
+
+Deine Angaben gehen an Mila, Lange Reihe 5 20099 Hamburg, um diesen Termin zu vereinbaren. Linkyo speichert und versendet sie in deren Auftrag.
+
+Datenschutz bei der Terminbuchung (https://linkyo.app/de/datenschutz#terminbuchung)
+
+Linkyo sendet diese E-Mail im Auftrag von Mila.
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-reminder (paid) · en 1`] = `
+{
+  "fromName": "Mila via Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Reminder: Farbberatung, Tue, Nov 24</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">A reminder of your appointment with Mila.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">What: Farbberatung<br>When: Tuesday, November 24, 2026, 18:00–19:00<br>Time zone: Central European Time (UTC+1)<br>Duration: 1 hour<br>With: Mila</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Where: Studio, Lange Reihe 5, 20099 Hamburg</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Price: €69<br>Payment: Bar im Studio<br>You pay Mila directly, not through Linkyo.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Terms of Mila:</p>
+<blockquote style="margin:0 0 12px;padding:12px 16px;border:1px solid #DFDDD8;border-radius:14px;font-size:16px;line-height:1.55">Absage bis 24 h vorher kostenlos.</blockquote>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">You can change or cancel up to 1 day before it starts.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/termin?widerruf=mila#tok.en" style="color:#00454C;font-weight:600;text-decoration:none">Withdraw from contract</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Booking number: LY-7K2M9Q</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/termin#tok.en" style="display:inline-block;margin:8px 0 16px;padding:12px 20px;background:#00454C;color:#FFFFFF;border-radius:9999px;font-weight:600;text-decoration:none">Change or cancel the appointment</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Code to manage it: ABCD2345EF<br>Without the link: open https://linkyo.app/en/termin and enter the booking number and the code.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Contact Mila: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example</p>
+<p style="margin:0 0 16px;padding:12px 16px;background:#EFF8F8;border-radius:14px;font-weight:600">Your details go to Mila, Lange Reihe 5 20099 Hamburg, to arrange this appointment. Linkyo stores and sends them on their behalf.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">Privacy when booking (in German)</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Linkyo sends this email on behalf of Mila.</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "en",
+  "subject": "Reminder: Farbberatung, Tue, Nov 24",
+  "tag": "booking-reminder",
+  "text": "A reminder of your appointment with Mila.
+
+What: Farbberatung
+When: Tuesday, November 24, 2026, 18:00–19:00
+Time zone: Central European Time (UTC+1)
+Duration: 1 hour
+With: Mila
+
+Where: Studio, Lange Reihe 5, 20099 Hamburg
+
+Price: €69
+Payment: Bar im Studio
+You pay Mila directly, not through Linkyo.
+
+Terms of Mila:
+
+„Absage bis 24 h vorher kostenlos.“
+
+You can change or cancel up to 1 day before it starts.
+
+Withdraw from contract (https://linkyo.app/en/termin?widerruf=mila#tok.en)
+
+Booking number: LY-7K2M9Q
+
+Change or cancel the appointment: https://linkyo.app/en/termin#tok.en
+
+Code to manage it: ABCD2345EF
+Without the link: open https://linkyo.app/en/termin and enter the booking number and the code.
+
+Contact Mila: Mila Sol · Lange Reihe 5 20099 Hamburg · hallo@mila.example
+
+Your details go to Mila, Lange Reihe 5 20099 Hamburg, to arrange this appointment. Linkyo stores and sends them on their behalf.
+
+Privacy when booking (in German) (https://linkyo.app/en/datenschutz#terminbuchung)
+
+Linkyo sends this email on behalf of Mila.
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-withdrawal (cancelled) · ar 1`] = `
+{
+  "fromName": "Mila عبر Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>وصلنا انسحابك</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">إشعار استلام: وصل انسحابك في ⁨الاثنين، 23 نوفمبر 2026⁩ الساعة ⁨10:15⁩ (⁨توقيت وسط أوروبا، UTC+1⁩). نرسله فورًا إلى الجهة المعنية.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">مضمون الإعلان:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>«⁨أعلن بهذا انسحابي من العقد الخاص بهذا الموعد.⁩»</li><li>الاسم: ⁨Ana Lima⁩</li><li>الموعد: ⁨Farbberatung am Dienstag⁩</li><li>البريد الإلكتروني: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">لا يعني ذلك أنه تم التحقق من سريان الانسحاب أو نطاقه.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">أُلغي موعدك في ⁨الثلاثاء، 24 نوفمبر 2026⁩ الساعة ⁨18:00⁩.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">إذا كنت قد دفعت، تستعيد مالك من ⁨Mila⁩ خلال 14 يومًا على الأكثر من وصول الانسحاب.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">الإلغاء المرفق يحذف الموعد من تقويمك.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">التواصل مع ⁨Mila⁩: Mila Sol · +49 40 1234567 · hallo@mila.example</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">حماية البيانات عند الحجز (بالألمانية)</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">يرسل Linkyo هذه الرسالة نيابةً عن ⁨Mila⁩.</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "ar",
+  "subject": "وصلنا انسحابك",
+  "tag": "booking-withdrawal",
+  "text": "إشعار استلام: وصل انسحابك في ⁨الاثنين، 23 نوفمبر 2026⁩ الساعة ⁨10:15⁩ (⁨توقيت وسط أوروبا، UTC+1⁩). نرسله فورًا إلى الجهة المعنية.
+
+مضمون الإعلان:
+
+- «⁨أعلن بهذا انسحابي من العقد الخاص بهذا الموعد.⁩»
+- الاسم: ⁨Ana Lima⁩
+- الموعد: ⁨Farbberatung am Dienstag⁩
+- البريد الإلكتروني: ana@example.com
+
+لا يعني ذلك أنه تم التحقق من سريان الانسحاب أو نطاقه.
+
+أُلغي موعدك في ⁨الثلاثاء، 24 نوفمبر 2026⁩ الساعة ⁨18:00⁩.
+
+إذا كنت قد دفعت، تستعيد مالك من ⁨Mila⁩ خلال 14 يومًا على الأكثر من وصول الانسحاب.
+
+الإلغاء المرفق يحذف الموعد من تقويمك.
+
+التواصل مع ⁨Mila⁩: Mila Sol · +49 40 1234567 · hallo@mila.example
+
+حماية البيانات عند الحجز (بالألمانية) (https://linkyo.app/ar/datenschutz#terminbuchung)
+
+يرسل Linkyo هذه الرسالة نيابةً عن ⁨Mila⁩.
+
+--
+Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-withdrawal (cancelled) · de 1`] = `
+{
+  "fromName": "Mila über Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="de" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Dein Widerruf ist eingegangen</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Eingangsbestätigung: Dein Widerruf ist am Montag, 23. November 2026 um 10:15 Uhr (Mitteleuropäische Zeit, UTC+1) angekommen. Wir geben ihn sofort weiter.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Inhalt der Erklärung:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>„Hiermit widerrufe ich den Vertrag über diesen Termin.“</li><li>Name: Ana Lima</li><li>Termin: Farbberatung am Dienstag</li><li>E-Mail: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Ob und wie weit der Widerruf wirksam ist, ist damit noch nicht geprüft.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Termin am Dienstag, 24. November 2026 um 18:00 Uhr ist abgesagt.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Hast du schon bezahlt, bekommst du dein Geld von Mila zurück, spätestens 14 Tage nach Eingang des Widerrufs.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Die angehängte Absage nimmt den Termin aus deinem Kalender.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Kontakt zu Mila: Mila Sol · +49 40 1234567 · hallo@mila.example</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">Datenschutz bei der Terminbuchung</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Linkyo sendet diese E-Mail im Auftrag von Mila.</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "de",
+  "subject": "Dein Widerruf ist eingegangen",
+  "tag": "booking-withdrawal",
+  "text": "Eingangsbestätigung: Dein Widerruf ist am Montag, 23. November 2026 um 10:15 Uhr (Mitteleuropäische Zeit, UTC+1) angekommen. Wir geben ihn sofort weiter.
+
+Inhalt der Erklärung:
+
+- „Hiermit widerrufe ich den Vertrag über diesen Termin.“
+- Name: Ana Lima
+- Termin: Farbberatung am Dienstag
+- E-Mail: ana@example.com
+
+Ob und wie weit der Widerruf wirksam ist, ist damit noch nicht geprüft.
+
+Dein Termin am Dienstag, 24. November 2026 um 18:00 Uhr ist abgesagt.
+
+Hast du schon bezahlt, bekommst du dein Geld von Mila zurück, spätestens 14 Tage nach Eingang des Widerrufs.
+
+Die angehängte Absage nimmt den Termin aus deinem Kalender.
+
+Kontakt zu Mila: Mila Sol · +49 40 1234567 · hallo@mila.example
+
+Datenschutz bei der Terminbuchung (https://linkyo.app/de/datenschutz#terminbuchung)
+
+Linkyo sendet diese E-Mail im Auftrag von Mila.
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-withdrawal (cancelled) · en 1`] = `
+{
+  "fromName": "Mila via Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>We have received your withdrawal</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Acknowledgement of receipt: your withdrawal arrived on Monday, November 23, 2026 at 10:15 (Central European Time, UTC+1). We pass it on right away.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Content of the declaration:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>“I hereby withdraw from the contract for this appointment.”</li><li>Name: Ana Lima</li><li>Appointment: Farbberatung am Dienstag</li><li>Email: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">This does not yet decide whether and how far the withdrawal is effective.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your appointment on Tuesday, November 24, 2026 at 18:00 is cancelled.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">If you have already paid, Mila will pay you back, at the latest 14 days after your withdrawal arrived.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">The attached cancellation removes the appointment from your calendar.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Contact Mila: Mila Sol · +49 40 1234567 · hallo@mila.example</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">Privacy when booking (in German)</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Linkyo sends this email on behalf of Mila.</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "en",
+  "subject": "We have received your withdrawal",
+  "tag": "booking-withdrawal",
+  "text": "Acknowledgement of receipt: your withdrawal arrived on Monday, November 23, 2026 at 10:15 (Central European Time, UTC+1). We pass it on right away.
+
+Content of the declaration:
+
+- “I hereby withdraw from the contract for this appointment.”
+- Name: Ana Lima
+- Appointment: Farbberatung am Dienstag
+- Email: ana@example.com
+
+This does not yet decide whether and how far the withdrawal is effective.
+
+Your appointment on Tuesday, November 24, 2026 at 18:00 is cancelled.
+
+If you have already paid, Mila will pay you back, at the latest 14 days after your withdrawal arrived.
+
+The attached cancellation removes the appointment from your calendar.
+
+Contact Mila: Mila Sol · +49 40 1234567 · hallo@mila.example
+
+Privacy when booking (in German) (https://linkyo.app/en/datenschutz#terminbuchung)
+
+Linkyo sends this email on behalf of Mila.
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-withdrawal (nobody can be named) · ar 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>وصلنا انسحابك</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">إشعار استلام: وصل انسحابك في ⁨الاثنين، 23 نوفمبر 2026⁩ الساعة ⁨10:15⁩ (⁨توقيت وسط أوروبا، UTC+1⁩). سنرسله فور معرفة الجهة المقصودة.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">مضمون الإعلان:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>«⁨أعلن بهذا انسحابي من العقد الخاص بهذا الموعد.⁩»</li><li>الاسم: ⁨Ana Lima⁩</li><li>الموعد: ⁨Farbberatung am Dienstag⁩</li><li>البريد الإلكتروني: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">لا يعني ذلك أنه تم التحقق من سريان الانسحاب أو نطاقه.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">حماية البيانات عند الحجز (بالألمانية)</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Linkyo</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "ar",
+  "subject": "وصلنا انسحابك",
+  "tag": "booking-withdrawal",
+  "text": "إشعار استلام: وصل انسحابك في ⁨الاثنين، 23 نوفمبر 2026⁩ الساعة ⁨10:15⁩ (⁨توقيت وسط أوروبا، UTC+1⁩). سنرسله فور معرفة الجهة المقصودة.
+
+مضمون الإعلان:
+
+- «⁨أعلن بهذا انسحابي من العقد الخاص بهذا الموعد.⁩»
+- الاسم: ⁨Ana Lima⁩
+- الموعد: ⁨Farbberatung am Dienstag⁩
+- البريد الإلكتروني: ana@example.com
+
+لا يعني ذلك أنه تم التحقق من سريان الانسحاب أو نطاقه.
+
+حماية البيانات عند الحجز (بالألمانية) (https://linkyo.app/ar/datenschutz#terminbuchung)
+
+Linkyo
+
+--
+Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-withdrawal (nobody can be named) · de 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="de" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Dein Widerruf ist eingegangen</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Eingangsbestätigung: Dein Widerruf ist am Montag, 23. November 2026 um 10:15 Uhr (Mitteleuropäische Zeit, UTC+1) angekommen. Wir geben ihn weiter, sobald klar ist, wer gemeint ist.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Inhalt der Erklärung:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>„Hiermit widerrufe ich den Vertrag über diesen Termin.“</li><li>Name: Ana Lima</li><li>Termin: Farbberatung am Dienstag</li><li>E-Mail: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Ob und wie weit der Widerruf wirksam ist, ist damit noch nicht geprüft.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">Datenschutz bei der Terminbuchung</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Linkyo</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "de",
+  "subject": "Dein Widerruf ist eingegangen",
+  "tag": "booking-withdrawal",
+  "text": "Eingangsbestätigung: Dein Widerruf ist am Montag, 23. November 2026 um 10:15 Uhr (Mitteleuropäische Zeit, UTC+1) angekommen. Wir geben ihn weiter, sobald klar ist, wer gemeint ist.
+
+Inhalt der Erklärung:
+
+- „Hiermit widerrufe ich den Vertrag über diesen Termin.“
+- Name: Ana Lima
+- Termin: Farbberatung am Dienstag
+- E-Mail: ana@example.com
+
+Ob und wie weit der Widerruf wirksam ist, ist damit noch nicht geprüft.
+
+Datenschutz bei der Terminbuchung (https://linkyo.app/de/datenschutz#terminbuchung)
+
+Linkyo
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-withdrawal (nobody can be named) · en 1`] = `
+{
+  "fromName": "Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>We have received your withdrawal</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Acknowledgement of receipt: your withdrawal arrived on Monday, November 23, 2026 at 10:15 (Central European Time, UTC+1). We will pass it on as soon as it is clear who is meant.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Content of the declaration:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>“I hereby withdraw from the contract for this appointment.”</li><li>Name: Ana Lima</li><li>Appointment: Farbberatung am Dienstag</li><li>Email: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">This does not yet decide whether and how far the withdrawal is effective.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">Privacy when booking (in German)</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Linkyo</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "en",
+  "subject": "We have received your withdrawal",
+  "tag": "booking-withdrawal",
+  "text": "Acknowledgement of receipt: your withdrawal arrived on Monday, November 23, 2026 at 10:15 (Central European Time, UTC+1). We will pass it on as soon as it is clear who is meant.
+
+Content of the declaration:
+
+- “I hereby withdraw from the contract for this appointment.”
+- Name: Ana Lima
+- Appointment: Farbberatung am Dienstag
+- Email: ana@example.com
+
+This does not yet decide whether and how far the withdrawal is effective.
+
+Privacy when booking (in German) (https://linkyo.app/en/datenschutz#terminbuchung)
+
+Linkyo
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-withdrawal (still stands) · ar 1`] = `
+{
+  "fromName": "Mila عبر Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>وصلنا انسحابك</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">إشعار استلام: وصل انسحابك في ⁨الاثنين، 23 نوفمبر 2026⁩ الساعة ⁨10:15⁩ (⁨توقيت وسط أوروبا، UTC+1⁩). نرسله فورًا إلى الجهة المعنية.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">مضمون الإعلان:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>«⁨أعلن بهذا انسحابي من العقد الخاص بهذا الموعد.⁩»</li><li>الاسم: ⁨Ana Lima⁩</li><li>الموعد: ⁨Farbberatung am Dienstag⁩</li><li>البريد الإلكتروني: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">لا يعني ذلك أنه تم التحقق من سريان الانسحاب أو نطاقه.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">موعدك ما زال قائمًا. إذا كنت لا تريد الحضور، فألغه أيضًا.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">التواصل مع ⁨Mila⁩: Mila Sol · +49 40 1234567 · hallo@mila.example</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/ar/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">حماية البيانات عند الحجز (بالألمانية)</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">يرسل Linkyo هذه الرسالة نيابةً عن ⁨Mila⁩.</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "ar",
+  "subject": "وصلنا انسحابك",
+  "tag": "booking-withdrawal",
+  "text": "إشعار استلام: وصل انسحابك في ⁨الاثنين، 23 نوفمبر 2026⁩ الساعة ⁨10:15⁩ (⁨توقيت وسط أوروبا، UTC+1⁩). نرسله فورًا إلى الجهة المعنية.
+
+مضمون الإعلان:
+
+- «⁨أعلن بهذا انسحابي من العقد الخاص بهذا الموعد.⁩»
+- الاسم: ⁨Ana Lima⁩
+- الموعد: ⁨Farbberatung am Dienstag⁩
+- البريد الإلكتروني: ana@example.com
+
+لا يعني ذلك أنه تم التحقق من سريان الانسحاب أو نطاقه.
+
+موعدك ما زال قائمًا. إذا كنت لا تريد الحضور، فألغه أيضًا.
+
+التواصل مع ⁨Mila⁩: Mila Sol · +49 40 1234567 · hallo@mila.example
+
+حماية البيانات عند الحجز (بالألمانية) (https://linkyo.app/ar/datenschutz#terminbuchung)
+
+يرسل Linkyo هذه الرسالة نيابةً عن ⁨Mila⁩.
+
+--
+Linkyo · ⁨Havighorster Redder 51, 22115 Hamburg, Deutschland⁩ · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-withdrawal (still stands) · de 1`] = `
+{
+  "fromName": "Mila über Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="de" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Dein Widerruf ist eingegangen</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Eingangsbestätigung: Dein Widerruf ist am Montag, 23. November 2026 um 10:15 Uhr (Mitteleuropäische Zeit, UTC+1) angekommen. Wir geben ihn sofort weiter.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Inhalt der Erklärung:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>„Hiermit widerrufe ich den Vertrag über diesen Termin.“</li><li>Name: Ana Lima</li><li>Termin: Farbberatung am Dienstag</li><li>E-Mail: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Ob und wie weit der Widerruf wirksam ist, ist damit noch nicht geprüft.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Termin steht noch. Willst du nicht kommen, sag ihn auch ab.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Kontakt zu Mila: Mila Sol · +49 40 1234567 · hallo@mila.example</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/de/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">Datenschutz bei der Terminbuchung</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Linkyo sendet diese E-Mail im Auftrag von Mila.</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "de",
+  "subject": "Dein Widerruf ist eingegangen",
+  "tag": "booking-withdrawal",
+  "text": "Eingangsbestätigung: Dein Widerruf ist am Montag, 23. November 2026 um 10:15 Uhr (Mitteleuropäische Zeit, UTC+1) angekommen. Wir geben ihn sofort weiter.
+
+Inhalt der Erklärung:
+
+- „Hiermit widerrufe ich den Vertrag über diesen Termin.“
+- Name: Ana Lima
+- Termin: Farbberatung am Dienstag
+- E-Mail: ana@example.com
+
+Ob und wie weit der Widerruf wirksam ist, ist damit noch nicht geprüft.
+
+Dein Termin steht noch. Willst du nicht kommen, sag ihn auch ab.
+
+Kontakt zu Mila: Mila Sol · +49 40 1234567 · hallo@mila.example
+
+Datenschutz bei der Terminbuchung (https://linkyo.app/de/datenschutz#terminbuchung)
+
+Linkyo sendet diese E-Mail im Auftrag von Mila.
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
+exports[`every e-mail template (snapshot) > booking-withdrawal (still stands) · en 1`] = `
+{
+  "fromName": "Mila via Linkyo",
+  "headers": {
+    "Auto-Submitted": "auto-generated",
+  },
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>We have received your withdrawal</title><style>@media (prefers-color-scheme: dark){body{background:#0A0A0B!important;color:#F7F6F2!important}p[style*="color:"]{color:#CDCBC5!important}p[style*="border-top"],blockquote{border-color:#303035!important}p[style*="background"]{background:#001C1F!important;color:#F7F6F2!important}a[style^="color:"]{color:#5BB3B9!important}}</style></head>
+<body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
+<div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Acknowledgement of receipt: your withdrawal arrived on Monday, November 23, 2026 at 10:15 (Central European Time, UTC+1). We pass it on right away.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Content of the declaration:</p>
+<ul style="margin:0 0 12px;font-size:16px;line-height:1.55"><li>“I hereby withdraw from the contract for this appointment.”</li><li>Name: Ana Lima</li><li>Appointment: Farbberatung am Dienstag</li><li>Email: ana@example.com</li></ul>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">This does not yet decide whether and how far the withdrawal is effective.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your appointment still stands. If you do not want to come, cancel it too.</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Contact Mila: Mila Sol · +49 40 1234567 · hallo@mila.example</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55"><a href="https://linkyo.app/en/datenschutz#terminbuchung" style="color:#00454C;font-weight:600;text-decoration:none">Privacy when booking (in German)</a></p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Linkyo sends this email on behalf of Mila.</p>
+<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid #DFDDD8;font-size:14px;color:#615F59">Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de</p>
+</div>
+</body>
+</html>",
+  "locale": "en",
+  "subject": "We have received your withdrawal",
+  "tag": "booking-withdrawal",
+  "text": "Acknowledgement of receipt: your withdrawal arrived on Monday, November 23, 2026 at 10:15 (Central European Time, UTC+1). We pass it on right away.
+
+Content of the declaration:
+
+- “I hereby withdraw from the contract for this appointment.”
+- Name: Ana Lima
+- Appointment: Farbberatung am Dienstag
+- Email: ana@example.com
+
+This does not yet decide whether and how far the withdrawal is effective.
+
+Your appointment still stands. If you do not want to come, cancel it too.
+
+Contact Mila: Mila Sol · +49 40 1234567 · hallo@mila.example
+
+Privacy when booking (in German) (https://linkyo.app/en/datenschutz#terminbuchung)
+
+Linkyo sends this email on behalf of Mila.
+
+--
+Linkyo · Havighorster Redder 51, 22115 Hamburg, Deutschland · mgrdegh@gmx.de
+",
+  "to": "ana@example.com",
+}
+`;
+
 exports[`every e-mail template (snapshot) > bookings-cancelled (one booking, the law) · ar 1`] = `
 {
   "html": "<!doctype html>

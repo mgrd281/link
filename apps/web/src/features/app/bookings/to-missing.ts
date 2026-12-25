@@ -25,6 +25,21 @@ export const missingHref = (card: MissingCard) => `${bookingsPaneHref("options")
 /** The card such an address asks for; null for any other address. */
 export const cardAsked = (hash: string): MissingCard | null => CARDS.find((card) => hash === `#fehlt-${card}`) ?? null;
 
+/** Optionen › Texte: the words on how to pay, which a paid service waits for (ADR 0143). */
+export const TEXTS_TITLE_ID = "bookings-texts";
+export const PAYMENT_FIELD_ID = "bookings-payment";
+const TEXTS_HASH = "#texte";
+export const textsHref = () => `${bookingsPaneHref("options")}${TEXTS_HASH}`;
+export const textsAsked = (hash: string): boolean => hash === TEXTS_HASH;
+
+/** To the field for those words, with the focus. Answers what took it. */
+export function toTexts(): HTMLElement | null {
+  document.getElementById(TEXTS_TITLE_ID)?.scrollIntoView({ block: "start" });
+  const field = document.getElementById(PAYMENT_FIELD_ID);
+  field?.focus({ preventScroll: true });
+  return field;
+}
+
 /** To the card (once it is done: to the other one), with the focus: the way on from there is by keyboard too. Answers what took it. */
 export function toMissing(asked: MissingCard): HTMLElement | null {
   const card = document.getElementById(reasonTitleId(asked)) ?? CARDS.map((reason) => document.getElementById(reasonTitleId(reason))).find((title) => title !== null);

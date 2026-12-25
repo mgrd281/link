@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TemEmailLister, TemEmailSender } from "@/features/email/tem-sender";
 import { emailTranslator, type EmailLocale } from "@/features/email/templates/render";
+import { COMPANY } from "@/features/legal/company";
 import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
@@ -437,6 +438,70 @@ describe("a calendar that cannot be read (calendar_stale): a row without a booki
     const row = Object.assign(stale(), { snapshot: { kind: "calendar_stale", recipient: "owner", owner: { email: "chili@example.com" } } });
     await job();
     expect([row.state, row.last_error, posts]).toEqual(["failed", "snapshot", 0]);
+  });
+});
+
+describe("a withdrawal's e-mails (withdrawal, owner_withdrawal): rows made from their snapshot", () => {
+  const NIL = "00000000-0000-0000-0000-000000000000";
+  const declared = { id: "77777777-2222-4333-8444-555555555555", receivedAt: "2027-03-01T07:59:00+00:00", name: "Ana Lima", contract: "LY-7K2M9Q", creator: null, email: "ana@example.com", locale: "de", named: true, sure: true, outcome: "cancelled", stays: false };
+  const contact = { name: "Mila Sol", email: "hallo@mila.example", phone: "+49 40 1234567" };
+  const row = (kind: "withdrawal" | "owner_withdrawal", extra: Record<string, unknown> = {}, claimed = false) =>
+    Object.assign(
+      addRow(kind, kind === "withdrawal" ? "visitor" : "owner", { expires: clock + 168 * 60 * MINUTE, ...(claimed ? { claim: crypto.randomUUID() } : {}), extra: { locale: "de", contact, dashboard: true, withdrawal: { ...declared, reference: "LY-7K2M9Q", refundBy: "2027-03-15" }, ...extra } }),
+      { booking_id: null },
+    );
+
+  it("a receipt never opens the booking, although its snapshot holds one", () => {
+    const visitor = renderRow(env(), row("withdrawal"), "termine@mail.linkyo.test", emailTranslator("de", de));
+    expect(visitor.text + visitor.html).not.toContain("/termin#");
+    expect(visitor.text).not.toContain("Code zum Verwalten");
+    expect(renderRow(env({ secrets: null }), row("withdrawal"), "termine@mail.linkyo.test", emailTranslator("de", de as unknown as Record<string, unknown>)).text).toBe(visitor.text);
+  });
+
+  it("go out by the job, one to each address, once", async () => {
+    const typed = row("withdrawal", { visitor: { name: "Ana Lima", email: "ana.neu@example.com", locale: "de", timeZone: null } });
+    const booked = row("withdrawal");
+    const owner = row("owner_withdrawal");
+    expect(await job()).toMatchObject({ ok: true, states: { sent: 3 } });
+    expect([typed.state, booked.state, owner.state]).toEqual(["sent", "sent", "sent"]);
+    expect(accepted.map((email) => [email.mail_rcpt, email.subject])).toEqual([
+      ["ana.neu@example.com", de.email.booking.subject.withdrawal],
+      ["ana@example.com", de.email.booking.subject.withdrawal],
+      ["chili@example.com", de.email.booking.subject.owner_withdrawal],
+    ]);
+    clock += 10 * MINUTE;
+    await job();
+    expect(posts).toBe(3);
+  });
+
+  it("a receipt whose answer was lost is found by its address, not taken for the other one of the same declaration", async () => {
+    const typed = row("withdrawal", { visitor: { name: "Ana Lima", email: "ana.neu@example.com", locale: "de", timeZone: null } });
+    const booked = row("withdrawal");
+    plans = ["timeout", "accept"];
+    await job();
+    expect([typed.state, booked.state]).toEqual(["queued", "sent"]);
+    // Two looks into the list, then the pause after a first try.
+    for (let run = 0; run < 4; run += 1) {
+      clock += 2 * MINUTE;
+      await job();
+    }
+    expect(typed.state).toBe("sent");
+    expect([sentTo("ana.neu@example.com"), sentTo("ana@example.com")]).toEqual([1, 1]);
+  });
+
+  it("a declaration nobody can be named for (the nil account) is acknowledged by Linkyo and comes to Linkyo", async () => {
+    const unknown = { unknownCreator: true, owner: null, contact: null, booking: undefined, dashboard: false, withdrawal: { ...declared, sure: false, outcome: null, named: false, creator: "Studio Sommer", reference: null, refundBy: "2027-03-15" } };
+    const receipt = Object.assign(row("withdrawal", unknown), { profile_id: NIL });
+    const passedOn = Object.assign(row("owner_withdrawal", unknown), { profile_id: NIL });
+    await job({ secrets: null });
+    expect([receipt.state, passedOn.state]).toEqual(["sent", "sent"]);
+    expect(accepted.map((email) => email.mail_rcpt)).toEqual(["ana@example.com", COMPANY.email]);
+  });
+
+  it("one that holds no declaration fails for good", async () => {
+    const broken = row("withdrawal", { withdrawal: null });
+    await job();
+    expect([broken.state, broken.last_error, posts]).toEqual(["failed", "snapshot", 0]);
   });
 });
 

@@ -7,7 +7,8 @@ import { BOOKING_ACTION_ID } from "@linkyo/blocks/rules";
  * titles and second lines ("30 Min. per Video · 90 € pauschal", "50 min · online or in Lisbon", Chili's price list with
  * one length per line, "60 Min. · 69 € · Hausbesuch 99 €" over "90 Min. · 89 € · Hausbesuch 119 €"). Pure and
  * forgiving: a row counts once its second line names a length or a price; what it does not say stays open (a length is
- * null and is asked; a place is null and takes the first place chosen; a price that is not named is "auf Anfrage").
+ * null and is asked; a place is null and takes the first place chosen). Booking online takes a fixed price or none (ADR
+ * 0143): where the row names no exact one ("ab 99 €", "auf Anfrage", nothing) the amount is null and is asked.
  * Nothing is invented: every number comes from the row.
  *
  * A second line is split into its lines, and each line at "·" (the pages' separator; "|" and "•" too). Each part may
@@ -24,7 +25,8 @@ export interface ImportedOption {
   minutes: number | null;
   /** Null when the row names no place: the setup's first place. */
   place: PlaceKind | null;
-  priceMode: PriceMode;
+  priceMode: Extract<PriceMode, "fixed" | "free">;
+  /** Null for a fixed price the row does not name exactly: the setup asks for it. */
   priceCents: number | null;
 }
 
@@ -163,8 +165,8 @@ export function readRow(subtitle: string): { options: ImportedOption[]; currency
     const price = draft.price ?? rowPrice;
     const base = {
       minutes: draft.minutes ?? (draft.place !== null ? firstLength(draft.line) : null),
-      priceMode: price?.mode ?? ("on_request" as const),
-      priceCents: price && (price.mode === "fixed" || price.mode === "from") ? price.cents : null,
+      priceMode: price?.mode === "free" ? ("free" as const) : ("fixed" as const),
+      priceCents: price?.mode === "fixed" ? price.cents : null,
     };
     const places: (PlaceKind | null)[] = draft.place !== null ? [draft.place] : rowPlaces.length > 0 ? rowPlaces : [null];
     for (const place of places) {

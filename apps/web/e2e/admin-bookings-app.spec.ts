@@ -375,6 +375,8 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     await page.goto(`${PLACE}/LY-7G0SB3`);
     await expect(record(page).locator("[data-status=cancelled_visitor]")).toBeVisible();
     await expect(button(page, W.cancel.open)).toHaveCount(0);
+    // It was withdrawn from, and the history says so in words (ADR 0143).
+    await expect(page.locator("[data-history] [data-event=withdrawn]")).toContainText(W.history.actions.withdrawn);
 
     expect(await logged(page)).toEqual(["booking.cancel LY-8M2RT5"]);
     await menuTo(page, isMobile, "activity");

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { zoneLabel } from "@/features/bookings/format";
+import { lastWithdrawDay } from "@/features/bookings/withdraw-until";
 import { buildCalendar } from "@/lib/ics";
 import { haptic } from "@/lib/haptics";
 import { formatterIn, offsetMinutes } from "@/lib/time/zoned";
@@ -19,7 +20,7 @@ import { MoveView } from "./move-view";
 import { shownMails } from "./reminder-choice";
 import { FreshChip, MailChip, StatusChip } from "./status";
 import type { BookingDetail, BookingEvent, BookingMail, OwnerWarning } from "./types";
-import { canResend, isLive, mailStamp, newKey, noMailsWord, saveFile } from "./ui";
+import { canResend, dayWords, isLive, mailStamp, newKey, noMailsWord, saveFile } from "./ui";
 import { useBookingWords } from "./words";
 
 /*
@@ -27,7 +28,8 @@ import { useBookingWords } from "./words";
  * service, place, the time in the account's zone with the visitor's zone line, "Gebucht von" (tap to copy), the status
  * history, the state of each e-mail (`mailWord`: "Wartet", "Unterwegs", "Zugestellt", … and "Unklar" with what to do)
  * with "Erneut senden" where it failed, and the actions the booking's state allows. "Verschieben" is a view pushed
- * inside the same sheet, with "‹ Zurück" at each level. "Absagen" goes through `cancelBooking` (cancel.ts) only.
+ * inside the same sheet, with "‹ Zurück" at each level. A paid booking a visitor made also shows what was agreed about the
+ * right to withdraw, and that a withdrawal arrived (ADR 0143). "Absagen" goes through `cancelBooking` (cancel.ts) only.
  */
 
 type Dialog = "cancel" | "decline" | "noShow" | "forget" | null;
@@ -334,6 +336,11 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
           {dialog === "forget" && detail.visitorEmail ? (
             <SwitchRow label={t("dialogs.forget.all", { name })} checked={forgetAll} onChecked={setForgetAll} />
           ) : null}
+          {dialog === "forget" && (detail.agreement !== null || forgetAll) ? (
+            <p className="text-small text-pretty text-fg-secondary" data-forget-proof="">
+              {t("dialogs.forget.proof")}
+            </p>
+          ) : null}
         </ConfirmDialog>
       ) : null}
     </>
@@ -380,7 +387,7 @@ function Copyable({ label, value, dir }: { label: string; value: string; dir?: "
   );
 }
 
-function DetailBody({
+export function DetailBody({
   detail,
   fresh,
   lapsed,
@@ -423,6 +430,8 @@ function DetailBody({
   };
   const hasPerson = [detail.visitorName, detail.visitorEmail, detail.visitorPhone, detail.visitorAddress, detail.visitorNote].some(Boolean);
 
+  const { agreement } = detail;
+
   const canDecide = detail.status === "requested";
   const canMove = (detail.status === "requested" || detail.status === "confirmed") && !ended;
   const canCancel = live && !ended && detail.status !== "requested";
@@ -434,6 +443,12 @@ function DetailBody({
     <>
       <div className="flex flex-wrap items-center gap-2">
         <StatusChip status={detail.status} />
+        {agreement?.withdrawnAt ? (
+          <Badge tone="outline" size="sm" data-withdrawn="">
+            <Icon icon={icons.undo} size="xs" />
+            {t("detail.withdrawn")}
+          </Badge>
+        ) : null}
         {fresh ? <FreshChip /> : null}
         {detail.noShows > 0 ? (
           <Badge tone="danger" size="sm">
@@ -481,6 +496,30 @@ function DetailBody({
         <Fact label={t("detail.reference")}>
           <bdi dir="ltr">{detail.reference}</bdi>
         </Fact>
+        {agreement === null ? null : agreement.withdrawal === "standard" ? (
+          <>
+            {/* A request has no contract yet, so no period runs. */}
+            {agreement.withdrawUntil ? (
+              <Fact label={t("detail.withdrawUntil")} marker="withdraw-until">
+                {dayWords(locale, lastWithdrawDay(agreement.withdrawUntil))}
+              </Fact>
+            ) : null}
+            {agreement.earlyAt ? (
+              <Fact label={t("detail.early")} marker="early">
+                {t("detail.earlyValue", { time: stamp(agreement.earlyAt) })}
+              </Fact>
+            ) : null}
+          </>
+        ) : (
+          <Fact label={t("detail.right")} marker="no-right">
+            {t("detail.noRight")}
+          </Fact>
+        )}
+        {agreement?.withdrawnAt ? (
+          <Fact label={t("detail.withdrawnAt")} marker="withdrawn-at">
+            {stamp(agreement.withdrawnAt)}
+          </Fact>
+        ) : null}
         {detail.source === "owner" ? <Fact label={t("detail.source")}>{t("detail.byYou")}</Fact> : null}
         {/* The manage page tells the person "{name} sieht, was du hier schreibst" (B5 review F3). */}
         {detail.status === "cancelled_visitor" && detail.cancelReason ? (

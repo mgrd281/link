@@ -2730,7 +2730,14 @@
           "dpa": "AVV nicht akzeptiert",
           "dpaNew": "Neue Fassung der AVV nicht akzeptiert",
           "health": "Bei Gesundheit oder Schweigepflicht zurzeit nicht verfügbar",
-          "services": "Noch keine buchbare Leistung"
+          "services": "Noch keine buchbare Leistung",
+          "phone": "Telefonnummer im Impressum fehlt",
+          "payment": "Angabe fehlt, wie man bezahlen kann",
+          "stopped": "Linkyo nimmt gerade keine Buchungen an"
+        },
+        "paid": {
+          "phone": "Bezahlte Leistungen sind noch nicht buchbar: Trag im Impressum deine Telefonnummer ein.",
+          "payment": "Bezahlte Leistungen sind noch nicht buchbar: Schreib unter Optionen › Texte, wie man bezahlen kann."
         }
       },
       "agreement": {
@@ -2808,7 +2815,14 @@
         "forgotten": "Die Angaben zur Person sind gelöscht.",
         "noName": "Ohne Namen",
         "copy": "{label} kopieren: {value}",
-        "copied": "{label} kopiert"
+        "copied": "{label} kopiert",
+        "withdrawUntil": "Widerrufsfrist bis",
+        "early": "Beginn vor Fristende",
+        "earlyValue": "Verlangt am {time}",
+        "right": "Widerruf",
+        "noRight": "Kein Widerrufsrecht",
+        "withdrawn": "Widerruf eingegangen",
+        "withdrawnAt": "Widerruf eingegangen am"
       },
       "dialogs": {
         "keep": "Nicht absagen",
@@ -2836,7 +2850,8 @@
           "title": "Angaben löschen?",
           "body": "Name, E-Mail, Telefon, Adresse und Notiz von {name} werden gelöscht. Die Buchung bleibt ohne Namen stehen.",
           "all": "Auch bei allen anderen Buchungen von {name} bei dir",
-          "confirm": "Löschen"
+          "confirm": "Löschen",
+          "proof": "Der Nachweis über die bezahlte Buchung und einen Widerruf bleibt 13 Monate."
         }
       },
       "toast": {
@@ -2866,6 +2881,7 @@
           "declined": "Abgelehnt",
           "expired": "Abgelaufen",
           "cancelled": "Abgesagt",
+          "withdrawn": "Widerruf eingegangen",
           "no_show": "Nicht erschienen",
           "completed": "Erledigt",
           "email_corrected": "E-Mail-Adresse korrigiert",
@@ -2914,6 +2930,8 @@
           "owner_request": "Neue Anfrage",
           "owner_changed": "Buchung geändert",
           "owner_cancelled": "Buchung abgesagt",
+          "withdrawal": "Eingangsbestätigung Widerruf",
+          "owner_withdrawal": "Widerruf eingegangen",
           "other": "E-Mail"
         }
       },
@@ -2922,6 +2940,7 @@
         "notice": "So kurzfristig lässt sich eine Anfrage nicht verschieben. Nimm sie zuerst an.",
         "state": "Diese Buchung hat sich inzwischen geändert.",
         "option": "Diese Leistung gibt es so nicht mehr.",
+        "agreed": "Leistung, Dauer und Preis sind vereinbart und bleiben beim Verschieben gleich. Für etwas anderes sag den Termin ab und lass neu buchen.",
         "limit": "Zu viele Versuche. Bitte versuch es später noch einmal.",
         "limitResend": "Die E-Mails dieser Buchung gingen heute schon dreimal erneut raus. Morgen geht es wieder.",
         "limitEmail": "An diese Adresse gehen heute keine E-Mails mehr. Morgen geht es wieder.",
@@ -2933,6 +2952,7 @@
         "too_late": "Dafür ist es jetzt zu spät.",
         "notFound": "Das gibt es nicht mehr.",
         "invalid": "Bitte prüfe deine Eingaben.",
+        "price": "Eine deiner Leistungen hat noch keinen festen Preis. Trag einen Betrag ein oder wähle „Kostenlos“.",
         "key_reuse": "Das ging nicht durch. Bitte speichere noch einmal.",
         "busy_retry": "Gerade ist viel los. Bitte versuch es gleich noch einmal.",
         "unavailable": "Buchungen sind hier gerade nicht verfügbar.",
@@ -3063,7 +3083,9 @@
           "language": "Sprache",
           "visitorTimeZone": "Zeitzone beim Buchen",
           "history": "Verlauf",
-          "mails": "E-Mails"
+          "mails": "E-Mails",
+          "withdrawUntil": "Widerrufsfrist bis",
+          "withdrawnAt": "Widerruf eingegangen am"
         }
       },
       "services": {
@@ -3071,6 +3093,7 @@
         "count": "{count} von {max}",
         "none": "Noch keine Leistung.",
         "inactive": "nicht buchbar",
+        "oldPrice": "Preis nicht fest, daher nicht buchbar",
         "noOptions": "Ohne Dauer und Preis",
         "up": "{title} nach oben",
         "down": "{title} nach unten",
@@ -3099,7 +3122,7 @@
           "on_request": "Auf Anfrage"
         },
         "amount": "Betrag in {currency}",
-        "priceHint": "Mit einem Preis bestätigst du, dass du Unternehmer bist; das sehen deine Besucher. Bezahlte Leistungen mit Widerrufsrecht darfst du Verbrauchern hier zurzeit nicht anbieten. Mehr dazu in den AGB.",
+        "priceHint": "Mit einem Preis bestätigst du, dass du Unternehmer bist; das sehen deine Besucher. Gib den Endpreis mit allen Steuern und Kosten an. Wie man bezahlen kann, schreibst du unter Optionen › Texte.",
         "removeOption": "Entfernen",
         "removeOptionNamed": "Variante {number} entfernen",
         "addOption": "Weitere Dauer oder weiterer Ort",
@@ -3171,6 +3194,18 @@
               "linkyo": "Ein Linkyo-Link ist kein Videoraum."
             }
           }
+        },
+        "withdrawal": {
+          "label": "Kann man den Vertrag widerrufen?",
+          "standard": "Ja, 14 Tage lang (gilt fast immer)",
+          "leisure": "Nein, Freizeitangebot mit festem Termin",
+          "urgent": "Nein, dringende Reparatur bei einem Hausbesuch",
+          "standardHint": "Die Buchungsseite zeigt die Widerrufsbelehrung mit deinen Angaben aus dem Impressum und holt die Zustimmung ein, dass du zum Termin beginnst.",
+          "leisureHint": "Zum Beispiel eine Kultur- oder Sportveranstaltung. Bei Führungen, Kursen und Workshops als Hobby ist das nicht geklärt.",
+          "urgentHint": "Nur wenn man dich ausdrücklich darum bittet zu kommen, und nur für die Reparatur selbst. Für Varianten ohne Hausbesuch bleibt es bei 14 Tagen.",
+          "law": "Das steht im Gesetz:",
+          "warn": "Ob das zutrifft, entscheidest und verantwortest du. Bei Haaren, Kosmetik, Massage, Beratung, Unterricht und Fotoshootings gilt das Widerrufsrecht. Im Zweifel wähle „Ja“.",
+          "setup": "Bei bezahlten Leistungen kann man 14 Tage lang widerrufen. Linkyo zeigt die Belehrung dazu. Ausnahmen stellst du später unter Leistungen ein."
         }
       },
       "hours": {
@@ -3298,13 +3333,16 @@
           "toVisibility": "Zur Sichtbarkeit",
           "hidden": "Das Linkyo-Team hat deine Seite ausgeblendet. Solange kann niemand buchen.",
           "services": "Lege eine buchbare Leistung mit Ort an.",
-          "toServices": "Zu den Leistungen"
+          "toServices": "Zu den Leistungen",
+          "stopped": "Das liegt nicht an deiner Seite. Bestehende Buchungen bleiben, und du kannst hier weiter alles einstellen.",
+          "toTexts": "Zu den Texten"
         },
         "legal": {
           "lead": "Für Buchungen braucht dein Impressum noch diese Angaben:",
           "name": "Gib deinen vollständigen Namen ein.",
           "address": "Gib eine Anschrift ein.",
           "email": "Gib eine gültige E-Mail-Adresse ein.",
+          "phone": "Gib eine Telefonnummer mit mindestens 6 Ziffern ein.",
           "save": "Im Impressum speichern",
           "all": "Ganzes Impressum",
           "wait": "Gespeichert. Es dauert einen Moment, bis es hier ankommt."
@@ -3556,12 +3594,16 @@
           "replace": "Die Zeilen unter „{header}“ durch den Buchungsblock ersetzen",
           "replaceHint": "Der Buchungsblock zeigt dieselben Leistungen, mit freien Zeiten.",
           "askMinutes": "Wie lange dauert „{title}“?",
+          "askAmount": "Festpreis für „{title}“ in {currency}",
           "places": "Wo findet es statt?",
           "placesHint": "Mehrere möglich.",
           "errors": {
             "places": "Wähle mindestens einen Ort.",
-            "none": "Wähle mindestens eine Leistung."
-          }
+            "none": "Wähle mindestens eine Leistung.",
+            "payment": "Schreib, wie man bei dir bezahlen kann."
+          },
+          "payment": "Wie kann man bei dir bezahlen?",
+          "paymentHint": "Zum Beispiel bar oder mit Karte vor Ort. Das steht auf der Buchungsseite."
         },
         "place": {
           "lead": "Was Besucher über den Ort wissen müssen.",
@@ -3584,7 +3626,8 @@
           "errors": {
             "dpa": "Akzeptiere die AVV, damit Besucher buchen können.",
             "health": "Beantworte die Frage."
-          }
+          },
+          "phoneWhy": "Für bezahlte Termine brauchst du im Impressum auch eine Telefonnummer."
         },
         "turnOn": "Buchungen einschalten",
         "saving": "Wird gespeichert …",
@@ -3681,6 +3724,21 @@
         "cancelled": "Abgesagt oder abgelehnt",
         "failed": "Dieser Zeitraum ließ sich gerade nicht laden.",
         "retry": "Noch einmal versuchen"
+      },
+      "withdrawals": {
+        "title": "Widerrufe",
+        "lead": "Prüfe jeden Widerruf und antworte. Geld, das du schon bekommen hast, zahlst du innerhalb von 14 Tagen zurück.",
+        "received": "Eingegangen am {time}",
+        "cancelled": "Termin abgesagt, Zeit wieder frei. Schon bezahlt? Zahle bis {date} zurück.",
+        "already": "Der Termin war schon vorher abgesagt oder die Anfrage nicht mehr offen. Ist der Widerruf rechtzeitig, zahle Geld bis {date} zurück.",
+        "stays": "Der Termin steht noch in deinen Buchungen.",
+        "unsure": "Die Angaben passen zu keiner Buchung sicher. Der Widerruf kann trotzdem gelten.",
+        "open": "Buchung öffnen",
+        "answer": "Antworten",
+        "done": "Als erledigt markieren",
+        "showDone": "Erledigte zeigen",
+        "reopen": "Wieder als offen markieren",
+        "marked": "Widerruf als erledigt markiert"
       }
     },
     "invite": {
@@ -7350,6 +7408,7 @@
           "expired": "Abgelaufen",
           "moved": "Verschoben",
           "cancelled": "Abgesagt",
+          "withdrawn": "Widerruf eingegangen",
           "no_show": "Nicht erschienen",
           "completed": "Erledigt",
           "email_corrected": "E-Mail-Adresse korrigiert",
@@ -7992,7 +8051,9 @@
         "owner_changed": "Buchung verschoben: {service}, {date}",
         "owner_cancelled": "Buchung abgesagt: {service}, {date}",
         "notify_email_code": "Dein Code für Buchungs-E-Mails",
-        "calendar_stale": "Wir können deinen Kalender nicht lesen"
+        "calendar_stale": "Wir können deinen Kalender nicht lesen",
+        "withdrawal": "Dein Widerruf ist eingegangen",
+        "owner_withdrawal": "Ein Widerruf ist eingegangen"
       },
       "subjectDiscreet": {
         "confirmation": "Dein Termin am {date}",
@@ -8005,7 +8066,9 @@
         "owner_new": "Neue Buchung am {date}",
         "owner_request": "Neue Anfrage für den {date}",
         "owner_changed": "Buchung verschoben auf {date}",
-        "owner_cancelled": "Buchung am {date} abgesagt"
+        "owner_cancelled": "Buchung am {date} abgesagt",
+        "withdrawal": "Dein Widerruf ist eingegangen",
+        "owner_withdrawal": "Ein Widerruf ist eingegangen"
       },
       "lead": {
         "confirmation": "Dein Termin bei {name} ist gebucht.",
@@ -8029,7 +8092,11 @@
         "owner_cancelledTeam": "Das Linkyo-Team hat den Termin mit {visitor} abgesagt.",
         "notify_email_code": "Mit diesem Code bestätigst du die Adresse für deine Buchungs-E-Mails:",
         "calendar_stale": "Seit {since} konnten wir deinen Kalender „{label}“ ({host}) nicht lesen. Solange das so ist, sehen wir neue und geänderte Termine darin nicht.",
-        "calendarStaleUnknown": "Seit {since} konnten wir deinen Kalender „{label}“ ({host}) nicht lesen. Solange das so ist, kennen wir die belegten Zeiten darin nicht."
+        "calendarStaleUnknown": "Seit {since} konnten wir deinen Kalender „{label}“ ({host}) nicht lesen. Solange das so ist, kennen wir die belegten Zeiten darin nicht.",
+        "withdrawal": "Eingangsbestätigung: Dein Widerruf ist am {date} um {time} Uhr ({zone}) angekommen. Wir geben ihn sofort weiter.",
+        "withdrawalUnknown": "Eingangsbestätigung: Dein Widerruf ist am {date} um {time} Uhr ({zone}) angekommen. Wir geben ihn weiter, sobald klar ist, wer gemeint ist.",
+        "owner_withdrawal": "Ein Widerruf von {visitor} ist eingegangen, am {date} um {time} Uhr ({zone}).",
+        "ownerUnknown": "Ein Widerruf ohne erkennbaren Creator, eingegangen am {date} um {time} Uhr ({zone}). Bitte weitergeben."
       },
       "codeValid": "Der Code gilt bis {time}, {zone}. Teile ihn mit niemandem.",
       "codeIgnore": "Du hast nichts angefragt? Dann ignoriere diese E-Mail einfach.",
@@ -8108,6 +8175,40 @@
         "action": "Unter Buchungen › Optionen › Kalender siehst du, woran es liegt. Hast du in deinem Kalender eine neue Adresse erstellt, entfern den Kalender und füg die neue hinzu.",
         "button": "Kalender ansehen",
         "once": "Wir schreiben dir dazu höchstens einmal am Tag."
+      },
+      "withdrawal": {
+        "content": "Inhalt der Erklärung:",
+        "statement": "„{statement}“",
+        "statementWords": {
+          "de": "Hiermit widerrufe ich den Vertrag über diesen Termin.",
+          "en": "I hereby withdraw from the contract for this appointment.",
+          "ar": "أعلن بهذا انسحابي من العقد الخاص بهذا الموعد."
+        },
+        "name": "Name: {name}",
+        "appointment": "Termin: {contract}",
+        "with": "Gebucht bei: {creator}",
+        "address": "E-Mail: {email}",
+        "openCheck": "Ob und wie weit der Widerruf wirksam ist, ist damit noch nicht geprüft.",
+        "cancelledNow": "Dein Termin am {date} um {time} Uhr ist abgesagt.",
+        "money": "Hast du schon bezahlt, bekommst du dein Geld von {name} zurück, spätestens 14 Tage nach Eingang des Widerrufs.",
+        "stays": "Dein Termin steht noch. Willst du nicht kommen, sag ihn auch ab.",
+        "ownerCancelled": "Der Termin am {date} um {time} Uhr ist abgesagt, die Zeit ist wieder frei. Hast du schon Geld bekommen, zahle es bis zum {refund} zurück, auf demselben Weg.",
+        "ownerAlready": "Der Termin war schon vorher abgesagt oder die Anfrage nicht mehr offen. Ist der Widerruf rechtzeitig, zahle Geld, das du schon bekommen hast, bis zum {refund} zurück.",
+        "ownerStays": "Der Termin steht weiter in deinen Buchungen, zum Beispiel weil er schon begonnen hat, die Frist vorbei ist oder du für die Leistung kein Widerrufsrecht angegeben hast. Prüfe den Widerruf und antworte {visitor}. Ist die Frist nicht vorbei und hast du die Leistung nicht erbracht, gilt er in der Regel.",
+        "ownerUnsure": "Eine sicher passende Buchung haben wir nicht gefunden. Der Widerruf kann trotzdem gelten. Prüfe ihn, sag den Termin ab, wenn er gemeint ist, und antworte {visitor}.",
+        "ownerNoFee": "Ist der Widerruf wirksam, darfst du keine Absagegebühr verlangen.",
+        "ownerMore": "Zu Widerrufen, die zu keiner Buchung sicher passen, ist das heute die letzte E-Mail. Weitere stehen in deiner Übersicht."
+      },
+      "agreement": {
+        "total": "Gesamtpreis: {price}, alle Steuern und Kosten enthalten",
+        "traderFull": "Dein Vertragspartner, nach eigener Angabe Unternehmer: {name}, {address}, Telefon {phone}, E-Mail {email}",
+        "withdrawUntil": "Die Widerrufsfrist läuft bis {date}. Ist die Leistung vorher vollständig erbracht, endet dein Widerrufsrecht schon dann.",
+        "earlyAgreed": "Das hast du am {date} um {time} Uhr erklärt: „{text}“",
+        "contractNote": "Diese E-Mail ist deine Vertragsbestätigung. Bewahre sie auf.",
+        "noticeIntro": "Widerrufsbelehrung und Muster-Widerrufsformular",
+        "noRightLeisure": "Diesen Vertrag kannst du nicht widerrufen: Es ist ein Freizeitangebot mit festem Termin (§ 312g Abs. 2 Nr. 9 BGB).",
+        "noRightUrgent": "Diesen Vertrag kannst du nicht widerrufen: Du hast ausdrücklich um einen Besuch für eine dringende Reparatur gebeten (§ 312g Abs. 2 Nr. 11 BGB).",
+        "withdrawLink": "Vertrag widerrufen"
       }
     },
     "bookingsCancelled": {
@@ -8827,8 +8928,8 @@
         "summary": "Leistung, Ort, Zeiten und Rechtliches: Dann kann man auf deiner Seite buchen.",
         "body": [
           "Unter „Buchungen“ in deinem Dashboard tippst du auf „Buchungen einrichten“ und gehst durch vier Schritte: Leistung, Ort, Zeiten, Rechtliches. Leistungen, die schon auf deiner Seite stehen, kannst du übernehmen. Am Ende tippst du auf „Buchungen einschalten“.",
-          "Eine Leistung hat eine Dauer von 5 bis 480 Minuten, einen Ort (Studio, Hausbesuch, Video oder Telefon) und einen Preis: Festpreis, Ab-Preis, kostenlos oder auf Anfrage. Mehrere Dauern oder Orte gehen auch. Bezahlt wird direkt bei dir, nicht über Linkyo. Einen Videolink zeigt deine Seite nie: Er kommt erst mit der Bestätigung per E-⁠Mail, oder du schickst ihn selbst.",
-          "Buchen kann man, sobald deine Seite öffentlich ist, dein Impressum vollständig ist und du den Vertrag zur Auftragsverarbeitung (AVV) und die Regeln zur Terminbuchung in den AGB akzeptiert und die Frage nach Gesundheit und Schweigepflicht beantwortet hast. Was noch fehlt, steht unter „Buchungen“ › „Optionen“. Für Gesundheitsdaten, andere besonders geschützte Angaben und Berufe mit Schweigepflicht ist die Buchung über Linkyo zurzeit nicht verfügbar.",
+          "Eine Leistung hat eine Dauer von 5 bis 480 Minuten, einen Ort (Studio, Hausbesuch, Video oder Telefon) und einen Preis: Festpreis oder kostenlos. Mehrere Dauern oder Orte gehen auch. Bei bezahlten Leistungen gibst du an, ob man widerrufen kann; fast immer gilt: ja, 14 Tage lang. Bezahlt wird direkt bei dir, nicht über Linkyo. Einen Videolink zeigt deine Seite nie: Er kommt erst mit der Bestätigung per E-⁠Mail, oder du schickst ihn selbst.",
+          "Buchen kann man, sobald deine Seite öffentlich ist, dein Impressum vollständig ist und du den Vertrag zur Auftragsverarbeitung (AVV) und die Regeln zur Terminbuchung in den AGB akzeptiert und die Frage nach Gesundheit und Schweigepflicht beantwortet hast. Für bezahlte Leistungen brauchst du im Impressum auch eine Telefonnummer, und unter Optionen › Texte steht, wie man bezahlen kann. Was noch fehlt, steht unter „Buchungen“ › „Optionen“. Für Gesundheitsdaten, andere besonders geschützte Angaben und Berufe mit Schweigepflicht ist die Buchung über Linkyo zurzeit nicht verfügbar.",
           "Unter „Optionen“ legst du auch fest, wie kurzfristig und wie weit im Voraus man buchen kann, wie viele Buchungen ein Tag höchstens hat und ob neue Buchungen sofort bestätigt sind oder erst als Anfrage kommen. Hausbesuche kommen am Anfang immer als Anfrage; das änderst du unter „Leistungen“ beim Ort. Eine Anfrage beantwortest du bis zu der Zeit, die dabeisteht, spätestens nach 24 Stunden. Sonst läuft sie ab."
         ]
       },
@@ -8856,7 +8957,7 @@
         "summary": "Drei Schritte, kein Konto, eine Bestätigung per E-⁠Mail.",
         "body": [
           "Wer bucht, wählt eine Leistung, dann Tag und Uhrzeit, und gibt zuletzt Name und E-⁠Mail-Adresse ein. Bei einem Hausbesuch kommt die Adresse dazu. Nach Telefonnummer und Notiz fragt die Seite nur, wenn du das unter „Optionen“ einschaltest. Die Schritte gibt es auf Deutsch, Englisch und Arabisch.",
-          "Danach kommt eine E-⁠Mail mit der Buchungsnummer und einem Link zum Verschieben und Absagen, bei einer bestätigten Buchung auch mit einem Eintrag für den Kalender. Kommen Buchungen bei dir erst als Anfrage an, steht dort, dass du noch antwortest.",
+          "Danach kommt eine E-⁠Mail mit der Buchungsnummer und einem Link zum Verschieben und Absagen, bei einer bestätigten Buchung auch mit einem Eintrag für den Kalender. Kommen Buchungen bei dir erst als Anfrage an, steht dort, dass du noch antwortest. Bei kostenpflichtigen Terminen stehen dort auch der Vertrag und die Widerrufsbelehrung.",
           "Kommt der Seite etwas ungewöhnlich vor, zum Beispiel viele Buchungen in kurzer Zeit, fragt sie erst nach einem Code aus einer E-⁠Mail, bevor eine Zeit gebucht ist. Das macht es schwer, deine Zeiten mit erfundenen Adressen zu blockieren.",
           "Zu deinen freien Zeiten führt „Termin buchen“ auf deiner Seite. Du kannst auch direkt dorthin verlinken: mit der Adresse deiner Seite und /termin am Ende."
         ]
@@ -8866,9 +8967,9 @@
         "summary": "Was du ändern kannst und was die Person, die gebucht hat, selbst ändert.",
         "body": [
           "Öffne die Buchung unter „Buchungen“. Dort verschiebst du sie, sagst sie ab oder beantwortest eine Anfrage. Hat die Person eine E-⁠Mail-Adresse angegeben, bekommt sie darüber eine E-⁠Mail.",
-          "Wer gebucht hat, öffnet den Termin über den Link in der E-⁠Mail und kann ihn dort selbst verschieben oder absagen. Bis wann und wie oft, legst du unter „Optionen“ fest: „Absagen möglich bis“ und „Selbst verschieben“. Danach geht es nur noch über dich.",
+          "Wer gebucht hat, öffnet den Termin über den Link in der E-⁠Mail und kann ihn dort selbst verschieben oder absagen. Bis wann und wie oft, legst du unter „Optionen“ fest: „Absagen möglich bis“ und „Selbst verschieben“. Danach geht Verschieben und Absagen nur noch über dich. Einen kostenpflichtigen Termin kann man außerdem widerrufen, meist 14 Tage lang: über „Vertrag widerrufen“ auf der Buchungsseite. Du bekommst dann eine E-⁠Mail; der Widerruf steht in der Übersicht, bis du ihn als erledigt markierst. Eine Absagegebühr darfst du dafür nicht verlangen.",
           "Ist der Link verloren, schickt ihn „Link erneut senden“ ganz unten auf der Buchungsseite noch einmal. Ohne Link geht es auch mit der Buchungsnummer, die mit LY- beginnt, und dem Code aus der E-⁠Mail. Die Adresse dafür steht in derselben E-⁠Mail.",
-          "Termine, die am Telefon oder vor Ort entstehen, trägst du mit „Buchung eintragen“ selbst ein. Dafür akzeptierst du vorher unter „Optionen“ den Vertrag zur Auftragsverarbeitung (AVV) und beantwortest die Frage nach Gesundheit und Schweigepflicht. Ist jemand nicht gekommen, wählst du „Nicht erschienen“; dazu geht keine Nachricht raus."
+          "Termine, die am Telefon oder vor Ort entstehen, trägst du mit „Buchung eintragen“ selbst ein. Kostet so ein Termin etwas, informierst du die Person selbst über Vertrag und Widerruf. Für solche Einträge akzeptierst du vorher unter „Optionen“ den Vertrag zur Auftragsverarbeitung (AVV) und beantwortest die Frage nach Gesundheit und Schweigepflicht. Ist jemand nicht gekommen, wählst du „Nicht erschienen“; dazu geht keine Nachricht raus."
         ]
       },
       "erinnerungen": {
@@ -8897,7 +8998,7 @@
         "body": [
           "Name, E-⁠Mail-Adresse und alles, was du sonst abfragst, stehen bei der Buchung in deinem Dashboard, nie auf deiner Seite. Frag nur, was du brauchst, und bitte nicht nach der Gesundheit.",
           "Linkyo löscht diese Angaben nach einer Frist, die du unter „Buchungen“ › „Optionen“ wählst: 30, 90 oder 365 Tage nach dem Termin, am Anfang 90. Der Termin bleibt ohne Namen in deiner Liste. Bei abgesagten Terminen und abgelehnten Anfragen sind die Angaben nach spätestens 30 Tagen gelöscht; danach verschwindet auch der Eintrag. Nur der E-⁠Mail-Dienst bewahrt Adresse, Betreff und Sendezeiten der E-⁠Mails länger auf.",
-          "Ist der Termin vorbei oder abgesagt, geht es auch sofort: mit „Angaben löschen“ bei der Buchung. Wer gebucht hat, kann die eigenen Angaben dann ebenfalls löschen, über den Link in der E-⁠Mail.",
+          "Ist der Termin vorbei oder abgesagt, geht es auch sofort: mit „Angaben löschen“ bei der Buchung. Wer gebucht hat, kann die eigenen Angaben dann ebenfalls löschen, über den Link in der E-⁠Mail. Nachweise über bezahlte Buchungen und Widerrufe bleiben 13 Monate, damit beide Seiten ihre Rechte belegen können.",
           "In der „Übersicht“ findest du unter den drei Punkten („Mehr“) auch „Als CSV exportieren“: So lädst du deine Buchungen als Datei herunter. Löschst du dein Konto, sagt Linkyo alle künftigen Termine ab und schreibt allen, die zu ihrem Termin schon eine E-⁠Mail bekommen haben. Allen anderen sagst du bitte vorher selbst ab."
         ]
       },

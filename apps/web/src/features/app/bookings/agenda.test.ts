@@ -221,8 +221,8 @@ describe("the CSV export (Art. 15 and 20, EG21)", () => {
     expect(line).toContain('"90.00","EUR"');
   });
 
-  it("ends with the visitor's language and zone, the history and the e-mails, one cell each", () => {
-    expect(CSV_COLUMNS).toHaveLength(26);
+  it("ends with the visitor's language and zone, the history, the e-mails and the right to withdraw, one cell each", () => {
+    expect(CSV_COLUMNS).toHaveLength(28);
     const line = bookingsCsv([exported], ZONE, words).split("\r\n")[1] ?? "";
     expect(line.endsWith(
       [
@@ -231,14 +231,28 @@ describe("the CSV export (Art. 15 and 20, EG21)", () => {
         '"2026-12-19 10:00 · created · visitor; 2026-12-20 10:00 · moved 2026-12-23 10:00 > 2026-12-24 10:00 · owner"',
         // An e-mail's time is when it went out, else when it was written.
         '"2026-12-19 10:01 · confirmation · sent; 2026-12-20 10:00 · updated · failed"',
+        '""',
+        '""',
       ].join(","),
     )).toBe(true);
   });
 
-  it("leaves the four empty where nothing is known", () => {
+  it("leaves the six empty where nothing is known", () => {
     const line = bookingsCsv([{ ...exported, visitorLocale: null, visitorTimeZone: null, events: [], mails: [] }], ZONE, words).split("\r\n")[1] ?? "";
-    expect(line.endsWith('"","","",""')).toBe(true);
+    expect(line.endsWith('"","","","","",""')).toBe(true);
     expect(line.split('","')).toHaveLength(CSV_COLUMNS.length);
+  });
+
+  it("names the last day of the right to withdraw and when a withdrawal arrived, by the booking's own agreement", () => {
+    const agreements = [
+      { reference: "OTHER1", withdrawUntil: "2027-01-10T23:00:00.000Z", withdrawnAt: "2026-12-30T09:00:00.000Z" },
+      // The first moment after the period: midnight in Berlin after 4 January.
+      { reference: exported.reference, withdrawUntil: "2027-01-04T23:00:00.000Z", withdrawnAt: "2026-12-21T17:30:00.000Z" },
+    ];
+    const lines = bookingsCsv([exported, { ...exported, reference: "FREE01" }], ZONE, words, agreements).split("\r\n");
+    expect(lines[0]?.endsWith('"withdrawUntil","withdrawnAt"')).toBe(true);
+    expect(lines[1]?.endsWith('"2027-01-04","2026-12-21 18:30"')).toBe(true);
+    expect(lines[2]?.endsWith('"",""')).toBe(true);
   });
 
   it("writes a cell that starts with = (or + - @) as text", () => {

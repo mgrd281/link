@@ -40,7 +40,7 @@ const MAX_BODY = 4096;
  * - Bearer only (`requireUser`, as `/api/account/publish`): 401 for a refused token, 503 when Auth cannot check it.
  *   The functions run as the service role with the signed-in account's id first; none takes an account from the body.
  * - Off until live: 404 without real accounts or without the flag; 503 `unavailable` without the booking secret.
- * - Refusals: 409 `taken`, `state`, `too_late`, `conflict`; 410 `option`; 404 `notFound`; 400 `invalid` with the
+ * - Refusals: 409 `taken`, `state`, `too_late`, `conflict`, `agreed`; 410 `option`; 404 `notFound`; 400 `invalid` with the
  *   field; 422 `key_reuse`; 429 `limit` with the reason (`email`, `resend`, `notify_code`) and `Retry-After`, or
  *   `tooSoon` (a calendar whose last read began less than a minute ago, whoever asked for it); 503
  *   `busy_retry` with `Retry-After: 2` for a lock wait or a deadlock; 403 `forbidden` (suspended, blocked address).

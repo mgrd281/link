@@ -72,14 +72,14 @@ describe("importRows", () => {
     expect(services).toHaveLength(2);
   });
 
-  it("reads Mira's session as one option online and one in Lisbon, its price open", () => {
+  it("reads Mira's session as one option online and one in Lisbon, its price still to be asked", () => {
     const { services } = importRows(page(CATALOG_F, "mira-sol"));
     expect(services).toEqual([
       expect.objectContaining({
         title: "1:1 session",
         options: [
-          { minutes: 50, place: "video", priceMode: "on_request", priceCents: null },
-          { minutes: 50, place: "studio", priceMode: "on_request", priceCents: null },
+          { minutes: 50, place: "video", priceMode: "fixed", priceCents: null },
+          { minutes: 50, place: "studio", priceMode: "fixed", priceCents: null },
         ],
       }),
     ]);
@@ -106,6 +106,17 @@ describe("the parts of a second line", () => {
     expect(readPart("Preis auf Anfrage").price?.mode).toBe("on_request");
     expect(readPart("telefonisch").places).toEqual(["phone"]);
     expect(readPart("Hausbesuch in Hamburg").places).toEqual(["visit"]);
+  });
+
+  it("takes only an exact price or a free one from a row, and leaves every other amount open", () => {
+    const prices = (subtitle: string) => readRow(subtitle)?.options.map((option) => [option.priceMode, option.priceCents]);
+    expect(prices("60 Min. · ab 120 €")).toEqual([["fixed", null]]);
+    expect(prices("60 Min. · auf Anfrage")).toEqual([["fixed", null]]);
+    expect(prices("60 Min. im Studio")).toEqual([["fixed", null]]);
+    expect(prices("60 Min. · 90 €")).toEqual([["fixed", 9000]]);
+    expect(prices("60 Min. · kostenlos")).toEqual([["free", null]]);
+    // A row that names nothing but "on request" is no service.
+    expect(readRow("Preis auf Anfrage")).toBeNull();
   });
 
   it("keeps the asking verb out of the title", () => {

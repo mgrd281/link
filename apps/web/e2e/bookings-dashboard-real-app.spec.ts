@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
@@ -604,7 +605,7 @@ select 'region', coalesce(holiday_region, '') from public.booking_settings where
     await expect(page.getByRole("dialog", { name: "Abwesenheit eintragen" })).toBeVisible();
   });
 
-  test("CSV: 26 named columns, one row per booking, and a name starting with = written as text @real", async ({ page, request, baseURL }) => {
+  test("CSV: 28 named columns, one row per booking, and a name starting with = written as text @real", async ({ page, request, baseURL }) => {
     const account = await seed();
     const day = dayAhead(3);
     const lea = await book(request, baseURL, account, berlinAt(day, "10:00"), "Lea Brandt");
@@ -637,6 +638,69 @@ select 'region', coalesce(holiday_region, '') from public.booking_settings where
     expect(own?.[24]).toMatch(/ · Gebucht · von dir$/);
     expect(own?.[25]).toBe("");
     await expect(toasts(page).filter({ hasText: "2 Buchungen exportiert" })).toBeVisible();
+  });
+
+  test("ADR 0143: a withdrawal stands in Übersicht until it is marked as done; the booking, the CSV and Meine Daten say what was agreed and when it was withdrawn @real", async ({ page, request, baseURL }) => {
+    const account = await seed();
+    await sql(`
+update public.sites set legal = legal || '{"phone": "089 1234567"}' where profile_id = ${literal(account.id)};
+update public.booking_settings set payment_note = 'Bar vor Ort.' where profile_id = ${literal(account.id)};
+update public.booking_service_options set price_mode = 'fixed', price_cents = 6000 where profile_id = ${literal(account.id)};`);
+    const offer = await sql(`select 'agreed', public.booking_offer(${literal(account.username)}) #>> '{offer,services,0,options,0,agreed}';`);
+    const day = dayAhead(3);
+    const lea = await book(request, baseURL, account, berlinAt(day, "10:00"), "Lea Brandt", { agreed: field(offer, "agreed"), early: true });
+    const jonas = await book(request, baseURL, account, berlinAt(dayAhead(4), "10:00"), "Jonas Roth", { agreed: field(offer, "agreed"), early: true });
+    const email = (await row(lea.id)).email;
+    /** A declaration as the server hands it over (the form itself is e2e/booking-withdraw-app.spec.ts's). */
+    const declare = (contract: string, from: string) =>
+      sql(`select public.booking_withdraw(${literal(JSON.stringify({ key: randomUUID(), hash: createHash("sha256").update(contract).digest("hex"), name: "Lea Brandt", contract, handle: account.username, email: from, locale: "de", email_key: createHash("sha256").update(from).digest("hex") }))}::jsonb);`);
+    await declare(`Beratung, ${lea.reference}`, email);
+    await declare("Der Termin nächste Woche", "lea.anders@example.org");
+    expect((await row(lea.id)).status).toBe("cancelled_visitor");
+    expect((await row(jonas.id)).status).toBe("confirmed");
+
+    await openReal(page, account);
+    const card = page.locator("[data-withdrawals]");
+    const sure = card.locator("[data-withdrawal=cancelled]");
+    const unsure = card.locator("[data-withdrawal=unmatched]");
+    await expect(sure).toContainText(lea.reference);
+    await expect(sure).toContainText("Termin abgesagt, Zeit wieder frei.");
+    await expect(unsure).toContainText("Der Termin nächste Woche");
+    await expect(unsure.getByRole("button", { name: "Buchung öffnen" })).toHaveCount(0);
+    await sure.getByRole("button", { name: "Buchung öffnen" }).click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet.locator("[data-withdrawn]")).toBeVisible();
+    await expect(sheet.locator("[data-withdrawn-at]")).toBeVisible();
+    await expect(sheet.locator("[data-withdraw-until]")).toBeVisible();
+    await expect(sheet.locator("[data-history]")).toContainText("Widerruf eingegangen");
+    await closeSheet(sheet);
+
+    // Done is kept by the database: it is still done after a reload, and the card goes with the last open one.
+    await sure.getByRole("button", { name: "Als erledigt markieren" }).click();
+    await expect(toasts(page).filter({ hasText: "Widerruf als erledigt markiert" })).toBeVisible();
+    await page.reload();
+    await ready(page, "overview");
+    await expect(card.locator("[data-withdrawal]:not([data-withdrawals-done] *)")).toHaveCount(1);
+    await expect(card.locator("[data-withdrawals-done] [data-withdrawal=cancelled]")).toHaveCount(1);
+    await unsure.getByRole("button", { name: "Als erledigt markieren" }).click();
+    await expect(card).toHaveCount(0);
+    const done = await sql(`select 'done', count(*) from public.booking_withdrawals where profile_id = ${literal(account.id)} and done_at is not null;`);
+    expect(field(done, "done")).toBe("2");
+
+    const download = page.waitForEvent("download");
+    await fromMore(page, "Als CSV exportieren");
+    const text = await readFile(await (await download).path(), "utf8");
+    const cellsOf = (made: Made) => text.slice(1).split("\r\n").map(csvCells).find((entry) => entry[0] === made.reference) ?? [];
+    expect(cellsOf(lea)[26]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(cellsOf(lea)[27]).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+    expect(cellsOf(jonas).slice(26)).toEqual([cellsOf(lea)[26], ""]);
+
+    await page.goto("/de/app/settings");
+    const { bookings } = JSON.parse(await exportedData(page)) as { bookings: { bookingAgreements: Record<string, unknown>[]; bookingWithdrawals: { contract: string }[] } };
+    expect(bookings.bookingAgreements).toHaveLength(2);
+    expect(bookings.bookingAgreements.find((entry) => entry.reference === lea.reference)).toMatchObject({ priceCents: 6000, withdrawal: "standard" });
+    expect(bookings.bookingWithdrawals.map((entry) => entry.contract).sort()).toEqual([`Beratung, ${lea.reference}`, "Der Termin nächste Woche"]);
+    await sql(`delete from public.booking_withdrawals where profile_id = ${literal(account.id)}; delete from public.booking_agreements where profile_id = ${literal(account.id)};`);
   });
 
   test("Meine Daten exportieren carries the account's own bookings with all that is kept of them, and of a calendar no address (§17) @real", async ({ page, request, baseURL }) => {

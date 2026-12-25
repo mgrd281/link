@@ -121,7 +121,7 @@ export function csvCells(line: string): string[] {
   return [...line.matchAll(/"((?:[^"]|"")*)"(?:,|$)/g)].map((match) => (match[1] ?? "").replaceAll('""', '"'));
 }
 
-/** The export's 26 columns in German, in their order (`CSV_COLUMNS` in features/app/bookings/agenda.ts). */
+/** The export's 28 columns in German, in their order (`CSV_COLUMNS` in features/app/bookings/agenda.ts). */
 export const CSV_COLUMNS = [
   "Buchungsnummer",
   "Status",
@@ -149,6 +149,8 @@ export const CSV_COLUMNS = [
   "Zeitzone beim Buchen",
   "Verlauf",
   "E-Mails",
+  "Widerrufsfrist bis",
+  "Widerruf eingegangen am",
 ] as const;
 
 /**

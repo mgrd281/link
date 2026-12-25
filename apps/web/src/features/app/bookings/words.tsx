@@ -11,7 +11,7 @@ import { errorCode, type BookingEvent, type BookingRow, type Currency, type Owne
 import { priceText } from "./ui";
 
 /** What `app.bookings.history.actions` and `app.bookings.mail.kinds` have words for; anything newer reads "other". */
-const HISTORY_ACTIONS: readonly string[] = ["created", "code_confirmed", "accepted", "declined", "expired", "cancelled", "no_show", "completed", "email_corrected", "forgotten", "resent"];
+const HISTORY_ACTIONS: readonly string[] = ["created", "code_confirmed", "accepted", "declined", "expired", "cancelled", "withdrawn", "no_show", "completed", "email_corrected", "forgotten", "resent"];
 const MAIL_KINDS: readonly string[] = [
   "confirmation",
   "request_received",
@@ -25,6 +25,8 @@ const MAIL_KINDS: readonly string[] = [
   "owner_request",
   "owner_changed",
   "owner_cancelled",
+  "withdrawal",
+  "owner_withdrawal",
 ];
 
 /*
@@ -65,6 +67,8 @@ export function useBookingWords(): BookingWords {
       if (code === "limit") return t(detail === "resend" ? "errors.limitResend" : detail === "email" ? "errors.limitEmail" : detail === "notify_code" ? "errors.limitCode" : "errors.limit");
       // The database says "health" for a question not answered and for "yes" alike; nobody is asked again who has answered.
       if (code === "agreement") return t(detail !== "health" ? "errors.agreement" : healthAnswer === "yes" ? "errors.agreementHealthYes" : "errors.agreementHealth");
+      // Only a service saved before prices had to be fixed still has another one.
+      if (code === "invalid" && detail === "price") return t("errors.price");
       return t(`errors.${code}`);
     },
     [t, healthAnswer],

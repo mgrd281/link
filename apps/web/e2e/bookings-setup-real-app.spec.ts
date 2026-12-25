@@ -136,15 +136,23 @@ test.describe("three set-ups from the welcome flow to the first bookable time (D
     await taps.tap(chip(page, de.app.bookings.setup.service.import));
     await expect(setupSheet(page).locator("[data-setup-import]").getByRole("switch")).toHaveCount(7);
     await taps.tap(chip(page, de.booking.block.places.studio));
+    // Every row costs something, so people have to know how to pay (ADR 0143).
+    await setupSheet(page).getByLabel(de.app.bookings.setup.service.payment).fill("Bar oder mit Karte im Studio.");
     await taps.tap(next(page));
     // The studio's address comes from the legal notice; the home visit asks for its area.
     await expect(setupStep(page, "place").locator('[data-setup-place-kind="studio"]').getByRole("textbox")).toHaveValue("Kastanienallee 12, 10435 Berlin");
     await setupStep(page, "place").locator('[data-setup-place-kind="visit"]').getByLabel(de.app.bookings.services.places.area).fill("bis 10 km um den Prenzlauer Berg");
     await taps.tap(next(page));
     await taps.tap(next(page));
-    await legal(page, taps, {});
+    await legal(page, taps, { phone: "+49 30 1234567" });
     await taps.tap(visibleButton(setupSheet(page), de.app.bookings.setup.turnOn));
     await expect(page.locator('[data-setup-done="ready"]')).toBeVisible();
+    // What paid appointments need is kept, and each service can be withdrawn from until the creator says otherwise.
+    const kept = await session(`
+select 'payment', payment_note from public.booking_settings where profile_id = ${literal(account.id)};
+select 'phone', legal ->> 'phone' from public.sites where profile_id = ${literal(account.id)};
+select 'withdrawal', string_agg(distinct withdrawal, ',') from public.booking_services where profile_id = ${literal(account.id)};`);
+    expect(kept.rows).toEqual(["payment|Bar oder mit Karte im Studio.", "phone|+49 30 1234567", "withdrawal|standard"]);
     await toFirstTime(page, taps, account.username);
     counted.chili = taps.count;
     expect(taps.count).toBeLessThanOrEqual(TAP_BUDGET);

@@ -2730,7 +2730,14 @@
           "dpa": "Data processing agreement not accepted",
           "dpaNew": "New version of the data processing agreement not accepted",
           "health": "Not available at the moment for health services or professional secrecy",
-          "services": "No bookable service yet"
+          "services": "No bookable service yet",
+          "phone": "Phone number missing in your legal notice",
+          "payment": "It is not said how people can pay",
+          "stopped": "Linkyo is not taking bookings right now"
+        },
+        "paid": {
+          "phone": "Paid services cannot be booked yet: add your phone number to your legal notice.",
+          "payment": "Paid services cannot be booked yet: say under Options › Texts how people can pay."
         }
       },
       "agreement": {
@@ -2808,7 +2815,14 @@
         "forgotten": "The personal details have been deleted.",
         "noName": "No name",
         "copy": "Copy {label}: {value}",
-        "copied": "{label} copied"
+        "copied": "{label} copied",
+        "withdrawUntil": "Withdrawal period until",
+        "early": "Start before the period ends",
+        "earlyValue": "Requested on {time}",
+        "right": "Withdrawal",
+        "noRight": "No right of withdrawal",
+        "withdrawn": "Withdrawal received",
+        "withdrawnAt": "Withdrawal received on"
       },
       "dialogs": {
         "keep": "Keep booking",
@@ -2836,7 +2850,8 @@
           "title": "Delete details?",
           "body": "{name}'s name, email, phone, address and note are deleted. The booking stays, without a name.",
           "all": "Also from every other booking {name} has with you",
-          "confirm": "Delete"
+          "confirm": "Delete",
+          "proof": "The record of the paid booking and of a withdrawal stays for 13 months."
         }
       },
       "toast": {
@@ -2866,6 +2881,7 @@
           "declined": "Declined",
           "expired": "Expired",
           "cancelled": "Cancelled",
+          "withdrawn": "Withdrawal received",
           "no_show": "No-show",
           "completed": "Done",
           "email_corrected": "Email address corrected",
@@ -2914,6 +2930,8 @@
           "owner_request": "New request",
           "owner_changed": "Booking changed",
           "owner_cancelled": "Booking cancelled",
+          "withdrawal": "Withdrawal receipt",
+          "owner_withdrawal": "Withdrawal received",
           "other": "Email"
         }
       },
@@ -2922,6 +2940,7 @@
         "notice": "A request can't be moved this close to its start. Accept it first.",
         "state": "This booking has changed in the meantime.",
         "option": "This service no longer exists in this form.",
+        "agreed": "Service, length and price are agreed and stay the same when you reschedule. For anything else, cancel the appointment and have it booked again.",
         "limit": "Too many tries. Please try again later.",
         "limitResend": "This booking's emails were already resent three times today. You can again tomorrow.",
         "limitEmail": "No more emails to this address today. You can again tomorrow.",
@@ -2933,6 +2952,7 @@
         "too_late": "It's too late for that now.",
         "notFound": "This no longer exists.",
         "invalid": "Please check what you entered.",
+        "price": "One of your services has no fixed price yet. Enter an amount or choose “Free”.",
         "key_reuse": "That didn't go through. Please save again.",
         "busy_retry": "It's busy right now. Please try again in a moment.",
         "unavailable": "Bookings aren't available here right now.",
@@ -3063,7 +3083,9 @@
           "language": "Language",
           "visitorTimeZone": "Time zone when booking",
           "history": "History",
-          "mails": "Emails"
+          "mails": "Emails",
+          "withdrawUntil": "Withdrawal period until",
+          "withdrawnAt": "Withdrawal received on"
         }
       },
       "services": {
@@ -3071,6 +3093,7 @@
         "count": "{count} of {max}",
         "none": "No services yet.",
         "inactive": "not bookable",
+        "oldPrice": "Price not fixed, so not bookable",
         "noOptions": "No length or price yet",
         "up": "Move {title} up",
         "down": "Move {title} down",
@@ -3099,7 +3122,7 @@
           "on_request": "On request"
         },
         "amount": "Amount in {currency}",
-        "priceHint": "By setting a price you confirm that you are a trader; your visitors see this. At the moment you may not offer consumers paid services here that come with a right of withdrawal. More in the terms and conditions.",
+        "priceHint": "By setting a price you confirm that you are a trader; your visitors see this. Enter the final price with all taxes and costs. How people can pay goes under Options › Texts.",
         "removeOption": "Remove",
         "removeOptionNamed": "Remove option {number}",
         "addOption": "Add another length or place",
@@ -3171,6 +3194,18 @@
               "linkyo": "A Linkyo link isn't a video room."
             }
           }
+        },
+        "withdrawal": {
+          "label": "Can people withdraw from the contract?",
+          "standard": "Yes, for 14 days (almost always applies)",
+          "leisure": "No, a leisure offer on a fixed date",
+          "urgent": "No, an urgent repair on a home visit",
+          "standardHint": "The booking page shows the withdrawal notice with the details from your legal notice and asks for consent that you start at the appointment.",
+          "leisureHint": "For example a cultural or sports event. For guided tours, classes and hobby workshops this is not settled.",
+          "urgentHint": "Only if someone expressly asks you to come, and only for the repair itself. Options without a home visit keep the 14 days.",
+          "law": "What the law says (in German):",
+          "warn": "You decide whether this applies, and you are responsible for it. For hair, cosmetics, massage, advice, lessons and photo shoots the right of withdrawal applies. If in doubt, choose “Yes”.",
+          "setup": "People can withdraw from paid services for 14 days. Linkyo shows the notice for it. You set exceptions later under Services."
         }
       },
       "hours": {
@@ -3298,13 +3333,16 @@
           "toVisibility": "Go to Visibility",
           "hidden": "The Linkyo team has hidden your page. While it is hidden, nobody can book.",
           "services": "Add a bookable service with a place.",
-          "toServices": "Go to Services"
+          "toServices": "Go to Services",
+          "stopped": "This is not about your page. Existing bookings stay, and you can still change everything here.",
+          "toTexts": "Go to Texts"
         },
         "legal": {
           "lead": "For bookings, your legal notice still needs these details:",
           "name": "Enter your full name.",
           "address": "Enter an address.",
           "email": "Enter a valid email address.",
+          "phone": "Enter a phone number with at least 6 digits.",
           "save": "Save to legal notice",
           "all": "Full legal notice",
           "wait": "Saved. It takes a moment to show up here."
@@ -3556,12 +3594,16 @@
           "replace": "Replace the rows under “{header}” with the booking block",
           "replaceHint": "The booking block shows the same services, with free times.",
           "askMinutes": "How long does “{title}” take?",
+          "askAmount": "Fixed price for “{title}” in {currency}",
           "places": "Where does it take place?",
           "placesHint": "Choose one or more.",
           "errors": {
             "places": "Choose at least one place.",
-            "none": "Choose at least one service."
-          }
+            "none": "Choose at least one service.",
+            "payment": "Say how people can pay you."
+          },
+          "payment": "How can people pay you?",
+          "paymentHint": "For example in cash or by card on site. The booking page shows it."
         },
         "place": {
           "lead": "What visitors need to know about the place.",
@@ -3584,7 +3626,8 @@
           "errors": {
             "dpa": "Accept the agreement so visitors can book.",
             "health": "Answer the question."
-          }
+          },
+          "phoneWhy": "For paid appointments your legal notice also needs a phone number."
         },
         "turnOn": "Turn on bookings",
         "saving": "Saving …",
@@ -3681,6 +3724,21 @@
         "cancelled": "Cancelled or declined",
         "failed": "This period couldn't be loaded just now.",
         "retry": "Try again"
+      },
+      "withdrawals": {
+        "title": "Withdrawals",
+        "lead": "Check every withdrawal and answer it. Money you have already received you pay back within 14 days.",
+        "received": "Received on {time}",
+        "cancelled": "Appointment cancelled, time free again. Already paid? Pay it back by {date}.",
+        "already": "The appointment had already been cancelled, or the request was no longer open. If the withdrawal is in time, pay money back by {date}.",
+        "stays": "The appointment is still in your bookings.",
+        "unsure": "The details do not surely match a booking. The withdrawal may still be valid.",
+        "open": "Open booking",
+        "answer": "Answer",
+        "done": "Mark as done",
+        "showDone": "Show done",
+        "reopen": "Mark as open again",
+        "marked": "Withdrawal marked as done"
       }
     },
     "invite": {
@@ -7350,6 +7408,7 @@
           "expired": "Expired",
           "moved": "Rescheduled",
           "cancelled": "Cancelled",
+          "withdrawn": "Withdrawal received",
           "no_show": "No-show",
           "completed": "Done",
           "email_corrected": "Email address corrected",
@@ -7992,7 +8051,9 @@
         "owner_changed": "Booking moved: {service}, {date}",
         "owner_cancelled": "Booking cancelled: {service}, {date}",
         "notify_email_code": "Your code for booking emails",
-        "calendar_stale": "We cannot read your calendar"
+        "calendar_stale": "We cannot read your calendar",
+        "withdrawal": "We have received your withdrawal",
+        "owner_withdrawal": "A withdrawal has arrived"
       },
       "subjectDiscreet": {
         "confirmation": "Your appointment on {date}",
@@ -8005,7 +8066,9 @@
         "owner_new": "New booking on {date}",
         "owner_request": "New request for {date}",
         "owner_changed": "Booking moved to {date}",
-        "owner_cancelled": "Booking on {date} cancelled"
+        "owner_cancelled": "Booking on {date} cancelled",
+        "withdrawal": "We have received your withdrawal",
+        "owner_withdrawal": "A withdrawal has arrived"
       },
       "lead": {
         "confirmation": "Your appointment with {name} is booked.",
@@ -8029,7 +8092,11 @@
         "owner_cancelledTeam": "The Linkyo team cancelled the appointment with {visitor}.",
         "notify_email_code": "Use this code to confirm the address for your booking emails:",
         "calendar_stale": "Since {since} we have not been able to read your calendar “{label}” ({host}). Until we can, we do not see new or changed events in it.",
-        "calendarStaleUnknown": "Since {since} we have not been able to read your calendar “{label}” ({host}). Until we can, we do not know its busy times."
+        "calendarStaleUnknown": "Since {since} we have not been able to read your calendar “{label}” ({host}). Until we can, we do not know its busy times.",
+        "withdrawal": "Acknowledgement of receipt: your withdrawal arrived on {date} at {time} ({zone}). We pass it on right away.",
+        "withdrawalUnknown": "Acknowledgement of receipt: your withdrawal arrived on {date} at {time} ({zone}). We will pass it on as soon as it is clear who is meant.",
+        "owner_withdrawal": "A withdrawal from {visitor} has arrived, on {date} at {time} ({zone}).",
+        "ownerUnknown": "Ein Widerruf ohne erkennbaren Creator, eingegangen am {date} um {time} Uhr ({zone}). Bitte weitergeben."
       },
       "codeValid": "The code is valid until {time}, {zone}. Do not share it with anyone.",
       "codeIgnore": "Did not ask for anything? Then simply ignore this email.",
@@ -8108,6 +8175,40 @@
         "action": "Under Bookings › Options › Calendars you see what is wrong. If you made a new address in your calendar, remove the calendar and add the new one.",
         "button": "View calendars",
         "once": "We write to you about this at most once a day."
+      },
+      "withdrawal": {
+        "content": "Content of the declaration:",
+        "statement": "“{statement}”",
+        "statementWords": {
+          "de": "Hiermit widerrufe ich den Vertrag über diesen Termin.",
+          "en": "I hereby withdraw from the contract for this appointment.",
+          "ar": "أعلن بهذا انسحابي من العقد الخاص بهذا الموعد."
+        },
+        "name": "Name: {name}",
+        "appointment": "Appointment: {contract}",
+        "with": "Booked with: {creator}",
+        "address": "Email: {email}",
+        "openCheck": "This does not yet decide whether and how far the withdrawal is effective.",
+        "cancelledNow": "Your appointment on {date} at {time} is cancelled.",
+        "money": "If you have already paid, {name} will pay you back, at the latest 14 days after your withdrawal arrived.",
+        "stays": "Your appointment still stands. If you do not want to come, cancel it too.",
+        "ownerCancelled": "The appointment on {date} at {time} is cancelled and the time is free again. If you have already been paid, pay it back by {refund}, the same way.",
+        "ownerAlready": "The appointment had already been cancelled, or the request was no longer open. If the withdrawal is in time, pay back money you have already received by {refund}.",
+        "ownerStays": "The appointment is still in your bookings, for example because it has already started, the period is over or you stated no right of withdrawal for the service. Check the withdrawal and answer {visitor}. If the period is not over and you have not provided the service, it is usually valid.",
+        "ownerUnsure": "We found no booking that surely matches. The withdrawal may still be valid. Check it, cancel the appointment if it is meant, and answer {visitor}.",
+        "ownerNoFee": "If the withdrawal is valid, you may not charge a cancellation fee.",
+        "ownerMore": "This is today's last email about withdrawals that do not surely match a booking. Further ones are in your Overview."
+      },
+      "agreement": {
+        "total": "Total price: {price}, all taxes and costs included",
+        "traderFull": "Your contract partner, a trader by their own statement: {name}, {address}, phone {phone}, email {email}",
+        "withdrawUntil": "The withdrawal period runs until {date}. If the service has been fully provided before that, your right of withdrawal ends then.",
+        "earlyAgreed": "You declared on {date} at {time}: “{text}”",
+        "contractNote": "This email is your confirmation of the contract. Please keep it.",
+        "noticeIntro": "Withdrawal notice and model form (in German)",
+        "noRightLeisure": "You cannot withdraw from this contract: it is a leisure service on a fixed date (section 312g(2) no. 9 of the German Civil Code).",
+        "noRightUrgent": "You cannot withdraw from this contract: you expressly asked for a visit for an urgent repair (section 312g(2) no. 11 of the German Civil Code).",
+        "withdrawLink": "Withdraw from contract"
       }
     },
     "bookingsCancelled": {
@@ -8827,8 +8928,8 @@
         "summary": "A service, a place, your times and the legal part: then people can book on your page.",
         "body": [
           "Under “Bookings” in your dashboard you tap “Set up bookings” and go through four steps: service, place, times, legal. You can take over services that are already on your page. At the end you tap “Turn on bookings”.",
-          "A service has a length of 5 to 480 minutes, a place (studio, home visit, video call or phone call) and a price: a fixed price, a starting price, free or on request. It can also have several lengths or places. People pay you directly, not through Linkyo. Your page never shows a video link: it comes by email with the confirmation, or you send it yourself.",
-          "People can book once your page is public, your legal notice is complete, you have accepted the data processing agreement and the booking rules in the terms and conditions, and you have answered the question about health and professional secrecy. What is still missing is listed under “Bookings” › “Options”. Booking through Linkyo is not available at the moment for health data, other specially protected details or professions bound by secrecy.",
+          "A service has a length of 5 to 480 minutes, a place (studio, home visit, video call or phone call) and a price: a fixed price or free. It can also have several lengths or places. For paid services you state whether people can withdraw; almost always the answer is yes, for 14 days. People pay you directly, not through Linkyo. Your page never shows a video link: it comes by email with the confirmation, or you send it yourself.",
+          "People can book once your page is public, your legal notice is complete, you have accepted the data processing agreement and the booking rules in the terms and conditions, and you have answered the question about health and professional secrecy. For paid services your legal notice also needs a phone number, and Options › Texts says how people can pay. What is still missing is listed under “Bookings” › “Options”. Booking through Linkyo is not available at the moment for health data, other specially protected details or professions bound by secrecy.",
           "Under “Options” you also decide how short the notice may be, how far ahead people can book, how many bookings a day has at most, and whether new bookings are confirmed at once or come as a request first. Home visits always come as a request at first; you change that under “Services”, in the place. You answer a request by the time shown with it, after 24 hours at the latest. Otherwise it expires."
         ]
       },
@@ -8856,7 +8957,7 @@
         "summary": "Three steps, no account, a confirmation by email.",
         "body": [
           "To book, people choose a service, then a day and a time, and finally enter their name and email address. For a home visit they add the address. The page asks for a phone number and a note only if you turn that on under “Options”. The steps are available in German, English and Arabic.",
-          "Then an email arrives with the booking number and a link to reschedule or cancel; for a confirmed booking it also carries a calendar entry. If bookings come to you as a request first, it says that you still have to answer.",
+          "Then an email arrives with the booking number and a link to reschedule or cancel; for a confirmed booking it also carries a calendar entry. If bookings come to you as a request first, it says that you still have to answer. For appointments that cost something it also contains the contract and the withdrawal notice.",
           "If something looks unusual, for example many bookings in a short time, the page first asks for a code from an email before a time is booked. That makes it hard to block your times with made-up addresses.",
           "“Book an appointment” on your page leads to your free times. You can also link straight to them: use your page’s address with /termin at the end."
         ]
@@ -8866,9 +8967,9 @@
         "summary": "What you can change, and what the person who booked changes on their own.",
         "body": [
           "Open the booking under “Bookings”. There you reschedule it, cancel it or answer a request. If the person gave an email address, they get an email about it.",
-          "The person who booked opens the appointment with the link in the email and can reschedule or cancel it there. You decide until when and how often under “Options”: “Cancel until” and “Self-rescheduling”. After that, only you can change it.",
+          "The person who booked opens the appointment with the link in the email and can reschedule or cancel it there. You decide until when and how often under “Options”: “Cancel until” and “Self-rescheduling”. After that, only you can reschedule or cancel it. People can also withdraw from a paid appointment, usually for 14 days, with “Withdraw from contract” on the booking page. You then get an email, and the withdrawal stays in the Overview until you mark it as done. You may not charge a cancellation fee for it.",
           "If the link is lost, “Send the link again” at the very bottom of the booking page sends it once more. It also works without the link: with the booking number, which starts with LY-, and the code from the email. The address for this is in the same email.",
-          "Appointments made on the phone or in person you enter yourself with “Add booking”. Before that, you accept the data processing agreement under “Options” and answer the question about health and professional secrecy. If someone didn’t come, choose “Mark as no-show”; no message goes out about it."
+          "Appointments made on the phone or in person you enter yourself with “Add booking”. If such an appointment costs something, you inform the person about the contract and withdrawal yourself. Before you add one, you accept the data processing agreement under “Options” and answer the question about health and professional secrecy. If someone didn’t come, choose “Mark as no-show”; no message goes out about it."
         ]
       },
       "erinnerungen": {
@@ -8897,7 +8998,7 @@
         "body": [
           "The name, the email address and whatever else you ask for are with the booking in your dashboard, never on your page. Ask only for what you need, and please not about health.",
           "Linkyo deletes these details after a period you choose under “Bookings” › “Options”: 30, 90 or 365 days after the appointment, 90 at first. The appointment stays in your list without a name. For cancelled appointments and declined requests the details are deleted after 30 days at the latest; after that the entry disappears too. Only the email service keeps the address, subject and sending times of the emails longer.",
-          "Once the appointment is over or cancelled, you can also do it right away with “Delete details” on the booking. The person who booked can then delete their own details too, with the link in the email.",
+          "Once the appointment is over or cancelled, you can also do it right away with “Delete details” on the booking. The person who booked can then delete their own details too, with the link in the email. Records of paid bookings and withdrawals stay for 13 months, so that both sides can prove their rights.",
           "In the “Overview” you also find “Export as CSV” behind the three dots (“More”): it downloads your bookings as a file. If you delete your account, Linkyo cancels all upcoming appointments and writes to everyone who already got an email about theirs. Please cancel with all others yourself first."
         ]
       },

@@ -7,7 +7,7 @@ import { withBookingOffer } from "@linkyo/blocks/booking-merge";
 import { bookingWords } from "@/features/bookings/page-words";
 
 import { watchBookings, type BookingsLive } from "./live";
-import type { OwnerLocale } from "./types";
+import type { Offer, OwnerLocale } from "./types";
 
 /*
  * The creator sees what visitors see (ADR 0110 §7, plan B6 item 6): the editor's, Design's and "Meine Seite"'s previews
@@ -24,7 +24,10 @@ export function previewOffer(live: Pick<BookingsLive, "state" | "offer">): Booki
   const { state, offer } = live;
   if (!state || !offer || !state.settings.enabled) return null;
   if (state.reasons.some((reason) => reason !== "not_public")) return null;
+  // A paid option waits for the phone number and the words on how to pay; an older price that is not fixed is never offered.
+  const bookable = (option: Offer["services"][number]["options"][number]) => option.priceMode === "free" || (option.priceMode === "fixed" && state.paid.reason === null);
   const services = offer.services
+    .map((service) => ({ ...service, options: service.options.filter(bookable) }))
     .filter((service) => service.active && service.options.length > 0)
     .map((service) => ({ id: service.id, title: service.title, currency: service.currency, options: service.options.map(({ id, minutes, placeId, priceMode, priceCents }) => ({ id, minutes, placeId, priceMode, priceCents })) }));
   if (services.length === 0) return null;

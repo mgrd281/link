@@ -1,18 +1,23 @@
 "use client";
 
-import { holidayClosed, holidaysBetween } from "@/features/bookings/holidays";
+import { HOLIDAY_REGIONS, holidayClosed, holidaysBetween } from "@/features/bookings/holidays";
+import { BOOKING_LIMITS } from "@/features/bookings/limits";
 import { slotEngine, type AvailabilityRows, type EngineOption } from "@/features/bookings/slots";
 import { isoWeekday } from "@/features/bookings/week";
+import { WITHDRAW_ZONE } from "@/features/bookings/withdraw-until";
 import { AVV_NEWEST } from "@/features/legal/avv-versions";
+import { NOTICE_VERSION, type Trader } from "@/features/legal/visitor-withdrawal";
 import { addDays, dayIn, startOfDayIn, wallToInstant, type Day } from "@/lib/time/zoned";
 
 import { calendarLabel, MAX_LABEL, readCalendarAddress } from "./calendar-address";
+import { hasPhone } from "./legal-phone";
 import { defaultSettings } from "./read";
 import { validReminders } from "./reminder-choice";
 import {
   BookingsError,
   MAX_CALENDARS,
   type AddInput,
+  type Agreement,
   type BookingDayStats,
   type BookingDetail,
   type BookingEvent,
@@ -30,8 +35,10 @@ import {
   type Offer,
   type OwnerLocale,
   type OwnerWarning,
+  type PaidReason,
   type SaveAnswer,
   type TimeOff,
+  type Withdrawal,
 } from "./types";
 
 /*
@@ -50,7 +57,7 @@ const HOUR = 60 * MINUTE;
 const DEMO_DPA = AVV_NEWEST;
 const OWNER_EMAIL_DAY_CAP = 5;
 
-interface DemoBooking extends Omit<BookingDetail, "mails" | "events" | "noShows"> {
+interface DemoBooking extends Omit<BookingDetail, "mails" | "events" | "noShows" | "agreement"> {
   events: BookingEvent[];
   mails: BookingMail[];
   visitorKey: string | null;
@@ -75,6 +82,9 @@ interface DemoData {
   services: Offer["services"];
   calendar: CalendarData;
   bookings: DemoBooking[];
+  /** What was agreed for its paid bookings, and the declarations of withdrawal. */
+  agreements: Agreement[];
+  withdrawals: Withdrawal[];
   ownerMails: string[];
   seq: number;
   calendars: DemoCalendar[];
@@ -83,7 +93,7 @@ interface DemoData {
 }
 
 /** The sample's words, in the dashboard's language. */
-const SEED: Record<OwnerLocale, { services: [string, string][]; places: [string, string, string]; area: string; studio: string; timeOff: string; names: string[]; note: string; address: string }> = {
+const SEED: Record<OwnerLocale, { services: [string, string][]; places: [string, string, string]; area: string; studio: string; timeOff: string; names: string[]; note: string; payment: string; unsure: string; early: string; address: string }> = {
   de: {
     services: [
       ["Erstgespräch", "Wir lernen uns kennen und klären, was du brauchst."],
@@ -96,6 +106,9 @@ const SEED: Record<OwnerLocale, { services: [string, string][]; places: [string,
     timeOff: "Fortbildung",
     names: ["Lea Brandt", "Jonas Meier", "Sara Haddad", "Tom Becker", "Nora Weiss", "Yusuf Kaya", "Mia Schulz", "Ali Rahman"],
     note: "Bitte klingeln bei Meier, 2. Stock.",
+    payment: "Vor Ort bar oder mit Karte, bei Video per Überweisung.",
+    unsure: "Termin am Montag, gebucht letzte Woche",
+    early: "Ich verlange ausdrücklich und stimme zu, dass {name} mit der Leistung am vereinbarten Termin beginnt, auch wenn die Widerrufsfrist dann noch läuft. Mir ist bekannt, dass mein Widerrufsrecht erlischt, wenn {name} die Leistung vollständig erbracht hat.",
     address: "Lindenstraße 4, 10969 Berlin",
   },
   en: {
@@ -110,6 +123,9 @@ const SEED: Record<OwnerLocale, { services: [string, string][]; places: [string,
     timeOff: "Training",
     names: ["Lea Brandt", "Jonas Meier", "Sara Haddad", "Tom Becker", "Nora Weiss", "Yusuf Kaya", "Mia Schulz", "Ali Rahman"],
     note: "Please ring at Meier, 2nd floor.",
+    payment: "On site in cash or by card, for video by bank transfer.",
+    unsure: "The appointment on Monday, booked last week",
+    early: "I expressly request and agree that {name} starts the service at the agreed appointment, even if the withdrawal period is still running then. I know that my right of withdrawal ends once {name} has fully provided the service.",
     address: "Lindenstraße 4, 10969 Berlin",
   },
   ar: {
@@ -124,6 +140,9 @@ const SEED: Record<OwnerLocale, { services: [string, string][]; places: [string,
     timeOff: "تدريب",
     names: ["ليلى منصور", "عمر خليل", "سارة حداد", "طارق ناصر", "مريم عادل", "يوسف كايا", "نور سالم", "علي رحمن"],
     note: "يرجى الرنين عند خليل، الطابق الثاني.",
+    payment: "في المكان نقدًا أو بالبطاقة، ولمكالمات الفيديو بتحويل بنكي.",
+    unsure: "موعد يوم الإثنين، حُجز الأسبوع الماضي",
+    early: "أطلب صراحةً وأوافق على أن يبدأ تقديم الخدمة من جهة {name} في الموعد المتفق عليه، حتى لو كانت مدة الانسحاب ما زالت سارية حينها. وأعلم أن حقي في الانسحاب ينتهي عندما تُقدَّم الخدمة كاملةً من جهة {name}.",
     address: "Lindenstraße 4, 10969 Berlin",
   },
 };
@@ -153,8 +172,18 @@ function reference(): string {
   return out;
 }
 
-/** The sample account, from `now` (Berlin): eight bookings around today, a week of hours with a lunch break, one time off. */
-export function seedDemo(locale: OwnerLocale, now: number): DemoData {
+/** The first moment after the right to withdraw, as `booking_withdraw_until`: 14 days, on to the next day that is a working day in every state. */
+function withdrawUntil(contractAt: number): string {
+  let day = addDays(dayIn(WITHDRAW_ZONE, new Date(contractAt)), BOOKING_LIMITS.withdrawDays);
+  while (isoWeekday(day) > 5 || HOLIDAY_REGIONS.some((region) => holidaysBetween(region, day, day).length > 0)) day = addDays(day, 1);
+  return startOfDayIn(WITHDRAW_ZONE, addDays(day, 1)).toISOString();
+}
+
+/** The sample's trader where the account has no legal notice to read. */
+const DEMO_TRADER: Trader = { name: "Mila Aurel", address: "Kastanienallee 12, 10435 Berlin", phone: "+49 30 1234567", email: "mila@example.com" };
+
+/** The sample account, from `now` (Berlin): eight bookings around today, a week of hours with a lunch break, one time off, two declarations of withdrawal. */
+export function seedDemo(locale: OwnerLocale, now: number, trader: Trader = DEMO_TRADER): DemoData {
   const words = SEED[locale];
   const today = dayIn(ZONE, new Date(now));
   const studio = newId();
@@ -168,11 +197,11 @@ export function seedDemo(locale: OwnerLocale, now: number): DemoData {
   const first = { id: newId(), minutes: 30, placeId: video, priceMode: "free" as const, priceCents: null };
   const talkStudio = { id: newId(), minutes: 60, placeId: studio, priceMode: "fixed" as const, priceCents: 9000 };
   const talkVideo = { id: newId(), minutes: 60, placeId: video, priceMode: "fixed" as const, priceCents: 8000 };
-  const home = { id: newId(), minutes: 90, placeId: visit, priceMode: "from" as const, priceCents: 12000 };
+  const home = { id: newId(), minutes: 90, placeId: visit, priceMode: "fixed" as const, priceCents: 12000 };
   const services: Offer["services"] = [
-    { id: newId(), title: words.services[0]?.[0] ?? "", description: words.services[0]?.[1] ?? "", currency: "EUR", bufferBefore: 0, bufferAfter: 0, minNoticeMinutes: null, maxDaysAhead: null, approval: null, active: true, options: [first] },
-    { id: newId(), title: words.services[1]?.[0] ?? "", description: words.services[1]?.[1] ?? "", currency: "EUR", bufferBefore: 0, bufferAfter: 15, minNoticeMinutes: null, maxDaysAhead: null, approval: null, active: true, options: [talkStudio, talkVideo] },
-    { id: newId(), title: words.services[2]?.[0] ?? "", description: words.services[2]?.[1] ?? "", currency: "EUR", bufferBefore: 0, bufferAfter: 0, minNoticeMinutes: null, maxDaysAhead: null, approval: null, active: true, options: [home] },
+    { id: newId(), title: words.services[0]?.[0] ?? "", description: words.services[0]?.[1] ?? "", currency: "EUR", bufferBefore: 0, bufferAfter: 0, minNoticeMinutes: null, maxDaysAhead: null, approval: null, active: true, withdrawal: "standard", options: [first] },
+    { id: newId(), title: words.services[1]?.[0] ?? "", description: words.services[1]?.[1] ?? "", currency: "EUR", bufferBefore: 0, bufferAfter: 15, minNoticeMinutes: null, maxDaysAhead: null, approval: null, active: true, withdrawal: "standard", options: [talkStudio, talkVideo] },
+    { id: newId(), title: words.services[2]?.[0] ?? "", description: words.services[2]?.[1] ?? "", currency: "EUR", bufferBefore: 0, bufferAfter: 0, minNoticeMinutes: null, maxDaysAhead: null, approval: null, active: true, withdrawal: "standard", options: [home] },
   ];
   const hours = [1, 2, 3, 4, 5].flatMap((weekday) => [
     { weekday, start: 9 * 60, end: 12 * 60 },
@@ -180,7 +209,7 @@ export function seedDemo(locale: OwnerLocale, now: number): DemoData {
   ]);
   const offDay = addDays(today, 11);
   const calendar: CalendarData = { hours, overrides: [], timeOff: [{ id: newId(), label: words.timeOff, fromDay: offDay, toDay: offDay }], holidayOverrides: [] };
-  const settings: BookingSettings = { ...defaultSettings(), enabled: true, holidayRegion: "DE-BE", healthAnswer: "no", ownerLocale: locale, revision: 1 };
+  const settings: BookingSettings = { ...defaultSettings(), enabled: true, holidayRegion: "DE-BE", healthAnswer: "no", paymentNote: words.payment, ownerLocale: locale, revision: 1 };
   const names = words.names;
   const serviceOf = (option: { id: string }) => services.find((service) => service.options.some((entry) => entry.id === option.id));
   const make = (input: {
@@ -256,14 +285,74 @@ export function seedDemo(locale: OwnerLocale, now: number): DemoData {
     make({ name: 2, option: first, start: at(addDays(today, 3), 14), status: "confirmed", zone: "Asia/Dubai" }),
     make({ name: 3, option: talkStudio, start: at(addDays(today, 9), 11), status: "confirmed", source: "owner", email: false, phone: "+49 30 7654321" }),
     make({ name: 4, option: talkStudio, start: at(addDays(today, -1), 16), status: "confirmed", createdAt: now - 6 * 24 * HOUR }),
-    make({ name: 5, option: first, start: at(addDays(today, -3), 11), status: "cancelled_visitor", createdAt: now - 8 * 24 * HOUR }),
+    make({ name: 5, option: talkVideo, start: at(addDays(today, -3), 11), status: "cancelled_visitor", createdAt: now - 8 * 24 * HOUR }),
   ];
-  return { version: 1, settings, dpaAccepted: DEMO_DPA, dpaAcceptedAt: iso(now), healthAnsweredAt: iso(now), notify: { address: null, verified: false, code: null, expiresAt: null }, places, services, calendar, bookings, ownerMails: [], seq: 0, calendars: [], calendarAdds: [] };
+  // Every paid appointment a visitor booked has its agreement; a request has no contract yet.
+  const agreements = bookings.flatMap((booking): Agreement[] => {
+    if (booking.source !== "visitor" || booking.priceMode !== "fixed") return [];
+    const contract = booking.status === "requested" ? null : booking.createdAt;
+    return [
+      {
+        id: newId(),
+        bookingId: booking.id,
+        reference: booking.reference,
+        username: "",
+        serviceTitle: booking.serviceTitle,
+        place: booking.placeLabel,
+        minutes: booking.minutes,
+        priceCents: booking.priceCents ?? 0,
+        currency: booking.currency,
+        startsAt: booking.startsAt,
+        withdrawal: "standard",
+        trader,
+        terms: { policy: settings.policy, paymentNote: settings.paymentNote, cancelUntilMinutes: settings.cancelUntilMinutes },
+        noticeVersion: NOTICE_VERSION,
+        earlyText: words.early.replaceAll("{name}", trader.name),
+        earlyAt: booking.createdAt,
+        locale,
+        visitorName: booking.visitorName ?? "",
+        visitorEmail: booking.visitorEmail ?? "",
+        agreedAt: booking.createdAt,
+        contractAt: contract,
+        withdrawUntil: contract === null ? null : withdrawUntil(Date.parse(contract)),
+        withdrawnAt: null,
+      },
+    ];
+  });
+  const refundBy = (received: string) => addDays(dayIn(WITHDRAW_ZONE, new Date(received)), BOOKING_LIMITS.withdrawDays);
+  const withdrawals: Withdrawal[] = [];
+  // The cancelled one was cancelled by its withdrawal; the other declaration names no booking for sure.
+  const withdrawn = bookings.find((booking) => booking.status === "cancelled_visitor");
+  const received = withdrawn?.events.find((event) => event.action === "cancelled")?.at;
+  if (withdrawn && received !== undefined) {
+    withdrawn.events.push({ at: received, actor: "visitor", action: "withdrawn", oldStartsAt: null, newStartsAt: null });
+    // The e-mails of a withdrawal hang on no booking, so its list has none (booking_notifications, `bookingless_kinds`).
+    withdrawn.mails = withdrawn.mails.map((mail): BookingMail => ({ ...mail, state: "superseded" }));
+    for (const agreement of agreements) if (agreement.bookingId === withdrawn.id) agreement.withdrawnAt = received;
+    withdrawals.push({
+      id: newId(), receivedAt: received, name: withdrawn.visitorName ?? "", contract: withdrawn.reference, email: withdrawn.visitorEmail ?? "", reference: withdrawn.reference, bookingId: withdrawn.id,
+      serviceTitle: withdrawn.serviceTitle, startsAt: withdrawn.startsAt, sure: true, outcome: "cancelled", right: "standard", refundBy: refundBy(received), doneAt: null,
+    });
+  }
+  const lately = iso(now - 3 * HOUR);
+  withdrawals.push({
+    id: newId(), receivedAt: lately, name: names[6] ?? "", contract: words.unsure, email: "mia.s@example.org", reference: null, bookingId: null,
+    serviceTitle: null, startsAt: null, sure: false, outcome: "unmatched", right: null, refundBy: refundBy(lately), doneAt: null,
+  });
+  return { version: 1, settings, dpaAccepted: DEMO_DPA, dpaAcceptedAt: iso(now), healthAnsweredAt: iso(now), notify: { address: null, verified: false, code: null, expiresAt: null }, places, services, calendar, bookings, agreements, withdrawals, ownerMails: [], seq: 0, calendars: [], calendarAdds: [] };
 }
 
-/** A sample stored before the calendars existed has none, and their settings' defaults. */
-const withCalendars = (data: Omit<DemoData, "calendars" | "calendarAdds"> & Partial<DemoData>): DemoData => ({
+type Newer = "calendars" | "calendarAdds" | "agreements" | "withdrawals";
+/** A sample stored before the calendars and the withdrawals existed has none, and their settings' defaults; its "from" price is the price. */
+const upgraded = (data: Omit<DemoData, Newer> & Partial<DemoData>): DemoData => ({
   ...data,
+  services: data.services.map((service) => ({
+    ...service,
+    withdrawal: (service as Partial<typeof service>).withdrawal ?? "standard",
+    options: service.options.map((option) => (option.priceMode === "from" ? { ...option, priceMode: "fixed" as const } : option)),
+  })),
+  agreements: data.agreements ?? [],
+  withdrawals: data.withdrawals ?? [],
   settings: { ...defaultSettings(), ...data.settings },
   calendars: data.calendars ?? [],
   calendarAdds: data.calendarAdds ?? [],
@@ -292,6 +381,8 @@ export function emptyDemo(locale: OwnerLocale): DemoData {
     services: [],
     calendar: { hours: [], overrides: [], timeOff: [], holidayOverrides: [] },
     bookings: [],
+    agreements: [],
+    withdrawals: [],
     ownerMails: [],
     seq: 0,
     calendars: [],
@@ -393,8 +484,8 @@ export interface DemoSite {
   legalMissing: boolean;
   /** Settings › Sichtbarkeit paused the page. */
   paused: boolean;
-  /** The legal notice's name and address, as typed. */
-  notice?: { name: string; address: string };
+  /** The legal notice, as typed. */
+  notice?: Trader;
 }
 
 export function createDemoClient({
@@ -417,12 +508,12 @@ export function createDemoClient({
       const raw = storage?.getItem(storageKey(account));
       if (raw) {
         const parsed = JSON.parse(raw) as { version?: unknown };
-        if (parsed.version === 1) memory = withCalendars(parsed as DemoData);
+        if (parsed.version === 1) memory = upgraded(parsed as DemoData);
       }
     } catch {
       // A broken or full storage: keep the copy in memory.
     }
-    memory ??= seedDemo(locale, clock());
+    memory ??= seedDemo(locale, clock(), site()?.notice);
     return memory;
   };
   const save = (data: DemoData) => {
@@ -522,6 +613,20 @@ export function createDemoClient({
     return found.flatMap((problem): OwnerWarning[] => (problem === "option" || problem === "taken" ? [] : [problem]));
   };
 
+  const priced = (data: DemoData) => {
+    const modes = data.services.flatMap((service) => (service.active ? service.options.map((option) => option.priceMode) : []));
+    return { free: modes.includes("free"), paid: modes.includes("fixed") };
+  };
+  /** What a paid service waits for, as my_bookings_state: the number only once the rest of the legal notice is there. */
+  const paidLacks = (data: DemoData): PaidReason[] => {
+    if (!priced(data).paid) return [];
+    const page = site();
+    const lacks: PaidReason[] = [];
+    if (page?.notice && !page.legalMissing && !hasPhone(page.notice.phone)) lacks.push("phone");
+    if (data.settings.paymentNote.trim() === "") lacks.push("payment");
+    return lacks;
+  };
+
   const reasons = (data: DemoData): GateReason[] => {
     const out: GateReason[] = [];
     if (!data.settings.enabled) out.push("disabled");
@@ -530,7 +635,9 @@ export function createDemoClient({
     if (page?.legalMissing) out.push("legal");
     if (!dpaAccepted(data)) out.push("dpa");
     if (!healthAnswered(data)) out.push("health");
-    if (!data.services.some((service) => service.active && service.options.length > 0)) out.push("services");
+    const { free, paid } = priced(data);
+    if (!free && !paid) out.push("services");
+    else if (!free) out.push(...paidLacks(data));
     return out;
   };
 
@@ -549,10 +656,12 @@ export function createDemoClient({
         const now = clock();
         const live = data.bookings.filter((booking) => LIVE.includes(booking.status) && Date.parse(booking.endsAt) > now);
         const why = reasons(data);
+        const lacks = paidLacks(data);
         return {
           settings: { ...data.settings },
           open: why.length === 0,
           reasons: why,
+          paid: { open: why.length === 0 && priced(data).paid && lacks.length === 0, reason: lacks[0] ?? null },
           dpa: { accepted: data.dpaAccepted, newest: DEMO_DPA, ok: dpaAccepted(data), graceUntil: null },
           notifyEmail: { address: data.notify.address, verified: data.notify.verified, codePending: data.notify.expiresAt !== null && Date.parse(data.notify.expiresAt) > now },
           counts: {
@@ -610,7 +719,7 @@ export function createDemoClient({
       if (!booking) return null;
       const noShows = data.bookings.filter((entry) => entry.id !== id && entry.status === "no_show" && booking.visitorKey !== null && entry.visitorKey === booking.visitorKey).length;
       const { visitorKey: _key, wasConfirmed: _was, ...rest } = booking;
-      return { ...rest, events: [...booking.events], mails: [...booking.mails], noShows };
+      return { ...rest, events: [...booking.events], mails: [...booking.mails], noShows, agreement: structuredClone(data.agreements.find((entry) => entry.bookingId === id) ?? null) };
     },
 
     async offer() {
@@ -690,8 +799,11 @@ export function createDemoClient({
         if (booking.status !== "requested" && booking.status !== "confirmed") throw new BookingsError("state");
         const start = Date.parse(input.startsAt);
         if (booking.startsAt === iso(start) && booking.optionId === input.optionId) return { saved: true, warnings: [], mailed: false, id: booking.id };
-        const option = data.services.flatMap((service) => service.options).find((entry) => entry.id === input.optionId);
+        const option = data.services.flatMap((service) => service.options.map((entry) => ({ ...entry, serviceId: service.id }))).find((entry) => entry.id === input.optionId);
         if (!option) throw new BookingsError("option");
+        // What was agreed for a paid booking stays: the service, the length and the price.
+        const agreement = data.agreements.find((entry) => entry.bookingId === booking.id);
+        if (agreement && (option.minutes !== booking.minutes || option.serviceId !== booking.serviceId)) throw new BookingsError("agreed");
         const warnings = judge(data, input.optionId, start, booking.id);
         if (warnings.length > 0 && !input.override) return { saved: false, warnings };
         const old = booking.startsAt;
@@ -699,6 +811,7 @@ export function createDemoClient({
         booking.endsAt = iso(start + option.minutes * MINUTE);
         booking.minutes = option.minutes;
         booking.optionId = option.id;
+        if (agreement) agreement.startsAt = booking.startsAt;
         booking.sequence += 1;
         booking.flagged = warnings.some((warning) => warning === "hours" || warning === "time_off" || warning === "holiday");
         // The creator's moves never count against the visitor's own (`reschedules` stays).
@@ -741,6 +854,12 @@ export function createDemoClient({
         booking.status = accept ? "confirmed" : "declined";
         booking.expiresAt = null;
         booking.events.push({ at: iso(now), actor: "owner", action: accept ? "accepted" : "declined", oldStartsAt: null, newStartsAt: null });
+        // The yes is the day of the contract, from which the right to withdraw runs.
+        const agreement = data.agreements.find((entry) => entry.bookingId === booking.id);
+        if (accept && agreement) {
+          agreement.contractAt = iso(now);
+          if (agreement.withdrawal === "standard") agreement.withdrawUntil = withdrawUntil(now);
+        }
         const mailed = booking.visitorEmail !== null;
         if (mailed) queueMail(booking, accept ? "confirmation" : "declined", now);
         return { decided: true, mailed };
@@ -841,6 +960,23 @@ export function createDemoClient({
         }));
     },
 
+    // As my_booking_withdrawals: open ones first, sure ones before the others, then the newest.
+    async withdrawals() {
+      return structuredClone(load().withdrawals).sort((a, b) => Number(a.doneAt !== null) - Number(b.doneAt !== null) || Number(b.sure) - Number(a.sure) || b.receivedAt.localeCompare(a.receivedAt) || a.id.localeCompare(b.id));
+    },
+
+    async withdrawalDone(withdrawal, done) {
+      change((data) => {
+        const entry = data.withdrawals.find((item) => item.id === withdrawal);
+        if (!entry) throw new BookingsError("notFound");
+        entry.doneAt = done ? (entry.doneAt ?? iso(clock())) : null;
+      });
+    },
+
+    async agreements() {
+      return structuredClone(load().agreements).sort((a, b) => b.agreedAt.localeCompare(a.agreedAt) || a.id.localeCompare(b.id));
+    },
+
     // The acceptance has the name and the address the notice has, as the database completes it (`booking_dpa_name`).
     async kept() {
       const data = load();
@@ -910,6 +1046,7 @@ export function createDemoClient({
       return change((data) => {
         if (services.length > 20) throw new BookingsError("invalid", "services");
         if (services.some((service) => service.options.length < 1 || service.options.length > 8)) throw new BookingsError("invalid", "options");
+        if (services.some((service) => service.options.some((option) => option.priceMode !== "fixed" && option.priceMode !== "free"))) throw new BookingsError("invalid", "price");
         const next = bump(data, revision);
         data.services = services.map((service) => ({ ...service, id: service.id ?? newId(), options: service.options.map((option) => ({ ...option, id: option.id ?? newId() })) }));
         return { revision: next, ids: data.services.map((service) => service.id) };

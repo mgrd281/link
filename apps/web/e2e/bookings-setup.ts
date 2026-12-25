@@ -73,13 +73,14 @@ export const chip = (page: Page, label: string) => setupSheet(page).getByRole("b
 
 /**
  * The two whole texts above "Akzeptieren" (ADR 0142), the contract in its newest version and the booking rules of the
- * AGB: each opens in a tab of its own at its address and shows that text, so this page and what is typed in it stay.
+ * AGB in the same one: each opens in a tab of its own at its address and shows that text, so this page and what is typed
+ * in it stay.
  */
 export async function opensBothTexts(page: Page, place: Locator, words: Messages = de, lang = "de"): Promise<void> {
   const { readContract, readTerms } = words.app.bookings.options.dpa;
   for (const [name, address, start] of [
     [readContract, `/${lang}/avv/${AVV_NEWEST}`, (tab: Page) => tab.getByRole("main").getByText(`Fassung ${AVV_NEWEST}`, { exact: true })],
-    [readTerms, `/${lang}/agb#terminbuchung`, (tab: Page) => tab.getByRole("main").locator("#terminbuchung")],
+    [readTerms, `/${lang}/agb/terminbuchung/${AVV_NEWEST}`, (tab: Page) => tab.getByRole("main").getByRole("heading", { level: 1 })],
   ] as const) {
     const link = place.getByRole("link", { name: new RegExp(`^${escape(name)}`) });
     await expect(link).toHaveAttribute("href", address);
@@ -95,9 +96,10 @@ export async function opensBothTexts(page: Page, place: Locator, words: Messages
 }
 
 /** The legal step: what is still missing typed in, the contract and the rules accepted, the question answered. */
-export async function legal(page: Page, taps: Taps, { address, health = "no" }: { address?: string; health?: "no" | "yes" }): Promise<void> {
+export async function legal(page: Page, taps: Taps, { address, phone, health = "no" }: { address?: string; phone?: string; health?: "no" | "yes" }): Promise<void> {
   await expect(setupStep(page, "legal")).toBeVisible();
   if (address !== undefined) await setupSheet(page).getByLabel(de.app.settings.legalAddress).fill(address);
+  if (phone !== undefined) await setupSheet(page).getByLabel(de.app.settings.legalPhone).fill(phone);
   await taps.tap(setupSheet(page).getByRole("button", { name: de.app.bookings.options.dpa.accept }));
   await taps.tap(setupSheet(page).getByRole("radio", { name: health === "no" ? de.app.bookings.options.health.no : de.app.bookings.options.health.yes }));
 }
