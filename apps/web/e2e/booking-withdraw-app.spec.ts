@@ -73,11 +73,11 @@ interface Booked {
   startsAt: string;
 }
 
-/** One paid booking through the create route, with what the page sends: the offer it showed, and the ticked box. */
-async function book(request: APIRequestContext, baseURL: string | undefined, creator: BookingAccount): Promise<Booked> {
+/** One paid booking through the create route, with what the page sends: the offer it showed, and the ticked box where there is one. */
+async function book(request: APIRequestContext, baseURL: string | undefined, creator: BookingAccount, box = true): Promise<Booked> {
   const email = `besuch-${randomUUID().slice(0, 8)}@example.org`;
   const startsAt = hourIn(3);
-  const created = await request.post(`/api/bookings/${creator.username}`, { headers: ownPage(baseURL, nextAddress()), data: bookingRequest(creator, { startsAt, email, agreed: await agreedOf(creator), early: true }) });
+  const created = await request.post(`/api/bookings/${creator.username}`, { headers: ownPage(baseURL, nextAddress()), data: bookingRequest(creator, { startsAt, email, agreed: await agreedOf(creator), ...(box ? { early: true } : {}) }) });
   expect(created.status()).toBe(201);
   const answer = (await created.json()) as { booking: { reference: string }; manageToken: string };
   return { token: answer.manageToken, reference: answer.booking.reference, email, startsAt };
@@ -388,6 +388,42 @@ test.describe("the form 'Vertrag widerrufen' @real", () => {
     await page.goto(`/de/termin?neu#${booked.token}`);
     await expect(screen(page)).toContainText("Widerruf eingegangen am");
     await expect(page.getByRole("button", { name: LINK.de })).toHaveCount(0);
+  });
+
+  test("stays open after the creator's cut-off, for a request nobody answered, and is not there without a right @real", async ({ page, request, baseURL }) => {
+    // Past the cut-off nothing can be moved or cancelled online; the contract can still be withdrawn from.
+    const late = await studio();
+    await sql(`update public.booking_settings set cancel_until_minutes = 10080 where profile_id = ${literal(late.id)};`);
+    const closed = await book(request, baseURL, late);
+    await page.goto(`/de/termin#${closed.token}`);
+    await expect(page.locator("[data-manage-closed]")).toBeVisible();
+    await expect(page.locator("[data-manage-screen] button[name=op]")).toHaveText([LINK.de]);
+    await expect(screen(page)).not.toContainText("Absagen: Du gibst");
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole("button", { name: LINK.de }).click();
+    await page.getByRole("button", { name: de.booking.revoke.submit }).click();
+    await expect(screen(page)).toContainText(de.booking.revoke.cancelled);
+    expect((await bookingByReference(closed.reference)).status).toBe("cancelled_visitor");
+
+    // A request is taken back either way, and neither costs anything.
+    const asked = await studio({ approval: "manual" });
+    const open = await book(request, baseURL, asked);
+    await page.goto(`/de/termin?anfrage#${open.token}`);
+    await expect(page.locator("[data-manage-screen] button[name=op]")).toContainText([de.booking.manage.withdraw, LINK.de]);
+    await expect(screen(page)).toContainText(de.booking.manage.revokeMeansOpen);
+    await page.getByRole("button", { name: LINK.de }).click();
+    await page.getByRole("button", { name: de.booking.revoke.submit }).click();
+    await expect(screen(page)).toContainText(de.booking.revoke.cancelled);
+    expect((await withdrawalsOf(asked))[0]).toMatch(/^t~cancelled~/);
+
+    // An exception of the law: no act on the booking, but the form at the page's foot takes a declaration all the same.
+    const leisure = await studio({ withdrawal: "leisure" });
+    const without = await book(request, baseURL, leisure, false);
+    await page.goto(`/de/termin?freizeit#${without.token}`);
+    await expect(page.locator("[data-manage-screen=booking]")).toBeVisible();
+    await expect(page.locator("[data-manage-screen] button[name=op]").filter({ hasText: LINK.de })).toHaveCount(0);
+    await expect(screen(page)).not.toContainText("Widerrufen: Du beendest");
+    await expect(page.locator("[data-manage-revoke]")).toHaveAttribute("href", /\/de\/termin\?widerruf=/);
   });
 
   test("the e-mail's address opens it filled in, in the language of the link; a link that is dead gives the empty form and no error @real", async ({ page, request, baseURL }) => {
