@@ -84,6 +84,11 @@ function useOpenedOnce(open: boolean): boolean {
   return opened || open;
 }
 
+/** A tab: as wide as its fifth of the bar, and the icons stay in line where a word below one takes two lines. */
+const TAB = "group grid min-w-0 grid-cols-1 content-start justify-items-center gap-1 py-1 text-caption focus-visible:focus-ring";
+/** A tab's word, as in the team area: one line at its usual size; twice as large it breaks inside its own tab. */
+const TAB_LABEL = "text-center wrap-anywhere hyphens-auto";
+
 /** Where the legal notice is edited (its unsaved draft links there). */
 const LEGAL_HREF = "/app/settings/legal";
 /** The phone bar's save pill where it can be pressed: 44 px around the 32 px one. */
@@ -650,7 +655,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-label={t("nav.label")}
             className="layer-sticky fixed inset-x-0 bottom-0 border-t border-line bg-surface pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] lg:hidden"
           >
-            <ul className="mx-auto grid h-16 max-w-prose grid-cols-5">
+            <ul className="mx-auto grid min-h-16 max-w-prose grid-cols-5 pt-0.5">
               {NAV.slice(0, 2).map((item) => (
                 <TabLink
                   key={item.key}
@@ -668,19 +673,20 @@ export function AppShell({ children }: { children: ReactNode }) {
               ))}
               {/* Add is a tab like the others: flat in the bar and labelled, so its meaning is plain. The
                   teal pill marks it as the main action without lifting it out of the bar. */}
-              <li className="grid">
+              <li className="grid min-w-0 grid-cols-1">
                 <button
                   type="button"
                   onClick={() => {
                     haptic();
                     setAddOpen(true);
                   }}
-                  className="group grid content-center justify-items-center gap-1 text-caption text-link focus-visible:focus-ring"
+                  className={cn(TAB, "text-link")}
                 >
-                  <span className="grid h-control-sm w-12 place-items-center rounded-full bg-primary text-primary-fg transition-[background-color,scale] duration-spring ease-spring group-hover:bg-primary-hover group-active:scale-pressed group-active:duration-micro motion-reduce:group-active:scale-none">
+                  <span className="grid h-control-sm w-12 max-w-full place-items-center rounded-full bg-primary text-primary-fg transition-[background-color,scale] duration-spring ease-spring group-hover:bg-primary-hover group-active:scale-pressed group-active:duration-micro motion-reduce:group-active:scale-none">
                     <Icon icon={icons.add} size="md" />
                   </span>
-                  {t("nav.add")}
+                  {/* The longest word: on the smallest phones it takes a hair of the room beside its tab, and stays on one line. */}
+                  <span className={cn(TAB_LABEL, "-mx-0.5")}>{t("nav.add")}</span>
                 </button>
               </li>
               {NAV.slice(2, 4).map((item) => (
@@ -738,7 +744,7 @@ function TabLink({
 }) {
   const href = TAB_HREF[item.key];
   return (
-    <li className="grid">
+    <li className="grid min-w-0 grid-cols-1">
       <Link
         href={href}
         // Each tab restores its own scroll position (see AppShell).
@@ -758,14 +764,14 @@ function TabLink({
           haptic();
           onLeave(href);
         }}
-        className="group grid content-center justify-items-center gap-1 text-caption font-medium text-fg-secondary transition-colors duration-micro focus-visible:focus-ring data-[selected]:font-semibold data-[selected]:text-link"
+        className={cn(TAB, "font-medium text-fg-secondary transition-colors duration-micro data-[selected]:font-semibold data-[selected]:text-link")}
       >
         {/* A press dips the icon like a native tab: in fast, back out on the spring. */}
-        <span className="grid h-control-sm w-12 place-items-center transition-[scale] duration-spring ease-spring group-active:scale-pressed group-active:duration-micro motion-reduce:group-active:scale-none">
+        <span className="grid h-control-sm w-12 max-w-full place-items-center transition-[scale] duration-spring ease-spring group-active:scale-pressed group-active:duration-micro motion-reduce:group-active:scale-none">
           {/* The strong stroke (icon.stroke-strong) once chosen: the choice never rests on colour alone (WCAG 1.4.1). */}
           <Icon icon={item.icon} size="lg" strong={selected} />
         </span>
-        {label}
+        <span className={TAB_LABEL}>{label}</span>
       </Link>
     </li>
   );

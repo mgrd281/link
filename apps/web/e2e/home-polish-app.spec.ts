@@ -12,7 +12,7 @@ import { enterDemoCode } from "./auth";
 /**
  * Home and its bar, looked at once more (demo build): the step "Design wählen" is done by choosing a look, also the one
  * every page starts with, and stays done; "Veröffentlichen" has the glyph of its settings row, and its word where there
- * is room; the page's address breaks after the slash only.
+ * is room; the page's address breaks after the slash only; the tab bar keeps its words apart, also twice as large.
  */
 
 const MESSAGES = { de, en, ar } as const;
@@ -328,5 +328,50 @@ test.describe("the page's address on Home", () => {
         }
       });
     }
+  }
+});
+
+/** Which words of the tab bar run into the next one or out of the window, and its height. */
+const tabBar = (page: Page) =>
+  page.locator("[data-tabbar]").evaluate((bar) => {
+    const words = [...bar.querySelectorAll("li")]
+      .map((tab) => {
+        const range = document.createRange();
+        range.selectNodeContents(tab.querySelector("a, button")?.lastChild ?? tab);
+        const { left, right, bottom } = range.getBoundingClientRect();
+        return { word: tab.textContent, left, right, bottom };
+      })
+      .sort((a, b) => a.left - b.left);
+    const wrong = words.filter(({ left, right, bottom }, index) => left < (words[index - 1]?.right ?? 0) - 0.5 || right > window.innerWidth + 0.5 || bottom > window.innerHeight + 0.5);
+    return { wrong: wrong.map(({ word }) => word), height: bar.getBoundingClientRect().height };
+  });
+
+test.describe("the tab bar", () => {
+  test.beforeEach(({ isMobile }) => {
+    test.skip(isMobile, "each test sets its own window");
+  });
+
+  for (const locale of ["de", "en", "ar"] as const) {
+    test(`keeps its words apart and inside the window, at the usual size on one line and at twice the size too (${locale})`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await signUp(page, locale);
+      await skip(page, locale);
+      for (const [size, enlarge] of [
+        ["the usual size", null],
+        ["text at 200 %", largeText],
+        ["everything in rem at 200 %", (one: Page) => one.evaluate(() => document.documentElement.style.setProperty("font-size", "200%"))],
+      ] as const) {
+        await page.goto(`/${locale}/app`);
+        await expect(page.locator("[data-tabbar] li")).toHaveCount(5);
+        await enlarge?.(page);
+        for (const width of [320, 390]) {
+          await page.setViewportSize({ width, height: 800 });
+          const bar = await tabBar(page);
+          expect(bar.wrong, `${size} at ${String(width)} px`).toEqual([]);
+          // As it always was: one line, 64 px and its hairline.
+          if (!enlarge) expect(bar.height).toBe(65);
+        }
+      }
+    });
   }
 });
