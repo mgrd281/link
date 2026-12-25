@@ -6707,7 +6707,7 @@
       "blockedToast": "{ip} gesperrt",
       "unblockedToast": "{ip} entsperrt",
       "confirmTitle": "{ip} sperren?",
-      "confirmBody": "Anmeldungen von dieser Adresse werden für alle Konten abgelehnt, bis du sie entsperrst.",
+      "confirmBody": "Anmeldungen von dieser Adresse werden für alle Konten abgelehnt, bis du sie entsperrst, höchstens 6 Monate.",
       "keep": "Nicht sperren",
       "retention": "30 Tage zur Kontosicherheit gespeichert, dann gelöscht.",
       "privacyTitle": "Was wir speichern und warum",

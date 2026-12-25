@@ -6707,7 +6707,7 @@
       "blockedToast": "{ip} blocked",
       "unblockedToast": "{ip} unblocked",
       "confirmTitle": "Block {ip}?",
-      "confirmBody": "Sign-ins from this address are refused for every account until you unblock it.",
+      "confirmBody": "Sign-ins from this address are refused for every account until you unblock it, for 6 months at most.",
       "keep": "Don't block",
       "retention": "Kept for 30 days for account security, then deleted.",
       "privacyTitle": "What we keep and why",

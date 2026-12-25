@@ -457,8 +457,11 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
   test("B11: a suspension offers to cancel the future bookings, and the tab and the history say it did", async ({ page }) => {
     await ownerAt(page, MORITZ.href);
     const dialog = await openSuspend(page);
-    await expect(futureSwitch(page)).toBeChecked();
+    // Off until the member turns it on, a suspension included.
+    await expect(futureSwitch(page)).not.toBeChecked();
     await expect(futureField(page)).toContainText("Es sind 3 Buchungen.");
+    await futureSwitch(page).click();
+    await expect(futureSwitch(page)).toBeChecked();
     await button(dialog, T.customer.actions.suspend).click();
     await expect(toasts(page).filter({ hasText: T.customer.toast.suspended })).toBeVisible();
     await expect(toasts(page).filter({ hasText: say("future.done", { count: 3 }) })).toBeVisible();
@@ -477,13 +480,14 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     await expect(futureField(page)).toHaveCount(0);
   });
 
-  test("B11b: with the switch off the bookings stand, and the tab offers to cancel them", async ({ page }) => {
+  test("B11b: with the switch left as it is the bookings stand, and the tab offers to cancel them", async ({ page }) => {
     await ownerAt(page, MORITZ.href);
     const dialog = await openSuspend(page);
-    await futureSwitch(page).click();
     await expect(futureSwitch(page)).not.toBeChecked();
     await button(dialog, T.customer.actions.suspend).click();
     await expect(toasts(page).filter({ hasText: T.customer.toast.suspended })).toBeVisible();
+    // Left off is a choice: nobody says that something is still to do.
+    await expect(toasts(page)).toHaveCount(1);
     await customerTab(page, "bookings").click();
     await expect(fact(account(page), "upcoming")).toContainText("3");
     // Her own switch is still on, and nobody can book on a suspended account.
@@ -521,16 +525,16 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     await choose(T.reports.decisions.unpublish);
     await expect(futureSwitch(page)).not.toBeChecked();
     await choose(T.reports.decisions.suspend);
-    await expect(futureSwitch(page)).toBeChecked();
+    await expect(futureSwitch(page)).not.toBeChecked();
     await choose(T.reports.decisions.dismiss);
     await expect(futureField(page)).toHaveCount(0);
 
     // What the member chose stays, whatever the decision becomes.
     await choose(T.reports.decisions.suspend);
     await futureSwitch(page).click();
-    await expect(futureSwitch(page)).not.toBeChecked();
+    await expect(futureSwitch(page)).toBeChecked();
     await choose(T.reports.decisions.unpublish);
-    await futureSwitch(page).click();
+    await expect(futureSwitch(page)).toBeChecked();
     await choose(T.reports.decisions.hide_block);
     await sheet.getByRole("radio", { name: T.reports.dialog.bookings, exact: true }).click();
     await expect(futureSwitch(page)).toBeChecked();

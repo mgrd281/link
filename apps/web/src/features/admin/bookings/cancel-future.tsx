@@ -21,14 +21,15 @@ import { useSecondStep } from "./ui";
  * "Künftige Buchungen absagen" in the dialogs that stop an account (ADR 0110 §15, programme B8): suspend, take the page
  * offline, hide the bookings. The stop and the cancellation are two calls. The stop comes first, exactly as without
  * bookings, because it is urgent and can be undone; the cancellation can not, asks for a fresh code and follows once
- * the stop is in force. So a stop that left the bookings standing always says so, and nothing is cancelled that the
- * dialog did not show as "on" when it was confirmed.
+ * the stop is in force. The switch starts off whatever the stop is: cancelling many people's appointments is a decision
+ * of its own. So nothing is cancelled that the dialog did not show as "on" when it was confirmed; and a suspension that
+ * could not offer the switch says that the bookings stand.
  */
 
 export type Stop = "suspend" | "hide_block" | "unpublish";
 
-/** Before the member decides: a suspended creator cannot keep her appointments; behind a hidden page she may (EG10). */
-export const CANCEL_FUTURE_DEFAULT: Record<Stop, boolean> = { suspend: true, hide_block: false, unpublish: false };
+/** Before the member decides, nothing is cancelled: not even after a suspension, which can be a mistake or be lifted. */
+export const CANCEL_FUTURE_DEFAULT: Record<Stop, boolean> = { suspend: false, hide_block: false, unpublish: false };
 
 /** How long the dialog's button waits for the count: a stop is urgent and never hangs on it. */
 export const COUNT_WAIT = 5000;
@@ -50,16 +51,18 @@ export function cancelField(seen: { asked: boolean; step: "demo" | "here" | "mis
   return seen.waited ? "unknown" : "switch";
 }
 
-/** An untouched switch follows the decision; a touched one keeps the member's choice. */
+/** An untouched switch stands as it starts; a touched one keeps the member's choice when the decision changes. */
 export const switchOn = (stop: Stop, touched: boolean | null): boolean => touched ?? CANCEL_FUTURE_DEFAULT[stop];
 
 /**
  * What follows a stop that is in force: the cancellation, only for a switch that was on the screen and on; or a word
- * that the bookings stand, where the stop cancels them as a rule and could not (no count, no second step).
+ * that the bookings stand, where the member asked for it or suspended the account and the dialog had no switch to offer
+ * (no count, no second step). A switch left off is a choice: nothing to say.
  */
-export function afterStop(field: CancelField, on: boolean): "cancel" | "say" | "nothing" {
-  if (!on || field === "none") return "nothing";
-  return field === "switch" ? "cancel" : "say";
+export function afterStop(stop: Stop | null, field: CancelField, on: boolean): "cancel" | "say" | "nothing" {
+  if (field === "none") return "nothing";
+  if (field === "switch") return on ? "cancel" : "nothing";
+  return on || stop === "suspend" ? "say" : "nothing";
 }
 
 /** Keys under `admin.bookings`. `why`: what kept it from happening, said with it. */
@@ -137,7 +140,7 @@ export function useCancelFuture(
       tone: key !== "future.done" ? "danger" : more?.count ? "success" : "neutral",
     });
   const after = async () => {
-    const next = afterStop(shows, on);
+    const next = afterStop(stop, shows, on);
     if (next === "say") say("future.notDone");
     if (next !== "cancel" || !customer) return;
     // The dialog is closed, and many bookings take a while: until the answer is in, this says what is going on. The
@@ -153,7 +156,7 @@ export function useCancelFuture(
     );
   };
   const stand = () => {
-    if (afterStop(shows, on) !== "nothing") say("future.notDone");
+    if (afterStop(stop, shows, on) !== "nothing") say("future.notDone");
   };
 
   // One region from "counting" to the switch, so a screen reader hears what came of the count, and "count again" can

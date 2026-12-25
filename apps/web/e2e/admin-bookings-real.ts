@@ -87,7 +87,7 @@ export async function sendsAgain({ page, request, baseURL }: Stage): Promise<voi
   expect(await logged(admin)).toEqual([`booking.resend ${visit.reference} {"kind": "confirmation"}`]);
 }
 
-/** R10: a suspension is in force before the code is typed; then every future booking is cancelled and the job tells the visitors. */
+/** R10: a suspension is in force before the code is typed; then, with the switch turned on, every future booking is cancelled and the job tells the visitors. */
 export async function suspendsAndCancels({ page, request, baseURL }: Stage): Promise<void> {
   const host = await creator();
   const visits = [await book(request, baseURL, host, { startsAt: hourIn(3) }), await book(request, baseURL, host, { startsAt: hourIn(4) })];
@@ -95,8 +95,9 @@ export async function suspendsAndCancels({ page, request, baseURL }: Stage): Pro
   const admin = await createTeamMember("bk-admin", "admin");
   await signInTeam(page, admin, `/de/admin/customers/${host.id}`, { minutesAgo: 11 });
   const dialog = await openSuspend(page, REASON);
-  await expect(futureSwitch(page)).toBeChecked();
+  await expect(futureSwitch(page)).not.toBeChecked();
   await expect(futureField(page)).toContainText("Es sind 2 Buchungen.");
+  await futureSwitch(page).click();
   await button(dialog, T.customer.actions.suspend).click();
   await expect(stepUp(page)).toBeVisible();
   expect(await accountStatus(host)).toBe("suspended");
