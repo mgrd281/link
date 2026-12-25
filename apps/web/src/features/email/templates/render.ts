@@ -75,8 +75,8 @@ export type EmailBlock =
   | { kind: "link"; label: string; href: string; before?: string | undefined }
   /** A highlighted note (test mode). */
   | { kind: "note"; text: string }
-  /** One of our legal texts (features/legal/texts.ts), in full. */
-  | { kind: "legal"; doc: LegalDoc };
+  /** A legal text in full. `lang` and `dir` when it is written in another language than the e-mail (HTML only). */
+  | { kind: "legal"; doc: LegalDoc; lang?: string | undefined; dir?: "ltr" | "rtl" | undefined };
 
 const escape = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
@@ -206,8 +206,10 @@ function blockHtml(block: EmailBlock): string {
       return `<p style="${STYLE.text}"><a href="${escape(block.href)}" style="${STYLE.button}">${escape(block.label)}</a></p>`;
     case "link":
       return `<p style="${STYLE.text}">${escape(block.before ?? "")}<a href="${escape(block.href)}" style="${STYLE.link}">${escape(block.label)}</a></p>`;
-    case "legal":
-      return legalHtml(block.doc);
+    case "legal": {
+      const attributes = [...(block.lang === undefined ? [] : [` lang="${escape(block.lang)}"`]), ...(block.dir === undefined ? [] : [` dir="${block.dir}"`])].join("");
+      return attributes === "" ? legalHtml(block.doc) : `<div${attributes}>\n${legalHtml(block.doc)}\n</div>`;
+    }
   }
 }
 

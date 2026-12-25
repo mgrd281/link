@@ -140,7 +140,8 @@ function manageAccess(secrets: BookingSecrets, locale: EmailLocale, id: string, 
  * The mail of one row. Visitor mails about a booking carry its manage link and code, except the code e-mail of a hold
  * (no booking to manage yet) and those that outlived their account: a cancellation because it was deleted, and a lapsed
  * or declined request that still waited then (`accountDeleted`, booking_profile_deleted). Those bookings are gone. A row to
- * the creator that belongs to no booking (`notify_email_code`, `calendar_stale`) is made from its snapshot alone.
+ * the creator that belongs to no booking (`notify_email_code`, `calendar_stale`) is made from its snapshot alone, and so are
+ * both e-mails of a withdrawal: its receipt may go to an address nobody has checked, so it never opens a booking.
  */
 export function renderRow(env: Pick<OutboxEnv, "secrets" | "site" | "ownHosts" | "now">, row: OutboxRow, sender: string, t: EmailT): EmailMessage {
   if (!isBookingMailKind(row.kind) || (row.recipient !== "visitor" && row.recipient !== "owner")) throw new BookingMailError(`kind ${row.kind}`);
@@ -153,7 +154,7 @@ export function renderRow(env: Pick<OutboxEnv, "secrets" | "site" | "ownHosts" |
   let manageFor: BookingMailInput["manageFor"];
   if (row.recipient === "visitor" && secrets !== null) {
     const gone = (row.kind === "cancelled" && snapshot.reason === "account_deleted") || snapshot.accountDeleted === true;
-    if (booking !== null && row.kind !== "code" && !gone && typeof booking.id === "string" && typeof booking.tokenVersion === "number") {
+    if (booking !== null && row.kind !== "code" && row.kind !== "withdrawal" && !gone && typeof booking.id === "string" && typeof booking.tokenVersion === "number") {
       manage = manageAccess(secrets, locale, booking.id, booking.tokenVersion);
     }
     if (row.kind === "link_resend") manageFor = (id, version) => manageAccess(secrets, locale, id, version);
@@ -267,7 +268,8 @@ async function settle(env: OutboxEnv, row: OutboxRow, message: EmailMessage): Pr
 export async function processRow(env: OutboxEnv, row: OutboxRow): Promise<string | null> {
   const transport = env.transport;
   if (row.claim === null) return null;
-  if (transport === null || (row.recipient === "visitor" && env.secrets === null)) return done(env, row, "failed", { code: "config", permanent: false });
+  // A withdrawal's receipt opens no booking: it waits for no secret.
+  if (transport === null || (row.recipient === "visitor" && row.kind !== "withdrawal" && env.secrets === null)) return done(env, row, "failed", { code: "config", permanent: false });
   let message: EmailMessage;
   try {
     const t = await env.translator(bookingMailLocale({ kind: isBookingMailKind(row.kind) ? row.kind : "confirmation", recipient: row.recipient === "owner" ? "owner" : "visitor", snapshot: isRecord(row.snapshot) ? row.snapshot : {} }));

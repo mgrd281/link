@@ -7989,7 +7989,9 @@
         "owner_changed": "Booking moved: {service}, {date}",
         "owner_cancelled": "Booking cancelled: {service}, {date}",
         "notify_email_code": "Your code for booking emails",
-        "calendar_stale": "We cannot read your calendar"
+        "calendar_stale": "We cannot read your calendar",
+        "withdrawal": "We have received your withdrawal",
+        "owner_withdrawal": "A withdrawal has arrived"
       },
       "subjectDiscreet": {
         "confirmation": "Your appointment on {date}",
@@ -8002,7 +8004,9 @@
         "owner_new": "New booking on {date}",
         "owner_request": "New request for {date}",
         "owner_changed": "Booking moved to {date}",
-        "owner_cancelled": "Booking on {date} cancelled"
+        "owner_cancelled": "Booking on {date} cancelled",
+        "withdrawal": "We have received your withdrawal",
+        "owner_withdrawal": "A withdrawal has arrived"
       },
       "lead": {
         "confirmation": "Your appointment with {name} is booked.",
@@ -8026,7 +8030,11 @@
         "owner_cancelledTeam": "The Linkyo team cancelled the appointment with {visitor}.",
         "notify_email_code": "Use this code to confirm the address for your booking emails:",
         "calendar_stale": "Since {since} we have not been able to read your calendar “{label}” ({host}). Until we can, we do not see new or changed events in it.",
-        "calendarStaleUnknown": "Since {since} we have not been able to read your calendar “{label}” ({host}). Until we can, we do not know its busy times."
+        "calendarStaleUnknown": "Since {since} we have not been able to read your calendar “{label}” ({host}). Until we can, we do not know its busy times.",
+        "withdrawal": "Acknowledgement of receipt: your withdrawal arrived on {date} at {time} ({zone}). We pass it on right away.",
+        "withdrawalUnknown": "Acknowledgement of receipt: your withdrawal arrived on {date} at {time} ({zone}). We will pass it on as soon as it is clear who is meant.",
+        "owner_withdrawal": "A withdrawal from {visitor} has arrived, on {date} at {time} ({zone}).",
+        "ownerUnknown": "Ein Widerruf ohne erkennbaren Creator, eingegangen am {date} um {time} Uhr ({zone}). Bitte weitergeben."
       },
       "codeValid": "The code is valid until {time}, {zone}. Do not share it with anyone.",
       "codeIgnore": "Did not ask for anything? Then simply ignore this email.",
@@ -8105,6 +8113,40 @@
         "action": "Under Bookings › Options › Calendars you see what is wrong. If you made a new address in your calendar, remove the calendar and add the new one.",
         "button": "View calendars",
         "once": "We write to you about this at most once a day."
+      },
+      "withdrawal": {
+        "content": "Content of the declaration:",
+        "statement": "“{statement}”",
+        "statementWords": {
+          "de": "Hiermit widerrufe ich den Vertrag über diesen Termin.",
+          "en": "I hereby withdraw from the contract for this appointment.",
+          "ar": "أعلن بهذا انسحابي من العقد الخاص بهذا الموعد."
+        },
+        "name": "Name: {name}",
+        "appointment": "Appointment: {contract}",
+        "with": "Booked with: {creator}",
+        "address": "Email: {email}",
+        "openCheck": "This does not yet decide whether and how far the withdrawal is effective.",
+        "cancelledNow": "Your appointment on {date} at {time} is cancelled.",
+        "money": "If you have already paid, {name} will pay you back, at the latest 14 days after your withdrawal arrived.",
+        "stays": "Your appointment still stands. If you do not want to come, cancel it too.",
+        "ownerCancelled": "The appointment on {date} at {time} is cancelled and the time is free again. If you have already been paid, pay it back by {refund}, the same way.",
+        "ownerAlready": "The appointment had already been cancelled, or the request was no longer open. If the withdrawal is in time, pay back money you have already received by {refund}.",
+        "ownerStays": "The appointment is still in your bookings, for example because it has already started, the period is over or you stated no right of withdrawal for the service. Check the withdrawal and answer {visitor}. If the period is not over and you have not provided the service, it is usually valid.",
+        "ownerUnsure": "We found no booking that surely matches. The withdrawal may still be valid. Check it, cancel the appointment if it is meant, and answer {visitor}.",
+        "ownerNoFee": "If the withdrawal is valid, you may not charge a cancellation fee.",
+        "ownerMore": "This is today's last email about withdrawals that do not surely match a booking. Further ones are in your Overview."
+      },
+      "agreement": {
+        "total": "Total price: {price}, all taxes and costs included",
+        "traderFull": "Your contract partner, a trader by their own statement: {name}, {address}, phone {phone}, email {email}",
+        "withdrawUntil": "The withdrawal period runs until {date}. If the service has been fully provided before that, your right of withdrawal ends then.",
+        "earlyAgreed": "You declared on {date} at {time}: “{text}”",
+        "contractNote": "This email is your confirmation of the contract. Please keep it.",
+        "noticeIntro": "Withdrawal notice and model form (in German)",
+        "noRightLeisure": "You cannot withdraw from this contract: it is a leisure service on a fixed date (section 312g(2) no. 9 of the German Civil Code).",
+        "noRightUrgent": "You cannot withdraw from this contract: you expressly asked for a visit for an urgent repair (section 312g(2) no. 11 of the German Civil Code).",
+        "withdrawLink": "Withdraw from contract"
       }
     },
     "bookingsCancelled": {

@@ -85,6 +85,21 @@ function staleSnapshot(locale: EmailLocale, extra: { owner?: Record<string, unkn
 
 function inputFor(kind: BookingMailKind, locale: EmailLocale): BookingMailInput {
   const owner = kind.startsWith("owner_") || kind === "notify_email_code";
+  if (kind === "withdrawal" || kind === "owner_withdrawal") {
+    const base = snapshot(kind, owner ? "owner" : "visitor", locale, undefined, {}, { status: "cancelled_visitor", sequence: 1 });
+    const withdrawal = { id: "77777777-2222-4333-8444-555555555555", receivedAt: "2027-03-01T07:59:00+00:00", name: "Ana Lima", contract: "LY-7K2M9Q", creator: null, email: "ana@example.com", locale, named: true, sure: true, outcome: "cancelled", stays: false };
+    return {
+      kind,
+      recipient: owner ? "owner" : "visitor",
+      snapshot: owner
+        ? { ...base, locale, dashboard: true, withdrawal: { ...withdrawal, reference: "LY-7K2M9Q", refundBy: "2027-03-15" } }
+        : { ...base, locale, withdrawal, contact: { name: "Chili Rossi", email: "hallo@chili.example", phone: "+49 40 1234567" } },
+      site: SITE,
+      sender: SENDER,
+      ownHosts: ["linkyo.app"],
+      now: NOW,
+    };
+  }
   if (kind === "calendar_stale") return { kind, recipient: "owner", snapshot: staleSnapshot(locale), site: SITE, sender: SENDER, ownHosts: ["linkyo.app"], now: NOW };
   if (kind === "notify_email_code") {
     return { kind, recipient: "owner", snapshot: { kind, recipient: "owner", email: "notify@chili.example", code: "654321", locale, expiresAt: "2027-03-01T08:10:00+00:00" }, site: SITE, sender: SENDER, ownHosts: ["linkyo.app"], now: NOW };
@@ -132,7 +147,7 @@ describe("every booking e-mail kind in de, en and ar", () => {
         expect(mail.text + mail.html).not.toMatch(/\.ics\b(?!")/);
         for (const href of hrefs(mail.html)) {
           const url = new URL(href);
-          const allowed = href === MANAGE.link || (input.recipient === "visitor" && href === privacy(locale)) || href.startsWith(`${SITE}/${locale}/termin#`) || href === `${SITE}/${locale}/app/bookings?booking=${ID}` || href === `${SITE}/${locale}/app/bookings/options#kalender` || (CALENDAR_HOSTS as readonly string[]).includes(url.hostname);
+          const allowed = href === MANAGE.link || (input.recipient === "visitor" && href === privacy(locale)) || href.startsWith(`${SITE}/${locale}/termin#`) || href === `${SITE}/${locale}/app/bookings?booking=${ID}` || (kind === "owner_withdrawal" && href === `${SITE}/${locale}/app/bookings`) || href === `${SITE}/${locale}/app/bookings/options#kalender` || (CALENDAR_HOSTS as readonly string[]).includes(url.hostname);
           expect(allowed, href).toBe(true);
         }
         // The subject is the same whenever the row is rendered (MAIL-1 searches TEM by it).
@@ -255,6 +270,8 @@ describe("visitor e-mails", () => {
           expect(new URL(links[0] ?? "").search).toBe("");
           const said = mail.text.replace(/[\u2068\u2069]/g, "");
           const [notice = ""] = MESSAGES[locale].email.booking.noticeAddress.split("{name}");
+          // The receipt of a withdrawal arranges no appointment: it has the link alone.
+          if (kind === "withdrawal") continue;
           expect(said.indexOf(notice), `${kind} ${locale}`).toBeGreaterThan(-1);
           expect(said.indexOf(words[locale]), `${kind} ${locale}`).toBeGreaterThan(said.indexOf(notice));
         }
@@ -614,7 +631,7 @@ describe("the B5 review's mail fixes", () => {
       for (const reason of reasons) {
         for (const placeKind of ["phone", "video", "studio"] as const) {
           const base = inputFor(kind, "ar");
-          const input = base.snapshot.booking === undefined ? base : { ...base, snapshot: snapshot(kind, base.recipient, "ar", { ...EXTRAS[kind], reason, ...(kind === "confirmation" ? { message: "أهلًا" } : {}) }, {}, { placeKind, placeDetail: null }) };
+          const input = base.snapshot.booking === undefined || base.snapshot.withdrawal !== undefined ? base : { ...base, snapshot: snapshot(kind, base.recipient, "ar", { ...EXTRAS[kind], reason, ...(kind === "confirmation" ? { message: "أهلًا" } : {}) }, {}, { placeKind, placeDetail: null }) };
           const mail = bookingEmail(input, t("ar"));
           expect(mail.text, `${kind} ${String(reason)} ${placeKind}`).not.toMatch(masculine);
         }

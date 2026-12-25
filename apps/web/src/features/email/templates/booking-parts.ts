@@ -1,5 +1,5 @@
 import { stripLinks, type StripLanguage } from "@/features/bookings/strip-links";
-import { formatterIn } from "@/lib/time/zoned-core";
+import { formatterIn, type Day } from "@/lib/time/zoned-core";
 import { bookingLocale, zoneLabel } from "@/features/bookings/format";
 
 import { clockTime, type EmailLocale, type EmailT } from "./render";
@@ -79,9 +79,18 @@ export function longDay(at: Date, locale: EmailLocale, zone: string): string {
   return formatterIn(formatLocale(locale), zone, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(at);
 }
 
+/** The same for a calendar day ("2026-12-21"), which no zone may move. */
+export const dayWords = (day: Day, locale: EmailLocale): string => longDay(new Date(`${day}T12:00:00Z`), locale, "UTC");
+
+/** "21. Dezember 2026": a calendar day after "bis zum". */
+export const dateWords = (day: Day, locale: EmailLocale): string =>
+  formatterIn(formatLocale(locale), "UTC", { day: "numeric", month: "long", year: "numeric" }).format(new Date(`${day}T12:00:00Z`));
+
 /** "09:30" on a 24-hour clock in every language (the e-mails do not know an English reader's region). */
 export const clock = (at: Date, locale: EmailLocale, zone: string): string => clockTime(at, locale, zone);
 export const zoneName = (at: Date, locale: EmailLocale, zone: string): string => zoneLabel(formatLocale(locale), zone, at);
+/** The same inside parentheses: "Mitteleuropäische Zeit, UTC+1". */
+export const zoneInside = (at: Date, locale: EmailLocale, zone: string): string => zoneName(at, locale, zone).replace(/ \(([^()]*)\)$/, `${locale === "ar" ? "،" : ","} $1`);
 
 /** "24 Stunden", "2 Tage", "30 Minuten" (ICU plurals in each language). */
 export function span(t: EmailT, minutes: number): string {
