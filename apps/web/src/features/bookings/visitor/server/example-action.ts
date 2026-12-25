@@ -20,7 +20,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 // A server action is async by contract, even one that reads nothing.
 // eslint-disable-next-line @typescript-eslint/require-await
-export async function exampleAction(status: string, minutes: number, required: readonly FieldName[], _previous: FlowOutcome | null, form: FormData): Promise<FlowOutcome | null> {
+export async function exampleAction(status: string, minutes: number, required: readonly (keyof Fields)[], _previous: FlowOutcome | null, form: FormData): Promise<FlowOutcome | null> {
   if (!bookingsEnabled) return null;
   const fields: Fields = { ...NO_FIELDS, name: value(form, "name"), email: value(form, "email"), phone: value(form, "phone"), address: value(form, "address"), note: value(form, "note") };
   const errors: FieldName[] = [];

@@ -26,6 +26,8 @@ export type DetailsWord =
   | "errorPhone"
   | "errorAddress"
   | "errorNote"
+  | "errorEarly"
+  | "changed"
   | "again"
   | "failed"
   | "holdsOpen"
@@ -99,7 +101,20 @@ export interface DetailsProps {
   /** Drawn by the server: the summary, the § 17 notice, the glyphs. */
   summary: ReactNode;
   notice: ReactNode;
+  /** A paid appointment on a creator's own page: what stands between the notice and the button (contract.tsx). */
+  paid?: PaidPart | undefined;
   glyphs: { alert: ReactNode; check: ReactNode; done: ReactNode; calendar: ReactNode; back: ReactNode; next: ReactNode; edit: ReactNode };
+}
+
+export interface PaidPart {
+  /** The digest of the offer as this page shows it; sent back, so nothing is booked that was not seen. */
+  agreed: string;
+  /** Drawn by the server: the right to withdraw and how the contract comes about. */
+  terms: ReactNode;
+  /** The words beside the box for the early start; null where there is no right to withdraw. */
+  early: string | null;
+  /** Drawn by the server: what is ordered and its price, the last thing before the button. */
+  order: ReactNode;
 }
 
 const FIELD =
@@ -112,9 +127,9 @@ const LINK =
   "inline-flex min-h-touch-target items-center gap-1 text-small font-semibold text-creator-accent-text transition-colors duration-micro hover:text-creator-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring motion-reduce:transition-none";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const ERROR_WORD: Record<FieldName, DetailsWord> = { name: "errorName", email: "errorEmail", phone: "errorPhone", address: "errorAddress", note: "errorNote" };
+const ERROR_WORD: Record<FieldName, DetailsWord> = { name: "errorName", email: "errorEmail", phone: "errorPhone", address: "errorAddress", note: "errorNote", early: "errorEarly" };
 const TIME_ERRORS = ["taken", "busy", "closed", "cap", "notice", "window"];
-const FIELD_NAMES: readonly FieldName[] = ["name", "email", "phone", "address", "note"];
+const FIELD_NAMES: readonly FieldName[] = ["name", "email", "phone", "address", "note", "early"];
 const LIMIT_NOTICE: Partial<Record<string, DetailsNotice>> = { ip_holds: "holdsOpen", account_holds: "manyHolds", email: "emailLimit" };
 
 const text = (form: FormData, name: string): string => {
@@ -137,6 +152,22 @@ async function post(url: string, body: unknown): Promise<{ status: number; json:
   } catch {
     return null;
   }
+}
+
+/**
+ * Posts the form natively for a page drawn anew, as the language switch does: every typed field goes along and the answer
+ * is this step with the offer as it is now. The box is not kept: it stood beside other words.
+ */
+function drawAnew(form: HTMLFormElement): void {
+  const button = document.createElement("button");
+  button.name = "intent";
+  button.value = "changed";
+  button.hidden = true;
+  button.formAction = window.location.pathname + window.location.search;
+  button.formMethod = "post";
+  button.formEnctype = "multipart/form-data";
+  form.append(button);
+  form.requestSubmit(button);
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -288,7 +319,8 @@ export function DetailsStep(props: DetailsProps) {
     const { submitter } = event;
     if (submitter instanceof HTMLButtonElement && submitter.name === "intent") return;
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const fields: Fields = { name: text(form, "name"), email: text(form, "email"), phone: text(form, "phone"), address: text(form, "address"), note: text(form, "note") };
     let key = text(form, "idempotencyKey") || newKey();
     const errors: FieldName[] = [];
@@ -297,6 +329,8 @@ export function DetailsStep(props: DetailsProps) {
     if (props.ask.phone === "required" && fields.phone.trim() === "") errors.push("phone");
     if (props.ask.address && fields.address.trim() === "") errors.push("address");
     if (fields.note.length > 500) errors.push("note");
+    const ticked = form.has("early");
+    if (props.paid?.early && !ticked) errors.push("early");
     if (errors.length > 0) {
       showDetails(fields, key, errors, null);
       return;
@@ -318,6 +352,8 @@ export function DetailsStep(props: DetailsProps) {
       ...(fields.note.trim() ? { note: fields.note } : {}),
       locale: props.locale.slice(0, 2),
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      ...(props.paid ? { agreed: props.paid.agreed } : {}),
+      ...(ticked ? { early: true } : {}),
       idempotencyKey,
       formStart: props.hidden.formStart,
       ...(text(form, "homepage") ? { homepage: text(form, "homepage") } : {}),
@@ -362,6 +398,7 @@ export function DetailsStep(props: DetailsProps) {
     if (TIME_ERRORS.includes(error)) window.location.assign(props.addresses.time);
     else if (error === "service" || error === "option") window.location.assign(props.addresses.service);
     else if (error === "unavailable" || error === "notFound") window.location.assign(props.addresses.root);
+    else if (error === "changed") drawAnew(formElement);
     else if (error === "invalid" && field) showDetails(fields, key, [field], null);
     else if (error === "key_reuse" || error === "busy_retry") {
       key = newKey();
@@ -449,7 +486,7 @@ export function DetailsStep(props: DetailsProps) {
         <>
           {props.summary}
           <form id={props.formId} action={formAction} onSubmit={(event) => void onDetails(event)} noValidate className="grid gap-5">
-            {hidden({ form: "details", optionId: props.hidden.optionId, serviceId: props.hidden.serviceId, startsAt: props.hidden.startsAt, formStart: props.hidden.formStart, idempotencyKey: outcome.key })}
+            {hidden({ form: "details", optionId: props.hidden.optionId, serviceId: props.hidden.serviceId, startsAt: props.hidden.startsAt, formStart: props.hidden.formStart, idempotencyKey: outcome.key, ...(props.paid ? { agreed: props.paid.agreed } : {}) })}
             {outcome.errors.length > 0 || outcome.notice ? (
               // The error summary takes focus after a sent form (GOV.UK pattern, §18): without JavaScript only `autofocus`
               // moves it there; it never shows on a first visit.
@@ -518,11 +555,12 @@ export function DetailsStep(props: DetailsProps) {
               </label>
             </div>
             {props.notice}
-            <div>
-              <button type="submit" aria-disabled={busy || undefined} className={BUTTON}>
-                {busy ? words.sending : props.submitLabel}
-              </button>
-            </div>
+            {props.paid?.terms}
+            {props.paid?.early ? <EarlyBox label={props.paid.early} error={outcome.errors.includes("early") ? words.errorEarly : null} glyph={glyphs.alert} /> : null}
+            {props.paid?.order}
+            <button type="submit" aria-disabled={busy || undefined} className={`${BUTTON} justify-self-start`}>
+              {busy ? words.sending : props.submitLabel}
+            </button>
           </form>
         </>
       ) : outcome.kind === "code" ? (
@@ -612,8 +650,39 @@ export function DetailsStep(props: DetailsProps) {
   );
 }
 
+/**
+ * The box for the early start (§§ 356 (5), 357a (2) BGB): a native checkbox nobody but the visitor ticks. It is drawn empty
+ * every time, also when the browser would bring a tick back with the page.
+ */
+function EarlyBox({ label, error, glyph }: { label: string; error: string | null; glyph: ReactNode }) {
+  return (
+    <div className="grid gap-1">
+      <label className="flex min-h-touch-target cursor-pointer items-start gap-3 text-small">
+        <input
+          id="field-early"
+          type="checkbox"
+          name="early"
+          value="1"
+          required
+          autoComplete="off"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "field-early-error" : undefined}
+          className="mt-0.5 size-icon-md shrink-0 cursor-pointer accent-creator-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring"
+        />
+        <span>{label}</span>
+      </label>
+      {error ? (
+        <p id="field-early-error" className="flex items-start gap-2 text-small font-medium">
+          {glyph}
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 interface FieldProps {
-  name: FieldName;
+  name: keyof Fields;
   label: string;
   value: string | undefined;
   error: string | null;

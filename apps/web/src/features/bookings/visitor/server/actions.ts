@@ -52,8 +52,11 @@ const stateOf = (form: FormData): ShownState => ({
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-/** The fields' own problems, every one at once, in the form's order (the database checks them again). */
-function fieldErrors(offer: FlowOffer, optionId: string, fields: Fields): FieldName[] {
+/**
+ * The fields' own problems, every one at once, in the form's order (the database checks them again). The box for the early
+ * start only counts as missing on the offer the page showed: on another one it may not have been there.
+ */
+function fieldErrors(offer: FlowOffer, optionId: string, fields: Fields, { agreed, early }: { agreed: string; early: boolean }): FieldName[] {
   const option = offer.services.flatMap((service) => service.options).find((item) => item.id === optionId);
   const place = offer.places.find((item) => item.id === option?.placeId);
   const errors: FieldName[] = [];
@@ -62,6 +65,7 @@ function fieldErrors(offer: FlowOffer, optionId: string, fields: Fields): FieldN
   if (offer.fields.phone === "required" && fields.phone.trim() === "") errors.push("phone");
   if (place?.kind === "visit" && fields.address.trim() === "") errors.push("address");
   if (fields.note.length > 500) errors.push("note");
+  if (option?.priceMode === "fixed" && option.withdrawal === "standard" && option.agreed === agreed && !early) errors.push("early");
   return errors;
 }
 
@@ -83,7 +87,7 @@ function addresses(username: string, lang: FlowLang | null, offer: FlowOffer | n
 
 const details = (fields: Fields, key: string, errors: FieldName[] = [], notice: DetailsNotice | null = null): FlowOutcome => ({ kind: "details", fields, key, errors, notice });
 
-const FIELD_NAMES: readonly FieldName[] = ["name", "email", "phone", "address", "note"];
+const FIELD_NAMES: readonly FieldName[] = ["name", "email", "phone", "address", "note", "early"];
 
 /** A refusal of step 3 as the page shows it (ADR 0110 §5's map). */
 function refused(outcome: Refusal, fields: Fields, key: string, to: ReturnType<typeof addresses>): FlowOutcome {
@@ -94,6 +98,8 @@ function refused(outcome: Refusal, fields: Fields, key: string, to: ReturnType<t
     const field = FIELD_NAMES.find((name) => name === outcome.extra?.field);
     return field ? details(fields, key, [field]) : details(fields, key, [], "failed");
   }
+  // The page draws the offer as it is now, everything typed kept and the box empty.
+  if (outcome.error === "changed") return details(fields, key, [], "changed");
   // A used key with other fields, or a lock that ran out: the same fields with a fresh key (§5).
   if (outcome.error === "key_reuse" || outcome.error === "busy_retry") return details(fields, randomUUID(), [], "again");
   if (outcome.error === "limit") {
@@ -108,16 +114,20 @@ async function submitDetails(username: string, lang: FlowLang | null, form: Form
   const key = GUID.test(value(form, "idempotencyKey")) ? value(form, "idempotencyKey").toLowerCase() : randomUUID();
   // The language switch on step 3: the same step in the other language, every field kept (no booking).
   if (value(form, "intent").startsWith("lang:")) return details(fields, key);
+  // The island was told the offer changed: the same step drawn anew, in the same way.
+  if (value(form, "intent") === "changed") return details(fields, key, [], "changed");
   const offer = readFlowOffer((await loadPublicPage(username))?.booking?.offer);
   const optionId = value(form, "optionId");
   const startsAt = value(form, "startsAt");
   const to = addresses(username, lang, offer, optionId, startsAt);
   if (!offer) redirect(to.root);
-  const errors = fieldErrors(offer, optionId, fields);
+  const agreed = value(form, "agreed");
+  const early = value(form, "early") === "1";
+  const errors = fieldErrors(offer, optionId, fields, { agreed, early });
   if (errors.length > 0) return details(fields, key, errors);
   const call = await actionPost(await headers(), "create", form);
   if ("ok" in call) return refused(call, fields, key, to);
-  const optional = (name: FieldName) => (fields[name].trim() === "" ? {} : { [name]: fields[name] });
+  const optional = (name: keyof Fields) => (fields[name].trim() === "" ? {} : { [name]: fields[name] });
   const timeZone = value(form, "timeZone");
   const body = {
     optionId,
@@ -130,6 +140,8 @@ async function submitDetails(username: string, lang: FlowLang | null, form: Form
     ...optional("note"),
     ...(lang ? { locale: lang } : {}),
     ...(timeZone ? { timeZone } : {}),
+    ...(agreed ? { agreed } : {}),
+    ...(early ? { early } : {}),
     idempotencyKey: key,
     ...(value(form, "formStart") ? { formStart: value(form, "formStart") } : {}),
     ...(value(form, "homepage") ? { homepage: value(form, "homepage") } : {}),

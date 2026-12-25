@@ -343,10 +343,16 @@ export function Note({ glyph, children, quiet = false }: { glyph: ReactNode; chi
 }
 
 /** The flow's foot: the creator's legal notice, Linkyo's privacy notice, the report form, "Link erneut senden". */
-export function FlowFoot({ links, linkAgain }: { links: { href: string; label: string }[]; linkAgain: ReactNode }) {
+export function FlowFoot({ links, linkAgain, revoke }: { links: { href: string; label: string }[]; linkAgain: ReactNode; revoke: { href: string; label: ReactNode } | null }) {
   return (
     <footer className="mx-auto grid w-full max-w-creator gap-4 border-t border-creator-line px-creator-gutter py-6 text-small md:max-w-column-wide">
       {linkAgain}
+      {/* A line of its own, above the legal links and apart from them: whoever looks for it finds it (§ 356a (1) BGB). */}
+      {revoke ? (
+        <a href={revoke.href} data-booking-revoke="" className={`${LINK} justify-self-start`}>
+          {revoke.label}
+        </a>
+      ) : null}
       <ul className="flex flex-wrap gap-x-4">
         {links.map((link) => (
           <li key={link.href}>

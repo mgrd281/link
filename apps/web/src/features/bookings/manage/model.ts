@@ -8,6 +8,12 @@ import { wallClock } from "@/lib/time/zoned-core";
 /** What authorises the next step: the token from the fragment, or the reference and code from the e-mail. */
 export type ManageAuth = { token: string } | { reference: string; code: string };
 
+/**
+ * The form "Vertrag widerrufen" for a creator's visitors (§ 356a BGB): one address for every place that leads to it, in the
+ * reader's language, the creator's username in it. Without a name the form asks with whom the appointment is.
+ */
+export const revokeHref = (lang: string, username = ""): string => `/${lang}/termin?widerruf=${encodeURIComponent(username)}`;
+
 /** A message above a screen (`booking.manage.<notice>`, `gone` from `booking.flow`). */
 export type ManageNotice = "notFound" | "locked" | "failed" | "pickTime" | "gone" | "noMoves";
 
