@@ -19,6 +19,11 @@ describe("ADR 0110 §5's answers", () => {
     expect(databaseRefusal(raised("notFound"), NOW)).toMatchObject({ status: 404, error: "notFound" });
   });
 
+  it("maps an offer that changed since the page was drawn to 409, apart from the time refusals", () => {
+    expect(databaseRefusal(raised("changed"), NOW)).toEqual({ ok: false, status: 409, error: "changed" });
+    expect(TIME_REFUSALS).not.toContain("changed");
+  });
+
   it("maps a limit to 429 with Retry-After and the reason, a reused key to 422, bad input to 400 with the field", () => {
     expect(databaseRefusal(raised("limit", "email"), NOW)).toEqual({
       ok: false,

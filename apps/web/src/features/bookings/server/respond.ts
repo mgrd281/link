@@ -34,6 +34,8 @@ export type BookingApiError =
   | "window"
   | "service"
   | "option"
+  /** What the page showed of a paid option is not the offer any more: nothing is booked, step 3 is drawn again. */
+  | "changed"
   | "unavailable"
   | "limit"
   | "key_reuse"
@@ -117,6 +119,8 @@ export function databaseRefusal(error: DatabaseError, now: Date = new Date()): R
     case "service":
     case "option":
       return refusal(410, code);
+    case "changed":
+      return refusal(409, "changed");
     case "unavailable":
       return refusal(423, "unavailable");
     case "notPublic":
