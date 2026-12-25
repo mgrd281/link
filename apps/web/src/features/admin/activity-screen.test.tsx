@@ -149,6 +149,9 @@ describe("the activity log on its screen", () => {
     expect(draw(lang)).toContain("data-load-failed");
     expect(draw(lang)).toContain("cust-1");
     expect(draw(lang)).not.toContain(`>${words.more}<`);
+    // The view stands there, and nobody read it again: only the older entries did not come.
+    expect(draw(lang)).toContain(words.moreFailed);
+    for (const other of [FILES[lang].app.crash.title, words.stale]) expect(draw(lang)).not.toContain(other);
     world.log = log({});
     expect(draw(lang)).toContain(words.end);
     world.query = "kind=customers";

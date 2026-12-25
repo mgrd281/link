@@ -6218,6 +6218,7 @@
       "empty": "No entries yet.",
       "noMatch": "No entry matches your selection.",
       "more": "Load more",
+      "moreFailed": "More entries couldn't load.",
       "shown": "{count, plural, one {# entry} other {# entries}} shown",
       "end": "That's the whole log.",
       "endFiltered": "Nothing else matches your selection.",
