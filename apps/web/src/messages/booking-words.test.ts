@@ -63,4 +63,14 @@ describe("one spelling, one meaning (ADR 0110 §1)", () => {
     expect(flat.de.get("app.welcome.kinds.lawyer.description")).toBe("Kanzlei, Beratung, Terminbuchung");
     expect(flat.ar.get("app.welcome.blocks.booking")).toBe("احجز موعدًا");
   });
+
+  it("names both texts before they are accepted: the contract and the booking rules in the terms", () => {
+    const both = { de: ["Regeln zur Terminbuchung in den AGB", "Vertrag zur Auftragsverarbeitung"], en: ["booking rules in the terms and conditions", "data processing agreement"], ar: ["قواعد حجز المواعيد في الشروط والأحكام", "اتفاقية معالجة البيانات"] } as const;
+    for (const locale of LOCALES) {
+      const agree = flat[locale].get("app.bookings.options.dpa.agree") ?? "";
+      for (const text of both[locale]) expect(agree, locale).toContain(text);
+      // The word on the button is the word in the sentence.
+      expect(agree, locale).toContain(flat[locale].get("app.bookings.options.dpa.accept") ?? "-");
+    }
+  });
 });

@@ -3313,13 +3313,18 @@
           "points": {
             "role": "Du bist verantwortlich, Linkyo verarbeitet in deinem Auftrag.",
             "purpose": "Die Angaben dienen nur dazu, Termine zu vereinbaren und zu verwalten.",
-            "processors": "Unterauftragsverarbeiter in der EU: Supabase (Frankfurt), Vercel (Frankfurt), Scaleway Transactional Email.",
+            "processors": "Weitere Unternehmen: Supabase und Vercel (Server in Frankfurt, Sitz außerhalb der EU) und Scaleway (Frankreich).",
             "deletion": "Die Angaben werden nach deiner Aufbewahrungsfrist gelöscht, auf Wunsch früher."
           },
-          "german": "Vertragstext auf Deutsch",
+          "readContract": "Ganzen Vertrag lesen",
+          "readTerms": "Regeln in den AGB lesen",
+          "agree": "Mit „Akzeptieren“ stimmst du den Regeln zur Terminbuchung in den AGB zu und schließt mit {company} den Vertrag zur Auftragsverarbeitung, beides in der Fassung {version}.",
+          "save": "Auf der Seite des Vertrags kannst du ihn drucken oder als PDF speichern.",
+          "german": "Beide Texte gibt es nur auf Deutsch. Verbindlich ist der deutsche Text.",
           "version": "Fassung {version}",
           "accept": "Akzeptieren",
-          "accepted": "AVV akzeptiert",
+          "accepted": "Vertrag und Regeln akzeptiert",
+          "unavailable": "Der Vertrag lässt sich gerade nicht anzeigen. Lade die Seite neu oder versuch es später noch einmal.",
           "graceTitle": "Neue Fassung der AVV",
           "grace": "Lesen und akzeptieren bis {date}. Danach ist das Buchen geschlossen, bis du sie akzeptierst."
         },

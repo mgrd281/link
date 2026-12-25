@@ -14,6 +14,7 @@ import { checkVideoLink } from "@/features/bookings/video-link";
 import { defaultWeek, presetHours, WEEK_PRESETS, type WeekPreset } from "@/features/bookings/week";
 import { canonicalZone } from "@/features/bookings/zones";
 import { zoneCountry, zoneOptions } from "@/features/bookings/zone-names";
+import type { AvvVersion } from "@/features/legal/avv-versions";
 import { Link } from "@/i18n/navigation";
 import { haptic } from "@/lib/haptics";
 import { touchSegmented } from "@/lib/touch";
@@ -27,10 +28,12 @@ import { SwitchRow } from "../switch-row";
 import { acceptDpa } from "./accept-dpa";
 import { reasonWord } from "./agreement";
 import { BookingsProvider, useBookings } from "./context";
+import { DpaTerms } from "./dpa-terms";
 import { refreshBookings } from "./live";
 import { takeBookingNotice } from "./notice";
 import { OpeningNote } from "./opening-note";
 import { bookingsPaneHref } from "./panes";
+import { PlaceLink } from "./place-link";
 import { centsOf } from "./services-pane";
 import { missingHref } from "./to-missing";
 import { PLACE_KINDS, type BookingsState, type CalendarData, type GateReason, type Offer, type PlaceInput, type PlaceKind, type PriceMode, type ServiceInput } from "./types";
@@ -79,7 +82,8 @@ interface Draft {
   opening: "no" | "yes";
   replaceHours: boolean;
   legal: { name: string; address: string; email: string };
-  dpa: boolean;
+  /** The version of the contract "Akzeptieren" was pressed for. */
+  dpa: AvvVersion | null;
   health: "no" | "yes" | null;
 }
 
@@ -173,7 +177,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
       opening: "no",
       replaceHours: false,
       legal: { name: site.legal.name.trim() || doc.profile.displayName, address: legalAddress, email: site.legal.email.trim() || account.email },
-      dpa: false,
+      dpa: null,
       health: null,
     };
   });
@@ -215,7 +219,6 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
         region: state.settings.holidayRegion ?? "",
         opening: state.settings.hoursAreOpening ? "yes" : "no",
         health: state.settings.healthAnswer,
-        dpa: state.dpa.ok && state.dpa.accepted === state.dpa.newest,
       }));
   }
 
@@ -230,6 +233,8 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
   const hasHours = (calendar?.hours.length ?? 0) > 0;
   const missingLegal = missingLegalFields(site.legal);
   const dpaNeeded = state ? !(state.dpa.ok && state.dpa.accepted === state.dpa.newest) : true;
+  // Pressed for the version that stands there: a newer one that comes meanwhile is asked for again.
+  const dpaPressed = draft.dpa !== null && draft.dpa === state?.dpa.newest;
   const isGerman = zoneCountry(draft.zone) === "DE";
 
   // ── Checks per step ──
@@ -263,7 +268,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
         if (field === "address" && value.trim() === "") found.address = tOptions("legal.address");
         if (field === "email" && !isEmail(value)) found.email = tOptions("legal.email");
       }
-      if (dpaNeeded && !draft.dpa && draft.health !== "yes") found.dpa = t("legal.errors.dpa");
+      if (dpaNeeded && !dpaPressed && draft.health !== "yes") found.dpa = t("legal.errors.dpa");
       if (draft.health === null) found.health = t("legal.errors.health");
     }
     return found;
@@ -299,7 +304,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
     setBusy(true);
     setProblem(null);
     try {
-      const accepts = draft.dpa && dpaNeeded ? (state?.dpa.newest ?? null) : null;
+      const accepts = dpaNeeded && dpaPressed ? draft.dpa : null;
       // The legal notice's missing fields first: the gate reads it, and the contract's acceptance keeps its name and
       // address. So it is saved before anything else happens, not half a second later as typing is.
       if (missingLegal.length > 0) {
@@ -675,26 +680,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
                 )}
               </fieldset>
             ) : null}
-            {dpaNeeded ? (
-              <Card as="section" size="sm" aria-labelledby="setup-dpa" className="grid min-w-0 gap-3" data-dpa>
-                <h3 id="setup-dpa" className="text-body font-semibold">
-                  {t("legal.dpa")}
-                </h3>
-                <p className="text-small text-pretty text-fg-secondary">{tOptions("dpa.summary")}</p>
-                <ul className="grid list-disc gap-1 ps-5 text-small text-fg-secondary">
-                  <li>{tOptions("dpa.points.role")}</li>
-                  <li>{tOptions("dpa.points.purpose")}</li>
-                  <li>{tOptions("dpa.points.processors")}</li>
-                  <li>{tOptions("dpa.points.deletion")}</li>
-                </ul>
-                <p className="text-caption text-fg-secondary">
-                  ({tOptions("dpa.german")}) · {tOptions("dpa.version", { version: state?.dpa.newest ?? "" })}
-                </p>
-                <Button variant={draft.dpa ? "secondary" : "primary"} size="sm" icon={draft.dpa ? icons.confirm : undefined} aria-pressed={draft.dpa} className="justify-self-start" onClick={() => set({ dpa: !draft.dpa })}>
-                  {draft.dpa ? t("legal.dpaAccepted") : tOptions("dpa.accept")}
-                </Button>
-              </Card>
-            ) : null}
+            {dpaNeeded ? <DpaStep version={state?.dpa.newest ?? null} pressed={dpaPressed} onPress={(dpa) => set({ dpa })} /> : null}
             <ChoiceGroup label={t("legal.health")} hint={tOptions("health.question")}>
               <Segmented
                 label={tOptions("health.label")}
@@ -740,6 +726,28 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
   );
 }
 
+/**
+ * The contract in the last step (`DpaTerms`): "Akzeptieren" is a switch here, for the version that stands above it, and what
+ * it says is saved with the rest by the sheet's last button.
+ */
+export function DpaStep({ version, pressed, onPress }: { version: string | null; pressed: boolean; onPress: (version: AvvVersion | null) => void }) {
+  const t = useTranslations("app.bookings");
+  return (
+    <Card as="section" size="sm" aria-labelledby="setup-dpa" className="grid min-w-0 gap-3" data-dpa>
+      <h3 id="setup-dpa" className="text-body font-semibold">
+        {t("setup.legal.dpa")}
+      </h3>
+      <DpaTerms version={version}>
+        {(shown) => (
+          <Button variant={pressed ? "secondary" : "primary"} size="sm" icon={pressed ? icons.confirm : undefined} aria-pressed={pressed} className="justify-self-start" onClick={() => onPress(pressed ? null : shown)}>
+            {pressed ? t("setup.legal.dpaAccepted") : t("options.dpa.accept")}
+          </Button>
+        )}
+      </DpaTerms>
+    </Card>
+  );
+}
+
 /** A labelled group around a control that names itself (Segmented): the words above it, the hint under them. */
 function ChoiceGroup({ label, hint, children }: { label: string; hint?: string | undefined; children: ReactNode }) {
   return (
@@ -767,16 +775,6 @@ function ZoneField({ zone, onZone, lang, locale }: { zone: string; onZone: (zone
       emptyLabel={t("zone.empty")}
       resultsLabel={(count) => t("zone.results", { count })}
     />
-  );
-}
-
-/** A dashboard link: body-coloured, bold, with an icon (ADR 0062). */
-function PlaceLink({ href, icon, children, onClick }: { href: string; icon: typeof icons.settings; children: ReactNode; onClick?: () => void }) {
-  return (
-    <Link href={href} onClick={onClick} className="inline-flex min-h-touch-target items-center gap-2 justify-self-start text-small font-semibold text-fg transition-colors duration-micro hover:text-link-hover focus-visible:focus-ring">
-      <Icon icon={icon} size="sm" />
-      {children}
-    </Link>
   );
 }
 

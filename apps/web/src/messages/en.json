@@ -3313,13 +3313,18 @@
           "points": {
             "role": "You are the controller; Linkyo processes on your behalf.",
             "purpose": "The details are used only to arrange and manage appointments.",
-            "processors": "Sub-processors in the EU: Supabase (Frankfurt), Vercel (Frankfurt), Scaleway Transactional Email.",
+            "processors": "Other companies: Supabase and Vercel (servers in Frankfurt, based outside the EU) and Scaleway (France).",
             "deletion": "The details are deleted after your retention period, or earlier on request."
           },
-          "german": "Contract text in German",
+          "readContract": "Read the whole agreement",
+          "readTerms": "Read the rules in the terms and conditions",
+          "agree": "With “Accept” you agree to the booking rules in the terms and conditions and conclude the data processing agreement with {company}, both in version {version}.",
+          "save": "On the agreement's page you can print it or save it as a PDF.",
+          "german": "Both texts are available in German only. The German text is binding.",
           "version": "Version {version}",
           "accept": "Accept",
-          "accepted": "Agreement accepted",
+          "accepted": "Agreement and rules accepted",
+          "unavailable": "The agreement can't be shown right now. Reload the page or try again later.",
           "graceTitle": "New version of the data processing agreement",
           "grace": "Read and accept it by {date}. After that, bookings close until you accept it."
         },

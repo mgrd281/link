@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AVV_NEWEST } from "@/features/legal/avv-versions";
+
 import { accountBookings, type AccountBookings } from "./account-export";
 import { createDemoClient, startEmptyDemo, type DemoSite } from "./demo-client";
 import { realClient } from "./real-client";
@@ -268,7 +270,7 @@ describe("the bookings of a demo account's export", () => {
     const sample = await exportWith(client);
     expect([...new Set(paths(sample))].sort()).toEqual([...new Set(paths(real))].sort());
     expect(sample.bookings).toHaveLength(8);
-    expect(sample.acceptances).toEqual([{ version: "2026-12", acceptedAt: AT, name: "Mila Aurel", address: "Weg 1, 10115 Berlin" }]);
+    expect(sample.acceptances).toEqual([{ version: AVV_NEWEST, acceptedAt: AT, name: "Mila Aurel", address: "Weg 1, 10115 Berlin" }]);
   });
 
   it("never holds a calendar's address or its host", async () => {

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { AVV_NEWEST } from "../src/features/legal/avv-versions";
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import { chiliDe } from "../src/features/previews/chili";
@@ -7,7 +8,7 @@ import { chiliDe } from "../src/features/previews/chili";
 import { enterDemoCode } from "./auth";
 import { bookingsOn } from "./bookings";
 import { visibleButton } from "./bookings-dashboard";
-import { BOOKINGS_ON, chip, escape, expectAccessible, finishButton, kindNameLook, legal, next, setupSheet, setupStep, TAP_BUDGET, Taps, type Kind } from "./bookings-setup";
+import { BOOKINGS_ON, chip, escape, expectAccessible, finishButton, kindNameLook, legal, next, opensBothTexts, setupSheet, setupStep, TAP_BUDGET, Taps, type Kind } from "./bookings-setup";
 import { realEnabled } from "./real";
 
 /**
@@ -319,6 +320,36 @@ test.describe("the setup sheet's steps and finishes", () => {
     await expect(hours.getByLabel(de.app.bookings.hours.holidays.region)).toHaveCount(0);
     await expect(hours.getByText(de.app.bookings.hours.holidays.elsewhereUnknown)).toBeVisible();
     await expect(opening).toHaveText(de.app.bookings.hours.opening.elsewhere);
+  });
+
+  test("the legal step: both whole texts open beside it in a tab of their own, and what is typed stays; it says what \"Akzeptieren\" means", async ({ page }) => {
+    await fromWelcome(page);
+    await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Beratung");
+    await chip(page, de.booking.block.places.phone).click();
+    await next(page).click();
+    await next(page).click();
+    await expect(setupStep(page, "hours")).toBeVisible();
+    await next(page).click();
+    const step = setupStep(page, "legal");
+    const address = step.getByLabel(de.app.settings.legalAddress);
+    await address.fill("Lindenstraße 4, 10969 Berlin");
+    const card = step.locator("[data-dpa]");
+    const agree = card.locator("[data-dpa-agree]");
+    await expect(agree).toContainText("stimmst du den Regeln zur Terminbuchung in den AGB zu und schließt mit");
+    await expect(agree).toContainText(AVV_NEWEST);
+    await expect(card).toContainText(de.app.bookings.options.dpa.german);
+    await opensBothTexts(page, card);
+    await expect(address).toHaveValue("Lindenstraße 4, 10969 Berlin");
+    // Pressed, it can be taken back until the last button saves it.
+    await card.getByRole("button", { name: de.app.bookings.options.dpa.accept }).click();
+    const pressed = card.getByRole("button", { name: de.app.bookings.setup.legal.dpaAccepted });
+    await expect(pressed).toHaveAttribute("aria-pressed", "true");
+    await expectAccessible(page);
+    await pressed.click();
+    await step.getByRole("radio", { name: de.app.bookings.options.health.no }).click();
+    await visibleButton(setupSheet(page), de.app.bookings.setup.turnOn).click();
+    await expect(setupSheet(page).getByRole("alert").filter({ hasText: de.app.bookings.setup.legal.errors.dpa })).toBeVisible();
+    await expect(address).toHaveValue("Lindenstraße 4, 10969 Berlin");
   });
 
   test("health \"Ja\" ends on its own screen with the outside link; Home's task becomes \"Buchungslink eintragen\"", async ({ page }) => {

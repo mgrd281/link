@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { AVV_NEWEST } from "../src/features/legal/avv-versions";
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
@@ -9,6 +10,7 @@ import en from "../src/messages/en.json" with { type: "json" };
 import { enterDemoCode } from "./auth";
 import { bookingsOn } from "./bookings";
 import { actions, atCard, closeSheet, CSV_COLUMNS, csvCells, detailSheet, exportedData, fillAdd, focusAgain, focusedOnScreen, fromMore, gaps, openAdd, openBooking, openDemo, PANE_PATH, PANES, PINNED, ready, rows, sideways, SKIP, smallTargets, toasts, unique, visibleButton, withoutAgreement } from "./bookings-dashboard";
+import { opensBothTexts } from "./bookings-setup";
 import { applyCell, axe, capture, MATRIX_LOCALES, MATRIX_SCHEMES, runningAnimations, settle, type Cell } from "./matrix";
 import { realEnabled } from "./real";
 
@@ -885,6 +887,35 @@ test.describe("Buchungen with the demo's sample", () => {
     const row = page.locator("[data-bookings-options] li").filter({ hasText: "Auftragsverarbeitung (AVV)Akzeptiert" });
     await expect(row).toContainText(/Akzeptiert · Fassung \u20662025-01-01\u2069 · Neue Fassung der AVV nicht akzeptiert$/);
   });
+
+  for (const [lang, words] of [["de", de], ["en", en], ["ar", ar]] as const) {
+    test(`ADR 0142, ${lang}: Optionen names both texts and what accepting means, opens each beside it, and its row then leads to the accepted version; axe 0`, async ({ page }) => {
+      const { dpa } = words.app.bookings.options;
+      await openDemo(page, { locale: lang });
+      await withoutAgreement(page);
+      await page.goto(`/${lang}/app/bookings/options`);
+      await ready(page, "options");
+      const card = page.locator("[data-gate-reason=dpa]");
+      await expect(card.locator("[data-dpa-agree]")).toContainText(AVV_NEWEST);
+      await expect(card.locator("[data-dpa-agree]")).toContainText(dpa.agree.split("{company}")[0]?.trim() ?? "-");
+      for (const sentence of [dpa.points.processors, dpa.save, dpa.german]) await expect(card).toContainText(sentence);
+      await opensBothTexts(page, card, words, lang);
+      await expect(card).toBeVisible();
+      await settle(page);
+      expect(await axe(page)).toEqual([]);
+      expect(await smallTargets(page)).toEqual([]);
+      expect(await sideways(page)).toEqual({ page: false, sheet: false });
+
+      await card.getByRole("button", { name: dpa.accept, exact: true }).click();
+      await expect(card).toHaveCount(0);
+      await expect(toasts(page).filter({ hasText: dpa.accepted })).toBeVisible();
+      const row = page.locator(`[data-bookings-options] a[href="/${lang}/avv/${AVV_NEWEST}"]`);
+      await expect(row).toBeVisible();
+      await expect(row).toHaveAttribute("target", "_blank");
+      await settle(page);
+      expect(await axe(page)).toEqual([]);
+    });
+  }
 
   test("§17: Home's task calls a new version one too, and each of its links ends at the card it stands on", async ({ page }) => {
     await openDemo(page);
