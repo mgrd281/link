@@ -37,6 +37,8 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
 - **Legal words stay marked.** The § 312j button words, the payment line, cut-off and the notice in the creator's name
   are listed in `features/bookings/visitor/legal-words.ts` (`REVIEWED_WORDS`, `[vom Anwalt zu prüfen]`); the marker
   lives there, never in a message. `legal-words.test.ts` checks each key exists in de, en and ar.
+- **The creator's terms are never folded.** What `policy` says (a cancellation fee, a condition) stands open in step 3's
+  summary, above the fields and the button (`data-booking-terms` in `visitor/flow-view.tsx`), without JavaScript too.
 
 ## Map
 
@@ -103,9 +105,12 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
     other helpers.
 - **The contract and the health answer.** `booking_owner_add` (after its replay, so a retry still answers) and
   `booking_calendar_add` refuse with `linkyo:agreement`, detail `dpa` (no acceptance that counts) or `health` (not
-  answered, or "yes"). Nothing else asks: what exists stays readable, movable, cancellable and deletable. An earlier
-  version counts 30 days from the day its own successor came out (`booking_dpa_until`; `booking_dpa_ok` is that and
-  nothing more).
+  answered, or "yes"). Nothing else asks: what exists stays readable, movable, cancellable and deletable. The dashboard
+  asks first, with `agreementGaps(state)` (`features/app/bookings/agreement.ts`): the add sheet shows what is missing in
+  place of its form, "Kalender hinzufügen" is `aria-disabled` with the reason beside it, both lead to "Was noch fehlt"
+  in Optionen. `state` null means it has not been read: show no gate, the refusal's words cover it (409 `agreement`,
+  `reason`). A new way to store another person's data asks the same helper. An earlier version counts 30 days from the
+  day its own successor came out (`booking_dpa_until`; `booking_dpa_ok` is that and nothing more).
 - **The clock.** Writes and jobs read `public.booking_clock()` (`clock_timestamp()`) after taking their lock, never
   `now()` (the transaction's start, before the wait). pgTAP replaces `booking_clock()` inside its rolled-back
   transaction to fix time. Reads (the offer, the hours) use `now()`.
@@ -557,7 +562,8 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
 3. `features/app/bookings/types.ts`, `read.ts`, `real-client.ts`, `demo-client.ts`; the pane or sheet; a number goes
    into `limits.ts` and `booking_limit()` together (`limits.test.ts`).
 4. If visitors see it: `@linkyo/blocks/booking` readers, the flow (`visitor/`), the invite or e-mail through
-   `stripLinks`; if it is exported, through `csvCell` (`lib/csv.ts`).
+   `stripLinks`; if it is exported, through `csvCell` (`lib/csv.ts`), its column in `CSV_COLUMNS` (`agenda.ts`, at the
+   end) and in `e2e/bookings-dashboard.ts`.
 5. Words in de, en and ar; SA-2 to SA-4 on the screen; `/app` first load within its budget.
 
 **A new place kind** (beside `studio`, `visit`, `video`, `phone`)

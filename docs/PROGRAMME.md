@@ -1365,7 +1365,8 @@ gates and the risks are in [ADR 0128](DECISIONS/0128-before-the-bookings-flag.md
    claim their rows through `booking_notifications_claim_ids`, as the owner route does.
 2. `app/[locale]/admin/(shell)/bookings/**`, `features/admin/bookings/**`, the nav item in `GROUPS.business` with
    `permission: "bookings.view"` and `requires: "bookings"` (`features/admin/shell.tsx:26`, `:35-48`); the customer detail tab; new `ActivityEvent` actions; the
-   stopping dialogs offer "Künftige Buchungen absagen" (on for suspend, off for hide and unpublish).
+   stopping dialogs offer "Künftige Buchungen absagen" (off until the team member turns it on; since 2026-12-25 for
+   suspend too).
 3. Legal: `datenschutz({ bookings })` and the AGB paragraph (`features/legal/texts.ts:158`, `:271`),
    `app/[locale]/(legal)/avv/page.tsx`, the notice template; every new passage marked `[vom Anwalt zu prüfen]` and
    counted by the launch guard.
@@ -1384,7 +1385,8 @@ gates and the risks are in [ADR 0128](DECISIONS/0128-before-the-bookings-flag.md
   (DW11); `booking.contact_viewed` audited with the reference only.
 - Console e2e: lookup by reference with status history and e-mail log; resend; reveal and cancel ask for the second
   factor; a report against `profile.bookings` (a creator's block with id `bookings` is unaffected); find by address
-  returns the visitor's bookings with aal2 and step-up; the suspend dialog cancels future bookings by default (EG10).
+  returns the visitor's bookings with aal2 and step-up; the suspend dialog cancels future bookings when its
+  switch is turned on (EG10).
 - Flag on and off: snapshots of home, pricing, help, `/funktionen` and the gallery; every booking claim disappears with
   the flag off (SA-7).
 - The launch check passes against the local stack and fails against a demo build; every go-live step of O.6b and O.7

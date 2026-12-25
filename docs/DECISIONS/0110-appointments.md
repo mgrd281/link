@@ -777,7 +777,10 @@ Arabic. When step 1 is skipped (one service, or `?service=`), step 1 shows as do
 3. **Angaben.**
    - The summary directly above the fields: service, place (studio address or visit area), date, time with zone,
      duration, price, the payment line "Bezahlt wird direkt bei <Name>, nicht über Linkyo" plus the creator's
-     `payment_note`, and the cancellation terms (policy and cut-off). No "zahlbar vor Ort" for video and phone.
+     `payment_note`, and the cancellation terms (policy and cut-off). No "zahlbar vor Ort" for video and phone. The
+     policy stands open under "Bedingungen von <Name>", as the creator typed it, above the fields and the button: a fee
+     or a condition is read before the booking, never behind something that has to be opened (since 2026-12-25; before,
+     a `<details>`).
    - Fields: name (`autocomplete=name`, `dir=auto`), e-mail (`type=email`, `autocomplete=email`, `dir=ltr`), phone when
      switched on (`type=tel`, `autocomplete=tel`, `dir=ltr`), the visit address for a home visit (`autocomplete=
      street-address`, `dir=auto`, "Adresse für den Hausbesuch"), the note when switched on ("Bitte keine
@@ -1263,10 +1266,14 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
      - **Fresh:** `my_bookings_state()` is read on focus and every 2 minutes while the page is visible; new bookings are
        announced politely and marked "Neu".
      - **Buchung eintragen** (a phone or walk-in booking; only the overlap and the buffers are hard, the rest are
-       warnings, §5; a visitor e-mail is optional and capped by §10) and **Abwesenheit eintragen** (a time-off row;
-       §1's word in the pane, the button and the `TimeGrid` legend).
+       warnings, §5; a visitor e-mail is optional and capped by §10; while the contract or the health answer is missing,
+       §17, the sheet has no form: it names what is missing and leads to Optionen) and **Abwesenheit eintragen** (a
+       time-off row; §1's word in the pane, the button and the `TimeGrid` legend).
      - **CSV export** of the account's bookings (Art. 15 and 20) through one formula-safe `csvCell`: the two copies
        (`features/app/stats.ts:173`, `features/admin/customers/stats.ts:185`) merge into `lib/csv.ts` in this slice.
+       26 columns; the last four (since 2026-12-25) are the visitor's language and zone at booking, the booking's history
+       and the proofs of its e-mails (kind and state, never an address or a provider's word). Reminders that never went
+       out are left out while reminders are off, as in the detail.
   2. **Leistungen.** Services (reorder, at most 20) and places (at most 6). The service sheet shows title, then rows of
      Dauer, Ort and Preis (the options), and the description; buffers, notice, window, approval and "aktiv" sit under
      "Mehr Optionen". The place sheet: kind, label, the place details of the setup (below), travel times for a visit, and
@@ -1280,9 +1287,11 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
      Gesundheitsleistungen noch nicht verfügbar"); rules (notice, window, step, cap, cut-off, reschedules, approval);
      fields (phone, note); texts (cancellation terms, payment note); messages (reminders, only while the scheduler is
      seen; the notification address with its code check; "Antworten an mich weiterleiten", off by default; "Diskrete
-     E-Mails"); calendars (feed, busy import, `busy_stale`; Google and Microsoft only when configured); legal (legal
-     notice state, the AVV with version and grace banner, the health question); retention; "Auf meiner Seite zeigen"
-     (`page_action`).
+     E-Mails"); calendars (feed, busy import, `busy_stale`; Google and Microsoft only when configured; while the contract
+     or the health answer is missing, §17, "Kalender hinzufügen" says what is missing and a button leads to "Was noch
+     fehlt" at the pane's top); legal (legal notice state, the AVV with version and grace banner, the health question);
+     retention, with the line that shorter counts for earlier bookings too and longer only for new ones (§17); "Auf
+     meiner Seite zeigen" (`page_action`).
 - **Setup is one sheet** ("Buchungen einrichten", opened from Home's task, the place's empty state or the welcome flow):
   1. **Leistung:** title, duration (15, 30, 45, 60, 90 or own), price (kostenlos, Preis, ab, auf Anfrage), place
      (Studio, Hausbesuch, Video, Telefon). "Aus deiner Seite übernehmen" lists services parsed from the page's link rows
@@ -1382,10 +1391,10 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   (the flow becomes unavailable, the derived action and the block disappear); `unpublish` makes `public_page()` null
   and with it the offer; `suspend` makes the account inactive and the offer null. Every decision dialog that stops
   bookings (`admin_moderate`'s hide, unpublish and suspend, `reports.sql:366`, `:417`, `:430`; `admin_set_status`'s
-  suspend, `:503`) offers "Künftige Buchungen absagen": on by default for suspend, off for hide and unpublish (the
-  visitor's appointment with a real business may still stand; the team decides). It calls `booking_cancel_all_future`
-  with a neutral statement; its rows are unclaimed and leave with the next job run (at most 5 minutes), which the dialog
-  says.
+  suspend, `:503`) offers "Künftige Buchungen absagen", off until the team member turns it on (since 2026-12-25 for
+  suspend too: the visitor's appointment with a real business may still stand; the team decides). It calls
+  `booking_cancel_all_future` with a neutral statement; its rows are unclaimed and leave with the next job run (at most
+  5 minutes), which the dialog says.
 - *Note of 2026-12-23 (plan B8, as built):*
   - The reason is one of four words from a list, not typed: everybody with `activity.view` reads the log, and a typed
     reason would carry names there. A contact is name, e-mail address and phone number; a home address and the note are
@@ -2078,7 +2087,7 @@ Each is decided here with the default the build follows; the owner can overturn 
 | 22 | § 312j words for requests | "Zahlungspflichtig anfragen" / "Request with obligation to pay" / "أرسل طلب الحجز مع الالتزام بالدفع عند التأكيد" for priced requests, `on_request` treated as priced, until the lawyer answers |
 | 23 | Google and Microsoft sync | Designed now; built only after the owner registers and verifies both apps; no control before |
 | 24 | Chili's preview | Keeps its outside booking link until the creator switches |
-| 25 | Moderation default | "Künftige Buchungen absagen" on for suspend, off for hide and unpublish |
+| 25 | Moderation default | "Künftige Buchungen absagen" off for suspend, hide and unpublish; the team member turns it on (until 2026-12-25 on for suspend) |
 | 26 | Real accounts on production | Bookings go live only after production switches from the demo to real accounts (§26 step 5) |
 | 27 | Home visits | Approval manual by default for visit places (`booking_places.approval`), switchable per place |
 | 28 | Owner's own entries | Only overlap and buffers are hard; the other rules are warnings the creator can override |
@@ -3117,6 +3126,22 @@ what the code did not do yet; seven of those points are the database's, and §3,
   get the old one back; undone the same day it changes nothing.
 - **A block of an IP address ends after 6 months for the whole site**, sign-in included, unless it is renewed.
 
+**What must hold before the first booking, the web (2026-12-25)**, the same branch; §8, §14 and §15 say how each works
+now.
+
+- **The dashboard asks before the database refuses.** `agreementGaps(state)` (`features/app/bookings/agreement.ts`) reads
+  the contract and the health answer from `my_bookings_state()`, so it holds on a database without the migration too; if
+  the state is not there yet, the database's `linkyo:agreement` (409 `agreement`, `reason` `dpa` or `health`) says it in
+  the same words. A health answer "yes" is an answer: nobody is asked again, the screen says that bookings for health
+  services are not available yet.
+- **On a database without the migration** nothing fails: the export's four new columns stay empty and nobody loses a
+  function. Two lines are true only once it has run: the retention line in Optionen and "höchstens 6 Monate" when an IP
+  address is blocked (`admin.security.confirmBody`). So the migration goes first.
+- **The demo follows the database:** both refusals, what "Angaben löschen" takes (the e-mails' proofs and the zone too),
+  and the export. A forgotten booking keeps a mark that it was confirmed once, for the numbers alone.
+- **The console's switch is off for every stop.** Someone who suspends an account and leaves it off reads no reminder
+  afterwards; the customer's Buchungen tab still offers "Künftige Buchungen absagen".
+
 ## Verified
 
 **Plan B1 (booking foundations), 2026-12-20**, branch `claude/blissful-maxwell-on7tl4` from `eada1ac`. Items 1, 2, 3, 5
@@ -3912,3 +3937,19 @@ only a repaired guard test for the Chili Massage page's foot and these lines:
 - **Secrets:** none of the server's keys is in a browser file, with bookings off and on.
 - **Budgets:** all kept but the page code of `/[locale]/p/[slug]`, 35.0 KB of 33.9 KB, as before the phase.
 - **Not run:** as in the entry above.
+
+**What must hold before the first booking, the web, 2026-12-25**, branch `work/booking-ready`, after `b355c790`:
+
+- **Code:** eslint on the changed files and types clean; the units of bookings, the dashboard's bookings, the owner route,
+  the team console, the messages and help: 172 files, 2,656 passed and 1 skipped. Each of the 15 new messages is named in
+  the code, in de, en and ar (a script of the day; the repository has none for it).
+- **Demo build with bookings on**, desktop and mobile: the budgets hold; dashboard, calendars, setup and the team's bookings
+  158 passed and 20 skipped; the screens in de and ar light, forced colours and the example flows 85 passed and 15 skipped.
+- **Real accounts, bookings on**, local stack at `20270101100000`: the dashboard 17 passed and 1 skipped, one new test wrong
+  about its own empty page (repaired, passed on both); the flow 35 on desktop and 35 on a phone; calendars, setup and
+  two connections 18 and, on a phone, 8; the team's bookings 19 and, behind the second step, 3.
+- **The same build on a database without the migration** (reset to `20261231110000`): all four panes, an own entry, the
+  export, a deletion and the gate, without a console error or a failed request, on desktop and mobile; the calendars and the
+  team's bookings 23 passed; of the dashboard's tests only the three fail that ask for what the migration adds.
+- **Not run:** the team's bookings at every width, the dashboard's and the calendars' in en and in the dark, a
+  production-shape build, a screen reader, iOS.
