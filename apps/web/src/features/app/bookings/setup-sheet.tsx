@@ -29,6 +29,7 @@ import { acceptDpa } from "./accept-dpa";
 import { reasonWord } from "./agreement";
 import { BookingsProvider, useBookings } from "./context";
 import { DpaTerms } from "./dpa-terms";
+import { toFirstInvalid } from "./first-invalid";
 import { hasPhone } from "./legal-phone";
 import { refreshBookings } from "./live";
 import { takeBookingNotice } from "./notice";
@@ -317,7 +318,10 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
     if (!at) return;
     const found = check(at);
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0) {
+      toFirstInvalid();
+      return;
+    }
     // A step with nothing to ask is passed over (every place already has its details).
     let next = STEPS[draftIndex + 1];
     if (next === "place" && detailKinds.length === 0) next = "hours";
