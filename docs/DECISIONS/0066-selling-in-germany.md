@@ -59,7 +59,7 @@ pre-contract and withdrawal information must be understandable in the contract l
 `/ar` checkouts take no order**: while `LEGAL_TEXT_LOCALES` (`features/legal/texts.ts`, `["de"]`)
 lacks the locale, the checkout shows a notice in the visitor's language with a link to the same
 checkout under `/de`. Contract e-mails use the order's locale, which is therefore `de`. Adding a
-locale to `LEGAL_TEXT_LOCALES` (after the lawyer approves the translated texts) is the only switch.
+locale to `LEGAL_TEXT_LOCALES` (after the owner releases the translated texts, [0142](0142-owner-releases-legal-texts.md)) is the only switch.
 
 ### 4. The checkout on our own page (§ 312j)
 
@@ -139,7 +139,7 @@ deployment sets neither, so it shows no service page, checkout, contract form or
 
 **Consequences.**
 
-- Statutory labels are asserted by e2e; changing them needs the lawyer.
+- Statutory labels are asserted by e2e; changing them needs the owner's release ([0142](0142-owner-releases-legal-texts.md)).
 - English and Arabic customers cannot order until translated, reviewed legal texts exist.
 - Team actions (refunds, withdrawals, cancellations) reuse existing permissions: view orders =
   `customers.view`; work on proposals = `pages.edit`; refunds and contract requests =

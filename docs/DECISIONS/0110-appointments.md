@@ -1127,7 +1127,9 @@ form with one e-mail field (§9).
   that array in the same change that schedules a job.
 - **Honest reminders.** The dashboard offers reminder settings, and help, pricing and the flow mention reminders, only
   while the `bookings` heartbeat is under 15 minutes old and the build has `LINKYO_BOOKING_REMINDERS=on`; the job sends
-  them only then (above), so what the site says and what the outbox does follow the same switch. Without them the first
+  them only then (above), so what the site says and what the outbox does follow the same switch. Step 3's notice is the
+  exception: it always names the legal basis of reminders and the right to object to them, for who books before the switch is
+  on can still be reminded after it. Without them the first
   e-mails still leave inline, and the invite's `VALARM` (1 hour before) lets the visitor's device remind.
 - **Locally**, a script of slice 5 writes the origin (`http://host.docker.internal:<port>`), `worker_env = local` and
   `local-maint` into the local Vault; tests also call the route directly with `MAINTENANCE_SECRET=local-maint`. Whether
@@ -1409,7 +1411,8 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   - *Since 2026-12-25:* after "Künftige Buchungen absagen" the creator gets one e-mail in the language of their account:
     how many bookings were cancelled, the decision it rests on with its date, ground and reason, how to get a copy, and how
     to object (`features/admin/bookings/creator-mail.ts`, `features/email/templates/bookings-cancelled.ts`). The console
-    says whether it went out; if not, it asks the member to write.
+    says whether it went out, or that nobody can tell; if not, it asks the member to write, and that stays on the screen
+    until it is closed.
   - Deleting an account no longer drops what waits to tell a visitor that nothing comes of their booking: a cancellation,
     and the word that a request lapsed or was declined (`booking_profile_deleted()`). Neither offers a link any more.
 
@@ -1939,7 +1942,7 @@ Engineering review: E0 is its verdict, EG its gaps, EW its "wrong" items, in the
 | EG18a | No creator-side erasure | `booking_owner_forget` (§4, §14, §17). |
 | EG18b | Art. 13 notice in the creator's name | Generated per creator in the visitor's language (§17). |
 | EG18c | `email_hmac` retention | Purged with the personal fields (§3, §17). |
-| EG18d | Health data (C-21/23) | No health services in wave 1: setup question, word list, closed offer until the lawyer decides (§17). |
+| EG18d | Health data (C-21/23) | No health services in wave 1: setup question, word list, closed offer (§17). |
 | EG19 | Account deletion sends synchronously | Deletion trigger enqueues; the route only wakes the job in `after()` (§17). |
 | EG20 | `reference` collisions | Retry loop on `bookings_reference_key` (§5). |
 | EG21 | CSV holds visitor text; two `csvCell` copies | One formula-safe `csvCell` in `lib/csv.ts`, merged in slice 6 (§14). |
@@ -3204,27 +3207,30 @@ releases texts, which ones, and how a new version of the contract is made is [01
 
 - **The texts are pages.** `/avv` and `/avv/2026-12-25` (`features/legal/avv.ts`), the Datenschutz section
   (`booking-privacy.ts`) and the AGB part (`booking-terms.ts`), both at `#terminbuchung`, on the site in every build. The
-  legal pages print from a button, without the site around the text. `avv` is a reserved name.
+  legal pages print from a button, without the site around the text, and in plain block flow: a grid's rows are drawn over
+  each other where a page ends. `avv` is a reserved name.
 - **One version for the contract and the AGB part:** `2026-12-25` in `AVV_VERSIONS` and in `booking_dpa_versions`.
   `2026-12-20`, a row without a text, is deleted where nobody accepted it; elsewhere it counts as an earlier version.
 - **What is accepted is said where it is accepted.** `DpaTerms` (`features/app/bookings/dpa-terms.tsx`) in Optionen and in
   the setup sheet: the contract in short, both whole texts in a tab of their own, what "Akzeptieren" means with the
   company and the version, that the German text is binding. The version that is shown is the one that is stored; a version
-  this build has no text for is not offered. The row under "Rechtliches" leads to the version that was accepted.
+  this build has no text for is not offered. When a newer one came meanwhile, the state is read again and the words say so
+  (`conflict`). The row under "Rechtliches" leads to the version that was accepted.
 - **The question about health also asks about secrecy** and other specially protected data. Whoever had answered "no" to
   the narrower one is asked again; a "yes" stays. With "yes" the setup ends on the outside link, as before.
 - **A price says what it means:** choosing one in a service or in the setup shows that the creator confirms to be a trader,
   which visitors see in step 3, and what may not be offered here (`priceHint`).
-- **Step 3's notice** says with whom the appointment is and names the right to object, both open; the rest is folded. Its
-  link and one in every e-mail to a visitor lead to `/<lang>/datenschutz#terminbuchung`.
+- **Step 3's notice** says with whom the appointment is and names the right to object, both open; the rest is folded: also
+  where the two service providers outside the EU sit, what the e-mail service keeps longer, and the address to object to
+  Linkyo itself. Its link and one in every e-mail to a visitor lead to `/<lang>/datenschutz#terminbuchung`.
 - **The words need no list any more:** `legal-words.ts` is gone; `submit-words.test.ts` keeps the § 312j words apart from
   the checkout's.
 - **The creator hears from the team:** the e-mail after "Künftige Buchungen absagen" (§15). It rests on the newest decision
   in force that stopped the account, the page or the bookings, and is sent once, by the route that cancelled.
 - **Three example flows.** Moritz Albrecht keeps his outside booking link, the site's section on bookings shows Sarah
   Neumann, and the welcome flow asks a lawyer for the link of the practice's own tool alone (§14, §16).
-- **The launch check** compares the contract's newest version in the database with the newest text in the checkout, and
-  names a page that still says that bookings are not open once the flag is on.
+- **The launch check** compares the contract's newest version in the database with the newest text in the checkout and with
+  the version the live pages name, and names a page that still says that bookings are not open once the flag is on.
 - **Order.** The migration runs after `/de/avv` answers on the live site (`docs/SUPABASE_SETUP.md`, step 28). The web
   release may come first: on a database without it nothing can be accepted, and the dashboard says that the contract cannot
   be shown.

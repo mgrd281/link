@@ -2005,7 +2005,7 @@ programme's decisions. Every **[owner]** item keeps the existing ADR's behaviour
 | 21d | The moving header takes a link to one's own MP4, the previews play it, visitors never see it ([0024](DECISIONS/0024-moving-picture.md), [0138](DECISIONS/0138-enforced-policy.md)) | H2.2 | as today | say so at the field, or copy the clip to our storage |
 | 21e | Who looks at the site after releases 1 and 2 of the policy, on a real iPhone and in Vercel's live log, for the first hour? | H2.2 | whoever releases | the owner with the iPhone, whoever releases with the log |
 | 21f | May we measure how fast our pages open for real visitors, and may the [draft](drafts/datenschutz-ladezeiten.md) go into the privacy policy? ([0141](DECISIONS/0141-loading-times-prepared-pages-restore-drill.md)) | H3.2, O.7e3 | off, no page carries the script | yes, with the draft released |
-| 21g | How long may a prepared page be kept that nobody takes over? It is about a person who has no account yet | H3.4 | until a team member deletes it, then with its pictures | six months, with an answer on Art. 14 GDPR |
+| 21g | How long may a prepared page be kept that nobody takes over? It is about a person who has no account yet | H3.4 | until a team member deletes it, then with its pictures | six months |
 | 21h | Should the database itself keep the names of prepared pages, besides our own screens and routes? | H3.4 | our screens and routes | yes, in a small migration of its own |
 | 22 | Reserved names already taken on the hosted project (ADR 0110 decision 15) | O.7a, B2 | migration stops | rename with a redirect |
 | 23 | Real accounts on production (ADR 0110 decision 26; `docs/SUPABASE_SETUP.md` step 2) | O.6b | demo mode, no bookings | yes, once O.3's domain sends sign-in codes |

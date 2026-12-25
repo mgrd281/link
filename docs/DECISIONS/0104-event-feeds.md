@@ -193,7 +193,7 @@ allowance is +1 KB over `3635fd7`**, the build lead's decision recorded in "The 
 
 ## E7: the provider's terms (open)
 
-E7 stays open: the founder creates the Ticketmaster developer account and, with the lawyer, answers in writing:
+E7 stays open: the founder creates the Ticketmaster developer account and answers in writing:
 
 | Question | Answer | Until then |
 |---|---|---|

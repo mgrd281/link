@@ -2,8 +2,7 @@
 
 Not in the code and not on the site. It says what the code does (programme H3.2; the retention list would gain
 "Ladezeiten: 90 Tage."). The owner releases the text ([ADR 0142](../DECISIONS/0142-owner-releases-legal-texts.md), programme
-O.7e3) and decides with it whether § 25 TDDDG asks for consent when a page reads the browser's own timing; until it is on
-the site, `LINKYO_WEB_VITALS` stays unset and no loading time is sent.
+O.7e3); until it is on the site, `LINKYO_WEB_VITALS` stays unset and no loading time is sent.
 
 ---
 

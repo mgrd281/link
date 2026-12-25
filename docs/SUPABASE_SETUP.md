@@ -461,8 +461,8 @@ It cannot see an emptied Vault entry (it reads names only) or a wrong worker sec
 team it reads whether a registered second step still exists at Supabase Auth (its kind and state, never a secret). It
 checks the time zones for 400 days, so it takes about half a minute. Of the legal texts it reads both sides, this checkout
 and the live pages: released words that are merged but not deployed are a FIX line, never "ready". It also compares the newest
-version of the contract in the database with the newest text of this checkout (step 28), and once bookings are on it names a
-legal page that still says that they are not open yet (redeploy without the build cache). Locally: `--local`, with the stack and a build
+version of the contract in the database with the newest text of this checkout (step 28) and with the version `/de/avv` and
+`/de/agb` name, and once bookings are on it names a legal page that still says that they are not open yet (redeploy without the build cache). Locally: `--local`, with the stack and a build
 running (`e2e/launch-bookings-real.spec.ts` and `e2e/launch-check.spec.ts` do it in CI).
 
 **Recorded before the flag.** Three things no script can see, or that happen once:

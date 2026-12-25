@@ -457,7 +457,7 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
   function body is dollar-quoted, and a changed signature drops the old one. A missing file is "out of order" once a later
   one is there, except one that only creates new names (`independentFiles`): "independent, any time after …". It reads
   Vault's names only, never prints a key and never takes one as an argument. What a text still lacks is `legalSupply()`: a text that arrives
-  clears its line by itself. `newestAvv()` reads the newest version of the contract in this checkout; the database's newest must be the same. Written is not published: `LEGAL_TEXTS` are read on the live pages too (inside `<main>`, not
+  clears its line by itself. `newestAvv()` reads the newest version of the contract in this checkout; the database's newest and the one `/de/avv` and `/de/agb` name must be the same. Written is not published: `LEGAL_TEXTS` are read on the live pages too (inside `<main>`, not
   the menu), and "ready" needs both. Proof: `check-bookings-live.test.ts`,
   `e2e/launch-bookings-real.spec.ts` (the local stack), `e2e/launch-check.spec.ts` (a demo build fails it).
 
@@ -480,8 +480,9 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
 - **The creator hears of it.** After `cancelFuture` cancelled something, the route sends one e-mail to the creator in the
   account's language (`features/admin/bookings/creator-mail.ts`, template `bookings-cancelled`): how many, the newest
   decision in force that stopped the account, the page or the bookings with its date, ground and reason, how to get a copy,
-  how to object. The answer says `creatorMailed` (left out when nothing was cancelled; the console reads null where the answer
-  got lost), the console's toast says it too, and asks the member to write where it did not go out. It is tried once and
+  how to object. The answer says `creatorMailed` (left out when nothing was cancelled; null where the
+  answer or the mail service's got lost, `mayHaveGone()` in `features/email/types.ts`), the console's toast says it too, asks
+  the member to write where it did not go out, and stays until it is closed unless the creator heard. It is tried once and
   never fails the cancellation.
 - **Console:** `features/admin/bookings/**`; the skill `linkyo-team-console` has the place. Whether a page takes bookings
   is `intakeOf()` (`types.ts`): switched on is not enough, a stopped account takes none. A booking's screen is on the
@@ -649,7 +650,9 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
    fixtures take `AVV_NEWEST`, never a date.
 4. An e-mail to every account that uses bookings, 30 days before another company gets data. The earlier version counts 30
    more days from the new one's `published_at` (`booking_dpa_until`); the dashboard shows "Neue Fassung …" by itself.
-5. `/avv/<old version>` stays; the launch check compares the newest of both sides.
+5. `/avv/<old version>` stays; the launch check compares the newest of the database, the checkout and the live pages.
+6. With the second version the AGB part gets an address per version too, and `DpaTerms` links the one it shows; a test in
+   `avv.test.ts` asks for it.
 
 ## Open items (B8)
 
