@@ -506,7 +506,8 @@ $$;
  * Replaces the account's services (at most 20) with their options (1–8 each, a place of the account each): known ids
  * are updated, others inserted, missing ones deleted (bookings keep their copies). Answers {revision, ids}.
  * Each service says which right visitors have to withdraw from a paid booking (`withdrawal`; without it 'standard', the 14
- * days). A price is fixed or free: 'from' and 'on_request' are 'linkyo:invalid', detail 'price'.
+ * days). A price is fixed or free: 'from' and 'on_request' are 'linkyo:invalid', detail 'price'. An option that has such a
+ * price already and is sent unchanged stays as it is, not bookable, so the creator can give the services a price one by one.
  */
 create or replace function public.booking_services_save(services jsonb, expected_revision integer) returns jsonb
 language plpgsql security definer set search_path = '' set lock_timeout = '3s' as $$
@@ -535,7 +536,10 @@ begin
         or jsonb_array_length(item -> 'options') > public.booking_limit('max_options') then
         raise exception 'linkyo:invalid' using errcode = 'P0001', detail = 'options';
       end if;
-      if exists (select 1 from jsonb_array_elements(item -> 'options') x where x ->> 'price_mode' in ('from', 'on_request')) then
+      if exists (select 1 from jsonb_array_elements(item -> 'options') x where x ->> 'price_mode' in ('from', 'on_request')
+          and not exists (select 1 from public.booking_service_options so
+            where so.profile_id = me and so.id::text = lower(x ->> 'id') and so.service_id::text = lower(item ->> 'id')
+              and so.price_mode = x ->> 'price_mode' and so.price_cents::text is not distinct from x ->> 'price_cents')) then
         raise exception 'linkyo:invalid' using errcode = 'P0001', detail = 'price';
       end if;
       service_row := nullif(item ->> 'id', '')::uuid;
@@ -1424,9 +1428,10 @@ $$;
  *
  * Input: key (uuid) and hash (SHA-256 of the fields): the same pair answers as the first time and writes nothing, another
  * hash under the same key is a new declaration; name (1-120), contract (1-500: which booking, in the visitor's words),
- * creator (up to 200, optional: whom, in the visitor's words), handle (the page address the form was opened for; read only
- * without `creator`), email, locale, manage_id and manage_version (from a checked personal link), ip_key, email_key (the
- * address's HMAC under the global subkey). 'linkyo:invalid', detail the field.
+ * creator (up to 200, optional: whom, in the visitor's words), creator_handle (optional: the page name the server reads in
+ * `creator` where that is an address on a host this file does not know), handle (the page address the form was opened for;
+ * read only without `creator`), email, locale, manage_id and manage_version (from a checked personal link), ip_key,
+ * email_key (the address's HMAC under the global subkey). 'linkyo:invalid', detail the field.
  *
  * Sure is a declaration that comes with the personal link and names no other booking, or that names exactly one booking
  * and has its address. After withdraw_number_day wrong addresses for a number on one day nothing is sure by it. Everything
@@ -1530,7 +1535,8 @@ begin
 
   -- Whom the page address alone leads to, and what the personal link opens: the answer needs both, a repeated one too.
   select count(*), (array_agg(c.profile_id))[1], (array_agg(c.agreement_id))[1] into creators, named_account, named_gone
-    from public.booking_creators_named(public.booking_handle_in(coalesce(in_creator, input ->> 'handle'))) c;
+    from public.booking_creators_named(public.booking_handle_in(
+      coalesce(case when in_creator is not null then nullif(input ->> 'creator_handle', '') end, in_creator, input ->> 'handle'))) c;
   named := creators = 1;
   if link_id is not null then
     select * into linked from public.bookings x where x.id = link_id and x.token_version = link_version;

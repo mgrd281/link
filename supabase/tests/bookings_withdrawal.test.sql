@@ -314,6 +314,27 @@ update public.booking_service_options so set price_mode = 'from' from public.boo
   where v.id = so.service_id and v.profile_id = pg_temp.uid('kim') and v.title in ('Massage', 'Workshop', 'Reparatur');
 select is(pg_temp.shown('kim'), 'Gespräch 30 | Video', 'an option with a price from … is not offered');
 select is(pg_temp.error_of($$select pg_temp.book('x', 'kim', 'Massage', 60, '2027-03-02 10:00')$$), 'P0001 linkyo:option', 'and cannot be booked');
+-- The whole list is saved every time: one service gets its price while another still has the old one.
+create function pg_temp.kims(change jsonb) returns jsonb
+language sql stable as $$
+  select jsonb_agg(jsonb_build_object('id', v.id, 'title', v.title, 'withdrawal', v.withdrawal, 'options', (
+      select jsonb_agg(jsonb_build_object('id', so.id, 'minutes', so.minutes, 'place_id', so.place_id, 'price_mode', so.price_mode,
+        'price_cents', so.price_cents) || case when v.title = 'Massage' then change else '{}'::jsonb end order by so.position)
+      from public.booking_service_options so where so.service_id = v.id)) order by v.position)
+    from public.booking_services v where v.profile_id = pg_temp.uid('kim');
+$$;
+create function pg_temp.save_kims(change jsonb) returns text
+language sql as $$
+  select pg_temp.error_of(format('select public.booking_services_save(%L, (select s.revision from public.booking_settings s where s.profile_id = auth.uid()))',
+    pg_temp.kims(change)));
+$$;
+select pg_temp.act_as('kim');
+select is(pg_temp.save_kims('{"price_cents": 7000}'), 'P0001 linkyo:invalid price', 'another amount from … is refused');
+select is(pg_temp.save_kims('{"price_mode": "on_request", "price_cents": null}'), 'P0001 linkyo:invalid price', 'on request instead too');
+select is(pg_temp.save_kims('{"id": null}'), 'P0001 linkyo:invalid price', 'and a new option with one');
+select is(pg_temp.save_kims('{"price_mode": "fixed"}'), 'ok', 'one service gets its fixed price while the others keep the old ones');
+select is(pg_temp.shown('kim'), 'Gespräch 30, Massage 60, Massage 90 | Hausbesuch, Studio, Video',
+  'and is offered, the others not');
 rollback to savepoint old_prices;
 
 -- ── The team's stop ─────────────────────────────────────────────────────────────────────────
@@ -707,6 +728,10 @@ select is(array(select pg_temp.goes(jsonb_build_object('creator', c, 'handle', n
   array['unsure unmatched, kim-wd, no number', 'unsure unmatched, kim-wd, no number', 'unsure unmatched, kim-wd, no number', 'unsure unmatched, nobody, no number',
     'unsure unmatched, nobody, no number'], 'the creator is read from a name or an address; anything else is for nobody');
 select is(pg_temp.goes('{"creator": "Kim Muster", "handle": "lena-wd"}'), 'unsure unmatched, nobody, no number', 'what the visitor typed counts, not the page''s name');
+select is(pg_temp.goes('{"creator": "https://another-host.example/kim-wd", "handle": "lena-wd"}'), 'unsure unmatched, nobody, no number', 'a host this file does not know leads to nobody');
+select is(pg_temp.goes('{"creator": "https://another-host.example/kim-wd", "creator_handle": "kim-wd", "handle": "lena-wd"}'), 'unsure unmatched, kim-wd, no number',
+  'unless the server, which knows its hosts, says whose page it is');
+select is(pg_temp.goes('{"creator_handle": "kim-wd", "handle": "lena-wd"}'), 'unsure unmatched, lena-wd, no number', 'and only for what the visitor typed');
 
 -- The answer never says whether a booking was found.
 select pg_temp.withdraw('blind-1', jsonb_build_object('email', 'x1@example.org', 'contract', pg_temp.ref('l1')));
