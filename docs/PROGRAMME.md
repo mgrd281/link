@@ -205,9 +205,9 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       each: the booking migrations, the scheduler, the calendars, the team's bookings migration, H2.1's team MFA
       migration (`20261224100000_team_mfa.sql`), H3.1's `20261224110000_client_errors.sql`, H3.3's
       `20261224120000_system_state.sql` and `<ts>_maintenance_jobs.sql` (owner decision 24), in whatever order their
-      timestamps give (ADR 0110 §26 step 2); and those after them, steps 20 to 28 of the go-live table (the
-      sentence that 24 waits for is in the privacy policy since 2026-12-25; 28 comes once `/de/avv` is on the live site; 27
-      and 28 must be there before the flag). Never skip one to apply a later one first: `supabase db push` then refuses
+      timestamps give (ADR 0110 §26 step 2); and those after them, steps 20 to 30 of the go-live table (the
+      sentence that 24 waits for is in the privacy policy since 2026-12-25; 28 comes once `/de/avv` is on the live site, 30
+      once `/de/avv/2027-01-15` is; 27 to 30 must be there before the flag). Never skip one to apply a later one first: `supabase db push` then refuses
       the skipped one, and a later migration may depend on it. H2.1's migration only adds the aal2 checks and the
       `team_settings.mfa_required` switch (off); it locks nobody out. Look at the last check of go-live row 16: O.7e
       waits for it.
@@ -258,16 +258,18 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       it with you. Fix each line marked "FIX"; each names its step. Copy its line "Time zones" into the table there
       ("Recorded before the flag"), and record B5's client matrix and B1.4's TEM check in it.
       *Check:* the last line begins with "waiting" (only texts are missing) or is "ready".
-- [ ] **O.7g The texts are on the site.** `/avv`, the Datenschutz section and the AGB part are live, step 28 has run, and
-      O.2 is done: no mark is left and `LEGAL_RELEASED=1` is set. The texts are live before the flag: the check reads them on
-      the site, and the contract's version in the database too.
+- [ ] **O.7g The texts are on the site.** `/avv`, the Datenschutz section and the AGB part are live, steps 28 and 30 have
+      run, and O.2 is done: no mark is left and `LEGAL_RELEASED=1` is set. The texts are live before the flag: the check reads
+      them on the site, and the contract's version in the database too, which counts from its day (2027-01-15).
       *Check:* the launch check's last line is "ready". The flag waits for this line.
 - [ ] **O.7h** Set `NEXT_PUBLIC_BOOKINGS=1` for Production and redeploy **without the build cache** (the website's pages
       are built once, and a cached build keeps them without the booking lines). Book, move and cancel one appointment on
       a test account.
       *Check:* the launch check once more: "Bookings are on", "The site's booking lines are there", "ready". By hand: the
       e-mails arrive, the invite lands in your calendar, the move and the cancel update it.
-      *Back:* remove the variable and redeploy; nothing is lost (ADR 0110 §26, "Switching off").
+      *Back:* remove the variable and redeploy; nothing is lost (ADR 0110 §26, "Switching off"). Once somebody has booked a
+      paid appointment, stop new bookings with the switch in the database instead and leave the variable
+      (`docs/SUPABASE_SETUP.md`, "Stopping new bookings").
 - [ ] **O.7i** One day later, if the System card has stayed "In Ordnung" and the launch check still says "ready", set
       `LINKYO_BOOKING_REMINDERS=on` for Production and redeploy without the build cache.
       *Check:* `curl -s https://<the live site>/de/hilfe | grep -c 'data-help-article="erinnerungen"'` prints 1; a booking
@@ -846,7 +848,8 @@ in the creator's look, on v3 kit pieces in the creator tone.
 - `e2e/booking-flow-app.spec.ts`, demo and `@real`: from `/de/p/moritz-albrecht` and from a real creator page to the
   success view in ≤ 3 screens; taps counted excluding text entry: ≤ 6 for a one-option service and ≤ 8 for Chili's
   fixture at 390×844, each path counted separately; Chili's fixture: Hausbesuch, then 90 minutes, with the address
-  field and the first time visible at 360×640 without scrolling (DW4); a date six weeks out in three taps, with and
+  field and the first time visible at 360×640 without scrolling (DW4; with a price the line on how to pay comes on top,
+  [ADR 0143](DECISIONS/0143-withdrawal-for-appointments.md)); a date six weeks out in three taps, with and
   without JavaScript (`?view=month`); a deep link with `service`, `place` and `minutes`; with one service step 1 shows done with "Ändern" and
   the steps are never renumbered (DW6); without JavaScript; keyboard only.
 - The language switch: an Arabic visitor of a German page books in Arabic, `lang` and `dir` follow, no cookie (DG1);
@@ -896,6 +899,11 @@ description). Custom domains (ADR 0125) map `/termin` once that branch lands.
 
 **Owner.** The § 312j words and the notice carried a mark until the owner released them on 2026-12-25
 ([ADR 0142](DECISIONS/0142-owner-releases-legal-texts.md)); nothing blocked the merge.
+
+**Built after it (2026-12-25), paid appointments and the withdrawal** ([ADR 0143](DECISIONS/0143-withdrawal-for-appointments.md)): step
+3 with the right to withdraw, the box for the early start and the order above the button; the confirmation as the contract;
+"Vertrag widerrufen" at `/termin` in one form; the choice per service, the card "Widerrufe" and the proof for the creator;
+the version `2027-01-15` of the contract. Numbers in ADR 0110, "Verified".
 
 ---
 
@@ -1372,7 +1380,7 @@ gates and the risks are in [ADR 0128](DECISIONS/0128-before-the-bookings-flag.md
 3. Legal: `datenschutz({ bookings })` and the AGB paragraph (`features/legal/texts.ts:158`, `:271`),
    `app/[locale]/(legal)/avv/page.tsx`, the notice template; every new passage marked until the owner releases it, and
    counted by the launch guard. **Built 2026-12-25** (ADR 0110 "The texts, and the last points before the first booking",
-   [ADR 0142](DECISIONS/0142-owner-releases-legal-texts.md)).
+   [ADR 0142](DECISIONS/0142-owner-releases-legal-texts.md)); the texts on paid appointments and withdrawals with [ADR 0143](DECISIONS/0143-withdrawal-for-appointments.md).
 4. Site lines, each only with `siteState().bookings`: `pricing.free.lines.bookings`; `/funktionen` group
    "Terminbuchung"; help group "Buchungen" (`features/help/articles.ts`: setup, hours and holidays, zones, changes,
    reminders, calendars, what visitors see, the bookers' data); the templates gallery category "Terminbuchung"
