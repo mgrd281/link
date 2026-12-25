@@ -20,9 +20,12 @@ interface State {
   after: (() => unknown)[];
   /** The service role's client cannot be made (its key is missing), or its claim fails. */
   serverFails: boolean;
+  /** The creators told of a mass cancellation (creator-mail.ts), and whether that e-mail went out. */
+  told: [string, number][];
+  mailed: boolean;
 }
 
-const state = vi.hoisted((): State => ({ on: true, asMember: [], asServer: [], answers: new Map(), after: [], serverFails: false }));
+const state = vi.hoisted((): State => ({ on: true, asMember: [], asServer: [], answers: new Map(), after: [], serverFails: false, told: [], mailed: true }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", async (original) => ({ ...(await original<typeof NextServer>()), after: (work: () => unknown) => void state.after.push(work) }));
@@ -54,6 +57,12 @@ vi.mock("@/lib/supabase/server", () => ({
     };
   },
 }));
+vi.mock("@/features/admin/bookings/creator-mail", () => ({
+  mailCancelledCreator: (customer: string, cancelled: number) => {
+    state.told.push([customer, cancelled]);
+    return Promise.resolve(state.mailed);
+  },
+}));
 const { POST, GET, DELETE } = await import("./route");
 
 const CUSTOMER = "3f2a9c1e-7b4d-4e8a-9c2f-1a2b3c4d5e6f";
@@ -80,9 +89,10 @@ const cancelFuture = { action: "cancelFuture", customer: CUSTOMER };
 
 beforeEach(() => {
   state.on = true;
-  state.asMember.length = state.asServer.length = state.after.length = 0;
+  state.asMember.length = state.asServer.length = state.after.length = state.told.length = 0;
   state.answers.clear();
   state.serverFails = false;
+  state.mailed = true;
 });
 
 describe("the route", () => {
@@ -147,10 +157,23 @@ describe("what each action does", () => {
 
   it("cancels the future bookings and answers the count; every row waits for the job", async () => {
     state.answers.set("admin_bookings_cancel_future", { data: { cancelled: 3 }, error: null });
-    expect((await call(cancelFuture)).body).toEqual({ ok: true, cancelled: 3 });
+    expect((await call(cancelFuture)).body).toEqual({ ok: true, cancelled: 3, creatorMailed: true });
     expect(state.asMember).toEqual([["admin_bookings_cancel_future", { customer: CUSTOMER }]]);
     expect(state.asServer).toEqual([]);
     expect(state.after).toEqual([]);
+    expect(state.told).toEqual([[CUSTOMER, 3]]);
+  });
+
+  it("still answers 200 when the creator's e-mail did not go out, and tells nobody of a cancellation of nothing", async () => {
+    state.mailed = false;
+    state.answers.set("admin_bookings_cancel_future", { data: { cancelled: 3 }, error: null });
+    const unheard = await call(cancelFuture);
+    expect(unheard).toMatchObject({ status: 200 });
+    expect(unheard.body).toEqual({ ok: true, cancelled: 3, creatorMailed: false });
+    state.told.length = 0;
+    state.answers.set("admin_bookings_cancel_future", { data: { cancelled: 0 }, error: null });
+    expect((await call(cancelFuture)).body).toEqual({ ok: true, cancelled: 0 });
+    expect(state.told).toEqual([]);
   });
 
   it("still answers 200 when the claim fails after the booking is cancelled: the job sends the rows", async () => {
@@ -186,6 +209,7 @@ describe("what the database refuses", () => {
     expect(await call(cancelFuture)).toMatchObject({ status: 409, body: { error: "state", reason: "notStopped" } });
     refuse("admin_bookings_cancel_future", "linkyo:notYourself");
     expect(await call(cancelFuture)).toMatchObject({ status: 409, body: { error: "notYourself" } });
+    expect(state.told).toEqual([]);
   });
 
   it("answers 503 for a lock wait and for a database without the migration", async () => {

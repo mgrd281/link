@@ -9,6 +9,7 @@ import { sqlCode, type DatabaseError } from "@/features/bookings/server/respond"
 import type { Db } from "@/lib/supabase/server";
 
 import { TEAM_REASONS, type TeamBookingError } from "./contract";
+import { mailCancelledCreator } from "./creator-mail";
 
 /*
  * The team's booking actions that send mail, behind POST /api/admin/bookings (ADR 0110 §15). Each runs as the member
@@ -78,8 +79,10 @@ export async function runTeamAction(db: Db, body: TeamBody, now: Date = new Date
       if (error) return teamRefusal(error, now);
       const done = record(data);
       const cancelled = typeof done.cancelled === "number" ? done.cancelled : 0;
-      // The visitors' e-mails wait for the job (at most 5 minutes): there may be more than one request can send.
-      return { status: 200, body: { ok: true, cancelled }, mails: [] };
+      // The visitors' e-mails wait for the job (at most 5 minutes): there may be more than one request can send. The
+      // creator gets one, now: whether it went out is part of the answer, and changes nothing of what is cancelled.
+      const heard = cancelled > 0 ? { creatorMailed: await mailCancelledCreator(body.customer, cancelled) } : {};
+      return { status: 200, body: { ok: true, cancelled, ...heard }, mails: [] };
     }
   }
 }

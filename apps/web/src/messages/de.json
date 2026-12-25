@@ -7379,6 +7379,9 @@
         "done": "{count, plural, =0 {Keine künftige Buchung abgesagt} one {# künftige Buchung abgesagt} other {# künftige Buchungen abgesagt}}",
         "notDone": "Die künftigen Buchungen stehen noch. Absagen geht beim Kundenkonto unter „Buchungen“.",
         "unclear": "Ob die künftigen Buchungen abgesagt sind, ist unklar. Sieh beim Kundenkonto unter „Buchungen“ nach.",
+        "creatorMailed": "Der Creator hat eine E-Mail mit dem Grund bekommen.",
+        "creatorNotMailed": "Die E-Mail an den Creator ging nicht raus. Bitte schreib ihm selbst, was abgesagt wurde und warum.",
+        "creatorUnclear": "Ob die E-Mail an den Creator rausging, ist unklar.",
         "askTitle": "Künftige Buchungen auf {page} absagen?",
         "confirm": "{count, plural, one {# Buchung absagen} other {# Buchungen absagen}}",
         "keep": "{count, plural, one {Nicht absagen} other {Nicht absagen}}"
@@ -8095,6 +8098,15 @@
         "button": "Kalender ansehen",
         "once": "Wir schreiben dir dazu höchstens einmal am Tag."
       }
+    },
+    "bookingsCancelled": {
+      "subject": "{count, plural, one {Wir haben # künftige Buchung auf deiner Seite abgesagt} other {Wir haben # künftige Buchungen auf deiner Seite abgesagt}}",
+      "what": "{count, plural, one {Unser Team hat am {date} # künftige Buchung auf deiner Seite {page} abgesagt.} other {Unser Team hat am {date} # künftige Buchungen auf deiner Seite {page} abgesagt.}} Das hat ein Mensch entschieden, kein Programm.",
+      "visitors": "Wer schon eine E-Mail zu seinem Termin bekommen hat, bekommt von uns auch die Absage. Allen anderen sag bitte selbst Bescheid.",
+      "why": "Grundlage ist unsere Entscheidung vom {date}, die deine Buchungen angehalten hat. Das haben wir damals festgestellt:",
+      "protect": "Abgesagt haben wir die Termine zum Schutz deiner Besucher.",
+      "copy": "Brauchst du deine Buchungen als Datei und kannst dich nicht anmelden, schreib uns an {email}. Wir senden sie dir innerhalb von 30 Tagen.",
+      "object": "Schreib uns an {email} und erkläre, was aus deiner Sicht falsch ist. Ein Mensch prüft es noch einmal und antwortet dir. Der Weg zu den Gerichten steht dir immer offen."
     },
     "contact": {
       "subject": "Nachricht über das Kontaktformular ({reference})",

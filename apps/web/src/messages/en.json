@@ -7379,6 +7379,9 @@
         "done": "{count, plural, =0 {No future booking cancelled} one {# future booking cancelled} other {# future bookings cancelled}}",
         "notDone": "The future bookings still stand. Cancel them in the customer's account under “Bookings”.",
         "unclear": "It is unclear whether the future bookings were cancelled. Check the customer's account under “Bookings”.",
+        "creatorMailed": "The creator got an email with the reason.",
+        "creatorNotMailed": "The email to the creator did not go out. Please write to them yourself what was cancelled and why.",
+        "creatorUnclear": "It is unclear whether the email to the creator went out.",
         "askTitle": "Cancel the future bookings on {page}?",
         "confirm": "{count, plural, one {Cancel # booking} other {Cancel # bookings}}",
         "keep": "{count, plural, one {Keep booking} other {Keep bookings}}"
@@ -8095,6 +8098,15 @@
         "button": "View calendars",
         "once": "We write to you about this at most once a day."
       }
+    },
+    "bookingsCancelled": {
+      "subject": "{count, plural, one {We cancelled # future booking on your page} other {We cancelled # future bookings on your page}}",
+      "what": "{count, plural, one {On {date} our team cancelled # future booking on your page {page}.} other {On {date} our team cancelled # future bookings on your page {page}.}} A person decided this, not a program.",
+      "visitors": "Everyone who already got an e-mail about their appointment gets the cancellation from us too. Please tell all others yourself.",
+      "why": "It follows our decision of {date}, which stopped your bookings. This is what we found then:",
+      "protect": "We cancelled the appointments to protect your visitors.",
+      "copy": "If you need your bookings as a file and can't sign in, write to us at {email}. We will send them to you within 30 days.",
+      "object": "Write to us at {email} and explain what you believe is wrong. A person will review it again and answer you. You can always go to court."
     },
     "contact": {
       "subject": "Message from the contact form ({reference})",

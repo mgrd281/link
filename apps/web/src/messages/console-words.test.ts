@@ -101,6 +101,32 @@ describe("the words of the second step, the error panel and the System card", ()
     ]);
   });
 
+  it("say whether the creator heard of a mass cancellation, each time in words of its own, and what is left to do", () => {
+    for (const locale of LOCALES) {
+      const said = ["creatorMailed", "creatorNotMailed", "creatorUnclear"].map((key) => say(locale, `admin.bookings.future.${key}`));
+      expect(new Set(said).size, locale).toBe(3);
+      // One line under "3 künftige Buchungen abgesagt": a whole sentence with a full stop, for every count.
+      for (const sentence of said) expect(sentence, locale).toMatch(/^\S.*\.$/);
+    }
+    // Only the one that did not go out leaves something to do.
+    expect(say("de", "admin.bookings.future.creatorNotMailed")).toContain("Bitte schreib ihm selbst");
+    expect(say("en", "admin.bookings.future.creatorNotMailed")).toContain("Please write to them yourself");
+    expect(say("ar", "admin.bookings.future.creatorNotMailed")).toContain("يُرجى إبلاغه بنفسك");
+  });
+
+  it("tell the creator in the e-mail what the console counts: the same number in every language", () => {
+    for (const locale of LOCALES) {
+      for (const count of [1, 2, 3, 11, 100, 400]) {
+        for (const key of ["subject", "what"]) {
+          const sentence = say(locale, `email.bookingsCancelled.${key}`, { count, date: "–", page: "–" });
+          expect(sentence, `${locale} ${key} ${String(count)}`).toMatch(/^[^{}<>#]+$/);
+          // Arabic says one and two in words.
+          if (locale !== "ar" || count > 2) expect(sentence, `${locale} ${key}`).toMatch(new RegExp(`(^|\\D)${String(count)}(\\D|$)`));
+        }
+      }
+    }
+  });
+
   it("call an e-mail whose fate nobody knows by one word, on its chip and in the figure", () => {
     for (const locale of LOCALES) expect(word(locale, "admin.bookings.health.unknown").toLowerCase(), locale).toContain(word(locale, "admin.bookings.mails.states.unknown").toLowerCase());
   });
