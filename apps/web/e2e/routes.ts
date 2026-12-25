@@ -22,6 +22,7 @@ export const ROUTES = [
   "/impressum",
   "/datenschutz",
   "/agb",
+  "/avv",
   ...DIRECTIONS.map((d) => `/directions/${d}?chrome=0`),
   ...DIRECTIONS.map((d) => `/directions/${d}/dashboard?chrome=0`),
   ...["daylight", "marquee", "pulse", "atelier", "studio", "aura", "folio", "signal", "bloom", "werkbogen", "tiefdruck", "laufbahn"].map((template) => `/directions/poster?chrome=0&template=${template}`),

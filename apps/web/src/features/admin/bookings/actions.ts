@@ -43,6 +43,15 @@ export type Answer<T = object> = ({ ok: true } & T) | { ok: false; error: Refusa
 
 const no = (error: Refusal | MfaRefusal) => ({ ok: false as const, error });
 
+/**
+ * What a mass cancellation did. `creatorMailed`: whether the creator heard of it by e-mail; null when nobody can say (this
+ * answer or the mail service's was lost); left out when nothing was cancelled, and in the demo, which sends no e-mail.
+ */
+export interface FutureCancelled {
+  cancelled: number;
+  creatorMailed?: boolean | null;
+}
+
 /** The key under `admin.bookings.errors`; null for "unread". A second "stepUpRequired" reads "failed", never a loop. */
 export function errorWord(error: Refusal | MfaRefusal): Exclude<Refusal, "unread"> | null {
   if (error === "unread") return null;
@@ -220,7 +229,7 @@ export const bookingsTeam = {
    * All future bookings of an account the team has stopped; `counted` is the number the member saw. Its question for the
    * code is quiet: the stop before it stands, so "Nichts geändert." would be wrong, and the caller says what stays.
    */
-  cancelFuture(customer: { id: string; username: string }, counted: number): Promise<Answer<{ cancelled: number }> | StepUpCancelled> {
+  cancelFuture(customer: { id: string; username: string }, counted: number): Promise<Answer<FutureCancelled> | StepUpCancelled> {
     return act(
       async () => {
         if (!supabaseEnabled) {
@@ -229,10 +238,14 @@ export const bookingsTeam = {
           return { ok: true, cancelled };
         }
         const answer = await post({ action: "cancelFuture", customer: customer.id });
-        if (answer !== "lost") return answer.ok ? { ok: true, cancelled: typeof answer.body.cancelled === "number" ? answer.body.cancelled : counted } : answer;
+        if (answer !== "lost") {
+          if (!answer.ok) return answer;
+          const { cancelled, creatorMailed } = answer.body;
+          return { ok: true, cancelled: typeof cancelled === "number" ? cancelled : counted, ...(typeof creatorMailed === "boolean" || creatorMailed === null ? { creatorMailed } : {}) };
+        }
         const now = await look(() => fetchAccount(customer.id));
         if (now === null) return no("unread");
-        return now.upcoming === 0 ? { ok: true, cancelled: counted } : no("failed");
+        return now.upcoming === 0 ? { ok: true, cancelled: counted, creatorMailed: null } : no("failed");
       },
       { quiet: true },
     );

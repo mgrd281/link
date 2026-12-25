@@ -97,9 +97,9 @@ The default is what is built.
 
 | # | Question | Until then |
 |---|---|---|
-| 1 | May we measure how fast our pages open, and may the [draft](../drafts/datenschutz-ladezeiten.md) go into the privacy policy? For the lawyer: does § 25 TDDDG ask for consent when a page reads the browser's own timing? | `LINKYO_WEB_VITALS` stays unset and no page carries the script (O.7e3) |
+| 1 | May we measure how fast our pages open, and may the [draft](../drafts/datenschutz-ladezeiten.md) go into the privacy policy? With it: does § 25 TDDDG ask for consent when a page reads the browser's own timing? | `LINKYO_WEB_VITALS` stays unset and no page carries the script (O.7e3) |
 | 2 | Supabase Pro, 25 US dollars a month? Then the drill on a real backup, now and every half year | No copy of the hosted database exists (O.4) |
-| 3 | How long may a prepared page be kept that nobody takes over? It holds facts and pictures about a person who has no account. Recommendation: six months, and ask the lawyer about Art. 14 GDPR | Until a team member deletes it, then with all its pictures |
+| 3 | How long may a prepared page be kept that nobody takes over? It holds facts and pictures about a person who has no account. Recommendation: six months, and an answer on Art. 14 GDPR | Until a team member deletes it, then with all its pictures |
 | 4 | When do the two migrations go to the hosted project? | Not applied; drafts stay in the browser and pages go online by script (steps 25 and 26 of [SUPABASE_SETUP.md](../SUPABASE_SETUP.md)) |
 | 5 | Should the database itself keep the names of prepared pages, besides our screens and routes? | Our screens and routes |
 

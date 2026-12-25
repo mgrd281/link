@@ -228,7 +228,7 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
 - **Lighthouse.** `lighthouserc.json` (mobile) also measures `/de/p/taylor-swift` (a concept page: errors on accessibility and
   best practices at 1.0 and on performance at 0.75, its value on 2026-12-19: 0.76, 0.91 and 0.85 in three local runs; raise it as
   the page gets faster) and `/de/p/jonas-brandt` (Laufbahn, an error since phase L at 0.9 performance and 1.0 accessibility and
-  best practices, 0.91–0.94 on 2026-12-20; a warning at 0.70–0.77 before) and `/de/p/moritz-albrecht/termin` (the example flow,
+  best practices, 0.91–0.94 on 2026-12-20; a warning at 0.70–0.77 before) and `/de/p/sarah-neumann/termin` (the example flow,
   plan B4 item 6: errors at 0.9 performance, 1.0 accessibility, LCP 1.8 s and CLS 0, on mobile and desktop; it needs a build with
   `NEXT_PUBLIC_BOOKINGS=1`, else it is a 404. On 2026-12-21 CLS was 0.0025 mobile and 0.0009 desktop, so that assertion fails
   until the fonts stop swapping there); `/de` and `/de/preise` (phase D3): accessibility and best practices are errors at 1.0,
@@ -512,7 +512,7 @@ minutes before the live one). `gh api repos/mgrd281/link/commits/<sha>/statuses`
   carry one. The example and concept pages (`/[locale]/p/…`) are `noindex, nofollow` and carry none by decision
   (ADR 0053, update of 2026-12-21): a missing canonical there is no finding.
 
-- **Launch:** the launch build sets `LAUNCH=1` (with `LEGAL_REVIEWED=1` once the lawyer has
-  reviewed the texts); it fails while the legal texts are drafts (ADR 0074).
-- **Build-time variables** (`LAUNCH`, `LEGAL_REVIEWED`, `EMAIL_TRANSPORT`) must be listed under
+- **Launch:** the launch build sets `LAUNCH=1` (with `LEGAL_RELEASED=1` once the owner has released
+  the texts, ADR 0142); it fails while a sentence carries a mark (ADR 0074).
+- **Build-time variables** (`LAUNCH`, `LEGAL_RELEASED`, `EMAIL_TRANSPORT`) must be listed under
   `tasks.build.env` in `turbo.json`, or Turborepo's strict env mode hides them from `next build`.

@@ -169,6 +169,23 @@ describe("the page's copy in the cache after a save (ADR 0110 §7)", () => {
   });
 });
 
+describe("accepting the contract", () => {
+  it("answers `conflict` when a newer version came since the page was read, so the new one is loaded and asked for", async () => {
+    refuse({ code: "P0001", message: "linkyo:invalid", details: "version" });
+    expect(await refusal(realClient.acceptDpa("2026-12-25"))).toEqual(["conflict", "version"]);
+    expect(rpc).toHaveBeenLastCalledWith("booking_dpa_accept", { accepted_version: "2026-12-25" });
+  });
+
+  it("leaves every other refusal what it is", async () => {
+    refuse({ code: "P0001", message: "linkyo:invalid" });
+    expect(await refusal(realClient.acceptDpa("2026-12-25"))).toEqual(["invalid", null]);
+    refuse({ code: "P0001", message: "linkyo:forbidden" });
+    expect(await refusal(realClient.acceptDpa("2026-12-25"))).toEqual(["forbidden", null]);
+    answer({ version: "2026-12-25" });
+    expect(await refusal(realClient.acceptDpa("2026-12-25"))).toBeNull();
+  });
+});
+
 describe("reading a calendar now", () => {
   const route = (status: number, body: unknown) => {
     const call = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>(() =>

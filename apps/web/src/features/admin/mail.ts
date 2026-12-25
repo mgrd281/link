@@ -1,5 +1,5 @@
 import { emailDelivers, getEmailSender } from "@/features/email/send";
-import type { EmailMessage, EmailSender } from "@/features/email/types";
+import { mayHaveGone, type EmailMessage, type EmailSender } from "@/features/email/types";
 
 export interface MailDeps {
   sender: () => EmailSender;
@@ -17,6 +17,11 @@ const fromEnvironment: MailDeps = { sender: () => getEmailSender(), delivers: ()
  * address. Server only.
  */
 export async function deliver(message: () => Promise<EmailMessage | null>, failure: string, deps: MailDeps = fromEnvironment): Promise<boolean> {
+  return (await handOver(message, failure, deps)) === true;
+}
+
+/** `deliver` for a caller that tells "did not go out" from "nobody can say" (null: `mayHaveGone`), so nobody writes twice. */
+export async function handOver(message: () => Promise<EmailMessage | null>, failure: string, deps: MailDeps = fromEnvironment): Promise<boolean | null> {
   try {
     const built = await message();
     if (!built) return false;
@@ -24,6 +29,6 @@ export async function deliver(message: () => Promise<EmailMessage | null>, failu
     return deps.delivers();
   } catch (error) {
     console.error(JSON.stringify({ evt: failure, error: error instanceof Error ? error.message : "unknown" }));
-    return false;
+    return mayHaveGone(error) ? null : false;
   }
 }

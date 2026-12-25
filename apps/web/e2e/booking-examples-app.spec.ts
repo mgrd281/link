@@ -9,7 +9,7 @@ import { arrowThroughTimes, bookingsOn, chooseWholeDay, inOrder, otherOpenDay } 
 import { axe } from "./matrix";
 
 /**
- * The example flows (ADR 0110 §16; plan B4 item 3 and its acceptance lines): `/<locale>/p/<slug>/termin` for the four
+ * The example flows (ADR 0110 §16; plan B4 item 3 and its acceptance lines): `/<locale>/p/<slug>/termin` for three
  * example pages with a booking link. From the example page to its last screen in at most three steps; a "Beispiel"
  * banner on every step; step 3 filled with example data and the button "Beispiel-Buchung ansehen"; the last screen
  * says nothing was booked. Nothing reaches the booking routes, no POST leaves the browser with JavaScript (without it,
@@ -20,7 +20,7 @@ import { axe } from "./matrix";
  *
  * The review of B4 and B6 added: each step loads its own island and the month grid only on a tap (§19); a time reached
  * by the arrow keys never under the bar; the chosen day across the language switch; rings inside a scrolling row and
- * 44 px targets; a Latin title in its order in Arabic; a visitor in Tokyo (`tz=visitor`) and in New York (§6, §8).
+ * 44 px targets; a Latin title in its order in Arabic; a visitor in Sydney (`tz=visitor`) and in New York (§6, §8).
  *
  * Needs no database: an example reads nothing and stores nothing (features/bookings/examples.ts).
  */
@@ -28,9 +28,8 @@ import { axe } from "./matrix";
 const WORDS = { de, en, ar } as const;
 type Lang = keyof typeof WORDS;
 
-/** The four examples in their own language (examples exist in one). */
+/** The three examples in their own language (examples exist in one). */
 const EXAMPLES = [
-  { slug: "moritz-albrecht", own: "de", zone: "Europe/Berlin" },
   { slug: "coach-yara", own: "en", zone: "Europe/London" },
   { slug: "mira-sol", own: "en", zone: "Europe/Lisbon" },
   { slug: "sarah-neumann", own: "de", zone: "Europe/Berlin" },
@@ -38,11 +37,14 @@ const EXAMPLES = [
 
 /** Each example's own booking link before bookings, under https://example.com/<slug>/ (features/examples/catalog-*.ts). */
 const OUTSIDE: Record<(typeof EXAMPLES)[number]["slug"], string> = {
-  "moritz-albrecht": "termin",
   "coach-yara": "coaching",
   "mira-sol": "book",
   "sarah-neumann": "termin",
 };
+
+/** A lawyer's example page: its booking button leads to the address of its own tool, in every build (ADR 0142). */
+const LAWYER = "moritz-albrecht";
+const LAWYER_LINK = `https://example.com/${LAWYER}/termin`;
 
 const flowPath = (slug: string, lang: Lang) => `/${lang}/p/${slug}/termin`;
 
@@ -165,7 +167,7 @@ function addDays(day: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, date + days)).toISOString().slice(0, 10);
 }
 
-/** Today in Berlin, the zone of Moritz Albrecht's example. */
+/** Today in Berlin, the zone of Sarah Neumann's example. */
 const berlinToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -206,7 +208,7 @@ const faceFiles = (page: Page) =>
   });
 
 /**
- * CLS of one load of Moritz Albrecht's flow in a fresh 1350 x 940 window (Lighthouse's desktop): every shift from the
+ * CLS of one load of Sarah Neumann's flow in a fresh 1350 x 940 window (Lighthouse's desktop): every shift from the
  * first paint on that no input caused. The control takes the faces' hints out, as before the fix: Next sends each twice,
  * in the response's Link header (which the browser acts on first) and as a `:HL` row of the flight data in the HTML
  * (from which React adds the `<link rel="preload">` while it hydrates).
@@ -215,7 +217,7 @@ async function flowCls(browser: Browser, baseURL: string, withPreload: boolean):
   const context = await browser.newContext({ baseURL, viewport: { width: 1350, height: 940 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false, locale: "de-DE", timezoneId: "Europe/Berlin" });
   const page = await context.newPage();
   if (!withPreload) {
-    await page.route("**/de/p/moritz-albrecht/termin", async (route) => {
+    await page.route("**/de/p/sarah-neumann/termin", async (route) => {
       const response = await route.fetch();
       const html = await response.text();
       const face = /lato|playfair/;
@@ -237,7 +239,7 @@ async function flowCls(browser: Browser, baseURL: string, withPreload: boolean):
       }
     }).observe({ type: "layout-shift", buffered: true });
   });
-  await page.goto(flowPath("moritz-albrecht", "de"));
+  await page.goto(flowPath("sarah-neumann", "de"));
   await page.waitForLoadState("load");
   await page.evaluate(() => document.fonts.ready);
   // Two frames after the faces are in, so a shift they cause has been reported.
@@ -327,8 +329,8 @@ test.describe("example flows with bookings on", () => {
         if (request.method() === "POST") posts.push(url.pathname);
         if (url.pathname.startsWith("/api/bookings")) api.push(`${request.method()} ${url.pathname}`);
       });
-      await page.goto("/de/p/moritz-albrecht");
-      await page.locator(`a[href="${flowPath("moritz-albrecht", "de")}"]`).locator("visible=true").first().click();
+      await page.goto("/de/p/sarah-neumann");
+      await page.locator(`a[href="${flowPath("sarah-neumann", "de")}"]`).locator("visible=true").first().click();
       const screens = await toStep3(page, false);
       expect(screens.length).toBeLessThanOrEqual(3);
       await expect(page.locator("#field-name")).toHaveValue(de.booking.example.fill.name);
@@ -339,7 +341,7 @@ test.describe("example flows with bookings on", () => {
       await expect(banner(page)).toBeVisible();
       expect(api).toEqual([]);
       expect(posts.length, "the form's one POST").toBeGreaterThan(0);
-      expect(new Set(posts), "a POST only to the example's own address").toEqual(new Set([flowPath("moritz-albrecht", "de")]));
+      expect(new Set(posts), "a POST only to the example's own address").toEqual(new Set([flowPath("sarah-neumann", "de")]));
       expect(await context.cookies()).toEqual([]);
     } finally {
       await context.close();
@@ -349,7 +351,7 @@ test.describe("example flows with bookings on", () => {
   for (const lang of ["de", "en", "ar"] as const) {
     test(`${lang}: lang and dir follow the address, Latin digits, axe 0 on steps 2 and 3`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto(flowPath("moritz-albrecht", lang));
+      await page.goto(flowPath("sarah-neumann", lang));
       await expect(page.locator("html")).toHaveAttribute("lang", lang);
       await expect(page.locator("html")).toHaveAttribute("dir", lang === "ar" ? "rtl" : "ltr");
       await expect(banner(page)).toContainText(WORDS[lang].booking.example.banner);
@@ -366,7 +368,7 @@ test.describe("example flows with bookings on", () => {
 
   test("back on step 2, no time is chosen: a browser ticks by the place in the list, and the list may have changed", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await toStep2(page, "moritz-albrecht", "de");
+    await toStep2(page, "sarah-neumann", "de");
     await chooseWholeDay(page);
     await hydrated(page);
     await times(page).nth(1).click();
@@ -395,7 +397,7 @@ test.describe("example flows with bookings on", () => {
       const where = `${lang} ${String(size.width)}×${String(size.height)}`;
       test(`${where}: no sideways scrolling on any step; axe 0`, async ({ page }) => {
         await page.setViewportSize(size);
-        await page.goto(flowPath("moritz-albrecht", lang));
+        await page.goto(flowPath("sarah-neumann", lang));
         expect(await fits(page), `${where}, step 1`).toBe(true);
         await toStep3(page, true);
         expect(await fits(page), `${where}, step 3`).toBe(true);
@@ -444,7 +446,7 @@ test.describe("example flows with bookings on", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     const cdp = await context.newCDPSession(page);
     await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 47, bottom: 34, left: 0, right: 0 } });
-    await page.goto(flowPath("moritz-albrecht", "de"));
+    await page.goto(flowPath("sarah-neumann", "de"));
     if ((await times(page).count()) === 0) await page.locator("main a[href*='service=']").first().click();
     await hydrated(page);
     await times(page).first().click();
@@ -491,7 +493,7 @@ test.describe("example flows with bookings on", () => {
     const month = page.locator("[data-booking-month]");
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await toStep2(page, "moritz-albrecht", "de");
+    await toStep2(page, "sarah-neumann", "de");
     const step2 = page.url();
     const wide = await scriptsOf(page);
     await expect(month.locator("table")).toBeVisible();
@@ -530,7 +532,7 @@ test.describe("example flows with bookings on", () => {
 
   // Forced mutation (checked when written): with flow.css's `scroll-padding-bottom` set to 0 both walks fail.
   for (const { slug, width, height } of [
-    { slug: "moritz-albrecht", width: 360, height: 640 },
+    { slug: "sarah-neumann", width: 360, height: 640 },
     { slug: "mira-sol", width: 390, height: 844 },
   ]) {
     test(`${slug} at ${String(width)}×${String(height)}: the arrow keys through a day's times never leave the focused time under the bar (a safe area)`, async ({ page, context }) => {
@@ -552,7 +554,7 @@ test.describe("example flows with bookings on", () => {
 
   test("a day picked in the strip stays across the language switch (DG1)", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await toStep2(page, "moritz-albrecht", "de");
+    await toStep2(page, "sarah-neumann", "de");
     const { link: other, day } = await otherOpenDay(page);
     await other.click();
     await expect(page.locator("[data-booking-strip] a[aria-current=date]")).toHaveAttribute("data-day", day);
@@ -651,7 +653,7 @@ test.describe("example flows with bookings on", () => {
       }
 
       // The strip at 320 px scrolls: every day's ring stays whole, forwards and back (a day snapped to the row's start too).
-      await toStep2(page, "moritz-albrecht", "de");
+      await toStep2(page, "sarah-neumann", "de");
       // A key brings the focus to the first day (a ring shows for a key, not for a script's focus alone).
       await page.locator("[data-booking-strip] li a").first().focus();
       await page.keyboard.press("Shift+Tab");
@@ -711,7 +713,7 @@ test.describe("example flows with bookings on", () => {
     }
     // From md, before a tap: the server's table, its arrows 40 px drawn and hit 2 px around (4 px on touch).
     await page.setViewportSize({ width: 1440, height: 900 });
-    await toStep2(page, "moritz-albrecht", "de");
+    await toStep2(page, "sarah-neumann", "de");
     const next = page.locator("[data-booking-month]").getByRole("link", { name: de.booking.flow.nextMonth });
     // The step's cross-document view transition draws over the page while it runs: the arrow takes a hit once it ends.
     const centre = (link: Element) => {
@@ -728,12 +730,12 @@ test.describe("example flows with bookings on", () => {
     expect(reach).toEqual({ size: [40, 40], hits: [true, true, true, true] });
   });
 
-  test.describe("a visitor in Tokyo", () => {
-    test.use({ timezoneId: "Asia/Tokyo" });
+  test.describe("a visitor in Sydney", () => {
+    test.use({ timezoneId: "Australia/Sydney" });
 
-    test("tz=visitor: Berlin's late afternoon, past midnight in Tokyo, comes last under its own date, and the bar names that date (§6)", async ({ page }) => {
+    test("tz=visitor: Berlin's afternoon, past midnight in Sydney, comes last under its own date, and the bar names that date (§6)", async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
-      await toStep2(page, "moritz-albrecht", "de");
+      await toStep2(page, "sarah-neumann", "de");
       const address = new URL(page.url());
       address.searchParams.set("tz", "visitor");
       const closed = ["12-24", "12-25", "12-26", "12-31", "01-01"];
@@ -750,7 +752,7 @@ test.describe("example flows with bookings on", () => {
         const dated = heads.findIndex((head) => head.includes(" · "));
         if (dated < 0) continue;
         found = day;
-        // From there on, every group is the next date's (Tokyo is eight hours ahead), last in the list.
+        // From there on, every group is the next date's (Sydney is eight to ten hours ahead), last in the list.
         const next = new Intl.DateTimeFormat("de-DE", { timeZone: "UTC", day: "numeric", month: "long" }).format(new Date(`${addDays(day, 1)}T12:00:00Z`));
         expect(dated, `${day}: the evening before`).toBeGreaterThan(0);
         for (const head of heads.slice(dated)) expect(head, day).toMatch(new RegExp(` · \\S+ ${escape(next)}$`));
@@ -761,7 +763,7 @@ test.describe("example flows with bookings on", () => {
         await expect(bar(page).locator("p").first()).toHaveText(new RegExp(`^${escape(date)} · 0\\d:\\d{2}$`));
         break;
       }
-      expect(found, "a weekday with free times after 16:00 in Berlin").not.toBe("");
+      expect(found, "a weekday with free times in Berlin that Sydney has after midnight").not.toBe("");
     });
   });
 
@@ -770,7 +772,7 @@ test.describe("example flows with bookings on", () => {
 
     test("the success view adds the visitor's own time under the creator's (§8)", async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
-      await toStep2(page, "moritz-albrecht", "de");
+      await toStep2(page, "sarah-neumann", "de");
       await times(page).first().click();
       const start = (await page.locator("[data-booking-times] input[name=start]:checked").getAttribute("value")) ?? "";
       await bar(page).getByRole("button").click();
@@ -779,7 +781,7 @@ test.describe("example flows with bookings on", () => {
       await submitDetails(page).click();
       await expect(page.locator("#success-title")).toBeVisible();
       const clock = (at: number) => new Intl.DateTimeFormat("de-DE", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(at));
-      // Moritz's day (09:00 to 18:00 in Berlin) is the same date in New York: the time alone.
+      // Her day (09:00 to 17:00 in Berlin at the latest) is the same date in New York: the time alone.
       await expect(success(page).locator("[data-your-time]")).toHaveText(`In deiner Zeitzone: ${clock(Date.parse(start))}–${clock(Date.parse(start) + 30 * 60_000)}`);
     });
   });
@@ -792,11 +794,11 @@ test.describe("example flows with bookings on", () => {
     page.on("request", (request) => {
       if (/\.woff2(\?|$)/.test(request.url())) requested.push(request.url());
     });
-    await page.goto(flowPath("moritz-albrecht", "de"));
+    await page.goto(flowPath("sarah-neumann", "de"));
     await page.waitForLoadState("networkidle");
     await page.evaluate(() => document.fonts.ready);
     const preloads = await page.locator('link[rel="preload"][as="font"]').evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href));
-    // Moritz Albrecht's pairing (elegant): Playfair Display for titles, Lato 400 and 700 for text.
+    // Sarah Neumann's pairing (elegant): Playfair Display for titles, Lato 400 and 700 for text.
     const faces = preloads.filter((href) => /lato|playfair/.test(href));
     expect(faces.map((href) => href.slice(href.lastIndexOf("/") + 1).split(".")[0]).sort()).toEqual(["lato_latin_400_normal-s", "lato_latin_700_normal-s", "playfair_display_latin_wght_normal-s"]);
     const ruled = await faceFiles(page);
@@ -818,7 +820,7 @@ test.describe("example flows with bookings on", () => {
 
   test("Arabic: the week's chevrons and the bar's arrow mirror once", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(flowPath("moritz-albrecht", "ar"));
+    await page.goto(flowPath("sarah-neumann", "ar"));
     if ((await times(page).count()) === 0) await page.locator("main a[href*='service=']").first().click();
     await hydrated(page);
     await times(page).first().click();
@@ -844,13 +846,21 @@ test.describe("example flows with bookings on", () => {
     for (const glyph of flips) expect(glyph.count, String(glyph.dir)).toBe(glyph.dir === "fixed" ? 0 : 1);
   });
 
+  test("a lawyer's example page keeps the link of its own tool: no flow, no booking action, no booking block", async ({ page }) => {
+    await page.goto(`/de/p/${LAWYER}`);
+    await expect(page.locator(`a[href="${LAWYER_LINK}"]`).first()).toBeAttached();
+    await expect(page.locator(`a[href$="/p/${LAWYER}/termin"]`)).toHaveCount(0);
+    await expect(page.locator('[data-block="booking-action"], [data-block="booking"]')).toHaveCount(0);
+  });
+
   test("the example's slots route answers GET only, no-store; any other page has no example flow", async ({ request }) => {
-    const page = await request.get(flowPath("moritz-albrecht", "de"));
+    const page = await request.get(flowPath("sarah-neumann", "de"));
     expect(page.status()).toBe(200);
     expect(page.headers()["x-robots-tag"] ?? (await page.text())).toMatch(/noindex/);
+    for (const lang of ["de", "en", "ar"] as const) expect((await request.get(flowPath(LAWYER, lang))).status(), `${LAWYER}, ${lang}`).toBe(404);
     expect((await request.get("/de/p/ronja-feldkamp/termin")).status()).toBe(404);
     expect((await request.get("/de/p/elijahbuchan/termin")).status()).toBe(404);
-    expect((await request.post(`${flowPath("moritz-albrecht", "de")}/slots`, { data: {} })).status()).toBe(405);
+    expect((await request.post(`${flowPath("sarah-neumann", "de")}/slots`, { data: {} })).status()).toBe(405);
   });
 });
 

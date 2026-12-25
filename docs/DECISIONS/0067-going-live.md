@@ -94,7 +94,8 @@ Deleting a profile clears its orders' briefing text.
   USA; no photos; contacts removed; the transfer basis marked for the lawyer) and the retention
   periods above. The DSA "report" link on creator pages points at the Impressum's `#melden` section.
 - **The live build gate:** `next.config.ts` calls `assertLiveReady()`; `NEXT_PUBLIC_PAYMENTS=live`
-  fails the build unless the company data is complete **and** `LEGAL_REVIEWED=1`.
+  fails the build unless the company data is complete **and** `LEGAL_REVIEWED=1`. *Since 2026-12-25 the variable is
+  `LEGAL_RELEASED`, and the owner releases the texts ([0142](0142-owner-releases-legal-texts.md)).*
 
 ### 6. CI
 

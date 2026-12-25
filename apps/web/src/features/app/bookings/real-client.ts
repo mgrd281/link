@@ -439,7 +439,12 @@ export const realClient: BookingsClient = {
   },
 
   async acceptDpa(version) {
-    await rpc("booking_dpa_accept", { accepted_version: version });
+    try {
+      await rpc("booking_dpa_accept", { accepted_version: version });
+    } catch (error) {
+      // A newer version came since the page was read: nothing typed is wrong, the state has to be read again.
+      throw error instanceof BookingsError && error.code === "invalid" && error.detail === "version" ? new BookingsError("conflict", "version") : error;
+    }
   },
 
   async answerHealth(answer) {

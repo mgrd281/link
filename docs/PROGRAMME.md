@@ -114,19 +114,19 @@ the audits.
 
 | Phase | What | Size | Needs before merge | Owner waits |
 |---|---|---|---|---|
-| O | Accounts, keys, migrations in timestamp order, real accounts (O.6b), lawyer | — | — | all of it |
+| O | Accounts, keys, migrations in timestamp order, real accounts (O.6b), legal texts | — | — | all of it |
 | G | CI gates, matrix helper, production-shape test | M | — | — |
 | D1 | Live WCAG defects (motion, contrast, focus, reflow) | M | G | D1.9 [owner: ADR 0036, 0046] |
 | B1 + D2.1–D2.2 | Booking foundations; tokens and kit v3 with a creator tone | L | D1 | TEM real send (O.3); dark primary [owner] |
 | L | Laufbahn server components, pixel diff | M | B1 + D2.1–D2.2 (may run beside B2–B3) | — |
 | B2 | Booking database (ADR slice 1) | L | B1 | hosted read-only counts before the reserved sets reach the default branch |
 | B3 | Slot engine and routes (slices 2–3) | L | B2 | — |
-| B4 | Visitor flow, block, manage page (slice 4) | L | B3, L, D2.2 | lawyer markers stay marked |
+| B4 | Visitor flow, block, manage page (slice 4) | L | B3, L, D2.2 | released, [ADR 0142](DECISIONS/0142-owner-releases-legal-texts.md) |
 | B6 | Dashboard "Buchungen" (slice 6) | L | B3, D2.2 | tab bar stays (D5.4); Settings row [owner: ADR 0061] |
 | B5 | E-mails, outbox, scheduler (slice 5) | L | B4, B6 | client matrix needs TEM (O.3); the two old maintenance jobs (owner decision 24) |
 | B7 | Calendars without credentials (slice 7) | M | B5 | — |
 | H2.1 + H3.1 + H3.3 | Team MFA, client error beacon, System card | M | B7 (lane from B4) | TOTP on, second owner (O.6) |
-| B8 | Team console, legal, marketing lines, launch (slice 8) | M | all above | real accounts (O.6b), go-live steps (O.7), lawyer (O.2) |
+| B8 | Team console, legal, marketing lines, launch (slice 8) | M | all above | real accounts (O.6b), go-live steps (O.7), legal texts (O.2) |
 | D2 rest | Codemods, icons, theme, transitions, `/design` | L | B8 | tab motion [owner: ADR 0061] |
 | D3 | Website and sign-up funnel | L | D2 rest | ADR 0043, 0047/0048, 0049, 0051, 0031 |
 | D4 | Creator pages and gallery | M | D3 | ADR 0093, 0094/0101, 0011 |
@@ -150,13 +150,12 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
 
 - [ ] **O.1 Answer the owner decisions** at the end of this file. A decision you leave open keeps its default (the
       existing ADR's behaviour, or ADR 0110's default for bookings).
-- [ ] **O.2 Lawyer.** Send the lawyer: the drafts in `features/legal/texts.ts` (Impressum, Datenschutz, AGB), the
-      security page notes (`features/marketing/pages/review.ts`) and, when B8 has written them, the booking texts (the
-      AVV page, the booking notice in the creator's name, the Datenschutz section "Terminbuchung auf Creator-Seiten",
-      the AGB paragraph, the button words such as "Zahlungspflichtig buchen"). Ask three questions as well: may health
-      professions take bookings, is 90 days the right retention, and are the § 312j words right for requests. When the
-      lawyer approves, set `LEGAL_REVIEWED=1` in Vercel (this removes the "Entwurf" banner, `features/legal/live-guard.ts:44`).
-      *Check:* the legal pages show no "Entwurf" banner and no `[vom Anwalt zu prüfen]` marker.
+- [ ] **O.2 Release the legal texts.** The owner releases them
+      ([ADR 0142](DECISIONS/0142-owner-releases-legal-texts.md)). The booking texts are released: the contract for data
+      processing (`/avv`), the Datenschutz section "Terminbuchung auf Creator-Seiten", the AGB part "Terminbuchung", the
+      notice and the button words. Then decide each sentence that carries `[noch nicht freigegeben]` (`launchMarkers()` in
+      `features/legal/live-guard.ts` lists them), set `LEGAL_RELEASED=1` in Vercel and redeploy.
+      *Check:* no page says "Entwurf" and none shows the mark.
 - [ ] **O.3 Domain and e-mail.** Choose the product domain. Create the mailboxes `hallo@` and `support@`, a subdomain
       `mail.<domain>` and the mailbox `termine@mail.<domain>` with this auto-reply: "Diese Adresse wird nicht gelesen.
       Bitte schreib direkt an die Person, bei der du gebucht hast." Open a Scaleway account, create a Transactional
@@ -206,8 +205,9 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       each: the booking migrations, the scheduler, the calendars, the team's bookings migration, H2.1's team MFA
       migration (`20261224100000_team_mfa.sql`), H3.1's `20261224110000_client_errors.sql`, H3.3's
       `20261224120000_system_state.sql` and `<ts>_maintenance_jobs.sql` (owner decision 24), in whatever order their
-      timestamps give (ADR 0110 §26 step 2); and those after them, steps 20 to 27 of the go-live table (24 waits for a
-      sentence in the privacy policy; 27 must be there before the flag). Never skip one to apply a later one first: `supabase db push` then refuses
+      timestamps give (ADR 0110 §26 step 2); and those after them, steps 20 to 28 of the go-live table (the
+      sentence that 24 waits for is in the privacy policy since 2026-12-25; 28 comes once `/de/avv` is on the live site; 27
+      and 28 must be there before the flag). Never skip one to apply a later one first: `supabase db push` then refuses
       the skipped one, and a later migration may depend on it. H2.1's migration only adds the aal2 checks and the
       `team_settings.mfa_required` switch (off); it locks nobody out. Look at the last check of go-live row 16: O.7e
       waits for it.
@@ -238,17 +238,17 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       (at least one member who may, with a second step that works); signing in to the console asks for the 6-digit code,
       with no way past it.
 - [ ] **O.7e2 Failure reports.** The Datenschutz needs a section on them first. A draft is in
-      `docs/drafts/datenschutz-fehlerberichte.md`; it is not in the code. Have the lawyer look at it with O.2 (legal basis
+      `docs/drafts/datenschutz-fehlerberichte.md`; it is not in the code. Release it like the texts of O.2 (legal basis
       Art. 6 Abs. 1 lit. f DSGVO; § 25 TDDDG for reading the error in the browser), then ask the build team to put the
-      approved text in. Only then set `NEXT_PUBLIC_ERROR_REPORTS=1` in Vercel, for Production only (a preview would report
+      released text in. Only then set `NEXT_PUBLIC_ERROR_REPORTS=1` in Vercel, for Production only (a preview would report
       into the live list), and redeploy. Before that nothing is sent and the live page says nothing about it.
       *Check:* `/de/datenschutz` shows "Fehlerberichte aus dem Dashboard", and the owner's Übersicht says "In den
       letzten 7 Tagen hat kein Browser einen Fehler gemeldet." (or lists what was reported).
 - [ ] **O.7e3 Loading times.** Bookings do not wait for the switch. In this order, nothing is measured before the last step:
-      1. have the lawyer look at `docs/drafts/datenschutz-ladezeiten.md` with O.2 (Art. 6 Abs. 1 lit. f DSGVO; § 25 TDDDG for
-         reading the browser's own timing), then ask the build team to put the approved text on the site;
+      1. release `docs/drafts/datenschutz-ladezeiten.md` like the texts of O.2 (Art. 6 Abs. 1 lit. f DSGVO; § 25 TDDDG for
+         reading the browser's own timing), then ask the build team to put the released text on the site;
       2. `20261231100000_web_vitals.sql`, step 25 of the go-live table in `docs/SUPABASE_SETUP.md`, if O.7b has not run it yet;
-         it needs no approved text, and O.7h needs it;
+         it needs no released text, and O.7h needs it;
       3. `LINKYO_WEB_VITALS=on` in Vercel, for Production only, and redeploy.
       *Check:* `curl -s https://<the live site>/de/preise | grep -c '/api/collect'` prints 1 or more (0 before), and after the
       first visits "Wie schnell Seiten laden" in the team area's Analysen lists kinds of pages. After a week the build team
@@ -258,10 +258,9 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
       it with you. Fix each line marked "FIX"; each names its step. Copy its line "Time zones" into the table there
       ("Recorded before the flag"), and record B5's client matrix and B1.4's TEM check in it.
       *Check:* the last line begins with "waiting" (only texts are missing) or is "ready".
-- [ ] **O.7g The lawyer's part.** The booking texts are approved (O.2) and published: the AVV page, the Datenschutz
-      section, the AGB paragraph, the marked words, `LEGAL_REVIEWED=1`. What exactly, and where each goes: ADR 0110
-      "Merge notes", plan B8, "Not built: item 3 (legal)". The texts are live before the flag: the check reads them on the
-      site.
+- [ ] **O.7g The texts are on the site.** `/avv`, the Datenschutz section and the AGB part are live, step 28 has run, and
+      O.2 is done: no mark is left and `LEGAL_RELEASED=1` is set. The texts are live before the flag: the check reads them on
+      the site, and the contract's version in the database too.
       *Check:* the launch check's last line is "ready". The flag waits for this line.
 - [ ] **O.7h** Set `NEXT_PUBLIC_BOOKINGS=1` for Production and redeploy **without the build cache** (the website's pages
       are built once, and a cached build keeps them without the booking lines). Book, move and cancel one appointment on
@@ -283,7 +282,7 @@ soon as they are built. Secrets are typed only into Vercel or Supabase, never in
 **Acceptance.** Each check above passes; `docs/SUPABASE_SETUP.md`'s status table matches production; `admin/mail.ts`
 no longer says "not mailed"; a test e-mail passes SPF, DKIM and DMARC.
 
-**Risks.** Lawyer turnaround gates the bookings flag, not the build. O.6b depends on O.3's domain (sign-in codes need
+**Risks.** The release of the legal texts gates the bookings flag, not the build. O.6b depends on O.3's domain (sign-in codes need
 custom SMTP) and makes production a real service with real accounts: until then nothing about bookings can go live.
 Applying many migrations in a row: one at a time, in timestamp order, the documented read-only check after each.
 
@@ -808,7 +807,8 @@ in the creator's look, on v3 kit pieces in the creator tone.
    (`coach-yara`), Mira Sol (`mira-sol`) and Sarah Neumann (`sarah-neumann`); no POST leaves the browser; a "Beispiel"
    banner on every step, step 3 prefilled with example data, the button reads "Beispiel-Buchung ansehen", and the last
    screen says nothing was booked. Chili's preview keeps its outside link; his six services and thirteen options are a
-   test fixture.
+   test fixture. **Since 2026-12-25** three examples have a flow: a lawyer's page keeps its outside booking link (ADR 0110
+   §16, §17), so what is said below of `/de/p/moritz-albrecht/termin` holds for `/de/p/sarah-neumann/termin`.
    **Built 2026-12-21** (`dca633b`, `1dfa988`, `dca711a`): each example page's own booking link leads into its flow
    while bookings are on (no derived action); `booking-examples-app.spec.ts` (with and without JavaScript, widths,
    keyboard, focus, RTL, SA-7). Without JavaScript step 3 posts to the example's own action, which books nothing.
@@ -894,7 +894,8 @@ in the creator's look, on v3 kit pieces in the creator tone.
 **Risks.** Example mode must never look like a working booking (the note on the last screen and in the button's
 description). Custom domains (ADR 0125) map `/termin` once that branch lands.
 
-**Owner.** The § 312j words and the notice stay marked `[vom Anwalt zu prüfen]` (O.2); nothing blocks the merge.
+**Owner.** The § 312j words and the notice carried a mark until the owner released them on 2026-12-25
+([ADR 0142](DECISIONS/0142-owner-releases-legal-texts.md)); nothing blocked the merge.
 
 ---
 
@@ -963,7 +964,7 @@ B4.
    **Built 2026-12-21** (`5d737fa`, `dd6b3a9`, `862ac59`, `691de1a`, behind the flag; ADR 0110 merge notes and "Verified",
    "Plan B6 items 3 to 9"): `features/app/bookings/setup-sheet.tsx` with its four steps and three finishes, opened from
    the welcome flow, Home's task and the Optionen pane. **Open:** the AVV's German text is not linked until B8 writes
-   its page (the summary and "(Vertragstext auf Deutsch)" are there); "Später" saves nothing; the demo starts empty so
+   its page (**built 2026-12-25**, ADR 0142: both whole texts open beside it); "Später" saves nothing; the demo starts empty so
    the place step is asked.
 4. Home: one NextStep task "Buchungen einrichten" (`features/app/home/next-step.tsx`, no second checklist) and the card
    "Nächste Buchungen", compact (two rows and the link). **Until D5.1 lands the order is ProposalCard › the prepared
@@ -989,7 +990,8 @@ B4.
    **Deferred:** revalidating the creator page when bookings change (ADR 0110 merge notes).
 7. Welcome flow (`features/app/welcome-screen.tsx`, `features/app/kinds.ts`): "Buchungen über Linkyo annehmen" or "Ich
    nutze schon ein Buchungstool" for business, lawyer, marketing and coach; `shop` gets the optional question after its
-   hours field; its free-text hours stay unless the creator answers "Ja" to the opening-hours question.
+   hours field; its free-text hours stay unless the creator answers "Ja" to the opening-hours question. **Since 2026-12-25**
+   a lawyer is asked for the link of the practice's own tool alone (ADR 0110 §17).
    **Built 2026-12-21** (`1280384`, behind the flag): the question for the four kinds, the shop's optional switch after its hours
    (hint reworded in `accfaf7` so its label does not collide with the hours field's).
 8. `lib/csv.ts`: one formula-safe `csvCell`, merging `features/app/stats.ts:172` and
@@ -1006,8 +1008,8 @@ B4.
 **Acceptance** (SA-1 to SA-8)
 
 - e2e, demo and `@real`: a new creator sets up bookings from the welcome flow and sees a bookable time on their page,
-  scripted for three kinds (a coach with video, a lawyer with video, Chili with studio plus home visit), each at most
-  15 taps; the maximum is reported, never a median (DG7); the place-details sub-step for each kind; a page not yet
+  scripted for three kinds (a coach with video, a lawyer with video, in whose place an agency since 2026-12-25, Chili
+  with studio plus home visit), each at most 15 taps; the maximum is reported, never a median (DG7); the place-details sub-step for each kind; a page not yet
   public finishes with its reason and action; health "Ja" ends on its own screen with the outside-link field; the
   switch shows each gate reason with its action and the legal fields inline; owner move as a pushed view offers live
   times excluding itself, with the visitor's zone line, and Back works at each level on a phone and from `lg` (DG11);
@@ -1299,8 +1301,8 @@ health of mail and jobs, before any real booking exists (design critique W11).
 2. **H3.1 Client error beacon.** `POST /api/client-error` (first-party, cookie-free, no personal data, rate-limited,
    Frankfurt) from `app/[locale]/app/(shell)/error.tsx` (`:11` drops the error today), `app/global-error.tsx` and
    `unhandledrejection` in `instrumentation-client.ts`, via `sendBeacon`; `<ts>_client_errors.sql` with a purge job
-   (cron list); the route answers 204 and drops the report while the migration is missing; a Datenschutz line marked
-   for the lawyer. Creator pages and `/b` send nothing (ADR 0110 §21).
+   (cron list); the route answers 204 and drops the report while the migration is missing; a Datenschutz line that
+   the owner releases. Creator pages and `/b` send nothing (ADR 0110 §21).
 3. **H3.3 System card.** Owner-only card on the console Overview (`features/admin/overview-screen.tsx`):
    `admin_system_state()` in `<ts>_system_state.sql` (reads `booking_heartbeat` and the outbox counts when those tables
    exist, `to_regclass` guarded); reports form, e-mail transport, payments, statistics, booking flag, heartbeats per job,
@@ -1368,8 +1370,9 @@ gates and the risks are in [ADR 0128](DECISIONS/0128-before-the-bookings-flag.md
    stopping dialogs offer "Künftige Buchungen absagen" (off until the team member turns it on; since 2026-12-25 for
    suspend too).
 3. Legal: `datenschutz({ bookings })` and the AGB paragraph (`features/legal/texts.ts:158`, `:271`),
-   `app/[locale]/(legal)/avv/page.tsx`, the notice template; every new passage marked `[vom Anwalt zu prüfen]` and
-   counted by the launch guard.
+   `app/[locale]/(legal)/avv/page.tsx`, the notice template; every new passage marked until the owner releases it, and
+   counted by the launch guard. **Built 2026-12-25** (ADR 0110 "The texts, and the last points before the first booking",
+   [ADR 0142](DECISIONS/0142-owner-releases-legal-texts.md)).
 4. Site lines, each only with `siteState().bookings`: `pricing.free.lines.bookings`; `/funktionen` group
    "Terminbuchung"; help group "Buchungen" (`features/help/articles.ts`: setup, hours and holidays, zones, changes,
    reminders, calendars, what visitors see, the bookers' data); the templates gallery category "Terminbuchung"
@@ -1396,9 +1399,9 @@ gates and the risks are in [ADR 0128](DECISIONS/0128-before-the-bookings-flag.md
   invite lands in the creator's calendar and follows a move and a cancel; after O.7i a reminder arrives at
   T−24 h ± 10 min.
 
-**Risks.** Lawyer turnaround gates the flag, not the merge.
+**Risks.** The release of the legal texts gates the flag, not the merge.
 
-**Owner.** O.2 (lawyer), O.6b (real accounts) and all of O.7.
+**Owner.** O.2 (legal texts), O.6b (real accounts) and all of O.7.
 
 **Status (2026-12-23).** Items 1, 1a, 2, 4 and 5 are built, reviewed, through the full gates and published dark behind
 `NEXT_PUBLIC_BOOKINGS`; numbers in ADR 0110 "Verified", "Release of plan B8". Nothing shows on the live site, and
@@ -1488,7 +1491,7 @@ draws the kit's look by hand (ADR 0127, D2.3 point 2).
    shows no "frei" badge it cannot know); `/signup` shows the claimed address in a wrapping LTR `<bdi>` with a separate
    badge; "Ändern" 44 px; a visible e-mail label; the public `/login` without a password toggle (team only,
    `features/account/auth/login-form.tsx:158-173`); `auth.signup.terms` reworded (AGB agreed, Datenschutz informed) in
-   de/en/ar, marked for the lawyer; one name for the AGB everywhere.
+   de/en/ar, released by the owner (O.2); one name for the AGB everywhere.
 6. **[owner: ADR 0047, 0048, 0049]** Header: logo · Funktionen · Vorlagen · Portfolio · Preise · Hilfe | Anmelden ·
    Registrieren (0049 keeps login out of the phone header); people search inside `/templates`; LocaleSwitch in the
    footer and phone menu; ThemeSwitch row in the phone menu.
@@ -1498,8 +1501,8 @@ draws the kit's look by hand (ADR 0127, D2.3 point 2).
    shots per locale (`features/marketing/examples.ts`); the "Terminbuchung" category from B8.
 9. Site pages: `/kontakt` gets a contact form through the route limiter of `/melden` **only while `emailDelivers()`**,
    else the address as today (no dummy form); the product-domain address in `features/legal/company.ts:13` once O.3
-   exists; help articles the single source for the FAQ; `/sicherheit` `noindex` and out of `app/sitemap.ts` until O.2's
-   review.
+   exists; help articles the single source for the FAQ; `/sicherheit` `noindex` and out of `app/sitemap.ts` until O.2
+   has released its sentences.
 10. Localized slugs with next-intl `pathnames` (`i18n/routing.ts`; en/ar `/features`, `/help`, `/contact`, `/about`,
     `/security`, `/pricing`), 301s from the old en/ar paths, sitemap and hreflang updated.
 
@@ -1976,7 +1979,7 @@ programme's decisions. Every **[owner]** item keeps the existing ADR's behaviour
 | # | Decision | Where | Default until answered | Recommendation |
 |---|---|---|---|---|
 | 1 | Programme order (ADR 0110 decision 17) | this plan | the order above | keep |
-| 2 | Lawyer review: legal drafts, `/sicherheit` notes, booking texts, § 312j words, health professions in wave 1, 90-day retention | O.2, B8 | drafts stay marked; health services closed | review before the bookings flag |
+| 2 | Release of the legal texts: the booking texts are released ([ADR 0142](DECISIONS/0142-owner-releases-legal-texts.md)), with § 312j words and 90-day retention, without health services and professions bound to secrecy in wave 1; the sentences with a mark (O.2) | O.2, B8 | sentences stay marked | release before the bookings flag |
 | 3 | Real celebrities in the hero and search (ADR 0043) | D3.1 | kept | replace with fictional examples |
 | 4 | Domain, mailboxes, TEM | O.3 | no delivering mail | do it this week |
 | 5 | Supabase Pro (backups) before real bookings (ADR 0110 decision 14) | O.4 | no real bookings, and no copy of the live database but one made by hand ([BACKUPS.md](BACKUPS.md)) | yes |
@@ -2001,8 +2004,8 @@ programme's decisions. Every **[owner]** item keeps the existing ADR's behaviour
 | 21c | Does `name+tag@…` count as `name@…` in the limits? ([0139](DECISIONS/0139-limits-for-the-whole-site.md)) | H2.7 | two addresses | leave it |
 | 21d | The moving header takes a link to one's own MP4, the previews play it, visitors never see it ([0024](DECISIONS/0024-moving-picture.md), [0138](DECISIONS/0138-enforced-policy.md)) | H2.2 | as today | say so at the field, or copy the clip to our storage |
 | 21e | Who looks at the site after releases 1 and 2 of the policy, on a real iPhone and in Vercel's live log, for the first hour? | H2.2 | whoever releases | the owner with the iPhone, whoever releases with the log |
-| 21f | May we measure how fast our pages open for real visitors, and may the [draft](drafts/datenschutz-ladezeiten.md) go into the privacy policy? ([0141](DECISIONS/0141-loading-times-prepared-pages-restore-drill.md)) | H3.2, O.7e3 | off, no page carries the script | yes, after the lawyer |
-| 21g | How long may a prepared page be kept that nobody takes over? It is about a person who has no account yet | H3.4 | until a team member deletes it, then with its pictures | six months; ask the lawyer about Art. 14 GDPR |
+| 21f | May we measure how fast our pages open for real visitors, and may the [draft](drafts/datenschutz-ladezeiten.md) go into the privacy policy? ([0141](DECISIONS/0141-loading-times-prepared-pages-restore-drill.md)) | H3.2, O.7e3 | off, no page carries the script | yes, with the draft released |
+| 21g | How long may a prepared page be kept that nobody takes over? It is about a person who has no account yet | H3.4 | until a team member deletes it, then with its pictures | six months |
 | 21h | Should the database itself keep the names of prepared pages, besides our own screens and routes? | H3.4 | our screens and routes | yes, in a small migration of its own |
 | 22 | Reserved names already taken on the hosted project (ADR 0110 decision 15) | O.7a, B2 | migration stops | rename with a redirect |
 | 23 | Real accounts on production (ADR 0110 decision 26; `docs/SUPABASE_SETUP.md` step 2) | O.6b | demo mode, no bookings | yes, once O.3's domain sends sign-in codes |
@@ -2137,8 +2140,8 @@ this plan builds and proves it.
 - The dashboard path is `/app/bookings` (was `/app/termine`); the place is "Buchungen"; four panes; one setup sheet.
 - The flow root is `app/b/[key]` with `error.tsx`, `?lang=` and an enforcing CSP (was `app/u/[username]/termin`).
 - The Swift mirror is dropped (no block code exists in `apps/ios`); the iOS app needs nothing for the block.
-- The examples with a flow are Moritz Albrecht, Coach Yara, Mira Sol and Sarah Neumann (the first plan named a therapist
-  example that does not exist); Chili keeps his outside link and is a test fixture.
+- The examples with a flow are Moritz Albrecht (until 2026-12-25), Coach Yara, Mira Sol and Sarah Neumann (the first plan
+  named a therapist example that does not exist); Chili keeps his outside link and is a test fixture.
 - Four migrations instead of one; `pg_net` moves to B5; `ai.test.sql` updated in each.
 - Account deletion: a trigger enqueues, the route sends nothing synchronously (was B3.4's synchronous call).
 - B7: 8 MiB cap, `busy_stale` choice instead of fail-closed, refresh in `after()`.

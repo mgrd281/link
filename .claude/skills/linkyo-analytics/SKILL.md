@@ -30,9 +30,9 @@ the `linkyo-supabase` skill. Dashboard screens: `linkyo-creator-dashboard`. Cons
 - **Off in production behind `LINKYO_ANALYTICS`** (`lib/flags.ts`, server only, exactly `on`). Off: no island on
   `/u` (zero bytes), `/api/collect` answers 204 and stores nothing, Stats keep "coming soon". Tests set it on
   (`playwright.config.ts`). It goes on only after the migration is on the hosted project (F0) and the Datenschutz
-  paragraph is published. The founder has no lawyer and decided on 2026-11-25 to go ahead without F2 (ADR 0081,
-  "Update"): the paragraph is `statistik()` in `features/legal/texts.ts`, shown only while the switch is on
-  (`datenschutz({ statistics })`), worded from what the code does and marked `[vom Anwalt zu prüfen]`. Change that
+  paragraph is published (on since 2026-11-25, ADR 0081, "Update"). The paragraph is `statistik()` in
+  `features/legal/texts.ts`, shown only while the switch is on (`datenschutz({ statistics })`), worded from what the code
+  does; a sentence the owner has not released carries `REVIEW.check` ([ADR 0142](../../../docs/DECISIONS/0142-owner-releases-legal-texts.md)). Change that
   text in the same commit as any change to what is counted, and keep ADR 0081's description in step with it.
 - **Never fake.** The demo's numbers are samples, labelled "Beispieldaten" (also the CSV's file name). A real
   account sees measured numbers only: days before counting began (`since`) are gaps and empty CSV cells, never 0;
@@ -87,12 +87,12 @@ the `linkyo-supabase` skill. Dashboard screens: `linkyo-creator-dashboard`. Cons
    Return it from `my_page_stats` (and `admin_page_stats` only as a total). Extend `page_stats.test.sql`: owner
    reads own, anon nothing, the schema still has no IP or user-agent column, the console function totals only.
 2. **Server:** derive the value in `recordArgs` from what the request already carries; never add a new thing the
-   browser must read or send about the device. A new client field needs a reason in the ADR and the lawyer.
+   browser must read or send about the device. A new client field needs a reason in the ADR and the owner's yes.
 3. **Shapes:** `parseOwnerStats` / `parseConsoleStats`, then `toLiveStats` in `stats.ts`.
 4. **Stats UI:** a `Panel` with a `BarList` or a `KpiTile`; words in `app.analytics.*` in de, en and ar
    (Latin names and figures in Arabic inside `<bdi>`). Console: WP3.4's screens read `live-customers.ts`.
-5. **Privacy text:** update the ADR's proposed Datenschutz paragraph and hand it to the lawyer before the switch
-   goes on with the new metric.
+5. **Privacy text:** update the paragraph in `features/legal/texts.ts`; the owner releases it before the switch goes on
+   with the new metric (ADR 0142).
 6. **Tests:** unit (filter, grouping, parse, stats), pgTAP, and `e2e/analytics-real.spec.ts`.
 
 ## Loading times (ADR 0141)

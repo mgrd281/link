@@ -11,7 +11,7 @@ export const VITALS_ROUTES: readonly string[] = [
   "/admin/reports", "/admin/security", "/admin/subscriptions", "/admin/team", "/admin/templates", "/agb", "/app", "/app/analytics",
   "/app/bookings", "/app/bookings/*", "/app/build", "/app/design", "/app/editor", "/app/invite", "/app/media-kit", "/app/orders/*",
   "/app/preview", "/app/preview/media-kit", "/app/proposals/*", "/app/settings", "/app/settings/*", "/app/welcome", "/app/work",
-  "/changelog", "/datenschutz", "/funktionen", "/hilfe", "/i/*", "/impressum", "/kontakt", "/kuendigen", "/login", "/melden", "/p/*", "/p/*/*",
+  "/avv", "/avv/*", "/changelog", "/datenschutz", "/funktionen", "/hilfe", "/i/*", "/impressum", "/kontakt", "/kuendigen", "/login", "/melden", "/p/*", "/p/*/*",
   "/p/*/media-kit", "/portfolio", "/preise", "/service", "/sicherheit", "/signup", "/templates", "/ueber-uns", "/widerruf",
   "/widerrufsbelehrung", "/u/*", "/u/*/*", "/u/*/media-kit",
 ];

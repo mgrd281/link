@@ -316,7 +316,7 @@ test.describe("Home stands still while it loads", () => {
     await expect.poll(() => places(page)).toMatchObject({ step: "health", done: false });
     await slowly(page, 900);
     await page.goto("/de/app");
-    await page.locator("main section:has(#home-next)").getByRole("button", { name: "Für Gesundheitsleistungen" }).click();
+    await page.locator("main section:has(#home-next)").getByRole("button", { name: "Bei Gesundheit oder Schweigepflicht" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByRole("dialog")).toBeVisible();
   });

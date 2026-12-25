@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
 
-import type { APIRequestContext } from "@playwright/test";
+import { tokens } from "@linkyo/tokens";
+import type { APIRequestContext, Page } from "@playwright/test";
 
-import { booking as bookingPanel, button, contact, customerTab, fact, futureField, futureSwitch, giveReason, heading, lookup, lookUp, lookupField, mail, openSuspend, place, question, record, say, T, toasts, W } from "./admin-bookings";
+import { booking as bookingPanel, button, contact, customerTab, fact, futureField, futureSwitch, giveReason, heading, lookup, lookUp, lookupField, mail, misfits, openSuspend, place, question, record, say, T, toasts, W } from "./admin-bookings";
 import { accountStatus, book, creator, logged, mailsTo, REASON, recordAt, removeCreators, runJob, sendsAgain, statusOf, stepUp, suspendsAndCancels, typeCode, VISITOR } from "./admin-bookings-real";
 import { bookingByReference, bookingSecretKnown, bookingsOn, hourIn, nextAddress, outboxOf, removeBookingAccount, seedBookingAccount, type BookingAccount } from "./bookings";
 import { field, literal, session, sleeping } from "./db";
-import { addTeamMember, clientAs, createRealAccount, createTeamMember, expect, openAs, realEnabled, service, signInTeam, teamClientAs, test, tokenOf, uniqueName, type TeamMember } from "./real";
+import { axe, settle } from "./matrix";
+import { addTeamMember, clientAs, createRealAccount, createTeamMember, expect, openAs, readCapturedMail, realEnabled, service, signInTeam, teamClientAs, test, tokenOf, uniqueName, type TeamMember } from "./real";
 import { codeBox, MFA } from "./team-mfa";
 import de from "../src/messages/de.json" with { type: "json" };
 
@@ -39,6 +41,24 @@ async function reportBookings(request: APIRequestContext, account: BookingAccoun
   expect(answer.status()).toBe(201);
   const { data } = await service().from("reports").select("id").eq("reporter_email", reporter).single();
   return data?.id ?? "";
+}
+
+/** An account seeded in SQL leaves Auth's token columns null, and then Auth cannot read the account, nor its address, back. */
+async function readableByAuth(account: BookingAccount): Promise<void> {
+  const columns = ["confirmation_token", "recovery_token", "email_change_token_new", "email_change", "email_change_token_current", "phone_change", "phone_change_token", "reauthentication_token"];
+  const run = await session(`update auth.users set ${columns.map((column) => `${column} = coalesce(${column}, '')`).join(", ")} where id = ${literal(account.id)};`);
+  expect(run.code, run.messages).toBe(0);
+}
+
+/** The toast after a mass cancellation: how many, and under it whether the creator heard of it. Readable as it stands. */
+async function cancelledAndSaid(page: Page, count: number, sentence: string): Promise<void> {
+  const done = toasts(page).filter({ hasText: say("future.done", { count }) });
+  await expect(done).toContainText(sentence);
+  // The reader has it before it goes: the pointer on it keeps it, as it keeps every toast.
+  await done.hover();
+  expect(await misfits(page)).toEqual([]);
+  await settle(page);
+  expect(await axe(page, "[role=region][aria-label$='(F8)']")).toEqual([]);
 }
 
 test.describe("Buchungen in the team console with real accounts @real", () => {
@@ -303,6 +323,7 @@ test.describe("Buchungen in the team console with real accounts @real", () => {
 
   test("R11: the code dialog closed: suspended, the bookings stand, and the customer's tab cancels them later @real", async ({ page, request, baseURL }) => {
     const host = await creator();
+    await readableByAuth(host);
     const visit = await book(request, baseURL, host);
     await mailsTo(visit.email, "booking-confirmation", 1);
     const admin = await createTeamMember("bk-admin", "admin");
@@ -320,10 +341,43 @@ test.describe("Buchungen in the team console with real accounts @real", () => {
     await customerTab(page, "bookings").click();
     await page.locator("[data-cancel-future]").getByRole("button", { name: W.future.label }).click();
     await button(question(page), say("future.confirm", { count: 1 })).click();
+    // Nobody writes to the creator before something is cancelled.
+    expect(await readCapturedMail({ to: host.email, tag: "bookings-cancelled" })).toEqual([]);
     await typeCode(page, admin);
-    await expect(toasts(page).filter({ hasText: say("future.done", { count: 1 }) })).toBeVisible();
+    await cancelledAndSaid(page, 1, W.future.creatorMailed);
     await expect(page.locator("[data-cancel-future]")).toHaveCount(0);
     expect(await statusOf(visit.reference)).toBe("cancelled_owner");
+
+    // The creator reads what was cancelled and the reason of the suspension, and nothing of who had booked.
+    const [told] = await mailsTo(host.email, "bookings-cancelled", 1);
+    expect(told?.subject).toBe("Wir haben 1 künftige Buchung auf deiner Seite abgesagt");
+    expect(told?.text).toContain(`/${host.username} abgesagt.`);
+    expect(told?.text).toContain(`„${REASON}“`);
+    for (const detail of [VISITOR, visit.email, visit.reference]) expect(`${told?.text ?? ""}${told?.html ?? ""}`, detail).not.toContain(detail);
+  });
+
+  test("R11b: an account stopped without a decision on file: the bookings are cancelled, and the console asks the member to write to the creator @real", async ({ page, request, baseURL }) => {
+    const host = await creator();
+    await readableByAuth(host);
+    const visits = [await book(request, baseURL, host, { startsAt: hourIn(3) }), await book(request, baseURL, host, { startsAt: hourIn(4) })];
+    expect((await session(`update public.profiles set status = 'suspended' where id = ${literal(host.id)};`)).code).toBe(0);
+    const admin = await createTeamMember("bk-admin", "admin");
+    // On a phone: the longest of the sentences, over the tab bar.
+    await page.setViewportSize({ width: 360, height: 740 });
+    await signInTeam(page, admin, `/de/admin/customers/${host.id}`);
+    await customerTab(page, "bookings").click();
+    await page.locator("[data-cancel-future]").getByRole("button", { name: W.future.label }).click();
+    await button(question(page), say("future.confirm", { count: 2 })).click();
+    await cancelledAndSaid(page, 2, W.future.creatorNotMailed);
+    // There is something to do: the sentence stays past a toast's time, until the member closes it.
+    const task = toasts(page).filter({ hasText: W.future.creatorNotMailed });
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(tokens.motion.delay.toast + 1_000);
+    await expect(task).toBeVisible();
+    await task.getByRole("button").click();
+    await expect(task).toHaveCount(0);
+    for (const { reference } of visits) expect(await statusOf(reference)).toBe("cancelled_owner");
+    expect(await readCapturedMail({ to: host.email, tag: "bookings-cancelled" })).toEqual([]);
   });
 
   test("R12: hiding the bookings and taking the page offline leave the bookings, unless the member says otherwise @real", async ({ page, request, baseURL }) => {
@@ -396,6 +450,7 @@ test.describe("Buchungen in the team console with real accounts @real", () => {
 
   test("R14: an answer lost on its way is looked up, never sent again: one cancellation for each visitor @real", async ({ page, request, baseURL }) => {
     const host = await creator();
+    await readableByAuth(host);
     const visits = [await book(request, baseURL, host, { startsAt: hourIn(3) }), await book(request, baseURL, host, { startsAt: hourIn(4) }), await book(request, baseURL, host, { startsAt: hourIn(5) })];
     for (const visit of visits) await mailsTo(visit.email, "booking-confirmation", 1);
     const admin = await createTeamMember("bk-admin", "admin");
@@ -420,14 +475,19 @@ test.describe("Buchungen in the team console with real accounts @real", () => {
     await expect(futureField(page)).toContainText("Es sind 2 Buchungen.");
     await futureSwitch(page).click();
     await button(dialog, T.customer.actions.suspend).click();
-    await expect(toasts(page).filter({ hasText: say("future.done", { count: 2 }) })).toBeVisible();
+    // Only the lost answer knew of the creator's e-mail. It went out, once, and the member hears that nobody can say.
+    await cancelledAndSaid(page, 2, W.future.creatorUnclear);
     expect(posted).toEqual(["cancel", "cancelFuture"]);
+    const [told] = await mailsTo(host.email, "bookings-cancelled", 1);
+    expect(told?.subject).toBe("Wir haben 2 künftige Buchungen auf deiner Seite abgesagt");
+    expect(told?.text).toContain(REASON);
     await runJob(request);
     for (const visit of visits) {
       expect(await statusOf(visit.reference)).toBe("cancelled_owner");
       await mailsTo(visit.email, "booking-cancelled", 1);
       expect((await outboxOf((await bookingByReference(visit.reference)).id)).filter(({ kind }) => kind === "cancelled")).toHaveLength(1);
     }
+    await mailsTo(host.email, "bookings-cancelled", 1);
     expect((await logged(admin)).map((line) => line.split(" ")[0])).toEqual(["booking.cancel", "booking.cancel_future"]);
   });
 

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { AVV_NEWEST } from "../src/features/legal/avv-versions";
 import de from "../src/messages/de.json" with { type: "json" };
 
 import { visibleButton } from "./bookings-dashboard";
@@ -53,7 +54,10 @@ export const finishButton = (page: Page) => page.locator("footer").getByRole("bu
 
 /** Kind, name and look (not counted: before the booking answer), on to the step with the kind's questions. */
 export async function kindNameLook(page: Page, kind: Kind, name: string): Promise<void> {
-  await page.getByRole("radio", { name: new RegExp(`^${escape(de.app.welcome.kinds[kind].label)}`) }).check({ force: true });
+  const choice = page.getByRole("radio", { name: new RegExp(`^${escape(de.app.welcome.kinds[kind].label)}`) });
+  // In the middle of the window: a kind of the last row, scrolled only just into view, lies under the bar at the foot.
+  await choice.evaluate((radio) => radio.scrollIntoView({ block: "center", behavior: "instant" }));
+  await choice.check({ force: true });
   await continueButton(page).click();
   await page.getByLabel(de.app.welcome.kinds[kind].name, { exact: true }).fill(name);
   await continueButton(page).click();
@@ -67,7 +71,30 @@ export const setupStep = (page: Page, step: string) => page.locator(`[data-booki
 export const next = (page: Page) => visibleButton(setupSheet(page), de.app.bookings.setup.next);
 export const chip = (page: Page, label: string) => setupSheet(page).getByRole("button", { name: label, exact: true });
 
-/** The legal step: what is still missing typed in, the AVV accepted, the health question answered. */
+/**
+ * The two whole texts above "Akzeptieren" (ADR 0142), the contract in its newest version and the booking rules of the
+ * AGB: each opens in a tab of its own at its address and shows that text, so this page and what is typed in it stay.
+ */
+export async function opensBothTexts(page: Page, place: Locator, words: Messages = de, lang = "de"): Promise<void> {
+  const { readContract, readTerms } = words.app.bookings.options.dpa;
+  for (const [name, address, start] of [
+    [readContract, `/${lang}/avv/${AVV_NEWEST}`, (tab: Page) => tab.getByRole("main").getByText(`Fassung ${AVV_NEWEST}`, { exact: true })],
+    [readTerms, `/${lang}/agb#terminbuchung`, (tab: Page) => tab.getByRole("main").locator("#terminbuchung")],
+  ] as const) {
+    const link = place.getByRole("link", { name: new RegExp(`^${escape(name)}`) });
+    await expect(link).toHaveAttribute("href", address);
+    await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    const opened = page.context().waitForEvent("page");
+    await link.click();
+    const tab = await opened;
+    await expect(tab).toHaveURL(new RegExp(`${escape(address)}$`));
+    expect((await page.request.get(address)).status(), address).toBe(200);
+    await expect(start(tab), address).toBeInViewport();
+    await tab.close();
+  }
+}
+
+/** The legal step: what is still missing typed in, the contract and the rules accepted, the question answered. */
 export async function legal(page: Page, taps: Taps, { address, health = "no" }: { address?: string; health?: "no" | "yes" }): Promise<void> {
   await expect(setupStep(page, "legal")).toBeVisible();
   if (address !== undefined) await setupSheet(page).getByLabel(de.app.settings.legalAddress).fill(address);

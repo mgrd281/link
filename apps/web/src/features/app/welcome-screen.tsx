@@ -37,6 +37,7 @@ import { bookingsEnabled } from "@/lib/flags";
 import { CREATOR_DOMAIN } from "@/lib/page-url";
 
 import { TextAreaInput, TextInput } from "./form";
+import { bookingsOffered } from "./home/booking-places";
 import { rememberLookChosen } from "./home/look-chosen";
 import { ImportBox, useImport } from "./import-box";
 import { KIND_ICONS } from "./kind-icons";
@@ -154,7 +155,8 @@ export function WelcomeScreen() {
   const fields = starterFields(kind ?? "other", { newsletter: accountStore.demo });
   // The questions asked as fields of their own (the work and the contact are steps of their own).
   const extras = fields.filter((field) => field !== "proof" && field !== "action");
-  const bookingQuestion = bookingsEnabled && extras.includes("booking");
+  // A kind that is not offered bookings through Linkyo keeps the plain field for the link of its own tool.
+  const bookingQuestion = bookingsEnabled && extras.includes("booking") && bookingsOffered(kind);
   const shopQuestion = bookingsEnabled && kind === "shop";
   const [handles, setHandles] = useState<Partial<Record<SocialPlatform, string>>>({});
   const [values, setValues] = useState<Partial<Record<StarterField, string>>>({});

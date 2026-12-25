@@ -109,7 +109,7 @@ The default is what is built.
 
 | # | Question | Until then |
 |---|---|---|
-| O1 | Is the draft of the Datenschutz section on failure reports right ([draft](../drafts/datenschutz-fehlerberichte.md); it is not in the code, legal texts are the owner's)? For the lawyer: Art. 6 Abs. 1 lit. f DSGVO, and § 25 TDDDG for reading the error in the browser | `NEXT_PUBLIC_ERROR_REPORTS` stays off; nothing is sent, the live page is unchanged (O.7e2) |
+| O1 | Is the draft of the Datenschutz section on failure reports right ([draft](../drafts/datenschutz-fehlerberichte.md); it is not in the code, legal texts are the owner's)? It rests on Art. 6 Abs. 1 lit. f DSGVO, and § 25 TDDDG counts for reading the error in the browser | `NEXT_PUBLIC_ERROR_REPORTS` stays off; nothing is sent, the live page is unchanged (O.7e2) |
 | O2 | When do the three migrations go to the hosted project? | Not applied; console and site behave as today (O.7b) |
 | O3 | When does the second step become a must? | Off; members can set it up once the migration is there, and skip it (O.7e) |
 | O4 | Who is the second owner? | One owner; their reset goes through the SQL editor (O.6) |

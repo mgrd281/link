@@ -104,10 +104,10 @@ test.describe("three set-ups from the welcome flow to the first bookable time (D
     expect(taps.count).toBeLessThanOrEqual(TAP_BUDGET);
   });
 
-  test("a lawyer with video, the link sent by hand", async ({ page }) => {
+  test("a marketing agency with video, the link sent by hand", async ({ page }) => {
     const account = await newAccount(page, "bsl", "Hohe Straße 1, 50667 Köln");
     const taps = new Taps();
-    await answer(page, taps, "lawyer", "Kanzlei Roth");
+    await answer(page, taps, "marketing", "Agentur Roth");
     await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Erstberatung");
     await taps.tap(chip(page, de.booking.block.places.video));
     await taps.tap(next(page));
@@ -118,7 +118,7 @@ test.describe("three set-ups from the welcome flow to the first bookable time (D
     await taps.tap(visibleButton(setupSheet(page), de.app.bookings.setup.turnOn));
     await expect(page.locator('[data-setup-done="ready"]')).toBeVisible();
     await toFirstTime(page, taps, account.username);
-    counted.lawyer = taps.count;
+    counted.marketing = taps.count;
     expect(taps.count).toBeLessThanOrEqual(TAP_BUDGET);
   });
 
@@ -171,6 +171,27 @@ test("the address typed in the sheet is saved before the contract is accepted, w
   await expect(page.locator('[data-setup-done="ready"]')).toBeVisible({ timeout: 20_000 });
   const kept = await session(`select concat_ws('/', 'kept', coalesce(name, '-'), coalesce(address, '-')) from public.booking_dpa_acceptances where profile_id = ${literal(account.id)};`);
   expect(kept.rows).toEqual(["kept/Test/Lindenstraße 4, 10969 Berlin"]);
+});
+
+test("a newer version of the contract that came meanwhile: the sheet says so, reads the state again, and the next try adds the service once @real", async ({ page }) => {
+  const account = await newAccount(page, "bsv", "Lindenstraße 4, 10969 Berlin");
+  // The database's own answer to a version that is no longer the newest (the versions belong to every account of this machine).
+  await page.route("**/rest/v1/rpc/booking_dpa_accept", (route) => route.fulfill({ status: 400, json: { code: "P0001", message: "linkyo:invalid", details: "version", hint: null } }), { times: 1 });
+  const taps = new Taps();
+  await answer(page, taps, "coach", "Ada Stern");
+  await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Erstgespräch");
+  await taps.tap(chip(page, de.booking.block.places.phone));
+  await taps.tap(next(page));
+  await taps.tap(next(page));
+  await expect(setupStep(page, "hours")).toBeVisible();
+  await taps.tap(next(page));
+  await legal(page, taps, {});
+  await taps.tap(visibleButton(setupSheet(page), de.app.bookings.setup.turnOn));
+  await expect(setupSheet(page).getByText(de.app.bookings.errors.conflict)).toBeVisible();
+  await taps.tap(visibleButton(setupSheet(page), de.app.bookings.setup.turnOn));
+  await expect(page.locator('[data-setup-done="ready"]')).toBeVisible();
+  const kept = await session(`select 'services', count(*) from public.booking_services where profile_id = ${literal(account.id)} and active;`);
+  expect(kept.rows).toEqual(["services|1"]);
 });
 
 test("an address not confirmed yet: the setup finishes with \"not_public\" and its action @real", async ({ page }) => {

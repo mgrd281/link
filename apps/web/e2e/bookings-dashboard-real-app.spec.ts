@@ -501,6 +501,21 @@ test.describe("Buchungen with a real account @real", () => {
     expect(await own()).toBe("1");
   });
 
+  test("§17: a newer version of the contract that came meanwhile is said as that, and the state is read again @real", async ({ page }) => {
+    const account = await seed();
+    await sql(`update public.booking_settings set dpa_version = null, dpa_accepted_at = null where profile_id = ${literal(account.id)};`);
+    await openReal(page, account, "/options");
+    // The database's own answer to a version that is no longer the newest (the versions belong to every account of this machine).
+    await page.route("**/rest/v1/rpc/booking_dpa_accept", (route) => route.fulfill({ status: 400, json: { code: "P0001", message: "linkyo:invalid", details: "version", hint: null } }), { times: 1 });
+    const contract = page.locator("[data-gate-reason=dpa]");
+    const again = page.waitForResponse((response) => response.url().endsWith("/rpc/my_bookings_state"));
+    await contract.getByRole("button", { name: "Akzeptieren", exact: true }).click();
+    await expect(toasts(page).filter({ hasText: "Inzwischen hat sich etwas geändert. Der neue Stand ist geladen" })).toBeVisible();
+    await again;
+    await contract.getByRole("button", { name: "Akzeptieren", exact: true }).click();
+    await expect(contract).toHaveCount(0);
+  });
+
   test("§17: the contract accepted before the legal notice is complete is kept with the name and address once it is @real", async ({ page }) => {
     const account = await seed();
     await sql(`

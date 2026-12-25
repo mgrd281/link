@@ -15,7 +15,8 @@ vi.mock("@/i18n/navigation", () => ({ Link: () => null, useRouter: () => ({ push
 /** The gallery's category "Terminbuchung" (ADR 0110 §16): there with the prop, no trace of it without. */
 const FILES = { de, en, ar } as const;
 const item = (slug: string, category: GalleryItem["category"]): GalleryItem => ({ slug, name: slug, tagline: "", category, locale: "de", style: {}, photo: null, logo: null, hero: "portrait", design: { id: "nocturne", label: "Nocturne" }, links: [], signup: "/signup" });
-const ITEMS = [item("juno-kade", "music"), item("moritz-albrecht", "business"), item("sarah-neumann", "local")];
+/** Two that can be booked, and two that cannot (a lawyer's page has the link of its own tool). */
+const ITEMS = [item("juno-kade", "music"), item("moritz-albrecht", "business"), item("mira-sol", "creators"), item("sarah-neumann", "local")];
 
 const html = (locale: keyof typeof FILES, bookable?: Bookable) =>
   renderToStaticMarkup(

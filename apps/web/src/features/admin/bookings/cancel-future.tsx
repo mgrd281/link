@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Icon, icons, Spinner, toast } from "@linkyo/ui";
+import { Button, Icon, icons, Spinner, toast, type ToastInput } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -11,7 +11,7 @@ import { WRAPS } from "../fits";
 import { STEP_UP_CANCELLED, type StepUpCancelled } from "../mfa/step-up";
 import type { Loaded } from "../orders/load";
 import { useAdmin } from "../session";
-import { bookingsTeam, errorWord, type Answer, type Refusal } from "./actions";
+import { bookingsTeam, errorWord, type Answer, type FutureCancelled, type Refusal } from "./actions";
 import { useBookingsHere } from "./here";
 import { useAccountBookings } from "./read";
 import type { AccountBookings } from "./types";
@@ -65,11 +65,28 @@ export function afterStop(stop: Stop | null, field: CancelField, on: boolean): "
   return on || stop === "suspend" ? "say" : "nothing";
 }
 
-/** Keys under `admin.bookings`. `why`: what kept it from happening, said with it. */
-type Say = (key: "future.done" | "future.notDone" | "future.unclear", more?: { count?: number; why?: `errors.${Exclude<Refusal, "unread">}` }) => void;
+/** Whether the creator heard of the cancellation, as the second line of "done"; nothing where there is nothing to say. */
+export function creatorWord(mailed: FutureCancelled["creatorMailed"]): "future.creatorMailed" | "future.creatorNotMailed" | "future.creatorUnclear" | undefined {
+  if (mailed === undefined) return undefined;
+  if (mailed === null) return "future.creatorUnclear";
+  return mailed ? "future.creatorMailed" : "future.creatorNotMailed";
+}
+
+/**
+ * How the toast of "done" looks. A creator who did not hear of it, or may not have, has to be written to: that stays until
+ * it is closed and never looks like a success.
+ */
+export const doneLook = (cancelled: number, why: string | undefined): Pick<ToastInput, "tone" | "lasting"> =>
+  why === "future.creatorNotMailed" || why === "future.creatorUnclear" ? { tone: "danger", lasting: true } : { tone: cancelled > 0 ? "success" : "neutral" };
+
+/** Keys under `admin.bookings`. `why`: what kept it from happening, or whether the creator heard of it, said with it. */
+type Say = (
+  key: "future.done" | "future.notDone" | "future.unclear",
+  more?: { count?: number; why?: `errors.${Exclude<Refusal, "unread">}` | NonNullable<ReturnType<typeof creatorWord>> },
+) => void;
 
 /** Cancels when the switch was on, and says how it went. Asked once: a lost answer is never sent again (actions.ts). */
-export async function finishStop(on: boolean, cancel: () => Promise<Answer<{ cancelled: number }> | StepUpCancelled>, say: Say): Promise<void> {
+export async function finishStop(on: boolean, cancel: () => Promise<Answer<FutureCancelled> | StepUpCancelled>, say: Say): Promise<void> {
   if (!on) return;
   const answer = await cancel().catch((): { ok: false; error: "unread" } => ({ ok: false, error: "unread" }));
   if (answer === STEP_UP_CANCELLED) {
@@ -77,7 +94,8 @@ export async function finishStop(on: boolean, cancel: () => Promise<Answer<{ can
     return;
   }
   if (answer.ok) {
-    say("future.done", { count: answer.cancelled });
+    const why = creatorWord(answer.creatorMailed);
+    say("future.done", { count: answer.cancelled, ...(why ? { why } : {}) });
     return;
   }
   const word = errorWord(answer.error);
@@ -137,7 +155,7 @@ export function useCancelFuture(
     void toast({
       title: key === "future.done" ? t(key, { count: more?.count ?? 0 }) : t(key),
       ...(more?.why ? { description: t(more.why) } : {}),
-      tone: key !== "future.done" ? "danger" : more?.count ? "success" : "neutral",
+      ...(key === "future.done" ? doneLook(more?.count ?? 0, more?.why) : { tone: "danger" }),
     });
   const after = async () => {
     const next = afterStop(stop, shows, on);

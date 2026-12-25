@@ -54,7 +54,8 @@ export const DROPPED = [
   /^LAUNCH$/,
   // Loading times (H3.2): off in production until the Datenschutz says it.
   /^LINKYO_WEB_VITALS$/,
-  /^LEGAL_REVIEWED$/,
+  // The owner's release of the legal texts; a server may still have its former name.
+  /^LEGAL_(RELEASED|REVIEWED)$/,
 ];
 
 /**

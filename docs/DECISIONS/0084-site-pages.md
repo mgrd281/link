@@ -38,7 +38,8 @@ hand-listed paths, no structured data and descriptions copied from the home page
    deletion removes; `LEGAL_PROMISES` in `features/marketing/pages/review.ts`), shows `REVIEW.check` after it, in
    German like the drafts, and `launchMarkers()` in `features/legal/live-guard.ts` counts it, so a `LAUNCH=1` build
    fails until a lawyer has approved it and the key is removed. Help, features, about and pricing carry no markers:
-   they describe what the product does and guarantee nothing.
+   they describe what the product does and guarantee nothing. *Since 2026-12-25 the owner releases these sentences
+   ([0142](0142-owner-releases-legal-texts.md)).*
 4. **One model for plans, prices and their questions** (`features/marketing/pricing.ts`): Free is there now; Pro
    (ADR 0066: AI drafts; its own domain, selling and the e-mail list planned) and the page service carry their prices
    as "kommt mit dem Start" while payments are off and lead nowhere, and are "jetzt" with their checkout and page once

@@ -16,7 +16,7 @@ export interface ToastInput {
   tone?: "neutral" | "success" | "danger";
   /** e.g. { label: "Undo", onAction: restore } — verb first. */
   action?: { label: string; onAction: () => void; altText?: string };
-  /** Something still runs: the toast stays until the caller dismisses it (or the reader closes it). */
+  /** Something still runs, or the reader has something to do: the toast stays until the caller or the reader closes it. */
   lasting?: boolean;
   /**
    * The toast is about one change in an undo history ("Link added · Edit", "Removed · Undo"):

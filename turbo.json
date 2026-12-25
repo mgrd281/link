@@ -7,7 +7,7 @@
       "dependsOn": ["^build"],
       "env": [
         "LAUNCH",
-        "LEGAL_REVIEWED",
+        "LEGAL_RELEASED",
         "EMAIL_TRANSPORT",
         "NEXT_PUBLIC_BOOKINGS",
         "LINKYO_BOOKING_REMINDERS",

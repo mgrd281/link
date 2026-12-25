@@ -19,6 +19,7 @@ import { useAdmin } from "../session";
 import { LevelWord } from "../system/look";
 import type { Level } from "../system/state";
 import { bookingsTeam, errorWord } from "./actions";
+import { creatorWord, doneLook } from "./cancel-future";
 import { useAccountBookings } from "./read";
 import { intakeOf, type AccountBookings as Account } from "./types";
 import { Facts, SecondStepButton, showPart, useBookingWords, useSecondStep } from "./ui";
@@ -98,7 +99,8 @@ function CancelFuture({ customer, upcoming, onDone }: { customer: Pick<Customer,
       return;
     }
     if (answer.ok) {
-      toast({ title: t("future.done", { count: answer.cancelled }), tone: answer.cancelled > 0 ? "success" : "neutral" });
+      const heard = creatorWord(answer.creatorMailed);
+      toast({ title: t("future.done", { count: answer.cancelled }), ...(heard ? { description: t(heard) } : {}), ...doneLook(answer.cancelled, heard) });
       onDone();
       return;
     }

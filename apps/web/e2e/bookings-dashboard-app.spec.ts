@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { AVV_NEWEST } from "../src/features/legal/avv-versions";
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 import en from "../src/messages/en.json" with { type: "json" };
@@ -9,6 +10,7 @@ import en from "../src/messages/en.json" with { type: "json" };
 import { enterDemoCode } from "./auth";
 import { bookingsOn } from "./bookings";
 import { actions, atCard, closeSheet, CSV_COLUMNS, csvCells, detailSheet, exportedData, fillAdd, focusAgain, focusedOnScreen, fromMore, gaps, openAdd, openBooking, openDemo, PANE_PATH, PANES, PINNED, ready, rows, sideways, SKIP, smallTargets, toasts, unique, visibleButton, withoutAgreement } from "./bookings-dashboard";
+import { opensBothTexts } from "./bookings-setup";
 import { applyCell, axe, capture, MATRIX_LOCALES, MATRIX_SCHEMES, runningAnimations, settle, type Cell } from "./matrix";
 import { realEnabled } from "./real";
 
@@ -772,7 +774,7 @@ test.describe("Buchungen with the demo's sample", () => {
     };
     let sheet = await open();
     await expect(gaps(sheet)).toHaveAttribute("data-agreement", "dpa health");
-    await expect(sheet.getByRole("listitem")).toHaveText(["Vertrag zur Auftragsverarbeitung (AVV) akzeptieren", "Frage nach Gesundheitsleistungen beantworten"]);
+    await expect(sheet.getByRole("listitem")).toHaveText(["Vertrag zur Auftragsverarbeitung (AVV) akzeptieren", "Frage nach Gesundheit und Schweigepflicht beantworten"]);
     await expect(sheet.locator("[data-add-booking]")).toHaveCount(0);
     await expect(sheet.getByRole("button", { name: "Eintragen", exact: true })).toHaveCount(0);
 
@@ -805,7 +807,7 @@ test.describe("Buchungen with the demo's sample", () => {
     await page.getByRole("tab", { name: "Übersicht" }).click();
     await ready(page, "overview");
     sheet = await open();
-    await expect(sheet).toContainText("Für Gesundheitsleistungen sind Buchungen noch nicht verfügbar.");
+    await expect(sheet).toContainText("Für Gesundheitsdaten, andere besonders geschützte Angaben und Berufe mit Schweigepflicht sind Buchungen zurzeit nicht verfügbar.");
     await expect(sheet.getByRole("listitem")).toHaveCount(0);
     await sheet.getByRole("link", { name: "Zu den Optionen" }).click();
     await ready(page, "options");
@@ -886,6 +888,60 @@ test.describe("Buchungen with the demo's sample", () => {
     await expect(row).toContainText(/Akzeptiert · Fassung \u20662025-01-01\u2069 · Neue Fassung der AVV nicht akzeptiert$/);
   });
 
+  for (const [lang, words] of [["de", de], ["en", en], ["ar", ar]] as const) {
+    test(`ADR 0142, ${lang}: Optionen names both texts and what accepting means, opens each beside it, and its row then leads to the accepted version; axe 0`, async ({ page }) => {
+      const { dpa } = words.app.bookings.options;
+      await openDemo(page, { locale: lang });
+      await withoutAgreement(page);
+      await page.goto(`/${lang}/app/bookings/options`);
+      await ready(page, "options");
+      const card = page.locator("[data-gate-reason=dpa]");
+      await expect(card.locator("[data-dpa-agree]")).toContainText(AVV_NEWEST);
+      await expect(card.locator("[data-dpa-agree]")).toContainText(dpa.agree.split("{company}")[0]?.trim() ?? "-");
+      for (const sentence of [dpa.points.processors, dpa.save, dpa.german]) await expect(card).toContainText(sentence);
+      await opensBothTexts(page, card, words, lang);
+      await expect(card).toBeVisible();
+      await settle(page);
+      expect(await axe(page)).toEqual([]);
+      expect(await smallTargets(page)).toEqual([]);
+      expect(await sideways(page)).toEqual({ page: false, sheet: false });
+
+      await card.getByRole("button", { name: dpa.accept, exact: true }).click();
+      await expect(card).toHaveCount(0);
+      await expect(toasts(page).filter({ hasText: dpa.accepted })).toBeVisible();
+      const row = page.locator(`[data-bookings-options] a[href="/${lang}/avv/${AVV_NEWEST}"]`);
+      await expect(row).toBeVisible();
+      await expect(row).toHaveAttribute("target", "_blank");
+      await settle(page);
+      expect(await axe(page)).toEqual([]);
+    });
+  }
+
+  test("Leistungen: a price says what it means, once under the rows and on every price that is one", async ({ page }) => {
+    await openDemo(page, { pane: "services" });
+    const words = de.app.bookings.services;
+    await visibleButton(page.locator("#main"), words.add).click();
+    const sheet = page.getByRole("dialog", { name: words.new });
+    const price = sheet.getByLabel(words.price, { exact: true });
+    const hint = sheet.locator("[data-price-hint]");
+    await expect(price).toHaveValue("free");
+    await expect(hint).toHaveCount(0);
+    for (const mode of ["fixed", "from", "on_request"]) {
+      await price.selectOption(mode);
+      await expect(hint).toHaveText(words.priceHint);
+      await expect(price).toHaveAccessibleDescription(words.priceHint);
+    }
+    await visibleButton(sheet, words.addOption).click();
+    await price.nth(1).selectOption("fixed");
+    await expect(hint).toHaveCount(1);
+    await expect(price.nth(1)).toHaveAccessibleDescription(words.priceHint);
+    await settle(page);
+    expect(await axe(page)).toEqual([]);
+    for (const at of [0, 1]) await price.nth(at).selectOption("free");
+    await expect(hint).toHaveCount(0);
+    await expect(price.first()).not.toHaveAttribute("aria-describedby");
+  });
+
   test("§17: Home's task calls a new version one too, and each of its links ends at the card it stands on", async ({ page }) => {
     await openDemo(page);
     await withoutAgreement(page, "2025-01-01");
@@ -910,7 +966,7 @@ test.describe("Buchungen with the demo's sample", () => {
     await ready(page, "overview");
     await visibleButton(page.locator("#main"), "Buchung eintragen").click();
     const sheet = page.getByRole("dialog", { name: "Buchung eintragen" });
-    await expect(sheet).toContainText("Für Gesundheitsleistungen sind Buchungen noch nicht verfügbar.");
+    await expect(sheet).toContainText("Für Gesundheitsdaten, andere besonders geschützte Angaben und Berufe mit Schweigepflicht sind Buchungen zurzeit nicht verfügbar.");
     await sheet.getByRole("link", { name: "Zu den Optionen" }).click();
     await ready(page, "options");
     await atCard(page, "health");

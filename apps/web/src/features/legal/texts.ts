@@ -1,11 +1,18 @@
+import { AVV_NEWEST } from "./avv-versions";
+import { h2, h3, lines, list, p, type LegalBlock, type LegalDoc } from "./blocks";
+import { bookingPrivacy } from "./booking-privacy";
+import { BOOKING_TERMS_NOT_OPEN, bookingTerms } from "./booking-terms";
 import { COMPANY } from "./company";
 import type { LegalOptions } from "./options";
 
+export type { LegalBlock, LegalDoc } from "./blocks";
+
 /**
- * Linkyo's own legal texts, as German DRAFTS for the lawyer (plan v7 §1.8.4). They render in every
- * locale under a localized title, with a draft banner and, in English and Arabic, a note that contracts
- * are currently made in German. Everything in square brackets is either company data still missing
- * (always taken from `COMPANY`, the single place for it) or a review note for the lawyer (`REVIEW`).
+ * Linkyo's own legal texts, in German. The owner releases them (ADR 0142). They render in every locale under a localized
+ * title, with a draft banner while a sentence is not released yet and, in English and Arabic, a note that contracts are
+ * currently made in German. Everything in square brackets is either company data still missing (always taken from
+ * `COMPANY`, the single place for it) or the mark of a sentence that is not released yet (`REVIEW`). The contract for data
+ * processing is in avv.ts, what the texts say about bookings in booking-privacy.ts and booking-terms.ts.
  *
  * Statutory model texts keep the "Sie" form of the statute; the product's own voice ("du") stays in
  * the interface around them.
@@ -15,29 +22,13 @@ import type { LegalOptions } from "./options";
 export const LEGAL_TEXT_LOCALES = ["de"] as const;
 export type LegalTextLocale = (typeof LEGAL_TEXT_LOCALES)[number];
 
-/** Review notes for the lawyer: the only bracketed text that is not company data. */
+/** The marks of sentences the owner has not released yet: the only bracketed text that is not company data. */
 export const REVIEW = {
-  check: "[vom Anwalt zu prüfen]",
-  transfer: "[Übermittlungsgrundlage: EU-US Data Privacy Framework / Standardvertragsklauseln – vom Anwalt zu prüfen]",
-  dpa: "[vom Anwalt mit dem DPA abzugleichen]",
-  provider: "[Anbieter, Sitz und Übermittlungsgrundlage laut Ticketmaster-Nutzungsbedingungen – vom Anwalt zu prüfen]",
+  check: "[noch nicht freigegeben]",
+  transfer: "[Übermittlungsgrundlage: EU-US Data Privacy Framework / Standardvertragsklauseln – noch nicht freigegeben]",
+  dpa: "[Abgleich mit dem Vertrag zur Auftragsverarbeitung – noch nicht freigegeben]",
+  provider: "[Anbieter, Sitz und Übermittlungsgrundlage laut Ticketmaster-Nutzungsbedingungen – noch nicht freigegeben]",
 } as const;
-
-export type LegalBlock =
-  | { kind: "h2"; text: string; id?: string }
-  | { kind: "h3"; text: string }
-  | { kind: "p"; text: string }
-  | { kind: "list"; items: readonly string[] }
-  /** Lines that belong together (an address, the model form): one under the other. */
-  | { kind: "lines"; lines: readonly string[] };
-
-export type LegalDoc = readonly LegalBlock[];
-
-const h2 = (text: string, id?: string): LegalBlock => (id ? { kind: "h2", text, id } : { kind: "h2", text });
-const h3 = (text: string): LegalBlock => ({ kind: "h3", text });
-const p = (text: string): LegalBlock => ({ kind: "p", text });
-const list = (...items: string[]): LegalBlock => ({ kind: "list", items });
-const lines = (...rows: string[]): LegalBlock => ({ kind: "lines", lines: rows });
 
 /** The company as the model texts ask for it: name, address and e-mail address. */
 const companyLine = () => `${COMPANY.name}, ${COMPANY.address}, ${COMPANY.email}`;
@@ -154,6 +145,7 @@ function tourdaten(): LegalBlock[] {
  * describes it; otherwise it says that no visits are counted. `publishing`: manual publishing ships, so
  * the text names the published copy it keeps, and for how long. `tourDates`: tour dates from Ticketmaster
  * run, so the text describes them (#ticketmaster, after the creator pages) and how long they are kept.
+ * Bookings (#terminbuchung) stand in it in every build: `bookings` decides about one sentence, that they are not open yet.
  */
 export function datenschutz(options: LegalOptions = {}): LegalDoc {
   const counting = options.statistics === true;
@@ -166,25 +158,35 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
 
     h2("Hosting"),
     p(
-      "Die Website und die Creator-Seiten laufen bei der Vercel Inc. (USA) in der Region Frankfurt am Main (fra1). " +
+      "Die Server-Funktionen der Website und der Creator-Seiten laufen bei der Vercel Inc. (USA) in der Region Frankfurt am Main (fra1). " +
+        "Ausgeliefert werden die Seiten über das weltweite Netz von Vercel; Ihre Anfrage läuft dabei über einen Standort in Ihrer Nähe. " +
         "Beim Aufruf verarbeitet Vercel technisch nötige Daten wie IP-Adresse, Zeitpunkt, aufgerufene Adresse und Browserangaben, um die Seiten auszuliefern und vor Missbrauch zu schützen. " +
-        `Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren und stabilen Betrieb (Art. 6 Abs. 1 lit. f DSGVO). ${REVIEW.transfer}`,
+        "Auch was Sie auf Linkyo absenden, zum Beispiel ein Formular oder eine Terminbuchung, läuft über diese Server.",
     ),
+    p(`Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren und stabilen Betrieb (Art. 6 Abs. 1 lit. f DSGVO). ${REVIEW.transfer}`),
 
     h2("Konten und Datenbank"),
     p(
       "Wenn Sie ein Konto anlegen, speichern wir Ihre E-Mail-Adresse, Ihre Seitenadresse, die Inhalte Ihrer Seite, Ihre Bilder und Ihre Einstellungen. " +
         (publishing ? `Nutzen Sie „Manuell veröffentlichen“, speichern wir zusätzlich die zuletzt veröffentlichte Fassung Ihrer Seite; Besucher sehen nur diese. ${REVIEW.check} ` : "") +
-        "Die Datenbank und der Dateispeicher laufen bei der Supabase Inc. in der Region Frankfurt am Main. " +
+        "Die Datenbank und der Dateispeicher laufen bei der Supabase Pte. Ltd. (Singapur) in der Region Frankfurt am Main. " +
         "Zur Sicherheit Ihres Kontos speichern wir Anmeldungen (Zeitpunkt, IP-Adresse, ungefährer Ort, Gerät) 30 Tage. " +
         "Rechtsgrundlage ist die Erfüllung des Nutzungsvertrags (Art. 6 Abs. 1 lit. b DSGVO), für die Anmeldeprotokolle unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).",
+    ),
+    p("In derselben Datenbank stehen die Angaben aus Terminbuchungen; dafür gilt der Abschnitt „Terminbuchung auf Creator-Seiten“."),
+    p(
+      "Damit niemand unsere Anmeldung und unsere Formulare missbraucht, speichern wir für höchstens zwei Tage Prüfwerte (HMAC-SHA-256), die unser Server aus Ihrer IP-Adresse, " +
+        "Ihrer E-Mail-Adresse oder der Kennung Ihres Kontos berechnet und aus denen ohne seinen geheimen Schlüssel niemand diese Angaben zurücklesen kann " +
+        "(Rechtsgrundlage: unser berechtigtes Interesse an einer sicheren Anmeldung und sicheren Formularen, Art. 6 Abs. 1 lit. f DSGVO). " +
+        "Im Protokoll der KI-Läufe bleibt der Prüfwert der IP-Adresse 30 Tage.",
     ),
     p("Für die Anmeldung setzen wir ausschließlich technisch notwendige Cookies, die Ihre Sitzung halten. Die Sprache steckt in der Adresse, dafür gibt es kein Cookie."),
 
     h2("E-Mails"),
     p(
-      "Anmeldecodes, Bestellbestätigungen und Eingangsbestätigungen versenden wir über einen E-Mail-Dienstleister mit Sitz in der EU. " +
-        "Dabei werden Ihre E-Mail-Adresse und der Inhalt der Nachricht verarbeitet. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.",
+      "Anmeldecodes, Bestellbestätigungen, Eingangsbestätigungen und E-Mails zu Terminen versenden wir über einen E-Mail-Dienstleister mit Sitz in der EU. " +
+        "Dabei werden Ihre E-Mail-Adresse und der Inhalt der Nachricht verarbeitet. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO. " +
+        "E-Mails zu einem Termin senden wir Besuchern im Auftrag des Creators; dafür gilt der Abschnitt „Terminbuchung auf Creator-Seiten“.",
     ),
 
     h2("Zahlungen"),
@@ -204,8 +206,10 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
         (counting ? "Wie wir Besuche ohne Cookies zählen, steht im nächsten Abschnitt." : "Wir zählen derzeit keine Besuche."),
     ),
     p("Rechtswidrige Inhalte auf einer Creator-Seite können Sie uns über den im Impressum beschriebenen Weg melden."),
+    p("Wie das Buchen von Terminen abläuft, steht unter „Terminbuchung auf Creator-Seiten“."),
     ...(counting ? statistik() : []),
     ...(tourDates ? tourdaten() : []),
+    ...bookingPrivacy(options.bookings === true),
 
     h2("KI-Funktionen"),
     p(
@@ -221,7 +225,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
     p("Fotos senden wir nie an Anthropic; Farben aus Ihrem Profilbild berechnet Ihr Browser. E-Mail-Adressen und Telefonnummern entfernen wir vor dem Senden aus den Texten."),
     p(`Rechtsgrundlage ist die Erfüllung des Vertrags, um dessen Leistung Sie uns bitten (Art. 6 Abs. 1 lit. b DSGVO). ${REVIEW.transfer}`),
     p(
-      "Linkyo speichert KI-Entwürfe 7 Tage und ein Protokoll der Läufe ohne Inhalte (Zeitpunkt, Dauer, Status, Anzahl der Abschnitte) 30 Tage. " +
+      "Linkyo speichert KI-Entwürfe 7 Tage und ein Protokoll der Läufe ohne Inhalte (Zeitpunkt, Dauer, Status, Anzahl der Abschnitte und ein Prüfwert Ihrer IP-Adresse) 30 Tage. " +
         "Zähler für Ihr Kontingent enthalten keine Inhalte und bleiben, solange Ihr Konto besteht.",
     ),
     p(
@@ -240,8 +244,17 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
       "Briefing-Fotos und -Texte: 30 Tage nach Abschluss der Bestellung (Übergabe und Änderungsfrist vorbei, Erstattung oder Widerruf).",
       "Widerrufs- und Kündigungserklärungen: 3 Jahre (regelmäßige Verjährungsfrist).",
       "Bestell- und Rechnungsdaten: 10 Jahre (§ 147 Abgabenordnung).",
-      "KI-Entwürfe: 7 Tage; Protokoll der KI-Läufe ohne Inhalte: 30 Tage.",
+      "KI-Entwürfe: 7 Tage; Protokoll der KI-Läufe ohne Inhalte, mit einem Prüfwert der IP-Adresse: 30 Tage.",
       "Anmeldeprotokolle: 30 Tage.",
+      "Prüfwerte gegen Missbrauch bei Anmeldung und Formularen: höchstens zwei Tage.",
+      "Terminbuchungen: Angaben von Besuchern 30, 90 oder 365 Tage nach dem Termin (die Frist wählt der Creator, voreingestellt sind 90 Tage; " +
+        "es gilt die Frist bei der Buchung, eine später verkürzte auch für frühere Termine), nach einer Absage 30 Tage; " +
+        "abgelehnte, verfallene und nicht mehr zustande gekommene Anfragen 30 Tage; nicht bestätigte Reservierungen einen Tag; " +
+        "Zähler gegen Missbrauch 24 Stunden; Nachweise über E-Mails ohne Buchung 7 Tage; gelöscht wird jeweils in der folgenden Nacht. " +
+        "Der Eintrag ohne Angaben des Besuchers: bis der Creator sein Konto löscht. " +
+        "Empfänger, Betreff und Zeiten der E-Mails beim E-Mail-Dienstleister: solange wir unsere Absender-Domain dort nutzen.",
+      "Protokoll darüber, was unser Team mit Buchungen getan hat: 12 Monate.",
+      "Gesperrte IP-Adressen: 6 Monate nach der letzten Sperre; im Protokoll unseres Teams bleiben sie vermerkt.",
       ...(counting
         ? ["Zählung der Creator-Seiten: Prüfwerte und Tagesschlüssel bis zum Ende des jeweiligen Tages (Europe/Berlin); Tageszahlen je Seite, solange das Konto besteht."]
         : []),
@@ -249,7 +262,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
       ...(tourDates
         ? ["Tourdaten von Ticketmaster: kommende Termine bis spätestens zwei Tage nach dem Termin, die Verbindung bis 7 Tage nach dem Trennen, die Zahl der Abfragen eines Kontos 30 Tage."]
         : []),
-      "Alles Übrige, auch alle Bilder Ihres Kontos: bis Sie Ihr Konto löschen. Beim Löschen entfernen wir Ihre Bilder aus dem Dateispeicher.",
+      "Alles Übrige aus Ihrem Konto, auch alle Bilder: bis Sie Ihr Konto löschen. Beim Löschen entfernen wir Ihre Bilder aus dem Dateispeicher.",
     ),
 
     h2("Ihre Rechte"),
@@ -266,7 +279,8 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
  * Allgemeine Geschäftsbedingungen: accounts, Pro, the page service, AI output. `publishing`: manual publishing ships,
  * so the "Übernahme" says that visitors see an applied proposal only once it is published. § 3's paragraph on dates
  * from connected services (ADR 0104) stands in every build, whatever `tourDates` says: contract terms are mailed with
- * every order and must not change for existing customers the day the Ticketmaster key is set.
+ * every order and must not change for existing customers the day the Ticketmaster key is set. So does the part on bookings
+ * (#terminbuchung), in its newest version; `bookings` decides about one sentence, that they are not open yet.
  */
 export function agb(options: LegalOptions = {}): LegalDoc {
   const publishing = options.publishing === true;
@@ -287,9 +301,12 @@ export function agb(options: LegalOptions = {}): LegalDoc {
     h2("§ 3 Linkyo Free"),
     p("Die Grundfunktionen von Linkyo sind kostenlos. Ein KI-Entwurf ist im kostenlosen Konto einmal enthalten."),
     p(
-      "Übernimmt Linkyo Termine aus verbundenen Diensten (etwa Ticketmaster), zeigen wir sie so, wie der Dienst sie liefert. " +
+      "Übernimmt Linkyo Veranstaltungstermine aus verbundenen Diensten (etwa Ticketmaster), zeigen wir sie so, wie der Dienst sie liefert. " +
         `Für ihre Richtigkeit und Vollständigkeit und für die Verfügbarkeit der Verbindung stehen wir, soweit gesetzlich zulässig, nicht ein. ${REVIEW.check}`,
     ),
+    h3("Terminbuchung", "terminbuchung"),
+    ...(options.bookings === true ? [] : [p(BOOKING_TERMS_NOT_OPEN)]),
+    ...bookingTerms(AVV_NEWEST),
 
     h2("§ 4 Linkyo Pro"),
     list(
@@ -395,5 +412,5 @@ export function widerrufsbelehrung(site: string): LegalDoc {
   ];
 }
 
-/** Every bracketed placeholder a text may contain: missing company data or a review note. */
+/** Every bracketed placeholder a text may contain: missing company data or the mark of a sentence not released yet. */
 export const ALLOWED_PLACEHOLDERS: readonly string[] = [...Object.values(COMPANY), ...Object.values(REVIEW)];

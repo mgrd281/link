@@ -8,7 +8,7 @@ can be done by Claude with an access token given through the secure form, never 
 | Step | State |
 |---|---|
 | 1. Project | **Done.** The real project exists in **Central EU (Frankfurt)**, on Supabase's Free plan for now. |
-| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown`, `event_feeds`, the seven booking migrations ([ADR 0110](DECISIONS/0110-appointments.md)), `team_mfa`, `client_errors` and `system_state` ([ADR 0128](DECISIONS/0128-before-the-bookings-flag.md)), `booking_team`, `reserved_preise` ([ADR 0132](DECISIONS/0132-prices-and-promises.md)), `activity_pages`, `console_reads`, `rate_limits`, `web_vitals`, `prepared_pages` and `booking_ready` are local only: they wait for the founder's go-ahead, in the go-live order below. `rate_limits` also waits for a sentence in the privacy policy (step 24). The first booking migration also waits for the read-only counts of O.7a (below). |
+| 3. Schema | **Partly.** The first eight migrations (below) were applied with the Management API on 2026-11-22; `review_fixes` and `team_fixes` followed, then `reserved_portfolio`, `admin_money` and `page_stats` ([ADR 0081](DECISIONS/0081-cookie-free-analytics.md), update of 2026-11-25). `reports`, `media_kit`, `past_events`, `manual_publishing`, `release_countdown`, `event_feeds`, the seven booking migrations ([ADR 0110](DECISIONS/0110-appointments.md)), `team_mfa`, `client_errors` and `system_state` ([ADR 0128](DECISIONS/0128-before-the-bookings-flag.md)), `booking_team`, `reserved_preise` ([ADR 0132](DECISIONS/0132-prices-and-promises.md)), `activity_pages`, `console_reads`, `rate_limits`, `web_vitals`, `prepared_pages`, `booking_ready` and `booking_release` are local only: they wait for the founder's go-ahead, in the go-live order below. `rate_limits` runs once the live privacy policy has its sentence (step 24), `booking_release` once `/de/avv` is on the live site (step 28). The first booking migration also waits for the read-only counts of O.7a (below). |
 | 4. Auth e-mails | **Open (owner, O.6b).** Whether custom SMTP is set up is not visible from outside. Sign-in needs our code e-mails, and those need **custom SMTP**: on the Free plan the e-mail templates cannot be edited while the default mailer is used, and the default mailer only reaches the project's team. Custom SMTP needs a sending **domain** (O.3). |
 | 2. Keys into Vercel | **Done**, seen from outside on 2026-12-21 and 2026-12-22: the live pages name the hosted project in their `connect-src`, and `/app` asks for a real sign-in. So production runs with real accounts; whether the server key is set too is seen in Vercel only. |
 | 5–6. First owner, deploy | **Open (owner, O.6b).** |
@@ -50,11 +50,12 @@ Setting the keys turns on real accounts **and** the public creator pages (`/<use
 not turn on payments or AI: those need `NEXT_PUBLIC_PAYMENTS`, `AI_ENABLED` and their keys
 (`.env.example`), which phase 1 never sets on Vercel. `NEXT_PUBLIC_PAYMENTS=live` fails the build
 unless the company data in `apps/web/src/features/legal/company.ts` is complete and
-`LEGAL_REVIEWED=1`.
+`LEGAL_RELEASED=1`.
 
 The launch build sets `LAUNCH=1` on the Vercel project (Production): it fails while a legal text
-still has a bracketed marker, the company data is missing or `LEGAL_REVIEWED` is not `1` (ADR
-0074). `LAUNCH`, `LEGAL_REVIEWED` and `EMAIL_TRANSPORT` are read while building, so they are
+still has a bracketed marker, the company data is missing or `LEGAL_RELEASED` is not `1` (ADR
+0074, [ADR 0142](DECISIONS/0142-owner-releases-legal-texts.md): the owner sets it once all texts are
+released). `LAUNCH`, `LEGAL_RELEASED` and `EMAIL_TRANSPORT` are read while building, so they are
 declared under `tasks.build.env` in `turbo.json`: Turborepo's strict env mode hands a build only the
 variables declared there (and `NEXT_PUBLIC_*`). A new variable read at build time goes there too
 (`features/legal/build-env.test.ts` checks it).
@@ -210,7 +211,7 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     `rate_limits` (a limit's name, a key, a number and when its window ends), which nobody reads, `rate_limit_take()`
     and `rate_limits_purge()` for the server, and the pg_cron job `linkyo-purge-rate-limits`, every five minutes) —
     local only. Needs no other migration, only pg_cron, so it may come before or after any other; but **not before the
-    privacy policy names the check values**: from then on they are stored, made from the IP address, the e-mail address
+    privacy policy names the check values** (its text does since 2026-12-25): from then on they are stored, made from the IP address, the e-mail address
     or the account, for about a day and not readable back without the server's key. Until it is applied each server
     counts alone, as before. Rollback: the three statements in the file's header (unschedule the job, drop the two
     functions, drop the table), no web release.
@@ -244,6 +245,13 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     guard names what is missing. It deletes once: the e-mail rows of visitors whose details were deleted before it ran, and
     in the first night after it what the two periods of the purge name. Rollback: the block in the file's header, as one
     transaction at a quiet hour (copy `booking_dpa_acceptances` first); what was deleted does not come back.
+39. `20270102100000_booking_release.sql` ([ADR 0142](DECISIONS/0142-owner-releases-legal-texts.md), [ADR
+    0110](DECISIONS/0110-appointments.md) §9, §17: the version of the contract whose text is on the site. Rows only: the
+    version `2026-12-25` of the contract for data processing and the AGB part "Terminbuchung", accepted together; the version
+    `2026-12-20`, which had no text, goes where nobody accepted it; `avv` is a reserved name, for `linkyo.app/avv` is the page
+    of the contract; and a "no" to the narrower question about health is asked again, now with professional secrecy) — local
+    only. Needs 38. It changes no table, function or right. Rollback: the block in the file's header, only while nobody
+    accepted `2026-12-25`; the answers it reset are asked again.
 
 #### The Vault entries of the bookings job (O.7d)
 
@@ -332,10 +340,11 @@ check fails stops the order.
 | 21 | `20261227100000_booking_opening.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §7, programme D4 item 3), right after step 20 in the same O.7b window; it refuses to run before step 9 | `select to_regprocedure('public.booking_opening_days(uuid,date,integer)') is not null;`, `select not has_function_privilege('anon', 'public.booking_opening_days(uuid,date,integer)', 'execute') and not has_function_privilege('authenticated', 'public.booking_opening_days(uuid,date,integer)', 'execute');` and `select prosrc like '%''opening''%' from pg_proc where oid = 'public.booking_hours_for(uuid,jsonb)'::regprocedure;`. Until it has been run the launch check of the bookings ("The launch check") says FIX, because it compares the database with the files here |
 | 22 | `20261228100000_activity_pages.sql` (programme D6.7); it adds one function that reads and waits for nothing but the team's first migration. Until it has been run, the launch check of the bookings (below) names it as missing, because it compares the project with the files here | `select has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute') from (select 'public.admin_activity_page(bigint, text[], text, text[], uuid, integer)'::regprocedure as f) x;`; then the console's Aktivität offers "Mehr laden" and no longer says that only the last entries are shown |
 | 23 | `20261230100000_console_reads.sql` ([ADR 0140](DECISIONS/0140-console-asks-for-what-it-shows.md)), with a backup first. It adds functions that read and mends one line of `admin_customers()`, so it may run while the site is in use, and it needs nothing from the steps above. Before it, note how many customers the console's Kunden shows | `select bool_and(has_function_privilege('authenticated', f, 'execute') and not has_function_privilege('anon', f, 'execute')) from unnest(array['public.admin_customers_page(text, text[], text[], text, text, integer, integer, uuid)', 'public.admin_customer(uuid)', 'public.admin_customer_lookup(uuid, text)', 'public.admin_overview(integer, integer)', 'public.admin_analytics()', 'public.admin_sign_ins_page(text, integer, integer)']) f;` and `select prosrc like '%jsonb_typeof(s.page -> ''blocks'')%' from pg_proc where oid = 'public.admin_customers()'::regprocedure;`; then the console's Kunden shows the same number of customers as before |
-| 24 | `20261230110000_rate_limits.sql` ([ADR 0139](DECISIONS/0139-limits-for-the-whole-site.md)), **only when `/datenschutz` on the live site names the check values against abuse** (the text is the owner's); until then leave it out, no later step waits for it. It only adds, so it may run while the site is in use | `select has_function_privilege('service_role', 'public.rate_limit_take(text, text, integer, integer)', 'execute') and not has_function_privilege('anon', 'public.rate_limit_take(text, text, integer, integer)', 'execute');`, `select not has_table_privilege('service_role', 'public.rate_limits', 'select') and not has_table_privilege('authenticated', 'public.rate_limits', 'select');` and `select count(*) = 1 from cron.job where jobname = 'linkyo-purge-rate-limits';` |
+| 24 | `20261230110000_rate_limits.sql` ([ADR 0139](DECISIONS/0139-limits-for-the-whole-site.md)), **once `/datenschutz` on the live site names the check values against abuse**, as the text does since 2026-12-25 ([ADR 0142](DECISIONS/0142-owner-releases-legal-texts.md)): deploy that release first. No later step waits for it. It only adds, so it may run while the site is in use | `select has_function_privilege('service_role', 'public.rate_limit_take(text, text, integer, integer)', 'execute') and not has_function_privilege('anon', 'public.rate_limit_take(text, text, integer, integer)', 'execute');`, `select not has_table_privilege('service_role', 'public.rate_limits', 'select') and not has_table_privilege('authenticated', 'public.rate_limits', 'select');` and `select count(*) = 1 from cron.job where jobname = 'linkyo-purge-rate-limits';` |
 | 25 | `20261231100000_web_vitals.sql` ([ADR 0141](DECISIONS/0141-loading-times-prepared-pages-restore-drill.md), programme H3.2). It only adds, so it may run while the site is in use; nothing is counted until the web's switch is on (O.7e3) | `select has_function_privilege('service_role', 'public.web_vitals_record(jsonb)', 'execute') and not has_function_privilege('anon', 'public.web_vitals_record(jsonb)', 'execute');`, `select not has_table_privilege('authenticated', 'public.web_vitals', 'select');`, `select has_function_privilege('authenticated', 'public.admin_web_vitals(integer)', 'execute') and not has_function_privilege('anon', 'public.admin_web_vitals(integer)', 'execute');` and `select count(*) = 1 from cron.job where jobname = 'linkyo-purge-web-vitals';` |
 | 26 | `20261231110000_prepared_pages.sql` (ADR 0141, programme H3.4), after step 16. It only adds, so it may run while the site is in use | `select has_function_privilege('authenticated', 'public.admin_prepared_pages()', 'execute') and not has_function_privilege('anon', 'public.admin_prepared_pages()', 'execute');`, `select has_function_privilege('service_role', 'public.prepared_claim(text, text, text)', 'execute') and not has_function_privilege('authenticated', 'public.prepared_claim(text, text, text)', 'execute');`, the same with `'public.queue_prepared_orphans(integer)'`, `select not has_table_privilege('authenticated', 'public.prepared_pages', 'select') and not has_table_privilege('service_role', 'public.prepared_invites', 'select');` and `select count(*) = 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'media insert prepared';`. A look by hand once somebody has time, no reason to stop: make a page under "Vorbereitete Seiten" in the team area, or press "Für das Team speichern" on a draft; then it stands under "In Arbeit", in a colleague's browser too |
 | 27 | `20270101100000_booking_ready.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §9, §17), with a backup first, after step 15 and before `NEXT_PUBLIC_BOOKINGS=1`. It may run while the site is in use, best at a quiet hour: until it is through (well under a second, or up to 5 seconds each while a page or a booking is being saved) nobody can sign up, save a page, change a profile or delete an account, bookings or not; those wait and then go on, and reading is never held up but for bookings. If it stops with a lock timeout nothing has changed: run it again. From the next night on, blocked IP addresses end 6 months after they were last blocked, for the whole site; the console says so once bookings are on. First note how many that would be: `select count(*) from public.blocked_ips where created_at < now() - interval '6 months';` | `select has_table_privilege('authenticated', 'public.booking_dpa_acceptances', 'select') and not has_table_privilege('authenticated', 'public.booking_dpa_acceptances', 'insert,update,delete') and not has_table_privilege('anon', 'public.booking_dpa_acceptances', 'select') and not has_table_privilege('service_role', 'public.booking_dpa_acceptances', 'insert,update,delete,truncate');`, `select bool_and(prosrc like '%linkyo:agreement%') from pg_proc where oid in ('public.booking_owner_add(uuid,jsonb)'::regprocedure, 'public.booking_calendar_add(text,text)'::regprocedure);`, `select count(*) = 0 from public.bookings b join public.booking_settings s on s.profile_id = b.profile_id where b.retention_days is null;`, `select count(*) = 0 from public.booking_settings s where s.dpa_version is not null and not exists (select 1 from public.booking_dpa_acceptances a where a.profile_id = s.profile_id and a.version = s.dpa_version);` (false: somebody accepted the contract in the moment the file ran. Copy those acceptances too with `insert into public.booking_dpa_acceptances (profile_id, version, accepted_at) select s.profile_id, s.dpa_version, s.dpa_accepted_at from public.booking_settings s where s.dpa_version is not null and s.dpa_accepted_at is not null on conflict do nothing;`, which may run any number of times), `select prosrc like '%for key share%' from pg_proc where oid = 'public.booking_link_resend(text,text,text)'::regprocedure;`, `select count(*) = 1 from pg_trigger where tgname = 'booking_keep_days' and tgrelid = 'public.bookings'::regclass;`, `select count(*) = 1 from pg_trigger where tgname = 'booking_dpa_name' and tgrelid = 'public.sites'::regclass;` and `select prosrc like '%booking.\%%' from pg_proc where oid = 'public.booking_purge()'::regprocedure;` |
+| 28 | `20270102100000_booking_release.sql` ([ADR 0142](DECISIONS/0142-owner-releases-legal-texts.md)), after step 27, before `NEXT_PUBLIC_BOOKINGS=1`, and only when `/de/avv` answers on the live site. First: `select count(*) = 0 from public.profiles where username = 'avv';` (the file refuses to run while an account has that name). It may run while the site is in use. If it stops with a lock timeout or a foreign key, nothing has changed: run it again | `select max(version) = '2026-12-25' from public.booking_dpa_versions where published_at <= now();`, `select count(*) = 1 from public.reserved_usernames where username = 'avv';`, `select count(*) = 0 from public.profiles where username = 'avv';` (false: somebody signed up with that name in the moment the file ran; give the account another name) and `select count(*) = 0 from public.booking_settings where health_answer = 'no';` (before the flag) |
 
 Steps 13 to 15 come before `NEXT_PUBLIC_BOOKINGS=1` on production. Without 13 and 14 no booking e-mail leaves, not even
 a hold's code: `siteState().bookings` probes `booking_job_fresh()` (step 13) besides `booking_offer()` and keeps every
@@ -350,15 +359,18 @@ knows by itself, the team has no "Buchungen", and no page says whether a studio 
 for what 16 to 19 prepare: the second step as a must (O.7e) and the green heartbeat on the System card (O.7d).
 
 Steps 23 and 24 do not know each other, and the site and the console work without them. `npx supabase db push` would run
-both at once: while the privacy policy lacks its sentence, step 23 goes through the SQL editor or the Management API, as one
-file. Until both have run, the launch check of the bookings (below) marks what is missing with FIX and does not say `ready`,
-because it compares the project with the files here, as at step 22: so the sentence is needed before O.7h too.
+both at once: until the release with the privacy policy's sentence (2026-12-25) is on the live site, step 23 goes through the SQL
+editor or the Management API, as one file. Until both have run, the launch check of the bookings (below) marks what is missing with FIX and does not say `ready`,
+because it compares the project with the files here, as at step 22: so both are due before O.7h.
 
 Steps 25 and 26 do not know each other either, and the site and the team area work without them. The launch check misses them in
 the same way, so they are due before O.7h as well.
 
-Step 27 holds the protections that the texts on bookings promise (they are with the owner), so it comes before the texts are
-released and before the flag. Until it has run the site works as before, only without them.
+Step 27 holds the protections that the texts on bookings promise, so it comes before the flag. Until it has run the site works
+as before, only without them.
+
+Step 28 brings the version of the contract that a creator accepts. The page with its text comes first: deploy the release that
+has `/avv`, then run the step. Until it has run nobody can accept a contract, and the launch check says FIX.
 
 "With a backup first" (step 23): on the Free plan there is none. Until Supabase Pro is booked that is the copy by hand of
 [BACKUPS.md](BACKUPS.md), section 1.
@@ -368,7 +380,7 @@ could put its old functions back. So take step 23 in its turn, although it needs
 `admin_customers()`. A missing file that only creates new names it calls "independent, any time after …" and names the last
 file it builds on: steps 7, 17, 18, 20, 22, 24 and 25 put nothing old back, so they may come after later ones. Step 26 does
 not either, but the check cannot tell (the file adds a policy to Storage's own table): take it in its turn. Step 27 replaces
-functions of steps 9, 11, 12 and 15: always after them. What else a step
+functions of steps 9, 11, 12 and 15: always after them. Step 28 only writes rows, after step 27. What else a step
 waits for (step 24: the sentence in the privacy policy) is in its row above; the check cannot know it.
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
@@ -441,14 +453,16 @@ takes from the live site itself.
 | Last line | Exit | Means |
 |---|---|---|
 | `ready` | 0 | the flag may go on (O.7h) |
-| `waiting: everything technical is ready, …` | 3 | only the lines marked OWNER are left: what the owner and a lawyer supply (O.7g) |
+| `waiting: everything technical is ready, …` | 3 | only the lines marked OWNER are left: what the owner decides (O.2, O.7g) |
 | `not ready: … to fix` | 1 | the lines marked FIX, each with the step that fixes it |
 | `not checked: …` | 2 | the check could not judge: a wrong address, no key or a refused one, no answer from Supabase, a page of the site that does not answer, a key whose user does not see every row, or an error nobody expected. It never means "not ready" |
 
 It cannot see an emptied Vault entry (it reads names only) or a wrong worker secret: the heartbeats prove those. Of the
 team it reads whether a registered second step still exists at Supabase Auth (its kind and state, never a secret). It
 checks the time zones for 400 days, so it takes about half a minute. Of the legal texts it reads both sides, this checkout
-and the live pages: approved words that are merged but not deployed are a FIX line, never "ready". Locally: `--local`, with the stack and a build
+and the live pages: released words that are merged but not deployed are a FIX line, never "ready". It also compares the newest
+version of the contract in the database with the newest text of this checkout (step 28) and with the version `/de/avv` and
+`/de/agb` name, and once bookings are on it names a legal page that still says that they are not open yet (redeploy without the build cache). Locally: `--local`, with the stack and a build
 running (`e2e/launch-bookings-real.spec.ts` and `e2e/launch-check.spec.ts` do it in CI).
 
 **Recorded before the flag.** Three things no script can see, or that happen once:

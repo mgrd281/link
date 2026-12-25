@@ -2,7 +2,7 @@
 /* eslint-disable no-console -- a command-line tool prints what it does. */
 /**
  * The launch check of the bookings (ADR 0110 §26 step 11, owner step O.7f). It only reads, and ends with one word the
- * owner can act on: "ready", "waiting" (only what the owner and a lawyer supply is missing) or "not ready".
+ * owner can act on: "ready", "waiting" (only what the owner decides is missing) or "not ready".
  *
  *   node apps/web/scripts/check-bookings-live.mjs --site=https://<the live site>   # the hosted project
  *   node apps/web/scripts/check-bookings-live.mjs --local [--site=http://localhost:3100]
@@ -27,7 +27,7 @@
  * An older body on the project means a file was skipped or applied out of order. A missing file that only creates new names
  * (`independentFiles`) is never out of order: it can run any time after the last one it builds on, and its line says so.
  *
- * Exit: 0 ready · 1 not ready · 2 it could not check (usage, no key, no answer) · 3 waiting for the owner and a lawyer.
+ * Exit: 0 ready · 1 not ready · 2 it could not check (usage, no key, no answer) · 3 waiting for the owner.
  */
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -59,8 +59,15 @@ export const SITE_LINES = [
   { page: "/de/funktionen", mark: 'id="terminbuchung"', what: "the group Terminbuchung on /funktionen" },
 ];
 
-/** The word of the text on bookings, in the repository and on the live page alike. */
+/** The word of the text on bookings on its live page. */
 const LEGAL_WORD = "Terminbuchung";
+/** A legal page that is not released yet: its banner, a mark in a sentence, or the mark's former words on an older deployment. */
+const DRAFT = /Entwurf: Dieser Text|\[vom Anwalt|noch nicht freigegeben\]/;
+/** What a legal page says while its build has bookings off (features/legal/options.ts). */
+const NOT_OPEN = "noch nicht freigeschaltet";
+/** What a creator accepts names its version: the contract and the part of the AGB (features/legal/avv.ts, booking-terms.ts). */
+const ACCEPTED = ["/de/avv", "/de/agb"];
+const VERSION = /\bFassung (\d{4}-\d{2}-\d{2})\b/;
 /** The legal texts the flag waits for (O.7g): the page each one is on, and what is said while nobody has written it. */
 export const LEGAL_TEXTS = [
   { page: "/de/avv", missing: "the AVV has no page (/avv)" },
@@ -249,24 +256,26 @@ export function judgeMigrations(expected, catalog) {
   };
 }
 
-/** What only the owner and a lawyer supply, as far as the repository shows it. `read` returns a file's text, or null. */
-export function legalSupply(read = (file) => (existsSync(path.join(WEB, file)) ? readFileSync(path.join(WEB, file), "utf8") : null)) {
+/** A file of apps/web, or null. */
+const webFile = (file) => (existsSync(path.join(WEB, file)) ? readFileSync(path.join(WEB, file), "utf8") : null);
+
+/** The legal texts on bookings this repository does not have, each as LEGAL_TEXTS says it. `read` returns a file's text, or null. */
+export function legalSupply(read = webFile) {
   const texts = read("src/features/legal/texts.ts") ?? "";
+  const there = (file) => read(file) !== null;
   // A file that is not there, or cannot be taken apart any more, counts as missing, never as done.
   const agb = texts.indexOf("export function agb(");
   const after = texts.indexOf("export function widerrufsbelehrung(");
-  const list = read("src/features/bookings/visitor/legal-words.ts");
-  const words = (list ?? "").match(/^\s+"[^"]+": LAWYER_REVIEW,$/gm) ?? [];
   const written = {
-    "/de/avv": read("src/app/[locale]/(legal)/avv/page.tsx") !== null,
-    "/de/datenschutz": texts.slice(0, Math.max(agb, 0)).includes(LEGAL_WORD),
-    "/de/agb": agb >= 0 && texts.slice(agb, after).includes(LEGAL_WORD),
+    "/de/avv": there("src/app/[locale]/(legal)/avv/page.tsx"),
+    "/de/datenschutz": there("src/features/legal/booking-privacy.ts") && texts.slice(0, Math.max(agb, 0)).includes("bookingPrivacy("),
+    "/de/agb": there("src/features/legal/booking-terms.ts") && agb >= 0 && texts.slice(agb, after).includes("bookingTerms("),
   };
-  const missing = LEGAL_TEXTS.filter(({ page }) => !written[page]).map((entry) => entry.missing);
-  if (list === null) missing.push("the list of booking texts for the lawyer is not where it was (features/bookings/visitor/legal-words.ts)");
-  if (words.length > 0) missing.push(`${String(words.length)} booking texts are still marked for the lawyer (features/bookings/visitor/legal-words.ts)`);
-  return missing;
+  return LEGAL_TEXTS.filter(({ page }) => !written[page]).map((entry) => entry.missing);
 }
+
+/** The newest version of the contract for data processing this checkout has a text for, or null. */
+export const newestAvv = (read = webFile) => /^export const AVV_NEWEST: AvvVersion = "([^"]+)";$/m.exec(read("src/features/legal/avv-versions.ts") ?? "")?.[1] ?? null;
 
 // ── SELECTs ─────────────────────────────────────────────────────────────────────────────────
 
@@ -299,7 +308,7 @@ export function stateSql(catalog) {
   const read = [
     ...(catalog.cron ? ["cron.job"] : []),
     ...(catalog.vault ? ["vault.secrets"] : []),
-    ...["reserved_usernames", "role_permissions", "team_settings", "booking_heartbeat", "booking_settings"].filter(has).map((table) => `public.${table}`),
+    ...["reserved_usernames", "role_permissions", "team_settings", "booking_heartbeat", "booking_settings", "booking_dpa_versions"].filter(has).map((table) => `public.${table}`),
     ...(team ? ["public.team_members", "auth.mfa_factors"] : []),
   ];
   const handlers = "(select pg_catalog.count(*) from public.team_members m join public.role_permissions r on r.role = m.role where r.permission = 'bookings.manage'";
@@ -313,6 +322,7 @@ export function stateSql(catalog) {
   'withoutStep', ${team ? `${handlers} and not ${HAS_STEP})` : "null"},
   'heartbeats', ${has("booking_heartbeat") ? "(select coalesce(pg_catalog.jsonb_object_agg(h.job, pg_catalog.jsonb_build_object('run', extract(epoch from pg_catalog.now() - h.last_run_at) / 60, 'ok', extract(epoch from pg_catalog.now() - h.last_ok_at) / 60)), '{}'::jsonb) from public.booking_heartbeat h)" : "'{}'::jsonb"},
   'zones', ${has("booking_settings") ? "(select coalesce(pg_catalog.jsonb_agg(distinct s.time_zone), '[]'::jsonb) from public.booking_settings s)" : "'[]'::jsonb"},
+  'avvNewest', ${has("booking_dpa_versions") ? "(select v.version from public.booking_dpa_versions v where v.published_at <= pg_catalog.now() order by v.published_at desc, v.version desc limit 1)" : "null"},
   'hidden', ${read.length > 0 ? `(select coalesce(pg_catalog.jsonb_agg(t.name), '[]'::jsonb) from pg_catalog.unnest(array[${read.map(literal).join(", ")}]::text[]) t(name) where pg_catalog.row_security_active(t.name))` : "'[]'::jsonb"},
   'postgres', pg_catalog.current_setting('server_version')) as facts;`;
 }
@@ -380,20 +390,24 @@ export async function readSite(get) {
   };
   const home = await page("/de");
   const origin = projectOrigin(home.headers);
-  if (origin === null) return { origin, bookings: false, lines: [], draft: false, unpublished: [] };
+  if (origin === null) return { origin, bookings: false, lines: [], draft: false, unpublished: [], notOpen: [], versions: {} };
   // The visitor's manage page exists only in a build with the bookings flag (a 404 without it).
   const bookings = (await page("/de/termin", [200, 404])).status === 200;
   const lines = [];
   if (bookings) for (const { page: path, mark, what } of SITE_LINES) if (!shown((await page(path)).html).includes(mark)) lines.push(what);
   let draft = false;
   const unpublished = [];
+  const notOpen = [];
+  const versions = {};
   for (const { page: path } of LEGAL_TEXTS) {
     // The AVV has no page until somebody writes it.
     const { status, html } = await page(path, path === "/de/avv" ? [200, 404] : [200]);
     if (status !== 200 || !(path === "/de/avv" || body(html).includes(LEGAL_WORD))) unpublished.push(path);
-    if (status === 200 && /Entwurf: Dieser Text wird|\[vom Anwalt/.test(shown(html))) draft = true;
+    else if (ACCEPTED.includes(path)) versions[path] = VERSION.exec(body(html))?.[1] ?? null;
+    if (status === 200 && DRAFT.test(shown(html))) draft = true;
+    if (bookings && body(html).includes(NOT_OPEN)) notOpen.push(path);
   }
-  return { origin, bookings, lines, draft, unpublished };
+  return { origin, bookings, lines, draft, unpublished, notOpen, versions };
 }
 
 // ── The verdict ─────────────────────────────────────────────────────────────────────────────
@@ -402,10 +416,10 @@ const plural = (count, one, many) => `${String(count)} ${count === 1 ? one : man
 const minutes = (value) => `${String(Math.round(value))} min`;
 
 /**
- * Every line of the check. `level`: "ok", "fix" (exit 1), "owner" (exit 3: only the owner and a lawyer can) or "note".
- * Without `database` (a demo build) only the first line is judged.
+ * Every line of the check. `level`: "ok", "fix" (exit 1), "owner" (exit 3: only the owner decides it) or "note".
+ * Without `database` (a demo build) only the first line is judged. `avv`: the contract's newest version in this checkout.
  */
-export function judge({ site, local, expected, database, legal }) {
+export function judge({ site, local, expected, database, legal, avv }) {
   const lines = [];
   const say = (level, text) => lines.push({ level, text });
   if (site.origin === null) {
@@ -489,20 +503,28 @@ export function judge({ site, local, expected, database, legal }) {
   if (site.bookings && site.lines.length > 0) say("fix", `Bookings are on, but the site does not say so (${site.lines.join(", ")}): redeploy without the build cache`);
   else if (site.bookings) say("ok", "The site's booking lines are there");
 
+  // A creator accepts the database's newest version: its text must be the one of this checkout.
+  if (avv !== null && state.avvNewest === avv) say("ok", `The contract's version ${avv} is the database's newest`);
+  else say("fix", `The contract's newest version is ${state.avvNewest ?? "none"} in the database and ${avv ?? "none"} in this checkout: run go-live step 28, or merge and redeploy the text`);
+  // And the site must show that text, or its creators read another one than they accept.
+  const stale = avv === null ? [] : Object.entries(site.versions).filter(([, version]) => version !== avv);
+  if (stale.length > 0) say("fix", `The contract's version on the live site is ${[...new Set(stale.map(([, version]) => version ?? "none"))].join(" and ")} (${stale.map(([path]) => path).join(", ")}), in this checkout ${avv}: merge and redeploy without the build cache (O.7g)`);
+
   for (const text of legal) say("owner", text.charAt(0).toUpperCase() + text.slice(1));
-  if (site.draft) say("owner", "The live legal pages still show the draft banner or a mark for the lawyer (O.2, LEGAL_REVIEWED)");
+  if (site.draft) say("owner", "The live legal pages still show the draft banner or an open mark (O.2, LEGAL_RELEASED)");
   // Written is not published: a text this checkout has must stand on the live site too before the flag.
   const late = LEGAL_TEXTS.filter(({ page, missing }) => site.unpublished.includes(page) && !legal.includes(missing)).map(({ page }) => page);
   if (late.length > 0) say("fix", `This checkout has legal texts the live site does not show (${late.join(", ")}): merge them and redeploy without the build cache (O.7g)`);
-  if (legal.length === 0 && !site.draft && late.length === 0) say("ok", "The legal texts are on the live site and reviewed");
+  if (site.notOpen.length > 0) say("fix", `The site says that bookings are not open yet (${site.notOpen.join(", ")}): redeploy without the build cache`);
+  if (legal.length === 0 && !site.draft && late.length === 0 && stale.length === 0 && site.notOpen.length === 0) say("ok", "The legal texts are on the live site and released by the owner");
   return lines;
 }
 
 /** The exit code and the last line for these lines. */
 export function verdict(lines) {
   const count = (level) => lines.filter((line) => line.level === level).length;
-  if (count("fix") > 0) return { code: EXIT.notReady, text: `not ready: ${plural(count("fix"), "thing", "things")} to fix${count("owner") > 0 ? `, ${String(count("owner"))} for the owner and a lawyer` : ""}` };
-  if (count("owner") > 0) return { code: EXIT.waiting, text: `waiting: everything technical is ready, ${plural(count("owner"), "thing", "things")} only the owner and a lawyer supply` };
+  if (count("fix") > 0) return { code: EXIT.notReady, text: `not ready: ${plural(count("fix"), "thing", "things")} to fix${count("owner") > 0 ? `, ${String(count("owner"))} for the owner` : ""}` };
+  if (count("owner") > 0) return { code: EXIT.waiting, text: `waiting: everything technical is ready, ${plural(count("owner"), "thing", "things")} only the owner decides` };
   return { code: EXIT.ready, text: "ready" };
 }
 
@@ -626,7 +648,7 @@ export async function run(argv, env, ports = {}) {
       const midnight = Math.floor(now / (24 * HOUR_MS)) * 24 * HOUR_MS;
       database = await readDatabase(query, midnight, ports.zones ?? [...offeredZones(), ...aliasTargets(), "Europe/Berlin"]);
     }
-    const lines = judge({ site, local, expected: expectedSchema(migrations), database, legal: (ports.legal ?? legalSupply)() });
+    const lines = judge({ site, local, expected: expectedSchema(migrations), database, legal: (ports.legal ?? legalSupply)(), avv: newestAvv() });
     const label = { ok: "ok     ", fix: "FIX    ", owner: "OWNER  ", note: "       " };
     for (const line of lines) print(redact(`${label[line.level]} ${line.text}`));
     const { code, text } = verdict(lines);

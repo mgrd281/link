@@ -35,7 +35,9 @@ export type EmailTag =
   | "booking-owner-changed"
   | "booking-owner-cancelled"
   | "booking-notify-code"
-  | "booking-calendar-stale";
+  | "booking-calendar-stale"
+  // To a creator whose future bookings the team cancelled (features/admin/bookings/creator-mail.ts).
+  | "bookings-cancelled";
 
 /** A file sent with an e-mail (a booking's calendar invite). */
 export interface EmailAttachment {
@@ -94,6 +96,20 @@ export class EmailSendError extends Error {
 /** A transport's HTTP answer as a failure: 4xx other than 408 and 429 is permanent, everything else transient. */
 export function failureOfStatus(status: number): EmailFailure {
   return status >= 400 && status < 500 && status !== 408 && status !== 429 ? "permanent" : "transient";
+}
+
+/** Answers that say the transport did not take the e-mail. */
+const NOT_TAKEN = new Set([429, 503]);
+
+/**
+ * Whether an e-mail may have gone out although `send` failed: no answer (a timeout, a lost connection), a 2xx whose body
+ * could not be read, or a 408 or a 5xx other than 503, after which the backend may already have stored it.
+ */
+export function mayHaveGone(error: unknown): boolean {
+  if (!(error instanceof EmailSendError)) return false;
+  const { failure, status } = error;
+  if (failure === "permanent") return status !== undefined && status >= 200 && status < 300;
+  return status === undefined || !NOT_TAKEN.has(status);
 }
 
 // eslint-disable-next-line no-control-regex -- a header line must not hold a control character.

@@ -31,7 +31,7 @@ function sections({ ai, payments }: { ai: boolean; payments: boolean }): { key: 
   ];
 }
 
-/** The lawyer's review marker after a legal promise: German, like the drafts it belongs with. */
+/** The mark after a legal promise that is not released yet: German, like the legal texts it belongs with. */
 function Marker() {
   return (
     <bdi lang="de" data-review-marker className="font-semibold text-fg">
@@ -43,8 +43,8 @@ function Marker() {
 /**
  * /sicherheit: what the code does with data, section by section (creator pages, where the data is,
  * the cookie-free statistics of ADR 0081, AI and photos, payments, the account). It describes; the
- * privacy policy binds. A sentence that is a legal promise rather than a description carries the
- * lawyer's review marker (`LEGAL_PROMISES`, ./review.ts), which the launch guard counts too.
+ * privacy policy binds. A sentence that is a legal promise rather than a description carries a mark until
+ * the owner releases it (`LEGAL_PROMISES`, ./review.ts), which the launch guard counts too.
  */
 export async function SecurityPage({ locale }: { locale: string }) {
   const t = await getTranslations({ locale, namespace: "sitePages.security" });

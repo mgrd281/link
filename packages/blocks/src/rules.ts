@@ -31,6 +31,8 @@ export const RESERVED_USERNAMES = new Set([
   "appointments", "booking", "bookings", "termin", "termine",
   // The price page's German word (D3); "pricing" is in the first group.
   "preise",
+  // The contract for data processing (/avv, ADR 0142).
+  "avv",
 ]);
 
 /**

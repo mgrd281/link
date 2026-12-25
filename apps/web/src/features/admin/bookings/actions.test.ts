@@ -116,8 +116,8 @@ describe("what goes out", () => {
     expect(await bookingsTeam.resend(BEFORE, MAIL)).toEqual({ ok: true });
     route = [json(200, { ok: true, mailed: true })];
     expect(await bookingsTeam.cancel("LY-4K7QX2", "visitor_asked")).toEqual({ ok: true, mailed: true });
-    route = [json(200, { ok: true, cancelled: 3 })];
-    expect(await bookingsTeam.cancelFuture(CUSTOMER, 5)).toEqual({ ok: true, cancelled: 3 });
+    route = [json(200, { ok: true, cancelled: 3, creatorMailed: true })];
+    expect(await bookingsTeam.cancelFuture(CUSTOMER, 5)).toEqual({ ok: true, cancelled: 3, creatorMailed: true });
     expect(sent()).toEqual([
       { action: "resend", reference: "LY-4K7QX2", notification: MAIL.id },
       { action: "cancel", reference: "LY-4K7QX2", reason: "visitor_asked" },
@@ -128,6 +128,20 @@ describe("what goes out", () => {
       expect(init).toMatchObject({ method: "POST", headers: { Authorization: "Bearer token-1", "Content-Type": "application/json" } });
     }
     expect(db.calls).toEqual([]);
+  });
+
+  it("hands on whether the creator heard of a mass cancellation, and says nothing where the route says nothing", async () => {
+    for (const [body, wanted] of [
+      [{ ok: true, cancelled: 3, creatorMailed: false }, { ok: true, cancelled: 3, creatorMailed: false }],
+      [{ ok: true, cancelled: 3, creatorMailed: null }, { ok: true, cancelled: 3, creatorMailed: null }],
+      [{ ok: true, cancelled: 0 }, { ok: true, cancelled: 0 }],
+      [{ ok: true, cancelled: 3, creatorMailed: "yes" }, { ok: true, cancelled: 3 }],
+    ]) {
+      route = [json(200, body)];
+      const answer = await bookingsTeam.cancelFuture(CUSTOMER, 3);
+      expect(answer).toEqual(wanted);
+      expect("creatorMailed" in (answer as object)).toBe("creatorMailed" in (wanted as object));
+    }
   });
 
   it("is a question to the database for a contact and a search", async () => {
@@ -300,7 +314,8 @@ describe("a lost answer", () => {
 
     it("cancelFuture: done, not done, not readable", async () => {
       for (const [answer, wanted] of [
-        [fine({ ...ACCOUNT, upcoming: 0 }), { ok: true, cancelled: 3 }],
+        // The bookings are gone; whether the creator's e-mail went out, only the lost answer knew.
+        [fine({ ...ACCOUNT, upcoming: 0 }), { ok: true, cancelled: 3, creatorMailed: null }],
         [fine(ACCOUNT), { ok: false, error: "failed" }],
         ["throws", { ok: false, error: "unread" }],
       ] satisfies [DbAnswer, unknown][]) {

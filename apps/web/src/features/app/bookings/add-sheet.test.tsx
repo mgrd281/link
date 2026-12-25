@@ -82,9 +82,9 @@ describe("the sheet while something is missing", () => {
     }
   });
 
-  it("says that bookings are not there for health services yet, and asks for nothing", () => {
+  it("says after a yes for whom bookings are not there, and asks for nothing", () => {
     const html = draw(state(false, "yes"));
-    expect(text(html)).toContain("Für Gesundheitsleistungen sind Buchungen noch nicht verfügbar.");
+    expect(text(html)).toContain("Für Gesundheitsdaten, andere besonders geschützte Angaben und Berufe mit Schweigepflicht sind Buchungen zurzeit nicht verfügbar.");
     expect(text(html)).not.toContain(de.app.bookings.agreement.dpa);
     expect(text(html)).not.toContain(de.app.bookings.agreement.health);
     expect(html).not.toContain("<form");

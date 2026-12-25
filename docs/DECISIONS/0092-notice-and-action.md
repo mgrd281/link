@@ -84,8 +84,8 @@ had no count of what waits (A-17).
 5. **The e-mails** (`features/email/templates/statement-of-reasons.ts`, `report-notices.ts`,
    `team-digest.ts`), through `deliver()`: true only when a delivering transport took the message; until F1
    production sends nothing, and the console says "E-Mails gehen noch nicht raus". The paragraphs that make
-   a legal promise carry `[vom Anwalt zu prüfen]` (`LEGAL_PROMISES.report`), so a `LAUNCH=1` build fails
-   while they are unreviewed. The statement of reasons names (Art. 17(3)): what was restricted, where and for
+   a legal promise carry `[noch nicht freigegeben]` (`LEGAL_PROMISES.report`; the mark's words since [0142](0142-owner-releases-legal-texts.md)),
+   so a `LAUNCH=1` build fails while they are not released. The statement of reasons names (Art. 17(3)): what was restricted, where and for
    how long (a); whether a report led to it, without naming the reporter, and the team's findings (b); that
    a person decided without automated means (c); the ground, the law in the team's reasons or the terms
    with their address (d, e); and how to object: within six months to the company's e-mail address, a

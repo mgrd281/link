@@ -109,7 +109,7 @@ ADR 0124 (page languages, the `~lang` key) and ADR 0125 (custom domains), which 
     creator's secret iCal address. Google and Microsoft sync is designed and waits for the owner's verified apps.
 11. **The creator is the controller; privacy by default.** Bookings need a complete legal notice and an accepted AVV;
     the visitor reads a notice in the creator's name; the creator's own address is never shown unless they choose it;
-    "Diskrete E-Mails" keep services off lock screens; health services wait for the lawyer.
+    "Diskrete E-Mails" keep services off lock screens; health services and professions bound to secrecy are not offered.
 12. **Off until live.** `NEXT_PUBLIC_BOOKINGS` is off by default in demo and real builds; local, CI and preview builds set
     it; production only after the owner's go-live steps; build guards refuse a real build that cannot really send.
 13. **Free on every plan**, with the same caps for everyone, as tour dates and manual publishing (an owner decision).
@@ -790,8 +790,8 @@ Arabic. When step 1 is skipped (one service, or `?service=`), step 1 shows as do
    - §17's notice in the creator's name.
    - **The button sits inline after the fields**; step 3 has no sticky bar, so nothing covers a field while the
      keyboard is open (WCAG 2.4.11). Its words follow § 312j(3) BGB (ADR 0066, whose English pattern is checkout's
-     "Order with obligation to pay") and the approval mode, all marked `[vom Anwalt zu prüfen]` and counted by the
-     launch guard:
+     "Order with obligation to pay") and the approval mode, released with the other words of the bookings
+     ([0142](0142-owner-releases-legal-texts.md)):
 
 | | `approval = auto` | `approval = manual` |
 |---|---|---|
@@ -1127,7 +1127,9 @@ form with one e-mail field (§9).
   that array in the same change that schedules a job.
 - **Honest reminders.** The dashboard offers reminder settings, and help, pricing and the flow mention reminders, only
   while the `bookings` heartbeat is under 15 minutes old and the build has `LINKYO_BOOKING_REMINDERS=on`; the job sends
-  them only then (above), so what the site says and what the outbox does follow the same switch. Without them the first
+  them only then (above), so what the site says and what the outbox does follow the same switch. Step 3's notice is the
+  exception: it always names the legal basis of reminders and the right to object to them, for who books before the switch is
+  on can still be reminded after it. Without them the first
   e-mails still leave inline, and the invite's `VALARM` (1 hour before) lets the visitor's device remind.
 - **Locally**, a script of slice 5 writes the origin (`http://host.docker.internal:<port>`), `worker_env = local` and
   `local-maint` into the local Vault; tests also call the route directly with `MAINTENANCE_SECRET=local-maint`. Whether
@@ -1285,8 +1287,8 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
      Bundesland, the computed list for the next 12 months with "geöffnet" per date, and the partial holidays with "Hier
      geschlossen?"; elsewhere §6's note with the link to Abwesenheit and no Bundesland field.
   4. **Optionen.** The switch "Buchungen annehmen" with the gate's reasons, each with its action ("Seite noch nicht
-     veröffentlicht" → "Jetzt veröffentlichen"; "Impressum unvollständig" → the fields; "AVV nicht akzeptiert"; "Für
-     Gesundheitsleistungen noch nicht verfügbar"); rules (notice, window, step, cap, cut-off, reschedules, approval);
+     veröffentlicht" → "Jetzt veröffentlichen"; "Impressum unvollständig" → the fields; "AVV nicht akzeptiert"; the
+     health answer "Ja", "Dafür zurzeit nicht verfügbar"); rules (notice, window, step, cap, cut-off, reschedules, approval);
      fields (phone, note); texts (cancellation terms, payment note); messages (reminders, only while the scheduler is
      seen; the notification address with its code check; "Antworten an mich weiterleiten", off by default; "Diskrete
      E-Mails"); calendars (feed, busy import, `busy_stale`; Google and Microsoft only when configured; while the contract
@@ -1312,10 +1314,10 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
      elsewhere); "Sind deine Buchungszeiten deine Öffnungszeiten?" (default "Nein"); only "Ja" offers to replace an
      existing free-text hours block (§7).
   4. **Rechtliches**, only what is missing: the legal notice's missing fields inline (name, address, e-mail;
-     `missingLegalFields`, `features/app/legal.ts:31`), saved to the legal notice; the AVV as a summary in the creator's
-     language with "(Vertragstext auf Deutsch)" / "(contract text in German)" / "(نص العقد بالألمانية)" and the full
-     German text one tap away (`LEGAL_TEXT_LOCALES = ["de"]`, `features/legal/texts.ts:15`), then "Akzeptieren"; the
-     health question (§17).
+     `missingLegalFields`, `features/app/legal.ts:31`), saved to the legal notice; the AVV in short in the creator's
+     language, the way to the whole contract and to the booking rules of the AGB, each in a tab of its own, what accepting
+     means and that the German text is binding (`dpa-terms.tsx`, the same in Optionen;
+     [0142](0142-owner-releases-legal-texts.md)), then "Akzeptieren"; the health question (§17).
   Finish, by state:
   - **Ready:** "Buchungen einschalten", then the one-time notice of §7; under manual publishing with a new block,
     "Jetzt veröffentlichen".
@@ -1323,15 +1325,16 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
     is null): "Buchungen einschalten" still saves the switch, and the finish names the reason with its action
     ("Seite noch nicht veröffentlicht · Jetzt veröffentlichen", or "E-Mail-Adresse noch nicht bestätigt"); the NextStep
     task stays until a time is bookable.
-  - **Health "Ja":** a finish screen of its own: "Für Gesundheitsleistungen ist die Buchung über Linkyo noch nicht
-    verfügbar", why (one sentence on health data and the pending legal review), and the existing outside-link field
-    ("Dein Buchungslink", as today) so the creator leaves with a working booking button. The NextStep task changes to
-    "Für Gesundheitsleistungen noch nicht verfügbar" with the action "Buchungslink eintragen".
+  - **Health "Ja":** a finish screen of its own: "Dafür ist die Buchung über Linkyo zurzeit nicht verfügbar", why (one
+    sentence on the stricter rules), and the existing outside-link field ("Dein Buchungslink", as today) so the creator
+    leaves with a working booking button. The NextStep task changes to "Bei Gesundheit oder Schweigepflicht zurzeit nicht
+    verfügbar" with the action "Buchungslink eintragen".
   "Später" keeps everything with bookings off. An e2e scripts three kinds from the welcome flow's booking answer to the
-  first bookable time on the creator page (a coach with video, a lawyer with video, Chili with studio plus home visit)
+  first bookable time on the creator page (a coach with video, an agency with video, Chili with studio plus home visit)
   and asserts each at most 15 taps; the maximum is reported, never a median.
-- **Welcome flow:** for `business`, `lawyer`, `marketing` and `coach`, the booking question offers "Buchungen über
-  Linkyo annehmen" (the setup sheet opens after the welcome) or "Ich nutze schon ein Buchungstool" (the link, as today).
+- **Welcome flow:** for `business`, `marketing` and `coach`, the booking question offers "Buchungen über Linkyo annehmen"
+  (the setup sheet opens after the welcome) or "Ich nutze schon ein Buchungstool" (the link, as today). `lawyer` keeps the
+  link's field alone, for §17 offers no bookings to professions bound to secrecy (`bookingsOffered()`).
   `shop` gets the same optional question after its hours field; its free-text hours stay (§7).
 - **Home:** NextStep (`features/app/home-screen.tsx`) gets one task "Buchungen einrichten" that opens the setup sheet
   and stays until bookings are on: no second checklist. The card "Nächste Buchungen" (today's and the next booking with
@@ -1405,6 +1408,11 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
     a fresh code; it refuses while the account's bookings are not stopped. A stop never waits for a code.
   - The log's lines about bookings are hidden from members without `bookings.view` (editors), in SQL and in the demo.
   - `calendar.disconnect` has no function and no entry: no team function touches a calendar.
+  - *Since 2026-12-25:* after "Künftige Buchungen absagen" the creator gets one e-mail in the language of their account:
+    how many bookings were cancelled, the decision it rests on with its date, ground and reason, how to get a copy, and how
+    to object (`features/admin/bookings/creator-mail.ts`, `features/email/templates/bookings-cancelled.ts`). The console
+    says whether it went out, or that nobody can tell; if not, it asks the member to write, and that stays on the screen
+    until it is closed.
   - Deleting an account no longer drops what waits to tell a visitor that nothing comes of their booking: a cancellation,
     and the word that a request lapsed or was declined (`booking_profile_deleted()`). Neither offers a link any more.
 
@@ -1414,16 +1422,16 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   (`features/app/bookings/client.ts`) with a demo implementation in the browser and a real one over the owner
   functions, loaded lazily as event feeds' clients are. The demo uses the same `slots.ts`, has sample services and
   bookings marked "Beispieldaten", and nothing leaves the browser. The demo's sample legal notice satisfies the gate.
-- **Example flows** (`/<locale>/p/<slug>/termin`) on the examples that already have a booking action: Moritz Albrecht,
-  Coach Yara, Mira Sol and Sarah Neumann. They run the real three steps on fictional hours computed from `now`, and say
-  so on every step, not only at the end: a "Beispiel" banner (kit `Banner`, creator tone) above the progress ("Beispiel ·
-  Hier wird nichts gebucht"); step 3's fields come prefilled with fictional data ("Mila Mustermann",
-  `mila@example.com`), and the button reads "Beispiel-Buchung ansehen" instead of a § 312j word, so nobody types a real
-  address into a button that does nothing. The last screen says "Beispiel: Es wurde nichts gebucht und keine E-Mail
-  verschickt"; no POST leaves the browser (the island books locally; without JavaScript the form posts to a static
-  explanation). The B4 e2e asserts the banner on every step and the button's words. Chili's preview keeps its outside
-  booking link until he switches himself; his offer (six services, thirteen options) is a fixture of the tests and the
-  demo.
+- **Example flows** (`/<locale>/p/<slug>/termin`) on examples that already have a booking action: Coach Yara, Mira Sol
+  and Sarah Neumann. Moritz Albrecht, a lawyer, keeps his outside booking link (§17). They run the real three steps on
+  fictional hours computed from `now`, and say so on every step, not only at the end: a "Beispiel" banner (kit
+  `Banner`, creator tone) above the progress ("Beispiel · Hier wird nichts gebucht"); step 3's fields come prefilled
+  with fictional data ("Mila Mustermann", `mila@example.com`), and the button reads "Beispiel-Buchung ansehen" instead
+  of a § 312j word, so nobody types a real address into a button that does nothing. The last screen says "Beispiel: Es
+  wurde nichts gebucht und keine E-Mail verschickt"; no POST leaves the browser (the island books locally; without
+  JavaScript the form posts to a static explanation). The B4 e2e asserts the banner on every step and the button's
+  words. Chili's preview keeps its outside booking link until he switches himself; his offer (six services, thirteen
+  options) is a fixture of the tests and the demo.
 - **The flag.** `NEXT_PUBLIC_BOOKINGS`, read as `readBookings(value) = value === "1"` in demo and real mode alike —
   unlike manual publishing, which is always on in the demo (`lib/flags.ts:28`) — because production today is a demo
   deployment where everything account-dependent stays off (`lib/flags.ts:5`) and must show nothing of bookings before
@@ -1463,8 +1471,8 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
 
 - **Roles.** The creator decides why and how visitors book: controller. Linkyo stores and sends for them: processor
   (Art. 28 GDPR). `app/[locale]/(legal)/avv/page.tsx` holds the AVV (TOMs; sub-processors Supabase Frankfurt, Vercel
-  fra1, Scaleway TEM in the EU, and Google or Microsoft only if the creator connects them; a confidentiality clause for
-  professions under § 203 StGB and § 43e BRAO). Accepting stores `dpa_version` and `dpa_accepted_at`, and a row in
+  fra1, Scaleway TEM in the EU, and Google or Microsoft only if the creator connects them). It has versions, and one
+  acceptance covers it and the AGB part "Terminbuchung" ([0142](0142-owner-releases-legal-texts.md)). Accepting stores `dpa_version` and `dpa_accepted_at`, and a row in
   `booking_dpa_acceptances` (§3) that a later answer or version leaves alone. The row keeps the name and address of the
   legal notice, so the dashboard saves the notice before it accepts (`features/app/bookings/accept-dpa.ts`). What the
   notice still lacks then, the database adds as soon as it is saved (the trigger `booking_dpa_name`, §3).
@@ -1485,12 +1493,16 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   sie in deren Auftrag." A disclosure (`<details>`, no JavaScript) gives the rest: controller and contact, processor,
   purpose, legal basis Art. 6(1)(b) (abuse limits: Art. 6(1)(f)), recipients, retention (`retention_days` after the
   appointment), the rights (access, rectification, erasure, restriction, objection to the abuse checks, complaint to a
-  supervisory authority), links to the creator's legal notice and to Linkyo's Datenschutz. No checkbox.
+  supervisory authority), links to the creator's legal notice and to Linkyo's Datenschutz. No checkbox. Since 2026-12-25
+  two sentences stand open above it: with whom the appointment is (with a price also that the creator trades by their own
+  statement), and the right to object (Art. 21(4)); the disclosure names who is responsible for the abuse checks and that
+  the creator sees missed appointments, and the link goes to the Datenschutz's own section, `#terminbuchung`.
 - **Health data.** Under CJEU C-21/23 (Lindenapotheke, 4 October 2024) data entered to book a treatment with a named
   practitioner can be health data (Art. 9), for which Art. 6(1)(b) alone does not suffice. Wave 1 takes no health
-  services: setup asks "Bietest du Behandlungen an, bei denen Gesundheitsdaten anfallen (Therapie, Heilpraxis,
-  Physiotherapie, ärztliche Leistungen)?"; "Ja" keeps the offer closed with an explanation until the lawyer decides
-  (a later migration and AVV change lift it). A narrow word list in service titles (`features/bookings/health-words.ts`:
+  services, no other specially protected data and no profession bound to secrecy (§ 203 StGB): setup asks "Bietest du
+  Leistungen an, bei denen Gesundheitsdaten oder andere besonders geschützte Angaben anfallen (…), oder hast du eine
+  berufliche Schweigepflicht (…)?" (the whole question in `app.bookings.options.health.question`); "Ja" keeps the offer
+  closed with an explanation (a later migration and a new version of the AVV would lift it). A narrow word list in service titles (`features/bookings/health-words.ts`:
   Therapie, Psychotherapie, Physiotherapie, Heilpraktiker, Lymphdrainage, Diagnose, Arzt, Ärztin and their en and ar
   equivalents) asks the question again; it never blocks by itself. Chili's wellness lymph massages answer "Nein"
   (his page says they replace no medical treatment, `chili.ts:227`).
@@ -1540,12 +1552,13 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   `Content-Security-Policy` from `contentSecurityPolicy({ …, enforce: true, connectSelfOnly: true })`: `connect-src
   'self'` only, `frame-src 'none'`, `frame-ancestors 'none'`, `form-action 'self'`, `base-uri 'none'`, `object-src
   'none'`; `script-src` keeps `'unsafe-inline'`, which Next's inline payload needs (`lib/csp.ts`).
-- **Texts.** `datenschutz(options)` (`features/legal/texts.ts:158`) gains a `bookings` option with the section
-  "Terminbuchung auf Creator-Seiten" (roles, categories, purposes, bases, recipients, retention, rights, no cookies)
-  and a Speicherdauer line; `calendarSync` adds "Kalenderverbindungen" only while a provider is configured. The AGB
-  (`:271`) gain a bookings paragraph (Linkyo is not a party to the appointment; the creator gives price, terms and any
-  withdrawal information; no special categories in wave 1). The notice template of this section, the AVV and every new
-  passage carry `[vom Anwalt zu prüfen]`.
+- **Texts.** The Datenschutz has the section "Terminbuchung auf Creator-Seiten" (`features/legal/booking-privacy.ts`:
+  roles, categories, purposes, bases, recipients, retention, rights, no cookies) and its lines in "Speicherdauer"; the AGB
+  have the part "Terminbuchung" (`booking-terms.ts`: Linkyo is not a party to the appointment; the creator gives price,
+  terms and any withdrawal information; no special categories in wave 1). Both stand on the site in every build; while the
+  flag is off, one sentence at their head says that bookings are not open yet (the option `bookings`). `calendarSync`
+  would add "Kalenderverbindungen" only while a provider is configured. The owner released these texts, the AVV and the
+  notice of this section on 2026-12-25 ([0142](0142-owner-releases-legal-texts.md)).
 - **Paid bookings are out of scope.** Visitors pay the creator directly ("Bezahlt wird direkt bei <Name>, nicht über
   Linkyo"). Deposits would need Stripe Connect (Linkyo must never hold creators' money), their own legal review and their
   own ADR; Stripe.js stays on `/checkout/*` only.
@@ -1785,7 +1798,7 @@ is always red checks nothing. The 35 KB of every creator page are its limit (25,
   - server logs of the run contain no token, code or address; time zones Europe/Berlin, America/New_York and
     Asia/Dubai;
   - the setup sheet (no legal notice → its fields inline; the place details; the health "Ja" finish; the unpublished
-    page's gate reason), at most 15 taps for each of three scripted kinds (coach video, lawyer video, Chili studio plus
+    page's gate reason), at most 15 taps for each of three scripted kinds (coach video, agency video, Chili studio plus
     home visit), the maximum reported; example flows record no `/api/bookings` request and show the "Beispiel" banner
     on every step and "Beispiel-Buchung ansehen" as the button;
   - the dashboard: an owner cancel puts the visitor's e-mail into the capture mailbox within 10 seconds; detail →
@@ -1800,7 +1813,7 @@ is always red checks nothing. The 35 KB of every creator page are its limit (25,
 - **Client matrix (slice 5, by hand, recorded):** Gmail web and Android (light and dark), Apple Mail macOS and iOS
   (light and dark), Outlook.com and Outlook desktop (invite accepted, moved and cancelled), one corporate link rewriter
   (the manage code works).
-- **Lighthouse CI:** `/de/p/<lawyer example>/termin` mobile and desktop as errors at 0.9 performance and 1.0
+- **Lighthouse CI:** `/de/p/sarah-neumann/termin` mobile and desktop as errors at 0.9 performance and 1.0
   accessibility.
 
 ### 26. Rollout and go-live
@@ -1833,8 +1846,9 @@ is always red checks nothing. The 35 KB of every creator page are its limit (25,
      B5 review R8; never `worker_env`); one fresh heartbeat per job, which the jobs' rehearsal writes while bookings are
      still off (§12);
   8. the zone parity check against the hosted project;
-  9. the lawyer's review of the AVV, the notice, the Datenschutz and AGB passages and the § 312j words (the launch guard
-     counts the markers);
+  9. the texts: the AVV, the notice, the Datenschutz and AGB passages and the § 312j words are released
+     ([0142](0142-owner-releases-legal-texts.md)); `LEGAL_RELEASED=1` once no page carries a mark (the launch guard counts
+     them);
   10. team MFA: every team member enrols, then the owner switches enforcement on with
       `select public.team_mfa_require(true);`, which refuses while anybody is missing
       ([TEAM_MFA.md](../TEAM_MFA.md); it sets `team_settings.mfa_required`); the failure reports (H3.1, once the owner
@@ -1891,7 +1905,7 @@ is always red checks nothing. The 35 KB of every creator page are its limit (25,
 - The kit gains a creator tone used by bookings first and open to other creator-page interactions.
 - A new skill `linkyo-bookings` (map, invariants, the checklist for a new calendar provider and a new holiday region).
 - Follow-ups: group bookings with seats, team members as resources, deposits (Stripe Connect), CalDAV, an iOS widget,
-  Austrian and Swiss holidays, health services once the lawyer allows them.
+  Austrian and Swiss holidays, health services with a text of their own.
 
 ## Change log (first draft → second draft)
 
@@ -1928,7 +1942,7 @@ Engineering review: E0 is its verdict, EG its gaps, EW its "wrong" items, in the
 | EG18a | No creator-side erasure | `booking_owner_forget` (§4, §14, §17). |
 | EG18b | Art. 13 notice in the creator's name | Generated per creator in the visitor's language (§17). |
 | EG18c | `email_hmac` retention | Purged with the personal fields (§3, §17). |
-| EG18d | Health data (C-21/23) | No health services in wave 1: setup question, word list, closed offer until the lawyer decides (§17). |
+| EG18d | Health data (C-21/23) | No health services in wave 1: setup question, word list, closed offer (§17). |
 | EG19 | Account deletion sends synchronously | Deletion trigger enqueues; the route only wakes the job in `after()` (§17). |
 | EG20 | `reference` collisions | Retry loop on `bookings_reference_key` (§5). |
 | EG21 | CSV holds visitor text; two `csvCell` copies | One formula-safe `csvCell` in `lib/csv.ts`, merged in slice 6 (§14). |
@@ -2080,7 +2094,7 @@ Each is decided here with the default the build follows; the owner can overturn 
 | 6 | Calendar identity | ORGANIZER = the booking sender "<Name> über Linkyo"; UID = the booking UUID; the creator's address never in an invite |
 | 7 | Privacy defaults | Replies to the creator off; notification address verified by code; feed without names |
 | 8 | "Diskrete E-Mails" | On by default for `lawyer` and `business` |
-| 9 | Health services | Not in wave 1; the lawyer decides; setup question and word list |
+| 9 | Health services | Not in wave 1, nor professions bound to secrecy; setup question and word list ([0142](0142-owner-releases-legal-texts.md)) |
 | 10 | Success view | Full e-mail for 2 minutes, "Korrigieren" once within 15 minutes, authorised by the manage token only |
 | 11 | Dashboard section | Four panes; one setup sheet with the legal gate inline |
 | 12 | Plans | Free on every plan with equal caps; no Pro gate |
@@ -2093,7 +2107,7 @@ Each is decided here with the default the build follows; the owner can overturn 
 | 19 | AVV changes | 30-day grace with a banner |
 | 20 | D2's dashboard transitions | Limited to pushed screens unless ADR 0061 is amended; bookings use none |
 | 21 | Phone tab bar | Unchanged; Buchungen through Home, the PWA shortcut and the palette; a Settings row only if the owner amends ADR 0061 (plan owner decision 18); the tab question stays the plan's D5 decision |
-| 22 | § 312j words for requests | "Zahlungspflichtig anfragen" / "Request with obligation to pay" / "أرسل طلب الحجز مع الالتزام بالدفع عند التأكيد" for priced requests, `on_request` treated as priced, until the lawyer answers |
+| 22 | § 312j words for requests | "Zahlungspflichtig anfragen" / "Request with obligation to pay" / "أرسل طلب الحجز مع الالتزام بالدفع عند التأكيد" for priced requests, `on_request` treated as priced; released ([0142](0142-owner-releases-legal-texts.md)) |
 | 23 | Google and Microsoft sync | Designed now; built only after the owner registers and verifies both apps; no control before |
 | 24 | Chili's preview | Keeps its outside booking link until the creator switches |
 | 25 | Moderation default | "Künftige Buchungen absagen" off for suspend, hide and unpublish; the team member turns it on (until 2026-12-25 on for suspend) |
@@ -2186,7 +2200,7 @@ production, and is done only when its acceptance passes in demo mode and in real
 - Acceptance: three screens, at most 6 taps for a one-option service and 8 for Chili's fixture at 390×844 (§8's
   count); the first time visible at 360×640; no-JS and keyboard-only bookings; an Arabic visitor books in Arabic; the
   derived action appears and disappears with the offer; the hours stay with the offer null; the example banner on every
-  step; creator page code +0 B; the island ≤ 12 KB; Lighthouse 0.9/1.0 on the lawyer example's flow. Real-mode e-mail
+  step; creator page code +0 B; the island ≤ 12 KB; Lighthouse 0.9/1.0 on an example's flow. Real-mode e-mail
   assertions run once slice 5 is in.
 
 **Slice 5 — E-mails, outbox and scheduler** [B5]. Depends on slice 1 and P3; runs beside slice 4.
@@ -2250,7 +2264,7 @@ production, and is done only when its acceptance passes in demo mode and in real
   parity, markers); `docs/SUPABASE_SETUP.md` steps; the skill `linkyo-bookings`; this ADR's status.
 - Tests: pgTAP for permissions, masking and aal1 refusal; e2e for the console (lookup, masked reads, resend; reveal and
   cancel refused without a second factor), reports on `profile.bookings` (a block named `bookings` is unaffected), the
-  suspend dialog's cancellation; the launch guard counting lawyer markers and refusing a demo build.
+  suspend dialog's cancellation; the launch guard counting the marks left and refusing a demo build.
 - Acceptance: the launch check passes against the local stack; every go-live step of §26 has its read-only check; the
   flag stays off on production until the owner has done them.
 
@@ -3106,12 +3120,14 @@ and the feed answer 404, and Buchungen with its Optionen is a 404 as before.
 - **The reminders' help article has a switch of its own.** `/hilfe` is built once, so `LINKYO_BOOKING_REMINDERS` counts
   while building: it is in `turbo.json`, and O.7i redeploys without the build cache.
 - **The launch check answers "waiting" (exit 3)** when only legal texts are missing. The plan's one word "ready" would
-  have made it useless until the lawyer has answered.
+  have made it useless until the texts are released.
 - **The site's own project.** The check takes the project from the live page's `connect-src`, not from an argument.
 - **Migrations by what they leave behind.** The Management API records no version, so the check compares each function's
   body (MD5), the tables, the jobs and the reserved names with `supabase/migrations`. A file replaced whole by later ones
   (`media_kit`, `booking_engine`) cannot be seen on its own; its successors are.
-- **Not built: item 3 (legal).** The owner writes legal texts. What is missing, and where each would go:
+- **Not built: item 3 (legal).** The owner writes legal texts. What is missing, and where each would go
+  (*built since: "The texts, and the last points before the first booking" below, and
+  [0142](0142-owner-releases-legal-texts.md); the variable is now `LEGAL_RELEASED`*):
 
   | What | Where | How the launch check sees it |
   |---|---|---|
@@ -3184,6 +3200,40 @@ now.
   and the export. A forgotten booking keeps a mark that it was confirmed once, for the numbers alone.
 - **The console's switch is off for every stop.** Someone who suspends an account and leaves it off reads no reminder
   afterwards; the customer's Buchungen tab still offers "Künftige Buchungen absagen".
+
+**The texts, and the last points before the first booking (2026-12-25)**, branch `work/booking-legal`:
+`20270102100000_booking_release.sql`, tests `booking_release.test.sql`. The owner released the texts on bookings; who
+releases texts, which ones, and how a new version of the contract is made is [0142](0142-owner-releases-legal-texts.md).
+
+- **The texts are pages.** `/avv` and `/avv/2026-12-25` (`features/legal/avv.ts`), the Datenschutz section
+  (`booking-privacy.ts`) and the AGB part (`booking-terms.ts`), both at `#terminbuchung`, on the site in every build. The
+  legal pages print from a button, without the site around the text, and in plain block flow: a grid's rows are drawn over
+  each other where a page ends. `avv` is a reserved name.
+- **One version for the contract and the AGB part:** `2026-12-25` in `AVV_VERSIONS` and in `booking_dpa_versions`.
+  `2026-12-20`, a row without a text, is deleted where nobody accepted it; elsewhere it counts as an earlier version.
+- **What is accepted is said where it is accepted.** `DpaTerms` (`features/app/bookings/dpa-terms.tsx`) in Optionen and in
+  the setup sheet: the contract in short, both whole texts in a tab of their own, what "Akzeptieren" means with the
+  company and the version, that the German text is binding. The version that is shown is the one that is stored; a version
+  this build has no text for is not offered. When a newer one came meanwhile, the state is read again and the words say so
+  (`conflict`). The row under "Rechtliches" leads to the version that was accepted.
+- **The question about health also asks about secrecy** and other specially protected data. Whoever had answered "no" to
+  the narrower one is asked again; a "yes" stays. With "yes" the setup ends on the outside link, as before.
+- **A price says what it means:** choosing one in a service or in the setup shows that the creator confirms to be a trader,
+  which visitors see in step 3, and what may not be offered here (`priceHint`).
+- **Step 3's notice** says with whom the appointment is and names the right to object, both open; the rest is folded: also
+  where the two service providers outside the EU sit, what the e-mail service keeps longer, and the address to object to
+  Linkyo itself. Its link and one in every e-mail to a visitor lead to `/<lang>/datenschutz#terminbuchung`.
+- **The words need no list any more:** `legal-words.ts` is gone; `submit-words.test.ts` keeps the § 312j words apart from
+  the checkout's.
+- **The creator hears from the team:** the e-mail after "Künftige Buchungen absagen" (§15). It rests on the newest decision
+  in force that stopped the account, the page or the bookings, and is sent once, by the route that cancelled.
+- **Three example flows.** Moritz Albrecht keeps his outside booking link, the site's section on bookings shows Sarah
+  Neumann, and the welcome flow asks a lawyer for the link of the practice's own tool alone (§14, §16).
+- **The launch check** compares the contract's newest version in the database with the newest text in the checkout and with
+  the version the live pages name, and names a page that still says that bookings are not open once the flag is on.
+- **Order.** The migration runs after `/de/avv` answers on the live site (`docs/SUPABASE_SETUP.md`, step 28). The web
+  release may come first: on a database without it nothing can be accepted, and the dashboard says that the contract cannot
+  be shown.
 
 ## Verified
 
@@ -4049,3 +4099,45 @@ on `8bd8d13d`.
 - **Real accounts, bookings on:** CI's booking list 156 passed and 6 skipped on desktop; on a phone, with the dashboard, 80
   passed and 2 skipped.
 - **Not run:** the rollback while others read and book, a production-shape build, a screen reader, iOS.
+
+**The texts, and the last points before the first booking, 2026-12-25**, branch `work/booking-legal` from `d999174c`.
+
+- **Texts:** the contract, the AGB part and the Datenschutz section are word for word the released ones, compared by a
+  script. A build with bookings on differs from one without in one sentence of each page, the head sentence, in every
+  language.
+- **Database:** `db:reset`, `db:test` 29 files and 3,856 tests, PASS; `db:lint` clean; `db:types` without a difference.
+- **Code:** lint, the token guard and types clean; `pnpm test`: web 8,487 passed and 7 skipped, blocks 643, config 166, ui
+  145, tokens 107.
+- **Budgets** hold in every build: demo with bookings off and on, the stand-in, real accounts with bookings off and on, the
+  production shape. `/app` starts with 300.2 KB of 304.3 in the demo. The contract's text is in none of the browser's files.
+- **Demo, bookings off,** desktop and mobile: the pages with motion, the website's pages and frame, the enforced policy, and
+  that nothing of bookings is there, 380 passed. **Bookings on:** the setup, the legal pages, the examples, the dashboard, the
+  calendars, the team's bookings, Home, the block and the policy 604 passed; every `/app` address at 320 px 4.
+- **The stand-in:** 301 passed; one check for tour dates failed on the phone, where axe measured a sheet that was still
+  fading in, and passed five times out of five when run again.
+- **Real accounts, bookings on:** CI's booking list 160 passed on desktop and 61 on a phone, the launch check, the System card
+  and the second step 13; the launch check tells "waiting" from "ready". **Before
+  `20270102100000_booking_release.sql`** a page with the earlier version takes a booking, and accepting is not offered.
+  **Bookings off:** 130 passed.
+- **Production shape:** 115 of 115; with every flag forced on, 114 of 115 rows fail, as they should.
+
+**The same, after its review, 2026-12-25:** the notice, print, the team's toast, a newer version of the contract and the
+launch check.
+
+- **Red before, green after:** the notice's sentences in three languages, the contract's short points and the help article;
+  the refusal of an older version; the creator's e-mail whose answer got lost; the version on the live pages; the legal
+  pages' print layout on desktop and mobile, and on desktop the print button at 320 px with letters twice their size.
+- **On paper:** the contract, the Datenschutz and the AGB in three languages, on A4 and Letter: no line stands over another;
+  before, one did on the Datenschutz's sixth Letter page.
+- **Texts:** the contract, the AGB part and the Datenschutz section are word for word the released ones, compared by a script.
+- **Database:** `db:reset`, `db:test` 29 files and 3,856 tests, PASS; `db:lint` clean.
+- **Code:** lint, the token guard and types clean; `pnpm test`: web 8,496 passed and 7 skipped, blocks 643, config 166, ui
+  145, tokens 107.
+- **Budgets** hold in four builds: demo with bookings off and on, real accounts with bookings on, the production shape.
+- **Demo, bookings on,** desktop and mobile: the legal pages, the setup and the dashboard 204 passed; the team's bookings, the
+  calendars, the System page and the pickers 303; the design system, the console's theme and the palette 80; every `/app`
+  address on desktop 4. **Bookings off:** the legal pages and the website's pages and frame 133, the team's bookings and the dashboard 4.
+- **Real accounts, bookings on:** the flow on desktop and mobile 76 passed; the setup and the dashboard 28, the team's
+  bookings, the mail and the website's lines 42 on desktop; on a phone 55; the launch check and the second step 7; the
+  reminders switched on 1.
+- **Production shape:** 115 of 115.

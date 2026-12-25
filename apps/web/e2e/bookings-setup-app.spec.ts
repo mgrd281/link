@@ -1,13 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { AVV_NEWEST } from "../src/features/legal/avv-versions";
 import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
+import en from "../src/messages/en.json" with { type: "json" };
 import { chiliDe } from "../src/features/previews/chili";
 
 import { enterDemoCode } from "./auth";
 import { bookingsOn } from "./bookings";
 import { visibleButton } from "./bookings-dashboard";
-import { BOOKINGS_ON, chip, escape, expectAccessible, finishButton, kindNameLook, legal, next, setupSheet, setupStep, TAP_BUDGET, Taps, type Kind } from "./bookings-setup";
+import { BOOKINGS_ON, chip, escape, expectAccessible, finishButton, kindNameLook, legal, next, opensBothTexts, setupSheet, setupStep, TAP_BUDGET, Taps, type Kind } from "./bookings-setup";
 import { realEnabled } from "./real";
 
 /**
@@ -31,7 +33,7 @@ let counter = 0;
 const unique = () => `${Date.now().toString(36)}${(counter++).toString(36)}`;
 
 /** A demo sign-up that ends on the welcome flow's first step. */
-async function signUp(page: Page, locale: "de" | "ar" = "de"): Promise<string> {
+async function signUp(page: Page, locale: "de" | "en" | "ar" = "de"): Promise<string> {
   const name = `bs-${unique()}`;
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(`/${locale}/signup?name=${name}`);
@@ -144,9 +146,9 @@ test.describe("three set-ups from the welcome flow (DG7)", () => {
     expect(taps.count).toBeLessThanOrEqual(TAP_BUDGET);
   });
 
-  test("a lawyer with video, the link sent by hand", async ({ page }) => {
+  test("a marketing agency with video, the link sent by hand", async ({ page }) => {
     await signUp(page);
-    await kindNameLook(page, "lawyer", "Kanzlei Roth");
+    await kindNameLook(page, "marketing", "Agentur Roth");
     const taps = new Taps();
     await taps.check(page.locator("[data-welcome-bookings]").getByRole("radio", { name: new RegExp(escape(de.app.bookings.welcome.linkyo)) }));
     await taps.tap(finishButton(page));
@@ -163,8 +165,8 @@ test.describe("three set-ups from the welcome flow (DG7)", () => {
     await taps.tap(visibleButton(setupSheet(page), de.app.bookings.setup.turnOn));
     await expect(page.locator('[data-setup-done="ready"]')).toBeVisible();
     await ownPage(page, taps);
-    counted.lawyer = taps.count;
-    test.info().annotations.push({ type: "taps", description: `lawyer with video: ${String(taps.count)}` });
+    counted.marketing = taps.count;
+    test.info().annotations.push({ type: "taps", description: `marketing agency with video: ${String(taps.count)}` });
     expect(taps.count).toBeLessThanOrEqual(TAP_BUDGET);
   });
 
@@ -321,6 +323,55 @@ test.describe("the setup sheet's steps and finishes", () => {
     await expect(opening).toHaveText(de.app.bookings.hours.opening.elsewhere);
   });
 
+  test("a price says what it means, on the price itself, and only while there is one", async ({ page }) => {
+    await fromWelcome(page);
+    const words = de.app.bookings.services;
+    const service = setupStep(page, "service");
+    const hint = service.locator("[data-price-hint]");
+    const price = (mode: "free" | "fixed") => service.getByRole("radio", { name: words.priceModes[mode], exact: true });
+    await price("free").click();
+    await expect(hint).toHaveCount(0);
+    await price("fixed").click();
+    await expect(hint).toHaveCount(1);
+    await expect(hint).toHaveText(words.priceHint);
+    const group = service.locator(`[aria-describedby~="${(await hint.getAttribute("id")) ?? "none"}"]`);
+    await expect(group).toHaveCount(1);
+    await expect(group).toHaveAccessibleDescription(words.priceHint);
+    await expectAccessible(page);
+    await price("free").click();
+    await expect(hint).toHaveCount(0);
+  });
+
+  test("the legal step: both whole texts open beside it in a tab of their own, and what is typed stays; it says what \"Akzeptieren\" means", async ({ page }) => {
+    await fromWelcome(page);
+    await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Beratung");
+    await chip(page, de.booking.block.places.phone).click();
+    await next(page).click();
+    await next(page).click();
+    await expect(setupStep(page, "hours")).toBeVisible();
+    await next(page).click();
+    const step = setupStep(page, "legal");
+    const address = step.getByLabel(de.app.settings.legalAddress);
+    await address.fill("Lindenstraße 4, 10969 Berlin");
+    const card = step.locator("[data-dpa]");
+    const agree = card.locator("[data-dpa-agree]");
+    await expect(agree).toContainText("stimmst du den Regeln zur Terminbuchung in den AGB zu und schließt mit");
+    await expect(agree).toContainText(AVV_NEWEST);
+    await expect(card).toContainText(de.app.bookings.options.dpa.german);
+    await opensBothTexts(page, card);
+    await expect(address).toHaveValue("Lindenstraße 4, 10969 Berlin");
+    // Pressed, it can be taken back until the last button saves it.
+    await card.getByRole("button", { name: de.app.bookings.options.dpa.accept }).click();
+    const pressed = card.getByRole("button", { name: de.app.bookings.setup.legal.dpaAccepted });
+    await expect(pressed).toHaveAttribute("aria-pressed", "true");
+    await expectAccessible(page);
+    await pressed.click();
+    await step.getByRole("radio", { name: de.app.bookings.options.health.no }).click();
+    await visibleButton(setupSheet(page), de.app.bookings.setup.turnOn).click();
+    await expect(setupSheet(page).getByRole("alert").filter({ hasText: de.app.bookings.setup.legal.errors.dpa })).toBeVisible();
+    await expect(address).toHaveValue("Lindenstraße 4, 10969 Berlin");
+  });
+
   test("health \"Ja\" ends on its own screen with the outside link; Home's task becomes \"Buchungslink eintragen\"", async ({ page }) => {
     await fromWelcome(page);
     await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Physiotherapie");
@@ -435,6 +486,43 @@ test.describe("the setup sheet's steps and finishes", () => {
     await page.goto("/de/app/bookings/options");
     await expect(page.getByRole("switch", { name: de.app.bookings.options.accept.label })).not.toBeChecked();
   });
+});
+
+test.describe("a lawyer's page (ADR 0142)", () => {
+  test.skip(!bookingsOn, BOOKINGS_ON);
+
+  for (const [locale, words] of [["de", de], ["en", en], ["ar", ar]] as const) {
+    test(`${locale}: the welcome flow asks nothing about bookings, only for the address of an own tool, and Home offers none`, async ({ page }) => {
+      await signUp(page, locale);
+      const { welcome, bookings } = words.app;
+      const footer = page.locator("footer");
+      const forward = footer.getByRole("button", { name: welcome.continue, exact: true });
+      const kind = page.getByRole("radio", { name: new RegExp(`^${escape(welcome.kinds.lawyer.label)}`) });
+      await expect(kind).toBeVisible();
+      await expect(page.locator("main")).toContainText(welcome.kinds.lawyer.description);
+      await kind.evaluate((radio) => radio.scrollIntoView({ block: "center", behavior: "instant" }));
+      await kind.check({ force: true });
+      await forward.click();
+      await page.getByLabel(welcome.kinds.lawyer.name, { exact: true }).fill("Kanzlei Roth");
+      await forward.click();
+      await expect(page.locator("#welcome-step")).toHaveText(welcome.steps.look.title);
+      await forward.click();
+      await expect(page.locator("#welcome-step")).toHaveText(welcome.steps.links.title);
+      await expect(page.locator("[data-welcome-bookings]")).toHaveCount(0);
+      await expect(page.getByRole("switch", { name: bookings.welcome.shop })).toHaveCount(0);
+      const link = page.getByLabel(welcome.fields.booking.label, { exact: true });
+      await expect(link).toBeVisible();
+      await link.fill("cal.example.com/kanzlei-roth");
+      await expectAccessible(page);
+      await footer.getByRole("button", { name: welcome.finish, exact: true }).click();
+      await expect(footer.getByRole("button", { name: welcome.toEditor })).toBeVisible();
+      await expect(footer.locator("[data-welcome-setup]")).toHaveCount(0);
+      await page.goto(`/${locale}/app`);
+      await expect(page.locator("[data-home-cards]")).toBeVisible();
+      await expect(page.getByText(bookings.home.task.title)).toHaveCount(0);
+      await expect(page.locator("[data-home-bookings]")).toHaveCount(0);
+    });
+  }
 });
 
 test.describe("Home (plan B6 item 4)", () => {
