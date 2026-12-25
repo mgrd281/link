@@ -21,8 +21,8 @@ import { helpFold, matchArticles, queryWords, type SearchableArticle } from "./s
  * The help articles as data (stable slugs, every article in three languages) and their search, read
  * as the help page reads them: the words of each article with the `<bdi>` markup taken out, the numbers
  * from code (SITE_NUMBERS), as a build that counts pages (`statistics`) or not, and runs tour dates from
- * Ticketmaster (`tourDates`) or not. A message that does not format (a missing number, a broken tag) fails
- * here instead of showing its key.
+ * Ticketmaster (`tourDates`) and bookings (`bookings`) or not. A message that does not format (a missing number,
+ * a broken tag) fails here instead of showing its key.
  */
 const FILES = { de, en, ar } as const;
 type Locale = keyof typeof FILES;
@@ -39,7 +39,7 @@ function articlesIn(locale: Locale, statistics = true, publishing = true, tourDa
   // As the help page lists them: an article that follows a switch (`requires`) shows only while it is on.
   return HELP_ARTICLES.filter((article) => articleListed(article, { statistics, publishing, bookings, bookingReminders })).map((article) => {
     const base = `help.articles.${article.slug}`;
-    const { summary, body } = articleKeys(article, (t.raw(`${base}.body` as never) as string[]).length, { statistics, tourDates });
+    const { summary, body } = articleKeys(article, (t.raw(`${base}.body` as never) as string[]).length, { statistics, tourDates, bookings });
     const words = `${base}.words`;
     return { slug: article.slug, title: plain(`${base}.title`), summary: plain(summary), body: body.map(plain), words: t.has(words as never) ? plain(words) : undefined };
   });
@@ -234,8 +234,8 @@ describe("help articles", () => {
     if (!teilen) throw new Error("no teilen article");
     const body = (index: number) => `help.articles.teilen.body.${String(index)}`;
     for (const tourDates of [true, false]) {
-      expect(articleKeys(teilen, 5, { statistics: true, tourDates }).body).toEqual([body(0), body(1), body(2), body(3), "help.articles.teilen.counting", body(4)]);
-      expect(articleKeys(teilen, 5, { statistics: false, tourDates }).body).toEqual([body(0), body(1), body(2), body(3), body(4)]);
+      expect(articleKeys(teilen, 5, { statistics: true, tourDates, bookings: false }).body).toEqual([body(0), body(1), body(2), body(3), "help.articles.teilen.counting", body(4)]);
+      expect(articleKeys(teilen, 5, { statistics: false, tourDates, bookings: false }).body).toEqual([body(0), body(1), body(2), body(3), body(4)]);
     }
   });
 
@@ -246,21 +246,21 @@ describe("help articles", () => {
     const count = de.help.articles.bloecke.body.length;
     const own = Array.from({ length: count }, (_, index) => `help.articles.bloecke.body.${String(index)}`);
     for (const statistics of [true, false]) {
-      const off = articleKeys(bloecke, count, { statistics, tourDates: false });
+      const off = articleKeys(bloecke, count, { statistics, tourDates: false, bookings: true });
       expect(off.body).toEqual(own);
       expect(off.body.some((key) => key.endsWith(".tourDates"))).toBe(false);
-      const on = articleKeys(bloecke, count, { statistics, tourDates: true });
+      const on = articleKeys(bloecke, count, { statistics, tourDates: true, bookings: true });
       expect(on.body).toEqual([...own.slice(0, 5), "help.articles.bloecke.tourDates", ...own.slice(5)]);
       expect(on.body.indexOf("help.articles.bloecke.tourDates")).toBe(on.body.indexOf("help.articles.bloecke.body.4") + 1);
       expect(on.summary).toBe(off.summary);
     }
     // No other article follows the switch.
     for (const article of HELP_ARTICLES.filter((entry) => entry.slug !== "bloecke")) {
-      expect(articleKeys(article, 3, { statistics: true, tourDates: true }), article.slug).toEqual(articleKeys(article, 3, { statistics: true, tourDates: false }));
+      expect(articleKeys(article, 3, { statistics: true, tourDates: true, bookings: true }), article.slug).toEqual(articleKeys(article, 3, { statistics: true, tourDates: false, bookings: true }));
     }
     // Both switched paragraphs of one article at the same place: the counting one first, then tour dates.
     const both: HelpArticle = { slug: "beispiel", group: "page", counting: { after: 1 }, tourDates: { after: 1 } };
-    expect(articleKeys(both, 3, { statistics: true, tourDates: true }).body).toEqual([
+    expect(articleKeys(both, 3, { statistics: true, tourDates: true, bookings: true }).body).toEqual([
       "help.articles.beispiel.body.0",
       "help.articles.beispiel.body.1",
       "help.articles.beispiel.counting",
@@ -268,7 +268,7 @@ describe("help articles", () => {
       "help.articles.beispiel.body.2",
     ]);
     const apart: HelpArticle = { slug: "beispiel", group: "page", counting: { after: 1 }, tourDates: { after: 0 } };
-    expect(articleKeys(apart, 3, { statistics: true, tourDates: true }).body).toEqual([
+    expect(articleKeys(apart, 3, { statistics: true, tourDates: true, bookings: true }).body).toEqual([
       "help.articles.beispiel.body.0",
       "help.articles.beispiel.tourDates",
       "help.articles.beispiel.body.1",
@@ -290,6 +290,23 @@ describe("help articles", () => {
       const raw = FILES[locale].help.articles.bloecke.tourDates;
       expect(raw, locale).toContain("<bdi>Ticketmaster</bdi>");
       expect(raw.replace(/<bdi>Ticketmaster<\/bdi>/g, ""), locale).not.toContain("Ticketmaster");
+    }
+  });
+
+  it("says what of the bookings the data export holds, right after the export, only while bookings are live (ADR 0110 §17)", () => {
+    const [own, more] = ["help.articles.konto-loeschen.body.0", "help.articles.konto-loeschen.bookings"];
+    for (const article of HELP_ARTICLES) {
+      const [on, off] = [true, false].map((bookings) => articleKeys(article, 3, { statistics: true, tourDates: true, bookings }).body);
+      if (article.slug === "konto-loeschen") expect(on).toEqual([own, more, ...(off ?? []).slice(1)]);
+      else expect(on, article.slug).toEqual(off);
+    }
+    const words = { de: ["Buchungen", "AVV", "geheime Adresse"], en: ["bookings", "data processing agreement", "secret address"], ar: ["حجوزاتك", "اتفاقية معالجة البيانات", "العنوان السري"] } as const;
+    for (const locale of ["de", "en", "ar"] as const) {
+      const body = (bookings: boolean) => articlesIn(locale, true, true, true, bookings).find((entry) => entry.slug === "konto-loeschen")?.body ?? [];
+      for (const word of words[locale]) {
+        expect(body(true)[1], locale).toContain(word);
+        expect(body(false).join(" "), locale).not.toContain(word);
+      }
     }
   });
 

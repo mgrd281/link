@@ -1,5 +1,5 @@
 import { NextIntlClientProvider } from "next-intl";
-import { createElement } from "react";
+import { createElement, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
@@ -67,11 +67,9 @@ type Seen = Parameters<typeof cancelField>[0];
 const seen = (change: Partial<Seen> = {}): Seen => ({ asked: true, step: "here", read: { status: "ready", data: account() }, waited: false, ...change });
 
 describe("whether a stop cancels the future bookings (switchOn)", () => {
-  it("does after a suspension and does not after hiding or unpublishing, until the member decides (EG10)", () => {
-    expect(CANCEL_FUTURE_DEFAULT).toEqual({ suspend: true, hide_block: false, unpublish: false });
-    expect(switchOn("suspend", null)).toBe(true);
-    expect(switchOn("hide_block", null)).toBe(false);
-    expect(switchOn("unpublish", null)).toBe(false);
+  it("never does before the member decides, not even after a suspension", () => {
+    expect(CANCEL_FUTURE_DEFAULT).toEqual({ suspend: false, hide_block: false, unpublish: false });
+    for (const stop of ["suspend", "hide_block", "unpublish"] satisfies Stop[]) expect(switchOn(stop, null), stop).toBe(false);
   });
 
   it("keeps the member's choice when the decision changes", () => {
@@ -125,18 +123,28 @@ describe("what stands in the dialog (cancelField)", () => {
 
 describe("what follows a stop that succeeded (afterStop)", () => {
   const fields: CancelField[] = ["none", "counting", "unknown", "needsStep", "switch"];
+  const stops = ["suspend", "hide_block", "unpublish"] satisfies Stop[];
 
   it("cancels only with the switch on the screen, and on", () => {
-    expect(fields.filter((field) => afterStop(field, true) === "cancel")).toEqual(["switch"]);
-    expect(fields.filter((field) => afterStop(field, false) === "cancel")).toEqual([]);
+    for (const stop of stops) {
+      expect(fields.filter((field) => afterStop(stop, field, true) === "cancel"), stop).toEqual(["switch"]);
+      expect(fields.filter((field) => afterStop(stop, field, false) === "cancel"), stop).toEqual([]);
+    }
   });
 
-  it("says that the bookings stand where the stop cancels them as a rule and could not", () => {
-    // Without a count and without the second step nothing is cancelled: the suspension must not look finished.
-    expect(fields.filter((field) => afterStop(field, true) === "say")).toEqual(["counting", "unknown", "needsStep"]);
-    // Hiding and unpublishing leave them as a rule, and a switch turned off is a choice: nothing to say.
-    expect(fields.map((field) => afterStop(field, false))).toEqual(fields.map(() => "nothing"));
-    expect(afterStop("none", true)).toBe("nothing");
+  it("says that the bookings stand after a suspension that had no switch to offer", () => {
+    // Without a count and without the second step nobody could decide: the suspension must not look finished.
+    for (const on of [true, false]) expect(fields.filter((field) => afterStop("suspend", field, on) === "say")).toEqual(["counting", "unknown", "needsStep"]);
+    // A switch left off is a choice: nothing to say. Nor is there where no booking stands.
+    expect(afterStop("suspend", "switch", false)).toBe("nothing");
+    expect(afterStop("suspend", "none", true)).toBe("nothing");
+  });
+
+  it("says it after hiding and unpublishing only to a member who had asked for the cancellation", () => {
+    for (const stop of ["hide_block", "unpublish"] as const) {
+      expect(fields.map((field) => afterStop(stop, field, false)), stop).toEqual(fields.map(() => "nothing"));
+      expect(fields.filter((field) => afterStop(stop, field, true) === "say"), stop).toEqual(["counting", "unknown", "needsStep"]);
+    }
   });
 });
 
@@ -186,12 +194,26 @@ describe("after the stop (finishStop)", () => {
 describe("in the dialog (useCancelFuture)", () => {
   const MILA = { id: "7b9c3f3e-0000-4000-8000-000000000001", username: "mila" };
   type Hook = ReturnType<typeof useCancelFuture>;
-  /** The hook as a dialog holds it: its field as text, and what it gave back. */
-  function open(stop: Stop | null, customer: typeof MILA | null = MILA, busy = false): { html: string; hook: Hook } {
+  /** The switch's own handler in what the hook drew. */
+  function turnOf(node: ReactNode): ((on: boolean) => void) | null {
+    if (Array.isArray(node)) return node.map(turnOf).find((found) => found !== null) ?? null;
+    if (!isValidElement<{ onChecked?: (on: boolean) => void; children?: ReactNode }>(node)) return null;
+    return node.props.onChecked ?? turnOf(node.props.children);
+  }
+  /**
+   * The hook as a dialog holds it: its field as text, and what it gave back. `turn`: the member turned the switch before
+   * confirming (while it is drawn, the one moment a static drawing takes a change).
+   */
+  function open(stop: Stop | null, { customer = MILA, busy = false, turn }: { customer?: typeof MILA | null; busy?: boolean; turn?: boolean } = {}): { html: string; hook: Hook } {
     const held: Hook[] = [];
+    let turned = turn === undefined;
     function Dialog() {
       const hook = useCancelFuture(customer, stop, busy);
       held.push(hook);
+      if (!turned && turn !== undefined) {
+        turned = true;
+        turnOf(hook.field)?.(turn);
+      }
       return hook.field;
     }
     const html = renderToStaticMarkup(
@@ -209,20 +231,21 @@ describe("in the dialog (useCancelFuture)", () => {
     now.cancelFuture.mockResolvedValue({ ok: true, cancelled: 3 });
   });
 
-  it("shows the switch on for a suspension, off for the other two, with how many there are and that it is final", () => {
+  it("shows the switch off whatever the stop is, with how many there are and that it is final", () => {
     const suspend = open("suspend").html;
-    expect(suspend).toContain('aria-checked="true"');
+    expect(suspend).toContain('aria-checked="false"');
+    expect(open("suspend", { turn: true }).html).toContain('aria-checked="true"');
     expect(suspend).toContain("Es sind 3 Buchungen.");
     expect(suspend).toContain("Das lässt sich nicht zurücknehmen.");
     expect(open("unpublish").html).toContain('aria-checked="false"');
     expect(open("hide_block").html).toContain('aria-checked="false"');
     // On its way: what was confirmed no longer changes on the screen.
-    expect(open("suspend", MILA, true).html).toContain('disabled=""');
+    expect(open("suspend", { busy: true }).html).toContain('disabled=""');
     expect(suspend).not.toContain('disabled=""');
   });
 
-  it("cancels after a suspension, once, and says how many", async () => {
-    await open("suspend").hook.after();
+  it("cancels after a suspension when the member turned it on, once, and says how many", async () => {
+    await open("suspend", { turn: true }).hook.after();
     expect(now.cancelFuture.mock.calls).toEqual([[MILA, 3]]);
     expect(now.toast.mock.calls).toEqual([[{ title: "3 künftige Buchungen abgesagt", tone: "success" }]]);
   });
@@ -237,7 +260,7 @@ describe("in the dialog (useCancelFuture)", () => {
       });
       let answer: (value: unknown) => void = () => undefined;
       now.cancelFuture.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-      const after = open("suspend").hook.after();
+      const after = open("suspend", { turn: true }).hook.after();
       expect(events).toEqual(["Künftige Buchungen werden abgesagt … (stays)"]);
       answer({ ok: false, error: "busy" });
       await after;
@@ -248,7 +271,9 @@ describe("in the dialog (useCancelFuture)", () => {
     }
   });
 
-  it("does nothing after hiding or unpublishing with the switch untouched", async () => {
+  it("does nothing with the switch untouched or turned off again, whatever the stop is", async () => {
+    await open("suspend").hook.after();
+    await open("suspend", { turn: false }).hook.after();
     await open("unpublish").hook.after();
     await open("hide_block").hook.after();
     expect(now.cancelFuture).not.toHaveBeenCalled();
@@ -268,7 +293,7 @@ describe("in the dialog (useCancelFuture)", () => {
     now.here = false;
     await closed(open("suspend"));
     now.here = true;
-    await closed(open("suspend", null));
+    await closed(open("suspend", { customer: null }));
     await closed(open(null));
     expect(now.asked.mock.calls.every(([customer]) => customer === null)).toBe(true);
     expect(now.cancelFuture).not.toHaveBeenCalled();
@@ -303,11 +328,12 @@ describe("in the dialog (useCancelFuture)", () => {
 
   it("puts what kept it from happening under what stands: one toast, so the stop's own stays on the screen", async () => {
     now.cancelFuture.mockResolvedValue({ ok: false, error: "busy" });
-    await open("suspend").hook.after();
+    await open("suspend", { turn: true }).hook.after();
     expect(now.toast.mock.calls).toEqual([[{ title: future.notDone, description: errors.busy, tone: "danger" }]]);
   });
 
-  it("says that they stand when somebody else's stop was in force already, and cancels nothing", () => {
+  it("says that they stand when somebody else's stop was in force already, only to a member who wanted them cancelled", () => {
+    open("suspend", { turn: true }).hook.stand();
     open("suspend").hook.stand();
     open("unpublish").hook.stand();
     expect(now.cancelFuture).not.toHaveBeenCalled();

@@ -308,6 +308,7 @@ test.describe("Buchungen in the team console with real accounts @real", () => {
     const admin = await createTeamMember("bk-admin", "admin");
     await signInTeam(page, admin, `/de/admin/customers/${host.id}`, { minutesAgo: 11 });
     const dialog = await openSuspend(page, REASON);
+    await futureSwitch(page).click();
     await button(dialog, T.customer.actions.suspend).click();
     await button(stepUp(page), MFA.stepUp.cancel).click();
     await expect(toasts(page).filter({ hasText: W.future.notDone })).toBeVisible();
@@ -417,6 +418,7 @@ test.describe("Buchungen in the team console with real accounts @real", () => {
     await page.goto(`/de/admin/customers/${host.id}`);
     const dialog = await openSuspend(page, REASON);
     await expect(futureField(page)).toContainText("Es sind 2 Buchungen.");
+    await futureSwitch(page).click();
     await button(dialog, T.customer.actions.suspend).click();
     await expect(toasts(page).filter({ hasText: say("future.done", { count: 2 }) })).toBeVisible();
     expect(posted).toEqual(["cancel", "cancelFuture"]);

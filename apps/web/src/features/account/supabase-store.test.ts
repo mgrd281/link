@@ -25,14 +25,29 @@ vi.mock("@/features/app/media-upload", () => ({
   },
 }));
 
-/** Manual publishing in this build (ADR 0098); one case imports the store again with it off. */
-const flags = vi.hoisted(() => ({ manualPublishing: true }));
+/** Manual publishing (ADR 0098) and bookings (ADR 0110) in this build; one case imports the store again without the first. */
+const flags = vi.hoisted(() => ({ manualPublishing: true, bookings: false }));
 vi.mock("@/lib/flags", async (importOriginal) => ({
   ...(await importOriginal<typeof Flags>()),
   get manualPublishingEnabled() {
     return flags.manualPublishing;
   },
+  get bookingsEnabled() {
+    return flags.bookings;
+  },
 }));
+
+/** The bookings' part of the data export (features/app/bookings/account-export.ts): how often it was loaded, and for which language. */
+const bookings = vi.hoisted(() => ({ loaded: 0, langs: [] as string[], answer: (): Promise<unknown> => Promise.resolve({ services: [{ title: "Beratung" }] }) }));
+vi.mock("@/features/app/bookings/account-export", () => {
+  bookings.loaded += 1;
+  return {
+    accountBookings: (lang: string) => {
+      bookings.langs.push(lang);
+      return bookings.answer();
+    },
+  };
+});
 
 /** Every word to the server about the public page (./visitor-news.ts), and what it answers: `fetch` in here is the page's own save. */
 const server = vi.hoisted(() => ({ told: [] as { token: string; late?: boolean }[], answer: (): Promise<{ ok: boolean; again?: number }> => Promise.resolve({ ok: true }) }));
@@ -2498,7 +2513,7 @@ describe("a build without manual publishing (NEXT_PUBLIC_MANUAL_PUBLISHING not s
   });
 });
 
-describe("exportData: the account's connected artists (tour dates, ADR 0104)", () => {
+describe("exportData: the account's connected artists (tour dates, ADR 0104) and its bookings (ADR 0110 §17)", () => {
   interface Answer {
     data: unknown;
     error: { code: string; message: string } | null;
@@ -2515,7 +2530,7 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
     maybeSingle: () => Promise<Answer>;
   }
 
-  /** The store over `db`, with every table but the page's answered from `tables` (none: an empty list). */
+  /** The store over `db`, with every table but the page's, and a function of the database, answered from `tables` (none: an empty list, null). */
   async function exporting(db: FakeDb, tables: Record<string, Answer>) {
     const asked: Record<string, string> = {};
     const scoped: Record<string, [string, unknown][]> = {};
@@ -2551,15 +2566,20 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
     };
     const client = () => {
       const base = db.client();
-      return { ...base, from: (table: string) => (table === "sites" || table === "profiles" ? base.from(table) : list(table)) };
+      return {
+        ...base,
+        from: (table: string) => (table === "sites" || table === "profiles" ? base.from(table) : list(table)),
+        rpc: (name: string) => (tables[name] ? Promise.resolve(tables[name]) : base.rpc(name)),
+      };
     };
     const store = new SupabaseAccountStore(() => client() as never, () => Promise.resolve({ device: { type: "desktop", os: "", browser: "" }, deviceId: "dev_000000000000" }));
     store.subscribe(() => undefined);
     db.authListener?.("SIGNED_IN", { user: { id: ID, email: "mira@example.com" }, access_token: "token" });
     await vi.advanceTimersByTimeAsync(0);
     const exported = store.exportData();
+    exported.catch(() => undefined);
     await vi.advanceTimersByTimeAsync(0);
-    interface Exported { eventFeeds: { id: string; name: string }[]; site: unknown; invoices: unknown; subscription: unknown; signIns: { id: string }[] }
+    interface Exported { eventFeeds: { id: string; name: string }[]; site: unknown; invoices: unknown; subscription: unknown; signIns: { id: string }[]; bookings?: unknown }
     return { exported: JSON.parse(await exported) as Exported, asked, scoped };
   }
 
@@ -2601,6 +2621,35 @@ describe("exportData: the account's connected artists (tour dates, ADR 0104)", (
     const { exported } = await exporting(db, { event_feeds: { data: null, error: { code: "PGRST205", message: "Could not find the table 'public.event_feeds' in the schema cache" } } });
     expect(exported.eventFeeds).toEqual([]);
     expect(exported.site).toBeTruthy();
+  });
+
+  it("makes no file when a part of it could not be read: it would say that there are no invoices", async () => {
+    for (const part of ["sign_ins", "subscriptions", "invoices", "event_feeds", "my_referrals", "my_verification_requests"]) {
+      await expect(exporting(new FakeDb(), { [part]: { data: null, error: { code: "", message: "TypeError: Failed to fetch" } } }), part).rejects.toThrow("export");
+      const { exported } = await exporting(new FakeDb(), { [part]: { data: null, error: { code: "PGRST205", message: "not in the schema cache" } } });
+      expect(exported.site, part).toBeTruthy();
+    }
+  });
+
+  it("while bookings are off loads nothing of them, and the file has no such part", async () => {
+    const { exported, asked } = await exporting(new FakeDb(), {});
+    expect(exported).not.toHaveProperty("bookings");
+    expect(bookings.loaded).toBe(0);
+    expect(Object.keys(asked).filter((table) => table.startsWith("booking"))).toEqual([]);
+  });
+
+  it("carries the account's bookings while they are on, and makes no file without them when they cannot be read", async () => {
+    flags.bookings = true;
+    try {
+      const { exported } = await exporting(new FakeDb(), {});
+      expect(exported.bookings).toEqual({ services: [{ title: "Beratung" }] });
+      expect(exported.site).toBeTruthy();
+      expect(bookings.langs).toEqual(["de"]);
+      bookings.answer = () => Promise.reject(new Error("offline"));
+      await expect(exporting(new FakeDb(), {})).rejects.toThrow("offline");
+    } finally {
+      flags.bookings = false;
+    }
   });
 });
 

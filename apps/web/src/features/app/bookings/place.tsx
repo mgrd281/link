@@ -15,9 +15,10 @@ import { bookingsCsv, CSV_COLUMNS, type CsvWords } from "./agenda";
 import { BookingsProvider, useBookings } from "./context";
 import { DetailSheet } from "./detail-sheet";
 import { BOOKINGS_PANES, bookingsPaneHref, bookingsPaneOf, type BookingsPane } from "./panes";
+import { exportedMails } from "./reminder-choice";
 import { BookingSetup } from "./setup-sheet-lazy";
 import { TimeOffSheet } from "./time-off-sheet";
-import { statusWord, saveFile } from "./ui";
+import { mailWord, statusWord, saveFile } from "./ui";
 import { useBookingWords } from "./words";
 
 /*
@@ -141,19 +142,27 @@ function useExport() {
   const tPlace = useTranslations("booking.block.places");
   const tPrice = useTranslations("app.bookings.services.priceModes");
   const words = useBookingWords();
-  const { client, zone } = useBookings();
+  const { client, zone, lang, reminders } = useBookings();
   const [busy, setBusy] = useState(false);
   return async () => {
     if (!client || busy) return;
     setBusy(true);
     try {
-      const rows = await client.exportRows();
+      const rows = (await client.exportRows()).map((row) => ({ ...row, mails: exportedMails(row.mails, reminders) }));
+      const languages = new Intl.DisplayNames([lang], { type: "language" });
+      const now = Date.now();
       const csvWords: CsvWords = {
         header: Object.fromEntries(CSV_COLUMNS.map((column) => [column, t(`csv.columns.${column}`)])) as CsvWords["header"],
         status: (status) => tStatus(statusWord(status)),
         source: (source) => t(`csv.source.${source}`),
         place: (kind) => tPlace(kind),
         price: (mode) => tPrice(mode),
+        language: (code) => languages.of(code) ?? code,
+        event: (event, time) => {
+          const { what, actor } = words.history(event, time, t("csv.byVisitor"));
+          return `${what} · ${actor}`;
+        },
+        mail: (mail) => `${words.mailKind(mail.kind)} · ${t(`mail.state.${mailWord(mail, now)}`)}`,
       };
       saveFile(bookingsCsv(rows, zone, csvWords), `${t("csv.file")}-${dayIn(zone, new Date())}.csv`, "text/csv;charset=utf-8");
       haptic();

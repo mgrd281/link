@@ -44,6 +44,13 @@ export function mailWord(mail: Pick<BookingMail, "state" | "delivery"> & Partial
 }
 
 /**
+ * What stands where a booking has no e-mails to list (`app.bookings.mail.<word>`): none went out yet, none can for want of
+ * an address, or their records went with the visitor's details, which every booking has a name for until then.
+ */
+export const noMailsWord = (detail: Pick<BookingDetail, "visitorName" | "visitorEmail">): "none" | "noAddress" | "deleted" =>
+  detail.visitorName === null ? "deleted" : detail.visitorEmail ? "none" : "noAddress";
+
+/**
  * The time an e-mail's row shows (B5 review F10): a waiting one's due time ("geht am … raus", a reminder's weeks ahead),
  * a sent one's send time, else when it was written.
  */

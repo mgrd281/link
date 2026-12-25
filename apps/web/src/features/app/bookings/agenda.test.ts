@@ -171,7 +171,12 @@ describe("the CSV export (Art. 15 and 20, EG21)", () => {
     source: (source) => `source:${source}`,
     place: (kind) => `place:${kind}`,
     price: (mode) => `price:${mode}`,
+    language: (code) => `language:${code}`,
+    event: (event, time) => (event.action === "moved" ? `moved ${time(event.oldStartsAt)} > ${time(event.newStartsAt)} · ${event.actor}` : `${event.action} · ${event.actor}`),
+    mail: (mail) => `${mail.kind} · ${mail.state}`,
   };
+  /** What the CSV leaves to "Meine Daten exportieren". */
+  const more = { attempts: 1, lastError: null, permanent: false, nth: 0, finishedAt: null };
   const exported: ExportRow = {
     reference: "K7M2QX",
     status: "confirmed",
@@ -194,6 +199,16 @@ describe("the CSV export (Art. 15 and 20, EG21)", () => {
     createdAt: "2026-12-19T09:00:00Z",
     confirmedAt: "2026-12-19T09:00:00Z",
     cancelledAt: null,
+    visitorLocale: "ar",
+    visitorTimeZone: "Asia/Dubai",
+    events: [
+      { at: "2026-12-19T09:00:00Z", actor: "visitor", action: "created", oldStartsAt: null, newStartsAt: "2026-12-23T09:00:00Z" },
+      { at: "2026-12-20T09:00:00Z", actor: "owner", action: "moved", oldStartsAt: "2026-12-23T09:00:00Z", newStartsAt: "2026-12-24T09:00:00Z" },
+    ],
+    mails: [
+      { id: "m1", kind: "confirmation", recipient: "visitor", state: "sent", delivery: "delivered", sequence: 0, createdAt: "2026-12-19T09:00:00Z", expiresAt: "2026-12-23T09:00:00Z", dueAt: "2026-12-19T09:00:00Z", sentAt: "2026-12-19T09:01:00Z", ...more },
+      { id: "m2", kind: "updated", recipient: "visitor", state: "failed", delivery: null, sequence: 1, createdAt: "2026-12-20T09:00:00Z", expiresAt: "2026-12-24T09:00:00Z", dueAt: "2026-12-20T09:00:00Z", sentAt: null, ...more },
+    ],
   };
 
   it("has every column once, in order, and times in the account's zone", () => {
@@ -204,6 +219,26 @@ describe("the CSV export (Art. 15 and 20, EG21)", () => {
     expect(csvTime(ZONE, exported.startsAt)).toBe("2026-12-24 10:00");
     expect(line).toContain('"2026-12-24 10:00","2026-12-24 11:00","Europe/Berlin","60"');
     expect(line).toContain('"90.00","EUR"');
+  });
+
+  it("ends with the visitor's language and zone, the history and the e-mails, one cell each", () => {
+    expect(CSV_COLUMNS).toHaveLength(26);
+    const line = bookingsCsv([exported], ZONE, words).split("\r\n")[1] ?? "";
+    expect(line.endsWith(
+      [
+        '"language:ar"',
+        '"Asia/Dubai"',
+        '"2026-12-19 10:00 · created · visitor; 2026-12-20 10:00 · moved 2026-12-23 10:00 > 2026-12-24 10:00 · owner"',
+        // An e-mail's time is when it went out, else when it was written.
+        '"2026-12-19 10:01 · confirmation · sent; 2026-12-20 10:00 · updated · failed"',
+      ].join(","),
+    )).toBe(true);
+  });
+
+  it("leaves the four empty where nothing is known", () => {
+    const line = bookingsCsv([{ ...exported, visitorLocale: null, visitorTimeZone: null, events: [], mails: [] }], ZONE, words).split("\r\n")[1] ?? "";
+    expect(line.endsWith('"","","",""')).toBe(true);
+    expect(line.split('","')).toHaveLength(CSV_COLUMNS.length);
   });
 
   it("writes a cell that starts with = (or + - @) as text", () => {

@@ -457,8 +457,11 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
   test("B11: a suspension offers to cancel the future bookings, and the tab and the history say it did", async ({ page }) => {
     await ownerAt(page, MORITZ.href);
     const dialog = await openSuspend(page);
-    await expect(futureSwitch(page)).toBeChecked();
+    // Off until the member turns it on, a suspension included.
+    await expect(futureSwitch(page)).not.toBeChecked();
     await expect(futureField(page)).toContainText("Es sind 3 Buchungen.");
+    await futureSwitch(page).click();
+    await expect(futureSwitch(page)).toBeChecked();
     await button(dialog, T.customer.actions.suspend).click();
     await expect(toasts(page).filter({ hasText: T.customer.toast.suspended })).toBeVisible();
     await expect(toasts(page).filter({ hasText: say("future.done", { count: 3 }) })).toBeVisible();
@@ -477,13 +480,14 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     await expect(futureField(page)).toHaveCount(0);
   });
 
-  test("B11b: with the switch off the bookings stand, and the tab offers to cancel them", async ({ page }) => {
+  test("B11b: with the switch left as it is the bookings stand, and the tab offers to cancel them", async ({ page }) => {
     await ownerAt(page, MORITZ.href);
     const dialog = await openSuspend(page);
-    await futureSwitch(page).click();
     await expect(futureSwitch(page)).not.toBeChecked();
     await button(dialog, T.customer.actions.suspend).click();
     await expect(toasts(page).filter({ hasText: T.customer.toast.suspended })).toBeVisible();
+    // Left off is a choice: nobody says that something is still to do.
+    await expect(toasts(page)).toHaveCount(1);
     await customerTab(page, "bookings").click();
     await expect(fact(account(page), "upcoming")).toContainText("3");
     // Her own switch is still on, and nobody can book on a suspended account.
@@ -521,16 +525,16 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     await choose(T.reports.decisions.unpublish);
     await expect(futureSwitch(page)).not.toBeChecked();
     await choose(T.reports.decisions.suspend);
-    await expect(futureSwitch(page)).toBeChecked();
+    await expect(futureSwitch(page)).not.toBeChecked();
     await choose(T.reports.decisions.dismiss);
     await expect(futureField(page)).toHaveCount(0);
 
     // What the member chose stays, whatever the decision becomes.
     await choose(T.reports.decisions.suspend);
     await futureSwitch(page).click();
-    await expect(futureSwitch(page)).not.toBeChecked();
+    await expect(futureSwitch(page)).toBeChecked();
     await choose(T.reports.decisions.unpublish);
-    await futureSwitch(page).click();
+    await expect(futureSwitch(page)).toBeChecked();
     await choose(T.reports.decisions.hide_block);
     await sheet.getByRole("radio", { name: T.reports.dialog.bookings, exact: true }).click();
     await expect(futureSwitch(page)).toBeChecked();
@@ -557,6 +561,15 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     await button(question(page), T.reports.inForce.liftConfirm).click();
     await expect(toasts(page).filter({ hasText: T.reports.toast.lifted })).toBeVisible();
     await expect(button(page.locator(REPORT), T.reports.inForce.lift)).toHaveCount(0);
+  });
+
+  test("B14: the form that blocks an address asks nothing first, so it says itself that the block ends by itself", async ({ page }) => {
+    await ownerAt(page, "/de/admin/security?filter=blocked");
+    const form = page.getByRole("form", { name: T.security.blockTitle });
+    await expect(form).toContainText("Nach 6 Monaten endet die Sperre von selbst.");
+    expect(await misfits(page)).toEqual([]);
+    await settle(page);
+    expect(await axe(page)).toEqual([]);
   });
 
   test("B15: every step by keyboard, with the focus where the next one is", async ({ page, isMobile }) => {
@@ -803,7 +816,7 @@ async function look(page: Page, cell: Cell): Promise<void> {
   await check("customer-tab");
   await button(page.locator("#main"), admin.customer.actions.more).click();
   await page.getByRole("menuitem", { name: admin.customer.actions.suspend, exact: true }).click();
-  await expect(futureField(page).getByRole("switch")).toBeChecked();
+  await expect(futureField(page).getByRole("switch")).not.toBeChecked();
   await check("suspend", true);
   expect(wrong, cellName(cell)).toEqual([]);
 }
@@ -839,7 +852,7 @@ test("B16: without the flag the console says nothing of bookings", async ({ page
     expect(response?.status(), address).toBe(404);
   }
   /** Words of `admin.bookings` that nothing else in the console says: not even in the page's source. */
-  const words = [W.lead, W.demo, W.future.label, W.lookup.title, W.health.title];
+  const words = [W.lead, W.demo, W.future.label, W.lookup.title, W.health.title, W.blockEnds];
   const silent = async (where: string) => {
     const html = await page.content();
     for (const word of words) expect(html, where).not.toContain(word);
@@ -854,6 +867,9 @@ test("B16: without the flag the console says nothing of bookings", async ({ page
   await expect(page.getByText(T.permissions.reports_manage).filter({ visible: true }).first()).toBeVisible();
   for (const right of [T.permissions.bookings_view, T.permissions.bookings_manage]) await expect(page.locator("#main")).not.toContainText(right);
   await silent("the team");
+  await page.goto("/de/admin/security?filter=blocked");
+  await expect(page.getByRole("form", { name: T.security.blockTitle })).toBeVisible();
+  await silent("Sicherheit");
   await page.goto(MORITZ.href);
   await expect(customerTab(page, "notes")).toBeVisible();
   await expect(customerTab(page, "bookings")).toHaveCount(0);

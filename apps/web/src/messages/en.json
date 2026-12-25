@@ -2728,9 +2728,19 @@
           "hidden": "Page hidden",
           "legal": "Legal notice incomplete",
           "dpa": "Data processing agreement not accepted",
+          "dpaNew": "New version of the data processing agreement not accepted",
           "health": "Not available for health services yet",
           "services": "No bookable service yet"
         }
+      },
+      "agreement": {
+        "title": "Still missing",
+        "entry": "Before you enter another person's details:",
+        "calendar": "Before you add a calendar:",
+        "dpa": "Accept the data processing agreement",
+        "dpaNew": "Accept the new version of the data processing agreement",
+        "health": "Answer the question about health services",
+        "go": "Go to “What's still missing”"
       },
       "week": {
         "title": "Week",
@@ -2868,6 +2878,7 @@
         "title": "Emails",
         "none": "No emails yet.",
         "noAddress": "Without an email address, no emails go out.",
+        "deleted": "The records of emails were deleted along with the person's details.",
         "toYou": "to you",
         "toThem": "to {name}",
         "resend": "Resend",
@@ -2915,6 +2926,9 @@
         "limitResend": "This booking's emails were already resent three times today. You can again tomorrow.",
         "limitEmail": "No more emails to this address today. You can again tomorrow.",
         "limitCode": "Enough codes were requested today. You can again tomorrow.",
+        "agreement": "First accept the current version of the data processing agreement in Options.",
+        "agreementHealth": "First answer the question about health services in Options.",
+        "agreementHealthYes": "Bookings aren't available for health services yet.",
         "conflict": "Something changed in the meantime. The latest state is loaded; please try again.",
         "too_late": "It's too late for that now.",
         "notFound": "This no longer exists.",
@@ -3022,6 +3036,7 @@
           "visitor": "Booking page",
           "owner": "Added by you"
         },
+        "byVisitor": "by the person who booked",
         "columns": {
           "reference": "Booking number",
           "status": "Status",
@@ -3044,7 +3059,11 @@
           "cancelReason": "Cancellation reason",
           "created": "Booked on",
           "confirmed": "Confirmed on",
-          "cancelled": "Cancelled on"
+          "cancelled": "Cancelled on",
+          "language": "Language",
+          "visitorTimeZone": "Time zone when booking",
+          "history": "History",
+          "mails": "Emails"
         }
       },
       "services": {
@@ -3499,6 +3518,7 @@
         "retention": {
           "title": "Retention",
           "footer": "After that, name, email, phone, address and note are deleted. The booking stays, without a name.",
+          "change": "Shorter also applies to earlier bookings, longer only to new ones.",
           "label": "Delete details",
           "after": "{span} after the appointment",
           "saved": "Saved"
@@ -6690,7 +6710,7 @@
       "blockedToast": "{ip} blocked",
       "unblockedToast": "{ip} unblocked",
       "confirmTitle": "Block {ip}?",
-      "confirmBody": "Sign-ins from this address are refused for every account until you unblock it.",
+      "confirmBody": "Sign-ins from this address are refused for every account. You can unblock it here at any time.",
       "keep": "Don't block",
       "retention": "Kept for 30 days for account security, then deleted.",
       "privacyTitle": "What we keep and why",
@@ -7266,6 +7286,7 @@
       "mails": {
         "title": "Emails",
         "none": "No emails yet.",
+        "deleted": "The records of emails were deleted along with the person's details.",
         "toVisitor": "to the booking's address",
         "toOwner": "to the creator",
         "due": "goes out {time}",
@@ -7384,7 +7405,8 @@
         },
         "calendarRead": "Last read {when}",
         "customer": "To the customer's account"
-      }
+      },
+      "blockEnds": "The block ends by itself after 6 months."
     }
   },
   "examples": {
@@ -8818,7 +8840,7 @@
           "Open the booking under “Bookings”. There you reschedule it, cancel it or answer a request. If the person gave an email address, they get an email about it.",
           "The person who booked opens the appointment with the link in the email and can reschedule or cancel it there. You decide until when and how often under “Options”: “Cancel until” and “Self-rescheduling”. After that, only you can change it.",
           "If the link is lost, “Send the link again” at the very bottom of the booking page sends it once more. It also works without the link: with the booking number, which starts with LY-, and the code from the email. The address for this is in the same email.",
-          "Appointments made on the phone or in person you enter yourself with “Add booking”. If someone didn’t come, choose “Mark as no-show”; no message goes out about it."
+          "Appointments made on the phone or in person you enter yourself with “Add booking”. Before that, you accept the data processing agreement under “Options” and answer the question about health services. If someone didn’t come, choose “Mark as no-show”; no message goes out about it."
         ]
       },
       "erinnerungen": {
@@ -8836,7 +8858,7 @@
         "body": [
           "Under Bookings › Options › Calendars you create an address for a calendar subscription. Your calendar then shows your bookings, without e-mail addresses, phone numbers or postal addresses. It shows the service and first name only if you switch that on.",
           "Google Calendar reads subscriptions only every few hours. Linkyo therefore always checks with its own data whether a time is free.",
-          "Busy times: add the secret iCal address of up to three calendars, for example from Google Calendar, Outlook or iCloud. While you accept bookings, Linkyo reads them every 15 minutes. It keeps only start and end, never titles. At those times your page offers nothing, with your buffers and travel times before and after. Events marked “free” in your calendar do not count.",
+          "Busy times: add the secret iCal address of up to three calendars, for example from Google Calendar, Outlook or iCloud. While you accept bookings, Linkyo reads them every 15 minutes. It keeps only start and end, never titles. At those times your page offers nothing, with your buffers and travel times before and after. Events marked “free” in your calendar do not count. Before you add a calendar, you accept the data processing agreement at the top of Options and answer the question about health services.",
           "If a calendar cannot be read for more than 30 minutes, you see a note. You decide whether your page keeps offering times then. After 6 hours you get an e-mail, at most one a day per calendar. After 30 days without a read, Linkyo deletes the times it kept.",
           "The address is stored encrypted and never shown again. An iCloud link is public: anyone who has it sees your events."
         ]
@@ -8904,6 +8926,7 @@
           "You find “Delete account” under “Settings” › “Account”. To confirm, you type the name in your page address. Your account, your page, your uploaded pictures and your stats are deleted; this cannot be undone.",
           "After that your address no longer works."
         ],
+        "bookings": "If you take appointments through Linkyo, the file also holds your bookings with the details of the people who booked, your services, hours and settings, when you accepted the data processing agreement, and the busy times from your calendars. It never holds a calendar's secret address.",
         "words": "cancel close remove account GDPR"
       },
       "kosten": {

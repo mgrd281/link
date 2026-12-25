@@ -69,6 +69,8 @@ export function CalendarAddSheet({
     else if (detail === "calendars") setProblem(t("max"));
     else if (detail === "calendar_adds") setProblem(t("sheet.errors.limit"));
     else setProblem(words.errorText(error));
+    // The contract or the health answer went missing meanwhile: the pane shows what to do once it is read again.
+    if (code === "agreement") refresh();
     toFirstInvalid();
   };
 

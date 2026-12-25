@@ -37,13 +37,15 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
 - **Legal words stay marked.** The § 312j button words, the payment line, cut-off and the notice in the creator's name
   are listed in `features/bookings/visitor/legal-words.ts` (`REVIEWED_WORDS`, `[vom Anwalt zu prüfen]`); the marker
   lives there, never in a message. `legal-words.test.ts` checks each key exists in de, en and ar.
+- **The creator's terms are never folded.** What `policy` says (a cancellation fee, a condition) stands open in step 3's
+  summary, above the fields and the button (`data-booking-terms` in `visitor/flow-view.tsx`), without JavaScript too.
 
 ## Map
 
 | Part | Where |
 |---|---|
-| Migrations | `supabase/migrations/20261220100000_bookings.sql` (B2: tables, RLS, every function, `bookings_no_overlap`, the outbox, limits, tick and purge on pg_cron, the deletion trigger, reserved names and the slug rename), `20261220110000_booking_engine.sql` (`booking_availability` gains `options`), `20261220120000_booking_review.sql` (the B2/B3 review: owner mail writes service-role only, the reschedule gate, erasure of `request_hash`, lock order, `email_global_hmac`), `20261221100000_booking_home.sql` (`my_bookings_state()` with Home's `next` rows), `20261221110000_booking_scheduler.sql` (B5: `pg_net`, `worker_job` and `worker_call`, the outbox's sender side with the state `unknown` and MAIL-1b's attempt trigger, `send_tries`, the jobs `linkyo-booking-notify` and `linkyo-cron-history`; written as `20261221100000_…` and renamed at the merge, since every file needs its own version), `20261222100000_booking_send_review.sql` (the B5 review: `booking_notification_start`, `sent_subject`), `20261223100000_booking_calendars.sql` (B7: `connections`, `booking_busy`, the owner's and the server's calendar functions, `booking_feed`, `busy` in `booking_slot_problems` and `booking_availability`, the job `linkyo-booking-calendars`) |
-| pgTAP | `supabase/tests/bookings.test.sql` (its fixture block between `-- <bookings-fixtures>` and `-- </bookings-fixtures>` is generated), `bookings_scheduler.test.sql` (B5), `bookings_calendars.test.sql` (B7); `ai.test.sql` lists every `linkyo-%` cron job (of bookings `linkyo-booking-tick`, `linkyo-booking-purge`, `linkyo-booking-notify`, `linkyo-booking-calendars`, `linkyo-cron-history`) |
+| Migrations | `supabase/migrations/20261220100000_bookings.sql` (B2: tables, RLS, every function, `bookings_no_overlap`, the outbox, limits, tick and purge on pg_cron, the deletion trigger, reserved names and the slug rename), `20261220110000_booking_engine.sql` (`booking_availability` gains `options`), `20261220120000_booking_review.sql` (the B2/B3 review: owner mail writes service-role only, the reschedule gate, erasure of `request_hash`, lock order, `email_global_hmac`), `20261221100000_booking_home.sql` (`my_bookings_state()` with Home's `next` rows), `20261221110000_booking_scheduler.sql` (B5: `pg_net`, `worker_job` and `worker_call`, the outbox's sender side with the state `unknown` and MAIL-1b's attempt trigger, `send_tries`, the jobs `linkyo-booking-notify` and `linkyo-cron-history`; written as `20261221100000_…` and renamed at the merge, since every file needs its own version), `20261222100000_booking_send_review.sql` (the B5 review: `booking_notification_start`, `sent_subject`), `20261223100000_booking_calendars.sql` (B7: `connections`, `booking_busy`, the owner's and the server's calendar functions, `booking_feed`, `busy` in `booking_slot_problems` and `booking_availability`, the job `linkyo-booking-calendars`), `20270101100000_booking_ready.sql` (before the first booking: `booking_dpa_acceptances` with the trigger `booking_dpa_name` on `sites`, `booking_dpa_until`, `bookings.retention_days`, the contract and the health answer before own entries and calendars, what `booking_forget`, `booking_purge` and `my_booking_export` cover; the newest bodies of `booking_owner_add`, `booking_calendar_add`, `booking_forget`, `booking_purge`, `my_bookings_state`, `my_booking_export`, `booking_dpa_ok`, `booking_dpa_accept` and `booking_link_resend` stand there) |
+| pgTAP | `supabase/tests/bookings.test.sql` (its fixture block between `-- <bookings-fixtures>` and `-- </bookings-fixtures>` is generated), `bookings_scheduler.test.sql` (B5), `bookings_calendars.test.sql` (B7), `bookings_ready.test.sql` (what must hold before the first booking); `ai.test.sql` lists every `linkyo-%` cron job (of bookings `linkyo-booking-tick`, `linkyo-booking-purge`, `linkyo-booking-notify`, `linkyo-booking-calendars`, `linkyo-cron-history`) |
 | Numbers | `features/bookings/limits.ts` (`BOOKING_LIMITS`, camelCase) mirrors `booking_limit(name)` (snake_case, newest definition in `booking_calendars.sql`, which adds the nine numbers of calendars and the feed); `limits.test.ts` reads the newest migration that defines it |
 | Engine | `features/bookings/slots.ts` (pure), `holidays.ts`, `zones.ts` (`canonicalZone`, 18 legacy aliases), `zone-names.ts` (107 zones, de/en/ar), `week.ts`, `format.ts` (pinned `-u-ca-gregory-nu-latn` formatters), `lib/time/zoned.ts` over `zoned-core.ts` |
 | Server | `features/bookings/server/`: `guard.ts` (checks, `ROUTE_LIMITS`, `MAX_BODY`, `bookingRoutesOn`, `actionPost`), `respond.ts` (ADR §5's answer map), `tokens.ts`, `keys.ts`, `normalise.ts`, `receipt.ts`, `create.ts` (`createBooking`, `requestHash`), `availability.ts`, `manage.ts`, `manage-run.ts` (shared by the manage page's action and `POST /api/bookings/manage`), `visitor-calls.ts`, `owner.ts` (the owner route's work, `claimMails`, `sendClaimed`), `invite.ts` (the visitor's `.ics`), `view.ts`, `address-route.ts` (`bookingRoute`), `migration.ts` (the probe behind `siteState().bookings`), and for B7 `calendars.ts`, `calendar-fetch.ts`, `ical-import.ts`, `windows-zones.ts`, `feed.ts` |
@@ -93,17 +95,42 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
     POST, never `get: true`) and `my_booking_busy(from, to)`. Each save checks `expected_revision` (`linkyo:conflict`)
     and bumps `revision`.
   - Owners `select` their own rows of the ten configuration and booking tables under RLS, but column grants keep out
-    `notify_code_*`, `hold_code_*`, `feed_token_hash`, `idempotency_key`, `request_hash` and `email_global_hmac`.
+    `notify_code_*`, `hold_code_*`, `feed_token_hash`, `idempotency_key`, `request_hash`, `email_global_hmac` and
+    `retention_days` of a booking. They read their rows of `booking_dpa_acceptances` too, which no role may write, the
+    server included: only `booking_dpa_accept` and the trigger `booking_dpa_name` do.
     Nobody inserts, updates or deletes from a client. `booking_limits` and `booking_heartbeat` are service only;
     `connections` and `booking_busy` are closed to every client, reads included.
   - Internal (never granted): `booking_offer_for`, `booking_slot_problems`, `booking_time_problems`, `booking_notify`,
-    `booking_snapshot`, `booking_forget`, `booking_settings_lock`, `booking_revision_bump` and the other helpers.
+    `booking_snapshot`, `booking_forget`, `booking_settings_lock`, `booking_revision_bump`, `booking_dpa_until`,
+    `booking_dpa_name` and the other helpers.
+- **The contract and the health answer.** `booking_owner_add` (after its replay, so a retry still answers) and
+  `booking_calendar_add` refuse with `linkyo:agreement`, detail `dpa` (no acceptance that counts) or `health` (not
+  answered, or "yes"). Nothing else asks: what exists stays readable, movable, cancellable and deletable. The dashboard
+  asks first, with `agreementGaps(state)` (`features/app/bookings/agreement.ts`; `dpaNew` where an earlier version was
+  accepted): the add sheet shows what is missing in place of its form, or above it once something is typed, and keeps
+  the draft on the way to Optionen; "Kalender hinzufügen" is `aria-disabled` with the reason beside it. Both lead to the
+  card they name first under "Was noch fehlt" (`to-missing.ts`: `missingHref(firstCard(gaps))`, `#fehlt-dpa` or
+  `#fehlt-health`), as Home's setup sheet does from each reason, once the sheet they stood in has moved out: a closing sheet
+  gives the focus to the page, on a slow phone only after the card has it, so the card takes it back once. `state` null
+  means it has not been read: show no gate, the refusal's words cover it (409 `agreement`, `reason`). A new way to store
+  another person's data asks the same helper. An earlier version counts 30 days from the day its own successor came out
+  (`booking_dpa_until`; `booking_dpa_ok` is that and nothing more).
+  Accept only through `acceptDpa()` (`features/app/bookings/accept-dpa.ts`): the acceptance keeps the name and the address
+  of the legal notice as the database has it, and typing is saved 0.4 seconds late. What the notice lacked then comes with
+  the save that completes it, on any screen: the trigger `booking_dpa_name` on `sites` runs when `legal` changed, fills
+  only what is empty and never waits (`skip locked`); `booking_dpa_accept` holds the notice, so neither misses the other.
+- **"Meine Daten exportieren"** (Einstellungen) carries all of this under `bookings` while the flag is on:
+  `account-export.ts`, loaded by both account stores on demand, built from the client alone, so the demo has the same
+  shape. What the account keeps and no screen shows comes from `kept()`. Never in it: a calendar's address, a hash, a
+  revision. Reads of tables in `real-client.ts` go through `select()`, which names the account and reads to the end.
 - **The clock.** Writes and jobs read `public.booking_clock()` (`clock_timestamp()`) after taking their lock, never
   `now()` (the transaction's start, before the wait). pgTAP replaces `booking_clock()` inside its rolled-back
-  transaction to fix time. Reads (the offer, the hours) use `now()`.
+  transaction to fix time. Reads (the offer, the hours) use `now()`. So a test under a fixed clock gives what it compares
+  with that clock fixed dates too (the contract's versions): dated from `now()`, it goes red on some later day.
 - **Locks.** Every write of one account serialises on its `booking_settings` row under `lock_timeout = '3s'`, and takes
   the profile row `for key share` **before** it (`booking_settings_lock`), the order an account deletion takes; the
-  other order deadlocked (40P01). `booking_calendar_store` does the same before the calendar's row (`connections`), as
+  other order deadlocked (40P01). `booking_link_resend` takes both too, but makes no settings row for an account without
+  one, since anybody may call its route. `booking_calendar_store` does the same before the calendar's row (`connections`), as
   its busy times' foreign key needs the profile. The routes answer 55P03 and 40P01 alike: 503 `busy_retry` with
   `Retry-After: 2` (`respond.ts` `databaseRefusal`), and the island retries with the same idempotency key.
 - **Codes are made in SQL.** The 6-digit hold code and the notification-address code come from `booking_code_new()`,
@@ -112,10 +139,13 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
   `extend` and `release`.
 - **Cron.** `linkyo-booking-tick` every minute (`bookings_tick()`: holds past expiry → `expired`, requests past expiry
   → `declined` with reason `lapsed`, finished → `completed`), `linkyo-booking-purge` at 03:57 UTC (`booking_purge()`,
-  last replaced by the calendars' migration, 20261223100000: a cancelled booking keeps its row, emptied, until its date;
-  busy times go 2 days after they are over, all of a calendar's after 30 days without a good read). A new job updates
-  `ai.test.sql`'s list in the same change. `linkyo-booking-notify` and `linkyo-booking-calendars` wake a route through
-  `worker_call`; `linkyo-cron-history` deletes `cron.job_run_details` rows older than 7 days.
+  last replaced by 20270101100000: the retention period is `bookings.retention_days`, the setting when the booking was
+  made, or the account's of now where that is shorter; a cancelled booking keeps its row, emptied, until its date;
+  busy times go 2 days after they are over, all of a calendar's after 30 days without a good read; `booking.%` in
+  `audit_log` after 12 months, `blocked_ips` after 6, which the console's two questions before a block say with the flag
+  on: `features/admin/block-ends.ts`). A new job updates `ai.test.sql`'s list in the same change.
+  `linkyo-booking-notify` and `linkyo-booking-calendars` wake a route through `worker_call`; `linkyo-cron-history`
+  deletes `cron.job_run_details` rows older than 7 days.
 - **Account deletion.** The trigger `bookings_cancel_on_account_delete` (`booking_profile_deleted`) queues one
   cancellation per future booking with `sequence + 1`; `/api/account/delete` sends nothing itself. A visitor's
   cancellation or decline that already waits is kept; `renderRow` leaves out its manage link (`accountDeleted`).
@@ -155,7 +185,10 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
   the manage token only while the booking is at most 15 minutes old (`REPLAY_TOKEN_MINUTES` in `create.ts`), the
   window of a lost answer; later it yields the booking's state and nothing more (`create.test.ts`).
 - **Erasure.** A visitor's `request_hash` is a hash of their details, which confirms a guess offline: `booking_forget`
-  and `booking_purge` zero it, and owners cannot select it.
+  and `booking_purge` zero it, and owners cannot select it. `booking_forget` also deletes the outbox rows (the link
+  e-mails to that address too, whose `dedupe_key` holds its HMAC) and the counters of earlier days. Today's counters stay
+  until the next purge, without the booking and their time: never delete them there, or booking, cancelling and deleting
+  in a loop lifts every cap on e-mails to a stranger's address (the create answer carries the manage link).
 
 ## The slot engine and its parity with SQL
 
@@ -544,7 +577,9 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
 3. `features/app/bookings/types.ts`, `read.ts`, `real-client.ts`, `demo-client.ts`; the pane or sheet; a number goes
    into `limits.ts` and `booking_limit()` together (`limits.test.ts`).
 4. If visitors see it: `@linkyo/blocks/booking` readers, the flow (`visitor/`), the invite or e-mail through
-   `stripLinks`; if it is exported, through `csvCell` (`lib/csv.ts`).
+   `stripLinks`; if it is exported, through `csvCell` (`lib/csv.ts`), its column in `CSV_COLUMNS` (`agenda.ts`, at the
+   end) and in `e2e/bookings-dashboard.ts`. "Meine Daten exportieren" takes what the client answers; something the client
+   does not read yet goes into `kept()` (`account-export.test.ts`).
 5. Words in de, en and ar; SA-2 to SA-4 on the screen; `/app` first load within its budget.
 
 **A new place kind** (beside `studio`, `visit`, `video`, `phone`)
@@ -595,8 +630,8 @@ flock /tmp/linkyo-db.lock -c 'pnpm db:stop'   # and stop the dockerd you started
 
 ## Open items (B8)
 
-- `docs/SUPABASE_SETUP.md` lists the booking migrations as entries 20 to 26, 30 and 32, go-live steps 9 to 15, 19 and 21 (O.7b's
-  window, pending); steps 13 to 15 come before `NEXT_PUBLIC_BOOKINGS=1`.
+- `docs/SUPABASE_SETUP.md` lists the booking migrations as entries 20 to 26, 30, 32 and 38, go-live steps 9 to 15, 19, 21
+  and 27 (O.7b's window, pending); steps 13 to 15 and 27 come before `NEXT_PUBLIC_BOOKINGS=1`.
 - `booking_owner_resend` (`20261222100000_booking_send_review.sql`) sends a lapsed request's "declined" e-mail without the
   reason, so it reads as a refusal by the creator; the team's resend gives it (plan B8). To fix with the next change there.
 - When the team cancels a creator's future bookings, the creator gets no e-mail (the owner's question D-O1); entries in the

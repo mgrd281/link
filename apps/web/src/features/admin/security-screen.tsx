@@ -24,6 +24,7 @@ import { Link } from "@/i18n/navigation";
 
 import { useConsoleActions } from "./actions";
 import { bdi, isolate, isolateLtr, ltr } from "./bidi";
+import { useBlockEnds } from "./block-ends";
 import { CustomersGate, KpiSkeleton } from "./customers/gate";
 import type { LogPane, SignInRow } from "./customers/pages";
 import { useBlockedIps, useSignInsPage } from "./customers/queries";
@@ -169,6 +170,7 @@ function SignIns() {
   const locale = useLocale();
   const { can } = useAdmin();
   const actions = useConsoleActions();
+  const blockEnds = useBlockEnds();
   const tCustomer = useTranslations("admin.customer");
   const [{ filter: pane, page }, set] = useUrlState(FIELDS);
   // The blocked addresses stand under the same tiles and need no page of the log: the one asked for last gives their
@@ -309,6 +311,8 @@ function SignIns() {
                           <Button type="submit" variant="primary" icon={icons.block}>
                             {t("block")}
                           </Button>
+                          {/* No question comes before this one, so it stands here what the two questions say. */}
+                          {blockEnds ? <p className="text-small text-fg-secondary sm:col-span-full">{blockEnds.trim()}</p> : null}
                         </form>
                       </Card>
                     ) : null}
@@ -396,7 +400,7 @@ function SignIns() {
                     if (!open) setPending(null);
                   }}
                   title={t.markup("confirmTitle", { ip: pending, bdi: isolateLtr })}
-                  description={t("confirmBody")}
+                  description={`${t("confirmBody")}${blockEnds}`}
                   confirmLabel={t("block")}
                   cancelLabel={t("keep")}
                   onConfirm={() => {

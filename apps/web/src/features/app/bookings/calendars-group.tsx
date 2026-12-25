@@ -13,10 +13,12 @@ import { ListGroup } from "../list";
 import { helpLink } from "../routes";
 import { SwitchRow } from "../switch-row";
 
+import { agreementGaps } from "./agreement";
 import { feedAddresses } from "./calendar-address";
 import { calendarSince, calendarStatus, feedSince, type CalendarStatus } from "./calendar-status";
 import { useBookings } from "./context";
 import { PlaceLink } from "./place-link";
+import { firstCard, toMissing } from "./to-missing";
 import {
   BookingsError,
   errorCode,
@@ -338,15 +340,20 @@ export function BusyGroup({
   const tPlace = useTranslations("app.bookings");
   const tEdit = useTranslations("app.edit");
   const words = useBookingWords();
-  const { client, locale, zone, say } = useBookings();
+  const { client, state, locale, zone, say } = useBookings();
   const { busy, run } = useSave();
   const maxId = useId();
+  const gapId = useId();
   const choice = useId();
   // The sheet's chunk loads with the first tap and stays, so closing it plays and gives focus back.
   const [sheet, setSheet] = useState<"never" | "open" | "closed">("never");
   const [reading, setReading] = useState<ReadonlySet<string>>(new Set());
   const [asked, setAsked] = useState<CalendarConnection | null>(null);
   const full = (list?.length ?? 0) >= MAX_CALENDARS;
+  // A calendar holds other people's appointments: it waits for the contract and the health answer (§17). Those that are
+  // connected are read and removed as before.
+  const gaps = agreementGaps(state);
+  const waits = !full && gaps.length > 0;
 
   const statusText = (calendar: CalendarConnection) => {
     const status = calendarStatus(calendar, settings.enabled);
@@ -467,10 +474,10 @@ export function BusyGroup({
                 <Button
                   variant="secondary"
                   icon={icons.add}
-                  aria-disabled={full ? true : undefined}
-                  aria-describedby={full ? maxId : undefined}
+                  aria-disabled={full || waits ? true : undefined}
+                  aria-describedby={full ? maxId : waits ? gapId : undefined}
                   onClick={() => {
-                    if (!full) setSheet("open");
+                    if (!full && !waits) setSheet("open");
                   }}
                 >
                   {t("add")}
@@ -481,6 +488,25 @@ export function BusyGroup({
                   </p>
                 ) : null}
               </div>
+              {waits ? (
+                <div className="grid justify-items-start gap-3" data-agreement={gaps.join(" ")}>
+                  <div id={gapId} className="text-small text-fg-secondary grid gap-1 text-pretty">
+                    {gaps.includes("healthYes") ? (
+                      <p>{tPlace("errors.agreementHealthYes")}</p>
+                    ) : (
+                      <>
+                        <p>{tPlace("agreement.calendar")}</p>
+                        <ul className="grid list-disc gap-0.5 ps-5">
+                          {gaps.map((gap) => (gap === "healthYes" ? null : <li key={gap}>{tPlace(`agreement.${gap}`)}</li>))}
+                        </ul>
+                      </>
+                    )}
+                  </div>
+                  <Button size="sm" variant="secondary" onClick={() => toMissing(firstCard(gaps))}>
+                    {tPlace("agreement.go")}
+                  </Button>
+                </div>
+              ) : null}
             </>
           )}
         </li>

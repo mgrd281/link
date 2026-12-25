@@ -11,11 +11,12 @@ import { type PublishAction, postPublishing } from "@/features/publishing/client
 import { releaseCopy } from "@/features/publishing/release";
 import type { ReferralOverview, VerificationResult } from "@/features/referrals/types";
 import { canonical } from "@/lib/canonical-json";
-import { manualPublishingEnabled } from "@/lib/flags";
+import { bookingsEnabled, manualPublishingEnabled } from "@/lib/flags";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import { dropSession } from "@/lib/supabase/drop-session";
 import { fromJson, toJson } from "@/lib/supabase/json";
+import { missingInDatabase } from "@/lib/supabase/missing";
 import { hasSessionCookie } from "@/lib/supabase/session-cookie";
 
 import { askInviter, codeBody, type DeviceContext, postAuth, type ServerResult } from "./auth-requests";
@@ -177,6 +178,15 @@ function toRow(site: Site) {
     legal: toJson(site.legal),
     prepared: site.prepared ? toJson(site.prepared) : null,
   };
+}
+
+/**
+ * What a read for the data export answered: nothing where the database has no such table or function yet (a migration not
+ * applied). Any other failure ends the export: a file would say "none" of what is there.
+ */
+function kept<T>({ data, error }: { data: T | null; error: { code?: string; message?: string } | null }): T | null {
+  if (error && !missingInDatabase(error)) throw new Error("export: a part could not be read", { cause: error });
+  return data;
 }
 
 function toLoginEvent(row: SignInRow): LoginEvent {
@@ -1422,15 +1432,19 @@ export class SupabaseAccountStore implements AccountStore {
     });
   }
 
-  async signIns(): Promise<LoginEvent[]> {
-    if (this.snapshot.status !== "signedIn") return [];
-    // Scoped to this account in the query: the security team's role also reads every account's sign-ins.
-    const { data } = await this.client()
+  /** Scoped to this account in the query: the security team's role also reads every account's sign-ins. */
+  private readSignIns(profile: string) {
+    return this.client()
       .from("sign_ins")
       .select("id, at, result, ip, country, city, device, device_id, signature")
-      .eq("profile_id", this.snapshot.account.id)
+      .eq("profile_id", profile)
       .order("at", { ascending: false })
       .limit(50);
+  }
+
+  async signIns(): Promise<LoginEvent[]> {
+    if (this.snapshot.status !== "signedIn") return [];
+    const { data } = await this.readSignIns(this.snapshot.account.id);
     return (data ?? []).map(toLoginEvent);
   }
 
@@ -1442,39 +1456,41 @@ export class SupabaseAccountStore implements AccountStore {
     // Every table read here is scoped to this account in the query itself, never by row-level security alone: a team
     // member's role also reads other customers' sign-ins, subscriptions, invoices and connected artists (the security,
     // billing and customer read policies), and none of that is theirs to export (GDPR Art. 15 and 20 cover one's own data).
-    const [signIns, subscription, invoices, program, requests, feeds] = await Promise.all([
-      this.signIns(),
+    const [signIns, subscription, invoices, program, requests, feeds, bookings] = await Promise.all([
+      this.readSignIns(account.id),
       supabase.from("subscriptions").select("plan, status, started_at, renews_at, trial_ends_at, canceled_at").eq("profile_id", account.id).maybeSingle(),
       supabase.from("invoices").select("id, at, amount_cents, status").eq("profile_id", account.id).order("at", { ascending: false }),
       supabase.rpc("my_referrals"),
       supabase.rpc("my_verification_requests"),
-      // Connected artists (tour dates, ADR 0104): the connection, not the provider's public shows. A database without
-      // the table yet (the migration not applied) answers an error, and the export lists none.
+      // Connected artists (tour dates, ADR 0104): the connection, not the provider's public shows.
       supabase.from("event_feeds").select("provider, external_id, name, url, created_at, synced_at").eq("profile_id", account.id).order("created_at"),
+      // Buchungen (ADR 0110 §17): while they are off nothing is loaded or asked, and the file has no such part.
+      bookingsEnabled ? import("@/features/app/bookings/account-export").then((part) => part.accountBookings(site.page.profile.locale)) : undefined,
     ]);
+    const verifications = kept(requests) ?? [];
     // The invite program: the people this account invited appear without names (other people's data).
-    const overview = fromJson<ReferralOverview | null>(program.data ?? null);
+    const overview = fromJson<ReferralOverview | null>(kept(program));
     const referrals = overview
       ? {
           code: overview.code,
           counted: overview.counted,
           rewards: overview.rewards,
-          verifications: requests.data ?? [],
+          verifications,
           invitedBy: overview.invitedBy,
           invited: overview.invited.map(({ status, at }) => ({ status, at })),
         }
       : null;
-    // Everything kept about the account, its connected artists included (GDPR Art. 15 and 20).
+    // Everything kept about the account, its connected artists and its bookings included (GDPR Art. 15 and 20).
     return JSON.stringify(
       {
         exportedAt: new Date().toISOString(),
         account,
         site,
-        signIns,
-        subscription: subscription.data,
-        invoices: invoices.data ?? [],
+        signIns: (kept(signIns) ?? []).map(toLoginEvent),
+        subscription: kept(subscription),
+        invoices: kept(invoices) ?? [],
         referrals,
-        eventFeeds: (feeds.error ? [] : feeds.data).map((feed) => ({
+        eventFeeds: (kept(feeds) ?? []).map((feed) => ({
           provider: feed.provider,
           id: feed.external_id,
           name: feed.name,
@@ -1482,6 +1498,7 @@ export class SupabaseAccountStore implements AccountStore {
           createdAt: feed.created_at,
           syncedAt: feed.synced_at,
         })),
+        bookings,
       },
       null,
       2,

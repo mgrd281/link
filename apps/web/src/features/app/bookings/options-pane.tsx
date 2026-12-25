@@ -2,7 +2,7 @@
 
 import { Banner, Button, Card, Icon, icons, Segmented, Skeleton, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { accountStore, useSignedIn } from "@/features/account/store";
 import { isEmail, legalStatus, missingLegalFields } from "@/features/app/legal";
@@ -15,6 +15,8 @@ import { usePublishing } from "../publishing/publishing-context";
 import { SwitchRow } from "../switch-row";
 import { useSite } from "../site-context";
 
+import { acceptDpa } from "./accept-dpa";
+import { reasonWord } from "./agreement";
 import { CalendarsGroup, useCalendars } from "./calendars-group";
 import { useBookings } from "./context";
 import { useKeptDraft } from "./kept-draft";
@@ -23,8 +25,10 @@ import { bookingsPaneHref } from "./panes";
 import { PlaceLink } from "./place-link";
 import { RemindersGroup } from "./reminders-group";
 import { spanText } from "./span";
+import { cardAsked, MISSING_TITLE_ID, reasonTitleId, toMissing } from "./to-missing";
 import type { BookingSettings, BookingsState, CalendarConnection, GateReason } from "./types";
 import { dayWords } from "./ui";
+import { useNextFocus } from "./use-next-focus";
 import { useSave } from "./use-save";
 import { useBookingWords } from "./words";
 
@@ -47,6 +51,15 @@ const CUT_OFFS = [0, 60, 120, 240, 720, 1440, 2880, 4320, 10080];
 const RETENTION = [30, 90, 365] as const;
 const SETTINGS_LEGAL_HREF = "/app/settings/legal";
 const SETTINGS_VISIBILITY_HREF = "/app/settings/visibility";
+
+const ACCEPT_TITLE_ID = "bookings-accept";
+const LEGAL_TITLE_ID = "bookings-legal";
+const DPA_TITLE_ID = "bookings-dpa";
+
+/** A sheet that closes gives focus back in a timer; what comes after it waits a little longer. */
+const FOCUS_MS = 60;
+/** By then a sheet that is gone has given it back, on a slow phone too. */
+const SETTLED_MS = 1000;
 
 /** A version stays in its own order in a right-to-left line ("2026-12-01"). */
 const ltr = (version: string) => `\u2066${version}\u2069`;
@@ -105,6 +118,32 @@ export function AcceptGroup({ state, calendars }: { state: BookingsState; calend
   const { busy, run } = useSave();
   const { settings } = state;
   const missing = state.reasons.filter((reason) => reason !== "disabled");
+  const focus = useNextFocus(missing, reasonTitleId, ACCEPT_TITLE_ID);
+  // "Zu den Optionen" of a sheet that names the contract or the health answer: to that card, with the focus.
+  useEffect(() => {
+    const card = cardAsked(window.location.hash);
+    if (card === null) return undefined;
+    const settled = new AbortController();
+    let timer = 0;
+    const jump = () => {
+      // The sheet the link stood in is still moving out.
+      if (document.querySelector("[role=dialog][data-state=closed]")) {
+        timer = window.setTimeout(jump, FOCUS_MS);
+        return;
+      }
+      const title = toMissing(card);
+      // Once it is gone the sheet gives the focus to the page, on a slow phone only after this: the card takes it back.
+      document.getElementById("main")?.addEventListener("focus", () => title?.focus({ preventScroll: true }), { once: true, signal: settled.signal });
+      timer = window.setTimeout(() => settled.abort(), SETTLED_MS);
+      // As the shell's jumps: a reload starts at the top again.
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    };
+    timer = window.setTimeout(jump, FOCUS_MS);
+    return () => {
+      window.clearTimeout(timer);
+      settled.abort();
+    };
+  }, []);
   // The gate knows nothing of it: open, and still no time to book (`busyClosed` in the slot engine).
   const unread = settings.busyStale === "closed" && (calendars?.some((calendar) => calendar.stale) ?? false);
   const description = state.open ? t(unread ? "accept.unread" : "accept.open") : settings.enabled ? t("accept.waiting") : t("accept.off");
@@ -115,7 +154,7 @@ export function AcceptGroup({ state, calendars }: { state: BookingsState; calend
           {t("dpa.grace", { date: dayWords(locale, dayIn(zone, new Date(state.dpa.graceUntil))) })}
         </Banner>
       ) : null}
-      <ListGroup title={t("accept.title")}>
+      <ListGroup title={t("accept.title")} titleId={ACCEPT_TITLE_ID}>
         <SwitchRow
           icon={icons.booking}
           label={t("accept.label")}
@@ -133,17 +172,18 @@ export function AcceptGroup({ state, calendars }: { state: BookingsState; calend
         />
       </ListGroup>
       {missing.length > 0 ? (
-        <section aria-labelledby="bookings-missing" className="grid min-w-0 gap-2">
-          <h2 id="bookings-missing" className="px-4 text-small font-semibold text-fg-secondary">
+        <section aria-labelledby={MISSING_TITLE_ID} className="grid min-w-0 gap-2" {...focus}>
+          <h2 id={MISSING_TITLE_ID} tabIndex={-1} className="px-4 text-small font-semibold text-fg-secondary outline-none">
             {t("missing")}
           </h2>
           {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it */}
           <ul role="list" className="grid min-w-0 gap-3">
             {missing.map((reason) => (
-              <Card as="li" size="sm" key={reason} className="grid min-w-0 gap-3" data-gate-reason={reason}>
-                <h3 className="flex items-start gap-2 text-body font-semibold">
+              <Card as="li" size="sm" key={reason} className="grid min-w-0 gap-3" data-gate-reason={reason} data-focus-card={reason}>
+                {/* Focus comes here from "Kalender hinzufügen" and "Buchung eintragen", and from a card that is done. */}
+                <h3 id={reasonTitleId(reason)} tabIndex={-1} className="flex items-start gap-2 text-body font-semibold outline-none">
                   <Icon icon={icons.warning} size="sm" className="mt-1 shrink-0" />
-                  {tGate(`reasons.${reason}`)}
+                  {tGate(`reasons.${reasonWord(reason, state)}`)}
                 </h3>
                 <ReasonAction reason={reason} state={state} />
               </Card>
@@ -223,7 +263,8 @@ function LegalFix() {
       return;
     }
     toast({ title: tSettings("legalSaved"), tone: "success" });
-    refresh();
+    // The place is read again once the notice is saved; if that fails it is on its way as ever.
+    void accountStore.flush().then(refresh, refresh);
   };
   // Saved: the notice applies at once, also under manual publishing (`public_page`). Only this read is older.
   if (missing.length === 0) return <p className="text-small text-fg-secondary">{t("legal.wait")}</p>;
@@ -278,7 +319,7 @@ function DpaAccept({ version }: { version: string | null }) {
       size="sm"
       loading={busy}
       onClick={() => {
-        if (client) void run(() => client.acceptDpa(version), t("dpa.accepted"));
+        if (client) void run(() => acceptDpa(client, version), t("dpa.accepted"));
       }}
     >
       {t("dpa.accept")}
@@ -629,18 +670,25 @@ function NotifyAddress({ state }: { state: BookingsState }) {
 
 function LegalGroup({ state }: { state: BookingsState }) {
   const t = useTranslations("app.bookings.options");
+  const tGate = useTranslations("app.bookings.gate");
   const { site } = useSignedIn();
   const status = legalStatus(site.legal);
   const dpa = state.dpa;
+  // A newer AVV within its grace: the summary to accept (a lapsed one is a reason above).
+  const renews = dpa.ok && dpa.newest !== null && dpa.accepted !== dpa.newest;
+  const focus = useNextFocus(renews ? ["dpa"] : [], () => DPA_TITLE_ID, LEGAL_TITLE_ID);
   return (
-    <div className="grid min-w-0 gap-6">
-      <ListGroup title={t("legalGroup.title")}>
+    <div className="grid min-w-0 gap-6" {...focus}>
+      <ListGroup title={t("legalGroup.title")} titleId={LEGAL_TITLE_ID}>
         <ListRow icon={icons.document} title={t("legalGroup.notice")} value={t(`legalGroup.state.${status}`)} href={SETTINGS_LEGAL_HREF} />
         {/* Its state as the subtitle, not as a value beside the title: "Auftragsverarbeitung" leaves no room beside it. */}
         <ListRow
           icon={icons.locked}
           title={t("legalGroup.dpa")}
-          subtitle={[dpa.accepted ? t("legalGroup.dpaAccepted", { version: ltr(dpa.accepted) }) : t("legalGroup.dpaOpen"), ...(dpa.ok ? [] : [t("legalGroup.dpaNeeded")])].join(" · ")}
+          subtitle={(dpa.accepted === null
+            ? [t("legalGroup.dpaOpen"), t("legalGroup.dpaNeeded")]
+            : [t("legalGroup.dpaAccepted", { version: ltr(dpa.accepted) }), ...(dpa.ok ? [] : [tGate(`reasons.${reasonWord("dpa", state)}`)])]
+          ).join(" · ")}
           subtitleWrap
         />
         {/* While the answer keeps bookings closed, the question stands with the reasons above. */}
@@ -650,10 +698,9 @@ function LegalGroup({ state }: { state: BookingsState }) {
           </SegmentedRow>
         )}
       </ListGroup>
-      {/* A newer AVV within its grace: the summary to accept (a lapsed one is a reason above). */}
-      {dpa.ok && dpa.newest !== null && dpa.accepted !== dpa.newest ? (
-        <section aria-labelledby="bookings-dpa" className="grid min-w-0 gap-2">
-          <h2 id="bookings-dpa" className="px-4 text-small font-semibold text-fg-secondary">
+      {renews ? (
+        <section aria-labelledby={DPA_TITLE_ID} className="grid min-w-0 gap-2" data-focus-card="dpa">
+          <h2 id={DPA_TITLE_ID} className="px-4 text-small font-semibold text-fg-secondary">
             {t("legalGroup.dpaTitle")}
           </h2>
           <Card size="sm">
@@ -691,7 +738,14 @@ function RetentionGroup({ settings }: { settings: BookingSettings }) {
   const { client, locale } = useBookings();
   const { run } = useSave();
   return (
-    <ListGroup title={t("title")} footer={t("footer")}>
+    <ListGroup
+      title={t("title")}
+      footer={
+        <>
+          {t("footer")} <span className="block">{t("change")}</span>
+        </>
+      }
+    >
       <PickerRow
         icon={icons.delete}
         label={t("label")}

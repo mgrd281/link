@@ -28,10 +28,11 @@ import { addDays, dayIn, startOfDayIn, type Day } from "@/lib/time/zoned";
 import { touchSegmented } from "@/lib/touch";
 
 import { agendaSections, byService, serviceTitles } from "./agenda";
+import { reasonWord } from "./agreement";
 import { useBookings } from "./context";
 import { bookingsPaneHref } from "./panes";
 import { FreshChip, StatusChip } from "./status";
-import { BOOKING_FILTERS, type BookingFilter, type BookingRow } from "./types";
+import { BOOKING_FILTERS, type BookingFilter, type BookingRow, type BookingsState } from "./types";
 import { dayWords, weekdayWords } from "./ui";
 import { WeekView } from "./time-grid";
 import { useBookingWords } from "./words";
@@ -167,7 +168,7 @@ export function OverviewPane() {
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-6" data-bookings-overview>
-      {state && !state.open ? <GateNotice reasons={state.reasons} /> : null}
+      {state && !state.open ? <GateNotice state={state} /> : null}
       {/* The place's empty state opens the setup sheet while no service can be booked (ADR 0110 §14). */}
       {state?.reasons.includes("services") ? (
         <Card size="sm" className="grid justify-items-start gap-3" data-setup-door>
@@ -302,7 +303,7 @@ export function OverviewPane() {
 }
 
 /** Why visitors cannot book now, with the way to Optionen where each reason has its action. */
-function GateNotice({ reasons }: { reasons: readonly string[] }) {
+function GateNotice({ state }: { state: BookingsState }) {
   const t = useTranslations("app.bookings");
   return (
     <Banner
@@ -316,8 +317,8 @@ function GateNotice({ reasons }: { reasons: readonly string[] }) {
       }
     >
       <ul className="grid gap-0.5">
-        {reasons.map((reason) => (
-          <li key={reason}>{t(`gate.reasons.${reason}`)}</li>
+        {state.reasons.map((reason) => (
+          <li key={reason}>{t(`gate.reasons.${reasonWord(reason, state)}`)}</li>
         ))}
       </ul>
     </Banner>

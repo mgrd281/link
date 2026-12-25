@@ -474,11 +474,14 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
             </p>
           )}
           <p className="text-small">{cutoffText}</p>
+          {/* The creator's own terms stand open: whoever books has seen what a cancellation costs (ADR 0110 §8). */}
           {offer.rules.policy ? (
-            <details className="text-small">
-              <summary className={`${LINK} cursor-pointer`}>{t("details.terms", { name })}</summary>
-              <p className="pt-1 whitespace-pre-line text-pretty">{offer.rules.policy}</p>
-            </details>
+            <div className="grid min-w-0 gap-1 text-small wrap-anywhere" data-booking-terms="">
+              <h3 className="font-semibold">{t("details.terms", { name: lang === "ar" ? `\u2068${name}\u2069` : name })}</h3>
+              <p dir="auto" className="whitespace-pre-line text-pretty">
+                {offer.rules.policy}
+              </p>
+            </div>
           ) : null}
         </section>
       );

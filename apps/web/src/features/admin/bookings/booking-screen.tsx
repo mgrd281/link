@@ -204,13 +204,14 @@ function Mails({ record, id, busy, onResend }: { record: BookingRecord; id: stri
   const times = useTimes(record);
   // Its own clock: the customers' `now` is 0 while they load or could not be read, and an old mail would then look new.
   const now = useNow() ?? 0;
-  const { mails, resendsLeft } = record;
+  const { mails, resendsLeft, visitorGone } = record;
   const again = onResend === null ? [] : mails.filter((mail) => mayResend(mail, mails));
   return (
     <Panel id={id} title={t("mails.title")}>
       <Clock zone={mails.length === 0 ? null : times.elsewhere} />
       {mails.length === 0 ? (
-        <p className="text-small text-fg-secondary">{t("mails.none")}</p>
+        // Deleting the visitor's details takes the records of the e-mails along: "none yet" would be wrong.
+        <p className="text-small text-fg-secondary">{t(visitorGone === null ? "mails.none" : "mails.deleted")}</p>
       ) : (
         <ul data-mails className="grid min-w-0 grid-cols-1">
           {mails.map((mail) => {

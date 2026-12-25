@@ -26,7 +26,8 @@ export async function loadBookingsClient(lang: OwnerLocale): Promise<BookingsCli
       const site = () => {
         const snapshot = accountStore.getSnapshot();
         if (snapshot.status !== "signedIn") return null;
-        return { legalMissing: missingLegalFields(snapshot.site.legal).length > 0, paused: snapshot.site.page.profile.visibility?.paused === true };
+        const { legal, page } = snapshot.site;
+        return { legalMissing: missingLegalFields(legal).length > 0, paused: page.profile.visibility?.paused === true, notice: { name: legal.name, address: legal.address } };
       };
       return createDemoClient({ account: signedIn.account.id, locale: lang, site });
     }

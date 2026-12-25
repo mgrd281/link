@@ -7,7 +7,7 @@ import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
 import { createDemoClient } from "./demo-client";
-import { REMINDER_PRESETS, reminderSlots, shownMails, validReminders, withReminder } from "./reminder-choice";
+import { exportedMails, REMINDER_PRESETS, reminderSlots, shownMails, validReminders, withReminder } from "./reminder-choice";
 import { RemindersGroup } from "./reminders-group";
 import type { BookingMail } from "./types";
 
@@ -115,6 +115,10 @@ describe("reminder e-mails in the detail", () => {
   it("are listed only while reminders are on", () => {
     expect(shownMails(mails, true).map((entry) => entry.kind)).toEqual(["confirmation", "reminder"]);
     expect(shownMails(mails, false).map((entry) => entry.kind)).toEqual(["confirmation"]);
+    // The export promises none either, and keeps the proof of one that went out.
+    expect(exportedMails(mails, true)).toEqual(mails);
+    expect(exportedMails(mails.map((entry) => ({ ...entry, state: "queued" as const })), false).map((entry) => entry.kind)).toEqual(["confirmation"]);
+    expect(exportedMails(mails.map((entry) => ({ ...entry, state: "sent" as const })), false).map((entry) => entry.kind)).toEqual(["confirmation", "reminder"]);
   });
 });
 

@@ -38,6 +38,8 @@ export interface HelpArticle {
    * while the dashboard says the connection is coming.
    */
   tourDates?: { after: number };
+  /** The same for the article's `bookings` paragraph, shown only while bookings are live (`siteState().bookings`, ADR 0110). */
+  bookings?: { after: number };
   /**
    * The switch the whole article follows (`siteState()[requires]`): the help page, its search and the
    * dashboard's help links list it only while that switch is on. Paragraphs keep `counting`.
@@ -83,7 +85,8 @@ export const HELP_ARTICLES = [
   { slug: "kosten", group: "account", related: "/preise" },
   { slug: "datenschutz-seite", group: "account", related: "/sicherheit" },
   { slug: "impressum", group: "account" },
-  { slug: "konto-loeschen", group: "account" },
+  // What of the bookings the data export holds (ADR 0110 §17): after the paragraph on the export.
+  { slug: "konto-loeschen", group: "account", bookings: { after: 0 } },
 ] as const satisfies readonly HelpArticle[];
 
 /** The build's switches an article's paragraphs follow (PLAN I-19: one object, so a later switch adds a field). */
@@ -92,6 +95,8 @@ export interface ParagraphSwitches {
   statistics: boolean;
   /** Tour dates from Ticketmaster run (`siteState().tourDates`): `tourDates` paragraphs show. */
   tourDates: boolean;
+  /** Bookings are live (`siteState().bookings`): `bookings` paragraphs show. */
+  bookings: boolean;
 }
 
 /**
@@ -102,11 +107,12 @@ export interface ParagraphSwitches {
 export function articleKeys(article: HelpArticle, bodyCount: number, switches: ParagraphSwitches): { summary: string; body: string[] } {
   const base = `help.articles.${article.slug}`;
   const body = Array.from({ length: bodyCount }, (_, index) => `${base}.body.${String(index)}`);
-  const { counting, tourDates } = article;
+  const { counting, tourDates, bookings } = article;
   if (counting === "explains") return switches.statistics ? { summary: `${base}.summary`, body } : { summary: `${base}.summaryOff`, body: [`${base}.off`, ...body] };
   const switched: { after: number; key: string }[] = [];
   if (counting && switches.statistics) switched.push({ after: counting.after, key: `${base}.counting` });
   if (tourDates && switches.tourDates) switched.push({ after: tourDates.after, key: `${base}.tourDates` });
+  if (bookings && switches.bookings) switched.push({ after: bookings.after, key: `${base}.bookings` });
   // The later place first, so an insert never moves the place of one still to come; on the same place the
   // later-listed goes in first and so ends up second.
   for (const { after, key } of switched.reverse().sort((a, b) => b.after - a.after)) body.splice(after + 1, 0, key);

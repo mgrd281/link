@@ -19,6 +19,11 @@ import { expect, realEnabled, test } from "./real";
  * 4. An account's deletion while a booking write holds the settings row (review finding 4): every writer takes the
  *    profile's key share before the settings row, so the deletion waits for the writer instead of locking the profile
  *    first and the settings row second (40P01, one of the two rolled back). The deletion goes through afterwards.
+ * 5. "Meine Angaben löschen" and "Link erneut senden" at once: the link's e-mail waits for the deletion and then finds
+ *    no booking of the address, so nothing with the visitor's address or its check value is left (ADR 0110 §17).
+ * 6. The contract is accepted while the legal notice is being saved: whichever comes first, the acceptance ends with the
+ *    notice's name and address (ADR 0110 §3). A save never waits for an acceptance that somebody else holds, as a
+ *    deletion of the account does, which waits for the page: no deadlock.
  */
 
 test.skip(!realEnabled, "Needs the local Supabase stack (E2E_SUPABASE=1).");
@@ -289,6 +294,135 @@ select 'left', (select count(*) from public.profiles where id = ${user})
   + (select count(*) from public.bookings where profile_id = ${user});
 `);
     expect(field(left, "left"), "the account and everything under it is gone").toBe("0");
+  } finally {
+    await removeAccount(account);
+  }
+});
+
+test("@real the deletion of a visitor's details comes first: \"Link erneut senden\" waits for it and writes no e-mail", async () => {
+  const account = await seedAccount();
+  try {
+    const key = randomUUID();
+    const made = await session(`select 'made', ${request(account, key)}::text;`);
+    expect(made.code, made.messages).toBe(0);
+    const id = (JSON.parse(field(made, "made")) as { id: string }).id;
+    const declined = await session(`
+begin;
+${asRoute}
+select 'decide', public.booking_owner_decide(${literal(account.id)}, ${literal(id)}, false, null) ->> 'status';
+commit;
+`);
+    expect(declined.code, declined.messages).toBe(0);
+    expect(field(declined, "decide")).toBe("declined");
+    const marker = `forget-${randomUUID()}`;
+    const forget = session(`
+begin;
+select 'forgotten', public.booking_visitor_forget(b.id, b.token_version) ->> 'forgotten' from public.bookings b where b.id = ${literal(id)};
+select 'slept', pg_sleep(2), ${literal(marker)};
+commit;
+`);
+    await sleeping(marker);
+    const hmac = sha256(`account:besuch-${key.slice(0, 8)}@example.org`);
+    const resend = await session(`select 'sent', public.booking_link_resend(${literal(account.username)}, ${literal(hmac)}, null) ->> 'sent';`);
+    const forgot = await forget;
+    expect(forgot.code, forgot.messages).toBe(0);
+    expect(field(forgot, "forgotten")).toBe("true");
+    expect(resend.code, resend.messages).toBe(0);
+    expect(resend.ended, "it waited for the deletion").toBeGreaterThan(forgot.ended - 500);
+    expect(field(resend, "sent")).toBe("false");
+    const left = await session(`select 'left', count(*) from public.booking_notifications
+  where profile_id = ${literal(account.id)} and kind = 'link_resend';`);
+    expect(field(left, "left"), "no e-mail with her address").toBe("0");
+  } finally {
+    await removeAccount(account);
+  }
+});
+
+/** Signed in as the account, for the rest of the transaction. */
+const asOwner = (account: Account) => `set local role authenticated;
+select 'claims', set_config('request.jwt.claims', jsonb_build_object('sub', ${literal(account.id)}, 'role', 'authenticated')::text, true) <> '';`;
+const accept = `select 'accepted', public.booking_dpa_accept((select v.version from public.booking_dpa_versions v
+  where v.published_at <= now() order by v.published_at desc, v.version desc limit 1)) is not null;`;
+/** What the dashboard's save sends: the page as it is, with this notice. */
+const saveNotice = (account: Account, name: string, address: string) => `update public.sites set page = page,
+  legal = legal || jsonb_build_object('name', ${literal(name)}, 'address', ${literal(address)}) where profile_id = ${literal(account.id)};`;
+const acceptanceOf = async (account: Account) => {
+  const kept = await session(`select 'kept', string_agg(concat_ws('/', coalesce(name, '-'), coalesce(address, '-')), ',')
+  from public.booking_dpa_acceptances where profile_id = ${literal(account.id)};`);
+  expect(kept.code, kept.messages).toBe(0);
+  return field(kept, "kept");
+};
+
+for (const first of ["the notice", "the acceptance"] as const) {
+  test(`@real the contract accepted while the legal notice is being saved, ${first} first: it is kept with name and address`, async () => {
+    const account = await seedAccount();
+    try {
+      const emptied = await session(saveNotice(account, "", ""));
+      expect(emptied.code, emptied.messages).toBe(0);
+      const marker = `notice-${randomUUID()}`;
+      const steps = [saveNotice(account, "Karla Muster", "Weg 1, 10115 Berlin"), accept];
+      if (first === "the acceptance") steps.reverse();
+      const holder = session(`
+begin;
+${asOwner(account)}
+${steps[0] ?? ""}
+select 'slept', pg_sleep(2), ${literal(marker)};
+commit;
+`);
+      await sleeping(marker);
+      const second = await session(`
+begin;
+${asOwner(account)}
+${steps[1] ?? ""}
+commit;
+`);
+      const held = await holder;
+      expect(held.code, held.messages).toBe(0);
+      expect(second.code, second.messages).toBe(0);
+      expect(second.ended, "it waited for the first").toBeGreaterThan(held.ended - 500);
+      expect(await acceptanceOf(account)).toBe("Karla Muster/Weg 1, 10115 Berlin");
+    } finally {
+      await removeAccount(account);
+    }
+  });
+}
+
+test("@real a save of the legal notice does not wait for an acceptance that a deletion holds: no deadlock", async () => {
+  const account = await seedAccount();
+  const user = literal(account.id);
+  try {
+    const accepted = await session(`
+${saveNotice(account, "", "")}
+begin;
+${asOwner(account)}
+${accept}
+commit;
+`);
+    expect(accepted.code, accepted.messages).toBe(0);
+    const marker = `notice-delete-${randomUUID()}`;
+    // A deletion of the account in the worst order: the acceptance first, then the page, which the save holds by then.
+    const deletion = session(`
+begin;
+delete from public.booking_dpa_acceptances where profile_id = ${user};
+select 'slept', pg_sleep(1), ${literal(marker)};
+delete from auth.users where id = ${user};
+commit;
+`);
+    await sleeping(marker);
+    const save = await session(`
+begin;
+${asOwner(account)}
+${saveNotice(account, "Karla Muster", "Weg 1, 10115 Berlin")}
+select 'slept', pg_sleep(1.5);
+commit;
+`);
+    const deleted = await deletion;
+    expect(save.code, save.messages).toBe(0);
+    expect(deleted.code, deleted.messages).toBe(0);
+    expect(deleted.ended, "the deletion waited for the save").toBeGreaterThan(save.ended - 500);
+    const left = await session(`select 'left', (select count(*) from public.profiles where id = ${user})
+  + (select count(*) from public.booking_dpa_acceptances where profile_id = ${user});`);
+    expect(field(left, "left"), "the account and its acceptance are gone").toBe("0");
   } finally {
     await removeAccount(account);
   }

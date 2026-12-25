@@ -2728,9 +2728,19 @@
           "hidden": "Seite ausgeblendet",
           "legal": "Impressum unvollständig",
           "dpa": "AVV nicht akzeptiert",
+          "dpaNew": "Neue Fassung der AVV nicht akzeptiert",
           "health": "Für Gesundheitsleistungen noch nicht verfügbar",
           "services": "Noch keine buchbare Leistung"
         }
+      },
+      "agreement": {
+        "title": "Das fehlt noch",
+        "entry": "Bevor du Angaben anderer Personen einträgst:",
+        "calendar": "Bevor du einen Kalender hinzufügst:",
+        "dpa": "Vertrag zur Auftragsverarbeitung (AVV) akzeptieren",
+        "dpaNew": "Neue Fassung des Vertrags zur Auftragsverarbeitung (AVV) akzeptieren",
+        "health": "Frage nach Gesundheitsleistungen beantworten",
+        "go": "Zu „Was noch fehlt“"
       },
       "week": {
         "title": "Woche",
@@ -2868,6 +2878,7 @@
         "title": "E-Mails",
         "none": "Noch keine E-Mails.",
         "noAddress": "Ohne E-Mail-Adresse gehen keine E-Mails raus.",
+        "deleted": "Mit den Angaben der Person wurden auch die Nachweise über E-Mails gelöscht.",
         "toYou": "an dich",
         "toThem": "an {name}",
         "resend": "Erneut senden",
@@ -2915,6 +2926,9 @@
         "limitResend": "Die E-Mails dieser Buchung gingen heute schon dreimal erneut raus. Morgen geht es wieder.",
         "limitEmail": "An diese Adresse gehen heute keine E-Mails mehr. Morgen geht es wieder.",
         "limitCode": "Heute wurden schon genug Codes angefordert. Morgen geht es wieder.",
+        "agreement": "Akzeptiere zuerst in den Optionen die aktuelle Fassung des Vertrags zur Auftragsverarbeitung (AVV).",
+        "agreementHealth": "Beantworte zuerst in den Optionen die Frage nach Gesundheitsleistungen.",
+        "agreementHealthYes": "Für Gesundheitsleistungen sind Buchungen noch nicht verfügbar.",
         "conflict": "Inzwischen hat sich etwas geändert. Der neue Stand ist geladen, bitte noch einmal.",
         "too_late": "Dafür ist es jetzt zu spät.",
         "notFound": "Das gibt es nicht mehr.",
@@ -3022,6 +3036,7 @@
           "visitor": "Buchungsseite",
           "owner": "Von dir eingetragen"
         },
+        "byVisitor": "von der buchenden Person",
         "columns": {
           "reference": "Buchungsnummer",
           "status": "Status",
@@ -3044,7 +3059,11 @@
           "cancelReason": "Grund der Absage",
           "created": "Gebucht am",
           "confirmed": "Bestätigt am",
-          "cancelled": "Abgesagt am"
+          "cancelled": "Abgesagt am",
+          "language": "Sprache",
+          "visitorTimeZone": "Zeitzone beim Buchen",
+          "history": "Verlauf",
+          "mails": "E-Mails"
         }
       },
       "services": {
@@ -3499,6 +3518,7 @@
         "retention": {
           "title": "Aufbewahrung",
           "footer": "Danach werden Name, E-Mail, Telefon, Adresse und Notiz gelöscht. Die Buchung bleibt ohne Namen.",
+          "change": "Kürzer gilt auch für frühere Buchungen, länger nur für neue.",
           "label": "Angaben löschen",
           "after": "{span} nach dem Termin",
           "saved": "Gespeichert"
@@ -6690,7 +6710,7 @@
       "blockedToast": "{ip} gesperrt",
       "unblockedToast": "{ip} entsperrt",
       "confirmTitle": "{ip} sperren?",
-      "confirmBody": "Anmeldungen von dieser Adresse werden für alle Konten abgelehnt, bis du sie entsperrst.",
+      "confirmBody": "Anmeldungen von dieser Adresse werden für alle Konten abgelehnt. Du kannst sie hier jederzeit entsperren.",
       "keep": "Nicht sperren",
       "retention": "30 Tage zur Kontosicherheit gespeichert, dann gelöscht.",
       "privacyTitle": "Was wir speichern und warum",
@@ -7266,6 +7286,7 @@
       "mails": {
         "title": "E-Mails",
         "none": "Noch keine E-Mails.",
+        "deleted": "Mit den Angaben der Person wurden auch die Nachweise über E-Mails gelöscht.",
         "toVisitor": "an die Adresse der Buchung",
         "toOwner": "an den Creator",
         "due": "geht am {time} raus",
@@ -7384,7 +7405,8 @@
         },
         "calendarRead": "Zuletzt gelesen {when}",
         "customer": "Zum Kundenkonto"
-      }
+      },
+      "blockEnds": "Nach 6 Monaten endet die Sperre von selbst."
     }
   },
   "examples": {
@@ -8818,7 +8840,7 @@
           "Öffne die Buchung unter „Buchungen“. Dort verschiebst du sie, sagst sie ab oder beantwortest eine Anfrage. Hat die Person eine E-⁠Mail-Adresse angegeben, bekommt sie darüber eine E-⁠Mail.",
           "Wer gebucht hat, öffnet den Termin über den Link in der E-⁠Mail und kann ihn dort selbst verschieben oder absagen. Bis wann und wie oft, legst du unter „Optionen“ fest: „Absagen möglich bis“ und „Selbst verschieben“. Danach geht es nur noch über dich.",
           "Ist der Link verloren, schickt ihn „Link erneut senden“ ganz unten auf der Buchungsseite noch einmal. Ohne Link geht es auch mit der Buchungsnummer, die mit LY- beginnt, und dem Code aus der E-⁠Mail. Die Adresse dafür steht in derselben E-⁠Mail.",
-          "Termine, die am Telefon oder vor Ort entstehen, trägst du mit „Buchung eintragen“ selbst ein. Ist jemand nicht gekommen, wählst du „Nicht erschienen“; dazu geht keine Nachricht raus."
+          "Termine, die am Telefon oder vor Ort entstehen, trägst du mit „Buchung eintragen“ selbst ein. Dafür akzeptierst du vorher unter „Optionen“ den Vertrag zur Auftragsverarbeitung (AVV) und beantwortest die Frage nach Gesundheitsleistungen. Ist jemand nicht gekommen, wählst du „Nicht erschienen“; dazu geht keine Nachricht raus."
         ]
       },
       "erinnerungen": {
@@ -8836,7 +8858,7 @@
         "body": [
           "Unter Buchungen › Optionen › Kalender erstellst du eine Adresse für dein Kalender-Abo. Dein Kalender zeigt dann deine Buchungen, ohne E-⁠Mail-Adressen, Telefonnummern oder Anschriften. Leistung und Vorname zeigt er nur, wenn du das einschaltest.",
           "Google Kalender liest Abos nur alle paar Stunden. Ob eine Zeit frei ist, prüft Linkyo deshalb immer mit seinen eigenen Daten.",
-          "Belegte Zeiten: Füg die geheime iCal-Adresse von bis zu drei Kalendern hinzu, zum Beispiel aus Google Kalender, Outlook oder iCloud. Solange du Buchungen annimmst, liest Linkyo sie alle 15 Minuten. Es merkt sich nur Beginn und Ende, keine Titel. Zu diesen Zeiten bietet deine Seite nichts an, mit deinen Puffern und Wegzeiten davor und danach. Termine, die in deinem Kalender als „Frei“ stehen, zählen nicht.",
+          "Belegte Zeiten: Füg die geheime iCal-Adresse von bis zu drei Kalendern hinzu, zum Beispiel aus Google Kalender, Outlook oder iCloud. Solange du Buchungen annimmst, liest Linkyo sie alle 15 Minuten. Es merkt sich nur Beginn und Ende, keine Titel. Zu diesen Zeiten bietet deine Seite nichts an, mit deinen Puffern und Wegzeiten davor und danach. Termine, die in deinem Kalender als „Frei“ stehen, zählen nicht. Bevor du einen Kalender hinzufügst, akzeptierst du oben in den Optionen den Vertrag zur Auftragsverarbeitung (AVV) und beantwortest die Frage nach Gesundheitsleistungen.",
           "Kann ein Kalender länger als 30 Minuten nicht gelesen werden, siehst du einen Hinweis. Du entscheidest, ob deine Seite dann weiter Zeiten anbietet. Nach 6 Stunden bekommst du eine E-⁠Mail, höchstens eine am Tag je Kalender. Nach 30 Tagen ohne Lesen löscht Linkyo die gemerkten Zeiten.",
           "Die Adresse wird verschlüsselt gespeichert und nie wieder angezeigt. Ein iCloud-Link ist öffentlich: Wer ihn kennt, sieht deine Termine."
         ]
@@ -8904,6 +8926,7 @@
           "„Konto löschen“ findest du unter „Einstellungen“ › „Konto“. Zur Bestätigung gibst du den Namen aus deiner Seitenadresse ein. Gelöscht werden dein Konto, deine Seite, deine hochgeladenen Bilder und deine Statistik; das lässt sich nicht rückgängig machen.",
           "Danach ist deine Adresse nicht mehr erreichbar."
         ],
+        "bookings": "Nimmst du Termine über Linkyo an, stehen in der Datei auch deine Buchungen mit den Angaben der Leute, die gebucht haben, deine Leistungen, Zeiten und Einstellungen, wann du den Vertrag zur Auftragsverarbeitung (AVV) akzeptiert hast, und die belegten Zeiten aus deinen Kalendern. Die geheime Adresse eines Kalenders steht nie darin.",
         "words": "kündigen Kündigung Account löschen entfernen DSGVO"
       },
       "kosten": {

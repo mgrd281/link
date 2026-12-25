@@ -23,6 +23,8 @@ import type { BookingSettings, BookingsClient, CalendarConnection } from "./type
 
 const place = vi.hoisted(() => ({
   help: false,
+  /** What the place read of the account; null: not read yet, nothing is held back. */
+  state: null as object | null,
   lang: "de",
   locale: "de-DE",
   client: null as null | Pick<BookingsClient, "readCalendar">,
@@ -34,7 +36,7 @@ const place = vi.hoisted(() => ({
   buttons: [] as { children?: unknown; onClick?: (() => void) | undefined }[],
 }));
 beforeEach(() => {
-  Object.assign(place, { help: false, client: null, busy: false, said: [], toasts: [], buttons: [] });
+  Object.assign(place, { help: false, state: null, client: null, busy: false, said: [], toasts: [], buttons: [] });
 });
 vi.mock("@linkyo/ui", async (importOriginal) => {
   const kit = await importOriginal<typeof Kit>();
@@ -54,7 +56,7 @@ vi.mock("@/i18n/navigation", () => ({
 vi.mock("./context", () => ({
   useBookings: () => ({
     client: place.client,
-    state: null,
+    state: place.state,
     zone: "Europe/Berlin",
     lang: place.lang,
     locale: place.locale,
@@ -307,6 +309,44 @@ describe("the list", () => {
     const html = busy([]);
     expect(text(html)).toContain("Noch kein Kalender.");
     expect(html).not.toContain('aria-disabled="true"');
+  });
+
+  const missing = (ok: boolean, healthAnswer: "no" | "yes" | null) => ({ dpa: { accepted: null, newest: "2026-12", ok, graceUntil: null }, settings: { ...defaultSettings(), healthAnswer } });
+
+  it("waits for the contract and the health answer, says so beside the button and leads there (§17)", () => {
+    for (const lang of ["de", "en", "ar"] as const) {
+      place.state = missing(false, null);
+      const { agreement, options } = FILES[lang].app.bookings;
+      const html = busy([], {}, lang);
+      const add = button(html, options.calendars.add);
+      expect(add, lang).toContain('aria-disabled="true"');
+      const id = /aria-describedby="([^"]+)"/.exec(add)?.[1] ?? "none";
+      const said = html.slice(html.indexOf(`id="${id}"`));
+      for (const word of [agreement.calendar, agreement.dpa, agreement.health]) expect(text(said), lang).toContain(word);
+      expect(button(html, agreement.go), lang).not.toContain("disabled");
+    }
+  });
+
+  it("asks nobody again who has answered: bookings are not there for health services yet", () => {
+    place.state = missing(true, "yes");
+    const html = busy([]);
+    expect(button(html, "Kalender hinzufügen")).toContain('aria-disabled="true"');
+    expect(text(html)).toContain("Für Gesundheitsleistungen sind Buchungen noch nicht verfügbar.");
+    expect(text(html)).not.toContain(de.app.bookings.agreement.health);
+  });
+
+  it("keeps the calendars that are there readable and removable meanwhile", () => {
+    place.state = missing(false, null);
+    const html = busy([calendar()]);
+    for (const name of ["Neu lesen", "Entfernen"]) expect(button(html, name), name).not.toContain("aria-disabled");
+    expect(text(html)).toContain("Privat");
+  });
+
+  it("holds nothing back with both given", () => {
+    place.state = missing(true, "no");
+    const html = busy([]);
+    expect(html).not.toContain("data-agreement");
+    expect(button(html, "Kalender hinzufügen")).not.toContain("aria-disabled");
   });
 
   it("takes three at most and says so beside the button, which stays reachable", () => {

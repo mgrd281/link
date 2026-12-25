@@ -19,7 +19,7 @@ import { MoveView } from "./move-view";
 import { shownMails } from "./reminder-choice";
 import { FreshChip, MailChip, StatusChip } from "./status";
 import type { BookingDetail, BookingEvent, BookingMail, OwnerWarning } from "./types";
-import { canResend, isLive, mailStamp, newKey, saveFile } from "./ui";
+import { canResend, isLive, mailStamp, newKey, noMailsWord, saveFile } from "./ui";
 import { useBookingWords } from "./words";
 
 /*
@@ -569,7 +569,7 @@ function DetailBody({
           {t("mail.title")}
         </h3>
         {mails.length === 0 ? (
-          <p className="text-small text-fg-secondary">{detail.visitorEmail ? t("mail.none") : t("mail.noAddress")}</p>
+          <p className="text-small text-fg-secondary">{t(`mail.${noMailsWord(detail)}`)}</p>
         ) : (
           // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it
           <ul role="list" className="grid gap-2" data-mails>
@@ -578,7 +578,7 @@ function DetailBody({
               return (
                 <li key={mail.id} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-mail={mail.kind}>
                   <span className="min-w-0 flex-1 text-small">
-                    {t(`mail.kinds.${KNOWN_KINDS.includes(mail.kind) ? mail.kind : "other"}`)}
+                    {words.mailKind(mail.kind)}
                     <span className="text-fg-secondary">
                       {" "}
                       · {t(mail.recipient === "owner" ? "mail.toYou" : "mail.toThem", { name })} · {mailTime(mail)}
@@ -606,28 +606,12 @@ function DetailBody({
   );
 }
 
-const KNOWN_KINDS: readonly string[] = [
-  "confirmation",
-  "request_received",
-  "code",
-  "updated",
-  "cancelled",
-  "declined",
-  "reminder",
-  "link_resend",
-  "owner_new",
-  "owner_request",
-  "owner_changed",
-  "owner_cancelled",
-];
-
 /** "Gebucht · Lea Brandt", "Verschoben: 10:00 → 11:00 · von dir": who did what. */
 function HistoryLine({ event, name }: { event: BookingEvent; name: string }) {
-  const t = useTranslations("app.bookings.history");
+  const words = useBookingWords();
   const { locale, zone } = useBookings();
   const time = (at: string | null) => (at ? formatterIn(locale, zone, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(at)) : "");
-  const actor = event.actor === "visitor" ? name : t(`actors.${event.actor}`);
-  const what = event.action === "moved" ? t("moved", { from: time(event.oldStartsAt), to: time(event.newStartsAt) }) : t(`actions.${HISTORY_ACTIONS.includes(event.action) ? event.action : "other"}`);
+  const { what, actor } = words.history(event, time, name);
   return (
     <>
       {what}
@@ -635,5 +619,3 @@ function HistoryLine({ event, name }: { event: BookingEvent; name: string }) {
     </>
   );
 }
-
-const HISTORY_ACTIONS: readonly string[] = ["created", "code_confirmed", "accepted", "declined", "expired", "cancelled", "no_show", "completed", "email_corrected", "forgotten", "resent"];

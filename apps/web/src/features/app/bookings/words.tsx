@@ -7,8 +7,25 @@ import { formatMinutes } from "@/features/bookings/format";
 import { formatRangeIn } from "@/lib/time/zoned";
 
 import { useBookings } from "./context";
-import { errorCode, type BookingRow, type Currency, type OwnerWarning, type PlaceKind, type PriceMode } from "./types";
+import { errorCode, type BookingEvent, type BookingRow, type Currency, type OwnerWarning, type PlaceKind, type PriceMode } from "./types";
 import { priceText } from "./ui";
+
+/** What `app.bookings.history.actions` and `app.bookings.mail.kinds` have words for; anything newer reads "other". */
+const HISTORY_ACTIONS: readonly string[] = ["created", "code_confirmed", "accepted", "declined", "expired", "cancelled", "no_show", "completed", "email_corrected", "forgotten", "resent"];
+const MAIL_KINDS: readonly string[] = [
+  "confirmation",
+  "request_received",
+  "code",
+  "updated",
+  "cancelled",
+  "declined",
+  "reminder",
+  "link_resend",
+  "owner_new",
+  "owner_request",
+  "owner_changed",
+  "owner_cancelled",
+];
 
 /*
  * The words every pane of Buchungen shares (ADR 0110 §14): a refusal in plain words, the owner's warnings, a price, a
@@ -29,22 +46,28 @@ export interface BookingWords {
   when: (row: Pick<BookingRow, "startsAt" | "endsAt">) => string;
   /** The visitor's name, or "Ohne Namen" once it was deleted. */
   name: (row: Pick<BookingRow, "visitorName">) => string;
+  /** One line of the history: what happened ("Verschoben: 10:00 → 11:00", its times by `time`) and who did it. */
+  history: (event: BookingEvent, time: (at: string | null) => string, visitor: string) => { what: string; actor: string };
+  mailKind: (kind: string) => string;
 }
 
 export function useBookingWords(): BookingWords {
   const t = useTranslations("app.bookings");
   const tPlace = useTranslations("booking.block.places");
   const tBlock = useTranslations("booking.block");
-  const { locale, zone } = useBookings();
+  const { locale, zone, state } = useBookings();
+  const healthAnswer = state?.settings.healthAnswer ?? null;
 
   const errorText = useCallback(
     (error: unknown) => {
       const code = errorCode(error);
       const detail = error instanceof Error && "detail" in error ? (error as { detail: string | null }).detail : null;
       if (code === "limit") return t(detail === "resend" ? "errors.limitResend" : detail === "email" ? "errors.limitEmail" : detail === "notify_code" ? "errors.limitCode" : "errors.limit");
+      // The database says "health" for a question not answered and for "yes" alike; nobody is asked again who has answered.
+      if (code === "agreement") return t(detail !== "health" ? "errors.agreement" : healthAnswer === "yes" ? "errors.agreementHealthYes" : "errors.agreementHealth");
       return t(`errors.${code}`);
     },
-    [t],
+    [t, healthAnswer],
   );
 
   // Each warning is a fragment of its own ("Außerhalb deiner Zeiten · An einem Feiertag"), as the status lines join.
@@ -60,6 +83,14 @@ export function useBookingWords(): BookingWords {
       minutes: (minutes) => formatMinutes(locale, minutes),
       when: (row) => formatRangeIn(locale, zone, new Date(row.startsAt), new Date(row.endsAt)),
       name: (row) => row.visitorName ?? t("detail.noName"),
+      history: (event, time, visitor) => ({
+        what:
+          event.action === "moved"
+            ? t("history.moved", { from: time(event.oldStartsAt), to: time(event.newStartsAt) })
+            : t(`history.actions.${HISTORY_ACTIONS.includes(event.action) ? event.action : "other"}`),
+        actor: event.actor === "visitor" ? visitor : t(`history.actors.${event.actor}`),
+      }),
+      mailKind: (kind) => t(`mail.kinds.${MAIL_KINDS.includes(kind) ? kind : "other"}`),
     }),
     [errorText, warningsText, locale, zone, t, tBlock, tPlace],
   );

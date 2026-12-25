@@ -41,6 +41,7 @@ import { useConsoleActions, type Done } from "./actions";
 import { useActivity } from "./activity/use-activity";
 import { bdi, isolate, isolateLtr } from "./bidi";
 import { billingActions, scheduledEnd, type BillingAnswer } from "./billing";
+import { useBlockEnds } from "./block-ends";
 import { useCancelFuture } from "./bookings/cancel-future";
 import { useBookingsHere } from "./bookings/here";
 import type { Statement } from "./customer-status";
@@ -185,6 +186,7 @@ function CustomerDetail({ id }: { id: string }) {
   const tc = useTranslations("admin.customers");
   const ts = useTranslations("admin.security");
   const tk = useTranslations("app.welcome.kinds");
+  const blockEnds = useBlockEnds();
   const locale = useLocale();
   const router = useRouter();
   const { can } = useAdmin();
@@ -455,7 +457,7 @@ function CustomerDetail({ id }: { id: string }) {
               },
         block: {
           title: t.markup("confirm.blockTitle", { ip: pending.kind === "block" ? pending.ip : "", bdi: isolateLtr }),
-          body: t("confirm.blockBody"),
+          body: `${t("confirm.blockBody")}${blockEnds}`,
           label: t("actions.block"),
           destructive: true,
         },

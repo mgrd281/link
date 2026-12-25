@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
 import { bookingByReference, bookingRequest, bookingSecretKnown, bookingsOn, nextAddress, outboxOf, ownPage, removeBookingAccount, seedBookingAccount, setHeartbeat, type BookingAccount, type SeedOptions } from "./bookings";
-import { actions, closeSheet, CSV_COLUMNS, csvCells, fillAdd, focusAgain, fromMore, openAdd, openBooking, ready, rows, toasts, visibleButton } from "./bookings-dashboard";
+import { actions, closeSheet, CSV_COLUMNS, csvCells, exportedData, fillAdd, focusAgain, fromMore, gaps, openAdd, openBooking, ready, rows, toasts, visibleButton } from "./bookings-dashboard";
 import { field, literal, session, type Session } from "./db";
 import { expect, readCapturedMail, realEnabled, signIn, test } from "./real";
 
@@ -76,6 +76,16 @@ delete from public.booking_hours where profile_id = ${literal(account.id)};
 insert into public.booking_hours (profile_id, weekday, start_minute, end_minute) select ${literal(account.id)}, d, 540, 1020 from generate_series(1, 7) d;
 `);
 
+/** The legal notice, filled in and saved under Einstellungen › Rechtliches. */
+async function legalScreen(page: Page, notice: { name: string; address: string }): Promise<void> {
+  await page.goto("/de/app/settings/legal");
+  await page.getByLabel(/^Vollständiger Name/).fill(notice.name);
+  await page.getByLabel(/^Ladungsfähige Anschrift/).fill(notice.address);
+  await page.getByLabel(/^Kontakt-E-Mail/).fill("karla@example.com");
+  await visibleButton(page, "Impressum speichern").click();
+  await expect(toasts(page).filter({ hasText: "Impressum gespeichert" })).toBeVisible();
+}
+
 interface Made {
   id: string;
   reference: string;
@@ -138,10 +148,10 @@ select 'id', id from public.bookings where profile_id = ${literal(account.id)} a
 }
 
 /** Signs the owner in and opens Buchungen. */
-async function openReal(page: Page, account: BookingAccount, pane: "" | "/hours" = ""): Promise<void> {
+async function openReal(page: Page, account: BookingAccount, pane: "" | "/hours" | "/options" = ""): Promise<void> {
   await signIn(page, account.email, `/de/app/bookings${pane}`);
   await page.waitForURL(`**/de/app/bookings${pane}`);
-  await ready(page, pane === "" ? "overview" : "hours");
+  await ready(page, pane === "" ? "overview" : pane === "/hours" ? "hours" : "options");
 }
 
 /** The day button of the move view that is chosen. */
@@ -439,6 +449,92 @@ test.describe("Buchungen with a real account @real", () => {
     expect(rita.mailed).toBe(false);
   });
 
+  test("§17: the contract taken back meanwhile is refused at the form, in words; what is typed stays on the way to Optionen, and both answers there let it save @real", async ({ page, request, baseURL }) => {
+    const account = await seed();
+    await book(request, baseURL, account, berlinAt(dayAhead(4), "10:00"), "Lea Brandt");
+    const own = async () => field(await sql(`select 'own', count(*) from public.bookings where profile_id = ${literal(account.id)} and source = 'owner';`), "own");
+    await openReal(page, account);
+    const sheet = await openAdd(page);
+    await fillAdd(sheet, { service: "Beratung", place: "Studio", day: dayAhead(3), time: "12:00", name: "Karim Haddad" });
+    // Another device or a new version: the page still thinks that all is given.
+    await sql(`update public.booking_settings set dpa_version = null, dpa_accepted_at = null, health_answer = null where profile_id = ${literal(account.id)};`);
+    const answer = page.waitForResponse((response) => response.url().endsWith("/api/bookings/owner"));
+    await visibleButton(sheet, "Eintragen").click();
+    const refused = await answer;
+    expect(refused.status()).toBe(409);
+    expect(await refused.json()).toMatchObject({ error: "agreement", reason: "dpa" });
+    // Read again, the form names both and keeps what is typed.
+    await expect(sheet.getByRole("alert")).toContainText("Akzeptiere zuerst in den Optionen die aktuelle Fassung des Vertrags zur Auftragsverarbeitung (AVV).");
+    await expect(gaps(sheet)).toHaveAttribute("data-agreement", "dpa health");
+    await expect(sheet.getByLabel("Name", { exact: true })).toHaveValue("Karim Haddad");
+    expect(await own()).toBe("0");
+    await sheet.getByRole("link", { name: "Zu den Optionen" }).click();
+    await ready(page, "options");
+    // The booking that is there stays open to her, moved and cancelled as before.
+    await page.getByRole("tab", { name: "Übersicht" }).click();
+    await ready(page, "overview");
+    const lea = await openBooking(page, "Lea Brandt");
+    for (const name of ["Verschieben", "Absagen"]) await expect(actions(lea).getByRole("button", { name })).toBeEnabled();
+    await closeSheet(lea);
+
+    await visibleButton(page.locator("#main"), "Buchung eintragen").click();
+    await expect(gaps(sheet)).toBeVisible();
+    await sheet.getByRole("link", { name: "Zu den Optionen" }).click();
+    await ready(page, "options");
+    await page.locator("[data-gate-reason=dpa]").getByRole("button", { name: "Akzeptieren", exact: true }).click();
+    await expect(page.locator("[data-gate-reason=dpa]")).toHaveCount(0);
+    await page.locator("[data-gate-reason=health]").getByRole("radio", { name: "Nein" }).click();
+    await expect(page.locator("[data-gate-reason=health]")).toHaveCount(0);
+    // What was accepted is kept, with the name and address of the legal notice.
+    const kept = await sql(`select 'kept', count(*) from public.booking_dpa_acceptances where profile_id = ${literal(account.id)} and version = (select dpa_version from public.booking_settings where profile_id = ${literal(account.id)});`);
+    expect(field(kept, "kept")).toBe("1");
+
+    await page.getByRole("tab", { name: "Übersicht" }).click();
+    await ready(page, "overview");
+    // Everything is there again.
+    const again = await openAdd(page);
+    await expect(again.getByLabel("Name", { exact: true })).toHaveValue("Karim Haddad");
+    await expect(again.getByLabel("Datum")).toHaveValue(dayAhead(3));
+    await expect(again.getByLabel("Uhrzeit")).toHaveValue("12:00");
+    await visibleButton(again, "Eintragen").click();
+    await expect(again).toBeHidden();
+    expect(await own()).toBe("1");
+  });
+
+  test("§17: the contract accepted before the legal notice is complete is kept with the name and address once it is @real", async ({ page }) => {
+    const account = await seed();
+    await sql(`
+update public.sites set legal = '{"name":"","address":"","email":""}' where profile_id = ${literal(account.id)};
+update public.booking_settings set dpa_version = null, dpa_accepted_at = null where profile_id = ${literal(account.id)};`);
+    const kept = async () => (await sql(`select concat_ws('/', 'kept', coalesce(name, '-'), coalesce(address, '-')) from public.booking_dpa_acceptances where profile_id = ${literal(account.id)};`)).rows;
+    await openReal(page, account, "/options");
+    await page.locator("[data-gate-reason=dpa]").getByRole("button", { name: "Akzeptieren", exact: true }).click();
+    await expect(page.locator("[data-gate-reason=dpa]")).toHaveCount(0);
+    expect(await kept()).toEqual(["kept/-/-"]);
+    const notice = page.locator("[data-gate-reason=legal]");
+    await notice.getByLabel(/^Vollständiger Name/).fill("Karla Muster");
+    await notice.getByLabel(/^Ladungsfähige Anschrift/).fill("Weg 1, 10115 Berlin");
+    await notice.getByLabel(/^Kontakt-E-Mail/).fill("karla@example.com");
+    await notice.getByRole("button", { name: "Im Impressum speichern" }).click();
+    await expect(notice).toHaveCount(0);
+    await expect.poll(kept).toEqual(["kept/Karla Muster/Weg 1, 10115 Berlin"]);
+    // Changed later, under Einstellungen: what was accepted keeps the name and address it has.
+    await legalScreen(page, { name: "Karla Neu", address: "Weg 2, 10115 Berlin" });
+    await expect.poll(async () => field(await sql(`select 'name', legal ->> 'name' from public.sites where profile_id = ${literal(account.id)};`), "name")).toBe("Karla Neu");
+    expect(await kept()).toEqual(["kept/Karla Muster/Weg 1, 10115 Berlin"]);
+  });
+
+  test("§17: a legal notice completed under Einstellungen, not at the bookings, completes the acceptance too @real", async ({ page }) => {
+    const account = await seed();
+    await sql(`
+update public.sites set legal = '{"name":"","address":"","email":""}' where profile_id = ${literal(account.id)};
+insert into public.booking_dpa_acceptances (profile_id, version, accepted_at)
+  select profile_id, dpa_version, dpa_accepted_at from public.booking_settings where profile_id = ${literal(account.id)};`);
+    await signIn(page, account.email, "/de/app/settings/legal");
+    await legalScreen(page, { name: "Karla Muster", address: "Weg 1, 10115 Berlin" });
+    await expect.poll(async () => (await sql(`select concat_ws('/', 'kept', coalesce(name, '-'), coalesce(address, '-')) from public.booking_dpa_acceptances where profile_id = ${literal(account.id)};`)).rows).toEqual(["kept/Karla Muster/Weg 1, 10115 Berlin"]);
+  });
+
   test("Abwesenheit eintragen blocks the time: the move offers nothing that day @real", async ({ page, request, baseURL }) => {
     const account = await seed();
     const day = dayAhead(3);
@@ -493,7 +589,7 @@ select 'region', coalesce(holiday_region, '') from public.booking_settings where
     await expect(page.getByRole("dialog", { name: "Abwesenheit eintragen" })).toBeVisible();
   });
 
-  test("CSV: 22 named columns, one row per booking, and a name starting with = written as text @real", async ({ page, request, baseURL }) => {
+  test("CSV: 26 named columns, one row per booking, and a name starting with = written as text @real", async ({ page, request, baseURL }) => {
     const account = await seed();
     const day = dayAhead(3);
     const lea = await book(request, baseURL, account, berlinAt(day, "10:00"), "Lea Brandt");
@@ -513,12 +609,85 @@ select 'region', coalesce(holiday_region, '') from public.booking_settings where
     const lines = text.slice(1).split("\r\n");
     expect(csvCells(lines[0] ?? "")).toEqual([...CSV_COLUMNS]);
     expect(lines).toHaveLength(1 + 2);
-    for (const line of lines) expect(csvCells(line), line).toHaveLength(22);
+    for (const line of lines) expect(csvCells(line), line).toHaveLength(CSV_COLUMNS.length);
     expect(text).toContain(`"'=HYPERLINK(""https://example.com/x"",""Klick"")"`);
     const cells = lines.map(csvCells).find((entry) => entry[0] === lea.reference);
     expect(cells?.slice(1, 9)).toEqual(["Bestätigt", "Buchungsseite", `${day} 10:00`, `${day} 11:00`, ZONE, "60", "Beratung", "Studio"]);
     expect(cells?.[13]).toBe("Lea Brandt");
+    // From my_booking_export (20270101100000_booking_ready.sql): how she booked, what happened, and her e-mails.
+    expect(cells?.slice(22, 24)).toEqual(["Deutsch", ZONE]);
+    expect(cells?.[24]).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} · Gebucht · von der buchenden Person$/);
+    expect(cells?.[25]).toContain(" · Bestätigung · ");
+    const own = lines.map(csvCells).find((entry) => entry[13]?.includes("HYPERLINK"));
+    expect(own?.[24]).toMatch(/ · Gebucht · von dir$/);
+    expect(own?.[25]).toBe("");
     await expect(toasts(page).filter({ hasText: "2 Buchungen exportiert" })).toBeVisible();
+  });
+
+  test("Meine Daten exportieren carries the account's own bookings with all that is kept of them, and of a calendar no address (§17) @real", async ({ page, request, baseURL }) => {
+    const [account, other] = [await seed(), await seed({ title: "Fremde Leistung" })];
+    const day = dayAhead(3);
+    const lea = await book(request, baseURL, account, berlinAt(day, "10:00"), "Lea Brandt");
+    await book(request, baseURL, other, berlinAt(day, "10:00"), "Fremder Besuch");
+    const address = `https://calendar.example.org/private-${account.username}/basic.ics`;
+    for (const { id } of [account, other]) {
+      await sql(`
+begin;
+insert into public.booking_dpa_acceptances (profile_id, version, accepted_at, name, address)
+  select b.profile_id, b.dpa_version, b.dpa_accepted_at, s.legal ->> 'name', s.legal ->> 'address'
+  from public.booking_settings b join public.sites s using (profile_id) where b.profile_id = ${literal(id)};
+insert into public.booking_time_off (profile_id, days, label) values (${literal(id)}, daterange(current_date + 40, current_date + 41), ${literal(id === account.id ? "Urlaub" : "Fremder Urlaub")});
+insert into public.connections (profile_id, provider, vault_secret_id, label, host, url_hash, state, last_read_at, last_ok_at, events)
+  values (${literal(id)}, 'ics', vault.create_secret(${literal(address)}, 'calendar:e2e-' || ${literal(id)}), 'Privat', 'calendar.example.org', encode(extensions.digest(${literal(id)}, 'sha256'), 'hex'), 'ok', now(), now(), 1);
+insert into public.booking_busy (profile_id, connection_id, span) select profile_id, id, tstzrange(now() + interval '90 days', now() + interval '90 days 1 hour') from public.connections where profile_id = ${literal(id)};
+commit;`);
+    }
+    await signIn(page, account.email, "/de/app/settings");
+    const text = await exportedData(page);
+    const data = JSON.parse(text) as {
+      site: unknown;
+      bookings: {
+        settings: Record<string, unknown>;
+        acceptances: Record<string, unknown>[];
+        services: { title: string }[];
+        hours: unknown[];
+        timeOff: { label: string }[];
+        calendars: Record<string, unknown>[];
+        busyTimes: unknown[];
+        bookings: { reference: string; visitorEmail: string; events: { action: string }[]; mails: Record<string, unknown>[] }[];
+      };
+    };
+    expect(data.site).toBeTruthy();
+    const { bookings } = data;
+    expect(bookings.settings).toMatchObject({ enabled: true, timeZone: ZONE, healthAnswer: "no" });
+    expect(bookings.acceptances).toMatchObject([{ name: "Mara Seebach", address: "Musterstraße 1, 10115 Berlin" }]);
+    expect(bookings.services.map((service) => service.title)).toEqual(["Beratung"]);
+    expect(bookings.hours).toHaveLength(7);
+    expect(bookings.timeOff.map((entry) => entry.label)).toEqual(["Urlaub"]);
+    expect(bookings.bookings.map((booking) => booking.reference)).toEqual([lea.reference]);
+    expect(bookings.bookings[0]?.events.map((event) => event.action)).toEqual(["created"]);
+    expect(Object.keys(bookings.bookings[0]?.mails[0] ?? {})).toEqual(expect.arrayContaining(["kind", "state", "attempts", "lastError", "permanent", "nth", "finishedAt"]));
+    expect(bookings.calendars).toMatchObject([{ label: "Privat" }]);
+    expect(Object.keys(bookings.calendars[0] ?? {})).toEqual(["label", "createdAt", "lastReadAt", "lastOkAt"]);
+    expect(bookings.busyTimes).toHaveLength(1);
+    expect(text).not.toMatch(/calendar\.example|private-|vault|Fremde/);
+    expect(text).not.toContain(other.id);
+
+    // What cannot be read makes no file, whichever part it is: it says so.
+    let broken = "";
+    await page.route(/\/rest\/v1\//, (route) =>
+      new URL(route.request().url()).pathname === `/rest/v1/${broken}` ? route.fulfill({ status: 500, contentType: "application/json", body: '{"code":"XX000","message":"boom"}' }) : route.continue(),
+    );
+    let files = 0;
+    page.on("download", () => (files += 1));
+    for (const part of ["rpc/my_booking_export", "invoices"]) {
+      broken = "";
+      await page.goto("/de/app/settings");
+      broken = part;
+      await page.getByRole("button", { name: "Meine Daten exportieren", exact: true }).click();
+      await expect(toasts(page).filter({ hasText: "Das hat nicht geklappt. Versuch es gleich noch einmal." }), part).toBeVisible();
+      expect(files, part).toBe(0);
+    }
   });
 
   test("search travels in the request body only; Gehe zu Datum starts the list at that day, or ends it there for a past day @real", async ({ page, request, baseURL }) => {
@@ -685,8 +854,12 @@ ${extra("owner_changed", "owner", "unknown", null, 4)}
     await expect(sheet.getByRole("region", { name: "Gebucht von" })).toContainText("Die Angaben zur Person sind gelöscht.");
     await expect(sheet.locator("[data-history] li").last()).toContainText("Angaben gelöscht · von dir");
     await expect(actions(sheet).getByRole("button", { name: "Angaben löschen" })).toHaveCount(0);
-    // The personal fields go, the booking stays as it stood.
-    for (const past of [first, second]) expect(await row(past.id)).toMatchObject({ name: "", email: "", status: "completed" });
+    await expect(sheet.locator("[data-mails]")).toHaveCount(0);
+    // The personal fields and the proofs of the e-mails go, the booking stays as it stood.
+    for (const past of [first, second]) {
+      expect(await row(past.id)).toMatchObject({ name: "", email: "", status: "completed" });
+      expect(await outboxOf(past.id)).toEqual([]);
+    }
     expect(await row(coming.id)).toMatchObject({ name: "Nora Weiss", email });
   });
 });

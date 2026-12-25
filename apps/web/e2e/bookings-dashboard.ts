@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import { enterDemoCode } from "./auth";
@@ -42,6 +44,14 @@ export async function openDemo(page: Page, { locale = "de", pane = "overview" }:
   await page.waitForURL(`**/${locale}/app`);
   await page.goto(`/${locale}/app/bookings${PANE_PATH[pane]}`);
   await ready(page, pane);
+}
+
+/** The file "Meine Daten exportieren" under Einstellungen makes, as text. */
+export async function exportedData(page: Page): Promise<string> {
+  await page.goto("/de/app/settings");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Meine Daten exportieren", exact: true }).click();
+  return readFile(await (await download).path(), "utf8");
 }
 
 /** The pane has read its data: no skeleton left in the place. */
@@ -111,7 +121,7 @@ export function csvCells(line: string): string[] {
   return [...line.matchAll(/"((?:[^"]|"")*)"(?:,|$)/g)].map((match) => (match[1] ?? "").replaceAll('""', '"'));
 }
 
-/** The export's 22 columns in German, in their order (`CSV_COLUMNS` in features/app/bookings/agenda.ts). */
+/** The export's 26 columns in German, in their order (`CSV_COLUMNS` in features/app/bookings/agenda.ts). */
 export const CSV_COLUMNS = [
   "Buchungsnummer",
   "Status",
@@ -135,7 +145,43 @@ export const CSV_COLUMNS = [
   "Gebucht am",
   "Bestätigt am",
   "Abgesagt am",
+  "Sprache",
+  "Zeitzone beim Buchen",
+  "Verlauf",
+  "E-Mails",
 ] as const;
+
+/**
+ * The demo account without the contract for data processing (or with an `accepted` version that no longer counts) and the
+ * health answer; the place reads it with its next load.
+ */
+export const withoutAgreement = (page: Page, accepted: string | null = null) =>
+  page.evaluate((version) => {
+    const demo = JSON.parse(localStorage.getItem("linkyo.demo.v1") ?? "{}") as { session?: { accountId?: string } };
+    const key = `linkyo.demoBookings.${demo.session?.accountId ?? ""}`;
+    const data = JSON.parse(localStorage.getItem(key) ?? "{}") as { dpaAccepted: string | null; settings: { healthAnswer: "no" | "yes" | null } };
+    data.dpaAccepted = version;
+    data.settings.healthAnswer = null;
+    localStorage.setItem(key, JSON.stringify(data));
+  }, accepted);
+
+/** Something focus has come to, on the screen and behind neither the bar at the top nor a toast. */
+export async function focusedOnScreen(title: Locator): Promise<void> {
+  await expect(title).toBeFocused();
+  await expect(title).toBeInViewport();
+  expect(
+    await title.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    }),
+  ).toBe(true);
+}
+
+/** The title of a card under "Was noch fehlt", with the focus. */
+export const atCard = (page: Page, reason: "legal" | "dpa" | "health") => focusedOnScreen(page.locator(`[data-gate-reason=${reason}] h3`));
+
+/** What an own entry or a calendar still waits for (ADR 0110 §17): "dpa health". */
+export const gaps = (scope: Locator | Page) => scope.locator("[data-agreement]");
 
 /**
  * Every visible control in the place (or another part of the page) and its open sheet: at least 24 × 24 px, or a hidden

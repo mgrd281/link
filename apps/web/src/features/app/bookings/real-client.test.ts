@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readBusySpan, readCalendarRow, readDayStats, readSettings } from "./read";
+import { readBusySpan, readCalendarRow, readDayStats, readExportRow, readSettings } from "./read";
 import { realClient, settingsPatch } from "./real-client";
 import { BookingsError } from "./types";
 
@@ -86,6 +86,8 @@ describe("the calendars of a real account", () => {
       ["conflict", "duplicate"],
       ["limit", "calendars"],
       ["limit", "calendar_adds"],
+      ["agreement", "dpa"],
+      ["agreement", "health"],
     ] as const) {
       refuse({ code: "P0001", message: `linkyo:${code}`, details: detail });
       expect(await refusal(realClient.addCalendar("https://example.org/x.ics", null))).toEqual([
@@ -254,6 +256,44 @@ describe("the rows", () => {
     expect(
       readSettings({ busy_all_day: false, feed: true, feed_rotated_at: "2026-12-22T09:00:00+00:00" }),
     ).toMatchObject({ busyAllDay: false, feed: true, feedSince: "2026-12-22T09:00:00.000Z" });
+  });
+});
+
+describe("an own entry without the contract or the health answer (ADR 0110 §17)", () => {
+  it("is refused by the route with which of the two is missing", async () => {
+    for (const reason of ["dpa", "health"]) {
+      vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ ok: false, error: "agreement", reason }), { status: 409 }))));
+      expect(await refusal(realClient.add({ optionId: ID, startsAt: "2027-01-05T09:00:00.000Z", name: "Lea", override: false, key: ID }))).toEqual(["agreement", reason]);
+    }
+  });
+});
+
+describe("a row of the export (Art. 15 and 20)", () => {
+  const EXPORTED = {
+    reference: "LY-K7M2QX", status: "confirmed", source: "visitor", starts_at: "2026-12-24T09:00:00+00:00", ends_at: "2026-12-24T10:00:00+00:00", minutes: 60,
+    service_title: "Beratung", price_mode: "fixed", price_cents: 9000, currency: "EUR", place_kind: "studio", place_label: "Studio", visitor_name: "Lea Brandt",
+    created_at: "2026-12-19T09:00:00+00:00",
+  };
+
+  it("carries the language, the zone, the history and the e-mails", () => {
+    expect(
+      readExportRow({
+        ...EXPORTED,
+        visitor_locale: "ar",
+        visitor_time_zone: "Asia/Dubai",
+        events: [{ at: "2026-12-19T09:00:00+00:00", actor: "visitor", action: "created", old_starts_at: null, new_starts_at: "2026-12-24T09:00:00+00:00" }, { at: null }],
+        mails: [{ id: ID, kind: "confirmation", recipient: "visitor", state: "sent", delivery: "delivered", sent_at: "2026-12-19T09:00:05+00:00", created_at: "2026-12-19T09:00:00+00:00" }, null],
+      }),
+    ).toMatchObject({
+      visitorLocale: "ar",
+      visitorTimeZone: "Asia/Dubai",
+      events: [{ at: "2026-12-19T09:00:00.000Z", actor: "visitor", action: "created", oldStartsAt: null, newStartsAt: "2026-12-24T09:00:00.000Z" }],
+      mails: [{ id: ID, kind: "confirmation", state: "sent", delivery: "delivered", sentAt: "2026-12-19T09:00:05.000Z" }],
+    });
+  });
+
+  it("is read without them from a database that does not send them yet", () => {
+    expect(readExportRow(EXPORTED)).toMatchObject({ reference: "LY-K7M2QX", visitorName: "Lea Brandt", visitorLocale: null, visitorTimeZone: null, events: [], mails: [] });
   });
 });
 

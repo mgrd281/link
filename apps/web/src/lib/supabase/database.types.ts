@@ -350,6 +350,49 @@ export type Database = {
           },
         ];
       };
+      booking_dpa_acceptances: {
+        Row: {
+          accepted_at: string;
+          address: string | null;
+          id: number;
+          name: string | null;
+          profile_id: string;
+          version: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          accepted_at: string;
+          address?: string | null;
+          id?: never;
+          name?: string | null;
+          profile_id: string;
+          version: string;
+        };
+        Update: {
+          accepted_at?: string;
+          address?: string | null;
+          id?: never;
+          name?: string | null;
+          profile_id?: string;
+          version?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_dpa_acceptances_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "booking_dpa_acceptances_version_fkey";
+            columns: ["version"];
+            isOneToOne: false;
+            referencedRelation: "booking_dpa_versions";
+            referencedColumns: ["version"];
+          },
+        ];
+      };
       booking_dpa_versions: {
         Row: {
           published_at: string;
@@ -995,6 +1038,7 @@ export type Database = {
           reference: string;
           request_hash: string;
           reschedules: number;
+          retention_days: number | null;
           sequence: number;
           service_id: string | null;
           service_title: string;
@@ -1046,6 +1090,7 @@ export type Database = {
           reference: string;
           request_hash: string;
           reschedules?: number;
+          retention_days?: number | null;
           sequence?: number;
           service_id?: string | null;
           service_title: string;
@@ -1096,6 +1141,7 @@ export type Database = {
           reference?: string;
           request_hash?: string;
           reschedules?: number;
+          retention_days?: number | null;
           sequence?: number;
           service_id?: string | null;
           service_title?: string;
@@ -3208,6 +3254,7 @@ export type Database = {
       booking_day_start: { Args: { moment: string }; Returns: string };
       booking_dpa_accept: { Args: { accepted_version: string }; Returns: Json };
       booking_dpa_ok: { Args: { accepted: string; moment: string }; Returns: boolean };
+      booking_dpa_until: { Args: { accepted: string; moment: string }; Returns: string };
       booking_easter: { Args: { easter_year: number }; Returns: string };
       booking_email_correct: {
         Args: {

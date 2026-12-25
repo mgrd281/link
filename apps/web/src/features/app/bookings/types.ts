@@ -265,7 +265,16 @@ export interface AddInput {
   key: string;
 }
 
-/** One row of the CSV export (`my_booking_export`, Art. 15 and 20 GDPR). */
+/** An e-mail as the export has it: with the attempts, the last refusal's code, a reminder's number and the end. */
+export interface ExportMail extends BookingMail {
+  attempts: number;
+  lastError: string | null;
+  permanent: boolean;
+  nth: number;
+  finishedAt: string | null;
+}
+
+/** One booking of the exports, the CSV and "Meine Daten exportieren" (`my_booking_export`, Art. 15 and 20 GDPR). */
 export interface ExportRow {
   reference: string;
   status: BookingStatus;
@@ -288,6 +297,29 @@ export interface ExportRow {
   createdAt: string;
   confirmedAt: string | null;
   cancelledAt: string | null;
+  /** The language and the zone the person booked in; what happened to the booking, and the proofs of its e-mails. */
+  visitorLocale: string | null;
+  visitorTimeZone: string | null;
+  events: BookingEvent[];
+  mails: ExportMail[];
+}
+
+/** One acceptance of the contract for data processing (`booking_dpa_acceptances`); the demo's older ones know no time. */
+export interface DpaAcceptance {
+  version: string;
+  acceptedAt: string | null;
+  /** The legal notice's, null while it has none. */
+  name: string | null;
+  address: string | null;
+}
+
+/** What the account has on record that no screen shows (`kept()`). */
+export interface BookingsKept {
+  /** False: the account has stored no settings, and `state()` answers the defaults. */
+  settings: boolean;
+  healthAnsweredAt: string | null;
+  /** Oldest first. */
+  acceptances: DpaAcceptance[];
 }
 
 /**
@@ -358,6 +390,8 @@ export type BookingsErrorCode =
   | "state"
   | "option"
   | "limit"
+  /** An own entry or a calendar before the contract for data processing ("dpa") and the health question ("health"). */
+  | "agreement"
   | "conflict"
   | "too_late"
   | "notFound"
@@ -374,7 +408,8 @@ export type BookingsErrorCode =
 
 export class BookingsError extends Error {
   readonly code: BookingsErrorCode;
-  /** The limit's reason ("email", "resend", "notify_code", "calendars", "calendar_adds") or the invalid field. */
+  /** The limit's reason ("email", "resend", "notify_code", "calendars", "calendar_adds"), what is not agreed yet
+   * ("dpa", "health") or the invalid field. */
   readonly detail: string | null;
   constructor(code: BookingsErrorCode, detail: string | null = null) {
     // Only a word of our own: the detail can be Postgres' DETAIL with a person's data, and a message can end in a
@@ -418,6 +453,8 @@ export interface BookingsClient {
   noShow(booking: string): Promise<void>;
   forget(booking: string, allOfVisitor: boolean): Promise<number>;
   exportRows(): Promise<ExportRow[]>;
+  /** For "Meine Daten exportieren" alone (`account-export.ts`). */
+  kept(): Promise<BookingsKept>;
   /** The visitors' bookings by the day they were made, both days included, at most 366; a day without one has no row. */
   stats(from: Day, to: Day): Promise<BookingDayStats[]>;
   notifyEmailConfirm(code: string): Promise<{ ok: true } | { ok: false; reason: "expired" | "tries" | "wrong" }>;

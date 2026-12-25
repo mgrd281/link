@@ -98,14 +98,20 @@ function useOldHashes(openProfile: () => void) {
  * Downloads everything the account holds as one JSON file (Settings › Data, and the delete dialog's
  * "export first"), and answers the file's name. A change still waiting for autosave goes in too. In
  * the iPhone app the file goes to the app, which offers to save or share it (a WebView downloads
- * nothing from a link).
+ * nothing from a link). What cannot be read makes no file: it says so and answers null.
  */
-export function useExportData(): () => Promise<string> {
+export function useExportData(): () => Promise<string | null> {
+  const t = useTranslations("app");
   const { account, flush } = useSite();
   return useCallback(async () => {
     flush();
     const name = `linkyo-${account.username}-export.json`;
-    const blob = new Blob([await accountStore.exportData()], { type: "application/json" });
+    const data = await accountStore.exportData().catch(() => null);
+    if (data === null) {
+      toast({ title: t("invite.sheet.errors.serverError"), tone: "danger" });
+      return null;
+    }
+    const blob = new Blob([data], { type: "application/json" });
     if (await appDownload(blob, name)) return name;
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
@@ -113,7 +119,7 @@ export function useExportData(): () => Promise<string> {
     link.click();
     URL.revokeObjectURL(link.href);
     return name;
-  }, [account.username, flush]);
+  }, [account.username, flush, t]);
 }
 
 /** Export and import: the page as a file, and a page back from such a file (undoable, the legal notice too). */
@@ -123,6 +129,7 @@ function DataGroup() {
   const { account, site, doc, dispatch, latest } = useSite();
   const manual = usePublishing()?.manual === true;
   const exportData = useExportData();
+  const [exporting, setExporting] = useState(false);
   const [legalDraft, setLegalDraft] = useLegalDraft(account.id);
   const [incoming, setIncoming] = useState<ImportedSite | null>(null);
   const chooseImport = async () => {
@@ -183,7 +190,16 @@ function DataGroup() {
   return (
     <>
       <ListGroup title={t("groups.data")} titleId="data" footer={t("footers.data")}>
-        <ListRow icon={icons.download} title={t("export")} accessory="none" onClick={() => void exportData()} />
+        <ListRow
+          icon={icons.download}
+          title={t("export")}
+          accessory="none"
+          busy={exporting}
+          onClick={() => {
+            setExporting(true);
+            void exportData().finally(() => setExporting(false));
+          }}
+        />
         <ListRow icon={icons.upload} title={t("import")} accessory="none" onClick={() => void chooseImport()} />
       </ListGroup>
       <ConfirmDialog

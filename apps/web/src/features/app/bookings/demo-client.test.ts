@@ -311,3 +311,90 @@ describe("the demo's bookings of a period (Stats), counted as my_booking_stats c
     expect(await client.stats("2026-05-12", "2027-05-12")).not.toEqual([]);
   });
 });
+
+describe("what the demo keeps for the data export (ADR 0110 §17)", () => {
+  it("the contract's acceptance with its first time and the legal notice, and when the health question was answered", async () => {
+    const storage = memoryStorage();
+    startEmptyDemo("a", "de", storage);
+    const time = { now: PINNED };
+    const site: { legalMissing: boolean; paused: boolean; notice: { name: string; address: string } } = { legalMissing: true, paused: false, notice: { name: " ", address: "" } };
+    const client = createDemoClient({ account: "a", locale: "de", storage, clock: () => time.now, site: () => site });
+    expect(await client.kept()).toEqual({ settings: true, healthAnsweredAt: null, acceptances: [] });
+    const newest = (await client.state()).dpa.newest ?? "";
+    await client.acceptDpa(newest);
+    time.now += MINUTE;
+    await client.acceptDpa(newest);
+    await client.answerHealth("no");
+    expect(await client.kept()).toEqual({ settings: true, healthAnsweredAt: new Date(PINNED + MINUTE).toISOString(), acceptances: [{ version: newest, acceptedAt: new Date(PINNED).toISOString(), name: null, address: null }] });
+    // Completed later, on whatever screen: the acceptance has it, as in the database (booking_dpa_name).
+    site.notice = { name: " Mila Aurel ", address: "Weg 1, 10115 Berlin" };
+    expect((await client.kept()).acceptances).toMatchObject([{ name: "Mila Aurel", address: "Weg 1, 10115 Berlin" }]);
+  });
+});
+
+describe("the demo without the contract and the health answer (ADR 0110 §17)", () => {
+  const entry = { startsAt: "2027-05-20T08:00:00.000Z", name: "Eigener", override: true };
+
+  it("refuses an own entry and a calendar, the contract first, and takes both once the two are given", async () => {
+    const { client, storage } = pinned();
+    startEmptyDemo("a", "de", storage);
+    const add = () => refusal(client.add({ ...entry, optionId: "none", key: "k" }));
+    const calendar = () => refusal(client.addCalendar("not an address", null));
+    // Before anything else is looked at: neither the option nor the address exists here.
+    expect([await add(), await calendar()]).toEqual(["agreement:dpa", "agreement:dpa"]);
+    await client.acceptDpa((await client.state()).dpa.newest ?? "");
+    expect([await add(), await calendar()]).toEqual(["agreement:health", "agreement:health"]);
+    await client.answerHealth("yes");
+    expect([await add(), await calendar()]).toEqual(["agreement:health", "agreement:health"]);
+    await client.answerHealth("no");
+    expect([await add(), await calendar()]).toEqual(["option:", "invalid:url"]);
+  });
+
+  it("still moves, cancels and deletes what is there, and removes a calendar", async () => {
+    const { client, time } = pinned();
+    const { id: calendar } = await client.addCalendar("https://calendar.google.com/x.ics", null);
+    const option = (await client.offer()).services[1]?.options[0]?.id ?? "";
+    const added = await client.add({ ...entry, optionId: option, key: "k" });
+    const id = added.saved ? added.id : "";
+    await client.answerHealth("yes");
+    expect(await refusal(client.add({ ...entry, optionId: option, key: "k2" }))).toBe("agreement:health");
+    expect(await client.move({ booking: id, startsAt: "2027-05-21T08:00:00.000Z", optionId: option, override: true, key: "k3" })).toMatchObject({ saved: true });
+    await client.cancel(id, null);
+    expect(await client.forget(id, false)).toBe(1);
+    time.now += MINUTE;
+    expect(await client.readCalendar(calendar)).toBe("read");
+    await client.removeCalendar(calendar);
+    expect(await client.calendars()).toEqual([]);
+  });
+});
+
+describe("the demo's deleted details and its export (Art. 15 to 17)", () => {
+  it("deletes the proofs of the e-mails with the details, and Statistik counts as before", async () => {
+    const { client } = pinned();
+    const range = ["2027-01-01", "2027-05-10"] as const;
+    const before = await client.stats(...range);
+    // Booked and confirmed at once, then cancelled by its visitor: only its e-mail says that it was confirmed.
+    const row = (await client.span("2027-01-01", "2028-01-01")).find((booking) => booking.status === "cancelled_visitor");
+    const id = row?.id ?? "";
+    expect((await client.detail(id))?.mails).toHaveLength(1);
+    await client.forget(id, true);
+    const detail = await client.detail(id);
+    expect(detail).toMatchObject({ visitorName: null, visitorEmail: null, visitorTimeZone: null, mailed: false, mails: [] });
+    expect(detail?.events.at(-1)?.action).toBe("forgotten");
+    // The marker behind it is the demo's own business.
+    expect(detail).not.toHaveProperty("wasConfirmed");
+    expect(await client.stats(...range)).toEqual(before);
+  });
+
+  it("exports the language, the zone, the history and the e-mails", async () => {
+    const { client } = pinned();
+    const rows = await client.exportRows();
+    expect(rows).toHaveLength(8);
+    const abroad = rows.find((row) => row.visitorTimeZone === "Asia/Dubai");
+    expect(abroad?.visitorLocale).toBe("de");
+    expect(abroad?.events.map((event) => event.action)).toEqual(["created"]);
+    expect(abroad?.mails.map((mail) => mail.kind)).toEqual(["confirmation"]);
+    // Entered by the creator without an address: a history, and no e-mail.
+    expect(rows.find((row) => row.source === "owner")).toMatchObject({ mails: [], events: [{ actor: "owner", action: "created" }] });
+  });
+});

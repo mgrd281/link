@@ -7,7 +7,7 @@ import en from "@/messages/en.json";
 import { MAIL_LOOK } from "./look-icons";
 import { readMail } from "./read";
 import type { BookingDetail, BookingMail } from "./types";
-import { canResend, MAIL_WORDS, mailStamp, mailWord, POLLING_WINDOW_MS, type MailWord } from "./ui";
+import { canResend, MAIL_WORDS, mailStamp, mailWord, noMailsWord, POLLING_WINDOW_MS, type MailWord } from "./ui";
 
 /*
  * Each e-mail's state in the booking's detail (ADR 0110 §12; plan B5 MAIL-1, after the merge with B6), read from
@@ -49,6 +49,15 @@ describe("an e-mail's state as the database answers it", () => {
     expect(read?.sentAt).toBe("2027-03-20T09:00:04.000Z");
     const bare = readMail({ id: "m1", kind: "confirmation", recipient: "visitor", state: "queued" });
     expect([bare?.dueAt, bare?.sentAt]).toEqual([null, null]);
+  });
+});
+
+describe("a booking without an e-mail to list", () => {
+  it("says that none went out yet, that none can without an address, or that their records went with the details", () => {
+    expect(noMailsWord({ visitorName: "Lea Brandt", visitorEmail: "lea@example.com" })).toBe("none");
+    expect(noMailsWord({ visitorName: "Paul Neumann", visitorEmail: null })).toBe("noAddress");
+    expect(noMailsWord({ visitorName: null, visitorEmail: null })).toBe("deleted");
+    for (const file of [de, en, ar]) expect(file.app.bookings.mail.deleted).toBe(file.admin.bookings.mails.deleted);
   });
 });
 

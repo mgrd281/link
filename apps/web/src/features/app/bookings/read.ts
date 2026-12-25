@@ -18,6 +18,7 @@ import {
   type CalendarConnectionState,
   type CalendarError,
   type Currency,
+  type ExportMail,
   type ExportRow,
   type GateReason,
   type NextBooking,
@@ -38,7 +39,7 @@ const num = (value: unknown, fallback = 0): number => (typeof value === "number"
 const numOrNull = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
 const bool = (value: unknown, fallback = false): boolean => (typeof value === "boolean" ? value : fallback);
 /** An instant as ISO (the database writes "2026-12-21T09:00:00+00:00"). */
-const instant = (value: unknown): string | null => {
+export const instant = (value: unknown): string | null => {
   if (typeof value !== "string") return null;
   const time = Date.parse(value);
   return Number.isNaN(time) ? null : new Date(time).toISOString();
@@ -237,6 +238,12 @@ export function readMail(value: unknown): BookingMail | null {
   };
 }
 
+function readExportMail(value: unknown): ExportMail | null {
+  const mail = readMail(value);
+  if (!mail || !isRecord(value)) return null;
+  return { ...mail, attempts: num(value.attempts), lastError: text(value.last_error), permanent: bool(value.permanent), nth: num(value.nth), finishedAt: instant(value.finished_at) };
+}
+
 export function readExportRow(value: unknown): ExportRow | null {
   const row = readRow({ ...(isRecord(value) ? value : {}), id: isRecord(value) ? (text(value.reference) ?? "") : "" });
   if (!row || !isRecord(value)) return null;
@@ -262,6 +269,11 @@ export function readExportRow(value: unknown): ExportRow | null {
     createdAt: row.createdAt,
     confirmedAt: instant(value.confirmed_at),
     cancelledAt: instant(value.cancelled_at),
+    // A database before 20270101100000_booking_ready.sql answers without these four.
+    visitorLocale: text(value.visitor_locale),
+    visitorTimeZone: text(value.visitor_time_zone),
+    events: Array.isArray(value.events) ? value.events.map(readEvent).filter((event) => event !== null) : [],
+    mails: Array.isArray(value.mails) ? value.mails.map(readExportMail).filter((mail) => mail !== null) : [],
   };
 }
 

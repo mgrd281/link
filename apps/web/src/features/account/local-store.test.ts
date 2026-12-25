@@ -1,9 +1,24 @@
 import { NO_IMAGE } from "@linkyo/blocks";
 import { describe, expect, it, vi } from "vitest";
 
+import type * as Flags from "@/lib/flags";
+
 import { LocalAccountStore, sixDigits, STORAGE_KEY, type StorageLike } from "./local-store";
 import { registerPendingEdits } from "./pending-edits";
 import type { CodeRequest } from "./types";
+
+/** Bookings in this build (ADR 0110), and how often their part of the export was loaded. */
+const bookings = vi.hoisted(() => ({ on: false, loaded: 0 }));
+vi.mock("@/lib/flags", async (importOriginal) => ({
+  ...(await importOriginal<typeof Flags>()),
+  get bookingsEnabled() {
+    return bookings.on;
+  },
+}));
+vi.mock("@/features/app/bookings/account-export", () => {
+  bookings.loaded += 1;
+  return { accountBookings: (lang: string) => Promise.resolve({ lang, bookings: [] }) };
+});
 
 function memory(): StorageLike & { data: Map<string, string>; full: boolean } {
   const data = new Map<string, string>();
@@ -320,6 +335,18 @@ describe("LocalAccountStore: manual publishing (ADR 0098), kept with the site in
     const exported = JSON.parse(await store.exportData()) as { site: { release?: { page: { blocks: { id: string }[] }; publishedAt: string } } };
     expect(exported.site.release?.page.blocks.map((block) => block.id)).toEqual(["first"]);
     expect(exported.site.release?.publishedAt).toBe(siteOf(store).release?.publishedAt);
+  });
+
+  it("the export contains the bookings while they are on, and loads nothing of them while they are off", async () => {
+    const { store } = await onboarded();
+    expect(JSON.parse(await store.exportData())).not.toHaveProperty("bookings");
+    expect(bookings.loaded).toBe(0);
+    bookings.on = true;
+    try {
+      expect(JSON.parse(await store.exportData())).toMatchObject({ account: { username: siteOf(store).page.profile.username }, bookings: { lang: "de", bookings: [] } });
+    } finally {
+      bookings.on = false;
+    }
   });
 
   it("a full storage answers serverError (the toast can offer to try again) and keeps what was there", async () => {

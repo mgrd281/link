@@ -7,7 +7,9 @@ import en from "../src/messages/en.json" with { type: "json" };
 import { bookingsOn } from "./bookings";
 import {
   actions,
+  atCard,
   focusAgain,
+  gaps,
   openBooking,
   openDemo,
   PANE_PATH,
@@ -18,6 +20,7 @@ import {
   smallTargets,
   toasts,
   visibleButton,
+  withoutAgreement,
 } from "./bookings-dashboard";
 import {
   applyCell,
@@ -485,6 +488,67 @@ test.describe("Belegte Zeiten aus deinen Kalendern", () => {
       await expect(busy).toHaveText("Belegt 16:30–17:30");
     }
   });
+});
+
+test.describe("Before the contract for data processing and the health answer (§17)", () => {
+  test("no calendar can be added, why stands beside the button, and it leads to where both are given; the calendars that are there stay", async ({
+    page,
+  }) => {
+    await openDemo(page, { pane: "options" });
+    await addCalendar(page, GOOGLE, { label: "Büro" });
+    await withoutAgreement(page);
+    await page.reload();
+    await ready(page, "options");
+    const add = addButton(page);
+    await expect(add).toHaveAttribute("aria-disabled", "true");
+    await expect(add).toHaveAccessibleDescription(
+      "Bevor du einen Kalender hinzufügst: Vertrag zur Auftragsverarbeitung (AVV) akzeptieren Frage nach Gesundheitsleistungen beantworten",
+    );
+    await add.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    // The one that is there: read again and removed as before.
+    await later(page, 2);
+    await calendars(page).getByRole("button", { name: WORDS.de.readAgain }).click();
+    await expect(calendars(page).getByText(READ.de)).toBeVisible();
+    await expect(calendars(page).getByRole("button", { name: WORDS.de.remove })).toBeEnabled();
+
+    // To the first of the two in "Was noch fehlt", with the focus, so the next Tab is at its button.
+    await gaps(group(page)).getByRole("button", { name: "Zu „Was noch fehlt“" }).click();
+    await atCard(page, "dpa");
+    await page.locator("[data-gate-reason=dpa]").getByRole("button", { name: "Akzeptieren", exact: true }).click();
+    await expect(gaps(group(page))).toHaveAttribute("data-agreement", "health");
+    await page.locator("[data-gate-reason=health]").getByRole("radio", { name: "Nein" }).click();
+    await expect(gaps(group(page))).toHaveCount(0);
+    await expect(add).not.toHaveAttribute("aria-disabled", "true");
+    await addCalendar(page, OUTLOOK);
+    await expect(calendars(page)).toHaveCount(2);
+  });
+
+  for (const locale of MATRIX_LOCALES) {
+    test(`${locale}: the group that waits, on a small phone and a desk: axe 0, 24 px targets, no sideways scroll`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, "the test sets its own sizes; the desktop project runs it once");
+      await openDemo(page, { locale });
+      await withoutAgreement(page);
+      for (const width of [320, 390, 1440]) {
+        for (const scheme of MATRIX_SCHEMES) {
+          const cell: Cell = { width, height: heightFor(width), locale, scheme, motion: "reduce" };
+          await applyCell(page, cell);
+          await openOptions(page, locale);
+          await gaps(group(page)).scrollIntoViewIfNeeded();
+          await settle(page);
+          await capture(page, "b7", "calendars-wait", cell, { fullPage: false });
+          expect(await axe(page), `${String(width)} ${scheme}`).toEqual([]);
+          expect(await smallTargets(page), `${String(width)} ${scheme}`).toEqual([]);
+          if (width === 320) expect(await sideways(page)).toEqual({ page: false, sheet: false });
+        }
+      }
+    });
+  }
 });
 
 test.describe("Deine Buchungen in deinem Kalender", () => {

@@ -6,7 +6,7 @@ import { accessToken } from "@/lib/supabase/access-token";
 import { loadBrowserSupabase } from "@/lib/supabase/browser";
 import { missingInDatabase } from "@/lib/supabase/missing";
 
-import { defaultSettings, readBusySpan, readCalendarRow, readDayStats, readDetail, readExportRow, readMail, readRow, readState } from "./read";
+import { defaultSettings, instant, readBusySpan, readCalendarRow, readDayStats, readDetail, readExportRow, readMail, readRow, readState } from "./read";
 import {
   BookingsError,
   type AddInput,
@@ -34,7 +34,7 @@ interface DatabaseError {
   details?: string | undefined;
 }
 
-const KNOWN: readonly BookingsErrorCode[] = ["taken", "notice", "state", "option", "limit", "conflict", "too_late", "notFound", "invalid", "key_reuse", "busy_retry", "forbidden", "unavailable"];
+const KNOWN: readonly BookingsErrorCode[] = ["taken", "notice", "state", "option", "limit", "agreement", "conflict", "too_late", "notFound", "invalid", "key_reuse", "busy_retry", "forbidden", "unavailable"];
 
 /** A database refusal (`linkyo:<code>`, P0001) as the screens word it; a lock wait or a deadlock is `busy_retry`. */
 export function databaseError(error: DatabaseError): BookingsError {
@@ -58,13 +58,34 @@ async function rpc<T>(name: string, args?: Record<string, unknown>): Promise<T> 
   return data as T;
 }
 
-async function select<T>(table: string, columns: string, order?: string): Promise<T[]> {
+interface TableQuery {
+  eq: (column: string, value: string) => TableQuery;
+  order: (column: string) => TableQuery;
+  range: (first: number, last: number) => PromiseLike<{ data: unknown; error: DatabaseError | null }>;
+}
+
+/** The database's API answers at most this many rows at once (`max_rows` in supabase/config.toml). */
+const MAX_ROWS = 1000;
+
+/**
+ * The account's rows of a table, all of them. Scoped to the account in the query itself, as every read of the data export
+ * is (supabase-store.ts), not by Row Level Security alone. `order` ends in a column without ties, so no page of a long
+ * list repeats or skips a row.
+ */
+async function select<T>(table: string, columns: string, ...order: string[]): Promise<T[]> {
   const db = await loadBrowserSupabase();
-  const from = (db.from as unknown as (name: string) => { select: (columns: string) => { order: (column: string) => PromiseLike<{ data: unknown; error: DatabaseError | null }> } & PromiseLike<{ data: unknown; error: DatabaseError | null }> })(table);
-  const query = from.select(columns);
-  const { data, error } = await (order ? query.order(order) : query);
-  if (error) throw databaseError(error);
-  return (Array.isArray(data) ? data : []) as T[];
+  const { data: signedIn } = await db.auth.getSession();
+  if (!signedIn.session) throw new BookingsError("signedOut");
+  const rows: T[] = [];
+  for (;;) {
+    let query = (db.from as unknown as (name: string) => { select: (columns: string) => TableQuery })(table).select(columns).eq("profile_id", signedIn.session.user.id);
+    for (const column of order) query = query.order(column);
+    const { data, error } = await query.range(rows.length, rows.length + MAX_ROWS - 1);
+    if (error) throw databaseError(error);
+    const page = (Array.isArray(data) ? data : []) as T[];
+    rows.push(...page);
+    if (page.length < MAX_ROWS) return rows;
+  }
 }
 
 const TOO_SOON = "tooSoon";
@@ -228,16 +249,19 @@ export const realClient: BookingsClient = {
         "booking_places",
         "id, kind, label, detail, travel_before, travel_after, approval, position",
         "position",
+        "id",
       ),
       select<{ id: string; title: string; description: string; currency: Offer["services"][number]["currency"]; buffer_before: number; buffer_after: number; min_notice_minutes: number | null; max_days_ahead: number | null; approval: "auto" | "manual" | null; active: boolean }>(
         "booking_services",
         "id, title, description, currency, buffer_before, buffer_after, min_notice_minutes, max_days_ahead, approval, active, position",
         "position",
+        "id",
       ),
       select<{ id: string; service_id: string; minutes: number; place_id: string; price_mode: Offer["services"][number]["options"][number]["priceMode"]; price_cents: number | null }>(
         "booking_service_options",
         "id, service_id, minutes, place_id, price_mode, price_cents, position",
         "position",
+        "id",
       ),
     ]);
     return {
@@ -260,9 +284,9 @@ export const realClient: BookingsClient = {
 
   async calendar(): Promise<CalendarData> {
     const [hours, overrides, timeOff, holidays] = await Promise.all([
-      select<{ weekday: number; start_minute: number; end_minute: number }>("booking_hours", "weekday, start_minute, end_minute", "weekday"),
-      select<{ day: string; start_minute: number; end_minute: number }>("booking_day_overrides", "day, start_minute, end_minute", "day"),
-      select<{ id: string; days: unknown; span: unknown; label: string | null }>("booking_time_off", "id, days, span, label", "created_at"),
+      select<{ weekday: number; start_minute: number; end_minute: number }>("booking_hours", "weekday, start_minute, end_minute", "weekday", "start_minute"),
+      select<{ day: string; start_minute: number; end_minute: number }>("booking_day_overrides", "day, start_minute, end_minute", "day", "start_minute"),
+      select<{ id: string; days: unknown; span: unknown; label: string | null }>("booking_time_off", "id, days, span, label", "created_at", "id"),
       select<{ day: string; open: boolean }>("booking_holiday_overrides", "day, open", "day"),
     ]);
     return {
@@ -316,6 +340,22 @@ export const realClient: BookingsClient = {
   async exportRows() {
     const rows = await rpc<unknown>("my_booking_export");
     return Array.isArray(rows) ? rows.map(readExportRow).filter((row) => row !== null) : [];
+  },
+
+  async kept() {
+    const [settings, acceptances] = await Promise.all([
+      select<{ health_answered_at: string | null }>("booking_settings", "health_answered_at", "profile_id"),
+      select<{ version: string; accepted_at: string; name: string | null; address: string | null }>("booking_dpa_acceptances", "version, accepted_at, name, address", "id").catch((error: unknown) => {
+        // A database before 20270101100000_booking_ready.sql has no such table.
+        if (error instanceof BookingsError && error.code === "unavailable") return [];
+        throw error;
+      }),
+    ]);
+    return {
+      settings: settings.length > 0,
+      healthAnsweredAt: instant(settings[0]?.health_answered_at),
+      acceptances: acceptances.map((row) => ({ version: row.version, acceptedAt: instant(row.accepted_at), name: row.name, address: row.address })),
+    };
   },
 
   async stats(from, to) {

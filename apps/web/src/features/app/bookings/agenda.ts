@@ -3,7 +3,8 @@ import { isoWeekday, weekOf } from "@/features/bookings/week";
 import { csvText } from "@/lib/csv";
 import { addDays, dayIn, formatterIn, startOfDayIn, wallClock, type Day, type IsoWeekday } from "@/lib/time/zoned";
 
-import type { BookingRow, BookingStatus, CalendarData, ExportRow, TimeOff } from "./types";
+import type { BookingEvent, BookingMail, BookingRow, BookingStatus, CalendarData, ExportRow, TimeOff } from "./types";
+import { mailStamp } from "./ui";
 
 /*
  * Übersicht's pure parts (ADR 0110 §14): the agenda's groups, the service filter, the week view's cells and the CSV
@@ -227,6 +228,12 @@ export interface CsvWords {
   source: (source: "visitor" | "owner") => string;
   place: (kind: ExportRow["placeKind"]) => string;
   price: (mode: ExportRow["priceMode"]) => string;
+  /** The language the person booked in ("Deutsch"), by its code. */
+  language: (code: string) => string;
+  /** "Gebucht · von der buchenden Person", "Verschoben: … → … · von dir": what happened and who did it, its times by `time`. */
+  event: (event: BookingEvent, time: (at: string | null) => string) => string;
+  /** "Bestätigung · Zugestellt": an e-mail and what became of it. */
+  mail: (mail: BookingMail) => string;
 }
 
 export const CSV_COLUMNS = [
@@ -252,6 +259,10 @@ export const CSV_COLUMNS = [
   "created",
   "confirmed",
   "cancelled",
+  "language",
+  "visitorTimeZone",
+  "history",
+  "mails",
 ] as const;
 export type CsvColumn = (typeof CSV_COLUMNS)[number];
 
@@ -268,11 +279,13 @@ const amount = (cents: number | null) => (cents === null ? null : (cents / 100).
 
 /**
  * The account's bookings as CSV (ADR 0110 §14, Art. 15 and 20 GDPR): one row per booking, the columns of `CSV_COLUMNS`
- * named in the dashboard's language, times in the account's zone; every cell formula-safe (lib/csv.ts), so a name
- * typed as "=HYPERLINK(…)" is written as text.
+ * named in the dashboard's language, times in the account's zone; the history and the e-mails are one cell each, their
+ * entries joined with "; ". Every cell is formula-safe (lib/csv.ts), so a name typed as "=HYPERLINK(…)" is written as
+ * text.
  */
 export function bookingsCsv(rows: readonly ExportRow[], zone: string, words: CsvWords): string {
   const head = CSV_COLUMNS.map((column) => words.header[column]);
+  const time = (at: string | null) => csvTime(zone, at);
   const body = rows.map((row) => [
     row.reference,
     words.status(row.status),
@@ -296,6 +309,10 @@ export function bookingsCsv(rows: readonly ExportRow[], zone: string, words: Csv
     csvTime(zone, row.createdAt),
     csvTime(zone, row.confirmedAt),
     csvTime(zone, row.cancelledAt),
+    row.visitorLocale === null ? null : words.language(row.visitorLocale),
+    row.visitorTimeZone,
+    row.events.map((event) => `${time(event.at)} · ${words.event(event, time)}`).join("; "),
+    row.mails.map((mail) => `${time(mailStamp(mail).at)} · ${words.mail(mail)}`).join("; "),
   ]);
   return csvText([head, ...body]);
 }

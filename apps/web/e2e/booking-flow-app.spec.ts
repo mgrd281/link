@@ -158,6 +158,8 @@ const title = (page: Page) => page.locator("#flow-title");
 const times = (page: Page) => page.locator("[data-booking-times] label");
 const bar = (page: Page) => page.locator("[data-booking-bar]");
 const details = (page: Page) => page.locator("form#booking-details");
+/** The creator's own terms at the end of the summary. */
+const terms = (page: Page) => page.locator("main [data-booking-terms]");
 const submitDetails = (page: Page) => details(page).locator("button[type=submit]:not([name])");
 const chosenDay = (page: Page) => page.locator("[data-booking-strip] a[aria-current=date]");
 const chosenRow = (page: Page, text: string) => page.locator("main a[aria-current=true]", { hasText: text });
@@ -692,8 +694,9 @@ test.describe("the flow with JavaScript @real", () => {
     await expect(page.locator("#field-phone")).toHaveAttribute("dir", "ltr");
     await expect(page.locator("#field-note-hint")).toHaveText("Bitte keine Gesundheitsangaben.");
     await expect(page.locator("#field-note")).toHaveAttribute("aria-describedby", "field-note-hint");
-    // The creator's policy behind its own disclosure; the cut-off in words (a day by default).
-    await expect(page.locator("main details summary", { hasText: "Bedingungen von Studio Seebach" })).toBeVisible();
+    // The creator's terms stand open before the form; the cut-off in words (a day by default).
+    await expect(terms(page).getByRole("heading", { name: "Bedingungen von Studio Seebach" })).toBeVisible();
+    await expect(terms(page).getByText("Bitte 10 Minuten vorher da sein.")).toBeVisible();
     await expect(page.getByText("Absagen oder verschieben kannst du bis 1 Tag vor dem Termin.")).toBeVisible();
 
     await submitDetails(page).click();
@@ -707,6 +710,28 @@ test.describe("the flow with JavaScript @real", () => {
     }
     await expect(page.locator("#field-note")).not.toHaveAttribute("aria-invalid", "true");
     expect(await axe(page)).toEqual([]);
+  });
+
+  test("the creator's terms are read before the button in de, en and ar: never folded, whole at 500 characters and 320 px @real", async ({ page }) => {
+    const studio = await account();
+    // As long as they may be, in the creator's own language, with a line break and a word no line holds.
+    const text = `Bei Absage am selben Tag berechne ich 50 % des Preises.\nMehr: ${"x".repeat(90)}\n${"Bitte komm pünktlich und sag früh Bescheid. ".repeat(12)}`.slice(0, 500).trim();
+    await sql(`update public.booking_settings set policy = ${literal(text)} where profile_id = ${literal(studio.id)};`);
+    await page.setViewportSize({ width: 320, height: 568 });
+    for (const [lang, title] of [["", "Bedingungen von Studio Seebach"], ["?lang=en", "Terms of Studio Seebach"], ["?lang=ar", "شروط \u2068Studio Seebach\u2069"]] as const) {
+      await page.goto(await step3Of(page, `/${studio.username}/termin${lang}`));
+      await hydrated(page, "form#booking-details");
+      await expect(terms(page).getByRole("heading"), lang).toHaveText(title);
+      const shown = terms(page).locator("p");
+      await expect(shown, lang).toBeVisible();
+      expect((await shown.innerText()).trim(), lang).toBe(text);
+      // Not behind anything that has to be opened, and above the button that books.
+      expect(await terms(page).evaluate((element) => element.closest("details") === null), lang).toBe(true);
+      const [above, button] = await Promise.all([shown.boundingBox(), submitDetails(page).boundingBox()]);
+      expect((above?.y ?? Infinity) + (above?.height ?? 0), lang).toBeLessThan(button?.y ?? 0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), lang).toBe(true);
+      expect(await axe(page), lang).toEqual([]);
+    }
   });
 
   test("a studio and a visitor in the creator's zone: no zone line @real", async ({ page }) => {
