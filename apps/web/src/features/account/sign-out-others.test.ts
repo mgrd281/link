@@ -188,6 +188,19 @@ describe("signOutOthers of the stores", () => {
     expect(sent.filter((request) => request.url.includes("/logout"))).toEqual([{ url: `${URL_BASE}/auth/v1/logout?scope=others`, method: "POST", authorization: "Bearer this-devices-token" }]);
   });
 
+  it("real accounts: a question holds the end of the session in the loaded store, and in none before it is there", async () => {
+    const { auth } = client(() => new Response(null, { status: 204 }));
+    vi.doMock("@/lib/supabase/browser", () => ({ loadBrowserSupabase: () => Promise.resolve(), browserSupabase: () => ({ auth, from: () => ({}), rpc: () => Promise.resolve({ data: null, error: null }) }) }));
+    const { DeferredAccountStore } = await import("./deferred-store");
+    const stay = vi.spyOn((await import("./supabase-store")).SupabaseAccountStore.prototype, "stay");
+    const store = new DeferredAccountStore();
+    store.stay()();
+    expect(stay).not.toHaveBeenCalled();
+    await store.signOutOthers();
+    store.stay()();
+    expect(stay).toHaveBeenCalledOnce();
+  });
+
   it("the demo has one device: nothing to do, and no screen offers it", async () => {
     const { LocalAccountStore } = await import("./local-store");
     expect(await new LocalAccountStore(() => null).signOutOthers()).toEqual({ ok: true });
@@ -230,6 +243,34 @@ describe("the account store: a screen that has something to say is not closed be
     expect(status()).not.toBe("signedOut");
     store.logOut();
     await vi.advanceTimersByTimeAsync(10_000);
+    expect(status()).toBe("signedOut");
+  });
+
+  it("refused to something else while the question stands (a read in the background): the screen stays, and the answer says so", async () => {
+    const { auth, store, status } = await opened(() => refused(400, "refresh_token_not_found"));
+    const over = store.stay();
+    await auth.getSession();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(status()).not.toBe("signedOut");
+    expect(await store.signOutOthers()).toEqual({ ok: false, error: "sessionGone" });
+    // The question is over, its answer stands on the screen now: only `logOut` closes that.
+    over();
+    expect(status()).not.toBe("signedOut");
+    store.logOut();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(status()).toBe("signedOut");
+  });
+
+  it("the question closed without an answer: the dashboard closes then, and as ever from then on", async () => {
+    const { auth, store, status } = await opened(() => refused(400, "refresh_token_not_found"));
+    // Asked and left before anything was found: nothing happens by that.
+    store.stay()();
+    expect(status()).not.toBe("signedOut");
+    const over = store.stay();
+    await auth.getSession();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(status()).not.toBe("signedOut");
+    over();
     expect(status()).toBe("signedOut");
   });
 

@@ -109,6 +109,8 @@ export class DeferredAccountStore implements AccountStore {
   logOut = (options?: { giveUp?: boolean }): void => {
     void this.load().then((real) => real.logOut(options));
   };
+  // A screen that asks something stands on the real store.
+  stay = (): (() => void) => this.real?.stay() ?? (() => undefined);
   signOutOthers = async (): Promise<SignedOutOthers> => {
     try {
       return await (await this.load()).signOutOthers();

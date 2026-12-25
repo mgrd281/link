@@ -241,6 +241,11 @@ export interface AccountStore {
    * `storedInTime` takes; with `giveUp` (the person was asked) nobody waits for it again.
    */
   logOut(options?: { giveUp?: boolean }): void;
+  /**
+   * The question before `signOutOthers` stands on the screen: a session found over meanwhile (a read in the background)
+   * does not close the dashboard under it. Answers what to call once the question and its answer are through.
+   */
+  stay(): () => void;
   /** Ends every other session of this account; this device stays signed in. Real accounts only. */
   signOutOthers(): Promise<SignedOutOthers>;
   /** Real accounts confirm the new address by email first (`pending: "confirmEmail"`). */

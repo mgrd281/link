@@ -192,6 +192,35 @@ test.describe("real accounts", () => {
     });
   }
 
+  for (const [answered, name] of [[true, "answered"], [false, "closed without an answer"]] as const) {
+    test(`signed out from elsewhere, and something else finds it while the question stands: the screen stays under it (${name}) @real`, async ({ page }) => {
+      const person = await account();
+      await signIn(page, person.email, path("de"));
+      await expect(button(page, "de")).toBeVisible();
+      const faster = await clientAs(person.email);
+      expect((await faster.auth.signOut({ scope: "others" })).error).toBeNull();
+      await page.waitForLoadState("networkidle");
+      await button(page, "de").click();
+      await expect(asked(page, "de")).toBeVisible();
+      await expire(page);
+      // What a laptop does that wakes up: the library renews the session, as a read in the background would.
+      const [answer] = await Promise.all([page.waitForResponse(/\/auth\/v1\/token\?grant_type=refresh_token/), page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))]);
+      expect(answer.status()).toBe(400);
+      await page.waitForTimeout(1_000);
+      await expect(asked(page, "de")).toBeVisible();
+      expect(new URL(page.url()).pathname).toBe(path("de"));
+      await asked(page, "de").getByRole("button", { name: answered ? words("de").signOutOthers : words("de").cancel, exact: true }).click();
+      if (answered) {
+        await expect(over(page, "de")).toContainText(words("de").signInAgainBody);
+        await expect(done(page, "de")).toHaveCount(0);
+        await over(page, "de").getByRole("button", { name: words("de").signInAgain, exact: true }).click();
+      }
+      await page.waitForURL(/\/de\/login\?next=/);
+      expect(new URL(page.url()).searchParams.get("next")).toBe("/app/settings/account");
+      await expect(page.locator("#login-email")).toBeVisible();
+    });
+  }
+
   for (const locale of LOCALES) {
     test(`${locale}: the question, and "signed out here" instead of "done"; axe, 320 px, flat @real`, async ({ page }) => {
       const person = await account(locale);

@@ -161,6 +161,9 @@ function SignOutOthers() {
   const [asked, setAsked] = useState(false);
   const [ending, setEnding] = useState(false);
   const [over, setOver] = useState<"signedOutHere" | "sessionGone" | null>(null);
+  // From the press to its answer nothing else that finds the session over (a read in the background) closes the screen.
+  const pressed = asked || ending;
+  useEffect(() => (pressed ? accountStore.stay() : undefined), [pressed]);
   // With the session gone there is nothing to stay for: closing the dialog leads to the login, whichever way it is closed.
   useEffect(() => (over === "sessionGone" ? () => accountStore.logOut() : undefined), [over]);
   const shown = useRef(false);

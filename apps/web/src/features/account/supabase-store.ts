@@ -364,6 +364,8 @@ export class SupabaseAccountStore implements AccountStore {
    */
   private staying = false;
   private gone = false;
+  /** Its question stands on the screen (`stay`): the same, whoever finds the session gone meanwhile. */
+  private asking = false;
   /** How many sessions have ended in this tab. */
   private ends = 0;
 
@@ -407,7 +409,7 @@ export class SupabaseAccountStore implements AccountStore {
       // Never await Supabase inside this callback (it holds the auth lock): continue right after.
       window.setTimeout(() => {
         if (event === "SIGNED_OUT" || !session) {
-          if (this.staying) this.gone = true;
+          if (this.staying || this.asking) this.gone = true;
           else this.leave();
           return;
         }
@@ -619,7 +621,7 @@ export class SupabaseAccountStore implements AccountStore {
 
   /** What cannot be saved in time goes with the session: whoever can ask about it first does (`storedInTime`), then gives it up. */
   logOut({ giveUp = false }: { giveUp?: boolean } = {}): void {
-    this.staying = false;
+    this.staying = this.asking = false;
     const { ends } = this;
     void (giveUp ? Promise.resolve(false) : this.storedInTime())
       .then(async (stored) => {
@@ -640,12 +642,20 @@ export class SupabaseAccountStore implements AccountStore {
     if (this.ends === ends && hasSessionCookie()) dropSession();
   }
 
+  stay(): () => void {
+    this.asking = true;
+    return () => {
+      this.asking = false;
+      if (this.gone && !this.staying) this.leave();
+    };
+  }
+
   async signOutOthers(): Promise<SignedOutOthers> {
     this.staying = true;
     const done = await endOtherSessions(this.client().auth);
     if (done.ok || done.error !== "sessionGone") {
       this.staying = false;
-      if (this.gone) this.leave();
+      if (this.gone && !this.asking) this.leave();
     }
     return done;
   }
