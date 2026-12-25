@@ -708,9 +708,12 @@ function CustomerDetail({ id }: { id: string }) {
                                 <span className="text-caption text-fg-secondary">
                                   <span dir="ltr" className="font-mono">
                                     {device.ip}
-                                  </span>{" "}
-                                  · <Place code={device.country ?? ""} city={device.city} unknown={unknown} /> ·{" "}
-                                  {t("lastUsed", { when: timeAgo(device.lastAt, now, locale) })} ·{" "}
+                                  </span>
+                                  {"\u00a0· "}
+                                  <Place code={device.country ?? ""} city={device.city} unknown={unknown} />
+                                  {"\u00a0· "}
+                                  {t("lastUsed", { when: timeAgo(device.lastAt, now, locale) })}
+                                  {"\u00a0· "}
                                   {t("signIns", { count: device.signIns })}
                                 </span>
                                 <span className="text-caption text-fg-tertiary">

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * browser's client; and the way without the migration: the last 300 entries, filtered here.
  */
 interface Answer { data: unknown; error: { code?: string; message: string } | null }
-const db = vi.hoisted(() => ({ calls: [] as [string, Record<string, unknown>][], answer: (_name: string, _args: Record<string, unknown>): unknown => null, gate: 0, refreshed: 0 }));
+const db = vi.hoisted(() => ({ calls: [] as [string, Record<string, unknown>][], answer: (_name: string, _args: Record<string, unknown>): unknown => null, gate: 0, refreshed: 0, signOut: [] as (() => void)[] }));
 vi.mock("@/lib/supabase/browser", () => ({
   browserSupabase: () => ({
     rpc: (name: string, args: Record<string, unknown>) => {
@@ -19,6 +19,11 @@ vi.mock("../live", async (original) => ({
   refreshLive: () => {
     db.refreshed += 1;
     return Promise.resolve(true);
+  },
+  // What a sign-out forgets.
+  withTeam: <T extends { forget: () => void }>(store: T) => {
+    db.signOut.push(store.forget);
+    return store;
   },
 }));
 vi.mock("../mfa/step-up", () => ({
@@ -51,6 +56,7 @@ beforeEach(() => {
   db.calls = [];
   db.gate = 0;
   db.refreshed = 0;
+  db.signOut = [];
 });
 
 describe("a database with the function", () => {
@@ -130,6 +136,17 @@ describe("a read that fails", () => {
     expect(db.refreshed).toBe(2);
     // A server that is down says nothing about the member.
     db.answer = () => ({ data: null, error: { message: "fetch failed" } });
+    await expect(readActivity({})).rejects.toThrow();
+    expect(db.refreshed).toBe(2);
+  });
+
+  it("asks again for whoever signs in next in this tab: the refusal was the one before's", async () => {
+    db.answer = () => ({ data: null, error: { code: "42501", message: "linkyo:forbidden" } });
+    const readActivity = await fresh();
+    await expect(readActivity({})).rejects.toThrow();
+    await expect(readActivity({})).rejects.toThrow();
+    expect(db.refreshed).toBe(1);
+    for (const forget of db.signOut) forget();
     await expect(readActivity({})).rejects.toThrow();
     expect(db.refreshed).toBe(2);
   });

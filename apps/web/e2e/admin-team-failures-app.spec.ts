@@ -96,6 +96,7 @@ test.describe("the team's screens when an answer does not come", () => {
       log = how;
       await page.getByRole("button", { name: words.more, exact: true }).click();
       await expect(again(page)).toBeFocused();
+      await expect(failed(page)).toContainText(words.moreFailed);
       await expect(status).toHaveText("50 Einträge angezeigt");
       await expect(page.locator("#main time")).toHaveCount(50);
       log = null;

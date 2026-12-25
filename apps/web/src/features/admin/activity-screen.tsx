@@ -147,7 +147,7 @@ function Foot({ shown, more, loadMore, end }: Pick<Activity, "more" | "loadMore"
       </p>
       {shown === null ? null : more === "failed" ? (
         <WayOn key="failed" heldRef={heldRef}>
-          <LoadFailed onRetry={loadMore} />
+          <LoadFailed title={t("moreFailed")} onRetry={loadMore} />
         </WayOn>
       ) : more !== "none" ? (
         <WayOn key="more" heldRef={heldRef}>

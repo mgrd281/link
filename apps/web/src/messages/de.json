@@ -6220,6 +6220,7 @@
       "empty": "Noch keine Einträge.",
       "noMatch": "Kein Eintrag passt zu deiner Auswahl.",
       "more": "Mehr laden",
+      "moreFailed": "Weitere Einträge ließen sich nicht laden.",
       "shown": "{count, plural, one {# Eintrag} other {# Einträge}} angezeigt",
       "end": "Das ist der ganze Verlauf.",
       "endFiltered": "Mehr passt nicht zu deiner Auswahl.",
@@ -6663,7 +6664,8 @@
       "devices": {
         "mobile": "Handy",
         "tablet": "Tablet",
-        "desktop": "Computer"
+        "desktop": "Computer",
+        "unknown": "Gerät unbekannt"
       },
       "result": {
         "success": "Angemeldet",

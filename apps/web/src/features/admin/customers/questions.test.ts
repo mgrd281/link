@@ -326,6 +326,23 @@ describe("asking a function", () => {
     db.reply = (name) => (name === "admin_overview" ? failed("42501", "linkyo:forbidden") : fine(null));
     expect(await refusal()).toBe(2);
   });
+
+  it("looks again for whoever signs in next in this tab: the refusal was the one before's", async () => {
+    const { askConsole, refreshLive } = await fresh();
+    await refreshLive();
+    db.reply = (name) => (name === "admin_overview" ? failed("42501", "linkyo:forbidden") : fine(null));
+    const refusal = async () => {
+      db.calls = [];
+      await expect(askConsole("admin_overview", {})).rejects.toThrow();
+      await settled();
+      return asked("admin_me");
+    };
+    expect([await refusal(), await refusal()]).toEqual([1, 0]);
+    session.status = "signedOut";
+    for (const listener of session.listeners) listener();
+    session.status = "signedIn";
+    expect([await refusal(), await refusal()]).toEqual([1, 0]);
+  });
 });
 
 describe("what is drawn", () => {

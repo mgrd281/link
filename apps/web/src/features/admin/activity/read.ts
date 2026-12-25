@@ -1,7 +1,7 @@
 import { browserSupabase } from "@/lib/supabase/browser";
 
 import { missingFunction } from "../billing";
-import { FORBIDDEN, inTime, refreshLive } from "../live";
+import { FORBIDDEN, inTime, refreshLive, withTeam } from "../live";
 import { mfaRefusal } from "../mfa/answers";
 import { backToGate } from "../mfa/step-up";
 import type { ActivityEvent } from "../types";
@@ -50,6 +50,13 @@ function entries(rows: unknown): ActivityEvent[] {
 
 /** The database refused this member the log; the console looked once who they are by now. Over with the next answer. */
 let lookedAgain = false;
+// The refusal was one member's: a sign-out ends it too.
+withTeam({
+  refresh: () => Promise.resolve(),
+  forget: () => {
+    lookedAgain = false;
+  },
+});
 
 /**
  * What the database refused: the gate takes over when it was for want of the second step, and when the member is not on
