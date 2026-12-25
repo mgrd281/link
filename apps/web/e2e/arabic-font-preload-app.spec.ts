@@ -91,6 +91,9 @@ for (const path of ["/ar", "/ar/p/elijahbuchan"]) {
     }
     // No second copy under the bundler's own name of the same file.
     expect(requested.filter((url) => url.includes("ibm-plex-sans-arabic"))).toEqual([]);
+    // Asked for after the style sheets, which the first paint waits for: but the weight an example's name is drawn in.
+    const urgent = await page.locator('link[rel="preload"][as="font"][href*="ibm_plex_sans_arabic"]:not([fetchpriority="low"])').evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
+    expect(urgent.map((href) => /_(\d00)_normal\./.exec(href)?.[1])).toEqual(path === "/ar" ? [] : ["700"]);
   });
 }
 

@@ -39,9 +39,16 @@ export function nextFontAddress(href: string, { metricFallback = false }: { metr
 
 const FONT = { as: "font", type: "font/woff2", crossOrigin: "anonymous" } as const;
 
-/** Puts the preload hints for Plex 400 to 700 into the page's head (React hoists them); call it on Arabic pages only. */
+/**
+ * Puts the preload hints for Plex 400 to 700 into the page's head (React hoists them); call it on Arabic pages only.
+ *
+ * With a low priority, so that the browser asks for the style sheets first. React writes a typeface's hint before the
+ * sheets, and asked for alike the 178 KB of Plex went ahead of the 50 KB of sheets the first paint waits for. The largest
+ * element of the Arabic pages stands after 1.8 to 2.1 s on a slow line instead of 2.5 to 2.9. A middling line pays for it:
+ * its first text is laid out before Plex is there, 0.03 to 0.39 s later than before (ADR 0134 has the numbers).
+ */
 export function preloadArabicFace(): void {
-  for (const href of PLEX_FILES) preload(nextFontAddress(href), FONT);
+  for (const href of PLEX_FILES) preload(nextFontAddress(href), { ...FONT, fetchPriority: "low" });
 }
 
 /**

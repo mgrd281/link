@@ -39,6 +39,21 @@ gallery loaded the faces of all its cards on arrival: 518 KB for `/de/templates`
 - Fonts, measured: `/de/templates` 158 KB (518 KB before); Lou's example 154,512 B (225,724 B before), Linkyo's label in Geist
   included; her page at its own address 85,024 B.
 - `/ar/templates` stays above 200 KB: an Arabic page needs its four Arabic weights.
+- **Plex is hinted with a low priority** (`preloadArabicFace`, 2026-12-25); the weight a page's name is drawn in keeps its own
+  hint. React writes a typeface's hint before the style sheets, and 178 KB of Plex went ahead of the 50 KB the first paint waits
+  for. The largest element, before and after, on a phone's screen with a processor four times slower (medians of five runs, in
+  turns; "slow" is 1.64 Mbit/s with 150 ms of delay, "middling" 9 Mbit/s with 170 ms):
+
+  | | slow | middling |
+  |---|---|---|
+  | `/ar` | 2,536 → 1,956 ms | 1,244 → 1,632 ms |
+  | `/ar/p/elena-novak` | 2,828 → 2,096 ms | 1,468 → 1,500 ms |
+  | `/ar/p/freya-nilsen` | 2,664 → 1,828 ms | 1,340 → 1,372 ms |
+  | `/ar/p/karim-almansour` | 2,856 → 2,096 ms | 1,308 → 1,460 ms |
+  | `/ar/p/elijahbuchan` | 2,636 → 2,096 ms | 1,260 → 1,532 ms |
+
+  The middling line is slower because the sheets now come before Plex: the first layout looks for another Arabic face, which
+  took 348 ms on the Linux machine that measured, against 67 ms with Plex there. Phones were not measured.
 - A new face in `src/fonts.ts` gets no hint by itself. A layout or page of Linkyo's that stands outside `[locale]` calls
   `preloadLinkyoFace()`; a new pairing goes into `FACE_FILES` (`src/creator-font-preload.ts`; its test compares the two).
 - A hint under another address than the `@font-face` rule's would load the face twice; `e2e/arabic-font-preload-app.spec.ts`
