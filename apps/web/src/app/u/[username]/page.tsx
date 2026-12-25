@@ -8,6 +8,7 @@ import { setRequestLocale } from "next-intl/server";
 
 import { preloadArabicFace, preloadLinkyoFace } from "@/arabic-font-preload";
 import { preloadCreatorFaces } from "@/creator-font-preload";
+import { revokeLink } from "@/features/bookings/manage/revoke-link";
 import { openingScript } from "@/features/bookings/opening";
 import { autoDark, schemeOf } from "@/features/creator/auto-mode";
 import { CreatorLegal, hasCreatorLegal } from "@/features/creator/creator-legal";
@@ -130,6 +131,7 @@ export default async function CreatorRoute({ params }: Props) {
   });
   // "Media kit for brands" in the footer while the kit is public (ADR 0095): server HTML, no script.
   const kit = await kitFooterLink({ page, base: `/${name}`, locale });
+  const revoke = found.booking?.withdraw ? await revokeLink(locale, name, site) : undefined;
   // Whether the studio is open right now (ADR 0110 §7): the page is cached, so a few lines of its own script work it out
   // in the visitor's browser. Only a page whose booking block lists opening hours has them.
   const showsOpening = page.blocks.some((block) => bookingView(block)?.hours?.opening);
@@ -144,9 +146,10 @@ export default async function CreatorRoute({ params }: Props) {
         // Cards of projects with a page of their own lead to /<username>/<slug>.
         projectBase={`/${page.profile.username}`}
         documents={documents}
-        // The media kit, the imprint below the page (CreatorLegal), Linkyo's privacy notice, the report form with
-        // this page's address filled in (DSA Art. 16), and "Made with Linkyo" to the sign-up on Linkyo's own site.
-        footerLinks={creatorFooterLinks({ site, locale, address: pageUrl(name), imprint: hasCreatorLegal(legal) ? "#imprint" : undefined, from: name, kit })}
+        // "Vertrag widerrufen" while paid appointments are offered (§ 356a BGB), the media kit, the imprint below the page
+        // (CreatorLegal), Linkyo's privacy notice, the report form with this page's address filled in (DSA Art. 16), and
+        // "Made with Linkyo" to the sign-up on Linkyo's own site.
+        footerLinks={creatorFooterLinks({ site, locale, address: pageUrl(name), imprint: hasCreatorLegal(legal) ? "#imprint" : undefined, from: name, kit, revoke })}
       />
       {/* On computers, a QR code of this page (ADR 0101): drawn here on the server with no script, beside the page where
           there is room, else at its end. It stays right after the renderer; the imprint stays the page's last part.

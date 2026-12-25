@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { forgettable, manageState, movesLeft, periodOf, readAuth, readOp } from "./model";
+import { forgettable, manageState, movesLeft, periodOf, readAuth, readOp, revocable } from "./model";
 
 const now = new Date("2027-03-10T12:00:00Z");
 const row = (status: string, startsIn: number, cutoffMinutes = 1440) => {
@@ -16,6 +16,8 @@ const row = (status: string, startsIn: number, cutoffMinutes = 1440) => {
 describe("the manage page's buttons", () => {
   it("reads each op, a day of the move, and opens on anything else", () => {
     expect(readOp("cancelYes")).toEqual({ op: "cancelYes" });
+    expect(readOp("revoke")).toEqual({ op: "revoke" });
+    expect(readOp("revokeYes")).toEqual({ op: "revokeYes" });
     expect(readOp("move")).toEqual({ op: "move", day: null });
     expect(readOp("day:2027-03-15")).toEqual({ op: "move", day: "2027-03-15" });
     expect(readOp("day:15.03.2027")).toEqual({ op: "move", day: null });
@@ -67,5 +69,24 @@ describe("the booking's state on the page (ADR 0110 §9)", () => {
     expect(periodOf("Europe/Berlin", new Date("2027-03-10T11:00:00Z"))).toBe("afternoon");
     expect(periodOf("Europe/Berlin", new Date("2027-03-10T16:00:00Z"))).toBe("evening");
     expect(periodOf("Asia/Dubai", new Date("2027-03-10T07:30:00Z"))).toBe("morning");
+  });
+});
+
+describe("whether a contract may still be withdrawn from here", () => {
+  const agreed = { withdrawal: "standard", contract_at: "2027-03-01T10:00:00Z", withdraw_until: "2027-03-15T23:00:00Z", withdrawn_at: null };
+
+  it("holds until the moment after the last day, whatever became of the appointment, once and only with the right", () => {
+    for (const status of ["confirmed", "cancelled_visitor", "cancelled_owner", "completed", "no_show"]) expect(revocable({ status, agreement: agreed }, now), status).toBe(true);
+    expect(revocable({ status: "confirmed", agreement: agreed }, new Date("2027-03-15T22:59:59Z"))).toBe(true);
+    expect(revocable({ status: "confirmed", agreement: agreed }, new Date("2027-03-15T23:00:00Z"))).toBe(false);
+    expect(revocable({ status: "confirmed", agreement: { ...agreed, withdrawn_at: "2027-03-02T10:00:00Z" } }, now)).toBe(false);
+    for (const withdrawal of ["leisure", "urgent"]) expect(revocable({ status: "confirmed", agreement: { ...agreed, withdrawal } }, now)).toBe(false);
+    for (const agreement of [null, undefined]) expect(revocable({ status: "confirmed", agreement }, now)).toBe(false);
+  });
+
+  it("holds for a request without a contract yet, and ends with it", () => {
+    const open = { ...agreed, contract_at: null, withdraw_until: null };
+    expect(revocable({ status: "requested", agreement: open }, now)).toBe(true);
+    for (const status of ["declined", "expired", "cancelled_visitor"]) expect(revocable({ status, agreement: open }, now), status).toBe(false);
   });
 });

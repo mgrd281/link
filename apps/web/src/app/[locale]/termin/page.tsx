@@ -5,8 +5,12 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import { manageAction } from "@/features/bookings/manage/actions";
 import { ManageIsland } from "@/features/bookings/manage/island";
+import { revokeHref } from "@/features/bookings/manage/model";
+import { revokeScreen } from "@/features/bookings/manage/revoke";
+import { revokeLink } from "@/features/bookings/manage/revoke-link";
 import { codeScreen } from "@/features/bookings/manage/screens";
 import { bookingRoutesOn } from "@/features/bookings/server/guard";
+import { handleIn } from "@/features/bookings/server/withdraw";
 import type { FlowLang } from "@/features/bookings/visitor/flow";
 import { NOINDEX } from "@/lib/seo";
 import type { ManageGlyphs } from "@/features/bookings/manage/view";
@@ -17,10 +21,21 @@ export const dynamic = "force-dynamic";
 const LANGS: readonly FlowLang[] = ["de", "en", "ar"];
 const flowLang = (locale: string): FlowLang | null => LANGS.find((item) => item === locale) ?? null;
 
-export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+interface Props {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+/** The creator's page name in `?widerruf=` ("" when it is none); null without the parameter: "Dein Termin". */
+async function revokedAt(searchParams: Props["searchParams"]): Promise<string | null> {
+  const { widerruf } = await searchParams;
+  return widerruf === undefined ? null : handleIn((Array.isArray(widerruf) ? widerruf[0] : widerruf) ?? "");
+}
+
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!bookingRoutesOn() || flowLang(locale) === null) return { robots: NOINDEX };
-  const t = await getTranslations({ locale, namespace: "booking.manage" });
+  const t = await getTranslations({ locale, namespace: (await revokedAt(searchParams)) === null ? "booking.manage" : "booking.revoke" });
   return { title: t("metaTitle"), robots: NOINDEX };
 }
 
@@ -42,6 +57,7 @@ const GLYPHS: ManageGlyphs = {
   info: <Icon icon={icons.info} size="sm" className="mt-0.5 shrink-0 text-fg" />,
   warning: <Icon icon={icons.warning} size="sm" className="mt-0.5 shrink-0 text-warning-strong" />,
   success: <Icon icon={icons.success} size="sm" className="mt-0.5 shrink-0 text-success-strong" />,
+  error: <Icon icon={icons.error} size="sm" className="mt-0.5 shrink-0" />,
 };
 
 /**
@@ -51,12 +67,18 @@ const GLYPHS: ManageGlyphs = {
  * nothing; the token from the fragment, or the reference and code typed into the form, reach the page's server
  * action in a POST body, which answers the booking with its forms (Verschieben, Absagen, Meine Angaben löschen).
  * 404 while bookings are off.
+ *
+ * `?widerruf=<username>` is the form "Vertrag widerrufen" for that creator's visitors (§ 356a BGB, manage/revoke.ts): drawn
+ * by the GET, which reads only the creator's public name and legal notice, and sent by the same action. Every other screen
+ * leads to it at its foot; the fragment goes along, so the form comes filled in.
  */
-export default async function ManagePage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function ManagePage({ params, searchParams }: Props) {
   const { locale } = await params;
   const lang = flowLang(locale);
   if (!bookingRoutesOn() || lang === null) notFound();
   setRequestLocale(lang);
+  const handle = await revokedAt(searchParams);
+  const revoke = await revokeLink(lang, handle ?? "");
   const t = await getTranslations({ locale: lang, namespace: "booking.manage" });
   const flow = await getTranslations({ locale: lang, namespace: "booking.flow" });
   const auth = await getTranslations({ locale: lang, namespace: "auth" });
@@ -76,7 +98,7 @@ export default async function ManagePage({ params }: { params: Promise<{ locale:
         >
           {auth("skip")}
         </a>
-        <div className="mx-auto flex h-16 max-w-content items-center justify-between gap-3 px-5 md:px-10">
+        <div className="mx-auto flex min-h-16 max-w-content flex-wrap items-center justify-between gap-x-3 px-5 md:px-10">
           {/* A document of its own: this one keeps the booking flow's stricter policy (next.config.ts), under which nobody could sign in or pay. */}
           <a href={`/${lang}`} className="rounded-xs focus-visible:focus-ring" aria-label={auth("home")}>
             <Logo className="h-6" title="Linkyo" />
@@ -92,7 +114,7 @@ export default async function ManagePage({ params }: { params: Promise<{ locale:
                   ) : (
                     // The fragment goes along with JavaScript (the island); without it this leads to the code form.
                     <a
-                      href={`/${item}/termin`}
+                      href={handle === null ? `/${item}/termin` : revokeHref(item, handle)}
                       hrefLang={item}
                       lang={item}
                       data-keep-hash=""
@@ -107,9 +129,20 @@ export default async function ManagePage({ params }: { params: Promise<{ locale:
           </nav>
         </div>
       </header>
-      <main id="main" className="mx-auto grid w-full max-w-prose grid-cols-1 bg-canvas px-5 pt-8 pb-16 text-fg md:pt-12">
-        <ManageIsland action={manageAction.bind(null, lang)} initial={await codeScreen(lang)} loading={t("loading")} glyphs={GLYPHS} />
+      <main id="main" className="group/page mx-auto grid w-full max-w-prose grid-cols-1 bg-canvas px-5 pt-8 pb-16 text-fg md:pt-12">
+        <ManageIsland action={manageAction.bind(null, lang)} initial={await (handle === null ? codeScreen(lang) : revokeScreen(lang, handle))} loading={t("loading")} glyphs={GLYPHS} />
         <script dangerouslySetInnerHTML={{ __html: HASH_SCRIPT }} />
+        {/* Not under the form itself: there it would lead away from what is typed. */}
+        <p className="mt-10 border-t border-line pt-3 group-has-[[data-manage-screen=revoke]]/page:hidden">
+          <a
+            href={revoke.href}
+            data-keep-hash=""
+            data-manage-revoke=""
+            className="inline-flex min-h-touch-target items-center rounded-sm text-small font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring motion-reduce:transition-none"
+          >
+            {revoke.label}
+          </a>
+        </p>
       </main>
     </>
   );

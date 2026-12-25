@@ -46,7 +46,7 @@ export function withExampleFlowLink(page: Page, slug: string, locale: string): P
 }
 
 type Kind = "studio" | "visit" | "video" | "phone";
-type Mode = "free" | "fixed" | "from" | "on_request";
+type Mode = "free" | "fixed";
 
 interface ExamplePlace {
   key: string;
@@ -132,7 +132,7 @@ const SPECS: Record<ExampleFlowSlug, ExampleSpec> = {
         ],
       },
       { title: "Intro call", description: null, options: [[20, "online", "free", null]] },
-      { title: "Private yoga at home", description: "Slow flow and breath for one or two people.", options: [[75, "home", "from", 11000]] },
+      { title: "Private yoga at home", description: "Slow flow and breath for one or two people.", options: [[75, "home", "fixed", 11000]] },
     ],
   },
   "sarah-neumann": {

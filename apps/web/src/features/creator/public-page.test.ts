@@ -598,6 +598,13 @@ describe("tour dates from a connected artist", () => {
       expect(cities(eventsOf(page))).toEqual(["Graz"]);
     });
 
+    it("says that a visitor may still withdraw from an appointment here, with or without an offer, and only when SQL says so", async () => {
+      for (const [withdraw, booking] of [[true, { offer: null, hours: null, withdraw: true }], [false, { offer: null, hours: null }], ["yes", { offer: null, hours: null }]] as const) {
+        const { loadFresh } = await loader({ extras: { data: { feeds: null, offer: null, hours: null, withdraw }, error: null } });
+        expect((await loadFresh("mila"))?.booking).toStrictEqual(booking);
+      }
+    });
+
     it("falls back to public_event_feeds() on PGRST202: the tour dates show unchanged and there is no offer; the next renders go there directly", async () => {
       const { loadFresh, rpc } = await loader({ extras: missing, feeds: { data: feedsAnswer(), error: null } });
       const page = await loadFresh("mila");

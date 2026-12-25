@@ -6,6 +6,7 @@ import { setRequestLocale } from "next-intl/server";
 
 import { preloadArabicFace, preloadLinkyoFace } from "@/arabic-font-preload";
 import { preloadCreatorFaces } from "@/creator-font-preload";
+import { revokeLink } from "@/features/bookings/manage/revoke-link";
 import { autoDark, schemeColor, schemeOf, schemeStyle } from "@/features/creator/auto-mode";
 import { hasCreatorLegal } from "@/features/creator/creator-legal";
 import { desktopQrFit, desktopQrShown } from "@/features/creator/desktop-qr";
@@ -99,6 +100,7 @@ export default async function CreatorProjectRoute({ params }: Props) {
   const site = siteUrl().origin;
   // The page's media kit, as in the page's own footer (ADR 0095).
   const kit = await kitFooterLink({ page, base: `/${username}`, locale });
+  const revoke = found.booking?.withdraw ? await revokeLink(locale, username, site) : undefined;
   return (
     <>
       <style>{`html,body{background-color:${theme.palette.bg}}${schemeStyle(theme, dark)}`}</style>
@@ -117,6 +119,7 @@ export default async function CreatorProjectRoute({ params }: Props) {
           imprint: hasCreatorLegal(found.legal) ? `/${username}#imprint` : undefined,
           from: username,
           kit,
+          revoke,
         })}
       />
       {/* On computers, a QR code of this project's page (ADR 0101), right after it: at its end, beside the wide

@@ -8,6 +8,12 @@ import { wallClock } from "@/lib/time/zoned-core";
 /** What authorises the next step: the token from the fragment, or the reference and code from the e-mail. */
 export type ManageAuth = { token: string } | { reference: string; code: string };
 
+/**
+ * The form "Vertrag widerrufen" for a creator's visitors (§ 356a BGB): one address for every place that leads to it, in the
+ * reader's language, the creator's username in it. Without a name the form asks with whom the appointment is.
+ */
+export const revokeHref = (lang: string, username = ""): string => `/${lang}/termin?widerruf=${encodeURIComponent(username)}`;
+
 /** A message above a screen (`booking.manage.<notice>`, `gone` from `booking.flow`). */
 export type ManageNotice = "notFound" | "locked" | "failed" | "pickTime" | "gone" | "noMoves";
 
@@ -20,10 +26,12 @@ export type ManageOp =
   | { op: "move"; day: string | null }
   | { op: "moveTo" }
   | { op: "forget" }
-  | { op: "forgetYes" };
+  | { op: "forgetYes" }
+  | { op: "revoke" }
+  | { op: "revokeYes" };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const SIMPLE = ["open", "view", "cancel", "cancelYes", "move", "moveTo", "forget", "forgetYes"] as const;
+const SIMPLE = ["open", "view", "cancel", "cancelYes", "move", "moveTo", "forget", "forgetYes", "revoke", "revokeYes"] as const;
 
 /** The pressed button; anything else opens (a reload of the code form's answer, a hand-made POST). */
 export function readOp(value: string): ManageOp {
@@ -73,6 +81,31 @@ export function periodOf(zone: string, at: Date): "morning" | "afternoon" | "eve
   const minute = clock.hour * 60 + clock.minute;
   return minute < 720 ? "morning" : minute < 1020 ? "afternoon" : "evening";
 }
+
+/** The parts of a booking `revocable` reads. */
+export interface RevocableRow {
+  status: string;
+  agreement?: { withdrawal: string; contract_at: string | null; withdraw_until: string | null; withdrawn_at: string | null } | null | undefined;
+}
+
+/**
+ * Whether "Vertrag widerrufen" stands on "Dein Termin": the booking had a price and the right to withdraw, its time still
+ * runs (or no contract is made yet: a request), and it was not used. It does not hang on the creator's cut-off, on the
+ * start, or on a cancellation: whoever gave up the appointment may still end the contract.
+ */
+export function revocable(row: RevocableRow, now: Date): boolean {
+  const agreed = row.agreement;
+  if (agreed?.withdrawal !== "standard" || agreed.withdrawn_at !== null) return false;
+  // A request that ended before a contract was made leaves nothing to withdraw from.
+  if (agreed.contract_at === null) return row.status === "requested" || row.status === "pending_code";
+  return agreed.withdraw_until === null || now.getTime() < Date.parse(agreed.withdraw_until);
+}
+
+/** The form's fields (§ 356a (2) BGB), in its order; "with whom" only where the page cannot know it. */
+export const REVOKE_FIELDS = ["name", "contract", "creator", "email"] as const;
+export type RevokeField = (typeof REVOKE_FIELDS)[number];
+/** The longest each may be (booking_withdraw). */
+export const REVOKE_MAX = { name: 120, contract: 500, creator: 200, email: 254 } as const satisfies Record<RevokeField, number>;
 
 const OPEN = new Set(["pending_code", "requested", "confirmed"]);
 
@@ -126,6 +159,15 @@ export interface ManageFact {
   ltr?: boolean | undefined;
 }
 
+/** A field of the withdrawal form with what was typed and its problem. */
+export interface RevokeInput {
+  name: RevokeField;
+  label: string;
+  hint?: string | undefined;
+  value: string;
+  error: string | null;
+}
+
 export type ManageScreen =
   | {
       kind: "code";
@@ -149,8 +191,47 @@ export type ManageScreen =
       bookNew: { href: string; label: string } | null;
       forget: ManageAct | null;
     })
-  | (Opened & { kind: "cancel"; title: string; when: string; reason: { label: string; hint: string }; key: string; acts: ManageAct[] })
-  | (Opened & { kind: "forget"; title: string; body: string; acts: ManageAct[] })
+  | (Opened & {
+      kind: "cancel";
+      title: string;
+      when: string;
+      reason: { label: string; hint: string };
+      /** While the contract may also be withdrawn from: what that would mean, and the way to the form. */
+      revoke: { text: string; act: ManageAct } | null;
+      key: string;
+      acts: ManageAct[];
+    })
+  | (Opened & { kind: "forget"; title: string; body: string; proof: string | null; acts: ManageAct[] })
+  /** "Vertrag widerrufen": the form (§ 356a (2) BGB), filled in when it was opened from a booking (`auth`). */
+  | {
+      kind: "revoke";
+      auth: ManageAuth | null;
+      /** The page address the form was opened for, "" without one. */
+      handle: string;
+      title: string;
+      intro: string;
+      errorsTitle: string;
+      fields: RevokeInput[];
+      statement: string;
+      submit: ManageAct;
+      sending: string;
+      /** For somebody whose appointment is free, and for whoever ordered from Linkyo itself. */
+      free: string;
+      linkyo: { href: string; label: string } | null;
+      key: string;
+      messages: ManageMessage[];
+    }
+  /** The declaration as it was received (§ 356a (4) BGB): when, what, and what follows. */
+  | {
+      kind: "revoked";
+      auth: ManageAuth | null;
+      title: string;
+      received: string;
+      lines: string[];
+      content: { title: string; facts: ManageFact[]; statement: string };
+      contact: string;
+      back: ManageAct | null;
+    }
   /** After "Meine Angaben löschen": the link no longer opens anything (booking_forget raises its token version). */
   | { kind: "forgotten"; creator: ManageCreator; messages: ManageMessage[]; bookNew: { href: string; label: string } }
   | (Opened & {

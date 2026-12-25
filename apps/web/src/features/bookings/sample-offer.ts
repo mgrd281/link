@@ -8,7 +8,7 @@ import { bookingWords } from "./page-words";
 /**
  * A fictional offer for the directions' sample page (`/<locale>/directions/<direction>?page=booking`, bookings switched
  * on only): three services of the sample singer, one free video call, voice coaching in two lengths at two places, and a
- * long title on request at the visitor's place, with weekly hours in Berlin. It shows the booking block and the derived
+ * long title at the visitor's place, with weekly hours in Berlin. It shows the booking block and the derived
  * action in every template without an account; the rows lead to the sample's (non-existent) booking route.
  */
 
@@ -44,7 +44,7 @@ function offerOf(lang: Lang): BookingOffer {
           { id: "c0000000-0000-4000-8000-000000000004", minutes: 60, placeId: PLACES.video, priceMode: "fixed", priceCents: 6900 },
         ],
       },
-      { id: SERVICES[2], title: stage, currency: "EUR", options: [{ id: "c0000000-0000-4000-8000-000000000005", minutes: 120, placeId: PLACES.visit, priceMode: "on_request", priceCents: null }] },
+      { id: SERVICES[2], title: stage, currency: "EUR", options: [{ id: "c0000000-0000-4000-8000-000000000005", minutes: 120, placeId: PLACES.visit, priceMode: "fixed", priceCents: 22000 }] },
     ],
   };
 }

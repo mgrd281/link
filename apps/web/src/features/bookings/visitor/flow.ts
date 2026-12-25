@@ -7,8 +7,11 @@
  * history entry per step, so Back keeps every choice.
  */
 
+import type { WithdrawalRight } from "@/features/legal/visitor-withdrawal";
+
 export type PlaceKind = "studio" | "visit" | "video" | "phone";
-export type PriceMode = "free" | "fixed" | "from" | "on_request";
+/** Consumers book a price they are told or none: "from" and "on request" are not read (§ 312j (2) BGB). */
+export type PriceMode = "free" | "fixed";
 export type Approval = "auto" | "manual";
 export type FlowLang = "de" | "en" | "ar";
 
@@ -19,6 +22,10 @@ export interface FlowOption {
   priceMode: PriceMode;
   priceCents: number | null;
   approval: Approval;
+  /** With a price: the visitor's right to withdraw from the contract. */
+  withdrawal: WithdrawalRight;
+  /** With a price: the database's digest of what the page shows of it. The form sends it back; null when there is none. */
+  agreed: string | null;
 }
 
 export interface FlowService {
@@ -51,7 +58,8 @@ export interface FlowOffer {
   fields: { phone: "off" | "optional" | "required"; note: boolean };
   services: FlowService[];
   places: FlowPlace[];
-  legal: { name: string; address: string; email: string };
+  /** The public legal notice; empty where it says nothing. */
+  legal: { name: string; address: string; email: string; phone: string };
 }
 
 const record = (value: unknown): Record<string, unknown> | null =>
@@ -59,20 +67,24 @@ const record = (value: unknown): Record<string, unknown> | null =>
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
 const count = (value: unknown, fallback: number): number => (typeof value === "number" && Number.isFinite(value) ? value : fallback);
 const PLACE_KINDS: readonly string[] = ["studio", "visit", "video", "phone"];
-const PRICE_MODES: readonly string[] = ["free", "fixed", "from", "on_request"];
+const PRICE_MODES: readonly string[] = ["free", "fixed"];
 
 function readOption(raw: unknown): FlowOption | null {
   const row = record(raw);
   const id = text(row?.id);
   const placeId = text(row?.placeId);
   if (!row || !id || !placeId || typeof row.minutes !== "number" || !PRICE_MODES.includes(String(row.priceMode))) return null;
+  const priceCents = typeof row.priceCents === "number" ? row.priceCents : null;
+  if (row.priceMode === "fixed" && priceCents === null) return null;
   return {
     id,
     minutes: row.minutes,
     placeId,
     priceMode: row.priceMode as PriceMode,
-    priceCents: typeof row.priceCents === "number" ? row.priceCents : null,
+    priceCents,
     approval: row.approval === "manual" ? "manual" : "auto",
+    withdrawal: row.withdrawal === "leisure" || row.withdrawal === "urgent" ? row.withdrawal : "standard",
+    agreed: text(row.agreed),
   };
 }
 
@@ -122,7 +134,7 @@ export function readFlowOffer(raw: unknown): FlowOffer | null {
     fields: { phone, note: fields?.note === true },
     services,
     places,
-    legal: { name: text(legal?.name) ?? "", address: text(legal?.address) ?? "", email: text(legal?.email) ?? "" },
+    legal: { name: text(legal?.name) ?? "", address: text(legal?.address) ?? "", email: text(legal?.email) ?? "", phone: text(legal?.phone) ?? "" },
   };
 }
 
@@ -255,6 +267,9 @@ export function placeQuery(choice: FlowChoice, query: FlowQuery, place: FlowPlac
   const minutes = durations.includes(choice.option?.minutes ?? -1) ? choice.option?.minutes : durations[0];
   return { ...choiceQuery(choice, query), place: place.id, ...(minutes === undefined ? {} : { minutes }) };
 }
+
+/** The offer holds an appointment with a price: steps 1 and 2 then say how it is paid (§ 312j (1) BGB). */
+export const hasPaid = (offer: FlowOffer): boolean => offer.services.some((service) => service.options.some((option) => option.priceMode !== "free"));
 
 /** The § 312j words of the step-3 button (ADR 0110 §8's table): by price and approval. */
 export type SubmitWord = "book" | "request" | "bookPaid" | "requestPaid";

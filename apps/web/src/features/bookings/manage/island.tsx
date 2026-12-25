@@ -8,7 +8,7 @@ import { ManageView, type ManageGlyphs } from "./view";
 export interface ManageIslandProps {
   /** `manageAction` bound to the address's language (actions.ts). */
   action: (previous: ManageScreen | null, form: FormData) => Promise<ManageScreen | null>;
-  /** The code form, as the server drew it: what shows without JavaScript or without a fragment. */
+  /** The code form (or the form "Vertrag widerrufen"), as the server drew it: what shows without JavaScript or without a fragment. */
   initial: ManageScreen;
   /** "Dein Termin wird geladen …", shown in the code form's place while the fragment's token is sent. */
   loading: string;
@@ -29,11 +29,12 @@ function keepHash(): string {
   return token;
 }
 
-/** The form that opens a booking by its link's token (a POST, never an address). */
-function opening(token: string): FormData {
+/** The form that opens a booking by its link's token (a POST, never an address), or its withdrawal where the page is that form. */
+function opening(token: string, initial: ManageScreen): FormData {
   const form = new FormData();
   form.set("token", decodeURIComponent(token));
-  form.set("op", "open");
+  form.set("op", initial.kind === "revoke" ? "revoke" : "open");
+  if (initial.kind === "revoke") form.set("handle", initial.handle);
   return form;
 }
 
@@ -50,24 +51,27 @@ export function ManageIsland({ action, initial, loading, glyphs }: ManageIslandP
       root.current?.removeAttribute("data-hash");
       return;
     }
-    startTransition(() => dispatch(opening(token)));
+    startTransition(() => dispatch(opening(token, initial)));
   }, [dispatch, initial, screen]);
 
   // A link pasted into the open page changes only the fragment (no load): it opens its booking all the same.
   useEffect(() => {
     const changed = () => {
       const token = keepHash();
-      if (token !== "") startTransition(() => dispatch(opening(token)));
+      if (token !== "") startTransition(() => dispatch(opening(token, initial)));
     };
     addEventListener("hashchange", changed);
     return () => removeEventListener("hashchange", changed);
-  }, [dispatch]);
+  }, [dispatch, initial]);
 
   useEffect(() => {
     if (screen !== initial) {
       root.current?.removeAttribute("data-hash");
-      // The new screen's heading takes the focus, so a screen reader hears where it is.
-      document.getElementById("manage-title")?.focus();
+      // The new screen's heading takes the focus, so a screen reader hears where it is; what is missing comes before it.
+      const start = document.getElementById("manage-errors") ?? document.getElementById("manage-title");
+      start?.focus();
+      // A shorter screen than the one before can leave it under the page's header.
+      start?.scrollIntoView({ block: "nearest" });
     }
   }, [screen, initial]);
 
@@ -77,7 +81,7 @@ export function ManageIsland({ action, initial, loading, glyphs }: ManageIslandP
         {loading}
       </p>
       <form action={dispatch} noValidate className="group-data-hash/manage:hidden">
-        {screen ? <ManageView screen={screen} glyphs={glyphs} /> : null}
+        {screen ? <ManageView screen={screen} glyphs={glyphs} pending={pending} /> : null}
       </form>
     </div>
   );

@@ -18,9 +18,11 @@ export interface Fields {
 
 export const NO_FIELDS: Fields = { name: "", email: "", phone: "", address: "", note: "" };
 
-export type FieldName = keyof Fields;
+/** A field with a problem: a typed one, or the box for the early start (never kept, never ticked by the page). */
+export type FieldName = keyof Fields | "early";
 
-export type DetailsNotice = "again" | "failed" | "holdsOpen" | "manyHolds" | "emailLimit";
+/** `changed`: the offer is not the one that was shown; nothing was booked and step 3 is drawn anew. */
+export type DetailsNotice = "again" | "changed" | "failed" | "holdsOpen" | "manyHolds" | "emailLimit";
 
 /** The booking as B3 answers it (`VisitorBooking`). */
 export interface ShownState {
@@ -34,8 +36,11 @@ export interface ShownState {
 export type CodeNotice = "wrong" | "resent" | "extended" | "noMore" | "expired";
 
 export type FlowOutcome =
-  /** Step 3 again: the fields kept, field errors or a notice, the key to send (fresh after key_reuse and busy_retry). */
-  | { kind: "details"; fields: Fields; key: string; errors: FieldName[]; notice: DetailsNotice | null }
+  /**
+   * Step 3 again: the fields kept, field errors or a notice, the key to send (fresh after key_reuse and busy_retry).
+   * `started`: the form start to go on with, so somebody who took their time is not asked for a code after one more tick.
+   */
+  | { kind: "details"; fields: Fields; key: string; errors: FieldName[]; notice: DetailsNotice | null; started?: string }
   /** The code screen of a `pending_code` hold: the token and the fields ride in hidden fields of its forms only. */
   | { kind: "code"; token: string; key: string; receipt: string; fields: Fields; booking: ShownState; notice: CodeNotice | null; triesLeft: number | null; extended: boolean }
   /**

@@ -1,9 +1,15 @@
+import { createHash } from "node:crypto";
+
 import { describe, expect, it, vi } from "vitest";
 
 import type { AvailabilityRows } from "@/features/bookings/slots";
 import type { Db } from "@/lib/supabase/server";
 
-import { createBooking, createdBody, HONEYPOT, readBookingBody, REPLAY_TOKEN_MINUTES, requestHash, routeUsername, type BookingRequest } from "./create";
+import ar from "@/messages/ar.json";
+import de from "@/messages/de.json";
+import en from "@/messages/en.json";
+
+import { createBooking, createdBody, earlyText, HONEYPOT, readBookingBody, REPLAY_TOKEN_MINUTES, requestHash, routeUsername, type BookingRequest } from "./create";
 import { emailKeys } from "./keys";
 import { readReceipt } from "./receipt";
 import { formStart, manageTokenValid, tokenBooking, type BookingSecrets } from "./tokens";
@@ -130,6 +136,20 @@ describe("the booking body (ADR 0110 §8, §10)", () => {
     expect(requestHash(readBookingBody(body({ note: "anders" })) as BookingRequest)).not.toBe(requestHash(first));
   });
 
+  it("takes the offer's digest and the ticked box, hashes both, and leaves a free appointment's hash as it was", () => {
+    const free = readBookingBody(body()) as BookingRequest;
+    expect(free).toMatchObject({ agreed: null, early: false });
+    const paid = readBookingBody(body({ agreed: "0123456789abcdef", early: true })) as BookingRequest;
+    expect(paid).toMatchObject({ agreed: "0123456789abcdef", early: true });
+    const hashes = [free, paid, { ...paid, agreed: "fedcba9876543210" }, { ...paid, early: false }].map(requestHash);
+    expect(new Set(hashes).size).toBe(4);
+    const { agreed, early, idempotencyKey, formStart: start, ...before } = free;
+    expect([agreed, early, idempotencyKey, start]).toEqual([null, false, KEY, null]);
+    expect(requestHash(free)).toBe(createHash("sha256").update(JSON.stringify(Object.values(before))).digest("hex"));
+    // A box is ticked or it is not there; the words beside it are never the browser's.
+    for (const over of [{ early: false }, { early: "1" }, { early_text: "x" }, { earlyText: "x" }, { agreed: "x".repeat(65) }]) expect(readBookingBody(body(over)), JSON.stringify(over)).toMatchObject({ status: 400 });
+  });
+
   it("names a creator by a username the rules allow", () => {
     expect(routeUsername("Mila")).toBe("mila");
     for (const value of ["", "ab", "-mila", "mila_", "mi la", "x".repeat(31), "%2e%2e"]) expect(routeUsername(value), value).toBeNull();
@@ -169,6 +189,32 @@ describe("createBooking (the create code of the route and B4's server action)", 
     expect(created.claim).toBe("9d9e8f7a-1111-4222-8333-944455556666");
     expect(created.notifications).toHaveLength(2);
     expect(createdBody(created)).toEqual({ ok: true, booking: created.booking, manageToken: created.manageToken, receipt: created.receipt });
+  });
+
+  it("sends a paid appointment's digest and the words beside the box in the request's language, the name left open", async () => {
+    for (const [locale, messages] of [["de", de], ["en", en], ["ar", ar]] as const) {
+      const { client, rpc } = fakeClient({ id: ACCOUNT }, ok);
+      await createBooking({ client, secrets, username: "mila", body: body({ locale, agreed: "0123456789abcdef", early: true }), ip: "203.0.113.7", now: NOW });
+      expect(input(rpc)).toMatchObject({ agreed: "0123456789abcdef", early_text: messages.booking.flow.early.label });
+      expect(await earlyText(locale)).toContain("{name}");
+    }
+  });
+
+  it("sends a free appointment what it always sent, and no words for a box that is not ticked", async () => {
+    const free = fakeClient({ id: ACCOUNT }, ok);
+    await createBooking({ client: free.client, secrets, username: "mila", body: body(), ip: "203.0.113.7", now: NOW });
+    expect(Object.keys(input(free.rpc)).filter((key) => key === "agreed" || key === "early_text")).toEqual([]);
+    const paid = fakeClient({ id: ACCOUNT }, { data: null, error: { code: "P0001", message: "linkyo:invalid", details: "early" } });
+    const refused = await createBooking({ client: paid.client, secrets, username: "mila", body: body({ agreed: "0123456789abcdef" }), ip: "203.0.113.7", now: NOW });
+    expect(input(paid.rpc)).not.toHaveProperty("early_text");
+    expect(refused).toMatchObject({ status: 400, error: "invalid", extra: { field: "early" } });
+  });
+
+  it("books nothing when the offer is not the one that was shown: 409 changed, and no other times", async () => {
+    const { client, rpc } = fakeClient({ id: ACCOUNT }, { data: null, error: { code: "P0001", message: "linkyo:changed" } });
+    const refused = await createBooking({ client, secrets, username: "mila", body: body({ agreed: "0123456789abcdef", early: true }), ip: "203.0.113.7", now: NOW });
+    expect(refused).toEqual({ ok: false, status: 409, error: "changed" });
+    expect(rpc).toHaveBeenCalledTimes(1);
   });
 
   it("asks for the code when the form start is missing, foreign or too fast, and not when a person filled it", async () => {

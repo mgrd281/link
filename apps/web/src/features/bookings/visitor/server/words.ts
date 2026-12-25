@@ -79,6 +79,8 @@ export async function detailsWords(lang: string, name: string): Promise<DetailsW
     errorPhone: d("errorPhone"),
     errorAddress: d("errorAddress"),
     errorNote: d("errorNote"),
+    errorEarly: t("early.error"),
+    changed: d("changed"),
     again: d("again"),
     failed: d("failed"),
     holdsOpen: d("holdsOpen"),
