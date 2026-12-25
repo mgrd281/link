@@ -1,30 +1,37 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+import { AVV_NOT_OPEN } from "../src/features/legal/avv";
+import { AVV_NEWEST, avvHref } from "../src/features/legal/avv-versions";
 import { legalReady } from "../src/features/legal/company";
+import ar from "../src/messages/ar.json" with { type: "json" };
+import de from "../src/messages/de.json" with { type: "json" };
+import en from "../src/messages/en.json" with { type: "json" };
 import { ROUTES } from "./routes";
 
 /**
  * Linkyo's legal pages and the footer links to them, in a demo build (no accounts, no payments).
- * Axe for the three pages runs in a11y.spec.ts (routes.ts) on every locale and colour scheme.
+ * Axe for the four pages runs in a11y.spec.ts (routes.ts) on every locale and colour scheme.
  */
 
 /**
- * The legal pages a demo build has: the three the routes list names. The withdrawal policy
+ * The legal pages a demo build has: the four the routes list names. The withdrawal policy
  * (/widerrufsbelehrung) and "Vertrag widerrufen" (/widerruf) only exist where contracts can be made,
  * so without payments they answer 404 and are not listed.
  */
-const LEGAL_ROUTES = ROUTES.filter((route) => ["/impressum", "/datenschutz", "/agb"].includes(route));
+const LEGAL_ROUTES = ROUTES.filter((route) => ["/impressum", "/datenschutz", "/agb", "/avv"].includes(route));
 
 const NAMES = {
-  de: ["Impressum", "Datenschutz", "AGB"],
-  en: ["Imprint", "Privacy", "Terms"],
-  ar: ["بيانات النشر", "الخصوصية", "الشروط"],
+  de: ["Impressum", "Datenschutz", "AGB", "Auftragsverarbeitung"],
+  en: ["Imprint", "Privacy", "Terms", "Data processing"],
+  ar: ["بيانات النشر", "الخصوصية", "الشروط", "معالجة البيانات"],
 } as const;
 
+/** `draft`: the page says that its text is not fully released. The owner released the contract for data processing by name. */
 const PAGES = [
-  { path: "impressum", title: { de: "Impressum", en: "Imprint", ar: "بيانات النشر" }, text: "Angaben gemäß § 5 DDG" },
-  { path: "datenschutz", title: { de: "Datenschutzerklärung", en: "Privacy policy", ar: "سياسة الخصوصية" }, text: "Verantwortlicher" },
-  { path: "agb", title: { de: "Allgemeine Geschäftsbedingungen", en: "Terms and conditions", ar: "الشروط والأحكام" }, text: "§ 1 Geltungsbereich" },
+  { path: "impressum", title: { de: "Impressum", en: "Imprint", ar: "بيانات النشر" }, text: "Angaben gemäß § 5 DDG", draft: true },
+  { path: "datenschutz", title: { de: "Datenschutzerklärung", en: "Privacy policy", ar: "سياسة الخصوصية" }, text: "Verantwortlicher", draft: true },
+  { path: "agb", title: { de: "Allgemeine Geschäftsbedingungen", en: "Terms and conditions", ar: "الشروط والأحكام" }, text: "§ 1 Geltungsbereich", draft: true },
+  { path: "avv", title: { de: "Vertrag zur Auftragsverarbeitung", en: "Data processing agreement", ar: "اتفاقية معالجة البيانات" }, text: "§ 1 Worum es geht", draft: false },
 ] as const;
 
 /** Every link in this part of the page shows no line under it, also on hover. */
@@ -55,14 +62,14 @@ for (const [locale, path] of [
   });
 }
 
-for (const { path, title, text } of PAGES) {
+for (const { path, title, text, draft } of PAGES) {
   for (const locale of ["de", "en", "ar"] as const) {
-    test(`/${locale}/${path} shows the German draft under a localized title, not indexed`, async ({ page }) => {
+    test(`/${locale}/${path} shows the German text under a localized title${draft ? ", as a draft" : ""}, not indexed`, async ({ page }) => {
       const response = await page.goto(`/${locale}/${path}`);
       expect(response?.status()).toBe(200);
       const main = page.getByRole("main");
       await expect(main.getByRole("heading", { level: 1, name: title[locale] })).toBeVisible();
-      await expect(main.getByRole("note")).toBeVisible();
+      await expect(main.getByRole("note")).toHaveCount(draft || !legalReady ? 1 : 0);
       const german = main.locator('[lang="de"]');
       await expect(german).toHaveAttribute("dir", "ltr");
       await expect(german.getByText(text).first()).toBeVisible();
@@ -78,6 +85,74 @@ test("the withdrawal policy does not exist without payments", async ({ page }) =
   expect(response?.status()).toBe(404);
 });
 
+test.describe("the contract for data processing (/avv, ADR 0142)", () => {
+  test("every version has an address of its own, and an address without a version is not found", async ({ page }) => {
+    for (const path of ["/avv", avvHref(AVV_NEWEST)]) {
+      const response = await page.goto(`/de${path}`);
+      expect(response?.status(), path).toBe(200);
+      const german = page.getByRole("main").locator('[lang="de"]');
+      await expect(german.getByText(`Fassung ${AVV_NEWEST}`, { exact: true })).toBeVisible();
+      await expect(german.getByRole("heading", { name: "Anlage 3: Technische und organisatorische Maßnahmen" })).toBeVisible();
+      // Whether bookings are open is said above the contract, not in it.
+      await expect(german.getByText(AVV_NOT_OPEN, { exact: true })).toHaveCount(process.env.NEXT_PUBLIC_BOOKINGS === "1" ? 0 : 1);
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`/de${path}$`));
+    }
+    for (const version of ["2020-01-01", "2026-12-20", "x"]) expect((await page.goto(`/de/avv/${version}`))?.status(), version).toBe(404);
+  });
+
+  for (const [locale, { legal }] of Object.entries({ de, en, ar })) {
+    test(`/${locale}/avv prints from its button, without the site around it`, async ({ page }) => {
+      await page.addInitScript(() => {
+        Object.assign(window, { prints: 0, print: () => ((window as unknown as { prints: number }).prints += 1) });
+      });
+      await page.goto(`/${locale}/avv`);
+      const main = page.getByRole("main");
+      const button = main.getByRole("button", { name: legal.print });
+      await expect(button).toBeVisible();
+      await expect(async () => {
+        await button.click();
+        expect(await page.evaluate(() => (window as unknown as { prints: number }).prints)).toBeGreaterThan(0);
+      }).toPass();
+
+      await page.emulateMedia({ media: "print", colorScheme: "dark" });
+      await expect(page.locator("header")).toBeHidden();
+      await expect(page.locator("footer")).toBeHidden();
+      await expect(button).toBeHidden();
+      await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(main.getByText("§ 1 Worum es geht")).toBeVisible();
+      // Dark words on white, also from a dark screen.
+      const contrast = await main.evaluate((element) => {
+        // The red part of "rgb(10, 10, 11)": enough to tell ink from paper.
+        const light = (color: string) => Number(/\d+/.exec(color)?.[0] ?? -1);
+        return { paper: light(getComputedStyle(element).backgroundColor), words: [...element.querySelectorAll("h1, h2, h3, p, li")].map((each) => light(getComputedStyle(each).color)) };
+      });
+      expect(contrast.paper).toBe(255);
+      expect(Math.max(...contrast.words)).toBeLessThan(20);
+      // In English and Arabic the note that the German text is the binding one stays on the paper.
+      await expect(main.getByText(legal.german)).toHaveCount(locale === "de" ? 0 : 1);
+      if (locale !== "de") await expect(main.getByText(legal.german)).toBeVisible();
+    });
+  }
+});
+
+for (const { route, heading } of [
+  { route: "/datenschutz", heading: "Terminbuchung auf Creator-Seiten" },
+  { route: "/agb", heading: "Terminbuchung" },
+]) {
+  test(`${route}#terminbuchung lands on its heading, below the header`, async ({ page }) => {
+    for (const locale of ["de", "ar"]) {
+      await page.goto(`/${locale}${route}#terminbuchung`);
+      const target = page.locator("#terminbuchung");
+      await expect(target).toHaveText(heading);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      const gap = () => target.evaluate((element) => Math.round(element.getBoundingClientRect().top - (document.querySelector("header")?.getBoundingClientRect().bottom ?? 0)));
+      await expect.poll(gap, { message: `/${locale}${route}: under the header, not behind it` }).toBeGreaterThanOrEqual(0);
+      expect(await gap()).toBeLessThan(120);
+    }
+  });
+}
+
 /**
  * On a phone no legal page scrolls sideways and no title is wider than its box. The German titles
  * hold words of 20 letters ("Geschäftsbedingungen", "Datenschutzerklärung") that at the large title
@@ -88,8 +163,8 @@ test("the withdrawal policy does not exist without payments", async ({ page }) =
 test.describe("on a phone, no legal page scrolls sideways or clips its title", () => {
   test.skip(({ isMobile }) => isMobile, "sets its own phone widths");
 
-  test("the routes list names the three legal pages of a demo build", () => {
-    expect(LEGAL_ROUTES).toEqual(["/impressum", "/datenschutz", "/agb"]);
+  test("the routes list names the four legal pages of a demo build", () => {
+    expect(LEGAL_ROUTES).toEqual(["/impressum", "/datenschutz", "/agb", "/avv"]);
   });
 
   for (const width of [320, 360, 390]) {

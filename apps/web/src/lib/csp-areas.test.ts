@@ -45,7 +45,7 @@ describe("enforcedSources", () => {
     for (const page of fixed) {
       const words = Object.values((SITE_PATHNAMES as Record<string, Record<string, string>>)[page] ?? { page });
       for (const word of words) {
-        const source = `${LANGUAGES}${word.replace("[code]", ":path*")}`;
+        const source = `${LANGUAGES}${word.replace(/\[\w+\]$/, ":path*")}`;
         const covered = sources.includes(source) || (word.startsWith("/admin") && sources.includes(`${LANGUAGES}/admin/:path*`));
         expect(covered, `${page} → ${source}`).toBe(true);
       }
@@ -57,7 +57,7 @@ describe("enforcedSources", () => {
 describe("areaSources", () => {
   it("are every area's addresses, whatever is switched on", () => {
     expect(areaSources()).toEqual(enforcedSources(ALL));
-    for (const page of ["", "/preise", "/login", "/admin/:path*"]) expect(areaSources(), page).toContain(`${LANGUAGES}${page}`);
+    for (const page of ["", "/preise", "/avv", "/avv/:path*", "/login", "/admin/:path*"]) expect(areaSources(), page).toContain(`${LANGUAGES}${page}`);
   });
 });
 

@@ -27,6 +27,7 @@ const PAGES = [
   "/impressum",
   "/datenschutz",
   "/agb",
+  "/avv",
 ] as const;
 
 /** Empty since D3: the legal pages' prose column starts on the logo's line too. */
