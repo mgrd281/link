@@ -2732,6 +2732,14 @@
           "services": "Noch keine buchbare Leistung"
         }
       },
+      "agreement": {
+        "title": "Das fehlt noch",
+        "entry": "Bevor du Angaben anderer Personen einträgst:",
+        "calendar": "Bevor du einen Kalender hinzufügst:",
+        "dpa": "Vertrag zur Auftragsverarbeitung (AVV) akzeptieren",
+        "health": "Frage nach Gesundheitsleistungen beantworten",
+        "go": "Zu „Was noch fehlt“"
+      },
       "week": {
         "title": "Woche",
         "thisWeek": "Diese Woche",
@@ -2915,6 +2923,9 @@
         "limitResend": "Die E-Mails dieser Buchung gingen heute schon dreimal erneut raus. Morgen geht es wieder.",
         "limitEmail": "An diese Adresse gehen heute keine E-Mails mehr. Morgen geht es wieder.",
         "limitCode": "Heute wurden schon genug Codes angefordert. Morgen geht es wieder.",
+        "agreement": "Akzeptiere zuerst in den Optionen den Vertrag zur Auftragsverarbeitung (AVV).",
+        "agreementHealth": "Beantworte zuerst in den Optionen die Frage nach Gesundheitsleistungen.",
+        "agreementHealthYes": "Für Gesundheitsleistungen sind Buchungen noch nicht verfügbar.",
         "conflict": "Inzwischen hat sich etwas geändert. Der neue Stand ist geladen, bitte noch einmal.",
         "too_late": "Dafür ist es jetzt zu spät.",
         "notFound": "Das gibt es nicht mehr.",
@@ -3022,6 +3033,7 @@
           "visitor": "Buchungsseite",
           "owner": "Von dir eingetragen"
         },
+        "byVisitor": "von der buchenden Person",
         "columns": {
           "reference": "Buchungsnummer",
           "status": "Status",
@@ -3044,7 +3056,11 @@
           "cancelReason": "Grund der Absage",
           "created": "Gebucht am",
           "confirmed": "Bestätigt am",
-          "cancelled": "Abgesagt am"
+          "cancelled": "Abgesagt am",
+          "language": "Sprache",
+          "visitorTimeZone": "Zeitzone beim Buchen",
+          "history": "Verlauf",
+          "mails": "E-Mails"
         }
       },
       "services": {
@@ -3499,6 +3515,7 @@
         "retention": {
           "title": "Aufbewahrung",
           "footer": "Danach werden Name, E-Mail, Telefon, Adresse und Notiz gelöscht. Die Buchung bleibt ohne Namen.",
+          "change": "Kürzer gilt auch für frühere Buchungen, länger nur für neue.",
           "label": "Angaben löschen",
           "after": "{span} nach dem Termin",
           "saved": "Gespeichert"

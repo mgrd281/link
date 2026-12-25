@@ -11,7 +11,7 @@ import { BookingsError } from "./types";
  */
 describe("a BookingsError's message", () => {
   it("names the reason when it is one of our words", () => {
-    for (const word of ["email", "resend", "notify_code", "calendars", "calendar_adds", "reminder_minutes"]) {
+    for (const word of ["email", "resend", "notify_code", "calendars", "calendar_adds", "reminder_minutes", "dpa", "health"]) {
       const error = new BookingsError("limit", word);
       expect(error.message).toBe(`bookings: limit (${word})`);
       expect(scrubText(error.message)).toBe(error.message);

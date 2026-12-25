@@ -2732,6 +2732,14 @@
           "services": "No bookable service yet"
         }
       },
+      "agreement": {
+        "title": "Still missing",
+        "entry": "Before you enter another person's details:",
+        "calendar": "Before you add a calendar:",
+        "dpa": "Accept the data processing agreement",
+        "health": "Answer the question about health services",
+        "go": "Go to “What's still missing”"
+      },
       "week": {
         "title": "Week",
         "thisWeek": "This week",
@@ -2915,6 +2923,9 @@
         "limitResend": "This booking's emails were already resent three times today. You can again tomorrow.",
         "limitEmail": "No more emails to this address today. You can again tomorrow.",
         "limitCode": "Enough codes were requested today. You can again tomorrow.",
+        "agreement": "First accept the data processing agreement in Options.",
+        "agreementHealth": "First answer the question about health services in Options.",
+        "agreementHealthYes": "Bookings aren't available for health services yet.",
         "conflict": "Something changed in the meantime. The latest state is loaded; please try again.",
         "too_late": "It's too late for that now.",
         "notFound": "This no longer exists.",
@@ -3022,6 +3033,7 @@
           "visitor": "Booking page",
           "owner": "Added by you"
         },
+        "byVisitor": "by the person who booked",
         "columns": {
           "reference": "Booking number",
           "status": "Status",
@@ -3044,7 +3056,11 @@
           "cancelReason": "Cancellation reason",
           "created": "Booked on",
           "confirmed": "Confirmed on",
-          "cancelled": "Cancelled on"
+          "cancelled": "Cancelled on",
+          "language": "Language",
+          "visitorTimeZone": "Time zone when booking",
+          "history": "History",
+          "mails": "Emails"
         }
       },
       "services": {
@@ -3499,6 +3515,7 @@
         "retention": {
           "title": "Retention",
           "footer": "After that, name, email, phone, address and note are deleted. The booking stays, without a name.",
+          "change": "Shorter also applies to earlier bookings, longer only to new ones.",
           "label": "Delete details",
           "after": "{span} after the appointment",
           "saved": "Saved"

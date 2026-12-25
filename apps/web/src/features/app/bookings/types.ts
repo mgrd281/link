@@ -288,6 +288,11 @@ export interface ExportRow {
   createdAt: string;
   confirmedAt: string | null;
   cancelledAt: string | null;
+  /** The language and the zone the person booked in; what happened to the booking, and the proofs of its e-mails. */
+  visitorLocale: string | null;
+  visitorTimeZone: string | null;
+  events: BookingEvent[];
+  mails: BookingMail[];
 }
 
 /**
@@ -358,6 +363,8 @@ export type BookingsErrorCode =
   | "state"
   | "option"
   | "limit"
+  /** An own entry or a calendar before the contract for data processing ("dpa") and the health question ("health"). */
+  | "agreement"
   | "conflict"
   | "too_late"
   | "notFound"
@@ -374,7 +381,8 @@ export type BookingsErrorCode =
 
 export class BookingsError extends Error {
   readonly code: BookingsErrorCode;
-  /** The limit's reason ("email", "resend", "notify_code", "calendars", "calendar_adds") or the invalid field. */
+  /** The limit's reason ("email", "resend", "notify_code", "calendars", "calendar_adds"), what is not agreed yet
+   * ("dpa", "health") or the invalid field. */
   readonly detail: string | null;
   constructor(code: BookingsErrorCode, detail: string | null = null) {
     // Only a word of our own: the detail can be Postgres' DETAIL with a person's data, and a message can end in a

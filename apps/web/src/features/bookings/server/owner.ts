@@ -115,6 +115,9 @@ export function ownerRefusal(error: DatabaseError, now: Date = new Date()): Owne
       return refused(404, "notFound");
     case "forbidden":
       return refused(403, "forbidden");
+    // An own entry without the contract for data processing or without the health answer "no" (§17): which of the two.
+    case "agreement":
+      return refused(409, "agreement", { reason: error.details === "health" ? "health" : "dpa" });
     case "key_reuse":
       return refused(422, "key_reuse");
     case "invalid":

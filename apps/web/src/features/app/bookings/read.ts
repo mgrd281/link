@@ -262,6 +262,11 @@ export function readExportRow(value: unknown): ExportRow | null {
     createdAt: row.createdAt,
     confirmedAt: instant(value.confirmed_at),
     cancelledAt: instant(value.cancelled_at),
+    // A database before 20270101100000_booking_ready.sql answers without these four.
+    visitorLocale: text(value.visitor_locale),
+    visitorTimeZone: text(value.visitor_time_zone),
+    events: Array.isArray(value.events) ? value.events.map(readEvent).filter((event) => event !== null) : [],
+    mails: Array.isArray(value.mails) ? value.mails.map(readMail).filter((mail) => mail !== null) : [],
   };
 }
 

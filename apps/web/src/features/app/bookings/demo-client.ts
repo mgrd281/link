@@ -53,6 +53,8 @@ interface DemoBooking extends Omit<BookingDetail, "mails" | "events" | "noShows"
   events: BookingEvent[];
   mails: BookingMail[];
   visitorKey: string | null;
+  /** Kept when its details and e-mails are deleted: Statistik still counts it as confirmed (`confirmed_at`). */
+  wasConfirmed?: boolean;
 }
 
 /** A calendar of the demo: its address is not kept, only a mark that tells the same address again. */
@@ -263,6 +265,15 @@ const withCalendars = (data: Omit<DemoData, "calendars" | "calendarAdds"> & Part
   calendarAdds: data.calendarAdds ?? [],
 });
 
+const dpaAccepted = (data: DemoData): boolean => data.dpaAccepted === DEMO_DPA;
+const healthAnswered = (data: DemoData): boolean => data.settings.healthAnswer === "no";
+
+/** An own entry and a calendar wait for the contract and the health answer "no", the contract first (ADR 0110 §17). */
+function needAgreement(data: DemoData): void {
+  if (!dpaAccepted(data)) throw new BookingsError("agreement", "dpa");
+  if (!healthAnswered(data)) throw new BookingsError("agreement", "health");
+}
+
 const LIVE: readonly BookingRow["status"][] = ["pending_code", "requested", "confirmed"];
 const storageKey = (account: string) => `linkyo.demoBookings.${account}`;
 
@@ -359,7 +370,7 @@ function markOf(address: string): string {
 const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 function rowOf(booking: DemoBooking): BookingRow {
-  const { serviceId: _service, optionId: _option, placeDetail: _detail, visitorAddress: _address, visitorNote: _note, visitorTimeZone: _zone, visitorLocale: _locale, cancelReason: _reason, sequence: _sequence, reschedules: _moves, mailed: _mailed, events: _events, mails: _mails, visitorKey: _key, ...row } = booking;
+  const { serviceId: _service, optionId: _option, placeDetail: _detail, visitorAddress: _address, visitorNote: _note, visitorTimeZone: _zone, visitorLocale: _locale, cancelReason: _reason, sequence: _sequence, reschedules: _moves, mailed: _mailed, events: _events, mails: _mails, visitorKey: _key, wasConfirmed: _was, ...row } = booking;
   return row;
 }
 
@@ -368,6 +379,7 @@ function rowOf(booking: DemoBooking): BookingRow {
  * creator accepted it, or its first e-mail was the confirmation (booked without approval).
  */
 const everConfirmed = (booking: DemoBooking): boolean =>
+  booking.wasConfirmed === true ||
   ["confirmed", "completed", "no_show"].includes(booking.status) || booking.events.some((event) => event.action === "accepted") || booking.mails.some((mail) => mail.kind === "confirmation");
 
 /** The demo's client over one account's sample, kept in this browser. */
@@ -510,8 +522,8 @@ export function createDemoClient({
     const page = site();
     if (page?.paused) out.push("paused");
     if (page?.legalMissing) out.push("legal");
-    if (data.dpaAccepted !== DEMO_DPA) out.push("dpa");
-    if (data.settings.healthAnswer !== "no") out.push("health");
+    if (!dpaAccepted(data)) out.push("dpa");
+    if (!healthAnswered(data)) out.push("health");
     if (!data.services.some((service) => service.active && service.options.length > 0)) out.push("services");
     return out;
   };
@@ -535,7 +547,7 @@ export function createDemoClient({
           settings: { ...data.settings },
           open: why.length === 0,
           reasons: why,
-          dpa: { accepted: data.dpaAccepted, newest: DEMO_DPA, ok: data.dpaAccepted === DEMO_DPA, graceUntil: null },
+          dpa: { accepted: data.dpaAccepted, newest: DEMO_DPA, ok: dpaAccepted(data), graceUntil: null },
           notifyEmail: { address: data.notify.address, verified: data.notify.verified, codePending: data.notify.expiresAt !== null && Date.parse(data.notify.expiresAt) > now },
           counts: {
             requested: data.bookings.filter((booking) => booking.status === "requested").length,
@@ -591,7 +603,7 @@ export function createDemoClient({
       const booking = data.bookings.find((entry) => entry.id === id);
       if (!booking) return null;
       const noShows = data.bookings.filter((entry) => entry.id !== id && entry.status === "no_show" && booking.visitorKey !== null && entry.visitorKey === booking.visitorKey).length;
-      const { visitorKey: _key, ...rest } = booking;
+      const { visitorKey: _key, wasConfirmed: _was, ...rest } = booking;
       return { ...rest, events: [...booking.events], mails: [...booking.mails], noShows };
     },
 
@@ -611,6 +623,7 @@ export function createDemoClient({
     async add(input: AddInput): Promise<SaveAnswer> {
       return change((data) => {
         const now = clock();
+        needAgreement(data);
         const start = Date.parse(input.startsAt);
         const option = data.services.flatMap((service) => service.options.map((entry) => ({ service, option: entry }))).find((entry) => entry.option.id === input.optionId);
         if (!option || Number.isNaN(start)) throw new BookingsError("option");
@@ -776,7 +789,11 @@ export function createDemoClient({
           entry.visitorNote = null;
           entry.cancelReason = null;
           entry.visitorKey = null;
-          entry.mails = entry.mails.map((mail) => (mail.state === "queued" ? { ...mail, state: "superseded" } : mail));
+          entry.visitorTimeZone = null;
+          // The proofs of its e-mails go too, as in booking_forget; that it was confirmed once is no personal detail.
+          if (everConfirmed(entry)) entry.wasConfirmed = true;
+          entry.mails = [];
+          entry.mailed = false;
           entry.events.push({ at: iso(now), actor: "owner", action: "forgotten", oldStartsAt: null, newStartsAt: null });
         }
         return targets.length;
@@ -810,6 +827,10 @@ export function createDemoClient({
           createdAt: booking.createdAt,
           confirmedAt: booking.status === "confirmed" || booking.status === "completed" || booking.status === "no_show" ? booking.createdAt : null,
           cancelledAt: booking.status.startsWith("cancelled") ? (booking.events.find((event) => event.action === "cancelled")?.at ?? null) : null,
+          visitorLocale: booking.visitorLocale,
+          visitorTimeZone: booking.visitorTimeZone,
+          events: structuredClone(booking.events),
+          mails: structuredClone(booking.mails),
         }));
     },
 
@@ -958,10 +979,11 @@ export function createDemoClient({
       });
     },
 
-    // As booking_calendar_add: the address, the label, then the same address, three calendars, ten adds a day.
+    // As booking_calendar_add: the contract and the health answer, the address, the label, then the same address, three calendars, ten adds a day.
     async addCalendar(url, typedLabel) {
       return change((data) => {
         const now = clock();
+        needAgreement(data);
         const read = readCalendarAddress(url);
         if (!read) throw new BookingsError("invalid", "url");
         const label = (typedLabel ?? "").replace(/[\s\p{Cc}]+/gu, " ").trim() || calendarLabel(read.host);

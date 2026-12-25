@@ -15,7 +15,7 @@ import { usePublishing } from "../publishing/publishing-context";
 import { SwitchRow } from "../switch-row";
 import { useSite } from "../site-context";
 
-import { CalendarsGroup, useCalendars } from "./calendars-group";
+import { CalendarsGroup, MISSING_TITLE_ID, useCalendars } from "./calendars-group";
 import { useBookings } from "./context";
 import { useKeptDraft } from "./kept-draft";
 import { takeBookingNotice } from "./notice";
@@ -133,8 +133,9 @@ export function AcceptGroup({ state, calendars }: { state: BookingsState; calend
         />
       </ListGroup>
       {missing.length > 0 ? (
-        <section aria-labelledby="bookings-missing" className="grid min-w-0 gap-2">
-          <h2 id="bookings-missing" className="px-4 text-small font-semibold text-fg-secondary">
+        <section aria-labelledby={MISSING_TITLE_ID} className="grid min-w-0 gap-2">
+          {/* Focus comes here from "Kalender hinzufügen" while something is missing. */}
+          <h2 id={MISSING_TITLE_ID} tabIndex={-1} className="px-4 text-small font-semibold text-fg-secondary outline-none">
             {t("missing")}
           </h2>
           {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it */}
@@ -691,7 +692,14 @@ function RetentionGroup({ settings }: { settings: BookingSettings }) {
   const { client, locale } = useBookings();
   const { run } = useSave();
   return (
-    <ListGroup title={t("title")} footer={t("footer")}>
+    <ListGroup
+      title={t("title")}
+      footer={
+        <>
+          {t("footer")} <span className="block">{t("change")}</span>
+        </>
+      }
+    >
       <PickerRow
         icon={icons.delete}
         label={t("label")}

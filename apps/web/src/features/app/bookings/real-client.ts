@@ -34,7 +34,7 @@ interface DatabaseError {
   details?: string | undefined;
 }
 
-const KNOWN: readonly BookingsErrorCode[] = ["taken", "notice", "state", "option", "limit", "conflict", "too_late", "notFound", "invalid", "key_reuse", "busy_retry", "forbidden", "unavailable"];
+const KNOWN: readonly BookingsErrorCode[] = ["taken", "notice", "state", "option", "limit", "agreement", "conflict", "too_late", "notFound", "invalid", "key_reuse", "busy_retry", "forbidden", "unavailable"];
 
 /** A database refusal (`linkyo:<code>`, P0001) as the screens word it; a lock wait or a deadlock is `busy_retry`. */
 export function databaseError(error: DatabaseError): BookingsError {

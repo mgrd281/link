@@ -331,6 +331,12 @@ describe("POST /api/bookings/owner: the actions", () => {
       const response = await route.POST(post({ action: "move", booking: BOOKING, startsAt: "2027-03-03T10:00:00.000Z", optionId: OPTION, key: KEY, override: true }));
       expect([code, response.status, (await json(response)).error]).toEqual([code, status, error]);
     }
+    // Which of the two is missing goes along: the screen says it in words (§17). Without a detail it is the contract.
+    for (const [detail, reason] of [["dpa", "dpa"], ["health", "health"], [undefined, "dpa"]] as const) {
+      db.rpcs.set("booking_owner_add", () => raise("agreement", detail));
+      const refusedEntry = await route.POST(post(entry()));
+      expect([refusedEntry.status, await json(refusedEntry)]).toEqual([409, { ok: false, error: "agreement", reason }]);
+    }
     db.rpcs.set("booking_owner_add", () => raise("invalid", "phone"));
     const invalid = await route.POST(post(entry()));
     expect([invalid.status, await json(invalid)]).toEqual([400, { ok: false, error: "invalid", field: "phone" }]);

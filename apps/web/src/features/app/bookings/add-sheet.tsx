@@ -1,6 +1,6 @@
 "use client";
 
-import { Banner, Button, Select, Sheet, toast } from "@linkyo/ui";
+import { Banner, Button, icons, Select, Sheet, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 
@@ -10,9 +10,12 @@ import { dayIn, wallToInstant } from "@/lib/time/zoned";
 
 import { TextAreaInput, TextInput } from "../form";
 
+import { agreementGaps } from "./agreement";
 import { useBookings } from "./context";
 import { toFirstInvalid } from "./first-invalid";
-import type { Offer, OwnerLocale, OwnerWarning } from "./types";
+import { bookingsPaneHref } from "./panes";
+import { PlaceLink } from "./place-link";
+import { errorCode, type Offer, type OwnerLocale, type OwnerWarning } from "./types";
 import { minutesOf, newKey } from "./ui";
 import { useDiscard } from "./use-discard";
 import { useBookingWords } from "./words";
@@ -22,6 +25,9 @@ import { useBookingWords } from "./words";
  * hard; the other rules come back as warnings, saved with "Trotzdem eintragen". A visitor e-mail is optional, and the
  * e-mails to addresses the owner typed are capped a day (§10): over the cap the booking stands without its e-mail,
  * and the toast says so.
+ *
+ * It enters somebody else's details, so it waits for the contract for data processing and the health answer "no"
+ * (§17): until then the sheet says what is missing and leads to Optionen, where both are given, instead of the form.
  */
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -43,7 +49,9 @@ export function AddBookingSheet({ open, onClose }: { open: boolean; onClose: () 
   const tBookings = useTranslations("app.bookings");
   const tEdit = useTranslations("app.edit");
   const words = useBookingWords();
-  const { client, zone, locale, lang, refresh, ownRow } = useBookings();
+  const { client, state, zone, locale, lang, refresh, ownRow } = useBookings();
+  const gaps = agreementGaps(state);
+  const waits = gaps.length > 0;
   const blank = useMemo<Draft>(() => ({ optionId: "", date: dayIn(zone, new Date()), time: "10:00", name: "", email: "", phone: "", address: "", note: "", locale: lang }), [zone, lang]);
   const [draft, setDraft] = useState<Draft>(blank);
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -67,7 +75,7 @@ export function AddBookingSheet({ open, onClose }: { open: boolean; onClose: () 
   }
 
   useEffect(() => {
-    if (!open || !client) return undefined;
+    if (!open || !client || waits) return undefined;
     let live = true;
     client.offer().then(
       (next) => {
@@ -83,7 +91,7 @@ export function AddBookingSheet({ open, onClose }: { open: boolean; onClose: () 
     return () => {
       live = false;
     };
-  }, [open, client, blank, words]);
+  }, [open, client, waits, blank, words]);
 
   const options = useMemo(
     () =>
@@ -169,9 +177,40 @@ export function AddBookingSheet({ open, onClose }: { open: boolean; onClose: () 
       onClose();
     } catch (error) {
       setProblem(words.errorText(error));
+      // Another tab changed it, or the time to accept a new version ran out: Optionen shows what to do once it is read again.
+      if (errorCode(error) === "agreement") refresh();
     } finally {
       setBusy(false);
     }
+  }
+
+  if (waits) {
+    return (
+      <Sheet
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) onClose();
+        }}
+        title={t("title")}
+        closeLabel={tEdit("close")}
+      >
+        <Banner status="warning" title={gaps.includes("healthYes") ? tBookings("errors.agreementHealthYes") : tBookings("agreement.title")} announce="off">
+          <div className="grid gap-1" data-agreement={gaps.join(" ")}>
+            {gaps.includes("healthYes") ? null : (
+              <>
+                <p>{tBookings("agreement.entry")}</p>
+                <ul className="grid list-disc gap-0.5 ps-5">
+                  {gaps.map((gap) => (gap === "healthYes" ? null : <li key={gap}>{tBookings(`agreement.${gap}`)}</li>))}
+                </ul>
+              </>
+            )}
+            <PlaceLink href={bookingsPaneHref("options")} icon={icons.settings} onClick={onClose}>
+              {tBookings("gate.toOptions")}
+            </PlaceLink>
+          </div>
+        </Banner>
+      </Sheet>
+    );
   }
 
   const anyway = Boolean(warnings?.length);
