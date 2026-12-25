@@ -287,6 +287,11 @@ one. `features/app/first-load.test.ts` names the import that brings Zod or the l
   30 minutes without a good read is "unread", and the creator chooses whether times stay open or close then. The group
   stays away while the database has no calendars (`unavailable`). Tests: `bookings-calendars-app.spec.ts` (demo),
   `bookings-calendars-real-app.spec.ts` (`@real`).
+- **Paid services and withdrawals** (ADR 0143; skill `linkyo-bookings`): a service costs a fixed price or nothing; with a price
+  the sheet asks whether the contract can be withdrawn from and shows the law's words, which the server page
+  (`bookings/services/page.tsx`) hands down as a prop. `paid-note.tsx` says what paid services still wait for (a telephone
+  number, how to pay) and leads there. Übersicht has the card "Widerrufe" (`withdrawals-card.tsx`, only while there are any);
+  the detail names the last day of the right, the early start and a withdrawal; the CSV has two columns for them at the end.
 - **Absagen** goes through `cancel.ts` `cancelBooking` only: one `POST /api/bookings/owner` per client and booking
   at a time (a second confirm joins the running one; the dialog does not open while it runs). The route takes no key
   for a cancel: `booking_owner_cancel` refuses a booking no longer live with `state` and writes nothing, so the state is

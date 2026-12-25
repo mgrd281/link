@@ -51,6 +51,9 @@ For legal questions also read the `gdpr-dsgvo` skill; anything statutory is the 
 - **`/widerruf` never rejects** (§ 356a): no login, no reason field, two steps, always stored with the
   server's time, receipt on screen. Too many requests make it `suspect` (receipt held), never an
   error. A matched order becomes `withdrawal_pending`: no save, delivery, revision or team AI run.
+- **Two withdrawals, apart.** `/widerruf` is for contracts with Linkyo only. A paid appointment is a contract with the creator:
+  its form is `/<lang>/termin?widerruf=<username>` (ADR 0143, skill `linkyo-bookings`). They share no table, route or words;
+  `/widerruf` leads there while there are bookings, and that form leads back here.
 - **`/kuendigen` contains only the form** (§ 312k): no footer, offer or "pause instead". Ordinary
   without a date or with a date ≤ period end → at the period end; later date → end of the billing
   period containing it (`periodEndContaining`, Stripe `cancel_at`); extraordinary → recorded,
