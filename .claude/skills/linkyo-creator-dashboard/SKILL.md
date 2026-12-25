@@ -47,6 +47,7 @@ Invite and Settings. It is phone first and must feel like a modern desktop app o
   Invite) mark no tab (`markedTab`). The chosen tab: tint, `icon.stroke-strong` (2.25) and a semibold
   label, never colour alone. A second view of a tab (Arbeiten under Page) keeps the tab chosen with
   `aria-current="true"`; tapping the tab there opens the tab's own screen.
+  The bar grows with large text: what keeps clear of it reads `var(--tabbar-height, var(--spacing-16))`, never 64 px.
 - **Rail** (`nav.tsx`, `lg` up): symbol, Add, the places (Home, Page, Design, Stats, Buchungen only in a build with
   bookings on, Media kit, Invite), Team area and Settings, View my page, the save status and the fold toggle. A new
   place goes into `PLACES` (nav.tsx), `SPLASH_NAV` (gate.tsx, so the loading frame does not jump),

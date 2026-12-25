@@ -12,7 +12,8 @@ import { enterDemoCode } from "./auth";
 /**
  * Home and its bar, looked at once more (demo build): the step "Design wählen" is done by choosing a look, also the one
  * every page starts with, and stays done; "Veröffentlichen" has the glyph of its settings row, and its word where there
- * is room; the page's address breaks after the slash only; the tab bar keeps its words apart, also twice as large.
+ * is room; the page's address breaks after the slash only; the tab bar keeps its words apart, also twice as large, and
+ * the end of the page, a focused control and a toast stand clear of it then too.
  */
 
 const MESSAGES = { de, en, ar } as const;
@@ -350,6 +351,28 @@ const tabBar = (page: Page) =>
     return { wrong: wrong.map(({ word }) => word), height: bar.getBoundingClientRect().height };
   });
 
+/**
+ * How far something reaches under the tab bar, in pixels (0 or less: clear of it): the last words of the page, a toast, and of the
+ * focused control its upper edge, because one taller than the room above the bar may be cut, never hidden (WCAG 2.4.11).
+ */
+const underBar = (page: Page, what: "last words" | "focus" | "toast") =>
+  page.evaluate((kind) => {
+    const bar = document.querySelector("[data-tabbar]")?.getBoundingClientRect().top ?? 0;
+    if (kind === "toast") return Math.round((document.querySelector("ol[data-side] > li")?.getBoundingClientRect().bottom ?? Infinity) - bar);
+    if (kind === "focus") {
+      const { activeElement } = document;
+      return activeElement?.closest("main") ? Math.round(activeElement.getBoundingClientRect().top + 1 - bar) : 0;
+    }
+    const range = document.createRange();
+    const walker = document.createTreeWalker(document.querySelector("#main") ?? document.body, NodeFilter.SHOW_TEXT);
+    let last = -Infinity;
+    while (walker.nextNode()) {
+      range.selectNodeContents(walker.currentNode);
+      for (const line of range.getClientRects()) if (line.width > 1 && line.height > 1) last = Math.max(last, line.bottom);
+    }
+    return Math.round(last - bar);
+  }, what);
+
 test.describe("the tab bar", () => {
   test.beforeEach(({ isMobile }) => {
     test.skip(isMobile, "each test sets its own window");
@@ -376,6 +399,44 @@ test.describe("the tab bar", () => {
           if (!enlarge) expect(bar.height).toBe(65);
         }
       }
+    });
+
+    test(`covers neither the end of the page nor a focused control nor a toast, at twice the text size either (${locale})`, async ({ page, context }) => {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.setViewportSize({ width: 320, height: 568 });
+      await signUp(page, locale);
+      await skip(page, locale);
+      for (const enlarged of [false, true])
+        for (const width of [320, 390]) {
+          const label = `${enlarged ? "twice" : "the usual"} size at ${String(width)} px`;
+          await page.setViewportSize({ width, height: 568 });
+          const open = async (path: string) => {
+            await page.goto(`/${locale}${path}`);
+            await expect(page.locator("#main h1").first()).toBeVisible();
+            await page.waitForLoadState("networkidle");
+            if (enlarged) await largeText(page);
+          };
+
+          await open("/app/settings");
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+          await expect.poll(() => underBar(page, "last words"), { message: `the end of Settings, ${label}` }).toBeLessThanOrEqual(0);
+
+          await open("/app/design");
+          const behind: string[] = [];
+          for (let press = 0; press < 60; press += 1) {
+            await page.keyboard.press("Tab");
+            if ((await underBar(page, "focus")) > 0) behind.push(await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120) ?? ""));
+          }
+          expect(behind, `hidden with the focus on Design, ${label}`).toEqual([]);
+
+          await open("/app");
+          const copy = page.locator("main section[aria-labelledby=home-link]").getByRole("button", { name: MESSAGES[locale].app.share.copy, exact: true });
+          // Right under the header, where a toast at the top would cover the button: it takes the bottom.
+          await copy.evaluate((element) => window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY - 80));
+          await copy.click();
+          await expect(page.locator("ol[data-side] > li")).toBeVisible();
+          expect(await underBar(page, "toast"), `a toast on Home, ${label}`).toBeLessThanOrEqual(0);
+        }
     });
   }
 });

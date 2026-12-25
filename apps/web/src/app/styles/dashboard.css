@@ -15,7 +15,8 @@
 
   :root:has([data-tabbar], [data-team-tabbar]) {
     @variant max-lg {
-      --toast-offset: calc(var(--spacing-16) + env(safe-area-inset-bottom));
+      /* The dashboard's bar says how high it is once its words need more than 64 px (`measureTabBar`, features/app/shell.tsx). */
+      --toast-offset: calc(var(--tabbar-height, var(--spacing-16)) + env(safe-area-inset-bottom));
 
       /* The tab bar already clears the home indicator. */
       --toast-inset: var(--spacing-4);
@@ -83,7 +84,7 @@
      Wide screens have neither bar. */
   html:has([data-tabbar], [data-team-tabbar]) {
     @variant max-lg {
-      scroll-padding-block: calc(var(--spacing-16) + var(--spacing-2)) calc(var(--spacing-24) + env(safe-area-inset-bottom));
+      scroll-padding-block: calc(var(--spacing-16) + var(--spacing-2)) calc(var(--tabbar-height, var(--spacing-16)) + var(--spacing-8) + env(safe-area-inset-bottom));
     }
   }
 
@@ -147,12 +148,13 @@
 }
 
 /*
- * On tablets it stands between the shell's top bar and its tab bar (64 px each). <main> keeps 96 px free for the tab bar,
- * so the column gives 32 px back at its foot: no scroll for an empty strip, and it stays put at the page's end.
+ * On tablets it stands between the shell's top bar and its tab bar (64 px each, the tab bar more at large text). <main>
+ * keeps that height and 32 px free, so the column gives the 32 px back at its foot: no scroll for an empty strip, and it
+ * stays put at the page's end.
  */
 @utility between-bars {
   top: var(--spacing-16);
-  height: calc(100dvh - var(--spacing-32) - env(safe-area-inset-bottom));
+  height: calc(100dvh - var(--spacing-16) - var(--tabbar-height, var(--spacing-16)) - env(safe-area-inset-bottom));
   margin-bottom: calc(var(--spacing-8) * -1);
 }
 

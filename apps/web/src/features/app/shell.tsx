@@ -89,6 +89,24 @@ const TAB = "group grid min-w-0 grid-cols-1 content-start justify-items-center g
 /** A tab's word, as in the team area: one line at its usual size; twice as large it breaks inside its own tab. */
 const TAB_LABEL = "text-center wrap-anywhere hyphens-auto";
 
+/**
+ * The phone's tab bar grows with its words at large text: the page's end, the toasts and a focused control stand clear of its real
+ * height (`--tabbar-height`, styles/dashboard.css). Unset it is 64 px, as at the usual size; a hidden bar (wide screens) sets none.
+ */
+const measureTabBar = (tabs: HTMLElement | null) => {
+  if (!tabs) return;
+  const root = document.documentElement;
+  const observer = new ResizeObserver(() => {
+    if (tabs.offsetHeight > 0) root.style.setProperty("--tabbar-height", `${tabs.offsetHeight}px`);
+    else root.style.removeProperty("--tabbar-height");
+  });
+  observer.observe(tabs);
+  return () => {
+    observer.disconnect();
+    root.style.removeProperty("--tabbar-height");
+  };
+};
+
 /** Where the legal notice is edited (its unsaved draft links there). */
 const LEGAL_HREF = "/app/settings/legal";
 /** The phone bar's save pill where it can be pressed: 44 px around the 32 px one. */
@@ -644,7 +662,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </Link>
               </div>
             </header>
-            <main id="main" tabIndex={-1} className="min-w-0 flex-1 pb-[calc(var(--spacing-24)+env(safe-area-inset-bottom))] outline-none lg:pb-0">
+            <main id="main" tabIndex={-1} className="min-w-0 flex-1 pb-[calc(var(--tabbar-height,var(--spacing-16))+var(--spacing-8)+env(safe-area-inset-bottom))] outline-none lg:pb-0">
               {children}
             </main>
           </div>
@@ -655,7 +673,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-label={t("nav.label")}
             className="layer-sticky fixed inset-x-0 bottom-0 border-t border-line bg-surface pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] lg:hidden"
           >
-            <ul className="mx-auto grid min-h-16 max-w-prose grid-cols-5 pt-0.5">
+            <ul ref={measureTabBar} className="mx-auto grid min-h-16 max-w-prose grid-cols-5 pt-0.5">
               {NAV.slice(0, 2).map((item) => (
                 <TabLink
                   key={item.key}
