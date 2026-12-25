@@ -8926,6 +8926,7 @@
           "„Konto löschen“ findest du unter „Einstellungen“ › „Konto“. Zur Bestätigung gibst du den Namen aus deiner Seitenadresse ein. Gelöscht werden dein Konto, deine Seite, deine hochgeladenen Bilder und deine Statistik; das lässt sich nicht rückgängig machen.",
           "Danach ist deine Adresse nicht mehr erreichbar."
         ],
+        "bookings": "Nimmst du Termine über Linkyo an, stehen in der Datei auch deine Buchungen mit den Angaben der Leute, die gebucht haben, deine Leistungen, Zeiten und Einstellungen, wann du den Vertrag zur Auftragsverarbeitung (AVV) akzeptiert hast, und die belegten Zeiten aus deinen Kalendern. Die geheime Adresse eines Kalenders steht nie darin.",
         "words": "kündigen Kündigung Account löschen entfernen DSGVO"
       },
       "kosten": {

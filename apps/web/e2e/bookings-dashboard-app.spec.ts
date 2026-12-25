@@ -8,7 +8,7 @@ import en from "../src/messages/en.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
 import { bookingsOn } from "./bookings";
-import { actions, atCard, closeSheet, CSV_COLUMNS, csvCells, detailSheet, fillAdd, focusAgain, fromMore, gaps, openAdd, openBooking, openDemo, PANE_PATH, PANES, PINNED, ready, rows, sideways, SKIP, smallTargets, toasts, unique, visibleButton, withoutAgreement } from "./bookings-dashboard";
+import { actions, atCard, closeSheet, CSV_COLUMNS, csvCells, detailSheet, exportedData, fillAdd, focusAgain, fromMore, gaps, openAdd, openBooking, openDemo, PANE_PATH, PANES, PINNED, ready, rows, sideways, SKIP, smallTargets, toasts, unique, visibleButton, withoutAgreement } from "./bookings-dashboard";
 import { applyCell, axe, capture, MATRIX_LOCALES, MATRIX_SCHEMES, runningAnimations, settle, type Cell } from "./matrix";
 import { realEnabled } from "./real";
 
@@ -511,6 +511,31 @@ test.describe("Buchungen with the demo's sample", () => {
     await expect(toasts(page).filter({ hasText: "9 Buchungen exportiert" })).toBeVisible();
   });
 
+  test("Meine Daten exportieren carries the bookings, and of a connected calendar no address (§17)", async ({ page }) => {
+    await openDemo(page, { pane: "options" });
+    const words = de.app.bookings.options.calendars;
+    const group = page.locator("#kalender");
+    await group.getByRole("button", { name: words.add, exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: words.sheet.title });
+    await sheet.getByRole("textbox", { name: words.sheet.url }).fill("https://calendar.google.com/calendar/ical/mila/private-a1b2c3/basic.ics");
+    await sheet.getByRole("textbox", { name: words.sheet.label }).fill("Privat");
+    await visibleButton(sheet, words.sheet.submit).click();
+    await expect(group.locator("[data-calendar]")).toHaveAttribute("data-calendar-status", "read");
+    const text = await exportedData(page);
+    const data = JSON.parse(text) as { site: unknown; bookings: { settings: { timeZone: string }; acceptances: unknown[]; services: { title: string }[]; calendars: Record<string, unknown>[]; busyTimes: unknown[]; bookings: { visitorName: string | null; events: unknown[] }[] } };
+    expect(data.site).toBeTruthy();
+    expect(data.bookings.settings.timeZone).toBe("Europe/Berlin");
+    expect(data.bookings.acceptances).toHaveLength(1);
+    expect(data.bookings.services.map((service) => service.title)).toContain("Beratung");
+    expect(data.bookings.bookings).toHaveLength(8);
+    expect(data.bookings.bookings.find((booking) => booking.visitorName === "Lea Brandt")?.events).toHaveLength(1);
+    expect(data.bookings.calendars.map((calendar) => Object.keys(calendar))).toEqual([["label", "createdAt", "lastReadAt", "lastOkAt"]]);
+    expect(data.bookings.calendars[0]?.label).toBe("Privat");
+    // The demo draws its calendar's weeks as far as somebody looks.
+    expect(data.bookings.busyTimes).not.toEqual([]);
+    expect(text).not.toMatch(/private-a1b2c3|calendar\.google/);
+  });
+
   test("search by name and by booking number; Gehe zu Datum starts the list at that day, or ends it there for a past day", async ({ page }) => {
     await openDemo(page);
     const search = page.getByRole("searchbox", { name: "Buchungen durchsuchen" });
@@ -1006,5 +1031,9 @@ test.describe("SA-7: no Buchungen with bookings off", () => {
       expect(answer?.status(), pane).toBe(404);
       await expect(page.locator("[data-bookings-place]")).toHaveCount(0);
     }
+    // Nor does "Meine Daten exportieren" (§17).
+    const data = JSON.parse(await exportedData(page)) as Record<string, unknown>;
+    expect(data.site).toBeTruthy();
+    expect(data).not.toHaveProperty("bookings");
   });
 });

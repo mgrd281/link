@@ -66,6 +66,9 @@ interface DemoData {
   version: 1;
   settings: BookingSettings;
   dpaAccepted: string | null;
+  /** When, and when the health question was answered: a sample stored before either was kept has none. */
+  dpaAcceptedAt?: string;
+  healthAnsweredAt?: string;
   notify: { address: string | null; verified: boolean; code: string | null; expiresAt: string | null };
   places: Offer["places"];
   services: Offer["services"];
@@ -254,7 +257,7 @@ export function seedDemo(locale: OwnerLocale, now: number): DemoData {
     make({ name: 4, option: talkStudio, start: at(addDays(today, -1), 16), status: "confirmed", createdAt: now - 6 * 24 * HOUR }),
     make({ name: 5, option: first, start: at(addDays(today, -3), 11), status: "cancelled_visitor", createdAt: now - 8 * 24 * HOUR }),
   ];
-  return { version: 1, settings, dpaAccepted: DEMO_DPA, notify: { address: null, verified: false, code: null, expiresAt: null }, places, services, calendar, bookings, ownerMails: [], seq: 0, calendars: [], calendarAdds: [] };
+  return { version: 1, settings, dpaAccepted: DEMO_DPA, dpaAcceptedAt: iso(now), healthAnsweredAt: iso(now), notify: { address: null, verified: false, code: null, expiresAt: null }, places, services, calendar, bookings, ownerMails: [], seq: 0, calendars: [], calendarAdds: [] };
 }
 
 /** A sample stored before the calendars existed has none, and their settings' defaults. */
@@ -389,6 +392,8 @@ export interface DemoSite {
   legalMissing: boolean;
   /** Settings › Sichtbarkeit paused the page. */
   paused: boolean;
+  /** The legal notice's name and address, as typed. */
+  notice?: { name: string; address: string };
 }
 
 export function createDemoClient({
@@ -830,8 +835,20 @@ export function createDemoClient({
           visitorLocale: booking.visitorLocale,
           visitorTimeZone: booking.visitorTimeZone,
           events: structuredClone(booking.events),
-          mails: structuredClone(booking.mails),
+          // No e-mail leaves the demo, so none was tried or refused.
+          mails: booking.mails.map((mail) => ({ ...mail, attempts: 0, lastError: null, permanent: false, nth: 0, finishedAt: null })),
         }));
+    },
+
+    // The acceptance has the name and the address the notice has, as the database completes it (`booking_dpa_name`).
+    async kept() {
+      const data = load();
+      const notice = site()?.notice;
+      return {
+        settings: true,
+        healthAnsweredAt: data.healthAnsweredAt ?? null,
+        acceptances: data.dpaAccepted === null ? [] : [{ version: data.dpaAccepted, acceptedAt: data.dpaAcceptedAt ?? null, name: textOrNull(notice?.name), address: textOrNull(notice?.address) }],
+      };
     },
 
     // As my_booking_stats: by the local day of `createdAt`, visitors' bookings only, held times that lapsed left out.
@@ -942,6 +959,8 @@ export function createDemoClient({
 
     async acceptDpa(version) {
       change((data) => {
+        // Accepted again, a version keeps its first time.
+        if (data.dpaAccepted !== version) data.dpaAcceptedAt = iso(clock());
         data.dpaAccepted = version;
         bump(data);
       });
@@ -950,6 +969,7 @@ export function createDemoClient({
     async answerHealth(answer) {
       change((data) => {
         data.settings.healthAnswer = answer;
+        data.healthAnsweredAt = iso(clock());
         bump(data);
       });
     },

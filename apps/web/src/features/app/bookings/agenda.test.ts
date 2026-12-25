@@ -175,6 +175,8 @@ describe("the CSV export (Art. 15 and 20, EG21)", () => {
     event: (event, time) => (event.action === "moved" ? `moved ${time(event.oldStartsAt)} > ${time(event.newStartsAt)} · ${event.actor}` : `${event.action} · ${event.actor}`),
     mail: (mail) => `${mail.kind} · ${mail.state}`,
   };
+  /** What the CSV leaves to "Meine Daten exportieren". */
+  const more = { attempts: 1, lastError: null, permanent: false, nth: 0, finishedAt: null };
   const exported: ExportRow = {
     reference: "K7M2QX",
     status: "confirmed",
@@ -204,8 +206,8 @@ describe("the CSV export (Art. 15 and 20, EG21)", () => {
       { at: "2026-12-20T09:00:00Z", actor: "owner", action: "moved", oldStartsAt: "2026-12-23T09:00:00Z", newStartsAt: "2026-12-24T09:00:00Z" },
     ],
     mails: [
-      { id: "m1", kind: "confirmation", recipient: "visitor", state: "sent", delivery: "delivered", sequence: 0, createdAt: "2026-12-19T09:00:00Z", expiresAt: "2026-12-23T09:00:00Z", dueAt: "2026-12-19T09:00:00Z", sentAt: "2026-12-19T09:01:00Z" },
-      { id: "m2", kind: "updated", recipient: "visitor", state: "failed", delivery: null, sequence: 1, createdAt: "2026-12-20T09:00:00Z", expiresAt: "2026-12-24T09:00:00Z", dueAt: "2026-12-20T09:00:00Z", sentAt: null },
+      { id: "m1", kind: "confirmation", recipient: "visitor", state: "sent", delivery: "delivered", sequence: 0, createdAt: "2026-12-19T09:00:00Z", expiresAt: "2026-12-23T09:00:00Z", dueAt: "2026-12-19T09:00:00Z", sentAt: "2026-12-19T09:01:00Z", ...more },
+      { id: "m2", kind: "updated", recipient: "visitor", state: "failed", delivery: null, sequence: 1, createdAt: "2026-12-20T09:00:00Z", expiresAt: "2026-12-24T09:00:00Z", dueAt: "2026-12-20T09:00:00Z", sentAt: null, ...more },
     ],
   };
 

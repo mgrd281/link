@@ -312,6 +312,26 @@ describe("the demo's bookings of a period (Stats), counted as my_booking_stats c
   });
 });
 
+describe("what the demo keeps for the data export (ADR 0110 §17)", () => {
+  it("the contract's acceptance with its first time and the legal notice, and when the health question was answered", async () => {
+    const storage = memoryStorage();
+    startEmptyDemo("a", "de", storage);
+    const time = { now: PINNED };
+    const site: { legalMissing: boolean; paused: boolean; notice: { name: string; address: string } } = { legalMissing: true, paused: false, notice: { name: " ", address: "" } };
+    const client = createDemoClient({ account: "a", locale: "de", storage, clock: () => time.now, site: () => site });
+    expect(await client.kept()).toEqual({ settings: true, healthAnsweredAt: null, acceptances: [] });
+    const newest = (await client.state()).dpa.newest ?? "";
+    await client.acceptDpa(newest);
+    time.now += MINUTE;
+    await client.acceptDpa(newest);
+    await client.answerHealth("no");
+    expect(await client.kept()).toEqual({ settings: true, healthAnsweredAt: new Date(PINNED + MINUTE).toISOString(), acceptances: [{ version: newest, acceptedAt: new Date(PINNED).toISOString(), name: null, address: null }] });
+    // Completed later, on whatever screen: the acceptance has it, as in the database (booking_dpa_name).
+    site.notice = { name: " Mila Aurel ", address: "Weg 1, 10115 Berlin" };
+    expect((await client.kept()).acceptances).toMatchObject([{ name: "Mila Aurel", address: "Weg 1, 10115 Berlin" }]);
+  });
+});
+
 describe("the demo without the contract and the health answer (ADR 0110 §17)", () => {
   const entry = { startsAt: "2027-05-20T08:00:00.000Z", name: "Eigener", override: true };
 

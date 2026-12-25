@@ -38,5 +38,5 @@ export function withReminder(list: readonly number[], slot: 0 | 1, minutes: numb
 export const shownMails = (mails: readonly BookingMail[], reminders: boolean): BookingMail[] => mails.filter((mail) => reminders || mail.kind !== "reminder");
 
 /** The e-mails the export lists: a reminder that went out always, one that waits or was never sent as the detail does. */
-export const exportedMails = (mails: readonly BookingMail[], reminders: boolean): BookingMail[] =>
+export const exportedMails = <Mail extends BookingMail>(mails: readonly Mail[], reminders: boolean): Mail[] =>
   mails.filter((mail) => reminders || mail.kind !== "reminder" || mail.state === "sent");

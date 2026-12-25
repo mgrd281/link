@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import { enterDemoCode } from "./auth";
@@ -42,6 +44,14 @@ export async function openDemo(page: Page, { locale = "de", pane = "overview" }:
   await page.waitForURL(`**/${locale}/app`);
   await page.goto(`/${locale}/app/bookings${PANE_PATH[pane]}`);
   await ready(page, pane);
+}
+
+/** The file "Meine Daten exportieren" under Einstellungen makes, as text. */
+export async function exportedData(page: Page): Promise<string> {
+  await page.goto("/de/app/settings");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Meine Daten exportieren", exact: true }).click();
+  return readFile(await (await download).path(), "utf8");
 }
 
 /** The pane has read its data: no skeleton left in the place. */

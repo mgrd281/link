@@ -8926,6 +8926,7 @@
           "You find “Delete account” under “Settings” › “Account”. To confirm, you type the name in your page address. Your account, your page, your uploaded pictures and your stats are deleted; this cannot be undone.",
           "After that your address no longer works."
         ],
+        "bookings": "If you take appointments through Linkyo, the file also holds your bookings with the details of the people who booked, your services, hours and settings, when you accepted the data processing agreement, and the busy times from your calendars. It never holds a calendar's secret address.",
         "words": "cancel close remove account GDPR"
       },
       "kosten": {

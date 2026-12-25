@@ -11,7 +11,7 @@ import { type PublishAction, postPublishing } from "@/features/publishing/client
 import { releaseCopy } from "@/features/publishing/release";
 import type { ReferralOverview, VerificationResult } from "@/features/referrals/types";
 import { canonical } from "@/lib/canonical-json";
-import { manualPublishingEnabled } from "@/lib/flags";
+import { bookingsEnabled, manualPublishingEnabled } from "@/lib/flags";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 import type { Database, Tables } from "@/lib/supabase/database.types";
 import { dropSession } from "@/lib/supabase/drop-session";
@@ -1442,7 +1442,7 @@ export class SupabaseAccountStore implements AccountStore {
     // Every table read here is scoped to this account in the query itself, never by row-level security alone: a team
     // member's role also reads other customers' sign-ins, subscriptions, invoices and connected artists (the security,
     // billing and customer read policies), and none of that is theirs to export (GDPR Art. 15 and 20 cover one's own data).
-    const [signIns, subscription, invoices, program, requests, feeds] = await Promise.all([
+    const [signIns, subscription, invoices, program, requests, feeds, bookings] = await Promise.all([
       this.signIns(),
       supabase.from("subscriptions").select("plan, status, started_at, renews_at, trial_ends_at, canceled_at").eq("profile_id", account.id).maybeSingle(),
       supabase.from("invoices").select("id, at, amount_cents, status").eq("profile_id", account.id).order("at", { ascending: false }),
@@ -1451,6 +1451,8 @@ export class SupabaseAccountStore implements AccountStore {
       // Connected artists (tour dates, ADR 0104): the connection, not the provider's public shows. A database without
       // the table yet (the migration not applied) answers an error, and the export lists none.
       supabase.from("event_feeds").select("provider, external_id, name, url, created_at, synced_at").eq("profile_id", account.id).order("created_at"),
+      // Buchungen (ADR 0110 §17): while they are off nothing is loaded or asked, and the file has no such part.
+      bookingsEnabled ? import("@/features/app/bookings/account-export").then((part) => part.accountBookings(site.page.profile.locale)) : undefined,
     ]);
     // The invite program: the people this account invited appear without names (other people's data).
     const overview = fromJson<ReferralOverview | null>(program.data ?? null);
@@ -1464,7 +1466,7 @@ export class SupabaseAccountStore implements AccountStore {
           invited: overview.invited.map(({ status, at }) => ({ status, at })),
         }
       : null;
-    // Everything kept about the account, its connected artists included (GDPR Art. 15 and 20).
+    // Everything kept about the account, its connected artists and its bookings included (GDPR Art. 15 and 20).
     return JSON.stringify(
       {
         exportedAt: new Date().toISOString(),
@@ -1482,6 +1484,7 @@ export class SupabaseAccountStore implements AccountStore {
           createdAt: feed.created_at,
           syncedAt: feed.synced_at,
         })),
+        bookings,
       },
       null,
       2,

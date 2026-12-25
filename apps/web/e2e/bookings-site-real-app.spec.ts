@@ -67,6 +67,8 @@ test.describe("the website's booking lines @real", () => {
       await page.goto(`/${locale}${sitePath(locale, "/hilfe")}`);
       await expect(page.getByRole("heading", { level: 2, name: MESSAGES[locale].sitePages.help.groups.bookings, exact: true })).toHaveCount(bookingsOn ? 1 : 0);
       for (const slug of [...ARTICLES, "erinnerungen"]) await expect(page.locator(`[data-help-article="${slug}"]`), slug).toHaveCount(bookingsOn && slug !== "erinnerungen" ? 1 : 0);
+      // "Meine Daten exportieren" holds the bookings too, and says so while there are any (§17).
+      await expect(page.locator("#konto-loeschen").getByText(plain(MESSAGES[locale].help.articles["konto-loeschen"].bookings))).toHaveCount(bookingsOn ? 1 : 0);
       await page.goto(`/${locale}${sitePath(locale, "/funktionen")}`);
       await expect(page.locator('#terminbuchung, a[href="#terminbuchung"]')).toHaveCount(bookingsOn ? 2 : 0);
       // The home page's section opens the real flow of an example; /preise has the line as a row for both plans.

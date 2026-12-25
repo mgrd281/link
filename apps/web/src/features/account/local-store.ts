@@ -12,6 +12,7 @@ import type {
   VerificationInfo,
   VerificationResult,
 } from "@/features/referrals/types";
+import { bookingsEnabled } from "@/lib/flags";
 import { isEmail } from "@/lib/is-email";
 
 import { STORAGE_KEY } from "./demo-key";
@@ -542,17 +543,13 @@ export class LocalAccountStore implements AccountStore {
     this.write({ ...db, eventFeeds: { ...db.eventFeeds, [id]: next } });
   }
 
-  exportData(): Promise<string> {
-    return Promise.resolve(this.exportNow());
-  }
-
-  private exportNow(): string {
+  async exportData(): Promise<string> {
     const db = this.db();
     const account = db.accounts.find((candidate) => candidate.id === this.currentId(db));
     if (!account) return "{}";
-    // Everything kept about the account, its sign-in log, invite program, published copy (`site.release`) and
-    // connected artists (ADR 0104) included (GDPR Art. 15 and 20). The people it invited appear without names:
-    // those are other people's data.
+    // Everything kept about the account, its sign-in log, invite program, published copy (`site.release`),
+    // connected artists (ADR 0104) and, while they are on, its bookings (ADR 0110 §17) included (GDPR Art. 15 and 20).
+    // The people it invited appear without names: those are other people's data.
     const program = this.overviewOf(db, account.id);
     const referrals = program
       ? {
@@ -571,14 +568,17 @@ export class LocalAccountStore implements AccountStore {
           invited: program.invited.map(({ status, at }) => ({ status, at })),
         }
       : null;
+    const site = db.sites[account.id];
+    const bookings = bookingsEnabled ? await (await import("@/features/app/bookings/account-export")).accountBookings(site?.page.profile.locale ?? "de") : undefined;
     return JSON.stringify(
       {
         exportedAt: now(),
         account: publicAccount(account),
-        site: db.sites[account.id],
+        site,
         signIns: db.logins?.[account.id] ?? [],
         referrals,
         eventFeeds: db.eventFeeds?.[account.id] ?? [],
+        bookings,
       },
       null,
       2,
