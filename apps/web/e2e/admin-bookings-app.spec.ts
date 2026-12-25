@@ -563,6 +563,15 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
     await expect(button(page.locator(REPORT), T.reports.inForce.lift)).toHaveCount(0);
   });
 
+  test("B14: the form that blocks an address asks nothing first, so it says itself that the block ends by itself", async ({ page }) => {
+    await ownerAt(page, "/de/admin/security?filter=blocked");
+    const form = page.getByRole("form", { name: T.security.blockTitle });
+    await expect(form).toContainText("Nach 6 Monaten endet die Sperre von selbst.");
+    expect(await misfits(page)).toEqual([]);
+    await settle(page);
+    expect(await axe(page)).toEqual([]);
+  });
+
   test("B15: every step by keyboard, with the focus where the next one is", async ({ page, isMobile }) => {
     test.skip(isMobile, "a keyboard sits at a desk");
     await ownerAt(page, PLACE);
@@ -843,7 +852,7 @@ test("B16: without the flag the console says nothing of bookings", async ({ page
     expect(response?.status(), address).toBe(404);
   }
   /** Words of `admin.bookings` that nothing else in the console says: not even in the page's source. */
-  const words = [W.lead, W.demo, W.future.label, W.lookup.title, W.health.title];
+  const words = [W.lead, W.demo, W.future.label, W.lookup.title, W.health.title, W.blockEnds];
   const silent = async (where: string) => {
     const html = await page.content();
     for (const word of words) expect(html, where).not.toContain(word);
@@ -858,6 +867,9 @@ test("B16: without the flag the console says nothing of bookings", async ({ page
   await expect(page.getByText(T.permissions.reports_manage).filter({ visible: true }).first()).toBeVisible();
   for (const right of [T.permissions.bookings_view, T.permissions.bookings_manage]) await expect(page.locator("#main")).not.toContainText(right);
   await silent("the team");
+  await page.goto("/de/admin/security?filter=blocked");
+  await expect(page.getByRole("form", { name: T.security.blockTitle })).toBeVisible();
+  await silent("Sicherheit");
   await page.goto(MORITZ.href);
   await expect(customerTab(page, "notes")).toBeVisible();
   await expect(customerTab(page, "bookings")).toHaveCount(0);

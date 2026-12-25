@@ -311,6 +311,8 @@ function SignIns() {
                           <Button type="submit" variant="primary" icon={icons.block}>
                             {t("block")}
                           </Button>
+                          {/* No question comes before this one, so it stands here what the two questions say. */}
+                          {blockEnds ? <p className="text-small text-fg-secondary sm:col-span-full">{blockEnds.trim()}</p> : null}
                         </form>
                       </Card>
                     ) : null}
