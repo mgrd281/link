@@ -36,7 +36,7 @@ function Block({ block }: { block: LegalBlock }) {
       return <p className="text-body text-fg-secondary text-pretty">{block.text}</p>;
     case "list":
       return (
-        <ul className="text-body text-fg-secondary grid list-disc grid-cols-1 gap-2 ps-6">
+        <ul className="text-body text-fg-secondary list-disc space-y-2 ps-6">
           {block.items.map((item) => (
             <li key={item} className="text-pretty">
               {item}
@@ -46,9 +46,11 @@ function Block({ block }: { block: LegalBlock }) {
       );
     case "lines":
       return (
-        <p className="text-body text-fg-secondary grid grid-cols-1 gap-1">
+        <p className="text-body text-fg-secondary space-y-1">
           {block.lines.map((line) => (
-            <span key={line}>{line}</span>
+            <span key={line} className="block">
+              {line}
+            </span>
           ))}
         </p>
       );
@@ -80,8 +82,10 @@ interface Props {
  * than a 360 or 390 px column at the large title size. So the title is a size smaller on phones (as every
  * heading of the website is: `text-h2 md:text-h1`), and it may hyphenate and, as a last resort on the
  * narrowest phones, break inside a word (`wrap-anywhere`) instead of running out of its box and widening
- * the whole page. The text below breaks long words and addresses the same way: every grid in it is `grid-cols-1`, whose
- * column may be narrower than a web address (an implicit column may not).
+ * the whole page. The text below breaks long words and addresses the same way.
+ *
+ * Everything stands in block flow, never in a grid: where a printed page ends, Chromium draws the rows of a grid over
+ * each other.
  */
 export async function LegalPage({ locale, title, doc, lead, released = false, print = false }: Props) {
   const t = await getTranslations({ locale, namespace: "legal" });
@@ -91,10 +95,10 @@ export async function LegalPage({ locale, title, doc, lead, released = false, pr
     // The text keeps its reading measure and starts on the logo's line, as every page of the website does.
     // On paper it is ink on white, whichever look the screen has: a dark page's light words would hardly be there.
     <main id="main" className={cn(container(), "print:bg-white print:**:text-ink")}>
-      <div className="grid w-full max-w-prose grid-cols-1 gap-6 pt-10 pb-16 md:pt-16">
+      <div className="w-full max-w-prose space-y-6 pt-10 pb-16 md:pt-16 print:pb-0">
       <h1 className="text-h2 md:text-h1 text-fg font-semibold text-balance hyphens-auto wrap-anywhere">{t(`titles.${title}`)}</h1>
       {draft || foreign ? (
-        <div className="grid gap-3">
+        <div className="space-y-3">
           {draft ? (
             <p role="note" className={note}>
               <Icon icon={draftTextIcon} size="sm" className="text-fg-secondary mt-0.5 shrink-0" />
@@ -110,7 +114,7 @@ export async function LegalPage({ locale, title, doc, lead, released = false, pr
         </div>
       ) : null}
       {print ? <PrintButton>{t("print")}</PrintButton> : null}
-      <div lang="de" dir="ltr" className="grid grid-cols-1 gap-4 text-start wrap-break-word">
+      <div lang="de" dir="ltr" className="space-y-4 text-start wrap-break-word">
         {lead ? <p className="text-body text-fg font-semibold text-pretty">{lead}</p> : null}
         {doc.map((block, index) => (
           <Block key={`${block.kind}-${String(index)}`} block={block} />

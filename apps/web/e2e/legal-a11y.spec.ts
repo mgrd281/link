@@ -129,6 +129,8 @@ test.describe("the contract for data processing (/avv, ADR 0142)", () => {
       });
       expect(contrast.paper).toBe(255);
       expect(Math.max(...contrast.words)).toBeLessThan(20);
+      // Block flow only: where a page ends, Chromium draws the rows of a grid over each other.
+      expect(await main.evaluate((element) => [...element.querySelectorAll("*")].filter((each) => getComputedStyle(each).display.includes("grid")).map((each) => each.tagName))).toEqual([]);
       // In English and Arabic the note that the German text is the binding one stays on the paper.
       await expect(main.getByText(legal.german)).toHaveCount(locale === "de" ? 0 : 1);
       if (locale !== "de") await expect(main.getByText(legal.german)).toBeVisible();
@@ -166,6 +168,19 @@ test.describe("on a phone, no legal page scrolls sideways or clips its title", (
   test("the routes list names the four legal pages of a demo build", () => {
     expect(LEGAL_ROUTES).toEqual(["/impressum", "/datenschutz", "/agb", "/avv"]);
   });
+
+  for (const [locale, { legal }] of Object.entries({ de, en, ar })) {
+    test(`/${locale}/avv keeps its print button inside a 320 px screen with letters twice their size`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto(`/${locale}/avv`);
+      await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+      const button = page.getByRole("main").getByRole("button", { name: legal.print });
+      const box = await button.boundingBox();
+      expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+      expect((box?.x ?? 0) + (box?.width ?? Infinity)).toBeLessThanOrEqual(320);
+      expect(await button.evaluate((element) => element.scrollWidth - element.clientWidth), "its words fit").toBeLessThanOrEqual(0);
+    });
+  }
 
   for (const width of [320, 360, 390]) {
     for (const locale of ["de", "en", "ar"] as const) {
