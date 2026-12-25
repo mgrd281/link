@@ -161,6 +161,8 @@ describe("what the migrations leave behind", () => {
     const judged = judgeMigrations(expected, { ...catalog, ...state() });
     expect(judged.gaps).toEqual([]);
     expect(judged.outOfOrder).toEqual([]);
+    // A row alone is not a part that later files could replace.
+    expect(expected.rowsOnly).toContain(files.map(([file]) => file).find((file) => file.endsWith("_booking_terms_2027_01_15.sql")));
     // A new migration may join this list only when it truly leaves nothing of its own: then say so here.
     expect(judged.replaced).toEqual(["20261123100100_media.sql", "20261201100000_media_kit.sql", "20261220110000_booking_engine.sql", "20261221100000_booking_home.sql"].filter((file) => judged.replaced.includes(file)));
   });
@@ -322,7 +324,7 @@ describe("the verdict", () => {
     ["an old heartbeat", { query: query({ heartbeats: { bookings: { run: 2, ok: 16 }, "booking-calendars": { run: 2, ok: 2 } } }) }, /last went well 16 min ago \(at most 15\): it runs, but not well/],
     ["a job nobody wakes any more", { query: query({ heartbeats: { bookings: { run: 2, ok: 2 }, "booking-calendars": { run: 46, ok: 46 } } }) }, /calendars job last went well 46 min ago \(at most 45\): nothing wakes it any more \(O\.7d/],
     ["an unknown time zone", { query: query({ zones: ["Mars/Base"] }) }, /1 zone differs: Mars\/Base/],
-    ["an older function", { query: query({}, { booking_create: ["0".repeat(32)] }) }, /Migration .*: function booking_create is an older version\. Out of order: \d+ later files are there already/],
+    ["an older function", { query: query({}, { booking_visitor_cancel: ["0".repeat(32)] }) }, /Migration .*: function booking_visitor_cancel is an older version\. Out of order: \d+ later files are there already/],
     ["bookings on, the site silent", { get: site({ bookings: true, lines: false }) }, /redeploy without the build cache/],
     ["the daily zone check red", { get: site({ bookings: true }), query: query({ heartbeats: { ...state().heartbeats, "bookings-parity": { run: 60, ok: 1500 } } }) }, /daily time zone check found a difference/],
     ["the daily zone check standing still", { get: site({ bookings: true }), query: query({ heartbeats: { ...state().heartbeats, "bookings-parity": { run: 49 * 60, ok: 49 * 60 } } }) }, /daily time zone check last ran 49 h ago \(at most 48\)/],

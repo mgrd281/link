@@ -15,6 +15,8 @@ export interface Expected {
   usernames: Map<string, string>;
   /** The files that only create new names, with the last file they build on (null: none). */
   independent: Map<string, string | null>;
+  /** The files that make no function, table, job or reserved name of their own: rows alone. */
+  rowsOnly: string[];
 }
 
 export interface Catalog {

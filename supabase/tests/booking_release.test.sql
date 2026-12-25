@@ -71,7 +71,9 @@ insert into public.sites (profile_id, onboarded, theme, page, legal)
     '{"name": " Ada Muster ", "address": "Musterstraße 1, 10115 Berlin", "email": "ada@release.example"}';
 
 -- ── The version whose text is on the site ───────────────────────────────────────────────────
-select is(pg_temp.versions(), '2026-12-25', 'the version whose text is on the site is there, and 2026-12-20 is gone');
+select is(pg_temp.versions(), '2027-01-15 2026-12-25', 'the versions whose text is on the site are there, and 2026-12-20 is gone');
+-- The version after 2026-12-25 (20270104100000) is not part of what this file tells.
+delete from public.booking_dpa_versions where version = '2027-01-15';
 select ok((select v.published_at <= now() from public.booking_dpa_versions v where v.version = '2026-12-25'), 'it is out, so it can be accepted');
 select ok(obj_description('public.booking_dpa_versions'::regclass) like '%/avv%Terminbuchung%', 'the table says what a version covers');
 set local role authenticated;

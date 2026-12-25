@@ -192,7 +192,8 @@ export function independentFiles(files) {
  * What the migrations leave behind, each thing under the last file that made it: `functions` (name → MD5 of the body as
  * `pg_proc.prosrc` holds it), `tables`, `jobs` (pg_cron) and `usernames` (reserved). A name has one function at the end:
  * where a file changes a signature it drops the old one, and the judge below refuses a leftover. `independent`: the files
- * that can run out of their turn (`independentFiles`).
+ * that can run out of their turn (`independentFiles`). `rowsOnly`: the files that make none of these, only rows or changes
+ * of what is there (the version of the contract has its own line).
  */
 export function expectedSchema(files) {
   const functions = new Map();
@@ -219,7 +220,8 @@ export function expectedSchema(files) {
       functions.set(match[1], { file, md5: md5(rest.slice(start, rest.indexOf(quote[1], start))) });
     }
   }
-  return { files: files.map(([file]) => file), functions, tables, jobs, usernames, independent: independentFiles(files) };
+  const rowsOnly = files.filter((entry) => footprint(entry).own.length === 0 && ![...usernames.values()].includes(entry[0])).map(([file]) => file);
+  return { files: files.map(([file]) => file), functions, tables, jobs, usernames, independent: independentFiles(files), rowsOnly };
 }
 
 /**
@@ -250,7 +252,7 @@ export function judgeMigrations(expected, catalog) {
   const due = gaps.find((file) => !anyTime(file)) ?? null;
   return {
     gaps: gaps.map((file) => ({ file, missing: missing.get(file), ...(anyTime(file) ? { after: expected.independent.get(file) } : {}) })),
-    replaced: expected.files.filter((file) => made.get(file) === 0),
+    replaced: expected.files.filter((file) => made.get(file) === 0 && !expected.rowsOnly.includes(file)),
     due,
     outOfOrder: due === null ? [] : expected.files.slice(expected.files.indexOf(due) + 1).filter((file) => made.get(file) > 0 && missing.get(file).length === 0),
   };
