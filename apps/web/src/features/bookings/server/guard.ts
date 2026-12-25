@@ -20,7 +20,8 @@ import { bookingSecrets, type BookingSecrets } from "./tokens";
  * 3. The burst brake per client address and instance (lib/rate-limit.ts; the machine itself is never limited): 429
  *    `rateLimited` with `Retry-After`. The real limits are the database's (§10).
  * 4. The booking secret must be set (the build guard makes sure of it in a real build): else 503 `unavailable`.
- * 5. The blocked-IP list (`isBlocked`): 403 `forbidden`.
+ * 5. The blocked-IP list (`isBlocked`): 403 `forbidden`. Not for `revoke`: a contract may be withdrawn from by everybody
+ *    who made one, so a blocked address reaches that form too.
  * 6. A body of at most 4 KB (413 `tooLarge`), JSON or a form (400 `invalid` otherwise).
  */
 
@@ -34,6 +35,8 @@ export const ROUTE_LIMITS = {
   link: { max: 10, windowMs: 10 * MINUTE },
   email: { max: 10, windowMs: 10 * MINUTE },
   manage: { max: 30, windowMs: 10 * MINUTE },
+  /** "Vertrag widerrufen" (§ 356a BGB): opening the form with a link, and sending it. */
+  revoke: { max: 20, windowMs: 10 * MINUTE },
   ics: { max: 20, windowMs: 10 * MINUTE },
   /** The calendar feed (§13): a calendar service reads many creators' feeds from few addresses. */
   feed: { max: 30, windowMs: MINUTE },
@@ -155,7 +158,7 @@ export async function actionPost(headers: Headers, route: BookingRoute, form: Fo
   if (!fromOwnPage(headers, host)) return refusal(403, "forbidden");
   const call = checkCall(headers, route);
   if (isCallRefusal(call)) return call;
-  if (await isBlocked(call.client, call.place)) return refusal(403, "forbidden");
+  if (route !== "revoke" && (await isBlocked(call.client, call.place))) return refusal(403, "forbidden");
   const body: Record<string, string> = {};
   let size = 0;
   for (const [name, value] of form) {

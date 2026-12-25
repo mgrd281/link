@@ -24,6 +24,8 @@ export interface ManageRow {
   expires_at: string | null;
   sequence: number;
   token_version: number;
+  /** What was agreed for a booking with a price: the right to withdraw, when it ends (the first moment after), whether it was used. */
+  agreement?: { withdrawal: string; contract_at: string | null; withdraw_until: string | null; withdrawn_at: string | null } | null | undefined;
   reschedules: number;
   reschedule_max: number | null;
   cancel_until: string;
@@ -82,6 +84,9 @@ export function manageView(row: ManageRow, now: Date) {
     reschedules: row.reschedules,
     rescheduleMax: row.reschedule_max,
     cancelUntil: iso(row.cancel_until),
+    agreement: row.agreement
+      ? { withdrawal: row.agreement.withdrawal, contractAt: iso(row.agreement.contract_at), withdrawUntil: iso(row.agreement.withdraw_until), withdrawnAt: iso(row.agreement.withdrawn_at) }
+      : null,
     /** Moves and cancellations are open until the cut-off; afterwards the creator's contact, no buttons. */
     changeable: live && now.getTime() <= Date.parse(row.cancel_until),
     /** "Meine Angaben löschen": for a closed or past booking. */

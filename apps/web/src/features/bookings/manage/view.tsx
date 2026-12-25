@@ -2,7 +2,7 @@
 
 import { useId, type CSSProperties, type ReactNode } from "react";
 
-import type { ManageAct, ManageAuth, ManageCreator, ManageMessage, ManageScreen } from "./model";
+import { REVOKE_MAX, type ManageAct, type ManageAuth, type ManageCreator, type ManageFact, type ManageMessage, type ManageScreen, type RevokeField, type RevokeInput } from "./model";
 
 /**
  * Draws a manage screen made on the server (screens.ts), in the product tone: plain, every word and time already in
@@ -27,6 +27,8 @@ export interface ManageGlyphs {
   info: ReactNode;
   warning: ReactNode;
   success: ReactNode;
+  /** Beside a field's problem, in the words' own colour. */
+  error: ReactNode;
 }
 
 const LINK =
@@ -45,11 +47,14 @@ const BUTTON_GHOST_SM = `${BUTTON} text-fg hover:bg-hover active:bg-pressed bg-t
 
 /** The kit's field frame and its words (field-shell.tsx, text-area.tsx). */
 const FIELD_LABEL = "text-small font-medium text-fg";
-const FIELD_FRAME =
-  "group/field flex items-center gap-2 border text-fg transition-[border-color,background-color] duration-micro ease-standard rounded-md border-line-input bg-surface-elevated hover:border-fg-tertiary focus-within:border-focus focus-within:focus-field h-control-md px-3";
+const FIELD_BOX = "group/field flex items-center gap-2 border text-fg transition-[border-color,background-color] duration-micro ease-standard rounded-md focus-within:focus-field h-control-md px-3";
+const FIELD_FRAME = `${FIELD_BOX} border-line-input bg-surface-elevated hover:border-fg-tertiary focus-within:border-focus`;
+/** The same with a problem (`fieldFrame`): its line, fill and focus in the danger role, and the words say what is missing. */
+const FIELD_WRONG = "border-danger-strong bg-danger-subtle [--color-focus:var(--color-danger-strong)] focus-within:border-danger-strong";
 const FIELD_INPUT = "h-full w-0 min-w-0 flex-1 bg-transparent text-start text-inherit outline-none disabled:cursor-not-allowed placeholder:text-fg-tertiary";
-const FIELD_AREA =
-  "w-full min-w-0 resize-none border px-4 py-3 text-start text-body outline-none transition-[border-color,background-color] duration-micro ease-standard lg:pointer-fine:px-3 lg:pointer-fine:py-2 rounded-md text-fg placeholder:text-fg-tertiary focus-visible:focus-field disabled:cursor-not-allowed disabled:opacity-disabled border-line-input bg-surface-elevated hover:border-fg-tertiary focus-visible:border-focus";
+const FIELD_AREA_BOX =
+  "w-full min-w-0 resize-none border px-4 py-3 text-start text-body outline-none transition-[border-color,background-color] duration-micro ease-standard lg:pointer-fine:px-3 lg:pointer-fine:py-2 rounded-md text-fg placeholder:text-fg-tertiary focus-visible:focus-field disabled:cursor-not-allowed disabled:opacity-disabled";
+const FIELD_AREA = `${FIELD_AREA_BOX} border-line-input bg-surface-elevated hover:border-fg-tertiary focus-visible:border-focus`;
 
 /** The kit Banner's frame and title by status (banner.tsx). */
 const BANNER = "flex flex-wrap items-start gap-x-3 gap-y-2 border px-4 py-3 text-small rounded-card text-fg";
@@ -124,6 +129,56 @@ function Area({ label, hint, name }: { label: string; hint: string; name: string
       <div id={`${id}-message`} className="text-small">
         <span className="block font-regular text-fg-secondary">{hint}</span>
       </div>
+    </div>
+  );
+}
+
+/** How each field of the withdrawal form is typed: the browser's own help for a name and an address. */
+const REVOKE_INPUT: Record<RevokeField, { type: "text" | "email"; autoComplete: string; dir: "auto" | "ltr" }> = {
+  name: { type: "text", autoComplete: "name", dir: "auto" },
+  contract: { type: "text", autoComplete: "off", dir: "auto" },
+  creator: { type: "text", autoComplete: "off", dir: "auto" },
+  email: { type: "email", autoComplete: "email", dir: "ltr" },
+};
+
+/** A field of the withdrawal form: its label, the hint, and the problem beside it (the error summary leads here). */
+function RevokeText({ field, glyph }: { field: RevokeInput; glyph: ReactNode }) {
+  const id = `field-${field.name}`;
+  const { type, autoComplete, dir } = REVOKE_INPUT[field.name];
+  const shared = {
+    id,
+    name: field.name,
+    defaultValue: field.value,
+    autoComplete,
+    dir,
+    required: true,
+    maxLength: REVOKE_MAX[field.name],
+    "aria-invalid": field.error ? true : undefined,
+    "aria-describedby": field.hint || field.error ? `${id}-message` : undefined,
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className={FIELD_LABEL}>
+        {field.label}
+      </label>
+      {field.name === "contract" ? (
+        <textarea rows={2} {...shared} className={field.error ? `${FIELD_AREA_BOX} ${FIELD_WRONG}` : FIELD_AREA} />
+      ) : (
+        <div className={field.error ? `${FIELD_BOX} ${FIELD_WRONG}` : FIELD_FRAME}>
+          <input type={type} {...shared} className={FIELD_INPUT} />
+        </div>
+      )}
+      {field.hint || field.error ? (
+        <div id={`${id}-message`} className="grid gap-1 text-small">
+          {field.error ? (
+            <span className="flex items-start gap-2 text-danger-strong">
+              {glyph}
+              {field.error}
+            </span>
+          ) : null}
+          {field.hint ? <span className="block font-regular text-fg-secondary">{field.hint}</span> : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -222,7 +277,30 @@ function WeekButton({ step, glyph }: { step: { op: string; label: string } | nul
   );
 }
 
-export function ManageView({ screen, glyphs }: { screen: ManageScreen; glyphs: ManageGlyphs }) {
+/** What a booking is about, or what was declared: label and value, the visitor's own words kept in their direction. */
+function Facts({ facts }: { facts: ManageFact[] }) {
+  return (
+    <dl className="grid gap-3 rounded-lg border border-line bg-surface p-4">
+      {facts.map((fact) => (
+        <div key={fact.label} className="grid min-w-0 gap-0.5">
+          <dt className="text-small text-fg-secondary">{fact.label}</dt>
+          <dd className="text-body font-medium wrap-anywhere">
+            {fact.status ? (
+              <span data-manage-status={fact.status}>{fact.value}</span>
+            ) : (
+              <bdi dir={fact.ltr ? "ltr" : undefined} className={fact.ltr ? "tabular-nums" : undefined}>
+                {fact.value}
+              </bdi>
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** `pending`: the form is on its way, so its button says so and takes no second tap. */
+export function ManageView({ screen, glyphs, pending = false }: { screen: ManageScreen; glyphs: ManageGlyphs; pending?: boolean }) {
   switch (screen.kind) {
     case "code":
       return (
@@ -245,22 +323,7 @@ export function ManageView({ screen, glyphs }: { screen: ManageScreen; glyphs: M
         <Frame kind="booking">
           <Creator creator={screen.creator} />
           <Messages messages={screen.messages} glyphs={glyphs} />
-          <dl className="grid gap-3 rounded-lg border border-line bg-surface p-4">
-            {screen.facts.map((fact) => (
-              <div key={fact.label} className="grid gap-0.5">
-                <dt className="text-small text-fg-secondary">{fact.label}</dt>
-                <dd className="text-body font-medium">
-                  {fact.status ? (
-                    <span data-manage-status={fact.status}>{fact.value}</span>
-                  ) : (
-                    <bdi dir={fact.ltr ? "ltr" : undefined} className={fact.ltr ? "tabular-nums" : undefined}>
-                      {fact.value}
-                    </bdi>
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <Facts facts={screen.facts} />
           {screen.lines.length > 0 ? (
             <div className="grid gap-1">
               {screen.lines.map((line) => (
@@ -323,7 +386,89 @@ export function ManageView({ screen, glyphs }: { screen: ManageScreen; glyphs: M
           <Area label={screen.reason.label} hint={screen.reason.hint} name="reason" />
           <input type="hidden" name="idempotencyKey" value={screen.key} />
           <Acts acts={screen.acts} glyphs={glyphs} />
+          {screen.revoke ? (
+            <div className="grid justify-items-start gap-3 border-t border-line pt-5" data-manage-instead="">
+              <p className="text-small text-pretty text-fg-secondary">{screen.revoke.text}</p>
+              <Act act={screen.revoke.act} glyphs={glyphs} />
+            </div>
+          ) : null}
           <Auth auth={screen.auth} />
+        </Frame>
+      );
+    case "revoke": {
+      const wrong = screen.fields.filter((field) => field.error !== null);
+      return (
+        <Frame kind="revoke">
+          <h1 id="manage-title" tabIndex={-1} className="text-h1 text-balance focus:outline-none">
+            {screen.title}
+          </h1>
+          <p className="text-body text-pretty text-fg-secondary">{screen.intro}</p>
+          <Messages messages={screen.messages} glyphs={glyphs} />
+          {wrong.length > 0 ? (
+            // Takes the focus after a sent form (island.tsx); without JavaScript `autofocus` can, as on step 3 of the flow.
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- the summary of a refused form, never an initial page
+            <div id="manage-errors" tabIndex={-1} role="alert" autoFocus className={`${BANNER} border-transparent bg-danger-subtle focus-visible:focus-ring`}>
+              <p className="font-semibold text-danger-strong">{screen.errorsTitle}</p>
+              <ul className="grid w-full gap-1">
+                {wrong.map((field) => (
+                  <li key={field.name}>
+                    <a href={`#field-${field.name}`} className={LINK}>
+                      {field.error}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {screen.fields.map((field) => (
+            <RevokeText key={field.name} field={field} glyph={glyphs.error} />
+          ))}
+          <p className="text-body font-medium text-pretty" data-revoke-statement="">
+            {screen.statement}
+          </p>
+          <div>
+            <button type="submit" name="op" value={screen.submit.op} aria-disabled={pending || undefined} className={BUTTON_MD.primary}>
+              {pending ? screen.sending : screen.submit.label}
+            </button>
+          </div>
+          <div className="grid gap-2 border-t border-line pt-5">
+            <p className="text-small text-pretty text-fg-secondary">{screen.free}</p>
+            {screen.linkyo ? (
+              <a href={screen.linkyo.href} className={LINK} data-revoke-linkyo="">
+                {screen.linkyo.label}
+              </a>
+            ) : null}
+          </div>
+          <input type="hidden" name="idempotencyKey" value={screen.key} />
+          <input type="hidden" name="handle" value={screen.handle} />
+          {screen.auth ? <Auth auth={screen.auth} /> : null}
+        </Frame>
+      );
+    }
+    case "revoked":
+      return (
+        <Frame kind="revoked">
+          <h1 id="manage-title" tabIndex={-1} className="text-h1 text-balance focus:outline-none">
+            {screen.title}
+          </h1>
+          <div className="grid gap-2 text-body text-pretty">
+            <p className="font-medium" data-revoke-received="">
+              {screen.received}
+            </p>
+            {screen.lines.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+          {screen.back && screen.auth ? (
+            <div>
+              <Act act={screen.back} glyphs={glyphs} />
+              <Auth auth={screen.auth} />
+            </div>
+          ) : null}
+          <h2 className="text-h3">{screen.content.title}</h2>
+          <Facts facts={screen.content.facts} />
+          <p className="text-body font-medium text-pretty">{screen.content.statement}</p>
+          <p className="text-small text-pretty text-fg-secondary">{screen.contact}</p>
         </Frame>
       );
     case "forget":
@@ -332,6 +477,7 @@ export function ManageView({ screen, glyphs }: { screen: ManageScreen; glyphs: M
           <Creator creator={screen.creator} />
           <h2 className="text-h3">{screen.title}</h2>
           <p className="text-body text-pretty">{screen.body}</p>
+          {screen.proof ? <p className="text-body text-pretty">{screen.proof}</p> : null}
           <Acts acts={screen.acts} glyphs={glyphs} />
           <Auth auth={screen.auth} />
         </Frame>
