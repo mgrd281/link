@@ -431,7 +431,10 @@ export function judge({ site, local, expected, database, legal }) {
     say("fix", `Migration ${file} (O.7b): ${parts}${turn}`);
   }
   const unseen = due === null ? [] : replaced.filter((file) => file > due);
-  if (unseen.length > 0) say("note", `Whether ${unseen.join(" and ")} was applied cannot be seen, since later files replaced all it made: apply it in its turn, before the later ones`);
+  if (unseen.length > 0) {
+    const one = unseen.length === 1;
+    say("note", `Whether ${unseen.join(" and ")} ${one ? "was" : "were"} applied cannot be seen, since later files replaced all ${one ? "it" : "they"} made: apply ${one ? "it" : "each"} in its turn, before the later ones`);
+  }
 
   const vault = (name) => state.vault.includes(name);
   const unset = ["worker_origin", "worker_secret"].filter((name) => !vault(name));

@@ -19,7 +19,7 @@ import { MoveView } from "./move-view";
 import { shownMails } from "./reminder-choice";
 import { FreshChip, MailChip, StatusChip } from "./status";
 import type { BookingDetail, BookingEvent, BookingMail, OwnerWarning } from "./types";
-import { canResend, isLive, mailStamp, newKey, saveFile } from "./ui";
+import { canResend, isLive, mailStamp, newKey, noMailsWord, saveFile } from "./ui";
 import { useBookingWords } from "./words";
 
 /*
@@ -569,7 +569,7 @@ function DetailBody({
           {t("mail.title")}
         </h3>
         {mails.length === 0 ? (
-          <p className="text-small text-fg-secondary">{detail.visitorEmail ? t("mail.none") : t("mail.noAddress")}</p>
+          <p className="text-small text-fg-secondary">{t(`mail.${noMailsWord(detail)}`)}</p>
         ) : (
           // eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari (VoiceOver) drops the list semantics without it
           <ul role="list" className="grid gap-2" data-mails>

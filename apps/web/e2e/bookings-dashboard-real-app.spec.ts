@@ -138,10 +138,10 @@ select 'id', id from public.bookings where profile_id = ${literal(account.id)} a
 }
 
 /** Signs the owner in and opens Buchungen. */
-async function openReal(page: Page, account: BookingAccount, pane: "" | "/hours" = ""): Promise<void> {
+async function openReal(page: Page, account: BookingAccount, pane: "" | "/hours" | "/options" = ""): Promise<void> {
   await signIn(page, account.email, `/de/app/bookings${pane}`);
   await page.waitForURL(`**/de/app/bookings${pane}`);
-  await ready(page, pane === "" ? "overview" : "hours");
+  await ready(page, pane === "" ? "overview" : pane === "/hours" ? "hours" : "options");
 }
 
 /** The day button of the move view that is chosen. */
@@ -439,7 +439,7 @@ test.describe("Buchungen with a real account @real", () => {
     expect(rita.mailed).toBe(false);
   });
 
-  test("§17: the contract taken back meanwhile is refused at the form, in words; the sheet then leads to Optionen, and both answers there let it save @real", async ({ page, request, baseURL }) => {
+  test("§17: the contract taken back meanwhile is refused at the form, in words; what is typed stays on the way to Optionen, and both answers there let it save @real", async ({ page, request, baseURL }) => {
     const account = await seed();
     await book(request, baseURL, account, berlinAt(dayAhead(4), "10:00"), "Lea Brandt");
     const own = async () => field(await sql(`select 'own', count(*) from public.bookings where profile_id = ${literal(account.id)} and source = 'owner';`), "own");
@@ -453,12 +453,16 @@ test.describe("Buchungen with a real account @real", () => {
     const refused = await answer;
     expect(refused.status()).toBe(409);
     expect(await refused.json()).toMatchObject({ error: "agreement", reason: "dpa" });
-    // Read again, the sheet names both and offers no form.
+    // Read again, the form names both and keeps what is typed.
+    await expect(sheet.getByRole("alert")).toContainText("Akzeptiere zuerst in den Optionen die aktuelle Fassung des Vertrags zur Auftragsverarbeitung (AVV).");
     await expect(gaps(sheet)).toHaveAttribute("data-agreement", "dpa health");
-    await expect(visibleButton(sheet, "Eintragen")).toHaveCount(0);
+    await expect(sheet.getByLabel("Name", { exact: true })).toHaveValue("Karim Haddad");
     expect(await own()).toBe("0");
+    await sheet.getByRole("link", { name: "Zu den Optionen" }).click();
+    await ready(page, "options");
     // The booking that is there stays open to her, moved and cancelled as before.
-    await closeSheet(sheet);
+    await page.getByRole("tab", { name: "Übersicht" }).click();
+    await ready(page, "overview");
     const lea = await openBooking(page, "Lea Brandt");
     for (const name of ["Verschieben", "Absagen"]) await expect(actions(lea).getByRole("button", { name })).toBeEnabled();
     await closeSheet(lea);
@@ -477,11 +481,33 @@ test.describe("Buchungen with a real account @real", () => {
 
     await page.getByRole("tab", { name: "Übersicht" }).click();
     await ready(page, "overview");
+    // Everything is there again.
     const again = await openAdd(page);
-    await fillAdd(again, { service: "Beratung", place: "Studio", day: dayAhead(3), time: "12:00", name: "Karim Haddad" });
+    await expect(again.getByLabel("Name", { exact: true })).toHaveValue("Karim Haddad");
+    await expect(again.getByLabel("Datum")).toHaveValue(dayAhead(3));
+    await expect(again.getByLabel("Uhrzeit")).toHaveValue("12:00");
     await visibleButton(again, "Eintragen").click();
     await expect(again).toBeHidden();
     expect(await own()).toBe("1");
+  });
+
+  test("§17: the contract accepted before the legal notice is complete is kept with the name and address once it is @real", async ({ page }) => {
+    const account = await seed();
+    await sql(`
+update public.sites set legal = '{"name":"","address":"","email":""}' where profile_id = ${literal(account.id)};
+update public.booking_settings set dpa_version = null, dpa_accepted_at = null where profile_id = ${literal(account.id)};`);
+    const kept = async () => (await sql(`select concat_ws('/', 'kept', coalesce(name, '-'), coalesce(address, '-')) from public.booking_dpa_acceptances where profile_id = ${literal(account.id)};`)).rows;
+    await openReal(page, account, "/options");
+    await page.locator("[data-gate-reason=dpa]").getByRole("button", { name: "Akzeptieren", exact: true }).click();
+    await expect(page.locator("[data-gate-reason=dpa]")).toHaveCount(0);
+    expect(await kept()).toEqual(["kept/-/-"]);
+    const notice = page.locator("[data-gate-reason=legal]");
+    await notice.getByLabel(/^Vollständiger Name/).fill("Karla Muster");
+    await notice.getByLabel(/^Ladungsfähige Anschrift/).fill("Weg 1, 10115 Berlin");
+    await notice.getByLabel(/^Kontakt-E-Mail/).fill("karla@example.com");
+    await notice.getByRole("button", { name: "Im Impressum speichern" }).click();
+    await expect(notice).toHaveCount(0);
+    await expect.poll(kept).toEqual(["kept/Karla Muster/Weg 1, 10115 Berlin"]);
   });
 
   test("Abwesenheit eintragen blocks the time: the move offers nothing that day @real", async ({ page, request, baseURL }) => {

@@ -8,7 +8,7 @@ import en from "../src/messages/en.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
 import { bookingsOn } from "./bookings";
-import { actions, closeSheet, CSV_COLUMNS, csvCells, detailSheet, fillAdd, focusAgain, fromMore, gaps, openAdd, openBooking, openDemo, PANE_PATH, PANES, PINNED, ready, rows, sideways, SKIP, smallTargets, toasts, unique, visibleButton, withoutAgreement } from "./bookings-dashboard";
+import { actions, atCard, closeSheet, CSV_COLUMNS, csvCells, detailSheet, fillAdd, focusAgain, fromMore, gaps, openAdd, openBooking, openDemo, PANE_PATH, PANES, PINNED, ready, rows, sideways, SKIP, smallTargets, toasts, unique, visibleButton, withoutAgreement } from "./bookings-dashboard";
 import { applyCell, axe, capture, MATRIX_LOCALES, MATRIX_SCHEMES, runningAnimations, settle, type Cell } from "./matrix";
 import { realEnabled } from "./real";
 
@@ -706,6 +706,7 @@ test.describe("Buchungen with the demo's sample", () => {
     await expect(sheet.locator("[data-history] li").last()).toContainText("Angaben gelöscht · von dir");
     // The proofs of her e-mails go with her details.
     await expect(sheet.locator("[data-mails]")).toHaveCount(0);
+    await expect(sheet.getByRole("region", { name: "E-Mails" })).toContainText("Mit den Angaben der Person wurden auch die Nachweise über E-Mails gelöscht.");
     await expect(actions(sheet).getByRole("button", { name: "Angaben löschen" })).toHaveCount(0);
     const nora = await storedBooking(page, (booking) => booking.reference === reference);
     expect(nora).toMatchObject({ visitorName: null, visitorEmail: null, visitorPhone: null, visitorAddress: null, visitorNote: null, status: "confirmed", mailed: false, mails: [] });
@@ -728,12 +729,18 @@ test.describe("Buchungen with the demo's sample", () => {
     await expect(sheet.locator("[data-add-booking]")).toHaveCount(0);
     await expect(sheet.getByRole("button", { name: "Eintragen", exact: true })).toHaveCount(0);
 
-    // The way there closes the sheet; both are answered at the top of Optionen.
+    // The way there closes the sheet and goes to the first of the two: the legal notice's card stands above it, and on a
+    // phone it alone would fill the screen.
     await sheet.getByRole("link", { name: "Zu den Optionen" }).click();
     await ready(page, "options");
     await expect(sheet).toBeHidden();
+    await expect(page.locator("[data-gate-reason]").first()).toHaveAttribute("data-gate-reason", "legal");
+    await atCard(page, "dpa");
+    await expect(page).toHaveURL(/\/app\/bookings\/options$/);
     await page.locator("[data-gate-reason=dpa]").getByRole("button", { name: "Akzeptieren", exact: true }).click();
     await expect(page.locator("[data-gate-reason=dpa]")).toHaveCount(0);
+    // Its button is gone with the card: the focus goes on to the next one.
+    await expect(page.locator("[data-gate-reason=health] h3")).toBeFocused();
 
     // One of the two is not enough, and only what is missing is named.
     await page.getByRole("tab", { name: "Übersicht" }).click();
@@ -742,6 +749,7 @@ test.describe("Buchungen with the demo's sample", () => {
     await expect(gaps(sheet)).toHaveAttribute("data-agreement", "health");
     await sheet.getByRole("link", { name: "Zu den Optionen" }).click();
     await ready(page, "options");
+    await atCard(page, "health");
     const question = page.locator("[data-gate-reason=health]");
     await question.getByRole("radio", { name: "Ja" }).click();
     await expect(toasts(page).filter({ hasText: "Antwort gespeichert" })).toBeVisible();
@@ -764,6 +772,68 @@ test.describe("Buchungen with the demo's sample", () => {
     await visibleButton(form, "Eintragen").click();
     await expect(form).toBeHidden();
     await expect(rows(page).filter({ hasText: "Paul Neumann" })).toHaveCount(1);
+  });
+
+  test("§17: what is typed stays when the contract or the answer goes missing meanwhile, on the way to Optionen and back too", async ({ page }) => {
+    await openDemo(page);
+    const sheet = await openAdd(page);
+    await fillAdd(sheet, { service: "Erstgespräch", place: "Video", day: "2027-05-11", time: "16:00", name: "Paul Neumann", email: "paul@example.com" });
+    const name = sheet.getByLabel("Name", { exact: true });
+    await name.focus();
+    // Another tab, a new version of the contract: the place reads it when the window gets the focus back.
+    await withoutAgreement(page);
+    await focusAgain(page);
+    const news = sheet.getByRole("status").filter({ has: page.locator("[data-agreement]") });
+    await expect(news).toContainText("Das fehlt noch");
+    await expect(gaps(sheet)).toHaveAttribute("data-agreement", "dpa health");
+    await expect(name).toBeFocused();
+    await expect(name).toHaveValue("Paul Neumann");
+    // Emptied, the form stands all the same: it does not go while somebody writes in it.
+    await name.fill("");
+    await expect(name).toBeFocused();
+    await name.fill("Paul Neumann");
+
+    // Saved anyway, it is refused in words, and nothing is lost.
+    await visibleButton(sheet, "Eintragen").click();
+    await expect(sheet.getByRole("alert")).toContainText("Akzeptiere zuerst in den Optionen die aktuelle Fassung des Vertrags zur Auftragsverarbeitung (AVV).");
+    await expect(gaps(sheet)).toHaveAttribute("data-agreement", "dpa health");
+    await expect(name).toHaveValue("Paul Neumann");
+
+    // To Optionen without a question, for it is all there again afterwards.
+    await sheet.getByRole("link", { name: "Zu den Optionen" }).click();
+    await ready(page, "options");
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await page.locator("[data-gate-reason=dpa]").getByRole("button", { name: "Akzeptieren", exact: true }).click();
+    await page.locator("[data-gate-reason=health]").getByRole("radio", { name: "Nein" }).click();
+    await expect(page.locator("[data-gate-reason=health]")).toHaveCount(0);
+    await page.getByRole("tab", { name: "Übersicht" }).click();
+    await ready(page, "overview");
+    const again = await openAdd(page);
+    await expect(gaps(again)).toHaveCount(0);
+    await expect(again.getByRole("alert")).toHaveCount(0);
+    await expect(again.getByLabel("Name", { exact: true })).toHaveValue("Paul Neumann");
+    await expect(again.getByLabel("E-Mail (optional)")).toHaveValue("paul@example.com");
+    await expect(again.getByLabel("Datum")).toHaveValue("2027-05-11");
+    // The other ways out still ask before anything typed is thrown away, and then it is gone.
+    await page.keyboard.press("Escape");
+    await page.getByRole("alertdialog").getByRole("button", { name: "Verwerfen", exact: true }).click();
+    await expect(again).toBeHidden();
+    await openAdd(page);
+    await expect(again.getByLabel("Name", { exact: true })).toHaveValue("");
+  });
+
+  test("§17: a contract accepted in an earlier version whose time is over is asked for as the new version it is", async ({ page }) => {
+    await openDemo(page);
+    await withoutAgreement(page, "2025-01-01");
+    await page.reload();
+    await ready(page, "overview");
+    await visibleButton(page.locator("#main"), "Buchung eintragen").click();
+    const sheet = page.getByRole("dialog", { name: "Buchung eintragen" });
+    await expect(sheet.getByRole("listitem").first()).toHaveText("Neue Fassung des Vertrags zur Auftragsverarbeitung (AVV) akzeptieren");
+    await sheet.getByRole("link", { name: "Zu den Optionen" }).click();
+    await ready(page, "options");
+    await atCard(page, "dpa");
+    await expect(page.locator("[data-gate-reason=dpa] h3")).toHaveText("Neue Fassung der AVV nicht akzeptiert");
   });
 
   test("§17: meanwhile the bookings that are there are read, moved and deleted as before", async ({ page }) => {

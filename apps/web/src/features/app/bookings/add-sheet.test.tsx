@@ -38,8 +38,8 @@ vi.mock("./context", () => ({
 
 const FILES = { de, en, ar } as const;
 type Lang = keyof typeof FILES;
-const state = (ok: boolean, healthAnswer: "no" | "yes" | null) =>
-  ({ dpa: { accepted: null, newest: "2026-12", ok, graceUntil: null }, settings: { ...defaultSettings(), healthAnswer } }) as unknown as BookingsState;
+const state = (ok: boolean, healthAnswer: "no" | "yes" | null, accepted: string | null = null) =>
+  ({ dpa: { accepted, newest: "2026-12", ok, graceUntil: null }, settings: { ...defaultSettings(), healthAnswer } }) as unknown as BookingsState;
 function draw(value: BookingsState | null, lang: Lang = "de"): string {
   place.state = value;
   place.lang = lang;
@@ -62,7 +62,7 @@ describe("the sheet while something is missing", () => {
       const html = draw(state(false, null), lang);
       expect(html, lang).toContain('data-agreement="dpa health"');
       for (const word of [agreement.title, agreement.entry, agreement.dpa, agreement.health]) expect(text(html), lang).toContain(word);
-      expect(html, lang).toMatch(new RegExp(`<a href="/app/bookings/options">.*${gate.toOptions}`));
+      expect(html, lang).toMatch(new RegExp(`<a href="/app/bookings/options#fehlt">.*${gate.toOptions}`));
       expect(html, lang).not.toMatch(/<form|<input|<button/);
     }
   });
@@ -70,6 +70,16 @@ describe("the sheet while something is missing", () => {
   it("names only what is missing", () => {
     expect(text(draw(state(true, null)))).not.toContain(de.app.bookings.agreement.dpa);
     expect(text(draw(state(false, "no")))).not.toContain(de.app.bookings.agreement.health);
+  });
+
+  it("asks for the new version by its name when an earlier one was accepted", () => {
+    for (const lang of ["de", "en", "ar"] as const) {
+      const { agreement } = FILES[lang].app.bookings;
+      const html = draw(state(false, "no", "2026-11"), lang);
+      expect(html, lang).toContain('data-agreement="dpaNew"');
+      expect(text(html), lang).toContain(agreement.dpaNew);
+      expect(text(html), lang).not.toContain(` ${agreement.dpa} `);
+    }
   });
 
   it("says that bookings are not there for health services yet, and asks for nothing", () => {

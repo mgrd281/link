@@ -151,6 +151,28 @@ test.describe("three set-ups from the welcome flow to the first bookable time (D
   });
 });
 
+test("the address typed in the sheet is saved before the contract is accepted, which keeps the name and the address @real", async ({ page }) => {
+  const account = await newAccount(page, "bsa", "");
+  // A slow connection: the page's saves take 2 seconds, everything else is quick.
+  await page.route("**/rest/v1/sites?*", async (route) => {
+    if (route.request().method() === "PATCH") await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await route.continue();
+  });
+  const taps = new Taps();
+  await answer(page, taps, "coach", "Ada Stern");
+  await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Erstgespräch");
+  await taps.tap(chip(page, de.booking.block.places.phone));
+  await taps.tap(next(page));
+  await taps.tap(next(page));
+  await expect(setupStep(page, "hours")).toBeVisible();
+  await taps.tap(next(page));
+  await legal(page, taps, { address: "Lindenstraße 4, 10969 Berlin" });
+  await taps.tap(visibleButton(setupSheet(page), de.app.bookings.setup.turnOn));
+  await expect(page.locator('[data-setup-done="ready"]')).toBeVisible({ timeout: 20_000 });
+  const kept = await session(`select concat_ws('/', 'kept', coalesce(name, '-'), coalesce(address, '-')) from public.booking_dpa_acceptances where profile_id = ${literal(account.id)};`);
+  expect(kept.rows).toEqual(["kept/Test/Lindenstraße 4, 10969 Berlin"]);
+});
+
 test("an address not confirmed yet: the setup finishes with \"not_public\" and its action @real", async ({ page }) => {
   const account = await newAccount(page, "bsn", "Lindenstraße 4, 10969 Berlin");
   // Signed in, then the address unconfirmed again (as a sign-up whose mail was not opened yet).

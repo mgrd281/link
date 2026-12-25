@@ -343,9 +343,16 @@ describe("the verdict", () => {
     expect(gone.out).not.toMatch(/ok +The team can handle bookings/);
     // Files whose every part later ones replaced leave nothing to see: while something is missing, that is said.
     expect(gone.out).not.toContain("cannot be seen");
-    const first = [...expected.functions].find(([, { file }]) => file === "20261220100000_bookings.sql")?.[0] ?? "";
-    const early = await check({ query: query({}, { [first]: [] }) });
-    expect(early.out).toMatch(/^ {8}Whether 20261220110000_booking_engine\.sql and 20261221100000_booking_home\.sql was applied cannot be seen, since later files replaced all it made: apply it in its turn/m);
+    const without = async (file: string) => {
+      const made = [...expected.functions].find(([, from]) => from.file === file)?.[0] ?? "";
+      return (await check({ query: query({}, { [made]: [] }) })).out;
+    };
+    expect(await without("20261220100000_bookings.sql")).toMatch(
+      /^ {8}Whether 20261220110000_booking_engine\.sql and 20261221100000_booking_home\.sql were applied cannot be seen, since later files replaced all they made: apply each in its turn, before the later ones$/m,
+    );
+    expect(await without("20261220120000_booking_review.sql")).toMatch(
+      /^ {8}Whether 20261221100000_booking_home\.sql was applied cannot be seen, since later files replaced all it made: apply it in its turn, before the later ones$/m,
+    );
     // A database without the second step has nobody who could be counted.
     const old = await check({ query: query({ mfa: null, members: null, withoutStep: null }) });
     expect(old.code).toBe(EXIT.notReady);

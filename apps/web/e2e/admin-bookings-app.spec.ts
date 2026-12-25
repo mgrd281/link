@@ -807,7 +807,7 @@ async function look(page: Page, cell: Cell): Promise<void> {
   await check("customer-tab");
   await button(page.locator("#main"), admin.customer.actions.more).click();
   await page.getByRole("menuitem", { name: admin.customer.actions.suspend, exact: true }).click();
-  await expect(futureField(page).getByRole("switch")).toBeChecked();
+  await expect(futureField(page).getByRole("switch")).not.toBeChecked();
   await check("suspend", true);
   expect(wrong, cellName(cell)).toEqual([]);
 }

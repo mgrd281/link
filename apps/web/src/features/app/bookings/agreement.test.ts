@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agreementGaps } from "./agreement";
+import { agreementGaps, reasonWord } from "./agreement";
 import { defaultSettings } from "./read";
 import type { BookingsState } from "./types";
 
@@ -20,6 +20,16 @@ describe("what is missing before other people's details are entered", () => {
     expect(agreementGaps(state(false, null))).toEqual(["dpa", "health"]);
     expect(agreementGaps(state(false, "no"))).toEqual(["dpa"]);
     expect(agreementGaps(state(true, null))).toEqual(["health"]);
+  });
+
+  it("says that it is a new version when an earlier one was accepted and its time is over", () => {
+    const lapsed = { ...state(false, null), dpa: { accepted: "2026-12", newest: "2027-02", ok: false, graceUntil: null } };
+    expect(agreementGaps(lapsed)).toEqual(["dpaNew", "health"]);
+    expect(agreementGaps({ ...lapsed, settings: { ...defaultSettings(), healthAnswer: "yes" } })).toEqual(["healthYes"]);
+    expect(reasonWord("dpa", lapsed)).toBe("dpaNew");
+    expect(reasonWord("dpa", state(false, null))).toBe("dpa");
+    expect(reasonWord("legal", lapsed)).toBe("legal");
+    expect(reasonWord("dpa", null)).toBe("dpa");
   });
 
   it("never asks again for an answer that was given: with health services the contract would not help either", () => {

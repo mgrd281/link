@@ -18,6 +18,7 @@ import { feedAddresses } from "./calendar-address";
 import { calendarSince, calendarStatus, feedSince, type CalendarStatus } from "./calendar-status";
 import { useBookings } from "./context";
 import { PlaceLink } from "./place-link";
+import { toMissing } from "./to-missing";
 import {
   BookingsError,
   errorCode,
@@ -55,20 +56,11 @@ const ANCHOR = "kalender";
 const TITLE_ID = "bookings-calendars";
 const FEED_TITLE_ID = "bookings-calendar-feed";
 const BUSY_TITLE_ID = "bookings-calendars-busy";
-/** Optionen's "Was noch fehlt" (`AcceptGroup`), where the contract is accepted and the health question answered. */
-export const MISSING_TITLE_ID = "bookings-missing";
 
 /** A dialog that closes gives focus back in a timer; what comes after it waits a little longer. */
 const FOCUS_MS = 60;
 const focusSoon = (id: string) =>
   window.setTimeout(() => document.getElementById(id)?.focus({ preventScroll: true }), FOCUS_MS);
-
-/** To "Was noch fehlt" at the pane's top, with the focus: the way on from there is by keyboard too. */
-const toMissing = () => {
-  const heading = document.getElementById(MISSING_TITLE_ID);
-  heading?.scrollIntoView({ block: "start" });
-  heading?.focus({ preventScroll: true });
-};
 
 /**
  * The account's calendars, read with every new version of the place; an older answer never replaces a newer one. Read by

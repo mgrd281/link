@@ -141,16 +141,32 @@ export const CSV_COLUMNS = [
   "E-Mails",
 ] as const;
 
-/** The demo account without the contract for data processing and the health answer; the place reads it with its next load. */
-export const withoutAgreement = (page: Page) =>
-  page.evaluate(() => {
+/**
+ * The demo account without the contract for data processing (or with an `accepted` version that no longer counts) and the
+ * health answer; the place reads it with its next load.
+ */
+export const withoutAgreement = (page: Page, accepted: string | null = null) =>
+  page.evaluate((version) => {
     const demo = JSON.parse(localStorage.getItem("linkyo.demo.v1") ?? "{}") as { session?: { accountId?: string } };
     const key = `linkyo.demoBookings.${demo.session?.accountId ?? ""}`;
     const data = JSON.parse(localStorage.getItem(key) ?? "{}") as { dpaAccepted: string | null; settings: { healthAnswer: "no" | "yes" | null } };
-    data.dpaAccepted = null;
+    data.dpaAccepted = version;
     data.settings.healthAnswer = null;
     localStorage.setItem(key, JSON.stringify(data));
-  });
+  }, accepted);
+
+/** The title of a card under "Was noch fehlt", on the screen and not behind the bar at the top: focus has come to it. */
+export async function atCard(page: Page, reason: "dpa" | "health"): Promise<void> {
+  const title = page.locator(`[data-gate-reason=${reason}] h3`);
+  await expect(title).toBeFocused();
+  await expect(title).toBeInViewport();
+  expect(
+    await title.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    }),
+  ).toBe(true);
+}
 
 /** What an own entry or a calendar still waits for (ADR 0110 §17): "dpa health". */
 export const gaps = (scope: Locator | Page) => scope.locator("[data-agreement]");

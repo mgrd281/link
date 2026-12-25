@@ -10,11 +10,11 @@ import { dayIn, wallToInstant } from "@/lib/time/zoned";
 
 import { TextAreaInput, TextInput } from "../form";
 
-import { agreementGaps } from "./agreement";
+import { agreementGaps, type AgreementGap } from "./agreement";
 import { useBookings } from "./context";
 import { toFirstInvalid } from "./first-invalid";
-import { bookingsPaneHref } from "./panes";
 import { PlaceLink } from "./place-link";
+import { missingHref } from "./to-missing";
 import { errorCode, type Offer, type OwnerLocale, type OwnerWarning } from "./types";
 import { minutesOf, newKey } from "./ui";
 import { useDiscard } from "./use-discard";
@@ -28,6 +28,8 @@ import { useBookingWords } from "./words";
  *
  * It enters somebody else's details, so it waits for the contract for data processing and the health answer "no"
  * (§17): until then the sheet says what is missing and leads to Optionen, where both are given, instead of the form.
+ * If one of them goes missing while something is typed (another tab, a new version of the contract), the form stays with
+ * what was typed and says it above; what was typed is there again after the way to Optionen.
  */
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -44,14 +46,32 @@ interface Draft {
   locale: OwnerLocale;
 }
 
+/** What is missing, and the way to where it is given: the contract and the health question, or nothing after a "yes". */
+function Missing({ gaps, onLeave }: { gaps: readonly AgreementGap[]; onLeave: () => void }) {
+  const t = useTranslations("app.bookings");
+  return (
+    <div className="grid gap-1" data-agreement={gaps.join(" ")}>
+      {gaps.includes("healthYes") ? null : (
+        <>
+          <p>{t("agreement.entry")}</p>
+          <ul className="grid list-disc gap-0.5 ps-5">
+            {gaps.map((gap) => (gap === "healthYes" ? null : <li key={gap}>{t(`agreement.${gap}`)}</li>))}
+          </ul>
+        </>
+      )}
+      <PlaceLink href={missingHref} icon={icons.settings} onClick={onLeave}>
+        {t("gate.toOptions")}
+      </PlaceLink>
+    </div>
+  );
+}
+
 export function AddBookingSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTranslations("app.bookings.add");
   const tBookings = useTranslations("app.bookings");
   const tEdit = useTranslations("app.edit");
   const words = useBookingWords();
   const { client, state, zone, locale, lang, refresh, ownRow } = useBookings();
-  const gaps = agreementGaps(state);
-  const waits = gaps.length > 0;
   const blank = useMemo<Draft>(() => ({ optionId: "", date: dayIn(zone, new Date()), time: "10:00", name: "", email: "", phone: "", address: "", note: "", locale: lang }), [zone, lang]);
   const [draft, setDraft] = useState<Draft>(blank);
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -60,19 +80,31 @@ export function AddBookingSheet({ open, onClose }: { open: boolean; onClose: () 
   const [key, setKey] = useState(newKey);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Left for Optionen with something typed: the next opening goes on with it.
+  const [kept, setKept] = useState(false);
+  // The form stood with something typed when a gap appeared: it stays for this opening, emptied fields or not.
+  const [stays, setStays] = useState(false);
 
   // A sheet that opens again starts empty, with a key of its own.
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
     setWasOpen(open);
     if (open) {
-      setDraft(blank);
+      if (kept) setKept(false);
+      else setDraft(blank);
+      setStays(false);
       setErrors({});
       setWarnings(null);
       setProblem(null);
       setKey(newKey());
     }
   }
+
+  // The service chosen for a new entry is not something anybody typed.
+  const typed = JSON.stringify({ ...draft, optionId: "" }) !== JSON.stringify(blank);
+  const gaps = agreementGaps(state);
+  if (open && typed && gaps.length > 0 && !stays) setStays(true);
+  const waits = gaps.length > 0 && !typed && !stays;
 
   useEffect(() => {
     if (!open || !client || waits) return undefined;
@@ -106,8 +138,6 @@ export function AddBookingSheet({ open, onClose }: { open: boolean; onClose: () 
     [offer, locale],
   );
   const chosen = options.find((option) => option.value === draft.optionId);
-  // The service chosen for a new entry is not something anybody typed.
-  const typed = JSON.stringify({ ...draft, optionId: "" }) !== JSON.stringify(blank);
   const { close, question } = useDiscard(typed, onClose);
 
   /**
@@ -177,7 +207,7 @@ export function AddBookingSheet({ open, onClose }: { open: boolean; onClose: () 
       onClose();
     } catch (error) {
       setProblem(words.errorText(error));
-      // Another tab changed it, or the time to accept a new version ran out: Optionen shows what to do once it is read again.
+      // Another tab changed it, or the time to accept a new version ran out: read again, the form names what is missing.
       if (errorCode(error) === "agreement") refresh();
     } finally {
       setBusy(false);
@@ -195,19 +225,7 @@ export function AddBookingSheet({ open, onClose }: { open: boolean; onClose: () 
         closeLabel={tEdit("close")}
       >
         <Banner status="warning" title={gaps.includes("healthYes") ? tBookings("errors.agreementHealthYes") : tBookings("agreement.title")} announce="off">
-          <div className="grid gap-1" data-agreement={gaps.join(" ")}>
-            {gaps.includes("healthYes") ? null : (
-              <>
-                <p>{tBookings("agreement.entry")}</p>
-                <ul className="grid list-disc gap-0.5 ps-5">
-                  {gaps.map((gap) => (gap === "healthYes" ? null : <li key={gap}>{tBookings(`agreement.${gap}`)}</li>))}
-                </ul>
-              </>
-            )}
-            <PlaceLink href={bookingsPaneHref("options")} icon={icons.settings} onClick={onClose}>
-              {tBookings("gate.toOptions")}
-            </PlaceLink>
-          </div>
+          <Missing gaps={gaps} onLeave={onClose} />
         </Banner>
       </Sheet>
     );
@@ -247,7 +265,23 @@ export function AddBookingSheet({ open, onClose }: { open: boolean; onClose: () 
             void save(anyway);
           }}
         >
-          {problem ? <Banner status="danger" title={problem} announce="assertive" /> : null}
+          {problem || gaps.length > 0 ? (
+            <Banner
+              status={problem ? "danger" : "warning"}
+              title={gaps.includes("healthYes") ? tBookings("errors.agreementHealthYes") : (problem ?? tBookings("agreement.title"))}
+              announce={problem ? "assertive" : "polite"}
+            >
+              {gaps.length > 0 ? (
+                <Missing
+                  gaps={gaps}
+                  onLeave={() => {
+                    setKept(true);
+                    onClose();
+                  }}
+                />
+              ) : null}
+            </Banner>
+          ) : null}
           {warnings && warnings.length > 0 ? (
             <Banner status="warning" title={t("warningsTitle")}>
               <p>{words.warningsText(warnings)}</p>

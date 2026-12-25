@@ -24,6 +24,7 @@ import { usePublishing } from "../publishing/publishing-context";
 import { useSite } from "../site-context";
 
 import { SwitchRow } from "../switch-row";
+import { acceptDpa } from "./accept-dpa";
 import { BookingsProvider, useBookings } from "./context";
 import { refreshBookings } from "./live";
 import { takeBookingNotice } from "./notice";
@@ -296,11 +297,18 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
     setBusy(true);
     setProblem(null);
     try {
-      // The legal notice's missing fields first: the gate reads it.
+      const accepts = draft.dpa && dpaNeeded ? (state?.dpa.newest ?? null) : null;
+      // The legal notice's missing fields first: the gate reads it, and the contract's acceptance keeps its name and
+      // address. So it is saved before anything else happens, not half a second later as typing is.
       if (missingLegal.length > 0) {
         const patch = Object.fromEntries(missingLegal.map((field) => [field, draft.legal[field].trim()]));
         const saved = accountStore.updateSite((current) => ({ ...current, legal: { ...current.legal, ...patch } }));
         if (!saved.ok) throw new Error("legal");
+      }
+      if (missingLegal.length > 0 || accepts) {
+        await accountStore.flush().catch(() => {
+          throw new Error("legal");
+        });
       }
       let revision = (await client.state()).settings.revision;
       const places = offer?.places ?? [];
@@ -376,7 +384,7 @@ function Setup({ open, onClose, start, addBlock = true }: BookingSetupProps) {
         },
         revision,
       );
-      if (draft.dpa && dpaNeeded && state?.dpa.newest) await client.acceptDpa(state.dpa.newest);
+      if (accepts) await acceptDpa(client, accepts);
       if (draft.health && draft.health !== state?.settings.healthAnswer) await client.answerHealth(draft.health);
 
       // The page gets the block (Chili's rows make way for it; a "Ja" to the hours question may replace the text).

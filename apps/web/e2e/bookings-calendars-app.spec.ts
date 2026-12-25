@@ -7,6 +7,7 @@ import en from "../src/messages/en.json" with { type: "json" };
 import { bookingsOn } from "./bookings";
 import {
   actions,
+  atCard,
   focusAgain,
   gaps,
   openBooking,
@@ -513,18 +514,9 @@ test.describe("Before the contract for data processing and the health answer (§
     await expect(calendars(page).getByText(READ.de)).toBeVisible();
     await expect(calendars(page).getByRole("button", { name: WORDS.de.remove })).toBeEnabled();
 
-    // To the pane's top, with the focus, so the next Tab is at the first of the two.
+    // To the first of the two in "Was noch fehlt", with the focus, so the next Tab is at its button.
     await gaps(group(page)).getByRole("button", { name: "Zu „Was noch fehlt“" }).click();
-    const missing = page.getByRole("heading", { name: "Was noch fehlt" });
-    await expect(missing).toBeFocused();
-    await expect(missing).toBeInViewport();
-    // Below the bar at the top, not behind it.
-    expect(
-      await missing.evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
-      }),
-    ).toBe(true);
+    await atCard(page, "dpa");
     await page.locator("[data-gate-reason=dpa]").getByRole("button", { name: "Akzeptieren", exact: true }).click();
     await expect(gaps(group(page))).toHaveAttribute("data-agreement", "health");
     await page.locator("[data-gate-reason=health]").getByRole("radio", { name: "Nein" }).click();

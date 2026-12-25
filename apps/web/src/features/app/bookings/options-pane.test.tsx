@@ -16,7 +16,7 @@ import type { BookingSettings, BookingsState, CalendarConnection } from "./types
  */
 
 vi.mock("@/i18n/navigation", () => ({ Link: () => null, useRouter: () => ({ push: () => undefined }), usePathname: () => "/" }));
-vi.mock("@/features/account/store", () => ({ accountStore: {}, useSignedIn: () => ({ account: { id: "a" }, site: {} }) }));
+vi.mock("@/features/account/store", () => ({ accountStore: {}, useSignedIn: () => ({ account: { id: "a" }, site: { legal: { name: "", address: "", email: "" } } }) }));
 vi.mock("./use-save", () => ({ useSave: () => ({ busy: false, run: () => Promise.resolve(true) }) }));
 vi.mock("./context", () => ({ useBookings: () => ({ client: null, zone: "Europe/Berlin", locale: "de" }) }));
 
@@ -32,6 +32,23 @@ const line = (settings: Partial<BookingSettings>, list: CalendarConnection[] | n
     </NextIntlClientProvider>,
   ).replace(/<[^>]+>/g, " ");
 };
+
+describe("what is still missing", () => {
+  const cards = (accepted: string | null) => {
+    const state = { settings: defaultSettings(), open: false, reasons: ["legal", "dpa"], dpa: { accepted, newest: "2027-02", ok: false, graceUntil: null } } as unknown as BookingsState;
+    const html = renderToStaticMarkup(
+      <NextIntlClientProvider locale="de" messages={de} timeZone="Europe/Berlin">
+        <AcceptGroup state={state} calendars={null} />
+      </NextIntlClientProvider>,
+    );
+    return /<h3 id="bookings-missing-dpa" tabindex="-1"[^>]*>.*?<\/h3>/i.exec(html)?.[0].replace(/<[^>]+>/g, "");
+  };
+
+  it("has a title on each card that focus can come to, and a new version of the contract is called one", () => {
+    expect(cards(null)).toBe("AVV nicht akzeptiert");
+    expect(cards("2026-12")).toBe("Neue Fassung der AVV nicht akzeptiert");
+  });
+});
 
 describe("Buchungen annehmen", () => {
   it("says that no times are offered while a calendar was not read and the owner wants none then", () => {
