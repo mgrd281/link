@@ -327,11 +327,11 @@ describe("the list", () => {
     }
   });
 
-  it("asks nobody again who has answered: bookings are not there for health services yet", () => {
+  it("asks nobody again who has answered with yes, and says for whom bookings are not there", () => {
     place.state = missing(true, "yes");
     const html = busy([]);
     expect(button(html, "Kalender hinzufügen")).toContain('aria-disabled="true"');
-    expect(text(html)).toContain("Für Gesundheitsleistungen sind Buchungen noch nicht verfügbar.");
+    expect(text(html)).toContain("Für Gesundheitsdaten, andere besonders geschützte Angaben und Berufe mit Schweigepflicht sind Buchungen zurzeit nicht verfügbar.");
     expect(text(html)).not.toContain(de.app.bookings.agreement.health);
   });
 

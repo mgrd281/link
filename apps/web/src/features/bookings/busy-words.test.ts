@@ -105,7 +105,7 @@ const BOOKED: Partial<AvailabilityRows> = {
 };
 const BUSY: Partial<AvailabilityRows> = { bookings: [], busy: [{ start: START, end: END }] };
 
-const flow = exampleFlow("moritz-albrecht", "Moritz Albrecht", null);
+const flow = exampleFlow("sarah-neumann", "Sarah Neumann", null);
 const offer = readFlowOffer(flow?.offer);
 const service = offer?.services[0];
 const option = service?.options[0];
@@ -122,7 +122,7 @@ afterAll(() => {
 describe("a time a connected calendar takes reads like one another visitor took", () => {
   for (const lang of LANGS) {
     it(`step 2 in ${lang}: the same page, "gone" and the nearest free times`, async () => {
-      const found = previewPage("moritz-albrecht", "de", NOW);
+      const found = previewPage("sarah-neumann", "de", NOW);
       if (!found) throw new Error("no example page");
       const render = async (over: Partial<AvailabilityRows>) => {
         const reads = rowReads((fromDay, toDay) => ({
@@ -134,7 +134,7 @@ describe("a time a connected calendar takes reads like one another visitor took"
           ...over,
         }));
         const element = await BookingFlow({
-          username: "moritz-albrecht",
+          username: "sarah-neumann",
           keyLang: null,
           lang,
           found: {
@@ -149,7 +149,7 @@ describe("a time a connected calendar takes reads like one another visitor took"
             minutes: String(option.minutes),
             start: START,
           },
-          example: { slug: "moritz-albrecht", pageLocale: "de", reads },
+          example: { slug: "sarah-neumann", pageLocale: "de", reads },
         });
         return renderToStaticMarkup(element);
       };
@@ -176,7 +176,7 @@ describe("a time a connected calendar takes reads like one another visitor took"
         address: "Hauptstr. 1",
       }))
         form.set(name, value);
-      return flowAction("moritz", "de", null, form).then(
+      return flowAction("sarah", "de", null, form).then(
         () => "no redirect",
         (failure: unknown) => (failure instanceof Error ? failure.message : ""),
       );

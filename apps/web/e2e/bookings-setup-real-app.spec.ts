@@ -104,10 +104,10 @@ test.describe("three set-ups from the welcome flow to the first bookable time (D
     expect(taps.count).toBeLessThanOrEqual(TAP_BUDGET);
   });
 
-  test("a lawyer with video, the link sent by hand", async ({ page }) => {
+  test("a marketing agency with video, the link sent by hand", async ({ page }) => {
     const account = await newAccount(page, "bsl", "Hohe Straße 1, 50667 Köln");
     const taps = new Taps();
-    await answer(page, taps, "lawyer", "Kanzlei Roth");
+    await answer(page, taps, "marketing", "Agentur Roth");
     await setupSheet(page).getByLabel(de.app.bookings.services.name).fill("Erstberatung");
     await taps.tap(chip(page, de.booking.block.places.video));
     await taps.tap(next(page));
@@ -118,7 +118,7 @@ test.describe("three set-ups from the welcome flow to the first bookable time (D
     await taps.tap(visibleButton(setupSheet(page), de.app.bookings.setup.turnOn));
     await expect(page.locator('[data-setup-done="ready"]')).toBeVisible();
     await toFirstTime(page, taps, account.username);
-    counted.lawyer = taps.count;
+    counted.marketing = taps.count;
     expect(taps.count).toBeLessThanOrEqual(TAP_BUDGET);
   });
 

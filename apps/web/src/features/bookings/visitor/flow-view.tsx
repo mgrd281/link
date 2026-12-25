@@ -39,9 +39,9 @@ import { dateTimesWords, detailsWords, exampleWords, previewWords } from "./serv
  * The booking flow `/<username>/termin` (ADR 0110 §8, plan B4 item 1): server-rendered steps that work without
  * JavaScript, with islands for the date row and step 3. Step 1 lists the services as link cards; step 2 has "Wo?" and
  * "Dauer" as rows of links, the date row (or the month from `md`, and on `?view=month`), the times as a GET form and
- * the bar; step 3 the summary, the fields, the § 17 notice and the button with the § 312j words. The success view
- * answers the step-3 POST itself; `?receipt=` shows it again after a reload. Without an offer: "Buchungen sind gerade
- * nicht möglich", the creator's contact ways and the way back (200).
+ * the bar; step 3 the summary, the fields, the notice (whose appointment it is, § 17, the right to object) and the button
+ * with the § 312j words. The success view answers the step-3 POST itself; `?receipt=` shows it again after a reload.
+ * Without an offer: "Buchungen sind gerade nicht möglich", the creator's contact ways and the way back (200).
  */
 
 export interface BookingFlowProps {
@@ -125,6 +125,8 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
   preloadCreatorFaces(theme);
   const locale = bookingLocale(lang);
   const comma = listComma(locale);
+  /** A name or an address inside an Arabic sentence, set apart so that its own direction ends with it. */
+  const apart = (text: string) => (lang === "ar" ? `\u2068${text}\u2069` : text);
   const offer = readFlowOffer(found.booking?.offer);
   const query = readFlowQuery(search);
   const href = (choices: FlowQuery) => (example ? exampleHref(example.slug, lang, choices) : flowHref(username, keyLang, choices));
@@ -477,7 +479,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
           {/* The creator's own terms stand open: whoever books has seen what a cancellation costs (ADR 0110 §8). */}
           {offer.rules.policy ? (
             <div className="grid min-w-0 gap-1 text-small wrap-anywhere" data-booking-terms="">
-              <h3 className="font-semibold">{t("details.terms", { name: lang === "ar" ? `\u2068${name}\u2069` : name })}</h3>
+              <h3 className="font-semibold">{t("details.terms", { name: apart(name) })}</h3>
               <p dir="auto" className="whitespace-pre-line text-pretty">
                 {offer.rules.policy}
               </p>
@@ -485,26 +487,36 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
           ) : null}
         </section>
       );
-      const values = { name: legal.name || name, address: legal.address, email: legal.email, days: String(retention) };
+      const values = { name: apart(legal.name || name), address: apart(legal.address), email: legal.email };
       const notice = (
         <div className="grid gap-1 text-small text-creator-fg-muted" data-booking-notice="">
+          {/* With whom the appointment is; with a price also that they trade by their own statement. */}
+          <p className="text-pretty text-creator-fg" data-booking-trader="">
+            {t(option.priceMode === "free" ? "details.traderFree" : "details.traderPaid", values)}
+          </p>
           <p className="text-pretty">{t("notice.short", values)}</p>
+          {/* The right to object stands open and by itself, apart from the rest (Art. 21 (4) GDPR). */}
+          <p className="text-pretty" data-booking-object="">
+            {t("notice.object", values)}
+          </p>
           <details>
             <summary className={`${LINK} cursor-pointer`}>{t("notice.more")}</summary>
             <div className="grid gap-1 pt-1 text-pretty">
               <p>{t("notice.controller", values)}</p>
               <p>{t("notice.processor", values)}</p>
-              <p>{t("notice.purpose", values)}</p>
+              <p>{t("notice.own")}</p>
+              <p>{t("notice.purpose")}</p>
+              <p>{t("notice.noShow", values)}</p>
               <p>{t("notice.recipients", values)}</p>
               <p>{t("notice.retention", { days: retention })}</p>
-              <p>{t("notice.rights", values)}</p>
+              <p>{t("notice.rights")}</p>
               <p className="flex flex-wrap gap-x-4">
                 {hasCreatorLegal(found.legal) ? (
                   <a href={`${home}#imprint`} className={LINK}>
                     {t("notice.imprint", values)}
                   </a>
                 ) : null}
-                <a href={`/${lang}/datenschutz#creator-pages`} className={LINK}>
+                <a href={`/${lang}/datenschutz#terminbuchung`} className={LINK}>
                   {t("notice.privacy")}
                 </a>
               </p>

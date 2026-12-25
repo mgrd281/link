@@ -2729,7 +2729,7 @@
           "legal": "Impressum unvollständig",
           "dpa": "AVV nicht akzeptiert",
           "dpaNew": "Neue Fassung der AVV nicht akzeptiert",
-          "health": "Für Gesundheitsleistungen noch nicht verfügbar",
+          "health": "Bei Gesundheit oder Schweigepflicht zurzeit nicht verfügbar",
           "services": "Noch keine buchbare Leistung"
         }
       },
@@ -2739,7 +2739,7 @@
         "calendar": "Bevor du einen Kalender hinzufügst:",
         "dpa": "Vertrag zur Auftragsverarbeitung (AVV) akzeptieren",
         "dpaNew": "Neue Fassung des Vertrags zur Auftragsverarbeitung (AVV) akzeptieren",
-        "health": "Frage nach Gesundheitsleistungen beantworten",
+        "health": "Frage nach Gesundheit und Schweigepflicht beantworten",
         "go": "Zu „Was noch fehlt“"
       },
       "week": {
@@ -2927,8 +2927,8 @@
         "limitEmail": "An diese Adresse gehen heute keine E-Mails mehr. Morgen geht es wieder.",
         "limitCode": "Heute wurden schon genug Codes angefordert. Morgen geht es wieder.",
         "agreement": "Akzeptiere zuerst in den Optionen die aktuelle Fassung des Vertrags zur Auftragsverarbeitung (AVV).",
-        "agreementHealth": "Beantworte zuerst in den Optionen die Frage nach Gesundheitsleistungen.",
-        "agreementHealthYes": "Für Gesundheitsleistungen sind Buchungen noch nicht verfügbar.",
+        "agreementHealth": "Beantworte zuerst in den Optionen die Frage nach Gesundheit und Schweigepflicht.",
+        "agreementHealthYes": "Für Gesundheitsdaten, andere besonders geschützte Angaben und Berufe mit Schweigepflicht sind Buchungen zurzeit nicht verfügbar.",
         "conflict": "Inzwischen hat sich etwas geändert. Der neue Stand ist geladen, bitte noch einmal.",
         "too_late": "Dafür ist es jetzt zu spät.",
         "notFound": "Das gibt es nicht mehr.",
@@ -3099,6 +3099,7 @@
           "on_request": "Auf Anfrage"
         },
         "amount": "Betrag in {currency}",
+        "priceHint": "Mit einem Preis bestätigst du, dass du Unternehmer bist; das sehen deine Besucher. Bezahlte Leistungen mit Widerrufsrecht darfst du Verbrauchern hier zurzeit nicht anbieten. Mehr dazu in den AGB.",
         "removeOption": "Entfernen",
         "removeOptionNamed": "Variante {number} entfernen",
         "addOption": "Weitere Dauer oder weiterer Ort",
@@ -3313,25 +3314,30 @@
           "points": {
             "role": "Du bist verantwortlich, Linkyo verarbeitet in deinem Auftrag.",
             "purpose": "Die Angaben dienen nur dazu, Termine zu vereinbaren und zu verwalten.",
-            "processors": "Unterauftragsverarbeiter in der EU: Supabase (Frankfurt), Vercel (Frankfurt), Scaleway Transactional Email.",
+            "processors": "Weitere Unternehmen: Supabase und Vercel (Server in Frankfurt, Sitz außerhalb der EU) und Scaleway (Frankreich).",
             "deletion": "Die Angaben werden nach deiner Aufbewahrungsfrist gelöscht, auf Wunsch früher."
           },
-          "german": "Vertragstext auf Deutsch",
+          "readContract": "Ganzen Vertrag lesen",
+          "readTerms": "Regeln in den AGB lesen",
+          "agree": "Mit „Akzeptieren“ stimmst du den Regeln zur Terminbuchung in den AGB zu und schließt mit {company} den Vertrag zur Auftragsverarbeitung, beides in der Fassung {version}.",
+          "save": "Auf der Seite des Vertrags kannst du ihn drucken oder als PDF speichern.",
+          "german": "Beide Texte gibt es nur auf Deutsch. Verbindlich ist der deutsche Text.",
           "version": "Fassung {version}",
           "accept": "Akzeptieren",
-          "accepted": "AVV akzeptiert",
+          "accepted": "Vertrag und Regeln akzeptiert",
+          "unavailable": "Der Vertrag lässt sich gerade nicht anzeigen. Lade die Seite neu oder versuch es später noch einmal.",
           "graceTitle": "Neue Fassung der AVV",
           "grace": "Lesen und akzeptieren bis {date}. Danach ist das Buchen geschlossen, bis du sie akzeptierst."
         },
         "health": {
-          "question": "Bietest du Behandlungen an, bei denen Gesundheitsdaten anfallen (Therapie, Heilpraxis, Physiotherapie, ärztliche Leistungen)?",
-          "label": "Gesundheitsdaten",
+          "question": "Bietest du Leistungen an, bei denen Gesundheitsdaten oder andere besonders geschützte Angaben anfallen (zum Beispiel Therapie, Physiotherapie, Heilpraxis, ärztliche Leistungen oder Beratung zu Religion oder Sexualleben), oder hast du eine berufliche Schweigepflicht (zum Beispiel als Anwältin, Steuerberater oder Ärztin)?",
+          "label": "Gesundheit oder Schweigepflicht",
           "no": "Nein",
           "yes": "Ja",
           "saved": "Antwort gespeichert",
-          "short": "Gesundheitsleistungen",
-          "closedTitle": "Noch nicht für Gesundheitsleistungen",
-          "closed": "Für Behandlungen mit Gesundheitsdaten gelten strengere Regeln. Solange wir sie prüfen, bleiben Buchungen bei dir geschlossen."
+          "short": "Gesundheit oder Schweigepflicht",
+          "closedTitle": "Dafür zurzeit nicht verfügbar",
+          "closed": "Für Gesundheitsdaten, andere besonders geschützte Angaben und Berufe mit Schweigepflicht gelten strengere Regeln. Zurzeit bieten wir die Buchung dafür nicht an."
         },
         "rules": {
           "title": "Regeln",
@@ -3573,7 +3579,7 @@
           "notice": "Impressum",
           "dpa": "Auftragsverarbeitung (AVV)",
           "dpaAccepted": "Akzeptiert",
-          "health": "Gesundheitsleistungen",
+          "health": "Gesundheit oder Schweigepflicht",
           "allSet": "Impressum und AVV sind vollständig.",
           "errors": {
             "dpa": "Akzeptiere die AVV, damit Besucher buchen können.",
@@ -3596,8 +3602,8 @@
           "unconfirmedHint": "Bestätige deine E-Mail-Adresse über den Link in unserer E-Mail."
         },
         "health": {
-          "title": "Für Gesundheitsleistungen ist die Buchung über Linkyo noch nicht verfügbar",
-          "why": "Bei Behandlungen können Gesundheitsdaten anfallen, für die strengere Regeln gelten. Solange wir sie rechtlich prüfen, bleibt die Buchung über Linkyo geschlossen.",
+          "title": "Dafür ist die Buchung über Linkyo zurzeit nicht verfügbar",
+          "why": "Für Gesundheitsdaten, andere besonders geschützte Angaben und Berufe mit Schweigepflicht gelten strengere Regeln. Zurzeit bieten wir die Buchung dafür nicht an.",
           "link": "Dein Buchungslink",
           "linkHint": "Der Link zu deinem bisherigen Buchungstool. Er erscheint als Button auf deiner Seite.",
           "save": "Auf meine Seite",
@@ -3612,7 +3618,7 @@
           "action": "Buchungen einrichten"
         },
         "healthTask": {
-          "title": "Für Gesundheitsleistungen noch nicht verfügbar",
+          "title": "Bei Gesundheit oder Schweigepflicht zurzeit nicht verfügbar",
           "hint": "Trag den Link zu deinem Buchungstool ein, dann hat deine Seite trotzdem einen Buchungsbutton.",
           "action": "Buchungslink eintragen"
         },
@@ -4121,7 +4127,7 @@
         },
         "lawyer": {
           "label": "Anwält:in",
-          "description": "Kanzlei, Beratung, Terminbuchung",
+          "description": "Kanzlei, Beratung, Fachbeiträge",
           "name": "Dein Name oder deine Kanzlei",
           "taglineHint": "z. B. „Fachanwältin für Arbeitsrecht · Köln“.",
           "links": "Fachbeiträge oder Bewertungen (optional)",
@@ -8372,7 +8378,7 @@
             "Belegte Zeiten aus bis zu drei eigenen Kalendern bietet deine Seite nicht an"
           ],
           "action": "Beispiele ansehen",
-          "picture": "Die Beispielseite von Moritz Albrecht auf einem Handy, mit einem Button zum Buchen"
+          "picture": "Die Beispielseite von Sarah Neumann auf einem Handy, mit einem Button zum Buchen"
         },
         "portfolio": {
           "title": "Portfolio",
@@ -8819,7 +8825,7 @@
         "body": [
           "Unter „Buchungen“ in deinem Dashboard tippst du auf „Buchungen einrichten“ und gehst durch vier Schritte: Leistung, Ort, Zeiten, Rechtliches. Leistungen, die schon auf deiner Seite stehen, kannst du übernehmen. Am Ende tippst du auf „Buchungen einschalten“.",
           "Eine Leistung hat eine Dauer von 5 bis 480 Minuten, einen Ort (Studio, Hausbesuch, Video oder Telefon) und einen Preis: Festpreis, Ab-Preis, kostenlos oder auf Anfrage. Mehrere Dauern oder Orte gehen auch. Bezahlt wird direkt bei dir, nicht über Linkyo. Einen Videolink zeigt deine Seite nie: Er kommt erst mit der Bestätigung per E-⁠Mail, oder du schickst ihn selbst.",
-          "Buchen kann man, sobald deine Seite öffentlich ist, dein Impressum vollständig ist und du die Vereinbarung zur Auftragsverarbeitung (AVV) akzeptiert und die Frage nach Gesundheitsleistungen beantwortet hast. Was noch fehlt, steht unter „Buchungen“ › „Optionen“. Für Gesundheitsleistungen ist die Buchung über Linkyo noch nicht verfügbar.",
+          "Buchen kann man, sobald deine Seite öffentlich ist, dein Impressum vollständig ist und du den Vertrag zur Auftragsverarbeitung (AVV) und die Regeln zur Terminbuchung in den AGB akzeptiert und die Frage nach Gesundheit und Schweigepflicht beantwortet hast. Was noch fehlt, steht unter „Buchungen“ › „Optionen“. Für Gesundheitsdaten, andere besonders geschützte Angaben und Berufe mit Schweigepflicht ist die Buchung über Linkyo zurzeit nicht verfügbar.",
           "Unter „Optionen“ legst du auch fest, wie kurzfristig und wie weit im Voraus man buchen kann, wie viele Buchungen ein Tag höchstens hat und ob neue Buchungen sofort bestätigt sind oder erst als Anfrage kommen. Hausbesuche kommen am Anfang immer als Anfrage; das änderst du unter „Leistungen“ beim Ort. Eine Anfrage beantwortest du bis zu der Zeit, die dabeisteht, spätestens nach 24 Stunden. Sonst läuft sie ab."
         ]
       },
@@ -8859,7 +8865,7 @@
           "Öffne die Buchung unter „Buchungen“. Dort verschiebst du sie, sagst sie ab oder beantwortest eine Anfrage. Hat die Person eine E-⁠Mail-Adresse angegeben, bekommt sie darüber eine E-⁠Mail.",
           "Wer gebucht hat, öffnet den Termin über den Link in der E-⁠Mail und kann ihn dort selbst verschieben oder absagen. Bis wann und wie oft, legst du unter „Optionen“ fest: „Absagen möglich bis“ und „Selbst verschieben“. Danach geht es nur noch über dich.",
           "Ist der Link verloren, schickt ihn „Link erneut senden“ ganz unten auf der Buchungsseite noch einmal. Ohne Link geht es auch mit der Buchungsnummer, die mit LY- beginnt, und dem Code aus der E-⁠Mail. Die Adresse dafür steht in derselben E-⁠Mail.",
-          "Termine, die am Telefon oder vor Ort entstehen, trägst du mit „Buchung eintragen“ selbst ein. Dafür akzeptierst du vorher unter „Optionen“ den Vertrag zur Auftragsverarbeitung (AVV) und beantwortest die Frage nach Gesundheitsleistungen. Ist jemand nicht gekommen, wählst du „Nicht erschienen“; dazu geht keine Nachricht raus."
+          "Termine, die am Telefon oder vor Ort entstehen, trägst du mit „Buchung eintragen“ selbst ein. Dafür akzeptierst du vorher unter „Optionen“ den Vertrag zur Auftragsverarbeitung (AVV) und beantwortest die Frage nach Gesundheit und Schweigepflicht. Ist jemand nicht gekommen, wählst du „Nicht erschienen“; dazu geht keine Nachricht raus."
         ]
       },
       "erinnerungen": {
@@ -8877,7 +8883,7 @@
         "body": [
           "Unter Buchungen › Optionen › Kalender erstellst du eine Adresse für dein Kalender-Abo. Dein Kalender zeigt dann deine Buchungen, ohne E-⁠Mail-Adressen, Telefonnummern oder Anschriften. Leistung und Vorname zeigt er nur, wenn du das einschaltest.",
           "Google Kalender liest Abos nur alle paar Stunden. Ob eine Zeit frei ist, prüft Linkyo deshalb immer mit seinen eigenen Daten.",
-          "Belegte Zeiten: Füg die geheime iCal-Adresse von bis zu drei Kalendern hinzu, zum Beispiel aus Google Kalender, Outlook oder iCloud. Solange du Buchungen annimmst, liest Linkyo sie alle 15 Minuten. Es merkt sich nur Beginn und Ende, keine Titel. Zu diesen Zeiten bietet deine Seite nichts an, mit deinen Puffern und Wegzeiten davor und danach. Termine, die in deinem Kalender als „Frei“ stehen, zählen nicht. Bevor du einen Kalender hinzufügst, akzeptierst du oben in den Optionen den Vertrag zur Auftragsverarbeitung (AVV) und beantwortest die Frage nach Gesundheitsleistungen.",
+          "Belegte Zeiten: Füg die geheime iCal-Adresse von bis zu drei Kalendern hinzu, zum Beispiel aus Google Kalender, Outlook oder iCloud. Solange du Buchungen annimmst, liest Linkyo sie alle 15 Minuten. Es merkt sich nur Beginn und Ende, keine Titel. Zu diesen Zeiten bietet deine Seite nichts an, mit deinen Puffern und Wegzeiten davor und danach. Termine, die in deinem Kalender als „Frei“ stehen, zählen nicht. Bevor du einen Kalender hinzufügst, akzeptierst du oben in den Optionen den Vertrag zur Auftragsverarbeitung (AVV) und beantwortest die Frage nach Gesundheit und Schweigepflicht.",
           "Kann ein Kalender länger als 30 Minuten nicht gelesen werden, siehst du einen Hinweis. Du entscheidest, ob deine Seite dann weiter Zeiten anbietet. Nach 6 Stunden bekommst du eine E-⁠Mail, höchstens eine am Tag je Kalender. Nach 30 Tagen ohne Lesen löscht Linkyo die gemerkten Zeiten.",
           "Die Adresse wird verschlüsselt gespeichert und nie wieder angezeigt. Ein iCloud-Link ist öffentlich: Wer ihn kennt, sieht deine Termine."
         ]
@@ -9166,6 +9172,8 @@
         "cutoffHours": "Absagen oder verschieben kannst du bis {count, plural, one {# Stunde} other {# Stunden}} vor dem Termin.",
         "cutoffDays": "Absagen oder verschieben kannst du bis {count, plural, one {# Tag} other {# Tage}} vor dem Termin.",
         "terms": "Bedingungen von {name}",
+        "traderPaid": "Anbieter ist {name}, nach eigener Angabe Unternehmer. Der Vertrag kommt mit {name} zustande, nicht mit Linkyo.",
+        "traderFree": "Der Termin ist mit {name}, nicht mit Linkyo.",
         "name": "Name",
         "email": "E-Mail-Adresse",
         "phone": "Telefonnummer",
@@ -9189,12 +9197,15 @@
       "notice": {
         "short": "Deine Angaben gehen an {name}, {address}, um diesen Termin zu vereinbaren. Linkyo speichert und versendet sie in deren Auftrag.",
         "more": "Mehr zum Datenschutz",
+        "object": "Dein Widerspruchsrecht: Du kannst jederzeit widersprechen, dass {name} dich an den Termin erinnern lässt, deine Angaben nach dem Termin aufbewahrt oder zählt, wie oft du nicht erschienen bist. Schreib dafür an {email}.",
         "controller": "Verantwortlich: {name}, {address}, {email}.",
         "processor": "Linkyo speichert und versendet deine Angaben im Auftrag von {name} (Auftragsverarbeitung nach Art. 28 DSGVO).",
-        "purpose": "Zweck: diesen Termin vereinbaren und durchführen. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO; für den Schutz vor Missbrauch Art. 6 Abs. 1 lit. f DSGVO.",
-        "recipients": "Empfänger: {name} und die Dienstleister von Linkyo in der EU (Hosting, E-Mail-Versand).",
-        "retention": "Speicherdauer: {days} Tage nach dem Termin werden deine Angaben gelöscht.",
-        "rights": "Deine Rechte: Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch gegen die Missbrauchsprüfung und Beschwerde bei einer Aufsichtsbehörde.",
+        "own": "Für den Schutz vor Missbrauch ist Linkyo selbst verantwortlich.",
+        "purpose": "Zweck: diesen Termin vereinbaren und durchführen (Art. 6 Abs. 1 lit. b DSGVO). Erinnerungen, Aufbewahrung nach dem Termin und Schutz vor Missbrauch: berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO).",
+        "noShow": "Nach dem Termin sieht {name}, wie oft du nicht erschienen bist (Art. 6 Abs. 1 lit. f DSGVO). Dem kannst du widersprechen.",
+        "recipients": "Empfänger: {name}, Linkyo und dessen Dienstleister für Server, Datenbank und E-Mail-Versand. Zwei davon haben ihren Sitz außerhalb der EU; Einzelheiten in der Datenschutzerklärung von Linkyo.",
+        "retention": "Speicherdauer: {days} Tage nach dem Termin werden deine Angaben gelöscht, nach einer Absage oder Ablehnung nach 30 Tagen.",
+        "rights": "Deine Rechte: Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit, Widerspruch und Beschwerde bei einer Aufsichtsbehörde.",
         "imprint": "Impressum von {name}",
         "privacy": "Datenschutzerklärung von Linkyo (auf Deutsch)"
       },

@@ -2729,7 +2729,7 @@
           "legal": "Legal notice incomplete",
           "dpa": "Data processing agreement not accepted",
           "dpaNew": "New version of the data processing agreement not accepted",
-          "health": "Not available for health services yet",
+          "health": "Not available at the moment for health services or professional secrecy",
           "services": "No bookable service yet"
         }
       },
@@ -2739,7 +2739,7 @@
         "calendar": "Before you add a calendar:",
         "dpa": "Accept the data processing agreement",
         "dpaNew": "Accept the new version of the data processing agreement",
-        "health": "Answer the question about health services",
+        "health": "Answer the question about health and professional secrecy",
         "go": "Go to “What's still missing”"
       },
       "week": {
@@ -2927,8 +2927,8 @@
         "limitEmail": "No more emails to this address today. You can again tomorrow.",
         "limitCode": "Enough codes were requested today. You can again tomorrow.",
         "agreement": "First accept the current version of the data processing agreement in Options.",
-        "agreementHealth": "First answer the question about health services in Options.",
-        "agreementHealthYes": "Bookings aren't available for health services yet.",
+        "agreementHealth": "First answer the question about health and professional secrecy in Options.",
+        "agreementHealthYes": "Bookings aren't available at the moment for health data, other specially protected details or professions bound by secrecy.",
         "conflict": "Something changed in the meantime. The latest state is loaded; please try again.",
         "too_late": "It's too late for that now.",
         "notFound": "This no longer exists.",
@@ -3099,6 +3099,7 @@
           "on_request": "On request"
         },
         "amount": "Amount in {currency}",
+        "priceHint": "By setting a price you confirm that you are a trader; your visitors see this. At the moment you may not offer consumers paid services here that come with a right of withdrawal. More in the terms and conditions.",
         "removeOption": "Remove",
         "removeOptionNamed": "Remove option {number}",
         "addOption": "Add another length or place",
@@ -3313,25 +3314,30 @@
           "points": {
             "role": "You are the controller; Linkyo processes on your behalf.",
             "purpose": "The details are used only to arrange and manage appointments.",
-            "processors": "Sub-processors in the EU: Supabase (Frankfurt), Vercel (Frankfurt), Scaleway Transactional Email.",
+            "processors": "Other companies: Supabase and Vercel (servers in Frankfurt, based outside the EU) and Scaleway (France).",
             "deletion": "The details are deleted after your retention period, or earlier on request."
           },
-          "german": "Contract text in German",
+          "readContract": "Read the whole agreement",
+          "readTerms": "Read the rules in the terms and conditions",
+          "agree": "With “Accept” you agree to the booking rules in the terms and conditions and conclude the data processing agreement with {company}, both in version {version}.",
+          "save": "On the agreement's page you can print it or save it as a PDF.",
+          "german": "Both texts are available in German only. The German text is binding.",
           "version": "Version {version}",
           "accept": "Accept",
-          "accepted": "Agreement accepted",
+          "accepted": "Agreement and rules accepted",
+          "unavailable": "The agreement can't be shown right now. Reload the page or try again later.",
           "graceTitle": "New version of the data processing agreement",
           "grace": "Read and accept it by {date}. After that, bookings close until you accept it."
         },
         "health": {
-          "question": "Do you offer treatments that involve health data (therapy, naturopathy, physiotherapy, medical services)?",
-          "label": "Health data",
+          "question": "Do you offer services that involve health data or other specially protected details (for example therapy, physiotherapy, naturopathy, medical services, or counselling on religion or sex life), or are you bound by professional secrecy (for example as a lawyer, tax adviser or doctor)?",
+          "label": "Health or professional secrecy",
           "no": "No",
           "yes": "Yes",
           "saved": "Answer saved",
-          "short": "Health services",
-          "closedTitle": "Not for health services yet",
-          "closed": "Treatments with health data follow stricter rules. While we review them, your bookings stay closed."
+          "short": "Health or professional secrecy",
+          "closedTitle": "Not available for this at the moment",
+          "closed": "Stricter rules apply to health data, other specially protected details and professions bound by secrecy. We don't offer booking for them at the moment."
         },
         "rules": {
           "title": "Rules",
@@ -3573,7 +3579,7 @@
           "notice": "Legal notice",
           "dpa": "Data processing agreement",
           "dpaAccepted": "Accepted",
-          "health": "Health services",
+          "health": "Health or professional secrecy",
           "allSet": "Your legal notice and the agreement are complete.",
           "errors": {
             "dpa": "Accept the agreement so visitors can book.",
@@ -3596,8 +3602,8 @@
           "unconfirmedHint": "Confirm your email address with the link in our email."
         },
         "health": {
-          "title": "Booking through Linkyo is not available for health services yet",
-          "why": "Treatments can involve health data, which has stricter rules. While we review them legally, booking through Linkyo stays closed.",
+          "title": "Booking through Linkyo is not available for this at the moment",
+          "why": "Stricter rules apply to health data, other specially protected details and professions bound by secrecy. We don't offer booking for them at the moment.",
           "link": "Your booking link",
           "linkHint": "The link to the booking tool you use today. It shows as a button on your page.",
           "save": "Add to my page",
@@ -3612,7 +3618,7 @@
           "action": "Set up bookings"
         },
         "healthTask": {
-          "title": "Not available for health services yet",
+          "title": "Not available at the moment for health services or professional secrecy",
           "hint": "Add the link to your booking tool, so your page still has a booking button.",
           "action": "Add booking link"
         },
@@ -4121,7 +4127,7 @@
         },
         "lawyer": {
           "label": "Lawyer",
-          "description": "Practice, consultations, bookings",
+          "description": "Practice, consultations, articles",
           "name": "Your name or your firm",
           "taglineHint": "e.g. \"Employment lawyer · Cologne\".",
           "links": "Articles or reviews (optional)",
@@ -8372,7 +8378,7 @@
             "Times that are busy in up to three calendars of your own aren’t offered on your page"
           ],
           "action": "See examples",
-          "picture": "Moritz Albrecht’s example page on a phone, with a button to book"
+          "picture": "Sarah Neumann’s example page on a phone, with a button to book"
         },
         "portfolio": {
           "title": "Portfolio",
@@ -8819,7 +8825,7 @@
         "body": [
           "Under “Bookings” in your dashboard you tap “Set up bookings” and go through four steps: service, place, times, legal. You can take over services that are already on your page. At the end you tap “Turn on bookings”.",
           "A service has a length of 5 to 480 minutes, a place (studio, home visit, video call or phone call) and a price: a fixed price, a starting price, free or on request. It can also have several lengths or places. People pay you directly, not through Linkyo. Your page never shows a video link: it comes by email with the confirmation, or you send it yourself.",
-          "People can book once your page is public, your legal notice is complete and you have accepted the data processing agreement and answered the question about health services. What is still missing is listed under “Bookings” › “Options”. Booking through Linkyo is not available for health services yet.",
+          "People can book once your page is public, your legal notice is complete, you have accepted the data processing agreement and the booking rules in the terms and conditions, and you have answered the question about health and professional secrecy. What is still missing is listed under “Bookings” › “Options”. Booking through Linkyo is not available at the moment for health data, other specially protected details or professions bound by secrecy.",
           "Under “Options” you also decide how short the notice may be, how far ahead people can book, how many bookings a day has at most, and whether new bookings are confirmed at once or come as a request first. Home visits always come as a request at first; you change that under “Services”, in the place. You answer a request by the time shown with it, after 24 hours at the latest. Otherwise it expires."
         ]
       },
@@ -8859,7 +8865,7 @@
           "Open the booking under “Bookings”. There you reschedule it, cancel it or answer a request. If the person gave an email address, they get an email about it.",
           "The person who booked opens the appointment with the link in the email and can reschedule or cancel it there. You decide until when and how often under “Options”: “Cancel until” and “Self-rescheduling”. After that, only you can change it.",
           "If the link is lost, “Send the link again” at the very bottom of the booking page sends it once more. It also works without the link: with the booking number, which starts with LY-, and the code from the email. The address for this is in the same email.",
-          "Appointments made on the phone or in person you enter yourself with “Add booking”. Before that, you accept the data processing agreement under “Options” and answer the question about health services. If someone didn’t come, choose “Mark as no-show”; no message goes out about it."
+          "Appointments made on the phone or in person you enter yourself with “Add booking”. Before that, you accept the data processing agreement under “Options” and answer the question about health and professional secrecy. If someone didn’t come, choose “Mark as no-show”; no message goes out about it."
         ]
       },
       "erinnerungen": {
@@ -8877,7 +8883,7 @@
         "body": [
           "Under Bookings › Options › Calendars you create an address for a calendar subscription. Your calendar then shows your bookings, without e-mail addresses, phone numbers or postal addresses. It shows the service and first name only if you switch that on.",
           "Google Calendar reads subscriptions only every few hours. Linkyo therefore always checks with its own data whether a time is free.",
-          "Busy times: add the secret iCal address of up to three calendars, for example from Google Calendar, Outlook or iCloud. While you accept bookings, Linkyo reads them every 15 minutes. It keeps only start and end, never titles. At those times your page offers nothing, with your buffers and travel times before and after. Events marked “free” in your calendar do not count. Before you add a calendar, you accept the data processing agreement at the top of Options and answer the question about health services.",
+          "Busy times: add the secret iCal address of up to three calendars, for example from Google Calendar, Outlook or iCloud. While you accept bookings, Linkyo reads them every 15 minutes. It keeps only start and end, never titles. At those times your page offers nothing, with your buffers and travel times before and after. Events marked “free” in your calendar do not count. Before you add a calendar, you accept the data processing agreement at the top of Options and answer the question about health and professional secrecy.",
           "If a calendar cannot be read for more than 30 minutes, you see a note. You decide whether your page keeps offering times then. After 6 hours you get an e-mail, at most one a day per calendar. After 30 days without a read, Linkyo deletes the times it kept.",
           "The address is stored encrypted and never shown again. An iCloud link is public: anyone who has it sees your events."
         ]
@@ -9166,6 +9172,8 @@
         "cutoffHours": "You can cancel or move it until {count, plural, one {# hour} other {# hours}} before it starts.",
         "cutoffDays": "You can cancel or move it until {count, plural, one {# day} other {# days}} before it starts.",
         "terms": "Terms of {name}",
+        "traderPaid": "The provider is {name}, a trader by their own statement. Your contract is with {name}, not with Linkyo.",
+        "traderFree": "The appointment is with {name}, not with Linkyo.",
         "name": "Name",
         "email": "E-mail address",
         "phone": "Phone number",
@@ -9189,12 +9197,15 @@
       "notice": {
         "short": "Your details go to {name}, {address}, to arrange this appointment. Linkyo stores and sends them on their behalf.",
         "more": "More about privacy",
+        "object": "Your right to object: you can object at any time to {name} having you reminded of the appointment, keeping your details after it or counting how often you did not turn up. Write to {email}.",
         "controller": "Controller: {name}, {address}, {email}.",
         "processor": "Linkyo stores and sends your details on behalf of {name} (processing under Art. 28 GDPR).",
-        "purpose": "Purpose: arranging and holding this appointment. Legal basis: Art. 6(1)(b) GDPR; protection against abuse: Art. 6(1)(f) GDPR.",
-        "recipients": "Recipients: {name} and Linkyo's service providers in the EU (hosting, e-mail delivery).",
-        "retention": "Retention: your details are deleted {days} days after the appointment.",
-        "rights": "Your rights: access, rectification, erasure, restriction, objection to the abuse checks and a complaint to a supervisory authority.",
+        "own": "Linkyo itself is responsible for the protection against abuse.",
+        "purpose": "Purpose: arranging and holding this appointment (Art. 6(1)(b) GDPR). Reminders, keeping your details after the appointment and protection against abuse: legitimate interests (Art. 6(1)(f) GDPR).",
+        "noShow": "After the appointment {name} sees how often you did not turn up (Art. 6(1)(f) GDPR). You can object to this.",
+        "recipients": "Recipients: {name}, Linkyo and its service providers for servers, database and e-mail delivery. Two of them are based outside the EU; details are in Linkyo's privacy policy.",
+        "retention": "Retention: your details are deleted {days} days after the appointment, or 30 days after it is cancelled or declined.",
+        "rights": "Your rights: access, rectification, erasure, restriction, data portability, objection and a complaint to a supervisory authority.",
         "imprint": "Legal notice of {name}",
         "privacy": "Linkyo's privacy policy (in German)"
       },

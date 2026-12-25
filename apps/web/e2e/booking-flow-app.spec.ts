@@ -2,6 +2,10 @@ import { randomUUID } from "node:crypto";
 
 import type { Browser, Locator, Page, Response } from "@playwright/test";
 
+import ar from "../src/messages/ar.json" with { type: "json" };
+import de from "../src/messages/de.json" with { type: "json" };
+import en from "../src/messages/en.json" with { type: "json" };
+
 import {
   arrowThroughTimes,
   bookingByReference,
@@ -25,6 +29,8 @@ import {
 import { field, literal, session, sleeping } from "./db";
 import { axe } from "./matrix";
 import { expect, realEnabled, test } from "./real";
+
+const MESSAGES = { de, en, ar } as const;
 
 /**
  * The visitor's booking flow in the browser (ADR 0110 §8, §18, §19; plan B4 items 1 and 1a), against the local stack:
@@ -270,6 +276,7 @@ test.describe("the flow with JavaScript @real", () => {
     await expect(page.locator("input[name=homepage]")).toHaveAttribute("tabindex", "-1");
     await expect(page.locator("[data-booking-notice]")).toContainText("Deine Angaben gehen an Mara Seebach, Musterstraße 1, 10115 Berlin");
     await expect(page.locator("[data-booking-notice] details summary")).toHaveText("Mehr zum Datenschutz");
+    await expect(page.locator("[data-booking-notice] a[href$='/datenschutz#terminbuchung']")).toHaveAttribute("href", "/de/datenschutz#terminbuchung");
     await expect(bar(page)).toHaveCount(0);
     await expect(submitDetails(page)).toHaveText("Termin buchen");
     await expectNoPageChrome(page);
@@ -665,7 +672,7 @@ test.describe("the flow with JavaScript @real", () => {
     expect(new URL(page.url()).search).toBe("");
   });
 
-  test("§ 312j: the button names what the visitor commits to, by price and approval, in de, en and ar [vom Anwalt zu prüfen] @real", async ({ page }) => {
+  test("§ 312j: the button names what the visitor commits to, by price and approval, in de, en and ar @real", async ({ page }) => {
     const massage = await chili();
     const request = await account({ approval: "manual" });
     const label = async (path: string) => {
@@ -681,6 +688,60 @@ test.describe("the flow with JavaScript @real", () => {
     expect(await label(`/${request.username}/termin`)).toBe("Anfrage senden");
     expect(await label(`/${request.username}/termin?lang=en`)).toBe("Send request");
     expect(await label(`/${request.username}/termin?lang=ar`)).toBe("أرسل طلب الحجز");
+  });
+
+  test("step 3 says with whom the appointment is, with and without a price, and the right to object, without anything opened, in de, en and ar; axe 0 @real", async ({ page }) => {
+    test.slow();
+    const studio = await account();
+    const massage = await chili();
+    for (const lang of ["de", "en", "ar"] as const) {
+      const words = MESSAGES[lang].booking.flow;
+      const apart = (text: string) => (lang === "ar" ? `\u2068${text}\u2069` : text);
+      for (const [path, trader] of [
+        [`/${studio.username}/termin?lang=${lang}`, words.details.traderFree.replaceAll("{name}", apart("Mara Seebach"))],
+        [`/${massage.username}/termin?service=${massage.services.classic}&place=${massage.places.studio}&minutes=60&lang=${lang}`, words.details.traderPaid.replaceAll("{name}", apart("Chili Massage"))],
+      ] as const) {
+        await page.goto(await step3Of(page, path));
+        await hydrated(page, "form#booking-details");
+        const notice = page.locator("[data-booking-notice]");
+        await expect(notice.locator("details")).not.toHaveAttribute("open");
+        await expect(notice.locator("[data-booking-trader]")).toBeVisible();
+        await expect(notice.locator("[data-booking-trader]")).toHaveText(trader);
+        await expect(notice.locator("[data-booking-object]")).toBeVisible();
+        await expect(notice.locator("[data-booking-object]")).toContainText(words.notice.object.split(/[:：]/)[0] ?? "");
+        // The rest is behind the summary, with the way to the part of the privacy policy about bookings.
+        await notice.locator("summary").click();
+        await expect(notice.getByText(words.notice.own)).toBeVisible();
+        await expect(notice.getByRole("link", { name: words.notice.privacy })).toHaveAttribute("href", `/${lang}/datenschutz#terminbuchung`);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${lang}: no sideways scroll`).toBe(true);
+        expect(await axe(page), `${lang} ${trader}`).toEqual([]);
+      }
+    }
+  });
+
+  test("„Dein Termin“ reads nothing the browser keeps but the chosen look, and writes nothing @real", async ({ page, context }) => {
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      Object.assign(window, { __storage: seen });
+      for (const name of ["getItem", "setItem", "removeItem", "key"] as const) {
+        const real = Object.getOwnPropertyDescriptor(Storage.prototype, name)?.value as (this: Storage, ...values: unknown[]) => unknown;
+        Object.defineProperty(Storage.prototype, name, {
+          configurable: true,
+          value(this: Storage, ...values: unknown[]) {
+            seen.push(`${name} ${String(values[0])}`);
+            return real.apply(this, values);
+          },
+        });
+      }
+    });
+    for (const lang of ["de", "en", "ar"] as const) {
+      const response = await page.goto(`/${lang}/termin`);
+      expect(response?.status()).toBe(200);
+      await page.waitForLoadState("networkidle");
+      const seen = await page.evaluate(() => (window as unknown as { __storage: string[] }).__storage);
+      expect([...new Set(seen)], lang).toEqual(["getItem ly-theme"]);
+    }
+    expect(await context.cookies()).toEqual([]);
   });
 
   test("step 3 asks for a phone number and a note when the creator does; errors stand beside their fields and the summary takes focus @real", async ({ page }) => {

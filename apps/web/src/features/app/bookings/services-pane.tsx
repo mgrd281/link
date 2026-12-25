@@ -421,6 +421,7 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
   const t = useTranslations("app.bookings.services");
   const tEdit = useTranslations("app.edit");
   const { locale } = useBookings();
+  const priceHintId = useId();
   const firstPlace = offer.places[0]?.id ?? "";
   const [draft, setDraft] = useState<ServiceDraft>(() => {
     const notice = service?.minNoticeMinutes ?? null;
@@ -543,7 +544,14 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
                 error={option.own ? undefined : errors[`minutes-${option.key}`]}
               />
               <Select size="auto" label={t("place")} value={option.placeId} onValueChange={(placeId) => setOption(index, { placeId })} options={placeOptions} error={errors[`place-${option.key}`]} />
-              <Select size="auto" label={t("price")} value={option.priceMode} onValueChange={(priceMode) => setOption(index, { priceMode })} options={PRICE_MODES.map((mode) => ({ value: mode, label: t(`priceModes.${mode}`) }))} />
+              <Select
+                size="auto"
+                label={t("price")}
+                value={option.priceMode}
+                onValueChange={(priceMode) => setOption(index, { priceMode })}
+                options={PRICE_MODES.map((mode) => ({ value: mode, label: t(`priceModes.${mode}`) }))}
+                aria-describedby={option.priceMode === "free" ? undefined : priceHintId}
+              />
             </div>
             {option.own ? (
               <TextInput
@@ -588,6 +596,12 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
             ) : null}
           </div>
         ))}
+        {/* What a price says about the owner, and what may not be offered here: once for all rows. */}
+        {draft.options.some((option) => option.priceMode !== "free") ? (
+          <p id={priceHintId} className="text-caption text-pretty text-fg-secondary" data-price-hint="">
+            {t("priceHint")}
+          </p>
+        ) : null}
         <Button
           size="sm"
           variant="secondary"

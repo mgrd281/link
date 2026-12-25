@@ -1,6 +1,8 @@
 import type { Block } from "@linkyo/blocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { KINDS, starterFields, type CreatorKind } from "../kinds";
+
 import { bookingsOffered, expectedPlaces, NOTHING, placesKey, recalledPlaces, rememberPlaces, type BookingPlaces } from "./booking-places";
 
 /** The places Buchungen's step, notice and card have on Home before their answer is there (H1). */
@@ -100,9 +102,19 @@ describe("what to expect on a device without a visit", () => {
   });
 
   it("holds nothing for an account without bookings", () => {
-    for (const kind of [undefined, "music", "designer"] as const) {
+    for (const kind of [undefined, "music", "designer", "lawyer"] as const) {
       expect(bookingsOffered(kind)).toBe(false);
       expect(expectedPlaces(kind, [link])).toEqual({ step: null, done: false, notice: 0, card: 0, until: 0 });
     }
+  });
+});
+
+describe("the kinds that are offered bookings", () => {
+  it("are the same in the welcome flow and on Home: a lawyer is asked for the link of the practice's own tool only", () => {
+    expect(KINDS.filter((kind) => bookingsOffered(kind)).toSorted()).toEqual(["business", "coach", "marketing", "shop"]);
+    // The welcome flow asks where it has a question for it: the booking field, for a shop its opening hours.
+    const asks = (kind: CreatorKind, field: "booking" | "hours") => starterFields(kind, { newsletter: false }).includes(field);
+    for (const kind of KINDS.filter((kind) => bookingsOffered(kind))) expect(asks(kind, kind === "shop" ? "hours" : "booking"), kind).toBe(true);
+    expect(KINDS.filter((kind) => asks(kind, "booking") && !bookingsOffered(kind))).toEqual(["lawyer"]);
   });
 });

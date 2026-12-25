@@ -1,11 +1,12 @@
 "use client";
 
 import { Banner, Button, Card, Icon, icons, Segmented, Skeleton, toast } from "@linkyo/ui";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { accountStore, useSignedIn } from "@/features/account/store";
 import { isEmail, legalStatus, missingLegalFields } from "@/features/app/legal";
+import { avvHref, isAvvVersion, type AvvVersion } from "@/features/legal/avv-versions";
 import { dayIn } from "@/lib/time/zoned";
 import { touchSegmented } from "@/lib/touch";
 
@@ -19,6 +20,7 @@ import { acceptDpa } from "./accept-dpa";
 import { reasonWord } from "./agreement";
 import { CalendarsGroup, useCalendars } from "./calendars-group";
 import { useBookings } from "./context";
+import { DpaTerms, ltr } from "./dpa-terms";
 import { useKeptDraft } from "./kept-draft";
 import { takeBookingNotice } from "./notice";
 import { bookingsPaneHref } from "./panes";
@@ -60,9 +62,6 @@ const DPA_TITLE_ID = "bookings-dpa";
 const FOCUS_MS = 60;
 /** By then a sheet that is gone has given it back, on a slow phone too. */
 const SETTLED_MS = 1000;
-
-/** A version stays in its own order in a right-to-left line ("2026-12-01"). */
-const ltr = (version: string) => `\u2066${version}\u2069`;
 
 /** A choice that keeps a stored value that is not among the presets. */
 const withCurrent = (presets: readonly number[], current: number | null) => [...new Set(current === null ? presets : [...presets, current])].sort((a, b) => a - b);
@@ -307,12 +306,11 @@ function LegalFix() {
   );
 }
 
-/** "Akzeptieren" of the newest AVV version. */
-function DpaAccept({ version }: { version: string | null }) {
+/** "Akzeptieren" of the version shown above it, the contract and the booking part of the AGB together. */
+function DpaAccept({ version }: { version: AvvVersion }) {
   const t = useTranslations("app.bookings.options");
   const { client } = useBookings();
   const { busy, run } = useSave();
-  if (!version) return null;
   return (
     <Button
       variant="primary"
@@ -327,27 +325,16 @@ function DpaAccept({ version }: { version: string | null }) {
   );
 }
 
-/** The AVV as a summary in the dashboard's language; the contract text is German (ADR 0110 §14, §17). */
+/** The newest version, to read and to accept (`DpaTerms`). */
 function DpaFix({ version }: { version: string | null }) {
-  const t = useTranslations("app.bookings.options");
   return (
     <div className="grid min-w-0 gap-3" data-dpa>
-      <p className="text-small text-pretty text-fg-secondary">{t("dpa.summary")}</p>
-      <ul className="grid list-disc gap-1 ps-5 text-small text-fg-secondary">
-        <li>{t("dpa.points.role")}</li>
-        <li>{t("dpa.points.purpose")}</li>
-        <li>{t("dpa.points.processors")}</li>
-        <li>{t("dpa.points.deletion")}</li>
-      </ul>
-      <p className="text-caption text-fg-secondary">
-        {t("dpa.german")} · {t("dpa.version", { version: ltr(version ?? "") })}
-      </p>
-      <DpaAccept version={version} />
+      <DpaTerms version={version}>{(shown) => <DpaAccept version={shown} />}</DpaTerms>
     </div>
   );
 }
 
-/** "Bietest du Behandlungen an, bei denen Gesundheitsdaten anfallen?" (ADR 0110 §17): "Ja" keeps the offer closed. */
+/** Health data, other specially protected details or professional secrecy (ADR 0110 §17): "Ja" keeps the offer closed. */
 function HealthQuestion({ answer }: { answer: "no" | "yes" | null }) {
   const t = useTranslations("app.bookings.options");
   const { client } = useBookings();
@@ -668,10 +655,11 @@ function NotifyAddress({ state }: { state: BookingsState }) {
   );
 }
 
-function LegalGroup({ state }: { state: BookingsState }) {
+export function LegalGroup({ state }: { state: BookingsState }) {
   const t = useTranslations("app.bookings.options");
   const tGate = useTranslations("app.bookings.gate");
   const { site } = useSignedIn();
+  const lang = useLocale();
   const status = legalStatus(site.legal);
   const dpa = state.dpa;
   // A newer AVV within its grace: the summary to accept (a lapsed one is a reason above).
@@ -690,6 +678,8 @@ function LegalGroup({ state }: { state: BookingsState }) {
             : [t("legalGroup.dpaAccepted", { version: ltr(dpa.accepted) }), ...(dpa.ok ? [] : [tGate(`reasons.${reasonWord("dpa", state)}`)])]
           ).join(" · ")}
           subtitleWrap
+          // To the text that was accepted, as long as this build has it.
+          {...(isAvvVersion(dpa.accepted) ? { href: `/${lang}${avvHref(dpa.accepted)}`, external: true, accessory: <Icon icon={icons.external} size="sm" className="text-fg-tertiary" /> } : {})}
         />
         {/* While the answer keeps bookings closed, the question stands with the reasons above. */}
         {state.reasons.includes("health") ? null : (

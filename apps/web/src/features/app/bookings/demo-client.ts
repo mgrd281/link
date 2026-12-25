@@ -3,6 +3,7 @@
 import { holidayClosed, holidaysBetween } from "@/features/bookings/holidays";
 import { slotEngine, type AvailabilityRows, type EngineOption } from "@/features/bookings/slots";
 import { isoWeekday } from "@/features/bookings/week";
+import { AVV_NEWEST } from "@/features/legal/avv-versions";
 import { addDays, dayIn, startOfDayIn, wallToInstant, type Day } from "@/lib/time/zoned";
 
 import { calendarLabel, MAX_LABEL, readCalendarAddress } from "./calendar-address";
@@ -46,7 +47,7 @@ const ZONE = "Europe/Berlin";
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 /** The demo's processing agreement: accepted and current, so the gate shows nothing about it until switched. */
-const DEMO_DPA = "2026-12";
+const DEMO_DPA = AVV_NEWEST;
 const OWNER_EMAIL_DAY_CAP = 5;
 
 interface DemoBooking extends Omit<BookingDetail, "mails" | "events" | "noShows"> {

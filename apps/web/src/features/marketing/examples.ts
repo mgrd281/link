@@ -24,6 +24,7 @@ import baeckereiSonnenkorn from "@/assets/marketing/examples/baeckerei-sonnenkor
 import sofiaLaurent from "@/assets/marketing/examples/sofia-laurent.jpg";
 import novaplays from "@/assets/marketing/examples/novaplays.jpg";
 import matbakhReem from "@/assets/marketing/examples/matbakh-reem.jpg";
+import sarahNeumann from "@/assets/marketing/examples/sarah-neumann.jpg";
 import studioMira from "@/assets/marketing/examples/studio-mira.jpg";
 import lenaVogt from "@/assets/marketing/examples/lena-vogt.jpg";
 import karimAlmansour from "@/assets/marketing/examples/karim-almansour.jpg";
@@ -113,6 +114,8 @@ export const EXAMPLE_SHOTS = {
   "tobin-achterberg": tobinAchterberg,
   // The Portfolio page's opening in Arabic.
   "freya-nilsen": freyaNilsen,
+  // Appointment booking on /funktionen and in the German home page's section.
+  "sarah-neumann": sarahNeumann,
 } satisfies Record<string, StaticImageData>;
 
 export type ExampleShot = keyof typeof EXAMPLE_SHOTS;

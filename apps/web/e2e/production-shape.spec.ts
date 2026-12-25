@@ -64,12 +64,12 @@ const MUST_404: readonly { path: string; why: string }[] = [
     { path: `/${locale}/directions/poster?page=booking`, why: "the booking block's sample needs bookings (ADR 0110 §7)" },
     { path: `/${locale}/app/settings/publishing`, why: "the switch for manual publishing needs its flag (ADR 0098)" },
     { path: `/${locale}/termin`, why: "the visitor's manage page and its code form need bookings (plan B4 item 2)" },
-    { path: `/${locale}/p/moritz-albrecht/termin`, why: "the examples' flows need bookings (plan B4 item 3)" },
+    { path: `/${locale}/p/sarah-neumann/termin`, why: "the examples' flows need bookings (plan B4 item 3)" },
     ...["", "/LY-4K7QX2"].map((booking) => ({ path: `/${locale}/admin/bookings${booking}`, why: "the team's bookings need bookings (plan B8 item 2)" })),
     ...["", "/services", "/hours", "/options"].map((pane) => ({ path: `/${locale}/app/bookings${pane}`, why: "Buchungen in the dashboard needs bookings (plan B6 item 1)" })),
   ]),
-  ...["coach-yara", "mira-sol", "sarah-neumann"].map((slug) => ({ path: `/de/p/${slug}/termin`, why: "the examples' flows need bookings (plan B4 item 3)" })),
-  { path: "/de/p/moritz-albrecht/termin/slots?option=00000000-0000-4000-8000-000000000000&from=2027-01-04&days=7", why: "an example flow's times need bookings" },
+  ...["coach-yara", "mira-sol"].map((slug) => ({ path: `/de/p/${slug}/termin`, why: "the examples' flows need bookings (plan B4 item 3)" })),
+  { path: "/de/p/sarah-neumann/termin/slots?option=00000000-0000-4000-8000-000000000000&from=2027-01-04&days=7", why: "an example flow's times need bookings" },
   { path: "/de/app/orders/00000000-0000-4000-8000-000000000000", why: "orders need payments (features/errors/gated-routes.ts)" },
   { path: "/de/app/proposals/00000000-0000-4000-8000-000000000000", why: "proposals need payments" },
   { path: "/de/admin/orders", why: "the team's order queue needs payments" },
@@ -150,9 +150,12 @@ const BOOKING_WORDS = [
 
 const LINKS = [/\/checkout\//, /\/termin$/, /\/service$/, /\/kuendigen$/, /\/widerruf$/, /\/widerrufsbelehrung$/];
 
-/** Pages that must show none of these words and link to none of these addresses. */
+/**
+ * Pages that must show none of these words and link to none of these addresses. Each must answer: the contract for data
+ * processing (/avv, ADR 0142) stands on the website without the flag, for whoever reads it before accepting it.
+ */
 const MUST_NOT_SHOW: readonly { path: string; words: readonly string[]; links: readonly RegExp[] }[] = (["de", "en", "ar"] as const).flatMap((locale) => [
-  ...["", "/preise", "/funktionen", "/hilfe", "/sicherheit", "/agb", "/datenschutz", "/impressum"].map((page) => ({
+  ...["", "/preise", "/funktionen", "/hilfe", "/sicherheit", "/agb", "/datenschutz", "/avv", "/impressum"].map((page) => ({
     path: `/${locale}${sitePath(locale, page)}`,
     words: [...PAYMENTS_WORDS, ...BOOKING_WORDS].map((key) => shown(locale, key)),
     links: LINKS,
@@ -267,7 +270,6 @@ for (const row of MUST_NOT_SHOW) {
 
 /** The examples with a booking link (plan B4 item 3): it leads to example.com, never into an example flow, without the flag. */
 const EXAMPLE_FLOW_PAGES = [
-  ["moritz-albrecht", "de"],
   ["coach-yara", "en"],
   ["mira-sol", "en"],
   ["sarah-neumann", "de"],
@@ -283,6 +285,9 @@ for (const [slug, locale] of EXAMPLE_FLOW_PAGES) {
     );
     expect(own.filter((href) => href.endsWith("/termin")), "a link into a booking flow").toEqual([]);
     await expect(page.locator('[data-block="booking-action"], [data-block="booking"], [data-booking]')).toHaveCount(0);
+    // A lawyer's page has no example flow in any build (ADR 0142). Checked here, not in a row of its own: one that holds
+    // with the flag as well could not fail in the forced run.
+    expect((await page.request.get(`/${locale}/p/moritz-albrecht/termin`, { maxRedirects: 0 })).status()).toBe(404);
   });
 }
 

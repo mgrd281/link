@@ -74,7 +74,7 @@ test.describe("the website's booking lines @real", () => {
       // The home page's section opens the real flow of an example; /preise has the line as a row for both plans.
       await page.goto(`/${locale}`);
       await expect(page.locator("#bookings")).toHaveCount(bookingsOn ? 1 : 0);
-      if (bookingsOn) await expect(page.locator('#bookings a[href$="/termin"]')).toHaveAttribute("href", `/${locale}/p/${locale === "de" ? "moritz-albrecht" : "coach-yara"}/termin`);
+      if (bookingsOn) await expect(page.locator('#bookings a[href$="/termin"]')).toHaveAttribute("href", `/${locale}/p/${locale === "de" ? "sarah-neumann" : "coach-yara"}/termin`);
       await page.goto(`/${locale}${sitePath(locale, "/preise")}`);
       await expect(page.locator('[data-row="bookings"]')).toHaveCount(bookingsOn ? 1 : 0);
     });
@@ -106,7 +106,9 @@ test.describe("the website's booking lines @real", () => {
       await expect(chip).toContainText(String(EXAMPLE_FLOW_SLUGS.length));
       const cards = page.locator("#gallery ul").first().getByRole("button");
       await expect(cards).toHaveCount(EXAMPLE_FLOW_SLUGS.length);
-      await expect(cards.filter({ hasText: "Moritz Albrecht" })).toHaveCount(1);
+      await expect(cards.filter({ hasText: "Sarah Neumann" })).toHaveCount(1);
+      // A lawyer's page keeps the link of its own tool and is not among them (ADR 0142).
+      await expect(cards.filter({ hasText: "Moritz Albrecht" })).toHaveCount(0);
     });
 
     test("the help search finds the booking articles by their words, in three languages @real", async ({ page }) => {

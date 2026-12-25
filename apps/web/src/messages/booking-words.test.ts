@@ -60,7 +60,26 @@ describe("one spelling, one meaning (ADR 0110 §1)", () => {
   it("holds the reworded words of plan B6 items 8 and 9", () => {
     expect(LOCALES.map((locale) => flat[locale].get("creator.portfolio.contactCalendar"))).toEqual(["Termin buchen", "Book an appointment", "احجز موعدًا"]);
     expect(flat.de.get("app.welcome.kinds.business.description")).toBe("Leistungen, Terminbuchung, Kontakt");
-    expect(flat.de.get("app.welcome.kinds.lawyer.description")).toBe("Kanzlei, Beratung, Terminbuchung");
+    expect(flat.de.get("app.welcome.kinds.lawyer.description")).toBe("Kanzlei, Beratung, Fachbeiträge");
     expect(flat.ar.get("app.welcome.blocks.booking")).toBe("احجز موعدًا");
+  });
+
+  it("calls the question about health and secrecy the same everywhere, and says the same after a yes", () => {
+    for (const locale of LOCALES) {
+      const say = (key: string) => flat[locale].get(`app.bookings.${key}`);
+      expect(new Set(["options.health.label", "options.health.short", "setup.legal.health"].map(say)).size, locale).toBe(1);
+      expect(say("setup.health.why"), locale).toBe(say("options.health.closed"));
+      expect(say("home.healthTask.title"), locale).toBe(say("gate.reasons.health"));
+    }
+  });
+
+  it("names both texts before they are accepted: the contract and the booking rules in the terms", () => {
+    const both = { de: ["Regeln zur Terminbuchung in den AGB", "Vertrag zur Auftragsverarbeitung"], en: ["booking rules in the terms and conditions", "data processing agreement"], ar: ["قواعد حجز المواعيد في الشروط والأحكام", "اتفاقية معالجة البيانات"] } as const;
+    for (const locale of LOCALES) {
+      const agree = flat[locale].get("app.bookings.options.dpa.agree") ?? "";
+      for (const text of both[locale]) expect(agree, locale).toContain(text);
+      // The word on the button is the word in the sentence.
+      expect(agree, locale).toContain(flat[locale].get("app.bookings.options.dpa.accept") ?? "-");
+    }
   });
 });

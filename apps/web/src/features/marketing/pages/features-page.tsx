@@ -68,7 +68,7 @@ export async function FeaturesPage({ locale }: { locale: string }) {
   const m = await getTranslations({ locale, namespace: "marketing" });
   const pictures: Record<FeatureGroup, ReactNode> = {
     page: <Phone shot={EXAMPLE_SHOTS["juno-kade"]} alt={t("groups.page.picture")} />,
-    bookings: <Phone shot={EXAMPLE_SHOTS["moritz-albrecht"]} alt={t("groups.bookings.picture")} />,
+    bookings: <Phone shot={EXAMPLE_SHOTS["sarah-neumann"]} alt={t("groups.bookings.picture")} />,
     portfolio: project ? <Phone shot={project.image} alt={t("groups.portfolio.picture")} /> : null,
     design: (
       <div className="grid w-full max-w-prose gap-6">

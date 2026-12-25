@@ -64,9 +64,13 @@ export function rememberPlaces(accountId: string, places: BookingPlaces, expecte
   }
 }
 
-/** The kinds whose welcome flow asks how people book (plan B6 item 7): the step is offered to them from the start. */
-const BOOKING_KINDS: ReadonlySet<CreatorKind> = new Set(["business", "lawyer", "marketing", "coach", "shop"]);
-export const bookingsOffered = (kind: CreatorKind | undefined): boolean => kind !== undefined && BOOKING_KINDS.has(kind);
+/**
+ * The kinds that are offered bookings through Linkyo from the start: the welcome flow asks them how people book (plan B6
+ * item 7), and Home has the setup as a step. A lawyer is not among them (ADR 0142): the welcome flow asks for the link of
+ * the practice's own tool instead.
+ */
+const BOOKING_KINDS: ReadonlySet<CreatorKind> = new Set(["business", "marketing", "coach", "shop"]);
+export const bookingsOffered = (kind: CreatorKind | null | undefined): boolean => Boolean(kind && BOOKING_KINDS.has(kind));
 
 /**
  * What to expect on a device that has no note. A page with its times on it has bookings: the step is done, and a
