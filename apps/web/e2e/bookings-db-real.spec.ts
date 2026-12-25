@@ -19,6 +19,8 @@ import { expect, realEnabled, test } from "./real";
  * 4. An account's deletion while a booking write holds the settings row (review finding 4): every writer takes the
  *    profile's key share before the settings row, so the deletion waits for the writer instead of locking the profile
  *    first and the settings row second (40P01, one of the two rolled back). The deletion goes through afterwards.
+ * 5. "Meine Angaben löschen" and "Link erneut senden" at once: the link's e-mail waits for the deletion and then finds
+ *    no booking of the address, so nothing with the visitor's address or its check value is left (ADR 0110 §17).
  */
 
 test.skip(!realEnabled, "Needs the local Supabase stack (E2E_SUPABASE=1).");
@@ -289,6 +291,45 @@ select 'left', (select count(*) from public.profiles where id = ${user})
   + (select count(*) from public.bookings where profile_id = ${user});
 `);
     expect(field(left, "left"), "the account and everything under it is gone").toBe("0");
+  } finally {
+    await removeAccount(account);
+  }
+});
+
+test("@real the deletion of a visitor's details comes first: \"Link erneut senden\" waits for it and writes no e-mail", async () => {
+  const account = await seedAccount();
+  try {
+    const key = randomUUID();
+    const made = await session(`select 'made', ${request(account, key)}::text;`);
+    expect(made.code, made.messages).toBe(0);
+    const id = (JSON.parse(field(made, "made")) as { id: string }).id;
+    const declined = await session(`
+begin;
+${asRoute}
+select 'decide', public.booking_owner_decide(${literal(account.id)}, ${literal(id)}, false, null) ->> 'status';
+commit;
+`);
+    expect(declined.code, declined.messages).toBe(0);
+    expect(field(declined, "decide")).toBe("declined");
+    const marker = `forget-${randomUUID()}`;
+    const forget = session(`
+begin;
+select 'forgotten', public.booking_visitor_forget(b.id, b.token_version) ->> 'forgotten' from public.bookings b where b.id = ${literal(id)};
+select 'slept', pg_sleep(2), ${literal(marker)};
+commit;
+`);
+    await sleeping(marker);
+    const hmac = sha256(`account:besuch-${key.slice(0, 8)}@example.org`);
+    const resend = await session(`select 'sent', public.booking_link_resend(${literal(account.username)}, ${literal(hmac)}, null) ->> 'sent';`);
+    const forgot = await forget;
+    expect(forgot.code, forgot.messages).toBe(0);
+    expect(field(forgot, "forgotten")).toBe("true");
+    expect(resend.code, resend.messages).toBe(0);
+    expect(resend.ended, "it waited for the deletion").toBeGreaterThan(forgot.ended - 500);
+    expect(field(resend, "sent")).toBe("false");
+    const left = await session(`select 'left', count(*) from public.booking_notifications
+  where profile_id = ${literal(account.id)} and kind = 'link_resend';`);
+    expect(field(left, "left"), "no e-mail with her address").toBe("0");
   } finally {
     await removeAccount(account);
   }

@@ -284,8 +284,8 @@ select is(
 select is(
   (select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace
     and (p.prosrc ~ 'booking_settings_lock\(' or p.prosrc ~ 'booking_settings x where x\.profile_id = \w+ for update')
-    and 'lock_timeout=3s' = any (p.proconfig)), 33,
-  'the 33 of them: 13 for the server (its 7 and the owner''s 6 that mail someone), 15 for the owner''s settings (slice 7: adding and removing a calendar, stopping the feed), 2 for the owner''s other writes and 3 for the team (B8: resend, cancel, cancel the future ones)');
+    and 'lock_timeout=3s' = any (p.proconfig)), 34,
+  'the 34 of them: 14 for the server (its 8, booking_link_resend since booking_ready, and the owner''s 6 that mail someone), 15 for the owner''s settings (slice 7: adding and removing a calendar, stopping the feed), 2 for the owner''s other writes and 3 for the team (B8: resend, cancel, cancel the future ones)');
 select is(
   (select array_agg(p.proname::text order by p.proname) from pg_proc p
     where p.pronamespace = 'public'::regnamespace
@@ -295,8 +295,8 @@ select is(
   null, 'every writer takes the profile in key share before the settings row, the order of an account''s deletion (review 4)');
 select is(
   (select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace
-    and p.prosrc ~ 'public\.booking_settings x where x\.profile_id = account for update'), 8,
-  'the 8 of them: booking_settings_lock, booking_create, booking_code, the visitor''s 4 writes and the team''s cancellation');
+    and p.prosrc ~ 'public\.booking_settings x where x\.profile_id = account for update'), 9,
+  'the 9 of them: booking_settings_lock, booking_create, booking_code, the visitor''s 4 writes, the link sent again and the team''s cancellation');
 select ok((select strpos(p.prosrc, 'pg_timezone_names') between 1
       and strpos(p.prosrc, 'public.booking_settings x where x.profile_id = account for update')
     from pg_proc p where p.oid = 'public.booking_create(jsonb)'::regprocedure),
@@ -1113,7 +1113,7 @@ select is(
   (select count(*)::int from pg_proc p
     where p.pronamespace = 'public'::regnamespace and 'lock_timeout=3s' = any (p.proconfig)
       and strpos(p.prosrc, 'booking_clock()') > 0),
-  28, 'the 28 of them that judge by the time (booking_notification_start of the B5 review is the 23rd; slice 7 adds booking_calendar_add, booking_calendar_remove and booking_feed_rotate, B8 admin_booking_resend and admin_booking_cancel)');
+  29, 'the 29 of them that judge by the time (booking_notification_start of the B5 review is the 23rd; slice 7 adds booking_calendar_add, booking_calendar_remove and booking_feed_rotate, B8 admin_booking_resend and admin_booking_cancel, booking_ready booking_link_resend)');
 
 -- ── A hold and its code (EG8, ADR §8) ───────────────────────────────────────────────────────
 /** A code that is surely not the hold's. */
@@ -1256,6 +1256,9 @@ language sql as $$
       'email_hmac', pg_temp.hex('account:' || email), 'global_hmac', pg_temp.hex('global:' || email)) end
     || extra);
 $$;
+-- The account is made at the real now(): without a date of its own it would count as new, with 5 e-mails a day, once that
+-- comes within 7 days of the fixed clock.
+update public.profiles set created_at = public.booking_clock() - interval '30 days' where id = pg_temp.uid('chili');
 insert into public.booking_limits (key, profile_id, scope, at)
   select pg_temp.uid('chili')::text, pg_temp.uid('chili'), 'owner_email', public.booking_clock() from generate_series(1, 19);
 set local role service_role;
@@ -1904,6 +1907,13 @@ select is((select count(*)::int from public.booking_limits l where l.scope = 'bo
     and l.key = pg_temp.hex('global:gina@example.org')), 10, 'and the cap stayed at ten');
 
 -- ── The owner's reads (ADR §14): never a code hash, a snapshot or a feed token ──────────────
+-- my_bookings() goes by the real now(), so what it is to show as upcoming is dated from there.
+insert into public.bookings (reference, profile_id, service_title, minutes, price_mode, currency, place_kind, place_label,
+    starts_at, ends_at, status, source, idempotency_key, request_hash, created_at)
+  select 'LY-2' || lpad(i::text, 5, '0'), pg_temp.uid('chili'), 'Massage', 60, 'free', 'EUR', 'studio', 'Studio',
+    now() + make_interval(days => 400 + i), now() + make_interval(days => 400 + i, hours => 1),
+    (array['requested', 'confirmed'])[i], 'visitor', gen_random_uuid(), repeat('1', 64), public.booking_clock()
+  from generate_series(1, 2) i;
 set local role authenticated;
 select pg_temp.act_as('chili');
 select is(public.my_bookings_state() -> 'reasons', '[]'::jsonb, 'Chili''s offer has no reason against it');

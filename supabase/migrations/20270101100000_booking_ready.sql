@@ -7,7 +7,9 @@
 --    deletable, calendars removable; calendars that are there go on being read.
 -- 2. booking_dpa_acceptances: every acceptance of the contract (version, time, account, and the name and address of the
 --    legal notice at that moment), one row per version. It only grows, by rights: nobody inserts, updates or deletes,
---    the server included; booking_dpa_accept writes. The account's owner and the server read it, the team does not.
+--    the server included; booking_dpa_accept writes. A name or an address the notice did not have yet is added by the
+--    next acceptance of the same version; what stands is never replaced. The account's owner and the server read it, the
+--    team does not.
 -- 3. The 30 days of transition count for every earlier version, each from the day its successor came out
 --    (booking_dpa_until). A version once closed is never opened again by a newer one.
 -- 4. bookings.retention_days: the retention period as it was when the booking was made (the trigger booking_keep_days).
@@ -16,6 +18,7 @@
 -- 5. booking_purge deletes the team's log entries about bookings (action 'booking.…') after 12 months and blocked IP
 --    addresses 6 months after they were last blocked. A block ends then for the whole site, sign-in included.
 -- 6. booking_forget deletes the proofs of the e-mails, those of "Link erneut senden" and the counters of the person.
+--    booking_link_resend takes the account's lock first, so no such e-mail is written while a deletion runs.
 -- 7. my_booking_export carries history, language, time zone and the proofs of the e-mails.
 --
 -- What goes with an account: the acceptances (on delete cascade), like its settings and its bookings, whether the creator
@@ -35,13 +38,21 @@
 --
 -- Copied whole, each changed only as its comment says: booking_owner_add and booking_forget from
 -- 20261220120000_booking_review.sql, booking_calendar_add and booking_purge from 20261223100000_booking_calendars.sql,
--- my_bookings_state from 20261221100000_booking_home.sql, booking_dpa_ok, booking_dpa_accept and my_booking_export from
--- 20261220100000_bookings.sql. All keep signature, security definer, search_path, lock_timeout and grants.
+-- my_bookings_state from 20261221100000_booking_home.sql, booking_dpa_ok, booking_dpa_accept, booking_link_resend and
+-- my_booking_export from 20261220100000_bookings.sql. All keep signature, security definer, search_path, lock_timeout and
+-- grants; booking_link_resend gains the lock_timeout of every function that waits for the account's lock.
 --
--- It may run while the site is in use: no table is rewritten, and no call fails in between. bookings is locked from the
--- step "the retention period" to the end; a booking made in that moment waits (after 3 seconds: 503 busy_retry). The
--- table that refers to profiles comes first, since an account's deletion holds profiles before it wants bookings. If a
--- lock is not free within 5 seconds the file stops and nothing has changed: run it again.
+-- It may run while the site is in use: no table is rewritten, and what has to wait goes on once the file is through.
+-- - profiles, from the first table to the end: read as ever, but nobody writes to it, so a sign-up, a changed profile or
+--   an account's deletion waits, whether or not the account has bookings. That is the file's own time (well under a
+--   second) plus the wait for bookings below, at most 5 seconds.
+-- - bookings, from the step "the retention period" to the end: neither read nor written; a booking made in that moment
+--   waits (after 3 seconds: 503 busy_retry).
+-- The table that refers to profiles comes first, since an account's deletion holds profiles before it wants bookings. If
+-- a lock is not free within 5 seconds the file stops and nothing has changed: run it again.
+--
+-- The acceptances of before are copied at the very end. One that the function of before writes between that copy and the
+-- end of the file is in booking_settings alone; go-live step 27 counts such rows and copies them (the same statement).
 --
 -- Tests: supabase/tests/bookings_ready.test.sql; the lists of tables in bookings.test.sql, the accounts in
 -- bookings_calendars.test.sql. Hosted: docs/SUPABASE_SETUP.md entry 38, go-live step 27. Never apply it to the hosted
@@ -49,7 +60,7 @@
 --
 -- Rollback (in this order; no web release needed; deleted rows do not come back):
 --   copy public.booking_dpa_acceptances somewhere safe first: dropping it leaves only each account's last acceptance;
---   run the eight functions' definitions from the files named above again, as "create or replace";
+--   run the nine functions' definitions from the files named above again, as "create or replace";
 --   drop trigger booking_keep_days on public.bookings;
 --   drop function public.booking_keep_days(), public.booking_dpa_until(text, timestamptz);
 --   alter table public.bookings drop column retention_days;
@@ -66,7 +77,8 @@ begin
   if to_regclass('public.booking_settings') is null or to_regclass('public.bookings') is null
     or to_regclass('public.booking_notifications') is null or to_regprocedure('public.booking_dpa_ok(text, timestamptz)') is null
     or to_regprocedure('public.booking_dpa_accept(text)') is null or to_regprocedure('public.my_bookings_state()') is null
-    or to_regprocedure('public.my_booking_export()') is null then
+    or to_regprocedure('public.my_booking_export()') is null
+    or to_regprocedure('public.booking_link_resend(text, text, text)') is null then
     raise exception 'booking_ready needs 20261220100000_bookings.sql first';
   end if;
   if to_regprocedure('public.booking_owner_add(uuid, jsonb)') is null
@@ -85,7 +97,9 @@ $$;
 
 -- ── 2. Every acceptance of the contract ─────────────────────────────────────────────────────
 -- One row per account and version, with the first time that version was accepted. name and address: the legal notice at
--- that moment, null where it had none (or for the acceptances copied below, whose notice of then nobody knows).
+-- that moment, or null where it had none. Then the next acceptance of the same version adds them (booking_dpa_accept):
+-- the setup and Optionen accept again once the notice is complete. Null too for the acceptances copied at the end of
+-- this file, whose notice of then nobody knows, until they are accepted again.
 create table public.booking_dpa_acceptances (
   id bigint generated always as identity primary key,
   profile_id uuid not null references public.profiles (id) on delete cascade,
@@ -101,10 +115,6 @@ create policy "owners read their acceptances" on public.booking_dpa_acceptances
 revoke all on public.booking_dpa_acceptances from public, anon, authenticated, service_role;
 grant select on public.booking_dpa_acceptances to authenticated, service_role;
 revoke all on sequence public.booking_dpa_acceptances_id_seq from public, anon, authenticated, service_role;
-insert into public.booking_dpa_acceptances (profile_id, version, accepted_at)
-  select s.profile_id, s.dpa_version, s.dpa_accepted_at from public.booking_settings s
-  where s.dpa_version is not null and s.dpa_accepted_at is not null
-on conflict do nothing;
 
 -- ── 3. How long an accepted version counts ──────────────────────────────────────────────────
 /**
@@ -135,8 +145,8 @@ $$;
 
 /**
  * Accepts the newest AVV version (ADR §17); any other: 'linkyo:invalid'. Each version's first acceptance is kept in
- * booking_dpa_acceptances with the name and the address of the legal notice; accepting the same version again adds
- * nothing and keeps the first time.
+ * booking_dpa_acceptances with the name and the address of the legal notice. Accepting the same version again keeps the
+ * first time and what stands, and adds a name or an address that the notice did not have then.
  */
 create or replace function public.booking_dpa_accept(accepted_version text) returns jsonb
 language plpgsql security definer set search_path = '' set lock_timeout = '3s' as $$
@@ -151,12 +161,12 @@ begin
     raise exception 'linkyo:invalid' using errcode = 'P0001', detail = 'version';
   end if;
   perform public.booking_settings_lock(me);
-  insert into public.booking_dpa_acceptances (profile_id, version, accepted_at, name, address)
+  insert into public.booking_dpa_acceptances as a (profile_id, version, accepted_at, name, address)
     select me, accepted_version, now(), nullif(left(btrim(si.legal ->> 'name'), 200), ''),
         nullif(left(btrim(si.legal ->> 'address'), 500), '')
       from public.profiles p left join public.sites si on si.profile_id = p.id
       where p.id = me
-  on conflict (profile_id, version) do nothing;
+  on conflict (profile_id, version) do update set name = coalesce(a.name, excluded.name), address = coalesce(a.address, excluded.address);
   select a.accepted_at into accepted_since from public.booking_dpa_acceptances a
     where a.profile_id = me and a.version = accepted_version;
   update public.booking_settings x set dpa_version = accepted_version, dpa_accepted_at = accepted_since where x.profile_id = me;
@@ -542,6 +552,85 @@ begin
 end;
 $$;
 
+/**
+ * "Link erneut senden" (ADR §9): one e-mail listing the upcoming and recent bookings of this address with this account
+ * (manage links rebuilt by the sender from id and token_version). At most 3 per address and account a Berlin day and
+ * 10 per IP key an hour; every attempt counts, matched or not. The row has no booking; its dedupe_key comes from the
+ * admitting counter (`link_resend:<hmac>:<Berlin day>:<n>`), so the same admission never sends twice. The route
+ * answers the same for every outcome.
+ *
+ * It takes the account's lock before it counts and reads, as a deletion ("Meine Angaben löschen") does. If the deletion
+ * comes first, no booking of this address is left to list; if it comes second, it takes this e-mail along (booking_forget).
+ */
+create or replace function public.booking_link_resend(handle text, hmac text, ip_key text default null) returns jsonb
+language plpgsql security definer set search_path = '' set lock_timeout = '3s' as $$
+declare
+  account uuid;
+  moment timestamptz;
+  day_start timestamptz;
+  admitted integer;
+  first_claim uuid := gen_random_uuid();
+  listed jsonb;
+  locale text;
+  row_id uuid;
+begin
+  select p.id into account from public.profiles p where p.username = lower(trim(handle))::extensions.citext;
+  if account is null or coalesce(hmac, '') !~ '^[0-9a-f]{64}$' then
+    return jsonb_build_object('sent', false);
+  end if;
+  -- The profile in key share, then the settings, as every writer takes them. An account that never opened its bookings has
+  -- no settings and no booking: nothing to lock, and none are made for it.
+  perform 1 from public.profiles p where p.id = account for key share;
+  if not found then
+    return jsonb_build_object('sent', false);
+  end if;
+  perform 1 from public.booking_settings x where x.profile_id = account for update;
+  moment := public.booking_clock();
+  day_start := public.booking_day_start(moment);
+  if ip_key is not null and (select count(*) from public.booking_limits l where l.scope = 'link_resend_ip' and l.key = ip_key
+      and l.at > moment - interval '1 hour') >= public.booking_limit('link_resend_ip_hour') then
+    return jsonb_build_object('sent', false);
+  end if;
+  if (select count(*) from public.booking_limits l where l.scope = 'link_resend' and l.key = hmac and l.profile_id = account
+      and l.at >= day_start) >= public.booking_limit('link_resend_email_day') then
+    return jsonb_build_object('sent', false);
+  end if;
+  if ip_key is not null then
+    insert into public.booking_limits (key, profile_id, scope, at) values (ip_key, account, 'link_resend_ip', moment);
+  end if;
+  insert into public.booking_limits (key, profile_id, scope, at) values (hmac, account, 'link_resend', moment);
+  select count(*) into admitted from public.booking_limits l
+    where l.scope = 'link_resend' and l.key = hmac and l.profile_id = account and l.at >= day_start;
+  select jsonb_agg(jsonb_build_object('id', b.id, 'reference', b.reference, 'tokenVersion', b.token_version,
+        'status', b.status, 'startsAt', b.starts_at, 'endsAt', b.ends_at, 'serviceTitle', b.service_title,
+        'email', b.visitor_email::text) order by b.starts_at),
+      (array_agg(b.visitor_locale order by b.created_at desc))[1]
+    into listed, locale
+    from public.bookings b
+    where b.profile_id = account and b.email_hmac = hmac and b.visitor_email is not null
+      and b.ends_at > moment - interval '720 hours';
+  if listed is null then
+    return jsonb_build_object('sent', false);
+  end if;
+  insert into public.booking_notifications (booking_id, profile_id, kind, recipient, sequence, nth, dedupe_key, due_at,
+      expires_at, claim, claimed_until, snapshot, created_at)
+    values (null, account, 'link_resend', 'visitor', 0, least(admitted, 99)::smallint,
+      'link_resend:' || hmac || ':' || to_char(moment at time zone 'Europe/Berlin', 'YYYY-MM-DD') || ':' || admitted,
+      moment, moment + make_interval(mins => public.booking_limit('link_resend_expiry_minutes')), first_claim,
+      moment + make_interval(secs => public.booking_limit('first_send_lease_seconds')),
+      jsonb_build_object('kind', 'link_resend', 'recipient', 'visitor', 'locale', locale, 'bookings', listed,
+        'owner', (public.booking_snapshot((select x from public.bookings x where x.id = (listed -> 0 ->> 'id')::uuid), 'link_resend', 'visitor') -> 'owner')),
+      moment)
+  on conflict on constraint dedupe_key_unique do nothing
+  returning id into row_id;
+  if row_id is null then
+    return jsonb_build_object('sent', false);
+  end if;
+  return jsonb_build_object('sent', true, 'claim', first_claim,
+    'notifications', jsonb_build_array(jsonb_build_object('id', row_id, 'kind', 'link_resend', 'recipient', 'visitor')));
+end;
+$$;
+
 -- ── 7. The export ───────────────────────────────────────────────────────────────────────────
 /**
  * Every booking of the account for the CSV export (Art. 15 and 20), without codes, keys or HMACs. events and mails are
@@ -701,3 +790,11 @@ $$;
 -- ── 6. Once: the proofs of the e-mails of everybody forgotten before today ───────────────────
 delete from public.booking_notifications n using public.booking_events e
   where e.booking_id = n.booking_id and e.action = 'forgotten';
+
+-- ── 2. Once: the acceptances of before ──────────────────────────────────────────────────────
+-- Last, so that hardly anything can be accepted between this copy and the end of the file. booking_settings is not
+-- locked for it: whoever saves a booking holds it and may be waiting for bookings. Safe to run again (go-live step 27).
+insert into public.booking_dpa_acceptances (profile_id, version, accepted_at)
+  select s.profile_id, s.dpa_version, s.dpa_accepted_at from public.booking_settings s
+  where s.dpa_version is not null and s.dpa_accepted_at is not null
+on conflict do nothing;

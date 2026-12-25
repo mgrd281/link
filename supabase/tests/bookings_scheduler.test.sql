@@ -414,8 +414,11 @@ select is((select count(*)::int from public.booking_notifications_polling(50) p 
 select ok(not public.booking_job_fresh('bookings', 15), 'no heartbeat: not fresh');
 select public.booking_heartbeat_beat('bookings', false);
 select ok(not public.booking_job_fresh('bookings', 15), 'a run that failed is not fresh');
+-- A beat is written by booking_clock() and read by the real now(): this one happens now, not at the fixed clock.
+select pg_temp.clock(now()::text);
 select public.booking_heartbeat_beat('bookings', true);
 select ok(public.booking_job_fresh('bookings', 15), 'a run that ended well is');
+select pg_temp.clock('2027-03-04 09:01:30+00');
 update public.booking_heartbeat set last_ok_at = now() - interval '16 minutes' where job = 'bookings';
 select ok(not public.booking_job_fresh('bookings', 15), 'one older than 15 minutes is not');
 
