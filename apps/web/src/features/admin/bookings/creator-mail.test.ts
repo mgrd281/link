@@ -1,12 +1,12 @@
 import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EmailMessage, EmailSender } from "@/features/email/types";
+import { EmailSendError, type EmailMessage, type EmailSender } from "@/features/email/types";
 import type { Db } from "@/lib/supabase/server";
 
 vi.mock("server-only", () => ({}));
 
-const { deliver } = await import("../mail");
+const { handOver } = await import("../mail");
 const { mailCancelledCreator } = await import("./creator-mail");
 
 /*
@@ -38,7 +38,7 @@ let delivers = true;
 const mail = (cancelled = 3, connect: () => Db = db) =>
   mailCancelledCreator(CUSTOMER, cancelled, {
     db: connect,
-    deliver: (message, failure) => deliver(message, failure, { sender: () => sender, delivers: () => delivers }),
+    handOver: (message, failure) => handOver(message, failure, { sender: () => sender, delivers: () => delivers }),
     now: () => new Date("2027-02-03T12:00:00Z"),
   });
 const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -142,5 +142,16 @@ describe("the creator's e-mail about a mass cancellation", () => {
     sender = { send: () => Promise.resolve({ id: "log" }) };
     delivers = false;
     expect(await mail()).toBe(false);
+  });
+
+  it("answers null when the transport may have taken it: no answer, an answer without an id, a 408 or a 5xx other than 503", async () => {
+    const refuses = async (failure: "permanent" | "transient", status?: number) => {
+      sender = { send: () => Promise.reject(new EmailSendError("TEM", failure, status)) };
+      return mail();
+    };
+    for (const [failure, status] of [["transient"], ["permanent", 200], ["transient", 408], ["transient", 500], ["transient", 502], ["transient", 504]] as const) expect(await refuses(failure, status), `${failure} ${String(status)}`).toBeNull();
+    // Refused, or not taken: it did not go out.
+    for (const [failure, status] of [["permanent"], ["permanent", 400], ["permanent", 401], ["permanent", 403], ["transient", 429], ["transient", 503]] as const) expect(await refuses(failure, status), `${failure} ${String(status)}`).toBe(false);
+    expect(errors).toHaveBeenCalledTimes(12);
   });
 });

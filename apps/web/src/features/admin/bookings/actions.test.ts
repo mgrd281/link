@@ -133,6 +133,7 @@ describe("what goes out", () => {
   it("hands on whether the creator heard of a mass cancellation, and says nothing where the route says nothing", async () => {
     for (const [body, wanted] of [
       [{ ok: true, cancelled: 3, creatorMailed: false }, { ok: true, cancelled: 3, creatorMailed: false }],
+      [{ ok: true, cancelled: 3, creatorMailed: null }, { ok: true, cancelled: 3, creatorMailed: null }],
       [{ ok: true, cancelled: 0 }, { ok: true, cancelled: 0 }],
       [{ ok: true, cancelled: 3, creatorMailed: "yes" }, { ok: true, cancelled: 3 }],
     ]) {

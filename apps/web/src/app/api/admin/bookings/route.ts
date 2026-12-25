@@ -38,7 +38,8 @@ const MAX_BODY = 1024;
  *   not: the job sends them within 5 minutes. A claim that fails changes nothing of the answer: the booking is done, the
  *   rows stay unclaimed and the job sends them.
  * - `creatorMailed` (left out when nothing was cancelled): whether the creator's own e-mail about a mass cancellation went
- *   out. It is sent before the answer (creator-mail.ts); `false` is still a 200, for the bookings are cancelled.
+ *   out, null when the mail service gave no clear answer. It is sent before the answer (creator-mail.ts); `false` and null
+ *   are still a 200, for the bookings are cancelled.
  */
 export async function POST(request: Request) {
   if (!bookingRoutesOn()) return absent();

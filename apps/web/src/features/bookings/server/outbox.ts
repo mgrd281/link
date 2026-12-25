@@ -2,7 +2,7 @@ import "server-only";
 
 import { after } from "next/server";
 
-import { EmailSendError, type EmailMessage } from "@/features/email/types";
+import { EmailSendError, mayHaveGone, type EmailMessage } from "@/features/email/types";
 import { BookingMailError, bookingEmail, bookingMailLocale, isBookingMailKind, type BookingMailInput, type ManageAccess } from "@/features/email/templates/booking-mail";
 import { emailTranslator, type EmailLocale, type EmailT } from "@/features/email/templates/render";
 import { siteUrl } from "@/lib/site-url";
@@ -183,23 +183,19 @@ function refusal(error: unknown): RunStopped | null {
   return null;
 }
 
-/** HTTP answers that say the transport did not take the mail: back off and try again without settling. */
-const NOT_TAKEN = new Set([429, 503]);
-
 /** An error as a code for `last_error` (^[a-z0-9_]{1,40}$), never its message. */
 function errorCode(error: unknown): { outcome: DoneOutcome; code: string; permanent: boolean } {
   if (error instanceof BookingMailError) return { outcome: "failed", code: "snapshot", permanent: true };
   if (error instanceof EmailSendError) {
-    // A 2xx whose body could not be read (the connection dropped, the timeout fired mid-body): TEM may well have taken
-    // it. Settled through the list like a timeout, never failed and never resent blind (review of B5).
-    if (error.failure === "permanent" && error.status !== undefined && error.status >= 200 && error.status < 300) return { outcome: "uncertain", code: "no_id", permanent: false };
-    if (error.failure === "permanent") return { outcome: "failed", code: error.status === undefined ? "refused" : `status_${String(error.status)}`, permanent: true };
-    // TEM said it did not take the mail (429, 503): back off and try again.
-    if (error.status !== undefined && NOT_TAKEN.has(error.status)) return { outcome: "failed", code: `status_${String(error.status)}`, permanent: false };
-    // A 500, a gateway's 502 or 504, a 408: the backend may already have stored it (B5-R1). Settled like a timeout.
-    if (error.status !== undefined) return { outcome: "uncertain", code: `status_${String(error.status)}`, permanent: false };
-    // No answer: it may have gone. Never resent before the list settles it (MAIL-1).
-    return { outcome: "uncertain", code: error.message.includes("timed out") ? "timeout" : "network", permanent: false };
+    const { failure, status } = error;
+    // No answer, one without an id, a 408 or a 5xx: TEM may have taken it. Never failed and never resent blind: the list
+    // settles it (MAIL-1, B5-R1, review of B5).
+    if (mayHaveGone(error)) {
+      const code = status === undefined ? (error.message.includes("timed out") ? "timeout" : "network") : failure === "permanent" ? "no_id" : `status_${String(status)}`;
+      return { outcome: "uncertain", code, permanent: false };
+    }
+    // Refused for good, or not taken (429, 503): back off and try again.
+    return { outcome: "failed", code: status === undefined ? "refused" : `status_${String(status)}`, permanent: failure === "permanent" };
   }
   // Anything else (the capture folder, a bug) happened before or without the transport taking it.
   return { outcome: "failed", code: "send_error", permanent: false };

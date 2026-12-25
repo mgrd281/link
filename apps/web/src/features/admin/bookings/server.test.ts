@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/lib/supabase/server";
 
 vi.mock("server-only", () => ({}));
-const creator = vi.hoisted(() => ({ mail: vi.fn<(customer: string, cancelled: number) => Promise<boolean>>() }));
+const creator = vi.hoisted(() => ({ mail: vi.fn<(customer: string, cancelled: number) => Promise<boolean | null>>() }));
 vi.mock("./creator-mail", () => ({ mailCancelledCreator: creator.mail }));
 
 const { runTeamAction } = await import("./server");
@@ -39,9 +39,11 @@ describe("cancelling every future booking", () => {
     expect(creator.mail.mock.calls).toEqual([[CUSTOMER, 4]]);
   });
 
-  it("says when that e-mail did not go out, and is still done", async () => {
-    creator.mail.mockResolvedValue(false);
-    expect(await cancel(database({ cancelled: 1 }))).toEqual({ status: 200, body: { ok: true, cancelled: 1, creatorMailed: false }, mails: [] });
+  it("says when that e-mail did not go out, and when nobody can tell, and is still done", async () => {
+    for (const creatorMailed of [false, null]) {
+      creator.mail.mockResolvedValue(creatorMailed);
+      expect(await cancel(database({ cancelled: 1 }))).toEqual({ status: 200, body: { ok: true, cancelled: 1, creatorMailed }, mails: [] });
+    }
   });
 
   it("writes to nobody where nothing was cancelled or the database refused", async () => {

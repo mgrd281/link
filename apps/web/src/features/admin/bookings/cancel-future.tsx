@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Icon, icons, Spinner, toast } from "@linkyo/ui";
+import { Button, Icon, icons, Spinner, toast, type ToastInput } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -71,6 +71,13 @@ export function creatorWord(mailed: FutureCancelled["creatorMailed"]): "future.c
   if (mailed === null) return "future.creatorUnclear";
   return mailed ? "future.creatorMailed" : "future.creatorNotMailed";
 }
+
+/**
+ * How the toast of "done" looks. A creator who did not hear of it, or may not have, has to be written to: that stays until
+ * it is closed and never looks like a success.
+ */
+export const doneLook = (cancelled: number, why: string | undefined): Pick<ToastInput, "tone" | "lasting"> =>
+  why === "future.creatorNotMailed" || why === "future.creatorUnclear" ? { tone: "danger", lasting: true } : { tone: cancelled > 0 ? "success" : "neutral" };
 
 /** Keys under `admin.bookings`. `why`: what kept it from happening, or whether the creator heard of it, said with it. */
 type Say = (
@@ -148,7 +155,7 @@ export function useCancelFuture(
     void toast({
       title: key === "future.done" ? t(key, { count: more?.count ?? 0 }) : t(key),
       ...(more?.why ? { description: t(more.why) } : {}),
-      tone: key !== "future.done" ? "danger" : more?.count ? "success" : "neutral",
+      ...(key === "future.done" ? doneLook(more?.count ?? 0, more?.why) : { tone: "danger" }),
     });
   const after = async () => {
     const next = afterStop(stop, shows, on);

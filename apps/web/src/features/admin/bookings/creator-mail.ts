@@ -1,6 +1,6 @@
 import "server-only";
 
-import { deliver } from "@/features/admin/mail";
+import { handOver } from "@/features/admin/mail";
 import { bookingsCancelled, type BookingsCancelledData } from "@/features/email/templates/bookings-cancelled";
 import type { EmailLocale } from "@/features/email/templates/render";
 import { COMPANY } from "@/features/legal/company";
@@ -19,12 +19,12 @@ import { serviceSupabase, type Db } from "@/lib/supabase/server";
 export interface CreatorMailDeps {
   /** The server's own client: the member who cancels may not read a decision or an address. */
   db: () => Db;
-  /** Sends what `message` builds and answers whether a delivering transport took it; never a throw (features/admin/mail.ts). */
-  deliver: typeof deliver;
+  /** Sends what `message` builds and answers whether a delivering transport took it, null when nobody can say; never a throw (features/admin/mail.ts). */
+  handOver: typeof handOver;
   now: () => Date;
 }
 
-const fromEnvironment: CreatorMailDeps = { db: () => serviceSupabase(), deliver, now: () => new Date() };
+const fromEnvironment: CreatorMailDeps = { db: () => serviceSupabase(), handOver, now: () => new Date() };
 
 /** The restrictions that stop an account's bookings (`booking_stopped`), as PostgREST filters them. */
 const STOPS = `action.in.(suspend,unpublish),and(action.eq.hide_block,block_id.eq."${BOOKINGS_TARGET}")`;
@@ -54,11 +54,11 @@ async function read(db: Db, customer: string): Promise<Found | null> {
 
 /**
  * Tells the creator that the team cancelled `cancelled` of their future bookings. Answers whether the e-mail went out:
- * false without an address or a decision, and for every failure, which the log names without a name or an address. The
- * bookings are cancelled whatever this answers.
+ * false without an address or a decision and when the transport refused it, null when it may have gone out all the same (no
+ * answer in time). The log names every failure without a name or an address. The bookings are cancelled whatever this answers.
  */
-export function mailCancelledCreator(customer: string, cancelled: number, deps: CreatorMailDeps = fromEnvironment): Promise<boolean> {
-  return deps.deliver(async () => {
+export function mailCancelledCreator(customer: string, cancelled: number, deps: CreatorMailDeps = fromEnvironment): Promise<boolean | null> {
+  return deps.handOver(async () => {
     const found = await read(deps.db(), customer);
     if (found === null) return null;
     return bookingsCancelled({ ...found, count: cancelled, cancelledAt: deps.now(), site: siteUrl().origin, contact: COMPANY.email }, await loadTranslator(found.locale));

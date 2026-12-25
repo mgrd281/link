@@ -44,8 +44,8 @@ export type Answer<T = object> = ({ ok: true } & T) | { ok: false; error: Refusa
 const no = (error: Refusal | MfaRefusal) => ({ ok: false as const, error });
 
 /**
- * What a mass cancellation did. `creatorMailed`: whether the creator heard of it by e-mail; null when the answer was lost
- * and nobody can say; left out when nothing was cancelled, and in the demo, which sends no e-mail.
+ * What a mass cancellation did. `creatorMailed`: whether the creator heard of it by e-mail; null when nobody can say (this
+ * answer or the mail service's was lost); left out when nothing was cancelled, and in the demo, which sends no e-mail.
  */
 export interface FutureCancelled {
   cancelled: number;
@@ -241,7 +241,7 @@ export const bookingsTeam = {
         if (answer !== "lost") {
           if (!answer.ok) return answer;
           const { cancelled, creatorMailed } = answer.body;
-          return { ok: true, cancelled: typeof cancelled === "number" ? cancelled : counted, ...(typeof creatorMailed === "boolean" ? { creatorMailed } : {}) };
+          return { ok: true, cancelled: typeof cancelled === "number" ? cancelled : counted, ...(typeof creatorMailed === "boolean" || creatorMailed === null ? { creatorMailed } : {}) };
         }
         const now = await look(() => fetchAccount(customer.id));
         if (now === null) return no("unread");

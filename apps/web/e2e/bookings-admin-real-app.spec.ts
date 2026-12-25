@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { tokens } from "@linkyo/tokens";
 import type { APIRequestContext, Page } from "@playwright/test";
 
 import { booking as bookingPanel, button, contact, customerTab, fact, futureField, futureSwitch, giveReason, heading, lookup, lookUp, lookupField, mail, misfits, openSuspend, place, question, record, say, T, toasts, W } from "./admin-bookings";
@@ -368,6 +369,13 @@ test.describe("Buchungen in the team console with real accounts @real", () => {
     await page.locator("[data-cancel-future]").getByRole("button", { name: W.future.label }).click();
     await button(question(page), say("future.confirm", { count: 2 })).click();
     await cancelledAndSaid(page, 2, W.future.creatorNotMailed);
+    // There is something to do: the sentence stays past a toast's time, until the member closes it.
+    const task = toasts(page).filter({ hasText: W.future.creatorNotMailed });
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(tokens.motion.delay.toast + 1_000);
+    await expect(task).toBeVisible();
+    await task.getByRole("button").click();
+    await expect(task).toHaveCount(0);
     for (const { reference } of visits) expect(await statusOf(reference)).toBe("cancelled_owner");
     expect(await readCapturedMail({ to: host.email, tag: "bookings-cancelled" })).toEqual([]);
   });

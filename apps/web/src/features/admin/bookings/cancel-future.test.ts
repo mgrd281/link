@@ -258,12 +258,16 @@ describe("in the dialog (useCancelFuture)", () => {
     expect(now.toast.mock.calls).toEqual([[{ title: "3 künftige Buchungen abgesagt", tone: "success" }]]);
   });
 
-  it("puts whether the creator got the e-mail under how many are cancelled, in the same toast", async () => {
-    for (const [creatorMailed, description] of [[true, future.creatorMailed], [false, future.creatorNotMailed], [null, future.creatorUnclear]] as const) {
+  it("puts whether the creator got the e-mail under how many are cancelled, in the same toast, which stays where the member has to write", async () => {
+    for (const [creatorMailed, description, look] of [
+      [true, future.creatorMailed, { tone: "success" }],
+      [false, future.creatorNotMailed, { tone: "danger", lasting: true }],
+      [null, future.creatorUnclear, { tone: "danger", lasting: true }],
+    ] as const) {
       now.toast.mockClear();
       now.cancelFuture.mockResolvedValue({ ok: true, cancelled: 3, creatorMailed });
       await open("suspend", { turn: true }).hook.after();
-      expect(now.toast.mock.calls).toEqual([[{ title: "3 künftige Buchungen abgesagt", description, tone: "success" }]]);
+      expect(now.toast.mock.calls).toEqual([[{ title: "3 künftige Buchungen abgesagt", description, ...look }]]);
     }
   });
 
