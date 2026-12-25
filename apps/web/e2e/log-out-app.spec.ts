@@ -7,7 +7,7 @@ import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
-import { axe } from "./matrix";
+import { axe as axeNow, settle } from "./matrix";
 import { realEnabled } from "./real";
 import { signInAccount, STUB, stubEnabled } from "./stub-team";
 
@@ -20,6 +20,11 @@ const FILES = { de, ar };
 type Lang = keyof typeof FILES;
 
 const isSites = (url: URL) => url.pathname.endsWith("/rest/v1/sites");
+/** Once nothing moves any more: a colour halfway to the dark scheme, or under a backdrop still coming in, is no finding. */
+const axe = async (page: Page) => {
+  await settle(page);
+  return axeNow(page);
+};
 const session = async (context: BrowserContext) => (await context.cookies()).map(({ name }) => name).filter((name) => name.includes("-auth-token"));
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
@@ -42,7 +47,7 @@ async function settings(page: Page, context: BrowserContext, baseURL: string | u
   return {
     t,
     row,
-    ask: page.getByRole("alertdialog", { name: t.settings.logoutAsk.title }),
+    ask: page.getByRole("alertdialog", { name: new RegExp(`^(${t.settings.logoutAsk.title}|${t.settings.logoutAsk.maybeTitle})$`) }),
     /** The language of the page changes: a change that is saved. */
     change: () => page.getByLabel(t.settings.rows.pageLanguage).selectOption("en"),
     /** Another device saves another page meanwhile. */
@@ -85,7 +90,9 @@ test.describe("logging out", () => {
       await expect(ask).toBeVisible({ timeout: 8_000 });
       await expect(page.getByRole("alertdialog")).toHaveCount(1);
       expect(saves.count).toBe(1);
-      await expect(ask).toContainText(t.settings.logoutAsk.body);
+      // The save may arrive all the same: the question says perhaps, in its title too.
+      await expect(ask).toHaveAccessibleName(t.settings.logoutAsk.maybeTitle);
+      await expect(ask).toContainText(t.settings.logoutAsk.maybe);
       await expect(ask).toContainText(t.settings.logoutAsk.trying);
       const stay = ask.getByRole("button", { name: t.settings.logoutAsk.stay, exact: true });
       await expect(stay).toBeFocused();
@@ -105,11 +112,17 @@ test.describe("logging out", () => {
       await row.click();
       await expect(ask).toBeVisible({ timeout: 8_000 });
       const anyway = Date.now();
+      const asked: string[] = [];
+      page.on("request", (request) => asked.push(`${new URL(request.url()).pathname} ${request.postData() ?? ""}`));
       await ask.getByRole("button", { name: t.settings.logoutAsk.confirm, exact: true }).click();
       await expect.poll(() => session(context), { timeout: 4_000 }).toEqual([]);
       await page.waitForURL(`**/${lang}/login**`);
       await expect(page.locator("#login-email")).toBeVisible();
       expect(Date.now() - anyway).toBeLessThan(8_000);
+      // The copy visitors get is told of the save on its way, before the session ends.
+      const told = asked.indexOf('/api/account/revalidate {"late":true}');
+      expect(told).toBeGreaterThanOrEqual(0);
+      expect(asked.findIndex((request) => request.startsWith("/auth/v1/logout"))).toBeGreaterThan(told);
     });
 
     test(`${lang}: the save goes through while the question stands: the log-out goes on by itself`, async ({ page, context, baseURL }, testInfo) => {
@@ -132,6 +145,9 @@ test.describe("logging out", () => {
       await change();
       await row.click();
       await expect(ask).toBeVisible({ timeout: 4_000 });
+      // Nothing left this browser: the change is not saved, and the question does not call that possible.
+      await expect(ask).toHaveAccessibleName(t.settings.logoutAsk.title);
+      await expect(ask).toContainText(`${t.settings.logoutAsk.body} ${t.settings.logoutAsk.trying}`);
       expect(await session(context)).toHaveLength(1);
       await ask.getByRole("button", { name: t.settings.logoutAsk.confirm, exact: true }).click();
       const heading = page.getByRole("heading", { level: 1, name: t.signedOut.title, exact: true });
@@ -226,7 +242,9 @@ test.describe("logging out", () => {
     // Gone is gone: the question says what the message behind it says, nobody promises that it is still being saved, and
     // nothing goes on by itself.
     await expect(ask).toContainText(t.sync.conflict.body);
+    await expect(ask).toHaveAccessibleName(t.settings.logoutAsk.title);
     await expect(ask).not.toContainText(t.settings.logoutAsk.body);
+    await expect(ask).not.toContainText(t.settings.logoutAsk.maybe);
     await expect(ask).not.toContainText(t.settings.logoutAsk.trying);
     await shot(page, testInfo, "de-question-changed-elsewhere");
     await page.waitForTimeout(3_000);
@@ -245,6 +263,7 @@ test.describe("logging out", () => {
     await row.scrollIntoViewIfNeeded();
     await row.click();
     await expect(ask).toBeVisible();
+    await expect(ask).toHaveAccessibleName(t.settings.logoutAsk.title);
     await expect(ask).toContainText(t.settings.logoutAsk.body);
     await expect(ask).not.toContainText(t.settings.logoutAsk.trying);
     await ask.getByRole("button", { name: t.settings.logoutAsk.confirm, exact: true }).click();

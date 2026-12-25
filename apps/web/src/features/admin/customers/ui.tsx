@@ -95,28 +95,31 @@ const DEVICE_ICONS: Record<DeviceInfo["type"], LucideIcon> = {
   desktop: laptopIcon,
 };
 
+/** What is known of a device: a sign-in may come without its kind, its system or its browser (the database asks for none). */
+function useDevice({ type, os, browser }: { [Part in keyof DeviceInfo]?: string | null }) {
+  const t = useTranslations("admin.security.devices");
+  const kind = type === "mobile" || type === "tablet" || type === "desktop" ? type : null;
+  return { icon: kind ? DEVICE_ICONS[kind] : icons.help, kind: kind && t(kind), names: [os, browser].filter(Boolean), unknown: t("unknown") };
+}
+
 /** The device as its glyph alone, named for screen readers ("Handy · iOS · Safari"): for a phone's compact rows. */
 export function DeviceGlyph({ device }: { device: DeviceInfo }) {
-  const t = useTranslations("admin.security.devices");
-  return <Icon icon={DEVICE_ICONS[device.type]} size="sm" label={`${t(device.type)} · ${device.os} · ${device.browser}`} className="text-fg-tertiary" />;
+  const { icon, kind, names, unknown } = useDevice(device);
+  return <Icon icon={icon} size="sm" label={[kind, ...names].filter(Boolean).join(" · ") || unknown} className="text-fg-tertiary" />;
 }
 
 /**
  * The device's glyph and its system and browser. The names are Latin, so they sit in their own isolate, also in an
  * Arabic row; where a column has no room for both, they take a second line: the system with its dot, then the browser.
+ * With neither, the kind stands there in its word.
  */
 export function DeviceLabel({ device }: { device: DeviceInfo }) {
-  const t = useTranslations("admin.security.devices");
+  const { icon, kind, names, unknown } = useDevice(device);
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <Icon
-        icon={DEVICE_ICONS[device.type]}
-        size="sm"
-        label={t(device.type)}
-        className="text-fg-tertiary shrink-0"
-      />
+      <Icon icon={icon} size="sm" label={names.length ? (kind ?? undefined) : undefined} className="text-fg-tertiary shrink-0" />
       <bdi className="min-w-0 text-left break-words [[dir=rtl]_&]:text-right">
-        {`${device.os}\u00a0· ${device.browser}`}
+        {names.join("\u00a0· ") || (kind ?? unknown)}
       </bdi>
     </span>
   );

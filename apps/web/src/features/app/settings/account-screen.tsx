@@ -162,7 +162,8 @@ function SignOutOthers() {
   const [ending, setEnding] = useState(false);
   const [over, setOver] = useState<"signedOutHere" | "sessionGone" | null>(null);
   // With the session gone there is nothing to stay for: closing the dialog leads to the login, whichever way it is closed.
-  useEffect(() => (over === "sessionGone" ? () => accountStore.logOut() : undefined), [over]);
+  // Not where somebody has signed in in another tab meanwhile (`over`).
+  useEffect(() => (over === "sessionGone" ? () => accountStore.logOut({ over: true }) : undefined), [over]);
   const shown = useRef(false);
   useEffect(() => {
     shown.current = true;
@@ -178,7 +179,7 @@ function SignOutOthers() {
     else if (done.error === "serverError") toast({ title: tAuth("errors.serverError"), tone: "danger" });
     else if (shown.current) setOver(done.error);
     // Somebody who went on to another screen meanwhile gets no dialog, and still does not stay without a session.
-    else if (done.error === "sessionGone") accountStore.logOut();
+    else if (done.error === "sessionGone") accountStore.logOut({ over: true });
   };
   return (
     <>

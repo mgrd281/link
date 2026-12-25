@@ -43,6 +43,8 @@ export const listMode = {
 
 /** What the database refused this member; the console looked once who they are by now. Each is over with its next answer. */
 const lookedAgain = new Set<string>();
+// The refusals were one member's: a sign-out ends them too.
+withTeam({ refresh: () => Promise.resolve(), forget: () => lookedAgain.clear() });
 
 /**
  * A refusal, as for the activity log (activity/read.ts): the gate takes over when it was for want of the second step, and

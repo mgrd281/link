@@ -302,7 +302,7 @@ field; never an unstyled `<select>`), `Segmented` (one line, scrolls sideways, o
 `FilterSheet` + `FilterGroup` + `FilterChip` + `ActiveFilters` (a long list's filters behind one
 button), `DataList` (card rows on phones, whose titles wrap; aligned columns from md), `KpiTile` (inside a `<dl>`;
 change as arrow + signed text + words, optional sparkline), `ChartTable` (the numbers behind a
-chart; replaces `<details>`), `CommandPalette` (⌘K; `useCommandPaletteShortcut`). Kit v3 (ADR 0127
+chart; replaces `<details>`; `cue` where they may be wider than a phone), `CommandPalette` (⌘K; `useCommandPaletteShortcut`). Kit v3 (ADR 0127
 D2.2): `FieldShell` (label, hint, error with a glyph, one polite live region; `TextField`, `Select` and
 `TextArea` stand on it), `TextArea` (grows to `maxRows`, a count near the limit), `Sheet` +
 `useDragToDismiss` (the app passes `onDragClose={haptic}`), `Tabs` (Segmented's track, one panel fade),

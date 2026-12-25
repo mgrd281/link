@@ -243,6 +243,17 @@ describe("money and views", () => {
   });
 });
 
+it.each(LANGS)("a device's dots end a line and never begin one (%s)", (lang) => {
+  const device = { type: "mobile" as const, os: "Android", browser: "Samsung Internet" };
+  // Without the button that blocks an address: its tooltip needs the page around it.
+  Object.assign(world, { role: "viewer", search: "tab=security" });
+  world.data.customers = [{ ...LINA, logins: [{ id: "l1", at: "2026-12-22T09:00:00Z", result: "success", ip: "203.0.113.7", deviceId: "dev_1", device, country: "AE", city: "Abu Dhabi" }] }];
+  const line = /203\.0\.113\.7<\/span>.*?<\/li>/.exec(draw(lang))?.[0] ?? "";
+  const dots = [...line.matchAll(/(.)·/gsu)].map(([, before]) => before);
+  expect(dots.length).toBeGreaterThanOrEqual(3);
+  expect(dots.every((before) => before === "\u00a0")).toBe(true);
+});
+
 describe("the history on the notes", () => {
   beforeEach(() => {
     world.search = "tab=notes";

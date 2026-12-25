@@ -13,10 +13,12 @@ const OVER = new Set([401, 403, 404]);
 const ANSWER_MS = 8_000;
 
 async function ask(auth: SupabaseClient["auth"]): Promise<SignedOutOthers> {
+  // After half a minute without a renewal the library keeps that failure for a minute and asks nobody (auth-js 2.119.0). Whoever
+  // presses wants to know now: it forgets the failure and asks again. Under another name one day, this does nothing.
+  (auth as unknown as { lastRefreshFailure: null }).lastRefreshFailure = null;
   const { data, error: unread } = await auth.getSession();
   if (!data.session) {
-    // The token had to be renewed and the server was not reached: nobody knows. After half a minute without one the library
-    // answers so for another minute without asking, here as in the whole dashboard. Refused, or nothing kept here: over.
+    // The token had to be renewed and the server was not reached: nobody knows. Refused, or nothing kept here: over.
     return { ok: false, error: unread?.name === "AuthRetryableFetchError" ? "serverError" : "sessionGone" };
   }
   // The member's own token and no key: the call behind `signOut`, without the word it puts over the answer.

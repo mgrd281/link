@@ -234,6 +234,13 @@ describe("ChartTable (A-12)", () => {
     expect(html).toContain('role="region"');
     expect(html).toContain('tabindex="0"');
   });
+
+  it("keeps a wide table inside its room, and draws the app's cue for it on the frame that scrolls", () => {
+    const html = renderToStaticMarkup(<ChartTable {...props} cue={{ ref: () => undefined, className: "scroll-cue" }} />);
+    expect(html).toMatch(/^<div class="grid grid-cols-1 /);
+    expect(html).toMatch(/role="region"[^>]* class="overflow-x-auto [^"]*scroll-cue"/);
+    expect(renderToStaticMarkup(<ChartTable {...props} />)).not.toContain("scroll-cue");
+  });
 });
 
 describe("FilterSheet (A-11)", () => {

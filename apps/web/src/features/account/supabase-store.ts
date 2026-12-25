@@ -412,7 +412,10 @@ export class SupabaseAccountStore implements AccountStore {
           return;
         }
         // Signed in again in another tab: nothing is over any more.
+        const { gone } = this;
         this.staying = this.gone = false;
+        // Somebody else this time: what the screens kept of the one before goes first, as with every log-out.
+        if (gone && this.loadedFor !== session.user.id) this.leave();
         if (event === "USER_UPDATED" && this.snapshot.status === "signedIn") {
           this.set({ ...this.snapshot, account: { ...this.snapshot.account, email: session.user.email ?? this.snapshot.account.email } });
           return;
@@ -618,14 +621,17 @@ export class SupabaseAccountStore implements AccountStore {
   };
 
   /** What cannot be saved in time goes with the session: whoever can ask about it first does (`storedInTime`), then gives it up. */
-  logOut({ giveUp = false }: { giveUp?: boolean } = {}): void {
+  logOut({ giveUp = false, over = false }: { giveUp?: boolean; over?: boolean } = {}): void {
+    // Somebody has signed in here since: that session is not the one that was over.
+    if (over && !this.staying) return;
     this.staying = false;
     const { ends } = this;
     void (giveUp ? Promise.resolve(false) : this.storedInTime())
       .then(async (stored) => {
-        const told = this.news.now();
-        // Where a save got no answer, nobody waits for this one.
-        if (stored) await within(NEWS_LIMIT, told);
+        if (stored) await within(NEWS_LIMIT, this.news.now());
+        // A save without an answer may reach the database all the same: the word leaves before the session ends and outlives
+        // the page. Where that save got no answer, nobody waits for this one.
+        else this.news.leave(this.untold());
       })
       .finally(() => void this.endSession(ends));
   }
@@ -1239,7 +1245,7 @@ export class SupabaseAccountStore implements AccountStore {
   private retry(now: Extract<AccountSnapshot, { status: "signedIn" }>) {
     const delay = RETRY_DELAYS[Math.min(this.retries, RETRY_DELAYS.length - 1)] ?? 30_000;
     this.retries += 1;
-    this.set({ ...now, sync: "error" });
+    this.set({ ...now, sync: "error", mayHaveArrived: this.uncertain() });
     this.schedule(delay);
   }
 
