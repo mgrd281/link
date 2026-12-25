@@ -7,7 +7,7 @@ import ar from "../src/messages/ar.json" with { type: "json" };
 import de from "../src/messages/de.json" with { type: "json" };
 
 import { enterDemoCode } from "./auth";
-import { axe } from "./matrix";
+import { axe as axeNow, settle } from "./matrix";
 import { realEnabled } from "./real";
 import { signInAccount, STUB, stubEnabled } from "./stub-team";
 
@@ -20,6 +20,11 @@ const FILES = { de, ar };
 type Lang = keyof typeof FILES;
 
 const isSites = (url: URL) => url.pathname.endsWith("/rest/v1/sites");
+/** Once nothing moves any more: a colour halfway to the dark scheme, or under a backdrop still coming in, is no finding. */
+const axe = async (page: Page) => {
+  await settle(page);
+  return axeNow(page);
+};
 const session = async (context: BrowserContext) => (await context.cookies()).map(({ name }) => name).filter((name) => name.includes("-auth-token"));
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
