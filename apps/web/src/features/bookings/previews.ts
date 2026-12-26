@@ -1,7 +1,7 @@
 import type { Page } from "@linkyo/blocks";
 
 import type { AvailabilityRows, EngineOption } from "@/features/bookings/slots";
-import { CHILI_BOOKING_URL, CHILI_HOURS, CHILI_OFFER, CHILI_PHONE_SHOWN, CHILI_VISIT_KM, chiliAr, chiliDe, chiliEn, type ChiliPlace, type ChiliTreatmentId } from "@/features/previews/chili";
+import { CHILI_BOOKING_URL, CHILI_HOURS, CHILI_OFFER, CHILI_PHONE_SHOWN, CHILI_VISIT_KM, chiliAr, chiliDe, chiliEn, chiliServiceUrl, type ChiliPlace, type ChiliTreatmentId } from "@/features/previews/chili";
 import type { Day } from "@/lib/time/zoned";
 
 import type { FlowLang } from "./visitor/flow";
@@ -11,12 +11,13 @@ import type { FlowLang } from "./visitor/flow";
  * treatments and hours in Linkyo's booking steps before he decides (Chili Massage, features/previews/chili.ts). Unlike
  * the example flows (./examples.ts) nothing here is invented (ADR 0110 owner decision 24):
  * - the services, lengths and prices are his listing's (`CHILI_OFFER`), named as his page names them; only a price
- *   whose length his listing states is offered (Hot Stone, the Brazilian lymphatic massage and the €99 lymphatic
+ *   whose length his listing states is offered (the €99 Hot Stone, the Brazilian lymphatic massage and the €99 lymphatic
  *   drainage name none, so they are listed as `unstated` and never given a length);
  * - the times are his opening hours (`CHILI_HOURS`) and nothing else: no bookings, no closed days, no cap, because we
  *   do not know his calendar (the steps say so);
  * - no payment line, no cancellation terms, no phone or note field: his public sources state none;
- * - his own booking link stays on his page (`withExampleFlowLink` never touches it), and step 3 hands over to it.
+ * - his own booking link stays on his page (`withExampleFlowLink` never touches it), and step 3 hands over to the
+ *   chosen treatment's own entry there: his free times for the studio, the address first for a home visit.
  * Reached only from Linkyo's preview note, and only while bookings are switched on.
  *
  * `offer` has the shape `booking_offer_for` answers and `rows` the shape `booking_availability` answers, as in the
@@ -43,15 +44,17 @@ export interface PreviewFlow {
   offer: Record<string, unknown>;
   /** The availability rows of the local dates `fromDay` to `toDay`, as `booking_availability` answers them. */
   rows: (fromDay: Day, toDay: Day) => AvailabilityRows;
-  /** Where he is booked today (his page's own booking link): step 3 hands over to it. */
+  /** Where he is booked today (his page's own booking link), linked from every step's banner. */
   outside: string;
+  /** Each option's own address there, by option id (the page's price links): step 3 hands over to it. */
+  links: Record<string, string>;
   /** That site's name as his page says it ("Auf yipi"). */
   site: string;
   /** What his listing prices without a length, in the page's order. */
   unstated: UnstatedPrice[];
   /**
    * Each option's entry on his own booking site, by option id, as his listing names it ("90 min Limpodrenage"): step 3
-   * names it, since the preview's titles are his page's and an entry there may carry another name or another price.
+   * says that it is already chosen there, since the preview's titles are his page's and an entry there may carry another name or another price.
    */
   entries: Record<string, string>;
   /** The flow's legal frame: his studio's name and the number his listing gives (no address or e-mail is public). */
@@ -112,6 +115,7 @@ export function previewFlow(slug: string, lang: FlowLang, displayName: string, a
   const treatments = Object.keys(CHILI_OFFER) as ChiliTreatmentId[];
   let optionIndex = 0;
   const entries: Record<string, string> = {};
+  const links: Record<string, string> = {};
   const services = treatments.flatMap((id, index) => {
     const offer = CHILI_OFFER[id];
     if (offer.stated.length === 0) return [];
@@ -124,10 +128,11 @@ export function previewFlow(slug: string, lang: FlowLang, displayName: string, a
         minNoticeMinutes: MIN_NOTICE_MINUTES,
         maxDaysAhead: MAX_DAYS_AHEAD,
         options: offer.stated.map(([minutes, place, euros]) => {
-          const id = idOf("c", optionIndex++);
+          const optionId = idOf("c", optionIndex++);
           const entry = offer.entries?.[minutes];
-          if (entry !== undefined) entries[id] = entry;
-          return { id, minutes, placeId: placeId(place), priceMode: "fixed", priceCents: euros * 100, approval: "auto" };
+          if (entry !== undefined) entries[optionId] = entry;
+          links[optionId] = chiliServiceUrl(id, place, minutes);
+          return { id: optionId, minutes, placeId: placeId(place), priceMode: "fixed", priceCents: euros * 100, approval: "auto" };
         }),
       },
     ];
@@ -171,6 +176,7 @@ export function previewFlow(slug: string, lang: FlowLang, displayName: string, a
       options: engine,
     }),
     outside: CHILI_BOOKING_URL,
+    links,
     site: "yipi",
     unstated,
     entries,

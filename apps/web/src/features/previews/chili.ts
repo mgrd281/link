@@ -7,15 +7,15 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * decides on a Linkyo page. The founder asked for it on 18 Dec 2026 with his two Instagram accounts (@chilimassage,
  * @chilimassage.de), his booking profile on yipi and his Google Maps listing.
  *
- * Every fact comes from his own public listings, read on 18 Dec 2026, his booking profile read again on the build
- * day, 21 Dec 2026 (one request; hours and prices as below), and the map's from OpenStreetMap:
- * - yipi.life/p/vitaliiquandt (his booking profile, company "Chili Massage"): the ten treatments with their studio
+ * Every fact comes from his own public listings, read on 18 Dec 2026, his booking profile read again on 21 and on
+ * 25 Dec 2026 (hours and prices as of the last reading), and the map's from OpenStreetMap:
+ * - yipi.life/p/vitaliiquandt (his booking profile, company "Chili Massage"): the eleven entries with their studio
  *   and home-visit prices in EUR (`CHILI_OFFER`; the 90-minute classic massage at home is €119), which are offered at
- *   home (home visits up to 20 km, `CHILI_VISIT_KM`), the opening hours (`CHILI_HOURS`, read on the build day: Monday
- *   to Saturday 9:00–13:00 and 14:00–20:00, Sunday 9:00–19:00; on 18 Dec Sunday was closed, re-check at the
- *   handover), the studio's address, his motto and his own words about his training (physiotherapy studied in Poland,
+ *   home (home visits up to 20 km, `CHILI_VISIT_KM`), the opening hours (`CHILI_HOURS`: Monday to Saturday 9:00–13:00
+ *   and 14:00–20:00, Sunday closed on 18 and 25 Dec and 9:00–19:00 on 21 Dec, re-check at the handover), the studio's
+ *   address, his motto and his own words about his training (physiotherapy studied in Poland,
  *   a massage course in Thailand and short courses elsewhere), his six languages. A length is given only where his
- *   listing names one in the treatment's name: Hot Stone, the Brazilian lymphatic massage and the €99 lymphatic
+ *   listing names one in the treatment's name: the €99 Hot Stone, the Brazilian lymphatic massage and the €99 lymphatic
  *   drainage name none, and their booking slot also holds the time between appointments, so they show their price
  *   alone. The 90-minute line is his entry "90 min Limpodrenage" (gentle, light pressure); his wellness note is on the
  *   Brazilian entry. Both price cards carry the wellness label in their titles. The page's words and the booking preview read
@@ -109,10 +109,19 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  * same name elsewhere in Germany. His listing names no VAT, total or travel costs. The prices make no
  * claims about those pending the handover (question 2). Not listed anywhere, not indexed, removed on request.
  *
+ * His appointments stay on yipi: every price opens its own entry there (`chiliServiceUrl`), and so does the booking
+ * preview's last step. Free times are not read from yipi: it hands them only to its own app (Firebase App Check with
+ * reCAPTCHA), offers no public interface, refuses to be framed and keeps crawlers out of `/p/…/booking`. Never work
+ * round that. Should he take bookings on Linkyo as well, the way is his own calendar: in yipi (Pro, settings, calendar)
+ * he connects his Google Calendar, which then receives every yipi booking and blocks yipi with what else it holds; its
+ * secret iCal address goes into Linkyo's connected calendars (skill linkyo-bookings, "Connected calendars"). That keeps
+ * yipi's bookings off Linkyo's times, not the reverse: Linkyo writes to no Google Calendar yet (plan B9), and its feed
+ * is for viewing (ADR 0110). Until then he takes bookings in one place, not in both.
+ *
  * Questions for the handover (his answers decide; until then the page claims nothing beyond his listing as read on
- * 21 Dec 2026):
- * 1. Hours: are Sunday's 9:00–19:00 (yipi on 21 Dec) his standing hours? On 18 Dec Sunday was closed. Until he says,
- *    the band and the booking preview show his hours as yipi listed them on 21 Dec, Sunday included.
+ * 25 Dec 2026):
+ * 1. Hours: is Sunday his day off? yipi listed it closed on 18 and 25 Dec and with 9:00–19:00 on 21 Dec. Until he
+ *    says, the band and the booking preview show his hours as yipi listed them on 25 Dec, without Sunday.
  * 2. Prices: do they include VAT, or is none charged (§ 19 UStG)? Which payment methods, which cancellation terms,
  *    and does he sell gift vouchers?
  * 3. Words: does he approve About and the price lines, written after his listing's words?
@@ -121,7 +130,7 @@ import type { CreatorThemeConfig } from "@linkyo/tokens/creator";
  *    KUG § 22)? Until then only his portrait is.
  * 6. Clips: does he approve the three stock clips, two of which show hands that read as a woman's, and does he use a
  *    massage candle (the oil clip)? The clips have no association with any specific treatment.
- * 7. How long are Hot Stone, the Brazilian lymphatic massage and the €99 lymphatic drainage session?
+ * 7. How long are the €99 Hot Stone, the Brazilian lymphatic massage and the €99 lymphatic drainage session?
  * 8. Is the home visit price for the back, neck and shoulder massage €99 for both 30 and 60 minutes?
  * 9. Does he have his own photos or clips of the room and hands with no identifiable clients?
  *
@@ -183,8 +192,8 @@ export type ChiliWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 /** His bookable hours on each weekday: intervals [start, end] in minutes after midnight, none on a day he is closed. */
 export type ChiliHours = Readonly<Record<ChiliWeekday, readonly (readonly [start: number, end: number])[]>>;
 /**
- * His hours as yipi lists them (`availabilityDefaults`, read 21 Dec 2026): Monday to Saturday 9:00–13:00 and
- * 14:00–20:00, Sunday 9:00–19:00 (on 18 Dec Sunday was closed: re-check at the handover). The page's words and the
+ * His hours as yipi lists them (`availabilityDefaults`, read 25 Dec 2026): Monday to Saturday 9:00–13:00 and
+ * 14:00–20:00, closed on Sunday (on 21 Dec it had 9:00–19:00: re-check at the handover). The page's words and the
  * booking preview read them from here, so the two never disagree.
  */
 export const CHILI_HOURS: ChiliHours = {
@@ -194,7 +203,7 @@ export const CHILI_HOURS: ChiliHours = {
   4: [[540, 780], [840, 1200]],
   5: [[540, 780], [840, 1200]],
   6: [[540, 780], [840, 1200]],
-  7: [[540, 1140]],
+  7: [],
 };
 /** How far he travels for a home visit (yipi `maxTravelDistanceKm`). */
 export const CHILI_VISIT_KM = 20;
@@ -210,14 +219,15 @@ export interface ChiliOffer {
   unstated?: Readonly<Partial<Record<ChiliPlace, number>>>;
   /**
    * yipi's own name of the entry each stated length is booked under there, as his listing writes it (one entry
-   * holds the studio and the home visit): the booking preview's last step names it, so a visitor picks the same entry
-   * on yipi.
+   * holds the studio and the home visit): the booking preview's last step names it, so a visitor recognises it on
+   * yipi.
    */
   entries?: Readonly<Record<number, string>>;
 }
 /**
- * His six treatments' prices as yipi lists them (`providedServices`, read 21 Dec 2026). The lymph line's 90 minutes
- * are his entry "90 min Limpodrenage"; the back massage's 60 minutes his entry named as a copy of the 30-minute one.
+ * His six treatments' prices as yipi lists them (`providedServices`, read 25 Dec 2026). The lymph line's 90 minutes
+ * are his entry "90 min Limpodrenage"; the back massage's 60 minutes his entry named as a copy of the 30-minute one;
+ * Hot Stone's 90 minutes an entry of its own beside the €99 one, which names no length.
  * The price rows read them from here, and so does the booking preview.
  */
 export const CHILI_OFFER: Readonly<Record<ChiliTreatmentId, ChiliOffer>> = {
@@ -229,7 +239,7 @@ export const CHILI_OFFER: Readonly<Record<ChiliTreatmentId, ChiliOffer>> = {
     stated: [[30, "studio", 39], [60, "studio", 69], [30, "visit", 99], [60, "visit", 99]],
     entries: { 30: "30 min Rücken-, Nacken- & Schultermassage", 60: "60 min Kopie - Rücken-, Nacken- & Schultermassage" },
   },
-  "hot-stone": { stated: [], unstated: { studio: 99 } },
+  "hot-stone": { stated: [[90, "studio", 129]], unstated: { studio: 99 }, entries: { 90: "90 min Hot Stone Massage" } },
   "lomi-lomi": { stated: [[60, "studio", 79], [90, "studio", 109]], entries: { 60: "Lomi Lomi Massage – 60 Min.", 90: "Lomi Lomi Massage – 90 Min." } },
   "brazilian-lymph": { stated: [], unstated: { studio: 99, visit: 120 } },
   lymph: { stated: [[90, "studio", 109]], unstated: { studio: 99 }, entries: { 90: "90 min Limpodrenage" } },
@@ -240,7 +250,7 @@ export const CHILI_OFFER: Readonly<Record<ChiliTreatmentId, ChiliOffer>> = {
 const YIPI_SERVICES: Record<ChiliTreatmentId, Partial<Record<number | "standard", string>>> = {
   classic: { 60: "f5bdf699ac3b4399b63f8a6ed590731b", 90: "77486b5261cc4514af9032829c997d71" },
   back: { 30: "069f65e3a58c4ecd867b9c432716a0e9", 60: "3976ba4801cb46f7ae10c043d57e08e1" },
-  "hot-stone": { standard: "b18b985efbc243508433461cff87a10a" },
+  "hot-stone": { standard: "b18b985efbc243508433461cff87a10a", 90: "fe8abaad2e934d19823013e221626079" },
   "lomi-lomi": { 60: "06f7d6d4e8b1412f81183307166610bd", 90: "72c4fb429ed34a069786af35a8c9203d" },
   "brazilian-lymph": { standard: "9f718d98e03c42d89b8af25fc68c0055" },
   lymph: { standard: "88180dad66b54b5aa49fc363040ed60d", 90: "ee39d1c4f58e438ea397ddd54c18df4c" },
@@ -292,9 +302,9 @@ const twelve = (minutes: number): [string, "am" | "pm"] => {
 
 /**
  * His opening hours in words, from `hours` (default CHILI_HOURS): consecutive days with the same hours as one range,
- * closed days left out. German "Mo–Sa 9–13 und 14–20 Uhr, So 9–19 Uhr", English "Mon–Sat 9am–1pm and 2–8pm, Sun
- * 9am–7pm", Arabic in words, each range kept on one line (an isolated "9–13" would read end first from the right). A
- * range's dash never ends a line (`TO`), and "Uhr" keeps to its hours.
+ * closed days left out. A week open on Sunday: German "Mo–Sa 9–13 und 14–20 Uhr, So 9–19 Uhr", English "Mon–Sat
+ * 9am–1pm and 2–8pm, Sun 9am–7pm", Arabic in words, each range kept on one line (an isolated "9–13" would read end
+ * first from the right). A range's dash never ends a line (`TO`), and "Uhr" keeps to its hours.
  */
 export function chiliHours(locale: Locale, hours: ChiliHours = CHILI_HOURS): string {
   const groups: { from: number; to: number; intervals: ChiliHours[ChiliWeekday] }[] = [];
