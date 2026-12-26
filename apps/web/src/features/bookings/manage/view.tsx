@@ -243,7 +243,7 @@ function Creator({ creator }: { creator: ManageCreator }) {
           </span>
         )}
       </span>
-      <h1 id="manage-title" tabIndex={-1} className="min-w-0 scroll-mt-20 text-h2 text-balance focus:outline-none">
+      <h1 id="manage-title" tabIndex={-1} className="min-w-0 scroll-mt-20 text-h2 text-balance wrap-anywhere focus:outline-none">
         {creator.title}
       </h1>
     </div>

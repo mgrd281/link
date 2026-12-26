@@ -516,7 +516,9 @@ test.describe("the form 'Vertrag widerrufen' @real", () => {
     await page.getByRole("button", { name: de.booking.revoke.submit }).click();
     const notice = page.locator("[data-manage-notice=failed]");
     await expect(notice).toContainText("dein Widerruf ist noch nicht angekommen");
-    await expect(notice).toContainText("Studio Seebach");
+    // Whom to write to, as the legal notice has it.
+    await expect(notice).toContainText("Mara Seebach");
+    await expect(notice).toContainText("@example.com");
     await expect(page.locator("#field-name")).toHaveValue("Vera Besucherin");
     await expect(page.locator("#field-contract")).toHaveValue("Beratung am Montag");
     await expect(page.locator("#field-email")).toHaveValue(email);
