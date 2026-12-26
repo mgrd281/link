@@ -1519,9 +1519,10 @@ $$;
  * email_key (the address's HMAC under the global subkey). 'linkyo:invalid', detail the field.
  *
  * Sure is a declaration that comes with the personal link and names no other booking, or that names exactly one booking
- * and has its address. After withdraw_number_day wrong addresses for a number, or withdraw_miss_day texts with one address
- * and no number of its bookings, on one day nothing is sure by the number. Everything else is not sure: it is kept and
- * passed on in the visitor's words, and no booking changes.
+ * and has its address. After withdraw_number_day wrong addresses for a number, or withdraw_miss_day texts from one
+ * connection with one address and no number of its bookings, on one day nothing is sure by the number (there: from that
+ * connection with that address). Everything else is not sure: it is kept and passed on in the visitor's words, and no
+ * booking changes.
  *
  * A sure one ends a hold and cancels a request or a confirmed booking whose right to withdraw is open and whose start lies
  * ahead: the time is free again, without the creator's cut-off, the e-mails that wait are superseded, and the two e-mails
@@ -1568,6 +1569,7 @@ declare
   linked public.bookings;
   written text[];
   numbers text[];
+  miss_key text;
   misses integer;
   hit record;
   hits integer := 0;
@@ -1651,10 +1653,12 @@ begin
       target := linked.id;
       account := linked.profile_id;
     elsif cardinality(written) > 0 then
-      -- Tries with one address wait for each other, and so do those for one number: their counts hold.
-      perform pg_advisory_xact_lock(hashtextextended('booking_withdraw:email:' || email_key, 0));
+      -- Tries from one connection with one address wait for each other, and so do those for one number: their counts hold.
+      -- The connection is part of it, so nobody uses up the tries of an address that is not theirs.
+      miss_key := coalesce(ip_key, '-') || ':' || email_key;
+      perform pg_advisory_xact_lock(hashtextextended('booking_withdraw:miss:' || miss_key, 0));
       select count(*) into misses from public.booking_limits l
-        where l.scope = 'withdraw_miss' and l.key = email_key and l.at >= day_start;
+        where l.scope = 'withdraw_miss' and l.key = miss_key and l.at >= day_start;
       if cardinality(numbers) = 1 then
         perform pg_advisory_xact_lock(hashtextextended('booking_withdraw:number:' || numbers[1], 0));
         select count(*) into tries from public.booking_limits l
@@ -1674,7 +1678,7 @@ begin
         end if;
       end if;
       if not sure and misses < public.booking_limit('withdraw_miss_day') then
-        insert into public.booking_limits (key, scope, at) values (email_key, 'withdraw_miss', received);
+        insert into public.booking_limits (key, scope, at) values (miss_key, 'withdraw_miss', received);
       end if;
     end if;
 
@@ -1737,7 +1741,9 @@ begin
       else
         outcome := 'recorded';
       end if;
-      update public.booking_agreements a set withdrawn_at = received where a.id = g.id and a.withdrawn_at is null;
+      -- The first declaration's day, until one ends the booking: the days to pay back run from that one.
+      update public.booking_agreements a set withdrawn_at = received
+        where a.id = g.id and (a.withdrawn_at is null or outcome = 'cancelled');
       if b.id is not null then
         insert into public.booking_events (booking_id, profile_id, at, actor, action)
           values (b.id, account, moment, 'visitor', 'withdrawn');

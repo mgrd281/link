@@ -716,12 +716,14 @@ select pg_temp.withdraw('late-1', pg_temp.link('late') || '{"email": "nora@examp
 select pg_temp.withdraw('late-2', pg_temp.link('late') || '{"email": "nora@example.org"}');
 select is(array[pg_temp.took('late-1'), (pg_temp.id('late-2') = pg_temp.id('late-1'))::text], array['sure recorded', 'true'],
   'once it has begun it is passed on, and a second one gets the first one''s answer');
+select is((pg_temp.agreement('late')).withdrawn_at, timestamptz '2027-03-02 12:05 Europe/Berlin', 'and the agreement says when');
 select public.booking_owner_move(pg_temp.uid('lena'), pg_temp.id('late'), pg_temp.berlin('2027-03-10 10:00'), null, gen_random_uuid());
 select pg_temp.clock('2027-03-04 09:00');
 select pg_temp.withdraw('late-3', pg_temp.link('late') || '{"email": "nora@example.org"}');
 select is(array[pg_temp.took('late-3'), pg_temp.status('late'), pg_temp.of('late-3') ->> 'state', pg_temp.of('late-3') ->> 'receivedAt', pg_temp.mails('late-3')],
   array['sure cancelled', 'cancelled_visitor', 'cancelled', to_jsonb(pg_temp.berlin('2027-03-04 09:00')) #>> '{}', 'typed nora@example.org, owner lena@wd.example'],
   'the creator moved it to a new day: the next one counts, with its own time and its own e-mails');
+select is((pg_temp.agreement('late')).withdrawn_at, timestamptz '2027-03-04 09:00 Europe/Berlin', 'and the agreement carries the day of the one that ended it');
 select pg_temp.withdraw('late-4', jsonb_build_object('contract', pg_temp.ref('late'), 'email', 'nora@example.org'));
 select is(pg_temp.id('late-4'), pg_temp.id('late-3'), 'and answers what comes after it');
 select is((select count(*)::int from public.booking_withdrawals w where w.booking_id = pg_temp.id('late') and w.sure), 2, 'both are kept');
@@ -827,13 +829,15 @@ language sql as $$ select pg_temp.withdraw(name, jsonb_build_object('email', 'no
 select pg_temp.guess('no-number', 'Mein Termin am 8. März');
 select is((select count(*)::int from public.booking_limits l where l.scope = 'withdraw_miss'), 0, 'words without a number are no try');
 select pg_temp.guess('guess-' || i, 'LY-ZZZZ' || lpad(i::text, 2, '0')) from generate_series(1, 25) i;
-select is(array[(select count(*) from public.booking_limits l where l.scope = 'withdraw_miss' and l.key = pg_temp.hex('global:nora@example.org')),
+select is(array[(select count(*) from public.booking_limits l where l.scope = 'withdraw_miss' and l.key = 'ip-guess:' || pg_temp.hex('global:nora@example.org')),
     (select count(*) from generate_series(1, 25) i where pg_temp.of('guess-' || i) ->> 'limit' = 'withdraw')], array[20::bigint, 6], 'twenty are counted, those that were refused too');
 select pg_temp.guess('guess-hit', pg_temp.ref('l3'));
 select is(array[pg_temp.of('guess-hit') ->> 'limit', pg_temp.status('l3')], array['withdraw', 'confirmed'], 'after them a right one from there gets the answer of the wrong ones');
-select pg_temp.withdraw('guess-own', jsonb_build_object('email', 'nora@example.org', 'contract', pg_temp.ref('l3')));
-select is(array[pg_temp.took('guess-own'), pg_temp.status('l3'), (select w.reference from public.booking_withdrawals w where w.id = pg_temp.id('guess-own'))],
-  array['unsure unmatched', 'confirmed', pg_temp.ref('l3')], 'from another connection it is kept, and the creator sees which booking it is about');
+savepoint guess_own;
+select pg_temp.withdraw('guess-own', jsonb_build_object('email', 'nora@example.org', 'contract', pg_temp.ref('l3'), 'ip_key', 'ip-own'));
+select is(array[pg_temp.took('guess-own'), pg_temp.status('l3')], array['sure cancelled', 'cancelled_visitor'],
+  'from another connection the visitor withdraws as ever: nobody else can use up their tries');
+rollback to savepoint guess_own;
 select pg_temp.withdraw('guess-link', pg_temp.link('l3') || jsonb_build_object('email', 'nora@example.org', 'contract', pg_temp.ref('l3'), 'ip_key', 'ip-guess'));
 select is(pg_temp.took('guess-link'), 'sure cancelled', 'the personal link is sure from everywhere');
 rollback to savepoint guesses;

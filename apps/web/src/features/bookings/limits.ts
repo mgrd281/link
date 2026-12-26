@@ -109,7 +109,8 @@ export const BOOKING_LIMITS = {
   withdrawIpDay: 20,
   /** Wrong addresses for one booking number: after these nothing is sure by the number that day. */
   withdrawNumberDay: 5,
-  /** Texts with one address whose numbers are none of its bookings: after these nothing is sure by a number that day. */
+  /** Texts from one connection with one address whose numbers are none of its bookings: after these nothing is sure by a
+   * number that day, from there and with that address. */
   withdrawMissDay: 20,
   /** Booking numbers read from one text. */
   withdrawTextNumbers: 10,
