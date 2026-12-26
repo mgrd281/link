@@ -78,8 +78,24 @@ export type EmailBlock =
   /** A legal text in full. `lang` and `dir` when it is written in another language than the e-mail (HTML only). */
   | { kind: "legal"; doc: LegalDoc; lang?: string | undefined; dir?: "ltr" | "rtl" | undefined };
 
+/** Stands after a dot or a colon that no mail client should read an address across; never in an e-mail that was sent. */
+const APART = "\uFDD0";
+
+/**
+ * Words that must stand there to the letter, an address in them as text: the HTML puts each dot and colon inside it into an
+ * element of its own, so nothing is added to what somebody copies. The text part has the plain words.
+ */
+export const unlinked = (text: string): string => text.replaceAll(APART, "").replace(/[.:\uFF0E\u3002\uFF61](?=\S)/g, `$&${APART}`);
+
 const escape = (text: string) =>
-  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+  text.replaceAll(APART, "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+
+/** The same for what is read, never for an attribute: here `unlinked` words are taken apart. */
+const words = (text: string) =>
+  text
+    .split(new RegExp(`(?<=[.:\uFF0E\u3002\uFF61])${APART}`))
+    .map((part, index, parts) => (index === parts.length - 1 ? escape(part) : `${escape(part.slice(0, -1))}<span>${part.slice(-1)}</span>`))
+    .join("");
 
 // Inline styles from the design tokens (e-mail clients read no stylesheet and no CSS variables). Body text
 // reads at leading.normal (1.55): the product's text-body tightened to 1.5 for interface rows in v3 (ADR
@@ -152,15 +168,15 @@ function legalHtml(doc: LegalDoc): string {
     .map((block) => {
       switch (block.kind) {
         case "h2":
-          return `<h3 style="${STYLE.heading}">${escape(block.text)}</h3>`;
+          return `<h3 style="${STYLE.heading}">${words(block.text)}</h3>`;
         case "h3":
-          return `<p style="${STYLE.text}"><strong>${escape(block.text)}</strong></p>`;
+          return `<p style="${STYLE.text}"><strong>${words(block.text)}</strong></p>`;
         case "p":
-          return `<p style="${STYLE.text}">${escape(block.text)}</p>`;
+          return `<p style="${STYLE.text}">${words(block.text)}</p>`;
         case "list":
-          return `<ul style="${STYLE.text}">${block.items.map((item) => `<li>${escape(item)}</li>`).join("")}</ul>`;
+          return `<ul style="${STYLE.text}">${block.items.map((item) => `<li>${words(item)}</li>`).join("")}</ul>`;
         case "lines":
-          return `<p style="${STYLE.text}">${block.lines.map(escape).join("<br>")}</p>`;
+          return `<p style="${STYLE.text}">${block.lines.map(words).join("<br>")}</p>`;
       }
     })
     .join("\n");
@@ -191,21 +207,21 @@ function blockText(block: EmailBlock): string[] {
 function blockHtml(block: EmailBlock): string {
   switch (block.kind) {
     case "heading":
-      return `<h2 style="${STYLE.heading}">${escape(block.text)}</h2>`;
+      return `<h2 style="${STYLE.heading}">${words(block.text)}</h2>`;
     case "text":
-      return `<p style="${STYLE.text}">${escape(block.text)}</p>`;
+      return `<p style="${STYLE.text}">${words(block.text)}</p>`;
     case "note":
-      return `<p style="${STYLE.note}">${escape(block.text)}</p>`;
+      return `<p style="${STYLE.note}">${words(block.text)}</p>`;
     case "lines":
-      return `<p style="${STYLE.text}">${block.lines.map(escape).join("<br>")}</p>`;
+      return `<p style="${STYLE.text}">${block.lines.map(words).join("<br>")}</p>`;
     case "list":
-      return `<ul style="${STYLE.text}">${block.items.map((item) => `<li>${escape(item)}</li>`).join("")}</ul>`;
+      return `<ul style="${STYLE.text}">${block.items.map((item) => `<li>${words(item)}</li>`).join("")}</ul>`;
     case "quote":
-      return `<blockquote style="${STYLE.quote}">${escape(block.text)}</blockquote>`;
+      return `<blockquote style="${STYLE.quote}">${words(block.text)}</blockquote>`;
     case "button":
-      return `<p style="${STYLE.text}"><a href="${escape(block.href)}" style="${STYLE.button}">${escape(block.label)}</a></p>`;
+      return `<p style="${STYLE.text}"><a href="${escape(block.href)}" style="${STYLE.button}">${words(block.label)}</a></p>`;
     case "link":
-      return `<p style="${STYLE.text}">${escape(block.before ?? "")}<a href="${escape(block.href)}" style="${STYLE.link}">${escape(block.label)}</a></p>`;
+      return `<p style="${STYLE.text}">${words(block.before ?? "")}<a href="${escape(block.href)}" style="${STYLE.link}">${words(block.label)}</a></p>`;
     case "legal": {
       const attributes = [...(block.lang === undefined ? [] : [` lang="${escape(block.lang)}"`]), ...(block.dir === undefined ? [] : [` dir="${block.dir}"`])].join("");
       return attributes === "" ? legalHtml(block.doc) : `<div${attributes}>\n${legalHtml(block.doc)}\n</div>`;
@@ -244,7 +260,7 @@ export function renderEmail(input: {
   const signature = input.signature ?? closed.signature;
   const { footer } = closed;
   const blocks: EmailBlock[] = [...(input.testMode ? [{ kind: "note", text: input.t("email.common.testMode") } as const] : []), ...input.blocks];
-  const text = [...blocks.flatMap(blockText), signature, "", "--", footer].join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const text = [...blocks.flatMap(blockText), signature, "", "--", footer].join("\n").replaceAll(APART, "").replace(/\n{3,}/g, "\n\n").trim();
   const dir = input.locale === "ar" ? "rtl" : "ltr";
   const html = [
     "<!doctype html>",
@@ -256,7 +272,7 @@ export function renderEmail(input: {
     ...(input.preheader === undefined ? [] : [`<div lang="${input.locale}" dir="${dir}" style="${STYLE.preheader}">${escape(input.preheader)}${PREHEADER_FILL}</div>`]),
     `<div lang="${input.locale}" dir="${dir}" style="${STYLE.column}">`,
     ...blocks.map(blockHtml),
-    `<p style="${STYLE.text}">${escape(signature)}</p>`,
+    `<p style="${STYLE.text}">${words(signature)}</p>`,
     `<p style="${STYLE.footer}">${escape(footer)}</p>`,
     "</div>",
     "</body>",

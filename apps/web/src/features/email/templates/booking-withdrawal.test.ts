@@ -86,6 +86,8 @@ const paid = (kind: BookingMailKind, locale: EmailLocale, agreed: Record<string,
 
 const hrefs = (html: string) => [...html.matchAll(/href="([^"]*)"/g)].map((match) => (match[1] ?? "").replaceAll("&amp;", "&"));
 const unescaped = (html: string) => html.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&");
+/** What somebody gets who copies the e-mail's words. */
+const copied = (html: string) => unescaped(html.replace(/<br>|<\/p>/g, "\n").replace(/<[^>]*>/g, ""));
 const withdrawHref = (locale: string) => `${SITE}/${locale}/termin?widerruf=mila#tok.en`;
 const attached = (mail: EmailMessage) => {
   const content = mail.attachments?.[0]?.content;
@@ -113,16 +115,39 @@ describe("the confirmation of a paid appointment is the confirmation of the cont
     expect(discreet.text.indexOf("Beschreibung:")).toBeGreaterThan(discreet.text.indexOf("Gesamtpreis"));
   });
 
-  it("keeps the agreed terms to the letter where they hold an address, but no mail client makes a link of it", () => {
+  it("keeps what was agreed to the letter where it holds an address: to be copied as it is, and never a link", () => {
     const agreed = { description: "Mehr auf https://mila.example/farben", terms: { policy: "Alle Bedingungen: www.mila.example/agb", paymentNote: "PayPal an mila@paypal.example oder Karte über sumup.link/mila", cancelUntilMinutes: 1440 } };
     for (const kind of ["confirmation", "reminder"] as const) {
       const mail = paid(kind, "de", agreed);
-      const words = mail.text.replaceAll("\u200c", "");
-      expect(words, kind).toContain("Bezahlung: PayPal an mila@paypal.example oder Karte über sumup.link/mila");
-      expect(words, kind).toContain("Alle Bedingungen: www.mila.example/agb");
-      if (kind === "confirmation") expect(words).toContain("Beschreibung: Mehr auf https://mila.example/farben");
-      expect(mail.text + mail.html, kind).not.toMatch(/Link entfernt|paypal\.example|www\.mila|sumup\.link|https:\/\/mila\.example/);
+      for (const words of [mail.text, copied(mail.html)]) {
+        expect(words, kind).toContain("Bezahlung: PayPal an mila@paypal.example oder Karte über sumup.link/mila");
+        expect(words, kind).toContain("Alle Bedingungen: www.mila.example/agb");
+        if (kind === "confirmation") expect(words).toContain("Beschreibung: Mehr auf https://mila.example/farben");
+        expect(words, kind).not.toMatch(/Link entfernt|[\u200b-\u200d\ufdd0]/);
+      }
+      // In the HTML, which mail clients show, no address stands in one piece.
+      expect(mail.html, kind).not.toMatch(/paypal\.example|www\.mila|sumup\.link|https:\/\/mila\.example/);
+      expect(mail.html, kind).toContain("sumup<span>.</span>link/mila");
     }
+  });
+
+  it("names the service and the place as they were agreed; only the subject and the calendar have no address", () => {
+    const place = "Lange Reihe 5, Eingang: www.mila.example/anfahrt";
+    const about = { booking: booking({ serviceTitle: "Kurs Canva.com für Anfänger", placeDetail: place }), visitor: { name: "Ana", email: "ana@example.com", locale: "de", timeZone: "Europe/Berlin" }, owner: owner("de") };
+    for (const kind of ["confirmation", "updated", "cancelled"] as const) {
+      const mail = mailOf(kind, "de", { ...about, agreement: agreement({ description: null }) }, { manage: MANAGE });
+      for (const words of [mail.text, copied(mail.html)]) {
+        expect(words, kind).toContain("Was: Kurs Canva.com für Anfänger");
+        expect(words, kind).toContain(place);
+      }
+      expect(mail.html, kind).not.toMatch(/>[^<]*(Canva\.com|www\.mila)/);
+      expect(mail.subject, kind).toContain("Kurs [Link entfernt] für Anfänger");
+      expect(hrefs(mail.html).join(" "), kind).not.toMatch(/canva|mila\.example/i);
+      const event = attached(mail)?.components.find((part) => part.name === "VEVENT");
+      expect(JSON.stringify(event), kind).not.toMatch(/Canva\.com|mila\.example/);
+    }
+    // Nothing was agreed for a price: as ever.
+    expect(mailOf("confirmation", "de", about, { manage: MANAGE }).text).toContain("Was: Kurs [Link entfernt] für Anfänger");
   });
 
   it("still takes every address out of the texts of a free appointment", () => {
@@ -178,9 +203,8 @@ describe("the confirmation of a paid appointment is the confirmation of the cont
 
   it("keeps a trader's name to the letter, but no mail client makes a link of it", () => {
     const { text, html } = paid("confirmation", "de", { trader: { ...TRADER, name: "Dr.med. Sol https://evil.example/x" } });
-    expect(text.replaceAll("\u200c", "")).toContain("nach eigener Angabe Unternehmer: Dr.med. Sol https://evil.example/x, Lange Reihe 5");
-    expect(text).not.toContain("https://evil");
-    expect(html).not.toContain("evil.example");
+    for (const words of [text, copied(html)]) expect(words).toContain("nach eigener Angabe Unternehmer: Dr.med. Sol https://evil.example/x, Lange Reihe 5");
+    expect(html).not.toMatch(/https:\/\/evil|evil\.example/);
   });
 
   it("leaves a free appointment and one the creator entered as they were", () => {
@@ -210,6 +234,10 @@ describe("the way to withdraw in the later e-mails", () => {
     expect(paid("declined", "de").text).not.toContain("widerruf");
     expect(paid("reminder", "de", { withdrawal: "leisure" }).text).not.toContain("widerruf");
     expect(paid("cancelled", "de", { withdrawnAt: "2027-03-02T08:00:00+00:00" }).text).not.toContain("widerruf");
+  });
+
+  it("comes back while the appointment stands: the withdrawal came too late, and the creator moved it to a new day", () => {
+    for (const kind of ["updated", "reminder"] as const) expect(hrefs(paid(kind, "de", { withdrawnAt: "2027-03-02T08:00:00+00:00" }).html), kind).toContain(withdrawHref("de"));
   });
 
   it("goes without the token once there is no manage link any more", () => {
@@ -283,6 +311,17 @@ describe("the receipt of a withdrawal (§ 356a (4) BGB)", () => {
     expect(mail.text).toContain("- Gebucht bei: [Link entfernt]");
   });
 
+  it("keeps the address of a page of ours, which says whom the withdrawal is for", () => {
+    for (const creator of ["linkyo.app/mila", "https://linkyo.app/de/mila", "www.linkyo.app/@mila/"]) {
+      for (const mail of [receipt("de", { creator }), told("de", { creator })]) {
+        expect(mail.text, creator).toContain(`- Gebucht bei: ${creator}\n`);
+        expect(hrefs(mail.html).join(" "), creator).not.toContain("mila");
+      }
+    }
+    for (const creator of ["linkyo.app.evil.example/mila", "evil.example/linkyo.app/mila", "linkyo.app/mila?to=evil.example", "linkyo.app/mila evil.example/x", "https://mila@evil.example"])
+      expect(receipt("de", { creator }).text, creator).not.toMatch(/evil\.example/);
+  });
+
   it("goes out even where the address that was typed is none a mail server takes", () => {
     const typed = { email: "<vera@example.org>" };
     expect(receipt("de", typed).text).toContain("- E-Mail: <vera@example.org>");
@@ -354,6 +393,20 @@ describe("the creator's e-mail about a withdrawal", () => {
     expect(mail.text).toContain("Ein Widerruf ohne erkennbaren Creator, eingegangen am Montag, 1. März 2027 um 08:59 Uhr");
     expect(mail.text).toContain("- Gebucht bei: Studio Sommer");
     expect(mail.text).not.toMatch(/deinen Buchungen|passende Buchung|\/app\//);
+    // Whoever passes it on needs every word, and may click none.
+    const typed = told("de", { sure: false, outcome: null, creator: "www.salon-mila.example", contract: "Haarschnitt, siehe salon-mila.example/termine", reference: null }, { owner: null, dashboard: false, booking: undefined, unknownCreator: true });
+    for (const words of [typed.text, copied(typed.html)]) {
+      expect(words).toContain("Gebucht bei: www.salon-mila.example");
+      expect(words).toContain("Termin: Haarschnitt, siehe salon-mila.example/termine");
+    }
+    expect(typed.html).not.toMatch(/www\.salon|mila\.example/);
+    expect(hrefs(typed.html)).toEqual([]);
+  });
+
+  it("reaches a legal notice's address in brackets, the only one left of a deleted account", () => {
+    expect(told("de", {}, { owner: owner("de", { email: "<lena@legal.example>" }) }).to).toBe("lena@legal.example");
+    expect(told("de", {}, { owner: owner("de", { email: "Lena<lena@legal.example>" }) }).to).toBe("lena@legal.example");
+    expect(() => told("de", {}, { owner: owner("de", { email: "<lena at legal>" }) })).toThrow(BookingMailError);
   });
 
   it("keeps the service and the name out of both subjects, and out of a discreet preview", () => {
