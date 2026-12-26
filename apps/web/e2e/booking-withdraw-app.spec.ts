@@ -105,6 +105,18 @@ async function step3(page: Page, creator: BookingAccount, lang: Lang = "de"): Pr
   await expect(details(page)).toBeVisible();
 }
 
+/** The form's own address, whose POSTs a test lets fail as a dead spot does. */
+const isTermin = (url: URL) => url.pathname === "/de/termin";
+const offline = (page: Page) => page.route(isTermin, (route) => (route.request().method() === "POST" ? route.abort("connectionreset") : route.continue()));
+
+/** The field and its label stand below the sticky header, and the field's first line above the window's end. */
+async function inSight(page: Page, field: string): Promise<void> {
+  const top = async (selector: string) => (await page.locator(selector).boundingBox())?.y ?? -1;
+  const header = await page.locator("header").first().boundingBox();
+  await expect.poll(() => top(`label[for=${field.slice(1)}]`), { message: field }).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0));
+  expect(await top(field), field).toBeLessThan(page.viewportSize()?.height ?? 0);
+}
+
 /** A person's name and address, and the three seconds a person needs at least (§10). */
 async function fill(page: Page, email: string): Promise<void> {
   await page.locator("#field-name").fill("Vera Besucherin");
@@ -149,10 +161,13 @@ test.describe("step 3 of an appointment with a price @real", () => {
     // As long as the database takes one, with a line break and a word no phone has room for.
     const described = `Eine Stunde zu deinem Vorhaben.\nMit ${"Vorbereitungs".repeat(6)}gespräch. `.padEnd(299, "Danach weißt du, wie es weitergeht. ").trimEnd().concat("!");
     await sql(`update public.booking_services set description = ${literal(described)} where profile_id = ${literal(creator.id)};`);
+    // The words on paying hold an address without a place to break it.
+    const paid = `${PAYMENT_NOTE} https://www.paypal.example/paypalme/studioseebachberlinprenzlauerberg`;
+    await sql(`update public.booking_settings set payment_note = ${literal(paid)} where profile_id = ${literal(creator.id)};`);
     for (const lang of LANGS) {
       const flow = MESSAGES[lang].booking.flow;
       await page.goto(`/${creator.username}/termin?lang=${lang}`);
-      await expect(page.locator("[data-booking-pay]")).toContainText(PAYMENT_NOTE);
+      await expect(page.locator("[data-booking-pay]")).toContainText(paid);
       expect(await axe(page), `${lang}: step 2`).toEqual([]);
       await step3(page, creator, lang);
       await hydrated(page, "form#booking-details");
@@ -189,7 +204,10 @@ test.describe("step 3 of an appointment with a price @real", () => {
       }
       await page.setViewportSize({ width: 390, height: 844 });
       await largeText(page);
-      expect(await noSideways(page), `${lang}: text at 200 %`).toBeLessThanOrEqual(0);
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        expect(await noSideways(page), `${lang}: text at 200 % at ${String(width)}`).toBeLessThanOrEqual(0);
+      }
     }
   });
 
@@ -463,9 +481,23 @@ test.describe("the form 'Vertrag widerrufen' @real", () => {
     await page.locator("#manage-errors a").last().click();
     await expect(page.locator("#field-email")).toBeFocused();
     await page.waitForTimeout(1_000);
+    await inSight(page, "#field-email");
     await expect(page.locator("#field-name")).toHaveValue("Vera Besucherin");
     await expect(page.locator("#field-email")).toHaveValue("vera@");
     await expect(page.locator("#manage-errors a")).toHaveCount(2);
+    // On the smallest phone, up the form and with letters twice their size, the field and its label are in sight, too.
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.locator("#field-name").fill("");
+    await page.getByRole("button", { name: de.booking.revoke.submit }).click();
+    await expect(page.locator("#manage-errors a")).toHaveCount(3);
+    for (const large of [false, true]) {
+      if (large) await largeText(page);
+      for (const [index, field] of ["#field-name", "#field-contract", "#field-email"].entries()) {
+        await page.locator("#manage-errors a").nth(index).click();
+        await expect(page.locator(field)).toBeFocused();
+        await inSight(page, field);
+      }
+    }
     // From a personal link: what was typed stays, and so does the link, in the address and in the language switch.
     const booked = await book(request, baseURL, creator);
     await page.goto(`/de/termin?widerruf=${creator.username}&link#${booked.token}`);
@@ -503,7 +535,7 @@ test.describe("the form 'Vertrag widerrufen' @real", () => {
     expect(await page.evaluate(() => document.activeElement?.closest("main")?.id)).toBe("main");
   });
 
-  test("without a connection the form comes back with every field and the direct way to the creator, and goes out later @real", async ({ page }) => {
+  test("without a connection the form comes back with every field, says that nobody knows, and goes out later @real", async ({ page }) => {
     const creator = await studio();
     await page.goto(`/de/termin?widerruf=${creator.username}`);
     await hydrated(page, "#manage");
@@ -511,11 +543,11 @@ test.describe("the form 'Vertrag widerrufen' @real", () => {
     await page.locator("#field-contract").fill("Beratung am Montag");
     const email = visitor();
     await page.locator("#field-email").fill(email);
-    const lost = (url: URL) => url.pathname === "/de/termin";
-    await page.route(lost, (route) => (route.request().method() === "POST" ? route.abort("connectionreset") : route.continue()));
+    await offline(page);
     await page.getByRole("button", { name: de.booking.revoke.submit }).click();
-    const notice = page.locator("[data-manage-notice=failed]");
-    await expect(notice).toContainText("dein Widerruf ist noch nicht angekommen");
+    const notice = page.locator("[data-manage-notice=unsure]");
+    await expect(notice).toContainText("Wir wissen nicht, ob dein Widerruf angekommen ist.");
+    await expect(page.locator("[data-manage-again]")).toHaveCount(0);
     // Whom to write to, as the legal notice has it.
     await expect(notice).toContainText("Mara Seebach");
     await expect(notice).toContainText("@example.com");
@@ -524,11 +556,116 @@ test.describe("the form 'Vertrag widerrufen' @real", () => {
     await expect(page.locator("#field-email")).toHaveValue(email);
     await expect(page.locator("#manage-title")).toBeFocused();
     expect(await axe(page)).toEqual([]);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await largeText(page);
+    expect(await noSideways(page)).toBeLessThanOrEqual(0);
     expect(await withdrawalsOf(creator)).toEqual([]);
-    await page.unroute(lost);
+    await page.unroute(isTermin);
     await page.getByRole("button", { name: de.booking.revoke.submit }).click();
     await expect(page.locator("#manage-title")).toHaveText(de.booking.revoke.doneTitle);
     expect(await withdrawalsOf(creator)).toHaveLength(1);
+  });
+
+  test("an answer that got lost does not make the declaration a second one @real", async ({ page }) => {
+    const creator = await studio();
+    await page.goto(`/de/termin?widerruf=${creator.username}`);
+    await hydrated(page, "#manage");
+    await page.locator("#field-name").fill("Vera Besucherin");
+    await page.locator("#field-contract").fill("Beratung am Montag");
+    await page.locator("#field-email").fill(visitor());
+    // The server has it; the browser never hears of it.
+    await page.route(isTermin, async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      await route.fetch();
+      await route.abort("connectionreset");
+    });
+    await page.getByRole("button", { name: de.booking.revoke.submit }).click();
+    await expect(page.locator("[data-manage-notice=unsure]")).toContainText("Sende ihn noch einmal, das schadet nicht");
+    expect(await withdrawalsOf(creator)).toHaveLength(1);
+    await page.unroute(isTermin);
+    await page.getByRole("button", { name: de.booking.revoke.submit }).click();
+    await expect(page.locator("#manage-title")).toHaveText(de.booking.revoke.doneTitle);
+    expect(await withdrawalsOf(creator)).toHaveLength(1);
+  });
+
+  test("a personal link that got no answer can be tried again, from both addresses @real", async ({ page, request, baseURL }) => {
+    const creator = await studio();
+    const booked = await book(request, baseURL, creator);
+    await offline(page);
+    await page.goto(`/de/termin?widerruf=${creator.username}#${booked.token}`);
+    await expect(page.locator("[data-manage-notice=failed]")).toContainText(de.booking.manage.failed);
+    await expect(screen(page)).not.toContainText("nicht angekommen");
+    await expect(page.locator("#field-email")).toHaveValue("");
+    expect(await axe(page)).toEqual([]);
+    // Still none: it says so again, and the button is still there.
+    await page.locator("[data-manage-again]").click();
+    await expect(page.locator("[data-manage-again]")).toBeVisible();
+    await page.unroute(isTermin);
+    await page.locator("[data-manage-again]").click();
+    await expect(page.locator("#field-email")).toHaveValue(booked.email);
+    await expect(page.locator("[data-manage-notice]")).toHaveCount(0);
+    // What is filled in by hand meanwhile goes out with the link, too: the match stays sure.
+    await offline(page);
+    await page.goto(`/de/termin?widerruf=${creator.username}&noch#${booked.token}`);
+    await expect(page.locator("[data-manage-again]")).toBeVisible();
+    await page.locator("#field-name").fill("Vera Besucherin");
+    await page.locator("#field-contract").fill("Beratung am Montag");
+    await page.locator("#field-email").fill(booked.email);
+    await page.unroute(isTermin);
+    await page.getByRole("button", { name: de.booking.revoke.submit }).click();
+    await expect(screen(page)).toContainText(de.booking.revoke.cancelled);
+    expect((await withdrawalsOf(creator))[0]).toMatch(/^t~cancelled~/);
+    // "Dein Termin" by the same link.
+    await offline(page);
+    await page.goto(`/de/termin?wieder#${booked.token}`);
+    await expect(page.locator("[data-manage-again]")).toHaveText(de.booking.manage.again);
+    await page.unroute(isTermin);
+    await page.locator("[data-manage-again]").click();
+    await expect(screen(page)).toHaveAttribute("data-manage-screen", "booking");
+  });
+
+  test("without a connection 'Dein Termin' says that nobody knows; a reason and a chosen time stay @real", async ({ page, request, baseURL }) => {
+    const booked = await book(request, baseURL, await studio());
+    const open = async (op: string) => {
+      await page.goto(`/de/termin?${op}#${booked.token}`);
+      await expect(screen(page)).toHaveAttribute("data-manage-screen", "booking");
+      await page.locator(`[data-manage-screen] button[value=${op}]`).first().click();
+      await expect(screen(page)).toHaveAttribute("data-manage-screen", op);
+    };
+    const unsure = page.locator("[data-manage-notice=unsure]");
+    await open("cancel");
+    await page.locator("textarea[name=reason]").fill("Ich bin krank.");
+    await offline(page);
+    await page.locator("button[value=cancelYes]").click();
+    await expect(unsure).toContainText(de.booking.manage.unsure);
+    await expect(page.locator("#manage-title")).toBeFocused();
+    await expect(page.locator("textarea[name=reason]")).toHaveValue("Ich bin krank.");
+    expect(await axe(page)).toEqual([]);
+    // Back changes nothing, so it only did not work.
+    await page.locator("button[value=view]").click();
+    await expect(page.locator("[data-manage-notice=failed]")).toContainText(de.booking.manage.failed);
+    await page.unroute(isTermin);
+
+    await open("move");
+    const time = page.locator("[data-manage-screen] input[name=startsAt]").last();
+    const chosen = (await time.getAttribute("value")) ?? "-";
+    await time.check({ force: true });
+    await offline(page);
+    await page.locator("button[value=moveTo]").click();
+    await expect(unsure).toContainText(de.booking.manage.unsure);
+    await expect(page.locator(`input[name=startsAt][value="${chosen}"]`)).toBeChecked();
+    await page.unroute(isTermin);
+
+    await open("cancel");
+    await page.locator("textarea[name=reason]").fill("Ich bin krank.");
+    await page.locator("button[value=cancelYes]").click();
+    await expect(screen(page)).toHaveAttribute("data-manage-screen", "booking");
+    expect((await bookingByReference(booked.reference)).status).toBe("cancelled_visitor");
+    await open("forget");
+    await offline(page);
+    await page.locator("button[value=forgetYes]").click();
+    await expect(unsure).toContainText(de.booking.manage.unsure);
+    expect(await axe(page)).toEqual([]);
   });
 
   test("'Dein Termin' and the cancel screen do not scroll sideways with letters at 200 %, in de, en and ar @real", async ({ page, request, baseURL }) => {
@@ -600,6 +737,10 @@ test.describe("the form 'Vertrag widerrufen' @real", () => {
       await expect(page).toHaveTitle(new RegExp(words.metaTitle.slice(0, 12)));
       await expect(page.locator("html")).toHaveAttribute("dir", lang === "ar" ? "rtl" : "ltr");
       await expect(page.locator("#field-creator")).toHaveValue("niemand-mit-diesem-namen");
+      // Who takes the data and how long they stay is said where they are typed (Art. 13 GDPR).
+      const privacy = page.locator("[data-revoke-privacy]");
+      await expect(privacy).toContainText("13");
+      await expect(privacy.locator("a")).toHaveAttribute("href", `/${lang}/datenschutz#terminbuchung`);
       await checked("form");
       await page.locator("#field-creator").fill("");
       await page.getByRole("button", { name: words.submit }).click();
@@ -633,6 +774,9 @@ test.describe("the form 'Vertrag widerrufen' @real", () => {
     await page.keyboard.type("Beratung am Montag");
     await page.keyboard.press("Tab");
     await page.keyboard.type("vera@example.org");
+    // The way to the privacy policy, then the button.
+    await page.keyboard.press("Tab");
+    await expect(page.locator("[data-revoke-privacy] a")).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: de.booking.revoke.submit })).toBeFocused();
     await page.keyboard.press("Enter");
