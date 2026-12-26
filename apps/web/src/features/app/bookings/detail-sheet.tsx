@@ -20,7 +20,7 @@ import { MoveView } from "./move-view";
 import { shownMails } from "./reminder-choice";
 import { FreshChip, MailChip, StatusChip } from "./status";
 import type { BookingDetail, BookingEvent, BookingMail, OwnerWarning } from "./types";
-import { canResend, dayWords, isLive, mailStamp, newKey, noMailsWord, saveFile } from "./ui";
+import { canResend, dayWords, isLive, mailStamp, newKey, noMailsWord, proven, saveFile } from "./ui";
 import { useBookingWords } from "./words";
 
 /*
@@ -338,7 +338,7 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
           ) : null}
           {dialog === "forget" && (detail.agreement !== null || forgetAll) ? (
             <p className="text-small text-pretty text-fg-secondary" data-forget-proof="">
-              {t("dialogs.forget.proof")}
+              {t(forgetAll || proven(detail.agreement) ? "dialogs.forget.proof" : "dialogs.forget.proofRequest")}
             </p>
           ) : null}
         </ConfirmDialog>

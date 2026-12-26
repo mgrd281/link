@@ -3,6 +3,7 @@
 import { Button, Card, Icon, icons, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { haptic } from "@/lib/haptics";
 import { formatterIn } from "@/lib/time/zoned";
@@ -80,6 +81,12 @@ export function WithdrawalsCard({ fallbackId }: { fallbackId: string }) {
 
   if (open.length === 0) return null;
   const shown = all ? open : open.slice(0, FIRST);
+  /** The button goes with the tap, so the focus goes on to the first of the new ones. */
+  const showAll = () => {
+    flushSync(() => setAll(true));
+    const next = open[FIRST];
+    if (next) document.getElementById(titleId(next.id))?.focus();
+  };
   return (
     <div {...focus}>
       <Card as="section" size="sm" aria-labelledby="bookings-withdrawals" className="grid min-w-0 gap-4" data-withdrawals>
@@ -96,7 +103,7 @@ export function WithdrawalsCard({ fallbackId }: { fallbackId: string }) {
           ))}
         </ul>
         {shown.length < open.length ? (
-          <Button size="sm" variant="secondary" className="justify-self-start" onClick={() => setAll(true)}>
+          <Button size="sm" variant="secondary" className="justify-self-start" onClick={showAll}>
             {tMore("more")}
           </Button>
         ) : null}

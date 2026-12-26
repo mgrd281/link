@@ -342,6 +342,7 @@ export function readAgreement(value: unknown): Agreement | null {
     reference: text(value.reference) ?? "",
     username: text(value.username) ?? "",
     serviceTitle: text(value.serviceTitle) ?? "",
+    serviceDescription: text(value.serviceDescription),
     place: text(value.place) ?? "",
     minutes: num(value.minutes),
     priceCents: num(value.priceCents),

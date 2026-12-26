@@ -1,5 +1,6 @@
 "use client";
 
+import { EMAIL } from "@/features/bookings/email-rule";
 import { HOLIDAY_REGIONS, holidayClosed, holidaysBetween } from "@/features/bookings/holidays";
 import { BOOKING_LIMITS } from "@/features/bookings/limits";
 import { slotEngine, type AvailabilityRows, type EngineOption } from "@/features/bookings/slots";
@@ -291,6 +292,7 @@ export function seedDemo(locale: OwnerLocale, now: number, trader: Trader = DEMO
   const agreements = bookings.flatMap((booking): Agreement[] => {
     if (booking.source !== "visitor" || booking.priceMode !== "fixed") return [];
     const contract = booking.status === "requested" ? null : booking.createdAt;
+    const description = services.find((service) => service.id === booking.serviceId)?.description;
     return [
       {
         id: newId(),
@@ -298,6 +300,7 @@ export function seedDemo(locale: OwnerLocale, now: number, trader: Trader = DEMO
         reference: booking.reference,
         username: "",
         serviceTitle: booking.serviceTitle,
+        serviceDescription: description === "" ? null : (description ?? null),
         place: booking.placeLabel,
         minutes: booking.minutes,
         priceCents: booking.priceCents ?? 0,
@@ -883,7 +886,7 @@ export function createDemoClient({
     async notifyEmailStart(email) {
       change((data) => {
         const address = email.trim().toLowerCase();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(address)) throw new BookingsError("invalid", "email");
+        if (!EMAIL.test(address)) throw new BookingsError("invalid", "email");
         // The demo sends nothing: its code is always 123456, as the demo's sign-in code shows on screen.
         data.notify = { address, verified: false, code: "123456", expiresAt: iso(clock() + 10 * MINUTE) };
         bump(data);

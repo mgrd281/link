@@ -124,7 +124,7 @@ function realAccount() {
     ],
     my_booking_agreements: [
       {
-        id: "a1", bookingId: "b1", reference: "LY-K7M2QX", username: "mila", serviceTitle: "Beratung", place: "Studio", minutes: 60, priceCents: 9000, currency: "EUR", startsAt: "2027-05-20T08:00:00+00:00", withdrawal: "standard",
+        id: "a1", bookingId: "b1", reference: "LY-K7M2QX", username: "mila", serviceTitle: "Beratung", serviceDescription: "Eine Stunde zu deinem Vorhaben.", place: "Studio", minutes: 60, priceCents: 9000, currency: "EUR", startsAt: "2027-05-20T08:00:00+00:00", withdrawal: "standard",
         trader: { name: "Mila Aurel", address: "Weg 1, 10115 Berlin", phone: "+49 30 1234567", email: "mila@example.com" }, terms: { policy: "Bitte pünktlich.", paymentNote: "Bar", cancelUntilMinutes: 1440 }, noticeVersion: "2026-06-19",
         earlyText: "Ich verlange …", earlyAt: AT, locale: "de", visitorName: "Lea Brandt", visitorEmail: "lea@example.com", agreedAt: AT, contractAt: AT, withdrawUntil: "2027-05-24T22:00:00+00:00", withdrawnAt: null,
       },

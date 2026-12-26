@@ -2851,7 +2851,8 @@
           "body": "Name, E-Mail, Telefon, Adresse und Notiz von {name} werden gelöscht. Die Buchung bleibt ohne Namen stehen.",
           "all": "Auch bei allen anderen Buchungen von {name} bei dir",
           "confirm": "Löschen",
-          "proof": "Der Nachweis über die bezahlte Buchung und einen Widerruf bleibt 13 Monate."
+          "proof": "Der Nachweis über die bezahlte Buchung und einen Widerruf bleibt 13 Monate.",
+          "proofRequest": "Der Nachweis über die Anfrage wird nach höchstens 30 Tagen gelöscht."
         }
       },
       "toast": {
@@ -3197,12 +3198,12 @@
         },
         "withdrawal": {
           "label": "Kann man den Vertrag widerrufen?",
-          "standard": "Ja, 14 Tage lang (gilt fast immer)",
-          "leisure": "Nein, Freizeitangebot mit festem Termin",
-          "urgent": "Nein, dringende Reparatur bei einem Hausbesuch",
+          "standard": "Ja, 14 Tage (gilt fast immer)",
+          "leisure": "Nein, Freizeitangebot",
+          "urgent": "Nein, dringende Reparatur",
           "standardHint": "Die Buchungsseite zeigt die Widerrufsbelehrung mit deinen Angaben aus dem Impressum und holt die Zustimmung ein, dass du zum Termin beginnst.",
-          "leisureHint": "Zum Beispiel eine Kultur- oder Sportveranstaltung. Bei Führungen, Kursen und Workshops als Hobby ist das nicht geklärt.",
-          "urgentHint": "Nur wenn man dich ausdrücklich darum bittet zu kommen, und nur für die Reparatur selbst. Für Varianten ohne Hausbesuch bleibt es bei 14 Tagen.",
+          "leisureHint": "Nur mit festem Termin, zum Beispiel eine Kultur- oder Sportveranstaltung. Bei Führungen, Kursen und Workshops als Hobby ist das nicht geklärt.",
+          "urgentHint": "Nur bei einem Hausbesuch, um den man dich ausdrücklich bittet, und nur für die Reparatur selbst. Für Varianten ohne Hausbesuch bleibt es bei 14 Tagen.",
           "law": "Das steht im Gesetz:",
           "warn": "Ob das zutrifft, entscheidest und verantwortest du. Bei Haaren, Kosmetik, Massage, Beratung, Unterricht und Fotoshootings gilt das Widerrufsrecht. Im Zweifel wähle „Ja“.",
           "setup": "Bei bezahlten Leistungen kann man 14 Tage lang widerrufen. Linkyo zeigt die Belehrung dazu. Ausnahmen stellst du später unter Leistungen ein."
@@ -3353,7 +3354,7 @@
             "role": "Du bist verantwortlich, Linkyo verarbeitet in deinem Auftrag.",
             "purpose": "Die Angaben dienen nur dazu, Termine zu vereinbaren und zu verwalten.",
             "processors": "Weitere Unternehmen: Supabase und Vercel (Server in Frankfurt, Sitz außerhalb der EU) und Scaleway (Frankreich).",
-            "deletion": "Die Angaben werden nach deiner Aufbewahrungsfrist gelöscht, auf Wunsch früher. Nur der E-Mail-Dienst bewahrt E-Mail-Adresse, Betreff und Sendezeiten länger auf; Einzelheiten im Vertrag."
+            "deletion": "Die Angaben werden nach deiner Aufbewahrungsfrist gelöscht, auf Wunsch früher. Der E-Mail-Dienst bewahrt E-Mail-Adresse, Betreff und Sendezeiten länger auf, und Nachweise über bezahlte Buchungen und Widerrufe bleiben 13 Monate; Einzelheiten im Vertrag."
           },
           "readContract": "Ganzen Vertrag lesen",
           "readTerms": "Regeln in den AGB lesen",
@@ -8958,7 +8959,7 @@
         "summary": "Drei Schritte, kein Konto, eine Bestätigung per E-⁠Mail.",
         "body": [
           "Wer bucht, wählt eine Leistung, dann Tag und Uhrzeit, und gibt zuletzt Name und E-⁠Mail-Adresse ein. Bei einem Hausbesuch kommt die Adresse dazu. Nach Telefonnummer und Notiz fragt die Seite nur, wenn du das unter „Optionen“ einschaltest. Die Schritte gibt es auf Deutsch, Englisch und Arabisch.",
-          "Danach kommt eine E-⁠Mail mit der Buchungsnummer und einem Link zum Verschieben und Absagen, bei einer bestätigten Buchung auch mit einem Eintrag für den Kalender. Kommen Buchungen bei dir erst als Anfrage an, steht dort, dass du noch antwortest. Bei kostenpflichtigen Terminen stehen dort auch der Vertrag und die Widerrufsbelehrung.",
+          "Danach kommt eine E-⁠Mail mit der Buchungsnummer und einem Link zum Verschieben und Absagen, bei einer bestätigten Buchung auch mit einem Eintrag für den Kalender. Kommen Buchungen bei dir erst als Anfrage an, steht dort, dass du noch antwortest. Die Bestätigung eines kostenpflichtigen Termins enthält auch den Vertrag und, wenn man ihn widerrufen kann, die Widerrufsbelehrung.",
           "Kommt der Seite etwas ungewöhnlich vor, zum Beispiel viele Buchungen in kurzer Zeit, fragt sie erst nach einem Code aus einer E-⁠Mail, bevor eine Zeit gebucht ist. Das macht es schwer, deine Zeiten mit erfundenen Adressen zu blockieren.",
           "Zu deinen freien Zeiten führt „Termin buchen“ auf deiner Seite. Du kannst auch direkt dorthin verlinken: mit der Adresse deiner Seite und /termin am Ende."
         ]
@@ -8998,7 +8999,7 @@
         "summary": "Wo die Angaben stehen, wann sie gelöscht werden und wie du sie früher löschst.",
         "body": [
           "Name, E-⁠Mail-Adresse und alles, was du sonst abfragst, stehen bei der Buchung in deinem Dashboard, nie auf deiner Seite. Frag nur, was du brauchst, und bitte nicht nach der Gesundheit.",
-          "Linkyo löscht diese Angaben nach einer Frist, die du unter „Buchungen“ › „Optionen“ wählst: 30, 90 oder 365 Tage nach dem Termin, am Anfang 90. Der Termin bleibt ohne Namen in deiner Liste. Bei abgesagten Terminen und abgelehnten Anfragen sind die Angaben nach spätestens 30 Tagen gelöscht; danach verschwindet auch der Eintrag. Nur der E-⁠Mail-Dienst bewahrt Adresse, Betreff und Sendezeiten der E-⁠Mails länger auf.",
+          "Linkyo löscht diese Angaben nach einer Frist, die du unter „Buchungen“ › „Optionen“ wählst: 30, 90 oder 365 Tage nach dem Termin, am Anfang 90. Der Termin bleibt ohne Namen in deiner Liste. Bei abgesagten Terminen und abgelehnten Anfragen sind die Angaben nach spätestens 30 Tagen gelöscht; danach verschwindet auch der Eintrag. Der E-⁠Mail-Dienst bewahrt Adresse, Betreff und Sendezeiten der E-⁠Mails länger auf.",
           "Ist der Termin vorbei oder abgesagt, geht es auch sofort: mit „Angaben löschen“ bei der Buchung. Wer gebucht hat, kann die eigenen Angaben dann ebenfalls löschen, über den Link in der E-⁠Mail. Nachweise über bezahlte Buchungen und Widerrufe bleiben 13 Monate, damit beide Seiten ihre Rechte belegen können.",
           "In der „Übersicht“ findest du unter den drei Punkten („Mehr“) auch „Als CSV exportieren“: So lädst du deine Buchungen als Datei herunter. Löschst du dein Konto, sagt Linkyo alle künftigen Termine ab und schreibt allen, die zu ihrem Termin schon eine E-⁠Mail bekommen haben. Allen anderen sagst du bitte vorher selbst ab."
         ]

@@ -118,6 +118,8 @@ export interface Agreement {
   reference: string;
   username: string;
   serviceTitle: string;
+  /** What the service's description said then; null without one. */
+  serviceDescription: string | null;
   place: string;
   minutes: number;
   priceCents: number;

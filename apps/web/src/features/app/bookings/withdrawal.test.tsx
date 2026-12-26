@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+import { BOOKING_LIMITS } from "@/features/bookings/limits";
 import { AVV_NEWEST } from "@/features/legal/avv-versions";
 import { EXCEPTION_LAW } from "@/features/legal/visitor-withdrawal";
 import ar from "@/messages/ar.json";
@@ -17,6 +18,7 @@ import { defaultSettings } from "./read";
 import { priceOf, WithdrawalChoice } from "./services-pane";
 import { dpaError } from "./setup-sheet";
 import type { Agreement, BookingDetail, BookingsState, GateReason, Withdrawal } from "./types";
+import { proven } from "./ui";
 import { WithdrawalRow } from "./withdrawals-card";
 
 /*
@@ -121,6 +123,20 @@ describe("the setup sheet's last button without the contract", () => {
   });
 });
 
+describe("what stays when a booking's details are deleted", () => {
+  it("is a proof of 13 months only once there was a contract or a withdrawal, else a request's 30 days", () => {
+    const at = "2027-05-01T08:00:00.000Z";
+    expect(proven(null)).toBe(false);
+    expect(proven({ contractAt: null, withdrawnAt: null })).toBe(false);
+    expect(proven({ contractAt: at, withdrawnAt: null })).toBe(true);
+    expect(proven({ contractAt: null, withdrawnAt: at })).toBe(true);
+    for (const lang of LANGS) {
+      expect(words(lang)("dialogs.forget.proof"), lang).toContain(String(BOOKING_LIMITS.purgeProofMonths));
+      expect(words(lang)("dialogs.forget.proofRequest"), lang).toContain(String(BOOKING_LIMITS.purgeClosedDays));
+    }
+  });
+});
+
 describe("a declaration of withdrawal", () => {
   const sure: Withdrawal = {
     id: "w1", receivedAt: "2027-05-07T03:00:00.000Z", name: "Yusuf Kaya", contract: "LY-K7M2QX", email: "yusuf@example.com", reference: "LY-K7M2QX", bookingId: "b1", serviceTitle: "Beratung", startsAt: "2027-05-07T09:00:00.000Z",
@@ -159,7 +175,7 @@ describe("a declaration of withdrawal", () => {
 
 describe("a booking's facts", () => {
   const agreement: Agreement = {
-    id: "a1", bookingId: "b1", reference: "LY-K7M2QX", username: "mila", serviceTitle: "Beratung", place: "Studio", minutes: 60, priceCents: 9000, currency: "EUR", startsAt: "2027-05-20T08:00:00.000Z", withdrawal: "standard",
+    id: "a1", bookingId: "b1", reference: "LY-K7M2QX", username: "mila", serviceTitle: "Beratung", serviceDescription: null, place: "Studio", minutes: 60, priceCents: 9000, currency: "EUR", startsAt: "2027-05-20T08:00:00.000Z", withdrawal: "standard",
     trader: { name: "Mila Aurel", address: "Weg 1", phone: "+49 30 1234567", email: "mila@example.com" }, terms: { policy: "", paymentNote: "Bar", cancelUntilMinutes: 1440 }, noticeVersion: "2026-06-19",
     earlyText: "…", earlyAt: "2027-05-10T07:20:00.000Z", locale: "de", visitorName: "Lea Brandt", visitorEmail: "lea@example.com", agreedAt: "2027-05-10T07:20:00.000Z", contractAt: "2027-05-10T07:20:00.000Z",
     withdrawUntil: "2027-05-24T22:00:00.000Z", withdrawnAt: null,

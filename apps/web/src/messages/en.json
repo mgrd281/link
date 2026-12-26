@@ -2851,7 +2851,8 @@
           "body": "{name}'s name, email, phone, address and note are deleted. The booking stays, without a name.",
           "all": "Also from every other booking {name} has with you",
           "confirm": "Delete",
-          "proof": "The record of the paid booking and of a withdrawal stays for 13 months."
+          "proof": "The record of the paid booking and of a withdrawal stays for 13 months.",
+          "proofRequest": "The record of the request is deleted after 30 days at most."
         }
       },
       "toast": {
@@ -3197,12 +3198,12 @@
         },
         "withdrawal": {
           "label": "Can people withdraw from the contract?",
-          "standard": "Yes, for 14 days (almost always applies)",
-          "leisure": "No, a leisure offer on a fixed date",
-          "urgent": "No, an urgent repair on a home visit",
+          "standard": "Yes, 14 days (almost always)",
+          "leisure": "No, a leisure offer",
+          "urgent": "No, an urgent repair",
           "standardHint": "The booking page shows the withdrawal notice with the details from your legal notice and asks for consent that you start at the appointment.",
-          "leisureHint": "For example a cultural or sports event. For guided tours, classes and hobby workshops this is not settled.",
-          "urgentHint": "Only if someone expressly asks you to come, and only for the repair itself. Options without a home visit keep the 14 days.",
+          "leisureHint": "Only on a fixed date, for example a cultural or sports event. For guided tours, classes and hobby workshops this is not settled.",
+          "urgentHint": "Only on a home visit someone expressly asks you to make, and only for the repair itself. Options without a home visit keep the 14 days.",
           "law": "What the law says (in German):",
           "warn": "You decide whether this applies, and you are responsible for it. For hair, cosmetics, massage, advice, lessons and photo shoots the right of withdrawal applies. If in doubt, choose “Yes”.",
           "setup": "People can withdraw from paid services for 14 days. Linkyo shows the notice for it. You set exceptions later under Services."
@@ -3353,7 +3354,7 @@
             "role": "You are the controller; Linkyo processes on your behalf.",
             "purpose": "The details are used only to arrange and manage appointments.",
             "processors": "Other companies: Supabase and Vercel (servers in Frankfurt, based outside the EU) and Scaleway (France).",
-            "deletion": "The details are deleted after your retention period, or earlier on request. Only the email service keeps the email address, the subject and the sending times longer; details are in the agreement."
+            "deletion": "The details are deleted after your retention period, or earlier on request. The email service keeps the email address, the subject and the sending times longer, and records of paid bookings and withdrawals stay for 13 months; details are in the agreement."
           },
           "readContract": "Read the whole agreement",
           "readTerms": "Read the rules in the terms and conditions",
@@ -8958,7 +8959,7 @@
         "summary": "Three steps, no account, a confirmation by email.",
         "body": [
           "To book, people choose a service, then a day and a time, and finally enter their name and email address. For a home visit they add the address. The page asks for a phone number and a note only if you turn that on under “Options”. The steps are available in German, English and Arabic.",
-          "Then an email arrives with the booking number and a link to reschedule or cancel; for a confirmed booking it also carries a calendar entry. If bookings come to you as a request first, it says that you still have to answer. For appointments that cost something it also contains the contract and the withdrawal notice.",
+          "Then an email arrives with the booking number and a link to reschedule or cancel; for a confirmed booking it also carries a calendar entry. If bookings come to you as a request first, it says that you still have to answer. The confirmation of an appointment that costs something also contains the contract and, if there is a right to withdraw, the withdrawal notice.",
           "If something looks unusual, for example many bookings in a short time, the page first asks for a code from an email before a time is booked. That makes it hard to block your times with made-up addresses.",
           "“Book an appointment” on your page leads to your free times. You can also link straight to them: use your page’s address with /termin at the end."
         ]
@@ -8998,7 +8999,7 @@
         "summary": "Where the details are, when they are deleted and how to delete them sooner.",
         "body": [
           "The name, the email address and whatever else you ask for are with the booking in your dashboard, never on your page. Ask only for what you need, and please not about health.",
-          "Linkyo deletes these details after a period you choose under “Bookings” › “Options”: 30, 90 or 365 days after the appointment, 90 at first. The appointment stays in your list without a name. For cancelled appointments and declined requests the details are deleted after 30 days at the latest; after that the entry disappears too. Only the email service keeps the address, subject and sending times of the emails longer.",
+          "Linkyo deletes these details after a period you choose under “Bookings” › “Options”: 30, 90 or 365 days after the appointment, 90 at first. The appointment stays in your list without a name. For cancelled appointments and declined requests the details are deleted after 30 days at the latest; after that the entry disappears too. The email service keeps the address, subject and sending times of the emails longer.",
           "Once the appointment is over or cancelled, you can also do it right away with “Delete details” on the booking. The person who booked can then delete their own details too, with the link in the email. Records of paid bookings and withdrawals stay for 13 months, so that both sides can prove their rights.",
           "In the “Overview” you also find “Export as CSV” behind the three dots (“More”): it downloads your bookings as a file. If you delete your account, Linkyo cancels all upcoming appointments and writes to everyone who already got an email about theirs. Please cancel with all others yourself first."
         ]

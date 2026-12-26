@@ -990,6 +990,31 @@ test.describe("Buchungen with the demo's sample", () => {
     await expect(sheet.locator("[data-withdrawal]")).toHaveCount(0);
   });
 
+  for (const [lang, words] of [["de", de], ["en", en], ["ar", ar]] as const) {
+    test(`Leistungen, ${lang}: whichever answer about the right to withdraw is chosen stands in its field in full, at 320 px too (ADR 0143)`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 720 });
+      await openDemo(page, { pane: "services", locale: lang });
+      await page.locator("[data-service]").nth(2).getByRole("button").first().click();
+      const right = page.getByRole("dialog").getByLabel(words.app.bookings.services.withdrawal.label, { exact: true });
+      await expect(right.locator("option")).toHaveCount(3);
+      const cut = await right.evaluate((field: HTMLSelectElement) => {
+        const style = getComputedStyle(field);
+        const room = field.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd);
+        const ruler = document.createElement("span");
+        Object.assign(ruler.style, { position: "absolute", whiteSpace: "pre", font: style.font, letterSpacing: style.letterSpacing });
+        document.body.append(ruler);
+        const over = [...field.options].flatMap((option) => {
+          ruler.textContent = option.label;
+          const width = ruler.getBoundingClientRect().width;
+          return width > room ? [`${option.label}: ${String(Math.ceil(width))} of ${String(Math.floor(room))}`] : [];
+        });
+        ruler.remove();
+        return over;
+      });
+      expect(cut).toEqual([]);
+    });
+  }
+
   test("ADR 0143: what a paid service still waits for stands on Übersicht and Leistungen, and the way leads to it", async ({ page }) => {
     await openDemo(page);
     const words = de.app.bookings;
@@ -1087,6 +1112,32 @@ test.describe("Buchungen with the demo's sample", () => {
       await expect(page.locator("#bookings-list")).toBeFocused();
     });
   }
+
+  test("ADR 0143: Übersicht draws five open withdrawals and the rest on demand; the focus goes on to the sixth", async ({ page }) => {
+    await openDemo(page);
+    await page.evaluate(() => {
+      const demo = JSON.parse(localStorage.getItem("linkyo.demo.v1") ?? "{}") as { session?: { accountId?: string } };
+      const key = `linkyo.demoBookings.${demo.session?.accountId ?? ""}`;
+      const data = JSON.parse(localStorage.getItem(key) ?? "{}") as { withdrawals: { id: string; name: string; sure: boolean }[] };
+      const unsure = data.withdrawals.find((entry) => !entry.sure);
+      if (!unsure) throw new Error("no withdrawal without a booking");
+      data.withdrawals = Array.from({ length: 7 }, (_, at) => ({ ...unsure, id: `w-${String(at)}`, name: `Person ${String(at + 1)}` }));
+      localStorage.setItem(key, JSON.stringify(data));
+    });
+    await page.reload();
+    await ready(page, "overview");
+    const card = page.locator("[data-withdrawals]");
+    const heads = card.getByRole("heading", { level: 3 });
+    await expect(heads).toHaveCount(5);
+    const more = card.getByRole("button", { name: de.app.bookings.more, exact: true });
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await expect(heads).toHaveCount(7);
+    await expect(more).toHaveCount(0);
+    await expect(heads.nth(5)).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(card.locator("[data-withdrawal]").nth(5).getByRole("button").first()).toBeFocused();
+  });
 
   test("§17: Home's task calls a new version one too, and each of its links ends at the card it stands on", async ({ page }) => {
     await openDemo(page);
