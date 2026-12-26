@@ -7279,6 +7279,7 @@
         "title": "E-Mails mit Problemen",
         "lead": "Die letzten im Zeitraum, höchstens {max}.",
         "none": "Keine im Zeitraum.",
+        "noBooking": "Ohne Buchung",
         "booking": "Buchung",
         "mail": "E-Mail",
         "at": "Zeitpunkt"
@@ -7357,6 +7358,7 @@
         "none": "Noch keine E-Mails.",
         "deleted": "Mit den Angaben der Person wurden auch die Nachweise über E-Mails gelöscht.",
         "toVisitor": "an die Adresse der Buchung",
+        "toDeclarant": "an die Adresse im Widerruf",
         "toOwner": "an den Creator",
         "due": "geht am {time} raus",
         "sent": "gesendet am {time}",
@@ -7389,6 +7391,8 @@
           "owner_request": "Neue Anfrage",
           "owner_changed": "Buchung geändert",
           "owner_cancelled": "Buchung abgesagt",
+          "withdrawal": "Eingangsbestätigung Widerruf",
+          "owner_withdrawal": "Widerruf eingegangen",
           "other": "E-Mail"
         }
       },

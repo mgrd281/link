@@ -7279,6 +7279,7 @@
         "title": "Emails with problems",
         "lead": "The latest in the period, {max} at most.",
         "none": "None in the period.",
+        "noBooking": "No booking",
         "booking": "Booking",
         "mail": "Email",
         "at": "Time"
@@ -7357,6 +7358,7 @@
         "none": "No emails yet.",
         "deleted": "The records of emails were deleted along with the person's details.",
         "toVisitor": "to the booking's address",
+        "toDeclarant": "to the address in the withdrawal",
         "toOwner": "to the creator",
         "due": "goes out {time}",
         "sent": "sent {time}",
@@ -7389,6 +7391,8 @@
           "owner_request": "New request",
           "owner_changed": "Booking changed",
           "owner_cancelled": "Booking cancelled",
+          "withdrawal": "Withdrawal receipt",
+          "owner_withdrawal": "Withdrawal received",
           "other": "Email"
         }
       },

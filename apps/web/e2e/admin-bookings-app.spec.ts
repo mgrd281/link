@@ -122,8 +122,11 @@ test.describe("Buchungen in the team console (ADR 0110 §15)", () => {
       await expect(job).toContainText(T.overview.system.level[level]);
       await expect(job.locator("svg")).toBeVisible();
     }
-    // Two e-mails of the sample went wrong; each leads to its booking.
-    await expect(page.locator("[data-problems]")).toHaveAttribute("data-problems", "2");
+    // Three e-mails of the sample went wrong; two lead to their booking, a withdrawal's receipt belongs to none (ADR 0143).
+    await expect(page.locator("[data-problems]")).toHaveAttribute("data-problems", "3");
+    await expect(page.locator("[data-problems]").getByRole("link")).toHaveCount(2);
+    await expect(page.locator("[data-problems]").getByText(W.problems.noBooking, { exact: true })).toBeVisible();
+    await expect(page.locator("[data-problems]")).toContainText(W.mails.kinds.withdrawal);
     await expect(page.locator("[data-problems]").getByRole("link", { name: "LY-4K7QX2" })).toHaveAttribute("href", `${PLACE}/LY-4K7QX2`);
     await expect(page.getByText(W.demo, { exact: true })).toBeVisible();
     // Counts only: nobody who books on somebody's page is listed.

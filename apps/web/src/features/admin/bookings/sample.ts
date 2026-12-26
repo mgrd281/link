@@ -348,7 +348,9 @@ export function seedBookings(now: number) {
       const beat = (job: string, minutes: number) => ({ job, lastRunAt: iso(at - minutes * MINUTE), lastOkAt: iso(at - minutes * MINUTE) });
       const sent = bookings.flatMap((booking) => booking.mails.map((mail) => ({ ...mail, reference: booking.reference })));
       const states = Object.values<SamplePage>(PAGES).flatMap((page) => page.calendars);
-      const wrong = sent.filter((mail) => mail.state === "failed" || mail.state === "unknown" || mail.delivery === "undeliverable");
+      // The receipt of a withdrawal that named no booking for sure (ADR 0143).
+      const loose = { reference: null, kind: "withdrawal", recipient: "visitor", state: "sent", delivery: "undeliverable", createdAt: iso(at - 3 * DAY), dueAt: null, sentAt: iso(at - 3 * DAY) } as const;
+      const wrong = [...sent, loose].filter((mail) => mail.state === "failed" || mail.state === "unknown" || mail.delivery === "undeliverable");
       return {
         at: iso(at),
         days: 30,
