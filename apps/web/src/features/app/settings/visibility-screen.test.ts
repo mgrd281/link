@@ -18,7 +18,8 @@ import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
 import { FREE_PLAN, type PlanState } from "./plan-screen";
-import { creditSwitch, CreditGroup, desktopQrNoteKeys, desktopQrPreviewState, storedVisibility, visibilityState } from "./visibility-screen";
+import { creditSwitch, CreditGroup, desktopQrNoteKeys, desktopQrPreviewState, storedVisibility } from "./visibility-screen";
+import { visibilityState } from "./visibility-value";
 
 /**
  * Settings › Sichtbarkeit stores only what differs from the default (spec §4.2): the page document carries nothing for

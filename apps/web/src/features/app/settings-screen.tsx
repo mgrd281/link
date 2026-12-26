@@ -46,7 +46,7 @@ import { helpLink, INVITE_HREF } from "./routes";
 import { Screen } from "./screen";
 import { LogOutGroup } from "./settings/log-out-group";
 import { PlanRow } from "./settings/plan-screen";
-import { visibilityState, VisibilityValue } from "./settings/visibility-screen";
+import { visibilityState, VisibilityValue } from "./settings/visibility-value";
 import { ProfileAvatar } from "./shell";
 import { useSite, type SiteDoc } from "./site-context";
 

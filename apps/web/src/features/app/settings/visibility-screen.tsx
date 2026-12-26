@@ -61,12 +61,6 @@ export function creditSwitch(plan: PlanState, stored: boolean | undefined): { ch
   return { checked: stored !== false, locked: true, note: plan.status === "failed" ? "failed" : null };
 }
 
-/** What the Settings row says about the page: paused, kept out of search engines, or public. */
-export function visibilityState(value: Visibility | undefined): "paused" | "hidden" | "public" {
-  if (value?.paused) return "paused";
-  return value?.search === false ? "hidden" : "public";
-}
-
 /** A line of the "Auf Computern" group's footer (`app.visibility`). */
 export type DesktopQrNoteKey = `desktopQrNote.${DesktopQrFit | "demo" | "paused" | "manual"}`;
 
@@ -371,23 +365,5 @@ export function CreditGroup({ plan, stored, manual, onChecked }: { plan: PlanSta
         onChecked={onChecked}
       />
     </ListGroup>
-  );
-}
-
-/**
- * The Settings row's value: "Pausiert" (with the pause's glyph) or "Ohne Suchmaschinen"; nothing while
- * everything is the default (a demo page is not public, so the row never claims it is).
- */
-export function VisibilityValue() {
-  const t = useTranslations("app.visibility.state");
-  const { doc } = useSite();
-  const state = visibilityState(doc.profile.visibility);
-  return state === "paused" ? (
-    <span className="inline-flex items-center gap-1">
-      <Icon icon={onHoldIcon} size="sm" />
-      {t("paused")}
-    </span>
-  ) : (
-    t(state)
   );
 }
