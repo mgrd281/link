@@ -17,7 +17,7 @@ export const LINK =
 
 /** A button with a frame of its own beside the filled ones: the island's quiet buttons (island/details.tsx) as a link. */
 const OUTLINED =
-  "inline-flex min-h-touch-target items-center gap-1 rounded-creator-button border border-creator-line-strong px-4 text-small font-semibold text-creator-fg transition-colors duration-micro hover:bg-creator-surface-2 [--color-focus:var(--creator-fg)] focus-visible:focus-ring motion-reduce:transition-none";
+  "inline-flex min-h-touch-target items-center gap-1 rounded-creator-button border border-creator-line-strong px-4 py-2 text-small font-semibold text-creator-fg transition-colors duration-micro hover:bg-creator-surface-2 [--color-focus:var(--creator-fg)] focus-visible:focus-ring motion-reduce:transition-none";
 
 export const LANGS: readonly FlowLang[] = ["de", "en", "ar"];
 
