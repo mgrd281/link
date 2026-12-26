@@ -19,7 +19,7 @@ export const HELP_QUESTIONS: Partial<Record<HelpSlug, readonly HelpQuestion[]>> 
 };
 
 /**
- * Not inside Linkyo's iPhone app (ADR 0087): what Linkyo costs (no price and no "Pro" there), and the website as an app on
- * the phone, which only a browser can install.
+ * Not inside Linkyo's iPhone app (ADR 0087): what Linkyo costs and AI assistants, a part of Pro (no price and no "Pro"
+ * there), and the website as an app on the phone, which only a browser can install.
  */
-export const BROWSER_ONLY: readonly HelpSlug[] = ["kosten", "app"];
+export const BROWSER_ONLY: readonly HelpSlug[] = ["kosten", "app", "ki-assistenten"];

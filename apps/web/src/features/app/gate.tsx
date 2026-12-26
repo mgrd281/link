@@ -12,6 +12,7 @@ import { inAppMode } from "@/features/app-mode/app-mode";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { bookingsEnabled } from "@/lib/flags";
 
+import { isConnectPath, opensBeforeWelcome } from "./assistants/before-welcome";
 import { intentReturnPath } from "./install/intents";
 import { LogOutProvider } from "./log-out";
 import { sectionPanelShown } from "./nav";
@@ -193,7 +194,8 @@ function SignedOut() {
   const online = useSyncExternalStore(lineChanges, () => navigator.onLine, () => true);
   const [word, setWord] = useState<"late" | "unreachable" | null>(null);
   // Back after sign-in: the same screen, and on Home the Add sheet a shortcut or a share asked for.
-  const login = `/login?next=${encodeURIComponent(intentReturnPath(pathname, window.location.search))}`;
+  // Coming from an AI assistant most people are new here: the sign-up, which also signs in whoever has an account (ADR 0144).
+  const login = `/${isConnectPath(pathname) ? "signup" : "login"}?next=${encodeURIComponent(intentReturnPath(pathname, window.location.search))}`;
   useEffect(() => {
     if (inAppMode()) {
       router.replace(login);
@@ -252,8 +254,9 @@ export function AppGate({ children }: { children: ReactNode }) {
   const snapshot = useAccount();
   const router = useRouter();
   const pathname = usePathname();
-  // Building with AI is part of the welcome (its draft comes back to the welcome's "you" step).
-  const needsWelcome = snapshot.status === "signedIn" && !snapshot.site.onboarded && pathname !== "/app/welcome" && pathname !== "/app/build";
+  // Building with AI is part of the welcome (its draft comes back to the welcome's "you" step), and so is a page an AI
+  // assistant fills in: connecting it and reviewing its suggestion come first (ADR 0144).
+  const needsWelcome = snapshot.status === "signedIn" && !snapshot.site.onboarded && pathname !== "/app/welcome" && pathname !== "/app/build" && !opensBeforeWelcome(pathname);
 
   useEffect(() => {
     if (needsWelcome) router.replace("/app/welcome");

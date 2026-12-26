@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { accountStore } from "@/features/account/store";
 import { DRAFT_PHONE_HEIGHT, DraftColumns, DraftPhone } from "@/features/ai/draft-phone";
+import { rememberAppliedDraft } from "@/features/ai/use-ai-run";
 import { blockTitle } from "@/features/directions/editor/block-title";
 import { applyOps, opBlock, readOps, type McpOp, type PageParts } from "@/features/mcp/ops";
 import { useRouter } from "@/i18n/navigation";
@@ -51,6 +52,9 @@ function OpRow({ label, detail, checked, fits, onToggle }: { label: ReactNode; d
  * phone, and Apply, which makes the ticked changes one step of the page's history (one Undo) and then saves like any
  * edit; under manual publishing it still waits for "Veröffentlichen". Discard removes the suggestion. The assistant
  * never publishes: this screen is the only way its suggestion reaches the page.
+ *
+ * For an account that has just been made (ADR 0144) it opens before the welcome flow and leads to its last step, as an AI
+ * draft does: the name and the address, and only then is the page online.
  */
 export function SuggestionScreen({ suggestionId, enabled }: { suggestionId: string; enabled: boolean }) {
   const t = useTranslations("app.assistants.review");
@@ -60,7 +64,8 @@ export function SuggestionScreen({ suggestionId, enabled }: { suggestionId: stri
   const format = useFormatter();
   const router = useRouter();
   const scrolled = useScrolled();
-  const { account, doc, dispatch, latest } = useSite();
+  const { account, site, doc, dispatch, latest } = useSite();
+  const fresh = !site.onboarded;
   const manual = usePublishing()?.manual === true;
   const demo = accountStore.demo;
   const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
@@ -130,6 +135,11 @@ export function SuggestionScreen({ suggestionId, enabled }: { suggestionId: stri
     const applied: SiteDoc = withSettings({ profile: result.parts.profile, blocks: result.parts.blocks, sizes: was.sizes, theme: result.parts.theme }, was.profile);
     dispatch({ type: "replace", doc: applied });
     await closeSuggestion(loaded.suggestion.id);
+    if (fresh) {
+      rememberAppliedDraft({ before: was, applied });
+      router.replace("/app/welcome?from=ai");
+      return;
+    }
     toast({
       title: t("applied"),
       // With manual publishing on, the change waits for "Veröffentlichen" like any other (ADR 0098).
@@ -216,7 +226,7 @@ export function SuggestionScreen({ suggestionId, enabled }: { suggestionId: stri
               })}
             </Card>
           </fieldset>
-          <p className="text-small text-fg-secondary">{manual ? t("manualNote") : t("liveNote")}</p>
+          <p className="text-small text-fg-secondary">{fresh ? t("newNote") : manual ? t("manualNote") : t("liveNote")}</p>
           <div data-review-actions className="sticky bottom-0 layer-sticky -mx-4 border-t border-line bg-canvas px-4 pt-3 pb-[max(var(--spacing-3),env(safe-area-inset-bottom))] md:-mx-8 md:px-8 lg:mx-0 lg:px-0">
             <p role="status" className="pb-2 text-small text-fg-secondary">
               {chosen.length === 0 ? t("none") : t("count", { count: chosen.length })}

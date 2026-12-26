@@ -3,6 +3,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import { PlanScreen } from "@/features/app/settings/plan-screen";
 import { domainsEnabled } from "@/features/custom-domains/server/config";
+import { mcpAvailable } from "@/features/mcp/config";
 
 export async function generateMetadata({
   params,
@@ -20,6 +21,7 @@ export async function generateMetadata({
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  // Whether Pro's own domain can be connected here (ADR 0125): the server's switch, so the pane lists it only then.
-  return <PlanScreen domains={domainsEnabled()} />;
+  // Whether Pro's own domain (ADR 0125) and AI assistants (ADR 0144) can be connected here: the server's switches, so
+  // the pane lists them only then.
+  return <PlanScreen domains={domainsEnabled()} assistants={mcpAvailable()} />;
 }

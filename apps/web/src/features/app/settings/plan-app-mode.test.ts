@@ -124,6 +124,17 @@ describe("the plan pane in the iPhone app", () => {
       expect(pastDue).toContain(plain(m.renews).trim());
     });
 
+    it(`${locale}: Pro's list names AI assistants only where they can be connected, never in Free's and never in the app (ADR 0144)`, () => {
+      const pane = (app: boolean, view: PlanView, assistants: boolean) => {
+        mode.app = app;
+        return textOf(renderToStaticMarkup(createElement(NextIntlClientProvider, { locale, messages: CATALOGUES[locale], timeZone: "Europe/Berlin", children: createElement(PlanGroups, { view, quota: QUOTA, assistants }) })), "\n");
+      };
+      expect(pane(false, VIEWS.stripe, true)).toContain(m.includes.assistants);
+      expect(pane(false, VIEWS.stripe, false)).not.toContain(m.includes.assistants);
+      expect(pane(false, VIEWS.free, true)).not.toContain(m.includes.assistants);
+      expect(pane(true, VIEWS.stripe, true)).not.toContain(m.includes.assistants);
+    });
+
     it(`${locale}: the Settings row names no plan in the app (the name stands only on the pane); a browser names it`, () => {
       const row = (app: boolean) => {
         mode.app = app;

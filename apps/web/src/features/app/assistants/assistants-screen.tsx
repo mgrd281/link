@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { accountStore } from "@/features/account/store";
+import { useAppMode } from "@/features/app-mode/use-app-mode";
 import { copyText } from "@/lib/clipboard";
 
 import { ListGroup, ListRow } from "../list";
@@ -12,11 +13,11 @@ import { SETTINGS_HREF } from "../routes";
 import { ColumnGroups, Screen } from "../screen";
 import { useSite } from "../site-context";
 
-import { isolate, loadConnections, loadSuggestions, revokeConnection, suggestionHref, type Connection, type WaitingSuggestion } from "./data";
+import { isolate, loadConnections, loadPro, loadSuggestions, revokeConnection, suggestionHref, type Connection, type WaitingSuggestion } from "./data";
 
 /** A waiting suggestion with the number of its changes that can be read. */
 type Waiting = WaitingSuggestion & { count: number };
-type Loaded = { status: "loading" } | { status: "failed" } | { status: "ready"; connections: Connection[]; suggestions: Waiting[] };
+type Loaded = { status: "loading" } | { status: "failed" } | { status: "ready"; pro: boolean; connections: Connection[]; suggestions: Waiting[] };
 
 const bdi = { bdi: (chunks: ReactNode) => <bdi>{chunks}</bdi> };
 
@@ -34,8 +35,8 @@ function useAssistants(accountId: string, active: boolean): { state: Loaded; rel
   useEffect(() => {
     if (!active) return;
     let current = true;
-    void Promise.all([loadConnections(accountId), loadSuggestions(accountId).then(counted)])
-      .then(([connections, suggestions]): Loaded => ({ status: "ready", connections, suggestions }))
+    void Promise.all([loadPro(), loadConnections(accountId), loadSuggestions(accountId).then(counted)])
+      .then(([pro, connections, suggestions]): Loaded => ({ status: "ready", pro, connections, suggestions }))
       .catch((): Loaded => ({ status: "failed" }))
       .then((next) => {
         if (current) setState(next);
@@ -68,11 +69,24 @@ function Address({ url }: { url: string }) {
   );
 }
 
+/** The account has no Pro (ADR 0144): one note and one row to the plan, as for custom domains. In the iPhone app without the word "Pro". */
+export function ProNote({ paused }: { paused: boolean }) {
+  const t = useTranslations("app.assistants.pro");
+  const app = useAppMode();
+  return (
+    <ListGroup>
+      <ListRow icon={icons.locked} title={t.rich(app ? "appOnly" : "title", bdi)} subtitle={t.rich(paused ? (app ? "appPaused" : "paused") : app ? "appBody" : "body", bdi)} subtitleWrap />
+      <ListRow icon={icons.billing} title={t("planLink")} href="/app/settings/plan" />
+    </ListGroup>
+  );
+}
+
 /**
  * Settings › KI-Assistenten (ADR 0126): how to connect an AI assistant (the address to add in it, in a few honest
  * steps), what an assistant may do and never does, the assistants connected (each can be ended after a question),
  * and the suggestions waiting for review. With the server switch off it says the feature is coming; in the demo it
- * shows how it works with a sample assistant, clearly marked, and connects nothing.
+ * shows how it works with a sample assistant, clearly marked, and connects nothing. Connecting is part of Pro (ADR 0144):
+ * without it a note and the way to the plan stand first, and connections made before stay listed and wait.
  */
 export function AssistantsScreen({ enabled, mcpUrl }: { enabled: boolean; mcpUrl: string }) {
   const t = useTranslations("app.assistants");
@@ -171,6 +185,7 @@ export function AssistantsScreen({ enabled, mcpUrl }: { enabled: boolean; mcpUrl
   return (
     <Screen title={t("title")} lead={t("lead")} back={back} preview grow>
       <ColumnGroups>
+        {state.status === "ready" && !state.pro ? <ProNote paused={state.connections.length > 0} /> : null}
         <section aria-labelledby="assistants-connect" className="grid grid-cols-1 gap-3 rounded-lg bg-group p-4 lg:border lg:border-line lg:p-6">
           <h2 id="assistants-connect" className="text-caption font-semibold text-fg-secondary">
             {t("connect.title")}

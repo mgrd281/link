@@ -34,6 +34,13 @@ export async function loadConnections(accountId: string): Promise<Connection[]> 
   return data.map((row) => ({ id: row.id, clientName: row.client_name, redirectHost: row.redirect_host, createdAt: row.created_at, lastUsedAt: row.last_used_at }));
 }
 
+/** Whether the account has Pro now (ADR 0144): the rule the server holds every call to, asked by the account itself. */
+export async function loadPro(): Promise<boolean> {
+  const { data, error } = await browserSupabase().rpc("my_mcp_pro");
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 export async function loadSuggestions(accountId: string): Promise<WaitingSuggestion[]> {
   const { data, error } = await browserSupabase()
     .from("mcp_suggestions")

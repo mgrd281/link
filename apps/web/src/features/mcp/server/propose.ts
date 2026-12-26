@@ -9,7 +9,7 @@ import { creatorTokens } from "@linkyo/tokens";
 import { checkFreeText, factsFrom, type Facts } from "@/features/ai/content-rules";
 import { validatePage } from "@/features/app/page-rules";
 
-import { blockProblems, LOCKED_FIELDS, withChanges, type BlockPosition, type McpOp, type PageParts, type ProfileChanges } from "../ops";
+import { applyOp, blockProblems, LOCKED_FIELDS, withChanges, type BlockPosition, type McpOp, type PageParts, type ProfileChanges } from "../ops";
 import type { LibraryImage } from "./page-view";
 import { randomId } from "./oauth";
 
@@ -285,4 +285,43 @@ export function buildTheme(args: Record<string, unknown>): McpOp {
     ...(typeof template === "string" ? { template } : {}),
     ...(accent === undefined ? {} : { accent: hex }),
   };
+}
+
+/** At most this many blocks in one `propose_page` call (a suggestion holds 50 changes). */
+export const MAX_PAGE_BLOCKS = 40;
+
+/**
+ * A whole page in one call (ADR 0144): profile texts, the look and the blocks in their order, each held to the same rules
+ * as a change of its own. All or nothing: every problem is named with its place, so the assistant puts them right in one
+ * go. The profile is checked last (its texts may name the web addresses the blocks link to) and listed first.
+ */
+export function buildPage(args: Record<string, unknown>, context: ProposeContext, notes: Notes): McpOp[] {
+  const { profile, theme, blocks } = args;
+  if (profile === undefined && theme === undefined && blocks === undefined) throw new ToolInputError("Give at least one of: profile, theme, blocks.");
+  if (blocks !== undefined && !Array.isArray(blocks)) throw new ToolInputError("blocks must be a list of blocks, in their order on the page.");
+  const list: unknown[] = blocks ?? [];
+  if (list.length > MAX_PAGE_BLOCKS) throw new ToolInputError(`Send at most ${String(MAX_PAGE_BLOCKS)} blocks in one call.`);
+  const problems: string[] = [];
+  let draft = context.draft;
+  const step = (place: string, build: (input: ProposeContext) => McpOp): McpOp[] => {
+    try {
+      const op = build({ draft, library: context.library });
+      const next = applyOp(draft, op);
+      const wrong = next ? pageProblems(next) : ["It does not fit the page."];
+      if (next && wrong.length === 0) {
+        draft = next;
+        return [op];
+      }
+      problems.push(`${place}: ${wrong.join(" ")}`);
+    } catch (error) {
+      if (!(error instanceof ToolInputError)) throw error;
+      problems.push(`${place}: ${error.message}`);
+    }
+    return [];
+  };
+  const added = list.flatMap((block, index) => step(`blocks[${String(index)}]`, (input) => buildAdd({ block }, input, notes)));
+  const look = theme === undefined ? [] : step("theme", () => buildTheme(isObject(theme) ? theme : {}));
+  const texts = profile === undefined ? [] : step("profile", (input) => buildProfile(isObject(profile) ? profile : {}, input, notes));
+  if (problems.length > 0) throw new ToolInputError(`Nothing was saved. Put these right and send the whole call again:\n${problems.map((problem) => `- ${problem}`).join("\n")}`);
+  return [...texts, ...look, ...added];
 }

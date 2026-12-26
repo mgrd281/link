@@ -64,7 +64,9 @@ export const SERVER_INFO = { name: "linkyo", title: "Linkyo", version: "1.0.0" }
 export const INSTRUCTIONS =
   "Linkyo is a link-in-bio service. These tools read the creator's Linkyo page and save suggestions for it. Nothing you do goes live: " +
   "every change waits in one suggestion the creator reviews and applies in the Linkyo dashboard (and, with manual publishing, publishes). " +
-  "Start with get_page; use list_block_types before adding a block. E-mail addresses and phone numbers are hidden from you as [E-Mail] and [Telefon].";
+  "Start with get_page. If it answers setUp: false the account is new: ask the creator for their name, what they do, their links, how people reach them and the look they like, then call propose_page once and give them the review link. " +
+  "Use list_block_types before adding a block. Use only what the creator told you or what is on the page; never invent facts. Never ask for passwords, sign-in codes or payment details. " +
+  "E-mail addresses and phone numbers on the page are hidden from you as [E-Mail] and [Telefon].";
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 

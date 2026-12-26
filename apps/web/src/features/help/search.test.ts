@@ -43,7 +43,7 @@ function articlesIn(
       throw error;
     },
   });
-  const plain = (key: string) => t.markup(key as never, { ...SITE_NUMBERS, ...plainTags } as never);
+  const plain = (key: string) => t.markup(key as never, { ...SITE_NUMBERS, address: "https://linkyo.test/api/mcp", ...plainTags } as never);
   // As the help page lists them: an article that follows a switch (`requires`) shows only while it is on.
   return HELP_ARTICLES.filter((article) => articleListed(article, { statistics, publishing, bookings, bookingReminders, assistants })).map((article) => {
     const base = `help.articles.${article.slug}`;

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 
+import { opensBeforeWelcome } from "@/features/app/assistants/before-welcome";
 import { INTENT_RETURN } from "@/features/app/install/intents";
 import { useRouter } from "@/i18n/navigation";
 
@@ -28,10 +29,16 @@ export function useSearchParam(name: string): string {
 export const safeNext = (value: string): string | null =>
   /^\/(?:app|admin)(?:\/[\w/-]*)?$/.test(value) || /^\/admin(?:\/[\w/-]*)?\?[\w=&,-]+$/.test(value) || /^\/checkout\/(?:pro|service\?package=(?:start|premium))$/.test(value) || INTENT_RETURN.test(value) ? value : null;
 
+/** The other sign-in page's address (`/login` or `/signup`), with where this visitor wanted to go. */
+export const withNext = (page: "/login" | "/signup", next: string): string => {
+  const wanted = safeNext(next);
+  return wanted ? `${page}?next=${encodeURIComponent(wanted)}` : page;
+};
+
 /**
  * Auth pages are for signed-out people. As soon as there is a session (after sign-up, log-in, or
- * when someone opens /login while signed in) this sends them on: new accounts to the welcome flow,
- * everyone else to where they wanted to go or the dashboard.
+ * when someone opens /login while signed in) this sends them on: new accounts to the welcome flow (first to the AI
+ * assistant they came from, ADR 0144), everyone else to where they wanted to go or the dashboard.
  */
 export function useLeaveWhenSignedIn() {
   const snapshot = useAccount();
@@ -41,7 +48,8 @@ export function useLeaveWhenSignedIn() {
     // Signed in, but the account could not be read: the gate behind this page says so and reads again.
     if (snapshot.status === "loading" && snapshot.failed) router.replace(safeNext(next) ?? "/app");
     if (snapshot.status !== "signedIn") return;
-    router.replace(snapshot.site.onboarded ? (safeNext(next) ?? "/app") : "/app/welcome");
+    const wanted = safeNext(next);
+    router.replace(snapshot.site.onboarded ? (wanted ?? "/app") : wanted && opensBeforeWelcome(wanted) ? wanted : "/app/welcome");
   }, [snapshot, router, next]);
   return snapshot.status === "signedIn";
 }

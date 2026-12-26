@@ -189,6 +189,10 @@ one. `features/app/first-load.test.ts` names the import that brings Zod or the l
   import their screen from one client entry, `assistants/task-screens.tsx`: with an entry each, Turbopack regrouped the
   chunks all dashboard routes share and `/[locale]/app` grew by 373 B for 30 B of code (ADR 0126, "Budgets"). A new
   full-screen task can do the same: measure `/[locale]/app` with `check-route-budgets.mjs` before and after.
+  **Part of Pro (ADR 0144):** the pane asks `my_mcp_pro()` and shows `ProNote`; the consent shows `NeedsPro` (checkout and
+  back through `?connect=`, `?paid=1` looks again) in place of Allow. In app mode neither says "Pro". The consent and the
+  review open before the welcome flow (`assistants/before-welcome.ts`, read by `gate.tsx` and the sign-in pages); applying
+  on an account that is not set up goes to `/app/welcome?from=ai`. Add no other address to that list without an ADR.
 - **Help:** link to articles with `helpLink(locale, slug)` (`routes.ts`, from `helpHref`), same tab. `helpFor`
   maps a screen to its article (the rail's "?"); `HelpLink` / `HelpGroup` (`help-link.tsx`) on the screens.
 - **⌘K palette** (`command-palette.tsx`, lazy, kit `CommandPalette`): screens, the Add entries (`openAdd({ pick })`

@@ -1,6 +1,6 @@
--- AI assistants over MCP (20261212140000_mcp.sql, ADR 0126): only our server writes the OAuth state, codes and
--- tokens work once and only for what they were made for, a reused refresh token ends the connection, owners read and
--- end only their own connections and suggestions, and everything goes with the account.
+-- AI assistants over MCP (20261212140000_mcp.sql, ADR 0126; 20270105100000_mcp_pro.sql, ADR 0144: part of Pro): only our
+-- server writes the OAuth state, codes and tokens work once and only for what they were made for, a reused refresh token
+-- ends the connection, owners read and end only their own connections and suggestions, and everything goes with the account.
 -- Run: pnpm db:test. Everything happens in one transaction and is rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -65,6 +65,9 @@ select ok(not has_function_privilege('authenticated', 'public.mcp_exchange_code(
 select ok(has_function_privilege('service_role', 'public.mcp_exchange_code(text, text, text, text, text, text, text, int, int)', 'execute'), 'our server can');
 select ok(not has_function_privilege('authenticated', 'public.mcp_access(text, text)', 'execute'), 'only our server checks tokens');
 select ok(not has_function_privilege('authenticated', 'public.mcp_save_suggestion(uuid, int, jsonb)', 'execute'), 'only our server saves suggestions');
+select ok(not has_function_privilege('authenticated', 'public.mcp_decide(text, uuid, text, text, boolean, text)', 'execute'), 'only our server stores the answer of the consent screen');
+select ok(not has_function_privilege('anon', 'public.my_mcp_pro()', 'execute'), 'visitors have no plan to ask for');
+select ok(has_function_privilege('authenticated', 'public.my_mcp_pro()', 'execute'), 'accounts ask for their own plan');
 select ok(not has_function_privilege('anon', 'public.revoke_my_mcp_grant(uuid)', 'execute'), 'visitors cannot revoke');
 select ok(has_function_privilege('authenticated', 'public.revoke_my_mcp_grant(uuid)', 'execute'), 'accounts can revoke their own');
 select ok(has_function_privilege('authenticated', 'public.close_my_mcp_suggestion(uuid)', 'execute'), 'and close their suggestions');
@@ -80,12 +83,21 @@ select throws_ok($$ insert into public.mcp_clients (client_id, redirect_uris) va
 insert into public.mcp_requests (id, client_id, redirect_uri, state, code_challenge, scopes, resource) values
   ('rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr1', 'lkc_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'https://assistant.example/callback', 'st-1', pg_temp.challenge(), array['page:read', 'page:suggest'], pg_temp.resource()),
   ('rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr2', 'lkc_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'https://assistant.example/callback', null, pg_temp.challenge(), array['page:read'], pg_temp.resource());
+select is((select expires_at - created_at from public.mcp_requests where id = 'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr1'), interval '60 minutes', 'an authorization waits an hour: long enough to sign up and get Pro');
 update public.mcp_requests set expires_at = now() - interval '1 minute' where id = 'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr2';
 
 select is(public.mcp_open_request('rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr1', pg_temp.uid('mia'), 'sess-mia', pg_temp.h('nonce-1')) ->> 'clientName', 'Test Assistant', 'the consent screen learns the assistant''s name');
 select is(public.mcp_open_request('rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr1', pg_temp.uid('nils'), 'sess-nils', pg_temp.h('nonce-x')), null, 'another account gets nothing once Mia opened it');
 select is(public.mcp_open_request('rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr1', pg_temp.uid('mia'), 'sess-other', pg_temp.h('nonce-x')), null, 'nor does another session of hers');
 select is(public.mcp_open_request('rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr2', pg_temp.uid('mia'), 'sess-mia', pg_temp.h('nonce-2')), null, 'an expired request opens nothing');
+-- Connecting is part of Pro (ADR 0144): without it an "allow" is refused and the request stays open for the way back.
+select is(public.mcp_open_request('rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr1', pg_temp.uid('mia'), 'sess-mia', pg_temp.h('nonce-1')) -> 'pro', 'false', 'the consent screen learns that Mia has no Pro');
+select is(public.mcp_decide('rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr1', pg_temp.uid('mia'), 'sess-mia', pg_temp.h('nonce-1'), true, pg_temp.h('code-1')) ->> 'error', 'notPro', 'without Pro nothing is allowed');
+select is((select count(*)::int from public.mcp_grants where profile_id = pg_temp.uid('mia')), 0, 'and no connection is made');
+select is((select decided_at from public.mcp_requests where id = 'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr1'), null, 'the request waits on');
+insert into public.entitlements (profile_id, product, source, status)
+  select pg_temp.uid(h), 'pro', 'team', 'active' from unnest(array['mia', 'nils', 'olga']) as people (h);
+select is(public.mcp_open_request('rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr1', pg_temp.uid('mia'), 'sess-mia', pg_temp.h('nonce-1')) -> 'pro', 'true', 'back with Pro, the same request goes on');
 select is(public.mcp_decide('rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr1', pg_temp.uid('mia'), 'sess-mia', pg_temp.h('wrong'), true, pg_temp.h('code-1')), null, 'an answer without the screen''s nonce is refused');
 select is(public.mcp_decide('rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr1', pg_temp.uid('mia'), 'sess-mia', pg_temp.h('nonce-1'), true, pg_temp.h('code-1')) ->> 'state', 'st-1', 'allowing answers where to send the browser back, with the state');
 select is(public.mcp_decide('rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr1', pg_temp.uid('mia'), 'sess-mia', pg_temp.h('nonce-1'), true, pg_temp.h('code-2')), null, 'a request is answered once');
@@ -137,6 +149,20 @@ select set_config('test.grant', (select id::text from public.mcp_grants where pr
 select set_config('test.nils', (select id::text from public.mcp_grants where profile_id = pg_temp.uid('nils')), true);
 insert into public.mcp_tokens (token_hash, kind, grant_id, family, resource, scopes, expires_at)
   values (pg_temp.h('at-6'), 'access', current_setting('test.grant')::uuid, gen_random_uuid(), pg_temp.resource(), array['page:read', 'page:suggest'], now() + interval '1 hour');
+
+-- Pro ends: the connection stays, and every call learns that there is no Pro now; it works again with Pro (ADR 0144).
+select is(public.mcp_access(pg_temp.h('at-6'), pg_temp.resource()) -> 'pro', 'true', 'with Pro a call may go on');
+update public.entitlements set status = 'canceled' where profile_id = pg_temp.uid('mia');
+select is(public.mcp_access(pg_temp.h('at-6'), pg_temp.resource()) -> 'pro', 'false', 'without Pro the call learns it at once');
+select is((select count(*)::int from public.mcp_grants where profile_id = pg_temp.uid('mia') and revoked_at is null), 1, 'the connection itself stays');
+set local role authenticated;
+select pg_temp.act_as('mia');
+select is(public.my_mcp_pro(), false, 'the settings say it too');
+select pg_temp.act_as('nils');
+select is(public.my_mcp_pro(), true, 'each account hears about its own plan only');
+reset role;
+update public.entitlements set status = 'active' where profile_id = pg_temp.uid('mia');
+select is(public.mcp_access(pg_temp.h('at-6'), pg_temp.resource()) -> 'pro', 'true', 'with Pro again the same connection works');
 
 select is((public.mcp_save_suggestion(current_setting('test.grant')::uuid, 0, '[{"op":"remove","id":"a"}]')) ->> 'revision', '1', 'the first change makes a suggestion');
 select is((public.mcp_save_suggestion(current_setting('test.grant')::uuid, 0, '[{"op":"remove","id":"b"}]')) ->> 'conflict', 'true', 'a write from an old read is refused');

@@ -243,7 +243,7 @@ test("the website has one plan, no contact form, and what is planned stands on /
   await expect(page.locator('#pricing [data-plan="free"] li')).toHaveCount(6);
   await expect(page.locator("#bookings")).toHaveCount(0);
   await page.goto("/de/funktionen#geplant");
-  await expect(page.locator("[data-planned]")).toHaveCount(6);
+  await expect(page.locator("[data-planned]")).toHaveCount(7);
 });
 
 for (const row of MUST_NOT_SHOW) {

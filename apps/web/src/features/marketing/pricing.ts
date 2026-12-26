@@ -43,7 +43,7 @@ export interface SiteState {
   domains?: boolean;
   /**
    * Creators can connect AI assistants over MCP (ADR 0126): only with real accounts and LINKYO_MCP=on
-   * (`mcpAvailable()`). Optional, so the website's own states (pricing, features) need not name it.
+   * (`mcpAvailable()`). Part of Pro (ADR 0144). Absent counts as off, so the line says "planned".
    */
   assistants?: boolean;
 }
@@ -78,7 +78,7 @@ export interface Plan {
 /**
  * Free, Pro and the page service side by side, each line marked "now", "launch" or "planned". Free
  * is there today. Pro (ADR 0066: AI drafts; hiding "Mit Linkyo gemacht", ADR 0121; its own domain once the switch is
- * on, ADR 0125; selling and sending e-mails to the fan list are planned) and the page service come with the start while
+ * on, ADR 0125; AI assistants the same way, ADR 0144; selling and sending e-mails to the fan list are planned) and the page service come with the start while
  * payments are off. The cookie-free statistics are a
  * Free line that is there today wherever pages are counted; where they are not, the line says it is
  * planned instead of claiming it. Manual publishing, tour dates from Ticketmaster and the fan list are Free lines
@@ -119,6 +119,8 @@ export function pricingPlans(state: SiteState): Plan[] {
         { key: "pricing.pro.lines.free", when: sold },
         // Its own domain (ADR 0125): a Pro line once domains can be connected here, planned until then.
         { key: "pricing.pro.lines.domain", when: state.domains === true ? sold : "planned" },
+        // Connecting an AI assistant (ADR 0144): a Pro line once creators can (LINKYO_MCP=on), planned until then.
+        { key: "pricing.pro.lines.assistants", when: state.assistants === true ? sold : "planned" },
         { key: "pricing.pro.lines.selling", when: "planned" },
         // Collecting addresses is Free (`pricing.free.lines.fans`); writing to them from Linkyo is what Pro may add (ADR 0122).
         { key: "pricing.pro.lines.broadcasts", when: "planned" },

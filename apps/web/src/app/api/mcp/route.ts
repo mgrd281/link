@@ -3,7 +3,7 @@ import { gate, NO_STORE, readBody } from "@/features/mcp/server/http";
 import { sha256Hex } from "@/features/mcp/server/oauth";
 import { handleMessage, INVALID_REQUEST, PARSE_ERROR, rpcError } from "@/features/mcp/server/rpc";
 import { accessFor, dbStore } from "@/features/mcp/server/store";
-import { callLimit, TOOLS, type ToolContext } from "@/features/mcp/server/tools";
+import { callGate, TOOLS, type ToolContext } from "@/features/mcp/server/tools";
 import { bearer } from "@/lib/server/user";
 
 export const runtime = "nodejs";
@@ -75,7 +75,7 @@ export async function POST(request: Request) {
   if (Array.isArray(message)) return Response.json(rpcError(null, INVALID_REQUEST, "Send one JSON-RPC message per request."), { status: 400, headers: { ...NO_STORE, ...cors } });
 
   const context: ToolContext = { access, origin: mcpOrigin(request), store: dbStore, now: new Date() };
-  const answer = await handleMessage(message, TOOLS, context, () => callLimit(context));
+  const answer = await handleMessage(message, TOOLS, context, () => callGate(context));
   if (answer === null) return new Response(null, { status: 202, headers: { ...NO_STORE, ...cors } });
 
   const accept = request.headers.get("accept") ?? "";

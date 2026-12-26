@@ -26,7 +26,7 @@ const KNOWN: Readonly<Record<string, readonly [count: number, values: string]>> 
   "apps/web/src/features/admin/orders/orders-data.ts": [5, "the database's message; the route's code; a word of ours"],
   "apps/web/src/features/admin/system/read.ts": [1, "an HTTP status"],
   "apps/web/src/features/app-mode/store-bridge.ts": [2, "the store's own message; a reason of the app's bridge"],
-  "apps/web/src/features/app/assistants/data.ts": [3, "the database's message"],
+  "apps/web/src/features/app/assistants/data.ts": [4, "the database's message"],
   "apps/web/src/features/app/bookings/calendars-group.tsx": [1, "a code of ours"],
   "apps/web/src/features/app/bookings/real-client.ts": [3, "codes; Postgres' DETAIL only in the field"],
   "apps/web/src/features/app/bookings/types.ts": [1, "a code and one word of ours (error-message.test.ts)"],

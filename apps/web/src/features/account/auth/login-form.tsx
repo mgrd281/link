@@ -14,7 +14,7 @@ import type { AuthError, CodeRequest } from "../types";
 import { AuthHeading } from "./auth-heading";
 import { CodeStep } from "./code-step";
 import { FormError } from "./fields";
-import { safeNext, useLeaveWhenSignedIn, useSearchParam } from "./shared";
+import { safeNext, useLeaveWhenSignedIn, useSearchParam, withNext } from "./shared";
 
 const locales = ["de", "en", "ar"] as const;
 
@@ -36,7 +36,8 @@ export function LoginForm() {
   const [withPassword, setWithPassword] = useState(false);
   const [password, setPassword] = useState("");
   const leaving = useLeaveWhenSignedIn();
-  const team = safeNext(useSearchParam("next"))?.startsWith("/admin") === true;
+  const next = useSearchParam("next");
+  const team = safeNext(next)?.startsWith("/admin") === true;
   // Back from an email link that no longer works (expired or used), whose account is suspended, or
   // whose sign-in could not finish (the account could not be read: /api/auth/confirm): say so, in the
   // words the code sign-in uses, until the next try.
@@ -188,7 +189,7 @@ export function LoginForm() {
         <p className="text-small text-fg-secondary text-center">
           {t("login.noAccount")}{" "}
           <IntentLink
-            href="/signup"
+            href={withNext("/signup", next)}
             className="min-h-touch-target text-link duration-micro hover:text-fg focus-visible:focus-ring active:bg-pressed -mx-2 inline-flex items-center rounded-full px-2 font-semibold transition-colors"
           >
             {t("login.signup")}

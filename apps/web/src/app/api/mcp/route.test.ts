@@ -20,6 +20,7 @@ const state = vi.hoisted(() => {
     registered: [] as unknown[],
     grant,
     decided: [] as unknown[],
+    pro: true,
     user: { id: "profile-1" },
   };
 });
@@ -34,7 +35,7 @@ vi.mock("@/lib/supabase/config", () => ({
 
 vi.mock("@/features/mcp/server/store", () => ({
   dbStore: {
-    site: () => Promise.resolve({ page: { profile: { username: "mira-hahn", displayName: "Mira", bio: "", avatar: { src: "no-image", alt: "" }, verified: false, locale: "de" }, blocks: [] }, theme: {}, updatedAt: "", release: null }),
+    site: () => Promise.resolve({ page: { profile: { username: "mira-hahn", displayName: "Mira", bio: "", avatar: { src: "no-image", alt: "" }, verified: false, locale: "de" }, blocks: [] }, theme: {}, updatedAt: "", release: null, onboarded: true }),
     suggestion: () => Promise.resolve(null),
     saveSuggestion: () => Promise.resolve({ id: "4f9c1b2e-0d3a-4c5b-8e6f-7a8b9c0d1e2f", revision: 1 }),
     take: () => Promise.resolve(true),
@@ -55,8 +56,10 @@ vi.mock("@/features/mcp/server/store", () => ({
   },
   findClient: () => Promise.resolve({ redirectUris: ["https://assistant.example/callback"] }),
   createRequest: () => Promise.resolve("R".repeat(32)),
-  openRequest: () => Promise.resolve({ clientName: "Claude", redirectUri: "https://assistant.example/callback", scopes: ["page:read", "page:suggest"], connected: false }),
+  openRequest: () => Promise.resolve({ clientName: "Claude", redirectUri: "https://assistant.example/callback", scopes: ["page:read", "page:suggest"], connected: false, pro: state.pro }),
   decideRequest: (...args: unknown[]) => {
+    // As the database does: an "allow" without Pro decides nothing (20270105100000_mcp_pro.sql).
+    if (args[4] === true && !state.pro) return Promise.resolve("notPro");
     state.decided.push(args);
     return Promise.resolve({ redirectUri: "https://assistant.example/callback", state: "st-1" });
   },
@@ -80,7 +83,7 @@ vi.mock("@/lib/server/user", async (importOriginal) => ({
 
 const SITE = "https://linkyo.test";
 const MCP = `${SITE}/api/mcp`;
-const ACCESS: Store.McpAccess = { grantId: "grant-1", profileId: "profile-1", scopes: ["page:read", "page:suggest"], clientName: "Claude" };
+const ACCESS: Store.McpAccess = { grantId: "grant-1", profileId: "profile-1", scopes: ["page:read", "page:suggest"], clientName: "Claude", pro: true };
 const TOKEN = `lkat_${"a".repeat(43)}`;
 
 beforeEach(() => {
@@ -92,6 +95,7 @@ beforeEach(() => {
   state.refreshed = [];
   state.registered = [];
   state.decided = [];
+  state.pro = true;
   state.grant = { ok: true, scopes: ["page:read", "page:suggest"] };
 });
 
@@ -285,7 +289,7 @@ describe("the consent calls", () => {
     const { GET, POST } = await import("./consent/[id]/route");
     const opened = await GET(new Request(`${SITE}/api/mcp/consent/${ID}`, { headers: { authorization: `Bearer ${session}` } }), params);
     const body = (await opened.json()) as { nonce: string };
-    expect(body).toMatchObject({ ok: true, clientName: "Claude", redirectHost: "assistant.example", connected: false, nonce: expect.any(String) as unknown });
+    expect(body).toMatchObject({ ok: true, clientName: "Claude", redirectHost: "assistant.example", connected: false, pro: true, nonce: expect.any(String) as unknown });
     const decide = (headers: Record<string, string>) =>
       POST(new Request(`${SITE}/api/mcp/consent/${ID}`, { method: "POST", headers: { authorization: `Bearer ${session}`, "content-type": "application/json", ...headers }, body: JSON.stringify({ decision: "allow", nonce: body.nonce }) }), params);
     // From another site, or without an Origin: refused before anything is decided.
@@ -305,6 +309,21 @@ describe("the consent calls", () => {
     expect(nonceHash).toMatch(/^[0-9a-f]{64}$/);
     expect(codeHash).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify(state.decided)).not.toContain(body.nonce);
+  });
+
+  it("say when the account has no Pro, refuse its allow and let it cancel (ADR 0144)", async () => {
+    state.pro = false;
+    const { GET, POST } = await import("./consent/[id]/route");
+    const opened = (await (await GET(new Request(`${SITE}/api/mcp/consent/${ID}`, { headers: { authorization: `Bearer ${session}` } }), params)).json()) as { pro: boolean; nonce: string };
+    expect(opened.pro).toBe(false);
+    const decide = (decision: string) =>
+      POST(new Request(`${SITE}/api/mcp/consent/${ID}`, { method: "POST", headers: { authorization: `Bearer ${session}`, "content-type": "application/json", origin: SITE, "sec-fetch-site": "same-origin" }, body: JSON.stringify({ decision, nonce: opened.nonce }) }), params);
+    const refused = await decide("allow");
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({ ok: false, error: "notPro" });
+    expect(state.decided).toEqual([]);
+    const denied = (await (await decide("deny")).json()) as { redirect: string };
+    expect(new URL(denied.redirect).searchParams.get("error")).toBe("access_denied");
   });
 
   it("need the creator signed in", async () => {

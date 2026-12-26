@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import { useEffect, useState, useSyncExternalStore, type ReactNode, type SubmitEvent } from "react";
 
+import { isConnectPath } from "@/features/app/assistants/before-welcome";
 import { legalLinksVisible } from "@/features/legal/company";
 import { IntentLink } from "@/features/marketing/intent-link";
 import { isReferralCode } from "@/features/referrals/rules";
@@ -20,7 +21,7 @@ import { addressFromTyped, localUsernameStatus, newProvisionalUsername } from ".
 import { AuthHeading } from "./auth-heading";
 import { CodeStep } from "./code-step";
 import { FormError } from "./fields";
-import { useLeaveWhenSignedIn, useSearchParam, useUsernameStatus } from "./shared";
+import { useLeaveWhenSignedIn, useSearchParam, useUsernameStatus, withNext } from "./shared";
 import type { Asked, Start } from "./start-from";
 
 /** The page from "Try it", small: loaded only for a visitor who brings one. When its file does not come, the form stands without it. */
@@ -187,6 +188,9 @@ export function SignupForm() {
   // The sign-up this form has made: when only its e-mail address was wrong, the page's address moves to the right one.
   const [made, setMade] = useState<{ username: string; email: string; held: string } | null>(null);
   const leaving = useLeaveWhenSignedIn();
+  // From an AI assistant that is being connected (ADR 0144): the form says what comes after it.
+  const next = useSearchParam("next");
+  const connecting = isConnectPath(next);
 
   const status = useUsernameStatus(username);
   const usernameError = errors.username ?? (username.length >= 3 && status && status !== "ok" && status !== "checking" && status !== "unknown" ? status : undefined);
@@ -313,7 +317,7 @@ export function SignupForm() {
 
   return (
     <>
-      {invite ? <AuthHeading title={t("signup.preparedTitle")} lead={t("signup.preparedLead")} /> : <AuthHeading title={t("signup.title")} lead={t(fromTemplate ? "signup.fromTemplate" : "signup.lead")} />}
+      {invite ? <AuthHeading title={t("signup.preparedTitle")} lead={t("signup.preparedLead")} /> : <AuthHeading title={t(connecting ? "signup.connectTitle" : "signup.title")} lead={t(connecting ? "signup.connectLead" : fromTemplate ? "signup.fromTemplate" : "signup.lead")} />}
       {/* The page built in "Try it", in sight while signing up (only when there is one). */}
       {draft && !invite ? <DraftThumbnail /> : null}
       <form method="dialog" noValidate onSubmit={(event) => void submit(event)} className="grid grid-cols-1 gap-4">
@@ -412,7 +416,7 @@ export function SignupForm() {
           error={errors.email ? t(`errors.${errors.email}`) : undefined}
         />
         <Button type="submit" variant="primary" size="cta" block loading={busy || leaving}>
-          {t("signup.submit")}
+          {t(connecting ? "code.submit" : "signup.submit")}
         </Button>
         {/* The terms and the privacy policy as links in the sentence (<terms>…</terms>, <privacy>…</privacy> in the message). */}
         <p className="text-caption text-pretty text-fg-secondary">
@@ -438,7 +442,7 @@ export function SignupForm() {
       </form>
       <p className="text-center text-small text-fg-secondary">
         {t("signup.haveAccount")}{" "}
-        <IntentLink href="/login" className="-mx-2 inline-flex min-h-touch-target items-center rounded-full px-2 font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring active:bg-pressed">
+        <IntentLink href={withNext("/login", next)} className="-mx-2 inline-flex min-h-touch-target items-center rounded-full px-2 font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring active:bg-pressed">
           {t("signup.login")}
         </IntentLink>
       </p>

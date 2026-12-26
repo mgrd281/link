@@ -105,6 +105,6 @@ describe("the ways from the dashboard to the team area and the checkout", () => 
       };
       visit(source);
     }
-    expect(found.sort()).toEqual(["features/ai/pro-sheet.tsx", "features/app/nav.tsx", "features/app/settings-screen.tsx", "features/app/settings/plan-screen.tsx"]);
+    expect(found.sort()).toEqual(["features/ai/pro-sheet.tsx", "features/app/assistants/connect-screen.tsx", "features/app/nav.tsx", "features/app/settings-screen.tsx", "features/app/settings/plan-screen.tsx"]);
   });
 });

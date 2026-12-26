@@ -1442,7 +1442,8 @@
           "domain": "Your own domain",
           "selling": "Sell products and downloads",
           "broadcasts": "Send emails to your fan list",
-          "credit": "Hide “Made with Linkyo”"
+          "credit": "Hide “Made with Linkyo”",
+          "assistants": "Connect AI assistants such as Claude or ChatGPT"
         }
       },
       "leadPaid": "Free costs nothing. No card, no notice period.",
@@ -1789,7 +1790,9 @@
       "draft": {
         "title": "Your page is coming along",
         "caption": "What you built in \"Try it\" comes along."
-      }
+      },
+      "connectTitle": "Connect to Linkyo",
+      "connectLead": "Enter your email. New here? Then your account is created along the way. After that you connect your assistant."
     },
     "login": {
       "title": "Welcome back",
@@ -3988,7 +3991,8 @@
           "everything": "Everything in Free",
           "proDrafts": "Up to {count} AI drafts a month",
           "proCredit": "Hide “Made with Linkyo”",
-          "domain": "Your own domain for your page"
+          "domain": "Your own domain for your page",
+          "assistants": "Connect AI assistants to your page"
         },
         "ai": {
           "left": "{left} of {allowance} left",
@@ -5859,7 +5863,7 @@
         "step2": "Enter the address above there. You don’t need a key.",
         "step3": "Sign in to Linkyo when asked and allow access.",
         "footer": "This works with assistants that support custom MCP connectors, such as Claude or ChatGPT. Your assistant’s help explains where to find the setting.",
-        "demo": "No assistant connects in the demo. This address works with a real account."
+        "demo": "No assistant connects in the demo. This address works with a real account and Pro."
       },
       "may": {
         "title": "What an assistant may do",
@@ -5924,7 +5928,17 @@
         "warning": "The app gave this name itself; Linkyo has not checked it. Only allow access if you just started connecting in your assistant yourself.",
         "again": "This app is already connected. If you allow again, it stays one connection.",
         "allow": "Allow",
-        "deny": "Deny"
+        "deny": "Deny",
+        "cancel": "Cancel",
+        "pro": {
+          "title": "Connecting assistants is part of Pro.",
+          "body": "Get Pro, then continue right here. This request waits for up to an hour.",
+          "soon": "Pro can’t be bought yet. Once it can, start connecting again in your assistant.",
+          "cta": "Get Pro",
+          "waitingTitle": "Your payment is being confirmed …",
+          "waiting": "This usually takes just a few seconds. You don’t need to do anything.",
+          "app": "AI assistants aren’t available for this account."
+        }
       },
       "review": {
         "title": "Suggestion from <bdi>{name}</bdi>",
@@ -5971,7 +5985,17 @@
           "title": "Discard suggestion?",
           "body": "The changes from {name} are deleted. Your page stays as it is.",
           "cancel": "Keep"
-        }
+        },
+        "newNote": "After applying it you choose your page’s address. Only then is it online."
+      },
+      "pro": {
+        "title": "AI assistants come with Pro.",
+        "body": "With Pro you connect your assistant here. Everything else stays as it is.",
+        "paused": "Your connections are paused: assistants can’t read or suggest anything right now. With Pro they continue without connecting again.",
+        "appOnly": "AI assistants aren’t available for this account.",
+        "appBody": "Everything else stays as it is.",
+        "appPaused": "Your connections are paused: assistants can’t read or suggest anything right now.",
+        "planLink": "Go to your plan"
       }
     }
   },
@@ -8373,7 +8397,8 @@
       "line": "Linkyo Pro · monthly",
       "price": "{price} a month ({vat}) · first charge today, then monthly on day {day}{short, select, yes { (on the last day in shorter months)} other {}}",
       "term": "Term: 1 month, renewing by 1 month each time. Cancel any time; Pro ends at the end of the paid month. This also works without signing in, under \"Cancel contracts here\".",
-      "includes": "Includes: AI drafts for your page, up to {count} a month. You can hide “Made with Linkyo”."
+      "includes": "Includes: AI drafts for your page, up to {count} a month. You can hide “Made with Linkyo”.",
+      "assistants": "Connect AI assistants such as Claude or ChatGPT to your page. They suggest changes, you apply them."
     },
     "features": "What's included",
     "total": "Total price",
@@ -8430,6 +8455,9 @@
       "pending": "We're confirming your payment …",
       "late": "This is taking longer than usual. Your confirmation comes by email; you'll then find the order in your dashboard.",
       "pro": "Thank you, Pro is active. The confirmation comes by email."
+    },
+    "connect": {
+      "cta": "Continue connecting"
     }
   },
   "email": {
@@ -9547,13 +9575,15 @@
       },
       "ki-assistenten": {
         "title": "Editing with AI assistants",
-        "summary": "Connect an AI assistant such as Claude or ChatGPT: it suggests changes, and only what you apply goes live.",
+        "summary": "With Pro you connect an AI assistant such as Claude or ChatGPT: it suggests changes, and only what you apply goes live.",
         "body": [
-          "Under “Settings” › “AI assistants” you connect your page to an AI assistant that supports custom MCP connectors, such as Claude or ChatGPT. The assistant can then read your page and suggest changes.",
+          "With Pro you connect your page to an AI assistant under “Settings” › “AI assistants”. It has to support custom MCP connectors, as Claude or ChatGPT do. The assistant can then read your page and suggest changes. Each connection belongs to your account alone.",
           "Copy the address there and add it in your assistant as a custom connector. Then you sign in to Linkyo. Linkyo shows you which app wants access and what it may do; it is connected only once you choose “Allow”.",
+          "No account yet? In your assistant, add a custom connector with the address {address}. Linkyo opens, you enter your email and confirm it, and your account is there. With Pro you then allow access. After that, tell the assistant who you are, what you do and which links belong on your page: it puts the whole page together as a suggestion. You review it, apply it and choose your address. Only then is the page online.",
           "What the assistant wants to change waits as a suggestion in your dashboard. You see your page before and after, untick single changes and apply the rest. Nothing goes live before you apply it; if you publish yourself, only after “Publish”. You can undo it like any change.",
           "The assistant gets no photos, no email addresses or phone numbers and not your legal notice. It can only choose pictures that are already on your page.",
-          "Under “Settings” › “AI assistants” you see every connected assistant and disconnect it with one tap. We delete suggestions left unchanged for 30 days."
+          "Under “Settings” › “AI assistants” you see every connected assistant and disconnect it with one tap. We delete suggestions left unchanged for 30 days.",
+          "When Pro ends, the connections are paused: assistants then read nothing and suggest nothing. Your page stays as it is."
         ]
       },
       "kosten": {

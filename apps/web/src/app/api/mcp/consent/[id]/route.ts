@@ -44,7 +44,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   } catch {
     return answer({ ok: false, error: "gone" }, 404);
   }
-  return answer({ ok: true, clientName: opened.clientName, redirectHost: host, scopes: opened.scopes, connected: opened.connected, nonce });
+  return answer({ ok: true, clientName: opened.clientName, redirectHost: host, scopes: opened.scopes, connected: opened.connected, pro: opened.pro, nonce });
 }
 
 /** Our own page only: the browser says where the request comes from (a cross-site form or script is refused). */
@@ -77,6 +77,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const code = allow ? newCode() : null;
   const decided = await decideRequest(id, signedIn.user.id, sessionOf(bearer(request) ?? ""), sha256Hex(input.nonce), allow, code ? sha256Hex(code) : null);
   if (!decided) return answer({ ok: false, error: "gone" }, 404);
+  // Connecting is part of Pro (ADR 0144); the request waits on while they get it.
+  if (decided === "notPro") return answer({ ok: false, error: "notPro" }, 403);
   const iss = mcpOrigin(request);
   const redirect = allow
     ? redirectWith(decided.redirectUri, { code, state: decided.state, iss })

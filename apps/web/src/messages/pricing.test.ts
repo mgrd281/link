@@ -75,7 +75,7 @@ describe("the pricing comparison", () => {
     // Pro ships AI drafts with the start; its own domain, selling and sending e-mails to the fan list are planned
     // (ADR 0066; the list itself is Free, ADR 0122).
     const pro = plans.find((plan) => plan.id === "pro");
-    expect(pro?.lines.filter((line) => line.when === "planned").map((line) => line.key)).toEqual(["pricing.pro.lines.domain", "pricing.pro.lines.selling", "pricing.pro.lines.broadcasts"]);
+    expect(pro?.lines.filter((line) => line.when === "planned").map((line) => line.key)).toEqual(["pricing.pro.lines.domain", "pricing.pro.lines.assistants", "pricing.pro.lines.selling", "pricing.pro.lines.broadcasts"]);
     expect(pro?.lines.filter((line) => line.when !== "planned").every((line) => line.when === "launch")).toBe(true);
     // Hiding "Mit Linkyo gemacht" (ADR 0121) is decided by the server from the entitlement: it comes with Pro itself.
     expect(pro?.lines.find((line) => line.key === "pricing.pro.lines.credit")?.when).toBe("launch");
@@ -93,6 +93,16 @@ describe("the pricing comparison", () => {
     expect(line({ payments: false, ...FULL, domains: true })).toBe("launch");
     expect(line({ payments: true, ...FULL, domains: true })).toBe("now");
     expect(line({ payments: true, ...FULL, domains: false })).toBe("planned");
+  });
+
+  it("lists connecting AI assistants under Pro as there only once creators can connect one here (ADR 0144)", () => {
+    const line = (state: SiteState) => pricingPlans(state)[1]?.lines.find((entry) => entry.key === "pricing.pro.lines.assistants")?.when;
+    expect(line({ payments: false, ...FULL })).toBe("planned");
+    expect(line({ payments: false, ...FULL, assistants: false })).toBe("planned");
+    expect(line({ payments: false, ...FULL, assistants: true })).toBe("launch");
+    expect(line({ payments: true, ...FULL, assistants: true })).toBe("now");
+    // Never on Free, and never part of the page service.
+    for (const plan of pricingPlans({ payments: true, ...FULL, assistants: true }).filter((entry) => entry.id !== "pro")) expect(plan.lines.some((entry) => entry.key.includes("assistants"))).toBe(false);
   });
 
   it("says in the FAQ what Pro holds: its own domain as part of it only once domains can be connected (ADR 0125)", () => {

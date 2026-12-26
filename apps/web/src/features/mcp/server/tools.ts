@@ -10,14 +10,15 @@ import { analyticsEnabled } from "@/lib/flags";
 import { CALLS_PER_MINUTE, suggestionPath, WRITES_PER_HOUR, type McpScope } from "../config";
 import { applyOp, applyOps, foldOp, readOps, type McpOp, type PageParts } from "../ops";
 import { imageLibrary, pageView } from "./page-view";
-import { ADD_TYPES, buildAdd, buildOrder, buildProfile, buildRemove, buildTheme, buildUpdate, pageProblems, ToolInputError, type Notes, type ProposeContext } from "./propose";
+import { ADD_TYPES, buildAdd, buildOrder, buildPage, buildProfile, buildRemove, buildTheme, buildUpdate, MAX_PAGE_BLOCKS, pageProblems, ToolInputError, type Notes, type ProposeContext } from "./propose";
 import { toolError, toolResult, type ToolDefinition, type ToolResult } from "./rpc";
 import type { McpAccess, McpStore } from "./store";
 
 /**
  * The tools an assistant gets (ADR 0126): three that read, and proposals that each add one change to the connection's
- * one waiting suggestion. None of them changes the page: the creator reviews and applies a suggestion in the
- * dashboard, and with manual publishing still publishes it there.
+ * one waiting suggestion, or a whole page at once (`propose_page`, for an account that has just been made, ADR 0144). None
+ * of them changes the page: the creator reviews and applies a suggestion in the dashboard, and with manual publishing
+ * still publishes it there. No tool runs for an account without Pro.
  */
 
 export interface ToolContext {
@@ -32,6 +33,9 @@ export const MAX_OPS = 50;
 
 const SAVED = (url: string) => `Saved as a suggestion. Open ${url} to review and apply it; nothing is live yet.`;
 
+/** What comes after the review for an account that has just been made. */
+const FRESH_NEXT = "This account is new: after applying it, the creator picks the page's address and the page goes online.";
+
 const can = (access: McpAccess, scope: McpScope) => access.scopes.includes(scope);
 
 interface Loaded {
@@ -40,6 +44,8 @@ interface Loaded {
   library: ReturnType<typeof imageLibrary>;
   suggestion: { id: string; ops: McpOp[]; revision: number } | null;
   draft: PageParts;
+  /** The account is new: its page is not set up and not public yet. */
+  fresh: boolean;
 }
 
 /** The page as stored, the suggestion waiting for it, and the page the suggestion would make. */
@@ -55,6 +61,7 @@ async function load(context: ToolContext): Promise<Loaded | null> {
     library: imageLibrary([site.page, site.release?.page]),
     suggestion: stored ? { id: stored.id, ops, revision: stored.revision } : null,
     draft: applyOps(current, ops).parts,
+    fresh: !site.onboarded,
   };
 }
 
@@ -62,8 +69,8 @@ const NO_PAGE = "This Linkyo account has no page yet. The creator sets one up in
 
 const reviewUrl = (context: ToolContext, id: string) => `${context.origin}${suggestionPath(id)}`;
 
-/** Adds one change to the suggestion, with a fresh read when another call saved in between. */
-async function propose(context: ToolContext, build: (input: ProposeContext, notes: Notes) => McpOp): Promise<ToolResult> {
+/** Adds one change (or a whole page's) to the suggestion, with a fresh read when another call saved in between. */
+async function propose(context: ToolContext, build: (input: ProposeContext, notes: Notes) => McpOp | McpOp[]): Promise<ToolResult> {
   if (!can(context.access, "page:suggest")) return toolError("This connection may only read the page. The creator can connect again and allow suggestions.");
   if (!(await context.store.take(`write:${context.access.grantId}`, 3600, WRITES_PER_HOUR))) {
     return toolError("Too many suggestions in the last hour. Ask the creator to review the waiting one first.");
@@ -72,17 +79,17 @@ async function propose(context: ToolContext, build: (input: ProposeContext, note
     const loaded = await load(context);
     if (!loaded) return toolError(NO_PAGE);
     const notes: Notes = new Set();
-    let op: McpOp;
+    let made: McpOp[];
     try {
-      op = build({ draft: loaded.draft, library: loaded.library }, notes);
+      made = [build({ draft: loaded.draft, library: loaded.library }, notes)].flat();
     } catch (error) {
       if (error instanceof ToolInputError) return toolError(error.message);
       throw error;
     }
-    const next = applyOp(loaded.draft, op);
+    const next = made.reduce<PageParts | null>((parts, op) => (parts ? applyOp(parts, op) : null), loaded.draft);
     const problems = next ? pageProblems(next) : ["The change does not fit the page."];
     if (problems.length > 0) return toolError(problems.join(" "));
-    const ops = foldOp(loaded.suggestion?.ops ?? [], op);
+    const ops = made.reduce<McpOp[]>((list, op) => foldOp(list, op), loaded.suggestion?.ops ?? []);
     if (ops.length > MAX_OPS) return toolError(`A suggestion holds at most ${String(MAX_OPS)} changes. Ask the creator to review the waiting one first.`);
     const saved = await context.store.saveSuggestion(context.access.grantId, loaded.suggestion?.revision ?? 0, ops);
     if ("conflict" in saved) continue;
@@ -90,14 +97,15 @@ async function propose(context: ToolContext, build: (input: ProposeContext, note
     if (saved.id === null) return toolResult("The suggestion is now empty and was removed. Nothing changed on the page.", { suggestion: null });
     const url = reviewUrl(context, saved.id);
     const left = applyOps(loaded.current, ops).applied.filter((done) => !done).length;
+    const added = made.flatMap((op) => (op.op === "add" ? [op.block.id] : []));
     const data: Record<string, unknown> = {
       status: "suggested",
       live: false,
       suggestion: { id: saved.id, changes: ops.length, reviewUrl: url },
-      ...(op.op === "add" ? { blockId: op.block.id } : {}),
+      ...(made.length === 1 && added[0] ? { blockId: added[0] } : added.length > 0 ? { blockIds: added } : {}),
       ...(notes.size > 0 || left > 0 ? { notes: [...notes, ...(left > 0 ? [`${String(left)} change(s) in the suggestion no longer fit the page as it is now and would be left out.`] : [])] } : {}),
     };
-    return toolResult(SAVED(url), data);
+    return toolResult(loaded.fresh ? `${SAVED(url)} ${FRESH_NEXT}` : SAVED(url), data);
   }
   return toolError("The suggestion changed at the same time. Please try again.");
 }
@@ -211,11 +219,28 @@ async function statsSummary(context: ToolContext): Promise<ToolResult> {
 // ── The tools ──────────────────────────────────────────────────────────────────────────────
 
 const read = (title: string) => ({ title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
+/** What an assistant does for an account that has just been made (ADR 0144): ask first, invent nothing, one call. */
+const FRESH_ASK =
+  "Ask the creator, in their language, for what is still missing: the name to show, what they do in one or two sentences, their links and social profiles, how people can reach them, and the look they like. " +
+  "Use only what they tell you and never invent facts, links or numbers. Then call propose_page once with everything.";
+
 /** A proposal changes nothing live: it adds to a suggestion the creator reviews. */
 const suggest = (title: string) => ({ title, readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false });
 
 const noArgs = { type: "object", properties: {}, additionalProperties: false } as const;
 const SUGGESTION_NOTE = "This only saves a suggestion: the creator reviews and applies it in the Linkyo dashboard; nothing changes on the live page.";
+
+const PROFILE_PROPERTIES = {
+  displayName: { type: "string", minLength: 1, maxLength: 60, description: "The name on the page." },
+  tagline: { type: "string", maxLength: 80, description: "One line under the name." },
+  bio: { type: "string", maxLength: 160, description: "A short introduction." },
+  location: { type: "string", maxLength: 60, description: "Where the creator is based." },
+  avatarAlt: { type: "string", maxLength: 300, description: "What the profile photo shows, for screen readers." },
+};
+const THEME_PROPERTIES = {
+  template: { type: "string", enum: [...TEMPLATE_IDS], description: "The template." },
+  accent: { type: "string", enum: ["template", ...SWATCH_NAMES], description: 'An accent colour, or "template" for the template\'s own.' },
+};
 
 export const TOOLS: readonly ToolDefinition<ToolContext>[] = [
   {
@@ -232,10 +257,9 @@ export const TOOLS: readonly ToolDefinition<ToolContext>[] = [
       const view = pageView(loaded.current, loaded.current.theme, context.origin, loaded.library, loaded.manual);
       const waiting = loaded.suggestion ? { changes: loaded.suggestion.ops.length, reviewUrl: reviewUrl(context, loaded.suggestion.id) } : null;
       const name = typeof view.profile.displayName === "string" ? view.profile.displayName : "the creator";
-      const lead = waiting
-        ? `The page of ${name}. A suggestion with ${String(waiting.changes)} change(s) is waiting for review at ${waiting.reviewUrl}.`
-        : `The page of ${name}.`;
-      return toolResult(lead, { ...view, suggestion: waiting });
+      const page = loaded.fresh ? `This account is new and its page is not public yet. ${FRESH_ASK}` : `The page of ${name}.`;
+      const lead = waiting ? `${page} A suggestion with ${String(waiting.changes)} change(s) is waiting for review at ${waiting.reviewUrl}.` : page;
+      return toolResult(lead, { ...view, setUp: !loaded.fresh, suggestion: waiting });
     },
   },
   {
@@ -256,6 +280,33 @@ export const TOOLS: readonly ToolDefinition<ToolContext>[] = [
     annotations: read("Page statistics, last 30 days"),
     run(_args, context) {
       return statsSummary(context);
+    },
+  },
+  {
+    name: "propose_page",
+    title: "Suggest a whole page",
+    description:
+      `Suggest a whole page in one call: profile texts, a look and the blocks in their order. Meant for a new account (get_page answers setUp: false) or a page that is nearly empty; for single changes use the other tools. ${SUGGESTION_NOTE} ` +
+      `blocks (at most ${String(MAX_PAGE_BLOCKS)}) go after the blocks that are already there; each holds a block's type and fields (see list_block_types; leave out id). ` +
+      'Social profiles go into one socials block, ways to reach the creator into one contact block (mailto:, tel: or https:). Pictures: {"src":"none:","alt":""}, the creator adds them. ' +
+      "If anything does not fit, nothing is saved and the answer names every problem.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        profile: { type: "object", properties: PROFILE_PROPERTIES, additionalProperties: false },
+        theme: { type: "object", properties: THEME_PROPERTIES, additionalProperties: false },
+        blocks: {
+          type: "array",
+          maxItems: MAX_PAGE_BLOCKS,
+          description: "The blocks, in their order on the page.",
+          items: { type: "object", properties: { type: { type: "string", enum: [...ADD_TYPES] } }, required: ["type"], additionalProperties: true },
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: suggest("Suggest a whole page"),
+    run(args, context) {
+      return propose(context, (input, notes) => buildPage(args, input, notes));
     },
   },
   {
@@ -334,17 +385,7 @@ export const TOOLS: readonly ToolDefinition<ToolContext>[] = [
     name: "propose_profile",
     title: "Suggest profile texts",
     description: `Suggest new profile texts: the name, the line under it, the short bio, the place, or the profile photo's description for screen readers. ${SUGGESTION_NOTE} The photo itself stays the creator's.`,
-    inputSchema: {
-      type: "object",
-      properties: {
-        displayName: { type: "string", minLength: 1, maxLength: 60, description: "The name on the page." },
-        tagline: { type: "string", maxLength: 80, description: "One line under the name." },
-        bio: { type: "string", maxLength: 160, description: "A short introduction." },
-        location: { type: "string", maxLength: 60, description: "Where the creator is based." },
-        avatarAlt: { type: "string", maxLength: 300, description: "What the profile photo shows, for screen readers." },
-      },
-      additionalProperties: false,
-    },
+    inputSchema: { type: "object", properties: PROFILE_PROPERTIES, additionalProperties: false },
     annotations: suggest("Suggest profile texts"),
     run(args, context) {
       return propose(context, (input, notes) => buildProfile(args, input, notes));
@@ -354,14 +395,7 @@ export const TOOLS: readonly ToolDefinition<ToolContext>[] = [
     name: "propose_theme",
     title: "Suggest a look",
     description: `Suggest a template (a new template starts with its own colours) and/or an accent colour. ${SUGGESTION_NOTE}`,
-    inputSchema: {
-      type: "object",
-      properties: {
-        template: { type: "string", enum: [...TEMPLATE_IDS], description: "The template." },
-        accent: { type: "string", enum: ["template", ...SWATCH_NAMES], description: 'An accent colour, or "template" for the template\'s own.' },
-      },
-      additionalProperties: false,
-    },
+    inputSchema: { type: "object", properties: THEME_PROPERTIES, additionalProperties: false },
     annotations: suggest("Suggest a look"),
     run(args, context) {
       return propose(context, () => buildTheme(args));
@@ -388,7 +422,15 @@ export const TOOLS: readonly ToolDefinition<ToolContext>[] = [
   },
 ];
 
-/** A tool call's rate limit for the connection (refused calls are tool results, so the assistant can say so). */
-export async function callLimit(context: ToolContext): Promise<ToolResult | null> {
+/**
+ * Whether a tool call may run at all: the account has Pro (ADR 0144; without it the connection waits, and nothing is read
+ * or saved), and the connection's rate limit. A refusal is a tool result, so the assistant can say it.
+ */
+export async function callGate(context: ToolContext): Promise<ToolResult | null> {
+  if (!context.access.pro) {
+    return toolError(
+      `AI assistants are part of Linkyo Pro, and this account does not have Pro now. Nothing was read or changed. The creator can see their plan at ${context.origin}/app/settings/plan; the connection works again as soon as the account has Pro.`,
+    );
+  }
   return (await context.store.take(`call:${context.access.grantId}`, 60, CALLS_PER_MINUTE)) ? null : toolError("Too many calls in the last minute. Please wait a moment.");
 }

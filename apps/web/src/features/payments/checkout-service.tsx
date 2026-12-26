@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { useAccount } from "@/features/account/store";
+import { connectHref } from "@/features/app/assistants/before-welcome";
 import { clockTime, deadline, longDate } from "@/features/email/templates/render";
 import { Link } from "@/i18n/navigation";
 import { accessToken } from "@/lib/supabase/access-token";
@@ -187,8 +188,9 @@ interface DoneOrder {
  * longer, where the confirmation comes and offers the dashboard, and keeps looking more slowly for a
  * few minutes. Pro: a short thank you.
  */
-export function CheckoutDone({ sessionId, pro }: { sessionId: string | null; pro: boolean }) {
+export function CheckoutDone({ sessionId, pro, connect = null }: { sessionId: string | null; pro: boolean; connect?: string | null }) {
   const t = useTranslations("checkout.done");
+  const tCheckout = useTranslations("checkout");
   const tPackage = useTranslations("orders.package");
   const locale = useLocale() as CheckoutLocale;
   const snapshot = useAccount();
@@ -230,8 +232,9 @@ export function CheckoutDone({ sessionId, pro }: { sessionId: string | null; pro
       <div className="grid gap-6">
         <h1 className="text-h1 text-balance">{t("pro")}</h1>
         <Button asChild variant="primary" size="cta" className="group justify-self-start">
-          <Link href="/app">
-            <AppLabel />
+          {/* Back to the AI assistant they were connecting when Pro was missing (ADR 0144). */}
+          <Link href={connect ? connectHref(connect, { paid: true }) : "/app"}>
+            {connect ? tCheckout("connect.cta") : <AppLabel />}
             <Icon icon={icons.forward} size="md" />
           </Link>
         </Button>

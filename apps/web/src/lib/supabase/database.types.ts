@@ -4308,6 +4308,7 @@ export type Database = {
       };
       my_bookings_state: { Args: Record<PropertyKey, never>; Returns: Json };
       my_fan_counts: { Args: Record<PropertyKey, never>; Returns: Json };
+      my_mcp_pro: { Args: Record<PropertyKey, never>; Returns: boolean };
       my_moderation: { Args: Record<PropertyKey, never>; Returns: Json };
       my_order: { Args: { target: string }; Returns: Json };
       my_orders: { Args: Record<PropertyKey, never>; Returns: Json };

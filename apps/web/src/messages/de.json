@@ -1442,7 +1442,8 @@
           "domain": "Eigene Domain",
           "selling": "Produkte und Downloads verkaufen",
           "broadcasts": "E-⁠Mails an deine Fan-Liste senden",
-          "credit": "„Mit Linkyo gemacht“ ausblenden"
+          "credit": "„Mit Linkyo gemacht“ ausblenden",
+          "assistants": "KI-Assistenten wie Claude oder ChatGPT verbinden"
         }
       },
       "leadPaid": "Free kostet nichts. Ohne Kreditkarte, ohne Kündigungsfrist.",
@@ -1789,7 +1790,9 @@
       "draft": {
         "title": "Deine Seite wartet auf dich",
         "caption": "Was du bei „Probier's aus“ gebaut hast, kommt mit."
-      }
+      },
+      "connectTitle": "Mit Linkyo verbinden",
+      "connectLead": "Gib deine E-Mail ein. Neu hier? Dann entsteht dein Konto gleich mit. Danach verbindest du deinen Assistenten."
     },
     "login": {
       "title": "Willkommen zurück",
@@ -3988,7 +3991,8 @@
           "everything": "Alles aus „Kostenlos“",
           "proDrafts": "Bis zu {count} KI-Entwürfe im Monat",
           "proCredit": "„Mit Linkyo gemacht“ ausblenden",
-          "domain": "Eigene Domain für deine Seite"
+          "domain": "Eigene Domain für deine Seite",
+          "assistants": "KI-Assistenten mit deiner Seite verbinden"
         },
         "ai": {
           "left": "Noch {left} von {allowance}",
@@ -5859,7 +5863,7 @@
         "step2": "Gib dort die Adresse von oben ein. Einen Schlüssel brauchst du nicht.",
         "step3": "Melde dich bei Linkyo an, wenn du gefragt wirst, und erlaube den Zugriff.",
         "footer": "Das klappt mit Assistenten, die eigene MCP-Connectoren unterstützen, etwa Claude oder ChatGPT. Wo du die Einstellung findest, erklärt die Hilfe deines Assistenten.",
-        "demo": "In der Demo verbindet sich kein Assistent. Mit einem echten Konto funktioniert diese Adresse."
+        "demo": "In der Demo verbindet sich kein Assistent. Mit einem echten Konto und Pro funktioniert diese Adresse."
       },
       "may": {
         "title": "Was ein Assistent darf",
@@ -5924,7 +5928,17 @@
         "warning": "Den Namen hat die App selbst angegeben; Linkyo hat ihn nicht geprüft. Erlaube den Zugriff nur, wenn du das Verbinden gerade selbst in deinem Assistenten gestartet hast.",
         "again": "Diese App ist schon verbunden. Erlaubst du erneut, bleibt es bei einer Verbindung.",
         "allow": "Erlauben",
-        "deny": "Ablehnen"
+        "deny": "Ablehnen",
+        "cancel": "Abbrechen",
+        "pro": {
+          "title": "Assistenten verbinden ist Teil von Pro.",
+          "body": "Hol dir Pro; danach machst du genau hier weiter. Diese Anfrage wartet bis zu einer Stunde.",
+          "soon": "Pro lässt sich noch nicht buchen. Sobald es das gibt, startest du das Verbinden in deinem Assistenten neu.",
+          "cta": "Pro holen",
+          "waitingTitle": "Deine Zahlung wird bestätigt …",
+          "waiting": "Das dauert meist nur ein paar Sekunden. Du musst nichts tun.",
+          "app": "KI-Assistenten sind für dieses Konto nicht verfügbar."
+        }
       },
       "review": {
         "title": "Vorschlag von <bdi>{name}</bdi>",
@@ -5971,7 +5985,17 @@
           "title": "Vorschlag verwerfen?",
           "body": "Die Änderungen von {name} werden gelöscht. Deine Seite bleibt, wie sie ist.",
           "cancel": "Behalten"
-        }
+        },
+        "newNote": "Nach dem Übernehmen wählst du die Adresse deiner Seite. Erst dann ist sie online."
+      },
+      "pro": {
+        "title": "KI-Assistenten gibt es mit Pro.",
+        "body": "Mit Pro verbindest du hier deinen Assistenten. Alles andere bleibt, wie es ist.",
+        "paused": "Deine Verbindungen ruhen: Assistenten können gerade nichts lesen und nichts vorschlagen. Mit Pro geht es ohne neues Verbinden weiter.",
+        "appOnly": "KI-Assistenten sind für dieses Konto nicht verfügbar.",
+        "appBody": "Alles andere bleibt, wie es ist.",
+        "appPaused": "Deine Verbindungen ruhen: Assistenten können gerade nichts lesen und nichts vorschlagen.",
+        "planLink": "Zu deinem Plan"
       }
     }
   },
@@ -8373,7 +8397,8 @@
       "line": "Linkyo Pro · monatlich",
       "price": "{price} pro Monat ({vat}) · erste Abbuchung heute, dann monatlich am {day}.{short, select, yes { (in kürzeren Monaten am Monatsletzten)} other {}}",
       "term": "Laufzeit: 1 Monat, verlängert sich jeweils um 1 Monat. Kündigen jederzeit zum Ende des bezahlten Monats, auch ohne Anmeldung unter „Verträge hier kündigen“.",
-      "includes": "Enthält: KI-Entwürfe für deine Seite, bis zu {count} im Monat. „Mit Linkyo gemacht“ kannst du ausblenden."
+      "includes": "Enthält: KI-Entwürfe für deine Seite, bis zu {count} im Monat. „Mit Linkyo gemacht“ kannst du ausblenden.",
+      "assistants": "KI-Assistenten wie Claude oder ChatGPT mit deiner Seite verbinden. Sie schlagen Änderungen vor, du übernimmst sie."
     },
     "features": "Das ist enthalten",
     "total": "Gesamtpreis",
@@ -8430,6 +8455,9 @@
       "pending": "Wir bestätigen deine Zahlung gerade …",
       "late": "Das dauert länger als sonst. Deine Bestätigung kommt per E-Mail; die Bestellung findest du danach in deinem Dashboard.",
       "pro": "Danke, Pro ist aktiv. Die Bestätigung kommt per E-Mail."
+    },
+    "connect": {
+      "cta": "Weiter zum Verbinden"
     }
   },
   "email": {
@@ -9547,13 +9575,15 @@
       },
       "ki-assistenten": {
         "title": "Mit KI-Assistenten bearbeiten",
-        "summary": "Verbinde einen KI-Assistenten wie Claude oder ChatGPT: Er schlägt Änderungen vor, live geht nur, was du übernimmst.",
+        "summary": "Verbinde mit Pro einen KI-Assistenten wie Claude oder ChatGPT: Er schlägt Änderungen vor, live geht nur, was du übernimmst.",
         "body": [
-          "Unter „Einstellungen“ › „KI-Assistenten“ verbindest du deine Seite mit einem KI-Assistenten, der eigene MCP-Connectoren unterstützt, etwa Claude oder ChatGPT. Der Assistent kann deine Seite dann lesen und Änderungen vorschlagen.",
+          "Mit Pro verbindest du unter „Einstellungen“ › „KI-Assistenten“ deine Seite mit einem KI-Assistenten, der eigene MCP-Connectoren unterstützt, etwa Claude oder ChatGPT. Der Assistent kann deine Seite dann lesen und Änderungen vorschlagen. Jede Verbindung gehört nur zu deinem Konto.",
           "Kopiere dort die Adresse und füge sie in deinem Assistenten als eigenen Connector hinzu. Danach meldest du dich bei Linkyo an. Linkyo zeigt dir, welche App Zugriff möchte und was sie darf; verbunden ist sie erst, wenn du „Erlauben“ wählst.",
+          "Noch kein Konto? Füge in deinem Assistenten einen eigenen Connector mit der Adresse {address} hinzu. Linkyo öffnet sich, du gibst deine E-⁠Mail ein, bestätigst sie, und dein Konto ist da. Mit Pro erlaubst du dann den Zugriff. Danach schreibst du dem Assistenten, wer du bist, was du machst und welche Links auf deine Seite sollen: Er stellt die ganze Seite als Vorschlag zusammen. Du prüfst ihn, übernimmst ihn und wählst deine Adresse. Erst dann ist die Seite online.",
           "Was der Assistent ändern möchte, wartet als Vorschlag in deinem Dashboard. Du siehst deine Seite vorher und nachher, wählst einzelne Änderungen ab und übernimmst den Rest. Live geht nichts, bevor du übernimmst; veröffentlichst du selbst, erst nach „Veröffentlichen“. Rückgängig machen kannst du es wie jede Änderung.",
           "Der Assistent bekommt keine Fotos, keine E-⁠Mail-Adressen oder Telefonnummern und nicht dein Impressum. Bilder kann er nur aus denen wählen, die schon auf deiner Seite sind.",
-          "Unter „Einstellungen“ › „KI-Assistenten“ siehst du jeden verbundenen Assistenten und trennst ihn mit einem Tipp. Vorschläge, die 30 Tage unverändert bleiben, löschen wir."
+          "Unter „Einstellungen“ › „KI-Assistenten“ siehst du jeden verbundenen Assistenten und trennst ihn mit einem Tipp. Vorschläge, die 30 Tage unverändert bleiben, löschen wir.",
+          "Endet Pro, ruhen die Verbindungen: Assistenten lesen dann nichts und schlagen nichts vor. Deine Seite bleibt, wie sie ist."
         ]
       },
       "kosten": {

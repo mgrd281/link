@@ -34,8 +34,8 @@ async function page(locale: Locale, key: "invalid" | "busy", status: number): Pr
 
 /**
  * The authorization endpoint (OAuth 2.1 with PKCE S256, RFC 8707 resource; ADR 0126). A valid request is stored for
- * ten minutes and the browser goes to the consent screen in the dashboard, where the creator signs in if needed and
- * allows or denies. Errors go back to the client's registered address (with state and iss), except when the client or
+ * an hour (ADR 0144: time to sign up and get Pro) and the browser goes to the consent screen in the dashboard, where the
+ * creator signs in or up if needed and allows or denies. Errors go back to the client's registered address (with state and iss), except when the client or
  * the address is unknown: never redirect there.
  */
 export async function GET(request: Request) {

@@ -5,7 +5,8 @@ import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
 import de from "../src/messages/de.json" with { type: "json" };
 
-import { createRealAccount, expect, realEnabled, seedPage, seedRelease, service, signIn, test, uniqueName, type RealAccount } from "./real";
+import { clearMail, mail } from "./mailpit";
+import { createRealAccount, expect, grantPro, realEnabled, seedPage, seedRelease, service, signIn, test, uniqueName, type RealAccount } from "./real";
 
 /**
  * Editing a Linkyo page from an AI assistant over MCP (ADR 0126), end to end against the local Supabase stack: an
@@ -14,7 +15,9 @@ import { createRealAccount, expect, realEnabled, seedPage, seedRelease, service,
  * tools, reads the page (no e-mail address or phone number) and proposes a change. The suggestion waits in Settings ›
  * KI-Assistenten and is not on the public page; it goes live only when the creator applies it, and with manual
  * publishing only after "Veröffentlichen". Refresh tokens rotate, a reused one ends the connection, and "Trennen" in
- * the dashboard ends it at once.
+ * the dashboard ends it at once. Connecting is part of Pro (ADR 0144), so the creators here have it; the last journey
+ * starts without an account: the assistant leads to the sign-up, Pro comes on the way, the assistant fills the whole page
+ * from one call, and it is public only after the creator applied it and chose the address.
  *
  * Needs the real-mode build and run (skill linkyo-qa-release) with LINKYO_MCP=on in the build too (the Datenschutz is
  * built with it; Playwright's web server sets it for the run) and NEXT_PUBLIC_MANUAL_PUBLISHING=1, and without a
@@ -39,17 +42,17 @@ const toasts = (page: Page) => page.locator("[role=region][aria-label$='(F8)'] l
 const visibleButton = (scope: Locator | Page, name: string) => scope.getByRole("button", { name, exact: true }).locator("visible=true").first();
 /** With MCP_SHOTS set, the consent and the review are photographed once each (computer and phone, German and Arabic). */
 const SHOTS = process.env.MCP_SHOTS ?? "";
-const shot = { consent: false, review: false };
+const shot = { consent: false, review: false, signup: false, needsPro: false, reviewNew: false, paused: false };
 
 /** The screen as it is, on a computer and on a phone, in German and under the same address in Arabic; then back. */
-async function photograph(page: Page, name: "consent" | "review", ready: () => Promise<void>) {
+async function photograph(page: Page, name: keyof typeof shot, ready: () => Promise<void>) {
   if (!SHOTS || shot[name]) return;
   shot[name] = true;
   const url = page.url();
   const size = page.viewportSize();
   for (const locale of ["de", "ar"] as const) {
     if (locale === "ar") {
-      await page.goto(url.replace("/de/app/", "/ar/app/"));
+      await page.goto(url.replace("/de/", "/ar/"));
       await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
       await ready();
     }
@@ -63,11 +66,13 @@ async function photograph(page: Page, name: "consent" | "review", ready: () => P
   await ready();
 }
 
-/** A confirmed, onboarded account (de) with a shop and a merch link and a bio with an address and a number. */
+/** A confirmed, onboarded account (de) with Pro, a shop and a merch link and a bio with an address and a number. */
 async function creator(prefix: string): Promise<RealAccount> {
   const { username, email } = uniqueName(prefix);
   const page = seedPage(username, "de", { displayName: "Paula Beispiel", bio: `Schreib mir: ${MAIL} oder ruf an: ${PHONE}` }, [realLink("l-shop", "Shop"), realLink("l-merch", "Merch")]);
-  return createRealAccount({ email, username, locale: "de", onboarded: true, page });
+  const account = await createRealAccount({ email, username, locale: "de", onboarded: true, page });
+  await grantPro(account.id);
+  return account;
 }
 
 /** What a visitor gets at /<username> (no cookies). */
@@ -140,12 +145,8 @@ async function register(request: APIRequestContext, found: Discovery, ip: string
   return body.client_id;
 }
 
-/**
- * The creator's side of connecting: the authorization request (PKCE S256, the resource, German), the consent screen
- * in the signed-in dashboard, Allow or Deny, and the browser back at the assistant's address. Answers the query it
- * arrived with.
- */
-async function consent(page: Page, found: Discovery, clientId: string, challenge: string, decision: "allow" | "deny"): Promise<URLSearchParams> {
+/** The address an assistant opens in the browser (PKCE S256, the resource, German), and where it gets the browser back. */
+async function authorizeAddress(page: Page, found: Discovery, clientId: string, challenge: string): Promise<{ state: string; address: string }> {
   await page.route(`${CALLBACK}**`, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Assistant</title><p>Back in the assistant.</p>" }));
   const state = randomBytes(12).toString("base64url");
   const query = new URLSearchParams({
@@ -159,7 +160,17 @@ async function consent(page: Page, found: Discovery, clientId: string, challenge
     state,
     ui_locales: "de",
   });
-  await page.goto(`${found.authorize}?${query.toString()}`);
+  return { state, address: `${found.authorize}?${query.toString()}` };
+}
+
+/**
+ * The creator's side of connecting: the authorization request (PKCE S256, the resource, German), the consent screen
+ * in the signed-in dashboard, Allow or Deny, and the browser back at the assistant's address. Answers the query it
+ * arrived with.
+ */
+async function consent(page: Page, found: Discovery, clientId: string, challenge: string, decision: "allow" | "deny"): Promise<URLSearchParams> {
+  const { state, address } = await authorizeAddress(page, found, clientId, challenge);
+  await page.goto(address);
   await page.waitForURL(/\/de\/app\/connect\/[A-Za-z0-9_-]{32}$/);
   await expect(page.locator("main h1")).toHaveText(a.consent.title);
   // The name as the app gave it, isolated; where the browser goes back to; the warning that Linkyo did not check it.
@@ -310,6 +321,7 @@ test.describe("AI assistants over MCP with real accounts (ADR 0126) @real", () =
         "get_page",
         "list_block_types",
         "get_stats_summary",
+        "propose_page",
         "propose_add_block",
         "propose_update_block",
         "propose_remove_block",
@@ -431,6 +443,110 @@ test.describe("AI assistants over MCP with real accounts (ADR 0126) @real", () =
     expect(back.get("code")).toBeNull();
     const { data: live } = await service().from("mcp_grants").select("id").eq("profile_id", account.id).is("revoked_at", null);
     expect(live).toHaveLength(0);
+  });
+
+  test("someone without an account: from the assistant to the sign-up, Pro on the way, a whole page as one suggestion, public only after the address @real", async ({ page, request, ip }) => {
+    test.setTimeout(180_000);
+    const found = await discover(request);
+    const clientId = await register(request, found, ip);
+    const { verifier, challenge } = pkce();
+    const { address, state } = await authorizeAddress(page, found, clientId, challenge);
+    const { email } = uniqueName("mcp-new");
+    await clearMail(page, email);
+
+    // Signed out: the sign-up, which says what comes next and keeps the way back, on the way over to "Anmelden" too.
+    await page.goto(address);
+    await page.waitForURL(/\/de\/signup\?next=%2Fapp%2Fconnect%2F[\w-]{32}$/);
+    const id = /connect%2F([\w-]{32})$/.exec(page.url())?.[1] ?? "";
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(de.auth.signup.connectTitle);
+    await expect(page.getByText(de.auth.signup.connectLead)).toBeVisible();
+    await photograph(page, "signup", () => expect(page.locator("#signup-email")).toBeVisible());
+    await page.getByRole("link", { name: de.auth.signup.login, exact: true }).click();
+    await page.waitForURL(new RegExp(`/de/login\\?next=%2Fapp%2Fconnect%2F${id}$`));
+    await page.getByRole("link", { name: de.auth.login.signup, exact: true }).click();
+    await page.waitForURL(new RegExp(`/de/signup\\?next=%2Fapp%2Fconnect%2F${id}$`));
+    await page.waitForLoadState("networkidle");
+    await page.locator("#signup-email").fill(email);
+    await page.locator("form button[type=submit]").click();
+    await page.getByLabel(de.auth.fields.code).fill((await mail(page, email)).code);
+
+    // Straight to the request, before the welcome flow. Without Pro there is nothing to allow; the checkout knows the way back.
+    await page.waitForURL(new RegExp(`/de/app/connect/${id}$`));
+    const main = page.locator("main");
+    await expect(main).toContainText(a.consent.pro.title);
+    await expect(main).toContainText(a.consent.pro.body);
+    await expect(page.getByRole("button", { name: a.consent.allow, exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: a.consent.cancel, exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: a.consent.pro.cta, exact: true })).toHaveAttribute("href", `/de/checkout/pro?connect=${id}`);
+    await photograph(page, "needsPro", () => expect(page.locator("[data-needs-pro]")).toBeVisible());
+    const { data: users } = await service().auth.admin.listUsers({ perPage: 1000 });
+    const account = users.users.find((user) => user.email === email)?.id ?? "";
+    expect(account).not.toBe("");
+
+    // The checkout's last page leads back; the payment is confirmed a moment later, and the screen notices by itself.
+    await page.goto(`/de/checkout/done?session_id=cs_test_${id}&product=pro&connect=${id}`);
+    await page.getByRole("link", { name: de.checkout.connect.cta, exact: true }).click();
+    await page.waitForURL(new RegExp(`/de/app/connect/${id}\\?paid=1$`));
+    await expect(main).toContainText(a.consent.pro.waitingTitle);
+    await grantPro(account);
+    await page.getByRole("button", { name: a.consent.allow, exact: true }).click({ timeout: 20_000 });
+    await page.waitForURL((url) => url.href.startsWith(CALLBACK));
+    const back = new URL(page.url()).searchParams;
+    expect(back.get("state")).toBe(state);
+    const tokens = await exchange(request, found, ip, { grant_type: "authorization_code", code: back.get("code") ?? "", redirect_uri: CALLBACK, client_id: clientId, code_verifier: verifier, resource: found.resource });
+    expect(tokens.status).toBe(200);
+    const access = tokens.body.access_token as string;
+    await handshake(request, access);
+
+    // The assistant hears that the account is new, asks, and sends the whole page in one call.
+    const read = await tool(request, access, "get_page");
+    expect(read.data.setUp).toBe(false);
+    expect(read.text).toContain("propose_page");
+    const proposed = await tool(request, access, "propose_page", {
+      profile: { displayName: "Paula Beispiel", tagline: "Keramik aus Leipzig", bio: "Ich drehe Vasen und Schalen." },
+      theme: { template: "mono" },
+      blocks: [
+        { type: "link", title: "Onlineshop", url: "https://example.com/shop" },
+        { type: "contact", title: "Schreib mir", primary: { label: "E-Mail", url: `mailto:${MAIL}` } },
+      ],
+    });
+    expect(proposed.isError, proposed.text).toBe(false);
+    expect(await titles(account)).toEqual([]);
+
+    // The review opens before the welcome flow too; applying leads to its last step, and only then is the page public.
+    const { reviewUrl } = proposed.data.suggestion as { reviewUrl: string };
+    // The address has no language of its own (the site picks the visitor's); here the German page is asked for.
+    expect(new URL(reviewUrl).pathname).toMatch(/^\/app\/suggestions\/[0-9a-f-]{36}$/);
+    await page.goto(`/de${new URL(reviewUrl).pathname}`);
+    await expect(main).toContainText(a.review.newNote);
+    await expect(page.getByRole("checkbox")).toHaveCount(4);
+    await photograph(page, "reviewNew", () => expect(page.getByRole("checkbox").first()).toBeVisible());
+    await page.getByRole("button", { name: a.review.apply, exact: true }).click();
+    await page.waitForURL("**/de/app/welcome?from=ai");
+    await expect(page.getByText(de.app.welcome.fromAi.lead)).toBeVisible();
+    const chosen = uniqueName("paula").username;
+    await page.locator("#welcome-address").fill(chosen);
+    await expect(page.getByText(chosen).first()).toBeVisible();
+    expect((await service().rpc("public_page", { handle: chosen })).data).toBeNull();
+    await page.getByRole("button", { name: de.app.welcome.fromAi.finish }).click();
+    await page.waitForURL(/\/de\/app$/);
+    await expect.poll(async () => (await service().rpc("public_page", { handle: chosen })).data !== null, { timeout: 15_000 }).toBe(true);
+    expect(await titles(account)).toEqual(["Onlineshop", "Schreib mir"]);
+    expect(await visitor(request, chosen)).toContain("Keramik aus Leipzig");
+
+    // Pro ends: the connection stays, the assistant gets nothing, and Settings says so. With Pro it goes on.
+    await service().from("entitlements").update({ status: "canceled" }).eq("profile_id", account);
+    const refused = await tool(request, access, "get_page");
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain("part of Linkyo Pro");
+    expect(JSON.stringify(refused)).not.toContain("Paula");
+    await page.goto("/de/app/settings/assistants");
+    await expect(page.locator("#main")).toContainText(a.pro.title);
+    await expect(page.locator("#main")).toContainText(a.pro.paused);
+    await expect(page.locator("#main").getByRole("button", { name: new RegExp(CLIENT) })).toBeVisible();
+    await photograph(page, "paused", () => expect(page.locator("#main").getByRole("link", { name: /Plan|خطتك/ }).first()).toBeVisible());
+    await service().from("entitlements").update({ status: "active" }).eq("profile_id", account);
+    expect((await tool(request, access, "get_page")).data.setUp).toBe(true);
   });
 
   test("the Datenschutz names the feature in a build with it @real", async ({ page }) => {

@@ -247,9 +247,10 @@ function PlanGroup({ view }: { view: PlanView }) {
  * What the plan holds. Only what is true today: the AI line only while drafts can be made, the fan list only while
  * real creator pages take sign-ups (ADR 0122, on every plan: Pro's "everything in Free" holds it; the demo's forms
  * are samples, so the demo does not list it, as the website's pricing does not), and Pro's own domain only where
- * domains can be connected (`domains`, ADR 0125: the server's switch, passed by the pane's route).
+ * domains can be connected (`domains`, ADR 0125), and AI assistants only where they can be connected (`assistants`,
+ * ADR 0144): the server's switches, passed by the pane's route.
  */
-function IncludesGroup({ view, quota, domains }: { view: PlanView; quota: AiQuotaView; domains: boolean }) {
+function IncludesGroup({ view, quota, domains, assistants }: { view: PlanView; quota: AiQuotaView; domains: boolean; assistants: boolean }) {
   const t = useTranslations("app.settings.plan");
   const format = useFormatter();
   const available = useFanListAvailable();
@@ -262,6 +263,7 @@ function IncludesGroup({ view, quota, domains }: { view: PlanView; quota: AiQuot
           ["proDrafts", t("includes.proDrafts", { count: quota.quota?.plan === "pro" ? quota.quota.allowance : PRO_DRAFTS })],
           ["proCredit", t.rich("includes.proCredit", { bdi: (chunks) => <bdi>{chunks}</bdi> })],
           ...(domains ? [["domain", t("includes.domain")] as [string, ReactNode]] : []),
+          ...(assistants ? [["assistants", t("includes.assistants")] as [string, ReactNode]] : []),
         ]
       : [
           ["page", t("includes.page")],
@@ -396,13 +398,13 @@ function BillingGroup({ view }: { view: PlanView }) {
  * The pane's groups once the plan is known. In the iPhone app the plan's name and state, and the AI
  * drafts left (they name no plan, price or upgrade): no feature list, no payment group.
  */
-export function PlanGroups({ view, quota, domains = false }: { view: PlanView; quota: AiQuotaView; domains?: boolean }) {
+export function PlanGroups({ view, quota, domains = false, assistants = false }: { view: PlanView; quota: AiQuotaView; domains?: boolean; assistants?: boolean }) {
   // The iPhone app shows no buying, no portal, no invoices and no cancellation (App Store 3.1.1, 3.1.3(f)).
   const app = useAppMode();
   return (
     <>
       <PlanGroup view={view} />
-      {app ? null : <IncludesGroup view={view} quota={quota} domains={domains} />}
+      {app ? null : <IncludesGroup view={view} quota={quota} domains={domains} assistants={assistants} />}
       <AiGroup quota={quota} />
       {paymentsEnabled && !app ? <BillingGroup view={view} /> : null}
     </>
@@ -435,7 +437,7 @@ function PlanPlaceholder({ failed, retry }: { failed: boolean; retry: () => void
  * is coming later and offer no button; a payments test build shows the portal (Stripe's
  * stand-in) and says no real money moves.
  */
-export function PlanScreen({ domains = false }: { domains?: boolean }) {
+export function PlanScreen({ domains = false, assistants = false }: { domains?: boolean; assistants?: boolean }) {
   const t = useTranslations("app.settings");
   const tApp = useTranslations("app");
   const { account } = useSite();
@@ -446,7 +448,7 @@ export function PlanScreen({ domains = false }: { domains?: boolean }) {
       {/* The groups stand in two columns where the column has the room (laptops), one below that. */}
       <ColumnGroups>
         {state.status === "ready" ? (
-          <PlanGroups view={state.view} quota={quota} domains={domains} />
+          <PlanGroups view={state.view} quota={quota} domains={domains} assistants={assistants} />
         ) : (
           <PlanPlaceholder failed={state.status === "failed"} retry={retry} />
         )}

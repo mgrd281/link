@@ -303,8 +303,8 @@ function kiAssistenten(): LegalBlock[] {
   return [
     h2("KI-Assistenten", "ki-assistenten"),
     p(
-      "Sie können Ihre Seite mit einem KI-Assistenten Ihrer Wahl verbinden, der eigene Connectoren nach dem Model Context Protocol (MCP) unterstützt, zum Beispiel Claude oder ChatGPT. " +
-        "Die Verbindung richten Sie selbst in Ihrem Assistenten ein und erlauben sie in Ihrem Linkyo-Konto. " +
+      "Mit Linkyo Pro können Sie Ihre Seite mit einem KI-Assistenten Ihrer Wahl verbinden, der eigene Connectoren nach dem Model Context Protocol (MCP) unterstützt, zum Beispiel Claude oder ChatGPT. " +
+        "Die Verbindung richten Sie selbst in Ihrem Assistenten ein und erlauben sie in Ihrem Linkyo-Konto; ein Konto können Sie dabei auch erst anlegen. " +
         `Den Assistenten nutzen Sie bei seinem Anbieter; für dessen Verarbeitung gilt die Datenschutzerklärung dieses Anbieters. ${REVIEW.check}`,
     ),
     p("Fragt der Assistent danach, übermitteln wir ihm:"),
@@ -517,6 +517,9 @@ export function agb(options: LegalOptions = {}): LegalDoc {
       "Bietet Linkyo Pro eine eigene Domain an, bleibt die Domain Ihre: Sie besitzen sie bei Ihrem Anbieter und richten die nötigen DNS-Einträge dort selbst ein. " +
         "Endet Pro, leiten wir Besucher der Domain auf Ihre Linkyo-Adresse weiter, bis Sie die Domain entfernen. " +
         `Für die Einträge und die Erreichbarkeit der Domain bei Ihrem Anbieter stehen wir, soweit gesetzlich zulässig, nicht ein. ${REVIEW.check}`,
+      "Bietet Linkyo Pro an, KI-Assistenten anderer Anbieter mit Ihrer Seite zu verbinden, können diese die Seite lesen und Änderungen vorschlagen; veröffentlicht wird nur, was Sie übernehmen. " +
+        "Den Assistenten nutzen Sie nach den Bedingungen seines Anbieters. Prüfen Sie Vorschläge, bevor Sie sie übernehmen: Für den Inhalt Ihrer Seite bleiben Sie verantwortlich. " +
+        `Endet Pro, ruhen die Verbindungen, bis Ihr Konto wieder Pro hat oder Sie sie trennen. ${REVIEW.check}`,
       "Der Vertrag läuft einen Monat und verlängert sich jeweils um einen weiteren Monat, wenn Sie nicht kündigen.",
       "Sie können jederzeit kündigen, auch über die Schaltfläche „Verträge hier kündigen“. Die Kündigung wirkt zum Ende des bezahlten Monats.",
       "Das Recht zur außerordentlichen Kündigung aus wichtigem Grund bleibt unberührt.",

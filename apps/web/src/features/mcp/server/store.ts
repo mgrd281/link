@@ -9,7 +9,8 @@ import { randomId } from "./oauth";
 
 /**
  * The database side of the MCP feature (ADR 0126), with the secret key: our server alone reads and writes the OAuth
- * state, codes, tokens and suggestions, through the functions of 20261212140000_mcp.sql. Every code and token is
+ * state, codes, tokens and suggestions, through the functions of 20261212140000_mcp.sql and 20270105100000_mcp_pro.sql
+ * (a missing `pro` in their answers counts as no Pro). Every code and token is
  * passed as its SHA-256 hash; nothing here logs a value.
  */
 
@@ -18,6 +19,8 @@ export interface McpAccess {
   profileId: string;
   scopes: McpScope[];
   clientName: string | null;
+  /** The account has Pro now (ADR 0144). Without it no tool runs; the connection waits. */
+  pro: boolean;
 }
 
 export interface SiteState {
@@ -26,6 +29,8 @@ export interface SiteState {
   updatedAt: string;
   /** The published copy while manual publishing is on (ADR 0098); null: the working copy is public. */
   release: { page: unknown; theme: unknown } | null;
+  /** The welcome flow is done: only then is the page public. */
+  onboarded: boolean;
 }
 
 export interface StoredSuggestion {
@@ -66,13 +71,13 @@ export const dbStore: McpStore = {
   async site(profileId) {
     const db = serviceSupabase();
     const [site, release] = await Promise.all([
-      db.from("sites").select("page, theme, updated_at").eq("profile_id", profileId).maybeSingle(),
+      db.from("sites").select("page, theme, updated_at, onboarded").eq("profile_id", profileId).maybeSingle(),
       db.from("site_releases").select("page, theme").eq("profile_id", profileId).maybeSingle(),
     ]);
     const row = check(site, "site");
     if (!row) return null;
     const published = check(release, "release");
-    return { page: row.page, theme: row.theme, updatedAt: row.updated_at, release: published ? { page: published.page, theme: published.theme } : null };
+    return { page: row.page, theme: row.theme, updatedAt: row.updated_at, release: published ? { page: published.page, theme: published.theme } : null, onboarded: row.onboarded };
   },
   async suggestion(grantId) {
     const row = check(await serviceSupabase().from("mcp_suggestions").select("id, ops, revision").eq("grant_id", grantId).maybeSingle(), "suggestion");
@@ -146,6 +151,8 @@ export interface OpenedRequest {
   redirectUri: string;
   scopes: McpScope[];
   connected: boolean;
+  /** The account has Pro: only then can it allow the connection (ADR 0144). */
+  pro: boolean;
 }
 
 // A sign-in token without a session id (none from Supabase today) binds to "" in both calls, so they still match.
@@ -158,9 +165,11 @@ export async function openRequest(id: string, account: string, session: string |
     redirectUri: typeof row.redirectUri === "string" ? row.redirectUri : "",
     scopes: scopesOf(row.scopes),
     connected: row.connected === true,
+    pro: row.pro === true,
   };
 }
 
+/** Where to send the browser back to; null: the request is gone. "notPro": nothing was allowed, and it waits on. */
 export async function decideRequest(
   id: string,
   account: string,
@@ -168,13 +177,14 @@ export async function decideRequest(
   nonceHash: string,
   allow: boolean,
   codeHash: string | null,
-): Promise<{ redirectUri: string; state: string | null } | null> {
+): Promise<{ redirectUri: string; state: string | null } | "notPro" | null> {
   const data = check(
     await serviceSupabase().rpc("mcp_decide", { request: id, account, session_key: session ?? "", nonce: nonceHash, allow, code: codeHash ?? "" }),
     "decide",
   );
   if (!data) return null;
   const row = obj(data);
+  if (row.error === "notPro") return "notPro";
   return typeof row.redirectUri === "string" ? { redirectUri: row.redirectUri, state: typeof row.state === "string" ? row.state : null } : null;
 }
 
@@ -245,5 +255,5 @@ export async function accessFor(tokenHash: string, resource: string): Promise<Mc
   if (!data) return null;
   const row = obj(data);
   if (typeof row.grantId !== "string" || typeof row.profileId !== "string") return null;
-  return { grantId: row.grantId, profileId: row.profileId, scopes: scopesOf(row.scopes), clientName: typeof row.clientName === "string" ? row.clientName : null };
+  return { grantId: row.grantId, profileId: row.profileId, scopes: scopesOf(row.scopes), clientName: typeof row.clientName === "string" ? row.clientName : null, pro: row.pro === true };
 }

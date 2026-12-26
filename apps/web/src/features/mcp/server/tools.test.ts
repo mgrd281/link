@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readOps, type McpOp } from "../ops";
 import { handleMessage, type ToolResult } from "./rpc";
 import type { McpAccess, McpStore, SaveResult, SiteState, StatsRow } from "./store";
-import { callLimit, MAX_OPS, TOOLS, type ToolContext } from "./tools";
+import { callGate, MAX_OPS, TOOLS, type ToolContext } from "./tools";
 
 /**
  * The tools an assistant gets (ADR 0126), on a fake store: what get_page shows (no e-mail addresses, phone numbers,
@@ -39,6 +39,7 @@ const site = (): SiteState => ({
   theme: { template: "atelier", accent: "#2A9D8F" },
   updatedAt: "2026-12-12T10:00:00+00:00",
   release: null,
+  onboarded: true,
 });
 
 interface Fake extends McpStore {
@@ -85,13 +86,13 @@ function fakeStore(): Fake {
   return store;
 }
 
-const ACCESS: McpAccess = { grantId: "grant-1", profileId: "profile-1", scopes: ["page:read", "page:suggest"], clientName: "Claude" };
+const ACCESS: McpAccess = { grantId: "grant-1", profileId: "profile-1", scopes: ["page:read", "page:suggest"], clientName: "Claude", pro: true };
 
 function setup(access: McpAccess = ACCESS) {
   const store = fakeStore();
   const context: ToolContext = { access, origin: ORIGIN, store, now: new Date("2026-12-12T10:00:00Z") };
   const run = async (name: string, args: Record<string, unknown> = {}): Promise<ToolResult> => {
-    const answer = await handleMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, TOOLS, context, () => callLimit(context));
+    const answer = await handleMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }, TOOLS, context, () => callGate(context));
     return (answer as { result: ToolResult }).result;
   };
   return { store, run, context };
@@ -300,5 +301,102 @@ describe("list_block_types and get_stats_summary", () => {
     const { run, store } = setup();
     store.allow = false;
     expect(text(await run("get_page"))).toContain("Too many calls");
+  });
+});
+
+describe("an account without Pro (ADR 0144)", () => {
+  it("gets nothing read and nothing saved by any tool, and hears where the plan is", async () => {
+    const { run, store } = setup({ ...ACCESS, pro: false });
+    const read = vi.spyOn(store, "site");
+    for (const tool of TOOLS) {
+      const result = await run(tool.name, {});
+      expect(result.isError, tool.name).toBe(true);
+      expect(text(result), tool.name).toContain("part of Linkyo Pro");
+      expect(text(result), tool.name).toContain(`${ORIGIN}/app/settings/plan`);
+      expect(result.structuredContent, tool.name).toBeUndefined();
+    }
+    expect(read).not.toHaveBeenCalled();
+    expect(store.saved).toEqual([]);
+  });
+});
+
+describe("a new account's page (ADR 0144)", () => {
+  const fresh = () => {
+    const made = setup();
+    made.store.page = {
+      page: { profile: { username: "neu-hier", displayName: "neu-hier", bio: "", avatar: { src: "none:", alt: "" }, verified: false, locale: "de" }, blocks: [] },
+      theme: { template: "atelier", accent: "#2A9D8F" },
+      updatedAt: "2026-12-26T10:00:00+00:00",
+      release: null,
+      onboarded: false,
+    };
+    return made;
+  };
+  const PAGE = {
+    profile: { displayName: "Mira Hahn", tagline: "Keramik aus Leipzig", bio: "Ich drehe Vasen und Schalen." },
+    theme: { template: "mono", accent: "ink" },
+    blocks: [
+      { type: "link", title: "Onlineshop", url: "https://mira.example/shop" },
+      { type: "text", text: "Neue Stücke gibt es jeden Monat." },
+      { type: "contact", title: "Schreib mir", primary: { label: "E-Mail", url: "mailto:mira@example.com" } },
+    ],
+  };
+
+  it("is said to be new, with what to ask for; one that is set up is not", async () => {
+    const { run } = fresh();
+    const read = await run("get_page");
+    expect(data(read).setUp).toBe(false);
+    expect(text(read)).toContain("This account is new");
+    expect(text(read)).toContain("never invent facts");
+    expect(text(read)).toContain("propose_page");
+    const known = await setup().run("get_page");
+    expect(data(known).setUp).toBe(true);
+    expect(text(known)).not.toContain("This account is new");
+  });
+
+  it("comes as one suggestion from one call: texts, look and blocks in their order", async () => {
+    const { run, store } = fresh();
+    const result = await run("propose_page", PAGE);
+    expect(result.isError, text(result)).toBeUndefined();
+    expect(text(result)).toContain(SAVED);
+    expect(text(result)).toContain("picks the page's address");
+    expect(store.saved).toHaveLength(1);
+    const ops = readOps(store.stored?.ops);
+    expect(ops.map((op) => op.op)).toEqual(["profile", "theme", "add", "add", "add"]);
+    expect(ops.flatMap((op) => (op.op === "add" ? [op.block.type] : []))).toEqual(["link", "text", "contact"]);
+    expect(data(result).blockIds).toEqual(ops.flatMap((op) => (op.op === "add" ? [op.block.id] : [])));
+    expect(data(result).suggestion).toMatchObject({ changes: 5 });
+  });
+
+  it("is all or nothing: every problem is named with its place, and nothing is saved", async () => {
+    const { run, store } = fresh();
+    const result = await run("propose_page", {
+      profile: { bio: "x".repeat(161) },
+      theme: { template: "nope" },
+      blocks: [PAGE.blocks[0], { type: "link", title: "Ohne Adresse" }, { type: "live" }, PAGE.blocks[2], PAGE.blocks[2]],
+    });
+    expect(result.isError).toBe(true);
+    for (const place of ["blocks[1]:", "blocks[2]:", "blocks[4]:", "theme:", "profile:"]) expect(text(result)).toContain(place);
+    expect(text(result)).not.toContain("blocks[0]:");
+    expect(text(result)).not.toContain("blocks[3]:");
+    expect(text(result)).toContain("Nothing was saved");
+    expect(store.saved).toEqual([]);
+  });
+
+  it("refuses an empty call, something that is no list, and more blocks than one call may hold", async () => {
+    const { run, store } = fresh();
+    expect(text(await run("propose_page", {}))).toContain("Give at least one of");
+    expect(text(await run("propose_page", { blocks: "shop" }))).toContain("must be a list");
+    expect(text(await run("propose_page", { blocks: Array.from({ length: 41 }, () => ({ type: "divider" })) }))).toContain("at most 40 blocks");
+    expect(store.saved).toEqual([]);
+  });
+
+  it("adds to what is waiting already", async () => {
+    const { run, store } = fresh();
+    await run("propose_page", { profile: { displayName: "Mira" }, blocks: [PAGE.blocks[0]] });
+    await run("propose_page", { profile: { tagline: "Keramik" }, blocks: [PAGE.blocks[1]] });
+    const ops = readOps(store.stored?.ops);
+    expect(ops.filter((op) => op.op === "profile")).toHaveLength(1);
+    expect(ops.filter((op) => op.op === "add")).toHaveLength(2);
   });
 });

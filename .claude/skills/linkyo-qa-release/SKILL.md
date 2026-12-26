@@ -102,7 +102,8 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   dark; `MCP_SHOTS=<dir>` saves screenshots) and `e2e/mcp-real.spec.ts` (`@real`, desktop only by the mobile project's
   `testMatch`: discovery, registration, consent with PKCE and a loopback callback, the code exchange with hashes only,
   `tools/list`, `get_page` without contacts, a suggestion in the dashboard and not public until applied, the same
-  under manual publishing until published, refresh rotation and reuse, Trennen, Ablehnen, the Datenschutz passage).
+  under manual publishing until published, refresh rotation and reuse, Trennen, Ablehnen, the Datenschutz passage, and the
+  way of someone without an account through sign-up, Pro, `propose_page` and the review to the public page, ADR 0144).
   Playwright's web server sets `LINKYO_MCP=on` unless the run sets it; the real build needs `LINKYO_MCP=on` too (the
   help and the Datenschutz are built with it; CI's `real-e2e` build sets it) and no `NEXT_PUBLIC_SITE_URL` other than
   the server under test (the issuer and the consent address follow it).

@@ -4,8 +4,10 @@ import { getTranslations } from "next-intl/server";
 import { articleKeys, articleListed, HELP_ARTICLES, type HelpRelated, type HelpSlug, listedGroups } from "@/features/help/articles";
 import { HelpCenter, type HelpCenterArticle } from "@/features/help/help-center";
 import { BROWSER_ONLY, HELP_QUESTIONS } from "@/features/help/questions";
+import { resourceUrl } from "@/features/mcp/config";
 import { Link } from "@/i18n/navigation";
 import { sitePath } from "@/i18n/pathnames";
+import { siteUrl } from "@/lib/site-url";
 
 import { billingQuestions, faqQuestions, type MessageRef } from "../pricing";
 import { siteState } from "../site-state";
@@ -40,9 +42,11 @@ const RELATED: Record<HelpRelated, { label: string; inApp: boolean }> = {
 export async function HelpPage({ locale }: { locale: string }) {
   const t = await getTranslations({ locale });
   const state = await siteState();
-  // The numbers the articles name come from the code that sets them (./numbers.ts).
-  const rich = (key: string) => t.rich(key, { ...SITE_NUMBERS, bdi });
-  const plain = (key: string) => t.markup(key, { ...SITE_NUMBERS, ...plainTags });
+  // The numbers the articles name come from the code that sets them (./numbers.ts), and so does the address an AI
+  // assistant connects to (ADR 0144).
+  const values = { ...SITE_NUMBERS, address: resourceUrl(siteUrl().origin) };
+  const rich = (key: string) => t.rich(key, { ...values, bdi });
+  const plain = (key: string) => t.markup(key, { ...values, ...plainTags });
   // The home page's questions and those about paying, with the numbers of pricing.ts: the same messages, never a copy.
   const language = locale as "de" | "en" | "ar";
   const home = faqQuestions(state, language);

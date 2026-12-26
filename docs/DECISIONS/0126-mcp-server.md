@@ -6,7 +6,9 @@ migration (go-live step 8j in `docs/SUPABASE_SETUP.md`) and the lawyer's look at
 removed from texts, no photos to an AI provider), [0088](0088-app-sync.md) (the store's revision check),
 [0098](0098-manual-publishing.md) (the working copy and the published copy) and [0120](0120-version-history.md) (a
 Settings pane of its own); flat ([0037](0037-no-shadows.md)), without underlines ([0041](0041-no-underlines.md)),
-black and grey ([0062](0062-black-and-grey-dashboard.md)).
+black and grey ([0062](0062-black-and-grey-dashboard.md)). **Changed by [0144](0144-assistants-with-pro.md):** connecting
+is part of Pro, an authorization waits an hour (not ten minutes), new accounts connect before the welcome flow, and
+`propose_page` suggests a whole page in one call.
 
 ## Context
 
@@ -243,8 +245,8 @@ screens and the routes out (`routes.ts`, `settings-screen.tsx`, `command-palette
   `LINKYO_MCP_ORIGINS` for any web origin they use beyond the four built in.
 - `NEXT_PUBLIC_SITE_URL` must be the address assistants reach, or the issuer and resource follow the Vercel domain.
 - The review address in an answer has no locale (`/app/suggestions/<id>`); the site's proxy sends the creator to their
-  language. A creator who has not finished the welcome flow is sent there first and returns to the consent screen only
-  by starting again in the assistant.
+  language. (Solved by [0144](0144-assistants-with-pro.md): a creator who has not finished the welcome flow used to be sent
+  there first and lost the request.)
 - `mcp_decide` uses up an authorization even when the account turns out inactive; the assistant then starts again.
 - The pane has no help link of its own yet (the help's switches are build-time and the browser cannot read
   `LINKYO_MCP`).
