@@ -477,7 +477,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
       const paid = option.priceMode !== "free" && !example;
       const right = paid && option.withdrawal === "standard";
       const summary = (
-        <section aria-labelledby="summary-title" className="grid gap-3 rounded-creator-card border border-creator-line bg-creator-surface p-4">
+        <section aria-labelledby="summary-title" className="grid min-w-0 gap-3 rounded-creator-card border border-creator-line bg-creator-surface p-4 wrap-anywhere">
           <h2 id="summary-title" className="text-title">
             {t("details.summary")}
           </h2>

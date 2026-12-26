@@ -559,7 +559,7 @@ export function DetailsStep(props: DetailsProps) {
             {props.paid?.terms}
             {props.paid?.early ? <EarlyBox label={props.paid.early} error={outcome.errors.includes("early") ? words.errorEarly : null} glyph={glyphs.alert} /> : null}
             {props.paid?.order}
-            <button type="submit" aria-disabled={busy || undefined} className={`${BUTTON} justify-self-start`}>
+            <button type="submit" aria-disabled={busy || undefined} className={`${BUTTON} justify-self-start wrap-anywhere`}>
               {busy ? words.sending : props.submitLabel}
             </button>
           </form>
@@ -670,7 +670,7 @@ function EarlyBox({ label, error, glyph }: { label: string; error: string | null
           aria-describedby={error ? "field-early-error" : undefined}
           className="mt-0.5 size-icon-md shrink-0 cursor-pointer accent-creator-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring"
         />
-        <span>{label}</span>
+        <span className="min-w-0 wrap-anywhere">{label}</span>
       </label>
       {error ? (
         <p id="field-early-error" className="flex items-start gap-2 text-small font-medium">
