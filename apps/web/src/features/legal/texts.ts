@@ -242,7 +242,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
     h2("Speicherdauer"),
     list(
       "Briefing-Fotos und -Texte: 30 Tage nach Abschluss der Bestellung (Übergabe und Änderungsfrist vorbei, Erstattung oder Widerruf).",
-      "Widerrufs- und Kündigungserklärungen: 3 Jahre (regelmäßige Verjährungsfrist).",
+      "Widerrufs- und Kündigungserklärungen zu Verträgen mit Linkyo: 3 Jahre (regelmäßige Verjährungsfrist).",
       "Bestell- und Rechnungsdaten: 10 Jahre (§ 147 Abgabenordnung).",
       "KI-Entwürfe: 7 Tage; Protokoll der KI-Läufe ohne Inhalte, mit einem Prüfwert der IP-Adresse: 30 Tage.",
       "Anmeldeprotokolle: 30 Tage.",
@@ -250,6 +250,7 @@ export function datenschutz(options: LegalOptions = {}): LegalDoc {
       "Terminbuchungen: Angaben von Besuchern 30, 90 oder 365 Tage nach dem Termin (die Frist wählt der Creator, voreingestellt sind 90 Tage; " +
         "es gilt die Frist bei der Buchung, eine später verkürzte auch für frühere Termine), nach einer Absage 30 Tage; " +
         "abgelehnte, verfallene und nicht mehr zustande gekommene Anfragen 30 Tage; nicht bestätigte Reservierungen einen Tag; " +
+        "Nachweise über kostenpflichtige Buchungen 13 Monate nach Vertragsschluss und Widerrufe solcher Buchungen 13 Monate nach Eingang; " +
         "Zähler gegen Missbrauch 24 Stunden; Nachweise über E-Mails ohne Buchung 7 Tage; gelöscht wird jeweils in der folgenden Nacht. " +
         "Der Eintrag ohne Angaben des Besuchers: bis der Creator sein Konto löscht. " +
         "Empfänger, Betreff und Zeiten der E-Mails beim E-Mail-Dienstleister: solange wir unsere Absender-Domain dort nutzen.",

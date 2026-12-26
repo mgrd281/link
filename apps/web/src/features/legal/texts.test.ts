@@ -395,6 +395,9 @@ describe("the texts on bookings (ADR 0142)", () => {
     expect(textOf(bookingPrivacy(true))).toContain(`${months} Vertragsschluss, bei einer Anfrage ohne Zusage ${days}. Widerruf: ${months} Eingang.`);
     expect(textOf(avv(AVV_NEWEST))).toContain(`Nachweise über bezahlte Buchungen: ${months} Vertragsschluss; Widerrufe: ${months} Eingang.`);
     expect(textOf(datenschutz())).toContain(`im Nachweis über eine bezahlte Buchung, ${months} Vertragsschluss, auch wenn Sie Ihr Konto vorher löschen.`);
+    // The page's own list says the same, and calls three years only what was declared towards Linkyo.
+    expect(textOf(datenschutz())).toContain(`Nachweise über kostenpflichtige Buchungen ${months} Vertragsschluss und Widerrufe solcher Buchungen ${months} Eingang;`);
+    expect(textOf(datenschutz())).toContain("Widerrufs- und Kündigungserklärungen zu Verträgen mit Linkyo: 3 Jahre");
   });
 
   it("tell a visitor of a paid appointment what is kept, that withdrawing needs no link, and what stays after \"Meine Angaben löschen\"", () => {
@@ -405,6 +408,9 @@ describe("the texts on bookings (ADR 0142)", () => {
       "Widerrufen können Sie auch danach und ohne Link, über „Vertrag widerrufen“ auf der Buchungsseite.",
       "Nachweise über kostenpflichtige Buchungen und Widerrufe bleiben bis zu ihrer Frist (Art. 17 Abs. 3 lit. e DSGVO).",
       "vom Nachweis bleibt bis zu seiner Frist nur der Teil ohne Ihren Namen und Ihre E-Mail-Adresse",
+      // What Linkyo answers for itself, and so where to object to it.
+      "Nachweise über kostenpflichtige Buchungen und Widerrufe, nachdem der Creator sein Konto gelöscht hat, und Widerrufe, die wir keinem Creator zuordnen können;",
+      "als Nachweis nach dem Löschen eines Creator-Kontos oder aus einem Widerruf verarbeiten, den wir keinem Creator zuordnen können.",
     ])
       expect(text, words).toContain(words);
   });

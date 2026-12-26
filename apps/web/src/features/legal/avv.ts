@@ -322,6 +322,7 @@ const TEXTS: Readonly<Record<AvvVersion, LegalDoc>> = {
       "das Ausliefern der Seiten;",
       "Eingriffe unseres Teams bei Missbrauch oder aus rechtlichen Gründen und das Protokoll über die Zugriffe unseres Teams;",
       "Meldungen rechtswidriger Inhalte;",
+      "Nachweise über bezahlte Buchungen und Widerrufe, nachdem Sie Ihr Konto gelöscht haben (§ 10), und Widerrufe, die wir keinem Creator zuordnen können;",
       "Zählungen ohne Personenbezug, mit denen wir den Betrieb überwachen. Sie erlauben uns, dafür die Zahl und den Stand Ihrer Buchungen zu zählen.",
     ),
     p(

@@ -15,7 +15,7 @@ const textOf = (doc: readonly LegalBlock[]): string => doc.map((block) => (block
 /** The text of each version as it went on the site: the contract, then the part "Terminbuchung" of the AGB. Never change a line here, add one. */
 const PUBLISHED: Readonly<Record<AvvVersion, string>> = {
   "2026-12-25": "a6c9c4cc36b5798179da1c9b9c6d5f1d91d442a6cb8c78b11fcab16d0fcaf37f",
-  "2027-01-15": "86b4668a3141e0c9a55a457ea81f5d22f5809cfbe1dbf49ac2b266d7b198b206",
+  "2027-01-15": "889f71d9817d2987bc800383feeb3bde0fd2cd8ee987ef3b2d6e744ebc25cf00",
 };
 
 describe("the contract for data processing (/avv, ADR 0142)", () => {
@@ -53,6 +53,8 @@ describe("the contract for data processing (/avv, ADR 0142)", () => {
       "Sie weisen uns auch an, Widerrufe Ihrer Besucher für Sie entgegenzunehmen, den Eingang zu bestätigen, sie an Sie weiterzugeben",
       "Nachweise über bezahlte Buchungen: 13 Monate nach Vertragsschluss; Widerrufe: 13 Monate nach Eingang.",
       "behalten wir dann ohne Namen und E-Mail-Adresse Ihrer Besucher bis zu ihrer Frist",
+      // What § 10 calls Linkyo's own is on § 1's list of it.
+      "Nachweise über bezahlte Buchungen und Widerrufe, nachdem Sie Ihr Konto gelöscht haben (§ 10), und Widerrufe, die wir keinem Creator zuordnen können;",
     ])
       expect(contract).toContain(words);
     for (const words of [
@@ -61,6 +63,8 @@ describe("the contract for data processing (/avv, ADR 0142)", () => {
       "Diese Funktion stellen wir für Sie bereit, solange ein Widerruf möglich ist, auch wenn Sie keine Buchungen mehr annehmen.",
       "Solange ein Verbraucher den Vertrag widerrufen kann, verlangen Sie für eine Absage keine Gebühr.",
       "Ob der Widerruf wirksam ist, prüfen wir nicht.",
+      // An exception (§ 312g (2) BGB) has no notice to show.
+      "Ihre Angaben aus dem Impressum und, wo ein Widerrufsrecht gilt, die Widerrufsbelehrung und das Muster-Widerrufsformular.",
     ])
       expect(terms).toContain(words);
   });

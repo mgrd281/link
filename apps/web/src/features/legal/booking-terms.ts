@@ -149,8 +149,8 @@ const TEXTS: Readonly<Record<AvvVersion, readonly LegalBlock[]>> = {
         "Eine Gebühr für späte Absagen gilt gegenüber Verbrauchern nur, wenn sie vor der Buchung deutlich zu sehen ist, " +
         "nicht höher ist als der übliche Schaden und Sie ausdrücklich dazuschreiben: „Sie dürfen nachweisen, dass kein oder ein wesentlich geringerer Schaden entstanden ist.“ " +
         "Solange ein Verbraucher den Vertrag widerrufen kann, verlangen Sie für eine Absage keine Gebühr. Ihre Bedingungen dürfen sein Widerrufsrecht nicht einschränken.",
-      "Verbraucherrechte: Bei bezahlten Leistungen zeigt die Buchungsseite vor der Buchung und in der Bestätigung Ihre Angaben aus dem Impressum, " +
-        "die Widerrufsbelehrung und das Muster-Widerrufsformular. Prüfen Sie, ob das für Ihre Leistung stimmt und reicht. " +
+      "Verbraucherrechte: Bei bezahlten Leistungen zeigt die Buchungsseite vor der Buchung und in der Bestätigung Ihre Angaben aus dem Impressum " +
+        "und, wo ein Widerrufsrecht gilt, die Widerrufsbelehrung und das Muster-Widerrufsformular. Prüfen Sie, ob das für Ihre Leistung stimmt und reicht. " +
         "Müssen Sie weitere Informationen geben, zum Beispiel zu Ihrer Berufshaftpflichtversicherung oder dazu, ob Sie an einer Verbraucherschlichtung teilnehmen, " +
         "schreiben Sie sie selbst in Ihr Impressum oder in Ihre Bedingungen.",
     ),

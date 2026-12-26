@@ -37,10 +37,11 @@ export function bookingPrivacy(open: boolean): LegalBlock[] {
       "das Ausliefern der Seiten (siehe „Hosting“);",
       "Eingriffe unseres Teams bei Missbrauch oder aus rechtlichen Gründen und das Protokoll darüber, was unser Team mit Buchungen getan hat;",
       "Meldungen rechtswidriger Inhalte;",
+      "Nachweise über kostenpflichtige Buchungen und Widerrufe, nachdem der Creator sein Konto gelöscht hat, und Widerrufe, die wir keinem Creator zuordnen können;",
       "Zählungen ohne Personenbezug, mit denen wir den Betrieb überwachen, zum Beispiel wie viele Termine gebucht oder abgesagt wurden.",
     ),
     p(
-      "Rechtsgrundlage dafür ist unser berechtigtes Interesse an sicheren und zuverlässigen Buchungsseiten (Art. 6 Abs. 1 lit. f DSGVO). " +
+      "Rechtsgrundlage dafür ist unser berechtigtes Interesse an sicheren und zuverlässigen Buchungsseiten und daran, einen Widerruf noch weiterzugeben (Art. 6 Abs. 1 lit. f DSGVO). " +
         "Wo ein Gesetz uns verpflichtet, zum Beispiel bei Meldungen rechtswidriger Inhalte, ist es diese Pflicht (Art. 6 Abs. 1 lit. c DSGVO in Verbindung mit Art. 16 und 17 der " +
         "Verordnung (EU) 2022/2065).",
     ),
@@ -105,7 +106,8 @@ export function bookingPrivacy(open: boolean): LegalBlock[] {
         "Ist die Grenze für E-Mails an eine Adresse an einem Tag erreicht, nehmen wir mit dieser Adresse an diesem Tag keine neue Buchung an. " +
         "Über eine Änderung oder Absage durch den Creator oder unser Team senden wir dann in der Regel keine E-Mail. " +
         "Über Ihre eigenen Änderungen und Absagen und die Erinnerungen senden wir weiter. " +
-        "Widerrufe zählen wir nur, wenn sie zu keiner Buchung sicher passen. Ist dabei eine Grenze erreicht, nennt die Seite den direkten Weg zum Creator.",
+        "Widerrufe zählen wir nur, wenn sie zu keiner Buchung sicher passen. Ist dabei eine Grenze erreicht, nennt die Seite den direkten Weg zum Creator, " +
+        "oder wir geben den Widerruf weiter, ohne ihn einer Buchung zuzuordnen.",
     ),
     p(
       "Einen Code verlangen wir auch, wenn das Formular ungewöhnlich schnell oder erst nach mehr als einem Tag abgeschickt wird. " +
@@ -228,7 +230,8 @@ export function bookingPrivacy(open: boolean): LegalBlock[] {
     p("Aus Gründen, die sich aus Ihrer besonderen Situation ergeben, können Sie jederzeit widersprechen (Art. 21 DSGVO):"),
     list(
       "beim Creator, wenn er Ihre Angaben nach dem Termin aufbewahrt, sieht, wie oft Sie nicht erschienen sind, oder Sie an Termine erinnern lässt;",
-      `bei uns, wenn wir Angaben zum Schutz vor Missbrauch oder im Protokoll unseres Teams verarbeiten. Schreiben Sie an ${COMPANY.email}. ` +
+      "bei uns, wenn wir Angaben zum Schutz vor Missbrauch, im Protokoll unseres Teams, als Nachweis nach dem Löschen eines Creator-Kontos " +
+        `oder aus einem Widerruf verarbeiten, den wir keinem Creator zuordnen können. Schreiben Sie an ${COMPANY.email}. ` +
         "Wir hören dann auf, wenn wir keine zwingenden Gründe haben.",
     ),
     p("Auch Ihre anderen Rechte aus „Ihre Rechte“ haben Sie für das, was wir selbst verantworten, uns gegenüber."),
