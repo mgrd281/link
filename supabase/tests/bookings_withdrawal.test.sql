@@ -153,6 +153,7 @@ insert into public.booking_services (profile_id, title, withdrawal, position)
   select pg_temp.uid(h), v.title, v.kind, v.position from unnest(array['lena', 'kim', 'susi']) h,
     (values ('Massage', 'standard', 0), ('Reparatur', 'urgent', 1), ('Workshop', 'leisure', 2), ('Gespräch', 'standard', 3))
       v (title, kind, position);
+update public.booking_services set description = E'Ganzkörper, mit warmem Öl.\nBitte ein Handtuch mitbringen.' where title = 'Massage';
 insert into public.booking_service_options (service_id, profile_id, minutes, place_id, price_mode, price_cents, position)
   select v.id, v.profile_id, o.minutes, (select p.id from public.booking_places p where p.profile_id = v.profile_id and p.kind = o.kind),
       o.mode, o.cents, o.position
@@ -177,11 +178,12 @@ select pg_temp.clock('2027-03-01 08:00');
 select is(
   (select array_agg(f || ': ' || coalesce((select string_agg(r, ' ' order by r) from unnest(array['anon', 'authenticated', 'service_role']) r
       where has_function_privilege(r, 'public.' || f, 'execute')), 'nobody') order by f collate "C")
-    from unnest(array['booking_agreement_follows()', 'booking_creators_named(text)', 'booking_handle_in(text)', 'booking_numbered(text[])',
+    from unnest(array['booking_agreement_follows()', 'booking_creators_named(text)', 'booking_cutoff_minutes(uuid,uuid)', 'booking_handle_in(text)', 'booking_numbered(text[])',
       'booking_numbers(text)', 'booking_withdraw(jsonb)', 'booking_withdraw_until(timestamptz)', 'booking_withdrawal_done(uuid,boolean)',
       'booking_withdrawal_mail(booking_withdrawals,text,text,text,uuid,uuid,jsonb)', 'legal_has_phone(jsonb)', 'my_booking_agreements(uuid)',
       'my_booking_withdrawals()']) f),
-  array['booking_agreement_follows(): nobody', 'booking_creators_named(text): nobody', 'booking_handle_in(text): nobody',
+  array['booking_agreement_follows(): nobody', 'booking_creators_named(text): nobody',
+    'booking_cutoff_minutes(uuid,uuid): nobody', 'booking_handle_in(text): nobody',
     'booking_numbered(text[]): nobody', 'booking_numbers(text): nobody', 'booking_withdraw(jsonb): service_role',
     'booking_withdraw_until(timestamptz): nobody', 'booking_withdrawal_done(uuid,boolean): authenticated',
     'booking_withdrawal_mail(booking_withdrawals,text,text,text,uuid,uuid,jsonb): nobody', 'legal_has_phone(jsonb): nobody',
@@ -401,17 +403,18 @@ select is((select count(*)::int from public.booking_agreements), 0, 'nothing of 
 select pg_temp.book('now', 'lena', 'Massage', 60, '2027-03-03 10:00');
 select is(pg_temp.status('now'), 'confirmed', 'a booking confirmed at once');
 select is((select to_jsonb(a) - 'id' - 'booking_id' - 'reference' from pg_temp.agreement('now') a), jsonb_build_object(
-    'profile_id', pg_temp.uid('lena'), 'username', 'lena-wd', 'service_title', 'Massage', 'place', 'Studio, Hauptstraße 2, 80331 München',
+    'profile_id', pg_temp.uid('lena'), 'username', 'lena-wd', 'service_title', 'Massage',
+    'service_description', E'Ganzkörper, mit warmem Öl.\nBitte ein Handtuch mitbringen.', 'place', 'Studio, Hauptstraße 2, 80331 München',
     'minutes', 60, 'price_cents', 6000, 'currency', 'EUR', 'starts_at', pg_temp.berlin('2027-03-03 10:00'), 'withdrawal', 'standard',
     'trader', jsonb_build_object('name', 'Lena Muster', 'address', E'Musterstraße 1\n10115 Berlin', 'phone', '030 1234567', 'email', 'lena@legal.example'),
     'terms', jsonb_build_object('policy', 'Bitte pünktlich', 'paymentNote', 'Bar oder mit Karte', 'cancelUntilMinutes', 1440),
     'notice_version', '2026-06-19', 'early_text', 'Ja, Lena Muster soll vorher beginnen.', 'early_at', pg_temp.berlin('2027-03-01 08:00'),
     'locale', 'de', 'visitor_name', 'Vera Besucherin', 'visitor_email', 'vera@example.org', 'agreed_at', pg_temp.berlin('2027-03-01 08:00'),
     'contract_at', pg_temp.berlin('2027-03-01 08:00'), 'withdraw_until', pg_temp.berlin('2027-03-16 00:00'), 'withdrawn_at', null),
-  'keeps what was shown: words, place, price, trader, terms, the consent with the name in it, the contract and the end of the right');
+  'keeps what was shown: the service with its description, words, place, price, trader, terms, the consent with the name in it, the contract and the end of the right');
 select is((pg_temp.agreement('now')).reference, pg_temp.ref('now'), 'under the booking''s number');
 select is((select n.snapshot -> 'agreement' from public.booking_notifications n where n.booking_id = pg_temp.id('now') and n.kind = 'confirmation'),
-  (select jsonb_build_object('username', a.username, 'withdrawal', 'standard', 'priceCents', 6000, 'currency', 'EUR', 'trader', a.trader,
+  (select jsonb_build_object('username', a.username, 'description', a.service_description, 'withdrawal', 'standard', 'priceCents', 6000, 'currency', 'EUR', 'trader', a.trader,
     'terms', a.terms, 'earlyText', a.early_text, 'earlyAt', a.early_at, 'contractAt', a.contract_at, 'withdrawUntil', a.withdraw_until,
     'withdrawnAt', null) from pg_temp.agreement('now') a), 'and the confirmation says all of it');
 select ok((select not n.snapshot ? 'agreement' from public.booking_notifications n where n.booking_id = pg_temp.id('now') and n.kind = 'owner_new'),
@@ -430,6 +433,12 @@ select is((select array[a.withdrawal, a.notice_version, a.early_text, a.early_at
   'where there is no right to withdraw there is no notice, no consent and no end; the contract is dated');
 select pg_temp.book('film', 'lena', 'Reparatur', 60, '2027-03-03 16:00', 'rosa@example.org');
 select is((select a.withdrawal || ' ' || a.place from pg_temp.agreement('film') a), 'urgent Hausbesuch, München', 'an urgent repair at home');
+select is((pg_temp.agreement('film')).service_description, null, 'a service without a description has none there either');
+savepoint described;
+update public.booking_services set description = 'Neu' where title = 'Massage';
+select is((select array[a.service_description, public.booking_snapshot(b, 'reminder', 'visitor') #>> '{agreement,description}'] from pg_temp.agreement('now') a, pg_temp.booking('now') b),
+  array_fill(E'Ganzkörper, mit warmem Öl.\nBitte ein Handtuch mitbringen.'::text, array[2]), 'another description afterwards changes nothing in what was agreed');
+rollback to savepoint described;
 
 -- A hold with a code, and a request: the contract comes with the confirmation.
 select pg_temp.book('code', 'lena', 'Massage', 60, '2027-03-04 10:00', 'cora@example.org', '{"escalate": true}');
@@ -495,6 +504,38 @@ select is(pg_temp.error_of(format('select public.booking_owner_move(%L, %L, %L, 
 select is(pg_temp.error_of(format('select public.booking_visitor_reschedule(%L, 1::smallint, %L, null, gen_random_uuid(), repeat(''b'', 64))', pg_temp.id('now'),
   pg_temp.berlin('2027-03-10 10:00'))), 'P0001 linkyo:option', 'and a visitor whose option has another duration by now cannot either');
 rollback to savepoint moves;
+
+-- The cut-off is the agreed one, whatever the settings say since.
+/** Until when the visitor may cancel: what "Dein Termin" shows, what the e-mails say, and what cancelling and moving do at `moment`. */
+create function pg_temp.until(name text, moment text) returns text
+language plpgsql as $$
+declare
+  answer text;
+begin
+  begin
+    perform pg_temp.clock(moment);
+    answer := concat_ws(', ', to_char((public.booking_for_manage(pg_temp.id(name), 1::smallint) ->> 'cancel_until')::timestamptz at time zone 'Europe/Berlin', 'DD HH24:MI'),
+      (select public.booking_snapshot(b, 'reminder', 'visitor') #>> '{owner,cancelUntilMinutes}' from pg_temp.booking(name) b),
+      split_part(pg_temp.error_of(format('select public.booking_visitor_cancel(%L, 1::smallint, null, null)', pg_temp.id(name))), ' ', 2));
+    raise exception 'back';
+  exception when raise_exception then
+    return coalesce(answer, sqlerrm);
+  end;
+end;
+$$;
+savepoint cutoffs;
+update public.booking_settings set cancel_until_minutes = 2880 where profile_id = pg_temp.uid('lena');
+select is(array[pg_temp.until('now', '2027-03-01 10:01'), pg_temp.until('now', '2027-03-02 10:00'), pg_temp.until('now', '2027-03-02 10:01')],
+  array['02 10:00, 1440, ', '02 10:00, 1440, ', '02 10:00, 1440, linkyo:cutoff'], 'a longer cut-off set later does not hold for a paid booking of before');
+select is(pg_temp.until('free', '2027-03-01 12:01'), '01 12:00, 2880, linkyo:cutoff', 'a free one follows the settings');
+select pg_temp.clock('2027-03-01 10:01');
+select lives_ok(format('select public.booking_visitor_reschedule(%L, 1::smallint, %L, null, gen_random_uuid(), repeat(''a'', 64))', pg_temp.id('now'),
+  pg_temp.berlin('2027-03-08 10:00')), 'and it can still be moved');
+update public.booking_settings set cancel_until_minutes = 0 where profile_id = pg_temp.uid('lena');
+select is(pg_temp.until('fun', '2027-03-02 14:01'), '02 14:00, 1440, linkyo:cutoff', 'a shorter one does not either');
+rollback to savepoint cutoffs;
+select pg_temp.clock('2027-03-01 08:00');
+
 savepoint corrected;
 select public.booking_email_correct(pg_temp.id('now'), 1::smallint, 'vera.neu@example.org', pg_temp.hex('account:neu'), pg_temp.hex('global:neu'));
 select is((pg_temp.agreement('now')).visitor_email::text, 'vera.neu@example.org', 'a corrected address goes into the agreement');
@@ -504,7 +545,7 @@ rollback to savepoint corrected;
 select is(pg_temp.error_of(format('select pg_temp.withdraw(''x'', %L)', f.fields)), 'P0001 linkyo:invalid ' || f.detail, 'refused: ' || f.what)
   from (values ('{"name": "  "}'::jsonb, 'name', 'no name'), (jsonb_build_object('name', repeat('a', 121)), 'name', 'a name of 121 characters'),
     ('{"contract": ""}', 'contract', 'no appointment'), (jsonb_build_object('contract', repeat('a', 501)), 'contract', '501 characters on it'),
-    (jsonb_build_object('creator', repeat('a', 201)), 'creator', '201 on the creator'), ('{"email": "vera"}', 'email', 'no address'),
+    (jsonb_build_object('creator', repeat('a', 201)), 'creator', '201 on the creator'), ('{"email": "vera"}', 'email', 'no address'), ('{"email": "<vera@example.org>"}', 'email', 'an address in angle brackets'),
     ('{"key": null}', 'input', 'no key'), ('{"hash": "abc"}', 'input', 'no hash'), ('{"email_key": null}', 'input', 'no check value of the address'),
     ('{"manage_id": "abc"}', 'input', 'a link that is none')) f (fields, detail, what);
 
@@ -609,6 +650,8 @@ select is(array(select public.booking_numbers(words)::text from unnest(array['LY
     'LY-7K3', '', 'LY-٧K٣M٩Q']) words),
   array['{LY-7K3M9Q}', '{LY-7K3M9Q}', '{LY-7K3M9Q}', '{LY-011234,LY-123ABC}', '{}', '{}', '{}', '{LY-7K3M9Q}'],
   'a number is read as people type it: O as 0, I and L as 1, with spaces, other dashes or Arabic digits');
+select is(cardinality(public.booking_numbers((select string_agg('LY' || lpad(i::text, 6, '0'), '') from generate_series(1, 60) i))), 10, 'at most ten in one text');
+select is(public.booking_numbers(repeat('really nice, ', 30) || 'ly2222 LY-7K3M9Q') @> '{LY-7K3M9Q}', true, 'a number that is written as one is among them');
 
 -- What the booking looks like decides.
 /** Books with Lena, runs `steps`, withdraws by link at `moment`, and says what happened. */
@@ -664,6 +707,26 @@ select is(pg_temp.does(steps, moment, service, minutes, extra), answer, what)
     ('', '2027-03-01 08:10', 'Gespräch', 30, '{}', 'sure recorded, confirmed, stays', 'the same for a free one'),
     ('', '2027-03-01 08:05', 'Massage', 60, '{"escalate": true}', 'sure cancelled, expired, cancelled', 'a hold with a code ends'))
     t (steps, moment, service, minutes, extra, answer, what);
+
+-- One that changed nothing does not stand in the way of a later one for a new day.
+savepoint later;
+select pg_temp.book('late', 'lena', 'Massage', 60, '2027-03-02 12:00', 'nora@example.org');
+select pg_temp.clock('2027-03-02 12:05');
+select pg_temp.withdraw('late-1', pg_temp.link('late') || '{"email": "nora@example.org"}');
+select pg_temp.withdraw('late-2', pg_temp.link('late') || '{"email": "nora@example.org"}');
+select is(array[pg_temp.took('late-1'), (pg_temp.id('late-2') = pg_temp.id('late-1'))::text], array['sure recorded', 'true'],
+  'once it has begun it is passed on, and a second one gets the first one''s answer');
+select public.booking_owner_move(pg_temp.uid('lena'), pg_temp.id('late'), pg_temp.berlin('2027-03-10 10:00'), null, gen_random_uuid());
+select pg_temp.clock('2027-03-04 09:00');
+select pg_temp.withdraw('late-3', pg_temp.link('late') || '{"email": "nora@example.org"}');
+select is(array[pg_temp.took('late-3'), pg_temp.status('late'), pg_temp.of('late-3') ->> 'state', pg_temp.of('late-3') ->> 'receivedAt', pg_temp.mails('late-3')],
+  array['sure cancelled', 'cancelled_visitor', 'cancelled', to_jsonb(pg_temp.berlin('2027-03-04 09:00')) #>> '{}', 'typed nora@example.org, owner lena@wd.example'],
+  'the creator moved it to a new day: the next one counts, with its own time and its own e-mails');
+select pg_temp.withdraw('late-4', jsonb_build_object('contract', pg_temp.ref('late'), 'email', 'nora@example.org'));
+select is(pg_temp.id('late-4'), pg_temp.id('late-3'), 'and answers what comes after it');
+select is((select count(*)::int from public.booking_withdrawals w where w.booking_id = pg_temp.id('late') and w.sure), 2, 'both are kept');
+rollback to savepoint later;
+select pg_temp.clock('2027-03-01 08:00');
 
 -- A hold: no code brings it back, and the creator, who never heard of it, hears nothing.
 select pg_temp.book('hold', 'lena', 'Massage', 60, '2027-03-05 10:00', 'nora@example.org', '{"escalate": true}');
@@ -755,6 +818,25 @@ select is((select array[w.booking_id::text, w.reference] from public.booking_wit
   array[pg_temp.id('l2')::text, pg_temp.ref('l2')], 'but the creator sees which booking the number belongs to');
 select pg_temp.withdraw('try-link', pg_temp.link('l2') || '{"email": "nora@example.org"}');
 select is(pg_temp.took('try-link'), 'sure cancelled', 'the personal link is sure all the same');
+-- The number of tries with one address: texts with a number that is not one of its bookings.
+savepoint guesses;
+delete from public.booking_limits;
+select pg_temp.book('l3', 'lena', 'Massage', 60, '2027-03-08 14:00', 'nora@example.org');
+create function pg_temp.guess(name text, words text) returns void
+language sql as $$ select pg_temp.withdraw(name, jsonb_build_object('email', 'nora@example.org', 'contract', words, 'ip_key', 'ip-guess')); $$;
+select pg_temp.guess('no-number', 'Mein Termin am 8. März');
+select is((select count(*)::int from public.booking_limits l where l.scope = 'withdraw_miss'), 0, 'words without a number are no try');
+select pg_temp.guess('guess-' || i, 'LY-ZZZZ' || lpad(i::text, 2, '0')) from generate_series(1, 25) i;
+select is(array[(select count(*) from public.booking_limits l where l.scope = 'withdraw_miss' and l.key = pg_temp.hex('global:nora@example.org')),
+    (select count(*) from generate_series(1, 25) i where pg_temp.of('guess-' || i) ->> 'limit' = 'withdraw')], array[20::bigint, 6], 'twenty are counted, those that were refused too');
+select pg_temp.guess('guess-hit', pg_temp.ref('l3'));
+select is(array[pg_temp.of('guess-hit') ->> 'limit', pg_temp.status('l3')], array['withdraw', 'confirmed'], 'after them a right one from there gets the answer of the wrong ones');
+select pg_temp.withdraw('guess-own', jsonb_build_object('email', 'nora@example.org', 'contract', pg_temp.ref('l3')));
+select is(array[pg_temp.took('guess-own'), pg_temp.status('l3'), (select w.reference from public.booking_withdrawals w where w.id = pg_temp.id('guess-own'))],
+  array['unsure unmatched', 'confirmed', pg_temp.ref('l3')], 'from another connection it is kept, and the creator sees which booking it is about');
+select pg_temp.withdraw('guess-link', pg_temp.link('l3') || jsonb_build_object('email', 'nora@example.org', 'contract', pg_temp.ref('l3'), 'ip_key', 'ip-guess'));
+select is(pg_temp.took('guess-link'), 'sure cancelled', 'the personal link is sure from everywhere');
+rollback to savepoint guesses;
 
 -- ── Names that change hands, pages that are closed ──────────────────────────────────────────
 savepoint names;
@@ -869,10 +951,17 @@ select pg_temp.withdraw('un-2', '{"handle": "nobody-wd", "email": "un2@example.o
 select is(array[pg_temp.took('un-1'), pg_temp.of('un-2') ->> 'limit'], array['unsure unmatched', 'withdraw'], 'a hundred a day for nobody are kept');
 select pg_temp.withdraw('un-3', '{"email": "un3@example.org"}');
 select is(pg_temp.took('un-3'), 'unsure unmatched', 'which holds up nobody who names a creator');
+-- With them used up, the answer still does not tell whether there is a booking with a number.
+select pg_temp.withdraw('un-real', jsonb_build_object('handle', null, 'email', 'un5@example.org', 'contract', pg_temp.ref('l1')));
+select pg_temp.withdraw('un-none', '{"handle": null, "email": "un5@example.org", "contract": "LY-ZZZZZZ"}');
+select is(array[pg_temp.of('un-real'), pg_temp.of('un-none')], array_fill('{"limit": "withdraw"}'::jsonb, array[2]), 'without a page''s name a number that exists is answered as one that does not');
+select pg_temp.withdraw('un-real2', jsonb_build_object('email', 'un6@example.org', 'contract', pg_temp.ref('l1')));
+select pg_temp.withdraw('un-none2', '{"email": "un6@example.org", "contract": "LY-ZZZZZZ"}');
+select is(array[pg_temp.took('un-real2'), pg_temp.took('un-none2')], array_fill('unsure unmatched'::text, array[2]), 'and with one too');
 update public.profiles set status = 'suspended' where id = pg_temp.uid('lena');
 select pg_temp.withdraw('un-4', '{"email": "un4@example.org"}');
 select is(pg_temp.of('un-4') ->> 'limit', 'withdraw', 'a suspended account has no dashboard');
-select is((select count(*)::int from public.booking_withdrawals w where w.email::text in ('un2@example.org', 'un4@example.org', 'ip21@example.org', 'wrong@example.org')), 0,
+select is((select count(*)::int from public.booking_withdrawals w where w.email::text in ('un2@example.org', 'un4@example.org', 'un5@example.org', 'ip21@example.org', 'wrong@example.org')), 0,
   'nothing is kept of what was refused');
 select pg_temp.clock('2027-03-02 00:00');
 update public.profiles set status = 'active' where id = pg_temp.uid('lena');
@@ -901,7 +990,7 @@ select is(public.booking_withdrawal_done(pg_temp.id('w-now'), true) ->> 'doneAt'
 select is(public.booking_withdrawal_done(pg_temp.id('w-now'), false) -> 'doneAt', 'null'::jsonb, 'or not after all');
 select is(jsonb_array_length(public.my_booking_agreements(pg_temp.id('fun'))), 1, 'and reads what was agreed for one booking');
 select is((select a - 'id' - 'trader' - 'terms' from jsonb_array_elements(public.my_booking_agreements(pg_temp.id('fun'))) a), jsonb_build_object('bookingId', pg_temp.id('fun'),
-    'reference', pg_temp.ref('fun'), 'username', 'lena-wd', 'serviceTitle', 'Workshop', 'place', 'Studio, Hauptstraße 2, 80331 München', 'minutes', 60, 'priceCents', 4000,
+    'reference', pg_temp.ref('fun'), 'username', 'lena-wd', 'serviceTitle', 'Workshop', 'serviceDescription', null, 'place', 'Studio, Hauptstraße 2, 80331 München', 'minutes', 60, 'priceCents', 4000,
     'currency', 'EUR', 'startsAt', pg_temp.berlin('2027-03-03 14:00'), 'withdrawal', 'leisure', 'noticeVersion', null, 'earlyText', null, 'earlyAt', null, 'locale', 'de',
     'visitorName', 'Vera Besucherin', 'visitorEmail', 'vera@example.org', 'agreedAt', pg_temp.berlin('2027-03-01 08:00'), 'contractAt', pg_temp.berlin('2027-03-01 08:00'),
     'withdrawUntil', null, 'withdrawnAt', null), 'in full');

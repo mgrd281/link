@@ -256,7 +256,7 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     and the withdrawal from them. New: the tables `booking_agreements` (what a paid booking agreed, as it was shown) and
     `booking_withdrawals` (every declaration), both kept 13 months and closed to every client; `booking_withdraw()` for the
     server; `my_booking_withdrawals()`, `my_booking_agreements()` and `booking_withdrawal_done()` for the creator;
-    `booking_services.withdrawal`; and the switch `team_settings.bookings_stopped`. Thirteen functions of 20, 22, 25, 26, 30
+    `booking_services.withdrawal`; and the switch `team_settings.bookings_stopped`. Fifteen functions of 20, 22, 25, 26, 30
     and 38 are replaced whole, with the same names and rights: only fixed prices and free appointments are offered, a paid
     one only with a telephone number in the legal notice and words on how to pay, and nothing is booked that changed while
     it was read) — local only. Needs 39. It may run while the site is in use: well under a second, or it stops after 5

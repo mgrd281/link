@@ -102,18 +102,22 @@ export const BOOKING_LIMITS = {
   calendarWindowExtraDays: 8,
   /** The feed holds everything upcoming and the bookings of this many past days. */
   feedPastDays: 30,
-  // "Vertrag widerrufen" (§§ 355, 356a BGB). The five limits a day count declarations that fit no booking surely.
+  // "Vertrag widerrufen" (§§ 355, 356a BGB). The six limits a day count declarations that fit no booking surely.
   /** The right to withdraw ends with this day after the contract, or the next working day (booking_withdraw_until). */
   withdrawDays: 14,
   /** Declarations from one IP key. */
   withdrawIpDay: 20,
   /** Wrong addresses for one booking number: after these nothing is sure by the number that day. */
   withdrawNumberDay: 5,
+  /** Texts with one address whose numbers are none of its bookings: after these nothing is sure by a number that day. */
+  withdrawMissDay: 20,
+  /** Booking numbers read from one text. */
+  withdrawTextNumbers: 10,
   /** Acknowledgements to one address that is not the booking's. */
   withdrawReceiptEmailDay: 5,
   /** E-mails to one creator; the others stand in the dashboard. */
   withdrawOwnerUnsureDay: 10,
-  /** Declarations that no active account sees in its dashboard, all together. */
+  /** Declarations whose form named no active creator, all together. */
   withdrawUnknownDay: 100,
   /** What was agreed for a paid booking, and every withdrawal, is kept this long as proof. */
   purgeProofMonths: 13,

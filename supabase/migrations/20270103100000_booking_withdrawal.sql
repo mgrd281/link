@@ -23,11 +23,11 @@
 -- tables have row level security, no policy, and select for the service role alone.
 --
 -- Copied whole, each changed only as its comment says: booking_offer_for, public_page_extras, booking_services_save and
--- booking_for_manage from 20261220100000_bookings.sql; booking_create, booking_owner_decide, booking_visitor_reschedule
--- and booking_owner_move from 20261220120000_booking_review.sql; booking_snapshot from
--- 20261222100000_booking_send_review.sql; booking_limit from 20261223100000_booking_calendars.sql; booking_profile_deleted
--- from 20261225100000_booking_team.sql; my_bookings_state and booking_purge from 20270101100000_booking_ready.sql. All
--- keep signature, security definer, search_path, lock_timeout and grants.
+-- booking_for_manage from 20261220100000_bookings.sql; booking_create, booking_owner_decide, booking_visitor_cancel,
+-- booking_visitor_reschedule and booking_owner_move from 20261220120000_booking_review.sql; booking_snapshot from
+-- 20261222100000_booking_send_review.sql; booking_limit from 20261223100000_booking_calendars.sql; admin_bookings_summary
+-- and booking_profile_deleted from 20261225100000_booking_team.sql; my_bookings_state and booking_purge from
+-- 20270101100000_booking_ready.sql. All keep signature, security definer, search_path, lock_timeout and grants.
 --
 -- The web release before this file goes on working with it: a free booking sends what it always sent, and a paid one,
 -- which needs `agreed`, is refused with 'linkyo:changed'. New answers have more keys, none is gone. The web release after
@@ -46,12 +46,13 @@
 -- that has to be kept):
 --   begin;
 --   set local lock_timeout = '5s';
---   run the thirteen functions' definitions from the files named above again, as "create or replace";
+--   run the fifteen functions' definitions from the files named above again, as "create or replace";
 --   drop trigger booking_agreement_follows on public.bookings;
 --   drop function public.booking_withdraw(jsonb), public.my_booking_withdrawals(), public.my_booking_agreements(uuid),
 --     public.booking_withdrawal_done(uuid, boolean), public.booking_agreement_follows(),
 --     public.booking_withdraw_until(timestamptz), public.booking_numbers(text), public.booking_numbered(text[]),
 --     public.booking_creators_named(text), public.booking_handle_in(text), public.legal_has_phone(jsonb),
+--     public.booking_cutoff_minutes(uuid, uuid),
 --     public.booking_withdrawal_mail(public.booking_withdrawals, text, text, text, uuid, uuid, jsonb);
 --   drop table public.booking_withdrawals, public.booking_agreements;
 --   delete from public.booking_notifications where kind in ('withdrawal', 'owner_withdrawal');
@@ -110,13 +111,14 @@ alter table public.booking_notifications
     'owner_withdrawal') or (booking_id is null and dedupe_key is not null));
 alter table public.booking_limits drop constraint scope_known, add constraint scope_known check (scope in ('booking_ip',
   'booking_email', 'owner_email', 'link_resend', 'link_resend_ip', 'notify_code', 'manage_code', 'calendar_add',
-  'withdraw_ip', 'withdraw_number', 'withdraw_email', 'withdraw_owner', 'withdraw_unknown'));
+  'withdraw_ip', 'withdraw_number', 'withdraw_miss', 'withdraw_email', 'withdraw_owner', 'withdraw_unknown'));
 
 -- ── 2. What was agreed ──────────────────────────────────────────────────────────────────────
--- One row per paid booking a visitor made. booking_id has no foreign key: the row outlives the booking. trader (name,
--- address, phone, email) and terms (policy, paymentNote, cancelUntilMinutes) as the page showed them; early_text: the words
--- beside the box, with the trader's name, exactly where there is a right to withdraw; notice_version: the law's text that
--- was shown. contract_at and withdraw_until come with the first confirmation (booking_agreement_follows).
+-- One row per paid booking a visitor made. booking_id has no foreign key: the row outlives the booking.
+-- service_description: the service in the creator's words, null where there are none. trader (name, address, phone, email)
+-- and terms (policy, paymentNote, cancelUntilMinutes) as the page showed them; early_text: the words beside the box, with
+-- the trader's name, exactly where there is a right to withdraw; notice_version: the law's text that was shown.
+-- contract_at and withdraw_until come with the first confirmation (booking_agreement_follows).
 create table public.booking_agreements (
   id uuid primary key default gen_random_uuid(),
   booking_id uuid not null constraint booking_agreements_booking_key unique,
@@ -125,6 +127,7 @@ create table public.booking_agreements (
   profile_id uuid references public.profiles (id) on delete set null,
   username text not null constraint username_length check (char_length(username) between 1 and 60),
   service_title text not null constraint service_title_length check (char_length(service_title) between 1 and 80),
+  service_description text constraint service_description_length check (char_length(service_description) between 1 and 300),
   place text not null constraint place_length check (char_length(place) between 1 and 300),
   minutes integer not null constraint minutes_positive check (minutes > 0),
   price_cents integer not null constraint price_range check (price_cents >= 0),
@@ -154,7 +157,8 @@ create index booking_agreements_username on public.booking_agreements (username)
 create index booking_agreements_open on public.booking_agreements (profile_id, withdraw_until) where withdrawal = 'standard';
 
 -- ── 3. The declarations ─────────────────────────────────────────────────────────────────────
--- One row per declaration, as typed. sure: it is known who withdraws from which booking; one such row per booking.
+-- One row per declaration, as typed. sure: it is known who withdraws from which booking; one such row per booking, but for
+-- those that changed nothing ('recorded'): a later one for a new day stands beside them.
 -- booking_id has no foreign key and stands also where only the number fits. mailed: whether the receipt went to the typed
 -- address. name, contract, creator and email are cleared with the creator's account.
 create table public.booking_withdrawals (
@@ -179,7 +183,8 @@ create table public.booking_withdrawals (
   constraint sure_has_booking check (not sure or booking_id is not null),
   constraint unmatched_when_unsure check (sure = (outcome <> 'unmatched'))
 );
-create unique index booking_withdrawals_sure on public.booking_withdrawals (booking_id) where sure;
+create unique index booking_withdrawals_sure on public.booking_withdrawals (booking_id) where sure and outcome <> 'recorded';
+create index booking_withdrawals_booking on public.booking_withdrawals (booking_id);
 create index booking_withdrawals_profile on public.booking_withdrawals (profile_id, received_at);
 create index booking_withdrawals_agreement on public.booking_withdrawals (agreement_id);
 
@@ -194,8 +199,9 @@ grant select on public.booking_agreements, public.booking_withdrawals to service
  * and 10 adds a day, a read every 15 minutes (the owner's own at most once a minute), stale after 30 minutes without a
  * good read, the alert after 6 hours, at most 5000 spans, a read window 8 days past the furthest bookable day, and the
  * feed's last 30 days. The withdrawals' (20270103100000): 14 days of right, a day at most 20 declarations of one connection
- * that fit no booking surely, 5 wrong addresses for one number, 5 receipts to one address, 10 e-mails to one creator about
- * such declarations and 100 declarations for nobody's dashboard; the proof stays 13 months.
+ * that fit no booking surely, 5 wrong addresses for one number, 20 texts whose numbers do not fit one address, 5 receipts
+ * to one address, 10 e-mails to one creator about such declarations and 100 declarations whose form named no active
+ * creator; at most 10 numbers are read from one text; the proof stays 13 months.
  */
 create or replace function public.booking_limit(limit_name text) returns integer
 language plpgsql immutable set search_path = '' as $$
@@ -256,6 +262,8 @@ begin
     when 'withdraw_days' then 14
     when 'withdraw_ip_day' then 20
     when 'withdraw_number_day' then 5
+    when 'withdraw_miss_day' then 20
+    when 'withdraw_text_numbers' then 10
     when 'withdraw_receipt_email_day' then 5
     when 'withdraw_owner_unsure_day' then 10
     when 'withdraw_unknown_day' then 100
@@ -321,20 +329,38 @@ create trigger booking_agreement_follows after update of confirmed_at, starts_at
   execute function public.booking_agreement_follows();
 
 /**
+ * How long before the start the visitor may still cancel or move: what was agreed for a paid booking, whatever the
+ * creator has set since; the settings for any other.
+ */
+create function public.booking_cutoff_minutes(booking uuid, account uuid) returns integer
+language sql stable set search_path = '' as $$
+  select coalesce((select (a.terms ->> 'cancelUntilMinutes')::integer from public.booking_agreements a where a.booking_id = booking),
+    (select s.cancel_until_minutes from public.booking_settings s where s.profile_id = account), 0);
+$$;
+
+/**
  * Every booking number that may stand in a text, read as the forms read one (features/bookings/reference.ts): LY and six
  * characters, in any case, with a dash, spaces or nothing between them, O as 0, I and L as 1; also with Arabic digits.
- * Whether there is such a booking is for the caller to look up.
+ * At most withdraw_text_numbers of them: those first that begin a word and have a dash, as our e-mails write them. Whether
+ * there is such a booking is for the caller to look up.
  */
 create function public.booking_numbers(words text) returns text[]
 language sql immutable set search_path = '' as $$
-  select coalesce(array_agg(distinct 'LY-' || translate(upper(left(c.rest, 6)), 'OIL', '011')), '{}'::text[])
+  select coalesce(array_agg(f.number order by f.number), '{}'::text[])
   from (
-    select regexp_replace(substr(w.line, spot + 2), '[^0-9A-Za-z]', '', 'g') as rest
-    from (select translate(coalesce(words, ''), '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789') as line) w
-    cross join lateral generate_series(1, char_length(w.line) - 7) as spot
-    where lower(substr(w.line, spot, 2)) = 'ly'
-  ) c
-  where char_length(c.rest) >= 6;
+    select 'LY-' || translate(upper(left(c.rest, 6)), 'OIL', '011') as number
+    from (
+      select regexp_replace(substr(w.line, spot + 2), '[^0-9A-Za-z]', '', 'g') as rest, spot,
+        spot = 1 or substr(w.line, spot - 1, 1) !~ '[0-9A-Za-z]' as begins, substr(w.line, spot + 2, 1) ~ '[-–—]' as dashed
+      from (select translate(coalesce(words, ''), '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789') as line) w
+      cross join lateral generate_series(1, char_length(w.line) - 7) as spot
+      where lower(substr(w.line, spot, 2)) = 'ly'
+    ) c
+    where char_length(c.rest) >= 6
+    group by 1
+    order by bool_or(c.begins) desc, bool_or(c.dashed) desc, min(c.spot)
+    limit public.booking_limit('withdraw_text_numbers')
+  ) f;
 $$;
 
 /**
@@ -703,7 +729,7 @@ $$;
  * B5 review F3: the creator's copy of a cancellation the visitor made carries the reason they gave (visitorReason),
  * which the manage page promises the creator sees.
  * A visitor's e-mail about a paid booking carries what was agreed (`agreement`, from booking_agreements by the booking's
- * id), so a confirmation that is sent again says the same as the first.
+ * id), so a confirmation that is sent again says the same as the first; cancelUntilMinutes is the agreed one then too.
  */
 create or replace function public.booking_snapshot(b public.bookings, mail_kind text, mail_to text) returns jsonb
 language sql stable set search_path = '' as $$
@@ -723,7 +749,7 @@ language sql stable set search_path = '' as $$
         'email', case when s.notify_email_verified_at is not null then s.notify_email::text else u.email::text end,
         'locale', coalesce(s.owner_locale, p.locale), 'timeZone', s.time_zone, 'discreet', s.discreet_emails,
         'replyTo', case when s.reply_to_visible and s.notify_email_verified_at is not null then s.notify_email::text end,
-        'policy', s.policy, 'paymentNote', s.payment_note, 'cancelUntilMinutes', s.cancel_until_minutes,
+        'policy', s.policy, 'paymentNote', s.payment_note, 'cancelUntilMinutes', public.booking_cutoff_minutes(b.id, b.profile_id),
         'legal', case when public.legal_is_complete(si.legal) then jsonb_build_object('name', si.legal ->> 'name',
           'address', si.legal ->> 'address', 'email', si.legal ->> 'email') end)
       from public.profiles p
@@ -735,8 +761,8 @@ language sql stable set search_path = '' as $$
     || case when mail_kind = 'owner_cancelled' and b.status = 'cancelled_visitor' and b.cancel_reason is not null
       then jsonb_build_object('visitorReason', b.cancel_reason) else '{}'::jsonb end
     || coalesce((
-      select jsonb_build_object('agreement', jsonb_build_object('username', a.username, 'withdrawal', a.withdrawal,
-        'priceCents', a.price_cents, 'currency', a.currency, 'trader', a.trader, 'terms', a.terms, 'earlyText', a.early_text,
+      select jsonb_build_object('agreement', jsonb_build_object('username', a.username, 'description', a.service_description,
+        'withdrawal', a.withdrawal, 'priceCents', a.price_cents, 'currency', a.currency, 'trader', a.trader, 'terms', a.terms, 'earlyText', a.early_text,
         'earlyAt', a.early_at, 'contractAt', a.contract_at, 'withdrawUntil', a.withdraw_until, 'withdrawnAt', a.withdrawn_at))
       from public.booking_agreements a
       where a.booking_id = b.id and mail_to = 'visitor'), '{}'::jsonb);
@@ -744,7 +770,7 @@ $$;
 
 /**
  * The visitor's own booking for the manage page, after the route verified the token or code; a version that moved on
- * answers null. The video link only once confirmed. `agreement` of a paid booking: which right there is to withdraw, since
+ * answers null. The video link only once confirmed. cancel_until: the agreed cut-off of a paid booking. `agreement` of a paid booking: which right there is to withdraw, since
  * when there is a contract, the first moment after the right has ended, and when it was used; null for any other booking.
  */
 create or replace function public.booking_for_manage(manage_id uuid, manage_version smallint) returns jsonb
@@ -759,7 +785,7 @@ language sql stable security definer set search_path = '' as $$
       'address', b.visitor_address, 'note', b.visitor_note, 'locale', b.visitor_locale, 'time_zone', b.visitor_time_zone),
     'expires_at', b.expires_at, 'sequence', b.sequence, 'token_version', b.token_version,
     'reschedules', b.reschedules, 'reschedule_max', s.reschedule_max,
-    'cancel_until', b.starts_at - make_interval(mins => coalesce(s.cancel_until_minutes, 0)),
+    'cancel_until', b.starts_at - make_interval(mins => public.booking_cutoff_minutes(b.id, b.profile_id)),
     'account', jsonb_build_object('username', p.username::text,
       'display_name', coalesce(r.page, si.page) #>> '{profile,displayName}', 'time_zone', s.time_zone,
       'policy', s.policy, 'payment_note', s.payment_note,
@@ -887,8 +913,8 @@ begin
     raise exception 'linkyo:unavailable' using errcode = 'P0001';
   end if;
   -- 6. The option: duration, place and price come from the rows, never from the client.
-  select so.id, so.service_id, so.minutes, so.price_mode, so.price_cents, v.title, v.currency, v.active, v.buffer_before,
-      v.buffer_after, coalesce(p.approval, v.approval, s.approval) as approval, p.kind, p.label, p.detail,
+  select so.id, so.service_id, so.minutes, so.price_mode, so.price_cents, v.title, v.description, v.currency, v.active,
+      v.buffer_before, v.buffer_after, coalesce(p.approval, v.approval, s.approval) as approval, p.kind, p.label, p.detail,
       p.travel_before, p.travel_after
     into o
     from public.booking_service_options so
@@ -928,7 +954,8 @@ begin
   if in_name is null or char_length(in_name) > 80 then
     raise exception 'linkyo:invalid' using errcode = 'P0001', detail = 'name';
   end if;
-  if in_email is null or char_length(in_email) > 254 or in_email !~ '^[^\s@]+@[^\s@]+\.[^\s@]{2,}$' then
+  if in_email is null or char_length(in_email) > 254
+    or in_email !~ '^[^\s[:cntrl:]@<>"(),;:\\\[\]]+@[^\s[:cntrl:]@<>"(),;:\\\[\]]+\.[^\s[:cntrl:]@<>"(),;:\\\[\]]{2,}$' then
     raise exception 'linkyo:invalid' using errcode = 'P0001', detail = 'email';
   end if;
   if coalesce(address_hmac, '') !~ '^[0-9a-f]{64}$' or coalesce(global_hmac, '') !~ '^[0-9a-f]{64}$' then
@@ -1016,10 +1043,10 @@ begin
           case when new_status = 'confirmed' then moment end, moment, moment)
         returning * into b;
       if chosen ->> 'priceMode' = 'fixed' then
-        insert into public.booking_agreements (booking_id, reference, profile_id, username, service_title, place, minutes,
-            price_cents, currency, starts_at, withdrawal, trader, terms, notice_version, early_text, early_at, locale,
-            visitor_name, visitor_email, agreed_at, contract_at, withdraw_until)
-          values (b.id, b.reference, account, handle, b.service_title,
+        insert into public.booking_agreements (booking_id, reference, profile_id, username, service_title,
+            service_description, place, minutes, price_cents, currency, starts_at, withdrawal, trader, terms, notice_version,
+            early_text, early_at, locale, visitor_name, visitor_email, agreed_at, contract_at, withdraw_until)
+          values (b.id, b.reference, account, handle, b.service_title, nullif(o.description, ''),
             concat_ws(', ', b.place_label, case when b.place_kind <> 'video' then nullif(b.place_detail, '') end), b.minutes,
             b.price_cents, b.currency, b.starts_at, chosen ->> 'withdrawal',
             jsonb_build_object('name', offer #> '{legal,name}', 'address', offer #> '{legal,address}',
@@ -1139,14 +1166,72 @@ end;
 $$;
 
 /**
+ * The visitor cancels (or withdraws a request) until cancel_until_minutes before the start: cancelled_visitor,
+ * sequence + 1, the reason kept (personal, purged with the rest), reminders superseded, the visitor's and the owner's
+ * mails claimed. A retried key answers the state. For a paid booking the cut-off is the one that was agreed.
+ */
+create or replace function public.booking_visitor_cancel(manage_id uuid, manage_version smallint, reason text, request_key uuid)
+returns jsonb
+language plpgsql security definer set search_path = '' set lock_timeout = '3s' as $$
+declare
+  account uuid;
+  b public.bookings;
+  moment timestamptz;
+  first_claim uuid := gen_random_uuid();
+  notes jsonb;
+begin
+  select x.profile_id into account from public.bookings x where x.id = manage_id and x.token_version = manage_version;
+  if account is null then
+    raise exception 'linkyo:notFound' using errcode = 'P0001';
+  end if;
+  -- The profile in key share before the settings, as booking_settings_lock takes them (the order of an account's
+  -- deletion: its profile row, then the cascade to booking_settings), so the two never wait on each other in a circle.
+  perform 1 from public.profiles p where p.id = account for key share;
+  if not found then
+    raise exception 'linkyo:notFound' using errcode = 'P0001';
+  end if;
+  perform 1 from public.booking_settings x where x.profile_id = account for update;
+  moment := public.booking_clock();
+  select * into b from public.bookings x where x.id = manage_id for update;
+  if b.token_version <> manage_version then
+    raise exception 'linkyo:notFound' using errcode = 'P0001';
+  end if;
+  if request_key is not null and exists (
+    select 1 from public.booking_events e where e.booking_id = b.id and e.idempotency_key = request_key) then
+    return public.booking_answer(b, null, '[]'::jsonb);
+  end if;
+  if b.status not in ('requested', 'confirmed') then
+    raise exception 'linkyo:state' using errcode = 'P0001';
+  end if;
+  if moment > b.starts_at - make_interval(mins => public.booking_cutoff_minutes(b.id, b.profile_id)) then
+    raise exception 'linkyo:cutoff' using errcode = 'P0001';
+  end if;
+  update public.bookings x set status = 'cancelled_visitor', sequence = x.sequence + 1,
+      cancel_reason = nullif(left(trim(coalesce(reason, '')), 300), ''), cancelled_at = moment, expires_at = null,
+      updated_at = moment
+    where x.id = b.id returning * into b;
+  insert into public.booking_events (booking_id, profile_id, at, actor, action, old_starts_at, idempotency_key)
+    values (b.id, account, moment, 'visitor', 'cancelled', b.starts_at, request_key);
+  update public.booking_notifications n set state = 'superseded', last_error = 'cancelled', snapshot = '{}'::jsonb, finished_at = moment
+    where n.booking_id = b.id and n.state = 'queued';
+  notes := jsonb_build_array(
+    jsonb_build_object('kind', 'cancelled', 'recipient', 'visitor',
+      'id', public.booking_notify(b, 'cancelled', 'visitor', moment, first_claim)),
+    jsonb_build_object('kind', 'owner_cancelled', 'recipient', 'owner',
+      'id', public.booking_notify(b, 'owner_cancelled', 'owner', moment, first_claim)));
+  return public.booking_answer(b, first_claim, notes);
+end;
+$$;
+
+/**
  * The visitor moves the booking (ADR §5 "Moves", §9) until the cut-off, at most reschedule_max times: the same checks
  * as a new booking, the gate included ('linkyo:unavailable' while the offer is closed), with the booking itself left
  * out (a 15-minute move onto its own old time is allowed). The option stays the booking's (another one, or one deleted
  * since, is 'linkyo:option'), and so does the status: a request stays a request with its expiry recomputed, a confirmed
  * booking stays confirmed. A move to the same time changes nothing. The key and its request hash are kept in
  * booking_events: a retry answers the first result, another payload 'linkyo:key_reuse'. sequence + 1, reminders
- * rewritten, both mails claimed. A paid booking keeps what was agreed: service, price and currency stay the booking's, and
- * an option that has another duration or service by now is 'linkyo:option'.
+ * rewritten, both mails claimed. A paid booking keeps what was agreed: service, price, currency and cut-off stay the
+ * booking's, and an option that has another duration or service by now is 'linkyo:option'.
  */
 create or replace function public.booking_visitor_reschedule(manage_id uuid, manage_version smallint, move_to timestamptz,
   move_option uuid, move_key uuid, move_hash text) returns jsonb
@@ -1195,7 +1280,7 @@ begin
   if b.status not in ('requested', 'confirmed') then
     raise exception 'linkyo:state' using errcode = 'P0001';
   end if;
-  if moment > b.starts_at - make_interval(mins => s.cancel_until_minutes) then
+  if moment > b.starts_at - make_interval(mins => public.booking_cutoff_minutes(b.id, b.profile_id)) then
     raise exception 'linkyo:cutoff' using errcode = 'P0001';
   end if;
   -- The gate, as for a new booking (§5 step 5): no move while bookings are off, the page is paused or not public, the
@@ -1434,21 +1519,24 @@ $$;
  * email_key (the address's HMAC under the global subkey). 'linkyo:invalid', detail the field.
  *
  * Sure is a declaration that comes with the personal link and names no other booking, or that names exactly one booking
- * and has its address. After withdraw_number_day wrong addresses for a number on one day nothing is sure by it. Everything
- * else is not sure: it is kept and passed on in the visitor's words, and no booking changes.
+ * and has its address. After withdraw_number_day wrong addresses for a number, or withdraw_miss_day texts with one address
+ * and no number of its bookings, on one day nothing is sure by the number. Everything else is not sure: it is kept and
+ * passed on in the visitor's words, and no booking changes.
  *
  * A sure one ends a hold and cancels a request or a confirmed booking whose right to withdraw is open and whose start lies
  * ahead: the time is free again, without the creator's cut-off, the e-mails that wait are superseded, and the two e-mails
  * of the withdrawal say it. Otherwise the booking stays as it is ('already': it was over by another way; 'recorded':
  * whether the withdrawal is valid is for the two to settle). One sure declaration per booking: a second one gets the first
- * one's answer.
+ * one's answer, unless the first was only 'recorded' and the booking could be cancelled now, because it has been moved to
+ * a new day.
  *
  * Not sure, it goes to the creator of the bookings it names if that is one, else to the one the page address leads to
  * (booking_creators_named), else to nobody ("unknownCreator": the server fills in who receives it).
  *
- * Limits a day, for what is not sure alone: withdraw_ip_day per connection, withdraw_unknown_day for all that no active
- * account sees in its dashboard. There the answer is {"limit": "withdraw"} and the declaration is not kept. It is an
- * answer, no error, so the wrong address that came with it stays counted. withdraw_receipt_email_day receipts go to one
+ * Limits a day, for what is not sure alone: withdraw_ip_day per connection, withdraw_unknown_day for all whose page
+ * address leads to no active creator; whether a number was found plays no part, so the answer does not tell. There it is
+ * {"limit": "withdraw"} and the declaration is not kept. It is an answer, no error, so the wrong address or number that
+ * came with it stays counted. withdraw_receipt_email_day receipts go to one
  * address (mailed: false beyond; the booking's own address always gets its receipt), withdraw_owner_unsure_day e-mails to
  * one creator, the last with `last`.
  *
@@ -1478,7 +1566,9 @@ declare
   link_version smallint;
   by_link boolean := false;
   linked public.bookings;
+  written text[];
   numbers text[];
+  misses integer;
   hit record;
   hits integer := 0;
   fitting integer := 0;
@@ -1487,6 +1577,7 @@ declare
   target uuid;
   account uuid;
   account_status text;
+  form_status text;
   gone uuid;
   creators integer;
   named boolean;
@@ -1496,6 +1587,7 @@ declare
   b public.bookings;
   g public.booking_agreements;
   d public.booking_withdrawals;
+  ends boolean := false;
   fresh boolean := false;
   outcome text := 'unmatched';
   finished timestamptz;
@@ -1529,7 +1621,8 @@ begin
   if char_length(in_creator) > 200 then
     raise exception 'linkyo:invalid' using errcode = 'P0001', detail = 'creator';
   end if;
-  if in_email is null or char_length(in_email) > 254 or in_email !~ '^[^\s@]+@[^\s@]+\.[^\s@]{2,}$' then
+  if in_email is null or char_length(in_email) > 254
+    or in_email !~ '^[^\s[:cntrl:]@<>"(),;:\\\[\]]+@[^\s[:cntrl:]@<>"(),;:\\\[\]]+\.[^\s[:cntrl:]@<>"(),;:\\\[\]]{2,}$' then
     raise exception 'linkyo:invalid' using errcode = 'P0001', detail = 'email';
   end if;
 
@@ -1551,27 +1644,37 @@ begin
 
   if d.id is null then
     -- 2. The bookings the text names, and whether it is sure whose declaration this is.
-    numbers := array(select distinct f.reference from public.booking_numbered(public.booking_numbers(in_contract)) f);
+    written := public.booking_numbers(in_contract);
+    numbers := array(select distinct f.reference from public.booking_numbered(written) f);
     if by_link and not exists (select 1 from unnest(numbers) as n where n <> linked.reference) then
       sure := true;
       target := linked.id;
       account := linked.profile_id;
-    elsif cardinality(numbers) = 1 then
-      -- Tries for one number wait for each other, so their count holds.
-      perform pg_advisory_xact_lock(hashtextextended('booking_withdraw:number:' || numbers[1], 0));
-      select count(*) into tries from public.booking_limits l
-        where l.scope = 'withdraw_number' and l.key = numbers[1] and l.at >= day_start;
-      select count(*), count(*) filter (where f.email = in_email) into hits, fitting from public.booking_numbered(numbers) f;
-      select f.reference, f.agreement_id, f.booking_id, f.profile_id into hit from public.booking_numbered(numbers) f
-        order by (f.email = in_email) desc nulls last, f.agreement_id nulls last limit 1;
-      if fitting = 0 then
-        if tries < public.booking_limit('withdraw_number_day') then
-          insert into public.booking_limits (key, scope, at) values (numbers[1], 'withdraw_number', received);
+    elsif cardinality(written) > 0 then
+      -- Tries with one address wait for each other, and so do those for one number: their counts hold.
+      perform pg_advisory_xact_lock(hashtextextended('booking_withdraw:email:' || email_key, 0));
+      select count(*) into misses from public.booking_limits l
+        where l.scope = 'withdraw_miss' and l.key = email_key and l.at >= day_start;
+      if cardinality(numbers) = 1 then
+        perform pg_advisory_xact_lock(hashtextextended('booking_withdraw:number:' || numbers[1], 0));
+        select count(*) into tries from public.booking_limits l
+          where l.scope = 'withdraw_number' and l.key = numbers[1] and l.at >= day_start;
+        select count(*), count(*) filter (where f.email = in_email) into hits, fitting from public.booking_numbered(numbers) f;
+        select f.reference, f.agreement_id, f.booking_id, f.profile_id into hit from public.booking_numbered(numbers) f
+          order by (f.email = in_email) desc nulls last, f.agreement_id nulls last limit 1;
+        if fitting = 0 then
+          if tries < public.booking_limit('withdraw_number_day') then
+            insert into public.booking_limits (key, scope, at) values (numbers[1], 'withdraw_number', received);
+          end if;
+        elsif fitting = 1 and tries < public.booking_limit('withdraw_number_day')
+          and misses < public.booking_limit('withdraw_miss_day') then
+          sure := true;
+          target := hit.booking_id;
+          account := hit.profile_id;
         end if;
-      elsif fitting = 1 and tries < public.booking_limit('withdraw_number_day') then
-        sure := true;
-        target := hit.booking_id;
-        account := hit.profile_id;
+      end if;
+      if not sure and misses < public.booking_limit('withdraw_miss_day') then
+        insert into public.booking_limits (key, scope, at) values (email_key, 'withdraw_miss', received);
       end if;
     end if;
 
@@ -1594,7 +1697,12 @@ begin
       end if;
     end if;
     if sure then
-      select * into d from public.booking_withdrawals w where w.booking_id = target and w.sure;
+      -- What this declaration would end now; an earlier one that ended nothing does not stand in its way.
+      ends := b.status = 'pending_code' or b.status in ('requested', 'confirmed') and g.withdrawal = 'standard'
+        and (g.withdraw_until is null or g.withdraw_until > received) and b.starts_at > received;
+      select * into d from public.booking_withdrawals w
+        where w.booking_id = target and w.sure and not (w.outcome = 'recorded' and coalesce(ends, false))
+        order by w.received_at desc, w.id limit 1;
     end if;
   end if;
 
@@ -1613,8 +1721,7 @@ begin
         update public.booking_notifications n set state = 'superseded', last_error = 'lapsed', snapshot = '{}'::jsonb,
             finished_at = moment
           where n.booking_id = b.id and n.state = 'queued';
-      elsif b.status in ('requested', 'confirmed') and g.withdrawal = 'standard'
-        and (g.withdraw_until is null or g.withdraw_until > received) and b.starts_at > received then
+      elsif ends then
         -- As booking_visitor_cancel, without the creator's cut-off and without its two e-mails.
         outcome := 'cancelled';
         update public.bookings x set status = 'cancelled_visitor', sequence = x.sequence + 1, cancelled_at = moment,
@@ -1647,14 +1754,16 @@ begin
       end if;
       if account is not null then
         -- Held until the end, so the declaration never names an account that is being deleted.
-        select p.status::text into account_status from public.profiles p where p.id = account for key share;
+        perform 1 from public.profiles p where p.id = account for key share;
         if not found then
           raise exception 'linkyo:again' using errcode = '55P03';
         end if;
       end if;
+      -- By the page address alone: a count that went by the number would tell whether there is a booking with it.
+      select p.status::text into form_status from public.profiles p where named and p.id = named_account;
       if ip_key is not null and (select count(*) from public.booking_limits l
           where l.scope = 'withdraw_ip' and l.key = ip_key and l.at >= day_start) >= public.booking_limit('withdraw_ip_day')
-        or account_status is distinct from 'active' and (select count(*) from public.booking_limits l
+        or form_status is distinct from 'active' and (select count(*) from public.booking_limits l
           where l.scope = 'withdraw_unknown' and l.key = 'all' and l.at >= day_start)
           >= public.booking_limit('withdraw_unknown_day') then
         return jsonb_build_object('limit', 'withdraw');
@@ -1662,7 +1771,7 @@ begin
       if ip_key is not null then
         insert into public.booking_limits (key, profile_id, scope, at) values (ip_key, account, 'withdraw_ip', received);
       end if;
-      if account_status is distinct from 'active' then
+      if form_status is distinct from 'active' then
         insert into public.booking_limits (key, profile_id, scope, at) values ('all', account, 'withdraw_unknown', received);
       end if;
       b := null;
@@ -1819,7 +1928,7 @@ $$;
 create function public.my_booking_agreements(booking uuid default null) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'bookingId', a.booking_id, 'reference', a.reference,
-      'username', a.username, 'serviceTitle', a.service_title, 'place', a.place, 'minutes', a.minutes,
+      'username', a.username, 'serviceTitle', a.service_title, 'serviceDescription', a.service_description, 'place', a.place, 'minutes', a.minutes,
       'priceCents', a.price_cents, 'currency', a.currency, 'startsAt', a.starts_at, 'withdrawal', a.withdrawal,
       'trader', a.trader, 'terms', a.terms, 'noticeVersion', a.notice_version, 'earlyText', a.early_text,
       'earlyAt', a.early_at, 'locale', a.locale, 'visitorName', a.visitor_name, 'visitorEmail', a.visitor_email::text,
@@ -2023,10 +2132,96 @@ begin
 end;
 $$;
 
--- ── 9. Rights, by name ──────────────────────────────────────────────────────────────────────
+-- ── 9. The team's figures ───────────────────────────────────────────────────────────────────
+/**
+ * The figures of the console's Buchungen screen over the last `days` (1 to 30: rows older than that are partly purged,
+ * so a longer window would count too few; ADR §17). Counts, times, our own jobs' names, and at most 20 references whose
+ * e-mail went wrong; never a visitor, an address or a calendar. bookings.view. A withdrawal's e-mail, which hangs on no
+ * booking, comes with the number of its declaration, or without one (reference null).
+ */
+create or replace function public.admin_bookings_summary(days integer default 30) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  moment timestamptz;
+  since timestamptz;
+  numbers jsonb;
+  mails jsonb;
+  problems jsonb;
+  calendars jsonb;
+  beats jsonb;
+begin
+  perform public.require_permission('bookings.view');
+  if days is null or days not between 1 and 30 then
+    raise exception 'linkyo:range' using errcode = 'P0001';
+  end if;
+  moment := public.booking_clock();
+  since := moment - make_interval(hours => 24 * days);
+
+  -- One pass. 'created' as my_booking_stats counts it: a hold nobody confirmed never was a booking.
+  select jsonb_build_object(
+      'created', count(*) filter (where b.source = 'visitor' and b.created_at >= since and b.status <> 'pending_code'
+        and not (b.status = 'expired' and b.confirmed_at is null)),
+      'cancelled', count(*) filter (where b.cancelled_at >= since),
+      'ended', count(*) filter (where b.ends_at >= since and b.ends_at <= moment
+        and b.status in ('confirmed', 'completed', 'no_show')),
+      'noShow', count(*) filter (where b.ends_at >= since and b.ends_at <= moment and b.status = 'no_show'))
+    into numbers
+    from public.bookings b
+    where b.created_at >= since or b.cancelled_at >= since or (b.ends_at >= since and b.ends_at <= moment);
+
+  select jsonb_build_object(
+      'undeliverable', count(*) filter (where n.delivery = 'undeliverable' and n.finished_at >= since),
+      'failed', count(*) filter (where n.state = 'failed' and n.finished_at >= since),
+      'unknown', count(*) filter (where n.state = 'unknown' and n.finished_at >= since),
+      -- A provider that fails moves due_at on each time, so 'due' alone hides an outage: 'retrying' shows it.
+      'retrying', count(*) filter (where n.state = 'queued' and (n.attempts > 0 or n.unsettled_at is not null)),
+      'due', count(*) filter (where n.state = 'queued' and n.due_at <= moment and n.expires_at > moment))
+    into mails
+    from public.booking_notifications n
+    where n.state = 'queued' or n.finished_at >= since;
+
+  select coalesce(jsonb_agg(wrong.item order by wrong.finished_at desc), '[]'::jsonb) into problems
+    from (
+      select n.finished_at, jsonb_build_object('reference', coalesce(b.reference, w.reference), 'kind', n.kind, 'recipient', n.recipient,
+        'state', n.state, 'delivery', n.delivery, 'at', n.finished_at) as item
+      from public.booking_notifications n
+      left join public.bookings b on b.id = n.booking_id
+      left join public.booking_withdrawals w on n.kind in ('withdrawal', 'owner_withdrawal')
+        and w.id::text = split_part(n.dedupe_key, ':', 2)
+      where (b.id is not null or w.id is not null) and n.finished_at >= since and (n.state in ('failed', 'unknown') or n.delivery = 'undeliverable')
+      order by n.finished_at desc
+      limit 20) wrong;
+
+  -- As admin_system_state() counts them (20261224120000_system_state.sql), so both places judge the same: active accounts
+  -- whose bookings are on; 'brokenLately' are those of 'broken' that were read well within the last two days.
+  select jsonb_build_object(
+      'connected', count(*),
+      'stale', count(*) filter (where c.state <> 'broken' and greatest(coalesce(c.last_ok_at, c.created_at), c.reading_since)
+        <= moment - make_interval(mins => public.booking_limit('calendar_stale_minutes'))),
+      'broken', count(*) filter (where c.state = 'broken'),
+      'brokenLately', count(*) filter (where c.state = 'broken' and c.last_ok_at > moment - interval '2 days'
+        and c.last_ok_at <= moment - make_interval(mins => public.booking_limit('calendar_stale_minutes'))))
+    into calendars
+    from public.connections c
+    join public.booking_settings s on s.profile_id = c.profile_id and s.enabled
+    join public.profiles p on p.id = c.profile_id and p.status = 'active';
+
+  select coalesce(jsonb_agg(jsonb_build_object('job', h.job, 'lastRunAt', h.last_run_at, 'lastOkAt', h.last_ok_at)
+      order by h.job), '[]'::jsonb)
+    into beats
+    from public.booking_heartbeat h;
+
+  return jsonb_build_object('at', moment, 'days', days, 'bookings', numbers,
+    'creatorsOn', (select count(*) from public.booking_settings s
+      join public.profiles p on p.id = s.profile_id and p.status = 'active' where s.enabled),
+    'calendars', calendars, 'mails', mails, 'problems', problems, 'heartbeats', beats);
+end;
+$$;
+
+-- ── 10. Rights, by name ─────────────────────────────────────────────────────────────────────
 revoke execute on function public.legal_has_phone(jsonb), public.booking_withdraw_until(timestamptz),
   public.booking_agreement_follows(), public.booking_numbers(text), public.booking_numbered(text[]),
-  public.booking_creators_named(text), public.booking_handle_in(text),
+  public.booking_creators_named(text), public.booking_handle_in(text), public.booking_cutoff_minutes(uuid, uuid),
   public.booking_withdrawal_mail(public.booking_withdrawals, text, text, text, uuid, uuid, jsonb),
   public.booking_withdraw(jsonb), public.my_booking_withdrawals(), public.my_booking_agreements(uuid),
   public.booking_withdrawal_done(uuid, boolean)

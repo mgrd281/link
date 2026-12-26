@@ -293,6 +293,7 @@ export type Database = {
           price_cents: number;
           profile_id: string | null;
           reference: string;
+          service_description: string | null;
           service_title: string;
           starts_at: string;
           terms: NonNullable<Json>;
@@ -320,6 +321,7 @@ export type Database = {
           price_cents: number;
           profile_id?: string | null;
           reference: string;
+          service_description?: string | null;
           service_title: string;
           starts_at: string;
           terms: NonNullable<Json>;
@@ -346,6 +348,7 @@ export type Database = {
           price_cents?: number;
           profile_id?: string | null;
           reference?: string;
+          service_description?: string | null;
           service_title?: string;
           starts_at?: string;
           terms?: NonNullable<Json>;
@@ -3430,6 +3433,7 @@ export type Database = {
           profile_id: string;
         }[];
       };
+      booking_cutoff_minutes: { Args: { account: string; booking: string }; Returns: number };
       booking_day_start: { Args: { moment: string }; Returns: string };
       booking_dpa_accept: { Args: { accepted_version: string }; Returns: Json };
       booking_dpa_ok: { Args: { accepted: string; moment: string }; Returns: boolean };

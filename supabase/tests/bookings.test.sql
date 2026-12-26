@@ -291,7 +291,8 @@ select is(
       'booking_owner_of', 'booking_mail_take', 'booking_owner_contact', 'booking_calendar_secret_clear',
       'booking_calendars_outdated', 'booking_service_reads_further', 'booking_opening_days', 'booking_dpa_until',
       'booking_dpa_name', 'booking_keep_days', 'legal_has_phone', 'booking_withdraw_until', 'booking_agreement_follows',
-      'booking_numbers', 'booking_numbered', 'booking_creators_named', 'booking_handle_in', 'booking_withdrawal_mail')
+      'booking_numbers', 'booking_numbered', 'booking_creators_named', 'booking_handle_in', 'booking_withdrawal_mail',
+      'booking_cutoff_minutes')
     and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))),
   0, 'the internal functions and the jobs run for nobody from outside');
 select is(
