@@ -9513,6 +9513,8 @@
       "contractHint": "Booking number (starts with LY-), or the service and the day",
       "creatorHint": "Name or address of the page you booked on",
       "emailHint": "The acknowledgement of receipt goes there. Best use the address from the booking.",
+      "privacy": "Linkyo takes your details for {name}, confirms to you that they arrived and passes them on. They are kept for 13 months as proof.",
+      "privacyOpen": "Linkyo takes your details, confirms to you that they arrived and passes them on to where you booked. If it is not clear who is meant, we read them ourselves to find out. They are kept for 13 months as proof.",
       "statement": "I hereby withdraw from the contract for this appointment.",
       "submit": "Confirm withdrawal",
       "sending": "Sending …",
@@ -9522,6 +9524,7 @@
       "errorEmail": "Please enter a valid e-mail address, for example name@example.com.",
       "limit": "This does not work online right now. Your withdrawal is just as valid by e-mail or letter: {contact}.",
       "failed": "That did not work; your withdrawal has not arrived yet. Please try again or write to {contact}.",
+      "unsure": "We do not know whether your withdrawal has arrived. Send it again, that does no harm, or write to {contact}.",
       "doneTitle": "Your withdrawal has arrived",
       "received": "Received on {date} at {time} ({zone}).",
       "content": "What you declared",
@@ -9550,6 +9553,8 @@
       "notFound": "No appointment matches, or the link is no longer valid. Check the details and try again.",
       "locked": "Too many tries. Please try again in an hour.",
       "failed": "That didn’t work just now. Please try again in a moment.",
+      "unsure": "We don’t know whether that worked. Try again; nothing will happen twice.",
+      "again": "Try again",
       "title": "Your appointment with {name}",
       "status": "Status",
       "until": "Change or cancel until {time}",
@@ -9589,6 +9594,7 @@
       "cancelRevoke": "Until {date} you can withdraw from the contract instead. As long as the appointment has not begun, {name} may not charge you for it.",
       "revokedAt": "Withdrawal received on {time}",
       "forgetProof": "We still keep the record of your booking with a price and of a withdrawal for 13 months, so that both sides can prove their rights.",
+      "forgetProofRevoked": "We still keep your withdrawal for 13 months, so that both sides can prove their rights, and the record of your request for another 30 days at most.",
       "forgetProofRequest": "We keep the record of your request for another 30 days at most."
     }
   },

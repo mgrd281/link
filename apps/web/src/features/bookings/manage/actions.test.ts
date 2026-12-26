@@ -8,7 +8,7 @@ import ar from "@/messages/ar.json";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
-import type { ManageScreen } from "./model";
+import { unsent, type ManageScreen } from "./model";
 
 /**
  * "Vertrag widerrufen" and "Dein Termin" as the page's one action answers them, with the database stubbed: the form from a
@@ -160,6 +160,11 @@ describe("the form 'Vertrag widerrufen'", () => {
       expect(said(known)).toEqual({ name: "", contract: "", email: "" });
       const open = expectKind(await revokeScreen(lang, ""), "revoke");
       expect(open.intro).toBe(t("revoke.introOpen"));
+      // What becomes of the details stands on the form itself, the rest behind one link (Art. 13 GDPR).
+      const more = { href: `/${lang}/datenschutz#terminbuchung`, label: t("flow.notice.privacy") };
+      expect(known.privacy).toEqual({ text: t("revoke.privacy", { name: apart("Mila") }), ...more });
+      expect(open.privacy).toEqual({ text: t("revoke.privacyOpen"), ...more });
+      for (const { privacy } of [known, open]) expect(privacy.text).toContain("13");
       expect(open.fields.map((field) => field.name)).toEqual(["name", "contract", "creator", "email"]);
     });
   }
@@ -198,6 +203,19 @@ describe("the form 'Vertrag widerrufen'", () => {
     const braked = expectKind(await send({ op: "revoke", token: TOKEN, handle: "mila" }), "revoke");
     expect(said(braked)).toEqual(empty);
     expect(braked.messages).toEqual([]);
+  });
+
+  it("keeps a link that only a failure of ours left shut, offers it once more, and says nothing about a declaration", async () => {
+    db.rpcs.set("booking_for_manage", () => {
+      throw new Error("down");
+    });
+    const shut = expectKind(await send({ op: "revoke", token: TOKEN, handle: "mila" }), "revoke");
+    expect(shut).toMatchObject({ auth: { token: TOKEN }, handle: "mila", retry: { label: de.booking.manage.again, shown: true }, messages: [{ key: "failed", text: de.booking.manage.failed }] });
+    const code = expectKind(await send({ op: "open", token: TOKEN }), "code");
+    expect(code).toMatchObject({ retry: { shown: true }, messages: [{ key: "failed", text: de.booking.manage.failed }] });
+    // Typed in by hand there is nothing to send again but the form itself; a link that opens nothing stays shut.
+    expect(expectKind(await send({ op: "open", reference: "LY-7K3M9Q", code: "ABCDE12345" }), "code").retry.shown).toBe(false);
+    expect(expectKind(await send({ op: "open", token: `${TOKEN.slice(0, -2)}xx` }), "code").retry.shown).toBe(false);
   });
 
   it("opens and is sent from a blocked address too, which nothing else here is", async () => {
@@ -280,12 +298,25 @@ describe("a sent declaration", () => {
     db.rpcs.set("booking_withdraw", () => ({ data: { limit: "withdraw" }, error: null }));
     expect(await refused()).toEqual([words("de")("revoke.limit", { contact: line })]);
     expect(await refused({ ...FORM, handle: "", creator: "das Studio" })).toEqual([words("de")("revoke.limit", { contact: de.booking.revoke.contactMail })]);
-    db.rpcs.set("booking_withdraw", () => ({ data: null, error: { code: "57014", message: "timeout" } }));
+    // Nothing was written: that is known only where the database says so.
+    db.rpcs.set("booking_withdraw", () => ({ data: null, error: { code: "55P03", message: "lock" } }));
     expect(await refused()).toEqual([words("de")("revoke.failed", { contact: line })]);
+    db.rpcs.set("booking_withdraw", () => ({ data: null, error: { code: "", message: "TypeError: fetch failed" } }));
+    expect(await refused()).toEqual([words("de")("revoke.unsure", { contact: line })]);
+    db.rpcs.set("booking_withdraw", () => ({ data: { id: "an answer nobody can read" }, error: null }));
+    expect(await refused()).toEqual([words("de")("revoke.unsure", { contact: line })]);
     db.rpcs.set("booking_withdraw", () => {
       throw new Error("down");
     });
-    expect(await refused()).toEqual([words("de")("revoke.failed", { contact: line })]);
+    expect(await refused()).toEqual([words("de")("revoke.unsure", { contact: line })]);
+    // Taken, and the receipt could not be drawn: a day that is none.
+    db.rpcs.set("booking_withdraw", () => received({ receivedAt: "" }));
+    expect(await refused()).toEqual([words("de")("revoke.unsure", { contact: line })]);
+    db.rpcs.set("booking_token_version", () => {
+      throw new Error("down");
+    });
+    expect(await refused({ ...FORM, token: TOKEN })).toEqual([words("de")("revoke.failed", { contact: de.booking.revoke.contactMail })]);
+    db.rpcs.delete("booking_token_version");
     for (let sent = 0; sent < ROUTE_LIMITS.revoke.max; sent += 1) await send({ op: "revoke", handle: "mila" });
     const before = asked().length;
     expect(await refused()).toEqual([words("de")("revoke.limit", { contact: line })]);
@@ -350,7 +381,7 @@ describe("'Dein Termin' while its contract may be withdrawn from", () => {
     }
   });
 
-  it("says when a withdrawal came in; what still stands can still be moved or cancelled", async () => {
+  it("says when a withdrawal came in; what still stands can be moved or cancelled, and withdrawn from while it lies ahead", async () => {
     const agreement = { ...AGREED, withdrawn_at: "2027-01-05T08:15:00+00:00" };
     const gone = await booking({ status: "cancelled_visitor", agreement });
     expect(gone.lines[0]).toBe(words("de")("manage.revokedAt", { time: "Dienstag, 5. Januar 2027, 09:15" }));
@@ -358,8 +389,10 @@ describe("'Dein Termin' while its contract may be withdrawn from", () => {
     expect(gone.bookNew).not.toBeNull();
     expect(gone.forget).not.toBeNull();
     const stands = await booking({ agreement });
-    expect(ops(stands)).toEqual(["move", "cancel"]);
+    expect(ops(stands)).toEqual(["move", "cancel", "revoke"]);
     expect(stands.lines[0]).toContain("Widerruf eingegangen am");
+    const begun = await booking({ agreement, starts_at: "2027-01-05T09:00:00+00:00", ends_at: "2027-01-05T10:00:00+00:00", cancel_until: "2027-01-04T09:00:00+00:00" });
+    expect(ops(begun)).toEqual([]);
   });
 
   it("names it on the cancel screen of a confirmed booking, and the proof that is kept when the details are deleted", async () => {
@@ -371,9 +404,9 @@ describe("'Dein Termin' while its contract may be withdrawn from", () => {
     expect(expectKind(await send({ op: "forget", token: TOKEN }), "forget").proof).toBe(t("manage.forgetProof"));
     db.rpcs.set("booking_for_manage", () => ({ data: row({ ...past, agreement: null }), error: null }));
     expect(expectKind(await send({ op: "forget", token: TOKEN }), "forget").proof).toBeNull();
-    // Nothing came of the request: no contract to prove, unless it was withdrawn from (booking_purge keeps those apart).
+    // Nothing came of the request: no contract to prove; a withdrawal is kept by itself (booking_purge keeps them apart).
     const asked = { ...AGREED, contract_at: null, withdraw_until: null };
-    for (const [status, withdrawn_at, proof] of [["declined", null, "forgetProofRequest"], ["expired", null, "forgetProofRequest"], ["cancelled_visitor", null, "forgetProofRequest"], ["cancelled_visitor", "2027-01-05T08:15:00+00:00", "forgetProof"]] as const) {
+    for (const [status, withdrawn_at, proof] of [["declined", null, "forgetProofRequest"], ["expired", null, "forgetProofRequest"], ["cancelled_visitor", null, "forgetProofRequest"], ["cancelled_visitor", "2027-01-05T08:15:00+00:00", "forgetProofRevoked"]] as const) {
       db.rpcs.set("booking_for_manage", () => ({ data: row({ ...past, status, agreement: { ...asked, withdrawn_at } }), error: null }));
       expect(expectKind(await send({ op: "forget", token: TOKEN }), "forget").proof, `${status} ${String(withdrawn_at)}`).toBe(t(`manage.${proof}`));
     }
@@ -404,5 +437,38 @@ describe("the form as it is drawn", () => {
       expect(html).toMatch(new RegExp(`id="field-${field}"[^>]*aria-invalid="true"[^>]*aria-describedby="field-${field}-message"`));
     }
     expect(html.indexOf('id="manage-errors"')).toBeLessThan(html.indexOf('id="field-name"'));
+  });
+
+  it("says on every screen that a form got no answer, with what was typed and chosen", async () => {
+    const form = (fields: Record<string, string>) => {
+      const data = new FormData();
+      for (const [name, value] of Object.entries(fields)) data.set(name, value);
+      return data;
+    };
+    const lost = (screen: ManageScreen, fields: Record<string, string>) => draw(unsent(screen, form(fields), { failed: "FAILED", unsure: "UNSURE" }));
+    const cancel = lost(expectKind(await send({ op: "cancel", token: TOKEN }), "cancel"), { op: "cancelYes", reason: "Bin krank" });
+    expect(cancel).toContain("UNSURE");
+    expect(cancel).toMatch(/<textarea[^>]*name="reason"[^>]*>Bin krank<\/textarea>/);
+    db.rpcs.set("booking_for_manage", () => ({ data: row({ starts_at: "2027-01-04T09:00:00+00:00", ends_at: "2027-01-04T10:00:00+00:00", cancel_until: "2027-01-03T09:00:00+00:00" }), error: null }));
+    expect(lost(expectKind(await send({ op: "forget", token: TOKEN }), "forget"), { op: "forgetYes" })).toContain("UNSURE");
+    const start = "2027-01-13T09:00:00Z";
+    const move = {
+      kind: "move", auth: { token: TOKEN }, creator: { title: "", initials: "", avatar: null, accent: "" }, messages: [], title: "", pinned: "", nearest: null, heading: "", previous: null, next: null, days: [],
+      times: { legend: "", note: "", periods: [{ label: "", slots: [{ value: start, label: "10:00" }, { value: "2027-01-13T10:00:00Z", label: "11:00" }] }] },
+      empty: null, picked: "", key: KEY, day: "2027-01-13", acts: [],
+    } satisfies ManageScreen;
+    expect(draw(move)).not.toContain('checked=""');
+    const moved = lost(move, { op: "moveTo", startsAt: start });
+    expect(moved.match(/checked=""/g)).toHaveLength(1);
+    expect(moved).toMatch(new RegExp(`checked="" value="${start}"|value="${start}"[^>]* checked=""`));
+  });
+
+  it("offers the link once more in the message itself, never as the button the form's Enter key presses", async () => {
+    const screen = unsent(expectKind(await revokeScreen("de", "mila"), "revoke"), new FormData(), { failed: "FAILED", unsure: "UNSURE" });
+    const shown = { ...expectKind(screen, "revoke"), retry: { label: de.booking.manage.again, shown: true } };
+    expect(draw(shown)).not.toContain(de.booking.manage.again);
+    const html = renderToStaticMarkup(createElement(ManageView, { screen: shown, glyphs: GLYPHS, again: () => undefined }));
+    expect(html).toMatch(new RegExp(`<button type="button"[^>]*>${de.booking.manage.again}</button>`));
+    expect(html.match(/<button type="submit"/g)).toHaveLength(1);
   });
 });

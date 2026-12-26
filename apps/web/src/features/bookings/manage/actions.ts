@@ -42,12 +42,14 @@ export async function manageAction(lang: string, _previous: ManageScreen | null,
   if (op.op === "revokeYes") return sendRevoke(language, await headers(), form);
   const auth = readAuth(value(form, "token"), value(form, "reference"), value(form, "code"));
   const typed = "reference" in auth ? auth.reference : "";
+  /** The code form with a word on why nothing opened; a link that only failed can be tried again. */
+  const shut = (notice: ManageNotice) => codeScreen(language, { reference: typed, notice, unopened: notice === "failed" && "token" in auth });
   try {
     const call = await actionPost(await headers(), "manage", form);
-    if ("ok" in call) return await codeScreen(language, { reference: typed, notice: openNotice(call) });
+    if ("ok" in call) return await shut(openNotice(call));
     const run = (input: Omit<ManageInput, "token" | "reference" | "code">) => runManage(call, { ...authInput(auth), ...input });
     const viewed = await run({ action: "view" });
-    if (isManageRefusal(viewed)) return await codeScreen(language, { reference: typed, notice: openNotice(viewed) });
+    if (isManageRefusal(viewed)) return await shut(openNotice(viewed));
     const context = (result: ManageResult): BookingContext & { call: typeof call; id: string } => ({ lang: language, auth, row: result.row, now: call.now, call, id: result.id });
     const ctx = context(viewed);
     const state = manageState(viewed.row, call.now);
@@ -100,6 +102,6 @@ export async function manageAction(lang: string, _previous: ManageScreen | null,
     }
   } catch (error) {
     console.error("bookings: manage action failed", error instanceof Error ? error.name : "unknown");
-    return codeScreen(language, { reference: typed, notice: "failed" });
+    return shut("failed");
   }
 }

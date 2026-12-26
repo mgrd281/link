@@ -130,7 +130,7 @@ export default async function ManagePage({ params, searchParams }: Props) {
         </div>
       </header>
       <main id="main" className="group/page mx-auto grid w-full max-w-prose grid-cols-1 bg-canvas px-5 pt-8 pb-16 text-fg md:pt-12">
-        <ManageIsland action={manageAction.bind(null, lang)} initial={await (handle === null ? codeScreen(lang) : revokeScreen(lang, handle))} loading={t("loading")} failed={t("failed")} glyphs={GLYPHS} />
+        <ManageIsland action={manageAction.bind(null, lang)} initial={await (handle === null ? codeScreen(lang) : revokeScreen(lang, handle))} loading={t("loading")} unanswered={{ failed: t("failed"), unsure: t("unsure") }} glyphs={GLYPHS} />
         <script dangerouslySetInnerHTML={{ __html: HASH_SCRIPT }} />
         {/* Not under the form itself: there it would lead away from what is typed. */}
         <p className="mt-10 border-t border-line pt-3 group-has-[[data-manage-screen=revoke]]/page:hidden">

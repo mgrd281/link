@@ -73,21 +73,29 @@ describe("the booking's state on the page (ADR 0110 §9)", () => {
 });
 
 describe("whether a contract may still be withdrawn from here", () => {
-  const agreed = { withdrawal: "standard", contract_at: "2027-03-01T10:00:00Z", withdraw_until: "2027-03-15T23:00:00Z", withdrawn_at: null };
+  const agreed = { withdrawal: "standard", contract_at: "2027-03-01T10:00:00Z", withdraw_until: "2027-03-15T23:00:00Z", withdrawn_at: null as string | null };
+  const booked = (status: string, agreement: typeof agreed | null | undefined = agreed, starts_at = "2027-03-20T09:00:00Z") => ({ status, starts_at, agreement });
 
-  it("holds until the moment after the last day, whatever became of the appointment, once and only with the right", () => {
-    for (const status of ["confirmed", "cancelled_visitor", "cancelled_owner", "completed", "no_show"]) expect(revocable({ status, agreement: agreed }, now), status).toBe(true);
-    expect(revocable({ status: "confirmed", agreement: agreed }, new Date("2027-03-15T22:59:59Z"))).toBe(true);
-    expect(revocable({ status: "confirmed", agreement: agreed }, new Date("2027-03-15T23:00:00Z"))).toBe(false);
-    expect(revocable({ status: "confirmed", agreement: { ...agreed, withdrawn_at: "2027-03-02T10:00:00Z" } }, now)).toBe(false);
-    for (const withdrawal of ["leisure", "urgent"]) expect(revocable({ status: "confirmed", agreement: { ...agreed, withdrawal } }, now)).toBe(false);
-    for (const agreement of [null, undefined]) expect(revocable({ status: "confirmed", agreement }, now)).toBe(false);
+  it("holds until the moment after the last day, whatever became of the appointment, and only with the right", () => {
+    for (const status of ["confirmed", "cancelled_visitor", "cancelled_owner", "completed", "no_show"]) expect(revocable(booked(status), now), status).toBe(true);
+    expect(revocable(booked("confirmed"), new Date("2027-03-15T22:59:59Z"))).toBe(true);
+    expect(revocable(booked("confirmed"), new Date("2027-03-15T23:00:00Z"))).toBe(false);
+    for (const withdrawal of ["leisure", "urgent"]) expect(revocable(booked("confirmed", { ...agreed, withdrawal }), now)).toBe(false);
+    for (const agreement of [null, undefined]) expect(revocable({ status: "confirmed", starts_at: "2027-03-20T09:00:00Z", agreement }, now)).toBe(false);
   });
 
   it("holds for a request without a contract yet, and ends with it", () => {
-    const open = { ...agreed, contract_at: null, withdraw_until: null };
-    expect(revocable({ status: "requested", agreement: open }, now)).toBe(true);
-    for (const status of ["declined", "expired", "cancelled_visitor"]) expect(revocable({ status, agreement: open }, now), status).toBe(false);
+    const open = { ...agreed, contract_at: null, withdraw_until: null } as unknown as typeof agreed;
+    expect(revocable(booked("requested", open), now)).toBe(true);
+    for (const status of ["declined", "expired", "cancelled_visitor"]) expect(revocable(booked(status, open), now), status).toBe(false);
+  });
+
+  it("ends with a withdrawal, unless the appointment stands and lies ahead again: the creator moved it", () => {
+    const used = { ...agreed, withdrawn_at: "2027-03-02T10:00:00Z" };
+    expect(revocable(booked("cancelled_visitor", used), now)).toBe(false);
+    expect(revocable(booked("confirmed", used, "2027-03-02T09:30:00Z"), now)).toBe(false);
+    expect(revocable(booked("confirmed", used), now)).toBe(true);
+    expect(revocable(booked("confirmed", used), new Date("2027-03-15T23:00:00Z"))).toBe(false);
   });
 });
 
@@ -114,7 +122,7 @@ describe("a form that never reached the server", () => {
     for (const [name, value] of Object.entries(values)) form.set(name, value);
     return form;
   };
-  const revoke: ManageScreen = {
+  const revoke = {
     kind: "revoke",
     auth: null,
     handle: "mila",
@@ -126,30 +134,43 @@ describe("a form that never reached the server", () => {
       { name: "contract", label: "Welcher Termin?", value: "", error: null },
       { name: "email", label: "E-Mail-Adresse", value: "", error: null },
     ],
+    privacy: { text: "", href: "", label: "" },
     statement: "",
     submit: { op: "revokeYes", label: "Widerruf bestätigen", variant: "primary" },
     sending: "",
-    failed: "Das hat nicht geklappt, dein Widerruf ist noch nicht angekommen. Schreibe an mila@example.org.",
+    unsure: "Wir wissen nicht, ob dein Widerruf angekommen ist. Schreibe an mila@example.org.",
+    retry: { label: "Noch einmal versuchen", shown: false },
     free: "",
     linkyo: null,
     key: "0b9a1c1e-0000-4000-8000-000000000001",
     messages: [],
-  };
+  } satisfies ManageScreen;
 
-  it("comes back with everything typed, the same key, and whom to write to instead", () => {
-    const back = unsent(revoke, typed({ op: "revokeYes", name: "Vera", contract: "Beratung", email: "vera@" }), "Das hat nicht geklappt.");
+  const WORDS = { failed: "Das hat nicht geklappt.", unsure: "Wir wissen nicht, ob das geklappt hat." };
+  const say = (key: "failed" | "unsure", text: string) => [{ key, done: false, tone: "warning", text }];
+  const creator = { title: "", initials: "", avatar: null, accent: "" };
+  const opened = { auth: { token: "a.b" }, creator, messages: [] };
+
+  it("comes back with everything typed and the same key, and never says that a withdrawal did not arrive", () => {
+    const back = unsent(revoke, typed({ op: "revokeYes", name: "Vera", contract: "Beratung", email: "vera@" }), WORDS);
     if (back.kind !== "revoke") throw new Error("not the form");
     expect(back.fields.map((field) => [field.value, field.error])).toEqual([["Vera", null], ["Beratung", null], ["vera@", null]]);
-    expect(back.key).toBe(revoke.key);
-    expect(back.messages).toEqual([{ key: "failed", done: false, tone: "warning", text: revoke.failed }]);
+    expect(back).toMatchObject({ key: revoke.key, auth: null, retry: { shown: false } });
+    expect(back.messages).toEqual(say("unsure", revoke.unsure));
   });
 
-  it("leaves what the form held when only the link's token was on its way", () => {
-    const back = unsent({ ...revoke, fields: [{ name: "creator", label: "Bei wem?", value: "mila", error: null }] }, typed({ op: "revoke", token: "a.b" }), "");
-    expect(back.kind === "revoke" ? back.fields[0]?.value : null).toBe("mila");
+  it("offers a link that was not opened once more, and keeps it for the declaration; what the form held stays", () => {
+    const back = unsent({ ...revoke, fields: [{ name: "creator", label: "Bei wem?", value: "mila", error: null }] }, typed({ op: "revoke", token: "a.b" }), WORDS);
+    if (back.kind !== "revoke") throw new Error("not the form");
+    expect(back.fields[0]?.value).toBe("mila");
+    expect(back).toMatchObject({ auth: { token: "a.b" }, retry: { shown: true } });
+    // Nothing was declared yet, so nothing is said about a declaration.
+    expect(back.messages).toEqual(say("failed", WORDS.failed));
+    const sent = unsent(back, typed({ op: "revokeYes", token: "a.b" }), WORDS);
+    expect(sent).toMatchObject({ auth: { token: "a.b" }, retry: { shown: true }, messages: say("unsure", "Wir wissen nicht, ob dein Widerruf angekommen ist. Schreibe an mila@example.org.") });
   });
 
-  it("says on every other screen that nothing was changed, above what stood there", () => {
+  it("does the same on the code form, with what was typed there", () => {
     const code: ManageScreen = {
       kind: "code",
       title: "",
@@ -157,12 +178,27 @@ describe("a form that never reached the server", () => {
       reference: { label: "", hint: "", value: "" },
       code: { label: "", hint: "" },
       open: { op: "open", label: "", variant: "primary" },
+      retry: { label: "Noch einmal versuchen", shown: false },
       lost: "",
       messages: [{ key: "notFound", done: false, tone: "warning", text: "Nicht gefunden." }],
     };
-    const back = unsent(code, typed({ op: "open", reference: "LY-4K7Q2M" }), "Das hat nicht geklappt.");
-    if (back.kind !== "code") throw new Error("not the code form");
-    expect(back.reference.value).toBe("LY-4K7Q2M");
-    expect(back.messages).toEqual([{ key: "failed", done: false, tone: "warning", text: "Das hat nicht geklappt." }]);
+    expect(unsent(code, typed({ op: "open", token: "a.b" }), WORDS)).toMatchObject({ retry: { shown: true }, messages: say("failed", WORDS.failed) });
+    expect(unsent(code, typed({ op: "open", reference: "LY-4K7Q2M" }), WORDS)).toMatchObject({ reference: { value: "LY-4K7Q2M" }, retry: { shown: false }, messages: say("failed", WORDS.failed) });
+  });
+
+  it("keeps the reason of a cancellation and the time of a move, and does not say they failed", () => {
+    const cancel: ManageScreen = { ...opened, kind: "cancel", title: "", when: "", reason: { label: "", hint: "", value: "" }, revoke: null, key: "k", acts: [] };
+    expect(unsent(cancel, typed({ op: "cancelYes", reason: "Bin krank" }), WORDS)).toMatchObject({ key: "k", reason: { value: "Bin krank" }, messages: say("unsure", WORDS.unsure) });
+    expect(unsent(cancel, typed({ op: "view", reason: "Bin" }), WORDS)).toMatchObject({ reason: { value: "Bin" }, messages: say("failed", WORDS.failed) });
+    const move: ManageScreen = { ...opened, kind: "move", title: "", pinned: "", nearest: null, heading: "", previous: null, next: null, days: [], times: null, empty: null, picked: "", key: "k", day: "2027-03-10", acts: [] };
+    expect(unsent(move, typed({ op: "moveTo", startsAt: "2027-03-10T09:00:00Z" }), WORDS)).toMatchObject({ picked: "2027-03-10T09:00:00Z", messages: say("unsure", WORDS.unsure) });
+    expect(unsent(move, typed({ op: "day:2027-03-11" }), WORDS)).toMatchObject({ picked: "", messages: say("failed", WORDS.failed) });
+    const forget: ManageScreen = { ...opened, kind: "forget", title: "", body: "", proof: null, acts: [] };
+    expect(unsent(forget, typed({ op: "forgetYes" }), WORDS)).toMatchObject({ messages: say("unsure", WORDS.unsure) });
+  });
+
+  it("leaves a receipt as it is", () => {
+    const receipt = { kind: "revoked", auth: null, title: "Angekommen", received: "", lines: [], content: { title: "", facts: [], statement: "" }, contact: "", back: null } satisfies ManageScreen;
+    expect(unsent(receipt, typed({ op: "view" }), WORDS)).toBe(receipt);
   });
 });

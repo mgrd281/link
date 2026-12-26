@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useRef } from "react";
 
-import { tokenIn, unsent, type ManageScreen } from "./model";
+import { tokenIn, unsent, type ManageScreen, type UnsentWords } from "./model";
 import { ManageView, type ManageGlyphs } from "./view";
 
 type ManageAction = (previous: ManageScreen | null, form: FormData) => Promise<ManageScreen | null>;
@@ -15,7 +15,7 @@ export interface ManageIslandProps {
   /** "Dein Termin wird geladen …", shown in the code form's place while the fragment's token is sent. */
   loading: string;
   /** What a screen says when its form got no answer (`unsent`). */
-  failed: string;
+  unanswered: UnsentWords;
   /** The screens' glyphs, drawn on the server by the kit's `Icon` (view.tsx). */
   glyphs: ManageGlyphs;
 }
@@ -28,11 +28,11 @@ function keepHash(): string {
 }
 
 /** The form that opens a booking by its link's token (a POST, never an address), or its withdrawal where the page is that form. */
-function opening(token: string, initial: ManageScreen): FormData {
+function opening(token: string, page: ManageScreen | null): FormData {
   const form = new FormData();
   form.set("token", token);
-  form.set("op", initial.kind === "revoke" ? "revoke" : "open");
-  if (initial.kind === "revoke") form.set("handle", initial.handle);
+  form.set("op", page?.kind === "revoke" ? "revoke" : "open");
+  if (page?.kind === "revoke") form.set("handle", page.handle);
   return form;
 }
 
@@ -42,10 +42,10 @@ function opening(token: string, initial: ManageScreen): FormData {
  * (`#<token>`) it POSTs the token once on load (never a GET, never in an address); the inline script in the page has
  * already hidden the code form then, so it does not flash. The language links keep the fragment.
  */
-export function ManageIsland({ action, initial, loading, failed, glyphs }: ManageIslandProps) {
+export function ManageIsland({ action, initial, loading, unanswered, glyphs }: ManageIslandProps) {
   // On the server the action itself, which React writes into the form for a browser without JavaScript. In the browser a
   // form that gets no answer keeps its screen: without this it would give way to the site's error page.
-  const answered: ManageAction = typeof window === "undefined" ? action : (previous, form) => action(previous, form).catch(() => previous && unsent(previous, form, failed));
+  const answered: ManageAction = typeof window === "undefined" ? action : (previous, form) => action(previous, form).catch(() => previous && unsent(previous, form, unanswered));
   const [screen, dispatch, pending] = useActionState<ManageScreen | null, FormData>(answered, initial);
   const root = useRef<HTMLDivElement>(null);
   /** The token sent last; null before the first look at the address. */
@@ -87,13 +87,19 @@ export function ManageIsland({ action, initial, loading, failed, glyphs }: Manag
     }
   }, [screen, initial]);
 
+  /** The link once more, as it was opened: the words that it is loading take the screen's place. */
+  const again = () => {
+    root.current?.setAttribute("data-hash", "");
+    startTransition(() => dispatch(opening(sent.current ?? "", screen)));
+  };
+
   return (
     <div id="manage" ref={root} className="group/manage" aria-busy={pending || undefined} suppressHydrationWarning>
       <p role="status" className="hidden text-body text-fg-secondary group-data-hash/manage:block">
         {loading}
       </p>
       <form action={dispatch} noValidate className="group-data-hash/manage:hidden">
-        {screen ? <ManageView screen={screen} glyphs={glyphs} pending={pending} /> : null}
+        {screen ? <ManageView screen={screen} glyphs={glyphs} pending={pending} again={again} /> : null}
       </form>
     </div>
   );

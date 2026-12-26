@@ -2,7 +2,7 @@
 
 import { useId, type CSSProperties, type ReactNode } from "react";
 
-import { REVOKE_MAX, type ManageAct, type ManageAuth, type ManageCreator, type ManageFact, type ManageMessage, type ManageScreen, type RevokeField, type RevokeInput } from "./model";
+import { REVOKE_MAX, type ManageAct, type ManageAuth, type ManageCreator, type ManageFact, type ManageMessage, type ManageRetry, type ManageScreen, type RevokeField, type RevokeInput } from "./model";
 
 /**
  * Draws a manage screen made on the server (screens.ts), in the product tone: plain, every word and time already in
@@ -52,6 +52,8 @@ const FIELD_FRAME = `${FIELD_BOX} border-line-input bg-surface-elevated hover:bo
 /** The same with a problem (`fieldFrame`): its line, fill and focus in the danger role, and the words say what is missing. */
 const FIELD_WRONG = "border-danger-strong bg-danger-subtle [--color-focus:var(--color-danger-strong)] focus-within:border-danger-strong";
 const FIELD_INPUT = "h-full w-0 min-w-0 flex-1 bg-transparent text-start text-inherit outline-none disabled:cursor-not-allowed placeholder:text-fg-tertiary";
+/** An entry of the error summary leads to a field: it stops below the page's header, with its label. */
+const FIELD_ROOM = "scroll-mt-32";
 const FIELD_AREA_BOX =
   "w-full min-w-0 resize-none border px-4 py-3 text-start text-body outline-none transition-[border-color,background-color] duration-micro ease-standard lg:pointer-fine:px-3 lg:pointer-fine:py-2 rounded-md text-fg placeholder:text-fg-tertiary focus-visible:focus-field disabled:cursor-not-allowed disabled:opacity-disabled";
 const FIELD_AREA = `${FIELD_AREA_BOX} border-line-input bg-surface-elevated hover:border-fg-tertiary focus-visible:border-focus`;
@@ -87,13 +89,19 @@ function Acts({ acts, glyphs }: { acts: ManageAct[]; glyphs: ManageGlyphs }) {
   );
 }
 
-function Messages({ messages, glyphs }: { messages: ManageMessage[]; glyphs: ManageGlyphs }) {
+/** `retry`: the link's opening once more, by the island alone: a submit button here would take the form's Enter key. */
+function Messages({ messages, glyphs, retry }: { messages: ManageMessage[]; glyphs: ManageGlyphs; retry?: { label: string; run: () => void } | null }) {
   return messages.map((message) => (
     <div key={message.key} {...(message.done ? { "data-manage-done": message.key } : { "data-manage-notice": message.key })}>
       <div role={message.done ? "status" : "alert"} data-status={message.tone} className={`${BANNER} ${BANNER_TONE[message.tone].frame}`}>
         {glyphs[message.tone]}
         <div className="grid min-w-0 flex-1 gap-0.5">
-          <p className={`font-semibold ${BANNER_TONE[message.tone].title}`}>{message.text}</p>
+          <p className={`font-semibold wrap-anywhere ${BANNER_TONE[message.tone].title}`}>{message.text}</p>
+          {retry ? (
+            <button type="button" onClick={retry.run} className={`${BUTTON_MD.secondary} mt-2 justify-self-start`} data-manage-again="">
+              {retry.label}
+            </button>
+          ) : null}
         </div>
       </div>
     </div>
@@ -118,15 +126,15 @@ function Field({ label, hint, name, value }: { label: string; hint: string; name
   );
 }
 
-function Area({ label, hint, name }: { label: string; hint: string; name: string }) {
+function Area({ label, hint, name, value }: { label: string; hint: string; name: string; value: string }) {
   const id = useId();
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor={id} className={FIELD_LABEL}>
         {label}
       </label>
-      <textarea id={id} name={name} rows={3} maxLength={300} aria-describedby={`${id}-message`} className={FIELD_AREA} />
-      <div id={`${id}-message`} className="text-small">
+      <textarea id={id} name={name} defaultValue={value} rows={3} maxLength={300} aria-describedby={`${id}-message`} className={FIELD_AREA} />
+      <div id={`${id}-message`} className="text-small wrap-anywhere">
         <span className="block font-regular text-fg-secondary">{hint}</span>
       </div>
     </div>
@@ -162,10 +170,10 @@ function RevokeText({ field, glyph }: { field: RevokeInput; glyph: ReactNode }) 
         {field.label}
       </label>
       {field.name === "contract" ? (
-        <textarea rows={2} {...shared} className={field.error ? `${FIELD_AREA_BOX} ${FIELD_WRONG}` : FIELD_AREA} />
+        <textarea rows={2} {...shared} className={`${FIELD_ROOM} ${field.error ? `${FIELD_AREA_BOX} ${FIELD_WRONG}` : FIELD_AREA}`} />
       ) : (
         <div className={field.error ? `${FIELD_BOX} ${FIELD_WRONG}` : FIELD_FRAME}>
-          <input type={type} {...shared} className={FIELD_INPUT} />
+          <input type={type} {...shared} className={`${FIELD_ROOM} ${FIELD_INPUT}`} />
         </div>
       )}
       {field.hint || field.error ? (
@@ -184,7 +192,7 @@ function RevokeText({ field, glyph }: { field: RevokeInput; glyph: ReactNode }) 
 }
 
 /** Times to choose from, as radios grouped by part of the day (the kit's TimeSlotGroup). */
-function Times({ legend, note, periods, glyphs }: { legend: string; note?: string | undefined; periods: { label: string; slots: { value: string; label: string }[] }[]; glyphs: ManageGlyphs }) {
+function Times({ legend, note, periods, picked, glyphs }: { legend: string; note?: string | undefined; picked: string; periods: { label: string; slots: { value: string; label: string }[] }[]; glyphs: ManageGlyphs }) {
   const id = useId();
   return (
     <fieldset aria-describedby={note ? `${id}-note` : undefined} className="@container grid min-w-0 gap-4 text-fg">
@@ -204,7 +212,7 @@ function Times({ legend, note, periods, glyphs }: { legend: string; note?: strin
           <div className="grid grid-cols-3 gap-2 @preview-compact:grid-cols-4 @prose:grid-cols-6">
             {period.slots.map((slot) => (
               <label key={slot.value} className={SLOT}>
-                <input type="radio" className="sr-only" name="startsAt" value={slot.value} />
+                <input type="radio" className="sr-only" name="startsAt" value={slot.value} defaultChecked={slot.value === picked} />
                 <span className="flex items-center gap-1">
                   {glyphs.check}
                   <span>{slot.label}</span>
@@ -299,8 +307,9 @@ function Facts({ facts }: { facts: ManageFact[] }) {
   );
 }
 
-/** `pending`: the form is on its way, so its button says so and takes no second tap. */
-export function ManageView({ screen, glyphs, pending = false }: { screen: ManageScreen; glyphs: ManageGlyphs; pending?: boolean }) {
+/** `pending`: the form is on its way, so its button says so and takes no second tap. `again` opens the address's link once more. */
+export function ManageView({ screen, glyphs, pending = false, again }: { screen: ManageScreen; glyphs: ManageGlyphs; pending?: boolean; again?: () => void }) {
+  const retryOf = ({ label, shown }: ManageRetry) => (shown && again ? { label, run: again } : null);
   switch (screen.kind) {
     case "code":
       return (
@@ -309,7 +318,7 @@ export function ManageView({ screen, glyphs, pending = false }: { screen: Manage
             {screen.title}
           </h1>
           <p className="text-body text-pretty text-fg-secondary">{screen.intro}</p>
-          <Messages messages={screen.messages} glyphs={glyphs} />
+          <Messages messages={screen.messages} glyphs={glyphs} retry={retryOf(screen.retry)} />
           <Field label={screen.reference.label} hint={screen.reference.hint} name="reference" value={screen.reference.value} />
           <Field label={screen.code.label} hint={screen.code.hint} name="code" />
           <div>
@@ -327,7 +336,7 @@ export function ManageView({ screen, glyphs, pending = false }: { screen: Manage
           {screen.lines.length > 0 ? (
             <div className="grid gap-1">
               {screen.lines.map((line) => (
-                <p key={line} className="text-small text-pretty text-fg-secondary">
+                <p key={line} className="text-small text-pretty wrap-anywhere text-fg-secondary">
                   {line}
                 </p>
               ))}
@@ -336,7 +345,7 @@ export function ManageView({ screen, glyphs, pending = false }: { screen: Manage
           {screen.acts.length > 0 ? <Acts acts={screen.acts} glyphs={glyphs} /> : null}
           {screen.closed ? (
             <div className="grid gap-2" data-manage-closed="">
-              <p className="text-body text-pretty">{screen.closed.text}</p>
+              <p className="text-body text-pretty wrap-anywhere">{screen.closed.text}</p>
               {screen.closed.email || screen.closed.phone ? (
                 <div className="grid gap-1">
                   <p className="text-small font-semibold">{screen.closed.title}</p>
@@ -382,13 +391,14 @@ export function ManageView({ screen, glyphs, pending = false }: { screen: Manage
         <Frame kind="cancel">
           <Creator creator={screen.creator} />
           <h2 className="text-h3">{screen.title}</h2>
+          <Messages messages={screen.messages} glyphs={glyphs} />
           <p className="text-body">{screen.when}</p>
-          <Area label={screen.reason.label} hint={screen.reason.hint} name="reason" />
+          <Area label={screen.reason.label} hint={screen.reason.hint} name="reason" value={screen.reason.value} />
           <input type="hidden" name="idempotencyKey" value={screen.key} />
           <Acts acts={screen.acts} glyphs={glyphs} />
           {screen.revoke ? (
             <div className="grid justify-items-start gap-3 border-t border-line pt-5" data-manage-instead="">
-              <p className="text-small text-pretty text-fg-secondary">{screen.revoke.text}</p>
+              <p className="text-small text-pretty wrap-anywhere text-fg-secondary">{screen.revoke.text}</p>
               <Act act={screen.revoke.act} glyphs={glyphs} />
             </div>
           ) : null}
@@ -403,7 +413,7 @@ export function ManageView({ screen, glyphs, pending = false }: { screen: Manage
             {screen.title}
           </h1>
           <p className="text-body text-pretty wrap-anywhere text-fg-secondary">{screen.intro}</p>
-          <Messages messages={screen.messages} glyphs={glyphs} />
+          <Messages messages={screen.messages} glyphs={glyphs} retry={retryOf(screen.retry)} />
           {wrong.length > 0 ? (
             // Takes the focus after a sent form (island.tsx); without JavaScript `autofocus` can, as on step 3 of the flow.
             // eslint-disable-next-line jsx-a11y/no-autofocus -- the summary of a refused form, never an initial page
@@ -423,6 +433,13 @@ export function ManageView({ screen, glyphs, pending = false }: { screen: Manage
           {screen.fields.map((field) => (
             <RevokeText key={field.name} field={field} glyph={glyphs.error} />
           ))}
+          <div className="grid text-small text-pretty wrap-anywhere text-fg-secondary" data-revoke-privacy="">
+            <p>{screen.privacy.text}</p>
+            {/* A page of its own, so nothing typed is lost. */}
+            <a href={screen.privacy.href} target="_blank" rel="noopener" className={LINK}>
+              {screen.privacy.label}
+            </a>
+          </div>
           <p className="text-body font-medium text-pretty" data-revoke-statement="">
             {screen.statement}
           </p>
@@ -476,6 +493,7 @@ export function ManageView({ screen, glyphs, pending = false }: { screen: Manage
         <Frame kind="forget">
           <Creator creator={screen.creator} />
           <h2 className="text-h3">{screen.title}</h2>
+          <Messages messages={screen.messages} glyphs={glyphs} />
           <p className="text-body text-pretty">{screen.body}</p>
           {screen.proof ? <p className="text-body text-pretty">{screen.proof}</p> : null}
           <Acts acts={screen.acts} glyphs={glyphs} />
@@ -502,7 +520,7 @@ export function ManageView({ screen, glyphs, pending = false }: { screen: Manage
             {screen.pinned}
           </p>
           <Messages messages={screen.messages} glyphs={glyphs} />
-          {screen.nearest ? <Times legend={screen.nearest.legend} periods={[{ label: "", slots: screen.nearest.slots }]} glyphs={glyphs} /> : null}
+          {screen.nearest ? <Times legend={screen.nearest.legend} periods={[{ label: "", slots: screen.nearest.slots }]} picked={screen.picked} glyphs={glyphs} /> : null}
           <div className="grid gap-2">
             <div className="flex items-center justify-between gap-2">
               <WeekButton step={screen.previous} glyph={glyphs.previous} />
@@ -527,7 +545,7 @@ export function ManageView({ screen, glyphs, pending = false }: { screen: Manage
             </ul>
           </div>
           {screen.times ? (
-            <Times legend={screen.times.legend} note={screen.times.note} periods={screen.times.periods} glyphs={glyphs} />
+            <Times legend={screen.times.legend} note={screen.times.note} periods={screen.times.periods} picked={screen.picked} glyphs={glyphs} />
           ) : (
             <p className="text-body text-fg-secondary" data-manage-no-times="">
               {screen.empty}

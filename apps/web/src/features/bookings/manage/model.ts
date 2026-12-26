@@ -96,20 +96,25 @@ export function periodOf(zone: string, at: Date): "morning" | "afternoon" | "eve
   return minute < 720 ? "morning" : minute < 1020 ? "afternoon" : "evening";
 }
 
+const OPEN = new Set(["pending_code", "requested", "confirmed"]);
+
 /** The parts of a booking `revocable` reads. */
 export interface RevocableRow {
   status: string;
+  starts_at: string;
   agreement?: { withdrawal: string; contract_at: string | null; withdraw_until: string | null; withdrawn_at: string | null } | null | undefined;
 }
 
 /**
  * Whether "Vertrag widerrufen" stands on "Dein Termin": the booking had a price and the right to withdraw, its time still
  * runs (or no contract is made yet: a request), and it was not used. It does not hang on the creator's cut-off, on the
- * start, or on a cancellation: whoever gave up the appointment may still end the contract.
+ * start, or on a cancellation: whoever gave up the appointment may still end the contract. A withdrawal that came too late
+ * to end the appointment is not the last word once the appointment lies ahead again: the next one ends it.
  */
 export function revocable(row: RevocableRow, now: Date): boolean {
   const agreed = row.agreement;
-  if (agreed?.withdrawal !== "standard" || agreed.withdrawn_at !== null) return false;
+  if (agreed?.withdrawal !== "standard") return false;
+  if (agreed.withdrawn_at !== null && !(OPEN.has(row.status) && now.getTime() < Date.parse(row.starts_at))) return false;
   // A request that ended before a contract was made leaves nothing to withdraw from.
   if (agreed.contract_at === null) return row.status === "requested" || row.status === "pending_code";
   return agreed.withdraw_until === null || now.getTime() < Date.parse(agreed.withdraw_until);
@@ -120,8 +125,6 @@ export const REVOKE_FIELDS = ["name", "contract", "creator", "email"] as const;
 export type RevokeField = (typeof REVOKE_FIELDS)[number];
 /** The longest each may be (booking_withdraw). */
 export const REVOKE_MAX = { name: 120, contract: 500, creator: 200, email: 254 } as const satisfies Record<RevokeField, number>;
-
-const OPEN = new Set(["pending_code", "requested", "confirmed"]);
 
 /** "Meine Angaben löschen" (booking_visitor_forget): for a closed or past booking, once, while details are kept. */
 export const forgettable = (row: StateRow & { visitor: { email: string | null } }, now: Date): boolean =>
@@ -182,6 +185,12 @@ export interface RevokeInput {
   error: string | null;
 }
 
+/** "Noch einmal versuchen" in the message, `shown` while what the address's link opens did not come (island.tsx sends it). */
+export interface ManageRetry {
+  label: string;
+  shown: boolean;
+}
+
 export type ManageScreen =
   | {
       kind: "code";
@@ -190,6 +199,7 @@ export type ManageScreen =
       reference: { label: string; hint: string; value: string };
       code: { label: string; hint: string };
       open: ManageAct;
+      retry: ManageRetry;
       lost: string;
       messages: ManageMessage[];
     }
@@ -209,7 +219,8 @@ export type ManageScreen =
       kind: "cancel";
       title: string;
       when: string;
-      reason: { label: string; hint: string };
+      /** `value`: what was typed, when the form got no answer. */
+      reason: { label: string; hint: string; value: string };
       /** While the contract may also be withdrawn from: what that would mean, and the way to the form. */
       revoke: { text: string; act: ManageAct } | null;
       key: string;
@@ -226,11 +237,14 @@ export type ManageScreen =
       intro: string;
       errorsTitle: string;
       fields: RevokeInput[];
+      /** What becomes of the details, and where the rest stands. */
+      privacy: { text: string; href: string; label: string };
       statement: string;
       submit: ManageAct;
       sending: string;
-      /** What it says when it never reached the server: not received yet, and whom to write to (`unsent`). */
-      failed: string;
+      /** What it says when no answer came: nobody knows whether it arrived, and whom to write to (`unsent`). */
+      unsure: string;
+      retry: ManageRetry;
       /** For somebody whose appointment is free, and for whoever ordered from Linkyo itself. */
       free: string;
       linkyo: { href: string; label: string } | null;
@@ -261,23 +275,49 @@ export type ManageScreen =
       days: { op: string; weekday: string; number: string; label: string; state: "chosen" | "free" | "full" | "outside" }[];
       times: { legend: string; note: string; periods: { label: string; slots: { value: string; label: string }[] }[] } | null;
       empty: string | null;
+      /** The time that was chosen, when the form got no answer. */
+      picked: string;
       key: string;
       day: string;
       acts: ManageAct[];
     });
 
+/** What a screen says when its form got no answer: `failed` where that changed nothing, else that nobody knows. */
+export interface UnsentWords {
+  failed: string;
+  unsure: string;
+}
+
+/** The buttons that change something: without an answer it may be done all the same. */
+const CHANGES = new Set(["cancelYes", "moveTo", "forgetYes", "revokeYes"]);
+
 /**
- * The screen after a form that never got an answer (no connection): the same one with a word about it, so nobody takes it
- * for done, and the withdrawal form with everything typed. A receipt has no such line and stays as it is.
+ * The screen after a form that never got an answer (no connection): the same one with a word about it, and with everything
+ * typed or chosen. Nobody takes it for done, and nobody reads that it failed when it may have arrived. A link that could not
+ * be opened can be tried again, and goes along with a withdrawal. A receipt has no such line and stays as it is.
  */
-export function unsent(screen: ManageScreen, form: FormData, words: string): ManageScreen {
+export function unsent(screen: ManageScreen, form: FormData, words: UnsentWords): ManageScreen {
   if (!("messages" in screen)) return screen;
-  const typed = (name: string, before: string): string => {
+  const typed = (name: string, before = ""): string => {
     const entry = form.get(name);
     return typeof entry === "string" ? entry : before;
   };
-  const messages: ManageMessage[] = [{ key: "failed", done: false, tone: "warning", text: screen.kind === "revoke" ? screen.failed : words }];
-  if (screen.kind === "revoke") return { ...screen, messages, fields: screen.fields.map((field) => ({ ...field, value: typed(field.name, field.value), error: null })) };
-  if (screen.kind === "code") return { ...screen, messages, reference: { ...screen.reference, value: typed("reference", screen.reference.value) } };
-  return { ...screen, messages };
+  const changes = CHANGES.has(typed("op"));
+  const text = changes ? (screen.kind === "revoke" ? screen.unsure : words.unsure) : words.failed;
+  const messages: ManageMessage[] = [{ key: changes ? "unsure" : "failed", done: false, tone: "warning", text }];
+  const token = typed("token");
+  switch (screen.kind) {
+    case "code":
+      return { ...screen, messages, reference: { ...screen.reference, value: typed("reference", screen.reference.value) }, retry: { ...screen.retry, shown: token !== "" } };
+    case "revoke": {
+      const fields = screen.fields.map((field) => ({ ...field, value: typed(field.name, field.value), error: null }));
+      return changes ? { ...screen, messages, fields } : { ...screen, messages, fields, auth: token === "" ? screen.auth : { token }, retry: { ...screen.retry, shown: token !== "" } };
+    }
+    case "cancel":
+      return { ...screen, messages, reason: { ...screen.reason, value: typed("reason") } };
+    case "move":
+      return { ...screen, messages, picked: typed("startsAt") };
+    default:
+      return { ...screen, messages };
+  }
 }

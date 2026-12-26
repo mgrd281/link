@@ -48,7 +48,8 @@ interface FormState {
   /** Whether "Bei wem?" is asked. */
   asksCreator: boolean;
   errors?: readonly RevokeField[];
-  notice?: "limit" | "failed" | null;
+  /** `unopened`: the link could not be read just now, which says nothing about a declaration: none was sent. */
+  notice?: "limit" | "failed" | "unsure" | "unopened" | null;
   key?: string;
 }
 
@@ -61,7 +62,8 @@ async function contactLine(lang: FlowLang, legal: NamedCreator["legal"]): Promis
 
 async function formScreen({ lang, handle, target, auth = null, typed = NOTHING, asksCreator, errors = [], notice = null, key = randomUUID() }: FormState): Promise<ManageScreen> {
   const t = await getTranslations({ locale: lang, namespace: "booking.revoke" });
-  const flow = await getTranslations({ locale: lang, namespace: "booking.flow.details" });
+  const flow = await getTranslations({ locale: lang, namespace: "booking.flow" });
+  const manage = await getTranslations({ locale: lang, namespace: "booking.manage" });
   const field = {
     name: { label: t("name"), error: t("errorName") },
     contract: { label: t("contract"), hint: t("contractHint"), error: t("errorContract") },
@@ -69,22 +71,25 @@ async function formScreen({ lang, handle, target, auth = null, typed = NOTHING, 
     email: { label: t("email"), hint: t("emailHint"), error: t("errorEmail") },
   } as const satisfies Record<RevokeField, { label: string; hint?: string; error: string }>;
   const contact = await contactLine(lang, target?.legal ?? null);
+  const known = target !== null && !asksCreator;
   return {
     kind: "revoke",
     auth,
     handle,
     title: t("title"),
-    intro: target && !asksCreator ? t("intro", { name: isolate(target.name) }) : t("introOpen"),
-    errorsTitle: flow("errorsTitle"),
+    intro: known ? t("intro", { name: isolate(target.name) }) : t("introOpen"),
+    errorsTitle: flow("details.errorsTitle"),
     fields: REVOKE_FIELDS.filter((name) => name !== "creator" || asksCreator).map((name) => ({ ...field[name], name, value: typed[name], error: errors.includes(name) ? field[name].error : null })),
+    privacy: { text: known ? t("privacy", { name: isolate(target.name) }) : t("privacyOpen"), href: `/${lang}/datenschutz#terminbuchung`, label: flow("notice.privacy") },
     statement: t("statement"),
     submit: { op: "revokeYes", label: t("submit"), variant: "primary" },
     sending: t("sending"),
-    failed: t("failed", { contact }),
+    unsure: t("unsure", { contact }),
+    retry: { label: manage("again"), shown: notice === "unopened" && auth !== null && "token" in auth },
     free: t("free"),
     linkyo: paymentsEnabled ? { href: `/${lang}/widerruf`, label: t("linkyo") } : null,
     key,
-    messages: notice ? [{ key: notice, done: false, tone: "warning", text: t(notice, { contact }) }] : [],
+    messages: notice ? [{ key: notice === "unopened" ? "failed" : notice, done: false, tone: "warning", text: notice === "unopened" ? manage("failed") : t(notice, { contact }) }] : [],
   };
 }
 
@@ -100,7 +105,7 @@ async function named(handle: string): Promise<NamedCreator | null> {
 }
 
 /** The form for a page address (the GET, and a link that opens nothing). An address nobody or more than one has is asked for. */
-export async function revokeScreen(lang: FlowLang, asked: string, state: Pick<FormState, "notice"> = {}): Promise<ManageScreen> {
+export async function revokeScreen(lang: FlowLang, asked: string, state: Pick<FormState, "notice" | "auth"> = {}): Promise<ManageScreen> {
   const handle = handleIn(asked);
   const target = await named(handle);
   return formScreen({ lang, handle, target, asksCreator: target === null, typed: { ...NOTHING, creator: target === null ? handle : "" }, ...state });
@@ -137,7 +142,7 @@ export async function openRevoke(lang: FlowLang, headers: Headers, form: FormDat
   const auth = authOf(form);
   try {
     const call = await actionPost(headers, "revoke", form, { unbraked: auth !== null });
-    if ("ok" in call) return await revokeScreen(lang, handle, { notice: call.error === "rateLimited" ? "limit" : "failed" });
+    if ("ok" in call) return await revokeScreen(lang, handle, { auth, notice: call.error === "rateLimited" ? "limit" : "unopened" });
     const viewed = auth === null ? null : await runManage(call, { ...authInput(auth), action: "view" });
     if (auth === null || viewed === null || isManageRefusal(viewed)) return await revokeScreen(lang, handle);
     const { row } = viewed;
@@ -151,7 +156,7 @@ export async function openRevoke(lang: FlowLang, headers: Headers, form: FormDat
     });
   } catch (error) {
     console.error("bookings: withdrawal form failed", error instanceof Error ? error.name : "unknown");
-    return revokeScreen(lang, handle);
+    return revokeScreen(lang, handle, { auth, notice: "unopened" });
   }
 }
 
@@ -197,6 +202,9 @@ async function revokedScreen(lang: FlowLang, received: Received, { link, target,
   };
 }
 
+/** Refusals of the database that leave nothing written: a lock nobody gave up, a function that is not there. */
+const NOT_TAKEN: ReadonlySet<string> = new Set(["busy_retry", "unavailable"]);
+
 /** `op=revokeYes`: takes the declaration. Whatever stops it, the form comes back with every field as it was typed. */
 export async function sendRevoke(lang: FlowLang, headers: Headers, form: FormData): Promise<ManageScreen> {
   const typed: Typed = { name: value(form, "name"), contract: value(form, "contract"), creator: value(form, "creator"), email: value(form, "email") };
@@ -208,6 +216,8 @@ export async function sendRevoke(lang: FlowLang, headers: Headers, form: FormDat
   let call: VisitorCall | null = null;
   /** What still opens the booking, as far as it is known. */
   let opens = auth;
+  /** Handed to the database: from here on a failure says nothing about whether it was taken. */
+  let handed = false;
   const target = () => targetFor(call, opens, handle, typed.creator).catch(() => null);
   const again = async (state: Pick<FormState, "errors" | "notice">) => formScreen({ lang, handle, target: await target(), auth, typed, asksCreator, key, ...state });
   try {
@@ -220,12 +230,13 @@ export async function sendRevoke(lang: FlowLang, headers: Headers, form: FormDat
     const opened = auth === null ? null : await authorise(post, authInput(auth));
     const link = opened === null || isRefusal(opened) ? null : opened;
     if (link === null) opens = null;
+    handed = true;
     const received = await withdraw(post, { key, ...typed, handle, locale: lang }, link);
     if (received.ok) return await revokedScreen(lang, received, { link: opens, target: await target(), handle });
     const field = REVOKE_FIELDS.find((name) => received.error === "invalid" && name === received.extra?.field);
-    return await again(field ? { errors: [field] } : { notice: received.error === "limit" ? "limit" : "failed" });
+    return await again(field ? { errors: [field] } : { notice: received.error === "limit" ? "limit" : NOT_TAKEN.has(received.error) ? "failed" : "unsure" });
   } catch (error) {
     console.error("bookings: withdrawal failed", error instanceof Error ? error.name : "unknown");
-    return again({ notice: "failed" });
+    return again({ notice: handed ? "unsure" : "failed" });
   }
 }

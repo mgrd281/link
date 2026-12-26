@@ -9513,6 +9513,8 @@
       "contractHint": "Buchungsnummer (beginnt mit LY-) oder Leistung und Tag",
       "creatorHint": "Name oder Adresse der Seite, auf der du gebucht hast",
       "emailHint": "Dorthin geht die Eingangsbestätigung. Am besten die Adresse von der Buchung.",
+      "privacy": "Linkyo nimmt deine Angaben für {name} entgegen, bestätigt dir den Eingang und gibt sie weiter. Sie bleiben als Nachweis 13 Monate gespeichert.",
+      "privacyOpen": "Linkyo nimmt deine Angaben entgegen, bestätigt dir den Eingang und gibt sie dorthin weiter, wo du gebucht hast. Ist nicht klar, wer gemeint ist, lesen wir sie dafür selbst. Sie bleiben als Nachweis 13 Monate gespeichert.",
       "statement": "Hiermit widerrufe ich den Vertrag über diesen Termin.",
       "submit": "Widerruf bestätigen",
       "sending": "Wird gesendet …",
@@ -9522,6 +9524,7 @@
       "errorEmail": "Bitte gib eine gültige E-Mail-Adresse ein, z. B. name@beispiel.de.",
       "limit": "Online geht das gerade nicht. Dein Widerruf gilt genauso per E-Mail oder Brief: {contact}.",
       "failed": "Das hat nicht geklappt, dein Widerruf ist noch nicht angekommen. Versuche es noch einmal oder schreibe an {contact}.",
+      "unsure": "Wir wissen nicht, ob dein Widerruf angekommen ist. Sende ihn noch einmal, das schadet nicht, oder schreibe an {contact}.",
       "doneTitle": "Dein Widerruf ist angekommen",
       "received": "Eingegangen am {date} um {time} Uhr ({zone}).",
       "content": "Das hast du erklärt",
@@ -9550,6 +9553,8 @@
       "notFound": "Zu diesen Angaben gibt es keinen Termin, oder der Link gilt nicht mehr. Prüfe sie und versuche es noch einmal.",
       "locked": "Zu viele Versuche. Versuche es in einer Stunde noch einmal.",
       "failed": "Das hat gerade nicht geklappt. Versuche es gleich noch einmal.",
+      "unsure": "Wir wissen nicht, ob das geklappt hat. Versuche es noch einmal, es passiert nichts doppelt.",
+      "again": "Noch einmal versuchen",
       "title": "Dein Termin bei {name}",
       "status": "Stand",
       "until": "Ändern oder absagen bis {time}",
@@ -9589,6 +9594,7 @@
       "cancelRevoke": "Bis {date} kannst du stattdessen den Vertrag widerrufen. Solange der Termin nicht begonnen hat, darf {name} dafür nichts verlangen.",
       "revokedAt": "Widerruf eingegangen am {time}",
       "forgetProof": "Den Nachweis über deine kostenpflichtige Buchung und einen Widerruf bewahren wir trotzdem 13 Monate auf, damit beide Seiten ihre Rechte belegen können.",
+      "forgetProofRevoked": "Deinen Widerruf bewahren wir trotzdem 13 Monate auf, damit beide Seiten ihre Rechte belegen können, den Nachweis über deine Anfrage noch höchstens 30 Tage.",
       "forgetProofRequest": "Den Nachweis über deine Anfrage bewahren wir noch höchstens 30 Tage auf."
     }
   },
