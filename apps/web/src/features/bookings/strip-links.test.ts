@@ -29,8 +29,16 @@ describe("stripLinks", () => {
     expect(stripLinks("موقع.example")).toBe(removed);
   });
 
+  it("replaces a domain in capital letters", () => {
+    for (const text of ["PAYPAL-HILFE.COM/LOGIN", "Paypal-Hilfe.Com/login", "Paypal-Hilfe.Com", "LINKYO-KONTO.DE", "Linkyo-Konto.De", "KONTO.SPARKASSE", "Paypal.Me/mila", "Evil.Example/x"]) expect(stripLinks(`Jetzt ${text} öffnen`), text).toBe(`Jetzt ${removed} öffnen`);
+  });
+
+  it("replaces a domain whose ending has no Latin letters", () => {
+    for (const text of ["пример.рф/вход", "ПРИМЕР.РФ", "موقع.شبكة/دخول", "例え.中国/x", "пример.клуб/вход"]) expect(stripLinks(`Jetzt ${text} öffnen`), text).toBe(`Jetzt ${removed} öffnen`);
+  });
+
   it("replaces e-mail addresses whole", () => {
-    expect(stripLinks("Schreib an support@evil.example bitte")).toBe(`Schreib an ${removed} bitte`);
+    for (const text of ["support@evil.example", "SUPPORT@EVIL.EXAMPLE", "Hilfe@Konto.Sparkasse", "помощь@пример.клуб"]) expect(stripLinks(`Schreib an ${text} bitte`), text).toBe(`Schreib an ${removed} bitte`);
   });
 
   it("keeps the sentence's own punctuation", () => {
@@ -39,7 +47,7 @@ describe("stripLinks", () => {
   });
 
   it("leaves ordinary words, times, prices and abbreviations alone", () => {
-    for (const text of ["z. B. Rücken", "z.B. Rücken", "ca. 30 Min.", "Mo.–Fr. 9.30 Uhr", "ab 39,00 €", "Massage 60 Min. · Studio", "Hausbesuch in Berlin-Mitte", "تدليك لمدة ٦٠ دقيقة", "St.Pauli"]) {
+    for (const text of ["z. B. Rücken", "z.B. Rücken", "ca. 30 Min.", "Mo.–Fr. 9.30 Uhr", "ab 39,00 €", "Massage 60 Min. · Studio", "Hausbesuch in Berlin-Mitte", "تدليك لمدة ٦٠ دقيقة", "St.Pauli", "ST.PAULI", "St.Pauli/Altona", "z.Hd. Frau Sol", "Dr.Müller", "Do.Fr. geschlossen", "Bitte pünktlich.Am Eingang klingeln", "60 Min.In der Praxis", "شكرا.أراك غدا", "Спасибо.До встречи"]) {
       expect(stripLinks(text), text).toBe(text);
     }
   });
