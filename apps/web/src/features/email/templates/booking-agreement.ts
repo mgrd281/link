@@ -15,6 +15,8 @@ import type { EmailBlock, EmailLocale, EmailT } from "./render";
  */
 export interface Agreement {
   username: string;
+  /** The service in the creator's words. */
+  description: string | null;
   withdrawal: WithdrawalRight;
   priceCents: number;
   currency: string;
@@ -28,10 +30,13 @@ export interface Agreement {
 }
 
 /**
- * A creator's words that must stand there to the letter (who the contract is with): where they hold something a mail
- * client would make a link of, a zero-width non-joiner after each dot and colon keeps it text and shows nowhere.
+ * A creator's words that must stand there to the letter (who the contract is with, what was agreed): where they hold
+ * something a mail client would make a link of, a zero-width non-joiner after each dot and colon keeps it text and shows
+ * nowhere.
  */
-const unlinkedWords = (text: string): string => (stripLinks(text, "en") === text ? text : text.replace(/[.:](?=\S)/g, "$&\u200c"));
+const unlinkedWords = (text: string): string => (stripLinks(text, "en") === text ? text : text.replace(/[.:\uFF0E\u3002\uFF61](?=\S)/g, "$&\u200c"));
+/** The same for a longer text, on one line as every creator's text in an e-mail. */
+const agreedText = (text: string | null): string | null => (text === null ? null : unlinkedWords(text.replace(/\s+/g, " ").trim()));
 
 /** Null: a free appointment, one the creator entered, or one from before there were agreements. */
 export function readAgreement(snapshot: Json): Agreement | null {
@@ -45,6 +50,7 @@ export function readAgreement(snapshot: Json): Agreement | null {
   if (a === null || username === null || priceCents === null || (right !== "standard" && right !== "leisure" && right !== "urgent")) return null;
   return {
     username,
+    description: agreedText(textAt(a, "description")),
     withdrawal: right,
     priceCents,
     currency: textAt(a, "currency") ?? "EUR",
@@ -54,8 +60,8 @@ export function readAgreement(snapshot: Json): Agreement | null {
       phone: unlinkedWords(textAt(trader, "phone") ?? ""),
       email: textAt(trader, "email") ?? "",
     },
-    policy: textAt(terms, "policy"),
-    paymentNote: textAt(terms, "paymentNote"),
+    policy: agreedText(textAt(terms, "policy")),
+    paymentNote: agreedText(textAt(terms, "paymentNote")),
     earlyText: early === null ? null : unlinkedWords(early),
     earlyAt: dateAt(a, "earlyAt"),
     withdrawUntil: dateAt(a, "withdrawUntil"),

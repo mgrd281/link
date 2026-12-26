@@ -8201,6 +8201,7 @@
       },
       "agreement": {
         "total": "Gesamtpreis: {price}, alle Steuern und Kosten enthalten",
+        "description": "Beschreibung: {text}",
         "traderFull": "Dein Vertragspartner, nach eigener Angabe Unternehmer: {name}, {address}, Telefon {phone}, E-Mail {email}",
         "withdrawUntil": "Die Widerrufsfrist läuft bis {date}. Ist die Leistung vorher vollständig erbracht, endet dein Widerrufsrecht schon dann.",
         "earlyAgreed": "Das hast du am {date} um {time} Uhr erklärt: „{text}“",

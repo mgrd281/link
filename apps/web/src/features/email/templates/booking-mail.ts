@@ -41,8 +41,8 @@ import { renderEmail, type EmailBlock, type EmailLocale, type EmailT } from "./r
  *   the way to the privacy policy's part about bookings: whoever a creator enters reads there first who has their data.
  * - E-mails to the creator are in `owner_locale` and the creator's zone, from "Linkyo", with the visitor's details and
  *   the dashboard link; never a manage link.
- * - Every creator text and the visitor's name go through `stripLinks`; the only creator address is a checked video
- *   link. "Diskrete E-Mails" keep the service out of the subject and the preview: a hidden preheader (the lead) opens
+ * - Every creator text and the visitor's name go through `stripLinks`, but for what was agreed for a paid appointment,
+ *   which stays to the letter and is no link either; the only creator address is a checked video link. "Diskrete E-Mails" keep the service out of the subject and the preview: a hidden preheader (the lead) opens
  *   the body, and the "What" line comes after the time, the place and the price. No promotional line, no remote
  *   content, no tracking, no `.ics` link: the invite is attached (REQUEST on confirm and move, CANCEL on cancel), named
  *   in the mail's language, and the add-to-calendar links carry title, time and place only.
@@ -389,8 +389,9 @@ function visitorMail(input: BookingMailInput, kind: Exclude<BookingMailKind, "co
   const agreement = readAgreement(snapshot);
   if (agreement === null && recordAt(snapshot, "agreement") !== null) throw new BookingMailError("booking e-mail: the row's agreement cannot be read");
   // What was agreed stays agreed: a later change of the creator's texts is not part of this contract.
-  const policy = agreement === null ? owner.policy : agreement.policy;
-  const paymentNote = agreement === null ? owner.paymentNote : agreement.paymentNote;
+  const ofToday = (text: string | null) => (text === null ? null : plain(text, locale));
+  const policy = agreement === null ? ofToday(owner.policy) : agreement.policy;
+  const paymentNote = agreement === null ? ofToday(owner.paymentNote) : agreement.paymentNote;
 
   const lead = ((): string => {
     switch (kind) {
@@ -409,7 +410,7 @@ function visitorMail(input: BookingMailInput, kind: Exclude<BookingMailKind, "co
     }
   })();
 
-  const what = t("email.booking.what", { service });
+  const what = [t("email.booking.what", { service }), ...(kind === "confirmation" && agreement !== null && agreement.description !== null ? [t("email.booking.agreement.description", { text: agreement.description })] : [])];
   const over = kind === "cancelled" || kind === "declined";
   const live = !over;
   // A reminder that goes out after the cut-off (a short lead, a long cut-off) no longer invites a change (F4).
@@ -418,15 +419,15 @@ function visitorMail(input: BookingMailInput, kind: Exclude<BookingMailKind, "co
   const blocks: EmailBlock[] = [{ kind: "text", text: lead }];
   if (message !== null) blocks.push({ kind: "text", text: t("email.booking.message", { name }) }, { kind: "quote", text: plain(message, locale) });
   // Discreet: the service comes after the time, the place and the price, out of the preview (F1).
-  blocks.push({ kind: "lines", lines: [...(owner.discreet ? [] : [what]), ...whenLines(booking, locale, zone, t), duration(booking, t), t("email.booking.with", { name })] });
+  blocks.push({ kind: "lines", lines: [...(owner.discreet ? [] : what), ...whenLines(booking, locale, zone, t), duration(booking, t), t("email.booking.with", { name })] });
   blocks.push(...whereBlocks({ booking, visitor, name, visitorName, locale, t, ownHosts: input.ownHosts, who: "visitor", over }));
   if (live) {
     const price = priceWords(booking, locale, t);
     const total = kind === "confirmation" && agreement !== null ? t("email.booking.agreement.total", { price: priceText(blockLang(locale), agreement.priceCents, agreement.currency) }) : null;
-    const lines = [...(total !== null ? [total] : price === null ? [] : [t("email.booking.price", { price })]), ...(paymentNote === null ? [] : [t("email.booking.payment", { note: plain(paymentNote, locale) })]), t("email.booking.paidDirect", { name })];
+    const lines = [...(total !== null ? [total] : price === null ? [] : [t("email.booking.price", { price })]), ...(paymentNote === null ? [] : [t("email.booking.payment", { note: paymentNote })]), t("email.booking.paidDirect", { name })];
     blocks.push({ kind: "lines", lines });
   }
-  if (owner.discreet) blocks.push({ kind: "text", text: what });
+  if (owner.discreet) blocks.push({ kind: "lines", lines: what });
 
   const attachments: EmailAttachment[] = [];
   const location = invitePlace(booking, visitor, t, locale);
@@ -460,7 +461,7 @@ function visitorMail(input: BookingMailInput, kind: Exclude<BookingMailKind, "co
   }
   if (kind === "cancelled") blocks.push({ kind: "text", text: t("email.booking.calendarCancel") });
   if (live) {
-    if (policy !== null) blocks.push({ kind: "text", text: t("email.booking.policy", { name }) }, { kind: "quote", text: plain(policy, locale) });
+    if (policy !== null) blocks.push({ kind: "text", text: t("email.booking.policy", { name }) }, { kind: "quote", text: policy });
     if (pastCutoff) blocks.push({ kind: "text", text: t("email.booking.cutoffPassed", { name }) });
     else if (owner.cancelUntil !== null) blocks.push({ kind: "text", text: owner.cancelUntil > 0 ? t("email.booking.cutoff", { span: span(t, owner.cancelUntil) }) : t("email.booking.cutoffNone") });
   }
@@ -641,13 +642,14 @@ function readDeclaration(snapshot: Json): Declaration {
   const receivedAt = dateAt(w, "receivedAt");
   const name = textAt(w, "name");
   const contract = textAt(w, "contract");
-  if (w === null || receivedAt === null || name === null || contract === null) throw new BookingMailError("booking e-mail: the row holds no withdrawal");
+  const email = textAt(w, "email");
+  if (w === null || receivedAt === null || name === null || contract === null || email === null) throw new BookingMailError("booking e-mail: the row holds no withdrawal");
   return {
     receivedAt,
     name,
     contract,
     creator: textAt(w, "creator"),
-    email: addressOr(textAt(w, "email"), "declared"),
+    email,
     locale: localeOf(textAt(w, "locale")) ?? "de",
     sure: w.sure === true,
     outcome: w.sure === true ? textAt(w, "outcome") : null,
@@ -811,7 +813,7 @@ function ownerWithdrawalMail(input: BookingMailInput, locale: EmailLocale, t: Em
     ...mail,
     fromName: t("email.booking.fromOwner"),
     // The address that was typed: the way to answer the declaration.
-    replyTo: declared.email,
+    ...(ADDRESS.test(declared.email) ? { replyTo: declared.email } : {}),
     headers: HEADERS,
     ...(booking === null
       ? {}

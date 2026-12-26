@@ -61,6 +61,7 @@ const owner = (locale: EmailLocale, extra: Record<string, unknown> = {}) => ({
 });
 const agreement = (extra: Record<string, unknown> = {}) => ({
   username: "mila",
+  description: "Typ und Farben, mit Mappe.\nBitte ungeschminkt kommen.",
   withdrawal: "standard",
   priceCents: 6900,
   currency: "EUR",
@@ -101,6 +102,33 @@ describe("the confirmation of a paid appointment is the confirmation of the cont
     expect(text).not.toMatch(/Neuer Zahlungsweg|Neue Bedingungen/);
     expect(text).toContain("Dein Vertragspartner, nach eigener Angabe Unternehmer: Mila Sol, Lange Reihe 5, 20099 Hamburg, Telefon +49 40 1234567, E-Mail hallo@mila.example");
     expect(text).toContain("Diese E-Mail ist deine Vertragsbestätigung. Bewahre sie auf.");
+  });
+
+  it("says what the service is in the creator's words, in full and in every language", () => {
+    for (const locale of LOCALES) expect(bare(paid("confirmation", locale).text), locale).toContain(": Typ und Farben, mit Mappe. Bitte ungeschminkt kommen.\n");
+    expect(paid("confirmation", "de").text).toContain("Was: Farbberatung\nBeschreibung: Typ und Farben, mit Mappe. Bitte ungeschminkt kommen.\n");
+    expect(paid("confirmation", "de", { description: null }).text).not.toContain("Beschreibung");
+    // A discreet e-mail keeps it out of the preview, like the service itself.
+    const discreet = mailOf("confirmation", "de", { booking: booking(), visitor: { name: "Ana", email: "ana@example.com", locale: "de", timeZone: "Europe/Berlin" }, owner: owner("de", { discreet: true }), agreement: agreement() }, { manage: MANAGE });
+    expect(discreet.text.indexOf("Beschreibung:")).toBeGreaterThan(discreet.text.indexOf("Gesamtpreis"));
+  });
+
+  it("keeps the agreed terms to the letter where they hold an address, but no mail client makes a link of it", () => {
+    const agreed = { description: "Mehr auf https://mila.example/farben", terms: { policy: "Alle Bedingungen: www.mila.example/agb", paymentNote: "PayPal an mila@paypal.example oder Karte über sumup.link/mila", cancelUntilMinutes: 1440 } };
+    for (const kind of ["confirmation", "reminder"] as const) {
+      const mail = paid(kind, "de", agreed);
+      const words = mail.text.replaceAll("\u200c", "");
+      expect(words, kind).toContain("Bezahlung: PayPal an mila@paypal.example oder Karte über sumup.link/mila");
+      expect(words, kind).toContain("Alle Bedingungen: www.mila.example/agb");
+      if (kind === "confirmation") expect(words).toContain("Beschreibung: Mehr auf https://mila.example/farben");
+      expect(mail.text + mail.html, kind).not.toMatch(/Link entfernt|paypal\.example|www\.mila|sumup\.link|https:\/\/mila\.example/);
+    }
+  });
+
+  it("still takes every address out of the texts of a free appointment", () => {
+    const free = mailOf("confirmation", "de", { booking: booking(), visitor: { name: "Ana", email: "ana@example.com", locale: "de", timeZone: "Europe/Berlin" }, owner: owner("de", { policy: "Siehe www.mila.example/agb", paymentNote: "sumup.link/mila" }) }, { manage: MANAGE });
+    expect(free.text).toContain("Bezahlung: [Link entfernt]");
+    expect(free.text).toContain("Siehe [Link entfernt]");
   });
 
   it("says the last day of the right in Berlin, not the day after it, and what the visitor declared and when", () => {
@@ -253,6 +281,15 @@ describe("the receipt of a withdrawal (§ 356a (4) BGB)", () => {
     expect(mail.text + mail.html).not.toMatch(/evil\.example|mila\.example(?!["\s<])/);
     expect(mail.text).toContain("- Termin: Schau [Link entfernt] Massage am Montag");
     expect(mail.text).toContain("- Gebucht bei: [Link entfernt]");
+  });
+
+  it("goes out even where the address that was typed is none a mail server takes", () => {
+    const typed = { email: "<vera@example.org>" };
+    expect(receipt("de", typed).text).toContain("- E-Mail: <vera@example.org>");
+    const owners = told("de", typed);
+    expect(owners.to).toBe("konto@mila.example");
+    expect(owners.replyTo).toBeUndefined();
+    expect(() => receipt("de", typed, { visitor: { name: "Vera", email: "<vera@example.org>", locale: "de" } })).toThrow(BookingMailError);
   });
 
   it("answers where the creator answers, only when it is surely their booking", () => {

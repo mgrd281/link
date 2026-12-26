@@ -94,7 +94,7 @@ const paidBooking =
   };
 const agreed = (withdrawal: "standard" | "leisure" | "urgent") => () => ({
   agreement: {
-    username: "mila", withdrawal, priceCents: 6900, currency: "EUR", trader: TRADER, terms: { policy: "Absage bis 24 h vorher kostenlos.", paymentNote: "Bar im Studio", cancelUntilMinutes: 1440 },
+    username: "mila", description: "Typ und Farben, mit Mappe zum Mitnehmen.", withdrawal, priceCents: 6900, currency: "EUR", trader: TRADER, terms: { policy: "Absage bis 24 h vorher kostenlos.", paymentNote: "Bar im Studio", cancelUntilMinutes: 1440 },
     earlyText: withdrawal === "standard" ? "Ich verlange ausdrücklich, dass Mila am Termin beginnt." : null, earlyAt: withdrawal === "standard" ? ordered.toISOString() : null,
     contractAt: ordered.toISOString(), withdrawUntil: withdrawal === "standard" ? "2026-12-07T23:00:00.000Z" : null, withdrawnAt: null,
   },

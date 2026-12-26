@@ -8201,6 +8201,7 @@
       },
       "agreement": {
         "total": "Total price: {price}, all taxes and costs included",
+        "description": "Description: {text}",
         "traderFull": "Your contract partner, a trader by their own statement: {name}, {address}, phone {phone}, email {email}",
         "withdrawUntil": "The withdrawal period runs until {date}. If the service has been fully provided before that, your right of withdrawal ends then.",
         "earlyAgreed": "You declared on {date} at {time}: “{text}”",

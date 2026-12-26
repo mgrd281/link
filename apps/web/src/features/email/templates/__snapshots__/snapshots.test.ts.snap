@@ -273,7 +273,7 @@ exports[`every e-mail template (snapshot) > booking-confirmation (paid, 14 days 
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
 <div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">تم حجز موعدك لدى ⁨Mila⁩.</p>
-<p style="margin:0 0 12px;font-size:16px;line-height:1.55">الخدمة: ⁨Farbberatung⁩<br>الموعد: ⁨الثلاثاء، 24 نوفمبر 2026⁩، ⁨18:00⁩–⁨19:00⁩<br>المنطقة الزمنية: ⁨توقيت وسط أوروبا (UTC+1)⁩<br>المدة: ⁨ساعة واحدة⁩<br>لدى: ⁨Mila⁩</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">الخدمة: ⁨Farbberatung⁩<br>الوصف: ⁨Typ und Farben, mit Mappe zum Mitnehmen.⁩<br>الموعد: ⁨الثلاثاء، 24 نوفمبر 2026⁩، ⁨18:00⁩–⁨19:00⁩<br>المنطقة الزمنية: ⁨توقيت وسط أوروبا (UTC+1)⁩<br>المدة: ⁨ساعة واحدة⁩<br>لدى: ⁨Mila⁩</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">المكان: ⁨⁨Studio⁩، ⁨Lange Reihe 5, 20099 Hamburg⁩⁩</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">السعر الإجمالي: ⁨‏69 €⁩، شاملًا كل الضرائب والتكاليف<br>الدفع: ⁨Bar im Studio⁩<br>تدفع لدى ⁨Mila⁩ مباشرةً، لا عبر Linkyo.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">إضافة إلى التقويم:</p>
@@ -327,6 +327,7 @@ exports[`every e-mail template (snapshot) > booking-confirmation (paid, 14 days 
   "text": "تم حجز موعدك لدى ⁨Mila⁩.
 
 الخدمة: ⁨Farbberatung⁩
+الوصف: ⁨Typ und Farben, mit Mappe zum Mitnehmen.⁩
 الموعد: ⁨الثلاثاء، 24 نوفمبر 2026⁩، ⁨18:00⁩–⁨19:00⁩
 المنطقة الزمنية: ⁨توقيت وسط أوروبا (UTC+1)⁩
 المدة: ⁨ساعة واحدة⁩
@@ -434,7 +435,7 @@ exports[`every e-mail template (snapshot) > booking-confirmation (paid, 14 days 
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
 <div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Termin bei Mila ist gebucht.</p>
-<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Was: Farbberatung<br>Wann: Dienstag, 24. November 2026, 18:00–19:00<br>Zeitzone: Mitteleuropäische Zeit (UTC+1)<br>Dauer: 1 Stunde<br>Bei: Mila</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Was: Farbberatung<br>Beschreibung: Typ und Farben, mit Mappe zum Mitnehmen.<br>Wann: Dienstag, 24. November 2026, 18:00–19:00<br>Zeitzone: Mitteleuropäische Zeit (UTC+1)<br>Dauer: 1 Stunde<br>Bei: Mila</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wo: Studio, Lange Reihe 5, 20099 Hamburg</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Gesamtpreis: 69 €, alle Steuern und Kosten enthalten<br>Bezahlung: Bar im Studio<br>Bezahlt wird direkt bei Mila, nicht über Linkyo.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Zum Kalender hinzufügen:</p>
@@ -488,6 +489,7 @@ exports[`every e-mail template (snapshot) > booking-confirmation (paid, 14 days 
   "text": "Dein Termin bei Mila ist gebucht.
 
 Was: Farbberatung
+Beschreibung: Typ und Farben, mit Mappe zum Mitnehmen.
 Wann: Dienstag, 24. November 2026, 18:00–19:00
 Zeitzone: Mitteleuropäische Zeit (UTC+1)
 Dauer: 1 Stunde
@@ -595,7 +597,7 @@ exports[`every e-mail template (snapshot) > booking-confirmation (paid, 14 days 
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
 <div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your appointment with Mila is booked.</p>
-<p style="margin:0 0 12px;font-size:16px;line-height:1.55">What: Farbberatung<br>When: Tuesday, November 24, 2026, 18:00–19:00<br>Time zone: Central European Time (UTC+1)<br>Duration: 1 hour<br>With: Mila</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">What: Farbberatung<br>Description: Typ und Farben, mit Mappe zum Mitnehmen.<br>When: Tuesday, November 24, 2026, 18:00–19:00<br>Time zone: Central European Time (UTC+1)<br>Duration: 1 hour<br>With: Mila</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Where: Studio, Lange Reihe 5, 20099 Hamburg</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Total price: €69, all taxes and costs included<br>Payment: Bar im Studio<br>You pay Mila directly, not through Linkyo.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Add to your calendar:</p>
@@ -649,6 +651,7 @@ exports[`every e-mail template (snapshot) > booking-confirmation (paid, 14 days 
   "text": "Your appointment with Mila is booked.
 
 What: Farbberatung
+Description: Typ und Farben, mit Mappe zum Mitnehmen.
 When: Tuesday, November 24, 2026, 18:00–19:00
 Time zone: Central European Time (UTC+1)
 Duration: 1 hour
@@ -756,7 +759,7 @@ exports[`every e-mail template (snapshot) > booking-confirmation (paid, a leisur
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
 <div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">تم حجز موعدك لدى ⁨Mila⁩.</p>
-<p style="margin:0 0 12px;font-size:16px;line-height:1.55">الخدمة: ⁨Farbberatung⁩<br>الموعد: ⁨الثلاثاء، 24 نوفمبر 2026⁩، ⁨18:00⁩–⁨19:00⁩<br>المنطقة الزمنية: ⁨توقيت وسط أوروبا (UTC+1)⁩<br>المدة: ⁨ساعة واحدة⁩<br>لدى: ⁨Mila⁩</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">الخدمة: ⁨Farbberatung⁩<br>الوصف: ⁨Typ und Farben, mit Mappe zum Mitnehmen.⁩<br>الموعد: ⁨الثلاثاء، 24 نوفمبر 2026⁩، ⁨18:00⁩–⁨19:00⁩<br>المنطقة الزمنية: ⁨توقيت وسط أوروبا (UTC+1)⁩<br>المدة: ⁨ساعة واحدة⁩<br>لدى: ⁨Mila⁩</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">المكان: ⁨⁨Studio⁩، ⁨Lange Reihe 5, 20099 Hamburg⁩⁩</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">السعر الإجمالي: ⁨‏69 €⁩، شاملًا كل الضرائب والتكاليف<br>الدفع: ⁨Bar im Studio⁩<br>تدفع لدى ⁨Mila⁩ مباشرةً، لا عبر Linkyo.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">إضافة إلى التقويم:</p>
@@ -787,6 +790,7 @@ exports[`every e-mail template (snapshot) > booking-confirmation (paid, a leisur
   "text": "تم حجز موعدك لدى ⁨Mila⁩.
 
 الخدمة: ⁨Farbberatung⁩
+الوصف: ⁨Typ und Farben, mit Mappe zum Mitnehmen.⁩
 الموعد: ⁨الثلاثاء، 24 نوفمبر 2026⁩، ⁨18:00⁩–⁨19:00⁩
 المنطقة الزمنية: ⁨توقيت وسط أوروبا (UTC+1)⁩
 المدة: ⁨ساعة واحدة⁩
@@ -854,7 +858,7 @@ exports[`every e-mail template (snapshot) > booking-confirmation (paid, a leisur
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
 <div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Termin bei Mila ist gebucht.</p>
-<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Was: Farbberatung<br>Wann: Dienstag, 24. November 2026, 18:00–19:00<br>Zeitzone: Mitteleuropäische Zeit (UTC+1)<br>Dauer: 1 Stunde<br>Bei: Mila</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Was: Farbberatung<br>Beschreibung: Typ und Farben, mit Mappe zum Mitnehmen.<br>Wann: Dienstag, 24. November 2026, 18:00–19:00<br>Zeitzone: Mitteleuropäische Zeit (UTC+1)<br>Dauer: 1 Stunde<br>Bei: Mila</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wo: Studio, Lange Reihe 5, 20099 Hamburg</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Gesamtpreis: 69 €, alle Steuern und Kosten enthalten<br>Bezahlung: Bar im Studio<br>Bezahlt wird direkt bei Mila, nicht über Linkyo.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Zum Kalender hinzufügen:</p>
@@ -885,6 +889,7 @@ exports[`every e-mail template (snapshot) > booking-confirmation (paid, a leisur
   "text": "Dein Termin bei Mila ist gebucht.
 
 Was: Farbberatung
+Beschreibung: Typ und Farben, mit Mappe zum Mitnehmen.
 Wann: Dienstag, 24. November 2026, 18:00–19:00
 Zeitzone: Mitteleuropäische Zeit (UTC+1)
 Dauer: 1 Stunde
@@ -952,7 +957,7 @@ exports[`every e-mail template (snapshot) > booking-confirmation (paid, a leisur
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
 <div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your appointment with Mila is booked.</p>
-<p style="margin:0 0 12px;font-size:16px;line-height:1.55">What: Farbberatung<br>When: Tuesday, November 24, 2026, 18:00–19:00<br>Time zone: Central European Time (UTC+1)<br>Duration: 1 hour<br>With: Mila</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">What: Farbberatung<br>Description: Typ und Farben, mit Mappe zum Mitnehmen.<br>When: Tuesday, November 24, 2026, 18:00–19:00<br>Time zone: Central European Time (UTC+1)<br>Duration: 1 hour<br>With: Mila</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Where: Studio, Lange Reihe 5, 20099 Hamburg</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Total price: €69, all taxes and costs included<br>Payment: Bar im Studio<br>You pay Mila directly, not through Linkyo.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Add to your calendar:</p>
@@ -983,6 +988,7 @@ exports[`every e-mail template (snapshot) > booking-confirmation (paid, a leisur
   "text": "Your appointment with Mila is booked.
 
 What: Farbberatung
+Description: Typ und Farben, mit Mappe zum Mitnehmen.
 When: Tuesday, November 24, 2026, 18:00–19:00
 Time zone: Central European Time (UTC+1)
 Duration: 1 hour
@@ -1050,7 +1056,7 @@ exports[`every e-mail template (snapshot) > booking-confirmation (paid, an urgen
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
 <div lang="ar" dir="rtl" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">تم حجز موعدك لدى ⁨Mila⁩.</p>
-<p style="margin:0 0 12px;font-size:16px;line-height:1.55">الخدمة: ⁨Farbberatung⁩<br>الموعد: ⁨الثلاثاء، 24 نوفمبر 2026⁩، ⁨18:00⁩–⁨19:00⁩<br>المنطقة الزمنية: ⁨توقيت وسط أوروبا (UTC+1)⁩<br>المدة: ⁨ساعة واحدة⁩<br>لدى: ⁨Mila⁩</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">الخدمة: ⁨Farbberatung⁩<br>الوصف: ⁨Typ und Farben, mit Mappe zum Mitnehmen.⁩<br>الموعد: ⁨الثلاثاء، 24 نوفمبر 2026⁩، ⁨18:00⁩–⁨19:00⁩<br>المنطقة الزمنية: ⁨توقيت وسط أوروبا (UTC+1)⁩<br>المدة: ⁨ساعة واحدة⁩<br>لدى: ⁨Mila⁩</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">المكان: ⁨⁨Studio⁩، ⁨Lange Reihe 5, 20099 Hamburg⁩⁩</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">السعر الإجمالي: ⁨‏69 €⁩، شاملًا كل الضرائب والتكاليف<br>الدفع: ⁨Bar im Studio⁩<br>تدفع لدى ⁨Mila⁩ مباشرةً، لا عبر Linkyo.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">إضافة إلى التقويم:</p>
@@ -1081,6 +1087,7 @@ exports[`every e-mail template (snapshot) > booking-confirmation (paid, an urgen
   "text": "تم حجز موعدك لدى ⁨Mila⁩.
 
 الخدمة: ⁨Farbberatung⁩
+الوصف: ⁨Typ und Farben, mit Mappe zum Mitnehmen.⁩
 الموعد: ⁨الثلاثاء، 24 نوفمبر 2026⁩، ⁨18:00⁩–⁨19:00⁩
 المنطقة الزمنية: ⁨توقيت وسط أوروبا (UTC+1)⁩
 المدة: ⁨ساعة واحدة⁩
@@ -1148,7 +1155,7 @@ exports[`every e-mail template (snapshot) > booking-confirmation (paid, an urgen
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
 <div lang="de" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Dein Termin bei Mila ist gebucht.</p>
-<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Was: Farbberatung<br>Wann: Dienstag, 24. November 2026, 18:00–19:00<br>Zeitzone: Mitteleuropäische Zeit (UTC+1)<br>Dauer: 1 Stunde<br>Bei: Mila</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">Was: Farbberatung<br>Beschreibung: Typ und Farben, mit Mappe zum Mitnehmen.<br>Wann: Dienstag, 24. November 2026, 18:00–19:00<br>Zeitzone: Mitteleuropäische Zeit (UTC+1)<br>Dauer: 1 Stunde<br>Bei: Mila</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Wo: Studio, Lange Reihe 5, 20099 Hamburg</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Gesamtpreis: 69 €, alle Steuern und Kosten enthalten<br>Bezahlung: Bar im Studio<br>Bezahlt wird direkt bei Mila, nicht über Linkyo.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Zum Kalender hinzufügen:</p>
@@ -1179,6 +1186,7 @@ exports[`every e-mail template (snapshot) > booking-confirmation (paid, an urgen
   "text": "Dein Termin bei Mila ist gebucht.
 
 Was: Farbberatung
+Beschreibung: Typ und Farben, mit Mappe zum Mitnehmen.
 Wann: Dienstag, 24. November 2026, 18:00–19:00
 Zeitzone: Mitteleuropäische Zeit (UTC+1)
 Dauer: 1 Stunde
@@ -1246,7 +1254,7 @@ exports[`every e-mail template (snapshot) > booking-confirmation (paid, an urgen
 <body style="margin:0;padding:24px 16px;background:#FFFFFF;color:#0A0A0B">
 <div lang="en" dir="ltr" style="max-width:640px;margin:0 auto">
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Your appointment with Mila is booked.</p>
-<p style="margin:0 0 12px;font-size:16px;line-height:1.55">What: Farbberatung<br>When: Tuesday, November 24, 2026, 18:00–19:00<br>Time zone: Central European Time (UTC+1)<br>Duration: 1 hour<br>With: Mila</p>
+<p style="margin:0 0 12px;font-size:16px;line-height:1.55">What: Farbberatung<br>Description: Typ und Farben, mit Mappe zum Mitnehmen.<br>When: Tuesday, November 24, 2026, 18:00–19:00<br>Time zone: Central European Time (UTC+1)<br>Duration: 1 hour<br>With: Mila</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Where: Studio, Lange Reihe 5, 20099 Hamburg</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Total price: €69, all taxes and costs included<br>Payment: Bar im Studio<br>You pay Mila directly, not through Linkyo.</p>
 <p style="margin:0 0 12px;font-size:16px;line-height:1.55">Add to your calendar:</p>
@@ -1277,6 +1285,7 @@ exports[`every e-mail template (snapshot) > booking-confirmation (paid, an urgen
   "text": "Your appointment with Mila is booked.
 
 What: Farbberatung
+Description: Typ und Farben, mit Mappe zum Mitnehmen.
 When: Tuesday, November 24, 2026, 18:00–19:00
 Time zone: Central European Time (UTC+1)
 Duration: 1 hour
