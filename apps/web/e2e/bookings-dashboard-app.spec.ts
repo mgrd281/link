@@ -1085,6 +1085,8 @@ test.describe("Buchungen with the demo's sample", () => {
       await expect(sheet.locator("[data-withdraw-until]")).toContainText("18");
       await expect(sheet.locator("[data-withdrawn-at]")).toContainText(detail.withdrawnAt);
       await expect(sheet.locator("[data-early]")).toContainText(detail.early);
+      await expect(sheet.locator("[data-agreed] dt")).toHaveText(detail.agreed);
+      await expect(sheet.locator("[data-agreed] dd")).not.toBeEmpty();
       await settle(page);
       expect(await axe(page)).toEqual([]);
       expect(await sideways(page)).toEqual({ page: false, sheet: false });

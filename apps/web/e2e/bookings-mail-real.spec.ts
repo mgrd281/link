@@ -105,7 +105,7 @@ const REVOKE = { name: "Dein Name", contract: "Welcher Termin?", email: "E-Mail-
 /** Where an e-mail leads to "Vertrag widerrufen". */
 const revokeLinks = (mail: CapturedMail | undefined) => hrefs(mail?.html ?? "").filter((href) => href.includes("widerruf"));
 /** An e-mail's words in one line: neither its line breaks nor the marks around a name count. */
-const flat = (text: string | undefined) => (text ?? "").replace(/[\u2066-\u2069\u200c\u200f]/g, "").replace(/\s+/g, " ");
+const flat = (text: string | undefined) => (text ?? "").replace(/[\u2066-\u2069\u200f]/g, "").replace(/\s+/g, " ");
 
 interface Created {
   booking: { reference: string; status: string };
