@@ -115,6 +115,12 @@ describe("what can be translated", () => {
     expect(music).toEqual([]);
     expect(product?.map((text) => text.source)).toEqual(["Tour-Shirt"]);
   });
+
+  it("names a booking block's own title, and nothing else of it (its services are read at render, ADR 0110)", () => {
+    const block: Block = { id: "book", type: "booking", visible: true, highlight: false, title: "Termine", hours: true };
+    expect(blockTexts(block)).toMatchObject([{ field: "title", source: "Termine" }]);
+    expect(blockTexts({ id: "book", type: "booking", visible: true, highlight: false })).toEqual([]);
+  });
 });
 
 describe("the page in a language", () => {

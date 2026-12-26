@@ -106,7 +106,9 @@ describe("Linkyo's own face (D4: fonts.ts hints none, because next/font puts suc
     const pages = path.join(import.meta.dirname, "app/u/[username]");
     for (const file of ["page.tsx", "[project]/page.tsx", "media-kit/page.tsx"]) {
       const source = readFileSync(path.join(pages, file), "utf8");
-      expect(source, file).toMatch(/^ {4}preloadLinkyoFace\(\);\n {4}notFound\(\);$/m);
+      // The page itself throws its miss inside a boundary, so the server's HTML already is the "not found" page (ADR 0124).
+      const answer = file === "page.tsx" ? /^ {4}preloadLinkyoFace\(\);\n(?: {4}\/\/.*\n)+ {4}return \(\n {6}<Suspense fallback=\{<MissingCreatorWords /m : /^ {4}preloadLinkyoFace\(\);\n {4}notFound\(\);$/m;
+      expect(source, file).toMatch(answer);
       expect(source.match(/preloadLinkyoFace\(\)/g), file).toHaveLength(1);
     }
     for (const file of ["not-found.tsx", "[project]/not-found.tsx", "media-kit/not-found.tsx"]) expect(readFileSync(path.join(pages, file), "utf8"), file).not.toContain("preload");

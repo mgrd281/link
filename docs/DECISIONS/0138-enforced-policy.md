@@ -12,10 +12,10 @@ page is enforced" is a matter of the page they came from as well.
 **Decision.**
 
 1. **Three areas, one word each** (`src/lib/csp-areas.ts`, `CSP_ENFORCED`): `signIn` (`/login`, `/signup`), `team`
-   (`/admin/*` and `/api/admin/*`) and `website` (the fixed pages, `/i/*` and `/melden`, in the words of their
-   language). Sign-in and the team area come first: few pages, much to protect. The website follows, because everybody
-   would see a mistake there. A new page of the website goes into this list; `csp-areas.test.ts` compares it with
-   `app/[locale]`.
+   (`/admin/*` and `/api/admin/*`) and `website` (the fixed pages, `/i/*`, `/melden` and the fan list's
+   `/fans/confirm`, `/fans/sent` and `/fans/unsubscribe` of ADR 0122, in the words of their language). Sign-in and the
+   team area come first: few pages, much to protect. The website follows, because everybody would see a mistake there. A
+   new page of the website goes into this list; `csp-areas.test.ts` compares it with `app/[locale]`.
    - An area that is on gets the **same** policy under both names. The report-only header stays beside the enforced one:
      a rule of `next.config.ts` cannot take a header away, and the launch check of the bookings reads that one.
    - `/app`, creator pages, example pages, the checkout, `/kuendigen`, `/widerruf`, `/design` and unknown addresses only

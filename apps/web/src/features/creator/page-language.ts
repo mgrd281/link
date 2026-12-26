@@ -6,7 +6,7 @@ import { cache } from "react";
 
 import { canonicalLanguageUrl } from "@/features/custom-domains/page-address";
 import type { CreatorLanguageLinks } from "@/features/directions/shared/footer-links";
-import type { Locale } from "@/i18n/routing";
+import { routing, type Locale } from "@/i18n/routing";
 import { creatorKey, creatorPath, readCreatorKey, shownLanguage, type LanguageAsk } from "@/lib/creator-language";
 import { creatorOrigin } from "@/lib/page-url";
 
@@ -60,6 +60,15 @@ export const loadCreatorView = cache(async (param: string): Promise<CreatorView 
   // The page's own language came with its booking words; a translation gets them, and `?lang=` on its links, in its own.
   return view.language === source.page.profile.locale ? view : { ...view, found: await withBookingLanguage(view.found, view.language) };
 });
+
+/**
+ * The language of the document when there is no such page: the one the address names ("/ar/nope"), else German. A
+ * mistyped address of the site ("/ar/preise-neu") comes here too: it could be someone's name, and only the read tells.
+ */
+export function missingLanguage(param: string): Locale {
+  const ask = readCreatorKey(param)?.ask;
+  return ask?.kind === "fixed" ? ask.language : routing.defaultLocale;
+}
 
 /** Where the page's own links lead ("/en/mila" at a language's address, else "/mila"); its projects and kit follow. */
 export const creatorBase = (view: Pick<CreatorView, "username" | "language" | "fixed">): string => creatorPath(view.username, view.fixed ? view.language : null);

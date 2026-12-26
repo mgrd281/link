@@ -134,6 +134,8 @@ test.describe("loading times @real", () => {
     await signInTeam(page, owner, "/de/admin/analytics");
     const panel = page.getByRole("region", { name: "Wie schnell Seiten laden" });
     await expect(panel).toBeVisible();
+    // The rows first: the button stands under them, only when there are more kinds than fit.
+    await expect(panel.getByText("Seiten der Creator", { exact: true })).toBeVisible();
     const more = panel.getByRole("button", { name: /Arten von Seiten zeigen/ });
     if (await more.isVisible()) await more.click();
     await expect(panel.getByText("/preise", { exact: true })).toBeVisible();
@@ -158,8 +160,9 @@ test.describe("loading times @real", () => {
       await leave(page);
     }
     // From the not-found page on to another one by a link: the mistyped name still travels nowhere. The second address is
-    // drawn by the browser, which runs the script when the page is there.
-    for (const address of ["/de/mira-gibt-es-nicht", "/de/p/gibt-es-nicht"]) {
+    // drawn by the browser, which runs the script when the page is there. (Three words: one or two under a language could
+    // be a creator's page, ADR 0124, whose own "not found" follows below.)
+    for (const address of ["/de/mira/gibt/es-nicht", "/de/p/gibt-es-nicht"]) {
       await loaded(page, address);
       await page.getByRole("link", { name: "Vorlagen ansehen" }).click();
       await page.waitForURL("**/de/templates");
@@ -168,6 +171,16 @@ test.describe("loading times @real", () => {
       await leave(page);
     }
     expect(sent.map((request) => request.postData())).toEqual([]);
+    // The creators' "not found" leads to the home page with a new document: that one says "/", and nothing of the name.
+    await loaded(page, "/de/mira-gibt-es-nicht");
+    await page.getByRole("link", { name: "Zur Startseite" }).click();
+    await page.waitForURL((url) => url.pathname === "/de");
+    await page.waitForLoadState("networkidle");
+    await leave(page);
+    await expect.poll(() => kinds(sent)).toEqual(["/"]);
+    expect(sent[0]!.postData()).not.toContain("mira");
+    expect((await sent[0]!.allHeaders()).referer ?? "").not.toContain("mira");
+    sent.length = 0;
 
     // Without a session the dashboard and the team area only send on to the log-in: nothing is said about them.
     for (const address of ["/de/app", "/de/admin"]) {

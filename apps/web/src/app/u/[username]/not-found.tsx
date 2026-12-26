@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getLocale } from "next-intl/server";
 
-import { CreatorNotFoundScreen } from "@/features/creator/not-found-lazy";
+import { MissingCreatorPage } from "@/features/creator/missing-page";
 import { NOINDEX } from "@/lib/seo";
 
 export const metadata: Metadata = { title: "Linkyo", robots: NOINDEX };
@@ -11,7 +11,5 @@ export const metadata: Metadata = { title: "Linkyo", robots: NOINDEX };
  * the way to make one. Answered with status 404. Its code loads with this page only (ADR 0008).
  */
 export default async function CreatorNotFound() {
-  const locale = await getLocale();
-  const t = await getTranslations({ locale, namespace: "creator.notFound" });
-  return <CreatorNotFoundScreen title={t("title")} body={t("body")} cta={t("cta")} href={`/${locale}/signup`} />;
+  return <MissingCreatorPage locale={await getLocale()} />;
 }

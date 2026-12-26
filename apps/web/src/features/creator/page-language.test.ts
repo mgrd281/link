@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { canonicalKitUrl, canonicalLanguageUrl, canonicalPageUrl, canonicalProjectUrl } from "@/features/custom-domains/page-address";
 import type { Locale } from "@/i18n/routing";
 
-import { creatorAlternates, reportAddress, type CreatorView } from "./page-language";
+import { creatorAlternates, missingLanguage, reportAddress, type CreatorView } from "./page-language";
 import type { PublicPage } from "./public-page";
 
 // The page's reads and the footer's words are not needed here: the addresses are pure.
@@ -15,6 +15,14 @@ const DOMAIN = "www.mila-musik.de";
 /** A view of mila's page: in `languages` (its main one first), shown in `language`, at that language's address when `fixed`. */
 const view = (domain: string | null, languages: Locale[], language: Locale, fixed: boolean) =>
   ({ username: "mila", found: { domain } as PublicPage, languages, language, fixed }) satisfies Pick<CreatorView, "username" | "found" | "language" | "languages" | "fixed">;
+
+describe("an address nobody has", () => {
+  it("speaks the language the address names, else German, also for a name that cannot be one", () => {
+    expect(missingLanguage("nope~ar")).toBe("ar");
+    expect(missingLanguage("nope~en")).toBe("en");
+    for (const key of ["nope", "nope~~en-ar", "nope~fr", "%", "a~en"]) expect(missingLanguage(key), key).toBe("de");
+  });
+});
 
 describe("a page's canonical and hreflang addresses (ADR 0124) on the origin of its canonical (ADR 0125)", () => {
   it("names the creator's own domain while it is the page's address: /<locale> there, the plain address as x-default", () => {

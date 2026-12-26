@@ -5,7 +5,8 @@ import { translatedByAi } from "@linkyo/blocks/translations";
 import { resolveCreatorTheme } from "@linkyo/tokens/creator";
 import type { Metadata, Viewport } from "next";
 import { notFound, redirect } from "next/navigation";
-import { setRequestLocale } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { Suspense } from "react";
 
 import { preloadArabicFace, preloadLinkyoFace } from "@/arabic-font-preload";
 import { preloadCreatorFaces } from "@/creator-font-preload";
@@ -15,8 +16,9 @@ import { CreatorLegal, hasCreatorLegal } from "@/features/creator/creator-legal"
 import { FanPrivacy } from "@/features/creator/fan-privacy";
 import { desktopQrFit, desktopQrShown } from "@/features/creator/desktop-qr";
 import { DesktopQrBox } from "@/features/creator/desktop-qr-box";
+import { MissingCreatorWords } from "@/features/creator/missing-words";
 import { PausedPage } from "@/features/creator/paused-page";
-import { cardKey, creatorAlternates, creatorBase, languageLinks, loadCreatorView, OG_LOCALES, ogAlternateLocales, reportAddress } from "@/features/creator/page-language";
+import { cardKey, creatorAlternates, creatorBase, languageLinks, loadCreatorView, missingLanguage, OG_LOCALES, ogAlternateLocales, reportAddress } from "@/features/creator/page-language";
 import { cardPage, indexable, searchTexts, signUpBlocks } from "@/features/creator/public-page";
 import { browserThemeColor, rootBackground } from "@/features/directions/poster/browser-top";
 import { PosterRenderer } from "@/features/directions/poster/renderer";
@@ -42,8 +44,14 @@ export function generateStaticParams(): { username: string }[] {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // The key the proxy made (ADR 0124): the name, and the language asked for. Everything below is in the language shown.
-  const view = await loadCreatorView((await params).username);
-  if (!view || view.moved) return { robots: { index: false, follow: false } };
+  const { username } = await params;
+  const view = await loadCreatorView(username);
+  if (!view) {
+    // Named in the language of the address, as on the site's own "not found".
+    const t = await getTranslations({ locale: missingLanguage(username), namespace: "errors.meta" });
+    return { title: `${t("notFound")} · Linkyo`, robots: { index: false, follow: false } };
+  }
+  if (view.moved) return { robots: { index: false, follow: false } };
   const { found } = view;
   const { profile } = found.page;
   // The owner's search title and description (Settings › Sichtbarkeit), else the name and their own
@@ -97,6 +105,11 @@ export async function generateViewport({ params }: Props): Promise<Viewport> {
   return { ...base, themeColor: browserThemeColor(found.page.profile, theme, dark), colorScheme: schemeOf(theme, dark) };
 }
 
+/** The miss itself, thrown inside the boundary below. */
+function Missing(): never {
+  notFound();
+}
+
 /**
  * A creator's public page at `/<username>`: what they published, in their template and language.
  * Nothing on it sets a cookie or loads from another origin (pictures come through our optimizer).
@@ -104,11 +117,18 @@ export async function generateViewport({ params }: Props): Promise<Viewport> {
  * address in the visitor's language among its own; a language it does not offer leads to the plain address.
  */
 export default async function CreatorRoute({ params }: Props) {
-  const view = await loadCreatorView((await params).username);
+  const { username } = await params;
+  const view = await loadCreatorView(username);
   if (!view) {
     // "Not found" is Linkyo's own page, set in Linkyo's face; no other page here hints it (src/arabic-font-preload.ts).
     preloadLinkyoFace();
-    notFound();
+    // Inside a boundary, so the server's HTML carries the language, the direction and the text, and not Next's bare
+    // error document (as `[locale]/[...rest]` explains); the status stays 404. The browser then draws `not-found.tsx`.
+    return (
+      <Suspense fallback={<MissingCreatorWords locale={missingLanguage(username)} />}>
+        <Missing />
+      </Suspense>
+    );
   }
   if (view.moved) redirect(`/${view.username}`);
   const { found } = view;

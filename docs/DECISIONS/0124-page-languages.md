@@ -53,9 +53,9 @@ page code. `/app`'s first load has almost no room left.
   - a changed original falls back to itself instead of showing an outdated translation. The dashboard then shows the
     field as empty again.
 - **What may be translated** (`TRANSLATABLE`, `TRANSLATABLE_PROFILE`): titles, subtitles, descriptions, bios, a show's
-  name and city, a project's story and similar texts. Each comes with its field's own maximum.
-- **What stays in the main language:** the name, addresses, prices, dates, pictures, platforms, codes, and the names
-  of people, works and brands.
+  name and city, a project's story, a booking block's title and similar texts. Each comes with its field's own maximum.
+- **What stays in the main language:** the name, addresses, prices, dates, pictures, platforms, codes, the names
+  of people, works and brands, and the services a page offers for booking (ADR 0110: the account's data, not the page's).
 - **Fallback:** a text without a translation shows in the main language.
 - **Tolerant reading** (`readTranslations`): a bad entry drops alone, then a bad language, then a bad map. A bad map
   never drops the profile.
@@ -102,6 +102,13 @@ into an internal key in `[username]`:
   value. On Vercel the proxy's headers are merged into the answer at the edge; whether `Accept-Language` arrives there
   is a go-live check (`docs/SUPABASE_SETUP.md`, step 8l). The cache itself never depends on it (below).
 - The application's PDFs (`/mila/cv`) are unchanged and have no language address of their own.
+- **An address nobody has** (26 December 2026, with the merge): with real accounts one word under a language could be a
+  name, so a mistyped address of the site (`/ar/preise-neu`) now reaches `/u` as well. The creator pages' 404 therefore
+  speaks the language the address names (`missingLanguage`), says so in its title, and next to "Eigene Seite erstellen"
+  it has the way to the home page. Its server HTML carries `lang`, `dir` and the sentences: the page throws inside a
+  `Suspense` boundary, as `[locale]/[...rest]` does. The fallback (`missing-words.tsx`) has no client component, because
+  one named in the page's file comes with every creator page (195 B gzip, over the ratchet of ADR 0137); it keeps the
+  room of the logo and the buttons free, and a plain way home stands there without scripts.
 
 The pure helpers are in `lib/creator-language.ts`.
 

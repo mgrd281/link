@@ -4,7 +4,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { beaconScript } from "@/features/analytics/beacon-script";
-import { loadCreatorView } from "@/features/creator/page-language";
+import { loadCreatorView, missingLanguage } from "@/features/creator/page-language";
 import { vitalsScript } from "@/features/vitals/script";
 import { fontVariables } from "@/fonts";
 import { clientMessages } from "@/i18n/client-messages";
@@ -36,7 +36,7 @@ export default async function CreatorLayout({ children, params }: { children: Re
   const { username } = await params;
   // The key the proxy made: the name and the language asked for (ADR 0124). The document speaks the language shown.
   const view = await loadCreatorView(username);
-  const locale = view?.language ?? "de";
+  const locale = view?.language ?? missingLanguage(username);
   setRequestLocale(locale);
   const messages = clientMessages(await getMessages({ locale }), "creator");
   // The cookie-free counter, only while the switch is on: inline, so with it off no byte of it ships.

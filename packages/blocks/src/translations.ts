@@ -153,6 +153,8 @@ export const TRANSLATABLE: Readonly<Partial<Record<Block["type"], readonly (read
   tools: [["title", 80], ["items.*", 32]],
   timeline: [["title", 80], ["items.*.role", 60], ["items.*.note", 120]],
   quotes: [["title", 80], ["items.*.text", 280], ["items.*.role", 80]],
+  // The booking block's own title; its services are the account's data, read at render and never stored on the page (ADR 0110).
+  booking: [["title", 80]],
   contact: [["title", 80], ["text", 160], ["status", 40], ["primary.label", 40], ["links.*.label", 40], ["steps.*", 80]],
 };
 

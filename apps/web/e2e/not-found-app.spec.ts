@@ -11,8 +11,10 @@ import { createRealAccount, seedPage, uniqueName } from "./real";
  * and log-in show no button that does nothing; the legal pages say which text is binding. Runs in the
  * demo build (no real accounts, no payments) on the laptop and the phone; the order cases are
  * demo-only. With real accounts and payments on (the stub build of stub-app.spec.ts with E2E_STUB=1,
- * or the local stack with E2E_SUPABASE=1) the last block checks that a creator page and an order
- * address are not turned into a 404 by the gates' address check.
+ * or the local stack with E2E_SUPABASE=1) one word under a language could be someone's page in that
+ * language (ADR 0124): "/ar/nope" answers with the creator pages' own 404, in that language too. And
+ * the last block checks that a creator page and an order address are not turned into a 404 by the
+ * gates' address check.
  */
 
 const realEnabled = Boolean(process.env.E2E_SUPABASE);
@@ -23,9 +25,9 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const TITLE = { de: "Diese Seite gibt es nicht", en: "This page doesn't exist", ar: "هذه الصفحة غير موجودة" } as const;
 const TAB = { de: "Seite nicht gefunden · Linkyo", en: "Page not found · Linkyo", ar: "الصفحة غير موجودة · Linkyo" } as const;
 const ACTIONS = {
-  de: { home: "Zur Startseite", templates: "Vorlagen ansehen", dashboard: "Zum Dashboard", team: "Zum Teambereich" },
-  en: { home: "Go to the home page", templates: "See templates", dashboard: "Go to the dashboard", team: "Go to the team area" },
-  ar: { home: "إلى الصفحة الرئيسية", templates: "تصفّح القوالب", dashboard: "إلى لوحة التحكم", team: "إلى لوحة الفريق" },
+  de: { home: "Zur Startseite", templates: "Vorlagen ansehen", create: "Eigene Seite erstellen", dashboard: "Zum Dashboard", team: "Zum Teambereich" },
+  en: { home: "Go to the home page", templates: "See templates", create: "Create your own page", dashboard: "Go to the dashboard", team: "Go to the team area" },
+  ar: { home: "إلى الصفحة الرئيسية", templates: "تصفّح القوالب", create: "أنشئ صفحتك", dashboard: "إلى لوحة التحكم", team: "إلى لوحة الفريق" },
 } as const;
 
 type Locale = keyof typeof TITLE;
@@ -83,7 +85,10 @@ test.describe("not found", () => {
       const actions = ACTIONS[locale];
       if (area === "site") {
         await expect(main.getByRole("link", { name: actions.home })).toHaveAttribute("href", `/${locale}`);
-        await expect(main.getByRole("link", { name: actions.templates })).toHaveAttribute("href", `/${locale}/templates`);
+        // One word under a language: with real accounts it is a name nobody has, so the way on is to take it.
+        const free = (realEnabled || stubEnabled) && path === `/${locale}/nope`;
+        if (free) await expect(main.getByRole("link", { name: actions.create })).toHaveAttribute("href", `/${locale}/signup`);
+        else await expect(main.getByRole("link", { name: actions.templates })).toHaveAttribute("href", `/${locale}/templates`);
       } else {
         const way = area === "app" ? { name: actions.dashboard, href: `/${locale}/app` } : { name: actions.team, href: `/${locale}/admin` };
         await expect(main.getByRole("link", { name: way.name })).toHaveAttribute("href", way.href);
