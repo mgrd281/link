@@ -536,6 +536,8 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
               <p>{t("notice.noShow", values)}</p>
               <p>{t("notice.recipients", values)}</p>
               <p>{t("notice.retention", { days: retention })}</p>
+              {/* What outlives that period: only a price makes a contract, and only a contract a proof. */}
+              {paid ? <p>{t("notice.proof")}</p> : null}
               <p>{t("notice.rights")}</p>
               <p className="flex flex-wrap gap-x-4">
                 {hasCreatorLegal(found.legal) ? (
@@ -571,7 +573,14 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
             order: (
               <OrderBlock
                 title={t("order.title")}
-                rows={[...what, [t("order.when"), `${formatLongDay(locale, day)}${comma}${times}`], duration]}
+                // The description in full: step 1 is the only other place that shows it, and it is part of what is agreed.
+                rows={[
+                  ...what.slice(0, 1),
+                  ...(service.description ? ([[t("order.description"), <bdi key="description" className="whitespace-pre-line">{service.description}</bdi>]] as [string, ReactNode][]) : []),
+                  ...what.slice(1),
+                  [t("order.when"), `${formatLongDay(locale, day)}${comma}${times}`],
+                  duration,
+                ]}
                 total={{ label: t("order.total"), price, included: t("order.included") }}
                 payment={t("details.payment", { name: apart(name) })}
               />

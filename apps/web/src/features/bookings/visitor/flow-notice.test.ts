@@ -62,15 +62,17 @@ afterAll(() => {
 
 /** What a sentence says beside the creator's own particulars: where two service providers sit, and who keeps what longer. */
 const SAYS = {
-  de: { recipients: ["außerhalb der EU", "USA", "Singapur"], retention: ["E-Mail-Dienst", "E-Mail-Adresse", "Betreff", "länger"] },
-  en: { recipients: ["outside the EU", "USA", "Singapore"], retention: ["e-mail service", "e-mail address", "subject", "longer"] },
-  ar: { recipients: ["خارج الاتحاد الأوروبي", "الولايات المتحدة", "سنغافورة"], retention: ["خدمة البريد الإلكتروني", "عنوان بريدك الإلكتروني", "موضوع", "أطول"] },
+  de: { recipients: ["außerhalb der EU", "USA", "Singapur"], retention: ["E-Mail-Dienst", "E-Mail-Adresse", "Betreff", "länger"], proof: ["Name", "E-Mail-Adresse", "vereinbart", "13 Monate nach Vertragsschluss", "Rechte beider Seiten", "lit. c und f DSGVO"] },
+  en: { recipients: ["outside the EU", "USA", "Singapore"], retention: ["e-mail service", "e-mail address", "subject", "longer"], proof: ["name", "e-mail address", "agreed", "13 months after the contract", "rights of both sides", "Art. 6(1)(c) and (f)"] },
+  ar: { recipients: ["خارج الاتحاد الأوروبي", "الولايات المتحدة", "سنغافورة"], retention: ["خدمة البريد الإلكتروني", "عنوان بريدك الإلكتروني", "موضوع", "أطول"], proof: ["اسمك", "بريدك الإلكتروني", "اتُّفق", "13 شهرًا بعد إبرام العقد", "حقوق الطرفين", "6(1)(ج) و(و)"] },
 } as const;
 
 interface Shown {
   price?: "free" | "fixed";
   right?: WithdrawalRight;
   approval?: "auto" | "manual";
+  /** The service's description; the example's own when left out. */
+  description?: string | null;
   /** Step 3 unless another one is asked for; "closed": bookings are off. */
   step?: 1 | 2 | 3 | "closed";
   /** Drawn as an example flow draws it. */
@@ -78,7 +80,7 @@ interface Shown {
 }
 
 /** A step of the flow for a paid or a free option, as the server draws it. */
-async function draw(lang: Lang, { price = "fixed", right = "standard", approval = "auto", step = 3, example = false }: Shown = {}): Promise<string> {
+async function draw(lang: Lang, { price = "fixed", right = "standard", approval = "auto", description, step = 3, example = false }: Shown = {}): Promise<string> {
   const flow = exampleFlow(SLUG, "Sarah Neumann", null);
   const found = previewPage(SLUG, "de", NOW);
   if (!flow || !found) throw new Error("no example page");
@@ -86,11 +88,12 @@ async function draw(lang: Lang, { price = "fixed", right = "standard", approval 
   const raw = structuredClone(flow.offer) as {
     legal: typeof LEGAL;
     rules: { policy: string | null; paymentNote: string | null };
-    services: { id: string; options: { id: string; placeId: string; minutes: number; priceMode: string; priceCents: number | null }[] }[];
+    services: { id: string; description: string | null; options: { id: string; placeId: string; minutes: number; priceMode: string; priceCents: number | null }[] }[];
   };
   raw.legal = LEGAL;
   raw.rules = { ...raw.rules, policy: "Bitte pünktlich.", paymentNote: PAY };
   for (const service of raw.services) for (const option of service.options) Object.assign(option, price === "fixed" ? { priceMode: price, priceCents: 9_000, withdrawal: right, agreed: AGREED, approval } : { priceMode: price, priceCents: null, approval });
+  if (description !== undefined) for (const service of raw.services) service.description = description;
   const service = readFlowOffer(raw)?.services[0];
   const option = service?.options[0];
   if (!service || !option) throw new Error("no option");
@@ -150,6 +153,7 @@ describe("step 3's notice on a creator's page", () => {
         words("notice.noShow", who),
         words("notice.recipients", who),
         words("notice.retention", { days: RETENTION }),
+        words("notice.proof"),
         words("notice.rights"),
         `${words("notice.imprint", who)}${words("notice.privacy")}`,
       ]);
@@ -167,6 +171,13 @@ describe("step 3's notice on a creator's page", () => {
       for (const word of SAYS[lang].recipients) expect(recipients).toContain(word);
       expect(retention).toContain(String(RETENTION));
       for (const word of SAYS[lang].retention) expect(retention).toContain(word);
+    });
+
+    it(`${lang}: says for a price, and only then, what stays longer than the rest, for how long, why and on what basis`, async () => {
+      const said = sentences(await notice(lang, "fixed"));
+      const proof = said[said.indexOf(words("notice.retention", { days: RETENTION })) + 1];
+      for (const word of SAYS[lang].proof) expect(proof).toContain(word);
+      expect(sentences(await notice(lang, "free"))).not.toContain(words("notice.proof"));
     });
 
     it(`${lang}: calls the provider a trader for a price, and only then`, async () => {
@@ -239,6 +250,14 @@ describe("step 3 of an appointment with a price", () => {
       const at = parts.map((part) => order.indexOf(part));
       expect(at.every((place) => place >= 0), order).toBe(true);
       expect(at).toEqual(at.toSorted((a, b) => a - b));
+    });
+
+    it(`${lang}: orders what the creator describes, every word of it, and has no row for a service without a description`, async () => {
+      const described = "Haare waschen & schneiden,\nBeratung vorab: <30 Minuten>. ".repeat(5).trim();
+      const order = element(await draw(lang, { description: described }), "data-booking-order", "section");
+      expect(text(order).replaceAll("&lt;", "<").replaceAll("&gt;", ">")).toContain(`${words("order.description")}${described}`);
+      expect(order).toContain('<bdi class="whitespace-pre-line">');
+      expect(text(element(await draw(lang, { description: null }), "data-booking-order", "section"))).not.toContain(words("order.description"));
     });
 
     it(`${lang}: a request says when its contract is made, with the same parts`, async () => {
@@ -314,6 +333,9 @@ describe("the way to the form 'Vertrag widerrufen'", () => {
         expect(text(anchor), JSON.stringify(shown)).toBe(link[lang]);
         expect(anchor).toContain(`href="/${lang}/termin?widerruf=studio"`);
         expect(foot.indexOf("data-booking-revoke")).toBeLessThan(foot.indexOf("/datenschutz"));
+        // Unlike the legal links it has a frame of its own ("hervorgehoben", § 356a (1) BGB).
+        expect(anchor).toContain(" border ");
+        expect(foot.slice(foot.indexOf("<ul"))).not.toContain(" border ");
       }
       expect(await draw(lang, { example: true })).not.toContain("widerruf=");
     }

@@ -93,14 +93,17 @@ export function WithdrawalPart({ title, sentence, full }: WithdrawalPartProps) {
 
 export interface OrderBlockProps {
   title: string;
-  /** Service, place, date and time, duration. */
+  /** Service, its description, place, date and time, duration. */
   rows: readonly (readonly [string, ReactNode])[];
   total: { label: string; price: string; included: string };
   /** With whom it is paid. */
   payment: string;
 }
 
-/** What is ordered, for what price in total: the last thing before the button, set apart by a strong frame (§ 312j (2) BGB). */
+/**
+ * What is ordered, as the creator describes it and for what price in total: the last thing before the button, set apart by
+ * a strong frame (§ 312j (2) BGB).
+ */
 export function OrderBlock({ title, rows, total, payment }: OrderBlockProps) {
   const row = "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3";
   return (

@@ -9311,6 +9311,7 @@
         "noShow": "After the appointment {name} sees how often you did not turn up (Art. 6(1)(f) GDPR). You can object to this.",
         "recipients": "Recipients: {name}, Linkyo and its service providers for servers, database and e-mail delivery. Two of them are based outside the EU, in the USA and in Singapore; details are in Linkyo's privacy policy.",
         "retention": "Retention: your details are deleted {days} days after the appointment, or 30 days after it is cancelled or declined. The e-mail service keeps your e-mail address, the subject and the sending times longer; details are in Linkyo's privacy policy.",
+        "proof": "Proof: because this booking costs something, your name, your e-mail address and what was agreed are still kept for 13 months after the contract is made. Purpose: meeting legal duties and proving the rights of both sides (Art. 6(1)(c) and (f) GDPR).",
         "rights": "Your rights: access, rectification, erasure, restriction, data portability, objection and a complaint to a supervisory authority.",
         "imprint": "Legal notice of {name}",
         "privacy": "Linkyo's privacy policy (in German)",
@@ -9393,6 +9394,7 @@
       },
       "order": {
         "title": "What you are ordering",
+        "description": "Description",
         "when": "Appointment",
         "total": "Total",
         "included": "All taxes and costs are included."

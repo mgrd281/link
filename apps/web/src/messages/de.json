@@ -9311,6 +9311,7 @@
         "noShow": "Nach dem Termin sieht {name}, wie oft du nicht erschienen bist (Art. 6 Abs. 1 lit. f DSGVO). Dem kannst du widersprechen.",
         "recipients": "Empfänger: {name}, Linkyo und dessen Dienstleister für Server, Datenbank und E-Mail-Versand. Zwei davon haben ihren Sitz außerhalb der EU, in den USA und in Singapur; Einzelheiten in der Datenschutzerklärung von Linkyo.",
         "retention": "Speicherdauer: {days} Tage nach dem Termin werden deine Angaben gelöscht, nach einer Absage oder Ablehnung nach 30 Tagen. Der E-Mail-Dienst bewahrt deine E-Mail-Adresse, den Betreff und die Sendezeiten länger auf; Einzelheiten in der Datenschutzerklärung von Linkyo.",
+        "proof": "Nachweis: Weil diese Buchung etwas kostet, bleiben dein Name, deine E-Mail-Adresse und was vereinbart wurde trotzdem 13 Monate nach Vertragsschluss gespeichert. Zweck: gesetzliche Pflichten erfüllen und die Rechte beider Seiten belegen (Art. 6 Abs. 1 lit. c und f DSGVO).",
         "rights": "Deine Rechte: Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit, Widerspruch und Beschwerde bei einer Aufsichtsbehörde.",
         "imprint": "Impressum von {name}",
         "privacy": "Datenschutzerklärung von Linkyo (auf Deutsch)",
@@ -9393,6 +9394,7 @@
       },
       "order": {
         "title": "Das bestellst du",
+        "description": "Beschreibung",
         "when": "Termin",
         "total": "Preis insgesamt",
         "included": "Alle Steuern und Kosten sind enthalten."

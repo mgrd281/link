@@ -15,6 +15,10 @@ import type { FlowLang } from "./flow";
 export const LINK =
   "inline-flex min-h-touch-target items-center gap-1 text-small font-semibold text-creator-accent-text transition-colors duration-micro hover:text-creator-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring motion-reduce:transition-none";
 
+/** A button with a frame of its own beside the filled ones: the island's quiet buttons (island/details.tsx) as a link. */
+const OUTLINED =
+  "inline-flex min-h-touch-target items-center gap-1 rounded-creator-button border border-creator-line-strong px-4 text-small font-semibold text-creator-fg transition-colors duration-micro hover:bg-creator-surface-2 [--color-focus:var(--creator-fg)] focus-visible:focus-ring motion-reduce:transition-none";
+
 export const LANGS: readonly FlowLang[] = ["de", "en", "ar"];
 
 export interface Switch {
@@ -357,9 +361,9 @@ export function FlowFoot({ links, linkAgain, revoke }: { links: { href: string; 
   return (
     <footer className="mx-auto grid w-full max-w-creator gap-4 border-t border-creator-line px-creator-gutter py-6 text-small md:max-w-column-wide">
       {linkAgain}
-      {/* A line of its own, above the legal links and apart from them: whoever looks for it finds it (§ 356a (1) BGB). */}
+      {/* A button on a line of its own, above the legal links and unlike them: it stands out (§ 356a (1) BGB). */}
       {revoke ? (
-        <a href={revoke.href} data-booking-revoke="" className={`${LINK} justify-self-start`}>
+        <a href={revoke.href} data-booking-revoke="" className={`${OUTLINED} justify-self-start`}>
           {revoke.label}
         </a>
       ) : null}
