@@ -68,6 +68,7 @@ async function formScreen({ lang, handle, target, auth = null, typed = NOTHING, 
     creator: { label: t("creator"), hint: t("creatorHint"), error: t("errorCreator") },
     email: { label: t("email"), hint: t("emailHint"), error: t("errorEmail") },
   } as const satisfies Record<RevokeField, { label: string; hint?: string; error: string }>;
+  const contact = await contactLine(lang, target?.legal ?? null);
   return {
     kind: "revoke",
     auth,
@@ -79,10 +80,11 @@ async function formScreen({ lang, handle, target, auth = null, typed = NOTHING, 
     statement: t("statement"),
     submit: { op: "revokeYes", label: t("submit"), variant: "primary" },
     sending: t("sending"),
+    failed: t("failed", { contact }),
     free: t("free"),
     linkyo: paymentsEnabled ? { href: `/${lang}/widerruf`, label: t("linkyo") } : null,
     key,
-    messages: notice ? [{ key: notice, done: false, tone: "warning", text: t(notice, { contact: await contactLine(lang, target?.legal ?? null) }) }] : [],
+    messages: notice ? [{ key: notice, done: false, tone: "warning", text: t(notice, { contact }) }] : [],
   };
 }
 

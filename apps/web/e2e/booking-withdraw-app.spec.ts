@@ -146,6 +146,9 @@ test.describe("step 3 of an appointment with a price @real", () => {
   test("says the right, the contract and the order in de, en and ar, folds only the law's text, and has no violation with it open @real", async ({ page }) => {
     test.slow();
     const creator = await studio();
+    // As long as the database takes one, with a line break and a word no phone has room for.
+    const described = `Eine Stunde zu deinem Vorhaben.\nMit ${"Vorbereitungs".repeat(6)}gespräch. `.padEnd(299, "Danach weißt du, wie es weitergeht. ").trimEnd().concat("!");
+    await sql(`update public.booking_services set description = ${literal(described)} where profile_id = ${literal(creator.id)};`);
     for (const lang of LANGS) {
       const flow = MESSAGES[lang].booking.flow;
       await page.goto(`/${creator.username}/termin?lang=${lang}`);
@@ -160,6 +163,13 @@ test.describe("step 3 of an appointment with a price @real", () => {
       expect((button?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0)), lang).toBeLessThan(40);
       await expect(order(page)).toContainText("60");
       await expect(order(page)).toContainText("Beratung");
+      expect(await order(page).locator("dd bdi").allTextContents(), lang).toContain(described);
+      // What stays for 13 months is said where the rest of the notice is, and the way out stands apart from the legal links.
+      await expect(page.locator("[data-booking-notice] details")).toContainText(flow.notice.proof);
+      const [out, imprint] = [page.locator("[data-booking-revoke]"), page.locator("footer ul a").first()];
+      await expect(out).not.toHaveCSS("border-top-width", "0px");
+      await expect(imprint).toHaveCSS("border-top-width", "0px");
+      expect((await out.boundingBox())?.height ?? 0, lang).toBeGreaterThanOrEqual(44);
       const right = page.locator("[data-booking-withdrawal]");
       await expect(right.getByRole("heading").first()).toHaveText(flow.withdrawal.title);
       await right.locator("summary").click();
@@ -441,6 +451,99 @@ test.describe("the form 'Vertrag widerrufen' @real", () => {
     await expect(page.locator("[data-manage-notice], [role=alert]:not(#__next-route-announcer__)")).toHaveCount(0);
     await expect(page.locator("#field-email")).toHaveValue("");
     await expect(screen(page)).toContainText("Studio Seebach");
+  });
+
+  test("an entry of the error summary leads to its field, everything typed stays, and the address keeps the personal link @real", async ({ page, request, baseURL }) => {
+    const creator = await studio();
+    await page.goto(`/de/termin?widerruf=${creator.username}`);
+    await hydrated(page, "#manage");
+    await page.locator("#field-name").fill("Vera Besucherin");
+    await page.locator("#field-email").fill("vera@");
+    await page.getByRole("button", { name: de.booking.revoke.submit }).click();
+    await page.locator("#manage-errors a").last().click();
+    await expect(page.locator("#field-email")).toBeFocused();
+    await page.waitForTimeout(1_000);
+    await expect(page.locator("#field-name")).toHaveValue("Vera Besucherin");
+    await expect(page.locator("#field-email")).toHaveValue("vera@");
+    await expect(page.locator("#manage-errors a")).toHaveCount(2);
+    // From a personal link: what was typed stays, and so does the link, in the address and in the language switch.
+    const booked = await book(request, baseURL, creator);
+    await page.goto(`/de/termin?widerruf=${creator.username}&link#${booked.token}`);
+    await expect(page.locator("#field-email")).toHaveValue(booked.email);
+    await page.locator("#field-contract").fill("");
+    await page.locator("#field-name").fill("Vera B.");
+    await page.getByRole("button", { name: de.booking.revoke.submit }).click();
+    await page.locator("#manage-errors a").click();
+    await expect(page.locator("#field-contract")).toBeFocused();
+    await page.waitForTimeout(1_000);
+    await expect(page.locator("#field-name")).toHaveValue("Vera B.");
+    expect(new URL(page.url()).hash).toBe(`#${booked.token}`);
+    expect(await page.locator("header a[lang=en]").getAttribute("href")).toContain(`#${booked.token}`);
+    // Back again over the entries of the history: still the same form.
+    await page.goBack();
+    await page.waitForTimeout(1_000);
+    await expect(page.locator("#field-name")).toHaveValue("Vera B.");
+    await page.locator("#field-contract").fill("Der Termin über den Link");
+    await page.getByRole("button", { name: de.booking.revoke.submit }).click();
+    await expect(screen(page)).toContainText(de.booking.revoke.cancelled);
+    expect((await withdrawalsOf(creator))[0]).toMatch(/^t~cancelled~Vera B\./);
+  });
+
+  test("the skip link leaves an open booking open @real", async ({ page, request, baseURL }) => {
+    const booked = await book(request, baseURL, await studio());
+    await page.goto(`/de/termin#${booked.token}`);
+    await expect(screen(page)).toHaveAttribute("data-manage-screen", "booking");
+    await page.locator('header a[href="#main"]').focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(1_000);
+    await expect(screen(page)).toHaveAttribute("data-manage-screen", "booking");
+    expect(new URL(page.url()).hash).toBe(`#${booked.token}`);
+    // From there the keyboard goes on inside the page's main part.
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement?.closest("main")?.id)).toBe("main");
+  });
+
+  test("without a connection the form comes back with every field and the direct way to the creator, and goes out later @real", async ({ page }) => {
+    const creator = await studio();
+    await page.goto(`/de/termin?widerruf=${creator.username}`);
+    await hydrated(page, "#manage");
+    await page.locator("#field-name").fill("Vera Besucherin");
+    await page.locator("#field-contract").fill("Beratung am Montag");
+    const email = visitor();
+    await page.locator("#field-email").fill(email);
+    const lost = (url: URL) => url.pathname === "/de/termin";
+    await page.route(lost, (route) => (route.request().method() === "POST" ? route.abort("connectionreset") : route.continue()));
+    await page.getByRole("button", { name: de.booking.revoke.submit }).click();
+    const notice = page.locator("[data-manage-notice=failed]");
+    await expect(notice).toContainText("dein Widerruf ist noch nicht angekommen");
+    await expect(notice).toContainText("Studio Seebach");
+    await expect(page.locator("#field-name")).toHaveValue("Vera Besucherin");
+    await expect(page.locator("#field-contract")).toHaveValue("Beratung am Montag");
+    await expect(page.locator("#field-email")).toHaveValue(email);
+    await expect(page.locator("#manage-title")).toBeFocused();
+    expect(await axe(page)).toEqual([]);
+    expect(await withdrawalsOf(creator)).toEqual([]);
+    await page.unroute(lost);
+    await page.getByRole("button", { name: de.booking.revoke.submit }).click();
+    await expect(page.locator("#manage-title")).toHaveText(de.booking.revoke.doneTitle);
+    expect(await withdrawalsOf(creator)).toHaveLength(1);
+  });
+
+  test("'Dein Termin' and the cancel screen do not scroll sideways with letters at 200 %, in de, en and ar @real", async ({ page, request, baseURL }) => {
+    const booked = await book(request, baseURL, await studio());
+    for (const lang of LANGS) {
+      const manage = MESSAGES[lang].booking.manage;
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(`/${lang}/termin?breite=${String(width)}#${booked.token}`);
+        await expect(screen(page)).toHaveAttribute("data-manage-screen", "booking");
+        await largeText(page);
+        expect(await noSideways(page), `${lang} booking at ${String(width)}`).toBeLessThanOrEqual(0);
+        await page.locator("[data-manage-screen] button[value=cancel]").click();
+        await expect(screen(page)).toContainText(manage.cancelTitle);
+        expect(await noSideways(page), `${lang} cancel at ${String(width)}`).toBeLessThanOrEqual(0);
+      }
+    }
   });
 
   test("without JavaScript: what is missing is named, everything typed stays, and a reload is the same declaration @real", async ({ browser }) => {

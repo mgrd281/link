@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { forgettable, manageState, movesLeft, periodOf, readAuth, readOp, revocable } from "./model";
+import { forgettable, manageState, movesLeft, periodOf, readAuth, readOp, revocable, tokenIn, unsent, type ManageScreen } from "./model";
 
 const now = new Date("2027-03-10T12:00:00Z");
 const row = (status: string, startsIn: number, cutoffMinutes = 1440) => {
@@ -88,5 +88,81 @@ describe("whether a contract may still be withdrawn from here", () => {
     const open = { ...agreed, contract_at: null, withdraw_until: null };
     expect(revocable({ status: "requested", agreement: open }, now)).toBe(true);
     for (const status of ["declined", "expired", "cancelled_visitor"]) expect(revocable({ status, agreement: open }, now), status).toBe(false);
+  });
+});
+
+describe("the token in the address's fragment", () => {
+  const token = `${"a".repeat(22)}.${"B".repeat(43)}`;
+
+  it("is read as it was sent, also from a program that wrote its point another way", () => {
+    expect(tokenIn(`#${token}`)).toBe(token);
+    expect(tokenIn(`#${token.replace(".", "%2E")}`)).toBe(token);
+  });
+
+  it("is never a field's address in the error summary or the page's own beside it", () => {
+    for (const hash of ["", "#", "#field-email", "#field-name", "#main", "#manage-title", "#%E0%A4%A"]) expect(tokenIn(hash), hash).toBe("");
+  });
+
+  it("is still one when the link broke on its way, so its visitor reads that it opens nothing", () => {
+    expect(tokenIn(`#${token.slice(0, 40)}`)).toBe(token.slice(0, 40));
+  });
+});
+
+describe("a form that never reached the server", () => {
+  const typed = (values: Record<string, string>) => {
+    const form = new FormData();
+    for (const [name, value] of Object.entries(values)) form.set(name, value);
+    return form;
+  };
+  const revoke: ManageScreen = {
+    kind: "revoke",
+    auth: null,
+    handle: "mila",
+    title: "Vertrag widerrufen",
+    intro: "",
+    errorsTitle: "",
+    fields: [
+      { name: "name", label: "Dein Name", value: "", error: "Bitte gib deinen Namen ein." },
+      { name: "contract", label: "Welcher Termin?", value: "", error: null },
+      { name: "email", label: "E-Mail-Adresse", value: "", error: null },
+    ],
+    statement: "",
+    submit: { op: "revokeYes", label: "Widerruf bestätigen", variant: "primary" },
+    sending: "",
+    failed: "Das hat nicht geklappt, dein Widerruf ist noch nicht angekommen. Schreibe an mila@example.org.",
+    free: "",
+    linkyo: null,
+    key: "0b9a1c1e-0000-4000-8000-000000000001",
+    messages: [],
+  };
+
+  it("comes back with everything typed, the same key, and whom to write to instead", () => {
+    const back = unsent(revoke, typed({ op: "revokeYes", name: "Vera", contract: "Beratung", email: "vera@" }), "Das hat nicht geklappt.");
+    if (back.kind !== "revoke") throw new Error("not the form");
+    expect(back.fields.map((field) => [field.value, field.error])).toEqual([["Vera", null], ["Beratung", null], ["vera@", null]]);
+    expect(back.key).toBe(revoke.key);
+    expect(back.messages).toEqual([{ key: "failed", done: false, tone: "warning", text: revoke.failed }]);
+  });
+
+  it("leaves what the form held when only the link's token was on its way", () => {
+    const back = unsent({ ...revoke, fields: [{ name: "creator", label: "Bei wem?", value: "mila", error: null }] }, typed({ op: "revoke", token: "a.b" }), "");
+    expect(back.kind === "revoke" ? back.fields[0]?.value : null).toBe("mila");
+  });
+
+  it("says on every other screen that nothing was changed, above what stood there", () => {
+    const code: ManageScreen = {
+      kind: "code",
+      title: "",
+      intro: "",
+      reference: { label: "", hint: "", value: "" },
+      code: { label: "", hint: "" },
+      open: { op: "open", label: "", variant: "primary" },
+      lost: "",
+      messages: [{ key: "notFound", done: false, tone: "warning", text: "Nicht gefunden." }],
+    };
+    const back = unsent(code, typed({ op: "open", reference: "LY-4K7Q2M" }), "Das hat nicht geklappt.");
+    if (back.kind !== "code") throw new Error("not the code form");
+    expect(back.reference.value).toBe("LY-4K7Q2M");
+    expect(back.messages).toEqual([{ key: "failed", done: false, tone: "warning", text: "Das hat nicht geklappt." }]);
   });
 });

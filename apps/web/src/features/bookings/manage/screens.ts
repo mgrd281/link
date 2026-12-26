@@ -206,7 +206,8 @@ export async function forgetScreen(ctx: BookingContext): Promise<ManageScreen> {
     messages: [],
     title: t("forget"),
     body: t("forgetBody"),
-    proof: row.agreement ? t("forgetProof") : null,
+    // A contract or a withdrawal is proven for 13 months; what was only asked for goes after 30 days (booking_purge).
+    proof: row.agreement ? t(row.agreement.contract_at !== null || row.agreement.withdrawn_at !== null ? "forgetProof" : "forgetProofRequest") : null,
     acts: [
       { op: "forgetYes", label: t("forgetYes"), variant: "primary" },
       { op: "view", label: t("back"), variant: "ghost" },

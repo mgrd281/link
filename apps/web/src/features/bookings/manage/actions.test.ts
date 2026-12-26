@@ -371,6 +371,12 @@ describe("'Dein Termin' while its contract may be withdrawn from", () => {
     expect(expectKind(await send({ op: "forget", token: TOKEN }), "forget").proof).toBe(t("manage.forgetProof"));
     db.rpcs.set("booking_for_manage", () => ({ data: row({ ...past, agreement: null }), error: null }));
     expect(expectKind(await send({ op: "forget", token: TOKEN }), "forget").proof).toBeNull();
+    // Nothing came of the request: no contract to prove, unless it was withdrawn from (booking_purge keeps those apart).
+    const asked = { ...AGREED, contract_at: null, withdraw_until: null };
+    for (const [status, withdrawn_at, proof] of [["declined", null, "forgetProofRequest"], ["expired", null, "forgetProofRequest"], ["cancelled_visitor", null, "forgetProofRequest"], ["cancelled_visitor", "2027-01-05T08:15:00+00:00", "forgetProof"]] as const) {
+      db.rpcs.set("booking_for_manage", () => ({ data: row({ ...past, status, agreement: { ...asked, withdrawn_at } }), error: null }));
+      expect(expectKind(await send({ op: "forget", token: TOKEN }), "forget").proof, `${status} ${String(withdrawn_at)}`).toBe(t(`manage.${proof}`));
+    }
     db.rpcs.set("booking_for_manage", () => ({ data: row({ agreement: null }), error: null }));
     expect(expectKind(await send({ op: "cancel", token: TOKEN }), "cancel").revoke).toBeNull();
   });

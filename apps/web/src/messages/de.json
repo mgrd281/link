@@ -9580,10 +9580,11 @@
       "revokeMeans": "Widerrufen: Du beendest den Vertrag, ohne Grund. Die Frist läuft bis {date}. Vor dem Termin kostet es nichts; ist die Leistung vollständig erbracht, endet dein Widerrufsrecht schon dann.",
       "revokeMeansLate": "Widerrufen: Du beendest den Vertrag, ohne Grund. Die Frist läuft bis {date}. Für das, was schon geleistet ist, kann {name} einen Teil des Preises verlangen; ist alles geleistet, gibt es kein Widerrufsrecht mehr.",
       "revokeMeansOpen": "Widerrufen: Du beendest den Vertrag, ohne Grund und ohne Kosten.",
-      "cancelMeans": "Absagen: Du gibst nur diesen Termin auf. Dafür gelten die Bedingungen von {name}.",
+      "cancelMeans": "Absagen: Du gibst nur diesen Termin auf. Dafür gelten die Bedingungen von {name}. Eine Gebühr darf {name} aber nicht verlangen, solange du den Vertrag widerrufen kannst.",
       "cancelRevoke": "Bis {date} kannst du stattdessen den Vertrag widerrufen. Solange der Termin nicht begonnen hat, darf {name} dafür nichts verlangen.",
       "revokedAt": "Widerruf eingegangen am {time}",
-      "forgetProof": "Den Nachweis über deine kostenpflichtige Buchung und einen Widerruf bewahren wir trotzdem 13 Monate auf, damit beide Seiten ihre Rechte belegen können."
+      "forgetProof": "Den Nachweis über deine kostenpflichtige Buchung und einen Widerruf bewahren wir trotzdem 13 Monate auf, damit beide Seiten ihre Rechte belegen können.",
+      "forgetProofRequest": "Den Nachweis über deine Anfrage bewahren wir noch höchstens 30 Tage auf."
     }
   },
   "contact": {

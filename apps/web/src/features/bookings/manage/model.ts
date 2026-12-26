@@ -48,6 +48,20 @@ export function readAuth(token: string, reference: string, code: string): Manage
   return token !== "" ? { token: token.slice(0, 80) } : { reference: reference.trim().slice(0, 20), code: code.trim().slice(0, 20) };
 }
 
+/**
+ * The token in an address's fragment (`#<id>.<mac>`, server/tokens.ts), or "" for any other fragment: a field's address in
+ * the error summary, the page's own `#main`. A link that broke on its way still counts as one: its visitor reads that it
+ * opens nothing.
+ */
+export function tokenIn(hash: string): string {
+  try {
+    const fragment = decodeURIComponent(hash.slice(1));
+    return fragment.includes(".") ? fragment : "";
+  } catch {
+    return "";
+  }
+}
+
 /** The parts of a booking `manageState` reads. */
 export interface StateRow {
   status: string;
@@ -215,6 +229,8 @@ export type ManageScreen =
       statement: string;
       submit: ManageAct;
       sending: string;
+      /** What it says when it never reached the server: not received yet, and whom to write to (`unsent`). */
+      failed: string;
       /** For somebody whose appointment is free, and for whoever ordered from Linkyo itself. */
       free: string;
       linkyo: { href: string; label: string } | null;
@@ -249,3 +265,19 @@ export type ManageScreen =
       day: string;
       acts: ManageAct[];
     });
+
+/**
+ * The screen after a form that never got an answer (no connection): the same one with a word about it, so nobody takes it
+ * for done, and the withdrawal form with everything typed. A receipt has no such line and stays as it is.
+ */
+export function unsent(screen: ManageScreen, form: FormData, words: string): ManageScreen {
+  if (!("messages" in screen)) return screen;
+  const typed = (name: string, before: string): string => {
+    const entry = form.get(name);
+    return typeof entry === "string" ? entry : before;
+  };
+  const messages: ManageMessage[] = [{ key: "failed", done: false, tone: "warning", text: screen.kind === "revoke" ? screen.failed : words }];
+  if (screen.kind === "revoke") return { ...screen, messages, fields: screen.fields.map((field) => ({ ...field, value: typed(field.name, field.value), error: null })) };
+  if (screen.kind === "code") return { ...screen, messages, reference: { ...screen.reference, value: typed("reference", screen.reference.value) } };
+  return { ...screen, messages };
+}

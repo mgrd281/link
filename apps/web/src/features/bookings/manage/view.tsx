@@ -34,16 +34,16 @@ export interface ManageGlyphs {
 const LINK =
   "inline-flex min-h-touch-target items-center gap-2 justify-self-start rounded-sm text-body font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring motion-reduce:transition-none";
 
-/** The kit Button's base (button.tsx `BASE`). */
+/** The kit Button's base (button.tsx `BASE`), its words free to wrap: with letters at 200 % they are wider than a phone. */
 const BUTTON =
-  "group/button relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap font-medium transition-[background-color,border-color,color,scale,translate] duration-micro ease-standard focus-visible:focus-ring active:scale-pressed motion-reduce:active:scale-none disabled:pointer-events-none disabled:opacity-disabled aria-disabled:pointer-events-none aria-disabled:opacity-disabled data-loading:pointer-events-none forced-colors:border forced-colors:border-transparent";
+  "group/button relative inline-flex select-none items-center justify-center gap-2 font-medium transition-[background-color,border-color,color,scale,translate] duration-micro ease-standard focus-visible:focus-ring active:scale-pressed motion-reduce:active:scale-none disabled:pointer-events-none disabled:opacity-disabled aria-disabled:pointer-events-none aria-disabled:opacity-disabled data-loading:pointer-events-none forced-colors:border forced-colors:border-transparent";
 /** Its variants at size md (the framed one with its larger touch extension), and the ghost at size sm. */
 const BUTTON_MD = {
-  primary: `${BUTTON} rounded-md bg-primary text-primary-fg hover:bg-primary-hover active:bg-primary-pressed h-control-md px-4 text-small before:absolute before:inset-x-0 before:-inset-y-0.5 pointer-fine:before:hidden`,
-  secondary: `${BUTTON} rounded-md border-line-strong bg-surface text-fg hover:bg-hover hover:border-line-input active:bg-pressed border h-control-md px-4 text-small before:absolute before:inset-x-0 pointer-fine:before:hidden before:-inset-y-1`,
-  ghost: `${BUTTON} rounded-md text-fg hover:bg-hover active:bg-pressed bg-transparent h-control-md px-4 text-small before:absolute before:inset-x-0 before:-inset-y-0.5 pointer-fine:before:hidden`,
+  primary: `${BUTTON} rounded-md bg-primary text-primary-fg hover:bg-primary-hover active:bg-primary-pressed min-h-control-md px-4 py-1 text-small before:absolute before:inset-x-0 before:-inset-y-0.5 pointer-fine:before:hidden`,
+  secondary: `${BUTTON} rounded-md border-line-strong bg-surface text-fg hover:bg-hover hover:border-line-input active:bg-pressed border min-h-control-md px-4 py-1 text-small before:absolute before:inset-x-0 pointer-fine:before:hidden before:-inset-y-1`,
+  ghost: `${BUTTON} rounded-md text-fg hover:bg-hover active:bg-pressed bg-transparent min-h-control-md px-4 py-1 text-small before:absolute before:inset-x-0 before:-inset-y-0.5 pointer-fine:before:hidden`,
 } as const;
-const BUTTON_GHOST_SM = `${BUTTON} text-fg hover:bg-hover active:bg-pressed bg-transparent h-control-sm rounded-sm px-3 text-small before:absolute before:inset-x-0 before:-inset-y-2 pointer-fine:before:hidden`;
+const BUTTON_GHOST_SM = `${BUTTON} shrink-0 text-fg hover:bg-hover active:bg-pressed bg-transparent h-control-sm rounded-sm px-3 text-small before:absolute before:inset-x-0 before:-inset-y-2 pointer-fine:before:hidden`;
 
 /** The kit's field frame and its words (field-shell.tsx, text-area.tsx). */
 const FIELD_LABEL = "text-small font-medium text-fg";

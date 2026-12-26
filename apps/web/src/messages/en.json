@@ -9580,10 +9580,11 @@
       "revokeMeans": "Withdraw: you end the contract, no reason needed. The period runs until {date}. Before the appointment it costs nothing; once the service has been fully provided, your right ends even earlier.",
       "revokeMeansLate": "Withdraw: you end the contract, no reason needed. The period runs until {date}. {name} may charge part of the price for what has already been done; once everything is done, the right no longer exists.",
       "revokeMeansOpen": "Withdraw: you end the contract, with no reason and no cost.",
-      "cancelMeans": "Cancel: you only give up this appointment. The terms of {name} apply.",
+      "cancelMeans": "Cancel: you only give up this appointment. The terms of {name} apply. But {name} may not charge a fee as long as you can withdraw from the contract.",
       "cancelRevoke": "Until {date} you can withdraw from the contract instead. As long as the appointment has not begun, {name} may not charge you for it.",
       "revokedAt": "Withdrawal received on {time}",
-      "forgetProof": "We still keep the record of your booking with a price and of a withdrawal for 13 months, so that both sides can prove their rights."
+      "forgetProof": "We still keep the record of your booking with a price and of a withdrawal for 13 months, so that both sides can prove their rights.",
+      "forgetProofRequest": "We keep the record of your request for another 30 days at most."
     }
   },
   "contact": {

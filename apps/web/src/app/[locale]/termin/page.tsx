@@ -39,8 +39,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   return { title: t("metaTitle"), robots: NOINDEX };
 }
 
-/** Hides the code form before the first paint while the fragment's token is on its way (the island removes it). */
-const HASH_SCRIPT = `if(location.hash.length>1){var m=document.getElementById("manage");if(m)m.setAttribute("data-hash","")}`;
+/** Hides the code form before the first paint while the fragment's token is on its way (the island removes it; `tokenIn`). */
+const HASH_SCRIPT = `if(location.hash.includes(".")){var m=document.getElementById("manage");if(m)m.setAttribute("data-hash","")}`;
 
 /**
  * The screens' glyphs, drawn here by the kit's `Icon` (its sizes, strokes and mirroring in Arabic), so the island
@@ -130,7 +130,7 @@ export default async function ManagePage({ params, searchParams }: Props) {
         </div>
       </header>
       <main id="main" className="group/page mx-auto grid w-full max-w-prose grid-cols-1 bg-canvas px-5 pt-8 pb-16 text-fg md:pt-12">
-        <ManageIsland action={manageAction.bind(null, lang)} initial={await (handle === null ? codeScreen(lang) : revokeScreen(lang, handle))} loading={t("loading")} glyphs={GLYPHS} />
+        <ManageIsland action={manageAction.bind(null, lang)} initial={await (handle === null ? codeScreen(lang) : revokeScreen(lang, handle))} loading={t("loading")} failed={t("failed")} glyphs={GLYPHS} />
         <script dangerouslySetInnerHTML={{ __html: HASH_SCRIPT }} />
         {/* Not under the form itself: there it would lead away from what is typed. */}
         <p className="mt-10 border-t border-line pt-3 group-has-[[data-manage-screen=revoke]]/page:hidden">
